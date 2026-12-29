@@ -138,6 +138,25 @@
         </WrapPanel>
       </Border>
 
+      <!-- Agents that ended together (issue 7063), on Home and on the board: what happened, one button for those that can come back, how far that is, and "Not now". -->
+      <Border x:Name="EndedTogetherBanner" DockPanel.Dock="Top" Classes="banner" IsVisible="{Binding IsEndedTogetherShown}"
+              AutomationProperties.Name="{Binding EndedTogether.Text}">
+        <WrapPanel ItemSpacing="12" LineSpacing="8">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalAlignment="Center">
+            <icons:StateIcon Glyph="Down" VerticalAlignment="Center" />
+            <TextBlock x:Name="EndedTogetherText" Grid.Column="1" Classes="body" Text="{Binding EndedTogether.Text}" TextWrapping="Wrap" VerticalAlignment="Center"
+                       AutomationProperties.Name="{Binding EndedTogether.Text}" />
+          </Grid>
+          <Button x:Name="EndedTogetherBringBack" Click="OnBringAgentsBack" VerticalAlignment="Center" IsVisible="{Binding EndedTogether.CanBringBack}" IsEnabled="{Binding !EndedTogether.IsSending}"
+                  Content="{Binding EndedTogether.Button}" AutomationProperties.Name="{Binding EndedTogether.Button}" />
+          <Button x:Name="EndedTogetherDismiss" Click="OnLeaveAgentsEnded" VerticalAlignment="Center" IsEnabled="{Binding !EndedTogether.IsSending}"
+                  Content="{Binding EndedTogether.DismissText}" AutomationProperties.Name="{Binding EndedTogether.DismissText}" />
+          <TextBlock x:Name="EndedTogetherProblem" Classes="body" Text="{Binding EndedTogether.Problem}" TextWrapping="Wrap" VerticalAlignment="Center"
+                     IsVisible="{Binding EndedTogether.Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     AutomationProperties.Name="{Binding EndedTogether.Problem}" />
+        </WrapPanel>
+      </Border>
+
       <Panel>
         <Border x:Name="Page" Classes="focus-region" Focusable="True" AutomationProperties.Name="{Binding PageName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
           <Panel>
@@ -552,6 +571,8 @@
     <TextBlock x:Name="ViewsLive" Classes="live-region" Classes.live="{Binding Health.Banner.IsShown}" Text="{Binding Health.Banner.Announcement}"
                Width="0" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
     <TextBlock x:Name="ViewsRecoveredLive" Classes="live-region" Classes.live="{Binding Health.Banner.IsRecovered}" Text="{Binding Health.Banner.RecoveredAnnouncement}"
+               Width="0" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <TextBlock x:Name="EndedTogetherLive" Classes="live-region" Classes.live="{Binding EndedTogether.HasAgents}" Text="{Binding EndedTogether.Text}"
                Width="0" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
     <!-- A command the palette started and closed on before its outcome: no control has a view on show to say it, so this region does. -->
     <TextBlock x:Name="CommandOutcomeLive" Classes="live-region" Classes.live="{Binding CommandOutcome.IsLive}" Text="{Binding CommandOutcome.Text}"

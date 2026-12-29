@@ -72,6 +72,7 @@ public sealed class WriteAttributionTests
         ["POST /sindri/notifications"] = "edits the live profile file (notifications.banners) through the profile key writer, like /setup/skip: writes no ledger event",
         ["POST /sindri/agents/wake"] = "issue 6030, contract only: the service refuses with SND-WAKE-099 and writes nothing; the engine PR takes this row out",
         ["POST /sindri/agents/wake/cancel"] = "issue 6030, contract only: the service refuses with SND-WAKE-099 and writes nothing; the engine PR takes this row out",
+        ["POST /sindri/agents/bring-back"] = "only a person brings agents back: BringAgentsBackService refuses every agent session, so none appends an event",
         ["POST /sindri/setup/skip"] = "edits the live profile file (setup.skipAccounts, setup.skipFirstWorkflow) through the profile key writer, like todos/note/set: writes no ledger event",
         ["POST /sindri/restart"] = "it stops the host, so the ledger can't be read after it",
         ["POST /sindri/setup/accounts/{provider}"] = "no golden scenario makes it append an event as a launched session; ConnectAccountTests covers the owner's connect",

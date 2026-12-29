@@ -93,7 +93,7 @@ internal sealed partial class ShellViewModel : ObservableObject
     }
 
     // The views the control plane's follower re-reads on connect and after every event.
-    [MemberNotNull(nameof(Linear), nameof(NewIssue), nameof(Todo), nameof(Elsewhere), nameof(Toast))]
+    [MemberNotNull(nameof(Linear), nameof(NewIssue), nameof(Todo), nameof(Elsewhere), nameof(Toast), nameof(EndedTogether))]
     private void FollowViews()
     {
         InitTodo();
@@ -105,6 +105,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         Health.Follow(ReadHomeRows);
         Health.Follow(RefreshOpenSheet);
         FollowSystemCards();
+        InitEndedTogether();
     }
 
     /// <summary>The app's copy, for the view.</summary>

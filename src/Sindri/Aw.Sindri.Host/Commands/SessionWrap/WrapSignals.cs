@@ -11,9 +11,14 @@ internal sealed class WrapSignals : IDisposable
     private readonly List<PosixSignalRegistration> _held = [];
     private readonly TaskCompletionSource _hangup = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    private readonly bool _hadTerminal = HasTerminal();
+
     private WrapSignals()
     {
     }
+
+    /// <summary>True when this process started in a terminal and that terminal is closed now. The system takes it away before the agent reads its end, so this never lags behind the agent's exit.</summary>
+    internal bool TerminalGone() => _hadTerminal && !HasTerminal();
 
     /// <summary>Completes when wrap is told to hang up or terminate; an interrupt (Ctrl-C) is the agent's and never completes it.</summary>
     internal Task Hangup => _hangup.Task;
@@ -39,6 +44,25 @@ internal sealed class WrapSignals : IDisposable
         }
 
         return signals;
+    }
+
+    // a process can open its terminal by this name until the terminal is closed
+    private static bool HasTerminal()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        try
+        {
+            using var terminal = File.OpenHandle("/dev/tty", FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     public void Dispose()

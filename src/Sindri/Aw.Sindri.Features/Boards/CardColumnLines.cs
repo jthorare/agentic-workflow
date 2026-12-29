@@ -98,7 +98,7 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
 
     private async ValueTask<Result<bool>> Drop(CardWake wake, string why, CancellationToken cancellationToken)
     {
-        var cancelled = await wakes.Cancel(wake.Request, cancellationToken).ConfigureAwait(false);
+        var cancelled = await wakes.Drop(wake.Request, why, cancellationToken).ConfigureAwait(false);
         if (cancelled.IsError)
         {
             return cancelled.Error;

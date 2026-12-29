@@ -1,6 +1,8 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -23,9 +25,10 @@ internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts
             return waits.IsError ? waits.Error : string.Empty;
         }
 
-        if (spent >= MostStarts)
+        var over = await GivenUp(wake, spent, cancellationToken).ConfigureAwait(false);
+        if (over.IsError || over.Value.Length > 0)
         {
-            return "The agent ended three times before it took the message.";
+            return over;
         }
 
         // why: two agents in a row that never had a turn sit at a question only the person can answer, so no pass starts a third
@@ -35,6 +38,11 @@ internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts
             return trust.IsError ? trust.Error : string.Empty;
         }
 
+        return await Ask(card, wake, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<string>> Ask(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
+    {
         var told = await starts.Tell(card, Message(card, wake), cancellationToken).ConfigureAwait(false);
         if (told.IsError)
         {
@@ -46,6 +54,31 @@ internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts
         // pause, so a launch that is refused later does not leave it waiting for ever; the ledger keeps a second look from asking twice
         turns.Asked(wake.Request, refused: told.Value.Held || !CardColumnLines.Is(wake));
         return string.Empty;
+    }
+
+    // why no other start is asked for this message, or empty
+    private async ValueTask<Result<string>> GivenUp(CardWake wake, int spent, CancellationToken cancellationToken)
+    {
+        if (spent >= MostStarts)
+        {
+            return "The agent ended three times before it took the message.";
+        }
+
+        var stays = await StaysEnded(wake, cancellationToken).ConfigureAwait(false);
+        return stays.IsError ? stays.Error : stays.Value ? "The agent ended before it took the message, so it stays ended." : string.Empty;
+    }
+
+    // why: one press brings an agent back once. One that then exits may have been ended by a person, and nothing tells that apart from a crash, so it
+    // stays ended. The launch the press was for did exit when its terminal closed, and one that Sindri lost was ended by nobody
+    private async ValueTask<Result<bool>> StaysEnded(CardWake wake, CancellationToken cancellationToken)
+    {
+        if (!TogetherPace.Holds(wake.Source) || wake.Launch is not { } launch || string.Equals(EndedAgentCards.Request(LaunchId.From(launch)), wake.Request, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var row = await starts.Row(launch, cancellationToken).ConfigureAwait(false);
+        return row.IsError ? row.Error : row.Value is { StartedProcess: true, Ended.Reason: SessionEndReason.Exit };
     }
 
     private static Result<string> Incurable(Error error)

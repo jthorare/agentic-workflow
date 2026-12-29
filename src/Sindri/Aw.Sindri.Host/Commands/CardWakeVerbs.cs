@@ -16,10 +16,11 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 /// <param name="stdin">Where '--stdin' reads the text from; the default is the console.</param>
 /// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console. Piped, 'board card agent' asks for the fenced seat.</param>
-internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Kernel.Error?>>? ensureRunning = null, Func<TextReader>? stdin = null, Func<bool>? stdoutIsTerminal = null)
+internal sealed partial class CardWakeVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Kernel.Error?>>? ensureRunning = null, Func<TextReader>? stdin = null, Func<bool>? stdoutIsTerminal = null)
 {
     internal const string Usage = "board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--agent <claude-code|codex|antigravity>] [--request-id <uuid>] [--json] [--no-start]"
         + " | board card wake --cancel <uuid> [--json] [--no-start]"
+        + " | board card wake --together [--json] [--no-start]"
         + " | board card agent <card> [--json] [--no-start]";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
@@ -42,6 +43,11 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
             return await Seat(parsed, ct).ConfigureAwait(false);
         }
 
+        if (parsed.Has("--together"))
+        {
+            return await Together(parsed, ct).ConfigureAwait(false);
+        }
+
         return parsed.Value("--cancel") is { } waiting
             ? await Cancel(waiting, parsed, ct).ConfigureAwait(false)
             : await Wake(parsed, ct).ConfigureAwait(false);
@@ -52,6 +58,11 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
         if (string.Equals(verb, "agent", StringComparison.Ordinal))
         {
             return parsed.Words.Count == 1 && parsed.Only("--json", "--no-start");
+        }
+
+        if (parsed.Has("--together"))
+        {
+            return parsed.Words.Count == 0 && parsed.Only("--together", "--json", "--no-start");
         }
 
         if (parsed.Value("--cancel") is not null)

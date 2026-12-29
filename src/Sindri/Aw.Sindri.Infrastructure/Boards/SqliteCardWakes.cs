@@ -12,10 +12,10 @@ namespace Aw.Sindri.Infrastructure.Boards;
 
 internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
 {
-    private const int Since = 38;   // migrations card_wake_delivery, card_wake_at and card_wake_typed; an older file lacks the columns read here
+    private const int Since = 39;   // migrations card_wake_delivery, card_wake_at, card_wake_typed and card_wake_dropped; an older file lacks the columns read here
     private const int MaxMessages = 32;
     private const int MaxBytes = 1_048_576;
-    private const string Columns = "SELECT card_id,request_id,request_hash,payload,state,tries,actor,launch,source,at,event_key,typed FROM card_wake ";
+    private const string Columns = "SELECT card_id,request_id,request_hash,payload,state,tries,actor,launch,source,at,event_key,typed,dropped FROM card_wake ";
 
     public ValueTask<Result<CardWakeAdded>> Add(NewCardWake wake, CancellationToken cancellationToken)
     {
@@ -148,7 +148,11 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
         RecipeSessions.Read(database, Since, [], (session, ct) => RecipeSessions.List(session, new SqlStatement(
             Columns + "WHERE (state IN ('waiting','dispatched') AND launch=$launch) OR (state='dispatched' AND launch IS NULL) ORDER BY seq", c => c.Bind("$launch", launch)), Mapper.Instance, ct), cancellationToken);
 
-    public ValueTask<Result<CardWake>> Cancel(string request, CancellationToken cancellationToken) =>
+    public ValueTask<Result<CardWake>> Cancel(string request, CancellationToken cancellationToken) => End(request, why: null, cancellationToken);
+
+    public ValueTask<Result<CardWake>> Drop(string request, string why, CancellationToken cancellationToken) => End(request, why, cancellationToken);
+
+    private ValueTask<Result<CardWake>> End(string request, string? why, CancellationToken cancellationToken) =>
         RecipeSessions.Write(database, async ValueTask<Result<CardWake>> (session, ct) =>
         {
             var found = await ByRequest(session, request, ct).ConfigureAwait(false);
@@ -166,8 +170,9 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
                 case { State: not CardWakeState.Waiting }:
                     return SindriErrors.WakeAlreadySent.With("That message is sent already");
                 default:
-                    var cancelled = await Move(session, request, "cancelled", ct).ConfigureAwait(false);
-                    return cancelled.IsError ? cancelled.Error : found.Value with { State = CardWakeState.Cancelled };
+                    var cancelled = await RecipeSessions.Execute(session, new SqlStatement("UPDATE card_wake SET state='cancelled',dropped=$why WHERE request_id=$request",
+                        c => c.Bind("$why", why).Bind("$request", request)), ct).ConfigureAwait(false);
+                    return cancelled.IsError ? cancelled.Error : found.Value with { State = CardWakeState.Cancelled, Dropped = why };
             }
         }, cancellationToken);
 
@@ -260,6 +265,7 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
                 At = Time(reader, 9),
                 EventKey = reader.IsDBNull(10) ? null : reader.GetString(10),
                 Typed = Time(reader, 11),
+                Dropped = reader.IsDBNull(12) ? null : reader.GetString(12),
             };
 
         private static DateTimeOffset? Time(SqliteDataReader reader, int column) =>

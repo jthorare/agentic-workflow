@@ -1,4 +1,8 @@
 #nullable enable
+Aw.Sindri.Core.Launches.ILoginCopySweep
+Aw.Sindri.Core.Launches.ILoginCopySweep.Sweep(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Aw.Sindri.Core.Sandbox.Credentials.IModelCredentialSource.Copies() -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.LaunchId>!
+Aw.Sindri.Core.Sandbox.Credentials.IModelCredentialSource.SweepStale(System.Func<Aw.Sindri.Core.Launch.LaunchId, bool>! isLive) -> int
 Aw.Sindri.Core.Graph.GraphNode.Effect.get -> string?
 Aw.Sindri.Core.Graph.GraphNode.Effect.init -> void
 Aw.Sindri.Core.Graph.GraphEffect
@@ -852,6 +856,14 @@ Aw.Sindri.Core.Launches.IWorkFolders
 Aw.Sindri.Core.Launches.IWorkFolders.Same(string! left, string! right) -> bool
 const Aw.Sindri.Core.Launch.LaunchFiles.WrapLogSuffix = ".wrap.log" -> string!
 static Aw.Sindri.Core.Launch.LaunchFiles.WrapLogName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+Aw.Sindri.Core.Events.SessionEnded.TerminalClosed.get -> bool
+Aw.Sindri.Core.Events.SessionEnded.TerminalClosed.init -> void
+Aw.Sindri.Core.Launches.LaunchEnd.TerminalClosed.get -> bool
+Aw.Sindri.Core.Launches.LaunchEnd.TerminalClosed.init -> void
+Aw.Sindri.Core.Launches.LaunchLiveness.Stopping(Aw.Sindri.Core.Launch.LaunchId launch, bool stopping) -> void
+Aw.Sindri.Core.Launches.LaunchLiveness.IsStopping(Aw.Sindri.Core.Launch.LaunchId launch) -> bool
+Aw.Sindri.Core.Launch.IMemoryRoom
+Aw.Sindri.Core.Launch.IMemoryRoom.Waits(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 Aw.Sindri.Core.Workshop.IWorkshopApprovals
 Aw.Sindri.Core.Workshop.IWorkshopApprovals.Find(string! repo, string! root, string! hash, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopApproval?>!>
 Aw.Sindri.Core.Workshop.IWorkshopApprovals.Keep(Aw.Sindri.Core.Workshop.WorkshopApproval! approval, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopApproval!>!>
@@ -958,6 +970,9 @@ Aw.Sindri.Core.Sessions.OwnWorkWords
 static Aw.Sindri.Core.Sessions.OwnWorkWords.After(System.DateTimeOffset? since) -> string!
 Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.init -> void
+Aw.Sindri.Core.Boards.CardWake.Dropped.get -> string?
+Aw.Sindri.Core.Boards.CardWake.Dropped.init -> void
+Aw.Sindri.Core.Boards.ICardWakes.Drop(string! request, string! why, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardWake!>!>
 Aw.Sindri.Core.Workshop.ApprovedWorkshop
 Aw.Sindri.Core.Workshop.ApprovedWorkshop.Plan.get -> Aw.Sindri.Core.Workshop.WorkshopPlan!
 Aw.Sindri.Core.Workshop.ApprovedWorkshop.Target.get -> Aw.Sindri.Core.Workshop.WorkshopTarget!

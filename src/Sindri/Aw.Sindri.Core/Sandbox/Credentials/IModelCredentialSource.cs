@@ -33,4 +33,13 @@ public interface IModelCredentialSource
     /// <summary>Removes what <see cref="Prepare"/> made (at run close, and by the crash sweep).</summary>
     /// <param name="handle">The prepared login's handle.</param>
     public void Release(LoginHandle handle);
+
+    /// <summary>The launches this source still holds a sign-in copy for; none for a source that copies nothing.</summary>
+    /// <returns>Their ids.</returns>
+    public IReadOnlyList<LaunchId> Copies() => [];
+
+    /// <summary>Removes the sign-in copies of launches that are no longer live.</summary>
+    /// <param name="isLive">Whether the launch still has a live session.</param>
+    /// <returns>How many copies were removed.</returns>
+    public int SweepStale(Func<LaunchId, bool> isLive) => 0;
 }

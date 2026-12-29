@@ -153,6 +153,7 @@ public sealed class CardWakeVerbsTests : IDisposable
     [InlineData("card", "wake", Card, "--text", "x", "--stdin")]         // both
     [InlineData("card", "wake", "--text", "x")]                          // no card and no pull request
     [InlineData("card", "wake", Card, "--pr", "o/n#1", "--text", "x")]   // both
+    [InlineData("card", "wake", Card, "--together")]                     // the agents that ended, not one card
     [InlineData("card", "wake", Card, "--text", "x", "--reply-id", Id)]  // 'reply''s flag: the wake's is --request-id
     public async Task A_wake_of_another_shape_is_the_usage_and_sends_nothing(params string[] args)
     {
@@ -174,6 +175,55 @@ public sealed class CardWakeVerbsTests : IDisposable
         Assert.Equal((0, $"cancelled {Id}\n", string.Empty), (code, Out, Err));
         using var sent = JsonDocument.Parse(api.Calls[^1].Body!);
         Assert.Equal(Id, sent.RootElement.GetProperty("requestId").GetString());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Together_brings_back_the_agents_that_the_read_names()
+    {
+        var api = new RoutedApi()
+            .OnRaw("/sindri/agents/ended-together", HttpStatusCode.OK, $$"""{"ended":2,"at":"2026-01-01T04:57:00.0000000Z","terminalsClosed":true,"cards":["{{Card}}"],"coming":0,"back":0,"failed":[],"staying":["1 was on a finished card"]}""")
+            .OnPostRaw("/sindri/agents/bring-back", HttpStatusCode.OK, $$"""{"cards":["{{Card}}"]}""");
+
+        var code = await Run(api, "card", "wake", "--together");
+
+        Assert.Equal((0, "asked 1 agent to come back, a few at a time; run it again to see how many are back\nthe others: 1 was on a finished card\n", string.Empty), (code, Out, Err));
+        using var sent = JsonDocument.Parse(api.Calls[^1].Body!);
+        Assert.Equal("2026-01-01T04:57:00.0000000Z", sent.RootElement.GetProperty("at").GetString());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Together_says_in_plain_words_that_a_press_found_nobody()
+    {
+        var api = new RoutedApi()
+            .OnRaw("/sindri/agents/ended-together", HttpStatusCode.OK, $$"""{"ended":2,"at":"2026-01-01T04:57:00.0000000Z","terminalsClosed":true,"cards":["{{Card}}"],"coming":0,"back":0,"failed":[],"staying":[]}""")
+            .OnPostRaw("/sindri/agents/bring-back", HttpStatusCode.OK, """{"cards":[]}""");
+
+        var code = await Run(api, "card", "wake", "--together");
+
+        Assert.Equal((0, "nothing was started: these agents were asked before, or their cards changed\n", string.Empty), (code, Out, Err));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Together_says_how_far_an_earlier_press_is_and_asks_nobody()
+    {
+        var api = new RoutedApi().OnRaw("/sindri/agents/ended-together", HttpStatusCode.OK,
+            """{"ended":6,"at":"2026-01-01T04:57:00.0000000Z","terminalsClosed":true,"cards":[],"coming":2,"back":3,"failed":["Card 1 did not come back. Its start failed."],"staying":[]}""");
+
+        var code = await Run(api, "card", "wake", "--together");
+
+        Assert.Equal((0, "3 of 6 are back, 2 still to come, 1 did not come back\nCard 1 did not come back. Its start failed.\n", string.Empty), (code, Out, Err));
+        Assert.All(api.Calls, static c => Assert.Equal("GET", c.Method));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Together_says_when_no_agent_comes_back()
+    {
+        var api = new RoutedApi().OnRaw("/sindri/agents/ended-together", HttpStatusCode.OK, """{"ended":0,"at":null,"terminalsClosed":false,"cards":[],"coming":0,"back":0,"failed":[],"staying":[]}""");
+
+        var code = await Run(api, "card", "wake", "--together");
+
+        Assert.Equal((0, "no agents to bring back\n", string.Empty), (code, Out, Err));
+        Assert.All(api.Calls, static c => Assert.Equal("GET", c.Method));
     }
 
     [Fact, Trait("Lane", "unit")]

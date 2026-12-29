@@ -46,7 +46,7 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddSingleton<ITerminalViewer>(sp => new T3AwareViewer(Viewer(sp, environment), sp.GetRequiredService<T3SessionHost>()))
             .AddSingleton<IModelCatalog>(static _ => new ProbedModelCatalog(ProbedModelCatalog.Readers(static (program, arguments, cancellationToken) => ViewerProcess.Output(program, arguments, TimeSpan.FromSeconds(10), cancellationToken))))   // 10 s: 'agy models' queries its backend (~4 s)
             .AddScoped<ILaunchProbes, LaunchProbeRecorder>()
-            .AddScoped<LaunchStopEnd>()
+            .AddScoped<LaunchStopEnd>().AddSingleton<IMemoryRoom>(static sp => new MemoryRoom(FreeMemory.Read, LeastFreeMemory(sp)))
             .AddSingleton(_ => Options(environment, settings))
             .AddSingleton<ILaunchFiles>(static sp => new LaunchFileStore(sp.GetRequiredService<LauncherOptions>(), new StaleSweepSeams(Mac: OperatingSystem.IsMacOS()), sp.GetService<ISlotWaits>(), sp.GetService<TimeProvider>()))
             .AddSingleton<IAgentTrust>(new ClaudeCodeTrust(ClaudeCodeTrust.PathFor(environment)))
@@ -71,7 +71,6 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddSingleton(sp => new UsageSpend(sp.GetRequiredService<ReloadingAgentCatalog>(), sp.GetRequiredService<IReadOnlyDictionary<string, IUsageReader>>(), sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<ILaunchSpend>(static sp => sp.GetRequiredService<UsageSpend>())
             .AddSingleton<ILaunchUsage>(static sp => sp.GetRequiredService<UsageSpend>());
-
     /// <summary>The launch's worktrees (the profile's strategy) and the host commit for a session whose clone's git metadata is read-only.</summary>
     private static IServiceCollection AddWorktrees(IServiceCollection services, Func<string, string?> environment) => services
         .AddSingleton<Core.Worktrees.ILaunchWorktrees>(sp => LaunchWorktreesFor(sp, environment))
@@ -127,6 +126,7 @@ internal static partial class LauncherServiceCollectionExtensions
             IsLive = LaunchIsLive(sp),
             EndLive = LaunchEndLive(sp),
             Interrupting = sp.GetRequiredService<LaunchLiveness>().Interrupting,
+            Stopping = sp.GetRequiredService<LaunchLiveness>().Stopping,
             Usage = name => sp.GetRequiredService<IReadOnlyDictionary<string, IUsageReader>>().GetValueOrDefault(name),
         };
     }

@@ -17,7 +17,8 @@ internal static class SettingsFromEnvironment
         var profile = environment("AW_SINDRI_PROFILE") is { Length: > 0 } explicitProfile
             ? explicitProfile
             : Path.Combine(home, "profile", "profile.yaml");
-        return new SindriSettings(Path.GetFullPath(home), Path.GetFullPath(profile))
+        // why: a trailing separator would put '//' into every path built from the home
+        return new SindriSettings(Path.TrimEndingDirectorySeparator(Path.GetFullPath(home)), Path.GetFullPath(profile))
         {
             TempDirectory = environment("TMPDIR") is { Length: > 0 } temp ? Path.GetFullPath(temp) : Path.GetTempPath(),
             StateDirectory = Path.GetFullPath(StateRoot(environment)),

@@ -35,6 +35,28 @@ internal static partial class Libc
         NativeLibrary.SetDllImportResolver(typeof(Libc).Assembly, Resolve);
     }
 
+    /// <summary>Makes sure "libc" resolves for this assembly's other native calls.</summary>
+    internal static void EnsureResolver()
+    {
+        // the static constructor does the work
+    }
+
+    /// <summary>
+    /// Ends this process at once with <paramref name="code"/> ('_exit'): no exit handler, finalizer or other thread can hold it up, and whoever watches
+    /// the process (launchd restarts a serve that ends unsuccessfully) sees the code. Elsewhere than macOS and Linux the process is killed.
+    /// </summary>
+    /// <param name="code">The exit code.</param>
+    internal static void EndProcess(int code)
+    {
+        if (OperatingSystem.IsMacOS() || OperatingSystem.IsLinux())
+        {
+            ExitNow(code);
+        }
+
+        using var self = System.Diagnostics.Process.GetCurrentProcess();
+        self.Kill();
+    }
+
     /// <summary>errno for "function not implemented": this OS or file system has no atomic swap.</summary>
     internal const int NotImplemented = 38;   // Linux ENOSYS; macOS reports its own value (78), which only matters as "not zero"
 
@@ -136,6 +158,9 @@ internal static partial class Libc
 
     [LibraryImport(Library, EntryPoint = "tcgetpgrp")]
     private static partial int TcGetPgrp(int fd);
+
+    [LibraryImport(Library, EntryPoint = "_exit")]
+    private static partial void ExitNow(int status);
 
     [LibraryImport(Library, EntryPoint = "tcsetpgrp")]
     private static partial int TcSetPgrp(int fd, int pgrp);

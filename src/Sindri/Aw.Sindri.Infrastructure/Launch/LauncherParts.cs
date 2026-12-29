@@ -68,6 +68,9 @@ internal sealed record LauncherParts(IAgentCatalog Catalog, Func<bool, ISessionH
     /// <summary>The host-side prepare of a Step's worktree (sandbox spec §3.8, SB-11), or null when there is none: the Step then starts with whatever its worktree holds.</summary>
     public IWorkspacePrepare? Prepare { get; init; }
 
+    /// <summary>Told before Sindri closes a launch's terminal (true), and when the host couldn't (false); a test host is told nothing.</summary>
+    public Action<LaunchId, bool> Stopping { get; init; } = static (_, _) => { };
+
     /// <summary>Why a workflow's start waits for memory, or null to start (L31); a test host holds nothing.</summary>
     public Func<LaunchId, CancellationToken, ValueTask<Error?>> MemoryWait { get; init; } = static (_, _) => ValueTask.FromResult<Error?>(null);
 
