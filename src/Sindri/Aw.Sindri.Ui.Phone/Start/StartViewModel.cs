@@ -251,37 +251,6 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
             ?? _agents.FirstOrDefault(static a => a is { Installed: true, SignedIn: true })
             ?? (_agents.Count > 0 ? _agents[0] : null);
 
-    private void Draw()
-    {
-        IReadOnlyList<StartChoice> repos = [.. _repos.Select(r => new StartChoice(
-            r.Name, Reason: null, string.Equals(r.Name, _repo?.Name, StringComparison.Ordinal), new PhoneCommand(() => Pick(r, _agent))))];
-        IReadOnlyList<StartChoice> agents = [.. _agents.Select(a => new StartChoice(
-            a.Label, StartWords.NotReady(a), string.Equals(a.Id, _agent?.Id, StringComparison.Ordinal), new PhoneCommand(() => Pick(_repo, a))))];
-        Rows =
-        [
-            new(StartWords.Repo, _repo?.Name ?? string.Empty, _listed == 0, new PhoneCommand(() => Toggle(0)), repos),
-            new(StartWords.Agent, _agent?.Label ?? string.Empty, _listed == 1, new PhoneCommand(() => Toggle(1)), agents),
-        ];
-    }
-
-    // one list at a time
-    private void Toggle(int row)
-    {
-        _listed = _listed == row || !CanEdit ? null : row;
-        Draw();
-    }
-
-    private void Pick(StartRepoView? repo, StartAgentView? agent)
-    {
-        if (CanEdit)
-        {
-            (_repo, _agent, _picked, _listed, Status) = (repo, agent, true, null, null);
-            (_wantedRepo, _wantedAgent) = (repo?.Name ?? _wantedRepo, agent?.Id);
-            Draw();
-            Changed();
-        }
-    }
-
     private void Changed()
     {
         foreach (var name in (string[])[nameof(NoForm), nameof(NoFormFirst), nameof(NoFormLast), nameof(UnreadFirst), nameof(UnreadLast), nameof(HasChoices), nameof(HasStart), nameof(Unread), nameof(PickedRepo), nameof(RepoNote), nameof(AgentNote), nameof(Command), nameof(CanEdit), nameof(CanStart), nameof(ButtonLabel), nameof(SentNote), nameof(CanForget), nameof(IsRefused)])

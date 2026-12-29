@@ -207,6 +207,12 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
     }
 
     /// <inheritdoc />
+    public void Keep(bool picture) => Chat.KeepsNews = picture;
+
+    /// <inheritdoc />
+    public void LookedAway() => Chat.ForgetNews();
+
+    /// <inheritdoc />
     public void Shown(bool on)
     {
         _on = on;

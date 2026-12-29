@@ -239,12 +239,24 @@ internal sealed partial class HomeViewModel : ObservableObject
 
         foreach (var page in Pages)
         {
-            var seen = Sheet is null && page.IsShown;
-            page.Model.Keep(waiting && seen);
-            page.Tell(live && seen);
+            Tell(page, seen: Sheet is null && page.IsShown, live, waiting);
         }
 
-        Sheet?.Tell(live);
+        if (Sheet is { } sheet)
+        {
+            Tell(sheet, seen: true, live, waiting);
+        }
+    }
+
+    private void Tell(PhonePage page, bool seen, bool live, bool waiting)
+    {
+        page.Model.Keep(waiting && seen);
+        if (_away || !seen)
+        {
+            page.Model.LookedAway();
+        }
+
+        page.Tell(live && seen);
     }
 
     private void Listen()

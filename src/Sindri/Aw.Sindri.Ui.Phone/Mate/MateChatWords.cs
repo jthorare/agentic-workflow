@@ -24,5 +24,6 @@ internal static class MateChatWords
         PlaceRefused: "SND-MATE-014")
     {
         IdTooOld = "SND-MATE-012",
+        Name = "Mate",
     };
 }
