@@ -21,6 +21,8 @@ public sealed class RecordCleanerTests
     [InlineData("GET /back?code=4abc&page=2 done", "GET /back?code=" + Out + "&page=2 done")]
     [InlineData("postgres://app:" + "pw@localhost/db", "postgres://" + Out + "@localhost/db")]
     [InlineData("got " + Random + " back", "got " + Out + " back")]
+    [InlineData("error: password=abc", "error: password=" + Out)]
+    [InlineData("url:redirect=/a?session=abc", "url:redirect=/a?session=" + Out)]
     public void Text_takes_a_secret_out(string text, string clean) => Assert.Equal(clean, _cleaner.Text(text).Text);
 
     [Theory]
@@ -30,6 +32,7 @@ public sealed class RecordCleanerTests
     [InlineData("order 7f9c24e5-1b1a-4a0b-9d2e-5c3f8a6b1e42 was not found")]
     [InlineData("GET /items?page=2&sort=name 200 in 14ms")]
     [InlineData("InternalServerErrorExceptionHandlerMiddleware2 threw")]
+    [InlineData("see the-release-notes-of-2026-12-28-and-2027 first")]
     public void Text_keeps_what_is_no_secret(string text) => Assert.Equal(text, _cleaner.Text(text).Text);
 
     [Fact]
@@ -92,11 +95,18 @@ public sealed class RecordCleanerTests
     [Fact]
     public void A_text_that_takes_too_long_is_blocked()
     {
-        var cleaner = new RecordCleaner(Redactor.Create(TimeSpan.FromTicks(1)));
+        var cleaner = new RecordCleaner(new SlowRedactor());
 
-        Assert.Equal(ScrubResult.BlockedText, cleaner.Text(new string('a', 100_000) + " password=x").Text);
+        Assert.Equal(ScrubResult.BlockedText, cleaner.Text("anything").Text);
     }
 
     [Fact]
     public void Only_the_cleaner_makes_a_clean_text() => Assert.Empty(typeof(Cleaned).GetConstructors());
+
+    private sealed class SlowRedactor : IRedactor
+    {
+        public ScrubResult Scrub(string text) => throw new System.Text.RegularExpressions.RegexMatchTimeoutException();
+
+        public bool IsSecretName(string name) => false;
+    }
 }

@@ -6,7 +6,10 @@ namespace Aw.Redaction;
 /// </summary>
 public sealed class Cleaned : IEquatable<Cleaned>
 {
-    internal Cleaned(string text) => Text = text;
+    internal Cleaned(string text)
+    {
+        Text = text;
+    }
 
     /// <summary>The clean text.</summary>
     public string Text { get; }
