@@ -134,6 +134,9 @@ internal sealed partial class ChatTalk : ObservableObject
         Status = Lines.Count > 0 || IsOff ? null : Subject.Waiting;
     }
 
+    /// <summary>Drops what only a live read can say: that the other side works, or asks. The next read says it again.</summary>
+    internal void Quiet() => (IsWorking, IsAsking) = (false, false);
+
     /// <summary>Whether the chat is on the screen with the link up and the other side running. Only then it reads.</summary>
     /// <param name="on">True while it is.</param>
     internal void Shown(bool on)

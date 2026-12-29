@@ -25,6 +25,8 @@ public sealed class MateTabTests
     private int _streams;
     private int _reads;
     private string _state = "running";
+    private string _chatState = "idle";
+    private TaskCompletionSource<Result<MateMessagesView>>? _unanswered;
 
     [Fact]
     public Task Each_tab_with_a_terminal_hands_its_buttons_to_the_frame() => OnUi(async () =>
@@ -135,6 +137,41 @@ public sealed class MateTabTests
         Assert.Equal(0, _streams);
     });
 
+    [Theory]
+    [InlineData("working")]
+    [InlineData("asking")]
+    public Task A_Mate_that_is_not_seen_live_is_not_said_to_work_or_ask(string state) => OnUi(async () =>
+    {
+        _chatState = state;
+        using var tab = await Open();
+        Assert.True(tab.Chat.IsWorking || tab.Chat.IsAsking);
+
+        tab.Shown(on: false);
+        Assert.Equal((false, false), (tab.Chat.IsWorking, tab.Chat.IsAsking));
+
+        // back again, and the first read hasn't answered
+        _unanswered = new();
+        tab.Shown(on: true);
+        Assert.Equal((false, false), (tab.Chat.IsWorking, tab.Chat.IsAsking));
+    });
+
+    [Theory]
+    [InlineData("working")]
+    [InlineData("asking")]
+    public Task A_failed_read_takes_back_that_the_Mate_works_and_keeps_that_it_asks(string state) => OnUi(async () =>
+    {
+        _chatState = state;
+        using var tab = await Open();
+        await tab.OpenTerminal.Run();
+        _unanswered = new();
+        _unanswered.SetResult(new ErrorDefinition("SND-UI-002", ErrorKind.Unavailable, "no").With("the reason"));
+
+        // back to the chat reads at once
+        await tab.Back.Run();
+
+        Assert.Equal((false, string.Equals(state, "asking", StringComparison.Ordinal)), (tab.Chat.IsWorking, tab.Chat.IsAsking));
+    });
+
     private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(MateTabTests).Assembly).Dispatch(
         async () =>
         {
@@ -152,7 +189,7 @@ public sealed class MateTabTests
                 (_, _, _) =>
                 {
                     _reads++;
-                    return Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "idle", []));
+                    return _unanswered?.Task ?? Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", _chatState, []));
                 },
                 static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
                 _clock, MateChatWords.Subject));

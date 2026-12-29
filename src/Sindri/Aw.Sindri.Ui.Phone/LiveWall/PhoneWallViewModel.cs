@@ -39,6 +39,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     private bool _shown;
     private bool _keep;   // the next Hide leaves the pictures
     private bool _kept;   // the panes are pictures: their terminals are closed
+    private bool _old;    // the link was lost or the last read failed: no state of a session is claimed until a read answers
 
     /// <summary>The wall of the connected computer.</summary>
     /// <param name="context">What a tab of that computer gets.</param>
@@ -92,16 +93,6 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         else
         {
             Hide();
-        }
-    }
-
-    /// <inheritdoc />
-    public void Keep(bool picture)
-    {
-        _keep = picture;
-        if (!picture && _kept)
-        {
-            Close();
         }
     }
 
@@ -191,7 +182,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
             if (_shown)
             {
                 var reading = SessionRefusals.IsNotReadYet(read.Error);
-                (Message, CanRetry) = (reading ? Labels.ReadingAgentList : "Couldn't read the sessions: " + read.Error.Message, !reading);
+                (Message, CanRetry, _old) = (reading ? Labels.ReadingAgentList : "Couldn't read the sessions: " + read.Error.Message, !reading, true);
             }
 
             _sessions = [.. _sessions.Select(static s => s with { Asking = null })];   // the question may be answered by now
@@ -199,6 +190,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
             return;
         }
 
+        _old &= !_shown;
         FollowStarted(read.Value.Sessions);
         _sessions = KeepingEnded(read.Value.Sessions);
         (Message, CanRetry) = (_sessions.Count == 0 ? NoSessions : string.Empty, false);

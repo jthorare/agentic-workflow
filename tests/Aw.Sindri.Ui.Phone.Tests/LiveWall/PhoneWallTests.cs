@@ -4,6 +4,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Terminal;
+using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 using Microsoft.Extensions.Time.Testing;
 
@@ -52,6 +53,43 @@ public sealed partial class PhoneWallTests
         Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
         wall.Hide();
         Assert.Empty(Streaming);
+    }
+
+    [Fact]
+    public async Task No_state_is_claimed_until_a_read_after_a_lost_link_has_answered()
+    {
+        _sessions.Add(Session("a"));
+        using var wall = Wall();
+        wall.Show();
+        await wall.Refresh(Cancel);
+
+        wall.LinkLost();
+        wall.Keep(picture: true);
+        wall.Hide();
+        wall.Show();
+        Assert.Equal((PhoneTone.Neutral, string.Empty), (wall.Panes[0].Tone, wall.Panes[0].State));
+        Assert.Equal(PhoneTone.Neutral, Assert.Single(wall.Pills).Tone);
+
+        await wall.Refresh(Cancel);
+        Assert.Equal((PhoneTone.Ok, "Running"), (wall.Panes[0].Tone, wall.Panes[0].State));
+    }
+
+    [Fact]
+    public async Task A_failed_read_takes_back_what_the_states_claimed()
+    {
+        _sessions.Add(Session("a"));
+        using var wall = Wall();
+        wall.Show();
+        await wall.Refresh(Cancel);
+
+        _refused = new Error("SND-CLI-001", ErrorKind.Unavailable, "not running");
+        await wall.Refresh(Cancel);
+        Assert.Equal((PhoneTone.Neutral, string.Empty), (wall.Panes[0].Tone, wall.Panes[0].State));
+        Assert.Equal(PhoneTone.Neutral, Assert.Single(wall.Pills).Tone);
+
+        _refused = null;
+        await wall.Refresh(Cancel);
+        Assert.Equal(PhoneTone.Ok, wall.Panes[0].Tone);
     }
 
     [Fact]

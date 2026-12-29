@@ -179,6 +179,14 @@ internal sealed partial class HomeViewModel : ObservableObject
             Listen();
         }
 
+        if (state.Phase == LinkPhase.Failed)
+        {
+            foreach (var page in Pages)
+            {
+                page.Model.LinkGaveUp();
+            }
+        }
+
         Tell();   // why: a link that closed for good takes the kept pictures, and IsLive doesn't move then
     }
 
