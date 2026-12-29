@@ -34,7 +34,8 @@ internal sealed class MateSwitcher(
         }
 
         starts.SwitchWaits = true;
-        return live with { Note = MateWords.Coming(choice.Agent) };
+        var current = string.Equals(live.State, Running, StringComparison.Ordinal) ? live.With(record) : live;
+        return current with { Note = MateWords.Coming(choice.Agent) };
     }
 
     /// <summary>Runs a queued owner switch once the running answer ends, or switches to the next agent when the running Mate hits its usage limit.</summary>

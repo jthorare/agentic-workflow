@@ -94,12 +94,14 @@ internal sealed class MateSwitchWorld : IDisposable
 
     public MateKeeper Keeper() => new(Runner(), Seat(), Records, _launch, Sight(), Switcher());
 
+    public GetMateService Get(CallerContext? caller = null) => new(Seat(), new FakeMateForwarder(4242), new FixedCallerContextAccessor(caller ?? A.Caller().Human().Build()), Records);
+
     public SwitchMateService Switch(CallerContext? caller = null) => new(
         Switcher(), Agents(), Runner(), Sight(), new FixedCallerContextAccessor(caller ?? A.Caller().Human().Build()),
         new RestartMateRun(new MateSessionTests.NeverStops(), TimeProvider.System, NullLogger<RestartMateRun>.Instance));
 
-    public RestartMateService Restart() => new(
-        Runner(), Seat(), new FakeMateForwarder(4242), new FixedCallerContextAccessor(A.Caller().Human().Build()),
+    public RestartMateService Restart(CallerContext? caller = null) => new(
+        Runner(), Seat(), new FakeMateForwarder(4242), new FixedCallerContextAccessor(caller ?? A.Caller().Human().Build()),
         new RestartMateRun(new MateSessionTests.NeverStops(), TimeProvider.System, NullLogger<RestartMateRun>.Instance));
 
     private MateSight Sight() => new(Snapshot, new FakeSindriHome(_home), Starts);

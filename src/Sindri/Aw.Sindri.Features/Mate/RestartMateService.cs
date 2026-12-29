@@ -58,7 +58,14 @@ internal sealed class RestartMateService(MateRunner runner, MateSeat seat, IMate
             return SindriErrors.MateStandingUnknown.With("Sindri can't tell right now whether the Mate is running. Nothing was started or stopped. Try again.");
         }
 
-        return there.Alive ? Results.Success(seat.Status(there, forwarder.Port).SeenBy(caller)) : null;
+        if (!there.Alive)
+        {
+            return null;
+        }
+
+        var status = seat.Status(there, forwarder.Port);
+        var full = string.Equals(status.State, "running", StringComparison.Ordinal) && runner.Last() is { } record ? status.With(record) : status;
+        return Results.Success(full.SeenBy(caller));
     }
 
     private async ValueTask<Result<MateStatus>> Replace(MateRecord? resume, CancellationToken cancellationToken)

@@ -91,6 +91,7 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Boards.FocusRexBody))]
 [JsonSerializable(typeof(Boards.FocusRexResult))]
 [JsonSerializable(typeof(Boards.MateStatusView))]
+[JsonSerializable(typeof(Boards.SwitchMateBody))]
 [JsonSerializable(typeof(Boards.MateMessagesView))]   // the chat with the Mate (issue 5668)
 [JsonSerializable(typeof(Boards.MateMessageBody))]
 [JsonSerializable(typeof(Boards.MateMessageResult))]
