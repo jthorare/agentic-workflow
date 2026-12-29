@@ -191,7 +191,8 @@ internal static class PhoneFixtures
     private static HomeViewModel StillAway(LinkFailure why)
     {
         var home = Home(LinkState.Failed(why));
-        home.Follow(LinkState.Reconnecting(6, detail: null, why));
+        // why: a next try long past reads "Trying now", so the picture shows that line and doesn't change with the clock
+        home.Follow(LinkState.Reconnecting(6, detail: null, why) with { NextTry = DateTimeOffset.UnixEpoch });
         return home;
     }
 
