@@ -8,6 +8,9 @@ internal static partial class ChatNews
 {
     private const int Longest = 200;
 
+    // why: a pattern takes the square of a line's length, and only the start of it is ever said
+    private const int Looked = 2000;
+
     private static readonly string[] _ends = [". ", "! ", "? "];
 
     /// <summary>The words for what came.</summary>
@@ -37,15 +40,24 @@ internal static partial class ChatNews
             var line = raw.Trim();
             if (line.StartsWith("```", StringComparison.Ordinal) || line.StartsWith("~~~", StringComparison.Ordinal))
             {
-                (fenced, code) = (!fenced, true);
+                // why: a fence that closes on its own line opens nothing
+                (fenced, code) = (!fenced && !line[3..].Contains(line[..3], StringComparison.Ordinal), true);
             }
-            else if (!fenced && Marks.Replace(line, string.Empty) is { Length: > 0 } words)
+            else if (!fenced && Spoken(line) is { Length: > 0 } words)
             {
                 return Cut(words);
             }
         }
 
         return code ? "a piece of code" : string.Empty;
+    }
+
+    // why: an address is read out sign by sign, and a mark after a sentence's end would hide the end
+    private static string Spoken(string line)
+    {
+        line = line.Length > Looked ? line[..Looked] : line;
+        var words = Links.Replace(Marks.Replace(line, string.Empty), "${words}");
+        return Bold.Replace(Addresses.Replace(words, "a link"), "${words}");
     }
 
     private static string Cut(string words)
@@ -70,4 +82,16 @@ internal static partial class ChatNews
     // what starts a heading, a quote or a line of a list
     [GeneratedRegex(@"^(?:(?:#{1,6}|>|[-*+]|[0-9]{1,3}[.)])(?:\s+|$))+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Marks { get; }
+
+    // a Markdown link or picture
+    [GeneratedRegex(@"!?\[(?<words>[^\[\]]*)\]\((?:[^()]|\([^()]*\))*\)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Links { get; }
+
+    // an address on its own; the marks that end a sentence are not part of it
+    [GeneratedRegex(@"<?https?://(?:\([^\s()<>]*\)|[^\s()<>])+(?<![.,;:!?*_'""\]`])>?", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Addresses { get; }
+
+    // words in bold; a path such as src/**/a is none
+    [GeneratedRegex(@"(?<![\w/])(?<mark>\*\*|__)(?=\S)(?<words>.+?)(?<=\S)\k<mark>(?![\w/])", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Bold { get; }
 }
