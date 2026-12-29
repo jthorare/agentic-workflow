@@ -62,11 +62,27 @@ public sealed class PsOutputTests
         var second = PsOutput.Parse(output, 501).ToDictionary(static r => r.Pid, static r => r.Tty);
 
         Assert.Equal(first, second);
+        Assert.Equal(9, first.Count);
         Assert.Equal(0, first[101]);
         Assert.All(first.Where(static pair => pair.Key != 101), static pair => Assert.True(pair.Value > 0));
-        int[] tdevValues = [first[102], first[103], first[104], first[105], first[106]];
+        int[] tdevValues = [first[102], first[103], first[104], first[105], first[106], first[107]];
         Assert.Equal(tdevValues.Length, tdevValues.Distinct().Count());
         Assert.NotEqual(first[108], first[109]);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("/0")]
+    [InlineData("16/")]
+    [InlineData("-1/0")]
+    [InlineData("16/-1")]
+    [InlineData("16/0/1")]
+    [InlineData("9999999999/0")]
+    [InlineData("512/0")]
+    public void Malformed_or_overflowing_tdev_values_still_produce_a_positive_tty(string tdev)
+    {
+        var row = Assert.Single(PsOutput.Parse("  101     1   501 S+   " + tdev + " Wed Oct 21 15:15:58 2026 claude", 501));
+
+        Assert.True(row.Tty > 0);
     }
 
     [Theory, Trait("Lane", "unit")]
