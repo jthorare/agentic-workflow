@@ -29,6 +29,7 @@ cat > "$BIN/clove" <<STUB
 dir="."
 if [ "\${1:-}" = "-C" ]; then dir="\$2"; shift 2; fi
 abs="\$(cd "\$dir" 2>/dev/null && pwd -P)" || exit 1
+echo "\${1:-}" >> "$WORK/clove.calls"
 managed_abs="\$(cd "$MANAGED" && pwd -P)"
 if [ "\${1:-}" = "status" ]; then
   case "\$abs" in
@@ -406,9 +407,41 @@ check "here-string that only holds an add is allowed" "$RC" "0"
 # perl's alarm stands in for timeout, which macOS has not.
 MANY="$(awk 'BEGIN { for (i = 0; i < 850; i++) printf "git worktree add x;" }')"
 PAYLOAD="$(jq -nc --arg c "$MANY" '{tool_name:"Bash",tool_input:{command:$c}}')"
+rm -f "$WORK/clove.calls"
 (cd "$OUTSIDE" && printf '%s' "$PAYLOAD" | perl -e 'alarm shift; exec @ARGV' 20 "$BASH" "$HOOK" > /dev/null 2>&1)
 check "16 KB of adds in one plain folder: exit 0 within 20 s" "$?" "0"
+# The count holds on any machine, however fast: one folder, one question to clove.
+check "16 KB of adds in one plain folder: clove is asked once" "$(grep -c . "$WORK/clove.calls")" "1"
 run_in "$OUTSIDE" "$MANY git -C $MANAGED worktree add ../wt"
 check "many adds elsewhere, then one in the managed repo: denied" "$RC" "2"
+
+# A `#` that starts a word outside quotes starts a comment: a quote or a heredoc opener in it hides no line after it.
+for cmd in $'# don\'t\ngit worktree add ../wt' $'ls # don\'t\ngit worktree add ../wt' $'ls;# say "x\ngit worktree add ../wt' \
+  $'# cat <<EOF\ngit worktree add ../wt' $'# one \\\ngit worktree add ../wt' \
+  'echo a#b; git worktree add ../wt' 'echo $# ${#x}; git worktree add ../wt' 'echo "a # b"; git worktree add ../wt' \
+  "echo ' #'; git worktree add ../wt" 'echo a\ #b; git worktree add ../wt' $'echo a\\\n#b; git worktree add ../wt' \
+  $'cat <<EOF # don\'t\nbody\nEOF\ngit worktree add ../wt'; do
+  run_in "$MANAGED" "$cmd"
+  check "comment: $(printf %q "$cmd") denied" "$RC" "2"
+  check "comment: $(printf %q "$cmd") denied by the hook" "$(printf '%s' "$ERR" | grep -c '^BLOCKED:')" "1"
+done
+for cmd in 'ls # then git worktree add ../wt' 'ls # && git worktree add ../wt' $'cat <<EOF\n# don\'t\ngit worktree add ../wt\nEOF'; do
+  run_in "$MANAGED" "$cmd"
+  check "comment: $(printf %q "$cmd") allowed" "$RC" "0"
+done
+
+# A `<<` in arithmetic is a shift, a heredoc word may hold a hyphen, and a backslash at a line end joins the next line.
+for cmd in $'echo $((1 << n))\ngit worktree add ../wt' $'(( x = 1<<n ))\ngit worktree add ../wt' $'echo $(( (1 << n) + 2 ))\ngit worktree add ../wt' \
+  $'cat <<END-X\nbody\nEND-X\ngit worktree add ../wt' $'cat <<-END.x\n\tbody\n\tEND.x\ngit worktree add ../wt' \
+  $'git worktree \\\nadd x' $'git \\\n  worktree \\\n  add x' $'git work\\\ntree add x' $'git "work\\\ntree" add x' \
+  $'((ls); cat <<EOF\ndon\'t\nEOF\n)\ngit worktree add ../wt'; do
+  run_in "$MANAGED" "$cmd"
+  check "joined or shifted: $(printf %q "$cmd") denied" "$RC" "2"
+  check "joined or shifted: $(printf %q "$cmd") denied by the hook" "$(printf '%s' "$ERR" | grep -c '^BLOCKED:')" "1"
+done
+for cmd in $'cat <<END-X\ngit worktree add ../wt\nEND-X' $'cat <<EOF \\\n> f\ngit worktree add ../wt\nEOF' $'echo a \\\\\ngit status'; do
+  run_in "$MANAGED" "$cmd"
+  check "joined or shifted: $(printf %q "$cmd") allowed" "$RC" "0"
+done
 
 exit "$fail"
