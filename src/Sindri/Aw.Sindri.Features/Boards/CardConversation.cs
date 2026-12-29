@@ -9,4 +9,7 @@ internal sealed record CardConversation(string Seen, LaunchRow? Gone)
 {
     /// <summary>Whether the agent ended as idle in a run that hasn't closed yet: a message waits and goes in once the conversation is back.</summary>
     public bool Closing { get; init; }
+
+    /// <summary>The agent provider of <see cref="Seen"/>, or null when unknown.</summary>
+    public string? Provider { get; init; }
 }

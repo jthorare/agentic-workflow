@@ -126,7 +126,7 @@ internal sealed partial class SandboxLaunchStages(IApprovedProfile profile, ILea
 
     private Error? ConfigureAntigravity(LaunchRequest request, RepoName repo, PreparedLogin login)
     {
-        if (request.Agent.Value == "antigravity" && login.Source == ModelLoginSource.OwnerCopy && request.Step is not null)
+        if (request.Agent.Value == "antigravity" && login.Source == ModelLoginSource.OwnerCopy && (request.Step is not null || request.Attended))
         {
             var target = new McpTarget(repo.Value, inputs.SindriPort(), request.Instance?.Value, request.Run?.Value);
             if (!AntigravityLoginStaging.Stage(login, target, request, inputs.Host().Home))

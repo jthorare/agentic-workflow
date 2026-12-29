@@ -217,7 +217,7 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
         }
 
         var canonical = "launch:" + launch.Id.Value;
-        return new CardReplyTarget(TerminalRoute, canonical, Token(TerminalRoute, canonical, 0), launch.Id.Value) { Terminal = launch.Id, Agent = Named(launch) };
+        return new CardReplyTarget(TerminalRoute, canonical, Token(TerminalRoute, canonical, 0), launch.Id.Value) { Terminal = launch.Id, Agent = Named(launch), Provider = launch.Target.Value };
     }
 
     // why: the words of the card's session link, so a person matches the reply's agent to a line of the card (issue 6393); a step's agent also names its run

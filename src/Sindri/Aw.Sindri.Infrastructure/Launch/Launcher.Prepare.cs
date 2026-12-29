@@ -181,7 +181,7 @@ internal sealed partial class Launcher
             return card.Error;
         }
 
-        IReadOnlyList<string> argv = [.. McpLaunchConfig.Join(built.Value, mcpArguments, parts.Warn), .. PersonsHooks(request, entry), .. card.Value];
+        IReadOnlyList<string> argv = [.. WithPersonsHooks(built.Value, mcpArguments, request, entry, sandboxEnabled), .. card.Value];
         return (argv, session, seed);
     }
 

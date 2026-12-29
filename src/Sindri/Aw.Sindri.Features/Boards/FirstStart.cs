@@ -16,4 +16,10 @@ internal sealed record FirstStart(LaunchId Launch, bool Asked, IReadOnlyList<Ite
 
     /// <summary>The card's sessions that ended as idle: an idle end stops nothing, so each is stopped before this agent starts.</summary>
     public IReadOnlyList<LaunchRow> Idle { get; init; } = [];
+
+    /// <summary>The provider of <see cref="Launch"/> when <see cref="Asked"/> is true, or null.</summary>
+    public string? Provider { get; init; }
+
+    /// <summary>The provider of <see cref="After"/>, or null.</summary>
+    public string? AfterProvider { get; init; }
 }

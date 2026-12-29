@@ -84,7 +84,7 @@ public sealed partial class CardReplyServiceTests
         var step = Ended(SessionEndReason.Exit) with { Target = AgentId.From(target), Step = new LaunchStep(Instance: null, State: null, Attempt: null, "dev@3:1", "build") };
         step = id ? step : step with { SessionId = null };
         first.Views.Launches.Add(step);
-        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(step.Id)), Token);
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(step.Target, step.Id)), Token);
 
         var told = await first.Waker().Handle(Wake(Second, text: Typed), Token);
 
@@ -103,7 +103,7 @@ public sealed partial class CardReplyServiceTests
         var first = await Never.Start(w);
         var step = Ended(SessionEndReason.Exit) with { Target = AgentId.From("codex"), Step = new LaunchStep(Instance: null, State: null, Attempt: null, "dev@3:1", "build") };
         first.Views.Launches.Add(step);
-        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(step.Id)), Token);
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(step.Target, step.Id)), Token);
         _ = await first.Waker().Handle(Wake(First, text: Typed), Token);
 
         _ = await first.Waker().Handle(Wake(Second, "mate", string.Empty), Token);
@@ -131,7 +131,7 @@ public sealed partial class CardReplyServiceTests
         var first = await Never.Start(w);
         var own = Ended(SessionEndReason.Exit) with { Target = AgentId.From("codex"), SessionId = null };
         first.Views.Launches.Add(own);
-        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(own.Id)), Token);
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(own.Target, own.Id)), Token);
 
         var told = await first.Waker().Handle(Wake(Second, text: Typed), Token);
 
@@ -147,7 +147,7 @@ public sealed partial class CardReplyServiceTests
         var first = await Never.Start(w);
         var own = Ended(SessionEndReason.Exit) with { Target = AgentId.From("codex") };
         first.Views.Launches.Add(own);
-        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(own.Id)), Token);
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(own.Target, own.Id)), Token);
 
         var told = await first.Waker().Handle(Wake(Second, text: Typed), Token);
 

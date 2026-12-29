@@ -124,7 +124,7 @@ public sealed partial class CardReplyServiceTests
     }
 
     private static async Task LinkTo(Never first, LaunchId launch) =>
-        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(launch)), Token);
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(CardAgents.Claude, launch)), Token);
 
     // an ended agent whose conversation can't go on, so the card offers a choice
     private static LaunchRow LostCodex(ItemOpenRequested asked) =>

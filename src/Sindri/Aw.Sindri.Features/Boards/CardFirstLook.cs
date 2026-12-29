@@ -61,7 +61,7 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
             if (row is null || !UsedUp(row, lost))
             {
                 return Free(card, launches, (row, previous), attempt, why)
-                    ? new FirstStart(launch, asked.Value is not null, tried, after?.Id) { Ids = [.. Enumerable.Range(0, attempt + 1).Select(i => Id(card.Card.Id, i))], Idle = IdleOf(card, launches) }
+                    ? FoundStart(card, launch, asked.Value, (row, after, tried, attempt), launches)
                     : Results.Success<FirstStart?>(value: null);
             }
 
@@ -76,6 +76,18 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
             after = row.State == LaunchState.Failed ? after : row;
         }
     }
+
+    private FirstStart FoundStart(BoardCardDetail card, LaunchId launch, LedgerEvent? asked, (LaunchRow? Row, LaunchRow? After, List<ItemId> Tried, int Attempt) at, IReadOnlyList<LaunchRow> launches) =>
+        new(launch, asked is not null, at.Tried, at.After?.Id)
+        {
+            Ids = [.. Enumerable.Range(0, at.Attempt + 1).Select(i => Id(card.Card.Id, i))],
+            Idle = IdleOf(card, launches),
+            Provider = ProviderOf(at.Row, asked),
+            AfterProvider = at.After?.Target.Value,
+        };
+
+    private string? ProviderOf(LaunchRow? row, LedgerEvent? asked) =>
+        row?.Target.Value ?? (asked is not null && events.Payload<ItemOpenRequested>(asked) is { IsSuccess: true } req ? req.Value.Target.Value : null);
 
     // why: an agent of another kind never takes the place of an ended one by itself; a start that failed had no conversation to lose
     private static bool OfAnother(BoardCardDetail card, LaunchRow? previous, string? chosen) =>
@@ -141,7 +153,7 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
     /// <param name="cancellationToken">Cancels the reads.</param>
     internal async ValueTask<Result<FirstTie?>> Tie(CardWake wake, CancellationToken cancellationToken)
     {
-        (LaunchId Launch, bool Carried, bool Asked)? found = null;
+        (LaunchId Launch, bool Carried, bool Asked, string? Provider)? found = null;
         for (var attempt = 0; ; attempt++)
         {
             var launch = Id(wake.Card, attempt);
@@ -154,7 +166,7 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
             // why: a later launch that carries the message replaces the one it was written for
             if (asked.Value.Carries || (found is not { Carried: true } && string.Equals(wake.Launch, launch.Value, StringComparison.Ordinal)))
             {
-                found = (launch, asked.Value.Carries, asked.Value.Exists);
+                found = (launch, asked.Value.Carries, asked.Value.Exists, asked.Value.Provider);
             }
 
             if (!asked.Value.Exists)
@@ -165,19 +177,19 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
     }
 
     // whether the launch was asked for, and whether its first message holds the request
-    private async ValueTask<Result<(bool Exists, bool Carries)>> Asked(LaunchId launch, string request, CancellationToken cancellationToken)
+    private async ValueTask<Result<(bool Exists, bool Carries, string? Provider)>> Asked(LaunchId launch, string request, CancellationToken cancellationToken)
     {
         var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
         if (asked.IsError || asked.Value is null)
         {
-            return asked.IsError ? asked.Error : (false, false);
+            return asked.IsError ? asked.Error : (false, false, null);
         }
 
         var payload = events.Payload<ItemOpenRequested>(asked.Value);
-        return payload.IsError ? payload.Error : (true, payload.Value.Carries?.Contains(request, StringComparer.Ordinal) == true);
+        return payload.IsError ? payload.Error : (true, payload.Value.Carries?.Contains(request, StringComparer.Ordinal) == true, payload.Value.Target.Value);
     }
 
-    private async ValueTask<Result<FirstTie?>> Tied((LaunchId Launch, bool Carried, bool Asked) found, CancellationToken cancellationToken)
+    private async ValueTask<Result<FirstTie?>> Tied((LaunchId Launch, bool Carried, bool Asked, string? Provider) found, CancellationToken cancellationToken)
     {
         var row = await views.Get<LaunchRow>(ViewNames.Launches, found.Launch.Value, cancellationToken).ConfigureAwait(false);
         if (row.IsError)
@@ -185,26 +197,32 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
             return row.Error;
         }
 
-        // why: a started launch may sit at Claude Code's trust question; the agent has the first message only once it wrote its conversation
-        var silent = row.Value is { StartedProcess: true } started && proof.Unwritten(started);
-        var gone = row.Value is { StartedProcess: true } ended && await proof.NoConversation(ended, cancellationToken).ConfigureAwait(false);
-        var nobody = !found.Asked || row.Value?.State == LaunchState.Failed || gone;
-        return new FirstTie(found.Launch, found.Carried, nobody, row.Value?.StartedProcess == true && !silent);
+        return await MakeTie(found, row.Value, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Whether the launch a kept message asked for continues an ended conversation.</summary>
+    private async ValueTask<FirstTie> MakeTie((LaunchId Launch, bool Carried, bool Asked, string? Provider) found, LaunchRow? row, CancellationToken cancellationToken)
+    {
+        // why: a started launch may sit at Claude Code's trust question; the agent has the first message only once it wrote its conversation
+        var started = row is { StartedProcess: true };
+        var silent = started && proof.Unwritten(row!);   // why: started implies row is non-null
+        var gone = started && await proof.NoConversation(row!, cancellationToken).ConfigureAwait(false);   // why: started implies row is non-null
+        var nobody = !found.Asked || row?.State == LaunchState.Failed || gone;
+        return new FirstTie(found.Launch, found.Carried, nobody, started && !silent, row?.Target.Value ?? found.Provider);
+    }
+
+    /// <summary>Whether the launch a kept message asked for continues an ended conversation, and its provider.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
-    internal async ValueTask<Result<bool>> Continues(string launch, CancellationToken cancellationToken)
+    internal async ValueTask<Result<(bool Resumed, string? Provider)>> Continues(string launch, CancellationToken cancellationToken)
     {
         var asked = await ledger.ByKey($"{EventTypes.ItemOpenRequested}:{launch}", cancellationToken).ConfigureAwait(false);
         if (asked.IsError || asked.Value is null)
         {
-            return asked.IsError ? asked.Error : false;
+            return asked.IsError ? asked.Error : (false, null);
         }
 
         var payload = events.Payload<ItemOpenRequested>(asked.Value);
-        return payload.IsError ? payload.Error : payload.Value.Resumes is not null;
+        return payload.IsError ? payload.Error : (payload.Value.Resumes is not null, payload.Value.Target.Value);
     }
 
     // why: a conversation is resumed by the id its agent reported; "can't be resumed" counts only for an agent that is proven over

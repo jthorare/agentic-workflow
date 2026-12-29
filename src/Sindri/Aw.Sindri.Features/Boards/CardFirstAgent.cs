@@ -30,7 +30,7 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
         }
 
         return first.Asked
-            ? await Beside(card, message, first.Launch, cancellationToken).ConfigureAwait(false)
+            ? await Beside(card, message, first, cancellationToken).ConfigureAwait(false)
             : await Start(card, message with { Launch = first.Launch.Value }, scrub, first, cancellationToken).ConfigureAwait(false);
     }
 
@@ -45,7 +45,7 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
     }
 
     /// <summary>What a kept message did to the card's agent.</summary>
-    internal async ValueTask<Result<(bool Started, bool Resumed, string? Launch)>> Began(CardWake wake, CancellationToken cancellationToken)
+    internal async ValueTask<Result<(bool Started, bool Resumed, string? Launch, string? Provider)>> Began(CardWake wake, CancellationToken cancellationToken)
     {
         var tie = await look.Tie(wake, cancellationToken).ConfigureAwait(false);
         if (tie.IsError)
@@ -55,12 +55,12 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
 
         if (tie.Value is { Carried: true } carried)
         {
-            return (true, false, carried.Launch.Value);
+            return (true, false, carried.Launch.Value, carried.Provider);
         }
 
-        // why: a wake with no text is kept only to answer a repeat of it
-        var continues = wake.Payload.Length > 0 || wake.Launch is not { } launch ? Results.Success(value: false) : await look.Continues(launch, cancellationToken).ConfigureAwait(false);
-        return continues.IsError ? continues.Error : (false, continues.Value, null);
+        // why: a wake with no text is kept only to answer a repeat of it; a resumed wake with text still reads its provider before projection
+        var continues = wake.Launch is not { } launch ? Results.Success<(bool Resumed, string? Provider)>((false, null)) : await look.Continues(launch, cancellationToken).ConfigureAwait(false);
+        return continues.IsError ? continues.Error : (false, wake.Payload.Length == 0 && continues.Value.Resumed, null, continues.Value.Provider ?? tie.Value?.Provider);
     }
 
     /// <summary>Whether a start was ever asked for this message.</summary>
@@ -90,19 +90,20 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
     }
 
     /// <summary>The answer for an agent that starts or runs when there is nothing to tell it.</summary>
-    internal static CardAgentTold Same(NewCardWake message, string launch) =>
-        new(new CardWake(message.Card, message.Request, message.Hash, string.Empty, CardWakeState.Delivered) { Launch = launch }, launch, Run: null, Node: null, Note: null);
+    internal static CardAgentTold Same(NewCardWake message, string launch, string? provider = null) =>
+        new(new CardWake(message.Card, message.Request, message.Hash, string.Empty, CardWakeState.Delivered) { Launch = launch }, launch, Run: null, Node: null, Note: null) { Provider = provider };
 
-    private async ValueTask<Result<CardAgentTold?>> Beside(BoardCardDetail card, NewCardWake message, LaunchId launch, CancellationToken cancellationToken)
+    private async ValueTask<Result<CardAgentTold?>> Beside(BoardCardDetail card, NewCardWake message, FirstStart first, CancellationToken cancellationToken)
     {
+        var provider = first.Provider ?? CardAgents.Of(card.Card);
         if (message.Payload.Length == 0)
         {
-            return Same(message, launch.Value) with { Started = true };
+            return Same(message, first.Launch.Value, provider) with { Started = true };
         }
 
-        var linked = await Link(card.Card.Id, launch, cancellationToken).ConfigureAwait(false);
-        var kept = linked.IsError ? linked.Error : await wakes.Add(message with { Launch = launch.Value }, cancellationToken).ConfigureAwait(false);
-        return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, launch.Value, Run: null, Node: null, CardWakeSentences.Waiting);
+        var linked = await Link(card.Card.Id, first.Launch, provider, cancellationToken).ConfigureAwait(false);
+        var kept = linked.IsError ? linked.Error : await wakes.Add(message with { Launch = first.Launch.Value }, cancellationToken).ConfigureAwait(false);
+        return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, first.Launch.Value, Run: null, Node: null, CardWakeSentences.Waiting) { Provider = provider };
     }
 
     // why: what can refuse is asked before anything is written, and the message is kept before the session, so no session starts for a message the queue refuses
@@ -131,12 +132,12 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
 
         // why: a message of a start that reached nobody goes into this one, and it is delivered only when the launch has started
         var (say, data, held) = Words(card, message, open.Value, first, scrub);
-        var linked = await Link(card.Card.Id, first.Launch, cancellationToken).ConfigureAwait(false);
         var (agent, instructions) = brief.Value;
+        var linked = await Link(card.Card.Id, first.Launch, agent, cancellationToken).ConfigureAwait(false);
         var sent = linked.IsError ? linked.Error : await requests.Send(card, (place.Value, first.Launch, agent, Chosen(card, message, agent)), (say, Brief(card, instructions, data), message.Request, held, data, message.Hash), scrub, cancellationToken).ConfigureAwait(false);
         return sent.IsError
             ? sent.Error
-            : new CardAgentTold(kept.Value.Wake, first.Launch.Value, Run: null, Node: null, first.After is null ? null : Fresh) { Started = held.Contains(message.Request, StringComparer.Ordinal) };
+            : new CardAgentTold(kept.Value.Wake, first.Launch.Value, Run: null, Node: null, first.After is null ? null : Fresh) { Started = held.Contains(message.Request, StringComparer.Ordinal), Provider = agent };
     }
 
     private static bool Chosen(BoardCardDetail card, NewCardWake message, string agent) =>
@@ -183,9 +184,9 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
         return Unit.Value;
     }
 
-    private async ValueTask<Result<Unit>> Link(BoardCardId card, LaunchId launch, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> Link(BoardCardId card, LaunchId launch, string provider, CancellationToken cancellationToken)
     {
-        var linked = await cards.Link(new BoardCardLinking(card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(launch)), cancellationToken).ConfigureAwait(false);
+        var linked = await cards.Link(new BoardCardLinking(card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(provider, launch)), cancellationToken).ConfigureAwait(false);
         return linked.IsError ? linked.Error : Unit.Value;
     }
 }

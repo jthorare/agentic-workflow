@@ -17,6 +17,15 @@ internal sealed partial class Launcher
     };
 
     // why: a person's resumed session and a card's first agent must report their turns, or a waiting message is typed in the middle of one (issues 6682, 6086)
+    private IReadOnlyList<string> WithPersonsHooks(IReadOnlyList<string> argv, IReadOnlyList<string> mcpArguments, LaunchRequest request, AgentEntry entry, bool sandboxEnabled) =>
+        entry.PolicyForm switch
+        {
+            PolicyForm.ClaudeSettingsFile => [.. McpLaunchConfig.Join(argv, mcpArguments, parts.Warn), .. PersonsHooks(request, entry)],
+            PolicyForm.Antigravity => WithAntigravityHooks(argv, mcpArguments, request, sandboxEnabled),
+            PolicyForm.None or PolicyForm.CursorConfig or PolicyForm.CodexOverrides => McpLaunchConfig.Join(argv, mcpArguments, parts.Warn),
+            _ => McpLaunchConfig.Join(argv, mcpArguments, parts.Warn),
+        };
+
     private string[] PersonsHooks(LaunchRequest request, AgentEntry entry)
     {
         if (!request.Attended || entry.PolicyForm != PolicyForm.ClaudeSettingsFile)
@@ -33,6 +42,54 @@ internal sealed partial class Launcher
         StepPolicyFile.NoteHooks(parts.Options.PolicyDirectory, request.Launch);
         StepPolicyFile.NoteStartHook(parts.Options.PolicyDirectory, request.Launch);
         return ["--settings", path];
+    }
+
+    // why: Antigravity loads hooks from the per-launch plugin folder (unconfined, before the prompt) or the staged login dir (sandboxed)
+    private IReadOnlyList<string> WithAntigravityHooks(IReadOnlyList<string> argv, IReadOnlyList<string> mcpArguments, LaunchRequest request, bool sandboxEnabled)
+    {
+        var folder = WriteAntigravityHooks(request, sandboxEnabled);
+        var joined = McpLaunchConfig.Join(argv, mcpArguments, parts.Warn);
+        return folder is null || AntigravityLaunchMcp.HasAddDir(mcpArguments)
+            ? joined
+            : AntigravityLaunchMcp.Prepend(joined, AntigravityLaunchMcp.Arguments(folder));
+    }
+
+    private string? WriteAntigravityHooks(LaunchRequest request, bool sandboxEnabled)
+    {
+        if (!request.Attended)
+        {
+            if (request.Step?.Policy?.TurnMarkers != true && request.Skill is null)
+            {
+                return null;
+            }
+
+            StepPolicyFile.NoteHooks(parts.Options.PolicyDirectory, request.Launch);
+            StepPolicyFile.NoteStartHook(parts.Options.PolicyDirectory, request.Launch);
+            return sandboxEnabled ? null : AntigravityLaunchMcp.WriteHooks(parts.Options.LaunchDirectory, request.Launch, AntigravityTurnHooks.Render());
+        }
+
+        if (request.Mode != LaunchMode.Resume && request.Opening is null)
+        {
+            return AntigravityStartHook(request.Launch, sandboxEnabled);
+        }
+
+        StepPolicyFile.NoteHooks(parts.Options.PolicyDirectory, request.Launch);
+        StepPolicyFile.NoteStartHook(parts.Options.PolicyDirectory, request.Launch);
+        return sandboxEnabled ? null : AntigravityLaunchMcp.WriteHooks(parts.Options.LaunchDirectory, request.Launch, AntigravityTurnHooks.Render(request.Mode == LaunchMode.Resume));
+    }
+
+    // why: Sindri types only to an agent that has started; the hook that says so may never keep the session from starting
+    private string? AntigravityStartHook(LaunchId launch, bool sandboxEnabled)
+    {
+        try
+        {
+            StepPolicyFile.NoteStartHook(parts.Options.PolicyDirectory, launch);
+            return sandboxEnabled ? null : AntigravityLaunchMcp.WriteHooks(parts.Options.LaunchDirectory, launch, AntigravityTurnHooks.RenderStart());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     // why: Sindri types only to an agent that has started; the hook that says so may never keep the session from starting

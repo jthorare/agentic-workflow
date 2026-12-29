@@ -19,24 +19,47 @@ internal static class AntigravityLaunchMcp
     // why: --no-server, so the session's own process reads the added folder and not a shared server that started without it
     internal static IReadOnlyList<string> Arguments(string folder) => [AddDir, folder, "--no-server"];
 
+    internal static bool HasAddDir(IReadOnlyList<string> arguments) => arguments is [AddDir, ..];
+
+    internal static IReadOnlyList<string> Prepend(IReadOnlyList<string> argv, IReadOnlyList<string> flags) => [argv[0], .. flags, .. argv.Skip(1)];
+
     internal static string Write(string directory, LaunchId launch, string url, IReadOnlyDictionary<string, string> headers)
     {
-        var folder = FolderFor(directory, launch);
-        var plugin = folder;
+        var plugin = EnsurePlugin(directory, launch);
+        var server = new JsonObject
+        {
+            ["url"] = url,
+            ["headers"] = new JsonObject(headers.Select(static h => KeyValuePair.Create(h.Key, (JsonNode?)h.Value))),
+        };
+        Put(Path.Combine(plugin, "mcp_config.json"), new JsonObject { ["mcpServers"] = new JsonObject { [ServerName] = server } });
+        return FolderFor(directory, launch);
+    }
+
+    /// <summary>Writes the launch's Antigravity hooks.json into the per-launch plugin folder, creating plugin.json when absent.</summary>
+    internal static string WriteHooks(string directory, LaunchId launch, byte[] hooks)
+    {
+        var plugin = EnsurePlugin(directory, launch);
+        OwnerOnly.WriteAtomically(Path.Combine(plugin, "hooks.json"), hooks);
+        return FolderFor(directory, launch);
+    }
+
+    private static string EnsurePlugin(string directory, LaunchId launch)
+    {
+        OwnerOnly.EnsureDirectory(directory);
+        var plugin = FolderFor(directory, launch);
         foreach (var part in (string[])[string.Empty, ".agents", "plugins", ServerName])
         {
             plugin = Path.Combine(plugin, part);
             OwnerOnly.EnsureDirectory(plugin);
         }
 
-        var server = new JsonObject
+        var manifest = Path.Combine(plugin, "plugin.json");
+        if (!File.Exists(manifest))
         {
-            ["url"] = url,
-            ["headers"] = new JsonObject(headers.Select(static h => KeyValuePair.Create(h.Key, (JsonNode?)h.Value))),
-        };
-        Put(Path.Combine(plugin, "plugin.json"), new JsonObject { ["name"] = ServerName });
-        Put(Path.Combine(plugin, "mcp_config.json"), new JsonObject { ["mcpServers"] = new JsonObject { [ServerName] = server } });
-        return folder;
+            Put(manifest, new JsonObject { ["name"] = ServerName });
+        }
+
+        return plugin;
     }
 
     /// <summary>

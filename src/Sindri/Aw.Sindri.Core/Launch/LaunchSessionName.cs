@@ -8,4 +8,16 @@ public static class LaunchSessionName
     /// <param name="launch">The launch.</param>
     /// <returns>The name.</returns>
     public static string For(LaunchId launch) => "snd-" + launch.Value;
+
+    /// <summary>The provider-qualified session reference for <paramref name="launch"/>: '&lt;provider&gt;/snd-&lt;launch id&gt;'.</summary>
+    /// <param name="provider">The agent provider id (e.g. 'claude-code', 'antigravity', 'codex').</param>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The session reference.</returns>
+    public static string Ref(string provider, LaunchId launch) => $"{provider}/{For(launch)}";
+
+    /// <summary>The provider-qualified session reference for <paramref name="launch"/>: '&lt;provider&gt;/snd-&lt;launch id&gt;'.</summary>
+    /// <param name="provider">The agent provider.</param>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The session reference.</returns>
+    public static string Ref(AgentId provider, LaunchId launch) => Ref(provider.Value, launch);
 }
