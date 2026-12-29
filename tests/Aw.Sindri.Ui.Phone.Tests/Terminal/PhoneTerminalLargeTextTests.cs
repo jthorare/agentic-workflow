@@ -14,6 +14,7 @@ using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Views.Controls;
+using static Aw.Sindri.Ui.Phone.Tests.Support.UiWait;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -149,16 +150,5 @@ public sealed class PhoneTerminalLargeTextTests
         var scroll = pane.FindAncestorOfType<ScrollViewer>()!;
         await Until(() => scroll.Offset.Y > 0 && !pane.Dimmed);
         return (terminal, window, scroll, pane, terminals);
-    }
-
-    private static async Task Until(Func<bool> seen)
-    {
-        for (var i = 0; i < 500 && !seen(); i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            await Task.Delay(2, TestContext.Current.CancellationToken);
-        }
-
-        Assert.True(seen(), "it never showed");
     }
 }

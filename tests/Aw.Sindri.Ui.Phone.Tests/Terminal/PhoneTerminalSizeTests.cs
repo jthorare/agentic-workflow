@@ -8,6 +8,7 @@ using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using static Aw.Sindri.Ui.Phone.Tests.Support.UiWait;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -55,17 +56,6 @@ public sealed class PhoneTerminalSizeTests
     private static TextBlock Words(Button button) => button.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Opacity > 0);
 
     private static string Face(Button button) => button.Content as string ?? Words(button).Text!;
-
-    private static async Task Until(Func<bool> seen)
-    {
-        for (var i = 0; i < 500 && !seen(); i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            await Task.Delay(2, TestContext.Current.CancellationToken);
-        }
-
-        Assert.True(seen(), "it never showed");
-    }
 
     private static Task<bool> OnUi(double text, Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalSizeTests).Assembly).Dispatch(
         async () =>

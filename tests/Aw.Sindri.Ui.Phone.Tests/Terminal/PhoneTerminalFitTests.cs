@@ -15,6 +15,7 @@ using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Views.Controls;
+using static Aw.Sindri.Ui.Phone.Tests.Support.UiWait;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -227,17 +228,6 @@ public sealed class PhoneTerminalFitTests
         var pane = terminal.View.GetVisualDescendants().OfType<TerminalPaneControl>().Single();
         await Until(() => pane.Bounds.Height > 400);
         return (window, pane.FindAncestorOfType<ScrollViewer>()!, pane);
-    }
-
-    private static async Task Until(Func<bool> seen)
-    {
-        for (var i = 0; i < 500 && !seen(); i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            await Task.Delay(2, TestContext.Current.CancellationToken);
-        }
-
-        Assert.True(seen(), "it never showed");
     }
 
     private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneTerminalFitTests).Assembly).Dispatch(

@@ -15,6 +15,7 @@ using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Tests.Views;
+using static Aw.Sindri.Ui.Phone.Tests.Support.UiWait;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -181,13 +182,7 @@ public sealed class PhoneTerminalKeyRowTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         link.Say(FakeTerminals.Frame);
-        for (var i = 0; i < 500 && !Keys(window)[0].IsEffectivelyEnabled; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            await Task.Delay(2, TestContext.Current.CancellationToken);
-        }
-
-        Assert.True(Keys(window)[0].IsEffectivelyEnabled, "the picture never went live");
+        await Until(() => Keys(window)[0].IsEffectivelyEnabled);
         return window;
     }
 

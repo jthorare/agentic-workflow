@@ -15,6 +15,7 @@ using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Views.Controls;
 using Microsoft.Extensions.Time.Testing;
+using static Aw.Sindri.Ui.Phone.Tests.Support.UiWait;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -101,12 +102,12 @@ public sealed class PhoneTerminalStripTests
         var window = Show(terminal, height);
         link.Say(TerminalHistoryTests.Screen(rows, back: 0, hist: 0));
         var pane = Pane(window);
-        await Until(() => pane.Height > 100);
+        await Until(() => pane.Height > 100, thenRunJobs: true);
         var key = Place(window, "Esc");
         Assert.True(Top(pane, window) <= Screen(window).TranslatePoint(default, window)!.Value.Y);
 
         link.Break();
-        await Until(() => Retry(window) is not null);
+        await Until(() => Retry(window) is not null, thenRunJobs: true);
         Screen(window).Offset = default;
         Dispatcher.UIThread.RunJobs();
 
@@ -135,18 +136,6 @@ public sealed class PhoneTerminalStripTests
 
     private static bool Says(Window window, string said) => Words(window, said) is not null;
 
-    private static async Task Until(Func<bool> done)
-    {
-        for (var i = 0; i < 500 && !done(); i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            await Task.Delay(2, TestContext.Current.CancellationToken);
-        }
-
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(done(), "the terminal never got there");
-    }
-
     private static Window Show(PhoneTerminal terminal, int height)
     {
         var window = new Window { Width = 381, Height = height, Content = terminal.View };
@@ -160,7 +149,7 @@ public sealed class PhoneTerminalStripTests
     {
         var window = Show(terminal, 678);
         link.Say(TerminalHistoryTests.Screen(20, back: 0, hist: 0, alt: true));
-        await Until(() => Pane(window).Height > 100);
+        await Until(() => Pane(window).Height > 100, thenRunJobs: true);
         TerminalHistoryTests.Swipe(window, _low, right: 0, down: 100);
         Assert.True(Says(window, Full));
         return window;

@@ -13,6 +13,7 @@ using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Views.Controls;
 using Microsoft.Extensions.Time.Testing;
+using static Aw.Sindri.Ui.Phone.Tests.Support.UiWait;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -40,16 +41,6 @@ public sealed class PhoneTerminalTests
     private static IEnumerable<Button> Buttons(PhoneTerminal terminal) => terminal.View.GetVisualDescendants().OfType<Button>().Where(static b => b.IsVisible);
 
     private static Button Button(PhoneTerminal terminal, string says) => Assert.Single(Buttons(terminal), b => string.Equals(b.Content as string, says, StringComparison.Ordinal));
-
-    private static async Task Until(Func<bool> there)
-    {
-        for (var i = 0; !there(); i++)
-        {
-            Assert.True(i < 1000, "never got there");
-            Dispatcher.UIThread.RunJobs();
-            await Task.Delay(2, TestContext.Current.CancellationToken);
-        }
-    }
 
     private static IEnumerable<string?> Words(PhoneTerminal terminal) => terminal.View.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsVisible).Select(static t => t.Text);
 

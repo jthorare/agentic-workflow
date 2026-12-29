@@ -6,6 +6,7 @@ using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Terminal;
 using Microsoft.Extensions.Time.Testing;
+using static Aw.Sindri.Ui.Phone.Tests.Support.UiWait;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 

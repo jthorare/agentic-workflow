@@ -8,6 +8,7 @@ using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Microsoft.Extensions.Time.Testing;
+using static Aw.Sindri.Ui.Phone.Tests.Support.UiWait;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -79,16 +80,6 @@ public sealed class TerminalRestartTests
                 return true;
             },
             TestContext.Current.CancellationToken);
-
-    private static async Task Until(Func<bool> there)
-    {
-        for (var i = 0; !there(); i++)
-        {
-            Assert.True(i < 1000, "never got there");
-            Dispatcher.UIThread.RunJobs();
-            await Task.Delay(2, TestContext.Current.CancellationToken);
-        }
-    }
 
     private static Window Show(PhoneTerminal terminal)
     {

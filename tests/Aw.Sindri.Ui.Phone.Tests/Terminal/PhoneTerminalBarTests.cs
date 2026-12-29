@@ -12,6 +12,7 @@ using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using static Aw.Sindri.Ui.Phone.Tests.Support.UiWait;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -233,17 +234,6 @@ public sealed class PhoneTerminalBarTests
         Assert.True(Math.Abs(x) <= most && Math.Abs(y) <= most, string.Create(CultureInfo.InvariantCulture, $"\"{Face(button)}\" is {x:0.0} right of and {y:0.0} below the middle"));
         Assert.True(text.Width <= words.Bounds.Width + 0.5 && text.Height <= words.Bounds.Height + 0.5, $"\"{Face(button)}\" is cut off by its own box");
         Assert.True(new Rect(button.Bounds.Size).Inflate(0.5).Contains(drawn), $"\"{Face(button)}\" is cut off by the button");
-    }
-
-    private static async Task Until(Func<bool> seen)
-    {
-        for (var i = 0; i < 500 && !seen(); i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            await Task.Delay(10, TestContext.Current.CancellationToken);
-        }
-
-        Assert.True(seen(), "it never showed");
     }
 
     private static Window Show(PhoneTerminal terminal)

@@ -11,6 +11,7 @@ using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Tests.Views;
+using static Aw.Sindri.Ui.Phone.Tests.Support.UiWait;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -33,7 +34,7 @@ public sealed class PhoneTerminalStillTests
         var before = Place(window, "Type");
 
         link.Say(FakeTerminals.Frame);
-        await Until(() => !Says(window, "Connecting…"));
+        await Until(() => !Says(window, "Connecting…"), thenRunJobs: true);
 
         Assert.Equal(before, Place(window, "Type"));
         window.Close();
@@ -56,12 +57,12 @@ public sealed class PhoneTerminalStillTests
         FrameFile.Save(window, Name("connecting", width, text));
 
         first.Say(FakeTerminals.Frame);
-        await Until(() => !Says(window, "Connecting…"));
+        await Until(() => !Says(window, "Connecting…"), thenRunJobs: true);
         Assert.Equal(before, (Screen(window), Place(window, "Esc")));
         FrameFile.Save(window, Name("live", width, text));
 
         first.Break();
-        await Until(() => window.GetVisualDescendants().OfType<TextBlock>().Any(static t => t is { IsEffectivelyVisible: true, Text.Length: > 20 }));
+        await Until(() => window.GetVisualDescendants().OfType<TextBlock>().Any(static t => t is { IsEffectivelyVisible: true, Text.Length: > 20 }), thenRunJobs: true);
         Assert.Equal(before, (Screen(window), Place(window, "Esc")));
         FrameFile.Save(window, Name("lost", width, text));
         window.Close();
@@ -76,7 +77,7 @@ public sealed class PhoneTerminalStillTests
         using var terminal = Terminal();
         _ = terminal.TakeTools();
         var window = Show(terminal.View, 381);
-        await Until(() => !Says(window, "Connecting…"));
+        await Until(() => !Says(window, "Connecting…"), thenRunJobs: true);
         FrameFile.Save(window, Name("ended", 381, text));
 
         var words = window.GetVisualDescendants().OfType<TextBlock>().First(static t => t is { IsEffectivelyVisible: true, Text.Length: > 20 });
@@ -102,18 +103,6 @@ public sealed class PhoneTerminalStillTests
 
     private static bool Says(Window window, string words) =>
         window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && string.Equals(t.Text, words, StringComparison.Ordinal));
-
-    private static async Task Until(Func<bool> done)
-    {
-        for (var i = 0; i < 500 && !done(); i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            await Task.Delay(2, TestContext.Current.CancellationToken);
-        }
-
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(done(), "the terminal never got there");
-    }
 
     private static Window Show(Control view, int width)
     {

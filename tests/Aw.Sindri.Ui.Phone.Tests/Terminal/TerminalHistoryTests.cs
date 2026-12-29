@@ -14,6 +14,7 @@ using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Views.Controls;
 using Microsoft.Extensions.Time.Testing;
+using static Aw.Sindri.Ui.Phone.Tests.Support.UiWait;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -46,16 +47,6 @@ public sealed class TerminalHistoryTests
         return string.Create(
             CultureInfo.InvariantCulture,
             $$"""{"t":"frame","seq":1,"rows":[{{lines}}],"cursor":{"x":0,"y":{{rows - 1}}},"w":{{width}},"h":{{rows}},"back":{{back}},"hist":{{hist}},"inMode":0,"alt":{{(alt ? 1 : 0)}},"dead":0}""");
-    }
-
-    private static async Task Until(Func<bool> there)
-    {
-        for (var i = 0; !there(); i++)
-        {
-            Assert.True(i < 1000, "never got there");
-            Dispatcher.UIThread.RunJobs();
-            await Task.Delay(2, TestContext.Current.CancellationToken);
-        }
     }
 
     private static Window Show(PhoneTerminal terminal, double width = 381, double height = 678)
