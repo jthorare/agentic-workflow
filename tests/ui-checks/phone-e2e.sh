@@ -280,7 +280,8 @@ esac
 start_sessions || setup_fail "the two sessions for the Wall didn't start"
 # A computer in use has a profile; the boards can't be read without one.
 cli profile init > "$OUT/profile.log" 2>&1 || setup_fail "sindri profile init (see $OUT/profile.log)"
-setsid "$SINDRI" serve > "$OUT/serve.log" 2>&1 &
+# debug: answer_posts counts the request lines, which serve leaves out of its log by default (#5742).
+AW_LOG_LEVEL=debug setsid "$SINDRI" serve > "$OUT/serve.log" 2>&1 &
 e2e_record "$!" "sindri serve"
 wait_until 90 listening || setup_fail "the remote port never opened (see $OUT/serve.log)"
 e2e_record_serve

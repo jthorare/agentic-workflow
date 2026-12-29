@@ -55,6 +55,7 @@ public sealed class ReviewChatFitTests : IDisposable
     {
         await _chat.Start(Token);
         await _chat.Fit(45, 40);
+        await Eventually(() => _terminal.Sent.Count == 1, "the first socket never got the pane's size");
         Show(8);
 
         Show(7);

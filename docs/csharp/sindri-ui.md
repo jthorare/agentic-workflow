@@ -335,7 +335,8 @@ or P2 before unit E) it reads "Running" with the age from the last event or ping
 **Rebuild views** (the catalog's row through the control renderer); rebuilding shows a progress banner. Each event
 re-reads the status and the services view at most once per view per 250 ms (§9.2; `HealthViewModel.RefreshEvery`,
 `ControlPlaneFollower.RefreshOnSignal`): the first event of a burst re-reads at once, the rest collapse into one
-re-read when the window ends. A projection still behind the ledger (`cursor < ledgerHead`) or rebuilding is read again
+re-read when the window ends. The board on Work waits longer: events read it at most once a second
+(`BoardHubViewModel.EventReadGap`), and a person's own write reads it at once. A projection still behind the ledger (`cursor < ledgerHead`) or rebuilding is read again
 on the same beat with no event needed (a stalled one waits for an event, it won't move by itself). `X-Sindri-After`
 (the accepted command's sequence) is best effort and has one lifetime: it rides the view queries only (status, services;
 never ping, the catalog, a command or the stream), goes on the stale-token retry too (the server waits up to 2 s when the views

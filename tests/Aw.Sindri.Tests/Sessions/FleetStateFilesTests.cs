@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Sessions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Sessions;
 
@@ -43,6 +44,27 @@ public sealed class FleetStateFilesTests
         Assert.Equal("mcp__github__get_issue", running[1].Tool);
         Assert.All(running, static f => Assert.Equal(new DateTimeOffset(2026, 10, 16, 11, 2, 3, 123, TimeSpan.Zero), f.ToolAt));
         Assert.All(running, static f => Assert.Null(f.Reason));
+    }
+
+    [Theory, Trait("Lane", "integration")]
+    [InlineData(60, false, true)]   // same time and size: not opened again, so the old state stands
+    [InlineData(60, true, false)]   // a moved write time: read again
+    [InlineData(0, false, false)]   // written just now: a second write can share the time, so it is read again
+    public void A_state_file_is_parsed_again_only_when_it_may_have_changed(int ageSeconds, bool moved, bool kept)
+    {
+        var now = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
+        using var fleet = new TempFleet();
+        fleet.Write("claude-code", "one", now);
+        var path = Path.Combine(fleet.Root, "claude-code", "one.json");
+        var written = now.UtcDateTime.AddSeconds(-ageSeconds);
+        File.SetLastWriteTimeUtc(path, written);
+        var files = new FleetStateFiles(fleet.Root, _providers, pruning: false, new FakeTimeProvider(now));
+        _ = Assert.Single(files.Read(TestContext.Current.CancellationToken).Value);
+
+        File.WriteAllText(path, new string('x', (int)new FileInfo(path).Length));
+        File.SetLastWriteTimeUtc(path, moved ? written.AddSeconds(1) : written);
+
+        Assert.Equal(kept ? 1 : 0, files.Read(TestContext.Current.CancellationToken).Value.Count);
     }
 
     [Fact, Trait("Lane", "integration")]

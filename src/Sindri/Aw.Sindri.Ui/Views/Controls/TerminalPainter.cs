@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using Avalonia;
 using Avalonia.Media;
@@ -6,18 +5,16 @@ using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Views.Controls;
 
-/// <summary>Draws one frame of a <see cref="TerminalGrid"/> onto a drawing context. The theme brushes arrive resolved and the colour brushes come from a cache that outlives the paint, so a paint makes no brush.</summary>
+/// <summary>Draws one frame of a <see cref="TerminalGrid"/> onto a drawing context. The theme brushes arrive resolved and the colour brushes come from a cache that outlives the paint, so a paint makes no brush; the shaped text comes from one too, so a paint shapes only the runs that changed.</summary>
 /// <param name="context">Where to draw.</param>
 /// <param name="cell">The size of one cell.</param>
-/// <param name="face">The mono face.</param>
-/// <param name="fontSize">The font size in px.</param>
 /// <param name="ink">The theme's default text colour.</param>
 /// <param name="canvas">The theme's page colour (the background of an inverse cell on the default background).</param>
 /// <param name="brushes">The colour brushes, kept between paints.</param>
-internal sealed class TerminalPainter(DrawingContext context, Size cell, Typeface face, double fontSize, IBrush ink, IBrush canvas, TerminalBrushCache brushes)
+/// <param name="texts">The shaped text runs, kept between paints; the caller begins and ends the paint on it.</param>
+internal sealed class TerminalPainter(DrawingContext context, Size cell, IBrush ink, IBrush canvas, TerminalBrushCache brushes, TerminalTextCache texts)
 {
     private const double DimOpacity = 0.55;
-    private readonly Typeface[] _faces = new Typeface[4];
 
     /// <summary>Draws the visible rows and the cursor.</summary>
     /// <param name="grid">The frame.</param>
@@ -136,36 +133,20 @@ internal sealed class TerminalPainter(DrawingContext context, Size cell, Typefac
         return end;
     }
 
-    private Typeface FaceOf(TerminalCell style)
-    {
-        var index = (style.Italic ? 2 : 0) + (style.Bold ? 1 : 0);
-        if (_faces[index].FontFamily is null)
-        {
-            _faces[index] = new Typeface(face.FontFamily, style.Italic ? FontStyle.Italic : FontStyle.Normal, style.Bold ? FontWeight.Bold : FontWeight.Normal);
-        }
-
-        return _faces[index];
-    }
-
     private void DrawRun(string text, TerminalCell style, Point at)
     {
-        var formatted = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, FaceOf(style), fontSize, Foreground(style));
-        if (style.Underline)
-        {
-            formatted.SetTextDecorations(TextDecorations.Underline);
-        }
-
+        var shaped = texts.Get(text, style.Bold, style.Italic, style.Underline, Foreground(style));
         if (style.Dim)
         {
             using (context.PushOpacity(DimOpacity))
             {
-                context.DrawText(formatted, at);
+                shaped.Draw(context, at);
             }
 
             return;
         }
 
-        context.DrawText(formatted, at);
+        shaped.Draw(context, at);
     }
 
     // The cursor goes over the text: a filled block in Ink with the glyph under it redrawn in Canvas (ink on ink would hide it), or a hollow box that leaves the glyph as drawn.
@@ -188,7 +169,7 @@ internal sealed class TerminalPainter(DrawingContext context, Size cell, Typefac
         var under = grid.Cell(top + grid.CursorY, grid.CursorX);
         if (!string.IsNullOrWhiteSpace(under.Text))
         {
-            context.DrawText(new FormattedText(under.Text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, FaceOf(under), fontSize, canvas), at);
+            texts.Get(under.Text, under.Bold, under.Italic, underline: false, canvas).Draw(context, at);
         }
     }
 }
