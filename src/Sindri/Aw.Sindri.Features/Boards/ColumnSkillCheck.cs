@@ -36,5 +36,5 @@ internal sealed class ColumnSkillCheck(BoardBindings bindings, BoardRepos repos,
 
     // why: a name of the wrong form is the save's own refusal, with its own words
     private string? Missing(IReadOnlyList<BoardColumnSkill> wanted, List<string> checkouts) =>
-        wanted.Select(static s => s?.Skill).FirstOrDefault(name => name is not null && ColumnSkillLine.Name.IsMatch(name) && !skills.Installed(name, checkouts, sandboxed: false));
+        wanted.Select(static s => s?.Skill).FirstOrDefault(name => name is not null && ColumnSkillLine.Name.IsMatch(name) && !skills.Installed(CardAgents.Claude, name, checkouts, sandboxed: false));
 }

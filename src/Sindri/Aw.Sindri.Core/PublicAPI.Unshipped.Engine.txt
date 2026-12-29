@@ -751,7 +751,7 @@ Aw.Sindri.Core.Boards.ColumnSkillSent.Launch.init -> void
 Aw.Sindri.Core.Boards.ColumnSkillSent.Outcome.get -> string!
 Aw.Sindri.Core.Boards.ColumnSkillSent.Outcome.init -> void
 Aw.Sindri.Core.Boards.IAgentSkills
-Aw.Sindri.Core.Boards.IAgentSkills.Installed(string! skill, System.Collections.Generic.IReadOnlyList<string!>! projects, bool sandboxed) -> bool
+Aw.Sindri.Core.Boards.IAgentSkills.Installed(string! agent, string! skill, System.Collections.Generic.IReadOnlyList<string!>! projects, bool sandboxed) -> bool
 Aw.Sindri.Core.Boards.ICardColumnEntry
 Aw.Sindri.Core.Boards.ICardColumnEntry.Current(Aw.Sindri.Core.Boards.BoardCardDetail! card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Boards.CardColumnEntry!>!>
 Aw.Sindri.Core.Boards.ICardSkillOutputs

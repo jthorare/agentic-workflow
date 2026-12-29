@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox.Credentials;
 
@@ -12,16 +11,16 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// </summary>
 /// <param name="config">The config folder of a session with no sandbox.</param>
 /// <param name="sandboxConfig">The one of a sandboxed session, or null.</param>
-internal sealed class ClaudeSkills(string config, string? sandboxConfig) : IAgentSkills
+internal sealed class ClaudeSkills(string config, string? sandboxConfig)
 {
     private const string Claude = ".claude";
 
-    internal static ClaudeSkills For(string? sindriHome, Func<string, string?> environment) =>
+    internal static ClaudeSkills For(string? sindriHome, Func<string, string?> environment, string home) =>
         new(
-            environment("CLAUDE_CONFIG_DIR") is { Length: > 0 } set ? set : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Claude),
+            environment("CLAUDE_CONFIG_DIR") is { Length: > 0 } set ? set : Path.Combine(home, Claude),
             sindriHome is null ? null : AgentHomes.For(sindriHome, AgentId.From("claude-code")));
 
-    public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed)
+    internal bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed)
     {
         ArgumentNullException.ThrowIfNull(skill);
         ArgumentNullException.ThrowIfNull(projects);

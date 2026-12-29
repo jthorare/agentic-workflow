@@ -1,12 +1,13 @@
 namespace Aw.Sindri.Core.Boards;
 
-/// <summary>Which skills Claude Code loads for a session.</summary>
+/// <summary>Which skills an agent loads for a session.</summary>
 public interface IAgentSkills
 {
-    /// <summary>Whether a typed '/name' finds a skill or command, by exact case.</summary>
-    /// <param name="skill">'name' or 'plugin:name'.</param>
+    /// <summary>Whether the agent finds a skill or command that is typed by its name, by exact case.</summary>
+    /// <param name="agent">The agent: 'claude-code', 'codex' or 'antigravity'. Any other has no skill.</param>
+    /// <param name="skill">'name', or 'plugin:name' for Claude Code.</param>
     /// <param name="projects">Where the session may work, best first; the first folder that is there counts.</param>
     /// <param name="sandboxed">Whether the session has Sindri's own agent home.</param>
     /// <returns>True when it is installed.</returns>
-    public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed);
+    public bool Installed(string agent, string skill, IReadOnlyList<string> projects, bool sandboxed);
 }

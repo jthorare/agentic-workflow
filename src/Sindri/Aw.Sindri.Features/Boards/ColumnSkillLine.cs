@@ -102,7 +102,7 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
             return folders.Error;
         }
 
-        return Name.IsMatch(skill) && skills.Installed(skill, folders.Value, last?.Sandbox is not null)
+        return Name.IsMatch(skill) && skills.Installed(agent, skill, folders.Value, last?.Sandbox is not null)
             ? Unit.Value
             : SindriErrors.WakeSkillMissing.With($"Claude Code loads no skill '{(Name.IsMatch(skill) ? skill : "of that form")}' for the card's agent (names match case); nothing was sent");
     }

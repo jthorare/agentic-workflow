@@ -607,6 +607,8 @@ public sealed partial class CardReplyServiceTests
 
     private sealed class Skills : IAgentSkills
     {
-        public bool Installed(string skill, IReadOnlyList<string> projects, bool sandboxed) => string.Equals(skill, "prChampion", StringComparison.Ordinal);
+        public HashSet<string> Agents { get; } = new(["claude-code", "codex", "antigravity", "cursor"], StringComparer.Ordinal);
+
+        public bool Installed(string agent, string skill, IReadOnlyList<string> projects, bool sandboxed) => Agents.Contains(agent) && string.Equals(skill, "prChampion", StringComparison.Ordinal);
     }
 }
