@@ -61,6 +61,31 @@ not_scrolling() { [ "$(tm display-message -p -t agent '#{pane_in_mode}')" != 1 ]
 has_sent() { [ "$(sent)" != 0 ]; }
 red_run() { mkdir -p "$B/runs/$1"; echo fail >"$B/runs/$1/verdict"; }
 
+# A loaded Mac: the pane takes long to become Claude. A stand-in tmux puts a wait, or an end, in front of the pane's command.
+part_slowstart() {
+echo "== a slow start"
+local real first t0
+real=$(command -v tmux)
+mac_stub tmux <<S
+a=("\$@"); n=\$((\${#a[@]} - 1))
+case " \$* " in *" new-session "*) [ ! -f "$C/die" ] || a[n]="exit 1"; [ ! -f "$C/slow" ] || a[n]="sleep \$(cat "$C/slow"); \${a[n]}" ;; esac
+exec "$real" "\${a[@]}"
+S
+echo 8 >"$C/slow"
+(box agent start; printf '%s\n' "$OUT"; exit "$CODE") >"$T/first" 2>&1 & first=$!
+until_ok tm has-session -t =agent
+box agent start; expect "a second start during the wait finds the first" 0 "already starting"
+tick; check "a tick during the wait restarts nothing" test ! -e "$A/restarts"
+CODE=0; wait "$first" || CODE=$?; OUT=$(cat "$T/first"); expect "the first one waits until Claude is up" 0 "started"
+wait_for_launch 1; check "one Claude" test "$(wc -l <"$C/args")" -eq 1
+check "the log says how long it took" grep -qE "agent: started, Claude was up after [0-9]+ s" "$B/events.log"
+box agent stop; echo 60 >"$C/slow"
+mac_run env AW_MAC_START_WAIT=2 "$MAC_BASH" "$B/bin/macbox.sh" agent start; expect "past the limit start gives up and says so" 1 "not up after 2 s"
+box agent stop; rm "$C/slow"; touch "$C/die"; t0=$SECONDS
+box agent start; expect "a session that ended is said at once" 1 "ended before Claude was up"
+check "without waiting for the limit" test $((SECONDS - t0)) -lt 50
+}
+
 # Each part below gets a box, a stand-in Claude and a tmux server of its own, so the parts run side by side.
 # A part starts from a box that was just set up: it takes nothing from another part. MAC_AGENT_SERIAL=1 runs them one by one.
 run_part() {
@@ -265,7 +290,7 @@ check "no restart after stop" test ! -e "$A/ticked"
 check "the tick released the lock" test ! -e "$A/lock"
 }
 
-PARTS="start turns limits supervisor usage crash"
+PARTS="start turns limits supervisor usage crash slowstart"
 LOGS="$(mktemp -d)"; PIDS=""
 trap 'for p in $PIDS; do kill "$p" 2>/dev/null; done; wait; find "$LOGS" -delete' EXIT
 trap 'exit 143' TERM INT HUP
