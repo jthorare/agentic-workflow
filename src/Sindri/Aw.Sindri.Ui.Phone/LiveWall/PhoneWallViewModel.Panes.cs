@@ -169,15 +169,8 @@ internal sealed partial class PhoneWallViewModel
 
     private static string WordOf(string state) => state.Length == 0 ? state : string.Concat(char.ToUpperInvariant(state[0]).ToString(), state.AsSpan(1));
 
-    // why: two agents without a title would both be called by their provider, so where each works is said too
-    private static string NameOf(SessionRowView s)
-    {
-        if (s.Title is { Length: > 0 } title)
-        {
-            return title;
-        }
-
-        var where = UsageSessionStops.Where(s);
-        return where.Length == 0 ? s.ProviderLabel : s.ProviderLabel + ", " + where;
-    }
+    // why: two agents without a title would both be called by their provider, so where each works is said too, folder first: a pill cuts the end
+    private static string NameOf(SessionRowView s) => s.Title is { Length: > 0 } title
+        ? title
+        : string.Join(", ", UsageSessionStops.Parts(s).Reverse().Append(s.ProviderLabel));
 }

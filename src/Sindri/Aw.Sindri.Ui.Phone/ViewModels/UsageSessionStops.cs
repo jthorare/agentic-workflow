@@ -26,14 +26,14 @@ internal static class UsageSessionStops
             return session.Title;
         }
 
-        var where = Where(session);
+        var where = string.Join(", ", Parts(session));
         return where.Length == 0 ? session.Id : where;
     }
 
-    /// <summary>The repo and the folder a session works in, as in "shop, export"; empty when it says neither.</summary>
-    internal static string Where(SessionRowView session)
+    /// <summary>The repo and then the folder a session works in, each once; none when it says neither.</summary>
+    internal static IEnumerable<string> Parts(SessionRowView session)
     {
         var tree = session.Worktree?.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
-        return string.Join(", ", new[] { session.Repo, tree }.Where(static p => !string.IsNullOrEmpty(p)).Distinct(StringComparer.Ordinal));
+        return new[] { session.Repo, tree }.OfType<string>().Where(static p => p.Length > 0).Distinct(StringComparer.Ordinal);
     }
 }
