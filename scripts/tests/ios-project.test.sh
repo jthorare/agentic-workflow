@@ -43,6 +43,13 @@ X
 )
 ok "a Release phone build gets the release's entitlements" 1 "$(grep -cF -- "$PHONE" "$PROJ")"
 ok "and no other build gets any" 2 "$(grep -c '<CodesignEntitlements' "$PROJ")"
+# With no profile the iOS SDK warns about the right (MT7139), and warnings are errors here: that build turns the SDK's check off.
+OFF=$(cat <<'X'
+<ValidateEntitlements Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' == 'ios-arm64'">disable<
+X
+)
+ok "a Release phone build does not check the rights against a profile" 1 "$(grep -cF -- "$OFF" "$PROJ")"
+ok "and no other build turns that check off" 1 "$(grep -c '<ValidateEntitlements' "$PROJ")"
 ok "they are exactly the rights the release signs" same "$(python3 -c 'import json,plistlib,re,sys
 want = json.loads(re.search(r"^RIGHTS=\x27(.*)\x27$", open("scripts/ios-release.sh").read(), re.M).group(1))
 print("same" if plistlib.load(open(sys.argv[1], "rb")) == want else "differ")' "$DIR/Release.entitlements" 2>&1 | tail -1)"
