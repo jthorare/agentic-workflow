@@ -393,4 +393,22 @@ else
   echo "ok - UTF-8 locale rows skipped: en_US.UTF-8 is not installed"
 fi
 
+# `<<<` is a here-string, not a heredoc: the lines after it are commands.
+for cmd in $'cat <<< EOF\ngit worktree add ../wt' $'cat <<<EOF\nbody\ngit worktree add ../wt' $'cat <<<"EOF"\ngit worktree add ../wt'; do
+  run_in "$MANAGED" "$cmd"
+  check "here-string, then an add: $(printf %q "$cmd") denied" "$RC" "2"
+  check "here-string, then an add: $(printf %q "$cmd") denied by the hook" "$(printf '%s' "$ERR" | grep -c '^BLOCKED:')" "1"
+done
+run_in "$MANAGED" "cat <<< 'git worktree add ../wt'"
+check "here-string that only holds an add is allowed" "$RC" "0"
+
+# Many adds in one command: each folder is checked once, so the time grows with the length of the command.
+# perl's alarm stands in for timeout, which macOS has not.
+MANY="$(awk 'BEGIN { for (i = 0; i < 850; i++) printf "git worktree add x;" }')"
+PAYLOAD="$(jq -nc --arg c "$MANY" '{tool_name:"Bash",tool_input:{command:$c}}')"
+(cd "$OUTSIDE" && printf '%s' "$PAYLOAD" | perl -e 'alarm shift; exec @ARGV' 20 "$BASH" "$HOOK" > /dev/null 2>&1)
+check "16 KB of adds in one plain folder: exit 0 within 20 s" "$?" "0"
+run_in "$OUTSIDE" "$MANY git -C $MANAGED worktree add ../wt"
+check "many adds elsewhere, then one in the managed repo: denied" "$RC" "2"
+
 exit "$fail"
