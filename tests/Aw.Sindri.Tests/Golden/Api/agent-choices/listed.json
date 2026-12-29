@@ -1,0 +1,63 @@
+{
+  "agents": [
+    {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "canStart": false,
+      "why": "not signed in",
+      "models": [
+        {
+          "id": "neon-low",
+          "name": "Neon Low",
+          "effort": null
+        }
+      ],
+      "modelsProblem": null,
+      "readAt": "2026-01-01T00:00:00.0000000Z"
+    },
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "canStart": true,
+      "why": null,
+      "models": [
+        {
+          "id": "haiku",
+          "name": "Haiku",
+          "effort": null
+        },
+        {
+          "id": "opus",
+          "name": "Opus",
+          "effort": null
+        }
+      ],
+      "modelsProblem": null,
+      "readAt": "2026-01-01T00:00:00.0000000Z"
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "canStart": true,
+      "why": null,
+      "models": [],
+      "modelsProblem": "its model list could not be read",
+      "readAt": "2026-01-01T00:00:00.0000000Z"
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "canStart": true,
+      "why": null,
+      "models": [
+        {
+          "id": "auto",
+          "name": "Auto",
+          "effort": null
+        }
+      ],
+      "modelsProblem": null,
+      "readAt": "2026-01-01T00:00:00.0000000Z"
+    }
+  ]
+}
