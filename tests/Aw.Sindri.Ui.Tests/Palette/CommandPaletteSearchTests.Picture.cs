@@ -1,5 +1,4 @@
 using Aw.Sindri.Ui.Api.Boards;
-using Aw.Sindri.Ui.Api.Search;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
