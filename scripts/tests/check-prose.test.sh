@@ -58,6 +58,21 @@ else fail "a short list takes one vale call: exit $RC, $(calls) call(s)"; fi
 export FAKE_ERR=1; fake_run; unset FAKE_ERR
 expect "an error every vale call reports is one hit" 1 '^one.md:1:1: error Aw.FrontMatter' 'files, 1 errors,'
 
+# A vale that was killed or says nothing must not read as a clean run.
+BROKEN="$TMPROOT/broken-vale"
+cat >"$BROKEN" <<'EOF'
+#!/usr/bin/env bash
+if mkdir "$ONCE" 2>/dev/null; then
+  case "$HOW" in killed) echo '{}'; kill -KILL $$ ;; silent) exit 0 ;; esac
+fi
+echo '{}'
+EOF
+chmod +x "$BROKEN"
+for how in killed silent; do
+  set +e; OUT="$(cd "$REPO" && HOW="$how" ONCE="$TMPROOT/once-$how" AW_VALE_BIN="$BROKEN" bash "$SCRIPT" 2>&1)"; RC=$?; set -e
+  expect "one of the 4 vale calls $how ends the check with 2" 2 'check-prose: vale failed: call [1-4] of 4'
+done
+
 echo "check-prose signals"
 
 # A script starts background jobs with Ctrl-C ignored, so a fake vale that only waits stands for one that runs on.
