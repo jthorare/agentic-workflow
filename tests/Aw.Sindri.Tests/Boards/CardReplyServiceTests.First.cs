@@ -896,7 +896,7 @@ public sealed partial class CardReplyServiceTests
             var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
             var briefing = Briefing = new CardBriefing(Briefs, targets, World.Files, new CardBriefRecords(World.Ledger, slice.Events, slice.Held, Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefRecords>.Instance), Cards, new PassThroughScrubber(), Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefing>.Instance);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
-                new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards), Left.Select(static l => new Figure(l)), Spend, slice.Profiles, slice.Clock),
+                new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards), Models, new CardAgentUsage(Left.Select(static l => new Figure(l)), Spend, slice.Profiles, slice.Clock)),
                 new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening, briefing), Cards, World.Wakes, World.OldWith(proof));
             var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, World.OldWith(proof));
             var turns = Turns ??= new CardWakeTurns(slice.Clock);

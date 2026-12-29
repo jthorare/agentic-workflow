@@ -91,8 +91,14 @@ public sealed partial class CardReplyServiceTests
 
         var refused = await waker.Handle(Switch(Second, "codex") with { Model = "gpt-5.4" }, Token);
 
-        await Unchanged(w, refused, SindriErrors.ModelListUnavailable.Code, "model list");
+        Assert.True(refused.IsError);
+        Assert.Equal(SindriErrors.ModelListUnavailable.Code, refused.Error.Code);
+        Assert.Contains("model list", refused.Error.Message, StringComparison.Ordinal);
+        Assert.Null(Kept(refused.Error));
         Assert.Empty(w.Launcher.Stops);
+        _ = Assert.Single(await Requests(w));
+        Assert.Null((await w.Wakes.Find(Second, Token)).Value);
+        Assert.DoesNotContain(await Details(w), static d => string.Equals(d.Agent, "codex", StringComparison.Ordinal));
     }
 
     [Fact]

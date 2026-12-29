@@ -12,10 +12,13 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 internal sealed class CardAgentSwitch(CardSwitchSeat seat, CardSwitchStop stop, ILaunchTakeovers takeovers, CardFirstAgent first, CardHandoff handoff)
 {
-    /// <summary>What became of a message that chooses an agent: the switch or a refusal; null when the choice changes no agent of the card.</summary>
-    internal async ValueTask<Result<CardAgentTold?>?> Take(BoardCardDetail card, NewCardWake message, string agent, Func<string, string> scrub, CancellationToken cancellationToken)
+    /// <summary>What became of a message that chooses an agent or model: the switch or a refusal; null when the choice changes nothing on the card.</summary>
+    internal ValueTask<Result<CardAgentTold?>?> Take(BoardCardDetail card, NewCardWake message, Func<string, string> scrub, CancellationToken cancellationToken) =>
+        message.Agent is null && message.Model is null ? ValueTask.FromResult<Result<CardAgentTold?>?>(null) : Decide(card, message, scrub, cancellationToken);
+
+    private async ValueTask<Result<CardAgentTold?>?> Decide(BoardCardDetail card, NewCardWake message, Func<string, string> scrub, CancellationToken cancellationToken)
     {
-        var free = await first.Choosable(card, agent, cancellationToken).ConfigureAwait(false);
+        var free = await first.Choosable(card, message.Agent, message.Model, cancellationToken).ConfigureAwait(false);
         var holder = await seat.Holder(card, cancellationToken).ConfigureAwait(false);
         if (holder.IsError)
         {
@@ -32,7 +35,7 @@ internal sealed class CardAgentSwitch(CardSwitchSeat seat, CardSwitchStop stop, 
             return free.IsError ? free.Error : (Result<CardAgentTold?>?)null;
         }
 
-        if (string.Equals(old.Target.Value, agent, StringComparison.Ordinal))
+        if (SameSeat(old, message))
         {
             return null;
         }
@@ -83,6 +86,18 @@ internal sealed class CardAgentSwitch(CardSwitchSeat seat, CardSwitchStop stop, 
         }
 
         await seat.Shown(CancellationToken.None).ConfigureAwait(false);
-        return told.Value with { Note = $"{CardAgents.Name(to.Plan.Agent)} takes over from {CardAgents.Name(to.Place.Old.Target.Value)} in the same worktree." };
+        return told.Value with { Note = Note(to.Plan, to.Place.Old, message.Model) };
+    }
+
+    private static bool SameSeat(LaunchRow old, NewCardWake message) =>
+        string.Equals(old.Target.Value, message.Agent ?? old.Target.Value, StringComparison.Ordinal)
+        && (message.Model is null || string.Equals(old.Model, message.Model, StringComparison.Ordinal));
+
+    private static string Note(CardSwitchPlan plan, LaunchRow old, string? model)
+    {
+        var next = model is null ? CardAgents.Name(plan.Agent) : $"{CardAgents.Name(plan.Agent)} ({model})";
+        return string.Equals(plan.Agent, old.Target.Value, StringComparison.Ordinal)
+            ? $"{next} takes over in the same worktree."
+            : $"{next} takes over from {CardAgents.Name(old.Target.Value)} in the same worktree.";
     }
 }
