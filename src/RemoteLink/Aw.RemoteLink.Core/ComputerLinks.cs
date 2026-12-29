@@ -37,7 +37,7 @@ public sealed class ComputerLinks(LinkPorts ports, LinkEnvironment environment) 
     /// <returns>Completes when nothing is left open.</returns>
     public Task DisconnectAll() => Task.WhenAll(_links.Values.Select(static link => link.Disconnect().AsTask()));
 
-    /// <summary>Gets the link of a computer, making it on first use. A computer the person edited gets a new link when the old one is idle or failed.</summary>
+    /// <summary>Gets the link of a computer, making it on first use. A computer with a new host, user or port gets a new link when the old one is idle or failed; a new name alone keeps the link.</summary>
     /// <param name="computer">What the person typed.</param>
     /// <returns>The link, or the refusal for input that fails validation or a computer whose link is still busy.</returns>
     public Result<ComputerLink> For(Computer computer)
@@ -50,7 +50,7 @@ public sealed class ComputerLinks(LinkPorts ports, LinkEnvironment environment) 
         }
 
         var link = _links.GetOrAdd(computer.Id, static (_, args) => new ComputerLink(args.Computer, args.Ports, args.Environment), (Computer: computer, Ports: ports, Environment: environment));
-        if (link.Computer == computer)
+        if (link.Computer with { Name = computer.Name } == computer)   // the link never reads the name
         {
             return Told(link);
         }

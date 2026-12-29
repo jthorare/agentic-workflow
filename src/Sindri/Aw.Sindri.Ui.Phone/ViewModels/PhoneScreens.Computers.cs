@@ -41,10 +41,15 @@ internal sealed partial class PhoneScreens
 
     private async Task Keep(Computer computer)
     {
-        if (_book.Find(computer.Id)?.Computer != computer)
+        var held = _book.Find(computer.Id)?.Computer;
+        if (held != computer)
         {
-            // The link holds the old address: it is closed, and the next tap makes one for the new.
-            await _session.Disconnect(computer.Id).ConfigureAwait(true);
+            // The link holds the old address: it is closed, and the next tap makes one for the new. A new name alone leaves it.
+            if (held is null || held with { Name = computer.Name } != computer)
+            {
+                await _session.Disconnect(computer.Id).ConfigureAwait(true);
+            }
+
             _book.Put(computer);
         }
 
