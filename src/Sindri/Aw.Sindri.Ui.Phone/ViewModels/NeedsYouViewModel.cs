@@ -3,6 +3,7 @@ using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Ui.ViewModels.NeedsYou;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -114,11 +115,8 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         var generation = ++_generation;
         var losses = _losses;
         IsLoading = !WasRead;
-        // asked at once: each is a round trip to the computer, and the page waits for both
-        var listing = _api.NeedsYou(_address(), CancellationToken.None);
-        var deciding = Deciding();
-        var rows = await listing.ConfigureAwait(true);
-        var decisions = await NoOlder(rows, deciding).ConfigureAwait(true);
+        var rows = await _api.NeedsYou(_address(), CancellationToken.None).ConfigureAwait(true);
+        var listed = await Unjoined(rows).ConfigureAwait(true);
         if (generation != _generation)
         {
             // A read that began later says what is true now.
@@ -126,19 +124,18 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         }
 
         IsLoading = false;
-        if (rows.IsError || decisions.IsError)
+        if (rows.IsError || listed.IsError)
         {
-            Problem = (rows.IsError ? rows.Error : decisions.Error).Message;
+            Problem = (rows.IsError ? rows.Error : listed.Error).Message;
             return;
         }
 
-        var open = decisions.Value.Decisions.ToDictionary(static d => d.Id, StringComparer.Ordinal);
         WasRead = true;
         (_readAfter, _lastRead) = (losses, _clock.GetUtcNow());
         Head = rows.Value.AsOf.Cursor;
         var previous = _questions;
         _questions = new(StringComparer.Ordinal);
-        _list.Follow([.. rows.Value.Rows.Select(row => Question(row, previous) ?? Card(row, row.Subject is { } subject && open.TryGetValue(subject.Id, out var found) ? found : null))]);
+        _list.Follow([.. rows.Value.Rows.Select(row => Question(row, previous) ?? Card(row, row.Decision ?? (row.Subject is { } subject ? listed.Value.GetValueOrDefault(subject.Id) : null)))]);
         CardName.Tell(_list.Shown);
         Unseat(rows.Value.Rows);
         Panes.Update();
@@ -147,15 +144,18 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         OnChanged(nameof(Badge));
     }
 
-    private Task<Result<DecisionList>> Deciding() => _api.Decisions(_address(), pending: true, item: null, CancellationToken.None);
-
-    // why: asked beside the rows, the decisions can be of an earlier moment, and then a new row would stand without its buttons
-    private async Task<Result<DecisionList>> NoOlder(Result<NeedsYouList> rows, Task<Result<DecisionList>> deciding)
+    // why: a decision row carries its decision (#2789); the list is read only for a Sindri from before that, and after the rows, so it is never older than they are
+    private async Task<Result<Dictionary<string, NeedsYouDecisionView>>> Unjoined(Result<NeedsYouList> rows)
     {
-        var decisions = await deciding.ConfigureAwait(true);
-        return rows.IsError || decisions.IsError || decisions.Value.AsOf.Cursor >= rows.Value.AsOf.Cursor
-            ? decisions
-            : await Deciding().ConfigureAwait(true);
+        if (rows.IsError || !rows.Value.Rows.Any(static r => r.Decision is null && string.Equals(r.Kind, NeedsYouKinds.Decision, StringComparison.Ordinal)))
+        {
+            return new Dictionary<string, NeedsYouDecisionView>(StringComparer.Ordinal);
+        }
+
+        var read = await _api.Decisions(_address(), pending: true, item: null, CancellationToken.None).ConfigureAwait(true);
+        return read.IsError
+            ? read.Error
+            : read.Value.Decisions.ToDictionary(static d => d.Id, static d => new NeedsYouDecisionView(d.Id, d.Question, d.FiledBy, d.Recommended, d.Options), StringComparer.Ordinal);
     }
 
     // The one note of a row, for every card that row has had.
@@ -199,7 +199,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         }
     }
 
-    private NeedsYouCard Card(NeedsYouRowView row, DecisionView? decision)
+    private NeedsYouCard Card(NeedsYouRowView row, NeedsYouDecisionView? decision)
     {
         var highRisk = row.HighRisk != false;
         // why: the risk comes before every text an agent wrote, so no text can make a risky card read like the harmless one it replaces
