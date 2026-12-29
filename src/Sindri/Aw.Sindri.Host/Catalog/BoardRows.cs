@@ -21,7 +21,7 @@ internal static class BoardRows
     [
         new(ActionId.From("CreateBoard"), typeof(CreateBoardRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
-            "POST", "/sindri/boards", ShellRows.Form("sindri board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me]"), "ready", SessionOk: true),
+            "POST", "/sindri/boards", ShellRows.Form("sindri board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me] [--columns <names>]"), "ready", SessionOk: true),
         new(ActionId.From("SyncBoardLinear"), typeof(SyncBoardLinearRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
             "POST", "/sindri/boards/{board}/sync-linear", ShellRows.Form("sindri board sync <board> [--json] [--no-start]"), "ready", SessionOk: true),

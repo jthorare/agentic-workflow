@@ -49,18 +49,18 @@ internal sealed partial class SindriApiClient
         Call<SyncRexWallResult>(api, HttpMethod.Post, BoardRoutes.Wall(board), cancellationToken, new CallOptions(Content: AwJson.Serialize(new SyncRexWallBody(board, rebuild), Json)));
 
     /// <inheritdoc />
-    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, string? projectKey, CancellationToken cancellationToken) =>
-        Call<BoardCreatedResult>(api, HttpMethod.Post, BoardRoutes.Root, cancellationToken, new CallOptions(Content: AwJson.Serialize(Body(name, repo, projectKey), Json)));
+    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, CreateBoardBody body, CancellationToken cancellationToken) =>
+        Call<BoardCreatedResult>(api, HttpMethod.Post, BoardRoutes.Root, cancellationToken, new CallOptions(Content: AwJson.Serialize(Body(body), Json)));
 
     /// <inheritdoc />
     public Task<Result<SyncBoardLinearResult>> AssignBoard(Uri api, string board, CancellationToken cancellationToken) =>
         Call<SyncBoardLinearResult>(api, HttpMethod.Post, BoardRoutes.Assignee(board), cancellationToken, new CallOptions());
 
     // the picker's "Assigned to me" choice travels as a flag, never as a project key
-    private static CreateBoardBody Body(string name, string? repo, string? projectKey) =>
-        string.Equals(projectKey, BoardProjectChoice.AssignedKey, StringComparison.Ordinal)
-            ? new CreateBoardBody(name, repo, AssignedToMe: true)
-            : new CreateBoardBody(name, repo, projectKey);
+    private static CreateBoardBody Body(CreateBoardBody body) =>
+        string.Equals(body.ProjectKey, BoardProjectChoice.AssignedKey, StringComparison.Ordinal)
+            ? body with { ProjectKey = null, AssignedToMe = true }
+            : body;
 
     public Task<Result<SyncBoardLinearResult>> SyncBoardLinear(Uri api, string board, CancellationToken cancellationToken) =>
         Call<SyncBoardLinearResult>(api, HttpMethod.Post, BoardRoutes.SyncLinear(board), cancellationToken, new CallOptions());

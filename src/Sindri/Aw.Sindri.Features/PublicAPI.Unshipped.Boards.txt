@@ -350,3 +350,5 @@ Aw.Sindri.Features.Boards.GetBoardCardResponse.Guidance.get -> string?
 Aw.Sindri.Features.Boards.GetBoardCardResponse.Guidance.init -> void
 Aw.Sindri.Features.Boards.GetBoardCardResponse.Workflows.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.ColumnWorkflow!>?
 Aw.Sindri.Features.Boards.GetBoardCardResponse.Workflows.init -> void
+Aw.Sindri.Features.Boards.CreateBoardRequest.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Features.Boards.CreateBoardRequest.Columns.init -> void
