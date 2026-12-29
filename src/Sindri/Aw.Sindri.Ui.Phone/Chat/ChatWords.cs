@@ -94,6 +94,7 @@ internal static partial class ChatWords
                 .Distinct(StringComparer.Ordinal)
                 .Select(static found => Uri.TryCreate(found, UriKind.Absolute, out var page) && IsLink(page) ? page : null)
                 .OfType<Uri>()
+                .OrderBy(static p => CardLink.IsOnComputer(p))   // why: what the phone can open is not pushed out by files
                 .Take(MostLinks),
         ];
         var words = Array.ConvertAll(pages, Opens);
@@ -113,7 +114,7 @@ internal static partial class ChatWords
     [GeneratedRegex(@"[\p{Cc}\u2028\u2029]+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Breaks { get; }
 
-    [GeneratedRegex("""(?:https?|file)://[^\s<>"'`()\[\]{}|\\]+""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("""(?<![A-Za-z])(?:https?|file)://[^\s<>"'`()\[\]{}|\\]+""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Links { get; }
 
     [GeneratedRegex("^/[^/]+/[^/]+/pull/(?<number>[0-9]+)(?:/|$)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
