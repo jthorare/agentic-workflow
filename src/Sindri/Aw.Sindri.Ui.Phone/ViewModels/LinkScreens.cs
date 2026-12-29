@@ -5,8 +5,13 @@ using Aw.Sindri.Ui.ViewModels;
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>The screen of the computer the phone is busy with. It follows where the link stands and nothing else: connecting, the fingerprint, a failure or the tabs.</summary>
+#pragma warning disable CA1001 // why: the wait's source is disposed when the page over the tabs goes; the screens live as long as the app
 internal sealed class LinkScreens
+#pragma warning restore CA1001
 {
+    /// <summary>How long a page may cover the tabs before their reads stop, so that a short look keeps the terminals and the person's place in them.</summary>
+    private static readonly TimeSpan _glance = TimeSpan.FromSeconds(30);
+
     private readonly LinkSession _session;
     private readonly LinkTaps _taps;
     private LinkState? _drawn;
@@ -14,7 +19,8 @@ internal sealed class LinkScreens
     private HomeViewModel? _home;
     private bool _comparing;
     private bool _away;
-    private bool _covered;
+    private bool _covered;   // for longer than a glance
+    private CancellationTokenSource? _wait;
     private bool _off;   // what the tabs were last told
 
     /// <summary>The screens over a session.</summary>
@@ -36,19 +42,53 @@ internal sealed class LinkScreens
     internal void Away(bool away)
     {
         _away = away;
-        _off = Off(_session.State);
+        _off = Off(TabsState);
         _home?.Away(_off);
     }
 
-    /// <summary>Stops the reads behind the tabs while another page covers them, as while the app is away: nobody sees what they would bring.</summary>
+    /// <summary>
+    /// Stops the reads behind the tabs once another page has covered them for a while, as while the app is away: nobody sees what they would bring. Uncovered,
+    /// they are told at once.
+    /// </summary>
     /// <param name="covered">True while another page is up.</param>
     internal void Cover(bool covered)
     {
-        _covered = covered;
-        // why: while the link moves to another computer, the tabs of this one stay as they were told last
-        if (_session.Current?.Id == _home?.Computer.Id)
+        if (!covered)
         {
-            Tell(Off(_session.State));
+            _wait?.Cancel();
+            _wait?.Dispose();
+            (_wait, _covered) = (null, false);
+        }
+        else if (_home is not null && _wait is null)
+        {
+            // why: this is said again at each change of the link, and the wait goes on from where it is
+            _wait = new CancellationTokenSource();
+            _ = CoverAfterAGlance(_wait.Token);
+        }
+
+        TellTabs();
+    }
+
+    // why: not the current computer's state: there may be none, or another one, while these tabs still hold theirs
+    private LinkState TabsState => _home is null ? _session.State : _session.StateOf(_home.Computer.Id);
+
+    private async Task CoverAfterAGlance(CancellationToken ended)
+    {
+        await Task.Delay(_glance, _taps.Clock, ended).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (!ended.IsCancellationRequested)
+        {
+            _covered = true;
+            TellTabs();
+        }
+    }
+
+    // why: while the link moves to another computer, the tabs of this one can be stopped but are not started again
+    private void TellTabs()
+    {
+        var off = Off(TabsState);
+        if (off || _session.Current?.Id == _home?.Computer.Id)
+        {
+            Tell(off);
         }
     }
 
