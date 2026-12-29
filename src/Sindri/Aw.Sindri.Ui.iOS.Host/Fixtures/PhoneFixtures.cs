@@ -140,10 +140,7 @@ internal static partial class PhoneFixtures
     }
 
     // The page of one card, with what its agent said and did.
-    private static HomeViewModel Opened(string replies, string card = "card_1", Action<CardTalk>? then = null)
-    {
-        return Picked(new Sample(Replies: replies), card, then);
-    }
+    private static HomeViewModel Opened(string replies, string card = "card_1", Action<CardTalk>? then = null) => Picked(new Sample(Replies: replies), card, then);
 
     private static HomeViewModel Picked(Sample sample, string card, Action<CardTalk>? then)
     {
