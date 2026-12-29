@@ -56,15 +56,20 @@ public sealed class SpokenStartAndChatTests
         var form = Assert.IsType<StartViewModel>(home.Sheet!.Model);
         var row = Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.DataContext == form.Rows[0]);
         var peer = ControlAutomationPeer.CreatePeerForElement(row);
+        var told = new List<object?>();
+        peer.PropertyChanged += (_, e) => told.Add(e.NewValue);
         Assert.Equal("Repo, shop-api, collapsed", peer.GetName());
 
         form.Rows[0].Toggle.Execute(parameter: null);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal("Repo, shop-api, expanded", peer.GetName());
+        Assert.Contains("Repo, shop-api, expanded", told);
 
+        told.Clear();
         form.Rows[0].Toggle.Execute(parameter: null);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal("Repo, shop-api, collapsed", peer.GetName());
+        Assert.Contains("Repo, shop-api, collapsed", told);
         window.Close();
         return Task.CompletedTask;
     });
