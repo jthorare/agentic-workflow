@@ -61,7 +61,7 @@ internal static class StartFixtures
         }
 
         var form = new StartViewModel(new StartPorts(
-            "studio-mac", _ => Read(choices), _ => (send ?? (static () => Failed("SND-UI-002")))(), static () => "0123456789abcdef", place,
+            static () => "studio-mac", _ => Read(choices), _ => (send ?? (static () => Failed("SND-UI-002")))(), static () => "0123456789abcdef", place,
             () => slow ? Task.CompletedTask : _never.Task, new StillClock(), static (_, _) => { }));
         form.Reload.Execute(parameter: null);
         return form;

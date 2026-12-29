@@ -211,7 +211,7 @@ public sealed partial class StartLargeTextTests
             [new(LongRepo, Onboarded: true), new("api", Onboarded: true)],
             [new("codex", "Codex", Installed: true, signedIn, "codex login"), new("claude-code", "Claude Code", Installed: true, SignedIn: false)]);
         var form = new StartViewModel(new StartPorts(
-            static () => computer,
+            () => computer,
             _ => Task.FromResult<Result<AgentLastStartView>>(choices),
             _ => never.Task,
             static () => "actid0001",
