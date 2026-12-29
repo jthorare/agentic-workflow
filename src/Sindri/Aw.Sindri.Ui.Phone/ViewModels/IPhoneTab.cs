@@ -26,6 +26,11 @@ internal interface IPhoneTab : INotifyPropertyChanged
     {
     }
 
+    /// <summary>The link went, or the app left: what was read may be old until the next read.</summary>
+    public void LinkLost()
+    {
+    }
+
     /// <summary>Gets the buttons that stand on the row of the page's name, or null. Raise a change of 'Tools' when they change.</summary>
     public object? Tools => null;
 

@@ -24,6 +24,25 @@ public sealed partial class NoticeTapFlowTests
     });
 
     [Fact]
+    public void Needs_You_claims_nothing_while_the_link_is_down() => _rig.Run(async () =>
+    {
+        Waits.Decisions(_rig.Sindri, risky: false);
+        var note = await Install();
+        await _rig.App.Tapped(note);
+        var home = await OnNeedsYou();
+        var tab = home.Pages.Select(static p => p.Model).OfType<NeedsYouViewModel>().Single();
+        await _rig.Until(() => tab.IsEmpty);
+        _rig.Machine.Reachable = false;
+
+        _rig.Transport.Drop();
+        await _rig.Until(() => !home.IsLive);
+
+        Assert.False(tab.IsEmpty);
+        _rig.Machine.Reachable = true;
+        await _rig.Until(() => home.IsLive && tab.IsEmpty, clock: true);
+    });
+
+    [Fact]
     public void A_tap_dials_again_after_the_retries_ran_out() => _rig.Run(async () =>
     {
         var note = await Install();
@@ -111,6 +130,7 @@ public sealed partial class NoticeTapFlowTests
         await _rig.App.Tapped(note);
 
         Assert.Same(remove, _rig.App.Screen);
-        Assert.Equal($"That notification is from {PhoneRig.Studio.Name}. When you're done here, open it and look under Needs You.", remove.TapLine);
+        Assert.Equal($"That notification is from {PhoneRig.Studio.Name}. It wasn't opened because this page is open.", remove.TapLine);
+        Assert.Contains((remove.TapLine, false), _rig.System.Announced);
     });
 }

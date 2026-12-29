@@ -492,6 +492,7 @@ public sealed class OpenDuoTests : IDisposable
     {
         Waiting(rows);
         var tab = new NeedsYouViewModel(_api, static () => RemoteSindri.Address(5000), new FakeAppLock(), new FakeTimeProvider(KnownInstants.Epoch));
+        ((IPhoneTab)tab).Shown(true);
         await tab.Load();
         return (Show(new NeedsYouView { DataContext = tab }, width), tab);
     }

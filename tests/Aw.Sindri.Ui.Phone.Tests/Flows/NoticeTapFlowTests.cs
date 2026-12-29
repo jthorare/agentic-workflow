@@ -111,8 +111,21 @@ public sealed partial class NoticeTapFlowTests
 
         await _rig.App.Tapped(Unknown);
 
-        Assert.Equal("That notification is from a computer this phone doesn't know.", _rig.On<ComputersViewModel>().TapLine);
+        var list = _rig.On<ComputersViewModel>();
+        Assert.Equal("This phone can't tell which computer that notification is from.", list.TapLine);
+        Assert.Contains((list.TapLine, false), _rig.System.Announced);
         Assert.Equal(LinkPhase.Idle, _rig.LinkPhaseOf(0));
+    });
+
+    [Fact]
+    public void A_tap_from_a_saved_computer_whose_keychain_entry_cannot_be_read_does_not_call_it_unknown() => _rig.Run(async () =>
+    {
+        var note = await Install();
+        _rig.Secrets.Refuses = true;
+
+        await _rig.App.Tapped(note);
+
+        Assert.Equal("This phone can't tell which computer that notification is from.", _rig.On<ComputersViewModel>().TapLine);
     });
 
     [Fact]
@@ -153,7 +166,8 @@ public sealed partial class NoticeTapFlowTests
 
         Assert.Same(form, _rig.App.Screen);
         Assert.Equal("half typed", form.Name);
-        Assert.Equal($"That notification is from {PhoneRig.Studio.Name}. When you're done here, open it and look under Needs You.", form.TapLine);
+        Assert.Equal($"That notification is from {PhoneRig.Studio.Name}. It wasn't opened because this page is open.", form.TapLine);
+        Assert.Contains((form.TapLine, false), _rig.System.Announced);
         Assert.Equal(LinkPhase.Idle, _rig.LinkPhaseOf(0));
     });
 
