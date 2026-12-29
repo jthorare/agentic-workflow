@@ -1,8 +1,10 @@
 using System.Text.Json.Nodes;
+using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Tests.Graph.Blocks;
 
@@ -65,5 +67,39 @@ public sealed partial class BoardColumnBindingTests
         Assert.Equal(0, rig.Harness.Count(EventTypes.BoardCardMoved));
     }
 
-    private static WorkflowBoardWriter WorkflowWriter(Rig rig) => BoardWriteBlocksTests.Writer(rig.Harness, rig.Gate);
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_workflows_move_waits_for_the_views_and_still_starts_the_column()
+    {
+        var rig = await Rig.Start();
+        await rig.SaveSkills(new BoardColumnSkill("fix-bug"));
+        var card = await rig.AddCard(BoardCardsHarness.Bugs, "To Do", "Fix crash", "ENG-12");
+        var writer = BoardWriteBlocksTests.Writer(rig.Harness, rig.Gate, dispatcher: new BehindOnce(rig.Dispatcher));
+
+        var moving = writer.MoveCard(new BoardCardToMove(card.Id, Doing), Token).AsTask();
+        Assert.False(moving.IsCompleted);
+        rig.Harness.Boards.Slice.Clock.Advance(TimeSpan.FromSeconds(1));
+        var moved = await moving;
+
+        Assert.True(moved.IsSuccess, moved.IsError ? moved.Error.ToString() : null);
+        _ = Assert.Single(rig.Columns.Sent);
+    }
+
+    // the views are behind at the first transition, as they can be right after the move
+    private sealed class BehindOnce(IBoardBindingDispatcher inner) : IBoardBindingDispatcher
+    {
+        private bool _asked;
+
+        public ValueTask<Result<IReadOnlyList<WorkflowRunId>>> DispatchTransition(BoardBindingTransition transition, CancellationToken cancellationToken = default)
+        {
+            if (_asked)
+            {
+                return inner.DispatchTransition(transition, cancellationToken);
+            }
+
+            _asked = true;
+            return ValueTask.FromResult(Results.Failure<IReadOnlyList<WorkflowRunId>>(SindriErrors.ViewsBehind.With("behind")));
+        }
+    }
+
+    private static WorkflowBoardWriter WorkflowWriter(Rig rig) => BoardWriteBlocksTests.Writer(rig.Harness, rig.Gate, dispatcher: rig.Dispatcher);
 }

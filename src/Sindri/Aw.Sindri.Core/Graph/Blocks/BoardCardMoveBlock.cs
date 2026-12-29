@@ -29,6 +29,9 @@ public sealed class BoardCardMoveBlock(IBoardWritePort boards) : IGraphBlock
     public bool IsTrigger => false;
 
     /// <inheritdoc />
+    public string Effect => GraphEffect.Checked;
+
+    /// <inheritdoc />
     public BlockSchema Config { get; } = new([
         new("cardId", BlockFieldType.Text, Caption: "Card ID"),
         new("column", BlockFieldType.Text, Caption: "Column"),
