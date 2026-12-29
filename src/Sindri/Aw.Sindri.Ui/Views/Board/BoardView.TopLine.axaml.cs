@@ -18,7 +18,7 @@ internal sealed partial class BoardView
     private static readonly string?[] _lineWords =
     [
         nameof(BoardHubViewModel.UrgentName), nameof(BoardHubViewModel.MoreText), nameof(BoardHubViewModel.FactsText), nameof(BoardHubViewModel.BoardName),
-        nameof(BoardHubViewModel.ShowsCompactPicker),
+        nameof(BoardHubViewModel.ShowsCompactPicker), nameof(BoardHubViewModel.HasFilterQuery),
     ];
 
     private BoardCardViewModel? _pressed;
@@ -160,6 +160,21 @@ internal sealed partial class BoardView
             FitTopLine();
         },
         DispatcherPriority.Background);
+
+    private void OnClearFilter(object? sender, RoutedEventArgs e)
+    {
+        Hub?.ClearFilter();
+        _ = BoardFilterBox.Focus();
+    }
+
+    private void OnFilterKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && Hub is { FilterQuery.Length: > 0 } hub)
+        {
+            hub.ClearFilter();
+            e.Handled = true;
+        }
+    }
 
     private void OnMore(object? sender, RoutedEventArgs e) => Hub?.ShowNextWaiting();
 
