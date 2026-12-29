@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels.Board;
@@ -166,13 +167,25 @@ internal sealed partial class CardTalk
         }
     }
 
+    // two replies of the same text, or of none, would have "Take back" buttons of one name
+    private static IEnumerable<CardWaitingLine> Numbered(IEnumerable<CardWaitingLine> lines)
+    {
+        var all = lines.ToList();
+        return all.Select((line, at) => all.Count(l => Is(l.Text ?? string.Empty, line.Text ?? string.Empty)) is > 1
+            ? line with { Number = all.Take(at + 1).Count(l => Is(l.Text ?? string.Empty, line.Text ?? string.Empty)) }
+            : line);
+    }
+
     // why: a row that stays is not drawn again, so VoiceOver reads each sentence once
     private void Draw()
     {
         var now = _clock.GetUtcNow();
         _ = _answered.RemoveAll(a => a.Until <= now && !StaysListed(a.Entry.ReplyId));
         var before = _waiting.Count;
-        _waiting.Follow([.. Listed.Select(Line)], static l => $"{l.Id}\n{l.Note}\n{l.Text}\n{l.From}\n{l.CanTakeBack}\n{l.Since}");
+        var listed = Listed.ToList();
+        _waiting.Follow(
+            [.. Numbered(listed.Select(Line))],
+            static l => string.Create(CultureInfo.InvariantCulture, $"{l.Id}\n{l.Note}\n{l.Text}\n{l.From}\n{l.CanTakeBack}\n{l.Since}\n{l.Number}"));
         if (_waiting.Count != before)
         {
             OnChanged(nameof(Waiting));

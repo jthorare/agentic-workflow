@@ -97,6 +97,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     internal void Hold(bool on)
     {
         _list.Hold(on);
+        CardName.Tell(_list.Shown);   // a card that took another's place was drawn without its number
         Panes.Update();
         OnChanged(nameof(IsEmpty));
     }
@@ -129,6 +130,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         var previous = _questions;
         _questions = new(StringComparer.Ordinal);
         _list.Follow([.. rows.Value.Rows.Select(row => Question(row, previous) ?? Card(row, row.Subject is { } subject && open.TryGetValue(subject.Id, out var found) ? found : null))]);
+        CardName.Tell(_list.Shown);
         Unseat(rows.Value.Rows);
         Panes.Update();
         OnChanged(nameof(IsEmpty));
