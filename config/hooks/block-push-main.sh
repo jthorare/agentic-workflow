@@ -64,7 +64,11 @@ fi
 #   - `git -C $VAR push`: the literal text is not a directory, so there is no branch and the bare push is allowed. The
 #     hook fails open here, as it does for any directory that does not exist or is not a git repo.
 # A deny prints its reason on stderr: Claude Code shows only stderr on exit 2 (the adapters join stdout and stderr).
-FLAT=$(printf '%s\n' "$COMMAND" | LC_ALL=C awk '
+# flatten <arith>: the command as step 1 reads it. With arith 0 every `<<word` starts a heredoc. With arith 1 a `<<`
+# inside `$(( ))` or `(( ))` is a shift, and a `$( )` or backticks inside them hold commands again. The scan can be wrong
+# about what `((` opens, so both readings are judged below: the second one can only add a block.
+flatten() {
+  printf '%s\n' "$COMMAND" | LC_ALL=C awk -v arith="$1" '
 # Byte by byte (C locale): the macOS awk stops on half a UTF-8 character. Only ASCII is looked for.
 # An empty quoted word (a pair of quotes with nothing between) becomes the byte 0x1d, so `cd` with it is not a bare cd (review of #5084).
 # The text is printed as it is read: olen is its length so far and last its last character. substr in a loop and
@@ -73,7 +77,10 @@ function emit(x) { printf "%s", x; olen += length(x); last = substr(x, length(x)
 function closeq(nx) {
   if (olen == qlen && (qprev == "" || qprev ~ /[ \t]/) && (nx == "" || nx ~ /[ \t;&|)]/)) emit(EMPTY)
 }
-BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); EMPTY = sprintf("%c", 29); st = "n"; hd = ""; hdtab = 0; olen = 0; last = "" }
+# frames: one letter for each open parenthesis or backtick, the innermost last. a is arithmetic, c and b are commands.
+function top() { return substr(frames, length(frames), 1) }
+function pop() { frames = substr(frames, 1, length(frames) - 1) }
+BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); EMPTY = sprintf("%c", 29); st = "n"; hd = ""; hdtab = 0; olen = 0; last = ""; frames = "" }
 {
   if (st == "h") {
     t = $0
@@ -111,6 +118,14 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); EMPTY = sprintf("%c"
       i += 2; continue
     }
     if (c == sq || c == dquote) { st = (c == sq) ? "s" : "d"; qlen = olen; qprev = last; i++; continue }
+    if (arith) {
+      # `((` opens arithmetic, except after `<` or `>` (a process substitution of a subshell).
+      if (c == "(" && ch[i + 1] == "(" && last !~ /^[<>]$/) { frames = frames "aa"; emit("(("); i += 2; continue }
+      if (c == "(") frames = frames ((top() == "a" && last != "$") ? "a" : "c")
+      else if (c == ")") pop()
+      else if (c == "`") { if (top() == "b") pop(); else if (top() == "a") frames = frames "b" }
+      if (c == "<" && ch[i + 1] == "<" && top() == "a") { emit("<<"); i += 2; continue }
+    }
     if (c == "<" && ch[i + 1] == "<") {
       # <<< is a here-string: take all three, or its last two read as a heredoc.
       if (ch[i + 2] == "<") { emit("<<<"); i += 3; continue }
@@ -135,7 +150,9 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); EMPTY = sprintf("%c"
   printf "\n"; olen = 0; last = ""
   if (len > 0) { hd = substr($0, from, len); st = "h" }
 }
-END { if (olen > 0) printf "\n" }')
+END { if (olen > 0) printf "\n" }'
+}
+FLAT=$(flatten 0)
 # The same pass judges the refspecs of each push (#5129). An option that takes its value as the next word is skipped with
 # it. The first word left is the remote; the others are refspecs, `[+]<src>[:<dst>]`, and the destination is the part after
 # `:` (or the whole word). A destination of main or master blocks at once. A push with no refspec, or a destination of HEAD
@@ -149,7 +166,9 @@ END { if (olen > 0) printf "\n" }')
 # runs git once per dir, however many pushes the command holds.
 BASE=$(printf '%s\n' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null) || true
 if [ -z "$BASE" ] || [ ! -d "$BASE" ]; then BASE="$PWD"; fi
-CHECKS=$(printf '%s\n' "$FLAT" | AW_PUSH_BASE="$BASE" LC_ALL=C awk '
+# checks <flat>: what to check for one reading of the command.
+checks() {
+  printf '%s\n' "$1" | AW_PUSH_BASE="$BASE" LC_ALL=C awk '
 function join(base, d) { if (base == "" || d ~ /^[\/~$]/) return d; return base "/" d }
 # A path the hook cannot expand: a variable other than $HOME, $(...), a backtick.
 function unknown(d) { return (d ~ /[$`]/ && d !~ /^\$(HOME|\{HOME\})(\/[^$`]*)?$/) }
@@ -397,9 +416,8 @@ BEGIN {
     # named and in the payload cwd too, and block if any is on main or master (review of #5084).
     if (lost && gd == "") { m = split(substr(pc, 2), C, LSEP); for (j = 1; j <= m; j++) check(C[j], "") }
   }
-}')
-[ -n "$CHECKS" ] || exit 0
-
+}'
+}
 # The branch check: a push with no refspec, or one to HEAD, lands on the current branch (git push, git push origin,
 # git push --tags, git push -u origin HEAD; each as its own command, so `git push && echo done` counts).
 # The branch is the one of the directory the push runs in (see the order above), never just the hook's own.
@@ -427,20 +445,37 @@ branch_of() {
     CURRENT_BRANCH=$(git -C "$1" branch --show-current 2>/dev/null || echo "")
   fi
 }
-while IFS=$'\034' read -r kind dir gitdir; do
-  if [ "$kind" = M ]; then
-    echo "BLOCKED: Pushing directly to main/master is not allowed." >&2
-    echo "Suggestion: Create a feature branch and open a pull request instead." >&2
-    exit 2
-  fi
-  resolve_dir "$dir" "$BASE"; dir="$RESOLVED"
-  # Note: "" in a non-git or unreadable directory: the branch check silently passes (known limitation)
-  branch_of "$dir" "$gitdir"
-  if [ "$CURRENT_BRANCH" = "main" ] || [ "$CURRENT_BRANCH" = "master" ]; then
-    echo "BLOCKED: You are on '$CURRENT_BRANCH'. Pushing directly to main/master is not allowed." >&2
-    echo "Suggestion: Create a feature branch and open a pull request instead." >&2
-    exit 2
-  fi
-done <<<"$CHECKS"
+# judge_checks <checks>: exits 2 on the first check that blocks, else returns.
+judge_checks() {
+  [ -n "$1" ] || return 0
+  while IFS=$'\034' read -r kind dir gitdir; do
+    if [ "$kind" = M ]; then
+      echo "BLOCKED: Pushing directly to main/master is not allowed." >&2
+      echo "Suggestion: Create a feature branch and open a pull request instead." >&2
+      exit 2
+    fi
+    resolve_dir "$dir" "$BASE"; dir="$RESOLVED"
+    # Note: "" in a non-git or unreadable directory: the branch check silently passes (known limitation)
+    branch_of "$dir" "$gitdir"
+    if [ "$CURRENT_BRANCH" = "main" ] || [ "$CURRENT_BRANCH" = "master" ]; then
+      echo "BLOCKED: You are on '$CURRENT_BRANCH'. Pushing directly to main/master is not allowed." >&2
+      echo "Suggestion: Create a feature branch and open a pull request instead." >&2
+      exit 2
+    fi
+  done <<<"$1"
+}
+CHECKS=$(checks "$FLAT")
+judge_checks "$CHECKS"
+# The second reading, only when a `<<` comes after a `((` and it reads something else. It runs after the first one is
+# judged, so its time never costs a block of the first.
+case "$COMMAND" in
+  *'(('*'<<'*)
+    SHIFTED=$(flatten 1) || SHIFTED=""
+    if [ -n "$SHIFTED" ] && [ "$SHIFTED" != "$FLAT" ]; then
+      MORE=$(checks "$SHIFTED") || MORE=""
+      judge_checks "$MORE"
+    fi
+    ;;
+esac
 
 exit 0
