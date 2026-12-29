@@ -989,3 +989,10 @@ Aw.Sindri.Core.Boards.BoardBindingRow.MaxAutoEntries.get -> int?
 Aw.Sindri.Core.Boards.BoardBindingRow.MaxAutoEntries.init -> void
 Aw.Sindri.Core.Events.BoardBindingSaved.MaxAutoEntries.get -> int?
 Aw.Sindri.Core.Events.BoardBindingSaved.MaxAutoEntries.init -> void
+const Aw.Sindri.Core.Boards.BoardAutoChain.MostEntries = 5 -> int
+static Aw.Sindri.Core.Boards.BoardAutoChain.MaxEntries(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Boards.BoardBindingRow!>! bindings, string! column) -> int
+Aw.Sindri.Core.Boards.BoardBindingDraft.MaxAutoEntries.get -> int?
+Aw.Sindri.Core.Boards.BoardBindingDraft.MaxAutoEntries.init -> void
+Aw.Sindri.Core.NeedsYou.NeedsYouKind.CardStopped = 12 -> Aw.Sindri.Core.NeedsYou.NeedsYouKind
+static Aw.Sindri.Core.NeedsYou.NeedsYouRowIds.CardStopped(Aw.Sindri.Core.Ids.BoardCardId card) -> Aw.Sindri.Core.Ids.NeedsYouRowId
+static Aw.Sindri.Core.NeedsYou.NeedsYouRows.ForCardStopped(Aw.Sindri.Core.Boards.BoardCardRow! card, string! why, System.DateTimeOffset since, Aw.Sindri.Core.Text.ITextScrubber! scrubber) -> Aw.Kernel.Result<Aw.Sindri.Core.NeedsYou.NeedsYouRow!>!

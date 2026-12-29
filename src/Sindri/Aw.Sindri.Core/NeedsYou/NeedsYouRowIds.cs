@@ -56,6 +56,11 @@ public static class NeedsYouRowIds
     /// <returns>The row id.</returns>
     public static NeedsYouRowId AgentAsks(BoardCardId card) => NeedsYouRowId.From("agent-asks:" + card.Value);
 
+    /// <summary>The 'card-stopped:' row of a card that Auto-move stopped: one row per card.</summary>
+    /// <param name="card">The card.</param>
+    /// <returns>The row id.</returns>
+    public static NeedsYouRowId CardStopped(BoardCardId card) => NeedsYouRowId.From("card-stopped:" + card.Value);
+
     internal const string AgentBackPrefix = "agent-back:";
 
     /// <summary>The 'agent-back:' row of a lost launch whose agent reports again.</summary>

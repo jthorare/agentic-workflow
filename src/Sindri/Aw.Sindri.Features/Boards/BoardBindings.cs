@@ -142,7 +142,7 @@ internal sealed partial class BoardBindings(
 
         var r = resolved.Value;
         var previewId = ParseOrDeriveId(request.Binding, r);
-        if (await ClosedCircle(previewId, r.Board.Id, (r.Column, r.Event, r.OutcomeDestination), cancellationToken).ConfigureAwait(false) is { } circle)
+        if (await ClosedCircle(previewId, r.Board.Id, r.Draft, cancellationToken).ConfigureAwait(false) is { } circle)
         {
             return new PreviewBoardBindingResponse(WouldDispatch: false, circle.Code, circle.Message, PinnedRevision: null, PinnedSpecHash: null, PinnedRepo: null, MappedInputs: null);
         }
@@ -153,6 +153,7 @@ internal sealed partial class BoardBindings(
             request.Binding.InputMap, r.OutcomeDestination, Paused: false, Disabled: false, Revision: 1, clock.GetUtcNow())
         {
             Skills = r.Skills,
+            MaxAutoEntries = r.MaxAutoEntries,
         };
         var transition = new BoardBindingTransition(request.SampleCard.Id, request.SampleCard.Version, r.Event, request.FromColumn, request.ToColumn ?? request.SampleCard.Column, request.ActionName ?? actionName);
         var decision = BoardBindingRules.Evaluate(candidate, request.SampleCard, r.Board, transition, new BoardBindingWorkflowState(r.ActiveRevision, r.SpecHash));
@@ -230,6 +231,7 @@ internal sealed partial class BoardBindings(
             request.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo, request.InputMap, r.OutcomeDestination, nextRev)
         {
             Skills = r.Skills,
+            MaxAutoEntries = r.MaxAutoEntries,
         };
         var entry = Events.Entry(SavedType(saved), saved, RevisionKey(id, nextRev));
         var appended = await Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
@@ -252,6 +254,7 @@ internal sealed partial class BoardBindings(
         Paused: before?.Paused ?? false, Disabled: before?.Disabled ?? false, Revision: saved.Revision, UpdatedAt: at)
     {
         Skills = saved.Skills,
+        MaxAutoEntries = saved.MaxAutoEntries,
     };
 
     private static string SavedType(BoardBindingSaved saved) => saved.Skills is null ? EventTypes.BoardBindingSaved : EventTypes.BoardColumnRuleSaved;
@@ -264,6 +267,10 @@ internal sealed partial class BoardBindings(
         !string.IsNullOrWhiteSpace(request.Id) && BoardBindingId.TryFrom(request.Id.Trim(), out var parsed)
             ? parsed : BoardBindingRules.IdFor(r.Board.Id, r.Column, r.Event, r.Slug?.Value ?? string.Empty, request.ActionName);
     private static string? NormalizedAction(string eventKind, string? actionName) => string.Equals(eventKind, BoardBindingRules.EventAction, StringComparison.Ordinal) ? actionName?.Trim() : null;
-    private sealed record ResolvedBinding(BoardRow Board, WorkflowSlug? Slug, int ActiveRevision, string? SpecHash, string Column, string Event, string? OutcomeDestination, IReadOnlyList<BoardColumnSkill>? Skills);
+    private sealed record ResolvedBinding(BoardRow Board, WorkflowSlug? Slug, int ActiveRevision, string? SpecHash, string Column, string Event, string? OutcomeDestination, IReadOnlyList<BoardColumnSkill>? Skills, int? MaxAutoEntries)
+    {
+        internal BoardBindingDraft Draft => new(Column, Event, ActionName: null, OutcomeDestination, SpecHash) { MaxAutoEntries = MaxAutoEntries };
+    }
+
     internal sealed record ActiveWorkflowInfo(WorkflowRecord? Record, WorkflowRevision? Revision, string? SpecHash);
 }

@@ -4,27 +4,34 @@ namespace Aw.Sindri.Core.Boards;
 
 /// <summary>
 /// Finds the circles that a board's column bindings form (issue 5567, SND-BOARD-008). With Auto-move on, a card that goes from one column to another starts the workflows
-/// that watch it enter the second or leave the first, and each can send it on to its outcome column. A circle is a chain of such moves that comes back to the same move.
+/// that watch it enter the second or leave the first, and each can send it on to its outcome column. A circle is a chain of such moves that comes back to the same move. One whose every column has a
+/// limit above one (<see cref="BoardBindingRow.MaxAutoEntries"/>) is a loop somebody asked for, with a count, and is no circle here.
 /// </summary>
 public static class BoardBindingCircles
 {
     /// <summary>The circle a binding would close. Paused and disabled bindings don't count; switching one back on checks again.</summary>
     /// <param name="bindings">The board's bindings.</param>
     /// <param name="self">The binding being saved or switched on; its stored row is left out.</param>
-    /// <param name="column">Its column.</param>
-    /// <param name="eventKind">Its event ('enter', 'exit' or 'action').</param>
-    /// <param name="destination">Its outcome column.</param>
+    /// <param name="draft">Its column, event, outcome column and limit.</param>
     /// <returns>The columns in order, the first one again at the end; null when there is no circle.</returns>
-    public static IReadOnlyList<string>? Find(IEnumerable<BoardBindingRow> bindings, BoardBindingId self, string column, string eventKind, string destination)
+    public static IReadOnlyList<string>? Find(IEnumerable<BoardBindingRow> bindings, BoardBindingId self, BoardBindingDraft draft)
     {
         ArgumentNullException.ThrowIfNull(bindings);
-        if (string.Equals(eventKind, BoardBindingRules.EventAction, StringComparison.Ordinal))
+        ArgumentNullException.ThrowIfNull(draft);
+        if (draft is not { Column: { } column, Event: { } eventKind, OutcomeDestination: { Length: > 0 } destination } || string.Equals(eventKind, BoardBindingRules.EventAction, StringComparison.Ordinal))
         {
-            return null;   // a person starts it, never a move
+            return null;   // it moves no card, or a person starts it and never a move
+        }
+
+        var others = bindings.Where(b => b.Id != self).ToList();
+        var counted = Counted(others);
+        if (draft.MaxAutoEntries > 1)
+        {
+            _ = counted.Add(column);
         }
 
         var step = new Step(self.Value, string.Empty, column, IsExit(eventKind), destination);
-        return Round(step, [step, .. Steps(bindings.Where(b => b.Id != self))])?.Columns;
+        return Round(step, [step, .. Steps(others)], counted)?.Columns;
     }
 
     /// <summary>A circle among moves that are not saved yet (a shared board's file): the same walk as <see cref="Find"/>.</summary>
@@ -35,7 +42,7 @@ public static class BoardBindingCircles
         List<Step> steps = [.. moves
             .Where(static m => !string.Equals(m.EventKind, BoardBindingRules.EventAction, StringComparison.Ordinal))
             .Select(static m => new Step(m.Name, string.Empty, m.Column, IsExit(m.EventKind), m.Destination))];
-        return steps.Select(s => Round(s, steps)).FirstOrDefault(static c => c is not null) is { } circle
+        return steps.Select(s => Round(s, steps, [])).FirstOrDefault(static c => c is not null) is { } circle
             ? [.. circle.Steps.Select(static s => s.Id).Distinct(StringComparer.Ordinal)]
             : null;
     }
@@ -46,9 +53,11 @@ public static class BoardBindingCircles
     public static IReadOnlyList<string> Sentences(IEnumerable<BoardBindingRow> bindings)
     {
         ArgumentNullException.ThrowIfNull(bindings);
-        var steps = Steps(bindings.OrderBy(static b => b.Id.Value, StringComparer.Ordinal));
+        var rows = bindings.OrderBy(static b => b.Id.Value, StringComparer.Ordinal).ToList();
+        var steps = Steps(rows);
+        var counted = Counted(rows);
         return [.. steps
-            .Select(s => Round(s, steps))
+            .Select(s => Round(s, steps, counted))
             .OfType<Circle>()
             .DistinctBy(static c => string.Join('\n', c.Steps.Select(static s => s.Id).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)), StringComparer.Ordinal)
             .Select(static c => $"{string.Join(" -> ", c.Columns)}: {string.Join(" and ", c.Steps.Distinct().Select(static s => s.Text))} send a card round. It stops when it comes back to a column. Pause one of them to end the circle.")];
@@ -59,28 +68,42 @@ public static class BoardBindingCircles
             .Where(static b => b is { Paused: false, Disabled: false, OutcomeDestination.Length: > 0 } && !string.Equals(b.Event, BoardBindingRules.EventAction, StringComparison.Ordinal))
             .Select(static b => new Step(b.Id.Value, b.Workflow?.Value ?? string.Empty, b.Column, IsExit(b.Event), b.OutcomeDestination ?? string.Empty))];
 
+    // the columns that let a card in on its own more than once
+    private static HashSet<string> Counted(List<BoardBindingRow> bindings) =>
+        bindings.Select(static b => b.Column).Where(c => BoardAutoChain.MaxEntries(bindings, c) > 1).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
     // the shortest circle through 'self'; an exit binding can send the card on from any column that another binding sends it to
-    private static Circle? Round(Step self, List<Step> steps) =>
+    private static Circle? Round(Step self, List<Step> steps, HashSet<string> counted) =>
         (self.Leaves ? steps.Select(static s => s.To).Distinct(StringComparer.OrdinalIgnoreCase).Where(c => !Same(c, self.Column) && !Same(c, self.To)) : [self.Column])
-            .Select(at => Round(self, steps, at))
+            .Select(at => Round(self, steps, counted, at))
             .FirstOrDefault(static c => c is not null);
 
     // breadth first over the moves (from, to), from the move 'self' makes out of 'at' until a move makes 'self' fire there again
-    private static Circle? Round(Step self, List<Step> steps, string at)
+    private static Circle? Round(Step self, List<Step> steps, HashSet<string> counted, string at)
     {
-        var open = new Queue<Circle>([new Circle([at, self.To], [self])]);
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { $"{at}\n{self.To}" };
+        // why: a way round that a counted loop also takes is walked twice, so a longer circle behind it with a column that lets the card in once is still found
+        var open = new Queue<Circle>([new Circle([at, self.To], [self], !counted.Contains(self.To))]);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { $"{at}\n{self.To}\n{!counted.Contains(self.To)}" };
         while (open.TryDequeue(out var path))
         {
             var (from, to) = (path.Columns[^2], path.Columns[^1]);
             if (Same(to, at) && self.Fires(from, to))
             {
-                return path;
+                if (path.HasOnce)
+                {
+                    return path;
+                }
+
+                continue;
             }
 
-            foreach (var next in steps.Where(s => s.Fires(from, to) && seen.Add($"{to}\n{s.To}")))
+            foreach (var next in steps.Where(s => s.Fires(from, to)))
             {
-                open.Enqueue(new Circle([.. path.Columns, next.To], [.. path.Steps, next]));
+                var once = path.HasOnce || !counted.Contains(next.To);
+                if (seen.Add($"{to}\n{next.To}\n{once}"))
+                {
+                    open.Enqueue(new Circle([.. path.Columns, next.To], [.. path.Steps, next], once));
+                }
             }
         }
 
@@ -91,7 +114,8 @@ public static class BoardBindingCircles
 
     private static bool Same(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 
-    private sealed record Circle(IReadOnlyList<string> Columns, IReadOnlyList<Step> Steps);
+    // HasOnce: one of the columns it enters lets the card in only once
+    private sealed record Circle(IReadOnlyList<string> Columns, IReadOnlyList<Step> Steps, bool HasOnce);
 
     private sealed record Step(string Id, string Workflow, string Column, bool Leaves, string To)
     {

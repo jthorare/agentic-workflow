@@ -112,9 +112,9 @@ internal sealed partial class BoardBindingDispatcher
         return recorded.IsError ? recorded.Error : Unit.Value;
     }
 
-    // a card that came back on its own to a column it already entered on its own starts nothing, neither for the column it left nor for the one it entered (issue 5567); the decision is recorded, so the card says why
+    // a card that came back on its own to a column it already entered on its own as often as it may starts nothing, neither for the column it left nor for the one it entered (issue 5567); the decision is recorded, so the card says why
     // why: a column's skill moves a card whatever Auto-move says, so its circle stops with Auto-move off too; a workflow rule starts then as before
-    private async ValueTask<Result<DispatchBatch>> StopChain(BoardCardRow card, bool autoMove, DispatchBatch batch, CancellationToken ct)
+    private async ValueTask<Result<DispatchBatch>> StopChain(BoardCardRow card, int maxEntries, bool autoMove, DispatchBatch batch, CancellationToken ct)
     {
         if (!autoMove && batch.Skills.Count == 0)
         {
@@ -127,7 +127,7 @@ internal sealed partial class BoardBindingDispatcher
             return history.Error;
         }
 
-        if (!BoardAutoChain.Stops(history.Value, card.Column, entered: true))
+        if (!BoardAutoChain.Stops(history.Value, card.Column, entered: true, maxEntries))
         {
             return batch;
         }
@@ -137,11 +137,11 @@ internal sealed partial class BoardBindingDispatcher
             return BoardBindings.NotRunning();
         }
 
-        var decision = new BoardBindingSettled(card.Id, Moved: false, BoardAutoMoveReasons.ChainStopped, card.Column);
+        var decision = new BoardBindingSettled(card.Id, Moved: false, BoardAutoMoveReasons.ChainStopped, card.Column) { Detail = BoardRunOutcomeRules.Times(maxEntries) };
         var recorded = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardBindingSettled, decision, BoardRunOutcomeRules.Key(card)), grant, ct).ConfigureAwait(false);
         return recorded.IsError
             ? recorded.Error
-            : new DispatchBatch([.. batch.ImmediateEntries, new BoardBindingDispatchEntry("*", Dispatched: false, Deduplicated: false, Code: BoardAutoMoveReasons.ChainStopped, Reason: BoardAutoMoveReasons.Text(BoardAutoMoveReasons.ChainStopped, card.Column))], autoMove ? [] : batch.Plans);
+            : new DispatchBatch([.. batch.ImmediateEntries, new BoardBindingDispatchEntry("*", Dispatched: false, Deduplicated: false, Code: BoardAutoMoveReasons.ChainStopped, Reason: BoardAutoMoveReasons.Text(decision.Reason, decision.Column, decision.Detail))], autoMove ? [] : batch.Plans);
     }
 
     // the history line that put the card where it is

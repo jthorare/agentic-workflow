@@ -59,6 +59,19 @@ public sealed partial class BoardColumnBindingTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task An_archived_board_leaves_no_stopped_card_in_needs_you()
+    {
+        var (rig, _) = await ReviewLoop(reviewing: 3, addressing: 3);
+        await RunAll(rig);
+        _ = Assert.Single(await NeedsYou(rig));
+
+        await rig.Harness.Record(EventTypes.BoardArchived, new BoardArchived(BoardCardsHarness.Bugs), "board.archived:test");
+        await rig.CatchUp();
+
+        Assert.Empty(await NeedsYou(rig));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_session_that_moves_the_card_between_skill_columns_with_a_limit_is_stopped_at_the_fourth_entry()
     {
         var rig = await Rig.Start();
