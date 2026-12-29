@@ -36,6 +36,39 @@ public sealed class PsOutputTests
         Assert.Equal(0, Rows().Single(static r => r.Pid == 5390).Tty);      // ??
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public void Arguments_ask_ps_for_tdev_instead_of_tty()
+    {
+        Assert.Equal(["-axww", "-o", "pid=,ppid=,uid=,stat=,tdev=,lstart=,comm="], PsOutput.Arguments);
+        Assert.DoesNotContain(PsOutput.Arguments, static a => a.Contains("tty=", StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Tdev_major_minor_pairs_produce_distinct_deterministic_nonzero_tty_values()
+    {
+        var output = string.Join('\n', [
+            "  101     1   501 Ss   ??           Wed Oct 21 15:15:58 2026 /bin/zsh",
+            "  102     1   501 S+   16/0         Wed Oct 21 15:15:58 2026 claude",
+            "  103     1   501 S+   16/1         Wed Oct 21 15:15:58 2026 claude",
+            "  104     1   501 S+   15/0         Wed Oct 21 15:15:58 2026 codex",
+            "  105     1   501 S+   0/0          Wed Oct 21 15:15:58 2026 console-agent",
+            "  106     1   501 S+   0/1          Wed Oct 21 15:15:58 2026 console-other",
+            "  107     1   501 S+   255/16777215 Wed Oct 21 15:15:58 2026 high-dev",
+            "  108     1   501 S+   ttys000      Wed Oct 21 15:15:58 2026 legacy-zero",
+            "  109     1   501 S+   ttys001      Wed Oct 21 15:15:58 2026 legacy-one",
+        ]);
+
+        var first = PsOutput.Parse(output, 501).ToDictionary(static r => r.Pid, static r => r.Tty);
+        var second = PsOutput.Parse(output, 501).ToDictionary(static r => r.Pid, static r => r.Tty);
+
+        Assert.Equal(first, second);
+        Assert.Equal(0, first[101]);
+        Assert.All(first.Where(static pair => pair.Key != 101), static pair => Assert.True(pair.Value > 0));
+        int[] tdevValues = [first[102], first[103], first[104], first[105], first[106]];
+        Assert.Equal(tdevValues.Length, tdevValues.Distinct().Count());
+        Assert.NotEqual(first[108], first[109]);
+    }
+
     [Theory, Trait("Lane", "unit")]
     [InlineData("")]
     [InlineData("not a ps line at all")]
