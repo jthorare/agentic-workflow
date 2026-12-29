@@ -4,6 +4,8 @@ This page is edited by hand: add a row when you add a code. The C# source define
 
 Nothing generates or checks this page, so it isn't complete. Some rows also name codes of the removed TypeScript build, which no C# code returns.
 
+`SND-CONTEXT-060`, `061`, `083`, `090`, `152` and `161` only appear as codes inside a report or an answer. The text beside the code says what happened. `SND-CONTEXT-242` and `243` never leave Sindri. When Jev can't choose a label, the map build goes on without its choice.
+
 | Code | Meaning | Fix |
 |---|---|---|
 | `SND-AGENT-012` | A new session names a repo that the profile does not list, or whose folder is gone. | Add the repo with `sindri repo add <path>`, or put its folder back, then start again. |
@@ -44,28 +46,57 @@ Nothing generates or checks this page, so it isn't complete. Some rows also name
 | `SND-CONTEXT-002` | A source isn't configured, or a token in the profile isn't a secret pointer. | Set the key that the message names to `env:`, `file:`, `keychain:` or `op:`. Rotate a token that you wrote into the profile. |
 | `SND-CONTEXT-003` | Sindri finds nothing for the name, path, key or item you asked about, or the session's repo may not see it. | Follow the message. `sindri context search <words>` prints keys that the map has. |
 | `SND-CONTEXT-004` | The context store or one of its files can't be opened, read, written or removed, or a save stopped. | Read the message. Check the free disk space and the rights of Sindri's home, then run the command again. |
+| `SND-CONTEXT-005` | A map, probe, review or export file, or Sindri's context home, is inside a git worktree. | Move the file, or point `AW_SINDRI_HOME`, outside every repo, as the message says. |
 | `SND-CONTEXT-006` | The question is wrong: a value is missing, out of range or badly written, or two options exclude each other. | Correct what the message names and ask again. |
 | `SND-CONTEXT-010` | A source didn't answer, so the answer is incomplete. Linear, git, the library or Ollama can cause this. | Read the cause in the message, then run `sindri context sources status`. |
 | `SND-CONTEXT-011` | No source answered, or the backtest can't read its source of briefs. | Run `sindri context sources status`. |
 | `SND-CONTEXT-020` | Context reads from agent sessions are off, or a session asked for something only the owner may do. | Run it in your own terminal or in the app. `context.sessions.enabled: true` turns session reads on. |
+| `SND-CONTEXT-021` | An MCP or HTTP call doesn't say which repo it is for. | Send `X-Sindri-Repo`, or run `sindri mcp register --apply` in the work repo. `sindri_request` also takes an `itemId`. |
+| `SND-CONTEXT-022` | An MCP tool call has a missing, unknown or wrong argument, or arguments that exclude each other. | Correct what the message names. The tool's input schema lists the arguments. |
+| `SND-CONTEXT-023` | An MCP call names a tool that Sindri doesn't have. | Ask for `tools/list` and use a name from it. |
 | `SND-CONTEXT-024` | `sindri mcp register` found no repo of the profile: the name or the folder isn't listed. | Run it in the work repo or pass `--repo NAME`. Add a missing repo with `sindri repo add <path>`. |
 | `SND-CONTEXT-025` | `sindri mcp register --apply` could not register Sindri with one of the agents. | Do the fix that the message names for that agent, then run the command again. |
 | `SND-CONTEXT-026` | An agent's user-wide config has a `sindri` MCP entry, so every session on the computer reaches work context. | Remove the entry as `sindri doctor` says, then run `sindri mcp register --apply` in the work repo. |
 | `SND-CONTEXT-030` | No map yet. | `sindri context map import <file>` |
 | `SND-CONTEXT-031` | A map file or review file can't be used: bad path, too large, unreadable, a bad entry or an unlisted repo. Nothing changed. | Correct what the message names, then import or apply the file again. |
+| `SND-CONTEXT-032` | The map file refers to a node that it doesn't define. Nothing was written. | Add the node or drop the reference, then import again. |
+| `SND-CONTEXT-033` | The export path can't be used, or it is outside Sindri's exports folder. | Leave the path out, or give a plain name under the folder that the message names. |
 | `SND-CONTEXT-034` | The map file changed after you confirmed its hash. Nothing was written. | Run `sindri context map import <file>` again and confirm the new hash. |
+| `SND-CONTEXT-035` | The probe file is invalid: bad path, too large, bad JSON or a bad probe. Nothing ran. | Fix the entry that the message names. |
+| `SND-CONTEXT-036` | There is no probe file, or Sindri can't read it. | Pass `--file <path>` to `sindri context eval probes`, or put the file where the message says. |
 | `SND-CONTEXT-037` | The name matches several nodes of the map. | Ask again with one of the keys that the message lists. |
 | `SND-CONTEXT-040` | Another heavy job held the lock too long, or the lock can't be used, so the backtest or the map check didn't run. | Wait for the job that the message names, then run the same command again. `sindri doctor` shows the holder. |
 | `SND-CONTEXT-042` | Labeling is off or over its token cap, or no agent CLI gave an answer it can use. | Read the message. Turn on `context.labeling.enabled`, raise `maxTokens` or `maxTokensPerSync` there, or check the agent CLI. |
+| `SND-CONTEXT-043` | A review file has no decided entry for the latest draft, names an item not in its queue, or has a disallowed verdict. | Export the queue again with `sindri context map review --export` and decide in the new file. |
 | `SND-CONTEXT-044` | There is no draft map. | Run `sindri context map build` or `sindri context map propose <file>`, or leave out `--draft`. |
+| `SND-CONTEXT-045` | The repo isn't one that this caller can read. | Name a repo of the profile. A session names its own repo. |
 | `SND-CONTEXT-046` | The draft can't become the current map: there is none, it has undecided items, or it changed meanwhile. | Run `sindri context map review` and decide the items, then run `sindri context map promote` again. |
 | `SND-CONTEXT-047` | A review decision or an undo names something that isn't there, is already undone or doesn't fit. | List again with `sindri context map review --list`, or `--history` for an undo. |
+| `SND-CONTEXT-048` | Git can't read the repo: a commit, a file, the history, the search, the default branch or the origin. | Check the checkout in the profile and that the commit exists. |
 | `SND-CONTEXT-056` | A sync of that source is running, so Sindri didn't start another one or change the source. | Wait for it to end. `sindri context sources status` shows it. |
+| `SND-CONTEXT-058` | The source name isn't one that this profile syncs. | Pick a name from `sindri context sources status` or `sindri index status`. |
 | `SND-CONTEXT-059` | A sync reached its time cap and stopped partway. It keeps what it read. | Nothing to do: the next run continues. `sindri context sources sync` starts one now. |
 | `SND-CONTEXT-070` | The profile's Linear address is malformed or not allowed, or a loopback address has a token that isn't `env:` or `file:`. | Correct what the message names under `context.sources.linear`, or remove `url` to use Linear's own address. |
 | `SND-CONTEXT-071` | Linear refused the key: it is missing, revoked or lacks read access. | Create a read-only personal API key and store it behind `context.sources.linear.token`. |
 | `SND-CONTEXT-072` | Linear's answer was incomplete or had a shape that this build doesn't know. | Sync again. If it repeats, report the message. |
+| `SND-CONTEXT-073` | Linear has no such record, or it changed since it was cited. | Run `sindri context sources sync`, then ask again. |
+| `SND-CONTEXT-080` | The backtest found no issue that it can use or score. | Read the counts in the message. Widen `--since` and `--until`, or fix the source that it names. |
+| `SND-CONTEXT-081` | No source can give the backtest its issue briefs. | Set `context.sources.linear.teams` in the profile and run it from Sindri. |
+| `SND-CONTEXT-082` | The backtest arm name is unknown. | Use an arm that the message lists, or `all`. |
+| `SND-CONTEXT-102` | No pin has that name. | Use a name that the message suggests, or run `sindri context pin list`. |
+| `SND-CONTEXT-103` | The profile has no pins. | Add one with `sindri context pin set <name>`. |
+| `SND-CONTEXT-104` | The pin is newer than the map. | Run `sindri context map build`, then ask again. |
 | `SND-CONTEXT-105` | You asked for a concept, and no map is built. | Run `sindri context map build`, then ask again. |
+| `SND-CONTEXT-110` | The repo's checkout doesn't hold that commit, or the short sha is ambiguous or also a ref name. | Fetch the commit into the profile repo's checkout, or pass the full sha. |
+| `SND-CONTEXT-111` | The two commits share no history. | Pass a base that is on the head's history. |
+| `SND-CONTEXT-120` | Sindri no longer holds that map version. | Read the current map, or name a version in the range that the message gives. |
+| `SND-CONTEXT-130` | A recognizer in the profile is empty or has a wrong `kind`, `glob`, `pattern` or `keyFrom`. | Fix the entry that the message names. An edit applies on save. |
+| `SND-CONTEXT-131` | The profile has too many recognizers, or one pattern is too long. | Remove entries or shorten the pattern, as the message says. |
+| `SND-CONTEXT-133` | A graphify limit in the profile isn't a whole number in its range. | Set the key that the message names. 0 means no limit. |
+| `SND-CONTEXT-134` | A profile pattern ran out of time while Sindri cleaned a draft map. | Simplify the pattern that the message names. |
+| `SND-CONTEXT-140` | `hops` isn't a comma list of `state`, `flow`, `dependency` and `component`. | Pass only those words. |
+| `SND-CONTEXT-150` | A glob under `context.code` in the profile isn't a repo-relative glob. | Fix the entry that the message names. |
+| `SND-CONTEXT-151` | A list under `context.code` in the profile has too many globs. | Remove globs until the list fits the limit in the message. |
 | `SND-CONTEXT-154` | A scoping step's session asked about a node outside its run's graph and gave no reason. | Pass `outside: true` and a reason. |
 | `SND-CONTEXT-171` | A pin isn't valid, or the request has no pin to set or remove. | Correct what the message names and run `sindri context pin set` again. |
 | `SND-CONTEXT-172` | A pin names a feature that the map doesn't have, or no map is built to check it. | Build the map first, or pin without `--feature`. |
@@ -74,14 +105,25 @@ Nothing generates or checks this page, so it isn't complete. Some rows also name
 | `SND-CONTEXT-175` | The pin has folder rules that were written outside the app, so it wasn't removed. | `sindri context pin remove <id> --with-folder-rules` removes the rules too. |
 | `SND-CONTEXT-176` | The pin is set in a repo's own profile. | Edit it in that repo's profile. |
 | `SND-CONTEXT-177` | The pin list file can't be read, or a block in it has no name. | Fix the file at the line that the message names. |
+| `SND-CONTEXT-179` | A pin suggestion request is wrong: not exactly one of concept, search or line, or a bad or too long value. | Send what the message asks for. |
+| `SND-CONTEXT-190` | The draft map changed: a rebuild replaced it, or someone promoted it. | Run `sindri context map review` on the current draft, then repeat your step. |
+| `SND-CONTEXT-191` | A map names a commit that isn't 7 to 40 hex characters, or names a repo twice. | Run `sindri context map build` again. If it repeats, report the message. |
 | `SND-CONTEXT-200` | That area or concept isn't in this map, or the area holds nothing of the concept. | Open the concept again, or list the areas with `sindri context map whole`. |
+| `SND-CONTEXT-230` | A sync made a page of records that the store refuses. | Report the message. |
 | `SND-CONTEXT-231` | The embedding model didn't answer, or its vectors can't be used. | Check that Ollama runs and has the model, then run `sindri index embed`. |
+| `SND-CONTEXT-232` | The embedding vectors don't have the same size, or don't fit the search. | Check the embedding model, then run `sindri index embed`. If it repeats, report the message. |
 | `SND-CONTEXT-240` | Every model harness that the call may try is at its usage limit or fails. | Wait and run it again, or add a harness to `context.models`. |
 | `SND-CONTEXT-241` | None of the model harnesses the call may try is installed. | Install one, or name another in `context.models`. |
 | `SND-CONTEXT-250` | A page action names a concept that the map doesn't have. | Use a concept that the message suggests, or leave it out. |
 | `SND-CONTEXT-251` | A page names a surface or action key that the current map doesn't have. | Run `sindri context page list --suggested` and use a key from it. |
 | `SND-CONTEXT-252` | The page's repo is unknown, differs from the stored one, or the page is in several repos. | Pass `--repo` with a repo that the message names. To move a page, remove it and set it again. |
+| `SND-CONTEXT-253` | A page list has too many pages, actions on a page or concepts on an action. | Remove entries until it fits the limit in the message. |
+| `SND-CONTEXT-254` | A page or action id repeats, a request sets and removes a page or removes it twice, or a page has no `id:`. | Pass `--id`, rename one, or give the page an `id:` in the profile, as the message says. |
+| `SND-CONTEXT-255` | A page or action name is empty, too long, or starts or ends with a space. | Correct the name. |
+| `SND-CONTEXT-256` | A `--action` value is badly written, or the request has no page to set or remove. | Write it as `--action "Name=action:Key->concept-a,concept-b"`, or name a page. |
 | `SND-CONTEXT-257` | No page has that name. | `sindri context page list` shows the named pages. |
+| `SND-CONTEXT-258` | `context_pages` names a concept or repo that doesn't exist. | Use a name that the message suggests, or a repo of the profile. |
+| `SND-CONTEXT-259` | The pasted page list is empty or too large. | Paste one page per block: its name, then one action per line. |
 | `SND-CONTEXT-260` | The map build ahead of yours wrote nothing for 30 minutes, so yours gave up waiting. | Run `sindri jobs`, look at that job with `sindri jobs show <id>`, cancel it if it hangs, then build again. |
 | `SND-CONTEXT-262` | A key or another field in the map file looks like a secret. Nothing was written. | Rename the key, or take the secret out of the field, then import again. |
 | `SND-ENGINE-001` | The Temporal server didn't answer. | `sindri doctor`; `sindri serve` starts the dev server. |
