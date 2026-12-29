@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -126,6 +127,10 @@ public sealed class BannerRoomTests
 
         Assert.Contains("Try again", said, StringComparer.Ordinal);
         Assert.DoesNotContain("Retry", said, StringComparer.Ordinal);
+
+        // the button's own words hold its room too, so the list above cannot tell them apart
+        var room = window.GetVisualDescendants().OfType<WordRoom>().Single(static w => string.Equals(w.Word, "Try again", StringComparison.Ordinal));
+        Assert.True(string.IsNullOrEmpty(ControlAutomationPeer.CreatePeerForElement(room).GetName()));
         home.Drop();
         window.Close();
     });

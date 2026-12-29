@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -9,7 +8,6 @@ using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
-using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
@@ -59,15 +57,31 @@ public sealed class SameWordsTests
 
         foreach (var button in (Button[])[chat, wall.Buttons("Type")[0], wall.Buttons("Fit to phone")[0]])
         {
-            ((IPseudoClasses)button.Classes).Set(":pressed", true);
+            ((IPseudoClasses)button.Classes).Set(":pressed", value: true);
             Dispatcher.UIThread.RunJobs();
 
             Assert.Equal(0.7, button.Opacity, 0.001);
         }
     });
 
+    // why: beside its button at the largest text, the sentence had a column of one word
+    [Theory]
+    [InlineData(1)]
+    [InlineData(Largest)]
+    public Task A_read_that_failed_keeps_room_for_its_sentence(double text) => Shown("7f-needs-you-unread", text, window =>
+    {
+        var sentence = window.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.IsEffectivelyVisible && string.Equals(t.Text, "Sindri didn't answer. Check that it runs on your computer.", StringComparison.Ordinal));
+        var button = window.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Try again", StringComparison.Ordinal));
+
+        Assert.True(sentence.Bounds.Width >= 160, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the sentence has {sentence.Bounds.Width}"));
+        if (text >= Largest)
+        {
+            Assert.True(button.TranslatePoint(default, window)!.Value.Y >= sentence.TranslatePoint(default, window)!.Value.Y + sentence.Bounds.Height);
+        }
+    });
+
     // every row of a page draws the one arrow, so the page has one of each
-    private static (object? Data, Color Stroke, Size Size) Arrow(Window window) => Assert.Single(window.GetVisualDescendants().OfType<Path>()
+    private static (object? Data, Color Stroke, Size Size) Arrow(Window window) => Assert.Single(window.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>()
         .Where(static p => p.Classes.Contains("chevron") && !p.Classes.Contains("open") && p.IsEffectivelyVisible)
         .Select(static p => ((object?)p.Data, Assert.IsType<ISolidColorBrush>(p.Stroke, exactMatch: false).Color, p.Bounds.Size))
         .Distinct());
