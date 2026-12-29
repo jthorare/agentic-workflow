@@ -73,5 +73,5 @@ for p in $(grep -rlF 'InternalsVisibleTo Include="Aw.Sindri.Ui.Phone.Tests"' src
   ok "$(basename "$p" .csproj) shows the app what it shows the phone tests" 1 "$(grep -cF 'InternalsVisibleTo Include="Aw.Sindri.Ui.iOS.Host"' "$p")"
 done
 # The Mac box builds under env -i; the switch for a compiled simulator build passes through it.
-ok "the Mac box passes AwSimulatorAot through" true "$(bash -c '. scripts/mac/lib.sh; sandbox=0; AwSimulatorAot=true; boxed printenv AwSimulatorAot' 2>&1)"
+ok "the Mac box passes AwSimulatorAot through" true "$(bash -c 'HERE=scripts/mac; . scripts/mac/lib.sh; sandbox=0; AwSimulatorAot=true; boxed printenv AwSimulatorAot' 2>&1)"
 echo "$PASS passed, 0 skipped, $FAIL failed"; [ "$FAIL" = 0 ]
