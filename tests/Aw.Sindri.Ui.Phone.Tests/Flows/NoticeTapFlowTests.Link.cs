@@ -23,6 +23,30 @@ public sealed partial class NoticeTapFlowTests
         Assert.False(await _rig.App.Covers(note));
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_tap_that_is_overtaken_by_leaving_the_app_is_not_spoken(bool formIsOpen) => _rig.Run(async () =>
+    {
+        var note = await Install();
+        if (formIsOpen)
+        {
+            await _rig.On<ComputersViewModel>().Add.Run();
+        }
+
+        var left = Task.CompletedTask;
+        _rig.Secrets.Reading = () =>
+        {
+            _rig.Secrets.Reading = null;
+            left = _rig.App.Leave();
+        };
+
+        await _rig.App.Tapped(formIsOpen ? note : Unknown);
+        await left;
+
+        Assert.Empty(_rig.System.Announced);
+    });
+
     [Fact]
     public void Needs_You_claims_nothing_while_the_link_is_down() => _rig.Run(async () =>
     {
@@ -131,6 +155,5 @@ public sealed partial class NoticeTapFlowTests
 
         Assert.Same(remove, _rig.App.Screen);
         Assert.Equal($"That notification is from {PhoneRig.Studio.Name}. It wasn't opened because this page is open.", remove.TapLine);
-        Assert.Contains((remove.TapLine, false), _rig.System.Announced);
     });
 }

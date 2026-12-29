@@ -85,6 +85,43 @@ public sealed class NeedsYouFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task After_a_failed_read_it_no_longer_claims_that_nothing_needs_you()
+    {
+        IPhoneTab page = _tab;
+        _sindri.On("GET /sindri/needs-you", $$"""{"rows":[],"empty":null,"asOf":{{AsOf}}}""");
+        page.Shown(true);
+        await _tab.Load();
+        var told = true;   // what the page was last told
+        _tab.PropertyChanged += (_, e) => told = string.Equals(e.PropertyName, nameof(_tab.IsEmpty), StringComparison.Ordinal) ? _tab.IsEmpty : told;
+        _sindri.Drop("GET /sindri/needs-you");
+
+        await _tab.Load();
+
+        Assert.False(told);
+        Assert.False(_tab.IsEmpty);
+        Assert.NotNull(_tab.Problem);
+    }
+
+    [Fact]
+    public async Task With_the_link_lost_and_nothing_listed_it_says_when_it_last_read()
+    {
+        IPhoneTab page = _tab;
+        _sindri.On("GET /sindri/needs-you", $$"""{"rows":[],"empty":null,"asOf":{{AsOf}}}""");
+        page.Shown(true);
+        Assert.Null(_tab.Old);
+        await _tab.Load();
+        Assert.Null(_tab.Old);
+
+        page.Shown(false);
+        page.LinkLost();
+
+        Assert.StartsWith("Last read ", _tab.Old, StringComparison.Ordinal);
+        page.Shown(true);
+        await _tab.Load();
+        Assert.Null(_tab.Old);
+    }
+
+    [Fact]
     public async Task An_asking_agent_shows_its_cards_title_and_words_and_offers_no_answer()
     {
         _sindri.On("GET /sindri/needs-you", AgentAsks);

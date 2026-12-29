@@ -58,6 +58,7 @@
   <ScrollViewer Grid.ColumnSpan="{Binding Panes.ListSpan}">
     <StackPanel Margin="{DynamicResource Phone.Page.Inset}" Spacing="{DynamicResource Phone.Page.Gap}">
       <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
+      <TextBlock Classes="phone-caption" Text="{Binding Old}" TextWrapping="Wrap" IsVisible="{Binding Old, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <Panel MinHeight="120" IsVisible="{Binding IsEmpty}" />
       <StackPanel Margin="8,24,8,0" Spacing="10" IsVisible="{Binding IsEmpty}">
         <Border Classes="glyph ok"><Path Data="M 0,6 L 5,11 L 15,0" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
