@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Graph.Validation;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Boards;
@@ -25,13 +26,13 @@ public sealed class BoardWriteBlocksTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    internal static WorkflowBoardWriter Writer(BoardCardsHarness h, ICardAutomationGate? gate = null, CommandGateLock? commandGate = null, IBoardBindingDispatcher? dispatcher = null)
+    internal static WorkflowBoardWriter Writer(BoardCardsHarness h, ICardAutomationGate? gate = null, CommandGateLock? commandGate = null, IBoardBindingDispatcher? dispatcher = null, ICardRuns? runs = null)
     {
         var cardGate = gate ?? new CardAutomationGate(h.Boards.Views.Views, h.Boards.Slice.Store, h.Boards.Views.Progress);
         var creator = new WorkflowBoardCreator(h.Boards.Create(), h.Boards.Slice.Callers, new CommandGateAccess(commandGate ?? new CommandGateLock(), h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Views.Progress);
         var upserter = new WorkflowBoardCardUpserter(new UpsertBoardCardService(h.Cards(cardGate), h.Boards.Slice.Callers), h.Boards.Slice.Callers, cardGate, h.Boards.Views.Views, h.Boards.Slice.Store, h.Boards.Views.Progress);
         var linker = new WorkflowBoardCardLinker(h.Cards(cardGate), h.Boards.Slice.Callers, cardGate);
-        return new WorkflowBoardWriter(creator, upserter, linker, new WorkflowBoardCardMover(h.Cards(cardGate), h.Boards.Slice.Callers, cardGate, h.Boards.Slice.Clock, dispatcher));
+        return new WorkflowBoardWriter(creator, upserter, linker, new WorkflowBoardCardMover(h.Cards(cardGate), h.Boards.Slice.Callers, cardGate, h.Boards.Slice.Clock, dispatcher, runs));
     }
 
     [Fact]

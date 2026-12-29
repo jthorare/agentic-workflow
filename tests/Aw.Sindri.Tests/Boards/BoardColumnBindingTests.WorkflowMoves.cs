@@ -5,6 +5,8 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Tests.Graph.Blocks;
 
@@ -84,10 +86,56 @@ public sealed partial class BoardColumnBindingTests
         _ = Assert.Single(rig.Columns.Sent);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_second_try_keeps_the_run_that_the_first_try_queued()
+    {
+        var rig = await Rig.Start();
+        var card = await rig.AddCard(BoardCardsHarness.Bugs, "To Do", "Fix crash", "ENG-12");
+        var left = QueuedRun(rig, card.Id, "To Do", "left");
+        var entered = QueuedRun(rig, card.Id, Doing, "entered");
+        rig.CardRuns.Add(left);
+        var behind = new BehindOnce(rig.Dispatcher) { OnRefuse = () => rig.CardRuns.Add(entered) };
+
+        var moving = BoardWriteBlocksTests.Writer(rig.Harness, rig.Gate, dispatcher: behind, runs: rig.CardRuns).MoveCard(new BoardCardToMove(card.Id, Doing), Token).AsTask();
+        rig.Harness.Boards.Slice.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.True((await moving).IsSuccess);
+        Assert.Equal(left.Id, Assert.Single(rig.CardRuns.Cancelled).Run);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_start_that_fails_after_the_move_says_that_the_move_is_made()
+    {
+        var rig = await Rig.Start();
+        var card = await rig.AddCard(BoardCardsHarness.Bugs, "To Do", "Fix crash", "ENG-12");
+
+        var failed = await BoardWriteBlocksTests.Writer(rig.Harness, rig.Gate, dispatcher: new Stalled()).MoveCard(new BoardCardToMove(card.Id, Doing), Token);
+
+        Assert.Equal(SindriErrors.ViewsStalled.Code, failed.Error.Code);
+        Assert.Contains(failed.Error.Extensions!, static e => e.Key == "outcome" && e.Value.GetString() == "applied");   // the engine reads it and runs the step no second time
+        Assert.Equal(1, rig.Harness.Count(EventTypes.BoardCardMoved));
+    }
+
+    private static WorkflowRun QueuedRun(Rig rig, BoardCardId card, string column, string occurrence)
+    {
+        var trigger = new JsonObject { ["kind"] = "board_binding", ["event"] = BoardBindingRules.EventEnter, ["column"] = column, ["cardId"] = card.Value, ["payload"] = new JsonObject { ["cardId"] = card.Value } };
+        return new WorkflowRun(
+            WorkflowRunId.Of(WorkflowSlug.From("bug-to-pr"), 1, GraphOccurrence.Of(occurrence)), WorkflowId.From("WF-00000000000000000000000000000001"), 1, trigger.ToJsonString(),
+            WorkflowRunStatus.Queued, Outputs: null, Error: null, ItemId: null, rig.Clock.GetUtcNow(), EndedAt: null);
+    }
+
+    private sealed class Stalled : IBoardBindingDispatcher
+    {
+        public ValueTask<Result<IReadOnlyList<WorkflowRunId>>> DispatchTransition(BoardBindingTransition transition, CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult(Results.Failure<IReadOnlyList<WorkflowRunId>>(SindriErrors.ViewsStalled.With("stalled")));
+    }
+
     // the views are behind at the first transition, as they can be right after the move
     private sealed class BehindOnce(IBoardBindingDispatcher inner) : IBoardBindingDispatcher
     {
         private bool _asked;
+
+        internal Action? OnRefuse { get; init; }
 
         public ValueTask<Result<IReadOnlyList<WorkflowRunId>>> DispatchTransition(BoardBindingTransition transition, CancellationToken cancellationToken = default)
         {
@@ -97,6 +145,7 @@ public sealed partial class BoardColumnBindingTests
             }
 
             _asked = true;
+            OnRefuse?.Invoke();
             return ValueTask.FromResult(Results.Failure<IReadOnlyList<WorkflowRunId>>(SindriErrors.ViewsBehind.With("behind")));
         }
     }

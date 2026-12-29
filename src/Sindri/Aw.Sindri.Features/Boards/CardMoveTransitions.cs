@@ -12,10 +12,11 @@ internal static class CardMoveTransitions
     /// <param name="dispatcher">The column-to-workflow bindings, or null for none.</param>
     /// <param name="runs">The card's runs, or null for none.</param>
     /// <param name="move">The move that was written.</param>
+    /// <param name="waits">Paces a wait for views that are behind right after the move; null gives that refusal back at once.</param>
     /// <param name="cancellationToken">Cancels the dispatch.</param>
     /// <returns>Unit, or the dispatcher's error.</returns>
     internal static async ValueTask<Result<Unit>> Dispatch(
-        IBoardBindingDispatcher? dispatcher, ICardRuns? runs, CardMoveMade move, CancellationToken cancellationToken)
+        IBoardBindingDispatcher? dispatcher, ICardRuns? runs, CardMoveMade move, TimeProvider? waits, CancellationToken cancellationToken)
     {
         var (priorColumn, moved, by) = move;
         if (string.Equals(priorColumn, moved.Column, StringComparison.OrdinalIgnoreCase))
@@ -24,6 +25,15 @@ internal static class CardMoveTransitions
         }
 
         await DropWaiting(runs, moved.Id, by, cancellationToken).ConfigureAwait(false);
+
+        // why: the waiting runs are dropped once, outside the wait: a second try would drop the run that the first one just started
+        return waits is null
+            ? await Transitions(dispatcher, priorColumn, moved, cancellationToken).ConfigureAwait(false)
+            : await CardWrites.WhenViewsAreReady(ct => Transitions(dispatcher, priorColumn, moved, ct), waits, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async ValueTask<Result<Unit>> Transitions(IBoardBindingDispatcher? dispatcher, string? priorColumn, BoardCardRow moved, CancellationToken cancellationToken)
+    {
         if (dispatcher is null)
         {
             return Unit.Value;

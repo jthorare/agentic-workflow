@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
@@ -16,6 +17,8 @@ namespace Aw.Sindri.Features.Boards;
 internal sealed class WorkflowBoardCardMover(
     IBoardCards cards, ICallerContextAccessor callers, ICardAutomationGate cardGate, TimeProvider time, IBoardBindingDispatcher? dispatcher = null, ICardRuns? runs = null)
 {
+    private static readonly JsonElement _applied = JsonElement.Parse("\"applied\"");
+
     public async ValueTask<Result<BoardCardMovedResult>> Move(BoardCardToMove move, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(move);
@@ -29,12 +32,11 @@ internal sealed class WorkflowBoardCardMover(
         var (from, written) = moved.Value;
         if (written.Changed)
         {
-            // why: the engine runs a step again when the views are behind, and that second run finds the card already moved and starts nothing; so the wait is here
-            var started = await CardWrites.WhenViewsAreReady(
-                ct => CardMoveTransitions.Dispatch(dispatcher, runs, new CardMoveMade(from, written.Card, "service:workflow"), ct), time, cancellationToken).ConfigureAwait(false);
+            var started = await CardMoveTransitions.Dispatch(dispatcher, runs, new CardMoveMade(from, written.Card, "service:workflow"), time, cancellationToken).ConfigureAwait(false);
             if (started.IsError)
             {
-                return started.Error;
+                // why: the engine runs a step again when the views lag, and that run would find the card moved, start nothing and succeed; 'outcome' says the write is made
+                return started.Error.WithExtension("outcome", _applied);
             }
         }
 

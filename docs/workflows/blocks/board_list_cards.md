@@ -19,6 +19,7 @@ Without `column` and `columns` the step reads every column. Upper and lower case
 - A card's age counts from its last change: a move, a new title or a new pull request makes it the newest.
 - `cards` stops at 48 KB, because a later step can't read an output that was cut at 64 KB.
 - `count` includes hands-off cards. `firstCardId` skips them, because `board_card_move` refuses them.
+- A card that a workflow sent back to `Backlog` can be `firstCardId`. `board_card_move` moves it, but a column it already entered starts nothing until a person moves the card.
 - Removed and archived cards are not listed.
 
 This schedule keeps ten cards busy. Every five minutes it moves one card from `Backlog` to `Build` while fewer than ten are in `Build` or `Review`. Use the names of your board's columns.

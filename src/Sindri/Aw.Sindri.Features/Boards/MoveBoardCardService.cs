@@ -43,7 +43,7 @@ internal sealed class MoveBoardCardService(ICardAutomationGate gate, IBoardCards
 
         if (moved.Value.Written.Changed)
         {
-            var dispatched = await CardMoveTransitions.Dispatch(dispatcher, runs, new CardMoveMade(moved.Value.PriorColumn, moved.Value.Written.Card, caller.Value.Actor), cancellationToken).ConfigureAwait(false);
+            var dispatched = await CardMoveTransitions.Dispatch(dispatcher, runs, new CardMoveMade(moved.Value.PriorColumn, moved.Value.Written.Card, caller.Value.Actor), waits: null, cancellationToken).ConfigureAwait(false);
             if (dispatched.IsError)
             {
                 return dispatched.Error;
