@@ -24,6 +24,10 @@ public sealed record ItemOpenRequested([property: JsonPropertyName("launchId")] 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LaunchId? Resumes { get; init; }
 
+    /// <summary>The stopped launch whose worktree and branch this new session goes on in, when a card's agent is switched (issue 5696), or null. Never its conversation.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LaunchId? TakesOverFrom { get; init; }
+
     /// <summary>True when the launch is not a person's own press of Resume: an ended agent takes a waiting message, or an agent session asks. A step's time limit then holds.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ForMessage { get; init; }
