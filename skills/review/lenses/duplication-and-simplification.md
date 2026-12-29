@@ -10,8 +10,8 @@ Your brief names a duplicates file (`{number}-duplicates.json`). Read it first. 
 
 - `"state": "ok"`: use its `findings` as the evidence for repo-wide duplicates. Each one names a new symbol at
   `path:line` and the one it repeats at `existing_path:existing_line`. An empty `findings` list is a real clean answer.
-  Skip the repo-wide search in step 1 below for the files the index checked. Today it checks C# only, so still search
-  for the PR's other languages.
+  Skip the repo-wide search in step 1 below for the files the index checked. Today it checks C#, TypeScript and
+  JavaScript, so still search for the PR's other languages.
 - `"state": "stale"` or `"uncovered"`: its findings stand, but an empty list proves nothing. Do the repo-wide search in
   step 1 for every changed file.
 - `"state": "unavailable"`, or no such file: do the repo-wide search in step 1 yourself.

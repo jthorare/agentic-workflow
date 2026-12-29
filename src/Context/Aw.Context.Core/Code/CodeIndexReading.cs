@@ -153,10 +153,10 @@ public static class CodeIndexReading
         };
     }
 
-    /// <summary>The file map's reason when the profile turns the graph layer off: only C# files have symbols (#3740); the fix is the profile's index.graph.</summary>
+    /// <summary>The file map's reason when the profile turns the graph layer off: only the files the index parses itself (C#, TypeScript, JavaScript) have symbols (#3740); the fix is the profile's index.graph.</summary>
     public const string GraphOffReason = "graph-off";
 
-    /// <summary>The file map's reason when the graph layer is on but down (graphify missing or failed, SND-CODEIDX-008): only C# files have symbols; the fix is to install graphify (#3862).</summary>
+    /// <summary>The file map's reason when the graph layer is on but down (graphify missing or failed, SND-CODEIDX-008): only the files the index parses itself have symbols; the fix is to install graphify (#3862).</summary>
     public const string GraphUnavailableReason = "graph-unavailable";
 
     /// <summary>The file map's 'symbols' object for a head and the files read under it.</summary>
@@ -192,7 +192,7 @@ public static class CodeIndexReading
         return heads.MaxBy(h => Weight(h.State)) ?? throw new ArgumentException("at least one head is needed", nameof(heads));
     }
 
-    // Why only C# files have names: the profile turned the graph off, or the graph layer is down (#3862); null when the graph is on and up.
+    // Why only parsed files have names: the profile turned the graph off, or the graph layer is down (#3862); null when the graph is on and up.
     private static string? GraphReason(CodeIndexHead head) => head.GraphOff ? GraphOffReason : string.Equals(head.Layer, "graph", StringComparison.Ordinal) ? GraphUnavailableReason : null;
 
     private static bool Unreadable(CodeIndexState state) => state is CodeIndexState.Missing or CodeIndexState.Damaged or CodeIndexState.Building or CodeIndexState.NotConfigured;
@@ -223,7 +223,7 @@ public static class CodeIndexReading
         _ => "index not built",
     };
 
-    // 'stale' for an index that is behind the map or the head; the code lens notes a layer that is down; the file map says 'graph-off' (#3740) when the graph layer is down or turned off, because only the graph layer gives non-C# files their symbols.
+    // 'stale' for an index that is behind the map or the head; the code lens notes a layer that is down; the file map says 'graph-off' (#3740) when the graph layer is down or turned off, because only the graph layer gives symbols to files no parser of the index reads.
     private static string? Reason(CodeIndexHead head, bool calls) => head.State switch
     {
         CodeIndexState.Stale => "stale",
