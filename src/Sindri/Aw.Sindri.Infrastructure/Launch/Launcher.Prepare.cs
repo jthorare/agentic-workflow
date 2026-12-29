@@ -182,7 +182,7 @@ internal sealed partial class Launcher
         }
 
         PutBrief(request, entry, seed);
-        IReadOnlyList<string> argv = [.. McpLaunchConfig.Join(built.Value, mcpArguments, parts.Warn), .. PersonsHooks(request, entry), .. card.Value.Flags];
+        IReadOnlyList<string> argv = [.. WithPersonsHooks(built.Value, mcpArguments, request, entry, sandboxEnabled), .. card.Value.Flags];
         return (argv, session, seed);
     }
 

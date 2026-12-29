@@ -99,7 +99,7 @@ internal static class TurnHookCommands
         + " '(.prompt | type) == \"string\" and ($b[0].context | type) == \"string\" and .prompt == $b[0].prompt' >/dev/null 2>&1; then jq -r .context " + Brief + " 2>/dev/null; rm -f " + Brief + "; fi";
 
     // The result file still asks the owner: a 'waiting' text, or a report that is not done.
-    private const string Asks = "grep -qE '\"waiting\"[[:space:]]*:[[:space:]]*\"[^\"]|\"kind\"[[:space:]]*:[[:space:]]*\"(waiting|blocked|ready_local)\"' \"$AW_RESULT_FILE\" 2>/dev/null";
+    private const string Asks = "[ -n \"$AW_RESULT_FILE\" ] && grep -qE '\"waiting\"[[:space:]]*:[[:space:]]*\"[^\"]|\"kind\"[[:space:]]*:[[:space:]]*\"(waiting|blocked|ready_local)\"' \"$AW_RESULT_FILE\" 2>/dev/null";
 
     // why: an owner who types the answer into the terminal sends no other words, so the prompt hook says where the result goes (issue 5956). Claude Code and Codex
     // add a prompt hook's plain output to the agent's context.

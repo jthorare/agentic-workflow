@@ -45,7 +45,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         }
 
         var waiting = read.Value;
-        var session = seat.Value.Launch is { } at ? CardSessionLinks.RefOf(LaunchId.From(at)) : null;
+        var session = seat.Value.Launch is { } at ? CardSessionLinks.RefOf(seat.Value.Provider ?? CardAgents.Claude, LaunchId.From(at)) : null;
         var listed = seat.Value with { Generation = number.Value, Queued = waiting.Count, Waiting = waiting, Session = session };
 
         // why: a wake behind an uncertain message is refused (SND-WAKE-008), so the seat says so before anybody types
@@ -188,9 +188,9 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         }
 
         // why: the old agent of a switch has ended, and it is not the one that comes
-        var arriving = first is null ? Results.Success<LaunchId?>(value: null) : await first.Arriving(card.Card.Id, cancellationToken).ConfigureAwait(false);
+        var arriving = first is null ? Results.Success<(LaunchId Launch, string Provider)?>(value: null) : await first.Arriving(card.Card.Id, cancellationToken).ConfigureAwait(false);
         return arriving.IsError ? arriving.Error
-            : arriving.Value is { } next ? Coming(next)
+            : arriving.Value is { } next ? Coming(next.Launch, next.Provider)
             : await Absent(card, stopped.Value?.Launch.Value, cancellationToken).ConfigureAwait(false);
     }
 
@@ -205,14 +205,14 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
 
         if (found.Value is { Closing: true } closing)
         {
-            return Empty("ended", refusal: null) with { Route = "wake", Resumable = true, Launch = closing.Seen };
+            return Empty("ended", refusal: null) with { Route = "wake", Resumable = true, Launch = closing.Seen, Provider = closing.Provider };
         }
 
         if (found.Value is { } conversation)
         {
             return conversation.Gone is { } gone
                 ? await Gone(card, gone, cancellationToken).ConfigureAwait(false)
-                : Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, "The card's agent is not proven gone, so nothing starts beside it.", "Write in the agent's terminal.")) with { Launch = conversation.Seen };
+                : Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, "The card's agent is not proven gone, so nothing starts beside it.", "Write in the agent's terminal.")) with { Launch = conversation.Seen, Provider = conversation.Provider };
         }
 
         // why: the seat says what a press of Start would do, and a press gets an agent where a step's can't come back
@@ -238,7 +238,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         var ended = Empty(Ended, refusal: null) with { Route = Wake, Resumable = true, Launch = gone.Id.Value, Provider = gone.Target.Value };
         if (next.IsSuccess)
         {
-            return next.Value.Asked ? Coming(next.Value.Launch) : ended;
+            return next.Value.Asked ? Coming(next.Value.Launch, gone.Target.Value) : ended;
         }
 
         if (!CardAgentStarts.Lost(next.Error))
@@ -264,21 +264,21 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return lost with { Route = None, Refusal = NotBuilt("The agent's conversation is lost, and starting a new one here is not built yet.", "Start the card's workflow.") };
         }
 
-        return agent.Asked ? Coming(agent.Launch) : lost;
+        return agent.Asked ? Coming(agent.Launch, agent.Provider) : lost;
     }
 
-    private static CardAgentSeat Coming(LaunchId launch) => Empty(Starting, refusal: null) with { Route = Wake, Occupant = Mate, Launch = launch.Value };
+    private static CardAgentSeat Coming(LaunchId launch, string? provider) => Empty(Starting, refusal: null) with { Route = Wake, Occupant = Mate, Launch = launch.Value, Provider = provider };
 
     // the card's own agent: it starts now, or a wake starts one
     private static CardAgentSeat Own(FirstStart agent)
     {
         if (agent.Asked)
         {
-            return Coming(agent.Launch);
+            return Coming(agent.Launch, agent.Provider);
         }
 
         return agent.After is { } ended
-            ? Empty(Ended, refusal: null) with { Route = Wake, Launch = ended.Value }
+            ? Empty(Ended, refusal: null) with { Route = Wake, Launch = ended.Value, Provider = agent.AfterProvider }
             : Empty(None, refusal: null) with { Route = Wake };
     }
 

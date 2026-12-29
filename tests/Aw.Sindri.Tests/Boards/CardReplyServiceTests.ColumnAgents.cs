@@ -172,7 +172,7 @@ public sealed partial class CardReplyServiceTests
         card.Views.Runs.Clear();
         card.Views.Launches.Clear();
         var other = LaunchId.From("LCH-" + new string('7', 32));
-        card.Cards.Linked.Add(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(other)));
+        card.Cards.Linked.Add(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(agent, other)));
         var row = Ended(SessionEndReason.Exit) with { Id = other, Target = AgentId.From(agent), State = state };
         card.Views.Launches.Add(state == LaunchState.Requested ? row with { SessionId = null, Ended = null } : live ? row with { Ended = null } : row);
 

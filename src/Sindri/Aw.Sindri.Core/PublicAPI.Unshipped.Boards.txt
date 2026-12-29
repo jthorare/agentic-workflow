@@ -1227,6 +1227,10 @@ static Aw.Sindri.Core.Graph.Blocks.BoardCardMovedResult.operator ==(Aw.Sindri.Co
 Aw.Sindri.Core.Graph.Blocks.IBoardWritePort.MoveCard(Aw.Sindri.Core.Graph.Blocks.BoardCardToMove! move, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Graph.Blocks.BoardCardMovedResult!>!>
 Aw.Sindri.Core.Graph.Blocks.BoardCardMoveBlock.Effect.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardListCardsBlock.Effect.get -> string!
+Aw.Sindri.Core.Boards.CardAgentTold.Provider.get -> string?
+Aw.Sindri.Core.Boards.CardAgentTold.Provider.init -> void
+static Aw.Sindri.Core.Launch.LaunchSessionName.Ref(Aw.Sindri.Core.Launch.AgentId provider, Aw.Sindri.Core.Launch.LaunchId launch) -> string!
+static Aw.Sindri.Core.Launch.LaunchSessionName.Ref(string! provider, Aw.Sindri.Core.Launch.LaunchId launch) -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Aw.Sindri.Core.Graph.Blocks.BoardToCreate.Columns.init -> void
 Aw.Sindri.Core.Launches.LaunchLimitText
