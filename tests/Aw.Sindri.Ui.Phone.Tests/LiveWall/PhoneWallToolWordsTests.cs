@@ -80,6 +80,7 @@ public sealed class PhoneWallToolWordsTests
             Assert.Equal(panes, buttons.Count);
             foreach (var button in buttons)
             {
+                Assert.True(wall.Area(button).Right <= wall.Window.Width, "a tool runs off the pane");
                 var word = Assert.Single(button.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible);
                 var needs = new FormattedText(word.Text!, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(word.FontFamily, word.FontStyle, word.FontWeight), word.FontSize, Brushes.White).Width;
                 Assert.True(word.Bounds.Width >= needs - 0.5, string.Create(CultureInfo.InvariantCulture, $"\"{word.Text}\" needs {needs} points at size {word.FontSize} and has {word.Bounds.Width}"));
