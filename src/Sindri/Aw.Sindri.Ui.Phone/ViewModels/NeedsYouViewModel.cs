@@ -15,18 +15,20 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     private readonly SindriApiClient _api;
     private readonly Func<Uri> _address;
     private readonly IAppLock _owner;
+    private readonly TimeProvider _clock;
     private readonly SteadyCards _list;
     private readonly Dictionary<string, TapNote> _why = new(StringComparer.Ordinal);
     private Dictionary<string, NeedsYouCard> _questions = new(StringComparer.Ordinal);
     private bool _answering;
     private int _generation;
     private bool _on;
+    private DateTimeOffset? _readWhen;
     private int _losses;
     private int _readAt = -1;
 
     internal NeedsYouViewModel(SindriApiClient api, Func<Uri> address, IAppLock owner, TimeProvider clock)
     {
-        (_api, _address, _owner) = (api, address, owner);
+        (_api, _address, _owner, _clock) = (api, address, owner, clock);
         _list = new SteadyCards(clock);
         Panes = new ListDetail(_list.Shown);
         Reload = new PhoneCommand(Load);
@@ -64,11 +66,15 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     public string? Problem
     {
         get;
-        private set => Set(ref field, value);
+        private set
+        {
+            Set(ref field, value);
+            Date();
+        }
     }
 
     /// <summary>Gets the line that says from when the list is, after a lost link or a failed read; else null.</summary>
-    public string? Old { get; }
+    public string? Old { get; private set => Set(ref field, value); }
 
     /// <summary>Gets why the last answer didn't count.</summary>
     public TapNote Refused { get; } = new();
@@ -105,6 +111,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     void IPhoneTab.LinkLost()
     {
         _losses++;
+        Date();
         OnChanged(nameof(IsEmpty));
     }
 
@@ -141,7 +148,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
 
         var open = decisions.Value.Decisions.ToDictionary(static d => d.Id, StringComparer.Ordinal);
         WasRead = true;
-        _readAt = losses;
+        (_readAt, _readWhen) = (losses, _clock.GetUtcNow());
         Head = rows.Value.AsOf.Cursor;
         Problem = null;
         var previous = _questions;
@@ -152,6 +159,9 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         OnChanged(nameof(IsEmpty));
         OnChanged(nameof(Badge));
     }
+
+    // why: a read that a loss cut still shows what was there before it
+    private void Date() => Old = (_readAt != _losses || Problem is not null) && _readWhen is { } at ? CardLabels.LastRead(_clock, at) : null;
 
     // The one note of a row, for every card that row has had.
     private TapNote Why(string row)

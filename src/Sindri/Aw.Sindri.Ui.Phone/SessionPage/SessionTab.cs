@@ -172,6 +172,14 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
         Follow();
     }
 
+    /// <inheritdoc />
+    public void LinkGaveUp()
+    {
+        // why: a page that never came on would go on saying that its chat loads
+        _wasOn = true;
+        Retell();
+    }
+
     public void Dispose()
     {
         Shown(on: false);

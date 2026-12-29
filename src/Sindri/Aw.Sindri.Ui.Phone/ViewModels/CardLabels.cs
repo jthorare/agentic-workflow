@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <summary>The words of a card's page.</summary>
 internal static class CardLabels
 {
-    internal static string LastRead(string time) => "Last read " + time;
+    internal static string LastRead(TimeProvider clock, DateTimeOffset at) => "Last read " + new PhoneTime(clock.GetUtcNow(), clock.LocalTimeZone, TwentyFour: true).Past(at);
 
     internal const string Checking = "Checking where a reply goes…";
 

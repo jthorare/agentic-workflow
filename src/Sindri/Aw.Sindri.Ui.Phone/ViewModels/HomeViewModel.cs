@@ -92,10 +92,7 @@ internal sealed partial class HomeViewModel : ObservableObject
             }
 
             Tell();
-            if (IsLive)
-            {
-                value?.Model.Reload.Execute(parameter: null);
-            }
+            Greet(value?.Model);
         }
     }
 
@@ -181,10 +178,7 @@ internal sealed partial class HomeViewModel : ObservableObject
 
         if (state.Phase == LinkPhase.Failed)
         {
-            foreach (var page in Pages)
-            {
-                page.Model.LinkGaveUp();
-            }
+            GiveUp();
         }
 
         Tell();   // why: a link that closed for good takes the kept pictures, and IsLive doesn't move then
