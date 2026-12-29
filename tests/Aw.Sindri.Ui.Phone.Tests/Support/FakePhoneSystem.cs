@@ -29,6 +29,10 @@ internal sealed class FakePhoneSystem : IPhoneSystem
 
     public void Announce(string words, bool interrupts) => Announced.Add((words, interrupts));
 
+    internal int PagesChanged { get; private set; }
+
+    public void PageChanged() => PagesChanged++;
+
     internal void ChangeNetwork() => NetworkChanged?.Invoke(this, EventArgs.Empty);
 
     internal void ChangeLook(bool contrast, bool stiller)
