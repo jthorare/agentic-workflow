@@ -53,6 +53,30 @@ public sealed class NeedsYouFlowTests : IDisposable
     public void Dispose() => _http.Dispose();
 
     [Fact]
+    public async Task The_list_says_from_when_it_is_after_a_lost_link_or_a_failed_read()
+    {
+        IPhoneTab page = _tab;
+        await _tab.Load();
+        Assert.Null(_tab.Old);
+        var told = new List<string?>();
+        _tab.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+
+        page.LinkLost();
+        Assert.StartsWith("Last read ", _tab.Old, StringComparison.Ordinal);
+        Assert.Contains(nameof(NeedsYouViewModel.Old), told);
+        await _tab.Load();
+        Assert.Null(_tab.Old);
+
+        _sindri.Drop("GET /sindri/needs-you");
+        await _tab.Load();
+        Assert.StartsWith("Last read ", _tab.Old, StringComparison.Ordinal);
+
+        _sindri.On("GET /sindri/needs-you", Rows);
+        await _tab.Load();
+        Assert.Null(_tab.Old);
+    }
+
+    [Fact]
     public async Task What_waits_is_listed_with_the_choice_that_changes_nothing_first()
     {
         await _tab.Load();

@@ -525,6 +525,38 @@ public sealed class StartFormTests
     }
 
     [Fact]
+    public void A_link_that_gave_up_takes_the_line_that_promised_a_read()
+    {
+        var form = Form();
+        var told = new List<string?>();
+        ((IPhoneTab)form).LinkLost();
+        form.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+
+        ((IPhoneTab)form).LinkGaveUp();
+
+        Assert.Null(form.NoForm);
+        Assert.Contains(nameof(StartViewModel.NoForm), told);
+        Assert.False(form.CanStart);
+    }
+
+    [Fact]
+    public void A_form_that_heard_only_of_the_give_up_reads_when_the_link_is_back_and_says_so()
+    {
+        var first = _reading = new();
+        var form = Form();
+        ((IPhoneTab)form).LinkGaveUp();
+        Assert.Null(form.NoForm);
+
+        ((IPhoneTab)form).Shown(on: true);
+
+        Assert.Equal("Reading what the computer can start...", form.NoForm);
+        _reading = null;
+        first.SetResult(No("SND-UI-002"));
+        Assert.Null(form.NoForm);
+        Assert.True(form.CanStart);
+    }
+
+    [Fact]
     public void The_first_read_shows_its_line_and_Start_off()
     {
         var form = new StartViewModel(new StartPorts(

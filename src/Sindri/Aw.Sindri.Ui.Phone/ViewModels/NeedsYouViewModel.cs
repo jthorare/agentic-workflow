@@ -67,6 +67,9 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         private set => Set(ref field, value);
     }
 
+    /// <summary>Gets the line that says from when the list is, after a lost link or a failed read; else null.</summary>
+    public string? Old { get; }
+
     /// <summary>Gets why the last answer didn't count.</summary>
     public TapNote Refused { get; } = new();
 
