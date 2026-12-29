@@ -21,6 +21,17 @@ internal static class TurnHookCommands
     private const string SindriLine = Prefix + LaunchFiles.SindriLineSuffix + "\"";
     private const string SindriPrompted = Prefix + LaunchFiles.SindriPromptedSuffix + "\"";
 
+    // how Claude Code's StopFailure input names a limit or a local-proxy outage (no account left for the model), as the pattern of a shell 'case'
+    private const string LimitPattern =
+        "*'\"error\":\"rate_limit\"'*|*'\"error\": \"rate_limit\"'*"
+        + "|*'\"error\":\"billing_error\"'*|*'\"error\": \"billing_error\"'*"
+        + "|*'\"error_details\":\"API Error: 400'*'unknown provider for model'*"
+        + "|*'\"error_details\": \"API Error: 400'*'unknown provider for model'*"
+        + "|*'\"error_details\":\"400'*'unknown provider for model'*"
+        + "|*'\"error_details\": \"400'*'unknown provider for model'*"
+        + "|*'\"last_assistant_message\":\"API Error: 400'*'unknown provider for model'*"
+        + "|*'\"last_assistant_message\": \"API Error: 400'*'unknown provider for model'*";
+
     /// <summary>What every command starts with, so <see cref="CodexTurnHooks"/> knows a file an older Sindri wrote.</summary>
     internal const string Guard = "if [ -n \"$AW_SINDRI_LAUNCH\" -a -n \"$AW_SINDRI_HOME\" ]; then ";
     // why: inside macOS Seatbelt $AW_SINDRI_HOME/launches already exists as a symlink under a denied parent, so checking -d first avoids mkdir -p failing EPERM on the parent.
@@ -36,7 +47,15 @@ internal static class TurnHookCommands
     internal static string Started => Run(MakeDirectory + "touch " + Prefix + LaunchFiles.StartedSuffix + "\" 2>/dev/null");
 
     /// <summary>Touches the file at a full path, for a session that has no launch variables. It never fails the hook.</summary>
-    internal static string Touch(string path) => "touch '" + path.Replace("'", "'\\''", StringComparison.Ordinal) + "' 2>/dev/null; exit 0";
+    internal static string Touch(string path) => "touch " + Quoted(path) + " 2>/dev/null; exit 0";
+
+    /// <summary>Touches the file at a full path when the failed turn's hook input names a usage or billing limit. It never fails the hook.</summary>
+    internal static string TouchAtLimit(string path) => "case \"$(cat 2>/dev/null)\" in " + LimitPattern + ") touch " + Quoted(path) + " 2>/dev/null ;; esac; exit 0";
+
+    /// <summary>Removes the file at a full path. It never fails the hook.</summary>
+    internal static string Remove(string path) => "rm -f " + Quoted(path) + " 2>/dev/null; exit 0";
+
+    private static string Quoted(string path) => "'" + path.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
 
     /// <summary>A resumed session is ready and waits at its prompt, which is the end of a turn for whoever waits to type. It runs no background work yet.</summary>
     internal static string Resumed => Run(MakeDirectory + "touch " + Ended + "; rm -f " + Background + " " + Since);
@@ -66,7 +85,7 @@ internal static class TurnHookCommands
     internal static string StopFailure =>
         Run(MakeDirectory
             + "case \"$(cat 2>/dev/null)\" in "
-            + "*'\"error\":\"rate_limit\"'*|*'\"error\": \"rate_limit\"'*|*'\"error\":\"billing_error\"'*|*'\"error\": \"billing_error\"'*) printf " + LaunchFiles.TurnLimitMark + " > " + Failed + " ;; "
+            + LimitPattern + ") printf " + LaunchFiles.TurnLimitMark + " > " + Failed + " ;; "
             + "*) : > " + Failed + "; touch " + Failed + " ;; "
             + "esac; rm -f " + Tool + " " + Background + " " + Since);
 

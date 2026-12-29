@@ -12,7 +12,9 @@ public sealed class AgentUsageLimitTests
     [Theory]
     [InlineData("""{"hook_event_name":"StopFailure","error":"rate_limit"}""", "limit")]
     [InlineData("""{"hook_event_name":"StopFailure","error": "billing_error"}""", "limit")]
+    [InlineData("""{"hook_event_name":"StopFailure","error":"invalid_request","error_details":"API Error: 400 unknown provider for model claude-opus-4-6"}""", "limit")]
     [InlineData("""{"hook_event_name":"StopFailure","error":"server_error","last_assistant_message":"\"error\":\"rate_limit\""}""", "")]
+    [InlineData("""{"hook_event_name":"StopFailure","error":"server_error","last_assistant_message":"I explained API Error: 400 unknown provider for model"}""", "")]
     public async Task The_hook_marks_only_a_usage_or_billing_limit(string input, string expected)
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "the hooks are sh commands");

@@ -31759,7 +31759,7 @@ Aw.Sindri.Core.Mate.IMateForwarder
 Aw.Sindri.Core.Mate.IMateForwarder.EnsureStarted(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
 Aw.Sindri.Core.Mate.IMateForwarder.Port.get -> int?
 Aw.Sindri.Core.Mate.IMateStarter
-Aw.Sindri.Core.Mate.IMateStarter.Start(int forwarderPort, Aw.Sindri.Core.Mate.MateRecord? resume, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateRecord!>!>
+Aw.Sindri.Core.Mate.IMateStarter.Start(int forwarderPort, Aw.Sindri.Core.Mate.MateRecord? resume, Aw.Sindri.Core.Mate.MateChoice? choice, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateRecord!>!>
 Aw.Sindri.Core.Mate.IMateRecordStore
 Aw.Sindri.Core.Mate.IMateRecordStore.Load() -> Aw.Kernel.Result<Aw.Sindri.Core.Mate.MateRecord?>!
 Aw.Sindri.Core.Mate.IMateRecordStore.Save(Aw.Sindri.Core.Mate.MateRecord! record) -> Aw.Kernel.Result<Aw.Kernel.Unit>!

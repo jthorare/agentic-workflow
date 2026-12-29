@@ -986,3 +986,43 @@ static Aw.Sindri.Core.Reviews.ReviewPullFound.operator !=(Aw.Sindri.Core.Reviews
 static Aw.Sindri.Core.Reviews.ReviewPullFound.operator ==(Aw.Sindri.Core.Reviews.ReviewPullFound? left, Aw.Sindri.Core.Reviews.ReviewPullFound? right) -> bool
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.get -> string!
 Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.init -> void
+Aw.Sindri.Core.Mate.MateChoice
+Aw.Sindri.Core.Mate.MateChoice.<Clone>$() -> Aw.Sindri.Core.Mate.MateChoice!
+Aw.Sindri.Core.Mate.MateChoice.MateChoice(Aw.Sindri.Core.Launch.AgentId Agent, string? Model = null, string? Effort = null, bool Picked = false) -> void
+Aw.Sindri.Core.Mate.MateChoice.Deconstruct(out Aw.Sindri.Core.Launch.AgentId Agent, out string? Model, out string? Effort, out bool Picked) -> void
+Aw.Sindri.Core.Mate.MateChoice.Equals(Aw.Sindri.Core.Mate.MateChoice? other) -> bool
+override Aw.Sindri.Core.Mate.MateChoice.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Mate.MateChoice.GetHashCode() -> int
+override Aw.Sindri.Core.Mate.MateChoice.ToString() -> string!
+static Aw.Sindri.Core.Mate.MateChoice.operator !=(Aw.Sindri.Core.Mate.MateChoice? left, Aw.Sindri.Core.Mate.MateChoice? right) -> bool
+static Aw.Sindri.Core.Mate.MateChoice.operator ==(Aw.Sindri.Core.Mate.MateChoice? left, Aw.Sindri.Core.Mate.MateChoice? right) -> bool
+Aw.Sindri.Core.Mate.MateChoice.Agent.get -> Aw.Sindri.Core.Launch.AgentId
+Aw.Sindri.Core.Mate.MateChoice.Agent.init -> void
+Aw.Sindri.Core.Mate.MateChoice.Model.get -> string?
+Aw.Sindri.Core.Mate.MateChoice.Model.init -> void
+Aw.Sindri.Core.Mate.MateChoice.Effort.get -> string?
+Aw.Sindri.Core.Mate.MateChoice.Effort.init -> void
+Aw.Sindri.Core.Mate.MateChoice.Picked.get -> bool
+Aw.Sindri.Core.Mate.MateChoice.Picked.init -> void
+Aw.Sindri.Core.Mate.MateChoice.Handoff.get -> string?
+Aw.Sindri.Core.Mate.MateChoice.Handoff.init -> void
+Aw.Sindri.Core.Mate.MateRecord.Others.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Ids.SessionId>?
+Aw.Sindri.Core.Mate.MateRecord.Others.init -> void
+Aw.Sindri.Core.Mate.MateRecord.Model.get -> string?
+Aw.Sindri.Core.Mate.MateRecord.Model.init -> void
+Aw.Sindri.Core.Mate.MateRecord.Effort.get -> string?
+Aw.Sindri.Core.Mate.MateRecord.Effort.init -> void
+Aw.Sindri.Core.Mate.MateRecord.Picked.get -> bool
+Aw.Sindri.Core.Mate.MateRecord.Picked.init -> void
+Aw.Sindri.Core.Mate.MateRecord.Out.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.DateTimeOffset>?
+Aw.Sindri.Core.Mate.MateRecord.Out.init -> void
+Aw.Sindri.Core.Mate.MateRecord.Resent.get -> string?
+Aw.Sindri.Core.Mate.MateRecord.Resent.init -> void
+Aw.Sindri.Core.Mate.MateRecord.Next.get -> Aw.Sindri.Core.Mate.MateChoice?
+Aw.Sindri.Core.Mate.MateRecord.Next.init -> void
+Aw.Sindri.Core.Mate.MateRecord.ConversationWith(Aw.Sindri.Core.Launch.AgentId agent) -> Aw.Sindri.Core.Ids.SessionId?
+Aw.Sindri.Core.Mate.IMateLimits
+Aw.Sindri.Core.Mate.IMateLimits.Hit(Aw.Sindri.Core.Launch.AgentId agent, System.DateTimeOffset? since) -> bool
+const Aw.Sindri.Core.Mate.MateSession.HandoffFile = "handoff.md" -> string!
+static Aw.Sindri.Core.Mate.MateSession.IsTask(string! text) -> bool
+const Aw.Sindri.Core.Mate.MateSession.HandoffTask = "You go on as the Mate in place of another agent. Read handoff.md in this folder now: it holds what was said before, and the owner's message that still waits for an answer, if there is one. Answer that message. When none waits, say in one line that you have taken over." -> string!

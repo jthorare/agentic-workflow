@@ -78,7 +78,7 @@ public sealed class MateResumeTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task A_new_claude_conversation_gets_an_id_sindri_chose_so_it_can_be_resumed_later()
     {
-        var started = await Starter().Start(4242, resume: null, Token);
+        var started = await Starter().Start(4242, resume: null, choice: null, Token);
 
         var argv = Assert.Single(_host.Started).Argv.ToList();
         var id = Assert.IsType<SessionId>(started.Value.Conversation);
@@ -93,7 +93,7 @@ public sealed class MateResumeTests : IDisposable
     [InlineData("antigravity", "--conversation")]
     public async Task A_start_with_the_last_conversation_resumes_it_with_the_agents_own_command(string target, string flag)
     {
-        var started = await Starter(target).Start(4242, Ran(target), Token);
+        var started = await Starter(target).Start(4242, Ran(target), choice: null, Token);
 
         var argv = Assert.Single(_host.Started).Argv;
         string[] expected = [flag, Last];
@@ -105,7 +105,7 @@ public sealed class MateResumeTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task A_start_on_another_agent_than_the_last_begins_a_new_conversation_and_says_why()
     {
-        var started = await Starter("codex").Start(4242, Ran("claude-code"), Token);
+        var started = await Starter("codex").Start(4242, Ran("claude-code"), choice: null, Token);
 
         Assert.DoesNotContain(Last, Assert.Single(_host.Started).Argv, StringComparer.Ordinal);
         Assert.Null(started.Value.Conversation);
@@ -117,7 +117,7 @@ public sealed class MateResumeTests : IDisposable
     [InlineData("pid-123-456")]
     public async Task A_last_conversation_with_no_usable_id_begins_a_new_one_and_says_why(string? conversation)
     {
-        var started = await Starter("codex").Start(4242, Ran("codex", conversation), Token);
+        var started = await Starter("codex").Start(4242, Ran("codex", conversation), choice: null, Token);
 
         Assert.Equal("codex", Assert.Single(_host.Started).Argv[0]);
         Assert.DoesNotContain("resume", _host.Started[0].Argv, StringComparer.Ordinal);
@@ -231,7 +231,7 @@ public sealed class MateResumeTests : IDisposable
     // A resume with the real settle time, on a clock the test moves.
     private async Task<Result<MateStatus>> Resume(MateSeat seat, FakeTimeProvider clock)
     {
-        var runner = new MateRunner(seat, new FakeMateForwarder(port: 4242), Starter(), _records, clock, new MateStarts());
+        var runner = new MateRunner(seat, new FakeMateForwarder(port: 4242), Starter(), _records, new MateStarts(), MateServices.NoAgents(clock));
         var started = runner.Replace(Ran("claude-code"), Token).AsTask();
         while (!started.IsCompleted)
         {
@@ -245,12 +245,12 @@ public sealed class MateResumeTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task The_status_of_a_running_mate_carries_the_note_of_its_start()
     {
-        _records.Record = Ran("codex");   // the Mate now starts on claude-code
+        _records.Record = Ran("claude-code", conversation: null);
         _ = await Restart().Handle(new RestartMateRequest(), Token);
 
         var status = await new GetMateService(new MateSeat(_host, _host), new FakeMateForwarder(port: 4242), new FixedCallerContextAccessor(A.Caller().Session().Build()), _records).Handle(new GetMateRequest(), Token);
 
-        Assert.StartsWith("This is a new conversation: the last one ran on codex", status.Value.Note, StringComparison.Ordinal);
+        Assert.StartsWith("This is a new conversation: Sindri did not know", status.Value.Note, StringComparison.Ordinal);
     }
 
     // The pane of a session whose agent was told to resume reads as ended; every other pane as the host says.

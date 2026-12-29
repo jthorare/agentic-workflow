@@ -143,6 +143,12 @@ public sealed class ChainRegistrationTests : IDisposable
 
     private static bool IsMateRestart(Type service) => service.GenericTypeArguments[0] == typeof(Features.Mate.RestartMateRequest);
 
+    // A switch starts an agent like the restart does, and takes its turn with it inside the service (issue 5696).
+    [Fact, Trait("Lane", "unit")]
+    public void A_switch_of_the_mates_agent_does_not_hold_the_command_gate() => AssertUngatedCommands(IsMateSwitch, expectedCount: 1);
+
+    private static bool IsMateSwitch(Type service) => service.GenericTypeArguments[0] == typeof(Features.Mate.SwitchMateRequest);
+
     // A message waits a second for the Mate's input box, and a phone sends it; messages wait for each other inside the service (issue 5668).
     [Fact, Trait("Lane", "unit")]
     public void A_message_to_the_mate_does_not_hold_the_command_gate() => AssertUngatedCommands(IsMateMessage, expectedCount: 1);
@@ -159,7 +165,7 @@ public sealed class ChainRegistrationTests : IDisposable
 
     private static bool IsSessionMessage(Type service) => service.GenericTypeArguments[0] == typeof(Features.SessionChat.MessageSessionRequest);
 
-    private static bool IsChatCommand(Type service) => IsMateRestart(service) || IsMateMessage(service) || IsMateAsk(service) || IsSessionMessage(service);
+    private static bool IsChatCommand(Type service) => IsMateRestart(service) || IsMateSwitch(service) || IsMateMessage(service) || IsMateAsk(service) || IsSessionMessage(service);
 
     private static bool IsMateMessage(Type service) => service.GenericTypeArguments[0] == typeof(Features.Mate.MessageMateRequest);
 

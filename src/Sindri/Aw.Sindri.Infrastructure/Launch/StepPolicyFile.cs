@@ -100,10 +100,11 @@ internal static class StepPolicyFile
         return path;
     }
 
-    /// <summary>Writes a settings file whose only hook touches <paramref name="report"/> when the session starts.</summary>
-    internal static string WriteStartTouching(string path, string report)
+    /// <summary>Writes the Mate's settings file: a hook touches <paramref name="report"/> when the session starts, and <paramref name="limit"/> stands while the last turn ended at a usage limit.</summary>
+    internal static string WriteMate(string path, string report, string limit)
     {
-        var hooks = new ClaudeHooks { SessionStart = [new ClaudeHookGroup([new ClaudeHookCommand("command", TurnHookCommands.Touch(report))])] };
+        static ClaudeHookGroup[] Run(string command) => [new ClaudeHookGroup([new ClaudeHookCommand("command", command)])];
+        var hooks = new ClaudeHooks(StopFailure: Run(TurnHookCommands.TouchAtLimit(limit)), UserPromptSubmit: Run(TurnHookCommands.Remove(limit))) { SessionStart = Run(TurnHookCommands.Touch(report)) };
         OwnerOnly.WriteAtomically(path, [.. AwJson.Serialize(new ClaudeSettingsDocument(Permissions: null, hooks), _json), .. "\n"u8]);
         return path;
     }

@@ -55,13 +55,45 @@ public sealed class MateStartReportTests : IDisposable
 
     private IReadOnlyList<string> Start(bool hooked) => Folder().ExpectStart(hooked).Value.Arguments;
 
+    [Theory]
+    [InlineData("""{"hook_event_name":"StopFailure","error":"rate_limit"}""", true)]
+    [InlineData("""{"hook_event_name":"StopFailure","error":"billing_error"}""", true)]
+    [InlineData("""{"hook_event_name":"StopFailure","error":"invalid_request","error_details":"API Error: 400 unknown provider for model claude-opus-4-6"}""", true)]
+    [InlineData("""{"hook_event_name":"StopFailure","error":"unknown","error_details":"API Error: 400 {\"error\":{\"message\":\"unknown provider for model claude-opus-4-6\"}}"}""", true)]
+    [InlineData("""{"hook_event_name":"StopFailure","error":"unknown","last_assistant_message":"API Error: 400 unknown provider for model claude-opus-4-6"}""", true)]
+    [InlineData("""{"hook_event_name":"StopFailure","error":"server_error"}""", false)]
+    [InlineData("""{"hook_event_name":"StopFailure","error":"server_error","last_assistant_message":"I explained API Error: 400 to the user"}""", false)]
+    public async Task A_turn_that_ends_at_a_usage_limit_is_marked(string input, bool expected)
+    {
+        await RunHook(Start(hooked: true), "StopFailure", input);
+
+        Assert.Equal(expected, Folder().LimitHit());
+    }
+
+    [Fact]
+    public async Task A_new_prompt_and_a_new_start_take_the_limit_away()
+    {
+        const string Limit = """{"error": "rate_limit"}""";
+        var arguments = Start(hooked: true);
+        await RunHook(arguments, "StopFailure", Limit);
+        await RunHook(arguments, "UserPromptSubmit", "{}");
+        Assert.False(Folder().LimitHit());
+
+        await RunHook(arguments, "StopFailure", Limit);
+        _ = Start(hooked: true);
+
+        Assert.False(Folder().LimitHit());
+    }
+
     // as the agent runs it: the command of the settings file, by the shell
-    private static async Task RunHook(IReadOnlyList<string> arguments)
+    private static async Task RunHook(IReadOnlyList<string> arguments, string hook = "SessionStart", string input = "")
     {
         Assert.Equal("--settings", arguments[0]);
         using var settings = JsonDocument.Parse(await File.ReadAllTextAsync(arguments[1], TestContext.Current.CancellationToken));
-        var command = settings.RootElement.GetProperty("hooks").GetProperty("SessionStart")[0].GetProperty("hooks")[0].GetProperty("command").GetString();
-        using var shell = System.Diagnostics.Process.Start("/bin/sh", ["-c", command!]);
+        var command = settings.RootElement.GetProperty("hooks").GetProperty(hook)[0].GetProperty("hooks")[0].GetProperty("command").GetString();
+        using var shell = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/bin/sh", ["-c", command!]) { RedirectStandardInput = true, UseShellExecute = false })!;
+        await shell.StandardInput.WriteAsync(input);
+        shell.StandardInput.Close();
         await shell.WaitForExitAsync(TestContext.Current.CancellationToken);
         Assert.Equal(0, shell.ExitCode);
     }
