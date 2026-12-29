@@ -16,6 +16,9 @@ internal sealed partial class CardTalk
     // the texts of rows that went without a word from Sindri
     private readonly Dictionary<string, string> _unsaid = new(StringComparer.Ordinal);
 
+    /// <summary>Gets what a tap on "Take back" or "Release" is doing until the computer answers, or null. Only that tap sets it: no read does.</summary>
+    public string? Doing { get; private set => Set(ref field, value); }
+
     private bool StaysListed(string id) => _asked.Contains(id) || _going.ContainsKey(id);
 
     private Task<Result<CardWakeCancelResult>> Cancel(string id) => _api.CancelCardWake(_address(), new CardWakeCancelBody(id), CancellationToken.None);
