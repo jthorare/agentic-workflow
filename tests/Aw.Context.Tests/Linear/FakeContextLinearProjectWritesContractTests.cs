@@ -21,7 +21,7 @@ public sealed class FakeContextLinearProjectWritesContractTests : ContextLinearP
 
     protected override int Sent(FakeContextLinearProjectWrites writes) => writes.Calls.Count;
 
-    protected override int WritesSent(FakeContextLinearProjectWrites writes) => writes.Calls.Count(static c => c.Method != "LiveProject");
+    protected override int WritesSent(FakeContextLinearProjectWrites writes) => writes.Calls.Count(static c => c.Method is not ("LiveProject" or "TeamProjects"));
 
     protected override IReadOnlyList<LinearClientId> ClientIdsSent(FakeContextLinearProjectWrites writes) => [.. writes.Calls.Select(static c => c.ClientId).OfType<LinearClientId>()];
 

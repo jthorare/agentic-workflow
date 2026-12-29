@@ -81,10 +81,26 @@ public abstract class ContextLinearProjectWritesContract<TWrites>
 
         ContractCheck.Fails(_owner, await writes.LiveProject(project, session, Ct), "SND-CONTEXT-020");
         ContractCheck.Fails(_owner, writes.AsStored(Raw(), session), "SND-CONTEXT-020");
+        ContractCheck.Fails(_owner, await writes.TeamProjects("ENG", session, Ct), "SND-CONTEXT-020");
         ContractCheck.Fails(_owner, await writes.CreateProject(Draft(), _projectClientId, session, Ct), "SND-CONTEXT-020");
         ContractCheck.Fails(_owner, await writes.ChangeProject(project, Rename("New"), session, Ct), "SND-CONTEXT-020");
         ContractCheck.Fails(_owner, await writes.PostProjectUpdate(project, Update(), session, Ct), "SND-CONTEXT-020");
         ContractCheck.That(_owner, Sent(writes) == 0, "a session's calls sent nothing");
+    }
+
+    /// <summary>A team's live list holds a project just made in it, cleaned as the feed would store it; a team the profile doesn't name is SND-LINEAR-005.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_teams_projects_are_listed_and_a_team_the_profile_does_not_name_is_005()
+    {
+        var writes = Create();
+        var human = Scope(ContextCallerKind.Human);
+        _ = ContractCheck.Ok(_owner, await writes.CreateProject(Draft("Q3  billing"), _projectClientId, human, Ct));
+
+        var listed = ContractCheck.Ok(_owner, await writes.TeamProjects("ENG", human, Ct));
+
+        ContractCheck.That(_owner, listed.Projects.Any(static p => string.Equals(p.Name, "Q3 billing", StringComparison.Ordinal)), "the team's list holds the new project under its cleaned name");
+        ContractCheck.Fails(_owner, await writes.TeamProjects("NOPE", human, Ct), "SND-LINEAR-005");
     }
 
     /// <summary>A live project reads as the feed would store it: a link keeps its text, a comment goes, whitespace in the name collapses, long text is cut, and the rest is unchanged.</summary>

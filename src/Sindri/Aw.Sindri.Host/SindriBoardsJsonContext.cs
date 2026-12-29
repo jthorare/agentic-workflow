@@ -21,6 +21,7 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.Boards.ListBoardDefinitionsRequest)), JsonSerializable(typeof(Features.Boards.ListBoardDefinitionsResponse)), JsonSerializable(typeof(Features.Boards.ApplyBoardDefinitionRequest)), JsonSerializable(typeof(Features.Boards.ApplyBoardDefinitionResponse)), JsonSerializable(typeof(BoardDefinitionEndpoints.ApplyBoardDefinitionBody))]   // work seam C: shared boards
 [JsonSerializable(typeof(Features.LinearIssues.GetLiveLinearProjectRequest))]   // the live project read (#5489)
 [JsonSerializable(typeof(Mcp.McpRepoList))]   // repo_list (#6102)
+[JsonSerializable(typeof(Features.LinearIssues.ListLinearTeamProjectsRequest)), JsonSerializable(typeof(Features.LinearIssues.ListLinearTeamProjectsResponse))]   // linear_project_list (#6102)
 [JsonSerializable(typeof(CanvasPublished)), JsonSerializable(typeof(CanvasRemoved))]   // pages an agent shows (W39, #6098)
 [JsonSerializable(typeof(Features.Boards.FinishColumnSkillRequest)), JsonSerializable(typeof(Features.Boards.FinishColumnSkillResponse))]
 [JsonSerializable(typeof(Features.Instructions.SetStandingInstructionsRequest)), JsonSerializable(typeof(Features.Instructions.SetStandingInstructionsResponse)), JsonSerializable(typeof(Features.Instructions.GetStandingInstructionsResponse))]   // the owner's standing instructions (#6089)

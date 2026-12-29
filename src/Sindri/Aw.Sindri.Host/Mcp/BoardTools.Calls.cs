@@ -24,6 +24,7 @@ internal static partial class BoardTools
         CardDetails => CallCardDetails(services, arguments, ct),
         RepoList => CallRepoList(services, arguments, ct),
         LinearTeamList => CallLinearTeamList(services, arguments, ct),
+        LinearProjectList => CallLinearProjectList(services, arguments, ct),
         CardLink => CallCardLink(services, arguments, ct),
         CardFinish => CallCardFinish(services, arguments, ct),
         CardMove => CallCardMove(services, arguments, ct),

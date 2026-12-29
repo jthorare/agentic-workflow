@@ -16,6 +16,13 @@ public interface ILinearProjectLiveReads
     /// <returns>The project, or null when Linear has none or none of its teams is one the settings name.</returns>
     public ValueTask<Result<LinearProjectView?>> Project(LinearSettings settings, ExternalId projectId, CancellationToken cancellationToken);
 
+    /// <summary>Lists one team's projects, newest change first.</summary>
+    /// <param name="settings">The checked settings.</param>
+    /// <param name="team">The team's key, as the settings spell it.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>At most 200 projects, or null, with nothing asked, when the settings name teams and not this one.</returns>
+    public ValueTask<Result<LinearTeamProjects?>> TeamProjects(LinearSettings settings, string team, CancellationToken cancellationToken);
+
     /// <summary>Reads one status update.</summary>
     /// <param name="settings">The checked settings.</param>
     /// <param name="updateId">The update's Linear id (a client id the update was created with is its id).</param>

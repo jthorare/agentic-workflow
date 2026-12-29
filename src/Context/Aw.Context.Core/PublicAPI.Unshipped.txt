@@ -13011,3 +13011,39 @@ override Aw.Context.Core.Linear.LinearProjectWriteConflict.ToString() -> string!
 override sealed Aw.Context.Core.Linear.LinearProjectWriteConflict.Equals(Aw.Context.Core.Linear.LinearProjectWriteOutcome? other) -> bool
 static Aw.Context.Core.Linear.LinearProjectWriteConflict.operator !=(Aw.Context.Core.Linear.LinearProjectWriteConflict? left, Aw.Context.Core.Linear.LinearProjectWriteConflict? right) -> bool
 static Aw.Context.Core.Linear.LinearProjectWriteConflict.operator ==(Aw.Context.Core.Linear.LinearProjectWriteConflict? left, Aw.Context.Core.Linear.LinearProjectWriteConflict? right) -> bool
+Aw.Context.Core.Linear.LinearTeamProject
+Aw.Context.Core.Linear.LinearTeamProject.<Clone>$() -> Aw.Context.Core.Linear.LinearTeamProject!
+Aw.Context.Core.Linear.LinearTeamProject.Deconstruct(out Aw.Context.Core.Sources.ExternalId Id, out string! Name, out string? State, out string? Url, out string? LeadName) -> void
+Aw.Context.Core.Linear.LinearTeamProject.Equals(Aw.Context.Core.Linear.LinearTeamProject? other) -> bool
+Aw.Context.Core.Linear.LinearTeamProject.LinearTeamProject(Aw.Context.Core.Sources.ExternalId Id, string! Name, string? State, string? Url, string? LeadName) -> void
+Aw.Context.Core.Linear.LinearTeamProject.Id.get -> Aw.Context.Core.Sources.ExternalId
+Aw.Context.Core.Linear.LinearTeamProject.Id.init -> void
+Aw.Context.Core.Linear.LinearTeamProject.Name.get -> string!
+Aw.Context.Core.Linear.LinearTeamProject.Name.init -> void
+Aw.Context.Core.Linear.LinearTeamProject.State.get -> string?
+Aw.Context.Core.Linear.LinearTeamProject.State.init -> void
+Aw.Context.Core.Linear.LinearTeamProject.Url.get -> string?
+Aw.Context.Core.Linear.LinearTeamProject.Url.init -> void
+Aw.Context.Core.Linear.LinearTeamProject.LeadName.get -> string?
+Aw.Context.Core.Linear.LinearTeamProject.LeadName.init -> void
+override Aw.Context.Core.Linear.LinearTeamProject.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearTeamProject.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearTeamProject.ToString() -> string!
+static Aw.Context.Core.Linear.LinearTeamProject.operator !=(Aw.Context.Core.Linear.LinearTeamProject? left, Aw.Context.Core.Linear.LinearTeamProject? right) -> bool
+static Aw.Context.Core.Linear.LinearTeamProject.operator ==(Aw.Context.Core.Linear.LinearTeamProject? left, Aw.Context.Core.Linear.LinearTeamProject? right) -> bool
+Aw.Context.Core.Linear.LinearTeamProjects
+Aw.Context.Core.Linear.LinearTeamProjects.<Clone>$() -> Aw.Context.Core.Linear.LinearTeamProjects!
+Aw.Context.Core.Linear.LinearTeamProjects.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearTeamProject!>! Projects, out bool More) -> void
+Aw.Context.Core.Linear.LinearTeamProjects.Equals(Aw.Context.Core.Linear.LinearTeamProjects? other) -> bool
+Aw.Context.Core.Linear.LinearTeamProjects.LinearTeamProjects(System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearTeamProject!>! Projects, bool More) -> void
+Aw.Context.Core.Linear.LinearTeamProjects.Projects.get -> System.Collections.Generic.IReadOnlyList<Aw.Context.Core.Linear.LinearTeamProject!>!
+Aw.Context.Core.Linear.LinearTeamProjects.Projects.init -> void
+Aw.Context.Core.Linear.LinearTeamProjects.More.get -> bool
+Aw.Context.Core.Linear.LinearTeamProjects.More.init -> void
+override Aw.Context.Core.Linear.LinearTeamProjects.Equals(object? obj) -> bool
+override Aw.Context.Core.Linear.LinearTeamProjects.GetHashCode() -> int
+override Aw.Context.Core.Linear.LinearTeamProjects.ToString() -> string!
+static Aw.Context.Core.Linear.LinearTeamProjects.operator !=(Aw.Context.Core.Linear.LinearTeamProjects? left, Aw.Context.Core.Linear.LinearTeamProjects? right) -> bool
+static Aw.Context.Core.Linear.LinearTeamProjects.operator ==(Aw.Context.Core.Linear.LinearTeamProjects? left, Aw.Context.Core.Linear.LinearTeamProjects? right) -> bool
+Aw.Context.Core.Facade.IContextLinearProjectWrites.TeamProjects(string! team, Aw.Context.Core.Engine.ContextScope! scope, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearTeamProjects!>!>
+Aw.Context.Core.Linear.ILinearProjectLiveReads.TeamProjects(Aw.Context.Core.Linear.LinearSettings! settings, string! team, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Context.Core.Linear.LinearTeamProjects?>!>
