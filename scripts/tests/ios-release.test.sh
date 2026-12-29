@@ -60,10 +60,8 @@ mac_stub df <<'S'
 echo "Filesystem 1024-blocks Used Available Capacity Mounted"
 echo "/dev/fixture 999999999 1 $(cat "$F/free.kb" 2>/dev/null || echo 104857600) 1% /Volumes/Fixture"
 S
-mac_stub find <<'S'
-case " $* " in *" AppClips "*) [ ! -f "$F/find-fails" ] || exit 1 ;; esac
-exec /usr/bin/find "$@"
-S
+# a find that can be made to fail on the look for extensions. Not a mac_stub: those record their arguments, and other finds name the key
+printf '#!/bin/sh\ncase " $* " in *" AppClips "*) [ ! -f "%s/find-fails" ] || exit 1 ;; esac\nexec /usr/bin/find "$@"\n' "$F" >"$MAC/bin/find"; chmod +x "$MAC/bin/find"
 full_conf() { printf 'REPO=acme/app\nAPPLE_TEAM_ID=fixtureteam\nASC_KEY_ID=fixturekey\nASC_ISSUER_ID=fixture-issuer\nBUNDLE_ID=com.example.fixture\nITSAppUsesNonExemptEncryption=false\n' >"$R/release.conf"; chmod 600 "$R/release.conf"; }
 full_conf; echo "** EXPORT SUCCEEDED ** Upload succeeded, team fixtureteam key fixturekey fixture-issuer" >"$F/export.out"
 rel() { mac_run "$MAC_BASH" "$ROOT/scripts/ios-release.sh" "$@"; }
