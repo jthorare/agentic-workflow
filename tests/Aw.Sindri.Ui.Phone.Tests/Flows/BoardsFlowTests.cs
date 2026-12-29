@@ -257,6 +257,28 @@ public sealed class BoardsFlowTests : IDisposable
         Assert.NotNull(_tab.Refused.Text);
     }
 
+    // why: the first move waits for its answer, then for the read after it; a tap in either must not be swallowed without a word
+    [Theory]
+    [InlineData("POST /sindri/board-cards/move")]
+    [InlineData("GET /sindri/boards/brd_1")]
+    public async Task A_second_move_while_one_runs_says_to_wait_and_sends_nothing(string slow)
+    {
+        _sindri.On("GET /sindri/boards/brd_1", Board.Replace("\"In Progress\"]", "\"In Progress\",\"Done\"]", StringComparison.Ordinal));
+        _sindri.On("POST /sindri/board-cards/move", """{"card":{"id":"card_1","column":"To Do","title":"Fix the thing","version":4}}""");
+        await _tab.Load();
+        var moves = Assert.Single(_tab.Cards).Moves;
+        var held = _sindri.Hold(slow);
+        var first = moves[0].Open.Run();
+
+        await moves[1].Open.Run();
+
+        Assert.Equal(CardLabels.StillMoving, _tab.Refused.Text);
+        held.SetResult();
+        await first;
+        Assert.Equal(1, _sindri.Calls.Count(static c => c.StartsWith("POST ", StringComparison.Ordinal)));
+        Assert.Null(_tab.Refused.Text);
+    }
+
     [Fact]
     public async Task Same_title_sessions_keep_their_own_page_when_reordered_or_removed()
     {
