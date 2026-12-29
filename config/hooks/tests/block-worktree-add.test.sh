@@ -393,4 +393,17 @@ else
   echo "ok - UTF-8 locale rows skipped: en_US.UTF-8 is not installed"
 fi
 
+# A tool the hook needs fails: a worktree command is blocked, never let through.
+mkdir -p "$WORK/stub"
+for how in 'exit 1' 'exit 127' 'kill -9 $$'; do
+  for tool in awk cat; do
+    printf '#!/bin/sh\n%s\n' "$how" > "$WORK/stub/$tool"; chmod +x "$WORK/stub/$tool"
+    printf '%s' "$(jq -nc --arg c 'git worktree add ../wt' --arg d "$MANAGED" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}')" \
+      | PATH="$WORK/stub:$PATH" bash "$HOOK" > "$WORK/out" 2> "$WORK/err"
+    rc=$?; rm "$WORK/stub/$tool"
+    check "$tool $how: blocked" "$rc" "2"
+    check "$tool $how: one BLOCKED line" "$(grep -c '^BLOCKED:' "$WORK/err")" "1"
+  done
+done
+
 exit "$fail"
