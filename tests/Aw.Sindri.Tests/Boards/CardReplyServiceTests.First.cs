@@ -754,6 +754,9 @@ public sealed partial class CardReplyServiceTests
         /// <summary>The revisions of those runs.</summary>
         public InMemoryWorkflowStore? StepWorkflows { get; set; }
 
+        /// <summary>Extra catalog entries for agent-resume tests.</summary>
+        public List<AgentEntry> ExtraAgents { get; } = [];
+
         public FakeStartChecks Checks { get; } = new();
 
         /// <summary>The outputs the card's skills reported.</summary>
@@ -858,7 +861,7 @@ public sealed partial class CardReplyServiceTests
             WorkflowRuns ??= new InMemoryWorkflowRunStore(slice.Clock);
             var targets = new CardReplyTargets(Views, WorkflowRuns, World.LedgerReader, slice.Events, World.Terminal, World.Files);
             var repos = new BoardRepos(slice.Profiles, Tree(), slice.Clock, new DefaultBoardsSeen());
-            var catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity with { Resume = ["{bin}", "--conversation", "{sessionId}"] }]);
+            var catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity with { Resume = ["{bin}", "--conversation", "{sessionId}"] }, .. ExtraAgents]);
             var proof = new CardAgentProof(slice.Clock, Snapshot, Transcripts, catalog, World.Files, Views);
             var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
             var briefing = Briefing = new CardBriefing(Briefs, targets, World.Files, new CardBriefRecords(World.Ledger, slice.Events, slice.Held, Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefRecords>.Instance), Cards, new PassThroughScrubber(), Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefing>.Instance);

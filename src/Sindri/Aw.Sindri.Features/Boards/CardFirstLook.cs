@@ -34,15 +34,19 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
             return runs.IsError ? runs.Error : listed.Error;
         }
 
-        if (runs.Value.Of(card.Card.Id.Value).Any(static r => CardReplyTargets.IsOpen(r.Status)))
+        var ofCard = runs.Value.Of(card.Card.Id.Value);
+        if (ofCard.Any(static r => CardReplyTargets.IsOpen(r.Status)))
         {
             return Results.Success<FirstStart?>(value: null);
         }
 
-        return await Count(card, listed.Value, (lost, pressed, chosen), cancellationToken).ConfigureAwait(false);
+        // why: a run_skill launch has no session link on the card, so its id comes from the card's runs so Start carries its waiting messages (issue 5696)
+        var runIds = ofCard.Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal);
+        var stepIds = listed.Value.Where(l => l.Step.Run is { } run && runIds.Contains(run)).Select(static l => l.Id).ToList();
+        return await Count(card, listed.Value, stepIds, (lost, pressed, chosen), cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<FirstStart?>> Count(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, (bool Lost, bool Pressed, string? Chosen) why, CancellationToken cancellationToken)
+    private async ValueTask<Result<FirstStart?>> Count(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, IReadOnlyList<LaunchId> stepIds, (bool Lost, bool Pressed, string? Chosen) why, CancellationToken cancellationToken)
     {
         var lost = why.Lost;
         var tried = new List<ItemId>();
@@ -61,7 +65,7 @@ internal sealed class CardFirstLook(IViewReader views, ILedgerStore ledger, Even
             if (row is null || !UsedUp(row, lost))
             {
                 return Free(card, launches, (row, previous), attempt, why)
-                    ? new FirstStart(launch, asked.Value is not null, tried, after?.Id) { Ids = [.. Enumerable.Range(0, attempt + 1).Select(i => Id(card.Card.Id, i))], Idle = IdleOf(card, launches) }
+                    ? new FirstStart(launch, asked.Value is not null, tried, after?.Id) { Ids = [.. Enumerable.Range(0, attempt + 1).Select(i => Id(card.Card.Id, i)), .. stepIds], Idle = IdleOf(card, launches) }
                     : Results.Success<FirstStart?>(value: null);
             }
 

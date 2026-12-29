@@ -51,7 +51,12 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
         }
 
         var written = await Written(step.Step, cancellationToken).ConfigureAwait(false);
-        return written is { IsSuccess: true, Value: null }
+        if (written.IsError)
+        {
+            return Hold(Unknown);
+        }
+
+        return written.Value is null
             ? Hold(NoSettings) with { ForGood = true }
             : Results.Success<CardResumeHold?>(value: null);
     }

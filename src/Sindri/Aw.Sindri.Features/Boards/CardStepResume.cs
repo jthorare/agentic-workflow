@@ -43,7 +43,7 @@ internal sealed class CardStepResume(IViewReader views, CardAgentProof proof)
 
     // the newest agent of the card's runs that may still be the card's: none beside a session Sindri did not start, and none once an agent of the
     // card's own came after it
-    private static LaunchRow? Last(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, (HashSet<string> Runs, bool BesideForeign) at)
+    private LaunchRow? Last(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, (HashSet<string> Runs, bool BesideForeign) at)
     {
         var links = CardSessionLinks.Of(card);
 
@@ -59,9 +59,9 @@ internal sealed class CardStepResume(IViewReader views, CardAgentProof proof)
     private static LaunchRow? NewestStep(IReadOnlyList<LaunchRow> launches, HashSet<string> runs) =>
         launches.Where(l => l.StartedProcess && l.Step.Run is { } run && runs.Contains(run)).MaxBy(static l => l.Sequence);
 
-    // why: a newer agent of the card's own has the card, also when it can't be resumed: an older step's agent never takes its place
-    private static bool OwnAfter(LaunchRow step, IReadOnlyList<LaunchRow> launches, HashSet<string> links) =>
-        launches.Any(l => l.StartedProcess && string.IsNullOrEmpty(l.Step.Run) && l.Sequence > step.Sequence && CardSessionLinks.Names(l, links));
+    // why: a newer agent of the card's own (started or starting) has the card, also when it can't be resumed: an older step's agent never takes its place
+    private bool OwnAfter(LaunchRow step, IReadOnlyList<LaunchRow> launches, HashSet<string> links) =>
+        launches.Any(l => (l.StartedProcess || LaunchRules.InFlight(l, proof.Now)) && string.IsNullOrEmpty(l.Step.Run) && l.Sequence > step.Sequence && CardSessionLinks.Names(l, links));
 
     // why: an open run may start its next step at any moment. Right after an idle end the run has only not closed yet, so a message waits for that
     private static CardConversation? Waiting(LaunchRow last, HashSet<string> open) =>

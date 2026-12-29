@@ -7,7 +7,6 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
@@ -152,7 +151,7 @@ public sealed partial class CardReplyServiceTests
         Assert.False(seat.Resumable);
     }
 
-    // why: a transient store error must keep Resumable = true and refuse Start rather than replacing the step's conversation
+    // why: a transient store error must keep Resumable = true and refuse Start (including with a chosen agent) rather than replacing the step's conversation
     [Fact]
     public async Task An_unreadable_run_store_never_hands_a_step_to_a_new_agent()
     {
@@ -167,7 +166,10 @@ public sealed partial class CardReplyServiceTests
         Assert.True(seat.Value.Resumable);
 
         var pressed = await waker.Handle(Wake(First, text: string.Empty), Token);
-        Assert.True(pressed.IsError);
+        Assert.Equal(SindriErrors.WakeAgentUnreachable.Code, pressed.Error.Code);
+
+        var chosen = await waker.Handle(Choose(Second, "antigravity", seat.Value.Generation), Token);
+        Assert.Equal(SindriErrors.WakeAgentUnreachable.Code, chosen.Error.Code);
         Assert.Empty(await Requests(w));
     }
 
@@ -222,21 +224,72 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty(await Requests(w));
     }
 
-    // why: a custom or overridden catalog entry with resume: null has no way back even when it reported a session id
+    // why: sending text with a chosen agent on an ended run_skill step is not a bare Start press and must be refused rather than silently dropping the provider
+    [Fact]
+    public async Task A_text_wake_with_a_different_agent_on_an_ended_skill_step_is_refused()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, _) = await EndedStep(w, "codex", "run_skill");
+        var waker = first.Waker();
+        var seat = (await first.Seat()).Value;
+
+        var refused = await waker.Handle(Choose(First, "antigravity", seat.Generation) with { Text = Typed }, Token);
+
+        Assert.Equal(SindriErrors.WakeNotBuilt.Code, refused.Error.Code);
+        Assert.Empty(await Requests(w));
+        Assert.Empty((await w.Wakes.Open(_card, Token)).Value);
+    }
+
+    // why: SkillNodeLaunching does not add a session link on the card, so an unlinked run_skill step must still carry its waiting messages on Start and keep messages when unresumable
+    [Fact]
+    public async Task An_unlinked_ended_skill_step_still_hands_waiting_messages_to_the_new_agent()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, _) = await EndedStep(w, "codex", "run_skill", linked: false);
+
+        var told = await first.Waker().Handle(Wake(First, text: Typed), Token);
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Empty(await Requests(w));
+
+        var pressed = await first.Waker().Handle(Wake(Second, text: string.Empty), Token);
+        Assert.True(pressed.IsSuccess, pressed.IsError ? pressed.Error.Message : null);
+        var asked = Assert.Single(await Requests(w));
+        Assert.Equal((LaunchMode.Open, null), (asked.Mode, asked.Resumes));
+        Assert.Contains(Typed, asked.Say, StringComparison.Ordinal);
+
+        // while the replacement launch is still Requested (in-flight), follow-up messages aim at it rather than the ended skill step
+        first.Views.Launches.Add(Running(asked) with { State = LaunchState.Requested, RequestedAt = w.Slice.Clock.GetUtcNow(), Sequence = 2 });
+        var followUp = await first.Waker().Handle(Wake(Third, text: "also check Y"), Token);
+        Assert.True(followUp.IsSuccess, followUp.IsError ? followUp.Error.Message : null);
+        Assert.Equal(asked.Launch.Value, (await w.Wakes.Find(Third, Token)).Value!.Launch);
+        Assert.DoesNotContain("Press Start", followUp.Value.Note ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    // why: a custom or overridden catalog entry with resume: null has no way back through WakeCardAgentService and ICardSeats even when it reported a session id
     [Fact]
     public async Task An_agent_without_a_resume_command_has_no_way_back()
     {
         var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
         var (first, _) = await EndedStep(w, AgentEntries.Aider.Id.Value, "run_agent");
-        var proof = new CardAgentProof(w.Slice.Clock, catalog: new AgentCatalog([AgentEntries.Aider]));
-        var card = (await first.Cards.Get(_card, Token)).Value!;
+        first.ExtraAgents.Add(AgentEntries.Aider);
+        var waker = first.Waker();
 
-        using var opening = new OpenRequests(w.Slice.Clock);
-        var step = await new CardStepResume(first.Views, proof).Find(card, Token);
-        var stuck = await new CardAgentResume(first.Views, w.Ledger, w.Slice.Events, w.Slice.Held, opening, first.Cards, w.OldWith(proof)).NoWayBack(card, Token);
+        var seat = (await first.Seat()).Value;
+        Assert.False(seat.Resumable);
 
-        Assert.Null(step.Value);
-        Assert.Contains("no resume command", stuck.Value?.Why, StringComparison.Ordinal);
+        var told = await waker.Handle(Wake(First, text: Typed), Token);
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Contains("no resume command", told.Value.Note, StringComparison.Ordinal);
+        Assert.Empty(await Requests(w));
+
+        var pressed = await waker.Handle(Wake(Second, text: string.Empty), Token);
+        Assert.True(pressed.IsSuccess, pressed.IsError ? pressed.Error.Message : null);
+        var asked = Assert.Single(await Requests(w));
+        Assert.Equal((LaunchMode.Open, null), (asked.Mode, asked.Resumes));
+        Assert.Contains(Typed, asked.Say, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -261,7 +314,7 @@ public sealed partial class CardReplyServiceTests
     }
 
     // a card whose finished run had one step, which ended with a conversation its agent reported
-    private static async Task<(Never First, LaunchId Step)> EndedStep(World w, string agent, string type)
+    private static async Task<(Never First, LaunchId Step)> EndedStep(World w, string agent, string type, bool linked = true)
     {
         var first = await Never.Start(w);
         await Repos(w, "app", "web");
@@ -273,7 +326,11 @@ public sealed partial class CardReplyServiceTests
         var step = Step(_runLaunch, sequence: 1) with { Target = AgentId.From(agent), SessionId = null, ReportedSessionId = SessionId.From(EndedConversation) };
         first.Views.Launches.Add(step);
         first.Views.Runs.Add(Run(StepRun, "succeeded"));
-        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(step.Id)), Token);
+        if (linked)
+        {
+            _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(step.Id)), Token);
+        }
+
         return (first, step.Id);
     }
 }

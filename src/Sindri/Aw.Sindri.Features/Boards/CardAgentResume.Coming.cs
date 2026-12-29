@@ -187,12 +187,13 @@ internal sealed partial class CardAgentResume
     internal async ValueTask<Result<(string Launch, string Why)?>> NoWayBack(BoardCardDetail card, CancellationToken cancellationToken)
     {
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
-        if (listed.IsError)
+        var runs = await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError || runs.IsError)
         {
-            return listed.Error;
+            return listed.IsError ? listed.Error : runs.Error;
         }
 
-        var newest = CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(card)).Where(static l => l.StartedProcess).MaxBy(static l => l.Sequence);
+        var newest = NewestOf(card, listed.Value, runs.Value);
         if (newest is null || !old.Proof.Revivable(newest) || !ResumeChain.OfAStep(newest, listed.Value))
         {
             return Results.Success<(string, string)?>(value: null);
@@ -205,6 +206,16 @@ internal sealed partial class CardAgentResume
         return why is null
             ? Results.Success<(string, string)?>(value: null)
             : Results.Success<(string, string)?>((newest.Id.Value, why + " Your message is kept. Press Start to give it to a new agent."));
+    }
+
+    // newest started or in-flight launch of the card, across both linked sessions and the card's runs (a run_skill launch has no session link)
+    private LaunchRow? NewestOf(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, CardRunLookup runs)
+    {
+        var runIds = runs.Of(card.Card.Id.Value).Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal);
+        return CardSessionLinks.Follow(launches, CardSessionLinks.Of(card))
+            .Concat(launches.Where(l => l.Step.Run is { } run && runIds.Contains(run)))
+            .Where(l => l.StartedProcess || LaunchRules.InFlight(l, old.Proof.Now))
+            .MaxBy(static l => l.Sequence);
     }
 
     /// <summary>Whether the card's ended step has no way back, so a person's press of Start may hand it to a new agent of their choice (issue 5696).</summary>
@@ -241,6 +252,8 @@ internal sealed partial class CardAgentResume
         }
 
         var permanent = await gate.Permanent(last, cancellationToken).ConfigureAwait(false);
-        return permanent.IsError ? permanent.Error : permanent.Value is { ForGood: true };
+        return permanent.IsError ? permanent.Error
+            : permanent.Value is { ForGood: false } transient ? transient.Error
+            : permanent.Value is { ForGood: true };
     }
 }
