@@ -1,6 +1,6 @@
 # Findings that were there when scripts/check-error-codes.sh was added (2026-12-28). One "CODE reason" per line.
 # Remove a line when the code gets its row, or the row goes. Don't add lines for a new code: write its row.
-SND-AGENT-021 raised in src/, not on the page yet
+SND-AGENT-021 nothing in src/ raises it: the phone only compares it
 SND-BLOCK-001 raised in src/, not on the page yet
 SND-BLOCK-002 raised in src/, not on the page yet
 SND-BLOCK-003 raised in src/, not on the page yet
@@ -58,34 +58,7 @@ SND-INDEX-005 on the page, not in src/: probably from the removed TypeScript bui
 SND-INDEX-006 on the page, not in src/: probably from the removed TypeScript build
 SND-INDEX-008 on the page, not in src/: probably from the removed TypeScript build
 SND-INDEX-404 on the page, not in src/: probably from the removed TypeScript build
-SND-LAUNCH-001 raised in src/, not on the page yet
-SND-LAUNCH-002 raised in src/, not on the page yet
-SND-LAUNCH-003 raised in src/, not on the page yet
-SND-LAUNCH-004 raised in src/, not on the page yet
-SND-LAUNCH-006 raised in src/, not on the page yet
-SND-LAUNCH-007 raised in src/, not on the page yet
-SND-LAUNCH-008 raised in src/, not on the page yet
-SND-LAUNCH-009 raised in src/, not on the page yet
-SND-LAUNCH-010 raised in src/, not on the page yet
-SND-LAUNCH-011 raised in src/, not on the page yet
-SND-LAUNCH-012 raised in src/, not on the page yet
-SND-LAUNCH-013 raised in src/, not on the page yet
-SND-LAUNCH-014 raised in src/, not on the page yet
-SND-LAUNCH-015 raised in src/, not on the page yet
-SND-LAUNCH-016 raised in src/, not on the page yet
-SND-LAUNCH-017 raised in src/, not on the page yet
-SND-LAUNCH-018 raised in src/, not on the page yet
 SND-LAUNCH-019 raised in src/, not on the page yet
-SND-LAUNCH-020 raised in src/, not on the page yet
-SND-LAUNCH-021 raised in src/, not on the page yet
-SND-LAUNCH-022 raised in src/, not on the page yet
-SND-LAUNCH-024 raised in src/, not on the page yet
-SND-LAUNCH-025 raised in src/, not on the page yet
-SND-LAUNCH-027 raised in src/, not on the page yet
-SND-LAUNCH-028 raised in src/, not on the page yet
-SND-LAUNCH-029 raised in src/, not on the page yet
-SND-LAUNCH-030 raised in src/, not on the page yet
-SND-LAUNCH-404 raised in src/, not on the page yet
 SND-LIB-001 raised in src/, not on the page yet
 SND-LIB-010 raised in src/, not on the page yet
 SND-LIB-011 raised in src/, not on the page yet
@@ -125,18 +98,6 @@ SND-MSG-033 raised in src/, not on the page yet
 SND-MSG-034 raised in src/, not on the page yet
 SND-OBS-004 raised in src/, not on the page yet
 SND-OBS-005 raised in src/, not on the page yet
-SND-ONYX-001 on the page, not in src/: probably from the removed TypeScript build
-SND-ONYX-002 on the page, not in src/: probably from the removed TypeScript build
-SND-ONYX-003 on the page, not in src/: probably from the removed TypeScript build
-SND-ONYX-004 on the page, not in src/: probably from the removed TypeScript build
-SND-ONYX-005 on the page, not in src/: probably from the removed TypeScript build
-SND-ONYX-006 on the page, not in src/: probably from the removed TypeScript build
-SND-ONYX-007 on the page, not in src/: probably from the removed TypeScript build
-SND-ONYX-008 on the page, not in src/: probably from the removed TypeScript build
-SND-ONYX-009 on the page, not in src/: probably from the removed TypeScript build
-SND-ONYX-010 on the page, not in src/: probably from the removed TypeScript build
-SND-ONYX-011 on the page, not in src/: probably from the removed TypeScript build
-SND-ONYX-012 on the page, not in src/: probably from the removed TypeScript build
 SND-PROFILE-006 on the page, not in src/: probably from the removed TypeScript build
 SND-PROFILE-007 on the page, not in src/: probably from the removed TypeScript build
 SND-PROFILE-008 on the page, not in src/: probably from the removed TypeScript build
@@ -176,7 +137,7 @@ SND-RECHECK-006 raised in src/, not on the page yet
 SND-RECIPE-001 raised in src/, not on the page yet
 SND-RECIPE-002 raised in src/, not on the page yet
 SND-RECIPE-003 raised in src/, not on the page yet
-SND-RECIPE-004 raised in src/, not on the page yet
+SND-RECIPE-004 retired: src/ only names it in WorkflowErrors.Retired
 SND-RECIPE-005 raised in src/, not on the page yet
 SND-RECIPE-006 raised in src/, not on the page yet
 SND-RECIPE-007 raised in src/, not on the page yet
@@ -232,26 +193,12 @@ SND-UI-001 raised in src/, not on the page yet
 SND-UI-002 raised in src/, not on the page yet
 SND-UI-003 raised in src/, not on the page yet
 SND-UI-004 raised in src/, not on the page yet
-SND-WAKE-001 raised in src/, not on the page yet
 SND-WAKE-002 raised in src/, not on the page yet
 SND-WAKE-003 raised in src/, not on the page yet
-SND-WAKE-004 raised in src/, not on the page yet
-SND-WAKE-005 raised in src/, not on the page yet
-SND-WAKE-006 raised in src/, not on the page yet
-SND-WAKE-007 raised in src/, not on the page yet
-SND-WAKE-008 raised in src/, not on the page yet
-SND-WAKE-009 raised in src/, not on the page yet
 SND-WAKE-010 raised in src/, not on the page yet
 SND-WAKE-011 raised in src/, not on the page yet
-SND-WAKE-012 raised in src/, not on the page yet
-SND-WAKE-013 raised in src/, not on the page yet
-SND-WAKE-014 raised in src/, not on the page yet
 SND-WAKE-015 raised in src/, not on the page yet
 SND-WAKE-016 raised in src/, not on the page yet
-SND-WAKE-017 raised in src/, not on the page yet
-SND-WAKE-018 raised in src/, not on the page yet
-SND-WAKE-019 raised in src/, not on the page yet
-SND-WAKE-099 raised in src/, not on the page yet
 SND-WT-001 raised in src/, not on the page yet
 SND-WT-002 raised in src/, not on the page yet
 SND-WT-003 raised in src/, not on the page yet

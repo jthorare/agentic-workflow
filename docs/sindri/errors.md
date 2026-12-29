@@ -2,7 +2,7 @@
 
 This page is edited by hand: add a row when you add a code. The C# source defines the codes, mostly as `ErrorDefinition` entries such as those in `src/Sindri/Aw.Sindri.Core/SindriErrors*.cs`.
 
-Nothing generates or checks this page, so it isn't complete. Some rows also name codes of the removed TypeScript build, which no C# code returns.
+Nothing generates this page. `scripts/check-error-codes.sh` compares it with `src/`, and CI shows a warning when they differ. The codes that `scripts/check-error-codes.known` lists aren't settled yet, so the page isn't complete. Some rows also name codes of the removed TypeScript build, which no C# code returns.
 
 `SND-CONTEXT-060`, `061`, `083`, `090`, `152` and `161` only appear as codes inside a report or an answer. The text beside the code says what happened. `SND-CONTEXT-242` and `243` never leave Sindri. When Jev can't choose a label, the map build goes on without its choice.
 
@@ -209,7 +209,34 @@ Nothing generates or checks this page, so it isn't complete. Some rows also name
 | `SND-JOB-004` | A context map refresh wrote no progress line for 30 minutes and was stopped. | Read `sindri jobs show <id>`, then refresh again. |
 | `SND-JOB-404` | No job has that id. | `sindri jobs` |
 | `SND-JOB-409` | A job of that kind already runs for the same thing, or this job already ended. | `sindri jobs show <id>`, or wait for the running job. |
+| `SND-LAUNCH-001` | The terminal did not open the launched session. With tmux the session still runs. | Run `sindri agents` to find the session before you start another one. |
+| `SND-LAUNCH-002` | Sindri has no terminal window to open the agent in. | Run `sindri launch init`, or run Sindri where it can open a window. |
+| `SND-LAUNCH-003` | The agent's program is not installed, did not start, or no agent of that name is in the catalog. | Run `sindri launch show`, then install the agent or name one from the list. If no agent is set, run `sindri profile set workflow.agent.target <id>`. |
+| `SND-LAUNCH-004` | The repo of this work is not in the profile or not on disk, or its worktree or branch can't be used. | Do what the message names. To add a repo, run `sindri repo add <path>`. |
+| `SND-LAUNCH-006` | No session can be resumed or attached to, or its conversation can't go on. | Attach if the session still runs. Otherwise open the item again for a new session. |
+| `SND-LAUNCH-007` | Sindri restarted during the start, or the start took too long. Sindri does not try it again by itself. | Run `sindri agents` to see if a session started. If none did, start it again. |
+| `SND-LAUNCH-008` | A start is already under way for this item. | Wait until it starts or fails, then look again. If a session already works on it, write in that session. |
+| `SND-LAUNCH-009` | The start took too long, or tmux did not start the session. A session or a window may have opened. | Run `sindri agents` first. If the message names tmux, do what it says. |
+| `SND-LAUNCH-010` | The agent has used its budget for today, or it has a budget and Sindri can't read its spend. | Budget used: wait for tomorrow, raise `agents.<id>.dailyBudget` or pick another agent. Spend can't be read: remove that key or pick another agent. |
+| `SND-LAUNCH-011` | `launcher.json` is wrong or can't be read. Sindri starts no agent while the whole file is unusable; a bad entry only stops that agent. | Correct what the message names. `sindri launch init --force` replaces the file. |
+| `SND-LAUNCH-012` | This agent entry isn't approved to run a step with nobody watching, or it changed after the approval. | Run `sindri launch show <id>` and put its `argvHash` under `agents.<id>.stepArgvHash` in the profile. |
+| `SND-LAUNCH-013` | The agent can't take the model or the permissions that the step asks for. | Choose an agent or a model that the message allows. |
+| `SND-LAUNCH-014` | The sandbox can't run on this computer. | Run `sindri doctor` and repair what it says about the sandbox. |
+| `SND-LAUNCH-015` | The sandbox can't hold this agent inside the step's permissions. | Do what the message names, or choose another agent, then start a new run. |
+| `SND-LAUNCH-016` | The sandbox tested itself before the start and a test failed, so nothing started. | The message names the failed part. Repair it, then start again. |
+| `SND-LAUNCH-017` | The agent's sign-in can't be used for a step: it is missing, expired or not supported. | Read the message. For the separate sign-in, run `sindri sandbox login <claude-code|codex>`. |
+| `SND-LAUNCH-018` | Sindri could not make the GitHub token for the agent. | Read the reason: the app's key is missing, GitHub refused, or there is no network. Repair that and try again. |
+| `SND-LAUNCH-020` | The start has to wait: the computer has too little free memory, or the card already has an agent. | Wait. With low memory it starts by itself. With a second agent, wait until the first one has ended. |
+| `SND-LAUNCH-021` | Sindri could not install the repo's packages before the step: the install failed or took too long, or there is no lockfile. | Make the install work in the repo, commit the lockfile, then run the step again. |
+| `SND-LAUNCH-022` | Sindri could not write its pre-push check into the step's worktree, so the step did not start. | Check the rights of the repo's hooks folder, then start again. |
+| `SND-LAUNCH-024` | Sindri could not mark the step's worktree as trusted in the agent's settings file. The file is unchanged. | Accept the agent's trust question once by hand, or repair the file that the message names. |
+| `SND-LAUNCH-025` | T3 Code can't be reached, or it refused the call. | Open T3 Code and start again. If the message names the `t3` command, install it. |
 | `SND-LAUNCH-026` | The launcher's host is T3 and no T3 Code project contains the repo, so nothing starts. | `t3 project add <repo>` |
+| `SND-LAUNCH-027` | T3 Code has no enabled provider for this agent. | Enable it in T3 Code's settings, or choose another agent. |
+| `SND-LAUNCH-028` | No agent may run a step, so the second opinion has nowhere to run. | Run `sindri launch show` and put an agent's `argvHash` under `agents.<id>.stepArgvHash` in the profile. |
+| `SND-LAUNCH-029` | A fact file of a step would overwrite a file that git tracks. The file is unchanged. | Rename or untrack the file that the message names. |
+| `SND-LAUNCH-030` | The agent entry's `sessionIdPattern` took too long on a session id, so Sindri did not record the id, or did not start or resume the session. | Simplify the pattern, or try again when the computer is less busy. |
+| `SND-LAUNCH-404` | No launch has that id, this session may not see it, or Sindri has not recorded yet what started it. | Use the id that the start returned. Try again after a few seconds. |
 | `SND-LEDGER-001` | The ledger was written by a newer sindri. | Upgrade sindri (`git pull` then `scripts/install-cs.sh`), then rerun. |
 | `SND-LEDGER-002` | The ledger can't be written or read. | `sindri doctor` |
 | `SND-LEASE-001` | Another Sindri process holds the lease, so this one doesn't start. | Use the running one (`sindri status`), or `sindri stop` first. |
@@ -542,6 +569,20 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 | `SND-GRAPH-147` | That `requestId` already started another call, so nothing was started. | Use a new `requestId`. |
 | `SND-GRAPH-148` | The inputs don't match what the workflow takes. | `sindri wf show <slug>`, then pass an object of those named values. |
 | `SND-GRAPH-149` | The workflow runs one at a time and a run is going, so nothing was started. | Call again later with the same `requestId`. |
+| `SND-WAKE-001` | The card has an agent that Sindri can't type into, or can't prove is gone, so no other agent starts beside it. | Do what the message says: write in that agent's terminal, close it, or wait. |
+| `SND-WAKE-004` | The card's agent changed after you read the card, so nothing was sent. | Read the card again with `sindri board card agent <card>`, then send. |
+| `SND-WAKE-005` | The request id or reply id was used for another message. | Send it with a new id. |
+| `SND-WAKE-006` | The card holds 32 waiting messages or 1 MiB of them already. | Wait until the agent has taken one, or take one back. |
+| `SND-WAKE-007` | An agent session asked to wake the agent of a card that is not its own. | Wake only your own card, or send it yourself on the computer. |
+| `SND-WAKE-008` | An earlier message to this card may not have arrived, so Sindri sends no more. | Look at the agent's terminal. Then run `sindri board card reply <card> --release <uuid>`. |
+| `SND-WAKE-009` | The agent for the card is not installed or not signed in, so nothing started. | Run the sign-in command that the message names, install the agent, or pick another one. |
+| `SND-WAKE-012` | Only the owner or the paired phone may do this. A column's skill and a workflow's message come only from Sindri. | Do it yourself on the computer or the phone, or send it without the option the message names. |
+| `SND-WAKE-013` | The message is sent already, or is part of the first message of an agent that starts, so you can't take it back. | Write to the agent again if you need to correct it. |
+| `SND-WAKE-014` | No waiting message has that request id. | Check the id that `sindri board card wake` gave you. |
+| `SND-WAKE-017` | No repo of this computer is named for the card, so no first agent can start. | Name one with `sindri board card wake <card> --repo <repo> --text <text>`. If the message says the repo is not on this computer, run `sindri repo add <path>`. |
+| `SND-WAKE-018` | The column runs a skill that the card's agent can't run: it is not installed, or the agent is not Claude Code. | Claude Code: install the skill (names match case) or change the column's skill. Another agent: take the skill off the column. |
+| `SND-WAKE-019` | The card has no usable value for the column's skill, so nothing was sent. | Add what the message names to the card, for example with `sindri board card link`. |
+| `SND-WAKE-099` | Waking does not do this yet: a pull request instead of a card, a turn-time choice, another model, attachments, another kind of agent, or answering a run's question. | Name the card and drop that option. Answer a run's question with `sindri board card reply`. If no agent runs, start the card's workflow. |
 | `SND-WF-010` | An old run's step stopped because it had no runtime. New runs don't report this. | Start the workflow again. |
 | `SND-WF-015` | An effect of a step failed: a git command, a repo command, or no free heavy slot. | Read the message, fix the cause and rerun the step. |
 

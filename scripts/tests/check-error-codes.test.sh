@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests of scripts/check-error-codes.sh on fixture trees, then the check itself on this repo, so that CI notices a new code without a row.
+# Tests of scripts/check-error-codes.sh on fixture trees. CI runs the check on this repo in its gate job, as a warning.
 # Bash 3.2.
 set -uo pipefail
 
@@ -15,7 +15,7 @@ expect() {
     shift 3
     out="$(bash "$check" "$@" 2>&1)"
     rc=$?
-    if [ "$rc" -ne "$want" ] || { [ -n "$text" ] && ! printf '%s\n' "$out" | grep -qF -- "$text"; }; then
+    if [ "$rc" -ne "$want" ] || { [ -n "$text" ] && ! grep -qF -- "$text" <<<"$out"; }; then
         echo "FAIL $name: exit $rc (want $want), want text '$text'"
         printf '%s\n' "$out" | head -20
         failed=1
@@ -41,6 +41,7 @@ expect "comments, build output and inside codes need no row" 0 "" --root "$r"
 r="$(tree norow)"
 printf '%s\n' 'var x = "see SND-AB-002, then SND-AB-002";' >> "$r/src/App/Errors.cs"
 expect "a code without a row is named at its line" 1 "src/App/Errors.cs:2: SND-AB-002 has no row" --root "$r"
+expect "the finding says which row to add" 1 'add | `SND-AB-002` | Meaning | Fix | to docs/sindri/errors.md' --root "$r"
 printf '%s\n' 'SND-AB-002 not written yet' > "$r/scripts/check-error-codes.known"
 expect "a known finding passes" 0 "" --root "$r"
 
@@ -58,10 +59,27 @@ expect "a known line that is no finding is one" 1 "scripts/check-error-codes.kno
 printf '%s\n' 'SND-AB-002' > "$r/scripts/check-error-codes.known"
 expect "a known line needs a reason" 1 "SND-AB-002 is listed without a reason" --root "$r"
 
+# xargs is non-zero when one of its batches has no hit; the stand-in makes a batch of each file
+r="$(tree batch)"
+printf '%s\n' 'class Quiet {}' > "$r/src/App/Quiet.cs"
+mkdir -p "$tmp/bin"
+printf '%s\n' '#!/bin/sh' "exec '$(command -v xargs)' -n 1 \"\$@\"" > "$tmp/bin/xargs"
+chmod +x "$tmp/bin/xargs"
+PATH="$tmp/bin:$PATH" expect "a batch of files without a code is no failure" 0 "" --root "$r"
+
+r="$(tree nocode)"
+printf '%s\n' 'class Errors {}' > "$r/src/App/Errors.cs"
+expect "no code at all is an error, not a list of dead rows" 2 "no SND- code found" --root "$r"
+
+r="$(tree retired)"
+printf '%s\n' '' '## Retired (reserved, never reused)' '' '| `SND-AB-010` | Gone. |' '| `SND-AB-011` | Gone. |' '' '## Later' '' \
+    '| `SND-AB-012` | Broke. | Fix it. |' >> "$r/docs/sindri/errors.md"
+printf '%s\n' 'var x = "SND-AB-011";' >> "$r/src/App/Errors.cs"
+expect "a retired row needs no code, the next section does" 1 "SND-AB-012 has a row" --root "$r"
+expect "a retired code that src/ still names has its row" 1 "check-error-codes: 1 finding(s)" --root "$r"
+
 expect "an unknown argument is usage" 2 "usage:" --nope
 expect "--root without a folder is usage" 2 "usage:" --root
 expect "a root without the page" 2 "no docs/sindri/errors.md" --root "$tmp"
-
-expect "this repo is clean" 0 ""
 
 exit "$failed"
