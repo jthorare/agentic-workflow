@@ -121,6 +121,32 @@ public sealed class BoardsFlowTests : IDisposable
         Assert.Null(_tab.Problem);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_tapped_board_is_marked_at_once_and_one_that_cannot_be_read_gives_the_mark_back(bool lost)
+    {
+        var other = Row.Replace("brd_1", "brd_2", StringComparison.Ordinal).Replace("Sprint", "Later", StringComparison.Ordinal);
+        _sindri.On("GET /sindri/boards", $$"""{"boards":[{{Row}},{{other}}]}""");
+        const string Second = "GET /sindri/boards/brd_2";
+        _sindri.On(Second, Board.Replace(Row, other, StringComparison.Ordinal).Replace("Fix the thing", "Later task", StringComparison.Ordinal));
+        await _tab.Load();
+        var held = _sindri.Hold(Second);
+        if (lost)
+        {
+            _sindri.Drop(Second);
+        }
+
+        var picked = _tab.Boards[1].Open.Run();
+
+        Assert.Equal([false, true], _tab.Boards.Select(static c => c.IsOn));
+        held.SetResult();
+        await picked;
+        Assert.Equal([lost, !lost], _tab.Boards.Select(static c => c.IsOn));
+        Assert.Equal(lost, _tab.Problem is not null);
+        Assert.Equal(lost ? "Fix the thing" : "Later task", Assert.Single(_tab.Cards).Title);
+    }
+
     [Fact]
     public async Task With_nothing_left_behind_there_is_no_pill()
     {
