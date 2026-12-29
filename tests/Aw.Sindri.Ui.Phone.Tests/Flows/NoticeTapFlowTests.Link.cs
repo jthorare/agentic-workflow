@@ -142,12 +142,13 @@ public sealed partial class NoticeTapFlowTests
         Assert.Equal("den mac", Assert.Single(_rig.Store.Data.Computers).Computer.Name);
     });
 
-    private async Task<string> ConnectedThenRenamed()
+    private async Task<string> ConnectedThenRenamed(Action<HomeViewModel>? typed = null)
     {
         var note = await Install();
         await _rig.Tap();
         var home = await _rig.Until<HomeViewModel>();
         await _rig.Until(() => home.IsLive);
+        typed?.Invoke(home);
         await home.OpenComputers.Run();
         await _rig.On<ComputersViewModel>().ToggleEdit.Run();
         await _rig.Tap();
