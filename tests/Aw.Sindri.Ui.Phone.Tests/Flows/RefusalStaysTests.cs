@@ -59,6 +59,7 @@ public sealed class RefusalStaysTests : IDisposable
         await tab.Cards[0].Choices[0].Send.Run();
         Assert.Equal(Why, tab.Refused.Text);
         Waits.Decisions(_sindri, risky: false, "DEC-1");
+        _clock.Advance(SteadyCards.Settles);
 
         await tab.Cards[0].Choices[0].Send.Run();
 

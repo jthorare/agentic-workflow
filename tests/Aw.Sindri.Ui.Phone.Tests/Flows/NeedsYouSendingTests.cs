@@ -56,6 +56,7 @@ public sealed class NeedsYouSendingTests : IDisposable
         Waits.Decisions(_sindri, risky: false, "DEC-1");
         await _tab.Load();
         var card = _tab.Cards[0];
+        _sindri.Drop(Waits.Answer("DEC-1"));
         var held = _sindri.Hold(Waits.Answer("DEC-1"));
         var tap = Approve(card);
 
@@ -140,6 +141,21 @@ public sealed class NeedsYouSendingTests : IDisposable
 
         held.SetResult();
         await tap;
+    }
+
+    // The line goes from its card, so the ones under it move up under a finger.
+    [Fact]
+    public async Task A_tap_right_after_the_line_went_counts_as_one_after_a_move()
+    {
+        Waits.Decisions(_sindri, risky: false, "DEC-1", "DEC-2");
+        _sindri.Drop(Waits.Answer("DEC-1"));
+        await _tab.Load();
+        await Approve(_tab.Cards[0]);
+
+        await Approve(_tab.Cards[1]);
+
+        Assert.Equal(PhoneLabels.ListMoved, _tab.Refused.Text);
+        Assert.Equal([Waits.Answer("DEC-1")], Sent, StringComparer.Ordinal);
     }
 
     private IEnumerable<string> Sent => _sindri.Calls.Where(static c => c.StartsWith("POST ", StringComparison.Ordinal));
