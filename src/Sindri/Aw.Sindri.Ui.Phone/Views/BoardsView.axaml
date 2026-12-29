@@ -56,7 +56,7 @@
     <Border Classes="phone-card alarm" Margin="0,8,0,0" Padding="{DynamicResource Phone.Card.Inset}" Classes.shown="{Binding ProblemUnder, Converter={x:Static ObjectConverters.IsNotNull}}">
       <StackPanel Spacing="8">
         <TextBlock Classes="phone-text" Text="{Binding ProblemUnder}" AutomationProperties.LiveSetting="Polite" />
-        <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" v:PressAnswer.Says="{Binding ProblemUnder}" />
+        <Button Classes="phone small" Content="Try again" Command="{Binding TryAgain}" v:PressAnswer.Says="{Binding ProblemUnder}" />
       </StackPanel>
     </Border>
     <TextBlock Classes="phone-caption" Margin="0,8,0,0" Text="{Binding SourceText}" TextWrapping="Wrap" IsVisible="{Binding SourceText, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -82,7 +82,7 @@
       <Border Classes="phone-card alarm" Padding="{DynamicResource Phone.Card.Inset}" Classes.shown="{Binding ProblemOver, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
           <TextBlock Classes="phone-text once" Text="{Binding ProblemOver}" AutomationProperties.LiveSetting="Assertive" />
-          <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" v:PressAnswer.Says="{Binding ProblemOver}" />
+          <Button Classes="phone small" Content="Try again" Command="{Binding TryAgain}" v:PressAnswer.Says="{Binding ProblemOver}" />
         </StackPanel>
       </Border>
       <TextBlock Classes="phone-caption" Text="{Binding LoadingLine}" IsVisible="{Binding IsLoading}" />

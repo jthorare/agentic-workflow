@@ -39,8 +39,8 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
         (_api, _address, _doors, _clock) = (api, address, doors ?? new BoardDoors(static (_, _) => { }, new NeedsYouDoor()), clock ?? TimeProvider.System);
         _taps = new CardTaps(Move, OpenTerminal, _doors.NeedsYou.Open);
         Panes = new ListDetail(_cards, pages: true) { Drawn = OnDrawn };
-        Reload = new PhoneCommand(() => _missed is { } board ? Pick(board) : Load());
-        TryAgain = new PhoneCommand(Load);
+        Reload = new PhoneCommand(Load);
+        TryAgain = new PhoneCommand(() => _missed is { } board ? Pick(board) : Load());
     }
 
     /// <summary>Gets the shown column's cards as a list with the picked one beside it.</summary>
@@ -100,7 +100,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
     /// <summary>Gets what reads again.</summary>
     public PhoneCommand Reload { get; }
 
-    /// <summary>Gets what "Try again" does.</summary>
+    /// <summary>Gets what "Try again" does: it reads the tapped board that failed, else what <see cref="Reload"/> reads. Only a tap runs it.</summary>
     public PhoneCommand TryAgain { get; }
 
     /// <inheritdoc />
