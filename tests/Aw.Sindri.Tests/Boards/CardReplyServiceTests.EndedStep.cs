@@ -98,13 +98,28 @@ public sealed partial class CardReplyServiceTests
         Assert.Null(found?.Gone);
     }
 
-    // why: only Claude Code's conversations can be resumed today, and an older step's agent does not know what the last one did
+    // why: Codex and Antigravity report their id after the start, so it is the reported one that a resume uses
     [Theory]
-    [InlineData("codex", true)]
-    [InlineData("claude-code", false)]
-    public async Task A_last_step_agent_that_can_not_be_resumed_is_not_replaced_by_an_older_one(string agent, bool hasSession)
+    [InlineData("claude-code")]
+    [InlineData("codex")]
+    [InlineData("antigravity")]
+    public async Task The_last_step_agent_can_go_on_whatever_agent_it_was(string agent)
     {
-        var last = Step(_laterStep, sequence: 2) with { Target = AgentId.From(agent), SessionId = hasSession ? SessionId.From(EndedConversation) : null };
+        var last = Step(_laterStep, sequence: 2) with { Target = AgentId.From(agent), SessionId = null, ReportedSessionId = SessionId.From(EndedConversation) };
+
+        var found = await FindStep(await StepCard(), Run(StepRun, "succeeded"), Step(_runLaunch, sequence: 1), last);
+
+        Assert.Equal((LaunchId?)_laterStep, found?.Gone?.Id);
+    }
+
+    // why: an older step's agent does not know what the last one did
+    [Theory]
+    [InlineData("claude-code")]
+    [InlineData("codex")]
+    [InlineData("antigravity")]
+    public async Task A_last_step_agent_that_can_not_be_resumed_is_not_replaced_by_an_older_one(string agent)
+    {
+        var last = Step(_laterStep, sequence: 2) with { Target = AgentId.From(agent), SessionId = null };
 
         var found = await FindStep(await StepCard(), Run(StepRun, "succeeded"), Step(_runLaunch, sequence: 1), last);
 

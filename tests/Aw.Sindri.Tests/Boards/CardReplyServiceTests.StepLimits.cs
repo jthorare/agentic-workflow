@@ -72,24 +72,24 @@ public sealed partial class CardReplyServiceTests
     private static FakeRepoCheckouts Checkouts(string limit) =>
         string.Equals(limit, "folderGone", StringComparison.Ordinal) ? new FakeRepoCheckouts().Reaching("/work/web", FolderReach.Gone) : new FakeRepoCheckouts();
 
-    // why: another tool's conversation can't be reopened, and without an id there is none to reopen
+    // why: without an id there is no conversation to reopen
     [Theory]
-    [InlineData("codex", true, "ran in codex")]
-    [InlineData("claude-code", false, "no record")]
-    public async Task A_steps_agent_with_no_way_back_gets_no_new_agent_and_keeps_the_message(string target, bool id, string why)
+    [InlineData("claude-code")]
+    [InlineData("codex")]
+    [InlineData("antigravity")]
+    public async Task A_steps_agent_with_no_way_back_gets_no_new_agent_and_keeps_the_message(string target)
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
         var first = await Never.Start(w);
-        var step = Ended(SessionEndReason.Exit) with { Target = AgentId.From(target), Step = new LaunchStep(Instance: null, State: null, Attempt: null, "dev@3:1", "build") };
-        step = id ? step : step with { SessionId = null };
+        var step = Ended(SessionEndReason.Exit) with { Target = AgentId.From(target), Step = new LaunchStep(Instance: null, State: null, Attempt: null, "dev@3:1", "build"), SessionId = null };
         first.Views.Launches.Add(step);
         _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(step.Id)), Token);
 
         var told = await first.Waker().Handle(Wake(Second, text: Typed), Token);
 
         Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
-        Assert.Contains(why, told.Value.Note, StringComparison.Ordinal);
+        Assert.Contains("no record", told.Value.Note, StringComparison.Ordinal);
         Assert.Empty(await Requests(w));
         Assert.Equal(CardWakeState.Waiting, (await w.Wakes.Find(Second, Token)).Value!.State);
     }
@@ -101,7 +101,7 @@ public sealed partial class CardReplyServiceTests
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
         var first = await Never.Start(w);
-        var step = Ended(SessionEndReason.Exit) with { Target = AgentId.From("codex"), Step = new LaunchStep(Instance: null, State: null, Attempt: null, "dev@3:1", "build") };
+        var step = Ended(SessionEndReason.Exit) with { Target = AgentId.From("codex"), Step = new LaunchStep(Instance: null, State: null, Attempt: null, "dev@3:1", "build"), SessionId = null };
         first.Views.Launches.Add(step);
         _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(step.Id)), Token);
         _ = await first.Waker().Handle(Wake(First, text: Typed), Token);
@@ -384,9 +384,9 @@ public sealed partial class CardReplyServiceTests
     }
 
     // the run 'dev@3:1' and the revision its 'build' step's settings are read from
-    private static async Task Recorded(InMemoryWorkflowStore workflows, InMemoryWorkflowRunStore runs, JsonObject config)
+    private static async Task Recorded(InMemoryWorkflowStore workflows, InMemoryWorkflowRunStore runs, JsonObject config, string type = "run_agent")
     {
-        var spec = new GraphSpec(1, "Dev", Description: null, Concurrency: null, Resources: null, [new GraphNode(NodeId.From("build"), "run_agent", Title: null, config)], []);
+        var spec = new GraphSpec(1, "Dev", Description: null, Concurrency: null, Resources: null, [new GraphNode(NodeId.From("build"), type, Title: null, config)], []);
         var workflow = WorkflowId.From("WF-" + new string('0', 32));
         _ = (await workflows.Create(workflow, WorkflowSlug.From("dev"), spec, "human:thor", Token)).Value;
         _ = (await runs.Insert(new WorkflowRun(WorkflowRunId.From("dev@3:1"), workflow, 1, "{}", WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, KnownInstants.Epoch, EndedAt: null), Token)).Value;
