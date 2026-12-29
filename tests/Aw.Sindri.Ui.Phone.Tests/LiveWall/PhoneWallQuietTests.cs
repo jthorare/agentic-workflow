@@ -150,7 +150,7 @@ public sealed class PhoneWallQuietTests
         Dispatcher.UIThread.RunJobs();
 
         var line = window.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.IsEffectivelyVisible && t.Text?.StartsWith("Couldn't read", StringComparison.Ordinal) == true);
-        Assert.Equal<object?>(window.FindResource("Phone.Size.Notice"), line.FontSize);
+        Assert.Equal<object?>(window.FindResource("Phone.Size.Text"), line.FontSize);
         // the session's pill stays over the failure, and takes its share of the height
         Assert.Contains(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && b.Classes.Contains("pill"));
         var button = Assert.Single(TryAgain(window));
