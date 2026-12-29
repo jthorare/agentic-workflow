@@ -48,8 +48,12 @@ SPACED=$(plain_spaces "$COMMAND")
 if grep -qE '(^|[^[:alnum:]_])(ba|z|da|k)?sh[[:space:]]+(-[a-zA-Z]+[[:space:]]+)*-[a-zA-Z]*c\b|(^|[^[:alnum:]_])eval\b' <<<"$SPACED"; then
   SANITIZED="$SPACED"
 else
-  SANITIZED=$(printf '%s\n' "$COMMAND" | awk '
-BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0 }
+  # read_command <0|1>: the command with heredoc bodies and quoted text blanked. With 1 it also drops comments, reads a
+  # `<<` in `((` as a shift, takes a heredoc word up to the next space or operator, and joins a line that ends in a
+  # backslash. The rules judge both readings: this reader is no shell, so the second one only ever adds a deny.
+  read_command() {
+    printf '%s\n' "$COMMAND" | awk -v bash="$1" '
+BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0; cont = 0; inword = 0; pend = "" }
 # One pass over an array of the line: substr in a loop and out = out c each cost the length of the line, so their total
 # grew with its square.
 {
@@ -59,16 +63,25 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
     if (t == hd) st = "n"
     next
   }
-  n = split($0, ch, ""); i = 1; from = 0; len = 0
+  # inword: the line above stopped inside a word. ar counts the parentheses of an open `((`.
+  n = split($0, ch, ""); i = 1; joined = cont; cont = 0; esc = 0; ar = 0
   while (i <= n) {
     c = ch[i]
     if (st == "s") { if (c == sq) { st = "n"; printf "%s", c } i++; continue }
     if (st == "d") {
-      if (c == "\\") { i += 2; continue }
+      if (c == "\\") { if (bash && i == n) cont = 1; i += 2; continue }
       if (c == dquote) { st = "n"; printf "%s", c }
       i++; continue
     }
-    if (c == "\\") { printf "%s%s", c, ch[i + 1]; i += 2; continue }
+    # A `#` that starts a word starts a comment, unless an escaped space or a continued word is before it.
+    if (bash && c == "#" && !ar && (i == 1 ? !(joined && inword) : ch[i - 1] ~ /[ \t;&|()]/ && esc != i - 1)) break
+    if (c == "\\") {
+      if (bash && i == n) { cont = 1; inword = (i == 1) ? joined && inword : ch[i - 1] !~ /[ \t;&|()]/ || esc == i - 1; break }
+      esc = i + 1; printf "%s%s", c, ch[i + 1]; i += 2; continue
+    }
+    if (ar && c == "(") ar++
+    else if (ar && c == ")") { if (--ar < 2) ar = 0 }
+    else if (bash && !ar && c == "(" && ch[i + 1] == "(") { ar = 2; printf "(("; i += 2; continue }
     if (c == sq) { st = "s"; printf "%s", c; i++; continue }
     if (c == dquote) { st = "d"; printf "%s", c; i++; continue }
     if (c == "<" && ch[i + 1] == "<") {
@@ -79,20 +92,24 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
       if (tab) j++
       while (ch[j] == " " || ch[j] == "\t") j++
       if (ch[j] == sq || ch[j] == dquote || ch[j] == "\\") j++
-      if (ch[j] ~ /^[A-Za-z_]$/) {
+      if (!ar && ch[j] ~ /^[A-Za-z_]$/) {
         from = j
-        while (ch[j] ~ /^[A-Za-z0-9_]$/) j++
-        len = j - from
+        while (j <= n && (bash ? ch[j] !~ /[ \t;&|()<>\047"\\`]/ : ch[j] ~ /^[A-Za-z0-9_]$/)) j++
+        pend = substr($0, from, j - from)
         hdtab = tab
       }
       printf "<<"; i += 2; continue
     }
     printf "%s", c; i++
   }
+  if (cont) next
   printf "\n"
-  if (len > 0) { hd = substr($0, from, len); st = "h" }
-}')
-  SANITIZED=$(plain_spaces "$SANITIZED")
+  if (pend != "") { hd = pend; pend = ""; st = "h" }
+}'
+  }
+  OLD_READING=$(read_command 0)
+  BASH_READING=$(read_command 1)
+  SANITIZED=$(plain_spaces "$OLD_READING"$'\n'"$BASH_READING" | awk '!seen[$0]++')
 fi
 
 while IFS= read -r SEG; do
