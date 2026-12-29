@@ -23,6 +23,21 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
 {
     private const string Unknown = "Sindri can't tell what settings this step's agent had, so it doesn't come back by itself. Your message waits. Take it back, or run the card's workflow again.";
 
+    private const string NoSettings = "Sindri can't tell what settings this step's agent had, so it doesn't come back by itself. Your message waits. Press Start to give it to a new agent, or run the card's workflow again.";
+
+    /// <summary>What holds an ended agent back: a step that never comes back, then an agent that only a press brings back, then what the person can put right.</summary>
+    /// <param name="gate">The gate, or null where none is asked.</param>
+    /// <param name="last">The ended launch.</param>
+    /// <param name="pressed">True for a person's own press.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    internal static async ValueTask<Result<CardResumeHold?>> Holds(CardResumeGate? gate, LaunchRow last, bool pressed, CancellationToken cancellationToken)
+    {
+        var hold = gate is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Blocks(last, cancellationToken).ConfigureAwait(false);
+        return hold is { IsSuccess: true, Value.ForGood: true } || pressed || CardAgents.ComesBackUnasked(last.Target.Value)
+            ? hold
+            : CardAgents.OnlyByPress(last.Target.Value);
+    }
+
     internal async ValueTask<Result<CardResumeHold?>> Blocks(LaunchRow last, CancellationToken cancellationToken)
     {
         var folder = await NoFolder(last, cancellationToken).ConfigureAwait(false);
@@ -112,9 +127,15 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
             return known && whole ? Results.Success<CardResumeHold?>(value: null) : Hold(Unknown);
         }
 
-        return await Written(step.Step, cancellationToken).ConfigureAwait(false) is { } written
-            ? await Lacking(await Filled(written, step.Step, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false)
-            : Hold(Unknown);
+        var written = await Written(step.Step, cancellationToken).ConfigureAwait(false);
+        if (written.IsError)
+        {
+            return Hold(Unknown);   // why: a read that failed may work the next time, so the conversation is not given up
+        }
+
+        return written.Value is { } settings
+            ? await Lacking(await Filled(settings, step.Step, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false)
+            : Hold(NoSettings) with { ForGood = true };
     }
 
     // why: a repo the step needs can be put back, so nothing is asked until then and the card says which
@@ -173,23 +194,28 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
 
     private static bool IsReference(string name) => name.Contains("{{", StringComparison.Ordinal);
 
-    // what the run's own revision still says the step's run_agent node was, or null: a resume takes its settings from it
-    private async ValueTask<JsonObject?> Written(LaunchStep step, CancellationToken cancellationToken)
+    // what the run's own revision still says the step's run_agent node was: a resume takes its settings from it. Null when there is none, as for a run_skill step
+    private async ValueTask<Result<JsonObject?>> Written(LaunchStep step, CancellationToken cancellationToken)
     {
         if (step.Node is not { } node || !WorkflowRunId.TryFrom(step.Run ?? string.Empty, out var id))
         {
-            return null;
+            return Results.Success<JsonObject?>(value: null);
         }
 
         var run = await runs.Get(id, cancellationToken).ConfigureAwait(false);
         if (run.IsError)
         {
-            return null;
+            return NotThere(run.Error);
         }
 
         var revision = await workflows.GetRevision(run.Value.WorkflowId, run.Value.Revision, cancellationToken).ConfigureAwait(false);
-        return revision.IsError ? null : revision.Value.Spec.Nodes.FirstOrDefault(n => string.Equals(n.Id.Value, node, StringComparison.Ordinal) && string.Equals(n.Type, "run_agent", StringComparison.Ordinal))?.Config;
+        return revision.IsError ? NotThere(revision.Error) : Results.Success(revision.Value.Spec.Nodes.FirstOrDefault(n => string.Equals(n.Id.Value, node, StringComparison.Ordinal) && string.Equals(n.Type, "run_agent", StringComparison.Ordinal))?.Config);
     }
+
+    private static Result<JsonObject?> NotThere(Error error) =>
+        string.Equals(error.Code, SindriErrors.GraphRunNotFound.Code, StringComparison.Ordinal) || string.Equals(error.Code, SindriErrors.GraphNotFound.Code, StringComparison.Ordinal)
+            ? Results.Success<JsonObject?>(value: null)
+            : error;
 
     private static CardResumeHold Hold(string note) => new(SindriErrors.WakeAgentUnreachable.With(note), note);
 }

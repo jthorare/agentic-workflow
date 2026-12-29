@@ -218,7 +218,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         var ended = Empty(Ended, refusal: null) with { Route = Wake, Resumable = true, Launch = gone.Id.Value, Provider = gone.Target.Value };
         if (next.IsSuccess)
         {
-            return next.Value.Asked ? Coming(next.Value.Launch) : ended;
+            return next.Value.Asked ? Coming(next.Value.Launch) : await Offered(card, gone, ended, cancellationToken).ConfigureAwait(false);
         }
 
         if (!CardAgentStarts.Lost(next.Error))
@@ -229,6 +229,12 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         var step = await resume.OfAStep(gone, cancellationToken).ConfigureAwait(false);
         return step.IsError ? step.Error : await Replaced(card, ended with { Resumable = false }, step.Value, cancellationToken).ConfigureAwait(false);
     }
+
+    // Resume, or Start alone for a step whose settings can't be built again
+    private async ValueTask<Result<CardAgentSeat>> Offered(BoardCardDetail card, LaunchRow gone, CardAgentSeat ended, CancellationToken cancellationToken) =>
+        await notes.NeverBack(gone, cancellationToken).ConfigureAwait(false)
+            ? await Replaced(card, ended with { Resumable = false }, pressed: true, cancellationToken).ConfigureAwait(false)
+            : ended;
 
     // why: a wake starts a new agent for a lost conversation where the card gets one, so the route says wake only there
     private async ValueTask<Result<CardAgentSeat>> Replaced(BoardCardDetail card, CardAgentSeat lost, bool pressed, CancellationToken cancellationToken)

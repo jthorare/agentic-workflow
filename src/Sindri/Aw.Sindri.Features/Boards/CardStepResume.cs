@@ -12,7 +12,6 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 internal sealed class CardStepResume(IViewReader views, CardAgentProof proof)
 {
-    private const string Agent = "claude-code";
     private const int MostResumes = 10;
 
     /// <summary>
@@ -75,6 +74,6 @@ internal sealed class CardStepResume(IViewReader views, CardAgentProof proof)
             return new CardConversation(last.Id.Value, Gone: null);
         }
 
-        return last.ResumableId is null || !string.Equals(last.Target.Value, Agent, StringComparison.Ordinal) ? null : new CardConversation(last.Id.Value, last);
+        return last.ResumableId is null ? null : new CardConversation(last.Id.Value, last);
     }
 }

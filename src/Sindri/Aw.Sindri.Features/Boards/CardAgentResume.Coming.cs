@@ -198,12 +198,9 @@ internal sealed partial class CardAgentResume
             return Results.Success<(string, string)?>(value: null);
         }
 
-        var claude = string.Equals(newest.Target.Value, CardAgents.Claude, StringComparison.Ordinal);
-        var why = !claude ? $"This step ran in {newest.Target.Value} and can't come back."
-            : newest.ResumableId is null ? "Sindri has no record of this step's conversation, so it can't come back."
-            : null;
-        return why is null
-            ? Results.Success<(string, string)?>(value: null)
-            : Results.Success<(string, string)?>((newest.Id.Value, why + " Your message is kept. Press Start to give it to a new agent."));
+        // why: every agent of the catalog has a resume command, so only a conversation without an id has no way back (issue 5696)
+        return newest.ResumableId is null
+            ? Results.Success<(string, string)?>((newest.Id.Value, "Sindri has no record of this step's conversation, so it can't come back. Your message is kept. Press Start to give it to a new agent."))
+            : Results.Success<(string, string)?>(value: null);
     }
 }
