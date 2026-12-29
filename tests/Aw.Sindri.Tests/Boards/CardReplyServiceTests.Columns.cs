@@ -532,7 +532,7 @@ public sealed partial class CardReplyServiceTests
             return SindriErrors.WakeAgentUnreachable.With("the start failed after the line was kept");
         }
 
-        public ValueTask<Result<CardAgentTold>> Told(CardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public ValueTask<Result<CardAgentTold>> Told(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken) => throw new NotSupportedException();
 

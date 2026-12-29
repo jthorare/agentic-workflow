@@ -260,7 +260,7 @@ internal sealed class BoardWakeRig : IDisposable
             return ValueTask.FromResult<Result<CardAgentTold>>(new CardAgentTold(wake, A.FirstLaunchId.Value, Run: null, Node: null, Note: null));
         }
 
-        public ValueTask<Result<CardAgentTold>> Told(CardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public ValueTask<Result<CardAgentTold>> Told(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken) => throw new NotSupportedException();
 

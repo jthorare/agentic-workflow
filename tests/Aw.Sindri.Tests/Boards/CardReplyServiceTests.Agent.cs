@@ -87,6 +87,23 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal("codex", Assert.Single(await Details(w)).Agent);
     }
 
+    [Fact]
+    public async Task The_same_start_again_with_the_seat_it_saw_starts_after_the_first_one_stopped()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        first.Cards.Stops = true;
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(async () => await first.Waker().Handle(Choose(First, "codex"), Token));
+        first.Cards.Stops = false;
+
+        var again = await first.Waker().Handle(Choose(First, "codex"), Token);
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.True(again.Value.Generation > 0, "the card's link of the first call moved the number");
+        Assert.Equal("codex", Assert.Single(await Requests(w)).Target.Value);
+    }
+
     [Theory]
     [InlineData(false, true, "Codex is not installed")]
     [InlineData(true, false, "Codex is not signed in")]

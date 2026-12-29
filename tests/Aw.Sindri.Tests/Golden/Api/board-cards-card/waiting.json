@@ -17,7 +17,8 @@
       "note": "Your message is waiting and goes in when the agent takes it.",
       "text": "go on",
       "from": "owner",
-      "givenUp": false
+      "givenUp": false,
+      "at": "<time>"
     }
   ]
 }
