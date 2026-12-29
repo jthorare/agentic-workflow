@@ -56,6 +56,20 @@ internal sealed partial class PhoneTerminal
         };
     }
 
+    // why: the computer let the size go with the old socket. A view-only session, or one that keeps its size, takes none
+    private void FitAgain(bool possible)
+    {
+        if (possible)
+        {
+            Dispatcher.UIThread.Post(Resize, DispatcherPriority.Background);   // after the layout the buttons that come back ask for
+        }
+        else if (_fit.IsChecked == true)
+        {
+            _fit.IsChecked = false;
+            Fit();
+        }
+    }
+
     private void Fit()
     {
         _pane.Draw(_grid);

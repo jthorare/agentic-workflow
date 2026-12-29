@@ -197,6 +197,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         _type.IsVisible = link is not null;   // view only: there is no keyboard to open, and the words need the width
         Grid.SetRowSpan(_said, link is null ? 1 : 2);   // why: that one stays, so it takes a line and hides none
         Say(link is null ? ViewOnly : null);
+        FitAgain(possible: link is not null && resizable);
     }
 
     // The stream goes on asking by itself; the button asks now. The last picture stays.
@@ -213,7 +214,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         _times.Forget();
         _history.Reset();
         _fitted = default;
-        _fit.IsChecked = _type.IsEnabled = _fit.IsEnabled = false;
+        _type.IsEnabled = _fit.IsEnabled = false;   // "Fit to phone" stays on: only a tap takes it back
         Grid.SetRowSpan(_said, 2);
     }
 
@@ -237,11 +238,11 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         Streaming = Stream();
     }
 
-    // Asks the computer for as many columns and rows as the view shows. Only a tap, and the phone folding after one, come here.
+    // Asks the computer for as many columns and rows as the view shows, after a tap on "Fit to phone": then, when the view grows, and on each new link.
     private void Resize()
     {
         var cell = _pane.CellSize;
-        if (_fit.IsChecked != true || cell.Width <= 0)
+        if (_fit.IsChecked != true || cell.Width <= 0 || _typing.Link is null)
         {
             return;
         }
