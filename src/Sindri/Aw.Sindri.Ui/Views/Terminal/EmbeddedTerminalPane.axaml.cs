@@ -189,7 +189,7 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
         Attend();
     }
 
-    // The view model raises every property on each refresh (each frame), so only a real change of attention is reported.
+    // The view model raises every property on each refresh, so only a real change of attention is reported.
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (string.Equals(e.PropertyName, nameof(TerminalViewViewModel.IsPaneAccented), StringComparison.Ordinal))

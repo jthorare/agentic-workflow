@@ -369,6 +369,42 @@ public sealed class EmbeddedTerminalPaneTests
         }, TestContext.Current.CancellationToken);
     }
 
+    [Fact]
+    public async Task Wheel_lines_that_wait_do_not_reach_the_session_the_pane_switched_to()
+    {
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EmbeddedTerminalPaneTests).Assembly).Dispatch(async () =>
+        {
+            var f = new TerminalFixture().Attached(TerminalFixture.Lane());
+            var pane = new EmbeddedTerminalPane { DataContext = f.View };
+            var scrolled = new List<int>();
+            pane.WheelScrolled += (_, e) => scrolled.Add(e.Lines);
+            var window = new Window { Content = pane, Width = 900, Height = 600 };
+            try
+            {
+                window.Show();
+                Settle(window);
+                for (var i = 0; i < 5; i++)
+                {
+                    window.MouseWheel(new Point(450, 300), new Vector(0, 1.0));
+                }
+
+                _ = f.Attached(TerminalFixture.Listed());
+                var before = scrolled.Count;
+                await Task.Delay(100, TestContext.Current.CancellationToken);
+
+                Assert.True(before >= 1);
+                Assert.Equal(before, scrolled.Count);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, TestContext.Current.CancellationToken);
+    }
+
     // why: the line must not lie over the screen: a question the agent asks at the top would be hidden until Done takes the path away (issue 6817)
     [Fact]
     public async Task The_line_with_a_held_path_has_its_own_row_and_the_terminal_gets_shorter()

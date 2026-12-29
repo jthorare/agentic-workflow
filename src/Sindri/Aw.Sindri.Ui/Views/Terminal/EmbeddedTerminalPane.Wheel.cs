@@ -18,6 +18,7 @@ internal sealed partial class EmbeddedTerminalPane
     private double _wheelRemainder;
     private int _wheelLines;
     private (int Col, int Row) _wheelCell;
+    private long _wheelTarget;   // the session the waiting lines were meant for
 
     private void OnPaneWheelChanged(object? sender, PointerWheelEventArgs e)
     {
@@ -39,7 +40,9 @@ internal sealed partial class EmbeddedTerminalPane
             return;
         }
 
-        _wheelLines += lines;
+        var shown = _followed?.TargetVersion ?? 0;
+        _wheelLines = shown == _wheelTarget ? _wheelLines + lines : lines;
+        _wheelTarget = shown;
         _wheelCell = CellAt(e.GetPosition(Pane));
         if (!_wheelWindow.IsEnabled)
         {
@@ -52,7 +55,7 @@ internal sealed partial class EmbeddedTerminalPane
     {
         var lines = _wheelLines;
         _wheelLines = 0;
-        if (lines == 0 || _followed is { HasCard: true })
+        if (lines == 0 || _followed is { HasCard: true } || (_followed?.TargetVersion ?? 0) != _wheelTarget)
         {
             _wheelWindow.Stop();
             return;

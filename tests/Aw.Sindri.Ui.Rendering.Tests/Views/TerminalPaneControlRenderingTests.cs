@@ -134,6 +134,59 @@ public sealed class TerminalPaneControlRenderingTests
         window.Close();
     });
 
+    // The pane draws kept text layouts; they must look like Avalonia's plain text: bold, italic, underlined, wide and box-drawing characters.
+    [Theory]
+    [InlineData("1", "bold")]
+    [InlineData("3", "italic")]
+    [InlineData("4", "under")]
+    [InlineData("37", "\u250c\u2500\u2510\u2502")]
+    [InlineData("37", "\u6f22")]
+    public Task A_run_looks_like_plain_formatted_text(string sgr, string text) => OnUi(() =>
+    {
+        const string Esc = "\u001b";
+        var white = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Colors.White);
+        var pane = new TerminalPaneControl { Width = 200, Height = 40 };
+        var plain = new PlainText(text, sgr, white) { Width = 200, Height = 40 };
+        var window = new Window { Width = 200, Height = 80, Content = new StackPanel { Children = { pane, plain } } };
+        window.Show();
+        Settle(window);
+        pane.Draw(TerminalFrameParser.Parse($"{Esc}[{sgr};38;2;255;255;255m{text}{Esc}[0m\n\n", "0 1 12 2 0 0 0 \n"));
+        Settle(window);
+        using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("no frame: this project draws with Skia");
+
+        var inked = 0;
+        for (var y = 0; y < (int)pane.CellSize.Height; y++)
+        {
+            for (var x = 0; x < 100; x++)
+            {
+                Assert.Equal(Pixel(frame, x, y + 40), Pixel(frame, x, y));
+                inked += Pixel(frame, x, y) == Pixel(frame, 199, 39) ? 0 : 1;
+            }
+        }
+
+        Assert.True(inked > 0, "nothing was drawn");
+        window.Close();
+    });
+
+    private sealed class PlainText(string text, string sgr, Avalonia.Media.IBrush brush) : Control
+    {
+        public override void Render(Avalonia.Media.DrawingContext context)
+        {
+            var family = this.TryFindResource("Font.Mono", ActualThemeVariant, out var found) && found is Avalonia.Media.FontFamily mono ? mono : Avalonia.Media.FontFamily.Default;
+            var face = new Avalonia.Media.Typeface(
+                family,
+                string.Equals(sgr, "3", StringComparison.Ordinal) ? Avalonia.Media.FontStyle.Italic : Avalonia.Media.FontStyle.Normal,
+                string.Equals(sgr, "1", StringComparison.Ordinal) ? Avalonia.Media.FontWeight.Bold : Avalonia.Media.FontWeight.Normal);
+            var formatted = new Avalonia.Media.FormattedText(text, System.Globalization.CultureInfo.InvariantCulture, Avalonia.Media.FlowDirection.LeftToRight, face, 13, brush);
+            if (string.Equals(sgr, "4", StringComparison.Ordinal))
+            {
+                formatted.SetTextDecorations(Avalonia.Media.TextDecorations.Underline);
+            }
+
+            context.DrawText(formatted, new Point(0, 0));
+        }
+    }
+
     // A frame drawn while scrolled back holds history rows but the live cursor's position (#3829): its cursor cell must look like any blank cell.
     [Fact]
     public Task The_cursor_is_drawn_on_a_live_frame_and_not_on_a_frame_drawn_scrolled_back() => OnUi(() =>
