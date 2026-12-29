@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
@@ -115,6 +116,43 @@ public sealed class NewAgentFormFrameTests
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
                 return (before, warning.IsVisible);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, Token);
+
+        Assert.Equal((false, true), result);
+    }
+
+    [Fact]
+    public async Task Escape_with_the_repo_list_open_closes_the_list_and_keeps_the_form_6113()
+    {
+        var result = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(NewAgentFormFrameTests).Assembly).Dispatch(() =>
+        {
+            var form = new NewAgentFormViewModel(
+                () => new Uri("http://127.0.0.1:7480"),
+                new FakeNewAgentRoute(),
+                new FakeClipboard(),
+                [new RepoChoice("sindri", Onboarded: true)],
+                new NewAgentDefaults(Repo: null, Agent: null),
+                () => "act000001");
+            form.Open();
+            var view = new NewAgentFormView { DataContext = form };
+            var window = new Window { Width = 1000, Height = 900, Content = view };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            try
+            {
+                var repos = view.FindControl<ComboBox>("NewAgentRepo")!;
+                repos.Focus();
+                repos.IsDropDownOpen = true;
+                Dispatcher.UIThread.RunJobs();
+                window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+                Dispatcher.UIThread.RunJobs();
+                return (repos.IsDropDownOpen, form.IsOpen);
             }
             finally
             {

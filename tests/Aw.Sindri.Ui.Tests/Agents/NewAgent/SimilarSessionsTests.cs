@@ -156,6 +156,41 @@ public sealed class SimilarSessionsTests
         Assert.Equal((false, "fix #12", new DeepLink(DeepLinkKind.Session, "claude-code/s1")), (form.IsOpen, form.Prompt, asked));
     }
 
+    // the start route has no ticket field, so no board links the new session to the ticket yet
+    [Theory]
+    [InlineData("#12", "", "#12")]
+    [InlineData("", "fix o/sindri#12", "#12")]
+    [InlineData("abc-7", "", "ABC-7: again")]
+    public async Task A_session_this_form_started_is_named_when_the_same_work_is_typed_again(string ticket, string prompt, string again)
+    {
+        var form = NewForm();
+        form.Ticket = ticket;
+        form.Prompt = prompt;
+        await form.Start(background: true, TestContext.Current.CancellationToken);
+
+        form.Similar.Take([], [Session("s9", launch: null, tmux: "sindri-act000001")]);
+        form.Prompt = again;
+
+        Assert.Equal("claude-code/s9", Assert.Single(form.Similar.Rows).Ref);
+    }
+
+    [Fact]
+    public async Task A_session_this_form_started_is_not_named_for_other_work_or_once_it_is_gone()
+    {
+        var form = NewForm();
+        form.Ticket = "#12";
+        form.Prompt = "not like #40";
+        await form.Start(background: true, TestContext.Current.CancellationToken);
+
+        form.Similar.Take([], [Session("s9", launch: null, tmux: "sindri-act000001")]);
+        form.Prompt = "#40 or me/other#12";
+        var other = form.Similar.HasRows;
+        form.Similar.Take([], [Session("s8", launch: null)]);
+        form.Prompt = "#12";
+
+        Assert.Equal((false, false), (other, form.Similar.HasRows));
+    }
+
     private static NewAgentFormViewModel NewForm()
     {
         var form = new NewAgentFormViewModel(
@@ -178,8 +213,8 @@ public sealed class SimilarSessionsTests
         return similar;
     }
 
-    private static SessionRowView Session(string id, string? launch, string repo = "sindri") => new(
+    private static SessionRowView Session(string id, string? launch, string repo = "sindri", string tmux = "x") => new(
         "claude-code/" + id, "claude-code", "Claude Code", id, IdKnown: true, "running", Asking: null, StateSource: "hook", Estimated: false, Repo: repo, Worktree: null,
-        new SessionHostView("tmux", "tmux", SocketKind: "default", AttachedClients: 0, Terminal: null, Session: "x", Pane: "%1", Socket: "default"),
+        new SessionHostView("tmux", "tmux", SocketKind: "default", AttachedClients: 0, Terminal: null, Session: tmux, Pane: "%1", Socket: "default"),
         Lane: null, LaunchId: launch, StartedAt: null, Since: default, new SessionFocusView("none", Possible: false, Why: null), Title: "title " + id, Pid: null);
 }
