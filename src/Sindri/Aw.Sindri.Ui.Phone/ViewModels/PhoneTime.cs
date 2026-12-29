@@ -3,7 +3,7 @@ using Aw.Sindri.Ui.Phone.Platform;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
-/// <summary>Says a time the way the phone does: in its zone, with its 12 or 24 hour clock, and with the day and the month in its region's order.</summary>
+/// <summary>Says a time the way the phone does: in its zone, with its 12 or 24 hour clock, and with the day and the month in its region's order. A date from another year says its year.</summary>
 internal sealed record PhoneTime(DateTimeOffset Now, TimeZoneInfo Zone, bool TwentyFour, bool DayFirst = false)
 {
     /// <summary>The way to say a time now. The settings are read at each call, so a change of them counts from the next one.</summary>
@@ -66,7 +66,12 @@ internal sealed record PhoneTime(DateTimeOffset Now, TimeZoneInfo Zone, bool Twe
 
     private int DaysAhead(DateTimeOffset local) => DateOnly.FromDateTime(local.DateTime).DayNumber - DateOnly.FromDateTime(Local(Now).DateTime).DayNumber;
 
-    private string Date(DateTimeOffset local) => Text(local, DayFirst ? "d MMM" : "MMM d");
+    private string Date(DateTimeOffset local)
+    {
+        var day = DayFirst ? "d MMM" : "MMM d";
+        var year = DayFirst ? " yyyy" : ", yyyy";
+        return Text(local, local.Year == Local(Now).Year ? day : day + year);
+    }
 
     // why: the space doesn't break, so that "PM" never stands alone on the next line
     private string Clock(DateTimeOffset local) => Text(local, TwentyFour ? "HH:mm" : "h:mm\u00a0tt");

@@ -35,11 +35,17 @@ internal static class ComputerLine
         }
 
         var day = then.ToOffset(now.Offset).Date;
+        var format = dayFirst ? "d MMM" : "MMM d";
+        if (day.Year != now.Year)
+        {
+            format += dayFirst ? " yyyy" : ", yyyy";
+        }
+
         return (now.Date - day).Days switch
         {
             <= 0 => "last connected today",
             1 => "last connected yesterday",
-            _ => $"last connected {day.ToString(dayFirst ? "d MMM" : "MMM d", CultureInfo.InvariantCulture)}",
+            _ => $"last connected {day.ToString(format, CultureInfo.InvariantCulture)}",
         };
     }
 }
