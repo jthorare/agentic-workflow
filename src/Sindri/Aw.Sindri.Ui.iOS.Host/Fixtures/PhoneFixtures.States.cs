@@ -76,7 +76,7 @@ internal static partial class PhoneFixtures
         var home = Opened(PhoneCardFixtures.Terminal);
         if (((BoardsViewModel)home.Pages[0].Model).Panes.Beside is [PhoneBoardCard card])
         {
-            card.LinkTried(new Uri("https://github.com/acme/shop/pull/88"), opened: false);
+            _ = card.Link.Open(new Uri("https://github.com/acme/shop/pull/88"), static (_, _) => Task.FromResult(false));
         }
 
         return home;

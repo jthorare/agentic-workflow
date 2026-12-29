@@ -8,12 +8,13 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Chat;
+using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
 /// <summary>
 /// A finger that copies from the chat: a double tap or a long press on a word selects it and shows Copy above it. Elsewhere on a message a long press
-/// offers the whole message. A finger that scrolls selects nothing.
+/// offers the whole message, and on a link its address. A finger that scrolls selects nothing.
 /// </summary>
 internal sealed class ChatCopy
 {
@@ -25,7 +26,7 @@ internal sealed class ChatCopy
     private IPointer? _finger;
     private IPointer? _quiet;
     private SelectableTextBlock? _touched;
-    private SelectableTextBlock? _words;
+    private Control? _target;   // the words or the link that Copy is about
     private Rect _spot;
     private Point? _placedAt;
     private bool _moving;
@@ -39,7 +40,7 @@ internal sealed class ChatCopy
         {
             if (!_moving)
             {
-                _words?.ClearSelection();
+                (_target as SelectableTextBlock)?.ClearSelection();
             }
         };
 
@@ -100,13 +101,22 @@ internal sealed class ChatCopy
     private void Unlight()
     {
         _touched?.ClearSelection();
-        _words?.ClearSelection();
+        (_target as SelectableTextBlock)?.ClearSelection();
     }
 
     private void OnHold(object? sender, HoldingRoutedEventArgs e)
     {
-        if (e.HoldingState == HoldingState.Started && e.Source is Visual source && Message(source) is { } words
-            && source.TranslatePoint(e.Position, words) is { } at)
+        if (e.HoldingState != HoldingState.Started || e.Source is not Visual source)
+        {
+            return;
+        }
+
+        if (source.GetSelfAndVisualAncestors().OfType<Button>().FirstOrDefault(static b => b.DataContext is CardLink) is { } link)
+        {
+            e.Handled = true;
+            OfferLink(link);
+        }
+        else if (Message(source) is { } words && source.TranslatePoint(e.Position, words) is { } at)
         {
             // why: handled, so that the text's own menu does not open too
             e.Handled = true;
@@ -128,13 +138,25 @@ internal sealed class ChatCopy
             ? message.GetVisualDescendants().OfType<SelectableTextBlock>().FirstOrDefault()
             : null;
 
-    private void Offer(SelectableTextBlock words, Point at, bool onWords)
+    // why: what the finger holds must not change when it stirs, and its lift is nobody's, so that a held link does not open
+    private void Take(Control target)
     {
-        // why: what the finger holds must not change when it stirs
         _finger?.Capture(control: null);
         _quiet = _finger;
         _menu.Hide();
-        _words = words;
+        _target = target;
+    }
+
+    private void OfferLink(Button link)
+    {
+        Take(link);
+        _spot = new Rect(link.Bounds.Size);
+        _menu.ShowAt(link);
+    }
+
+    private void Offer(SelectableTextBlock words, Point at, bool onWords)
+    {
+        Take(words);
         // why: as high as a finger, so that a menu flipped below it does not open under it
         _spot = new Rect(at.X, at.Y - (2 * Gap), 0, 4 * Gap);
         var origin = new Point(words.Padding.Left, words.Padding.Top);
@@ -186,17 +208,17 @@ internal sealed class ChatCopy
 
     private void Follow()
     {
-        if (!_moving && _menu.IsOpen && _words is { } words && Where(words) is { } now && _placedAt is { } then && now != then)
+        if (!_moving && _menu.IsOpen && _target is { } target && Where(target) is { } now && _placedAt is { } then && now != then)
         {
             _placedAt = now;
             Dispatcher.UIThread.Post(MoveMenu);
         }
     }
 
-    // why: an open flyout can't be placed again, so it is shown again; words that left the chat lose it
+    // why: an open flyout can't be placed again, so it is shown again; words or a link that left the chat lose it
     private void MoveMenu()
     {
-        if (!_menu.IsOpen || _words is not { } words)
+        if (!_menu.IsOpen || _target is not { } target)
         {
             return;
         }
@@ -204,14 +226,14 @@ internal sealed class ChatCopy
         _moving = true;
         _menu.Hide();
         _moving = false;
-        if (words.FindAncestorOfType<ScrollViewer>() is { } scroll && words.TranslatePoint(_spot.Center, scroll) is { } middle
+        if (target.FindAncestorOfType<ScrollViewer>() is { } scroll && target.TranslatePoint(_spot.Center, scroll) is { } middle
             && middle.Y >= 0 && middle.Y <= scroll.Bounds.Height)
         {
-            _menu.ShowAt(words);
+            _menu.ShowAt(target);
         }
         else
         {
-            words.ClearSelection();
+            (target as SelectableTextBlock)?.ClearSelection();
         }
     }
 
@@ -241,9 +263,15 @@ internal sealed class ChatCopy
 
     private async Task Copy()
     {
-        if (_words is { DataContext: ChatBubble bubble } words && TopLevel.GetTopLevel(words)?.Clipboard is { } clipboard)
+        var text = _target switch
         {
-            await clipboard.SetTextAsync(words.SelectedText is { Length: > 0 } selected ? selected : bubble.Text).ConfigureAwait(true);
+            SelectableTextBlock { DataContext: ChatBubble bubble } words => words.SelectedText is { Length: > 0 } selected ? selected : bubble.Text,
+            Button { DataContext: CardLink link } => link.Address.AbsoluteUri,
+            _ => null,
+        };
+        if (text is not null && TopLevel.GetTopLevel(_target)?.Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(text).ConfigureAwait(true);
         }
     }
 }

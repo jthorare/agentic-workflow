@@ -121,6 +121,7 @@
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <v:LinkNoteView DataContext="{Binding Link}" />
                       </StackPanel>
                     </Border>
                     <v:SpokenText Classes="phone-caption" Classes.doubt="{Binding IsDoubtful}" Classes.refused="{Binding IsRefused}" IsYours="{Binding IsYours}" Text="{Binding Caption}" TextWrapping="Wrap" />

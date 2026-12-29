@@ -29,23 +29,15 @@ internal sealed partial class CardView : UserControl
                 Dispatcher.UIThread.Post(TalkNote.BringIntoView, DispatcherPriority.Background);
             }
         };
-        LinkFailed.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == TextBlock.TextProperty && LinkFailed.Text is not null)
-            {
-                // why: a link at the foot of the screen would leave the reason and its button below it
-                Dispatcher.UIThread.Post(LinkProblem.BringIntoView, DispatcherPriority.Background);
-            }
-        };
     }
 
     private void OnTakeBack(object? sender, RoutedEventArgs e) => _tookBack = DataContext;
 
     private void OnLink(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: CardLink link })
+        if (sender is Button { DataContext: CardLink link } && DataContext is PhoneBoardCard card)
         {
-            _ = Open(link);
+            _ = card.Link.Open(link.Address, _browser.OpenUri);
         }
     }
 
@@ -61,28 +53,5 @@ internal sealed partial class CardView : UserControl
     {
         await clipboard.SetTextAsync(text).ConfigureAwait(true);
         talk.Copied();
-    }
-
-    private async Task Open(CardLink link)
-    {
-        // why: the answer belongs to the card that was tapped. Forgetting first lets the same words be said again.
-        var card = DataContext as PhoneBoardCard;
-        card?.ForgetLink();
-        var opened = await _browser.OpenUri(link.Address, CancellationToken.None).ConfigureAwait(true);
-        card?.LinkTried(link.Address, opened);
-    }
-
-    private void OnCopyLink(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is PhoneBoardCard { UnopenedPage: { } page } card && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-        {
-            _ = CopyAddress(clipboard, page, card);
-        }
-    }
-
-    private static async Task CopyAddress(IClipboard clipboard, Uri page, PhoneBoardCard card)
-    {
-        await clipboard.SetTextAsync(page.AbsoluteUri).ConfigureAwait(true);
-        card.LinkCopied();
     }
 }

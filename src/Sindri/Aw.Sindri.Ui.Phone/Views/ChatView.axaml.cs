@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Views;
@@ -204,9 +205,21 @@ internal sealed partial class ChatView : UserControl, ChatRows.IReader
 
     private void OnLink(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: CardLink link })
+        if (sender is Button { DataContext: CardLink link } button && button.GetVisualAncestors().OfType<Control>().Select(static c => c.DataContext).OfType<ChatBubble>().FirstOrDefault() is { } bubble)
         {
-            _ = _browser.OpenUri(link.Address, CancellationToken.None);
+            _ = Open(bubble, link.Address);
+        }
+    }
+
+    // why: the note makes its message higher, so a reader further up keeps the place as it is now, not as a share of the old height
+    private async Task Open(ChatBubble bubble, Uri address)
+    {
+        await bubble.Link.Open(address, _browser.OpenUri).ConfigureAwait(true);
+        if (!_follows)
+        {
+            _reading = null;
+            UpdateLayout();
+            _reading = Top();
         }
     }
 
