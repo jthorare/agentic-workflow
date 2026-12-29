@@ -45,7 +45,7 @@ internal sealed class CardReplySender(QuestionDelivery questions, CardTerminal t
         }
         else if (typed.Sent is CardReplySend.Refused or CardReplySend.Asking)
         {
-            _ = briefing.Put(launch, text, brief: null);
+            briefing.Refused(launch, text, brief);
         }
 
         return typed;

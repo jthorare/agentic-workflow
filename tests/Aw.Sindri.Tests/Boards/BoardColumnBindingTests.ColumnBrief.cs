@@ -86,11 +86,13 @@ public sealed partial class BoardColumnBindingTests
 
         var refused = await rig.SaveAs(A.Caller().Session(), Rule() with { Guidance = "Merge everything." });
         var cleared = await rig.SaveAs(A.Caller().Session(), Rule() with { Guidance = "" });
+        var mate = await rig.SaveAs(A.Caller().Mate(), Rule() with { Guidance = "Merge everything." });
         var person = await rig.SaveAs(A.Caller().Human(), Rule() with { Guidance = "Keep it small." });
         await rig.CatchUp();
         var agents = await rig.SaveAs(A.Caller().Session(), Rule() with { Workflows = ["bug-to-pr"] });
 
         Assert.Equal((SindriErrors.AuthRefused.Code, SindriErrors.AuthRefused.Code), (refused.Error.Code, cleared.Error.Code));
+        Assert.Equal(SindriErrors.AuthRefused.Code, mate.Error.Code);
         Assert.True(person.IsSuccess);
         Assert.Equal(("Keep it small.", "bug-to-pr"), (agents.Value.Binding.Guidance, Assert.Single(agents.Value.Binding.Workflows!).Value));
     }

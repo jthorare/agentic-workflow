@@ -62,7 +62,7 @@ internal sealed partial class CardWakeDelivery
 
         if (typed is CardReplySend.Refused or CardReplySend.Asking)
         {
-            _ = ports.Briefing?.Put(at.Launch, wake.Payload, brief: null);   // why: nothing went in, so no later text may bring it
+            ports.Briefing?.Refused(at.Launch, wake.Payload, brief);
             turns.Refused(at.Launch, clock.GetUtcNow());
             return await NotTyped(wake.Request, again).ConfigureAwait(false);
         }

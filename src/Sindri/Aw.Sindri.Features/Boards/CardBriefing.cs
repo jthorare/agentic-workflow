@@ -54,6 +54,15 @@ internal sealed partial class CardBriefing(ICardColumnBrief briefs, CardReplyTar
     // why: Claude Code trims a typed prompt (tried in a real window, 2.1.358)
     internal CardBrief? Put(LaunchId launch, string typed, CardBrief? brief) => files.Brief(launch, typed.Trim(), brief?.Text) ? brief : null;
 
+    /// <summary>The text was refused, so its brief goes too, except one that is due once: its file is the sign that no agent got it, and the next text replaces it.</summary>
+    internal void Refused(LaunchId launch, string typed, CardBrief? brief)
+    {
+        if (brief is { Once: false })
+        {
+            _ = Put(launch, typed, brief: null);
+        }
+    }
+
     /// <inheritdoc cref="CardBriefRecords.Went"/>
     internal ValueTask Went(BoardCardId card, LaunchId launch, CardBrief? brief) => records.Went(card, launch, brief);
 

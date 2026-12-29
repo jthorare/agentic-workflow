@@ -128,7 +128,7 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
-    public async Task ColumnBrief_of_a_refused_text_is_taken_away_and_comes_with_the_next_try()
+    public async Task ColumnBrief_of_a_refused_text_is_not_recorded_and_its_file_stays_as_the_sign()
     {
         var (w, card, columns) = await Columns();
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
@@ -138,7 +138,7 @@ public sealed partial class CardReplyServiceTests
 
         _ = await card.Waker().Handle(Wake(Second, text: Typed), Token);
 
-        Assert.Null(w.Files.Briefs[^1].Context);
+        Assert.NotNull(Assert.Single(w.Files.Briefs).Context);
         Assert.Empty(await Recorded(w));
     }
 
@@ -169,6 +169,20 @@ public sealed partial class CardReplyServiceTests
         _ = w.Files.BriefsWaiting.Add(launch);
 
         Assert.NotNull(await card.Briefing.ForText(_card, launch, Token));
+    }
+
+    [Fact]
+    public async Task ColumnBrief_of_a_refused_skill_line_is_taken_away()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = await Running(w, card, columns, turnEnded: true);
+        card.Briefs.Answer = static c => BriefOf(c, skill: true);
+        w.Terminal.Next = CardReplySend.Refused;
+
+        _ = await columns.Send(Champion("column:Doing:1:1:2"), Token);
+
+        Assert.Equal([true, false], w.Files.Briefs.Select(static b => b.Context is not null));
     }
 
     [Fact]
@@ -256,7 +270,7 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
-    public async Task ColumnBrief_of_a_refused_reply_is_taken_away()
+    public async Task ColumnBrief_of_a_refused_reply_is_not_recorded_and_its_file_stays_as_the_sign()
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
@@ -267,7 +281,7 @@ public sealed partial class CardReplyServiceTests
 
         _ = await w.Reply(First);
 
-        Assert.Equal([true, false], w.Files.Briefs.Select(static b => b.Context is not null));
+        Assert.NotNull(Assert.Single(w.Files.Briefs).Context);
         Assert.Empty(await Recorded(w));
     }
 

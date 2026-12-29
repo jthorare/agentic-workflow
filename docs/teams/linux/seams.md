@@ -151,7 +151,7 @@ F25 of #6774, agreed in [#6858](https://github.com/jthorare/agentic-workflow/iss
 
 **What work supplies.** `ICardColumnBrief.Current(card)` in `Core/Boards`. It answers nothing when the card's column has no rule. Else it answers the column, `entry`, the guidance, and each workflow's `slug`, `purpose` and input names with `required`. `board_card_get` answers the same as `guidance` and `workflows`. A workflow that is not active is left out. Guidance has at most 2,000 characters, and a column has at most 20 workflows.
 
-Only a person writes or changes guidance. Sindri refuses a write from an agent session. `POST /sindri/boards/{board}/bindings` takes `guidance` and `workflows` for a column's own rule. `board_binding_save` takes `workflows` only. A save keeps each part that it leaves out, and an empty value clears it. The app has no field for either yet (F11).
+Only a person writes or changes guidance. Sindri refuses a write from an agent session. `POST /sindri/boards/{board}/bindings` takes `guidance` and `workflows` for a column's own rule. `board_binding_save` takes `workflows` only. A save keeps each part that it leaves out, and an empty value clears it. Guidance also outlives a rule that is removed and made again, so an agent can't clear it that way. The app has no field for either yet (F11).
 
 **Which text brings it.**
 
