@@ -54,9 +54,12 @@ public sealed class UnlockWithoutNetworkTests
         _ = f.Link.NetworkChanged();
         f.Rig.Gate.Release(FakeStep.Open);
         await LinkFixture.Eventually(() => f.Link.State.Phase == LinkPhase.Reconnecting);
+        // The keeper's next try and the dial that the change asked for both wait out the whole gap.
+        TimeSpan[] gaps = [LinkRules.DialGap, LinkRules.DialGap];
+        await LinkFixture.Eventually(() => f.Clock.Waiting.SequenceEqual(gaps));
         f.Machine.Reachable = true;
         await f.Clock.Step(_justShort);
-        await Settle();
+        Assert.Equal(gaps, f.Clock.Waiting);
         Assert.Equal(opens + 1, f.Transport.Opens);
         f.Clock.Advance(TimeSpan.FromMilliseconds(1));
 
@@ -101,7 +104,8 @@ public sealed class UnlockWithoutNetworkTests
                 _ = f.Link.NetworkChanged();
             }
 
-            await Task.Delay(2, LinkFixture.Ct);
+            await f.Turned();
+            await f.Clock.Armed();   // the link has done what it could and waits on the clock
         }
 
         Assert.InRange(f.Transport.Opens - opens, 6, 30);
@@ -114,15 +118,18 @@ public sealed class UnlockWithoutNetworkTests
         await using var link = f.Link;
         var opens = f.Transport.Opens;
         _ = f.Link.NetworkChanged();
-        await f.Clock.Armed();
+        // The keeper's try and the dial of the unlock both wait out the gap.
+        await LinkFixture.Eventually(() => f.Clock.Waiting.SequenceEqual([LinkRules.DialGap, LinkRules.DialGap]));
 
         _ = f.Link.Suspend();
+        var tried = f.NextTry();
         f.Clock.Advance(LinkRules.DialGap);
+        await tried;
         _ = f.Link.NetworkChanged();
         f.Clock.Advance(TimeSpan.FromMinutes(2));
-        await Settle();
 
         Assert.Equal(opens, f.Transport.Opens);
+        Assert.Empty(f.Clock.Waiting);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -137,7 +144,7 @@ public sealed class UnlockWithoutNetworkTests
 
         _ = await f.Link.Disconnect();
         f.Clock.Advance(TimeSpan.FromMinutes(2));
-        await Settle();
+        await f.AtRest();
 
         Assert.Equal(opens, f.Transport.Opens);
         Assert.Equal(LinkPhase.Idle, f.Link.State.Phase);
@@ -189,7 +196,7 @@ public sealed class UnlockWithoutNetworkTests
         _ = f.Link.NetworkChanged();
         _ = f.Link.Resume();
         f.Clock.Advance(TimeSpan.FromMinutes(2));
-        await Settle();
+        await f.AtRest();
 
         Assert.Equal(reason, f.Link.State.Failure);
         Assert.Equal(opens, f.Transport.Opens);
@@ -206,7 +213,7 @@ public sealed class UnlockWithoutNetworkTests
 
         _ = f.Link.NetworkChanged();
         f.Clock.Advance(TimeSpan.FromMinutes(2));
-        await Settle();
+        await f.AtRest();
 
         Assert.Equal(LinkPhase.Idle, f.Link.State.Phase);
         Assert.Equal(opens, f.Transport.Opens);
@@ -226,7 +233,7 @@ public sealed class UnlockWithoutNetworkTests
 
         _ = f.Link.NetworkChanged();
         f.Clock.Advance(TimeSpan.FromMinutes(2));
-        await Settle();
+        await f.AtRest();
 
         Assert.Equal(opens, f.Transport.Opens);
         Assert.Equal(LinkPhase.Idle, f.Link.State.Phase);
@@ -244,6 +251,4 @@ public sealed class UnlockWithoutNetworkTests
         await LinkFixture.Eventually(() => f.Link.State is { Phase: LinkPhase.Reconnecting, LastTry: LinkFailure.Unreachable });
         return f;
     }
-
-    private static Task Settle() => Task.Delay(50, LinkFixture.Ct);
 }

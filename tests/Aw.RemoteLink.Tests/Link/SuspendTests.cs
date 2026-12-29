@@ -32,7 +32,7 @@ public sealed class SuspendTests
         var calls = f.Http.Calls.Count;
 
         await f.Clock.Step(LinkRules.ProbeEvery);
-        await Settle();
+        await f.Turned();
 
         Assert.Equal(calls, f.Http.Calls.Count);
         Assert.Equal(LinkPhase.CheckingLink, f.Link.State.Phase);
@@ -95,8 +95,8 @@ public sealed class SuspendTests
         var checks = f.Http.CredentialsSeen.Count;
 
         f.Rig.Gate.Release(FakeStep.HttpCheck);
-        await LinkFixture.Eventually(() => f.Http.CredentialsSeen.Count == checks + 1);
-        await Task.Delay(50, LinkFixture.Ct);
+        await f.Link.ChecksGivenUp.WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, LinkFixture.Ct);
+        Assert.Equal(checks + 1, f.Http.CredentialsSeen.Count);
         Assert.Equal(LinkPhase.CheckingLink, f.Link.State.Phase);
 
         again.Answers();
@@ -203,6 +203,4 @@ public sealed class SuspendTests
 
         _ = await f.Link.Disconnect();
     }
-
-    private static Task Settle() => Task.Delay(TimeSpan.FromMilliseconds(150), TimeProvider.System, LinkFixture.Ct);
 }

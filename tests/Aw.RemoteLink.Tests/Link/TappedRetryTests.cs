@@ -92,7 +92,7 @@ public sealed class TappedRetryTests
         _ = f.Link.Suspend();
         _ = f.Link.Resume();
         f.Clock.Advance(TimeSpan.FromHours(1));
-        await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, LinkFixture.Ct);
+        await f.AtRest();
 
         Assert.Equal((opens, false), (f.Transport.Opens, f.Link.IsDialPending));
     }

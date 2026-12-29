@@ -100,6 +100,23 @@ internal sealed class LinkFixture
         }
     }
 
+    /// <summary>Waits until no dial that no person asked for is left and the keeper has ended: from here nothing dials by itself.</summary>
+    internal async Task AtRest()
+    {
+        await Until(() => !Link.IsDialPending);
+        await Link.KeeperRun.WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, Ct);
+    }
+
+    /// <summary>Waits for the keeper's next try that reads the key, and for that try to end. Call it before what makes the try, and await it after.</summary>
+    internal async Task NextTry()
+    {
+        var read = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Rig.Keys.Reading = () => _ = read.TrySetResult(Link.DialNow());   // why: while a dial runs this starts nothing and hands out its end
+        var under = await read.Task.WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, Ct);
+        await under.WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, Ct);
+        Rig.Keys.Reading = null;
+    }
+
     internal Task UntilPhase(LinkPhase phase, int times = 1) => Until(() => Phases.Where(p => p == phase).Skip(times - 1).Any());
 
     /// <summary>Everything the link could have shown or sent that holds text: states, commands, stored values.</summary>

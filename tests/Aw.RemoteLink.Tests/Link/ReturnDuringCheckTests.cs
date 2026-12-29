@@ -78,8 +78,10 @@ public sealed class ReturnDuringCheckTests
             _ = f.Link.Suspend();
             _ = f.Link.Resume();
             await again.Asked;
+            var watches = f.Clock.Armings(LinkRules.ProbeEvery);
             await f.Clock.Step(LinkRules.ReturnPatience);
-            await LinkFixture.Eventually(() => f.Link.State == LinkState.Connected(NewPort));
+            // why: the new port is told before the race sets its own check aside; the next wait for a probe is armed after that
+            await LinkFixture.Eventually(() => f.Link.State == LinkState.Connected(NewPort) && f.Clock.Armings(LinkRules.ProbeEvery) > watches);
             var phases = f.Phases.Count;
 
             // The late answer says that access ended: it is about a look that was given up.

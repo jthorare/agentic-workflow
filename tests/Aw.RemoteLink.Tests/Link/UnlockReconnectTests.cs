@@ -65,7 +65,7 @@ public sealed class UnlockReconnectTests
         var opens = f.Transport.Opens;
         f.Clock.Advance(TimeSpan.FromHours(1));
         _ = f.Link.NetworkChanged();
-        await Settle();
+        await f.AtRest();
         Assert.Equal((LinkPhase.Idle, opens), (f.Link.State.Phase, f.Transport.Opens));
 
         _ = f.Link.Resume();
@@ -82,15 +82,15 @@ public sealed class UnlockReconnectTests
     {
         var f = await Unlocked(static f => f.Machine.Reachable = false);
         await using var link = f.Link;
-        await f.Clock.Armed();
+        await LinkFixture.Eventually(() => f.Clock.Waits == 2);   // the dial's gap and the wait before the first try
         var opens = f.Transport.Opens;
 
         _ = f.Link.Suspend();
-        f.Clock.Advance(TimeSpan.FromMinutes(1));
-        await Settle();
-        f.Clock.Advance(TimeSpan.FromMinutes(1));
-        await Settle();
+        var tried = f.NextTry();
+        f.Clock.Advance(TimeSpan.FromMinutes(2));
+        await tried;
         Assert.Equal(opens, f.Transport.Opens);
+        Assert.Empty(f.Clock.Waiting);
         f.Machine.Reachable = true;
         _ = f.Link.Resume();
 
@@ -119,7 +119,7 @@ public sealed class UnlockReconnectTests
         await f.Until(() => f.Link.State.Phase == LinkPhase.Failed);
         var opens = f.Transport.Opens;
         f.Clock.Advance(TimeSpan.FromHours(1));
-        await Settle();
+        await f.AtRest();
 
         Assert.Equal((reason, opens), (f.Link.State.Failure, f.Transport.Opens));
         Assert.DoesNotContain(LinkPhase.CheckingHostKey, f.Phases);
@@ -134,7 +134,7 @@ public sealed class UnlockReconnectTests
         _ = await f.Link.Disconnect();
         var opens = f.Transport.Opens;
         f.Clock.Advance(TimeSpan.FromHours(1));
-        await Settle();
+        await f.AtRest();
 
         Assert.Equal((LinkPhase.Idle, opens), (f.Link.State.Phase, f.Transport.Opens));
     }
@@ -186,7 +186,7 @@ public sealed class UnlockReconnectTests
         // Given up: no timer dials from here.
         var opens = f.Transport.Opens;
         f.Clock.Advance(TimeSpan.FromMinutes(10));
-        await Settle();
+        await f.AtRest();
         Assert.Equal((LinkPhase.Failed, opens), (f.Link.State.Phase, f.Transport.Opens));
 
         if (changedNetwork)
@@ -240,7 +240,7 @@ public sealed class UnlockReconnectTests
         _ = f.Link.NetworkChanged();
         await LinkFixture.Eventually(() => f.Transport.Opens == opens + 2 && f.Link.State.Failure == LinkFailure.Unreachable);
         f.Clock.Advance(TimeSpan.FromMinutes(10));
-        await Settle();
+        await f.AtRest();
 
         Assert.Equal(opens + 2, f.Transport.Opens);
         Assert.DoesNotContain(LinkPhase.Reconnecting, f.Phases.Skip(phases));
@@ -273,7 +273,7 @@ public sealed class UnlockReconnectTests
         _ = f.Link.Resume();
         await LinkFixture.Eventually(() => f.Link.State.Failure == LinkFailure.Unreachable);
         f.Clock.Advance(TimeSpan.FromMinutes(10));
-        await Settle();
+        await f.AtRest();
 
         Assert.Equal((LinkPhase.Failed, opens + 1), (f.Link.State.Phase, f.Transport.Opens));
     }
@@ -290,7 +290,7 @@ public sealed class UnlockReconnectTests
         f.Rig.Keys.Reading = () => _ = f.Link.Suspend();
 
         _ = f.Link.Resume();
-        await Settle();
+        await f.Until(() => !f.Link.IsDialPending);
 
         Assert.Equal((LinkPhase.Idle, opens), (f.Link.State.Phase, f.Transport.Opens));
     }
@@ -306,8 +306,7 @@ public sealed class UnlockReconnectTests
         var opens = f.Transport.Opens;
         f.Rig.Keys.Reading = () => _ = f.Link.Suspend();
 
-        _ = f.Link.DialNow();
-        await Settle();
+        await f.Link.DialNow().WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, LinkFixture.Ct);
 
         Assert.Equal((LinkPhase.Reconnecting, opens), (f.Link.State.Phase, f.Transport.Opens));
         f.Rig.Keys.Reading = null;
@@ -354,6 +353,4 @@ public sealed class UnlockReconnectTests
         f.Machine.Reachable = false;
         return f;
     }
-
-    private static Task Settle() => Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, LinkFixture.Ct);
 }
