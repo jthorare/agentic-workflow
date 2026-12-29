@@ -139,11 +139,17 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return row.Error;
         }
 
+        var effort = first is null ? Results.Success<string?>(value: null) : await first.EffortOf(launch, cancellationToken).ConfigureAwait(false);
+        if (effort.IsError)
+        {
+            return effort.Error;
+        }
+
         var idle = files.ReportsTurnEnds(launch) && (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch)) is not null;
-        return Running(idle ? "idle" : "working", launch, row.Value) with { BackgroundSince = files.OwnWorkSince(launch) };
+        return Running(idle ? "idle" : "working", launch, row.Value, effort.Value) with { BackgroundSince = files.OwnWorkSince(launch) };
     }
 
-    private static CardAgentSeat Running(string state, LaunchId launch, LaunchRow? row) =>
+    private static CardAgentSeat Running(string state, LaunchId launch, LaunchRow? row, string? effort) =>
         Empty(state, refusal: null) with
         {
             Occupant = string.IsNullOrEmpty(row?.Step.Run) ? Mate : Step,
@@ -151,6 +157,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             Resumable = row?.Resumable ?? false,
             Provider = row?.Target.Value,
             Model = row?.Model,
+            Effort = effort,
             Launch = launch.Value,
             Run = row?.Step.Run,
             Node = row?.Step.Node,

@@ -23,8 +23,8 @@ internal static class AgentChoicesScenarios
         }))
         .Replace(ServiceDescriptor.Singleton<IStartChecks>(new FakeStartChecks { SignedOut = { "antigravity" } }))
         .Replace(ServiceDescriptor.Singleton<IModelCatalog>(new FakeModelCatalog()
-            .With(AgentId.From("antigravity"), new ModelFacts("neon-low", "Neon Low", ModelSource.Discovered))
-            .With(AgentId.From("claude-code"), new ModelFacts("opus", "Opus", ModelSource.Catalog, 2), new ModelFacts("haiku", "Haiku", ModelSource.Catalog, 0))
+            .With(AgentId.From("antigravity"), new ModelFacts("neon-low", "Neon Low", ModelSource.Discovered) { Efforts = EffortLevels.Antigravity })
+            .With(AgentId.From("claude-code"), new ModelFacts("opus", "Opus", ModelSource.Catalog, 2) { Efforts = EffortLevels.Claude }, new ModelFacts("haiku", "Haiku", ModelSource.Catalog, 0) { Efforts = EffortLevels.Claude })
             .With(AgentId.From("cursor"), new ModelFacts("auto", "Auto", ModelSource.Discovered, 0)))));
 
     public static async Task<string> Answer(GoldenHost host) =>

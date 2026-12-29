@@ -41,4 +41,8 @@ public sealed record LaunchStartedPublic(
     /// <summary>The node's id in that run, else null; left out when null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Node { get; init; }
+
+    /// <summary>The effort level the launch asked for (issue 5696), or null when none was named and for events recorded before this field.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Effort { get; init; }
 }

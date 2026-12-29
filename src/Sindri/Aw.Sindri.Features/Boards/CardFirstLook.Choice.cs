@@ -1,0 +1,83 @@
+using Aw.Kernel;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Views;
+
+namespace Aw.Sindri.Features.Boards;
+
+/// <summary>Choice matching for <see cref="CardFirstLook"/>: compares the card's active or starting holder against a chosen agent, model and effort.</summary>
+internal sealed partial class CardFirstLook
+{
+    /// <summary>The effort recorded for <paramref name="launch"/>, or null when none was chosen.</summary>
+    internal ValueTask<Result<string?>> EffortOf(LaunchId launch, CancellationToken cancellationToken) =>
+        LaunchEfforts.Read(ledger, events, launch, cancellationToken);
+
+    /// <summary>Refuses a chosen agent, model or effort where an agent or conversation of another kind holds the card.</summary>
+    internal async ValueTask<Result<Unit>> Choosable(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
+    {
+        var found = await Look(card, lost: false, cancellationToken, chosen: message.Agent).ConfigureAwait(false);
+        if (found.IsError || found.Value is { Asked: false })
+        {
+            return found.IsError ? found.Error : Unit.Value;
+        }
+
+        var holder = await Holder(card, found.Value, cancellationToken).ConfigureAwait(false);
+        if (holder.IsError)
+        {
+            return holder.Error;
+        }
+
+        return SameHolder(holder.Value, message)
+            ? Unit.Value
+            : SindriErrors.WakeNotBuilt.With($"The card already has an agent or a conversation that differs from {ChosenLabel(card, holder.Value.Agent, message)}, and only the card's own agent can be switched here; nothing was sent or started (fix: for a workflow step use sindri wf switch <run> <node>, for another session put the work on a new card)");
+    }
+
+    private static string ChosenLabel(BoardCardDetail card, string? holder, NewCardWake message)
+    {
+        var name = CardAgents.Name(message.Agent ?? holder ?? CardAgents.Of(card.Card));
+        var detail = string.Join(", ", new[] { message.Model, message.Effort }.Where(static v => v is not null));
+        return detail.Length == 0 ? name : $"{name} ({detail})";
+    }
+
+    private static bool SameHolder((string? Agent, string? Model, string? Effort) holder, NewCardWake message) =>
+        (message.Agent is null || string.Equals(holder.Agent, message.Agent, StringComparison.Ordinal))
+        && (message.Model is null || string.Equals(holder.Model, message.Model, StringComparison.Ordinal))
+        && (message.Effort is null || string.Equals(holder.Effort, message.Effort, StringComparison.Ordinal));
+
+    // the kind, model and effort of the start that is asked for, else of the card's newest launch
+    private ValueTask<Result<(string? Agent, string? Model, string? Effort)>> Holder(BoardCardDetail card, FirstStart? asked, CancellationToken cancellationToken) =>
+        asked is not null ? AskedHolder(asked.Launch, cancellationToken) : NewestHolder(card, cancellationToken);
+
+    private async ValueTask<Result<(string? Agent, string? Model, string? Effort)>> AskedHolder(LaunchId launch, CancellationToken cancellationToken)
+    {
+        var found = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
+        if (found.IsError || found.Value is null)
+        {
+            return found.IsError ? found.Error : Results.Success<(string?, string?, string?)>((null, null, null));
+        }
+
+        var payload = events.Payload<ItemOpenRequested>(found.Value);
+        return payload.IsError ? payload.Error : (payload.Value.Target.Value, payload.Value.Model, payload.Value.Effort);
+    }
+
+    private async ValueTask<Result<(string? Agent, string? Model, string? Effort)>> NewestHolder(BoardCardDetail card, CancellationToken cancellationToken)
+    {
+        var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        var newest = CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(card)).MaxBy(static l => l.Sequence);
+        if (newest is null)
+        {
+            return Results.Success<(string?, string?, string?)>((null, null, null));
+        }
+
+        var effort = await EffortOf(newest.Id, cancellationToken).ConfigureAwait(false);
+        return effort.IsError ? effort.Error : (newest.Target.Value, newest.Model, effort.Value);
+    }
+}
