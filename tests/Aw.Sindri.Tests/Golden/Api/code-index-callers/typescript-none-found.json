@@ -13,7 +13,7 @@
   },
   "subject": "demo:src/tabs.ts#go",
   "coverage": "partial",
-  "note": "none found (coverage partial: graphify keeps one call site per caller and callee pair)",
+  "note": "none found (coverage partial: JSX tags and calls skipping arguments may be missed)",
   "edges": [],
   "unresolvedCount": 0,
   "truncated": false

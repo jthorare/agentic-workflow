@@ -102,7 +102,7 @@ public sealed class CodeIndexVerbsTests : IDisposable
         Assert.Equal("/sindri/code-index/callers?ref=demo%3Asrc%2Ftabs.ts%23go&depth=2", api.Calls[0].Route);
         Assert.Equal(0, exit);
         Assert.Contains("coverage partial · 0 edges", _out.ToString(), StringComparison.Ordinal);
-        Assert.Contains("none found (coverage partial", _out.ToString(), StringComparison.Ordinal);
+        Assert.Contains("none found (coverage partial: JSX tags and calls skipping arguments may be missed)", _out.ToString(), StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
