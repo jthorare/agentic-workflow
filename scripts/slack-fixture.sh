@@ -15,12 +15,13 @@
 #                                  home, the env to start Sindri with, and the seeded ids. A repeat up stops the old host first.
 #   slack-fixture.sh seed          write the connection row again (run it after the control plane made ledger.db)
 #   slack-fixture.sh status        the url of the host that is up (exit 1 when none)
-#   slack-fixture.sh down          stop the host (its recorded pid only) and remove the marker, the token file and the connection
-#                                  row; other entries of the home stay
+#   slack-fixture.sh down          stop the host and remove the marker, the token file and the connection row; other entries of
+#                                  the home stay. It signals the recorded pid only while that process has the start time that
+#                                  'up' recorded, so an old pid file never reaches another process
 #
 # The home is SLACK_FIXTURE_HOME (default ${TMPDIR:-/tmp}/aw-slack-fixture-<uid>). The guard runs first for every verb: its real path
 # must be strictly inside realpath(${TMPDIR:-/tmp}) or inside a proof folder, <AW_STATE_DIR or ~/.agentic-workflow>/<repo slug>/proof/…,
-# and contain no '..'. Anything else exits 2, so the fixture never writes into the owner's real Sindri home.
+# and contain no '..'. Its sindri/ folder must not be a link. Anything else exits 2, so the fixture never writes into the owner's real Sindri home.
 # Environment: AW_SLACK_FAKE (the host's command line, split on spaces; default: a dotnet build of tests/Aw.Connectors.Testing.Server
 # into <home>/bin, through the heavy wrapper (AW_HEAVY, default ~/.agentic-workflow/bin-r1b/heavy) when it exists, run as
 # dotnet <home>/bin/Aw.Connectors.Testing.Server.dll). Needs sqlite3 or python3 for the connection row, and dotnet without AW_SLACK_FAKE.
@@ -64,6 +65,7 @@ guard() {
   resolved="$(real "$ancestor")$rest"
   temp="$(real "${TMPDIR:-/tmp}")" || die "$msg"
   SINDRI_HOME="$HOME_DIR/sindri"
+  [ ! -L "$SINDRI_HOME" ] || die "$SINDRI_HOME is a link; the fixture writes and removes only in a real folder"
   case "$resolved/" in
     "$temp"/?*) return 0 ;;
   esac
@@ -99,18 +101,27 @@ ensure_bin() {
   HOST_CMD=(dotnet "$dll")
 }
 
-# --- the host process: started once, its pid recorded, stopped by that pid only ---------------------------------------------------
+# --- the host process: started once, its pid and start time recorded, stopped only while both still match ------------------------
 host_pid() { [ -f "$HOME_DIR/fake.pid" ] && cat "$HOME_DIR/fake.pid"; }
-host_alive() { local pid; pid="$(host_pid)" && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; }
+# A pid is used again after its process ends, so the pid alone does not name the host.
+started_at() { LC_ALL=C TZ=UTC ps -o lstart= -p "$1" 2>/dev/null; }
+host_alive() {
+  local pid now
+  pid="$(host_pid)" && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || return 1
+  now="$(started_at "$pid")" && [ -n "$now" ] && [ "$now" = "$(cat "$HOME_DIR/fake.started" 2>/dev/null)" ]
+}
 
 stop_host() {
   local pid i
-  if pid="$(host_pid)" && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+  if host_alive; then
+    pid="$(host_pid)"
     kill "$pid" 2>/dev/null || true
-    for i in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
-    kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null || true
+    for i in $(seq 1 50); do host_alive || break; sleep 0.1; done
+    host_alive && kill -9 "$pid" 2>/dev/null || true
+  elif pid="$(host_pid)" && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+    echo "slack-fixture: left process $pid alone: it is not the host that 'up' started" >&2
   fi
-  rm -f "$HOME_DIR/fake.pid" "$HOME_DIR/fake.url"
+  rm -f "$HOME_DIR/fake.pid" "$HOME_DIR/fake.started" "$HOME_DIR/fake.url"
 }
 
 start_host() { # <port> [host arguments…]
@@ -119,10 +130,11 @@ start_host() { # <port> [host arguments…]
   : >"$HOME_DIR/fake.log"
   nohup "${HOST_CMD[@]}" --port "$port" "$@" </dev/null >"$HOME_DIR/fake.log" 2>&1 &
   echo "$!" >"$HOME_DIR/fake.pid"
+  started_at "$!" >"$HOME_DIR/fake.started" || true
   for i in $(seq 1 600); do
     url="$(sed -n 's/^listening \(http:\/\/127\.0\.0\.1:[0-9][0-9]*\/\)$/\1/p' "$HOME_DIR/fake.log" | head -1)"
     [ -n "$url" ] && break
-    host_alive || { cat "$HOME_DIR/fake.log" >&2; rm -f "$HOME_DIR/fake.pid"; die "the fake Slack host exited before it listened"; }
+    host_alive || { cat "$HOME_DIR/fake.log" >&2; rm -f "$HOME_DIR/fake.pid" "$HOME_DIR/fake.started"; die "the fake Slack host exited before it listened"; }
     sleep 0.1
   done
   [ -n "$url" ] || { stop_host; die "the fake Slack host did not print its address within 60 s"; }
