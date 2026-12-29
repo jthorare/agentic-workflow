@@ -50,7 +50,7 @@ internal static class AntigravitySteps
         return db;
     }
 
-    /// <summary>Writes one step at its index, in place of one that stands there; the status is 3 (done) or 8 (generating).</summary>
+    /// <summary>Writes one step at its index, in place of one that stands there; the status is 3 (done), 8 (generating) or 11 (queued).</summary>
     public static void Add(SqliteConnection db, int index, (int Type, byte[] Payload) step, int status = 3) =>
         Run(db, "INSERT OR REPLACE INTO steps VALUES($idx, $type, $status, 0, $payload)", ("$idx", index), ("$type", step.Type), ("$status", status), ("$payload", step.Payload));
 

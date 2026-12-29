@@ -64,6 +64,23 @@ public sealed class AntigravityMessagesTests : IDisposable
         Assert.Equal(["half and whole"], Texts(await Read(messages, after: 1)), StringComparer.Ordinal);
     }
 
+    // why: a person can type the next prompt while the agent still writes, and the half reply before it would stay half
+    [Fact]
+    public async Task Antigravity_queued_prompt_does_not_show_the_reply_before_it_too_early()
+    {
+        AntigravitySteps.Write(_roots, Session, folder: null, AntigravitySteps.User("ask", _t));
+        await using var live = AntigravitySteps.Live(_roots, Session);
+        var messages = _roots.Messages();
+        AntigravitySteps.Add(live, 1, AntigravitySteps.Said("hal", _t), status: 8);
+        AntigravitySteps.Add(live, 2, AntigravitySteps.User("and then", _t), status: 11);
+        Assert.Empty((await Read(messages, after: 1)).Messages);
+
+        AntigravitySteps.Add(live, 1, AntigravitySteps.Said("half and whole", _t));
+        AntigravitySteps.Add(live, 2, AntigravitySteps.User("and then", _t));
+
+        Assert.Equal(["half and whole", "and then"], Texts(await Read(messages, after: 1)), StringComparer.Ordinal);
+    }
+
     // why: an agent that was killed leaves such a step behind, and it must not hide the rest for ever
     [Fact]
     public async Task Antigravity_unfinished_reply_shows_once_the_conversation_went_on()
