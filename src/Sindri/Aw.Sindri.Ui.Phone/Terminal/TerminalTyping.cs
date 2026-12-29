@@ -86,18 +86,32 @@ internal sealed class TerminalTyping
         await before.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         try
         {
-            if (!await link.Send(message, _whileOpen).ConfigureAwait(true) && typed)
+            if (!await link.Send(message, _whileOpen).ConfigureAwait(true))
             {
-                Lost = DidNotGoOut;
-                if (Link is not null)
-                {
-                    _say(null);   // without a live picture it is said with the next one: what is said now stays
-                }
+                Failed(typed);
             }
+        }
+        catch (OperationCanceledException) when (_whileOpen.IsCancellationRequested)
+        {
+            // the view was closed
         }
         catch (OperationCanceledException)
         {
-            // the view was closed
+            Failed(typed);   // a send in flight when the socket was aborted
+        }
+    }
+
+    private void Failed(bool typed)
+    {
+        if (!typed)
+        {
+            return;
+        }
+
+        Lost = DidNotGoOut;
+        if (Link is not null)
+        {
+            _say(null);   // without a live picture it is said with the next one: what is said now stays
         }
     }
 
