@@ -51,22 +51,29 @@ internal sealed class CardColumnRule(IViewReader views, ColumnSkillLine skillLin
         return kept.IsError ? kept.Error : Results.Success<(string?, string)>((asked, string.Empty));
     }
 
-    // why: SendNext advances through the stay's own skill list (position >= 2), never back to the rule's first skill
-    private static (BoardColumnSkill Skill, int Position, int Count)? NextSkill(BoardCardDetail card, CardWake wake) =>
-        card.Card.ColumnRun switch
+    // why: SendNext advances through the stay's own skill list (position >= 2), never back to the rule's first skill or across stays
+    private static (BoardColumnSkill Skill, int Position, int Count)? NextSkill(BoardCardDetail card, CardWake wake)
+    {
+        if (card.Card.ColumnRun is not { } run || !CardColumnLines.SameStay(wake.Hash, run.Entry))
         {
-            { Position: > 1 } run when string.Equals(run.Request, wake.Request, StringComparison.Ordinal) && run.Position <= run.Skills.Count
+            return null;
+        }
+
+        return run switch
+        {
+            { Position: > 1 } when string.Equals(run.Request, wake.Request, StringComparison.Ordinal) && run.Position <= run.Skills.Count
                 => (run.Skills[run.Position - 1], run.Position, run.Skills.Count),
-            { Reported: ColumnReport.Done } run when !string.Equals(run.Request, wake.Request, StringComparison.Ordinal) && run.Position < run.Skills.Count
+            { Reported: ColumnReport.Done } when !string.Equals(run.Request, wake.Request, StringComparison.Ordinal) && run.Position < run.Skills.Count
                 => (run.Skills[run.Position], run.Position + 1, run.Skills.Count),
             _ => null,
         };
+    }
 
-    // why: the card's run names the one skill its agent may report, so another skill in the line is written before the line is typed
+    // why: the card's run names the skills its agent may report and advance through, so any change to the list is written before the line is typed
     private async ValueTask<Result<Unit>> Keep(BoardCardDetail card, BoardBindingRow rule, (string Request, string Line) at, CancellationToken cancellationToken)
     {
-        if (card.Card.ColumnRun is not { } run || !string.Equals(run.Request, at.Request, StringComparison.Ordinal) || rule.Skills is not [var first, ..]
-            || string.Equals(run.Skills[run.Position - 1].Skill, first.Skill, StringComparison.Ordinal))
+        if (card.Card.ColumnRun is not { } run || !string.Equals(run.Request, at.Request, StringComparison.Ordinal) || rule.Skills is not { Count: > 0 }
+            || run.Skills.SequenceEqual(rule.Skills))
         {
             return Unit.Value;
         }
@@ -76,9 +83,9 @@ internal sealed class CardColumnRule(IViewReader views, ColumnSkillLine skillLin
             return BoardBindings.NotRunning();
         }
 
-        // why: the time of the card's line lets a rule changed back to an earlier skill be written again
+        // why: the rule's revision and the card's line time let a rule changed back to an earlier skill, or edited after position 1, be written again
         var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(at.Line)))[..16];
-        var key = string.Create(CultureInfo.InvariantCulture, $"board.column.started:{card.Card.Id.Value}:{rule.Id.Value}:{run.Entry}:{hash}:{card.Card.AutoMove?.At.UtcTicks}");
+        var key = string.Create(CultureInfo.InvariantCulture, $"board.column.started:{card.Card.Id.Value}:{rule.Id.Value}:{run.Entry}:{rule.Revision}:{hash}:{card.Card.AutoMove?.At.UtcTicks}");
         var started = new BoardColumnStarted(card.Card.Id, run.Entry, rule.Skills, at.Request);
         var recorded = await ledger.Append(events.Entry(EventTypes.BoardColumnStarted, started, key), grant, cancellationToken).ConfigureAwait(false);
         return recorded.IsError ? recorded.Error : Unit.Value;

@@ -675,6 +675,32 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(2, card.Cards.Card.ColumnRun?.Position);
     }
 
+    [Fact]
+    public async Task A_stale_done_run_from_an_earlier_stay_never_hijacks_a_new_stays_first_skill_and_adding_a_second_skill_updates_the_run()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var launch = await Running(w, card, columns, turnEnded: false);
+        BoardColumnSkill[] two = [new("prChampion", ColumnSkillInput.None), new("review", ColumnSkillInput.None)];
+        var firstStay = (await new CardHistoryEntries().Current((await card.Cards.Get(_card, Token)).Value!, Token)).Value.Entry;
+        card.Cards.Card = card.Cards.Card with { ColumnRun = new ColumnSequence(firstStay, two, Position: 1, launch.Value, ColumnReport.Done) { Request = ColumnSkills.Request(_card, Entry) } };
+        card.Move("Review");
+        card.Move("Doing");
+        var secondStay = (await new CardHistoryEntries().Current((await card.Cards.Get(_card, Token)).Value!, Token)).Value.Entry;
+        Rule(card, "prChampion");
+        const string newKey = "column:bnd-1:3:1:1";
+        _ = (await columns.Send(new ColumnSkill(_card, "prChampion", ColumnSkillInput.None, newKey) { Stay = secondStay }, Token)).Value;
+        await Ran(card, newKey, "prChampion");
+        card.Views.Bindings[0] = card.Views.Bindings[0] with { Skills = two, Revision = 2 };
+
+        w.Files.EndTurn(launch, w.Slice.Clock.GetUtcNow());
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+
+        Assert.Equal(["/prChampion When this skill has ended, call board_card_finish with skill prChampion and outcome done, blocked or needs-answer."], w.Terminal.Sent, StringComparer.Ordinal);
+        Assert.Equal(1, await Project(w, card));
+        Assert.Equal(["prChampion", "review"], card.Cards.Card.ColumnRun!.Skills.Select(static s => s.Skill), StringComparer.Ordinal);
+    }
+
     // why: the card's run names the skill its agent may report; a line rewritten to another skill must rename it (review of the menu)
     [Theory]
     [InlineData(false)]
