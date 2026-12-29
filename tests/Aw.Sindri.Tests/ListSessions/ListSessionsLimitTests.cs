@@ -19,7 +19,7 @@ public sealed class ListSessionsLimitTests
     private async Task<SessionList> List(ICodexLimits? codex = null)
     {
         var facts = new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber(), _r.Files, codex);
-        var service = new ListSessionsService(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, _r.Base.Clock, facts, new ListSessionsBoardScope(new ViewsHarness().Views));
+        var service = new ListSessionsService(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, facts, new ListSessionsBoardScope(new ViewsHarness().Views));
         return (await service.Handle(new ListSessionsRequest(), SessionsRig.Token)).Value;
     }
 
