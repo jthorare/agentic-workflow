@@ -102,4 +102,57 @@ public sealed class ArgvBuilderTests
 
         Assert.Equal("SND-REQ-001", ArgvBuilder.Build(AgentEntries.ClaudeCode, LaunchMode.Open, inputs).Error.Code);
     }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("claude-code", "--model", "opus")]
+    [InlineData("codex", "-m", "gpt-5.4")]
+    [InlineData("cursor", "--model", "composer")]
+    public void An_attended_launch_with_a_model_adds_the_model_flag_at_the_end(string agent, string flag, string model)
+    {
+        var entry = agent switch
+        {
+            "claude-code" => AgentEntries.ClaudeCode,
+            "codex" => AgentEntries.Codex,
+            _ => AgentEntries.Cursor,
+        };
+        var without = ArgvBuilder.Build(entry, LaunchMode.Open, Inputs(Uuid)).Value;
+
+        var with = ArgvBuilder.Build(entry, LaunchMode.Open, Inputs(Uuid) with { Model = model }).Value;
+
+        Assert.Equal([.. without.SkipLast(1), flag, model, without[^1]], with, StringComparer.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(LaunchMode.Open, "--prompt-interactive")]
+    [InlineData(LaunchMode.Resume, "--conversation")]
+    public void An_attended_antigravity_launch_puts_the_model_after_the_program_and_before_the_prompt_or_conversation(LaunchMode mode, string followingFlag)
+    {
+        var entry = AgentEntries.Antigravity with
+        {
+            Open = ["{bin}", "--prompt-interactive", "{seed}"],
+            Resume = ["{bin}", "--conversation", "{sessionId}"],
+            SessionIdMode = SessionIdMode.Reported,
+            SessionIdPattern = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        };
+        var without = ArgvBuilder.Build(entry, mode, Inputs(Uuid)).Value;
+
+        var with = ArgvBuilder.Build(entry, mode, Inputs(Uuid) with { Model = "gemini-pro" }).Value;
+
+        Assert.Equal("agy", with[0]);
+        var modelAt = with.ToList().IndexOf("--model");
+        var followAt = with.ToList().IndexOf(followingFlag);
+        Assert.True(modelAt > 0 && modelAt + 1 < followAt, string.Join(' ', with));
+        Assert.Equal("gemini-pro", with[modelAt + 1]);
+        Assert.DoesNotContain("--model", without, StringComparer.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("")]
+    [InlineData("--dangerously-skip-permissions")]
+    public void An_attended_model_that_is_empty_or_starts_with_a_dash_is_refused(string model) =>
+        Assert.Equal("SND-REQ-001", ArgvBuilder.Build(AgentEntries.ClaudeCode, LaunchMode.Open, Inputs(Uuid) with { Model = model }).Error.Code);
+
+    [Fact, Trait("Lane", "unit")]
+    public void An_attended_model_on_form_none_is_SND_LAUNCH_013() =>
+        Assert.Equal("SND-LAUNCH-013", ArgvBuilder.Build(AgentEntries.Aider, LaunchMode.Open, Inputs(Uuid) with { Model = "opus" }).Error.Code);
 }
