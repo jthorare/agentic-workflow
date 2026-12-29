@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
@@ -12,13 +13,14 @@ using Aw.Sindri.Core.Graph.Schedule;
 using Aw.Sindri.Core.Graph.Templates;
 using Aw.Sindri.Core.Graph.Validation;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
 
 namespace Aw.Sindri.Tests.Workflows;
 
-/// <summary>The 'board-auto-fill' starter template through the real Temporal <see cref="GraphWorkflow"/> engine over <see cref="FakeBoardWritePort"/>.</summary>
+/// <summary>The 'board-auto-fill' starter template through the real Temporal GraphWorkflow engine over <see cref="FakeBoardWritePort"/>.</summary>
 [Lane(TestLane.Integration)]
 public sealed class BoardAutoFillRunTests
 {
@@ -136,7 +138,8 @@ public sealed class BoardAutoFillRunTests
         {
             var slice = new SliceHarness();
             var views = new InMemoryViewStore(SliceHarness.Json);
-            var progress = FirstPass.Progress(slice.Clock);
+            var progress = new ProjectorProgress(slice.Clock);
+            progress.Publish(new ViewsStatus(0, 0, ProjectedAt: null, Rebuilding: false, Stalled: false, StalledAt: null, StalledType: null));
             var port = new FakeBoardWritePort();
             var made = (await port.CreateBoard(new BoardToCreate("Work", Repo: "owner/app"), Token)).Value;
             var state = new BoardState(slice, views, progress, port, made.BoardId);
@@ -161,9 +164,12 @@ public sealed class BoardAutoFillRunTests
         private async Task Fold<TPayload>(string type, TPayload payload)
         {
             _ = (await Views.Open(ViewSchema.Version, Token)).Value;
-            var applied = (await Views.Apply([Recorded.Of(Slice.Events, type, payload, ++_sequence)], _projections, Slice.Clock.GetUtcNow(), Token)).Value;
+            var sequence = ++_sequence;
+            var entry = Slice.Events.Entry(type, payload, string.Create(CultureInfo.InvariantCulture, $"{type}:{sequence}"));
+            var recorded = new LedgerEvent(sequence, Epoch: 1, entry.Envelope, entry.IdempotencyKey, entry.Item);
+            var applied = (await Views.Apply([recorded], _projections, Slice.Clock.GetUtcNow(), Token)).Value;
             Assert.Null(applied.Stall);
-            Progress.Publish(new ViewsStatus(_sequence, _sequence, Slice.Clock.GetUtcNow(), Rebuilding: false, Stalled: false, StalledAt: null, Reason: null));
+            Progress.Publish(new ViewsStatus(sequence, sequence, Slice.Clock.GetUtcNow(), Rebuilding: false, Stalled: false, StalledAt: null, StalledType: null));
         }
     }
 }
