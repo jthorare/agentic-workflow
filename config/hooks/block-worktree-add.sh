@@ -156,7 +156,7 @@ fi
 # Every awk here runs in the C locale: it reads the command byte by byte, and the macOS awk stops on half a UTF-8
 # character. All the characters it looks for are ASCII, and every other byte passes through unchanged.
 FLAT=$(printf '%s\n' "$COMMAND" | LC_ALL=C awk '
-BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0; open = 0 }
+BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0; open = 0; cont = 0; inword = 0; pend = "" }
 # One pass over an array of the line, printed as it is read: substr in a loop and out = out c each cost the length of
 # the line, so their total grew with its square.
 {
@@ -166,7 +166,9 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
     if (t == hd) st = "n"
     next
   }
-  n = split($0, ch, ""); i = 1; from = 0; len = 0
+  # A line that a backslash continues goes on: inword says that it stopped inside a word. ar counts the parentheses of an
+  # open `((`, where `<<` is a shift and not a heredoc.
+  n = split($0, ch, ""); i = 1; joined = cont; cont = 0; esc = 0; ar = 0
   while (i <= n) {
     c = ch[i]
     if (st == "s") {
@@ -176,13 +178,23 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
       i++; continue
     }
     if (st == "d") {
-      if (c == "\\") { printf "%s", ch[i + 1]; i += 2; continue }
+      if (c == "\\") { if (i == n) cont = 1; else printf "%s", ch[i + 1]; i += 2; continue }
       if (c == dquote) st = "n"
       else if (c ~ /[;&|()]/) printf " "
       else printf "%s", c
       i++; continue
     }
-    if (c == "\\") { printf "%s%s", c, ch[i + 1]; i += 2; continue }
+    # A `#` that starts a word starts a comment: the rest of the line is dropped, so a quote or a `<<` in it means
+    # nothing. A `#` behind an escaped space, or behind a word that a backslash continues from the line above, is text.
+    if (c == "#" && !ar && (i == 1 ? !(joined && inword) : ch[i - 1] ~ /[ \t;&|()]/ && esc != i - 1)) break
+    if (c == "\\") {
+      # At the end of a line, the backslash and the newline go away, as bash reads them.
+      if (i == n) { cont = 1; inword = (i == 1) ? joined && inword : ch[i - 1] !~ /[ \t;&|()]/ || esc == i - 1; break }
+      esc = i + 1; printf "%s%s", c, ch[i + 1]; i += 2; continue
+    }
+    if (ar && c == "(") ar++
+    else if (ar && c == ")") { if (--ar < 2) ar = 0 }
+    else if (!ar && c == "(" && ch[i + 1] == "(") { ar = 2; printf "(("; i += 2; continue }
     if (c == sq) { st = "s"; i++; continue }
     if (c == dquote) { st = "d"; i++; continue }
     if (c == "<" && ch[i + 1] == "<") {
@@ -193,20 +205,21 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
       if (tab) j++
       while (ch[j] == " " || ch[j] == "\t") j++
       if (ch[j] == sq || ch[j] == dquote || ch[j] == "\\") j++
-      if (ch[j] ~ /^[A-Za-z_]$/) {
-        from = j
-        while (ch[j] ~ /^[A-Za-z0-9_]$/) j++
-        len = j - from
+      if (!ar && ch[j] ~ /^[A-Za-z_]$/) {
+        # The end word runs to the next space, quote or operator: `END-X` is one word.
+        pend = ""
+        while (j <= n && ch[j] !~ /[ \t;&|()<>\047"\\`]/) pend = pend ch[j++]
         hdtab = tab
       }
       printf "<<"; i += 2; continue
     }
     printf "%s", c; i++
   }
+  if (cont) { open = 1; next }
   # Inside quotes the logical line goes on: the newline is a space.
-  if (st == "s" || st == "d") { printf " "; open = 1; next }
+  if (st == "s" || st == "d") { printf " "; open = 1; pend = ""; next }
   printf "\n"; open = 0
-  if (len > 0) { hd = substr($0, from, len); st = "h" }
+  if (pend != "") { hd = pend; pend = ""; st = "h" }
 }
 END { if (open) printf "\n" }')
 
