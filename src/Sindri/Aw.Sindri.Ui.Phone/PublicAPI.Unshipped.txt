@@ -171,3 +171,5 @@ Aw.Sindri.Ui.Phone.Platform.PhoneData.Removed.get -> System.Collections.Generic.
 Aw.Sindri.Ui.Phone.Platform.PhoneData.Removed.init -> void
 Aw.Sindri.Ui.Phone.Views.PhoneApp.Covers(string? note) -> System.Threading.Tasks.Task<bool>!
 Aw.Sindri.Ui.Phone.Views.PhoneApp.Tapped(string? note) -> System.Threading.Tasks.Task!
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.KeepTrying.get -> bool
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.KeepTrying.init -> void

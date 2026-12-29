@@ -63,6 +63,19 @@ public static class LinkRules
     });
 
     /// <summary>
+    /// The wait before a try of a link with <see cref="LinkEnvironment.KeepTrying"/>: 1, 2, 4, 8, 16, then 30 seconds. The link shortens each by up to a
+    /// fifth at random, so that phones and terminals that lost the same computer don't come back in the same second.
+    /// </summary>
+    /// <param name="attempt">The try, from 1.</param>
+    /// <returns>The longest wait.</returns>
+    public static TimeSpan KeptPause(int attempt) => TimeSpan.FromSeconds(attempt switch
+    {
+        <= 4 => Backoff(attempt).TotalSeconds,
+        5 => 16,
+        _ => 30,
+    });
+
+    /// <summary>
     /// Whether a reconnect tries again by itself after this failure. Anything a person must fix ends the reconnect. A Sindri that isn't running gets the first
     /// <see cref="RestartTries"/> tries: 'sindri restart' and an update take it away for a moment. So does a refused forward: on a server that allows only Sindri's
     /// port, a port where nothing listens yet can look the same.

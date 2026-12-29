@@ -18,4 +18,7 @@ public sealed record PhonePorts(LinkPorts Link, string DeviceName, IPhoneStore S
 {
     /// <summary>Gets the handler that calls Sindri through the forward, or null for the app's own. A test sets one with canned answers.</summary>
     public HttpMessageHandler? Sindri { get; init; }
+
+    /// <summary>Gets a value indicating whether a lost link tries again while the app is on the screen, as the app does. A test of a link that gave up sets false.</summary>
+    public bool KeepTrying { get; init; } = true;
 }

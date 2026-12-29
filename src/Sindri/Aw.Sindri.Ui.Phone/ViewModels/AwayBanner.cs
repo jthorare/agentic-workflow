@@ -6,8 +6,9 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="hasNetwork">Whether the phone has a network now. Null: it has.</param>
 /// <param name="clock">Times how long the link has been away. Null: the system's.</param>
 /// <param name="tryNow">What "Try again" does while the link is being made again. Null: nothing.</param>
+/// <param name="start">What "Start Sindri" does while the link is being made again. Null: nothing.</param>
 #pragma warning disable CA1001 // why: the count's source is disposed when the link is up, and when the app or the frame goes
-internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? clock = null, Func<Task>? tryNow = null)
+internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? clock = null, Func<Task>? tryNow = null, Func<Task>? start = null)
 #pragma warning restore CA1001
 {
     /// <summary>How long the link may be away before the banner says why and offers a try.</summary>
@@ -18,6 +19,7 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
     private LinkState _state = LinkState.Idle;
     private bool _away;
     private CancellationTokenSource? _counting;
+    private CancellationTokenSource? _countingDown;   // redraws the seconds to the next try
     private LinkFailure? _why;   // the last known reason since the link was last up
 
     /// <summary>Gets or sets who is told that the link has now been away for long.</summary>
@@ -30,6 +32,20 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
 
     internal Task TryNow() => tryNow?.Invoke() ?? Task.CompletedTask;
 
+    /// <summary>
+    /// Gets a value indicating whether the button starts Sindri: the banner has said for long that it isn't running, and the link tries on, so no screen with
+    /// that button comes by itself.
+    /// </summary>
+    internal bool OffersStart => Late && !NoNetwork && _state.Phase == LinkPhase.Reconnecting && _why == LinkFailure.SindriNotRunning;
+
+    internal Task Start() => start?.Invoke() ?? Task.CompletedTask;
+
+    /// <summary>Gives when the next try is, or null where the banner gives no reason.</summary>
+    /// <returns>The words.</returns>
+    internal string? NextTry() => Late && !NoNetwork && _state is { Phase: LinkPhase.Reconnecting, KeyUnusable: false, NextTry: not null }
+        ? PhoneLabels.NextTry((int)Math.Ceiling(UntilNextTry.TotalSeconds))
+        : null;
+
     /// <summary>Follows the link.</summary>
     /// <param name="state">Where it stands.</param>
     internal void Follow(LinkState state)
@@ -39,6 +55,7 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
         {
             StopCounting();
             (Late, _why) = (false, null);
+            CountDown();
             return;
         }
 
@@ -50,6 +67,7 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
 
         Late |= state.Phase == LinkPhase.Failed;
         Count();
+        CountDown();
     }
 
     // why: a reconnecting link says what holds now, also when that is nothing; its other states say nothing about the reason
@@ -75,6 +93,8 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
         {
             Count();
         }
+
+        CountDown();
     }
 
     /// <summary>Gives the banner's words, or null while the link is up.</summary>
@@ -128,6 +148,37 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
         return PhoneLabels.StillReconnecting(name, _why is { } why ? FailureText.Short(why) : PhoneLabels.NoAnswerYet);
     }
 
+    private TimeSpan UntilNextTry => _state.NextTry is { } at && at > _clock.GetUtcNow() ? at - _clock.GetUtcNow() : TimeSpan.Zero;
+
+    // Runs while the banner shows a number of seconds: off the screen, before it says why and with the link up there is none.
+    private void CountDown()
+    {
+        _countingDown?.Cancel();
+        _countingDown?.Dispose();
+        _countingDown = null;
+        if (_away || !Late || UntilNextTry == TimeSpan.Zero)
+        {
+            return;
+        }
+
+        _countingDown = new CancellationTokenSource();
+        _ = RedrawEachSecond(_countingDown.Token);
+    }
+
+    private async Task RedrawEachSecond(CancellationToken ended)
+    {
+        while (!ended.IsCancellationRequested && UntilNextTry is var left && left > TimeSpan.Zero)
+        {
+            // why: the wait ends where the shown number changes
+            var part = TimeSpan.FromTicks(left.Ticks % TimeSpan.TicksPerSecond);
+            await Task.Delay(part > TimeSpan.Zero ? part : TimeSpan.FromSeconds(1), _clock, ended).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            if (!ended.IsCancellationRequested)
+            {
+                Long?.Invoke();
+            }
+        }
+    }
+
     private bool NoNetwork => !_hasNetwork();
 
     // One count from the moment the link is first not up: a try that fails starts no new one.
@@ -155,6 +206,7 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
         if (!ended.IsCancellationRequested)
         {
             Late = true;
+            CountDown();
             Long?.Invoke();
         }
     }

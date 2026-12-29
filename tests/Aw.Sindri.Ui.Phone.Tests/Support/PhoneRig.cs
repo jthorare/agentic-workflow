@@ -59,9 +59,13 @@ internal sealed class PhoneRig
     /// <summary>Gets or sets the tabs of a connected computer; set it before the app is first asked for.</summary>
     internal IReadOnlyList<PhoneTabKind> Tabs { get; set; } = PhoneTabs.All;
 
+    /// <summary>Gets or sets a value indicating whether the app's link has no limit of tries, as on a phone; set it before the app is first asked for.</summary>
+    internal bool KeepTrying { get; set; } = true;
+
     private PhonePorts Ports() => new(_link.Ports, "joi-phone", Store, Lock, System, Notices, Clipboard, new SequentialIdGenerator(), Clock)
     {
         Sindri = Sindri,
+        KeepTrying = KeepTrying,
     };
 
     internal T On<T>()

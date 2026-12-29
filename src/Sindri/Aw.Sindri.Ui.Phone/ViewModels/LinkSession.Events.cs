@@ -16,6 +16,9 @@ internal sealed partial class LinkSession
     /// <summary>Gets or sets who is told that a call stopped because the phone couldn't save what has to be kept first.</summary>
     internal Action<Computer>? NotSaved { get; set; }
 
+    /// <summary>Gets a value indicating whether the app is off the screen.</summary>
+    internal bool IsAway => _away;
+
     private Computer? Up => _up is { } up && IsUp(StateOf(up.Id)) ? up : null;
 
     // The current computer, unless its key is being removed.

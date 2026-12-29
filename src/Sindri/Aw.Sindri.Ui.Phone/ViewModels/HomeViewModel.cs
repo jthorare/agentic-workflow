@@ -51,7 +51,7 @@ internal sealed partial class HomeViewModel : ObservableObject
                 return retry();
             }
 
-            return _banner.TryNow();
+            return _banner.OffersStart ? _banner.Start() : _banner.TryNow();
         });
         Retry.CanExecuteChanged += (_, _) => Redraw();
     }
@@ -143,6 +143,9 @@ internal sealed partial class HomeViewModel : ObservableObject
     /// <summary>Gets the banner, or null while the link is up.</summary>
     public string? Banner => _banner.Words(Name);
 
+    /// <summary>Gets when the next try is, or null. Apart from the banner's words, so that a screen reader is not told each second.</summary>
+    public string? NextTry => _banner.NextTry();
+
     /// <summary>Gets the banner's colour.</summary>
     public PhoneTone BannerTone => CanRetry ? PhoneTone.Error : PhoneTone.Warning;
 
@@ -153,7 +156,7 @@ internal sealed partial class HomeViewModel : ObservableObject
     public bool OffersRetry => CanRetry || (_banner.Late && !IsLive);
 
     /// <summary>Gets the button's words.</summary>
-    public string RetryLabel => IsTrying ? PhoneLabels.Trying : "Try again";
+    public string RetryLabel => IsTrying ? PhoneLabels.Trying : _banner.OffersStart ? "Start Sindri" : "Try again";
 
     /// <summary>Gets a value indicating whether a tap's try, or a call of the link, is running: the button waits for it.</summary>
     public bool IsTrying => !Retry.CanExecute(parameter: null)
@@ -214,7 +217,7 @@ internal sealed partial class HomeViewModel : ObservableObject
     /// <summary>Tells the view to read the link's words again.</summary>
     internal void Redraw()
     {
-        foreach (var name in (string[])[nameof(IsLive), nameof(Banner), nameof(BannerTone), nameof(CanRetry), nameof(OffersRetry), nameof(RetryLabel), nameof(IsTrying)])
+        foreach (var name in (string[])[nameof(IsLive), nameof(Banner), nameof(NextTry), nameof(BannerTone), nameof(CanRetry), nameof(OffersRetry), nameof(RetryLabel), nameof(IsTrying)])
         {
             OnChanged(name);
         }

@@ -593,3 +593,8 @@ Aw.RemoteLink.Core.ComputerLinks.DisconnectAll() -> System.Threading.Tasks.Task!
 Aw.RemoteLink.Core.ComputerLinks.Resume(Aw.RemoteLink.Core.ComputerId? dial) -> void
 Aw.RemoteLink.Core.ComputerLinks.Suspend() -> void
 Aw.RemoteLink.Core.ComputerLink.IsDialPending.get -> bool
+Aw.RemoteLink.Core.LinkEnvironment.KeepTrying.get -> bool
+Aw.RemoteLink.Core.LinkEnvironment.KeepTrying.init -> void
+Aw.RemoteLink.Core.LinkState.NextTry.get -> System.DateTimeOffset?
+Aw.RemoteLink.Core.LinkState.NextTry.init -> void
+static Aw.RemoteLink.Core.LinkRules.KeptPause(int attempt) -> System.TimeSpan

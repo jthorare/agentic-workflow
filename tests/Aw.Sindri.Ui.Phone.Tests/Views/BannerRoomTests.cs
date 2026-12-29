@@ -39,7 +39,8 @@ public sealed class BannerRoomTests
             }
 
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("Try again", home.RetryLabel);
+            var offered = reason == LinkFailure.SindriNotRunning ? "Start Sindri" : "Try again";
+            Assert.Equal(again ? offered : "Try again", home.RetryLabel);
             var (banner, words, button) = Parts(window, home);
             Assert.True(again || button.IsEffectivelyVisible, "a link that gave up has no Try again");
             AssertRoom(window, banner, words, button, text);
