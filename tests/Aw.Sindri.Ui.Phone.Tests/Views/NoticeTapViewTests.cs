@@ -24,7 +24,7 @@ public sealed class NoticeTapViewTests
     public Task The_line_is_spoken_once(string page) => OnUi(async () =>
     {
         var note = await Install();
-        var window = Show(678);
+        var window = await Show(678);
         await Go(page);
 
         await _rig.App.Tapped(string.Equals(page, "list", StringComparison.Ordinal) ? Unknown : note);
@@ -38,7 +38,7 @@ public sealed class NoticeTapViewTests
     public Task A_second_tap_brings_the_card_back_into_view() => OnUi(async () =>
     {
         var note = await Install();
-        var window = Show(360);
+        var window = await Show(360);
         await Go("form");
         await _rig.App.Tapped(note);
         Dispatcher.UIThread.RunJobs();
@@ -55,10 +55,15 @@ public sealed class NoticeTapViewTests
         window.Close();
     });
 
-    private Window Show(double height)
+    private async Task<Window> Show(double height)
     {
         var window = new Window { Width = 381, Height = height, Content = new PhoneView { DataContext = _rig.App } };
         window.Show();
+        if (_rig.App.Screen is LockViewModel locked)
+        {
+            await locked.Unlock.Run();
+        }
+
         Dispatcher.UIThread.RunJobs();
         return window;
     }
