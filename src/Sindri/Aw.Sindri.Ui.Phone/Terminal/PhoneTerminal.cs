@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -23,6 +24,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     // reach 2 points below their cell. With 1 point between them, the bar never crosses the last row's letters.
     internal const double UnderLastRow = 7;
     private const string ViewOnly = "View only. Type into this one on the computer.";
+    private const string Connecting = "Connecting…";
     private readonly TerminalPaneControl _pane = new() { Width = 1, Height = 1, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, TerminalFontSize = 11, Margin = new(0, 0, 0, UnderLastRow) };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 16, 8) };
     private readonly Button _retry = new() { Content = "Try again", Margin = new(0, 0, 16, 8), MinHeight = 44, IsVisible = false };
@@ -142,7 +144,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     {
         (_retry.IsVisible, _type.IsVisible, _fit.IsVisible, _pane.Dimmed) = (false, true, _resizable, true);
         Off();
-        Say("Connecting…");
+        Say(Connecting);
         using var stream = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
         _hangUp = stream.Cancel;
         try
@@ -265,12 +267,15 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     {
         Off();
         _pane.Dimmed = true;
-        Say("Connecting…");
+        Say(Connecting);
     }
 
     private void Say(string? words)
     {
         words ??= _typing.Lost;
+        // why: VoiceOver says these lines by SpokenMarks. A failure cuts in, and is said also when it comes while its page opens
+        var calm = string.Equals(words, Connecting, StringComparison.Ordinal) || string.Equals(words, ViewOnly, StringComparison.Ordinal);
+        AutomationProperties.SetLiveSetting(_status, calm ? AutomationLiveSetting.Polite : AutomationLiveSetting.Assertive);
         (_status.Text, _status.IsVisible) = (words, words is not null);
         Bar();
     }
