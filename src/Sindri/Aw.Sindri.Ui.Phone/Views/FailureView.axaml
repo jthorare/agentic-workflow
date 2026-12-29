@@ -19,6 +19,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <Border Classes="phone-code" IsVisible="{Binding Code, Converter={x:Static ObjectConverters.IsNotNull}}"><SelectableTextBlock Classes="phone-mono" Text="{Binding Code}" /></Border>
+        <TextBlock Classes="phone-text" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <ItemsControl ItemsSource="{Binding Buttons}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:FailureChoice">

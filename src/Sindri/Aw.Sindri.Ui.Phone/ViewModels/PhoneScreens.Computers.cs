@@ -138,10 +138,23 @@ internal sealed partial class PhoneScreens
             FailureAction.CompareFingerprints => Compare(computer),
             FailureAction.DontConnect => Stop(),
             FailureAction.RemoveKey => TakeKeyOff(computer, _session.State.InstallChange?.Now),
-            FailureAction.CopyInstallSteps => _ports.Clipboard.SetText(PhoneLabels.InstallSteps, CancellationToken.None),
+            FailureAction.CopyInstallSteps => CopySteps(Screen as FailureViewModel),
             FailureAction.EnterPassword or FailureAction.UseNewInstall or FailureAction.OpenSettings => Show(action, computer),
             _ => Show(action, computer),
         };
+    }
+
+    private async Task CopySteps(FailureViewModel? page)
+    {
+        var copied = await _ports.Clipboard.SetText(PhoneLabels.InstallSteps, CancellationToken.None).ConfigureAwait(true);
+        var words = copied ? PhoneLabels.Copied : PhoneLabels.StepsNotCopied;
+        page?.Note = words;
+
+        // why: the same words again change nothing on the screen, and the copy can end after the page was left or under the lock
+        if (InFront() && ReferenceEquals(Screen, page))
+        {
+            Voice.Say(words, urgent: !copied);
+        }
     }
 
     private Task Show(FailureAction action, Computer computer)
