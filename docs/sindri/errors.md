@@ -2,7 +2,7 @@
 
 This page is edited by hand: add a row when you add a code. The C# source defines the codes, mostly as `ErrorDefinition` entries such as those in `src/Sindri/Aw.Sindri.Core/SindriErrors*.cs`.
 
-Nothing generates or checks this page, so it isn't complete. Some rows also name codes of the removed TypeScript build, which no C# code returns.
+Nothing generates this page. `scripts/check-error-codes.sh` compares it with `src/`, and CI shows a warning when they differ. The codes that `scripts/check-error-codes.known` lists aren't settled yet, so the page isn't complete. Some rows also name codes of the removed TypeScript build, which no C# code returns.
 
 `SND-CONTEXT-060`, `061`, `083`, `090`, `152` and `161` only appear as codes inside a report or an answer. The text beside the code says what happened. `SND-CONTEXT-242` and `243` never leave Sindri. When Jev can't choose a label, the map build goes on without its choice.
 
