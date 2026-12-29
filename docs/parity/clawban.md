@@ -123,7 +123,7 @@ A tool's name is written without the `clawban_` in front.
 | 98 | Merge past the rules as an admin | Clawban: `rust/apps/mac/src/screens/pr_review/bar.rs` at `aba9edb` | missing #2980 |  |
 | 99 | Buttons of my own on the review page | Clawban: `rust/apps/mac/src/screens/pr_review/bar.rs` at `aba9edb` | done | `src/Sindri/Aw.Sindri.Ui/Views/Reviews/ReviewPageView.axaml:279` |
 | 100 | A chat about the open pull request | Clawban: `rust/apps/mac/src/screens/pr_review/chat.rs` at `aba9edb` | done | `src/Sindri/Aw.Sindri.Ui/ViewModels/Reviews/ReviewChatViewModel.cs:13` |
-| 101 | A review buddy that goes from one pull request to the next | A chat belongs to one pull request. Clawban: `rust/apps/mac/src/screens/pr_review/chat.rs` at `aba9edb` | missing #2980 |  |
+| 101 | A review buddy that goes from one pull request to the next | The chat goes along to the next pull request with the new one as its subject, or a new chat starts instead. Clawban: `rust/apps/mac/src/screens/pr_review/chat.rs` at `aba9edb` | done | `src/Sindri/Aw.Sindri.Ui/ViewModels/Reviews/ReviewChatViewModel.Along.cs:7` |
 | 102 | Find agents, cards and pull requests with one key | The palette has actions, pages and settings. Clawban: `rust/crates/clawban-domain/src/search/agents.rs` at `aba9edb` | partial, planned W22 | `src/Sindri/Aw.Sindri.Ui/ViewModels/Palette/CommandPaletteViewModel.cs:186` |
 | 103 | Paste a link and its card opens | Clawban: `rust/apps/mac/src/shell/paste.rs` at `aba9edb` | planned W22 |  |
 | 104 | Banners, and a number on the app's icon | The number is there. Banners are W21. Clawban: `rust/crates/clawban-engine/src/notify/badge.rs` at `aba9edb` | partial, planned W21 | `src/Sindri/Aw.Sindri.Ui.Desktop/MacDockBadge.cs:13` |

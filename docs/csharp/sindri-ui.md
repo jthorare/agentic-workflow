@@ -1081,6 +1081,10 @@ dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c De
 
 **Linear links.** The header's issue chips now also name keys found in the PR title, body and head branch (see `GET /sindri/reviews/{owner}/{repo}/{number}`); each chip opens the issue's sheet.
 
+### Reviews: the chat goes along (#2980)
+
+With a review chat running, **Next pull request** takes it along. The next message you send starts with a line that names the new pull request. **Start a new chat instead** leaves the old one behind.
+
 ### The Workshop: a local app's page inside Sindri (#7046)
 
 The palette and System's Workshop link open the page. You type an address, and the app's page shows under it.
