@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -110,5 +111,43 @@ public sealed partial class CardReplyServiceTests
 
         Assert.Equal("SND-WAKE-019", other.Error.Code);
         Assert.StartsWith("/specToProvenPR docs/reported.md When", Assert.Single(await Requests(w)).Say, StringComparison.Ordinal);
+    }
+
+    // why: proofs are evidence links too, and one linked after the spec must not take its place
+    [Fact]
+    public async Task A_link_named_as_a_spec_wins_over_a_newer_document()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        foreach (var link in new[] { "docs/Specs/feature.md", "docs/proof/report.md" })
+        {
+            card.Cards.Linked.Add(new BoardCardLinking(_card, BoardCardLinkKind.Evidence, link));
+        }
+
+        _ = await columns.Send(new ColumnSkill(_card, "specToProvenPR", ColumnSkillInput.Path, Entry), Token);
+
+        Assert.StartsWith("/specToProvenPR docs/Specs/feature.md When", Assert.Single(await Requests(w)).Say, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(ColumnSkillInput.None)]
+    [InlineData(ColumnSkillInput.Pull)]
+    public async Task Fixed_arguments_the_redaction_would_change_send_nothing_and_the_refusal_names_the_rule(ColumnSkillInput input)
+    {
+        var w = await World.Start(_home.Path);
+        var card = await Never.Start(w, title: "Add a button", pr: "acme/app#42");
+        card.Scrubber = new HidesWord();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var refused = await card.Columns().Send(new ColumnSkill(_card, "prChampion", input, Entry) { Args = "--key=hidden" }, Token);
+
+        Assert.Equal("SND-WAKE-019", refused.Error.Code);
+        Assert.Contains("column's fixed arguments", refused.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(await Requests(w));
+    }
+
+    private sealed class HidesWord : ITextScrubber
+    {
+        public string Scrub(string text) => text.Replace("hidden", "[redacted]", StringComparison.Ordinal);
     }
 }
