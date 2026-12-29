@@ -211,6 +211,7 @@ public sealed class AgentStepRebuildTests
     {
         var config = Config();
         _ = config.Remove("readOnlyRepos");
+        config["agent"] = "claude-code";
         config["model"] = "a-model";
         var (launching, node) = await Setup("run_agent", """{"kind":"manual"}""", config);
 

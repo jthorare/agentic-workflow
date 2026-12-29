@@ -140,6 +140,7 @@ public sealed class AgentNodeTerraformClaimTests
         var agent = new GraphNode(NodeId.From("agent"), "run_agent", Title: null, new JsonObject { ["repo"] = "web", ["prompt"] = "Fix {{trigger.title}} now", ["outputs"] = new JsonObject { ["summary"] = "string", ["changed"] = "boolean", ["count"] = "number", ["details"] = "object", ["files"] = "array?" } }, OnFailure: null);
         if (model is not null)
         {
+            agent.Config["agent"] = "claude-code";
             agent.Config["model"] = model;
         }
 

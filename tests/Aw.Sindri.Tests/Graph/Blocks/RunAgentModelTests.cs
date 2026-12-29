@@ -44,11 +44,11 @@ public sealed class RunAgentModelTests
     private static BlockField Field(string name) => new RunAgentBlock().Config.Fields.Single(f => string.Equals(f.Name, name, StringComparison.Ordinal));
 
     [Theory]
-    [InlineData("claude-opus-5-6")]
+    [InlineData("opus")]
     [InlineData("a-model-of-another-computer")]
     public void The_model_a_step_names_is_the_model_its_agent_starts_with(string model)
     {
-        var config = Config(("model", model));
+        var config = Config(("agent", "claude-code"), ("model", model));
 
         var request = Request(config);
 
@@ -79,10 +79,26 @@ public sealed class RunAgentModelTests
     [InlineData("effort", "-x")]
     public void A_name_that_cannot_be_one_argument_is_refused_by_the_check_and_at_the_launch(string field, string name)
     {
-        var config = Config((field, name));
+        var config = Config(("agent", "claude-code"), (field, name));
 
         Assert.True(RunAgentConfig.Parse(config).IsError);
         Assert.Contains(Problems(config), p => string.Equals(p.Field, field, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void A_model_needs_the_agent_it_belongs_to(string? agent)
+    {
+        var config = Config(("model", "opus"));
+        config["agent"] = agent;
+
+        var problem = Assert.Single(Problems(config));
+
+        Assert.Equal("model", problem.Field);
+        Assert.Contains("names no agent", problem.Problem, StringComparison.Ordinal);
+        Assert.True(RunAgentConfig.Parse(config).IsError);
+        Assert.Empty(Problems(Config(("agent", "{{trigger.agent}}"), ("model", "opus"))));
     }
 
     [Fact]
