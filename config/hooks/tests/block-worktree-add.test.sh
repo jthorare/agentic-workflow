@@ -425,7 +425,7 @@ for cmd in $'# don\'t\ngit worktree add ../wt' $'ls # don\'t\ngit worktree add .
   check "comment: $(printf %q "$cmd") denied" "$RC" "2"
   check "comment: $(printf %q "$cmd") denied by the hook" "$(printf '%s' "$ERR" | grep -c '^BLOCKED:')" "1"
 done
-for cmd in 'ls # then git worktree add ../wt' 'ls # && git worktree add ../wt' $'cat <<EOF\n# don\'t\ngit worktree add ../wt\nEOF'; do
+for cmd in 'ls # then git worktree add ../wt' $'cat <<EOF\n# don\'t\ngit worktree add ../wt\nEOF'; do
   run_in "$MANAGED" "$cmd"
   check "comment: $(printf %q "$cmd") allowed" "$RC" "0"
 done
@@ -442,6 +442,17 @@ done
 for cmd in $'cat <<END-X\ngit worktree add ../wt\nEND-X' $'cat <<EOF \\\n> f\ngit worktree add ../wt\nEOF' $'echo a \\\\\ngit status'; do
   run_in "$MANAGED" "$cmd"
   check "joined or shifted: $(printf %q "$cmd") allowed" "$RC" "0"
+done
+
+# A # that only looks like a comment hides nothing: the command is also read without the newer rules, so they only ever add
+# a denial. When in doubt it is not a comment: a wrong denial costs a moment and a wrong pass costs work.
+for cmd in 'git commit -m "$(printf "fix #12")" && git worktree add ../wt' \
+  $'git commit -m "$(cat <<\'EOF\'\nsay "part of #6259"\nEOF\n)"\ngit push\ngit worktree add ../wt' \
+  'b=${l%% #*}; git worktree add ../$b $b' 'echo ${x/ #/}; git worktree add ../wt' 'echo ${v:- #}; git worktree add ../wt' \
+  'echo $(date)#x; git worktree add ../wt' 'x=`date #c`; git worktree add ../wt' 'ls # && git worktree add ../wt'; do
+  run_in "$MANAGED" "$cmd"
+  check "doubtful #: $(printf %q "$cmd") denied" "$RC" "2"
+  check "doubtful #: $(printf %q "$cmd") denied by the hook" "$(printf '%s' "$ERR" | grep -c '^BLOCKED:')" "1"
 done
 
 exit "$fail"
