@@ -110,6 +110,14 @@
       </StackPanel>
     </Border>
 
+    <!-- Below the reply box and the buttons: notes can be long, and they push nothing a finger needs off the closed phone. -->
+    <Border Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}" IsVisible="{Binding Notes, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-caption" Text="Notes" />
+        <TextBlock Classes="phone-text" Text="{Binding Notes}" TextWrapping="Wrap" />
+      </StackPanel>
+    </Border>
+
     <Border Classes="phone-card" Padding="{DynamicResource Phone.Card.Inset}" IsVisible="{Binding Talk.HasHistory, FallbackValue=False}">
       <StackPanel Spacing="8">
         <TextBlock Classes="phone-caption" Text="Earlier replies" />
