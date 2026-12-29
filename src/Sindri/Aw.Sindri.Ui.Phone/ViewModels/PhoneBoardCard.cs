@@ -240,7 +240,7 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
 
     private List<CardLink> LinksOf() =>
     [
-        .. (_issuePage ?? CardRefs.GitHubIssue(Facts.Issue)) is { } issue ? (CardLink[])[new("Open issue", issue)] : [],
+        .. (_issuePage ?? Facts.IssuePage) is { } issue ? (CardLink[])[new("Open issue", issue)] : [],
         .. Facts.PullRequest is { } pr ? (CardLink[])[new("Open pull request", pr)] : [],
     ];
 

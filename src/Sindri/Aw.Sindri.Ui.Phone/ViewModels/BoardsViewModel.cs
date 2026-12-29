@@ -20,7 +20,9 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
     private IReadOnlyList<BoardRowView> _all = [];
     private ComposedBoardView? _board;
     private string? _boardId;
+    private string? _picked;   // a tapped board that no read has answered for yet
     private string? _column;
+    private string? _missed;   // the tapped board whose read failed, for "Try again"
     private int _generation;
     private bool _moving;
     private bool _gone;
@@ -36,8 +38,9 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
     {
         (_api, _address, _doors, _clock) = (api, address, doors ?? new BoardDoors(static (_, _) => { }, new NeedsYouDoor()), clock ?? TimeProvider.System);
         _taps = new CardTaps(Move, OpenTerminal, _doors.NeedsYou.Open);
-        Panes = new ListDetail(_cards, pages: true) { Drawn = OnDrawn };
+        Panes = new ListDetail(_cards, pages: true) { Drawn = OnDrawn, Left = () => MovingLine = null };
         Reload = new PhoneCommand(Load);
+        TryAgain = new PhoneCommand(() => _missed is { } board ? Pick(board) : Load());
     }
 
     /// <summary>Gets the shown column's cards as a list with the picked one beside it.</summary>
@@ -97,6 +100,9 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
     /// <summary>Gets what reads again.</summary>
     public PhoneCommand Reload { get; }
 
+    /// <summary>Gets what "Try again" does: it reads the tapped board that failed, else what <see cref="Reload"/> reads. Only a tap runs it.</summary>
+    public PhoneCommand TryAgain { get; }
+
     /// <inheritdoc />
     public void Dispose()
     {
@@ -117,7 +123,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
 
     void IPhoneTab.LinkLost()
     {
-        _stale = true;
+        (_stale, MovingLine) = (true, null);
         Date();
     }
 
@@ -137,7 +143,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
 
         if (listed.IsError)
         {
-            (IsLoading, Problem) = (false, listed.Error.Message);
+            Failed(listed.Error.Message);
             return;
         }
 
@@ -146,7 +152,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
         if (_boardId is null)
         {
             (_readAt, _stale) = (_clock.GetUtcNow(), false);
-            (_board, IsLoading, Problem) = (null, false, null);
+            (_board, _picked, IsLoading, Problem) = (null, null, false, null);
             Show();
             return;
         }
@@ -167,11 +173,19 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
             return;
         }
 
-        IsLoading = false;
         if (read.IsError)
         {
-            Problem = read.Error.Message;
+            Failed(read.Error.Message);
             return;
+        }
+
+        IsLoading = false;
+        _missed = null;
+        if (_picked is not null)
+        {
+            // why: only now is the old board gone for good; until then its picked card stays
+            (_radar, _picked) = (false, null);
+            Panes.Forget();
         }
 
         (_readAt, _stale) = (_clock.GetUtcNow(), false);
@@ -196,7 +210,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
 
     private void Show()
     {
-        Boards = _all.Count < 2 ? [] : [.. _all.Select(BoardChoiceOf)];
+        ShowBoards();
         if (_board is null)
         {
             _cards.Clear();
@@ -227,7 +241,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
             name += " · " + repo;
         }
 
-        return new PhoneChoice(icon.Length > 0 ? $"{icon} {name}" : name, string.Equals(row.Id, _board?.Board.Id, StringComparison.Ordinal), new PhoneCommand(() => Pick(row.Id)))
+        return new PhoneChoice(icon.Length > 0 ? $"{icon} {name}" : name, string.Equals(row.Id, _picked ?? _board?.Board.Id, StringComparison.Ordinal), new PhoneCommand(() => Pick(row.Id)))
         {
             Spoken = shared && icon.Length > 0 ? $"{name}, {icon}" : name,
         };
@@ -258,42 +272,6 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
         {
             card.Show(says);
             card.ShowWaiting(_doors.NeedsYou.Find(says.Run, says.Decisions));
-        }
-    }
-
-    private Task Pick(string board)
-    {
-        (_boardId, _radar, Gone) = (board, false, CardLabels.Gone);
-        Panes.Forget();
-        return Load();
-    }
-
-    private void Turn(string column)
-    {
-        (_column, _radar, Gone) = (column, false, CardLabels.Gone);
-        Panes.Forget();
-        Show();
-    }
-
-    private async Task Move(PhoneBoardCard shown, string column)
-    {
-        if (_moving || shown.Facts.Stored is not { } card)
-        {
-            return;
-        }
-
-        _moving = true;
-        Refused.Text = null;
-        try
-        {
-            var moved = await _api.MoveBoardCard(_address(), card.Id, column, card.Version, CancellationToken.None).ConfigureAwait(true);
-            Refused.Text = moved.IsError ? moved.Error.Message : null;
-            Gone = moved.IsError ? GoneNow : CardLabels.Moved(column);
-            await Load().ConfigureAwait(true);
-        }
-        finally
-        {
-            _moving = false;
         }
     }
 }

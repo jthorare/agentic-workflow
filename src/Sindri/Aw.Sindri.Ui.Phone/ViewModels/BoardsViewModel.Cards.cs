@@ -23,7 +23,7 @@ internal sealed partial class BoardsViewModel
         .. (_board?.PrOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
             .Select(c => Built(PullRequestOnly(c))),
         .. (_board?.SessionOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
-            .Select(c => Built(new CardFacts(c.Id, BoardText.Clean(c.Title), [.. Plain(Some(c.IssueKey)), .. Agent(c.State)]) { Issue = c.IssueKey, Sessions = c.Sessions ?? [] })),
+            .Select(c => Built(new CardFacts(c.Id, BoardText.Clean(c.Title), [.. Plain(Some(c.IssueKey)), .. Agent(c.State)]) { Issue = c.IssueKey, IssuePage = IssuePageOf(c.IssueKey), Sessions = c.Sessions ?? [] })),
     ];
 
     // why: a column's button says only a number. Building every card's words for it cost the whole board at each read and each tap
@@ -32,12 +32,15 @@ internal sealed partial class BoardsViewModel
         + (_board?.PrOnly?.Count(c => string.Equals(c.Column, column, StringComparison.Ordinal)) ?? 0)
         + (_board?.SessionOnly?.Count(c => string.Equals(c.Column, column, StringComparison.Ordinal)) ?? 0);
 
+    private Uri? IssuePageOf(string? key) => CardRefs.GitHubIssue(key, _board?.Board.Repo);
+
     private CardFacts Stored(BoardCardView card) => WithRun(
         new CardFacts(card.Card.Id, BoardText.Clean(card.Card.Title), ChipsOf(card))
         {
             Stored = card.Card,
             MoveTo = MoveTo(card.Card.Column),
             Issue = card.Card.IssueKey,
+            IssuePage = IssuePageOf(card.Card.IssueKey),
             Notes = BoardText.CleanLines(card.Card.Notes) is { Length: > 0 } notes ? notes : null,
             Family = BoardFamily.Of(card, _clock.GetUtcNow()).Line is { Length: > 0 } family ? family : null,
             FamilySpoken = CardSaved.Spoken(card),

@@ -11,10 +11,30 @@ internal static class CardRefs
     /// <returns>The page, or null.</returns>
     internal static Uri? PullRequest(string? url, string? reference) => BoardText.HttpsLink(url) ?? BoardText.GitHubLink(reference, "pull");
 
-    /// <summary>The web page of an issue on GitHub.</summary>
-    /// <param name="reference">Its reference ('owner/name#42'), or null.</param>
-    /// <returns>The page, or null for anything else, such as a Linear key.</returns>
-    internal static Uri? GitHubIssue(string? reference) => BoardText.GitHubLink(reference, "issues");
+    /// <summary>
+    /// The web page of a card's issue on GitHub. The address is made from the board's repository. The card's key gives only the number: 'GH-34', or a full
+    /// reference into that same repository.
+    /// </summary>
+    /// <param name="key">The card's issue key, or null.</param>
+    /// <param name="repo">The board's repository ('owner/name'), or null.</param>
+    /// <returns>The page, or null for another tracker's key, another repository and a board with none.</returns>
+    internal static Uri? GitHubIssue(string? key, string? repo)
+    {
+        if (key is null || string.IsNullOrEmpty(repo))
+        {
+            return null;
+        }
+
+        var number = key.StartsWith("GH-", StringComparison.OrdinalIgnoreCase) ? key[3..]
+            : key.StartsWith(repo + "#", StringComparison.OrdinalIgnoreCase) ? key[(repo.Length + 1)..]
+            : null;
+        return number is null ? null : BoardText.GitHubLink(repo + "#" + number, "issues");
+    }
+
+    /// <summary>Tells a key of GitHub from one that Linear is asked about.</summary>
+    /// <param name="key">The card's issue key.</param>
+    /// <returns>True for a key of GitHub.</returns>
+    internal static bool IsOnGitHub(string key) => key.StartsWith("GH-", StringComparison.OrdinalIgnoreCase) || key.Contains('#', StringComparison.Ordinal);
 
     /// <summary>The terminal of a session.</summary>
     /// <param name="session">Its reference ('provider/id'), or null.</param>

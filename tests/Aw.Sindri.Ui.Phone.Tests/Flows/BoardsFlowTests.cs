@@ -33,6 +33,7 @@ public sealed class BoardsFlowTests : IDisposable
 
     private const string InProgress = "\"id\":\"card_1\",\"column\":\"In Progress\"";
     private const string InToDo = "\"id\":\"card_1\",\"column\":\"To Do\"";
+    private const string LaterRead = "GET /sindri/boards/brd_2";
 
     private readonly CannedSindri _sindri = new();
     private readonly HttpClient _http;
@@ -119,6 +120,107 @@ public sealed class BoardsFlowTests : IDisposable
         Assert.True(_tab.Boards[1].IsOn);
         Assert.Equal("Later task", Assert.Single(_tab.Cards).Title);
         Assert.Null(_tab.Problem);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_tapped_board_is_marked_at_once_and_one_that_cannot_be_read_gives_the_mark_back(bool lost)
+    {
+        var other = Row.Replace("brd_1", "brd_2", StringComparison.Ordinal).Replace("Sprint", "Later", StringComparison.Ordinal);
+        _sindri.On("GET /sindri/boards", $$"""{"boards":[{{Row}},{{other}}]}""");
+        const string Second = "GET /sindri/boards/brd_2";
+        _sindri.On(Second, Board.Replace(Row, other, StringComparison.Ordinal).Replace("Fix the thing", "Later task", StringComparison.Ordinal));
+        await _tab.Load();
+        var held = _sindri.Hold(Second);
+        if (lost)
+        {
+            _sindri.Drop(Second);
+        }
+
+        var picked = _tab.Boards[1].Open.Run();
+
+        Assert.Equal([false, true], _tab.Boards.Select(static c => c.IsOn));
+        held.SetResult();
+        await picked;
+        Assert.Equal([lost, !lost], _tab.Boards.Select(static c => c.IsOn));
+        Assert.Equal(lost, _tab.Problem is not null);
+        Assert.Equal(lost ? "Fix the thing" : "Later task", Assert.Single(_tab.Cards).Title);
+    }
+
+    [Fact]
+    public async Task A_board_that_cannot_be_read_leaves_the_card_beside_the_list_picked()
+    {
+        await LoadTwoBoards();
+        _tab.Panes.IsWide = true;
+        _tab.Panes.Pick("card_2");
+        _sindri.Drop(LaterRead);
+
+        await _tab.Boards[1].Open.Run();
+        await _tab.Load();
+
+        Assert.Equal("card_2", _tab.Panes.Picked?.Id);
+    }
+
+    [Fact]
+    public async Task A_card_opened_while_a_tapped_board_is_read_leaves_no_page_behind()
+    {
+        await LoadTwoBoards();
+        var held = _sindri.Hold(LaterRead);
+        var picked = _tab.Boards[1].Open.Run();
+        _tab.Panes.Pick("card_2");
+
+        held.SetResult();
+        await picked;
+
+        Assert.Equal((false, false), (_tab.Panes.IsGone, _tab.Panes.IsPage));
+    }
+
+    [Fact]
+    public async Task Try_again_after_a_tapped_board_failed_reads_that_board()
+    {
+        await LoadTwoBoards();
+        _sindri.Drop(LaterRead);
+        await _tab.Boards[1].Open.Run();
+        AnswerLater();
+
+        await _tab.TryAgain.Run();
+
+        Assert.True(_tab.Boards[1].IsOn);
+        Assert.Equal("Later task", Assert.Single(_tab.Cards).Title);
+    }
+
+    // why: the app runs this by itself, on an event and after a lost read; it must not switch boards without a tap
+    [Fact]
+    public async Task A_read_by_itself_after_a_tapped_board_failed_keeps_the_board_and_its_picked_card()
+    {
+        await LoadTwoBoards();
+        _tab.Panes.IsWide = true;
+        _tab.Panes.Pick("card_2");
+        _sindri.Drop(LaterRead);
+        await _tab.Boards[1].Open.Run();
+        AnswerLater();
+
+        await _tab.Reload.Run();
+
+        Assert.True(_tab.Boards[0].IsOn);
+        Assert.Equal("card_2", _tab.Panes.Picked?.Id);
+    }
+
+    [Fact]
+    public async Task Try_again_still_reads_the_tapped_board_after_a_read_by_itself_failed_too()
+    {
+        await LoadTwoBoards();
+        _sindri.Drop(LaterRead);
+        await _tab.Boards[1].Open.Run();
+        _sindri.Drop("GET /sindri/boards/brd_1");
+        await _tab.Reload.Run();
+        AnswerLater();
+
+        await _tab.TryAgain.Run();
+
+        Assert.True(_tab.Boards[1].IsOn);
+        Assert.Equal("Later task", Assert.Single(_tab.Cards).Title);
     }
 
     [Fact]
@@ -257,6 +359,28 @@ public sealed class BoardsFlowTests : IDisposable
         Assert.NotNull(_tab.Refused.Text);
     }
 
+    // why: the first move waits for its answer, then for the read after it; a tap in either must not be swallowed without a word
+    [Theory]
+    [InlineData("POST /sindri/board-cards/move")]
+    [InlineData("GET /sindri/boards/brd_1")]
+    public async Task A_second_move_while_one_runs_says_to_wait_and_sends_nothing(string slow)
+    {
+        _sindri.On("GET /sindri/boards/brd_1", Board.Replace("\"In Progress\"]", "\"In Progress\",\"Done\"]", StringComparison.Ordinal));
+        _sindri.On("POST /sindri/board-cards/move", """{"card":{"id":"card_1","column":"To Do","title":"Fix the thing","version":4}}""");
+        await _tab.Load();
+        var moves = Assert.Single(_tab.Cards).Moves;
+        var held = _sindri.Hold(slow);
+        var first = moves[0].Open.Run();
+
+        await moves[1].Open.Run();
+
+        Assert.Equal(CardLabels.StillMoving, _tab.Refused.Text);
+        held.SetResult();
+        await first;
+        Assert.Equal(1, _sindri.Calls.Count(static c => c.StartsWith("POST ", StringComparison.Ordinal)));
+        Assert.Null(_tab.Refused.Text);
+    }
+
     [Fact]
     public async Task Same_title_sessions_keep_their_own_page_when_reordered_or_removed()
     {
@@ -292,4 +416,16 @@ public sealed class BoardsFlowTests : IDisposable
 
         Assert.Equal("To Do is empty", _tab.Empty);
     }
+
+    // two boards: the first with two cards, the second with one
+    private async Task LoadTwoBoards()
+    {
+        var other = Row.Replace("brd_1", "brd_2", StringComparison.Ordinal).Replace("Sprint", "Later", StringComparison.Ordinal);
+        _sindri.On("GET /sindri/boards", $$"""{"boards":[{{Row}},{{other}}]}""");
+        _sindri.On("GET /sindri/boards/brd_1", Board.Replace("],\"prOnly\"", ",{\"card\":{\"id\":\"card_2\",\"column\":\"In Progress\",\"title\":\"Other thing\",\"version\":1}}],\"prOnly\"", StringComparison.Ordinal));
+        AnswerLater();
+        await _tab.Load();
+    }
+
+    private void AnswerLater() => _sindri.On(LaterRead, Board.Replace("brd_1", "brd_2", StringComparison.Ordinal).Replace("Fix the thing", "Later task", StringComparison.Ordinal));
 }
