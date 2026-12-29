@@ -1067,3 +1067,5 @@ Aw.Sindri.Core.Events.ItemOpenRequested.ColumnBrief.get -> string?
 Aw.Sindri.Core.Events.ItemOpenRequested.ColumnBrief.init -> void
 Aw.Sindri.Core.Launch.LaunchRequest.ColumnBrief.get -> string?
 Aw.Sindri.Core.Launch.LaunchRequest.ColumnBrief.init -> void
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.get -> string!
+Aw.Sindri.Core.Graph.Blocks.BoardSettled.Note.init -> void
