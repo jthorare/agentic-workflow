@@ -23,10 +23,10 @@
           <ItemsControl ItemsSource="{Binding Choices}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:LockChoice">
-                <Button Classes="phone row" Command="{Binding Choose}">
+                <Button Classes="phone row" Command="{Binding Choose}" AutomationProperties.Name="{Binding Said}">
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Classes="phone-body" VerticalAlignment="Center" Text="{Binding Label}" />
-                    <Path Grid.Column="1" Classes="chosen" Data="{StaticResource Icon.Ok}" IsVisible="{Binding IsOn}" AutomationProperties.Name="chosen" />
+                    <Path Grid.Column="1" Classes="chosen" Data="{StaticResource Icon.Ok}" IsVisible="{Binding IsOn}" />
                   </Grid>
                 </Button>
               </DataTemplate>

@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -8,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Views.Controls;
 
@@ -40,7 +40,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private readonly TerminalHistory _history;
     private readonly KeyTimes _times;
     private readonly Button _type;
-    private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, MinWidth = 44, IsEnabled = false };
+    private readonly NamedToggle _fit = new() { Content = "Fit to phone", Says = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, MinWidth = 44, IsEnabled = false };
     private readonly WrapPanel _buttons;
     private readonly Panel _said = new() { VerticalAlignment = VerticalAlignment.Top };
     private readonly Panel _keys = new();
@@ -53,7 +53,6 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         _typing = new TerminalTyping(Say, Typed, _closed.Token);
         Keyboard = new TerminalKeyboard(_typing.Input.Box);
         _type = Keyboard.Button;
-        AutomationProperties.SetName(_fit, "Fit to phone");
         _fit.Click += (_, _) => FitTapped();
         // why: the two buttons lie here until a screen takes them to the row of the session's name, which leaves the terminal this room
         _buttons = new WrapPanel { Children = { _type, _fit } };

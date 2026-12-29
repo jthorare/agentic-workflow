@@ -1,12 +1,12 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Aw.Sindri.Ui.Phone.Layout;
+using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Phone.Terminal;
@@ -19,7 +19,7 @@ internal sealed class TerminalInput
 {
     private readonly Action<string> _send;
     private readonly Action<string> _offer;
-    private readonly ToggleButton _ctrl = new() { Content = "Ctrl" };
+    private readonly NamedToggle _ctrl = new() { Content = "Ctrl", Says = "Ctrl" };
 
     /// <summary>Makes the box and the bar.</summary>
     /// <param name="send">Takes the message of one key or a short text.</param>
@@ -45,7 +45,7 @@ internal sealed class TerminalInput
         [
             Key("Esc", "Esc", () => Bare(TerminalSocketMessages.Key("Escape"))),
             Key("Tab", "Tab", () => Bare(TerminalSocketMessages.Key("Tab"))),
-            Dress(_ctrl, "Ctrl"),
+            Dress(_ctrl),
             Key("←", "Left", () => Bare(TerminalSocketMessages.Key("Left"))),
             Key("↑", "Up", () => Bare(TerminalSocketMessages.Key("Up"))),
             Key("↓", "Down", () => Bare(TerminalSocketMessages.Key("Down"))),
@@ -87,18 +87,18 @@ internal sealed class TerminalInput
 
     private static Button Key(string face, string name, Action tap)
     {
-        var button = Dress(new Button { Content = face }, name);
+        var button = Dress(new Button { Content = face });
+        AutomationProperties.SetName(button, name);
         button.Click += (_, _) => tap();
         return button;
     }
 
     // why: a key that took the focus would put the keyboard away
-    private static T Dress<T>(T button, string name)
+    private static T Dress<T>(T button)
         where T : Button
     {
         (button.Focusable, button.MinHeight, button.MinWidth, button.Padding, button.Margin) = (false, 44, 0, new Thickness(0), new Thickness(1, 1, 0, 1));   // why: a point between keys, so that eight of them are 44 wide on the closed phone
         button.HorizontalAlignment = HorizontalAlignment.Stretch;
-        AutomationProperties.SetName(button, name);
         return button;
     }
 
