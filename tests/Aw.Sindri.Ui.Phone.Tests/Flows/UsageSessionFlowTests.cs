@@ -18,6 +18,7 @@ public sealed class UsageSessionFlowTests : IDisposable
     private const string Route = "GET /sindri/sessions";
     private const string Lanes = """{"name":"home-lanes","state":"ok","lastGoodRead":"2026-10-19T21:00:00Z"}""";
     private const string NoTeam = """{"name":"home-lanes","state":"not-set-up","lastGoodRead":null}""";
+    private const string LaneRow = """{"id":"lane-1","version":1,"kind":"agent-limited","group":"needs-you","title":"api is out of usage","facts":[],"waitsOn":"you","since":"2026-10-19T20:00:00Z","rank":{"blocks":0,"weight":1,"sinceRank":1,"position":1},"blocksList":[],"links":[],"state":"open","snoozeUntil":null,"doneAt":null,"actions":["open-session"],"source":{"name":"lanes","readAt":"2026-10-19T21:00:00Z","connection":null}}""";
 
     private readonly CannedSindri _sindri = new();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 10, 19, 21, 10, 0, TimeSpan.Zero));   // Monday 14:10 on the phone
@@ -37,9 +38,9 @@ public sealed class UsageSessionFlowTests : IDisposable
 
     public void Dispose() => _http.Dispose();
 
-    private void Home(string source) => _sindri.On(
+    private void Home(string source, string rows = "") => _sindri.On(
         "GET /sindri/home",
-        $$$"""{"asOf":{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[{{{source}}}]}""");
+        $$$"""{"asOf":{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[{{{rows}}}],"moving":[],"cursor":null,"degraded":[],"sources":[{{{source}}}]}""");
 
     private void Sessions(params string[] rows) => _sindri.On(
         Route,
@@ -175,5 +176,125 @@ public sealed class UsageSessionFlowTests : IDisposable
 
         Assert.Null(_tab.Problem);
         Assert.Empty(_tab.Stops);
+    }
+
+    [Fact]
+    public async Task With_Home_unread_a_stopped_session_still_shows_under_the_error()
+    {
+        Sessions(Session("codex", "Codex", "Retry", "2026-10-19T21:05:00Z"));
+        _sindri.Drop("GET /sindri/home");
+
+        await _tab.Load();
+
+        Assert.Equal("Retry: Codex stopped at its usage limit", Assert.Single(_tab.Stops).Title);
+        Assert.NotNull(_tab.Problem);
+        Assert.False(_tab.IsEmpty);
+    }
+
+    [Fact]
+    public async Task A_Home_read_that_fails_keeps_the_lanes_read_before_beside_the_sessions_read_now()
+    {
+        Home(Lanes, LaneRow);
+        await _tab.Load();
+        _sindri.Drop("GET /sindri/home");
+        Sessions(Session("codex", "Codex", "Retry", "2026-10-19T21:05:00Z"));
+
+        await _tab.Load();
+
+        Assert.Equal(["Retry: Codex stopped at its usage limit", "api is out of usage"], _tab.Stops.Select(static s => s.Title), StringComparer.Ordinal);
+        Assert.Equal("Home couldn't be read, so the lanes may be old.", _tab.Old);
+    }
+
+    [Fact]
+    public async Task With_Home_unread_no_headline_about_teams_stands_over_a_stopped_session()
+    {
+        Home(NoTeam);
+        await _tab.Load();
+        Assert.NotNull(_tab.Unseen);
+        _sindri.Drop("GET /sindri/home");
+        Sessions(Session("codex", "Codex", "Retry", "2026-10-19T21:05:00Z"));
+
+        await _tab.Load();
+
+        _ = Assert.Single(_tab.Stops);
+        Assert.Equal((null, null, null), (_tab.Unseen, _tab.UnseenNext, _tab.Old));
+    }
+
+    [Fact]
+    public async Task A_stopped_session_is_listed_before_Home_has_answered()
+    {
+        Sessions(Session("codex", "Codex", "Retry", "2026-10-19T21:05:00Z"));
+        var held = _sindri.Hold("GET /sindri/home");
+
+        var load = _tab.Load();
+        await Until(() => _tab.Stops.Count > 0);
+
+        Assert.Equal("Retry: Codex stopped at its usage limit", Assert.Single(_tab.Stops).Title);
+        Assert.True(_tab.IsLoading);
+        Assert.True(_tab.ShowsProviders);
+        held.SetResult();
+        await load;
+        Assert.False(_tab.IsLoading);
+        _ = Assert.Single(_tab.Stops);
+    }
+
+    [Fact]
+    public async Task A_session_that_stopped_since_shows_over_the_lanes_read_before_while_Home_is_read_again()
+    {
+        Home(Lanes, LaneRow);
+        await _tab.Load();
+        Sessions(Session("codex", "Codex", "Retry", "2026-10-19T21:05:00Z"));
+        var held = _sindri.Hold("GET /sindri/home");
+
+        var load = _tab.Load();
+        await Until(() => _tab.Stops.Count > 1);
+
+        Assert.Equal(["Retry: Codex stopped at its usage limit", "api is out of usage"], _tab.Stops.Select(static s => s.Title), StringComparer.Ordinal);
+        held.SetResult();
+        await load;
+    }
+
+    [Fact]
+    public async Task Nobody_is_out_goes_when_a_stopped_session_is_listed_before_Home_answers()
+    {
+        await _tab.Load();
+        Assert.True(_tab.IsEmpty);
+        Sessions(Session("codex", "Codex", "Retry", "2026-10-19T21:05:00Z"));
+        var held = _sindri.Hold("GET /sindri/home");
+
+        var load = _tab.Load();
+        await Until(() => _tab.Stops.Count > 0);
+
+        _ = Assert.Single(_tab.Stops);
+        Assert.False(_tab.IsEmpty);
+        held.SetResult();
+        await load;
+    }
+
+    [Fact]
+    public async Task No_headline_about_teams_stands_over_a_session_listed_before_Home_answers()
+    {
+        Home(NoTeam);
+        await _tab.Load();
+        Assert.NotNull(_tab.Unseen);
+        Sessions(Session("codex", "Codex", "Retry", "2026-10-19T21:05:00Z"));
+        var held = _sindri.Hold("GET /sindri/home");
+
+        var load = _tab.Load();
+        await Until(() => _tab.Stops.Count > 0);
+
+        _ = Assert.Single(_tab.Stops);
+        Assert.Equal((null, null), (_tab.Unseen, _tab.UnseenNext));
+        held.SetResult();
+        await load;
+    }
+
+    // why: gives up after about a second, so the assert that follows says what is missing
+    private static async Task Until(Func<bool> there)
+    {
+        for (var i = 0; i < 1000 && !there(); i++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(1), TimeProvider.System, TestContext.Current.CancellationToken);
+        }
     }
 }

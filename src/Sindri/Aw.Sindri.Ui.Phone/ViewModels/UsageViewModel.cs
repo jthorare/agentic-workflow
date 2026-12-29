@@ -24,8 +24,10 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     private readonly ObservableCollection<UsageProvider> _providers = [];
     private readonly ObservableCollection<UsageStopCard> _stops = [];
     private bool _read;
+    private bool _noTeam;
     private UsageLimitsView? _limits;
     private IReadOnlyList<UsageStopCard> _sessions = [];
+    private IReadOnlyList<UsageStopCard> _lanes = [];   // the lanes of the last read of Home that answered
 
     internal UsageViewModel(ISindriApi api, Func<Uri> address, TimeProvider clock, Func<bool>? twentyFour = null)
     {
@@ -91,6 +93,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         var first = _api.Home(_address(), after: null, CancellationToken.None);
         var limitsProblem = ReadLimits(await asked.ConfigureAwait(true));
         var sessionsProblem = ReadSessions(await listed.ConfigureAwait(true));
+        ShowSessionsFirst();
         var stops = new List<UsageStopCard>();
         HomeSourceHealthView? lanes = null;
         string? after = null;
@@ -101,6 +104,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
             {
                 (IsLoading, IsEmpty, Problem) = (false, false, home.Error.Message);
                 ShowsProviders = true;
+                ShowWithoutHome();
                 return;
             }
 
@@ -154,13 +158,41 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         return null;
     }
 
+    // why: Home can take five pages and a stopped session doesn't wait for them, so the lanes of the last read stay under it until then
+    private void ShowSessionsFirst()
+    {
+        ShowStops([.. _sessions, .. _lanes]);
+        if (_sessions.Count > 0)
+        {
+            IsEmpty = false;
+            ShowsProviders = true;   // why: cards that came later, with Home, would push these rows down
+            if (_noTeam)
+            {
+                (Unseen, UnseenNext) = (null, null);
+            }
+        }
+    }
+
     // why: the lanes' rows come from one source; only a current read of it can say that nobody is out
     private void Show(List<UsageStopCard> stops, HomeSourceHealthView? lanes, bool partial, string? problem, bool sessionsRead)
     {
+        _lanes = stops;
         ShowStops([.. _sessions, .. stops]);
         ShowLanes(lanes, stops.Count > 0);
         Partial = partial ? "Only the first five pages of Home were checked. More lanes may be out of usage." : null;
         (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && sessionsRead && _stops.Count == 0, problem);
+    }
+
+    // why: what Home said before is no claim about now: no headline about teams stays, and the lanes kept from it are said to be old
+    private void ShowWithoutHome()
+    {
+        (Unseen, UnseenNext) = (null, null);
+        if (_lanes.Count > 0)
+        {
+            Old ??= "Home couldn't be read, so the lanes may be old.";
+        }
+
+        ShowStops([.. _sessions, .. _lanes]);
     }
 
     private void ShowStops(List<UsageStopCard> now)
@@ -180,7 +212,8 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         var kept = !current && any;
         Old = kept ? Kept(lanes) : Is(lanes, "stale") ? Since(lanes?.LastGoodRead) : null;
         // why: with no team there are no lanes to miss, so no headline about them stands over a stopped session
-        var listed = kept || (Is(lanes, "not-set-up") && _sessions.Count > 0);
+        _noTeam = Is(lanes, "not-set-up");
+        var listed = kept || (_noTeam && _sessions.Count > 0);
         (Unseen, UnseenNext) = listed ? (null, null) : Unseeable(lanes);
     }
 
