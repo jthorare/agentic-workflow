@@ -81,8 +81,12 @@ internal static class PhoneCardFixtures
         talk.Send.Execute(parameter: null);
     }
 
+    // why: twelve of them in the card, so the notes are far past what shows at first
+    private const string Step = """\n\nThen move one reader at a time, run its report on both columns, compare the two results row by row and write down every difference with its cause before the next one starts.\n\nAsk the owner of the report when a difference has no cause.""";
+    private const string Steps = Step + Step + Step + Step;
+
     /// <summary>A card with a title of several lines.</summary>
-    internal const string LongCard = """{"card":{"id":"card_3","column":"In Progress","title":"Move every reader of the customer table to the new address column, then drop the old one without stopping the nightly importer","issueKey":"acme/warehouse-reports#1204","primaryPr":"acme/warehouse-reports#1210","version":1},"latestRun":{"runId":"build@1:2","workflow":"build","status":"running","launchSession":"claude-code/snd-2","currentStepTitle":"Move the readers and check each report against last night's numbers","completedSteps":2,"totalSteps":5}}""";
+    internal const string LongCard = """{"card":{"id":"card_3","column":"In Progress","title":"Move every reader of the customer table to the new address column, then drop the old one without stopping the nightly importer","issueKey":"acme/warehouse-reports#1204","primaryPr":"acme/warehouse-reports#1210","notes":"Keep the old column until every reader is moved.""" + Steps + Steps + Steps + """\n\nOpen: the nightly report joins on it in two places, one of them a view of another team. See https://example.com/a/very/long/address/that/has/no/space/in/it/and/goes/on/until/it/has/to/break","version":1},"latestRun":{"runId":"build@1:2","workflow":"build","status":"running","launchSession":"claude-code/snd-2","currentStepTitle":"Move the readers and check each report against last night's numbers","completedSteps":2,"totalSteps":5}}""";
 
     /// <summary>A card with a title as long as Linear takes: 255 characters.</summary>
     internal const string LongestTitle = """{"card":{"id":"card_4","column":"In Progress","title":"Check every report that reads the old address column against last night's numbers, write down each difference with its cause, and ask the team that owns the view before anything in it changes, because the invoice mail and the support page read it every mo","version":1}}""";

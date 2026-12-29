@@ -41,6 +41,15 @@ internal sealed partial class CardView : UserControl
         }
     }
 
+    // why: a failure is said under the notes, since a card with nothing else to open hides the other line
+    private void OnNoteLink(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: CardLink link })
+        {
+            _ = Open(link, NoteLinkFailed);
+        }
+    }
+
     private void OnCopy(object? sender, RoutedEventArgs e)
     {
         if (DataContext is PhoneBoardCard { Talk: { Kept: { } text } talk } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
@@ -53,5 +62,11 @@ internal sealed partial class CardView : UserControl
     {
         await clipboard.SetTextAsync(text).ConfigureAwait(true);
         talk.Copied();
+    }
+
+    private async Task Open(CardLink link, TextBlock failed)
+    {
+        var opened = await _browser.OpenUri(link.Address, CancellationToken.None).ConfigureAwait(true);
+        (failed.Text, failed.IsVisible) = ($"{CardLabels.LinkFailed} {link.Address.AbsoluteUri}", !opened);
     }
 }

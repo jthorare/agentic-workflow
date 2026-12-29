@@ -26,6 +26,9 @@ internal sealed record CardFacts(string Id, string Title, IReadOnlyList<PhoneChi
     /// <summary>Gets what VoiceOver says of that line, or null.</summary>
     internal string? FamilySpoken { get; init; }
 
+    /// <summary>Gets the notes saved on the card, or null.</summary>
+    internal string? Notes { get; init; }
+
     /// <summary>Gets the pull request's web address, or null.</summary>
     internal Uri? PullRequest { get; init; }
 

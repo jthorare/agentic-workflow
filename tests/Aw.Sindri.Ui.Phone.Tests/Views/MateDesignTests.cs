@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
@@ -42,21 +43,21 @@ public sealed class MateDesignTests
     [InlineData("See https://example.com:8443/a", "Open example.com:8443")]
     [InlineData("See https://example.com/acme/shop/pull/88", "Open example.com")]
     [InlineData("See https://github.com.example.com/acme/shop/pull/88", "Open github.com.example.com")]
-    public void A_link_has_a_short_label(string text, string label) => Assert.Equal(label, Assert.Single(ChatWords.LinksIn(text)).Label);
+    public void A_link_has_a_short_label(string text, string label) => Assert.Equal(label, Assert.Single(TextLinks.LinksIn(text)).Label);
 
     // why: two buttons with the same words would leave nothing to choose by
     [Fact]
     public void Links_that_would_read_the_same_show_their_addresses() =>
         Assert.Equal(
             ["https://example.com/a", "https://example.com/b", "Open example.org"],
-            ChatWords.LinksIn("https://example.com/a https://example.com/b https://example.org/c").Select(static l => l.Label),
+            TextLinks.LinksIn("https://example.com/a https://example.com/b https://example.org/c").Select(static l => l.Label),
             StringComparer.Ordinal);
 
     // why: the two letters look almost alike, and only the ASCII form of the host shows which one it is
     [Fact]
     public void An_address_that_shows_is_built_from_the_ascii_host() =>
         Assert.All(
-            ChatWords.LinksIn("https://g\u00efthub.com/a https://g\u00efthub.com/b"),
+            TextLinks.LinksIn("https://g\u00efthub.com/a https://g\u00efthub.com/b"),
             static l => Assert.StartsWith("https://xn--", l.Label, StringComparison.Ordinal));
 
     [Fact]
