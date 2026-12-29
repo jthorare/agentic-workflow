@@ -24,8 +24,9 @@ public sealed class SpokenSwitchTests
     {
         var window = Open(PhoneFixtures.Make(name));
 
-        // why: a switch is a ToggleButton too, as are a check box and a radio button, so a new one of any kind is held to this
-        foreach (var knob in window.GetVisualDescendants().OfType<ToggleButton>().Where(static b => b.IsEffectivelyVisible))
+        // why: a switch is a ToggleButton too, as are a check box and a radio button, so a new one of any kind is held to this.
+        // An Expander's header ("Move to") is left out: it says nothing of on or off, and its open or closed state is not spoken yet.
+        foreach (var knob in window.GetVisualDescendants().OfType<ToggleButton>().Where(static b => b.IsEffectivelyVisible && b.TemplatedParent is not Expander))
         {
             Assert.EndsWith(knob.IsChecked is true ? ", on" : ", off", Name(knob), StringComparison.Ordinal);
         }
