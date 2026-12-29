@@ -198,8 +198,6 @@ public sealed class KeyboardAwayTests
         var send = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && Equals(b.Content, "Send"));
         view.Fit(default, 0);
         ToTheEnd(window, send);
-        // why: a slow computer's render timer draws this frame, with Send at the spot, by itself (#6621)
-        Fingers.Draw(window);
         var spot = send.TranslatePoint(new Point(send.Bounds.Width / 2, send.Bounds.Height / 2), window)!.Value;
         view.Fit(default, window.Height * 0.4);
         ToTheEnd(window, send);
@@ -211,8 +209,8 @@ public sealed class KeyboardAwayTests
     {
         Dispatcher.UIThread.RunJobs();
         send.FindAncestorOfType<ScrollViewer>()!.ScrollToEnd();
-        Dispatcher.UIThread.RunJobs();
-        window.UpdateLayout();
+        // why: a hit test reads the last frame drawn, which else is one from before the page moved, whenever the render timer last ran (#6621)
+        Fingers.Draw(window);
     }
 
     // The sample app's "Send answer" asks for the owner, as the real one does.
