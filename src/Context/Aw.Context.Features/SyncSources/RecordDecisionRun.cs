@@ -145,7 +145,7 @@ internal sealed partial class RecordDecisionRun(SourceId source, VisibleMap map,
         return null;
     }
 
-    /// <summary>Links, commits and extracts one record; a code when the run must stop. A waiting record that reaches the token cap is not written: it is queued with its links already.</summary>
+    /// <summary>Links, commits and extracts one record; a code when the run must stop. A waiting record that reaches the token cap is neither relinked nor requeued (only its aliases are refreshed): it is queued with its links already.</summary>
     private async ValueTask<string?> One(StoredRecord stored, bool waiting, Dictionary<string, IntentRecord> known, CancellationToken cancellationToken)
     {
         var chunks = await ports.Records.Chunks(stored.Key, cancellationToken).ConfigureAwait(false);
