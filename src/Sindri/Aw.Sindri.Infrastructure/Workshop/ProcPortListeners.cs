@@ -19,20 +19,51 @@ internal static class ProcPortListeners
     /// <returns>One entry for each open address.</returns>
     internal static IReadOnlyList<WorkshopListener> Read(int port)
     {
-        var ending = ":" + port.ToString("X4", CultureInfo.InvariantCulture);
-        var sockets = _tables.SelectMany(Rows).Where(r => r.Length > InodeField && string.Equals(r[StateField], Listening, StringComparison.Ordinal) && r[AddressField].EndsWith(ending, StringComparison.Ordinal))
-            .DistinctBy(static r => r[InodeField], StringComparer.Ordinal).ToDictionary(static r => "socket:[" + r[InodeField] + "]", static r => Address(r[AddressField]), StringComparer.Ordinal);
+        var sockets = Sockets(port);
         if (sockets.Count == 0)
         {
             return [];
         }
 
         var holders = Directory.EnumerateDirectories("/proc").SelectMany(folder => Holds(folder, sockets)).ToLookup(static h => h.Socket, static h => h.Pid, StringComparer.Ordinal);
-        return [.. sockets.Select(s => One([.. holders[s.Key].Order()], s.Value))];
+        return Resolve(sockets, holders, () => Sockets(port));
     }
 
-    private static WorkshopListener One(IReadOnlyList<int> pids, IPAddress address) =>
-        new(pids, pids.Count == 0 ? null : ProcFiles.Stat(string.Create(CultureInfo.InvariantCulture, $"/proc/{pids[0]}/stat"))?.Comm, address);
+    // why: a socket that closed between reading /proc/net/tcp and walking /proc/*/fd has no holder left; confirm it is still open before reporting it as another user's program (#7386)
+    internal static IReadOnlyList<WorkshopListener> Resolve(
+        IReadOnlyDictionary<string, IPAddress> sockets,
+        ILookup<string, int> holders,
+        Func<IReadOnlyDictionary<string, IPAddress>> recheck)
+    {
+        IReadOnlyDictionary<string, IPAddress>? stillOpen = null;
+        var found = new List<WorkshopListener>(sockets.Count);
+        foreach (var (socket, address) in sockets)
+        {
+            int[] pids = [.. holders[socket].Order()];
+            if (pids.Length == 0)
+            {
+                stillOpen ??= recheck();
+                if (!stillOpen.ContainsKey(socket))
+                {
+                    continue;
+                }
+            }
+
+            found.Add(One(pids, address));
+        }
+
+        return found;
+    }
+
+    private static Dictionary<string, IPAddress> Sockets(int port)
+    {
+        var ending = ":" + port.ToString("X4", CultureInfo.InvariantCulture);
+        return _tables.SelectMany(Rows).Where(r => r.Length > InodeField && string.Equals(r[StateField], Listening, StringComparison.Ordinal) && r[AddressField].EndsWith(ending, StringComparison.Ordinal))
+            .DistinctBy(static r => r[InodeField], StringComparer.Ordinal).ToDictionary(static r => "socket:[" + r[InodeField] + "]", static r => Address(r[AddressField]), StringComparer.Ordinal);
+    }
+
+    private static WorkshopListener One(int[] pids, IPAddress address) =>
+        new(pids, pids.Length == 0 ? null : ProcFiles.Stat(string.Create(CultureInfo.InvariantCulture, $"/proc/{pids[0]}/stat"))?.Comm, address);
 
     /// <summary>Reads an address as the tables write it: words of 32 bits in the byte order of the computer.</summary>
     /// <param name="field">The address and the port.</param>

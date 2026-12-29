@@ -13,8 +13,39 @@ namespace Aw.Sindri.Tests.Workshop;
 [Lane(TestLane.Integration)]
 public sealed class WorkshopPortPoolTests
 {
-    private const int RangeFirst = 11_000;
-    private const int RangeEnd = 20_000;
+    private const int RangeFirst = WorkshopPortPool.First;
+    private const int RangeEnd = WorkshopPortPool.First + WorkshopPortPool.Count;
+
+    [Fact]
+    public void IsFree_rejects_a_port_held_on_ipv4_or_ipv6_loopback()
+    {
+        var pool = new WorkshopPortPool();
+        var port = pool.Take();
+        try
+        {
+            Assert.True(WorkshopPortPool.IsFree(port, active: null));
+            Assert.False(WorkshopPortPool.IsFree(port, new HashSet<int> { port }));
+
+            using (var v4 = new TcpListener(IPAddress.Loopback, port))
+            {
+                v4.Start();
+                Assert.False(WorkshopPortPool.IsFree(port, active: null));
+            }
+
+            if (Socket.OSSupportsIPv6)
+            {
+                using var v6 = new TcpListener(IPAddress.IPv6Loopback, port);
+                v6.Start();
+                Assert.False(WorkshopPortPool.IsFree(port, active: null));
+            }
+
+            Assert.True(WorkshopPortPool.IsFree(port, active: null));
+        }
+        finally
+        {
+            pool.Return([port]);
+        }
+    }
 
     [Fact]
     public void Take_never_listens_on_the_port_and_stays_below_the_ephemeral_range()

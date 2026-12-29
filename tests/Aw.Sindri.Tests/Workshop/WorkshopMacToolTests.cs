@@ -59,6 +59,31 @@ public sealed class WorkshopMacToolTests
     [InlineData("00000000000000000000000000000000:0FA2", "0.0.0.0")]
     public void The_address_of_a_row_of_Linux_is_read(string field, string address) => Assert.Equal(IPAddress.Parse(address), ProcPortListeners.Address(field));
 
+    [Fact]
+    public void A_socket_that_closed_before_the_process_scan_is_not_blamed_on_another_user()
+    {
+        var sockets = new Dictionary<string, IPAddress>(StringComparer.Ordinal)
+        {
+            ["socket:[100]"] = IPAddress.Loopback,
+            ["socket:[200]"] = IPAddress.IPv6Loopback,
+            ["socket:[300]"] = IPAddress.Loopback,
+        };
+        (string Socket, int Pid)[] entries = [("socket:[300]", 42)];
+        var holders = entries.ToLookup(static h => h.Socket, static h => h.Pid, StringComparer.Ordinal);
+        var stillOpen = new Dictionary<string, IPAddress>(StringComparer.Ordinal)
+        {
+            ["socket:[200]"] = IPAddress.IPv6Loopback,
+        };
+
+        var found = ProcPortListeners.Resolve(sockets, holders, () => stillOpen);
+
+        Assert.Equal(2, found.Count);
+        var untold = Assert.Single(found, static l => l.Pids.Count == 0);
+        Assert.Equal(IPAddress.IPv6Loopback, untold.Address);
+        var owned = Assert.Single(found, static l => l.Pids.Count == 1);
+        Assert.Equal(42, owned.Pids[0]);
+    }
+
     private sealed class FixedTools(string? output) : IMacTools
     {
         public string? Run(string tool, IReadOnlyList<string> arguments, CancellationToken cancellationToken) => tool.EndsWith("lsof", StringComparison.Ordinal) ? output : string.Empty;
