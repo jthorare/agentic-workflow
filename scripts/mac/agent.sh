@@ -8,13 +8,15 @@
 #
 # State, in $MACBOX/agent, written only here and under its lock: on, session, transcript, pid, item (the one in hand), items/<item>/
 # (step, count: short and hard, spent, ver), done, owner, wakes, watch/ (the live watcher), and the supervisor's tick, idle, limit,
-# typed, restarts, state, told-*. An item keeps its own counts: leaving it for another one and coming back goes on from them.
+# typed, restarts, launched, state, told-*. An item keeps its own counts: leaving it for another one and coming back goes on from them.
 A=$MACBOX/agent
 SOCK=$A/tmux.sock
 BOX=$MACBOX/bin/macbox.sh
 WAKE_LINE="Mac box: run this and do what it says: bash $BOX next"
 # per item: wake-ups in a row without a new step; wake-ups in all; seconds at work
 SHORT_MAX=3 HARD_MAX=12 SPENT_MAX=14400
+# seconds a new session gets to become Claude: a loaded Mac takes more than a few
+start_wait=${AW_MAC_START_WAIT:-60}
 
 aput() { echo "$2" >"$A/$1.new" && mv -f "$A/$1.new" "$A/$1"; }
 aget() { cat "$A/$1" 2>/dev/null; }
@@ -251,6 +253,16 @@ agent_token_ok() {
 }
 session_up() { local p s; read -r p s <<<"$(aget pid)"; [ -n "${p:-}" ] && kill -0 "$p" 2>/dev/null && [ "$(aw_started "$p")" = "$s" ]; }
 attach() { echo "tmux -S $SOCK attach"; }
+# a session that was launched and has not written its pid yet: nothing may launch next to it
+session_starting() { [ ! -f "$A/pid" ] && [ $(($(now_) - $(anum launched))) -lt "$start_wait" ] && tmux_ has-session -t =agent; }
+wait_up() { # 0 up, 1 the session ended, 2 not up at the limit
+  local t0=$SECONDS
+  until session_up; do
+    tmux_ has-session -t =agent || return 1
+    [ $((SECONDS - t0)) -lt "$start_wait" ] || return 2
+    sleep 0.5
+  done
+}
 write_settings() { # hooks for this session only, and rules that take away: nothing here allows anything
   python3 -I - "$BOX" "$HOME" "$MACBOX" >"$A/settings.json.new" <<'P' && mv -f "$A/settings.json.new" "$A/settings.json"
 import json, shlex, sys
@@ -269,7 +281,7 @@ launch() {
   if [ -z "$(aget session)" ] || [ ! -s "$(aget transcript)" ]; then
     aput session "$(python3 -I -c 'import uuid; print(uuid.uuid4())')"; rm -f "$A/transcript" "$A/resume"
   else aput resume 1; fi
-  rm -f "$A/say" "$A/pid"
+  rm -f "$A/say" "$A/pid"; aput launched "$(now_)"
   if take_item && wake_ok; then count_wake; count_item; aput say 1; fi
   end_watch   # the old process's watcher can't wake the new one
   tmux_ kill-session -t agent
@@ -288,7 +300,7 @@ agent_run() { # in the tmux pane: becomes Claude. No flag here or in the setting
 # the session can't put back what it gave up, nor turn its own harness off
 owner_only() { [ "${AW_MACBOX_AGENT:-}" != 1 ] || { echo "only the owner starts or stops the agent, from a terminal of their own"; return 1; }; }
 agent_start() {
-  local t k
+  local t k t0
   owner_only || return 1
   agent_allowed && agent_token_ok || return 1
   echo "$AGENT_RISK"
@@ -301,13 +313,16 @@ agent_start() {
   cut -f1 "$A/owner" 2>/dev/null | while IFS= read -r k; do [ -z "$k" ] || rm -rf "$A/items/$(echo "$k" | tr : -)"; done
   rm -f "$A/owner" "$A/restarts" "$A/state" "$A"/told-*; aput on "$(now_)"
   if session_up; then agent_unlock; echo "already runs; items that needed you are open again"; return 0; fi
+  if session_starting; then agent_unlock; echo "already starting; items that needed you are open again"; return 0; fi
   if [ ! -d "$agent_dir" ]; then
     if ! fetch_main || ! git_ clone -q "$CLONE" "$agent_dir" 2>/dev/null; then rm -f "$A/on"; agent_unlock; echo "could not make $agent_dir"; return 1; fi
   fi
-  write_settings && launch; agent_unlock
-  for _ in 1 2 3 4 5 6 7 8 9 10; do session_up && break; sleep 0.5; done
-  session_up || { echo "Claude did not start; look with: $(attach)"; return 1; }
-  ev "agent: started"; echo "started. Look at it, and answer its questions, with: $(attach)"
+  t0=$SECONDS; write_settings && launch; agent_unlock
+  wait_up || case $? in
+    1) ev "agent: the session ended before Claude was up, after $((SECONDS - t0)) s"; echo "Claude did not start: its session ended before Claude was up"; return 1 ;;
+    *) ev "agent: Claude was not up after $start_wait s"; echo "Claude is not up after $start_wait s; look with: $(attach)"; return 1 ;;
+  esac
+  ev "agent: started, Claude was up after $((SECONDS - t0)) s"; echo "started. Look at it, and answer its questions, with: $(attach)"
 }
 agent_stop() {
   owner_only || return 1
@@ -363,6 +378,7 @@ tick_() {
   # a long gap: the Mac slept or the box was down. Nobody was idle or at work then, so that time does not count.
   if [ "$gap" -gt $((poll * 2 + 120)) ] || [ "$gap" -lt 0 ]; then gap=0; fi
   if ! session_up; then
+    ! session_starting || return 0
     n=$(anum restarts)
     if [ "$n" -ge 3 ]; then set_state gone; told gone "$(aget on)" "its Claude session ended and 3 restarts did not hold: macbox.sh agent start"; return; fi
     aput restarts $((n + 1)); rm -f "$A/idle" "$A/limit"; ev "agent: the session was gone; restart $((n + 1)) of 3"
