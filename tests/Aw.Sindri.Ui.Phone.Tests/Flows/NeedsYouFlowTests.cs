@@ -64,6 +64,27 @@ public sealed class NeedsYouFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task Nothing_needs_you_is_claimed_only_while_the_tab_is_on_and_read_since_the_link_was_lost()
+    {
+        IPhoneTab page = _tab;
+        _sindri.On("GET /sindri/needs-you", $$"""{"rows":[],"empty":null,"asOf":{{AsOf}}}""");
+        await _tab.Load();
+        Assert.False(_tab.IsEmpty);
+        page.Shown(true);
+        Assert.True(_tab.IsEmpty);
+
+        page.Shown(false);
+        Assert.False(_tab.IsEmpty);
+        page.Shown(true);
+        Assert.True(_tab.IsEmpty);
+
+        page.LinkLost();
+        Assert.False(_tab.IsEmpty);
+        await _tab.Load();
+        Assert.True(_tab.IsEmpty);
+    }
+
+    [Fact]
     public async Task An_asking_agent_shows_its_cards_title_and_words_and_offers_no_answer()
     {
         _sindri.On("GET /sindri/needs-you", AgentAsks);

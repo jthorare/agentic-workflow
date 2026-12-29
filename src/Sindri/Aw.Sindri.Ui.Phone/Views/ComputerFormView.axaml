@@ -11,6 +11,9 @@
     </v:NavPanel>
     <ScrollViewer>
       <StackPanel Margin="16,0,16,16" Spacing="4">
+        <v:RevealCard Classes="phone-card" Padding="12" IsVisible="{Binding HasTapLine}">
+          <TextBlock Classes="phone-text" Text="{Binding TapLine}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </v:RevealCard>
         <TextBlock Classes="phone-label" Text="Name" />
         <TextBox Classes="phone" Text="{Binding Name}" AutomationProperties.Name="Name" TextInputOptions.ShowSuggestions="False" />
         <TextBlock Classes="phone-label" Text="Host" />

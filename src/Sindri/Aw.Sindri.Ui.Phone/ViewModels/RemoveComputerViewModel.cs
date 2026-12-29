@@ -48,6 +48,20 @@ internal sealed class RemoveComputerViewModel : ObservableObject
         }
     }
 
+    /// <summary>Gets what a tapped notification says while this page is up, else empty.</summary>
+    public string TapLine
+    {
+        get;
+        internal set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(HasTapLine));
+        }
+    } = string.Empty;
+
+    /// <summary>Gets a value indicating whether there is such a line.</summary>
+    public bool HasTapLine => TapLine.Length > 0;
+
     /// <summary>Gets what went wrong, or null.</summary>
     public string? Problem
     {
