@@ -151,7 +151,7 @@ internal sealed partial class SettingsView
 
     private bool GoInto(SettingsSectionEntry? entry) => entry is not null && GoInto(entry.Section);
 
-    // Opening a section rebuilds a filtered list, which drops the focus: it goes to the lit setting's control, else to the section's first one, or to its row when it has none.
+    // Opening a section rebuilds a filtered list, which drops the focus: it goes to the lit setting's control or the one nearest its words, else to the section's first one, or to its row when it has none.
     private bool GoInto(SettingsSection section)
     {
         if (_settings is null)
@@ -165,7 +165,7 @@ internal sealed partial class SettingsView
             () =>
             {
                 Light(words);
-                var target = RowControl(_lit) ?? SettingsBody.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(Takes) ?? SelectedRow();
+                var target = RowControl(_lit) ?? NearControl(_lit) ?? SettingsBody.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(Takes) ?? SelectedRow();
                 _ = target?.Focus(NavigationMethod.Tab);
             },
             DispatcherPriority.Loaded);

@@ -81,7 +81,7 @@ internal sealed partial class SettingsView
                 return null;
             }
 
-            if (inside.Prepend(node).OfType<InputElement>().FirstOrDefault(static c => Takes(c) && !(c is Button && c.Classes.Contains("reset"))) is { } control)
+            if (inside.Prepend(node).OfType<InputElement>().FirstOrDefault(Leads) is { } control)
             {
                 return control;
             }
@@ -91,6 +91,16 @@ internal sealed partial class SettingsView
 
         return null;
     }
+
+    // A lit text whose row has no control of its own (a step's title, a heading, a note): the control it is part of, else the first one after it.
+    private InputElement? NearControl(TextBlock? lit) =>
+        lit is null
+            ? null
+            : lit.GetVisualAncestors().TakeWhile(a => a != SettingsBody).OfType<InputElement>().FirstOrDefault(Leads)
+                ?? SettingsBody.GetVisualDescendants().SkipWhile(v => v != lit).OfType<InputElement>().FirstOrDefault(Leads);
+
+    // A "Reset" is never where a search lands: a second Enter would undo the setting.
+    private static bool Leads(InputElement control) => Takes(control) && !(control is Button && control.Classes.Contains("reset"));
 
     private static bool Takes(InputElement control) => control.Focusable && control.IsEffectivelyVisible && control.IsEffectivelyEnabled;
 }
