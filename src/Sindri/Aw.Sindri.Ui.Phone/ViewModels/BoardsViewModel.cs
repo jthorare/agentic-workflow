@@ -20,6 +20,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
     private IReadOnlyList<BoardRowView> _all = [];
     private ComposedBoardView? _board;
     private string? _boardId;
+    private string? _picked;   // a tapped board that no read has answered for yet
     private string? _column;
     private int _generation;
     private bool _moving;
@@ -137,7 +138,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
 
         if (listed.IsError)
         {
-            (IsLoading, Problem) = (false, listed.Error.Message);
+            Failed(listed.Error.Message);
             return;
         }
 
@@ -146,7 +147,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
         if (_boardId is null)
         {
             (_readAt, _stale) = (_clock.GetUtcNow(), false);
-            (_board, IsLoading, Problem) = (null, false, null);
+            (_board, _picked, IsLoading, Problem) = (null, null, false, null);
             Show();
             return;
         }
@@ -167,11 +168,16 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
             return;
         }
 
-        IsLoading = false;
         if (read.IsError)
         {
-            Problem = read.Error.Message;
+            Failed(read.Error.Message);
             return;
+        }
+
+        IsLoading = false;
+        if (_picked is not null)
+        {
+            (_radar, _picked) = (false, null);
         }
 
         (_readAt, _stale) = (_clock.GetUtcNow(), false);
@@ -196,7 +202,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
 
     private void Show()
     {
-        Boards = _all.Count < 2 ? [] : [.. _all.Select(BoardChoiceOf)];
+        ShowBoards();
         if (_board is null)
         {
             _cards.Clear();
@@ -227,7 +233,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab, IDi
             name += " · " + repo;
         }
 
-        return new PhoneChoice(icon.Length > 0 ? $"{icon} {name}" : name, string.Equals(row.Id, _board?.Board.Id, StringComparison.Ordinal), new PhoneCommand(() => Pick(row.Id)))
+        return new PhoneChoice(icon.Length > 0 ? $"{icon} {name}" : name, string.Equals(row.Id, _picked ?? _board?.Board.Id, StringComparison.Ordinal), new PhoneCommand(() => Pick(row.Id)))
         {
             Spoken = shared && icon.Length > 0 ? $"{name}, {icon}" : name,
         };

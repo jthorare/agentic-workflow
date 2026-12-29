@@ -3,10 +3,25 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <content>What a tap on a board, a column or a place to move to does.</content>
 internal sealed partial class BoardsViewModel
 {
+    // why: a tapped board is marked before it is read; one that can't be read gives the mark back to the board on the screen
+    private void Failed(string why)
+    {
+        if (_picked is not null)
+        {
+            (_boardId, _picked) = (_board?.Board.Id, null);
+            ShowBoards();
+        }
+
+        (IsLoading, Problem) = (false, why);
+    }
+
+    private void ShowBoards() => Boards = _all.Count < 2 ? [] : [.. _all.Select(BoardChoiceOf)];
+
     private Task Pick(string board)
     {
-        (_boardId, _radar, Gone) = (board, false, CardLabels.Gone);
+        (_boardId, _picked, Gone) = (board, board, CardLabels.Gone);
         Panes.Forget();
+        ShowBoards();
         return Load();
     }
 
