@@ -34,7 +34,7 @@ internal sealed partial class GitWorktrees
         return (new WorktreeCheckout(request.Path, request.BaseCommit, request.Branch), string.Empty, branchIsNew);
     }
 
-    /// <summary>Runs the 'worktree add'. One that is cancelled part-way is cleared away first; the error says what could not be.</summary>
+    /// <summary>Runs the 'worktree add'. One that is cancelled part-way, or that a signal from outside ended, is cleared away first; the error says what could not be.</summary>
     private async Task<Result<GitRun>> Add(WorktreeRequest request, bool branchExists, bool branchIsNew, CancellationToken cancellationToken)
     {
         string[] add = branchExists
@@ -49,22 +49,38 @@ internal sealed partial class GitWorktrees
         try
         {
             var run = await GitProcess.RunUnbounded(git, request.RepoRoot, add, cancellationToken, wholeTree: true).ConfigureAwait(false);   // why: a checkout of a large repo takes long; it ends with the caller's cancellation
+            if (WasKilled(run, request.Path))
+            {
+                return await ClearCutOff(request, branchIsNew).ConfigureAwait(false) is { } stays ? stays : run;   // why: git removes its half-made tree when it fails, but not when it is killed, as a box without memory does
+            }
+
             await UnfinishedMark.Clear(request.RepoRoot, request.Path).ConfigureAwait(false);   // git ended by itself
             return run;
         }
         catch (OperationCanceledException)
         {
-            if (await CutOffCheckout.Clear(request, branchIsNew).ConfigureAwait(false) is { } left)
+            if (await ClearCutOff(request, branchIsNew).ConfigureAwait(false) is { } left)
             {
-                if (log is not null)
-                {
-                    _leftBehind(log, left.Message, arg3: null);   // a caller that has left never reads the error
-                }
-
                 return left;
             }
 
             throw;
         }
+    }
+
+    // why: a signal gives 128 and its number, but a post-checkout hook's own exit becomes git's too, and git says 255 for a branch that exists. So only a tree that git still has locked, or none at all, is one it was killed in
+    private static bool WasKilled(GitRun run, string path) =>
+        run.Exit is > 128 and < 255 && (!Directory.Exists(path) || HalfMadeWorktree.IsBeingWritten(path));
+
+    /// <summary>Clears what a cut-off add made, and logs what stays: a caller that has left never reads the error.</summary>
+    private async Task<Error?> ClearCutOff(WorktreeRequest request, bool branchIsNew)
+    {
+        var left = await CutOffCheckout.Clear(request, branchIsNew).ConfigureAwait(false);
+        if (left is not null && log is not null)
+        {
+            _leftBehind(log, left.Message, arg3: null);
+        }
+
+        return left;
     }
 }

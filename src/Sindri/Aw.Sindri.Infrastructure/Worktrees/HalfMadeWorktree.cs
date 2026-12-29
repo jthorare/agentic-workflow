@@ -10,30 +10,41 @@ internal static class HalfMadeWorktree
     internal const string Kept = "sindri kept this tree: ";
 
     private const string Pointer = "gitdir: ";
+    private const string Initializing = "initializing";
 
     /// <summary>Why the tree must not be handed out, or null when it may be (or it is not a linked worktree).</summary>
     /// <param name="worktree">The worktree's folder.</param>
     /// <returns>The reason with its fix, or null.</returns>
     internal static string? Why(string worktree)
     {
-        var file = Path.Combine(worktree, ".git");
-        var text = File.Exists(file) ? File.ReadAllText(file).Trim() : string.Empty;
-        if (!text.StartsWith(Pointer, StringComparison.Ordinal))
+        if (Admin(worktree) is not { } admin)
         {
             return null;
         }
 
-        var admin = Path.GetFullPath(text[Pointer.Length..], worktree);
-        var locked = Path.Combine(admin, "locked");
-        var reason = Reason(locked);
+        var reason = Reason(Path.Combine(admin, "locked"));
         if (reason?.StartsWith(Kept, StringComparison.Ordinal) == true)
         {
             return $"{worktree} is not used: its checkout did not finish and Sindri kept this tree ({reason[Kept.Length..]}). Look into the folder and save what you need, then run git -C {RepoOf(admin)} worktree unlock {worktree} and git -C {RepoOf(admin)} worktree remove {worktree} (with --force once its files are not wanted). To use the tree as it is, only unlock it";
         }
 
-        return string.Equals(reason, "initializing", StringComparison.Ordinal)
+        return string.Equals(reason, Initializing, StringComparison.Ordinal)
             ? $"{worktree} is half made, so it is not used. A git may still be making this tree, so try again in a minute. If it stays half made, first see that no git is still working on it: ps -axww -o pid,args | grep -E '[w]orktree add|[r]eset --hard' (then read its lines). While a line names this folder, or shows a reset you can't place, wait until it has ended: git removes whatever is at this path when it fails. Only then: look into the folder, unlock the tree (git -C {worktree} worktree unlock {worktree}), move the folder aside, then run git worktree prune in the repo"
             : Unseen(admin, worktree);
+    }
+
+    /// <summary>Whether git still has the tree locked for a 'worktree add' that writes its files, or that was killed while it did.</summary>
+    /// <param name="worktree">The worktree's folder.</param>
+    /// <returns>True for that lock only.</returns>
+    internal static bool IsBeingWritten(string worktree) =>
+        Admin(worktree) is { } admin && string.Equals(Reason(Path.Combine(admin, "locked")), Initializing, StringComparison.Ordinal);
+
+    // the tree's folder under the common git folder's 'worktrees'; null when it is not a linked worktree
+    private static string? Admin(string worktree)
+    {
+        var file = Path.Combine(worktree, ".git");
+        var text = File.Exists(file) ? File.ReadAllText(file).Trim() : string.Empty;
+        return text.StartsWith(Pointer, StringComparison.Ordinal) ? Path.GetFullPath(text[Pointer.Length..], worktree) : null;
     }
 
     /// <summary>What to do about a locked entry whose folder is gone.</summary>
