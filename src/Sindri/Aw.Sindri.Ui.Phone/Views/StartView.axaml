@@ -11,7 +11,7 @@
     <!-- One row of the card, and the list it opens. -->
     <DataTemplate x:Key="Row" x:DataType="s:StartRow">
       <StackPanel>
-        <Button Classes="phone row" Command="{Binding Toggle}" AutomationProperties.Name="{Binding Spoken}">
+        <v:TabButton Classes="phone row" Command="{Binding Toggle}" AutomationProperties.Name="{Binding Spoken}">
           <!-- At large text the answer goes under its question, so that a short name stays whole. -->
           <l:BesideOrUnder Spacing="8">
             <TextBlock Classes="phone-body" VerticalAlignment="Center" FontWeight="Normal" Text="{Binding Name}" />
@@ -20,7 +20,7 @@
               <Path Grid.Column="1" Classes="chevron" Classes.open="{Binding IsOpen}" Data="{StaticResource Phone.Chevron}" />
             </Grid>
           </l:BesideOrUnder>
-        </Button>
+        </v:TabButton>
         <!-- Indented, so that one sees whose choices they are. -->
         <ItemsControl ItemsSource="{Binding Choices}" IsVisible="{Binding IsOpen}" Margin="{DynamicResource Phone.Form.Inset}">
           <ItemsControl.ItemTemplate>
