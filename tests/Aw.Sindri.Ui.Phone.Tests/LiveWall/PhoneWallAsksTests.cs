@@ -170,7 +170,7 @@ public sealed class PhoneWallAsksTests
 
     private static void Fit(WallScreen wall)
     {
-        var button = Assert.IsType<ToggleButton>(wall.Buttons("Fit to phone")[0]);
+        var button = Assert.IsAssignableFrom<ToggleButton>(wall.Buttons("Fit to phone")[0]);
         button.IsChecked = true;
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();

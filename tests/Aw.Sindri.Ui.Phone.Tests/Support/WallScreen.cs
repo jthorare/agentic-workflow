@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -95,7 +94,7 @@ internal sealed class WallScreen : IDisposable
 
     /// <summary>The buttons of that name that can be seen, left to right.</summary>
     internal List<Button> Buttons(string name) =>
-        [.. Window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), name, StringComparison.Ordinal))
+        [.. Window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && SpokenNames.Says(b, name))
             .OrderBy(b => b.TranslatePoint(default, Window)!.Value.X)];
 
     internal Rect Area(Visual visual) => new(visual.TranslatePoint(default, Window)!.Value, visual.Bounds.Size);

@@ -91,7 +91,7 @@ public sealed class PhoneTerminalLargeTextTests
     {
         var (terminal, window, scroll, pane, computer) = await Scrollable();
         using var shown = terminal;
-        var fit = window.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(AutomationProperties.GetName(b), "Fit to phone", StringComparison.Ordinal));
+        var fit = window.GetVisualDescendants().OfType<Button>().Single(static b => SpokenNames.Says(b, "Fit to phone"));
         var at = fit.TranslatePoint(new Point(fit.Bounds.Width / 2, fit.Bounds.Height / 2), window)!.Value;
         window.TouchEnd(window.TouchBegin(at), at);
         Dispatcher.UIThread.RunJobs();

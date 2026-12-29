@@ -172,7 +172,7 @@ public sealed class PhoneWallNameRowTests
     });
 
     private static List<Button> Shown(Window window, string name) =>
-        [.. window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), name, StringComparison.Ordinal))];
+        [.. window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && SpokenNames.Says(b, name))];
 
     private static Rect Area(Visual visual, Window window) => new(visual.TranslatePoint(default, window)!.Value, visual.Bounds.Size);
 }

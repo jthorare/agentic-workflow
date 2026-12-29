@@ -192,7 +192,7 @@ public sealed class PhoneTerminalKeyRowTests
     }
 
     private static List<Button> Keys(Window window) =>
-        [.. window.GetVisualDescendants().OfType<Button>().Where(static b => _names.Contains(AutomationProperties.GetName(b), StringComparer.Ordinal))];
+        [.. window.GetVisualDescendants().OfType<Button>().Where(static b => _names.Any(name => SpokenNames.Says(b, name)))];
 
     private static ScrollViewer Row(List<Button> keys)
     {

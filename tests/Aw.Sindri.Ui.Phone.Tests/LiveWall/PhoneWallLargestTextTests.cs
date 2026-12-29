@@ -192,7 +192,7 @@ public sealed class PhoneWallLargestTextTests
     }
 
     private static List<Button> Buttons(Window window, params string[] names) =>
-        [.. window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && names.Contains(AutomationProperties.GetName(b), StringComparer.Ordinal))];
+        [.. window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && names.Any(name => SpokenNames.Says(b, name)))];
 
     private static Rect Area(Visual visual, Window window) => new(visual.TranslatePoint(default, window)!.Value, visual.Bounds.Size);
 

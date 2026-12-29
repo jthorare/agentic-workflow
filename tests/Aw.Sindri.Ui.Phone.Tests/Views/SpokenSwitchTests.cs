@@ -1,5 +1,6 @@
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -9,7 +10,7 @@ using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
-/// <summary>VoiceOver gets no state of a switch from Avalonia on iOS, so each switch's name ends with it.</summary>
+/// <summary>VoiceOver gets no state of a switch or a button that stays on from Avalonia on iOS, so each one's name ends with it.</summary>
 [Trait("Lane", "integration")]
 public sealed class SpokenSwitchTests
 {
@@ -19,13 +20,28 @@ public sealed class SpokenSwitchTests
 
     [Theory]
     [MemberData(nameof(Screens))]
-    public Task Every_switch_says_whether_it_is_on(string name) => OnUi(() =>
+    public Task Every_switch_and_every_button_that_stays_on_says_whether_it_is_on(string name) => OnUi(() =>
     {
         var window = Open(PhoneFixtures.Make(name));
 
-        foreach (var knob in Switches(window))
+        // why: a switch is a ToggleButton too, as are a check box and a radio button, so a new one of any kind is held to this
+        foreach (var knob in window.GetVisualDescendants().OfType<ToggleButton>().Where(static b => b.IsEffectivelyVisible))
         {
             Assert.EndsWith(knob.IsChecked is true ? ", on" : ", off", Name(knob), StringComparison.Ordinal);
+        }
+
+        window.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Screens))]
+    public Task Every_button_that_shows_it_is_picked_says_so(string name) => OnUi(() =>
+    {
+        var window = Open(PhoneFixtures.Make(name));
+
+        foreach (var button in window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && LooksPicked(b)))
+        {
+            Assert.EndsWith(", selected", Name(button), StringComparison.Ordinal);
         }
 
         window.Close();
@@ -66,6 +82,12 @@ public sealed class SpokenSwitchTests
 
     private static List<ToggleSwitch> Switches(Window window) =>
         [.. window.GetVisualDescendants().OfType<ToggleSwitch>().Where(static s => s.IsEffectivelyVisible)];
+
+    // the three ways a button is drawn as the picked one: the "on" look, the filled pill, and the check mark of a list
+    private static bool LooksPicked(Button button) =>
+        button.Classes.Contains("on")
+        || (button.Classes.Contains("pill") && button.Classes.Contains("primary"))
+        || button.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Any(static p => p.IsEffectivelyVisible && p.Classes.Contains("chosen"));
 
     private static string Name(Control control) => ControlAutomationPeer.CreatePeerForElement(control).GetName() ?? string.Empty;
 

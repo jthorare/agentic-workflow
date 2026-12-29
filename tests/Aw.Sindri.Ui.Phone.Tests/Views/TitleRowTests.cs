@@ -254,7 +254,7 @@ public sealed partial class TitleRowTests
         }
     }
 
-    private static bool Named(Button button, string name) => string.Equals(AutomationProperties.GetName(button), name, StringComparison.Ordinal);
+    private static bool Named(Button button, string name) => SpokenNames.Says(button, name);
 
     private static IEnumerable<Button> Buttons(Window window) => window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible);
 

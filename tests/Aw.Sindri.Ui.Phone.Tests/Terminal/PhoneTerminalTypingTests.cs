@@ -61,7 +61,7 @@ public sealed partial class PhoneTerminalTypingTests
 
     private static T Named<T>(PhoneTerminal terminal, string name)
         where T : Control =>
-        terminal.View.GetVisualDescendants().OfType<T>().Single(c => string.Equals(AutomationProperties.GetName(c), name, StringComparison.Ordinal));
+        terminal.View.GetVisualDescendants().OfType<T>().Single(c => SpokenNames.Says(c, name));
 
     private static void Tap(PhoneTerminal terminal, string name)
     {
