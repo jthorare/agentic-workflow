@@ -36,7 +36,8 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
     }
 
     /// <summary>Refuses a chosen agent, model or effort where another one holds the card (issue 6916), so no choice is dropped without a word.</summary>
-    internal ValueTask<Result<Unit>> Choosable(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken) => look.Choosable(card, message, cancellationToken);
+    internal ValueTask<Result<Unit>> Choosable(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken, bool pressed = false) =>
+        look.Choosable(card, message, cancellationToken, pressed);
 
     /// <summary>The effort recorded for <paramref name="launch"/>, or null when none was chosen.</summary>
     internal ValueTask<Result<string?>> EffortOf(LaunchId launch, CancellationToken cancellationToken) => look.EffortOf(launch, cancellationToken);

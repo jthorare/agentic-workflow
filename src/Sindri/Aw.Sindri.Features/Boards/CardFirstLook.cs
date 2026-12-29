@@ -69,19 +69,23 @@ internal sealed partial class CardFirstLook(IViewReader views, ILedgerStore ledg
             return runs.IsError ? runs.Error : listed.Error;
         }
 
-        if (runs.Value.Of(card.Card.Id.Value).Any(static r => CardReplyTargets.IsOpen(r.Status)))
+        var ofCard = runs.Value.Of(card.Card.Id.Value);
+        if (ofCard.Any(static r => CardReplyTargets.IsOpen(r.Status)))
         {
             return Results.Success<FirstStart?>(value: null);
         }
 
-        return await Count(card, Stopped(listed.Value, stopped), why, cancellationToken).ConfigureAwait(false);
+        // why: a run_skill launch has no session link on the card, so its rows come from the card's runs for guards, idle cleanup, and carrying waiting messages (issue 5696)
+        var all = Stopped(listed.Value, stopped);
+        var steps = CardSessionLinks.StepLaunches(card, all, runs.Value);
+        return await Count(card, (all, steps), why, cancellationToken).ConfigureAwait(false);
     }
 
     // why: the row of an agent that is stopped for a switch may still read as running, and it is no agent of the card any more
     private IReadOnlyList<LaunchRow> Stopped(IReadOnlyList<LaunchRow> launches, LaunchRow? stopped) =>
         stopped is null ? launches : [.. launches.Select(l => l.Id == stopped.Id ? l with { Ended = new LaunchEnd(SessionEndReason.Interrupted, ExitCode: null, proof.Now) } : l)];
 
-    private async ValueTask<Result<FirstStart?>> Count(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, (bool Lost, bool Pressed, string? Chosen) why, CancellationToken cancellationToken)
+    private async ValueTask<Result<FirstStart?>> Count(BoardCardDetail card, (IReadOnlyList<LaunchRow> All, IReadOnlyList<LaunchRow> Steps) launches, (bool Lost, bool Pressed, string? Chosen) why, CancellationToken cancellationToken)
     {
         var lost = why.Lost;
         var tried = new List<ItemId>();
@@ -96,10 +100,11 @@ internal sealed partial class CardFirstLook(IViewReader views, ILedgerStore ledg
                 return asked.Error;
             }
 
-            var row = asked.Value is null ? null : launches.FirstOrDefault(l => l.Id == launch);
+            var row = asked.Value is null ? null : launches.All.FirstOrDefault(l => l.Id == launch);
             if (row is null || !UsedUp(row, lost))
             {
-                return Free(card, launches, (row, previous), attempt, why)
+                var requested = asked.Value is not null;
+                return Free(card, launches, (row, previous, requested), attempt, why)
                     ? FoundStart(card, launch, asked.Value, (row, after, tried, attempt), launches)
                     : Results.Success<FirstStart?>(value: null);
             }
@@ -116,8 +121,15 @@ internal sealed partial class CardFirstLook(IViewReader views, ILedgerStore ledg
         }
     }
 
-    private FirstStart FoundStart(BoardCardDetail card, LaunchId launch, LedgerEvent? asked, (LaunchRow? Row, LaunchRow? After, List<ItemId> Tried, int Attempt) at, IReadOnlyList<LaunchRow> launches) =>
-        new(launch, asked is not null, at.Tried, at.After?.Id) { Ids = [.. Enumerable.Range(0, at.Attempt + 1).Select(i => Id(card.Card.Id, i))], Idle = IdleOf(card, launches), Worked = OpenedIn(at.After), Provider = ProviderOf(at.Row, asked), AfterProvider = at.After?.Target.Value };
+    private FirstStart FoundStart(BoardCardDetail card, LaunchId launch, LedgerEvent? asked, (LaunchRow? Row, LaunchRow? After, List<ItemId> Tried, int Attempt) at, (IReadOnlyList<LaunchRow> All, IReadOnlyList<LaunchRow> Steps) launches) =>
+        new(launch, asked is not null, at.Tried, at.After?.Id)
+        {
+            Ids = [.. Enumerable.Range(0, at.Attempt + 1).Select(i => Id(card.Card.Id, i)), .. launches.Steps.Select(static l => l.Id)],
+            Idle = IdleOf(card, launches.All, launches.Steps),
+            Worked = OpenedIn(at.After),
+            Provider = ProviderOf(at.Row, asked),
+            AfterProvider = at.After?.Target.Value,
+        };
 
     private string? ProviderOf(LaunchRow? row, LedgerEvent? asked) =>
         row?.Target.Value ?? (asked is not null && events.Payload<ItemOpenRequested>(asked) is { IsSuccess: true } req ? req.Value.Target.Value : null);
@@ -135,15 +147,15 @@ internal sealed partial class CardFirstLook(IViewReader views, ILedgerStore ledg
         return at >= 0 && LaunchId.TryFrom(folder[(at + Opened.Length)..], out var opened) ? opened : row?.Id;
     }
 
-    private static IReadOnlyList<LaunchRow> IdleOf(BoardCardDetail card, IReadOnlyList<LaunchRow> launches)
+    private static IReadOnlyList<LaunchRow> IdleOf(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, IReadOnlyList<LaunchRow> steps)
     {
         var links = CardSessionLinks.Of(card);
-        return [.. CardSessionLinks.Follow(launches, links).Where(static l => !l.Live && l.Ended is { Reason: SessionEndReason.Idle })];
+        return [.. CardSessionLinks.Follow(launches, links).Concat(steps).DistinctBy(static l => l.Id).Where(static l => !l.Live && l.Ended is { Reason: SessionEndReason.Idle })];
     }
 
-    // why: a launch that started and is gone, but not used up, is the card's agent still
-    private bool Free(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, (LaunchRow? Row, LaunchRow? Previous) at, int attempt, (bool Lost, bool Pressed, string? Chosen) why) =>
-        at.Row is not { State: LaunchState.Started, Live: false } && !OfAnother(card, at.Previous, why.Chosen) && OnlyOurs(card, launches, attempt, (why.Lost, why.Pressed));
+    // why: a launch that started and is gone, but not used up, is the card's agent still; once a person's Start press already asked for this launch, follow-up messages beside it inherit that handoff over the ended step
+    private bool Free(BoardCardDetail card, (IReadOnlyList<LaunchRow> All, IReadOnlyList<LaunchRow> Steps) launches, (LaunchRow? Row, LaunchRow? Previous, bool Asked) at, int attempt, (bool Lost, bool Pressed, string? Chosen) why) =>
+        at.Row is not { State: LaunchState.Started, Live: false } && !OfAnother(card, at.Previous, why.Chosen) && OnlyOurs(card, launches, attempt, (why.Lost, why.Pressed || at.Asked));
 
     private Result<ItemId> ItemOf(LedgerEvent asked)
     {
@@ -224,14 +236,15 @@ internal sealed partial class CardFirstLook(IViewReader views, ILedgerStore ledg
         row.State == LaunchState.Failed || (proof.Revivable(row) && (lost || row.ResumableId is null));
 
     // why: a card that links any other session has an agent; one of its own that is proven over is no agent any more
-    private bool OnlyOurs(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, int attempt, (bool Lost, bool Pressed) why)
+    private bool OnlyOurs(BoardCardDetail card, (IReadOnlyList<LaunchRow> All, IReadOnlyList<LaunchRow> Steps) launches, int attempt, (bool Lost, bool Pressed) why)
     {
         var lost = why.Lost;
         var ours = Enumerable.Range(0, attempt + 1).Select(i => LaunchSessionName.For(Id(card.Card.Id, i))).ToHashSet(StringComparer.Ordinal);
         var links = CardSessionLinks.Of(card);
-        var newest = CardSessionLinks.Follow(launches, links).Where(l => l.StartedProcess && !ResumeChain.OfAStep(l, launches)).MaxBy(static l => l.Sequence);
+        var newest = CardSessionLinks.Follow(launches.All, links).Where(l => l.StartedProcess && !ResumeChain.OfAStep(l, launches.All)).MaxBy(static l => l.Sequence);
         var replaced = newest is not null && UsedUp(newest, lost) ? newest.Sequence : 0;
-        return links.All(id => ours.Contains(id) || launches.Any(l => CardSessionLinks.Names(l, [id]) && Gone(l, launches, why, replaced)));
+        return links.All(id => ours.Contains(id) || launches.All.Any(l => CardSessionLinks.Names(l, [id]) && Gone(l, launches.All, why, replaced)))
+            && launches.Steps.All(s => Gone(s, launches.All, why, replaced));
     }
 
     // why: nothing starts in a step's agent's place by itself; only a person's own press of Start gives the card an agent of its own. An open run is

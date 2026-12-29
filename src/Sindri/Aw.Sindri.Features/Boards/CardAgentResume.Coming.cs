@@ -132,23 +132,37 @@ internal sealed partial class CardAgentResume
     }
 
     // why: a session this computer asked for is linked before the launches view shows it, so a second press is not refused in that moment
-    private async ValueTask<Result<bool>> AllAsked(IEnumerable<string> links, CancellationToken cancellationToken)
+    private ValueTask<Result<bool>> AllAsked(IEnumerable<string> links, CancellationToken cancellationToken) =>
+        Asked(links, all: true, cancellationToken);
+
+    private async ValueTask<Result<bool>> Asked(IEnumerable<string> links, bool all, CancellationToken cancellationToken)
     {
         foreach (var link in links)
         {
-            if (!link.StartsWith("snd-", StringComparison.Ordinal) || !LaunchId.TryFrom(link[4..], out var launch))
+            var found = await LinkAsked(link, cancellationToken).ConfigureAwait(false);
+            if (found.IsError)
             {
-                return false;
+                return found.Error;
             }
 
-            var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
-            if (asked.IsError || asked.Value is null)
+            if (found.Value != all)
             {
-                return asked.IsError ? asked.Error : false;
+                return !all;
             }
         }
 
-        return true;
+        return all;
+    }
+
+    private async ValueTask<Result<bool>> LinkAsked(string link, CancellationToken cancellationToken)
+    {
+        if (!link.StartsWith("snd-", StringComparison.Ordinal) || !LaunchId.TryFrom(link[4..], out var launch))
+        {
+            return false;
+        }
+
+        var asked = await ledger.ByKey(Key(launch), cancellationToken).ConfigureAwait(false);
+        return asked.IsError ? asked.Error : asked.Value is not null;
     }
 
     /// <summary>The linked sessions that no launch names.</summary>
@@ -187,23 +201,77 @@ internal sealed partial class CardAgentResume
     internal async ValueTask<Result<(string Launch, string Why, string Provider)?>> NoWayBack(BoardCardDetail card, CancellationToken cancellationToken)
     {
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
-        if (listed.IsError)
+        var runs = await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError || runs.IsError)
         {
-            return listed.Error;
+            return listed.IsError ? listed.Error : runs.Error;
         }
 
-        var newest = CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(card)).Where(static l => l.StartedProcess).MaxBy(static l => l.Sequence);
-        if (newest is null || !old.Proof.Revivable(newest) || !ResumeChain.OfAStep(newest, listed.Value))
+        var pending = await Asked(Foreign(listed.Value, CardSessionLinks.Of(card)), all: false, cancellationToken).ConfigureAwait(false);
+        if (pending.IsError || pending.Value)
         {
-            return Results.Success<(string, string, string)?>(value: null);
+            return pending.IsError ? pending.Error : Results.Success<(string, string, string)?>(value: null);
         }
 
-        var claude = string.Equals(newest.Target.Value, CardAgents.Claude, StringComparison.Ordinal);
-        var why = !claude ? $"This step ran in {newest.Target.Value} and can't come back."
+        var newest = NewestOf(card, listed.Value, runs.Value);
+        return newest is null || !old.Proof.Revivable(newest) || !ResumeChain.OfAStep(newest, listed.Value)
+            ? Results.Success<(string, string, string)?>(value: null)
+            : Results.Success(WhyNoWayBack(newest));
+    }
+
+    // why: an agent without a resume command in the catalog, or a step without a recorded conversation id, has no way back (issue 5696)
+    private (string Launch, string Why, string Provider)? WhyNoWayBack(LaunchRow newest)
+    {
+        var why = !old.Proof.CanResume(newest) ? $"This step ran in {newest.Target.Value}, which has no resume command."
             : newest.ResumableId is null ? "Sindri has no record of this step's conversation, so it can't come back."
             : null;
-        return why is null
-            ? Results.Success<(string, string, string)?>(value: null)
-            : Results.Success<(string, string, string)?>((newest.Id.Value, why + " Your message is kept. Press Start to give it to a new agent.", newest.Target.Value));
+        return why is null ? null : (newest.Id.Value, why + " Your message is kept. Press Start to give it to a new agent.", newest.Target.Value);
+    }
+
+    // newest started or in-flight launch of the card once no run is open, across both linked sessions and the card's runs
+    private LaunchRow? NewestOf(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, CardRunLookup runs) =>
+        runs.Of(card.Card.Id.Value).Any(static r => CardReplyTargets.IsOpen(r.Status))
+            ? null
+            : CardSessionLinks.OfCard(card, launches, runs)
+                .Where(l => l.StartedProcess || LaunchRules.InFlight(l, old.Proof.Now))
+                .MaxBy(static l => l.Sequence);
+
+    /// <summary>Whether the card's ended step has no way back, so a person's press of Start may hand it to a new agent of their choice (issue 5696).</summary>
+    internal async ValueTask<Result<bool>> StepHandoff(BoardCardDetail card, CardResumeGate? gate, CancellationToken cancellationToken)
+    {
+        var found = await Find(card, besideForeign: false, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        if (found.Value is not { } conversation)
+        {
+            var stuck = await NoWayBack(card, cancellationToken).ConfigureAwait(false);
+            return stuck.IsError ? stuck.Error : stuck.Value is not null;
+        }
+
+        return conversation.Closing || conversation.Gone is not { } last
+            ? false
+            : await GoneStepHandoff(last, gate, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<bool>> GoneStepHandoff(LaunchRow last, CardResumeGate? gate, CancellationToken cancellationToken)
+    {
+        var next = await Next(last, cancellationToken).ConfigureAwait(false);
+        if (next.IsError)
+        {
+            return CardAgentStarts.Lost(next.Error) ? true : next.Error;
+        }
+
+        if (next.Value.Asked || gate is null)
+        {
+            return false;
+        }
+
+        var permanent = await gate.Permanent(last, cancellationToken).ConfigureAwait(false);
+        return permanent.IsError ? permanent.Error
+            : permanent.Value is { ForGood: false } transient ? transient.Error
+            : permanent.Value is { ForGood: true };
     }
 }

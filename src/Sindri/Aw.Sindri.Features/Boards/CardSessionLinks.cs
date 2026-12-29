@@ -39,5 +39,16 @@ internal static class CardSessionLinks
         return [.. launches.Where(l => Names(l, ids) || (l.ResumableId is { } session && conversations.Contains(session.Value)))];
     }
 
+    /// <summary>The launches of the card's workflow runs, including unlinked run_skill steps.</summary>
+    internal static IReadOnlyList<LaunchRow> StepLaunches(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, CardRunLookup runs)
+    {
+        var runIds = runs.Of(card.Card.Id.Value).Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal);
+        return [.. launches.Where(l => l.Step.Run is { } run && runIds.Contains(run))];
+    }
+
+    /// <summary>Every launch tied to the card, across both linked sessions and its workflow runs, deduplicated by id.</summary>
+    internal static IReadOnlyList<LaunchRow> OfCard(BoardCardDetail card, IReadOnlyList<LaunchRow> launches, CardRunLookup runs) =>
+        [.. Follow(launches, Of(card)).Concat(StepLaunches(card, launches, runs)).DistinctBy(static l => l.Id)];
+
     internal static bool Names(LaunchRow launch, HashSet<string> ids) => LaunchReference.Names(launch, ids);
 }

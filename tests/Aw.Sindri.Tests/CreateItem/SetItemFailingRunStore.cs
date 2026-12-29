@@ -16,6 +16,9 @@ internal sealed class SetItemFailingRunStore(IWorkflowRunStore inner) : IWorkflo
     /// <summary>The run whose node runs can never be read, or null.</summary>
     public WorkflowRunId? BrokenRun { get; set; }
 
+    /// <summary>Whether no run can be read.</summary>
+    public bool Unreadable { get; set; }
+
     /// <summary>How many SetItem calls it got, refused or not.</summary>
     public int SetItemCalls { get; private set; }
 
@@ -33,7 +36,8 @@ internal sealed class SetItemFailingRunStore(IWorkflowRunStore inner) : IWorkflo
 
     public ValueTask<Result<WorkflowRun?>> PromoteOldestQueued(WorkflowId workflow, CancellationToken cancellationToken) => inner.PromoteOldestQueued(workflow, cancellationToken);
 
-    public ValueTask<Result<WorkflowRun>> Get(WorkflowRunId id, CancellationToken cancellationToken) => inner.Get(id, cancellationToken);
+    public ValueTask<Result<WorkflowRun>> Get(WorkflowRunId id, CancellationToken cancellationToken) =>
+        Unreadable ? ValueTask.FromResult<Result<WorkflowRun>>(SindriErrors.LedgerUnavailable.With("runs.db: database is locked")) : inner.Get(id, cancellationToken);
 
     public ValueTask<Result<IReadOnlyList<WorkflowRun>>> InFlight(WorkflowId workflow, CancellationToken cancellationToken) => inner.InFlight(workflow, cancellationToken);
 

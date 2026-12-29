@@ -392,9 +392,12 @@ public sealed partial class CardReplyServiceTests
 
         public IReadOnlyList<WorkflowRunRow> Runs { get; set; } = [];
 
+        public Error? ListError { get; set; }
 
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
-            where TRow : class => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. Rows.OfType<TRow>(), .. Runs.OfType<TRow>()]));
+            where TRow : class => ValueTask.FromResult(ListError is { } failed
+                ? (Result<IReadOnlyList<TRow>>)failed
+                : Results.Success<IReadOnlyList<TRow>>([.. Rows.OfType<TRow>(), .. Runs.OfType<TRow>()]));
 
         /// <summary>Runs once, inside the next read of one row.</summary>
         public Func<Task>? Reading { get; set; }

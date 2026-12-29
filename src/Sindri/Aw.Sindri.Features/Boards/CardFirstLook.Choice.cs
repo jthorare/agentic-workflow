@@ -16,9 +16,9 @@ internal sealed partial class CardFirstLook
         LaunchEfforts.Read(ledger, events, launch, cancellationToken);
 
     /// <summary>Refuses a chosen agent, model or effort where an agent or conversation of another kind holds the card.</summary>
-    internal async ValueTask<Result<Unit>> Choosable(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)
+    internal async ValueTask<Result<Unit>> Choosable(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken, bool pressed = false)
     {
-        var found = await Look(card, lost: false, cancellationToken, chosen: message.Agent).ConfigureAwait(false);
+        var found = await Look(card, lost: pressed, cancellationToken, pressed, chosen: message.Agent).ConfigureAwait(false);
         if (found.IsError || found.Value is { Asked: false })
         {
             return found.IsError ? found.Error : Unit.Value;
@@ -66,12 +66,15 @@ internal sealed partial class CardFirstLook
     private async ValueTask<Result<(string? Agent, string? Model, string? Effort)>> NewestHolder(BoardCardDetail card, CancellationToken cancellationToken)
     {
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
-        if (listed.IsError)
+        var runs = await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError || runs.IsError)
         {
-            return listed.Error;
+            return listed.IsError ? listed.Error : runs.Error;
         }
 
-        var newest = CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(card)).MaxBy(static l => l.Sequence);
+        var newest = CardSessionLinks.OfCard(card, listed.Value, runs.Value)
+            .Where(l => l.StartedProcess || LaunchRules.InFlight(l, proof.Now))
+            .MaxBy(static l => l.Sequence);
         if (newest is null)
         {
             return Results.Success<(string?, string?, string?)>((null, null, null));
