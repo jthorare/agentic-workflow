@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Aw.Kernel;
-using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Chat;
@@ -33,9 +32,6 @@ internal static partial class ChatWords
     internal const string NoCommands = "Commands that start with / or ! can't be sent from here.";
 
     internal const string NoHelp = "A message that starts with ? can't be sent from here.";
-
-    // more buttons than this would bury the message
-    private const int MostLinks = 3;
 
     /// <summary>What is spoken after a pressed read that brought messages.</summary>
     /// <param name="count">How many.</param>
@@ -80,38 +76,6 @@ internal static partial class ChatWords
         return why.StartsWith(NotSent, StringComparison.Ordinal) ? TryRefused + why[NotSent.Length..] : why;
     }
 
-    /// <summary>
-    /// The web pages a message names, https only. Each says what it opens, a pull request by its number and any other page by its host; where two would read the same,
-    /// they show their addresses. A screen reader gets the address.
-    /// </summary>
-    /// <param name="text">The message.</param>
-    /// <returns>At most three links.</returns>
-    internal static IReadOnlyList<CardLink> LinksIn(string text)
-    {
-        Uri[] pages =
-        [
-            .. Links.Matches(text).Select(static m => m.Value.TrimEnd('.', ',', ';', ':', '!', '?'))
-                .Distinct(StringComparer.Ordinal)
-                .Select(static found => Uri.TryCreate(found, UriKind.Absolute, out var page) && string.Equals(page.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && page.UserInfo.Length == 0 ? page : null)
-                .OfType<Uri>()
-                .Take(MostLinks),
-        ];
-        var words = Array.ConvertAll(pages, Opens);
-        return [.. pages.Select((page, i) => new CardLink(words.Where(w => string.Equals(w, words[i], StringComparison.Ordinal)).Skip(1).Any() ? CardLink.Plain(page) : words[i], page))];
-    }
-
-    // why: only github.com's own pull request pages are named by their number; anywhere else a path can say anything
-    private static string Opens(Uri page) =>
-        string.Equals(page.IdnHost, "github.com", StringComparison.Ordinal) && page.IsDefaultPort && PullRequest.Match(page.AbsolutePath) is { Success: true } pull
-            ? "Open pull request " + pull.Groups["number"].Value
-            : "Open " + CardLink.Host(page);
-
     [GeneratedRegex(@"[\p{Cc}\u2028\u2029]+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Breaks { get; }
-
-    [GeneratedRegex("""https://[^\s<>"'`()\[\]{}|\\]+""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Links { get; }
-
-    [GeneratedRegex("^/[^/]+/[^/]+/pull/(?<number>[0-9]+)(?:/|$)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex PullRequest { get; }
 }

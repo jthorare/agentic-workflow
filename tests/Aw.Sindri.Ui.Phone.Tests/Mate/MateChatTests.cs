@@ -5,6 +5,7 @@ using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.ViewModels;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Mate;
@@ -284,7 +285,7 @@ public sealed class MateChatTests
     [Fact]
     public void Only_https_pages_become_links()
     {
-        var links = ChatWords.LinksIn("See https://example.com/a?b=1. Not http://example.com, javascript:alert(1), https://you@example.com/x or file:///etc");
+        var links = TextLinks.LinksIn("See https://example.com/a?b=1. Not http://example.com, javascript:alert(1), https://you@example.com/x or file:///etc");
 
         Assert.Equal(["https://example.com/a?b=1"], links.Select(static l => l.Address.AbsoluteUri), StringComparer.Ordinal);
     }

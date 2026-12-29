@@ -37,7 +37,7 @@ internal sealed partial class ChatBubble : ObservableObject
     private ChatBubble(bool yours, string text, DateTimeOffset at, TimeProvider clock)
     {
         (IsYours, Text, _at, _clock) = (yours, text, at, clock);
-        Links = ChatWords.LinksIn(text);
+        Links = TextLinks.LinksIn(text);
         Caption = Told(mark: null);
         Retry = new PhoneCommand(static () => { });
         IsLong = LongText.IsLong(text);

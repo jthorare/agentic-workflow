@@ -1,4 +1,3 @@
-using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -231,7 +230,7 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
         }
     }
 
-    private static IReadOnlyList<CardLink> NoteLinksOf(CardFacts facts) => facts.Notes is { } notes ? ChatWords.LinksIn(notes) : [];
+    private static IReadOnlyList<CardLink> NoteLinksOf(CardFacts facts) => facts.Notes is { } notes ? TextLinks.LinksIn(notes) : [];
 
     private List<CardLink> LinksOf() =>
     [
