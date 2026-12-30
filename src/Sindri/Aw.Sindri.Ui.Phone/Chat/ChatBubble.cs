@@ -11,9 +11,6 @@ internal sealed class ChatBubble : ObservableObject
     private readonly TimeProvider _clock;
     private const string Hidden = "[REDACTED";
 
-    // why: a text is laid out whole, also the part below the screen, and a few very long ones make the chat slow to open
-    private const int Longest = 2000;
-
     private DateTimeOffset _at;
     private string? _mark;
     private bool _givenUp;
@@ -37,7 +34,7 @@ internal sealed class ChatBubble : ObservableObject
         Links = ChatWords.LinksIn(text);
         Caption = Told(mark: null);
         Retry = new PhoneCommand(static () => { });
-        IsLong = text.Length > Longest;
+        IsLong = LongText.IsLong(text);
         ShowAll = new PhoneCommand(Unfold);
     }
 
@@ -46,7 +43,7 @@ internal sealed class ChatBubble : ObservableObject
     public string Text { get; }
 
     /// <summary>Gets the text on the screen: the start of a very long one, until a tap.</summary>
-    public string Shown => IsLong ? Text[..(char.IsHighSurrogate(Text[Longest - 1]) ? Longest - 1 : Longest)] + "…" : Text;
+    public string Shown => IsLong ? LongText.Start(Text) : Text;
 
     /// <summary>Gets a value indicating whether only the start shows.</summary>
     public bool IsLong { get; private set => Set(ref field, value); }

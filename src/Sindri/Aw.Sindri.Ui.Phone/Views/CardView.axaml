@@ -108,6 +108,25 @@
       </StackPanel>
     </Border>
 
+    <!-- Below the reply box and the buttons: notes can be long, and they push nothing a finger needs off the closed phone. -->
+    <Border Classes="phone-card" Padding="12" IsVisible="{Binding Notes, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-caption" Text="Notes" />
+        <TextBlock Classes="phone-text" Text="{Binding NotesShown}" TextWrapping="Wrap" />
+        <Button Classes="phone small" HorizontalAlignment="Left" Content="Show all" Command="{Binding ShowNotes}" IsVisible="{Binding HasMoreNotes}" AutomationProperties.Name="Show all, notes" />
+        <ItemsControl ItemsSource="{Binding NoteLinks}" IsVisible="{Binding !!NoteLinks.Count}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CardLink">
+              <Button Classes="phone small" Margin="0,4,0,0" HorizontalAlignment="Left" Click="OnNoteLink" AutomationProperties.Name="{Binding Spoken}">
+                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <v:LinkNoteView DataContext="{Binding NoteLink}" />
+      </StackPanel>
+    </Border>
+
     <Border Classes="phone-card" Padding="12" IsVisible="{Binding Talk.HasHistory, FallbackValue=False}">
       <StackPanel Spacing="8">
         <TextBlock Classes="phone-caption" Text="Earlier replies" />

@@ -11,6 +11,7 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     private readonly CardTaps _taps;
     private Uri? _issuePage;
     private string? _waits;
+    private bool _notesOpen;
 
     /// <summary>A card.</summary>
     /// <param name="facts">What Sindri says about it.</param>
@@ -19,7 +20,8 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     internal PhoneBoardCard(CardFacts facts, CardTalk? talk, CardTaps taps)
     {
         (Facts, Talk, _taps) = (facts, talk, taps);
-        (Moves, Links) = (MovesOf(facts), LinksOf());
+        (Moves, Links, NoteLinks) = (MovesOf(facts), LinksOf(), NoteLinksOf(facts));
+        ShowNotes = new PhoneCommand(OpenNotes);
         OpenTerminal = new PhoneCommand(() => _taps.Terminal(this));
         AnswerThere = new PhoneCommand(() => _taps.NeedsYou(_waits));
         talk?.PropertyChanged += (_, e) =>
@@ -47,6 +49,24 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
 
     /// <summary>Gets where its run stands, or null.</summary>
     public string? Line => Facts.Line;
+
+    /// <summary>Gets the notes saved on the card, or null. To read only.</summary>
+    public string? Notes => Facts.Notes;
+
+    /// <summary>Gets the notes on the screen: the start of very long ones, until a tap.</summary>
+    public string? NotesShown => !_notesOpen && Notes is { } notes ? LongText.Start(notes) : Notes;
+
+    /// <summary>Gets a value indicating whether only their start shows.</summary>
+    public bool HasMoreNotes => !_notesOpen && Notes is { } notes && LongText.IsLong(notes);
+
+    /// <summary>Gets what shows the rest of the notes. They stay open as long as the card is kept, over every read.</summary>
+    public PhoneCommand ShowNotes { get; }
+
+    /// <summary>Gets the failure and copy action for the link tapped under the notes.</summary>
+    public LinkNote NoteLink { get; } = new();
+
+    /// <summary>Gets the HTTPS pages named in the notes.</summary>
+    public IReadOnlyList<CardLink> NoteLinks { get; private set; }
 
     /// <summary>Gets the columns it can move to; none for a card that Sindri only shows.</summary>
     public IReadOnlyList<PhoneChoice> Moves { get; private set; }
@@ -137,7 +157,8 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
         }
 
         ShowLinks();
-        Tell(nameof(Title), nameof(Line));
+        ShowNoteLinks(old.Notes);
+        Tell(nameof(Title), nameof(Line), nameof(Notes), nameof(NotesShown), nameof(HasMoreNotes));
         if (!ReferenceEquals(Facts.Chips, old.Chips))
         {
             Tell(nameof(Chips));
@@ -186,6 +207,31 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
             Tell(nameof(Links), nameof(HasActions));
         }
     }
+
+    private void OpenNotes()
+    {
+        _notesOpen = true;
+        Tell(nameof(NotesShown), nameof(HasMoreNotes));
+    }
+
+    // why: a search through long notes at every read costs, and links that read the same keep their buttons
+    private void ShowNoteLinks(string? before)
+    {
+        if (string.Equals(Facts.Notes, before, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var links = NoteLinksOf(Facts);
+        if (!links.SequenceEqual(NoteLinks))
+        {
+            NoteLink.Forget();
+            NoteLinks = links;
+            Tell(nameof(NoteLinks));
+        }
+    }
+
+    private static IReadOnlyList<CardLink> NoteLinksOf(CardFacts facts) => facts.Notes is { } notes ? TextLinks.LinksIn(notes, includeComputer: false) : [];
 
     private List<CardLink> LinksOf() =>
     [
