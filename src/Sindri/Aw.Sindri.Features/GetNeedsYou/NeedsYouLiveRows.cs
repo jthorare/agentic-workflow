@@ -17,6 +17,9 @@ namespace Aw.Sindri.Features.GetNeedsYou;
 /// <param name="views">The cards that wait for a person to move them on.</param>
 internal sealed class NeedsYouLiveRows(SetupNotices setup, IWorkflowRunStore runs, ITextScrubber scrubber, IAskingCards asking, TimeProvider clock, IViewReader views)
 {
+    /// <summary>The scrubber shared with the read-side row joins.</summary>
+    internal ITextScrubber Scrubber { get; } = scrubber;
+
     /// <summary>The rows read now.</summary>
     /// <param name="caller">Who reads.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
@@ -24,8 +27,8 @@ internal sealed class NeedsYouLiveRows(SetupNotices setup, IWorkflowRunStore run
     public async ValueTask<(IReadOnlyList<NeedsYouRow> Rows, IReadOnlyList<LaunchId> Asking)> Read(CallerContext caller, CancellationToken cancellationToken)
     {
         var (cards, waiting) = await CardRows(caller, cancellationToken).ConfigureAwait(false);
-        var stopped = caller.Class == CallerClass.Session ? [] : await StoppedCardRows.Read(views, scrubber, cancellationToken).ConfigureAwait(false);
-        return ([.. await SetupRows(cancellationToken).ConfigureAwait(false), .. await FailedRunRows(runs, scrubber, cancellationToken).ConfigureAwait(false), .. cards, .. stopped.ExceptBy(cards.Select(static r => r.Id), static r => r.Id)], waiting);
+        var stopped = caller.Class == CallerClass.Session ? [] : await StoppedCardRows.Read(views, Scrubber, cancellationToken).ConfigureAwait(false);
+        return ([.. await SetupRows(cancellationToken).ConfigureAwait(false), .. await FailedRunRows(runs, Scrubber, cancellationToken).ConfigureAwait(false), .. cards, .. stopped.ExceptBy(cards.Select(static r => r.Id), static r => r.Id)], waiting);
     }
 
     // one row per card; a session reads its own repo's only
@@ -38,7 +41,7 @@ internal sealed class NeedsYouLiveRows(SetupNotices setup, IWorkflowRunStore run
         }
 
         var seen = read.Value.Where(a => caller.Class != CallerClass.Session || (a.Repo is { } repo && repo == caller.Repo)).ToList();
-        var rows = seen.GroupBy(static a => a.Card.Card).Select(g => AgentAsksRows.Of([.. g.OrderBy(static a => a.Since)], scrubber)).Where(static r => r.IsSuccess).Select(static r => r.Value);
+        var rows = seen.GroupBy(static a => a.Card.Card).Select(g => AgentAsksRows.Of([.. g.OrderBy(static a => a.Since)], Scrubber)).Where(static r => r.IsSuccess).Select(static r => r.Value);
         return ([.. rows], [.. seen.Select(static a => a.Launch).OfType<LaunchId>().Distinct()]);
     }
 

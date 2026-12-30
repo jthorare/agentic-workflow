@@ -5,6 +5,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.NeedsYou;
@@ -40,8 +41,8 @@ internal sealed class WorkflowRunNotes(IViewReader views, IProjectorStatus progr
             return notes.Error;
         }
 
-        var route = NeedsYouRoutes.WorkflowRun(run);
-        var newest = notes.Value.Where(r => string.Equals(r.Row.Open.Route, route, StringComparison.Ordinal)).Select(static r => r.Sequence).DefaultIfEmpty(0).Max();
+        var subject = SubjectId.From(run.Value.Replace('@', '.'));   // NeedsYouRows.RunSubject
+        var newest = notes.Value.Where(r => r.Row.Subject.Id == subject).Select(static r => r.Sequence).DefaultIfEmpty(0).Max();
         if (newest == 0)
         {
             return false;

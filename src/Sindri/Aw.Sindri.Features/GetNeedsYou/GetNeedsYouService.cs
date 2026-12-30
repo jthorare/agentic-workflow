@@ -76,7 +76,8 @@ internal sealed class GetNeedsYouService(IViewReader views, IProjectorStatus sta
         var seen = folded.Select(static r => r.Id).ToHashSet();
         var read = setup.Where(r => !seen.Contains(r.Id));   // a stalled run's row gives way to the park row the run's own failure folds
         var joined = await JoinDecisions(NeedsYouOrder.Sort([.. folded, .. read]), cancellationToken).ConfigureAwait(false);
-        return joined.IsError ? joined : await JoinRisks(joined.Value, cancellationToken).ConfigureAwait(false);
+        var risks = joined.IsError ? joined : await JoinRisks(joined.Value, cancellationToken).ConfigureAwait(false);
+        return risks.IsError ? risks : await CardNoticeRows.Join(risks.Value, views, live.Scrubber, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Marks each question row high-risk unless its triage row says low, so a client can ask for more than a tap. The answer route judges the risk by itself: this is only what the client is told.</summary>
@@ -103,7 +104,7 @@ internal sealed class GetNeedsYouService(IViewReader views, IProjectorStatus sta
 
     /// <summary>
     /// The serve process's lease epoch (#3883), then the marks of the views the answer reads (#2882): 'needs_you' (the rows),
-    /// 'decisions' (the joined decision), 'inbox-triage' while the list has rows (a question's risk) and, only while the list can show its empty sentence, 'items' (that sentence's counts). Each
+    /// 'decisions' (the joined decision), 'inbox-triage' and 'board-cards' while the list has rows (a question's risk and a card notice's title) and, only while the list can show its empty sentence, 'items' (that sentence's counts). Each
     /// mark is one aggregate query that reads no row and moves on any write or delete of its view.
     /// </summary>
     private async ValueTask<Result<string>> Marks(IReadOnlyList<NeedsYouRow> setup, ViewsStatus current, CancellationToken cancellationToken)
@@ -111,25 +112,51 @@ internal sealed class GetNeedsYouService(IViewReader views, IProjectorStatus sta
         // why (#3883): a views rebuild replays the same ledger, so the marks come back the same even when a new build folds other row text; each serve takes the lease at a new epoch and keeps it while it runs
         var marks = new StringBuilder("serve=").Append((lease.Current?.Epoch ?? 0).ToString(CultureInfo.InvariantCulture)).Append(';');
         var rows = await Append(marks, ViewNames.NeedsYou, cancellationToken).ConfigureAwait(false);
-        var decisions = rows.IsError ? rows : await Append(marks, ViewNames.Decisions, cancellationToken).ConfigureAwait(false);
-        if (decisions.IsError)
+        if (rows.IsError)
         {
-            return decisions;
+            return rows;
         }
 
-        var risks = RowCount(rows.Value) == 0 ? rows : await Append(marks, ViewNames.InboxTriage, cancellationToken).ConfigureAwait(false);
-        if (risks.IsError)
+        string[] extra = RowCount(rows.Value) == 0 ? [ViewNames.Decisions] : [ViewNames.Decisions, ViewNames.InboxTriage];
+        if (MayShowCounts(setup, current, rows.Value))
         {
-            return risks;
+            extra = [.. extra, ViewNames.Items];   // #3883: a list with rows (or a stale-views sentence) never shows the counts, so an item write keeps its tag
         }
 
-        if (!MayShowCounts(setup, current, rows.Value))
+        var appended = await AppendAll(marks, extra, cancellationToken).ConfigureAwait(false);
+        return appended.IsError || RowCount(rows.Value) == 0
+            ? appended
+            : await AppendIfNonEmpty(marks, ViewNames.BoardCards, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<string>> AppendIfNonEmpty(StringBuilder marks, string view, CancellationToken cancellationToken)
+    {
+        var mark = await views.Mark(view, cancellationToken).ConfigureAwait(false);
+        if (mark.IsError)
         {
-            return marks.ToString();   // #3883: a list with rows (or a stale-views sentence) never shows the counts, so an item write keeps its tag
+            return mark;
         }
 
-        var items = await Append(marks, ViewNames.Items, cancellationToken).ConfigureAwait(false);
-        return items.IsError ? items : marks.ToString();
+        if (RowCount(mark.Value) is not 0)
+        {
+            _ = marks.Append(view).Append('=').Append(mark.Value).Append(';');
+        }
+
+        return marks.ToString();
+    }
+
+    private async ValueTask<Result<string>> AppendAll(StringBuilder marks, IReadOnlyList<string> names, CancellationToken cancellationToken)
+    {
+        foreach (var view in names)
+        {
+            var mark = await Append(marks, view, cancellationToken).ConfigureAwait(false);
+            if (mark.IsError)
+            {
+                return mark;
+            }
+        }
+
+        return marks.ToString();
     }
 
     /// <summary>Reads one view's mark and, when it reads, adds it to the tag text.</summary>
