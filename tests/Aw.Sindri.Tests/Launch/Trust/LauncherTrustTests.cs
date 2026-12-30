@@ -22,8 +22,10 @@ public sealed class LauncherTrustTests : IDisposable
 
     public void Dispose() => Directory.Delete(_home, recursive: true);
 
+    private static readonly AgentEntry _antigravity = AgentEntries.Antigravity with { Open = ["{bin}", "--prompt-interactive", "{seed}"] };
+
     private Launcher Make(params AgentEntry[] entries) =>
-        new(new LauncherParts(new AgentCatalog(entries.Length == 0 ? [AgentEntries.ClaudeCode, AgentEntries.Cursor] : entries), _ => _host, new FakeTerminalViewer(), new LauncherOptions(_home), _clock)
+        new(new LauncherParts(new AgentCatalog(entries.Length == 0 ? [AgentEntries.ClaudeCode, _antigravity, AgentEntries.Cursor] : entries), _ => _host, new FakeTerminalViewer(), new LauncherOptions(_home), _clock)
         {
             ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
             Trust = _trust,
@@ -57,6 +59,42 @@ public sealed class LauncherTrustTests : IDisposable
 
         Expect.True(result is FailedLaunch failed && failed.Error.Code == SindriErrors.LaunchTrustUnavailable.Code);
         Expect.Equal(0, _host.Started.Count);
+    }
+
+    [Fact]
+    public async Task An_attended_antigravity_card_open_in_a_worktree_trusts_its_worktree_before_the_session_starts()
+    {
+        _trust.OnTrust = () => Expect.Equal(0, _host.Started.Count);
+        var request = A.LaunchRequest().WithAgent(AgentEntries.Antigravity.Id).InDirectory(_home).InWorktree(_home).Build();
+
+        var result = await Make().Launch(request, CancellationToken.None);
+
+        Expect.True(result is StartedLaunch);
+        Expect.Sequence([_home], _trust.Trusted);
+    }
+
+    [Fact]
+    public async Task An_antigravity_step_trusts_its_worktree_before_the_session_starts()
+    {
+        _trust.OnTrust = () => Expect.Equal(0, _host.Started.Count);
+        var step = new StepArgs(Model: null, new StepPolicy([], StepPermissionMode.Default, _home), new StepRef("build", "agent"));
+        var request = A.LaunchRequest().WithAgent(_antigravity.Id).Unattended(step).Build() with { Worktree = _home, RepoPath = _home };
+
+        var result = await Make().Launch(request, CancellationToken.None);
+
+        Expect.True(result is StartedLaunch);
+        Expect.Sequence([_home], _trust.Trusted);
+    }
+
+    [Fact]
+    public async Task An_attended_claude_code_open_in_a_worktree_trusts_its_worktree()
+    {
+        var request = A.LaunchRequest().WithAgent(AgentEntries.ClaudeCode.Id).InDirectory(_home).InWorktree(_home).Build();
+
+        var result = await Make().Launch(request, CancellationToken.None);
+
+        Expect.True(result is StartedLaunch);
+        Expect.Sequence([_home], _trust.Trusted);
     }
 
     [Fact]

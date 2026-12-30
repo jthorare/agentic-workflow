@@ -39,6 +39,9 @@ public sealed class AntigravityAttendedStagingTests : IDisposable
         Assert.Contains(LaunchFiles.TurnEndedSuffix, hooks.GetProperty("Stop")[0].GetProperty("command").GetString(), StringComparison.Ordinal);
         Assert.True(hooks.TryGetProperty("PreInvocation", out _));
         Assert.True(File.Exists(Path.Combine(loginDir, "config", "mcp_config.json")));
+        using var settingsDoc = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(loginDir, "antigravity-cli", "settings.json"), Token));
+        var trusted = settingsDoc.RootElement.GetProperty("trustedWorkspaces").EnumerateArray().Select(static e => e.GetString()).ToList();
+        Assert.Equal([request.Worktree], trusted);
     }
 
     [Fact]
