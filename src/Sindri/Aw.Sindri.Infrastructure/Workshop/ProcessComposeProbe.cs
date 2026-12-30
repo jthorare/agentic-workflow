@@ -38,8 +38,36 @@ internal static class ProcessComposeProbe
             return readyPath.Error;
         }
 
+        if (ValidatePositiveOptional(probe, "timeout_seconds", who) is { } timeoutErr)
+        {
+            return timeoutErr;
+        }
+
+        if (ValidatePositiveOptional(probe, "success_threshold", who) is { } successErr)
+        {
+            return successErr;
+        }
+
         var timeout = ReadTimeout(probe, who);
         return timeout.IsError ? timeout.Error : (readyPath.Value, timeout.Value);
+    }
+
+    private static Error? ValidatePositiveOptional(StrictYamlNode map, string key, string who)
+    {
+        var text = ProcessComposeParser.TextOf(map, key, who);
+        if (text.IsError)
+        {
+            return text.Error;
+        }
+
+        if (text.Value.Length == 0)
+        {
+            return null;
+        }
+
+        return long.TryParse(text.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) && parsed is >= 1 and <= MaxProbeNumber
+            ? null
+            : SindriErrors.WorkshopFileInvalid.With(string.Create(CultureInfo.InvariantCulture, $"{who} has {key}: {text.Value}, which isn't a positive number of at most {MaxProbeNumber}."));
     }
 
     private static Result<string> ReadHttpGet(StrictYamlNode get, string at, string portVar)

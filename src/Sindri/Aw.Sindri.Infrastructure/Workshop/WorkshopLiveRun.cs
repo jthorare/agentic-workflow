@@ -27,12 +27,6 @@ internal sealed class WorkshopLiveRun : IDisposable
     private string? _detail;
     private DateTimeOffset? _endedAt;
 
-    /// <summary>Writes the run down and pre-allocates all server ports; nothing runs yet.</summary>
-    /// <param name="parts">What it works with.</param>
-    /// <param name="left">Takes the run over when its end is given up.</param>
-    /// <param name="id">Its id.</param>
-    /// <param name="approved">The checkout and the steps a person approved.</param>
-    /// <exception cref="IOException">The record can't be written, so nothing may start.</exception>
     internal WorkshopLiveRun(WorkshopRunParts parts, WorkshopLeftovers left, string id, ApprovedWorkshop approved)
     {
         (_parts, _left, _plan) = (parts, left, approved.Plan);
@@ -40,9 +34,7 @@ internal sealed class WorkshopLiveRun : IDisposable
         _holders = new WorkshopPortHolders(parts.Processes);
         _mask = new WorkshopMask(parts.Scrubber);
         _mask.Hide(_plan.SettingsFiles.SelectMany(static f => f.Values.Values));   // of every step, because an earlier one can print a later one's file
-        _record = new WorkshopRunRecord(id, parts.Processes.Boot, _target.Repo, _target.Worktree, parts.Clock.GetUtcNow(), []);
-        parts.Records.Write(_record);
-        _steps = [.. _plan.Steps.Select(s => new WorkshopLiveStep(s, NeedsPort(s) ? parts.Ports.Take() : null))];
+        (_steps, _record) = WorkshopLiveStep.AllocateAndRecord(parts, _target, _plan.Steps, id);
     }
 
     /// <summary>Gets when the run and all it started have ended.</summary>
@@ -87,9 +79,6 @@ internal sealed class WorkshopLiveRun : IDisposable
             step.Dispose();
         }
     }
-
-    private static bool NeedsPort(WorkshopStep step) =>
-        step.Kind == WorkshopStepKind.Server || (step.Kind == WorkshopStepKind.App && step.Ready is not null);
 
     private async Task Drive()
     {
@@ -221,19 +210,28 @@ internal sealed class WorkshopLiveRun : IDisposable
     private async Task Watch(WorkshopLiveStep step)
     {
         var code = await step.Exit().ConfigureAwait(false);
-        if (step.Step.Kind == WorkshopStepKind.App && code == 0 && step.State == WorkshopStepState.Ready)
+        var state = StateOf(step);
+        if (step.Step.Kind == WorkshopStepKind.App && code == 0 && state == WorkshopStepState.Ready)
         {
             Close(WorkshopRunState.Stopped, $"the app '{step.Step.Name}' closed");
             return;
         }
 
-        if (step.Port is not null && step.State == WorkshopStepState.Running && Listening(step).Problem is { } taken)
+        if (step.Port is not null && state == WorkshopStepState.Running && Listening(step).Problem is { } taken)
         {
             Fail(step, taken, code);
         }
 
         var kind = step.Step.Kind == WorkshopStepKind.App ? "app" : "server";
         Close(WorkshopRunState.Crashed, string.Create(CultureInfo.InvariantCulture, $"the {kind} '{step.Step.Name}' ended by itself with {code}"), step, code);
+    }
+
+    private WorkshopStepState StateOf(WorkshopLiveStep step)
+    {
+        lock (_gate)
+        {
+            return step.State;
+        }
     }
 
     private void Fail(WorkshopLiveStep step, string problem, int? code = null) => Close(WorkshopRunState.Failed, $"step '{step.Step.Name}': {problem}", step, code);

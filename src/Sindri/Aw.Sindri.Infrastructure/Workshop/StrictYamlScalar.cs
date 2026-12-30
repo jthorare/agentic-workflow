@@ -55,7 +55,7 @@ internal static class StrictYamlScalar
     /// <summary>Parses a mapping key (quoted or unquoted).</summary>
     internal static (string? Key, StrictYamlError? Error) ParseKey(string raw, int line)
     {
-        var trimmed = raw.Trim();
+        var trimmed = raw.Trim(' ');
         if (trimmed.Length == 0)
         {
             return (null, new StrictYamlError(line, "mapping key is empty"));
@@ -105,24 +105,11 @@ internal static class StrictYamlScalar
     internal static (string? Value, int Next, StrictYamlError? Error) ReadQuoted(string text, int start, int line) =>
         text[start] == '\'' ? ReadSingleQuoted(text, start, line) : ReadDoubleQuoted(text, start, line);
 
-    /// <summary>Strips a trailing '#' comment preceded by a space, outside quotes, and trims trailing spaces.</summary>
+    /// <summary>Strips a trailing '#' comment preceded by a space from an unquoted scalar and trims trailing spaces.</summary>
     internal static string StripInlineComment(string text)
     {
-        var quote = '\0';
         for (var i = 0; i < text.Length; i++)
         {
-            if (quote != '\0')
-            {
-                AdvanceQuote(text, ref i, ref quote);
-                continue;
-            }
-
-            if (IsQuote(text[i]))
-            {
-                quote = text[i];
-                continue;
-            }
-
             if (IsCommentStart(text, i))
             {
                 return text[..i].TrimEnd(' ');
@@ -142,6 +129,10 @@ internal static class StrictYamlScalar
     {
         var ch = text[index];
         if (quote == '"' && ch == '\\')
+        {
+            index++;
+        }
+        else if (quote == '\'' && ch == '\'' && index + 1 < text.Length && text[index + 1] == '\'')
         {
             index++;
         }
@@ -241,7 +232,7 @@ internal static class StrictYamlScalar
 
     private static StrictYamlError? DecodeUnicode(string text, ref int index, int line, StringBuilder sb)
     {
-        if (index + 4 >= text.Length || !int.TryParse(text.AsSpan(index + 1, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var code))
+        if (index + 4 >= text.Length || !int.TryParse(text.AsSpan(index + 1, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var code))
         {
             return new StrictYamlError(line, "invalid \\u escape sequence");
         }

@@ -173,7 +173,7 @@ internal static class ProcessComposeStep
             return rawDir.Error;
         }
 
-        var dir = ProcessComposePorts.NormalizeRelativePath(workingDir: null, rawDir.Value, who, "working_dir");
+        var dir = ProcessComposePorts.NormalizeRelativePath(workingDir: null, rawDir.Value, who, "working_dir", allowRoot: true);
         if (dir.IsError)
         {
             return dir.Error;
@@ -185,7 +185,7 @@ internal static class ProcessComposeStep
             return rawEnv.Error;
         }
 
-        var envFile = ProcessComposePorts.NormalizeRelativePath(dir.Value, rawEnv.Value, who, "env_file");
+        var envFile = ProcessComposePorts.NormalizeRelativePath(dir.Value, rawEnv.Value, who, "env_file", allowRoot: false);
         return envFile.IsError ? envFile.Error : (dir.Value, envFile.Value);
     }
 

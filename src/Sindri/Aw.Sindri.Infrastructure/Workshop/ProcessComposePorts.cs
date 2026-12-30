@@ -31,7 +31,7 @@ internal static class ProcessComposePorts
     }
 
     /// <summary>Normalizes a relative path (optionally under <paramref name="workingDir"/>) and ensures it stays inside the worktree.</summary>
-    internal static Result<string?> NormalizeRelativePath(string? workingDir, string? path, string who, string field)
+    internal static Result<string?> NormalizeRelativePath(string? workingDir, string? path, string who, string field, bool allowRoot)
     {
         if (string.IsNullOrEmpty(path))
         {
@@ -44,7 +44,7 @@ internal static class ProcessComposePorts
         }
 
         var combined = string.IsNullOrEmpty(workingDir) ? path : workingDir + "/" + path;
-        return CollapseSegments(combined, who, field);
+        return CollapseSegments(combined, who, field, allowRoot);
     }
 
     private static Error? ReadDollar(string text, ref int at, string who, StringBuilder output)
@@ -112,7 +112,7 @@ internal static class ProcessComposePorts
         return close + 1;
     }
 
-    private static Result<string?> CollapseSegments(string combined, string who, string field)
+    private static Result<string?> CollapseSegments(string combined, string who, string field, bool allowRoot)
     {
         var parts = new List<string>();
         foreach (var segment in combined.Split('/'))
@@ -136,6 +136,10 @@ internal static class ProcessComposePorts
             parts.Add(segment);
         }
 
-        return parts.Count == 0 ? Results.Success<string?>(value: null) : string.Join('/', parts);
+        return parts.Count == 0
+            ? allowRoot
+                ? Results.Success<string?>(value: null)
+                : SindriErrors.WorkshopFileInvalid.With($"{who} has '{field}' pointing to the worktree folder, not a file")
+            : string.Join('/', parts);
     }
 }

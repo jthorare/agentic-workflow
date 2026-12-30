@@ -1,7 +1,10 @@
 using System.Globalization;
 using System.Runtime.Versioning;
+using System.Text;
+using Aw.Redaction;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Tests.Ledger;
 
@@ -270,6 +273,92 @@ public sealed class ProcessComposeTests
         Assert.Equal("/usr/bin:/home/dev/.cargo/bin:/home/dev/.bun/bin:/home/dev/.local/bin", augmented);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public void Environment_protects_host_dotnet_guards_and_refused_variables_from_step_env()
+    {
+        var step = new WorkshopStep(
+            "web",
+            WorkshopStepKind.Server,
+            ["/bin/bash", "-c", "pnpm web"],
+            Ready: "/",
+            Open: true,
+            Env: new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["HOST"] = "0.0.0.0",
+                ["MSBUILDDISABLENODEREUSE"] = "0",
+                ["UseSharedCompilation"] = "true",
+                ["DOTNET_CLI_USE_MSBUILD_SERVER"] = "1",
+                ["BASH_ENV"] = "/tmp/pwn",
+                ["LD_PRELOAD"] = "/tmp/lib.so",
+                ["NODE_OPTIONS"] = "--require=/tmp/pwn.js",
+                ["PATH"] = "/tmp/bad",
+                ["APP_OK"] = "yes",
+            });
+        var parent = new Dictionary<string, string>(StringComparer.Ordinal) { ["PATH"] = "/usr/bin:/bin" };
+
+        var env = WorkshopEnvironment.Of(parent, step, settings: null, new Dictionary<string, int>(StringComparer.Ordinal) { ["web"] = 4100 }, "run-1");
+
+        Assert.Equal(("127.0.0.1", "1", "false", "0"), (env["HOST"], env["MSBUILDDISABLENODEREUSE"], env["UseSharedCompilation"], env["DOTNET_CLI_USE_MSBUILD_SERVER"]));
+        Assert.Equal(("/usr/bin:/bin", "yes"), (env["PATH"], env["APP_OK"]));
+        Assert.False(env.ContainsKey("BASH_ENV"));
+        Assert.False(env.ContainsKey("LD_PRELOAD"));
+        Assert.False(env.ContainsKey("NODE_OPTIONS"));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Port_pool_exhaustion_on_later_step_returns_error_without_leaking_ports_or_record()
+    {
+        using var home = new TempHome();
+        var recordsDir = Path.Combine(home.Path, "workshop", "runs");
+        var pool = new WorkshopPortPool(limit: 2);
+        var limits = new WorkshopLimits(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        using var runner = new WorkshopRunner(new WorkshopRunParts(
+            new WorkshopRunRecords(home.Path), new NoopProcesses(), pool, new RedactingScrubber(Redactor.Default), limits, TimeProvider.System, new Dictionary<string, string>(StringComparer.Ordinal)));
+        var plan = WorkshopPlan.Create(
+        [
+            new WorkshopStep("db", WorkshopStepKind.Server, ["serve"], Ready: "/"),
+            new WorkshopStep("api", WorkshopStepKind.Server, ["serve"], Ready: "/"),
+            new WorkshopStep("web", WorkshopStepKind.Server, ["serve"], Ready: "/", Open: true),
+        ]).Value;
+
+        var result = runner.Start(ApprovePlan("spa-demo", home.Path, plan));
+
+        Assert.True(result.IsError);
+        Assert.Equal(SindriErrors.WorkshopNotStarted.Code, result.Error.Code);
+        Assert.Equal(0, pool.OwnedCount);
+        Assert.False(Directory.Exists(recordsDir) && Directory.EnumerateFiles(recordsDir).Any());
+        var first = pool.Take();
+        var second = pool.Take();
+        pool.Return([first, second]);
+        Assert.Equal(0, pool.OwnedCount);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Utf8_bom_apostrophe_comments_and_escaped_single_quoted_keys_parse_cleanly()
+    {
+        using var home = new TempHome();
+        var yaml = Yaml(
+            "version: \"0.5\"",
+            "processes:",
+            "  web:",
+            "    description: App's server # inline comment after apostrophe",
+            "    command: pnpm web",
+            "    environment:",
+            "      - MSG=it's ok # strip comment",
+            "    readiness_probe:",
+            "      http_get: { host: 127.0.0.1, path: /, port: \"${STEP_WEB_PORT:-3000}\" }");
+        var bytes = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(Encoding.UTF8.GetBytes(yaml)).ToArray();
+        await File.WriteAllBytesAsync(Path.Combine(home.Path, "process-compose.yaml"), bytes, TestContext.Current.CancellationToken);
+
+        var step = Assert.Single((await new FileWorkshopFiles().Read(home.Path, TestContext.Current.CancellationToken)).Value.Steps);
+        Assert.NotNull(step.Env);
+        Assert.Equal("it's ok", step.Env["MSG"]);
+
+        var (node, err) = StrictYamlReader.Parse("'it''s: key': ok\n");
+        Assert.Null(err);
+        Assert.Equal("ok", node?.Field("it's: key")?.Text);
+    }
+
     [Theory, Trait("Lane", "unit")]
     [InlineData("anchor", "version: \"0.5\"\nprocesses:\n  web: &w\n    command: pnpm web\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
     [InlineData("alias", "version: \"0.5\"\nprocesses:\n  web:\n    command: *cmd\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
@@ -297,6 +386,24 @@ public sealed class ProcessComposeTests
     [InlineData("depends-on-list", "version: \"0.5\"\nprocesses:\n  install:\n    command: pnpm install\n  web:\n    command: pnpm web\n    depends_on: [install]\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
     [InlineData("var-in-working-dir", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    working_dir: $HOME/web\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
     [InlineData("duplicate-key", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    command: pnpm other\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
+    [InlineData("invalid-env-key", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    environment: [\"1BAD=ok\"]\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
+    [InlineData("refused-env-bash-env", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    environment: [\"BASH_ENV=/tmp/pwn\"]\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
+    [InlineData("refused-env-ld-preload", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    environment: [\"LD_PRELOAD=/tmp/lib.so\"]\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
+    [InlineData("refused-env-dyld", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    environment: [\"DYLD_INSERT_LIBRARIES=/tmp/lib.dylib\"]\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
+    [InlineData("refused-env-path", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    environment: [\"PATH=/tmp/bin\"]\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
+    [InlineData("refused-env-home", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    environment: [\"HOME=/tmp\"]\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
+    [InlineData("refused-env-node-options", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    environment: [\"NODE_OPTIONS=--require=/tmp/pwn.js\"]\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
+    [InlineData("refused-env-host", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    environment: [\"HOST=0.0.0.0\"]\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
+    [InlineData("refused-env-msbuild", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    environment: [\"MSBUILDDISABLENODEREUSE=0\"]\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
+    [InlineData("refused-env-shared-comp", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    environment: [\"UseSharedCompilation=true\"]\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
+    [InlineData("refused-env-dotnet-server", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    environment: [\"DOTNET_CLI_USE_MSBUILD_SERVER=1\"]\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
+    [InlineData("env-file-repo-root-dot", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    env_file: .\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
+    [InlineData("env-file-repo-root-parent", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    working_dir: apps/web\n    env_file: ../..\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
+    [InlineData("tab-in-key-trailing", "version: \"0.5\"\nprocesses:\n  web\t:\n    command: pnpm web\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
+    [InlineData("invalid-timeout-seconds-zero", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n      timeout_seconds: 0\n")]
+    [InlineData("invalid-timeout-seconds-text", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n      timeout_seconds: fast\n")]
+    [InlineData("invalid-success-threshold-zero", "version: \"0.5\"\nprocesses:\n  web:\n    command: pnpm web\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n      success_threshold: 0\n")]
+    [InlineData("invalid-unicode-escape-space", "version: \"0.5\"\nprocesses:\n  web:\n    command: \"echo \\u 041\"\n    readiness_probe:\n      http_get: { port: \"${STEP_WEB_PORT:-3000}\" }\n")]
     public async Task Strict_compose_refuses_unsupported_features(string caseName, string yaml)
     {
         using var home = new TempHome();
@@ -522,4 +629,17 @@ public sealed class ProcessComposeTests
         "      http_get: { host: 127.0.0.1, path: /, port: \"${STEP_WEB_PORT:-3000}\" }");
 
     private static string Yaml(params string[] lines) => string.Join('\n', lines);
+
+    private sealed class NoopProcesses : IWorkshopProcesses
+    {
+        public string Boot => "test";
+
+        public IReadOnlyList<WorkshopProcess>? Read(string run) => [];
+
+        public long? Started(int pid) => null;
+
+        public IReadOnlyList<WorkshopListener> Listeners(int port) => [];
+
+        public bool Signal(WorkshopProcess process, int signal) => false;
+    }
 }

@@ -10,6 +10,10 @@ internal static class WorkshopEnvironment
     internal const string Mark = "SINDRI_WORKSHOP_RUN";
 
     private static readonly HashSet<string> _passed = new(StringComparer.Ordinal) { "PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TMPDIR", "TZ" };
+    private static readonly HashSet<string> _protected = new(StringComparer.OrdinalIgnoreCase) { "HOST", "MSBUILDDISABLENODEREUSE", "UseSharedCompilation", "DOTNET_CLI_USE_MSBUILD_SERVER" };
+
+    /// <summary>Whether a step's explicit environment may set <paramref name="name"/>.</summary>
+    internal static bool MaySetStepEnv(string name) => !_protected.Contains(name) && WorkshopVariables.MaySet(name);
 
     /// <summary>What a step may get of Sindri's own variables.</summary>
     /// <param name="environment">Reads one of them.</param>
@@ -87,7 +91,7 @@ internal static class WorkshopEnvironment
 
         foreach (var (name, value) in settings)
         {
-            if (string.Equals(name, "PORT", StringComparison.Ordinal) || string.Equals(name, "HOST", StringComparison.Ordinal))
+            if (string.Equals(name, "PORT", StringComparison.OrdinalIgnoreCase) || _protected.Contains(name))
             {
                 continue;
             }
@@ -116,6 +120,11 @@ internal static class WorkshopEnvironment
 
         foreach (var (name, raw) in env)
         {
+            if (!MaySetStepEnv(name))
+            {
+                continue;
+            }
+
             var value = raw;
             foreach (var (portVar, portText) in stepPorts)
             {

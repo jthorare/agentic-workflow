@@ -128,12 +128,19 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"  {at + 1}. {step.Name}  {KindText(step.Kind)}\n")
                 .Append(Field("run", string.Join(' ', step.Run.Select(Word))))
-                .Append(Field("dir", Quoted(step.Dir))).Append(Field("settings", Quoted(step.Settings))).Append(Field("sets", settings is null ? null : Sets(settings, step))).Append(Field("ready", Quoted(step.Ready)))
+                .Append(Field("dir", Quoted(step.Dir))).Append(Field("settings", Quoted(step.Settings))).Append(Field("sets", settings is null ? null : Sets(settings, step))).Append(EnvLines(step.Env)).Append(Field("ready", Quoted(step.Ready)))
                 .Append(step.Open ? "       opens\n" : string.Empty);
         }
 
         return text.ToString();
     }
+
+    private static string EnvLines(IReadOnlyDictionary<string, string>? env) =>
+        env is not { Count: > 0 }
+            ? string.Empty
+            : string.Concat(env.OrderBy(static p => p.Key, StringComparer.Ordinal).Select(static p => Field("env", p.Key + "=" + Quoted(EscapeLine(p.Value)))));
+
+    private static string EscapeLine(string text) => text.Replace("\r", "\\r", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal);
 
     private static string KindText(WorkshopStepKind kind) => kind switch
     {

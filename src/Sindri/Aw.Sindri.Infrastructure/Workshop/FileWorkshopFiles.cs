@@ -56,7 +56,13 @@ internal sealed class FileWorkshopFiles : IWorkshopFiles
                 return bytes.Error;
             }
 
-            var parsed = ProcessComposeParser.Parse(Encoding.UTF8.GetString(bytes.Value));
+            var text = Encoding.UTF8.GetString(bytes.Value);
+            if (text.Length > 0 && text[0] == '\uFEFF')
+            {
+                text = text[1..];
+            }
+
+            var parsed = ProcessComposeParser.Parse(text);
             if (parsed.IsError || parsed.Value is not null)
             {
                 return parsed;

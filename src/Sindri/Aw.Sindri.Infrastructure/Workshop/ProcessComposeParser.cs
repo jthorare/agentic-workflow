@@ -145,6 +145,16 @@ internal static class ProcessComposeParser
         }
 
         var key = item.Text[..eq];
+        if (!IsEnvKey(key))
+        {
+            return SindriErrors.WorkshopFileInvalid.With($"{who} has '{key}' in its environment, which isn't a valid variable name.");
+        }
+
+        if (!WorkshopEnvironment.MaySetStepEnv(key))
+        {
+            return SindriErrors.WorkshopFileInvalid.With($"{who} sets {key} in its environment, which Workshop refuses.");
+        }
+
         var val = ProcessComposePorts.WithPorts(item.Text[(eq + 1)..], who);
         if (val.IsError)
         {
@@ -159,12 +169,23 @@ internal static class ProcessComposeParser
         return null;
     }
 
+    private static bool IsEnvKey(string key) =>
+        key.Length is > 0 and <= 200
+        && (char.IsAsciiLetter(key[0]) || key[0] == '_')
+        && key.All(static c => char.IsAsciiLetterOrDigit(c) || c == '_');
+
     private static bool LooksLikeWorkshop(string text)
     {
         var lines = text.ReplaceLineEndings("\n").Split('\n');
-        var hasWeb = lines.Any(static l => l.TrimStart().StartsWith(PageProcess + ":", StringComparison.Ordinal));
-        var hasApp = lines.Any(static l => l.TrimStart().StartsWith(AppProcess + ":", StringComparison.Ordinal)) && text.Contains("exit_on_end", StringComparison.Ordinal);
+        var hasWeb = lines.Any(static l => HasProcessKey(l, PageProcess));
+        var hasApp = lines.Any(static l => HasProcessKey(l, AppProcess)) && text.Contains("exit_on_end", StringComparison.Ordinal);
         return hasWeb || hasApp;
+    }
+
+    private static bool HasProcessKey(string line, string name)
+    {
+        var trimmed = line.TrimStart();
+        return trimmed.StartsWith(name, StringComparison.Ordinal) && trimmed[name.Length..].TrimStart().StartsWith(':');
     }
 
     private static bool HasWorkshopProcess(IReadOnlyList<KeyValuePair<string, StrictYamlNode>> processes) =>
