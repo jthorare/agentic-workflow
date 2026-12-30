@@ -79,6 +79,8 @@ internal static class BoardEndpoints
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
         });
+        _ = group.MapPost("/board-cards/many", static async (AddBoardCardsRequest request, IService<AddBoardCardsRequest, AddBoardCardsResponse> service, CancellationToken ct)
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapPost("/board-cards/finish-skill", static async (FinishColumnSkillRequest request, IService<FinishColumnSkillRequest, FinishColumnSkillResponse> service, CancellationToken ct)
             => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapPost("/board-cards/link", static async Task<IResult> (LinkBoardCardRequest request, string? fence, IService<LinkBoardCardRequest, BoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>

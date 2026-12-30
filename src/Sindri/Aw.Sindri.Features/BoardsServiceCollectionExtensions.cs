@@ -69,12 +69,15 @@ internal static class BoardsServiceCollectionExtensions
             .AddBoardReads()
             .AddTrackerPorts()
             .AddMateSlices()
-            .AddCollisionRadarAndSweep();
+            .AddCollisionRadarAndSweep().AddCardBatches();
     }
 
     /// <summary>A board's PR radar, one card in full, and the board's numbers.</summary>
     /// <param name="services">The service collection.</param>
     /// <returns>The same collection.</returns>
+    private static IServiceCollection AddCardBatches(this IServiceCollection services) =>
+        services.AddScoped<IBoardCardBatches, BoardCards>().AddScoped<IValidator<AddBoardCardsRequest>, AcceptAllValidator<AddBoardCardsRequest>>().AddUngatedCommand<AddBoardCardsRequest, AddBoardCardsResponse, AddBoardCardsService>()   // up to 50 writes of the one card writer, keyed as for an add;
+
     private static IServiceCollection AddBoardReads(this IServiceCollection services) =>
         services
             .AddScoped<IValidator<GetBoardPrRadarRequest>, AcceptAllValidator<GetBoardPrRadarRequest>>().AddQuery<GetBoardPrRadarRequest, GetBoardPrRadarResponse, GetBoardPrRadarService>()

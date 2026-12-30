@@ -244,7 +244,7 @@ public sealed class BoardCardSlicesTests
     {
         var rows = BoardRows.All.Where(static r => r.Route?.StartsWith("/sindri/board-cards", StringComparison.Ordinal) == true && string.Equals(r.Ui, "ready", StringComparison.Ordinal) && !r.OwnerOnly).ToList();
 
-        Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard", "ArchiveBoardCard:remove", "ArchiveBoardCard:restore", "SetBoardCardDetails", "SetBoardCardHandsOff", "MoveBoardCard", "FinishColumnSkill"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
+        Assert.Equal(["UpsertBoardCard", "AddBoardCards", "LinkBoardCard", "ReopenBoardCard", "ArchiveBoardCard:remove", "ArchiveBoardCard:restore", "SetBoardCardDetails", "SetBoardCardHandsOff", "MoveBoardCard", "FinishColumnSkill"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
         Assert.All(rows, static r => Assert.Equal((ActionClass.Desk, true, true), (r.Class, r.SessionOk, r.ReadsViews)));
     }
 

@@ -56,6 +56,24 @@
       "confirm": null
     },
     {
+      "action": "AddBoardCards",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/many",
+      "cli": "sindri",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "AddConnection",
       "class": "desk",
       "allowedCallers": [
