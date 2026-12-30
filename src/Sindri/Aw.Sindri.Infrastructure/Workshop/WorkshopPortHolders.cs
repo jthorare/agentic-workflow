@@ -33,6 +33,12 @@ internal sealed class WorkshopPortHolders(IWorkshopProcesses processes)
             return new WorkshopPortView(Address: null, Taken(port, other));
         }
 
+        // A wildcard reported for our own process already rules this server out, even when another address has no known owner.
+        if (listeners.Any(l => l.Address is { } address && !IPAddress.IsLoopback(address) && l.Pids.Any(own.Contains)))
+        {
+            return Exposed();
+        }
+
         if (others.Count > 0 || WorkshopAnswers.Open(port) is not { } open)
         {
             return WorkshopPortView.None;   // nobody can tell whose program that is
@@ -40,8 +46,10 @@ internal sealed class WorkshopPortHolders(IWorkshopProcesses processes)
 
         return open.All(IPAddress.IsLoopback)
             ? new WorkshopPortView(listeners.Select(static l => l.Address).OfType<IPAddress>().OrderBy(static a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).FirstOrDefault(), Problem: null)
-            : new WorkshopPortView(Address: null, "it listens for other computers too, not only for this one (fix: let it listen on 127.0.0.1 or localhost)");
+            : Exposed();
     }
+
+    private static WorkshopPortView Exposed() => new(Address: null, "it listens for other computers too, not only for this one (fix: let it listen on 127.0.0.1 or localhost)");
 
     private static string Taken(int port, WorkshopListener by) => string.Create(CultureInfo.InvariantCulture, $"its port {port} is taken by {by.Words()}");
 }
