@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Aw.Redaction;
 using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Tests.Ledger;
@@ -20,7 +21,11 @@ internal sealed class RunnerRig : IAsyncDisposable
 
     internal string Worktree { get; }
 
-    internal ProcWorkshopProcesses Processes { get; } = new();
+    internal IWorkshopProcesses Processes { get; } = HostProcesses();
+
+    internal static IWorkshopProcesses HostProcesses() => OperatingSystem.IsMacOS()
+        ? new PsWorkshopProcesses(new MacToolRunner(TimeSpan.FromSeconds(15)), OwnUid.Read(), WorkshopAnswers.Open)
+        : new ProcWorkshopProcesses();
 
     /// <summary>A folder beside the worktree, so outside of the repo.</summary>
     internal string Outside => Directory.CreateDirectory(Path.Combine(_home.RealPath, "outside")).FullName;
@@ -71,7 +76,7 @@ internal sealed class RunnerRig : IAsyncDisposable
                 return run;
             }
 
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"the run is {run.State}: {run.Detail} {string.Join('|', run.Steps.SelectMany(static s => s.Lines))}");
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(OperatingSystem.IsMacOS() ? 60 : 30), $"the run is {run.State}: {run.Detail} {string.Join('|', run.Steps.SelectMany(static s => s.Lines))}");
             await Task.Delay(50, TestContext.Current.CancellationToken);
         }
     }

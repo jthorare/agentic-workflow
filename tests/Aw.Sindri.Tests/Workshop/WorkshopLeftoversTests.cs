@@ -80,7 +80,7 @@ public sealed class WorkshopLeftoversTests
         using var process = System.Diagnostics.Process.Start("sleep", "600");
         try
         {
-            var real = new ProcWorkshopProcesses();
+            var real = RunnerRig.HostProcesses();
             var limits = new WorkshopLimits(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(400));
             var ending = new WorkshopEnding(new DeafProcesses(real) { Blind = blind, Slow = TimeSpan.FromMilliseconds(500) }, limits, TimeProvider.System);
 

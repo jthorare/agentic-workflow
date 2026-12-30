@@ -880,9 +880,13 @@ Aw.Sindri.Core.Workshop.WorkshopPlan.Hash.get -> string!
 Aw.Sindri.Core.Workshop.WorkshopPlan.Steps.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopStep!>!
 Aw.Sindri.Core.Workshop.WorkshopStep
 Aw.Sindri.Core.Workshop.WorkshopStep.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopStep!
-Aw.Sindri.Core.Workshop.WorkshopStep.Deconstruct(out string! Name, out Aw.Sindri.Core.Workshop.WorkshopStepKind Kind, out System.Collections.Generic.IReadOnlyList<string!>! Run, out string? Dir, out string? Ready, out string? Settings, out bool Open) -> void
+Aw.Sindri.Core.Workshop.WorkshopStep.Deconstruct(out string! Name, out Aw.Sindri.Core.Workshop.WorkshopStepKind Kind, out System.Collections.Generic.IReadOnlyList<string!>! Run, out string? Dir, out string? Ready, out string? Settings, out bool Open, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Env, out System.Collections.Generic.IReadOnlyList<string!>? DependsOn, out System.TimeSpan? ReadyTimeout) -> void
+Aw.Sindri.Core.Workshop.WorkshopStep.DependsOn.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Sindri.Core.Workshop.WorkshopStep.DependsOn.init -> void
 Aw.Sindri.Core.Workshop.WorkshopStep.Dir.get -> string?
 Aw.Sindri.Core.Workshop.WorkshopStep.Dir.init -> void
+Aw.Sindri.Core.Workshop.WorkshopStep.Env.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Aw.Sindri.Core.Workshop.WorkshopStep.Env.init -> void
 Aw.Sindri.Core.Workshop.WorkshopStep.Equals(Aw.Sindri.Core.Workshop.WorkshopStep? other) -> bool
 Aw.Sindri.Core.Workshop.WorkshopStep.Kind.get -> Aw.Sindri.Core.Workshop.WorkshopStepKind
 Aw.Sindri.Core.Workshop.WorkshopStep.Kind.init -> void
@@ -892,12 +896,16 @@ Aw.Sindri.Core.Workshop.WorkshopStep.Open.get -> bool
 Aw.Sindri.Core.Workshop.WorkshopStep.Open.init -> void
 Aw.Sindri.Core.Workshop.WorkshopStep.Ready.get -> string?
 Aw.Sindri.Core.Workshop.WorkshopStep.Ready.init -> void
+Aw.Sindri.Core.Workshop.WorkshopStep.ReadyTimeout.get -> System.TimeSpan?
+Aw.Sindri.Core.Workshop.WorkshopStep.ReadyTimeout.init -> void
 Aw.Sindri.Core.Workshop.WorkshopStep.Run.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Workshop.WorkshopStep.Run.init -> void
 Aw.Sindri.Core.Workshop.WorkshopStep.Settings.get -> string?
 Aw.Sindri.Core.Workshop.WorkshopStep.Settings.init -> void
-Aw.Sindri.Core.Workshop.WorkshopStep.WorkshopStep(string! Name, Aw.Sindri.Core.Workshop.WorkshopStepKind Kind, System.Collections.Generic.IReadOnlyList<string!>! Run, string? Dir = null, string? Ready = null, string? Settings = null, bool Open = false) -> void
+Aw.Sindri.Core.Workshop.WorkshopStep.WorkshopStep(string! Name, Aw.Sindri.Core.Workshop.WorkshopStepKind Kind, System.Collections.Generic.IReadOnlyList<string!>! Run, string? Dir = null, string? Ready = null, string? Settings = null, bool Open = false, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Env = null, System.Collections.Generic.IReadOnlyList<string!>? DependsOn = null, System.TimeSpan? ReadyTimeout = null) -> void
+static Aw.Sindri.Core.Workshop.WorkshopStep.PortVariable(string! stepName) -> string!
 Aw.Sindri.Core.Workshop.WorkshopStepKind
+Aw.Sindri.Core.Workshop.WorkshopStepKind.App = 2 -> Aw.Sindri.Core.Workshop.WorkshopStepKind
 Aw.Sindri.Core.Workshop.WorkshopStepKind.Command = 0 -> Aw.Sindri.Core.Workshop.WorkshopStepKind
 Aw.Sindri.Core.Workshop.WorkshopStepKind.Server = 1 -> Aw.Sindri.Core.Workshop.WorkshopStepKind
 Aw.Sindri.Core.Workshop.WorkshopTarget

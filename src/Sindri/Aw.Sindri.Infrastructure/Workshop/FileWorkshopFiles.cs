@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Json;
@@ -6,7 +7,7 @@ using Aw.Sindri.Core.Workshop;
 
 namespace Aw.Sindri.Infrastructure.Workshop;
 
-/// <summary><see cref="IWorkshopFiles"/> on disk. The file and each path in it are judged by their real place: one that leads out of the repo is refused.</summary>
+/// <summary><see cref="IWorkshopFiles"/> on disk. Checks 'process-compose.yaml' / '.yml' before '.agentic-workflow/workshop.json'. Paths leaving the repo are refused.</summary>
 internal sealed class FileWorkshopFiles : IWorkshopFiles
 {
     private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(WorkshopJsonContext.Default);
@@ -21,19 +22,71 @@ internal sealed class FileWorkshopFiles : IWorkshopFiles
 
     private static Result<WorkshopPlan> Load(string root)
     {
+        var compose = TryLoadCompose(root);
+        if (compose.IsError)
+        {
+            return compose.Error;
+        }
+
+        if (compose.Value is { } composeSteps)
+        {
+            return Finalize(root, composeSteps);
+        }
+
+        return LoadJson(root);
+    }
+
+    private static Result<IReadOnlyList<WorkshopStep>?> TryLoadCompose(string root)
+    {
+        foreach (var name in ProcessComposeParser.FileNames)
+        {
+            if (WorkshopPlace.Of(root, name) is not { } file)
+            {
+                return SindriErrors.WorkshopFileInvalid.With(name + " leads out of the repo");
+            }
+
+            var bytes = Bytes(root, file, name);
+            if (bytes.IsError)
+            {
+                if (string.Equals(bytes.Error.Code, SindriErrors.WorkshopFileMissing.Code, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                return bytes.Error;
+            }
+
+            var parsed = ProcessComposeParser.Parse(Encoding.UTF8.GetString(bytes.Value));
+            if (parsed.IsError || parsed.Value is not null)
+            {
+                return parsed;
+            }
+        }
+
+        return Results.Success<IReadOnlyList<WorkshopStep>?>(value: null);
+    }
+
+    private static Result<WorkshopPlan> LoadJson(string root)
+    {
         if (WorkshopPlace.Of(root, WorkshopPlan.RelativePath) is not { } file)
         {
             return SindriErrors.WorkshopFileInvalid.With(WorkshopPlan.RelativePath + " leads out of the repo");
         }
 
-        var bytes = Bytes(root, file);
+        var bytes = Bytes(root, file, WorkshopPlan.RelativePath);
         if (bytes.IsError)
         {
             return bytes.Error;
         }
 
         var read = AwJson.Deserialize<WorkshopFile>(bytes.Value, _json);
-        var plan = read.IsError ? SindriErrors.WorkshopFileInvalid.With(read.Error.Message) : Checked(read.Value);
+        var steps = read.IsError ? SindriErrors.WorkshopFileInvalid.With(read.Error.Message) : CheckedSteps(read.Value);
+        return steps.IsError ? steps.Error : Finalize(root, steps.Value);
+    }
+
+    private static Result<WorkshopPlan> Finalize(string root, IReadOnlyList<WorkshopStep> steps)
+    {
+        var plan = WorkshopPlan.Create(steps);
         if (plan.IsError)
         {
             return plan;
@@ -73,7 +126,7 @@ internal sealed class FileWorkshopFiles : IWorkshopFiles
         return null;
     }
 
-    private static Result<byte[]> Bytes(string root, string file)
+    private static Result<byte[]> Bytes(string root, string file, string relative)
     {
         try
         {
@@ -84,7 +137,7 @@ internal sealed class FileWorkshopFiles : IWorkshopFiles
         }
         catch (FileNotFoundException)
         {
-            return SindriErrors.WorkshopFileMissing.With("no " + WorkshopPlan.RelativePath + " in " + root);
+            return SindriErrors.WorkshopFileMissing.With("no " + relative + " in " + root);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -92,7 +145,7 @@ internal sealed class FileWorkshopFiles : IWorkshopFiles
         }
     }
 
-    private static Result<WorkshopPlan> Checked(WorkshopFile file)
+    private static Result<IReadOnlyList<WorkshopStep>> CheckedSteps(WorkshopFile file)
     {
         if (file.Version != 1)
         {
@@ -110,6 +163,6 @@ internal sealed class FileWorkshopFiles : IWorkshopFiles
             steps.Add(new WorkshopStep(step.Name, step.Kind, [.. step.Run.OfType<string>()], step.Dir, step.Ready, step.Settings, step.Open));
         }
 
-        return WorkshopPlan.Create(steps);
+        return steps;
     }
 }

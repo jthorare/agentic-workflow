@@ -83,7 +83,7 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
         var text = new StringBuilder().Append(CultureInfo.InvariantCulture, $"{workshop.Repo}  {Quoted(workshop.Worktree)}\n");
         foreach (var (at, step) in workshop.Steps.Index())
         {
-            _ = text.Append(CultureInfo.InvariantCulture, $"  {at + 1}. {step.Name}  {(step.Kind == WorkshopStepKind.Server ? "server" : "command")}\n")
+            _ = text.Append(CultureInfo.InvariantCulture, $"  {at + 1}. {step.Name}  {KindText(step.Kind)}\n")
                 .Append(Field("run", string.Join(' ', step.Run.Select(Word))))
                 .Append(Field("dir", Quoted(step.Dir))).Append(Field("settings", Quoted(step.Settings))).Append(Field("sets", Sets(workshop, step))).Append(Field("ready", Quoted(step.Ready)))
                 .Append(step.Open ? "       opens\n" : string.Empty);
@@ -91,6 +91,14 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
 
         return text.ToString();
     }
+
+    private static string KindText(WorkshopStepKind kind) => kind switch
+    {
+        WorkshopStepKind.Command => "command",
+        WorkshopStepKind.Server => "server",
+        WorkshopStepKind.App => "app",
+        _ => "command",
+    };
 
     private static string? Sets(GetWorkshopResponse workshop, WorkshopStep step) => workshop.SettingsFiles.FirstOrDefault(f => string.Equals(f.Path, step.Settings, StringComparison.Ordinal)) switch
     {
