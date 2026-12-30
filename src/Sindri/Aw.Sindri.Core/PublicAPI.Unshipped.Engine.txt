@@ -1294,3 +1294,4 @@ Aw.Sindri.Core.Workshop.Learn.LearnedRouteFact.State.get -> Aw.Sindri.Core.Works
 Aw.Sindri.Core.Workshop.Learn.RouteFactState
 Aw.Sindri.Core.Workshop.Learn.RouteFactState.Proven = 0 -> Aw.Sindri.Core.Workshop.Learn.RouteFactState
 Aw.Sindri.Core.Workshop.Learn.RouteFactState.Stale = 1 -> Aw.Sindri.Core.Workshop.Learn.RouteFactState
+static Aw.Sindri.Core.Sessions.AgentProcessRules.MayBe(Aw.Sindri.Core.Sessions.ProcessEntry! process, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.AgentEntry!>! agents) -> bool
