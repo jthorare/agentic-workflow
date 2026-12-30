@@ -47,4 +47,11 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The run, the API's refusal, or SND-UI-002/003.</returns>
     public Task<Result<WorkshopRunView>> StopWorkshop(Uri api, string run, CancellationToken cancellationToken);
+
+    /// <summary>GET /sindri/workshop/runs/{run}/xray: correlated proxy traffic and local OTLP traces.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="run">The run's id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The X-Ray snapshot, the API's refusal (SND-WORKSHOP-007 for an unknown id), or SND-UI-002/003.</returns>
+    public Task<Result<WorkshopXrayView>> GetWorkshopXray(Uri api, string run, CancellationToken cancellationToken);
 }

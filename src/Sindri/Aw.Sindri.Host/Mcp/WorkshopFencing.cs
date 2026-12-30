@@ -7,7 +7,7 @@ namespace Aw.Sindri.Host.Mcp;
 /// <param name="json">The host's JSON options.</param>
 internal sealed class WorkshopFencing(JsonSerializerOptions json) : IWorkshopFencing
 {
-    private static readonly FencePlan _plan = new("sindri:workshop", [new("steps[].lines[]"), new("detail"), new("runs[].steps[].lines[]"), new("runs[].detail")]);
+    private static readonly FencePlan _plan = new("sindri:workshop", [new("steps[].lines[]"), new("detail"), new("runs[].steps[].lines[]"), new("runs[].detail"), new("entries[].method"), new("entries[].path"), new("entries[].handlerFile"), new("entries[].handlerFunction"), new("entries[].sqlQueries[]")]);
 
     public IResult Fenced<T>(T answer) => McpFencing.JsonResult(answer, json, _plan);
 }

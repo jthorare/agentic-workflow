@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.ViewModels"
+             xmlns:ws="using:Aw.Sindri.Ui.ViewModels.Workshop"
+             x:Class="Aw.Sindri.Ui.Views.Workshop.WorkshopXrayOverlay"
+             x:DataType="ws:WorkshopXrayViewModel"
+             IsVisible="{Binding IsOpen, FallbackValue=False}">
+  <!-- Compact Option/Alt X-Ray trace overlay (row 122). Displays scrubbed HTTP, handler, and SQL trace data only. -->
+  <Border Classes="card" Padding="{StaticResource Space.SM.Thickness}" MaxWidth="420" MaxHeight="360">
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{StaticResource Space.XS}">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.XS}">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Classes="detail-title" Text="{x:Static vm:Labels.WorkshopXray}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopXray}" />
+          <TextBlock x:Name="XrayEndpoint" Classes="caption muted mono" Text="{Binding EndpointLine}" IsVisible="{Binding HasEndpointLine}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <Button x:Name="XrayRefresh" Grid.Column="1" Classes="plain" Margin="0" Content="{x:Static vm:Labels.WorkshopXrayRefresh}" Click="OnRefresh"
+                IsEnabled="{Binding !IsLoading}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:Labels.WorkshopXrayRefresh}" />
+        <Button x:Name="XrayClose" Grid.Column="2" Classes="plain" Margin="0" Content="{x:Static vm:Labels.WorkshopXrayClose}" Click="OnClose"
+                IsVisible="{Binding IsPinned}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:Labels.WorkshopXrayClose}" />
+      </Grid>
+
+      <TextBlock x:Name="XrayStatus" Grid.Row="1" Classes="caption muted" Text="{Binding StatusText}" TextWrapping="Wrap"
+                 AutomationProperties.Name="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
+
+      <ScrollViewer Grid.Row="2" IsVisible="{Binding HasEntries}" HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl x:Name="XrayEntries" ItemsSource="{Binding Entries}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="ws:WorkshopXrayRow">
+              <Border Classes="card" Padding="{StaticResource Space.XS.Thickness}" Margin="0,0,0,6">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="caption mono" Text="{Binding HeaderText}" TextWrapping="Wrap" />
+                  <TextBlock Classes="caption muted mono" Text="{Binding HandlerText}" IsVisible="{Binding HasHandler}" TextWrapping="Wrap" />
+                  <ItemsControl ItemsSource="{Binding SqlQueries}" IsVisible="{Binding HasSql}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Classes="caption muted mono" Text="{Binding .}" TextWrapping="Wrap" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+  </Border>
+</UserControl>

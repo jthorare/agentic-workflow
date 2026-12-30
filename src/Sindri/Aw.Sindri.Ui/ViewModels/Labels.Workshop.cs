@@ -66,6 +66,27 @@ internal static partial class Labels
     /// <summary>A page whose process ended.</summary>
     internal const string WorkshopCrashedTitle = "The page stopped";
 
+    /// <summary>X-Ray toolbar button and overlay title (row 122).</summary>
+    public const string WorkshopXray = "X-Ray";
+
+    /// <summary>X-Ray toolbar button tooltip and accessible hint.</summary>
+    public const string WorkshopXrayHint = "Hold Option (Alt) or toggle X-Ray to inspect live HTTP, handler, and SQL traces";
+
+    /// <summary>Refreshes X-Ray traces.</summary>
+    public const string WorkshopXrayRefresh = "Refresh";
+
+    /// <summary>Closes the pinned X-Ray overlay.</summary>
+    public const string WorkshopXrayClose = "Close";
+
+    /// <summary>Empty state when Sindri is offline or unreachable.</summary>
+    internal const string WorkshopXrayOffline = "Sindri is offline — connect to inspect X-Ray traces";
+
+    /// <summary>Empty state when no Workshop run is active.</summary>
+    internal const string WorkshopXrayNoRun = "Start a Workshop run to inspect X-Ray traces";
+
+    /// <summary>Empty state when a run is active but has emitted no spans yet.</summary>
+    internal const string WorkshopXrayNoTraces = "No traces yet — waiting for OTLP spans on loopback";
+
     /// <summary>What to do about a page whose process ended.</summary>
     internal const string WorkshopCrashedText = "Its process ended. Try again to load it.";
 

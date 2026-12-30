@@ -34,4 +34,8 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public Task<Result<WorkshopRunView>> StopWorkshop(Uri api, string run, CancellationToken cancellationToken) =>
         Call<WorkshopRunView>(api, HttpMethod.Post, WorkshopRoutes.Stop(run), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<WorkshopXrayView>> GetWorkshopXray(Uri api, string run, CancellationToken cancellationToken) =>
+        Get<WorkshopXrayView>(api, WorkshopRoutes.Xray(run), cancellationToken);
 }

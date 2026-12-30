@@ -63,6 +63,26 @@ internal static class WorkshopEnvironment
         return all;
     }
 
+    /// <summary>Applies run-level observability defaults without overriding any variable already present in <paramref name="env"/>.</summary>
+    /// <param name="env">The step's resolved environment.</param>
+    /// <param name="defaults">Optional default variables to add if unset.</param>
+    /// <returns>The combined environment.</returns>
+    internal static IReadOnlyDictionary<string, string> WithDefaults(IReadOnlyDictionary<string, string> env, IReadOnlyDictionary<string, string>? defaults)
+    {
+        if (defaults is null || defaults.Count == 0)
+        {
+            return env;
+        }
+
+        var merged = new Dictionary<string, string>(env, StringComparer.Ordinal);
+        foreach (var (name, value) in defaults)
+        {
+            _ = merged.TryAdd(name, value);
+        }
+
+        return merged;
+    }
+
     /// <summary>Appends ~/.bun/bin, ~/.cargo/bin, and ~/.local/bin to PATH when present on disk and not already included.</summary>
     internal static string AugmentPath(string? current, string home, Func<string, bool> directoryExists)
     {

@@ -23,6 +23,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>The runs.</summary>
     public IReadOnlyList<WorkshopRunView> WorkshopRuns { get; set; } = [];
 
+    /// <summary>What GetWorkshopXray answers.</summary>
+    public Result<WorkshopXrayView>? WorkshopXray { get; set; }
+
     /// <summary>Every workshop call, as 'get', 'approve hash', 'start worktree', 'runs', 'run id' or 'stop id'.</summary>
     public IReadOnlyList<string> WorkshopCallLog { get { lock (_gate) { return [.. _workshopCalls]; } } }
 
@@ -52,6 +55,9 @@ internal sealed partial class FakeSindriApi
 
     /// <inheritdoc />
     public Task<Result<WorkshopRunView>> StopWorkshop(Uri api, string run, CancellationToken cancellationToken) => Recorded("stop " + run, WorkshopRun);
+
+    /// <inheritdoc />
+    public Task<Result<WorkshopXrayView>> GetWorkshopXray(Uri api, string run, CancellationToken cancellationToken) => Recorded("xray " + run, WorkshopXray);
 
     private Task<Result<T>> Recorded<T>(string call, Result<T>? answer)
     {

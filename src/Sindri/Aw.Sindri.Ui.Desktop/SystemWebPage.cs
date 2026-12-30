@@ -25,7 +25,7 @@ internal sealed partial class SystemWebPage : IWebPage, IMarkablePage
         _view.EnvironmentRequested += OnEnvironment;
         _view.AttachedToVisualTree += (_, _) => _wasShown = true;
         _view.AdapterCreated += (_, _) => Connect();
-        _view.AdapterDestroyed += (_, _) => (_signals, _reads) = (null, null);
+        _view.AdapterDestroyed += (_, _) => (_signals, _reads, _macReads) = (null, null, null);
         _view.ProcessTerminated += (_, _) => Tell(new WebPageEventArgs(WebPageStep.Crashed, address: null));
         if (!OperatingSystem.IsLinux())
         {
@@ -108,6 +108,10 @@ internal sealed partial class SystemWebPage : IWebPage, IMarkablePage
             gtk.ExperimentalOffscreen = true;
             gtk.EphemeralDataManager = true;   // nothing a page stores is written to disk
         }
+        else if (e is AppleWKWebViewEnvironmentRequestedEventArgs apple)
+        {
+            apple.NonPersistentDataStore = true;   // nothing a page stores is written to disk
+        }
     }
 
     private void Connect()
@@ -117,6 +121,10 @@ internal sealed partial class SystemWebPage : IWebPage, IMarkablePage
             _signals = new GtkPageSignals(page, _mayOpen, Tell);
             _signals.Connect();
             _reads = new GtkPageReads(page);
+        }
+        else if (OperatingSystem.IsMacOS() && _view.TryGetPlatformHandle() is IAppleWKWebViewPlatformHandle { WKWebView: not 0 and var macPage })
+        {
+            _macReads = new MacPageReads(macPage);
         }
 
         IsReady = true;

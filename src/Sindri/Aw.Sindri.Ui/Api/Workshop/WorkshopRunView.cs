@@ -10,4 +10,11 @@ namespace Aw.Sindri.Ui.Api.Workshop;
 /// <param name="StartedAt">When it started.</param>
 /// <param name="EndedAt">When everything had ended, or null.</param>
 /// <param name="Steps">Its steps, in order.</param>
-internal sealed record WorkshopRunView(string Id, string Repo, string Worktree, string State, string? Detail, string? Url, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, IReadOnlyList<WorkshopRunStepView> Steps);
+internal sealed record WorkshopRunView(string Id, string Repo, string Worktree, string State, string? Detail, string? Url, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, IReadOnlyList<WorkshopRunStepView> Steps)
+{
+    /// <summary>The loopback front-door proxy URL when active, or null.</summary>
+    public string? FrontDoorUrl { get; init; }
+
+    /// <summary>The loopback OTLP endpoint URL when active, or null.</summary>
+    public string? OtelEndpoint { get; init; }
+}

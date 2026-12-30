@@ -18,4 +18,6 @@ internal static class WorkshopRoutes
     internal static string Run(string run) => Runs + "/" + Uri.EscapeDataString(run);
 
     internal static string Stop(string run) => Run(run) + "/stop";
+
+    internal static string Xray(string run) => Run(run) + "/xray";
 }

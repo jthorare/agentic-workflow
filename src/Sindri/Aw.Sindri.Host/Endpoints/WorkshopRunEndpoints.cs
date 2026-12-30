@@ -3,6 +3,7 @@ using Aw.Kernel.Services;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Features.GetWorkshopRun;
+using Aw.Sindri.Features.GetWorkshopXray;
 using Aw.Sindri.Features.ListWorkshopRuns;
 using Aw.Sindri.Features.StartWorkshop;
 using Aw.Sindri.Features.StopWorkshop;
@@ -21,6 +22,8 @@ internal static class WorkshopRunEndpoints
             => Answer(await service.Handle(new ListWorkshopRunsRequest(), ct).ConfigureAwait(false), callers, fencing));
         _ = group.MapGet("/workshop/runs/{run}", static async (string run, IService<GetWorkshopRunRequest, WorkshopRun> service, ICallerContextAccessor callers, IWorkshopFencing fencing, CancellationToken ct)
             => Answer(await service.Handle(new GetWorkshopRunRequest(run), ct).ConfigureAwait(false), callers, fencing));
+        _ = group.MapGet("/workshop/runs/{run}/xray", static async (string run, IService<GetWorkshopXrayRequest, GetWorkshopXrayResponse> service, ICallerContextAccessor callers, IWorkshopFencing fencing, CancellationToken ct)
+            => Answer(await service.Handle(new GetWorkshopXrayRequest(run), ct).ConfigureAwait(false), callers, fencing));
         return group;
     }
 
