@@ -29,6 +29,13 @@ ok "Debug has the UI driver" 1 "$(count "$DEBUG" Aw.UiDriver.Avalonia.csproj)"
 ok "Release has no UI driver" 0 "$(count "$RELEASE" Aw.UiDriver.Avalonia.csproj)"
 ok "Debug compiles the made-up screens" 0 "$(count "$DEBUG" 'Compile -Fixtures/**')"
 ok "Release leaves the made-up screens out" 1 "$(count "$RELEASE" 'Compile -Fixtures/**')"
+ok "device Release uses Mono AOT without the slow LLVM pass" false "$(python3 - "$PROJ" <<'PY'
+import sys, xml.etree.ElementTree as t
+for item in t.parse(sys.argv[1]).iter("MtouchUseLlvm"):
+    if item.get("Condition") == "'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' == 'ios-arm64'":
+        print(item.text)
+PY
+)"
 ok "AW_PHONE_FIXTURE is read in Fixtures only" "$DIR/Fixtures/DebugStart.cs" "$(grep -rl '"AW_PHONE_FIXTURE"' src --include=*.cs | sort | tr '\n' ' ' | sed 's/ $//')"
 # Every use of Fixtures outside its folder sits between '#if DEBUG' and '#endif'.
 ok "the app names Fixtures only in DEBUG" "" "$(find "$DIR" -name '*.cs' -not -path '*/Fixtures/*' -exec awk '/^#if DEBUG/{d=1} /^#endif/{d=0} /Fixtures/&&!d{print FILENAME":"FNR}' {} +)"
