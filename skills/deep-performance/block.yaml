@@ -1,0 +1,19 @@
+schema: 1
+blocks:
+  - id: deep-performance
+    sentence: Runs the 5-step deep performance workflow (replay harness, systems ceiling prototype, 4-lane swarm, architectural swings, parity-gated PR stack).
+    inputs:
+      target: { type: text, label: "Workload, entry point, or SLA target", required: true }
+      mode: { type: text, label: "Workflow mode (full, replay, ceiling, swarm, or fix)", required: false, values: [full, replay, ceiling, swarm, fix] }
+      slug: { type: text, label: "Output folder slug", required: false }
+    args: [{ flag: --mode, input: mode }, { flag: --slug, input: slug }, "{target}"]
+    outputs:
+      report:  { type: path, from: report_path }
+      speedup: { type: text, from: speedup }
+      pr:      { type: text, from: pr }
+    outcomes:
+      from: status
+      map: { complete: complete, parity_failed: parityFailed, blocked: blocked }
+      success: complete
+    pushes: true
+    maxDuration: 6h

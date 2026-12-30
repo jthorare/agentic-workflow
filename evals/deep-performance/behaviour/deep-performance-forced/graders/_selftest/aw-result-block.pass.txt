@@ -1,0 +1,3 @@
+```aw-result
+{"skill":"deep-performance","status":"complete","report_path":"/w/.aw-state/x/deep-performance/ledger-burst/report.md","baseline_path":"/w/.aw-state/x/deep-performance/ledger-burst/baseline.json","parity_diffs":null,"speedup":"unmeasured","pr":"none","artifacts":["/w/.aw-state/x/deep-performance/ledger-burst/report.md","/w/.aw-state/x/deep-performance/ledger-burst/baseline.json"],"summary":"Recorded baseline vector for allocate_batch."}
+```
