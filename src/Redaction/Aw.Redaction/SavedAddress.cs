@@ -17,10 +17,19 @@ internal static class SavedAddress
 
         if (fragment is not null)
         {
-            _ = all.Append('#').Append(Pairs(redactor, fragment, clean));
+            _ = all.Append('#').Append(Fragment(redactor, fragment, clean));
         }
 
         return all.ToString();
+    }
+
+    private static string Fragment(IRedactor redactor, string fragment, Func<string, string> clean)
+    {
+        var (route, query) = Cut(fragment, '?');
+        // A question mark after the first assignment belongs to a fragment value, as in #code=abc?def.
+        return query is null || route.Contains('=', StringComparison.Ordinal)
+            ? Pairs(redactor, fragment, clean)
+            : clean(route) + "?" + Pairs(redactor, query, clean);
     }
 
     public static string Pairs(IRedactor redactor, string pairs, Func<string, string> clean) =>

@@ -51,14 +51,14 @@ internal static partial class SavedPairs
     private static partial Regex SignIn { get; }
 
     // A header whose value holds spaces and further pairs, so all of the line goes.
-    [GeneratedRegex("(?<=(?<![A-Za-z0-9_])(?:authorization|cookie)[ \\t]*:[ \\t]*)(?![ \\t])[^\\r\\n\"']+", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("(?<=(?<![A-Za-z0-9_])(?:authorization|cookie)[ \\t]*:[ \\t]*)(?![ \\t\"'])[^\\r\\n]+", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
     private static partial Regex WholeLine { get; }
 
     // A value of a query or a fragment, inside a line of text.
-    [GeneratedRegex("(?<=[?&#](?<name>[^=&#?\\s\"']{1,128})=)[^&#\\s\"'\\[]+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("(?<=[?&#](?<name>[^=&#?\\s\"']{1,128})=)(?!\\[REDACTED:)[^&#\\s\"']+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Query { get; }
 
     // name = value and "name": "value". The value is a quoted text or a run without a space; a placeholder stays.
-    [GeneratedRegex("(?<![A-Za-z0-9_.-])(?<name>[A-Za-z0-9_.-]{1,128})[\"']?[ \\t]*[:=][ \\t]*(?![ \\t]|\\[REDACTED:)(?=(?<value>\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"?|'[^'\\r\\n]*'?|[^\\s\"'&;,)}\\]]+))", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("(?<![A-Za-z0-9_.-])(?<name>[A-Za-z0-9_.-]{1,128})[\"']?[ \\t]*[:=][ \\t]*(?![ \\t]|\\[REDACTED:)(?=(?<value>\"(?:[^\"\\\\\\r\\n]|\\\\.)*\"?|'(?:\\\\.|[^'\\\\\\r\\n])*'?|[^\\s\"'&;,)}\\]]+))", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Pair { get; }
 }

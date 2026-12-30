@@ -192,7 +192,7 @@ include an accepted, a refused and a timing-out extra pattern.
 | Input | What goes |
 |---|---|
 | Header | Every value, except of a short list of harmless headers. A cookie keeps its names. |
-| Address, query, form | The sign-in in front of the host, and each value with a secret name. Every name stays. |
+| Address, query, form | Credentials before the host and values with secret names, including queries in hash routes such as `#/callback?code=...`. |
 | JSON body | Each field with a secret name, whatever it holds. |
 | Every text | The shapes `Redactor` knows, `name: value` pairs with a secret name, and long values that a program made. |
 | SQL | `SqlNormalizer.Normalize(sql)` removes comments and replaces literals with `?`. |
@@ -204,12 +204,12 @@ All three APIs return `Cleaned`. Its constructor is internal. A recorder can req
 
 `SqlNormalizer.Normalize` turns `SELECT name FROM t2 WHERE id = 42 AND tag = 'a''b'` into `SELECT name FROM t2 WHERE id = ? AND tag = ?`.
 It recognizes standard SQL strings with doubled quotes, PostgreSQL escape and dollar strings, national, hex and bit strings, decimal and exponential numbers, hex numbers and UUIDs.
-It keeps simple double-quoted identifiers and parameter markers such as `$1`. It collapses whitespace, runs the built-in redactor and caps the result at 512 characters.
+It keeps simple double-quoted identifiers and parameter markers such as `$1`. It collapses whitespace, runs the built-in redactor and caps the result at 512 UTF-16 code units without splitting a surrogate pair.
 Use it for statements with these quoting rules. Keep personal data out of schema names and never append parameter values to the template.
 
 ### Machine-specific ID tokens
 
-Construct `KeyedIdScrambler` with a nonempty secret byte array. The caller supplies and persists a random key per machine. The scrambler copies it and performs no I/O.
+The caller supplies and persists a random key per machine. `KeyedIdScrambler` rejects keys shorter than 16 bytes and all-zero keys. The scrambler copies it and performs no I/O.
 The allowed prefixes are `f`, `s`, `w`, `v`, `e` and `r`. The default and fallback are `f`.
 The input to HMAC-SHA256 is the UTF-8 encoding of the prefix, a line feed and the ID.
 The token contains the prefix, a colon and the first eight digest bytes in lowercase hex. Changing the key breaks correlation across records.

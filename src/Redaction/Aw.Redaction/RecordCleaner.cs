@@ -7,9 +7,18 @@ namespace Aw.Redaction;
 /// program. It is stricter than <see cref="Redactor"/> alone, because a saved record stays: a value goes by its name as well as by its shape.
 /// A text it can't finish within the time limit comes back as the blocked placeholder, never as it was.
 /// </summary>
-/// <param name="redactor">Knows the shapes of secrets and the names that hold one.</param>
-public sealed class RecordCleaner(IRedactor redactor)
+public sealed class RecordCleaner
 {
+    private readonly IRedactor _redactor;
+
+    /// <summary>Creates a cleaner with the supplied redaction rules.</summary>
+    /// <param name="redactor">Knows the shapes of secrets and the names that hold one.</param>
+    public RecordCleaner(IRedactor redactor)
+    {
+        ArgumentNullException.ThrowIfNull(redactor);
+        _redactor = redactor;
+    }
+
     /// <summary>The cleaner on the built-in rules.</summary>
     public static RecordCleaner Default { get; } = new(Redactor.Default);
 
@@ -34,29 +43,29 @@ public sealed class RecordCleaner(IRedactor redactor)
     public Cleaned Header(string name, string value)
     {
         ArgumentNullException.ThrowIfNull(name);
-        return Within(value, v => Free(name) + ": " + SavedHeader.Value(redactor, name, v, Free));
+        return Within(value, v => Free(name) + ": " + SavedHeader.Value(_redactor, name, v, Free));
     }
 
     /// <summary>An address. The sign-in in front of the host goes, and so does a secret value of the query or the fragment.</summary>
     /// <param name="url">The address, whole or from the path on.</param>
     /// <returns>The clean address.</returns>
-    public Cleaned Url(string url) => Within(url, u => SavedAddress.Url(redactor, u, Free));
+    public Cleaned Url(string url) => Within(url, u => SavedAddress.Url(_redactor, u, Free));
 
     /// <summary>A query or a form body, a=1&amp;b=2. Every name stays; a secret value goes.</summary>
     /// <param name="pairs">The pairs, without a leading ?.</param>
     /// <returns>The clean pairs.</returns>
-    public Cleaned Form(string pairs) => Within(pairs, p => SavedAddress.Pairs(redactor, p, Free));
+    public Cleaned Form(string pairs) => Within(pairs, p => SavedAddress.Pairs(_redactor, p, Free));
 
     /// <summary>A JSON body. A field goes by its name, whatever it holds, or by the shape of its value. What is no JSON is cleaned as text.</summary>
     /// <param name="json">The body.</param>
     /// <returns>The clean body.</returns>
-    public Cleaned Json(string json) => Within(json, j => SavedJson.Clean(redactor, j, Free) ?? Free(j));
+    public Cleaned Json(string json) => Within(json, j => SavedJson.Clean(_redactor, j, Free) ?? Free(j));
 
     // why: the known shapes go first, so half of a secret is never left where no rule knows it
     private string Free(string text)
     {
-        var scrubbed = redactor.Scrub(text).Text;
-        return RandomText.TakeOut(SavedPairs.TakeOut(redactor, scrubbed));
+        var scrubbed = _redactor.Scrub(text).Text;
+        return RandomText.TakeOut(SavedPairs.TakeOut(_redactor, scrubbed));
     }
 
     private static Cleaned Within(string input, Func<string, string> clean)

@@ -17,7 +17,13 @@ public static partial class SqlNormalizer
         try
         {
             var clean = Redactor.Default.Scrub(Template(sql)).Text;
-            return new Cleaned(clean.Length <= MaxLength ? clean : clean[..MaxLength]);
+            if (clean.Length <= MaxLength)
+            {
+                return new Cleaned(clean);
+            }
+
+            var end = char.IsHighSurrogate(clean[MaxLength - 1]) ? MaxLength - 1 : MaxLength;
+            return new Cleaned(clean[..end]);
         }
         catch (RegexMatchTimeoutException)
         {

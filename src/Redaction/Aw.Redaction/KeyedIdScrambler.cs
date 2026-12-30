@@ -9,13 +9,13 @@ public sealed class KeyedIdScrambler
     private readonly byte[] _key;
 
     /// <summary>Creates a scrambler with its own copy of the key.</summary>
-    /// <param name="secret">The nonempty per-machine secret.</param>
+    /// <param name="secret">A random per-machine key of at least 16 bytes.</param>
     public KeyedIdScrambler(byte[] secret)
     {
         ArgumentNullException.ThrowIfNull(secret);
-        if (secret.Length == 0)
+        if (secret.Length < 16 || !secret.AsSpan().ContainsAnyExcept((byte)0))
         {
-            throw new ArgumentException("The machine key cannot be empty.", nameof(secret));
+            throw new ArgumentException("The machine key must contain at least 16 bytes and cannot be all zeros.", nameof(secret));
         }
 
         _key = (byte[])secret.Clone();
