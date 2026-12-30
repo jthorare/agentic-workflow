@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 

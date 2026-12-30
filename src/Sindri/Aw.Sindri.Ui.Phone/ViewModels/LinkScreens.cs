@@ -42,8 +42,7 @@ internal sealed class LinkScreens
     internal void Away(bool away)
     {
         _away = away;
-        _off = Off(_home is { IsLive: true });
-        _home?.Away(_off);
+        TellTabs();
     }
 
     /// <summary>

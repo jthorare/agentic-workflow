@@ -96,6 +96,24 @@ public sealed class CoveredWallTests : IDisposable
         Assert.Equal((reads, dials), (_reads, _dials));
     });
 
+    [Fact]
+    public void Returning_while_another_computer_is_opening_does_not_restart_the_first_ones_tabs() => Flow(async home =>
+    {
+        await home.OpenComputers.Run();
+        await PassTheWait();
+        await _rig.Tap(row: 1);
+        _ = await _rig.Until<FingerprintViewModel>();
+        var (reads, dials) = (_reads, _dials);
+
+        await _rig.App.Leave();
+        await _rig.App.Return();
+        _rig.Clock.Advance(TimeSpan.FromSeconds(20));
+        await Turn();
+
+        _ = Assert.IsType<FingerprintViewModel>(_rig.App.Screen);
+        Assert.Equal((reads, dials), (_reads, _dials));
+    });
+
     private void Flow(Func<HomeViewModel, Task> flow) => _rig.Run(async () =>
     {
         await _rig.Known(PhoneRig.Studio);
