@@ -3,12 +3,12 @@ using System.Text;
 namespace Aw.Sindri.Core.Workshop.Otel;
 
 /// <summary>
-/// Pre-ring SQL literal normalizer: replaces single-quoted string literals, dollar-quoted strings,
-/// numeric literals, hex literals, and UUID literals with '?' before any span enters the ring buffer.
+/// Pre-ring SQL literal normalizer: strips SQL comments and replaces single-quoted string literals,
+/// dollar-quoted strings, numeric literals, hex literals, and UUID literals with '?' before any span enters the ring buffer.
 /// </summary>
 public static class WorkshopSqlNormalizer
 {
-    /// <summary>Normalizes all literal values in <paramref name="sql"/> to '?'.</summary>
+    /// <summary>Normalizes all literal values and comments in <paramref name="sql"/>.</summary>
     /// <param name="sql">The raw SQL query text.</param>
     /// <returns>The literal-scrubbed SQL text, or empty string when <paramref name="sql"/> is blank.</returns>
     public static string Normalize(string? sql)
@@ -36,6 +36,11 @@ public static class WorkshopSqlNormalizer
             return SkipWhitespace(sql, index, output);
         }
 
+        if (TrySkipComment(sql, index, output, out var afterComment))
+        {
+            return afterComment;
+        }
+
         if (ch is '"' or '`')
         {
             return CopyQuotedIdentifier(sql, index, ch, output);
@@ -51,13 +56,81 @@ public static class WorkshopSqlNormalizer
         return index + 1;
     }
 
-    private static int SkipWhitespace(string sql, int index, StringBuilder output)
+    private static bool TrySkipComment(string sql, int index, StringBuilder output, out int next)
+    {
+        if (index + 1 >= sql.Length)
+        {
+            next = index;
+            return false;
+        }
+
+        if (sql[index] == '-' && sql[index + 1] == '-')
+        {
+            AppendSingleSpace(output);
+            next = ConsumeLineComment(sql, index + 2);
+            return true;
+        }
+
+        if (sql[index] == '/' && sql[index + 1] == '*')
+        {
+            AppendSingleSpace(output);
+            next = ConsumeBlockComment(sql, index + 2);
+            return true;
+        }
+
+        next = index;
+        return false;
+    }
+
+    private static int ConsumeLineComment(string sql, int index)
+    {
+        while (index < sql.Length && sql[index] != '\n')
+        {
+            index++;
+        }
+
+        return index;
+    }
+
+    private static int ConsumeBlockComment(string sql, int index)
+    {
+        var depth = 1;
+        while (index < sql.Length && depth > 0)
+        {
+            if (IsPair(sql, index, '/', '*'))
+            {
+                depth++;
+                index += 2;
+                continue;
+            }
+
+            if (IsPair(sql, index, '*', '/'))
+            {
+                depth--;
+                index += 2;
+                continue;
+            }
+
+            index++;
+        }
+
+        return index;
+    }
+
+    private static bool IsPair(string sql, int index, char first, char second) =>
+        index + 1 < sql.Length && sql[index] == first && sql[index + 1] == second;
+
+    private static void AppendSingleSpace(StringBuilder output)
     {
         if (output.Length > 0 && output[^1] != ' ')
         {
             _ = output.Append(' ');
         }
+    }
 
+    private static int SkipWhitespace(string sql, int index, StringBuilder output)
+    {
+        AppendSingleSpace(output);
         while (index < sql.Length && char.IsWhiteSpace(sql[index]))
         {
             index++;

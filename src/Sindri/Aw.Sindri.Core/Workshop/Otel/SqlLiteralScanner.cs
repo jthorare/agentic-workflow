@@ -13,15 +13,15 @@ internal static class SqlLiteralScanner
             return true;
         }
 
-        if (TryConsumeDollarQuoted(sql, index, out next))
-        {
-            return true;
-        }
-
         if (index > 0 && IsIdentifierChar(sql[index - 1]))
         {
             next = index;
             return false;
+        }
+
+        if (TryConsumeDollarQuoted(sql, index, out next))
+        {
+            return true;
         }
 
         return TryConsumeBoundaryLiteral(sql, index, out next);

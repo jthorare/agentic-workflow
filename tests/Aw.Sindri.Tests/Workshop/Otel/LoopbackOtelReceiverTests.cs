@@ -148,6 +148,57 @@ public sealed class LoopbackOtelReceiverTests
         Assert.Equal(200, chunked);
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task Receiver_survives_null_array_elements_and_keeps_ingesting_traces()
+    {
+        var receiver = new LoopbackOtelReceiver();
+        var started = await receiver.Start(TestContext.Current.CancellationToken);
+        Assert.True(started.IsSuccess, started.IsError ? started.Error.Message : string.Empty);
+
+        await using var handle = started.Value;
+        using var client = new HttpClient();
+        var tracesUri = new Uri($"{handle.Endpoint}/v1/traces");
+
+        using var nullResource = await PostJson(client, tracesUri, $"Bearer {handle.Token}", "{\"resourceSpans\":[null]}");
+        Assert.Equal(HttpStatusCode.OK, nullResource.StatusCode);
+
+        using var nestedNulls = await PostJson(client, tracesUri, $"Bearer {handle.Token}", "{\"resourceSpans\":[{\"resource\":{\"attributes\":[null]},\"scopeSpans\":[null,{\"spans\":[null]}]}]}");
+        Assert.Equal(HttpStatusCode.OK, nestedNulls.StatusCode);
+
+        using var valid = await PostJson(client, tracesUri, $"Bearer {handle.Token}", BuildSampleOtlpPayload());
+        Assert.Equal(HttpStatusCode.OK, valid.StatusCode);
+        Assert.NotNull(handle.Correlator.CorrelateTraceParent($"00-{SampleTraceId}-{RootSpanId}-01"));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Receiver_rejects_duplicate_security_headers_smuggled_framing_and_bad_origins()
+    {
+        var receiver = new LoopbackOtelReceiver();
+        var started = await receiver.Start(TestContext.Current.CancellationToken);
+        Assert.True(started.IsSuccess, started.IsError ? started.Error.Message : string.Empty);
+
+        await using var handle = started.Value;
+        var portText = handle.Port.ToString(CultureInfo.InvariantCulture);
+
+        var dupOrigin = await SendRawHttp(handle.Port, $"POST /v1/traces HTTP/1.1\r\nHost: 127.0.0.1:{portText}\r\nOrigin: https://evil.example\r\nOrigin: http://127.0.0.1:{portText}\r\nAuthorization: Bearer {handle.Token}\r\nContent-Length: 20\r\nConnection: close\r\n\r\n{{\"resourceSpans\":[]}}");
+        Assert.Equal(400, dupOrigin);
+
+        var dupAuth = await SendRawHttp(handle.Port, $"POST /v1/traces HTTP/1.1\r\nHost: 127.0.0.1:{portText}\r\nAuthorization: Bearer wrong\r\nAuthorization: Bearer {handle.Token}\r\nContent-Length: 20\r\nConnection: close\r\n\r\n{{\"resourceSpans\":[]}}");
+        Assert.Equal(400, dupAuth);
+
+        var teAndCl = await SendRawHttp(handle.Port, $"POST /v1/traces HTTP/1.1\r\nHost: 127.0.0.1:{portText}\r\nAuthorization: Bearer {handle.Token}\r\nTransfer-Encoding: chunked\r\nContent-Length: 20\r\nConnection: close\r\n\r\n0\r\n\r\n");
+        Assert.Equal(400, teAndCl);
+
+        var userInfoOrigin = await SendRawHttp(handle.Port, $"POST /v1/traces HTTP/1.1\r\nHost: 127.0.0.1:{portText}\r\nOrigin: http://caller@127.0.0.1:{portText}\r\nAuthorization: Bearer {handle.Token}\r\nContent-Length: 20\r\nConnection: close\r\n\r\n{{\"resourceSpans\":[]}}");
+        Assert.Equal(403, userInfoOrigin);
+
+        var queryOrigin = await SendRawHttp(handle.Port, $"POST /v1/traces HTTP/1.1\r\nHost: 127.0.0.1:{portText}\r\nOrigin: http://127.0.0.1:{portText}?x=1\r\nAuthorization: Bearer {handle.Token}\r\nContent-Length: 20\r\nConnection: close\r\n\r\n{{\"resourceSpans\":[]}}");
+        Assert.Equal(403, queryOrigin);
+
+        var ipv6Origin = await SendRawHttp(handle.Port, $"POST /v1/traces HTTP/1.1\r\nHost: 127.0.0.1:{portText}\r\nOrigin: http://[::1]:3000\r\nAuthorization: Bearer {handle.Token}\r\nContent-Length: 20\r\nConnection: close\r\n\r\n{{\"resourceSpans\":[]}}");
+        Assert.Equal(200, ipv6Origin);
+    }
+
     private static void AssertNoSentinelSql(IReadOnlyList<WorkshopSpan> spans) => Assert.All(spans, static s =>
     {
         Assert.DoesNotContain(SentinelEmail, s.NormalizedSql ?? string.Empty, StringComparison.Ordinal);

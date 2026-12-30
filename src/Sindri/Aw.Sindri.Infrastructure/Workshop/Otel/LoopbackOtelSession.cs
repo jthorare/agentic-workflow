@@ -85,9 +85,10 @@ internal sealed class LoopbackOtelSession : IAsyncDisposable
                     await ProcessConnectionAsync(stream, timeout.Token).ConfigureAwait(false);
                 }
             }
-            catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
+            catch (Exception e) when (e is not OutOfMemoryException)
             {
-                // dropped or timed-out client connection
+                // dropped, timed-out, or malformed client connection must never terminate the accept loop
+                _ = e.HResult;
             }
         }
     }

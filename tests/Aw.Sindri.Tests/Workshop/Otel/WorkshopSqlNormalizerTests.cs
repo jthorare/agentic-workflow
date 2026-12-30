@@ -64,4 +64,50 @@ public sealed class WorkshopSqlNormalizerTests
         Assert.Equal(string.Empty, WorkshopSqlNormalizer.Normalize(sql: null));
         Assert.Equal(string.Empty, WorkshopSqlNormalizer.Normalize("   \t\n  "));
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Normalize_strips_line_block_nested_and_unclosed_sql_comments_without_leaking_pii()
+    {
+        var lineComment = "-- requested by alice@secret.test\nSELECT * FROM users WHERE id = 7";
+        var blockComment = "SELECT * FROM users /* user: alice@secret.test */ WHERE id = 7";
+        var nestedComment = "SELECT * FROM users /* outer /* inner: alice@secret.test */ tail */ WHERE id = 7";
+        var unclosedComment = "SELECT * FROM users WHERE id = 7 /* unclosed alice@secret.test";
+
+        var cleanLine = WorkshopSqlNormalizer.Normalize(lineComment);
+        var cleanBlock = WorkshopSqlNormalizer.Normalize(blockComment);
+        var cleanNested = WorkshopSqlNormalizer.Normalize(nestedComment);
+        var cleanUnclosed = WorkshopSqlNormalizer.Normalize(unclosedComment);
+
+        Assert.Equal("SELECT * FROM users WHERE id = ?", cleanLine);
+        Assert.Equal("SELECT * FROM users WHERE id = ?", cleanBlock);
+        Assert.Equal("SELECT * FROM users WHERE id = ?", cleanNested);
+        Assert.Equal("SELECT * FROM users WHERE id = ?", cleanUnclosed);
+        Assert.DoesNotContain("alice@secret.test", cleanLine + cleanBlock + cleanNested + cleanUnclosed, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Normalize_handles_apostrophes_in_comments_without_inverting_quote_parity()
+    {
+        var lineApostrophe = "-- user's query\nSELECT * FROM users WHERE email = 'alice@secret.test'";
+        var blockApostrophe = "SELECT * FROM users /* don't cache */ WHERE email = 'alice@secret.test'";
+
+        var cleanLine = WorkshopSqlNormalizer.Normalize(lineApostrophe);
+        var cleanBlock = WorkshopSqlNormalizer.Normalize(blockApostrophe);
+
+        Assert.Equal("SELECT * FROM users WHERE email = ?", cleanLine);
+        Assert.Equal("SELECT * FROM users WHERE email = ?", cleanBlock);
+        Assert.DoesNotContain("alice@secret.test", cleanLine, StringComparison.Ordinal);
+        Assert.DoesNotContain("alice@secret.test", cleanBlock, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Normalize_preserves_dollar_identifiers_while_scrubbing_dollar_quoted_strings()
+    {
+        var sql = "SELECT a$b$c FROM items WHERE body = $$SENTINEL_DOLLAR$$";
+
+        var normalized = WorkshopSqlNormalizer.Normalize(sql);
+
+        Assert.Equal("SELECT a$b$c FROM items WHERE body = ?", normalized);
+        Assert.DoesNotContain("SENTINEL_DOLLAR", normalized, StringComparison.Ordinal);
+    }
 }

@@ -89,6 +89,33 @@ public sealed class WorkshopOtelTypesTests
         Assert.Equal(12.5, span.DurationMs, precision: 3);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public void BuildSpanTree_handles_self_loop_and_detached_two_node_cycle_without_dropping_spans()
+    {
+        var traceId = OtelTraceId.From("4bf92f3577b34da6a3ce929d0e0e4736");
+        var idA = OtelSpanId.From("1111111111111111");
+        var idB = OtelSpanId.From("2222222222222222");
+        var idSelf = OtelSpanId.From("3333333333333333");
+
+        var spanSelf = MakeCycleSpan(traceId, idSelf, idSelf, "self", 1, 2);
+        var spanA = MakeCycleSpan(traceId, idA, idB, "cycle-a", 3, 4);
+        var spanB = MakeCycleSpan(traceId, idB, idA, "cycle-b", 5, 6);
+
+        var trace = new WorkshopXRayTrace(traceId, "api-demo", HttpMethod: null, HttpRoute: null, HandlerLocation: null, [], [spanSelf, spanA, spanB], 0.0);
+        var tree = trace.BuildSpanTree();
+
+        Assert.Equal(2, tree.Count);
+        Assert.Equal(idSelf, tree[0].Span.SpanId);
+        Assert.Empty(tree[0].Children);
+        Assert.Equal(idA, tree[1].Span.SpanId);
+        var childB = Assert.Single(tree[1].Children);
+        Assert.Equal(idB, childB.Span.SpanId);
+        Assert.Empty(childB.Children);
+    }
+
+    private static WorkshopSpan MakeCycleSpan(OtelTraceId traceId, OtelSpanId spanId, OtelSpanId parentSpanId, string name, long start, long end) =>
+        new(traceId, spanId, parentSpanId, "api-demo", name, start, end, CodeFilePath: null, CodeLineNumber: null, CodeFunctionName: null, NormalizedSql: null, HttpMethod: null, HttpRoute: null);
+
     private sealed class EmptyCorrelator : IWorkshopXRayCorrelator
     {
         public WorkshopXRayTrace? CorrelateTraceParent(string? traceParent) => null;

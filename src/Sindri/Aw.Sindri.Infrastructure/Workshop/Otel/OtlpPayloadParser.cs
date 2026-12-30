@@ -22,6 +22,11 @@ internal static class OtlpPayloadParser
         var spans = new List<WorkshopSpan>();
         foreach (var resourceSpan in resourceSpans)
         {
+            if (resourceSpan is null)
+            {
+                continue;
+            }
+
             var resourceService = FindString(resourceSpan.Resource?.Attributes, "service.name");
             AppendScopeSpans(resourceSpan.ScopeSpans, resourceService, spans);
             AppendScopeSpans(resourceSpan.InstrumentationLibrarySpans, resourceService, spans);
@@ -39,14 +44,14 @@ internal static class OtlpPayloadParser
 
         foreach (var scope in scopes)
         {
-            if (scope.Spans is null)
+            if (scope?.Spans is null)
             {
                 continue;
             }
 
             foreach (var wire in scope.Spans)
             {
-                if (TryBuildSpan(wire, resourceService) is { } span)
+                if (wire is not null && TryBuildSpan(wire, resourceService) is { } span)
                 {
                     target.Add(span);
                 }
@@ -155,7 +160,7 @@ internal static class OtlpPayloadParser
 
         foreach (var pair in attributes)
         {
-            if (string.Equals(pair.Key, key, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(pair.Value?.StringValue))
+            if (pair is not null && string.Equals(pair.Key, key, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(pair.Value?.StringValue))
             {
                 return pair.Value.StringValue.Trim();
             }
@@ -173,7 +178,7 @@ internal static class OtlpPayloadParser
 
         foreach (var pair in attributes)
         {
-            if (string.Equals(pair.Key, key, StringComparison.Ordinal) && TryExtractInt(pair.Value) is { } number)
+            if (pair is not null && string.Equals(pair.Key, key, StringComparison.Ordinal) && TryExtractInt(pair.Value) is { } number)
             {
                 return number;
             }

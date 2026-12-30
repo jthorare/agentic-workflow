@@ -10,6 +10,16 @@ internal static class LoopbackOtelHttp
 {
     internal const int MaxHeaderBytes = 16 * 1024;
 
+    private static readonly HashSet<string> _singletonHeaders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Host",
+        "Content-Length",
+        "Origin",
+        "Authorization",
+        "Transfer-Encoding",
+        "Content-Encoding",
+    };
+
     internal static async ValueTask<OtelHttpRequest?> ReadHeadersAsync(NetworkStream stream, MemoryStream leftover, CancellationToken cancellationToken)
     {
         var headerBytes = await ReadHeaderBlockAsync(stream, leftover, cancellationToken).ConfigureAwait(false);
@@ -56,7 +66,7 @@ internal static class LoopbackOtelHttp
             return true;
         }
 
-        if (!Uri.TryCreate(originHeader.Trim(), UriKind.Absolute, out var uri))
+        if (!Uri.TryCreate(originHeader.Trim(), UriKind.Absolute, out var uri) || HasDisallowedOriginParts(uri))
         {
             return false;
         }
@@ -64,7 +74,7 @@ internal static class LoopbackOtelHttp
         var isHttp = string.Equals(uri.Scheme, "http", StringComparison.OrdinalIgnoreCase)
             || string.Equals(uri.Scheme, "https", StringComparison.OrdinalIgnoreCase);
 
-        return isHttp && IsLoopbackHostName(uri.Host);
+        return isHttp && IsLoopbackHostName(uri.DnsSafeHost);
     }
 
     internal static bool IsValidBearerToken(string? authHeader, byte[] expectedTokenHash)
@@ -165,12 +175,13 @@ internal static class LoopbackOtelHttp
             headers[name] = line[(colon + 1)..].Trim();
         }
 
-        return headers;
+        return headers.ContainsKey("Transfer-Encoding") && headers.ContainsKey("Content-Length") ? null : headers;
     }
 
-    private static bool IsSingletonHeader(string name) =>
-        string.Equals(name, "Host", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(name, "Content-Length", StringComparison.OrdinalIgnoreCase);
+    private static bool HasDisallowedOriginParts(Uri uri) =>
+        uri.UserInfo.Length > 0 || uri.Query.Length > 0 || uri.Fragment.Length > 0;
+
+    private static bool IsSingletonHeader(string name) => _singletonHeaders.Contains(name);
 
     private static bool IsLoopbackHostName(string host) =>
         string.Equals(host, "127.0.0.1", StringComparison.Ordinal)

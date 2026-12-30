@@ -28,17 +28,27 @@ public sealed record WorkshopXRayTrace(
             return [];
         }
 
-        var byId = new Dictionary<OtelSpanId, WorkshopSpan>();
-        var children = new Dictionary<OtelSpanId, List<WorkshopSpan>>();
-        foreach (var span in Spans)
+        var (roots, children) = IndexSpans(Spans);
+        var visited = new HashSet<OtelSpanId>();
+        var nodes = new List<WorkshopSpanNode>();
+        AppendUnvisited(roots, children, visited, nodes);
+        AppendUnvisited(Spans, children, visited, nodes);
+        return nodes;
+    }
+
+    private static (List<WorkshopSpan> Roots, Dictionary<OtelSpanId, List<WorkshopSpan>> Children) IndexSpans(IReadOnlyList<WorkshopSpan> spans)
+    {
+        var byId = new HashSet<OtelSpanId>();
+        foreach (var span in spans)
         {
-            _ = byId.TryAdd(span.SpanId, span);
+            _ = byId.Add(span.SpanId);
         }
 
         var roots = new List<WorkshopSpan>();
-        foreach (var span in Spans)
+        var children = new Dictionary<OtelSpanId, List<WorkshopSpan>>();
+        foreach (var span in spans)
         {
-            if (span.ParentSpanId is { } parent && parent != span.SpanId && byId.ContainsKey(parent))
+            if (span.ParentSpanId is { } parent && parent != span.SpanId && byId.Contains(parent))
             {
                 AddChild(children, parent, span);
             }
@@ -48,8 +58,22 @@ public sealed record WorkshopXRayTrace(
             }
         }
 
-        var visited = new HashSet<OtelSpanId>();
-        return [.. roots.Select(r => ToNode(r, children, visited))];
+        return (roots, children);
+    }
+
+    private static void AppendUnvisited(
+        IReadOnlyList<WorkshopSpan> candidates,
+        Dictionary<OtelSpanId, List<WorkshopSpan>> children,
+        HashSet<OtelSpanId> visited,
+        List<WorkshopSpanNode> target)
+    {
+        foreach (var span in candidates)
+        {
+            if (!visited.Contains(span.SpanId))
+            {
+                target.Add(ToNode(span, children, visited));
+            }
+        }
     }
 
     private static void AddChild(Dictionary<OtelSpanId, List<WorkshopSpan>> children, OtelSpanId parent, WorkshopSpan child)
@@ -65,11 +89,21 @@ public sealed record WorkshopXRayTrace(
 
     private static WorkshopSpanNode ToNode(WorkshopSpan span, Dictionary<OtelSpanId, List<WorkshopSpan>> children, HashSet<OtelSpanId> visited)
     {
-        if (!visited.Add(span.SpanId) || !children.TryGetValue(span.SpanId, out var list))
+        _ = visited.Add(span.SpanId);
+        if (!children.TryGetValue(span.SpanId, out var list))
         {
             return new WorkshopSpanNode(span, []);
         }
 
-        return new WorkshopSpanNode(span, [.. list.Select(c => ToNode(c, children, visited))]);
+        var childNodes = new List<WorkshopSpanNode>();
+        foreach (var child in list)
+        {
+            if (!visited.Contains(child.SpanId))
+            {
+                childNodes.Add(ToNode(child, children, visited));
+            }
+        }
+
+        return new WorkshopSpanNode(span, childNodes);
     }
 }
