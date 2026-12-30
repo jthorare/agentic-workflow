@@ -278,6 +278,86 @@ public sealed class BoardCardLinkBranchTests
         Assert.Equal(string.Empty, hub.SelectedCard?.NoteText);
     }
 
+    [Fact]
+    public async Task The_row_stays_hidden_while_card_links_are_loading_or_failed_to_load()
+    {
+        var pending = new TaskCompletionSource<Result<CardReplyDetailView>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.ReadReplies = _ => pending.Task;
+        _server.SeedBoards(Board("acme/api", Plain("crd_1")));
+        var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        await hub.Refresh(_url, Token);
+
+        hub.SelectCard(hub.Columns.SelectMany(static c => c.Cards).Single());
+        Assert.False(hub.ShowLinkBranch);
+
+        pending.SetResult(new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri did not answer"));
+        await hub.LoadReplies(Token);
+        Assert.False(hub.ShowLinkBranch);
+
+        _server.ReadReplies = null;
+        _server.CardReplies = FakeSindriApi.NoAgentRead;
+        await hub.LoadReplies(Token);
+        Assert.True(hub.ShowLinkBranch);
+    }
+
+    [Fact]
+    public async Task While_the_post_link_reload_is_in_flight_the_row_stays_locked_and_ignores_a_second_send()
+    {
+        var hub = await Opened(Board("acme/api", Plain("crd_1")));
+        var reload = new TaskCompletionSource<Result<CardReplyDetailView>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.ReadReplies = _ => reload.Task;
+        hub.BranchDraft = "work/one";
+
+        var first = hub.LinkBranch(Token);
+        Assert.Equal((true, false), (hub.IsSendingBranch, hub.CanLinkBranch));
+        hub.BranchDraft = "work/two";
+        Assert.False(hub.CanLinkBranch);
+        await hub.LinkBranch(Token);
+        _ = Assert.Single(_server.LinkedCards);
+
+        reload.SetResult(WithBranch("acme/api:work/one"));
+        await first;
+
+        Assert.Equal((false, false, "acme/api:work/one"), (hub.IsSendingBranch, hub.ShowLinkBranch, hub.SelectedCard?.BranchText));
+        _ = Assert.Single(_server.LinkedCards);
+    }
+
+    [Fact]
+    public async Task A_409_after_switching_cards_reloads_the_original_cards_links_and_suppresses_a_false_error_when_already_linked()
+    {
+        var hub = await Opened(Board("acme/api", At(7, Plain("crd_1")), Plain("crd_2")));
+        var left = hub.SelectedCard!;
+        var linkGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.HoldBoardCall("link crd_1", linkGate.Task);
+        _server.BoardWriteError = new Error("SND-CARD-409", ErrorKind.Conflict, "the card moved on");
+        _server.SeedBoards(Board("acme/api", At(8, Plain("crd_1")), Plain("crd_2")));
+        _server.ReadReplies = card => Task.FromResult<Result<CardReplyDetailView>>(
+            string.Equals(card, "crd_1", StringComparison.Ordinal) ? WithBranch("acme/api:work/link-branch") : FakeSindriApi.NoAgentRead);
+        hub.BranchDraft = "work/link-branch";
+
+        var sent = hub.LinkBranch(Token);
+        Open(hub, "crd_2");
+        linkGate.SetResult();
+        await sent;
+
+        Assert.Equal((string.Empty, "acme/api:work/link-branch"), (left.NoteText, left.BranchText));
+        Assert.Equal(string.Empty, hub.SelectedCard?.NoteText);
+    }
+
+    [Fact]
+    public async Task A_worktree_branch_shows_when_no_branch_is_linked_and_a_linked_branch_takes_precedence()
+    {
+        var card = Plain("crd_1") with { Worktrees = ["wt-existing"] };
+        var hub = await Opened(Board("acme/api", card));
+
+        Assert.Equal(("wt-existing", true, true), (hub.SelectedCard?.BranchText, hub.SelectedCard?.HasBranch, hub.ShowLinkBranch));
+
+        _server.CardReplies = WithBranch("acme/api:work/link-branch");
+        await hub.LoadReplies(Token);
+
+        Assert.Equal(("acme/api:work/link-branch", true, false), (hub.SelectedCard?.BranchText, hub.SelectedCard?.HasBranch, hub.ShowLinkBranch));
+    }
+
     private static CardReplyDetailView WithBranch(string branch) =>
         FakeSindriApi.NoAgentRead with { Links = [new CardLinkView("branch", branch)] };
 

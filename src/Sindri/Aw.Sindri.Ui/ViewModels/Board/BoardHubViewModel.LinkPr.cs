@@ -17,15 +17,7 @@ internal sealed partial class BoardHubViewModel
     public string PrDraft
     {
         get;
-        set
-        {
-            if (!string.Equals(field, value, StringComparison.Ordinal))
-            {
-                Set(ref field, value);
-                PrNote = string.Empty;
-                Changed(nameof(CanLinkPr));
-            }
-        }
+        set => SetLinkDraft(ref field, value, () => PrNote = string.Empty, nameof(PrDraft), nameof(CanLinkPr));
     } = string.Empty;
 
     /// <summary>What came of the last link: why it didn't happen, or that it did.</summary>
@@ -47,7 +39,7 @@ internal sealed partial class BoardHubViewModel
     public bool HasPullsSkipped => PullsSkipped.Length > 0;
 
     /// <summary>True while the selected card's link is on its way.</summary>
-    public bool IsSendingPr => SelectedCard is { } card && _linking.Contains((card.Id, "pr"));
+    public bool IsSendingPr => IsSendingLink("pr");
 
     /// <summary>True when there is something to link.</summary>
     public bool CanLinkPr => !IsSendingPr && !string.IsNullOrWhiteSpace(PrDraft);
@@ -103,35 +95,14 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
-    // a read that draws a pull request empties the row, so nothing old stands there when the link is removed later;
-    // a refusal in the row moves to the card first, or a newer read would take it away unread
-    private void RefreshLinkPr()
-    {
-        if (ShowLinkPr)
-        {
-            Changed(nameof(ShowLinkPr));
-        }
-        else
-        {
-            if (HasPrNote && _refusedPr.Length > 0 && SelectedCard is { } card && !ShowsPullRequest(card, _refusedPr))
-            {
-                card.ShowProblem(PrNote);
-            }
-
-            ClearPrDraft();
-        }
-    }
+    private void RefreshLinkPr() => RefreshLinkRow(ShowLinkPr, nameof(ShowLinkPr), (PrNote, _refusedPr), ShowsPullRequest, ClearPrDraft);
 
     // Sindri stores the repository's name in lower case
     private static bool ShowsPullRequest(BoardCardViewModel card, string reference) => string.Equals(card.PrimaryPr, reference, StringComparison.OrdinalIgnoreCase);
 
     private void SayAboutPr(string note, bool refused, string sent = "") => (_refusedPr, IsPrRefused, PrNote) = (sent, refused, note);
 
-    private void ClearPrDraft()
-    {
-        (PrDraft, PrNote) = (string.Empty, string.Empty);
-        Changed(nameof(ShowLinkPr), nameof(IsSendingPr), nameof(CanLinkPr));
-    }
+    private void ClearPrDraft() => ClearLinkRow(ref _refusedPr, () => (PrDraft, PrNote) = (string.Empty, string.Empty), nameof(ShowLinkPr), nameof(IsSendingPr), nameof(CanLinkPr));
 
     // 'owner/name#42', or null and the sentence that says why the text can't be read
     private (string? Reference, string Unread) ReadPr(string typed)

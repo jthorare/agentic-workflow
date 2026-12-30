@@ -3,7 +3,7 @@ using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
-/// <summary>The send step of the link rows in the Card Detail Panel: issue, pull request and branch (<see cref="BoardHubViewModel"/>, continued).</summary>
+/// <summary>The send step and shared row state helpers of the link rows in the Card Detail Panel: issue, pull request and branch (<see cref="BoardHubViewModel"/>, continued).</summary>
 internal sealed partial class BoardHubViewModel
 {
     // what is on its way: a second press of the same row on the same card sends nothing, another card or row sends its own
@@ -37,17 +37,17 @@ internal sealed partial class BoardHubViewModel
             {
                 row.Linked();
             }
+
+            await Refresh(url, cancellationToken).ConfigureAwait(true);
+            if (row.ReloadCard)
+            {
+                await ReloadLinkedCard(url, card, link.Card, cancellationToken).ConfigureAwait(true);
+            }
         }
         finally
         {
             _ = _linking.Remove((link.Card, link.Kind));
             row.SendingChanged();
-        }
-
-        await Refresh(url, cancellationToken).ConfigureAwait(true);
-        if (row.ReloadCard)
-        {
-            await LoadReplies(cancellationToken).ConfigureAwait(true);
         }
     }
 
@@ -61,7 +61,7 @@ internal sealed partial class BoardHubViewModel
             await Refresh(url, cancellationToken).ConfigureAwait(true);
             if (row.ReloadCard)
             {
-                await LoadReplies(cancellationToken).ConfigureAwait(true);
+                await ReloadLinkedCard(url, card, link.Card, cancellationToken).ConfigureAwait(true);
             }
         }
 
@@ -77,6 +77,60 @@ internal sealed partial class BoardHubViewModel
         }
 
         card.ShowProblem(changed ? Labels.BoardDetailPrChanged(link.Reference) : Labels.BoardActionFailed($"link {link.Reference}", error));
+    }
+
+    // why: if the user switched away from the linked card while a request or 409 refresh was in flight, reload that card's links directly so AlreadyShown sees them
+    private async Task ReloadLinkedCard(Uri url, BoardCardViewModel card, string cardId, CancellationToken cancellationToken)
+    {
+        if (string.Equals(SelectedCard?.Id, cardId, StringComparison.Ordinal))
+        {
+            await LoadReplies(cancellationToken).ConfigureAwait(true);
+            return;
+        }
+
+        var read = await _api.GetCardReplies(url, cardId, cancellationToken).ConfigureAwait(true);
+        if (read.IsSuccess)
+        {
+            card.LinkedBranch = LinkedBranchOf(read.Value);
+        }
+    }
+
+    private bool IsSendingLink(string kind) => SelectedCard is { } card && _linking.Contains((card.Id, kind));
+
+    private void SetLinkDraft(ref string field, string value, Action clearNote, string draftProperty, string canProperty)
+    {
+        if (!string.Equals(field, value, StringComparison.Ordinal))
+        {
+            field = value;
+            Changed(draftProperty);
+            clearNote();
+            Changed(canProperty);
+        }
+    }
+
+    // a read that draws a link empties the row, so nothing old stands there when the link is removed later;
+    // a refusal in the row moves to the card first, or a newer read would take it away unread
+    private void RefreshLinkRow(bool visible, string showProperty, (string Note, string Refused) pending, Func<BoardCardViewModel, string, bool> shows, Action clear)
+    {
+        if (visible)
+        {
+            Changed(showProperty);
+            return;
+        }
+
+        if (pending.Note.Length > 0 && pending.Refused.Length > 0 && SelectedCard is { } card && !shows(card, pending.Refused))
+        {
+            card.ShowProblem(pending.Note);
+        }
+
+        clear();
+    }
+
+    private void ClearLinkRow(ref string refused, Action clearText, string showProperty, string sendingProperty, string canProperty)
+    {
+        refused = string.Empty;
+        clearText();
+        Changed(showProperty, sendingProperty, canProperty);
     }
 
     private void RefreshLinks()

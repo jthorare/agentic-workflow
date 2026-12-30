@@ -18,15 +18,7 @@ internal sealed partial class BoardHubViewModel
     public string BranchDraft
     {
         get;
-        set
-        {
-            if (!string.Equals(field, value, StringComparison.Ordinal))
-            {
-                Set(ref field, value);
-                BranchNote = string.Empty;
-                Changed(nameof(CanLinkBranch));
-            }
-        }
+        set => SetLinkDraft(ref field, value, () => BranchNote = string.Empty, nameof(BranchDraft), nameof(CanLinkBranch));
     } = string.Empty;
 
     /// <summary>What came of the last link: why it didn't happen, or that it did.</summary>
@@ -38,11 +30,11 @@ internal sealed partial class BoardHubViewModel
     /// <summary>True when there is a note to show.</summary>
     public bool HasBranchNote => BranchNote.Length > 0;
 
-    /// <summary>True for a stored card with no branch linked yet.</summary>
-    public bool ShowLinkBranch => IsStoredCard && SelectedCard is { HasLinkedBranch: false };
+    /// <summary>True for a stored card whose links have been read and include no linked branch yet.</summary>
+    public bool ShowLinkBranch => IsStoredCard && Seat is not null && SelectedCard is { HasLinkedBranch: false };
 
     /// <summary>True while the selected card's branch link is on its way.</summary>
-    public bool IsSendingBranch => SelectedCard is { } card && _linking.Contains((card.Id, "branch"));
+    public bool IsSendingBranch => IsSendingLink("branch");
 
     /// <summary>True when there is something to link.</summary>
     public bool CanLinkBranch => !IsSendingBranch && !string.IsNullOrWhiteSpace(BranchDraft);
@@ -101,32 +93,16 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
-    // a read that draws a linked branch empties the row, so nothing old stands there when the link is removed later;
-    // a refusal in the row moves to the card first, or a newer read would take it away unread
-    private void RefreshLinkBranch()
-    {
-        if (ShowLinkBranch)
-        {
-            Changed(nameof(ShowLinkBranch));
-        }
-        else
-        {
-            if (HasBranchNote && _refusedBranch.Length > 0 && SelectedCard is { } card && !ShowsBranch(card, _refusedBranch))
-            {
-                card.ShowProblem(BranchNote);
-            }
-
-            ClearBranchDraft();
-        }
-    }
+    private void RefreshLinkBranch() => RefreshLinkRow(ShowLinkBranch, nameof(ShowLinkBranch), (BranchNote, _refusedBranch), ShowsBranch, ClearBranchDraft);
 
     private void SyncLinkedBranch(BoardCardViewModel card)
     {
         if (Seat is { } detail)
         {
             card.LinkedBranch = LinkedBranchOf(detail);
-            RefreshLinkBranch();
         }
+
+        RefreshLinkBranch();
     }
 
     private static string LinkedBranchOf(CardReplyDetailView detail) =>
@@ -141,11 +117,7 @@ internal sealed partial class BoardHubViewModel
 
     private void SayAboutBranch(string note, bool refused, string sent = "") => (_refusedBranch, IsBranchRefused, BranchNote) = (sent, refused, note);
 
-    private void ClearBranchDraft()
-    {
-        (_refusedBranch, BranchDraft, BranchNote) = (string.Empty, string.Empty, string.Empty);
-        Changed(nameof(ShowLinkBranch), nameof(IsSendingBranch), nameof(CanLinkBranch));
-    }
+    private void ClearBranchDraft() => ClearLinkRow(ref _refusedBranch, () => (BranchDraft, BranchNote) = (string.Empty, string.Empty), nameof(ShowLinkBranch), nameof(IsSendingBranch), nameof(CanLinkBranch));
 
     // 'owner/name:branch', or null and the sentence that says why the text can't be read
     private (string? Reference, string Unread) ReadBranch(string typed)

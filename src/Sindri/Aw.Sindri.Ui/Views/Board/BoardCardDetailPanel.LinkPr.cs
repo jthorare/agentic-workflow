@@ -8,57 +8,62 @@ using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Views.Board;
 
-/// <summary>The "Link pull request" row (<see cref="BoardCardDetailPanel"/>, continued): Enter, the button, and where the keyboard focus goes.</summary>
+/// <summary>The "Link pull request" row and shared link-row focus/submit helpers (<see cref="BoardCardDetailPanel"/>, continued).</summary>
 internal sealed partial class BoardCardDetailPanel
 {
-    private BoardCardViewModel? _prFocusCard;   // the card whose row holds the focus, or held it when the row went
+    private void OnLinkPr(object? sender, RoutedEventArgs e) => _ = SubmitPrLink();
 
-    private void OnLinkPr(object? sender, RoutedEventArgs e) => _ = LinkPr();
+    private void OnPrKeyDown(object? sender, KeyEventArgs e) => SubmitOnEnter(e, SubmitPrLink);
 
-    private void OnPrKeyDown(object? sender, KeyEventArgs e)
+    private Task SubmitPrLink() => SubmitLink(static (h, ct) => h.LinkPr(ct), DetailPrSection, DetailPrBox, DetailPrOpen, static h => h.ShowLinkPr);
+
+    private void KeepPrFocus() => KeepLinkFocus(DetailPrSection, DetailPrOpen, static c => c.ShowsPr);
+
+    private static void SubmitOnEnter(KeyEventArgs e, Func<Task> submit)
     {
         if (e.Key == Key.Enter)
         {
             e.Handled = true;
-            _ = LinkPr();
+            _ = submit();
         }
     }
 
     // while the row is there the focus stays in its field, after a refusal and after a link that no read has drawn yet
-    private async Task LinkPr()
+    private async Task SubmitLink(Func<BoardHubViewModel, CancellationToken, Task> send, Control section, Control box, Control fallback, Func<BoardHubViewModel, bool> stillShown)
     {
         if (Hub is not { SelectedCard: { } card } hub)
         {
             return;
         }
 
-        await hub.LinkPr(CancellationToken.None).ConfigureAwait(true);
-        if (ReferenceEquals(hub.SelectedCard, card) && !IsFocusOutside(DetailPrSection))
+        await send(hub, CancellationToken.None).ConfigureAwait(true);
+        if (ReferenceEquals(hub.SelectedCard, card) && !IsFocusOutside(section))
         {
-            _ = (hub.ShowLinkPr ? DetailPrBox : (Control)DetailPrOpen).Focus(NavigationMethod.Tab);
+            _ = (stillShown(hub) ? box : fallback).Focus(NavigationMethod.Tab);
         }
     }
 
-    // a read can draw the pull request long after the link: the row then goes with the focus in it, and the focus goes to the Open button
-    private void KeepPrFocus()
+    // a read can draw the link long after it was sent: the row then goes with the focus in it, and the focus moves to the fallback control
+    private void KeepLinkFocus(Control section, Control fallback, Func<BoardCardViewModel, bool> linked)
     {
-        DetailPrSection.GotFocus += (_, _) => _prFocusCard = CurrentCard;
-        DetailPrSection.LostFocus += (_, _) => _prFocusCard = DetailPrSection.IsVisible ? null : _prFocusCard;
-        DetailPrSection.PropertyChanged += (_, e) =>
+        BoardCardViewModel? focusCard = null;
+        section.GotFocus += (_, _) => focusCard = CurrentCard;
+        section.LostFocus += (_, _) => focusCard = section.IsVisible ? null : focusCard;
+        section.PropertyChanged += (_, e) =>
         {
-            if (e.Property == IsVisibleProperty && !DetailPrSection.IsVisible && _prFocusCard is { } card)
+            if (e.Property == IsVisibleProperty && !section.IsVisible && focusCard is { } card)
             {
-                _prFocusCard = null;
-                Dispatcher.UIThread.Post(() => FocusOpenPr(card));
+                focusCard = null;
+                Dispatcher.UIThread.Post(() => FocusAfterLink(section, fallback, linked, card));
             }
         };
     }
 
-    private void FocusOpenPr(BoardCardViewModel card)
+    private void FocusAfterLink(Control section, Control fallback, Func<BoardCardViewModel, bool> linked, BoardCardViewModel card)
     {
-        if (ReferenceEquals(CurrentCard, card) && card.ShowsPr && !IsFocusOutside(DetailPrSection))
+        if (ReferenceEquals(CurrentCard, card) && linked(card) && !IsFocusOutside(section))
         {
-            _ = DetailPrOpen.Focus(NavigationMethod.Tab);
+            _ = fallback.Focus(NavigationMethod.Tab);
         }
     }
 

@@ -34,6 +34,7 @@ public sealed class BoardCardLinkBranchViewTests
         Type(window, "work/link-branch");
         Press(window, PhysicalKey.Enter);
         await Until(window, () => !Named<StackPanel>(window, "DetailBranchSection").IsEffectivelyVisible);
+        FrameFile.Save(window, "link-branch-linked");
 
         Assert.Equal(new LinkBoardCardBody("crd_1", "branch", "acme/app:work/link-branch", Primary: false), Assert.Single(_server.LinkedCards));
         Assert.True(Named<Grid>(window, "DetailBranchRow").IsEffectivelyVisible);
@@ -48,6 +49,7 @@ public sealed class BoardCardLinkBranchViewTests
         Type(window, "work/link-branch");
         Assert.True(Named<Button>(window, "DetailBranchLink").Focus(NavigationMethod.Tab));
         Press(window, PhysicalKey.Space);
+        FrameFile.Save(window, "link-branch-refused");
 
         var box = Named<TextBox>(window, "DetailBranchBox");
         Assert.Equal(("work/link-branch", Refused), (box.Text, Named<TextBlock>(window, "DetailBranchNote").Text));
@@ -64,6 +66,7 @@ public sealed class BoardCardLinkBranchViewTests
         var (box, button) = (Named<TextBox>(window, "DetailBranchBox"), Named<Button>(window, "DetailBranchLink"));
         Assert.True(button.Focus(NavigationMethod.Tab));
         Press(window, PhysicalKey.Space);
+        FrameFile.Save(window, "link-branch-refused");
 
         Assert.Equal((true, false), (box.IsReadOnly, button.IsEffectivelyEnabled));
         answer.SetResult();
@@ -91,6 +94,7 @@ public sealed class BoardCardLinkBranchViewTests
     {
         Type(window, "the login one");
         Press(window, PhysicalKey.Enter);
+        FrameFile.Save(window, "link-branch-unread");
 
         Assert.Empty(_server.LinkedCards);
         Assert.StartsWith("This is no branch", Named<TextBlock>(window, "DetailBranchNote").Text, StringComparison.Ordinal);
@@ -168,8 +172,10 @@ public sealed class BoardCardLinkBranchViewTests
             {
                 window.Show();
                 hub.SelectCard(hub.Columns.SelectMany(static c => c.Cards).Single());
+                await hub.LoadReplies(Token);
                 hub.ShowDetailPropertiesTab();
                 Settle(window);
+                FrameFile.Save(window, "link-branch");
                 await body(window, hub);
             }
             finally
