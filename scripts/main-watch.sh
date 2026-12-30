@@ -507,7 +507,7 @@ script_part() {
   local name=$1 out=$2 rc cmd slot limit failed each s i=0; shift 2
   mkdir -p "$out"
   cmd=$(part_field "$name" run) slot=$(part_field "$name" slot)
-  if [ "$name" = bash-suites ] && [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -q '^('; then
+  if [ "$name" = bash-suites ] && [ $# -gt 0 ] && ! grep -q '^(' <<< "$(printf '%s\n' "$@")"; then
     for s in "$@"; do # only the suites that failed, each in the runner's own sandbox
       i=$((i + 1))
       run "$out/$i.run" "$HEAVY" --light "${JOB[@]}" "${LIMITED[@]}" 45m bash scripts/ci/bash-tests.sh --run-one ser "$s" "$out" "$i"
@@ -1044,7 +1044,7 @@ expect_parts() {
   # a test project that nobody listed still runs, and the commit is not good until it is listed
   while IFS= read -r t; do
     dir=$(dirname "${t#"$TREE"/}")
-    printf '%s\n' "${PARTS[@]}" | grep -qxF -- "$dir" || { PARTS+=("$dir"); unreadable "$dir is not in full-run.json"; }
+    grep -qxF -- "$dir" <<< "$(printf '%s\n' "${PARTS[@]}")" || { PARTS+=("$dir"); unreadable "$dir is not in full-run.json"; }
   done < <(find "$TREE/tests" -name '*.Tests.csproj' 2> /dev/null | sort)
   for part in "${PARTS[@]}"; do
     case "$part" in build) t=build ;; tests/*) t=tests ;; *) t=run ;; esac

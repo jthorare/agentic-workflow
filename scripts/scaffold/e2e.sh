@@ -101,7 +101,7 @@ A="$TREE"
 step "(a) /new-package: $SMALL, small, cli, tier $SMALL_TIER ($SMALL_KIND)"
 (cd "$A" && gen scripts/scaffold/new-package.mjs --name "$SMALL" --tier "$SMALL_TIER" --error-prefix E2ESMALL ${SMALL_NOTE[@]+"${SMALL_NOTE[@]}"} \
   --shape small --host cli --first-slice CheckThing --behavior reports_nothing_for_an_empty_tree) || fail "(a) new-package"
-(cd "$A" && git status --porcelain --untracked-files=all | grep -q "src/$SMALL/") || fail "(a) wrote no src/$SMALL"
+(cd "$A" && grep -q "src/$SMALL/" <<< "$(git status --porcelain --untracked-files=all)") || fail "(a) wrote no src/$SMALL"
 
 step "(a) make CheckThing green by hand, then /new-slice ListThings with a typed id and a new port"
 green "$A" "src/$SMALL/Aw.$SMALL.App/Features" "tests/Aw.$SMALL.Tests" CheckThing reports_nothing_for_an_empty_tree

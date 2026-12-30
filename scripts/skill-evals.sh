@@ -1061,7 +1061,7 @@ do_run() {
     env -i PATH="$PATH" HOME="$HOME" "$CLAUDE_BIN" auth status >/dev/null 2>&1 || die 3 "claude is not logged in (run: claude auth login)"
   else
     CLAUDE_BIN="$(command -v claude 2>/dev/null || echo claude)"
-    git -C "$ROOT" status --porcelain -- evals skills bootstrap 2>/dev/null | grep -q . && note "dry run: uncommitted changes under evals/ or skills/ (a real run refuses these)"
+    grep -q . <<< "$(git -C "$ROOT" status --porcelain -- evals skills bootstrap 2>/dev/null)" && note "dry run: uncommitted changes under evals/ or skills/ (a real run refuses these)"
   fi
 
   mkdir -p "$EVAL_HOME/cache" || die 3 "cannot create $EVAL_HOME"

@@ -268,7 +268,7 @@ start_refresh() {
 open_ui() {
   step "the Sindri app on the scratch home"
   local pidf="$home/first-run/ui.pid"
-  if [ "${#pass[@]}" -gt 0 ] && printf '%s\n' "${pass[@]}" | grep -qx -- --no-ui; then note "skipped (--no-ui)"; return 0; fi
+  if [ "${#pass[@]}" -gt 0 ] && grep -qx -- --no-ui <<< "$(printf '%s\n' "${pass[@]}")"; then note "skipped (--no-ui)"; return 0; fi
   if [ "$dry" = 1 ]; then
     echo "+ PATH=$fakes:\$PATH AW_SINDRI_HOME=$home AW_SINDRI_PORT=$port <sindri-ui: \$AW_SINDRI_UI, else $state/bin/cs/current/sindri-ui> > $home/logs/ui.log 2>&1 &"
     return 0
