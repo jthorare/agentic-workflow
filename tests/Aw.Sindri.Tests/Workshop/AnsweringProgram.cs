@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -36,7 +37,7 @@ internal sealed class AnsweringProgram : IDisposable
                 var stream = client.GetStream();
                 _ = await stream.ReadAsync(new byte[4096], cancellationToken);
                 _ = Interlocked.Increment(ref _answered);
-                var reply = FormattableString.Invariant($"HTTP/1.1 {status} Reply\r\nLocation: /next\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                var reply = string.Create(CultureInfo.InvariantCulture, $"HTTP/1.1 {status} Reply\r\nLocation: /next\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
                 await stream.WriteAsync(Encoding.ASCII.GetBytes(reply), cancellationToken);
             }
         }

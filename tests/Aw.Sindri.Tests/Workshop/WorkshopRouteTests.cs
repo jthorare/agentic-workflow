@@ -10,7 +10,7 @@ public sealed class WorkshopRouteTests : IDisposable
 {
     private readonly TempHome _home = new();
 
-    private IWorkshopRouteProber Routes => new WorkshopRouteProber(new WorkshopFactStore(_home.RealPath, SliceHarness.Json));
+    private WorkshopRouteProber Routes => new(new WorkshopFactStore(_home.RealPath, SliceHarness.Json));
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -25,7 +25,7 @@ public sealed class WorkshopRouteTests : IDisposable
         _ = Put("app/[id]/page.tsx");
         _ = Put("app/ignored/readme.md");
 
-        await Routes.Probe(_home.RealPath, server.Origin, null, Token);
+        await Routes.Probe(_home.RealPath, server.Origin, directory: null, Token);
 
         var fact = Assert.Single(Routes.Read(_home.RealPath));
         Assert.Equal("/orders", fact.Path);
@@ -35,7 +35,7 @@ public sealed class WorkshopRouteTests : IDisposable
         Assert.Equal(1, server.Answered);
         await File.WriteAllTextAsync(layout, "edited", Token);
         Assert.Equal(RouteFactState.Stale, Assert.Single(Routes.Read(_home.RealPath)).State);
-        await Routes.Probe(_home.RealPath, server.Origin, null, Token);
+        await Routes.Probe(_home.RealPath, server.Origin, directory: null, Token);
         Assert.Equal(RouteFactState.Proven, Assert.Single(Routes.Read(_home.RealPath)).State);
         File.Delete(page);
         Assert.Equal(RouteFactState.Stale, Assert.Single(Routes.Read(_home.RealPath)).State);
@@ -64,7 +64,7 @@ public sealed class WorkshopRouteTests : IDisposable
     {
         using var server = new AnsweringProgram(0, status);
         _ = Put("pages/about.tsx");
-        await Routes.Probe(_home.RealPath, server.Origin, null, Token);
+        await Routes.Probe(_home.RealPath, server.Origin, directory: null, Token);
         Assert.Empty(Routes.Read(_home.RealPath));
         Assert.Equal(1, server.Answered);
     }
@@ -77,7 +77,7 @@ public sealed class WorkshopRouteTests : IDisposable
     public async Task A_probe_requires_a_loopback_origin(string url)
     {
         _ = Put("pages/about.tsx");
-        await Assert.ThrowsAsync<ArgumentException>(async () => await Routes.Probe(_home.RealPath, new Uri(url), null, Token));
+        _ = await Assert.ThrowsAsync<ArgumentException>(async () => await Routes.Probe(_home.RealPath, new Uri(url), directory: null, Token));
     }
 
     private string Put(string relative)

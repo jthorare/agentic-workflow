@@ -72,12 +72,12 @@ public sealed class CliWorkshopVerbsTests : IDisposable
         }
         else
         {
-            Assert.Single(api.Calls);
+            _ = Assert.Single(api.Calls);
         }
     }
 
     private static RoutedApi Draft() => new RoutedApi().On("/sindri/workshop/draft", HttpStatusCode.OK, new DraftWorkshopResponse(
-        "demo", "/work/demo", "abc", false, ["package.json"], [], [new WorkshopStep("web", WorkshopStepKind.Server, ["npm", "run", "dev"], Ready: "/")],
+        "demo", "/work/demo", "abc", Exists: false, ["package.json"], [], [new WorkshopStep("web", WorkshopStepKind.Server, ["npm", "run", "dev"], Ready: "/")],
         [new LearnedRouteFact("/orders", RouteFactState.Stale, new Dictionary<string, string>(StringComparer.Ordinal) { ["pages/orders.tsx"] = new string('a', 64) })]));
 
     [Fact]

@@ -88,7 +88,7 @@ public sealed class WorkshopDraftTests : IDisposable
 
         var draft = await Draft();
 
-        Assert.Single(draft.Plan.Steps, static step => step.Kind == WorkshopStepKind.Server);
+        _ = Assert.Single(draft.Plan.Steps, static step => step.Kind == WorkshopStepKind.Server);
         Assert.Contains("process-compose.yml", draft.From, StringComparer.Ordinal);
         Assert.Contains(draft.Notes, static note => note.Contains("web", StringComparison.Ordinal));
         Assert.DoesNotContain(Marker, string.Join(' ', draft.Notes), StringComparison.Ordinal);
