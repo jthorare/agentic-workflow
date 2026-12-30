@@ -68,6 +68,9 @@ internal sealed class HomeViewModel : ObservableObject
     /// <summary>Gets the computer.</summary>
     internal Computer Computer { get; }
 
+    /// <summary>Gets the clock the link's time away is read from.</summary>
+    internal TimeProvider Clock => _banner.Clock;
+
     /// <summary>Gets the tabs' pages; one of them shows.</summary>
     public IReadOnlyList<PhonePage> Pages { get; }
 
