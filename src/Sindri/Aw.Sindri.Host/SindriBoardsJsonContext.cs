@@ -29,4 +29,5 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.Boards.ListBoardAgentsRequest)), JsonSerializable(typeof(Features.Boards.ListBoardAgentsResponse))]   // the agents of the Add card form (issue 7014)
 [JsonSerializable(typeof(Features.Boards.ListAgentChoicesRequest)), JsonSerializable(typeof(Features.Boards.ListAgentChoicesResponse))]   // every agent with its models (issue 5696)
 [JsonSerializable(typeof(Features.PostReviewFinding.PostReviewFindingRequest)), JsonSerializable(typeof(Features.PostReviewFinding.PostReviewFindingResponse)), JsonSerializable(typeof(ReviewFindingBody))]   // #6742: post one finding
+[JsonSerializable(typeof(Core.Workshop.WorkshopMapSnapshot)), JsonSerializable(typeof(Core.Workshop.WorkshopEvidenceResult)), JsonSerializable(typeof(Core.Workshop.WorkshopCapsuleResult)), JsonSerializable(typeof(Core.Workshop.WorkshopCompareSnapshot)), JsonSerializable(typeof(Core.Workshop.WorkshopRunOperation))]   // workshop_* MCP tools (S11)
 internal sealed partial class SindriBoardsJsonContext : JsonSerializerContext;

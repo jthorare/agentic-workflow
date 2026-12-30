@@ -19,6 +19,8 @@ internal sealed class PhoneViewModel : ObservableObject
     /// <param name="tabs">The tabs of a connected computer.</param>
     internal PhoneViewModel(PhonePorts ports, IReadOnlyList<PhoneTabKind> tabs)
     {
+        // why: every screen gets its clock from these ports, and a time of day is written as this phone writes it
+        ports = ports with { Clock = new PhoneClock(ports.Clock, ports.System) };
         (_ports, _book, Session) = (ports, new PhoneBook(ports.Store), new LinkSession(ports));
         _lock = new LockViewModel(ports.Lock.Name, asks: true, Unlock);
         _cover = new LockViewModel(ports.Lock.Name, asks: false, Unlock);

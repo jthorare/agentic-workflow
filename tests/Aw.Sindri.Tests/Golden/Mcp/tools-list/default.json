@@ -3228,5 +3228,203 @@
       "idempotentHint": null,
       "openWorldHint": false
     }
+  },
+  {
+    "name": "workshop_map",
+    "description": "Read the scrubbed Workshop World Graph routes, facts, and commit snapshots for this board. Requires per-repo workshop_agent_read opt-in (default false).",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "Optional board id or name; defaults to caller scope and refuses cross-board access"
+        },
+        "route": {
+          "type": "string",
+          "description": "Optional route substring filter (e.g. /api/orders)"
+        },
+        "snapshot": {
+          "type": "string",
+          "description": "Optional pinned commit snapshot name"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "workshop_evidence",
+    "description": "Read scrubbed Workshop evidence (HTTP flows, local OTel spans, traces, spatial pins) scoped to the caller's board. Refused by default until workshop_agent_read is enabled.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "Optional board id or name; defaults to caller scope and refuses cross-board access"
+        },
+        "id": {
+          "type": "string",
+          "description": "Optional specific evidence id scoped to caller's board"
+        },
+        "trace_id": {
+          "type": "string",
+          "description": "Optional W3C trace id filter"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Maximum evidence items to return (1 to 50, default 20)",
+          "minimum": 1
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "workshop_capsule",
+    "description": "Inspect a frozen Workshop Capsule, its SHA-256 check_digest, and latest 3x base-red to 3x head-green verdict scoped to the caller's board. Requires workshop_agent_read opt-in.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "Optional board id or name; defaults to caller scope and refuses cross-board access"
+        },
+        "capsule_id": {
+          "type": "string",
+          "description": "Optional frozen Capsule id scoped to caller's board"
+        },
+        "mission": {
+          "type": "string",
+          "description": "Optional mission id or title"
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "workshop_compare",
+    "description": "Compare scrubbed Multiverse observation branches scoped to the caller's board. Requires workshop_agent_read opt-in.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "Optional board id or name; defaults to caller scope and refuses cross-board access"
+        },
+        "run_id": {
+          "type": "string",
+          "description": "Optional Multiverse run id"
+        },
+        "worlds": {
+          "type": "array",
+          "description": "Optional world names to compare",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "workshop_run",
+    "description": "Trigger a 3x base-red to 3x head-green Workshop Capsule verification run and return a durable op_id for reconciliation. Never auto-merges.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "Optional board id or name; defaults to caller scope and refuses cross-board access"
+        },
+        "capsule_id": {
+          "type": "string",
+          "description": "Frozen Capsule id to run"
+        },
+        "base_ref": {
+          "type": "string",
+          "description": "Base git ref or SHA (default base)"
+        },
+        "head_ref": {
+          "type": "string",
+          "description": "Head git ref or SHA (default head)"
+        },
+        "mission": {
+          "type": "string",
+          "description": "Optional mission id or title to attach verdict to"
+        },
+        "stage": {
+          "type": "string",
+          "description": "Optional mission stage tag (e.g. S1)"
+        },
+        "ac_id": {
+          "type": "string",
+          "description": "Optional Capsule-backed acceptance criterion id (e.g. AC-1)"
+        },
+        "op_id": {
+          "type": "string",
+          "description": "Optional caller idempotency key for durable reconciliation"
+        }
+      },
+      "required": [
+        "capsule_id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "workshop_result",
+    "description": "Read the reconciled execution state and verdict of a workshop_run operation id (op_id) scoped to the caller's board.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "Optional board id or name; defaults to caller scope and refuses cross-board access"
+        },
+        "op_id": {
+          "type": "string",
+          "description": "Durable operation id returned by workshop_run"
+        }
+      },
+      "required": [
+        "op_id"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
   }
 ]

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
@@ -10,9 +9,6 @@ internal sealed class ChatBubble : ObservableObject
 {
     private readonly TimeProvider _clock;
     private const string Hidden = "[REDACTED";
-
-    // why: a text is laid out whole, also the part below the screen, and a few very long ones make the chat slow to open
-    private const int Longest = 2000;
 
     private DateTimeOffset _at;
     private string? _mark;
@@ -35,9 +31,8 @@ internal sealed class ChatBubble : ObservableObject
     {
         (IsYours, Text, _at, _clock) = (yours, text, at, clock);
         Links = ChatWords.LinksIn(text);
-        Caption = Told(mark: null);
         Retry = new PhoneCommand(static () => { });
-        IsLong = text.Length > Longest;
+        IsLong = LongText.IsLong(text);
         ShowAll = new PhoneCommand(Unfold);
     }
 
@@ -46,7 +41,7 @@ internal sealed class ChatBubble : ObservableObject
     public string Text { get; }
 
     /// <summary>Gets the text on the screen: the start of a very long one, until a tap.</summary>
-    public string Shown => IsLong ? Text[..(char.IsHighSurrogate(Text[Longest - 1]) ? Longest - 1 : Longest)] + "…" : Text;
+    public string Shown => IsLong ? LongText.Start(Text) : Text;
 
     /// <summary>Gets a value indicating whether only the start shows.</summary>
     public bool IsLong { get; private set => Set(ref field, value); }
@@ -65,7 +60,7 @@ internal sealed class ChatBubble : ObservableObject
     public LinkNote Link { get; } = new();
 
     /// <summary>Gets when it was said, and what became of it.</summary>
-    public string Caption { get; private set => Set(ref field, value); }
+    public string Caption => Told(_mark);
 
     /// <summary>Gets a value indicating whether it may not have arrived.</summary>
     public bool IsDoubtful { get; private set => Set(ref field, value); }
@@ -191,7 +186,8 @@ internal sealed class ChatBubble : ObservableObject
     /// <param name="doubtful">Whether nobody can say that it is there.</param>
     internal void Say(string? mark, bool canRetry = false, bool doubtful = false)
     {
-        (_mark, Caption, CanRetry) = (mark, Told(mark), canRetry);
+        (_mark, CanRetry) = (mark, canRetry);
+        OnChanged(nameof(Caption));
         (IsDoubtful, _givenUp) = (doubtful, false);
         IsRefused = mark?.StartsWith(ChatWords.NotSent, StringComparison.Ordinal) == true;
         Offer();
@@ -238,7 +234,7 @@ internal sealed class ChatBubble : ObservableObject
 
     private string Told(string? mark)
     {
-        var time = TimeZoneInfo.ConvertTime(_at, _clock.LocalTimeZone).ToString("HH:mm", CultureInfo.InvariantCulture);
+        var time = PhoneTime.Of(_clock).Past(_at);
         return mark is null ? time : $"{time} · {mark}";
     }
 }

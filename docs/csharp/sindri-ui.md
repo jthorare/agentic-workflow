@@ -1041,6 +1041,14 @@ The view models use no Avalonia type (`The_phones_view_models_use_no_avalonia_ty
 
 `tests/Aw.Sindri.Ui.Phone.Tests` draws each screen at the iPhone Duo's sizes (closed, open, upright) and at the narrowest iPhone width, at normal and at 1.5x text. `ScreenTests` fails on text that is cut, a control outside the screen, a small tap target and a control with no name. `AW_UI_FRAMES=1` writes the pictures.
 
+### The phone's accessibility settings
+
+The phone follows Increase Contrast and Reduce Motion while the app runs. Increase Contrast changes the text, button and border colours.
+Selected controls and focused text boxes use a separate edge colour so they stay visible when the button fill darkens.
+The app still requests the dark theme. `PhoneSettingsFollowTests` checks both palettes with explicit theme variants.
+The terminal, fixed colours in Fluent styles and text dimmed by opacity keep their own rendering.
+Reduce Motion stops the switch animation through the `reduce-motion` class. The waiting bar still moves.
+
 ### The iPhone head
 
 `src/Sindri/Aw.Sindri.Ui.iOS.Host` starts `PhoneApp` and fills its ports with the iPhone's own parts. It needs a Mac with Xcode and the `ios` workload, so `AgenticWorkflow.slnx` doesn't hold it and a Linux build never sees it. The owner builds it on their own Mac. No GitHub workflow builds it.

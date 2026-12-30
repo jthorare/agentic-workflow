@@ -24,6 +24,7 @@ public sealed class SindriToolsListTests(PlainMcpHost plain) : IClassFixture<Pla
         "worktree_create", "worktree_list", "worktree_release", "pr_wait",
         "agents_start", "agents_worktree_remove",
         "toolkit_list", "toolkit_create", "toolkit_build", "toolkit_start", "toolkit_stop", "toolkit_pause", "toolkit_resume", "toolkit_calls",
+        "workshop_map", "workshop_evidence", "workshop_capsule", "workshop_compare", "workshop_run", "workshop_result",
     ];
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]

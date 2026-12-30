@@ -167,7 +167,7 @@ aw_sim_rid() { if [ "$(uname -m)" = arm64 ]; then echo iossimulator-arm64; else 
 # aw_ios_missing ROOT PROJECT [sim]: one "- what: fix" line for each thing a build needs and this Mac lacks; 0 when none.
 # With sim, an iOS simulator is needed too. DEVELOPER_DIR, when set, picks the Xcode.
 aw_ios_missing() {
-  local root=$1 project=$2 n=0 sdk xc want tools=1
+  local root=$1 project=$2 n=0 sdk xc want workload tools=1
   miss() { echo "- $1"; n=$((n + 1)); }
   xc=$(aw_xcode_version)
   if [ -z "$xc" ]; then
@@ -176,10 +176,13 @@ aw_ios_missing() {
     miss "Xcode's first start: sudo xcodebuild -license accept && sudo xcodebuild -runFirstLaunch"
   fi
   sdk=$(sed -nE 's/.*"version": *"([^"]+)".*/\1/p' "$root/global.json" | head -n 1)
+  # SDK 10.0.403's own workload set targets Xcode 27.1. A later set in the same SDK band targets 27.3.
+  workload=$sdk
+  if [ "$sdk" = 10.0.403 ] && [ "$(aw_major_minor "$xc")" = 27.3 ]; then workload=10.0.405.2; fi
   if [ "$(cd "$root" && aw_dotnet --version 2>/dev/null)" != "$sdk" ]; then
     tools=0; miss ".NET SDK $sdk (global.json pins it): curl -fsSL https://dot.net/v1/dotnet-install.sh -o dotnet-install.sh && bash dotnet-install.sh --version $sdk, with ~/.dotnet first on PATH"
   elif ! (cd "$root" && aw_dotnet workload list 2>/dev/null) | grep -E '^ios[[:space:]]' >/dev/null; then
-    tools=0; miss "the .NET iOS workload: dotnet workload install ios --version $sdk (with sudo when dotnet is under /usr/local)"
+    tools=0; miss "the .NET iOS workload: dotnet workload install ios --version $workload (with sudo when dotnet is under /usr/local)"
   fi
   if [ ! -f "$root/$project" ]; then
     miss "this checkout has no phone app yet ($project): update to a main that has it"
@@ -187,7 +190,7 @@ aw_ios_missing() {
     # the workload builds with one Xcode major.minor only and stops the build on any other
     want=$(cd "$root" && aw_dotnet msbuild "$project" -getProperty:RecommendedXcodeVersion 2>/dev/null | tr -d '[:space:]')
     if [ -n "$want" ] && [ "$(aw_major_minor "$want")" != "$(aw_major_minor "$xc")" ]; then
-      miss "the installed .NET iOS workload needs Xcode $want and this is $xc: dotnet workload install ios --version $sdk (the one made for this SDK), or install Xcode $want next to it and set DEVELOPER_DIR=/Applications/<that Xcode>.app/Contents/Developer"
+      miss "the installed .NET iOS workload needs Xcode $want and this is $xc: dotnet workload install ios --version $workload, or install Xcode $want next to it and set DEVELOPER_DIR=/Applications/<that Xcode>.app/Contents/Developer"
     fi
   fi
   if [ "${3:-}" = sim ] && [ -n "$xc" ] && [ -z "$(aw_sim_pick "")" ]; then

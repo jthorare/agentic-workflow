@@ -33,9 +33,6 @@ internal static partial class ChatWords
 
     internal const string NoHelp = "A message that starts with ? can't be sent from here.";
 
-    // more buttons than this would bury the message
-    private const int MostLinks = 3;
-
     /// <summary>A typed or pasted text as one line: each break becomes a space that a person sees before sending.</summary>
     /// <param name="text">The text.</param>
     /// <returns>One line without control characters.</returns>
@@ -73,43 +70,8 @@ internal static partial class ChatWords
         return why.StartsWith(NotSent, StringComparison.Ordinal) ? TryRefused + why[NotSent.Length..] : why;
     }
 
-    /// <summary>
-    /// The links a message names: https pages, and the files and web addresses of the computer. Each says what it opens, a pull request by its number, a file by its
-    /// name and any other page by its host; where two would read the same, they show their addresses. A screen reader gets the address.
-    /// </summary>
-    /// <param name="text">The message.</param>
-    /// <returns>At most three links.</returns>
-    internal static IReadOnlyList<CardLink> LinksIn(string text)
-    {
-        Uri[] pages =
-        [
-            .. Links.Matches(text).Select(static m => m.Value.TrimEnd('.', ',', ';', ':', '!', '?'))
-                .Distinct(StringComparer.Ordinal)
-                .Select(static found => Uri.TryCreate(found, UriKind.Absolute, out var page) && IsLink(page) ? page : null)
-                .OfType<Uri>()
-                .OrderBy(static p => CardLink.IsOnComputer(p))   // why: what the phone can open is not pushed out by files
-                .Take(MostLinks),
-        ];
-        var words = Array.ConvertAll(pages, Opens);
-        return [.. pages.Select((page, i) => new CardLink(words.Where(w => string.Equals(w, words[i], StringComparison.Ordinal)).Skip(1).Any() ? CardLink.Plain(page) : words[i], page))];
-    }
-
-    // why: a plain page of the web stays text; a file and the computer's own server are links only to say where they open
-    private static bool IsLink(Uri page) => page.UserInfo.Length == 0 && (string.Equals(page.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) || CardLink.IsOnComputer(page));
-
-    // why: only github.com's own pull request pages are named by their number; anywhere else a path can say anything
-    private static string Opens(Uri page) =>
-        page.IsFile ? "Open " + (page.Segments[^1].TrimEnd('/') is { Length: > 0 } name ? name : "file")
-        : string.Equals(page.IdnHost, "github.com", StringComparison.Ordinal) && page.IsDefaultPort && PullRequest.Match(page.AbsolutePath) is { Success: true } pull
-            ? "Open pull request " + pull.Groups["number"].Value
-            : "Open " + CardLink.Host(page);
+    internal static IReadOnlyList<CardLink> LinksIn(string text) => TextLinks.LinksIn(text, includeComputer: true);
 
     [GeneratedRegex(@"[\p{Cc}\u2028\u2029]+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Breaks { get; }
-
-    [GeneratedRegex("""(?<![A-Za-z])(?:https?|file)://[^\s<>"'`()\[\]{}|\\]+""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Links { get; }
-
-    [GeneratedRegex("^/[^/]+/[^/]+/pull/(?<number>[0-9]+)(?:/|$)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex PullRequest { get; }
 }
