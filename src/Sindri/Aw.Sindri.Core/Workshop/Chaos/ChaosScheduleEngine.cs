@@ -136,12 +136,16 @@ public sealed class ChaosScheduleEngine : IChaosScheduleEngine
             }
         }
 
+        var released = 0;
         foreach (var waiter in toRelease)
         {
-            _ = waiter.Signal.TrySetResult(true);
+            if (waiter.Signal.TrySetResult(true))
+            {
+                released++;
+            }
         }
 
-        return toRelease.Count;
+        return released;
     }
 
     /// <inheritdoc />
@@ -154,12 +158,16 @@ public sealed class ChaosScheduleEngine : IChaosScheduleEngine
             _held.Clear();
         }
 
+        var released = 0;
         foreach (var waiter in toRelease)
         {
-            _ = waiter.Signal.TrySetResult(true);
+            if (waiter.Signal.TrySetResult(true))
+            {
+                released++;
+            }
         }
 
-        return toRelease.Count;
+        return released;
     }
 
     /// <inheritdoc />

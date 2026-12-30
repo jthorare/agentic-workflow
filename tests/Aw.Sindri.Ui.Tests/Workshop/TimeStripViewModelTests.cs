@@ -30,21 +30,30 @@ public sealed class TimeStripViewModelTests
         vm.SetTrustLevel(TimeStripTrustLevel.Preview);
 
         Assert.False(vm.AddRule(new TimeStripRuleRow("r-write", "POST", "/api/orders", TimeStripActionKind.Delay, DelayMs: 100)));
+        Assert.False(vm.AddRule(new TimeStripRuleRow("r-wss", "WSS", "/ws/orders", TimeStripActionKind.Drop)));
+        Assert.False(vm.AddRule(new TimeStripRuleRow("r-mkcol", "MKCOL", "/api/folders", TimeStripActionKind.Delay, DelayMs: 50)));
+        Assert.False(vm.AddRule(new TimeStripRuleRow("r-purge", "PURGE", "/cache", TimeStripActionKind.Drop)));
         Assert.True(vm.AddRule(new TimeStripRuleRow("r-read", "GET", "/api/items", TimeStripActionKind.Delay, DelayMs: 100)));
+        Assert.True(vm.AddRule(new TimeStripRuleRow("r-head", "HEAD", "/api/items", TimeStripActionKind.Drop)));
+        Assert.True(vm.AddRule(new TimeStripRuleRow("r-opt", "OPTIONS", "/api/items", TimeStripActionKind.Drop)));
 
         vm.SetTrustLevel(TimeStripTrustLevel.Owned);
         Assert.True(vm.AddRule(new TimeStripRuleRow("r-dup", "POST", "/api/orders", TimeStripActionKind.Duplicate)));
-        Assert.Equal(2, vm.Rules.Count);
+        Assert.Equal(4, vm.Rules.Count);
         Assert.False(vm.HasRefusal);
     }
 
     [Fact]
-    public void Tracks_uncovered_flows_barrier_release_and_proportional_bar_widths()
+    public void Tracks_uncovered_flows_accurate_barrier_release_and_proportional_bar_widths()
     {
-        string? released = null;
-        var vm = new TimeStripViewModel(id => released = id);
+        List<string> releasedIds = [];
+        var vm = new TimeStripViewModel(id =>
+        {
+            releasedIds.Add(id);
+            return string.Equals(id, "checkout-b1", StringComparison.Ordinal) ? 1 : 2;
+        });
         vm.SetTrustLevel(TimeStripTrustLevel.Owned);
-        vm.SetHeldCount(2);
+        vm.SetHeldCount(3);
 
         vm.RecordFlow(new TimeStripFlowRow("f1", "GET", "/api/items", 40.0, IsUncovered: false, "200"));
         vm.RecordFlow(new TimeStripFlowRow("f2", "POST", "https://external.example.test/beacon", 200.0, IsUncovered: true, "Uncovered"));
@@ -53,8 +62,10 @@ public sealed class TimeStripViewModelTests
         Assert.True(vm.HasUncovered);
         Assert.True(TimeStripViewModel.ProportionalBarWidth(200.0, 200.0) > TimeStripViewModel.ProportionalBarWidth(40.0, 200.0));
 
-        vm.ReleaseBarrier("checkout-b1");
-        Assert.Equal("checkout-b1", released);
+        Assert.Equal(1, vm.ReleaseBarrier("checkout-b1"));
+        Assert.Equal(2, vm.HeldCount);
+        Assert.Equal(2, vm.ReleaseBarrier("checkout-b2"));
         Assert.Equal(0, vm.HeldCount);
+        Assert.Equal(["checkout-b1", "checkout-b2"], releasedIds, StringComparer.Ordinal);
     }
 }

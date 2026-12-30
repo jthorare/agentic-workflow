@@ -3,7 +3,9 @@ using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Workshop.Chaos;
 using Aw.Sindri.Core.Workshop.Multiverse;
+using Aw.Sindri.Infrastructure.Workshop.Chaos;
 using Aw.Sindri.Infrastructure.Workshop.Multiverse;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Workshop;
@@ -173,6 +175,82 @@ public sealed class MultiverseSessionTests
 
         var results = await Task.WhenAll(w1, w2, w3);
         Assert.All(results, static r => Assert.Equal(ChaosDisposition.HeldAndReleased, r.Value.Disposition));
+    }
+
+    [Theory]
+    [InlineData("http://localhost:5171/api/orders")]
+    [InlineData("//localhost:5171/api/orders")]
+    [InlineData("api/orders")]
+    [InlineData("/\\localhost:5171/api/orders")]
+    public async Task Coordinator_refuses_origin_override_paths_on_preview_or_foreign_worlds(string maliciousPath)
+    {
+        List<MultiverseWorldSpec> previewSpecs =
+        [
+            new(_baseId, "main", "Owned", new Uri("http://localhost:5171/")),
+            new(_fixId, "preview", "Preview", new Uri("https://preview.example.test/")),
+        ];
+        var session = MultiverseSession.Create(previewSpecs).Value;
+        var policy = new TrustPolicy(["localhost:5171"], ["preview.example.test"]);
+        var chaos = new ChaosScheduleEngine(new FakeTimeProvider(), policy);
+        Assert.True(chaos.AddRule(
+            new ChaosRule(ChaosRuleId.From("r-dup"), "/api/orders", "POST", ChaosAction.Duplicate, DuplicateCount: 2),
+            UrlTrustTier.Owned).IsSuccess);
+        var coordinator = new MultiverseReplayCoordinator(session, new ScriptedMultiverseWorldDriver(), chaos);
+
+        var blocked = await coordinator.EvaluateWorldRequestAsync(_fixId, "POST", maliciousPath, TestContext.Current.CancellationToken);
+        Assert.True(blocked.IsError);
+        Assert.Equal(ChaosErrors.TrustRefused.Code, blocked.Error.Code);
+
+        var legitimate = await coordinator.EvaluateWorldRequestAsync(_fixId, "POST", "/api/orders", TestContext.Current.CancellationToken);
+        Assert.True(legitimate.IsSuccess);
+        Assert.Equal(ChaosDisposition.Refused, legitimate.Value.Disposition);
+        Assert.Equal(UrlTrustTier.Preview, legitimate.Value.TrustTier);
+    }
+
+    [Fact]
+    public void Workshop_chaos_and_multiverse_di_registrations_pass_validate_on_build()
+    {
+        var services = new ServiceCollection();
+        _ = services.AddSingleton<TimeProvider>(new FakeTimeProvider());
+        _ = services.AddWorkshopChaosInfrastructure();
+        _ = services.AddWorkshopMultiverseInfrastructure();
+
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true,
+        });
+        using var scope = provider.CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IChaosScheduleEngine>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IMultiverseWorldDriver>());
+    }
+
+    [Fact]
+    public void Divergence_surfaces_status_mismatch_and_session_guards_invalid_urls_and_viewport()
+    {
+        var badUrl = MultiverseSession.Create([
+            new(_baseId, "main", "Base", new Uri("/relative", UriKind.Relative)),
+            new(_fixId, "fix", "Fix", new Uri("http://localhost:5172/")),
+        ]);
+        Assert.True(badUrl.IsError);
+
+        var session = MultiverseSession.Create([.. ThreeWorlds().Take(2)]).Value;
+        Assert.Equal(0.5, session.ConfigureViewport(double.NaN));
+        Assert.Equal(0.5, session.ConfigureViewport(-10.0));
+
+        _ = session.RecordTelemetry(_baseId, new WorldTelemetrySnapshot(
+            1,
+            new Dictionary<string, int>(StringComparer.Ordinal) { ["POST /api/orders"] = 1 },
+            new Dictionary<string, int>(StringComparer.Ordinal) { ["POST /api/orders"] = 200 }));
+        var diffs = session.RecordTelemetry(_fixId, new WorldTelemetrySnapshot(
+            1,
+            new Dictionary<string, int>(StringComparer.Ordinal) { ["POST /api/orders"] = 1 },
+            new Dictionary<string, int>(StringComparer.Ordinal) { ["POST /api/orders"] = 500 })).Value;
+
+        var diff = Assert.Single(diffs);
+        Assert.True(diff.Diverged);
+        Assert.Equal("POST /api/orders: status 500 vs 200", diff.Headline);
     }
 
     [Fact]

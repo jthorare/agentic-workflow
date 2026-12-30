@@ -25,8 +25,11 @@ public sealed class SplitPersonaCoordinatorTests
         Assert.True(coordinator.SetStorageItem(buyerId, "cart", "2").IsSuccess);
 
         Assert.Equal("tok-admin", coordinator.GetCookie(adminId, "session"));
+        Assert.Equal("tok-admin", coordinator.GetCookie(adminId, " session "));
+        Assert.Null(coordinator.GetCookie(adminId, "   "));
         Assert.Equal("tok-buyer", coordinator.GetCookie(buyerId, "session"));
-        Assert.Equal("dark", coordinator.GetStorageItem(adminId, "theme"));
+        Assert.Equal("dark", coordinator.GetStorageItem(adminId, " theme "));
+        Assert.Null(coordinator.GetStorageItem(adminId, " "));
         Assert.Null(coordinator.GetStorageItem(buyerId, "theme"));
         Assert.Equal("2", coordinator.GetStorageItem(buyerId, "cart"));
         Assert.Null(coordinator.GetStorageItem(adminId, "cart"));

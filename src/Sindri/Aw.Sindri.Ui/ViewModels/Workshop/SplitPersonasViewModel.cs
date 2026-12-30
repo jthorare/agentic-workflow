@@ -135,7 +135,11 @@ internal sealed class SplitPersonasViewModel : ObservableObject
     /// <param name="name">Cookie name.</param>
     /// <returns>Cookie value, or null.</returns>
     internal string? GetCookie(string id, string name) =>
-        _cookies.TryGetValue(id, out var jar) && jar.TryGetValue(name, out var value) ? value : null;
+        !string.IsNullOrWhiteSpace(name)
+        && _cookies.TryGetValue(id, out var jar)
+        && jar.TryGetValue(name.Trim(), out var value)
+            ? value
+            : null;
 
     /// <summary>Writes a storage item into one persona's isolated partition.</summary>
     /// <param name="id">Persona id.</param>
@@ -159,7 +163,11 @@ internal sealed class SplitPersonasViewModel : ObservableObject
     /// <param name="key">Storage key.</param>
     /// <returns>Stored value, or null.</returns>
     internal string? GetStorageItem(string id, string key) =>
-        _storage.TryGetValue(id, out var store) && store.TryGetValue(key, out var value) ? value : null;
+        !string.IsNullOrWhiteSpace(key)
+        && _storage.TryGetValue(id, out var store)
+        && store.TryGetValue(key.Trim(), out var value)
+            ? value
+            : null;
 
     /// <summary>Clears cookies and storage for one persona without affecting sibling panes.</summary>
     /// <param name="id">Persona id.</param>

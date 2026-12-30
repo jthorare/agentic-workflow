@@ -1,27 +1,26 @@
+using System.Globalization;
 using Aw.Kernel;
 
 namespace Aw.Sindri.Core.Workshop.Chaos;
 
 /// <summary>
 /// Enforces the D5 URL trust boundary: refuses write/mutation chaos rules on <see cref="UrlTrustTier.Foreign"/> and
-/// <see cref="UrlTrustTier.Preview"/> origins, and tags resources outside local proxy coverage as <see cref="ResourceCoverage.Uncovered"/>.
+/// <see cref="UrlTrustTier.Preview"/> origins using a fail-closed read-only allowlist, and tags resources outside
+/// local proxy coverage as <see cref="ResourceCoverage.Uncovered"/>.
 /// </summary>
 public static class ChaosTrustGuard
 {
-    private static readonly string[] _writeMethods = ["POST", "PUT", "PATCH", "DELETE", "WS"];
+    private const int MaxDuplicateCount = 16;
+    private static readonly string[] _safeReadOnlyMethods = ["GET", "HEAD", "OPTIONS"];
 
-    /// <summary>Returns true when <paramref name="method"/> is a write/mutation method or a wildcard that can match writes.</summary>
+    /// <summary>Returns true when <paramref name="method"/> is not in the safe read-only allowlist (GET, HEAD, OPTIONS).</summary>
     /// <param name="method">HTTP or transport method name.</param>
-    /// <returns>True when the method can mutate upstream state.</returns>
+    /// <returns>True when the method is mutating, wildcard, or unknown (fail-closed).</returns>
     public static bool IsWriteOrWildcardMethod(string? method)
     {
         var trimmed = method?.Trim() ?? string.Empty;
-        if (trimmed.Length == 0 || string.Equals(trimmed, "*", StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        return _writeMethods.Contains(trimmed, StringComparer.OrdinalIgnoreCase);
+        return trimmed.Length == 0
+            || !_safeReadOnlyMethods.Contains(trimmed, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>Validates that <paramref name="rule"/> is structurally sound and permitted under <paramref name="tier"/>.</summary>
@@ -75,21 +74,24 @@ public static class ChaosTrustGuard
 
     private static Error? ValidateStructure(ChaosRule rule)
     {
-        if (rule.Action == ChaosAction.Delay && rule.DelayMs < 0)
+        if (!rule.Id.IsInitialized())
         {
-            return ChaosErrors.InvalidRule.With("DelayMs must be zero or positive.");
+            return ChaosErrors.InvalidRule.With("Chaos rule requires an initialized Id.");
         }
 
-        if (rule.Action == ChaosAction.HoldUntil && rule.BarrierId is null)
+        return rule.Action switch
         {
-            return ChaosErrors.InvalidRule.With("HoldUntil rules require a non-null BarrierId.");
-        }
-
-        if (rule.Action == ChaosAction.Duplicate && rule.DuplicateCount < 2)
-        {
-            return ChaosErrors.InvalidRule.With("Duplicate rules require DuplicateCount >= 2.");
-        }
-
-        return null;
+            ChaosAction.Delay when rule.DelayMs < 0 => ChaosErrors.InvalidRule.With("DelayMs must be zero or positive."),
+            ChaosAction.HoldUntil when rule.BarrierId is not { } barrier || !barrier.IsInitialized() =>
+                ChaosErrors.InvalidRule.With("HoldUntil rules require an initialized BarrierId."),
+            ChaosAction.Duplicate when rule.DuplicateCount is < 2 or > MaxDuplicateCount =>
+                ChaosErrors.InvalidRule.With(
+                    string.Create(CultureInfo.InvariantCulture, $"Duplicate rules require DuplicateCount between 2 and {MaxDuplicateCount}.")),
+            ChaosAction.HoldUntil
+            or ChaosAction.Delay
+            or ChaosAction.Drop
+            or ChaosAction.Duplicate
+            or _ => null,
+        };
     }
 }

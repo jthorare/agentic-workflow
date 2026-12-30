@@ -90,9 +90,9 @@ public static class WorldDivergenceComparer
         if (routeDiffs.Count > 0)
         {
             var first = routeDiffs[0];
-            return string.Create(
-                CultureInfo.InvariantCulture,
-                $"{first.RouteKey}: {first.CandidateCount} vs {first.MasterCount}");
+            return first.CandidateCount != first.MasterCount
+                ? string.Create(CultureInfo.InvariantCulture, $"{first.RouteKey}: {first.CandidateCount} vs {first.MasterCount}")
+                : string.Create(CultureInfo.InvariantCulture, $"{first.RouteKey}: status {first.CandidateStatus} vs {first.MasterStatus}");
         }
 
         return domDiffs[0];

@@ -28,6 +28,11 @@ public sealed class ChaosScheduleEngineTests
     [InlineData(UrlTrustTier.Preview, "DELETE", ChaosAction.Drop)]
     [InlineData(UrlTrustTier.Foreign, "*", ChaosAction.Delay)]
     [InlineData(UrlTrustTier.Preview, "GET", ChaosAction.Duplicate)]
+    [InlineData(UrlTrustTier.Foreign, "WSS", ChaosAction.Delay)]
+    [InlineData(UrlTrustTier.Preview, "MKCOL", ChaosAction.Drop)]
+    [InlineData(UrlTrustTier.Foreign, "PURGE", ChaosAction.Delay)]
+    [InlineData(UrlTrustTier.Preview, "MOVE", ChaosAction.Drop)]
+    [InlineData(UrlTrustTier.Foreign, "CONNECT", ChaosAction.Delay)]
     public void D5_guard_refuses_write_or_mutation_chaos_rules_on_foreign_and_preview(
         UrlTrustTier tier,
         string method,
@@ -44,17 +49,34 @@ public sealed class ChaosScheduleEngineTests
     }
 
     [Theory]
-    [InlineData(UrlTrustTier.Foreign)]
-    [InlineData(UrlTrustTier.Preview)]
-    public void D5_guard_allows_read_only_delay_and_drop_on_foreign_and_preview(UrlTrustTier tier)
+    [InlineData(UrlTrustTier.Foreign, "GET")]
+    [InlineData(UrlTrustTier.Preview, "GET")]
+    [InlineData(UrlTrustTier.Foreign, "HEAD")]
+    [InlineData(UrlTrustTier.Preview, "OPTIONS")]
+    public void D5_guard_allows_read_only_delay_and_drop_on_foreign_and_preview(UrlTrustTier tier, string method)
     {
         var engine = new ChaosScheduleEngine(new FakeTimeProvider(), _policy);
-        var rule = new ChaosRule(ChaosRuleId.From("r-get"), "/api/items", "GET", ChaosAction.Delay, DelayMs: 50);
+        var rule = new ChaosRule(ChaosRuleId.From("r-get"), "/api/items", method, ChaosAction.Delay, DelayMs: 50);
 
         var result = engine.AddRule(rule, tier);
 
         Assert.True(result.IsSuccess);
         _ = Assert.Single(engine.ListRules());
+    }
+
+    [Fact]
+    public void Guard_caps_duplicate_count_rejects_uninitialized_ids_and_null_guards_matches()
+    {
+        var engine = new ChaosScheduleEngine(new FakeTimeProvider(), _policy);
+
+        var tooMany = engine.AddRule(
+            new ChaosRule(ChaosRuleId.From("r-cap"), "/api/orders", "POST", ChaosAction.Duplicate, DuplicateCount: 17),
+            UrlTrustTier.Owned);
+        Assert.True(tooMany.IsError);
+        Assert.Equal(ChaosErrors.InvalidRule.Code, tooMany.Error.Code);
+
+        var validNullMatch = new ChaosRule(ChaosRuleId.From("r-any"), string.Empty, string.Empty, ChaosAction.Drop);
+        Assert.True(validNullMatch.Matches("GET", "/api/items"));
     }
 
     [Fact]

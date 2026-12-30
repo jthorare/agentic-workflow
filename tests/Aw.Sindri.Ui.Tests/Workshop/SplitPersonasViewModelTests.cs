@@ -21,9 +21,12 @@ public sealed class SplitPersonasViewModelTests
         Assert.True(vm.SetStorageItem("buyer", "cart", "3"));
 
         Assert.Equal("a-token", vm.GetCookie("admin", "auth"));
+        Assert.Equal("a-token", vm.GetCookie("admin", " auth "));
+        Assert.Null(vm.GetCookie("admin", "  "));
         Assert.Equal("b-token", vm.GetCookie("buyer", "auth"));
         Assert.Null(vm.GetStorageItem("admin", "cart"));
-        Assert.Equal("3", vm.GetStorageItem("buyer", "cart"));
+        Assert.Equal("3", vm.GetStorageItem("buyer", " cart "));
+        Assert.Null(vm.GetStorageItem("buyer", "  "));
         Assert.Equal((1, 0), (vm.Panes[0].CookieCount, vm.Panes[0].StorageCount));
         Assert.Equal((1, 1), (vm.Panes[1].CookieCount, vm.Panes[1].StorageCount));
 

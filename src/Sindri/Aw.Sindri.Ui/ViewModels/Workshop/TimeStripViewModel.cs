@@ -7,10 +7,10 @@ namespace Aw.Sindri.Ui.ViewModels.Workshop;
 /// D5 trust refusal banner, barrier release counts, proportional duration bars, and Uncovered resource tagging.
 /// </summary>
 #pragma warning disable MA0182 // why: standalone Workshop ViewModel wired by the stage shell PR to avoid merge conflicts
-internal sealed class TimeStripViewModel(Action<string>? onReleaseBarrier = null) : ObservableObject
+internal sealed class TimeStripViewModel(Func<string, int>? onReleaseBarrier = null) : ObservableObject
 {
-    private static readonly string[] _writeMethods = ["POST", "PUT", "PATCH", "DELETE", "WS"];
-    private readonly Action<string>? _onReleaseBarrier = onReleaseBarrier;
+    private static readonly string[] _safeReadOnlyMethods = ["GET", "HEAD", "OPTIONS"];
+    private readonly Func<string, int>? _onReleaseBarrier = onReleaseBarrier;
     private bool _userExpanded;
 
     /// <summary>Active chaos rules shown in the strip.</summary>
@@ -140,17 +140,19 @@ internal sealed class TimeStripViewModel(Action<string>? onReleaseBarrier = null
     /// <param name="heldCount">New held count.</param>
     internal void SetHeldCount(int heldCount) => HeldCount = Math.Max(0, heldCount);
 
-    /// <summary>Releases a named barrier and notifies the backing engine callback.</summary>
+    /// <summary>Releases a named barrier and subtracts the exact released count from <see cref="HeldCount"/>.</summary>
     /// <param name="barrierId">Barrier identifier.</param>
-    internal void ReleaseBarrier(string barrierId)
+    /// <returns>Number of held requests released by the backing engine.</returns>
+    internal int ReleaseBarrier(string barrierId)
     {
         if (string.IsNullOrWhiteSpace(barrierId))
         {
-            return;
+            return 0;
         }
 
-        _onReleaseBarrier?.Invoke(barrierId.Trim());
-        HeldCount = 0;
+        var released = Math.Max(0, _onReleaseBarrier?.Invoke(barrierId.Trim()) ?? 0);
+        HeldCount = Math.Max(0, HeldCount - released);
+        return released;
     }
 
     /// <summary>Computes a proportional bar width in [88, 220] points from measured duration.</summary>
@@ -175,10 +177,9 @@ internal sealed class TimeStripViewModel(Action<string>? onReleaseBarrier = null
             return true;
         }
 
-        var method = rule.Method.Trim();
+        var method = (rule.Method ?? string.Empty).Trim();
         return method.Length == 0
-            || string.Equals(method, "*", StringComparison.Ordinal)
-            || _writeMethods.Contains(method, StringComparer.OrdinalIgnoreCase);
+            || !_safeReadOnlyMethods.Contains(method, StringComparer.OrdinalIgnoreCase);
     }
 
     private static string FormatMethod(string method) =>

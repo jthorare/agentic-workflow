@@ -27,11 +27,10 @@ internal sealed class ChaosProxyHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var chaosRequest = new ChaosRequest(
-            request.Method.Method,
-            request.RequestUri?.AbsolutePath ?? "/",
-            request.RequestUri,
-            _routedThroughProxy);
+        var path = request.RequestUri is { IsAbsoluteUri: true } absolute
+            ? absolute.AbsolutePath
+            : request.RequestUri?.OriginalString ?? "/";
+        var chaosRequest = new ChaosRequest(request.Method.Method, path, request.RequestUri, _routedThroughProxy);
 
         var outcome = await _engine.EvaluateAsync(chaosRequest, cancellationToken).ConfigureAwait(false);
         _onOutcome?.Invoke(outcome);
@@ -74,14 +73,14 @@ internal sealed class ChaosProxyHandler(
         var payload = request.Content is null
             ? null
             : await request.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-        var contentType = request.Content?.Headers.ContentType;
+        var contentHeaders = request.Content?.Headers;
 
         HttpResponseMessage? last = null;
         try
         {
             for (var i = 0; i < outcome.DeliveryCount; i++)
             {
-                using var clone = CloneRequest(request, payload, contentType);
+                using var clone = CloneRequest(request, payload, contentHeaders);
                 var next = await base.SendAsync(clone, cancellationToken).ConfigureAwait(false);
                 last?.Dispose();
                 last = next;
@@ -102,9 +101,13 @@ internal sealed class ChaosProxyHandler(
         }
     }
 
-    private static HttpRequestMessage CloneRequest(HttpRequestMessage source, byte[]? payload, MediaTypeHeaderValue? contentType)
+    private static HttpRequestMessage CloneRequest(HttpRequestMessage source, byte[]? payload, HttpContentHeaders? contentHeaders)
     {
-        var clone = new HttpRequestMessage(source.Method, source.RequestUri) { Version = source.Version };
+        var clone = new HttpRequestMessage(source.Method, source.RequestUri)
+        {
+            Version = source.Version,
+            VersionPolicy = source.VersionPolicy,
+        };
         foreach (var header in source.Headers)
         {
             _ = clone.Headers.TryAddWithoutValidation(header.Key, header.Value);
@@ -113,15 +116,29 @@ internal sealed class ChaosProxyHandler(
         if (payload is not null)
         {
             var body = new ByteArrayContent(payload);
-            if (contentType is not null)
-            {
-                body.Headers.ContentType = contentType;
-            }
-
+            CopyContentHeaders(contentHeaders, body.Headers);
             clone.Content = body;
         }
 
         return clone;
+    }
+
+    private static void CopyContentHeaders(HttpContentHeaders? source, HttpContentHeaders destination)
+    {
+        if (source is null)
+        {
+            return;
+        }
+
+        foreach (var header in source)
+        {
+            if (string.Equals(header.Key, "Content-Length", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            _ = destination.TryAddWithoutValidation(header.Key, header.Value);
+        }
     }
 
     private static HttpResponseMessage BuildLocalResponse(HttpStatusCode status, ChaosOutcome outcome, string label, string message)
@@ -142,6 +159,9 @@ internal sealed class ChaosProxyHandler(
 
     private static void TagResponse(HttpResponseMessage response, ChaosOutcome outcome, string label)
     {
+        _ = response.Headers.Remove(ChaosHeader);
+        _ = response.Headers.Remove(CoverageHeader);
+        _ = response.Headers.Remove(DeliveriesHeader);
         _ = response.Headers.TryAddWithoutValidation(ChaosHeader, label);
         _ = response.Headers.TryAddWithoutValidation(CoverageHeader, outcome.Coverage == ResourceCoverage.Covered ? "covered" : "uncovered");
         _ = response.Headers.TryAddWithoutValidation(DeliveriesHeader, outcome.DeliveryCount.ToString(CultureInfo.InvariantCulture));

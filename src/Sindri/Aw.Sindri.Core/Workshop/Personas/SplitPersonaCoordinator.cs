@@ -42,12 +42,17 @@ public sealed class SplitPersonaCoordinator
     public Result<PersonaSessionState> AddPersona(PersonaPartition partition)
     {
         ArgumentNullException.ThrowIfNull(partition);
-        if (string.IsNullOrWhiteSpace(partition.Label) || string.IsNullOrWhiteSpace(partition.StorageKey))
+        if (!partition.Id.IsInitialized() || string.IsNullOrWhiteSpace(partition.Label) || string.IsNullOrWhiteSpace(partition.StorageKey))
         {
-            return PersonaErrors.Invalid.With("Persona label and storage key must be non-empty.");
+            return PersonaErrors.Invalid.With("Persona id, label, and storage key must be initialized and non-empty.");
         }
 
-        var normalized = partition with { Label = partition.Label.Trim(), StorageKey = partition.StorageKey.Trim(), Role = partition.Role.Trim() };
+        var normalized = partition with
+        {
+            Label = partition.Label.Trim(),
+            StorageKey = partition.StorageKey.Trim(),
+            Role = (partition.Role ?? string.Empty).Trim(),
+        };
         lock (_gate)
         {
             var check = ValidateAddition(normalized);
@@ -135,10 +140,15 @@ public sealed class SplitPersonaCoordinator
     /// <returns>The cookie value, or null when missing.</returns>
     public string? GetCookie(PersonaId id, string name)
     {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+
         lock (_gate)
         {
             var bucket = FindBucket(id);
-            return bucket is not null && bucket.Cookies.TryGetValue(name, out var value) ? value : null;
+            return bucket is not null && bucket.Cookies.TryGetValue(name.Trim(), out var value) ? value : null;
         }
     }
 
@@ -173,10 +183,15 @@ public sealed class SplitPersonaCoordinator
     /// <returns>The stored value, or null when missing.</returns>
     public string? GetStorageItem(PersonaId id, string key)
     {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return null;
+        }
+
         lock (_gate)
         {
             var bucket = FindBucket(id);
-            return bucket is not null && bucket.Storage.TryGetValue(key, out var value) ? value : null;
+            return bucket is not null && bucket.Storage.TryGetValue(key.Trim(), out var value) ? value : null;
         }
     }
 

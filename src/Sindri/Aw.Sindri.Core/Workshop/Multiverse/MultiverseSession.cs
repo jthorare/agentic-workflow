@@ -37,6 +37,7 @@ public sealed class MultiverseSession
     }
 
     /// <summary>Gets the current Master Driver world identifier.</summary>
+    // why: ARCH-ID-002 (TypedIdGuard) requires [JsonRequired] on every non-nullable public typed-id property whose class has no public constructor.
     [JsonRequired]
     public MultiverseWorldId MasterWorldId => _worlds[_masterIndex].Id;
 
@@ -67,20 +68,17 @@ public sealed class MultiverseSession
                 string.Create(CultureInfo.InvariantCulture, $"Multiverse requires {MinWorlds} to {MaxWorlds} branch worlds; received {specs.Count}."));
         }
 
-        var clampedLogical = Math.Clamp(logicalWidth, MinLogicalWidth, MaxLogicalWidth);
+        var safeLogical = double.IsFinite(logicalWidth) ? logicalWidth : DefaultLogicalWidth;
+        var clampedLogical = Math.Clamp(safeLogical, MinLogicalWidth, MaxLogicalWidth);
         List<MultiverseWorld> worlds = [];
         HashSet<MultiverseWorldId> seen = [];
 
         foreach (var spec in specs)
         {
-            if (!seen.Add(spec.Id))
+            var specError = ValidateWorldSpec(spec, seen);
+            if (specError is not null)
             {
-                return MultiverseErrors.DuplicateWorld.With($"World '{spec.Id.Value}' was listed more than once.");
-            }
-
-            if (string.IsNullOrWhiteSpace(spec.Branch))
-            {
-                return MultiverseErrors.InvalidWorldCount.With($"World '{spec.Id.Value}' requires a non-empty branch name.");
+                return specError;
             }
 
             var label = string.IsNullOrWhiteSpace(spec.Label) ? spec.Branch.Trim() : spec.Label.Trim();
@@ -95,8 +93,15 @@ public sealed class MultiverseSession
     /// <returns>Zoom factor applied to every participating world.</returns>
     public double ConfigureViewport(double totalWidth)
     {
-        var paneWidth = Math.Max(240.0, (totalWidth - ((_worlds.Count - 1) * 8.0)) / _worlds.Count);
-        var zoom = Math.Round(Math.Clamp(paneWidth / _logicalWidth, MinPageZoom, MaxPageZoom), 2, MidpointRounding.AwayFromZero);
+        var zoom = double.IsFinite(totalWidth) && totalWidth > 0.0
+            ? Math.Round(
+                Math.Clamp(
+                    Math.Max(240.0, (totalWidth - ((_worlds.Count - 1) * 8.0)) / _worlds.Count) / _logicalWidth,
+                    MinPageZoom,
+                    MaxPageZoom),
+                2,
+                MidpointRounding.AwayFromZero)
+            : 0.5;
         for (var i = 0; i < _worlds.Count; i++)
         {
             _worlds[i] = _worlds[i] with { PageZoom = zoom };
@@ -247,5 +252,32 @@ public sealed class MultiverseSession
         }
 
         return list;
+    }
+
+    private static Error? ValidateWorldSpec(MultiverseWorldSpec spec, HashSet<MultiverseWorldId> seen)
+    {
+        if (!spec.Id.IsInitialized())
+        {
+            return MultiverseErrors.InvalidWorldCount.With("Each Multiverse world requires an initialized id.");
+        }
+
+        if (!seen.Add(spec.Id))
+        {
+            return MultiverseErrors.DuplicateWorld.With($"World '{spec.Id.Value}' was listed more than once.");
+        }
+
+        if (string.IsNullOrWhiteSpace(spec.Branch))
+        {
+            return MultiverseErrors.InvalidWorldCount.With($"World '{spec.Id.Value}' requires a non-empty branch name.");
+        }
+
+        if (spec.Url is not { IsAbsoluteUri: true }
+            || (!string.Equals(spec.Url.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(spec.Url.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
+        {
+            return MultiverseErrors.InvalidWorldCount.With($"World '{spec.Id.Value}' requires an absolute http:// or https:// URL.");
+        }
+
+        return null;
     }
 }

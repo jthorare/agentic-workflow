@@ -85,7 +85,8 @@ internal sealed class MultiverseViewModel : ObservableObject
             return false;
         }
 
-        _logicalWidth = Math.Clamp(logicalWidth, MinLogicalWidth, MaxLogicalWidth);
+        var safeLogical = double.IsFinite(logicalWidth) ? logicalWidth : 1200.0;
+        _logicalWidth = Math.Clamp(safeLogical, MinLogicalWidth, MaxLogicalWidth);
         Worlds.Clear();
         Divergences.Clear();
         for (var i = 0; i < worlds.Count; i++)
@@ -146,8 +147,15 @@ internal sealed class MultiverseViewModel : ObservableObject
             return 0.5;
         }
 
-        var paneWidth = Math.Max(240.0, (totalWidth - ((Worlds.Count - 1) * 8.0)) / Worlds.Count);
-        var zoom = Math.Round(Math.Clamp(paneWidth / _logicalWidth, MinPageZoom, MaxPageZoom), 2, MidpointRounding.AwayFromZero);
+        var zoom = double.IsFinite(totalWidth) && totalWidth > 0.0
+            ? Math.Round(
+                Math.Clamp(
+                    Math.Max(240.0, (totalWidth - ((Worlds.Count - 1) * 8.0)) / Worlds.Count) / _logicalWidth,
+                    MinPageZoom,
+                    MaxPageZoom),
+                2,
+                MidpointRounding.AwayFromZero)
+            : 0.5;
         for (var i = 0; i < Worlds.Count; i++)
         {
             Worlds[i] = Worlds[i] with { PageZoom = zoom };

@@ -23,19 +23,20 @@ public sealed record ChaosRule(
     /// <returns>True on match.</returns>
     public bool Matches(string method, string path)
     {
-        var methodTrimmed = Method.Trim();
+        var methodTrimmed = (Method ?? string.Empty).Trim();
+        var incomingMethod = (method ?? string.Empty).Trim();
         if (methodTrimmed.Length > 0 && !string.Equals(methodTrimmed, "*", StringComparison.Ordinal)
-            && !string.Equals(methodTrimmed, method.Trim(), StringComparison.OrdinalIgnoreCase))
+            && !string.Equals(methodTrimmed, incomingMethod, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
 
-        var patternTrimmed = PathPattern.Trim();
+        var patternTrimmed = (PathPattern ?? string.Empty).Trim();
         if (patternTrimmed.Length == 0 || string.Equals(patternTrimmed, "*", StringComparison.Ordinal))
         {
             return true;
         }
 
-        return path.Contains(patternTrimmed, StringComparison.Ordinal);
+        return (path ?? string.Empty).Contains(patternTrimmed, StringComparison.Ordinal);
     }
 }

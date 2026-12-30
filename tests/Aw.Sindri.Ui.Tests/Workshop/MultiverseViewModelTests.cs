@@ -25,6 +25,8 @@ public sealed class MultiverseViewModelTests
         var zoom = vm.ConfigureViewport(1440.0);
         Assert.InRange(zoom, 0.25, 1.0);
         Assert.All(vm.Worlds, w => Assert.Equal(zoom, w.PageZoom));
+        Assert.Equal(0.5, vm.ConfigureViewport(double.NaN));
+        Assert.Equal(0.5, vm.ConfigureViewport(0.0));
 
         Assert.True(vm.SwitchMaster("w2"));
         Assert.Equal("w2", vm.MasterWorldId);
