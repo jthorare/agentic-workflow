@@ -260,6 +260,33 @@ public sealed class PurgeMapTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void Excess_versions_keeps_boundary_version_across_window_start_when_successor_shares_same_utc_day()
+    {
+        var repo = ContextRepoName.From("demo");
+        var now = new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero);
+        var versions = new List<MapVersion>
+        {
+            new(1, repo, Commit: null, KeyVersion: 1, new DateTimeOffset(2026, 7, 11, 20, 0, 0, TimeSpan.Zero), MapVersionStatus.Retained),
+            new(2, repo, Commit: null, KeyVersion: 1, new DateTimeOffset(2026, 7, 12, 8, 0, 0, TimeSpan.Zero), MapVersionStatus.Retained),
+            new(3, repo, Commit: null, KeyVersion: 1, new DateTimeOffset(2026, 7, 12, 18, 0, 0, TimeSpan.Zero), MapVersionStatus.Retained),
+        };
+        for (var n = 4; n <= MapRetention.RetainedVersions + 4; n++)
+        {
+            var status = n == MapRetention.RetainedVersions + 4 ? MapVersionStatus.Current : MapVersionStatus.Retained;
+            versions.Add(new(n, repo, Commit: null, KeyVersion: 1, now.AddMinutes(-(MapRetention.RetainedVersions + 4 - n)), status));
+        }
+
+        // windowStart is 2026-07-12T12:00Z: v2 (< windowStart) -> v3 (> windowStart) straddles windowStart on the same UTC day
+        var excess = MapRetention.ExcessVersions(versions, now);
+        var remaining = versions.Where(v => !excess.Contains(v.Number)).ToList();
+        var asOf = remaining.Where(v => v.Created <= new DateTimeOffset(2026, 7, 12, 13, 0, 0, TimeSpan.Zero)).OrderByDescending(v => v.Number).FirstOrDefault();
+
+        Assert.Equal([1], excess);
+        Assert.Equal(2, asOf?.Number);
+        Assert.Empty(MapRetention.ExcessVersions(remaining, now));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Purge_with_nothing_to_do_reports_zero() =>
         Assert.Equal(new PurgeReport(Exports: 0, Versions: 0), (await _world.Map.PurgeExpired(MapWorld.None)).Value);
 }

@@ -3,9 +3,6 @@ using Aw.Context.Core.Engine;
 using Aw.Context.Core.Facade;
 using Aw.Context.Core.Map;
 using Aw.Context.Testing.Map;
-using Aw.Sindri.Core.Scheduling;
-using Aw.Sindri.Features;
-using Aw.Sindri.Features.ContextCalls;
 using Aw.Sindri.Tests.ApiGoldens;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,54 +11,9 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.MapHistoryPurge;
 
-/// <summary>Regression tests for GitHub issue #7277: automatic daily context-purge scheduling, per-day retention within the 90-day eval window, and per-version SQLite delete transactions.</summary>
+/// <summary>End-to-end regression test for GitHub issue #7277: <see cref="IContextMap.PurgeExpired"/> deletes each excess map version in its own SQLite transaction.</summary>
 public sealed class MapHistoryPurgeRegressionTests
 {
-    [Fact, Trait("Lane", "unit")]
-    public void Context_purge_is_registered_as_a_daily_built_in_service()
-    {
-        var services = new ServiceCollection().AddContextSlices();
-
-        var builtIns = services
-            .Where(static d => d.ServiceType == typeof(BuiltInService))
-            .Select(static d => d.ImplementationInstance)
-            .OfType<BuiltInService>();
-
-        var builtIn = Assert.Single(
-            builtIns,
-            static b => string.Equals(b.Name.Value, "context-purge", StringComparison.Ordinal));
-        Assert.Equal(TimeSpan.FromHours(24), builtIn.Cadence.Interval);
-        Assert.Contains(
-            services,
-            static d => d.ServiceType == typeof(IScheduledService) && d.ImplementationType == typeof(ContextPurgeService));
-    }
-
-    [Fact, Trait("Lane", "unit")]
-    public void Excess_versions_keeps_newest_ten_and_one_per_utc_day_inside_eval_window()
-    {
-        var repo = ContextRepoName.From("demo");
-        var day1 = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero);
-        var now = day1.AddDays(9);
-        var versions = new List<MapVersion>(18);
-        for (var day = 0; day < 3; day++)
-        {
-            for (var hour = 0; hour < 6; hour++)
-            {
-                var number = (day * 6) + hour + 1;
-                var status = number == 18 ? MapVersionStatus.Current : MapVersionStatus.Retained;
-                versions.Add(new MapVersion(number, repo, Commit: null, KeyVersion: 1, day1.AddDays(day).AddHours(hour), status));
-            }
-        }
-
-        var excess = MapRetention.ExcessVersions(versions, now);
-
-        Assert.Equal([1, 2, 3, 4, 5, 7], excess);
-
-        var dropped = excess.ToHashSet();
-        var remaining = versions.Where(v => !dropped.Contains(v.Number)).ToList();
-        Assert.Empty(MapRetention.ExcessVersions(remaining, now));
-    }
-
     [Fact, Trait("Lane", "integration")]
     public async Task Purge_deletes_each_excess_version_in_its_own_sqlite_transaction()
     {

@@ -52,7 +52,8 @@ public static class MapRetention
 
             var next = i + 1 < readable.Count ? readable[i + 1] : null;
             var inWindow = next is not null && next.Created >= windowStart;
-            if (!inWindow || !keptDays.Add(DateOnly.FromDateTime(version.Created.UtcDateTime)))
+            var boundary = version.Created < windowStart && next is not null && next.Created > windowStart;
+            if (!inWindow || (!boundary && !keptDays.Add(DateOnly.FromDateTime(version.Created.UtcDateTime))))
             {
                 excess.Add(version.Number);
             }
