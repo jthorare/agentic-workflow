@@ -123,13 +123,13 @@ internal sealed class GetNeedsYouService(IViewReader views, IProjectorStatus sta
             extra = [.. extra, ViewNames.Items];   // #3883: a list with rows (or a stale-views sentence) never shows the counts, so an item write keeps its tag
         }
 
-        var appended = await AppendAll(marks, extra, cancellationToken).ConfigureAwait(false);
+        var appended = await AppendMarks(marks, extra, skipEmpty: false, cancellationToken).ConfigureAwait(false);
         return appended.IsError || RowCount(rows.Value) == 0
             ? appended
-            : await AppendAllIfNonEmpty(marks, [ViewNames.BoardCards, ViewNames.Boards], cancellationToken).ConfigureAwait(false);
+            : await AppendMarks(marks, [ViewNames.BoardCards, ViewNames.Boards], skipEmpty: true, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<string>> AppendAllIfNonEmpty(StringBuilder marks, IReadOnlyList<string> names, CancellationToken cancellationToken)
+    private async ValueTask<Result<string>> AppendMarks(StringBuilder marks, IReadOnlyList<string> names, bool skipEmpty, CancellationToken cancellationToken)
     {
         foreach (var view in names)
         {
@@ -139,23 +139,9 @@ internal sealed class GetNeedsYouService(IViewReader views, IProjectorStatus sta
                 return mark;
             }
 
-            if (RowCount(mark.Value) is not 0)
+            if (!skipEmpty || RowCount(mark.Value) is not 0)
             {
                 _ = marks.Append(view).Append('=').Append(mark.Value).Append(';');
-            }
-        }
-
-        return marks.ToString();
-    }
-
-    private async ValueTask<Result<string>> AppendAll(StringBuilder marks, IReadOnlyList<string> names, CancellationToken cancellationToken)
-    {
-        foreach (var view in names)
-        {
-            var mark = await Append(marks, view, cancellationToken).ConfigureAwait(false);
-            if (mark.IsError)
-            {
-                return mark;
             }
         }
 

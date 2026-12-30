@@ -24,6 +24,7 @@ internal static partial class CardNoticeRows
     private const string NothingToDoSuffix = ": nothing to do";
     private const string ExpiredPrefix = "No answer for ";
     private const string ExpiredSuffix = " in one day. Nothing was built. Start a new plan run.";
+    private static readonly HashSet<string> _boardPipelineSlugs = new(["board-plan-build", "board-project-stage", "board-pr-follow-up"], StringComparer.Ordinal);
 
     /// <summary>Rewrites card-bound workflow notice rows in place using bounded O(1) view reads regardless of notice count.</summary>
     /// <param name="rows">The rows about to be served.</param>
@@ -173,7 +174,8 @@ internal static partial class CardNoticeRows
     private static NeedsYouRow Format(NeedsYouRow row, BoardCardRow card, Dictionary<BoardId, BoardRow> boards, ITextScrubber scrubber)
     {
         var name = BoardCardNames.Numbered(card.IssueKey, card.Title);
-        var title = SafeText.Clean(scrubber, RewriteTitle(row.Title, NodeOf(row.Id.Value), card, name, scrubber), TitleMax);
+        var plain = SafeText.Clean(scrubber, card.Title, TitleMax);
+        var title = SafeText.Clean(scrubber, RewriteTitle(row, card, name, plain), TitleMax);
         var reason = SafeText.Clean(scrubber, RewriteReason(row.Reason), ReasonMax);
         var open = IsShownOnBoard(card, boards)
             ? new NeedsYouOpen(NeedsYouRoutes.Card(card.Board, card.Id), "Open the card")
@@ -187,9 +189,14 @@ internal static partial class CardNoticeRows
         && !board.Archived
         && board.Shows(card.Id);
 
-    private static string RewriteTitle(string title, string? node, BoardCardRow card, string cardName, ITextScrubber scrubber) =>
-        RewriteLegacyTitle(title, card.Id.Value, cardName)
-        ?? RewriteCurrentTitle(title, node, card.Title, cardName, scrubber);
+    private static string RewriteTitle(NeedsYouRow row, BoardCardRow card, string cardName, string plain) =>
+        RewriteLegacyTitle(row.Title, card.Id.Value, cardName)
+        ?? (SlugOf(RunIdOf(row)) is { } slug && _boardPipelineSlugs.Contains(slug)
+            ? RewritePipelineTitle(row.Title, slug, NodeOf(row.Id.Value), cardName, plain)
+            : RewriteCustomTitle(row.Title, card.Title, cardName, plain));
+
+    private static string? SlugOf(WorkflowRunId? runId) =>
+        runId is { Value: var id } && id.IndexOf('@', StringComparison.Ordinal) is > 0 and var at ? id[..at] : null;
 
     private static string? RewriteLegacyTitle(string title, string cardId, string cardName)
     {
@@ -216,28 +223,18 @@ internal static partial class CardNoticeRows
             : null;
     }
 
-    private static string RewriteCurrentTitle(string title, string? node, string rawCardTitle, string cardName, ITextScrubber scrubber)
+    private static string RewritePipelineTitle(string title, string slug, string? node, string cardName, string plain) => (slug, node) switch
     {
-        if (string.Equals(node, "idle", StringComparison.Ordinal) || title.EndsWith(NothingToDoSuffix, StringComparison.Ordinal))
-        {
-            return cardName + NothingToDoSuffix;
-        }
+        ("board-plan-build", "idle") => cardName + NothingToDoSuffix,
+        ("board-plan-build", "expired") => ExpiredPrefix + cardName + ExpiredSuffix,
+        (_, "tell") => cardName,
+        _ => string.Equals(title, plain, StringComparison.Ordinal) ? cardName : title,
+    };
 
-        if (string.Equals(node, "expired", StringComparison.Ordinal) || title.StartsWith(ExpiredPrefix, StringComparison.Ordinal))
-        {
-            return ExpiredPrefix + cardName + ExpiredSuffix;
-        }
-
-        if (string.Equals(node, "tell", StringComparison.Ordinal))
-        {
-            return cardName;
-        }
-
-        var plain = SafeText.Clean(scrubber, rawCardTitle, TitleMax);
-        return string.Equals(title, plain, StringComparison.Ordinal) || string.Equals(title, rawCardTitle, StringComparison.Ordinal)
+    private static string RewriteCustomTitle(string title, string rawCardTitle, string cardName, string plain) =>
+        string.Equals(title, plain, StringComparison.Ordinal) || string.Equals(title, rawCardTitle, StringComparison.Ordinal)
             ? cardName
             : title;
-    }
 
     // workflow-notify:<slug>@<rev>:<occ>:<node>[:<item>] -> <node>
     private static string? NodeOf(string rowId)

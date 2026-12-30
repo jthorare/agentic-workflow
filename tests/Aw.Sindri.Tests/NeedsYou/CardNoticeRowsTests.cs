@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
-using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -204,8 +203,10 @@ public sealed class CardNoticeRowsTests
         await SeedCard(Card());
         await SeedRun(_run, CardTrigger(_cardId));
         await SeedRun(nightly, """{"kind":"schedule"}""");
+        var qaBot = WorkflowRunId.From("qa-bot@1:4");
+        await SeedRun(qaBot, CardTrigger(_cardId));
         await FoldNote(nightly, "tell", "Daily digest", "All green.");
-        await FoldNote(_run, "qa_check", "QA failed", "3 checks failed.");
+        await FoldNote(qaBot, "tell", "QA failed", "3 checks failed.");
         await _views.Apply([Recorded.Of(_views.Slice.Events, EventTypes.WorkflowNotify,
             new WorkflowNotifyPayload(_run, NodeId.From("build"), "Step build of board-plan-build has waited since 12:00 for its own background command", Body: null, "service:workflow") { Waiting = true }, ++_sequence)]);
 
@@ -214,11 +215,27 @@ public sealed class CardNoticeRowsTests
         var digest = Assert.Single(rows, static r => r.Id.Value == "workflow-notify:nightly@3:12:tell");
         Assert.Equal(("Daily digest", "All green.", NeedsYouRoutes.WorkflowRun(nightly)), (digest.Title, digest.Reason, digest.Open.Route));
 
-        var qa = Assert.Single(rows, static r => r.Id.Value == "workflow-notify:board-plan-build@1:4:qa_check");
+        var qa = Assert.Single(rows, static r => r.Id.Value == "workflow-notify:qa-bot@1:4:tell");
         Assert.Equal(("QA failed", NeedsYouRoutes.Card(_boardId, _cardId)), (qa.Title, qa.Open.Route));
 
         var waiting = Assert.Single(rows, static r => r.Id.Value == "workflow-waiting:board-plan-build@1:4:build");
         Assert.Equal(("Step build of board-plan-build has waited since 12:00 for its own background command", NeedsYouRoutes.WorkflowRun(_run)), (waiting.Title, waiting.Open.Route));
+    }
+
+    [Theory]
+    [InlineData("No answer for webhook", "#7235 No answer for webhook")]
+    [InlineData("Fix: nothing to do", "#7235 Fix: nothing to do")]
+    public async Task Tell_notices_whose_card_title_contains_idle_or_expired_phrases_are_not_misclassified(string cardTitle, string expectedTitle)
+    {
+        await SeedBoard(Board());
+        await SeedCard(Card(title: cardTitle));
+        await SeedRun(_run, CardTrigger(_cardId));
+        await FoldNote(_run, "tell", cardTitle, "Completed.");
+
+        var row = Assert.Single((await Query()).Rows);
+
+        Assert.Equal(expectedTitle, row.Title);
+        Assert.Equal(NeedsYouRoutes.Card(_boardId, _cardId), row.Open.Route);
     }
 
     [Fact]
@@ -236,14 +253,14 @@ public sealed class CardNoticeRowsTests
         await SeedRun(_run, CardTrigger(_cardId));
         await FoldNote(_run, "tell", $"Card {_cardId.Value} v1 \u2022 board-plan-build", $"feat/fix-7235 {Commit} \u2014 Done.");
 
-        var calls = new List<string>();
-        var response = await Query(reader: new CountingReader(_views.Views, calls));
+        var calls = new List<CountingViewReader.ReadCall>();
+        var response = await Query(reader: new CountingViewReader(_views.Views, calls));
 
         Assert.Equal(31, response.Rows.Count);
         Assert.Equal("#7235 Home notice shows title", Assert.Single(response.Rows, static r => r.Id.Value == "workflow-notify:board-plan-build@1:4:tell").Title);
-        Assert.Equal(1, calls.Count(static c => c == "List:" + ViewNames.WorkflowRuns));
-        Assert.Equal(0, calls.Count(static c => c == "Get:" + ViewNames.WorkflowRuns));
-        Assert.Equal(0, calls.Count(static c => c == "Get:" + ViewNames.BoardCards));
+        Assert.Equal(1, calls.Count(static c => c.Method == "List" && c.View == ViewNames.WorkflowRuns));
+        Assert.Equal(0, calls.Count(static c => c.Method == "Get" && c.View == ViewNames.WorkflowRuns));
+        Assert.Equal(0, calls.Count(static c => c.Method == "Get" && c.View == ViewNames.BoardCards));
     }
 
     private Task FoldNote(WorkflowRunId run, string node, string title, string? body) =>
@@ -280,38 +297,5 @@ public sealed class CardNoticeRowsTests
     private sealed class OffSwitch : IMcpAutoSwitch
     {
         public bool Off => true;
-    }
-
-    private sealed class CountingReader(IViewReader inner, List<string> calls) : IViewReader
-    {
-        public ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
-            where TRow : class
-        {
-            calls.Add("Get:" + view);
-            return inner.Get<TRow>(view, key, cancellationToken);
-        }
-
-        public ValueTask<Result<ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
-            where TRow : class => inner.GetSnapshot<TRow>(view, key, cancellationToken);
-
-        public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
-            where TRow : class
-        {
-            calls.Add("List:" + view);
-            return inner.List<TRow>(view, cancellationToken);
-        }
-
-        public ValueTask<Result<IReadOnlyList<TRow>>> Range<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
-            where TRow : class => inner.Range<TRow>(view, afterKey, beforeKey, max, cancellationToken);
-
-        public ValueTask<Result<IReadOnlyList<TRow>>> RangeDescending<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
-            where TRow : class => inner.RangeDescending<TRow>(view, afterKey, beforeKey, max, cancellationToken);
-
-        public ValueTask<Result<IReadOnlyList<TRow>>> Where<TRow>(string view, ViewColumn column, string value, CancellationToken cancellationToken)
-            where TRow : class => inner.Where<TRow>(view, column, value, cancellationToken);
-
-        public ValueTask<Result<string>> Mark(string view, CancellationToken cancellationToken) => inner.Mark(view, cancellationToken);
-
-        public ValueTask<Result<ProjectorState?>> State(CancellationToken cancellationToken) => inner.State(cancellationToken);
     }
 }

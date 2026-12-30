@@ -117,7 +117,8 @@ internal sealed class ViewsHarness
         var ct = TestContext.Current.CancellationToken;
         _ = (await Views.Open(ViewSchema.Version, ct)).Value;
         var seed = Recorded.Of(Slice.Events, SeedType, new ServiceRan(Slice.Ids.New<CommandId>(), ServiceName.From("heartbeat"), Slice.Clock.GetUtcNow(), ServiceOutcome.Ok, Code: null), ++_sequence);
-        _ = (await Views.Apply([seed], [new SeedRows(views, write)], Slice.Clock.GetUtcNow(), ct)).Value;
+        var applied = (await Views.Apply([seed], [new SeedRows(views, write)], Slice.Clock.GetUtcNow(), ct)).Value;
+        Assert.Null(applied.Stall);
     }
 
     private sealed class SeedRows(IReadOnlyList<string> views, Func<IViewRows, ValueTask<Result<Unit>>> write) : IProjection

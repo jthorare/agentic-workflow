@@ -34111,5 +34111,3 @@ Aw.Sindri.Core.Sessions.ChatAgents
 static Aw.Sindri.Core.Sessions.ChatAgents.HasChat(Aw.Sindri.Core.Sessions.ObservedSession! session, Aw.Sindri.Core.Sessions.IProcessTable! processes) -> bool
 static Aw.Sindri.Core.Sessions.ChatAgents.Doing(Aw.Sindri.Core.Sessions.SessionState state) -> string!
 static Aw.Sindri.Core.Sessions.ChatAgents.OpensHelp(Aw.Sindri.Core.Sessions.SessionRef session, string! text) -> bool
-static Aw.Sindri.Core.NeedsYou.NeedsYouRows.RunSubject(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run) -> Aw.Sindri.Core.Ids.SubjectId
-static Aw.Sindri.Core.NeedsYou.NeedsYouRows.TryWorkflowRun(Aw.Sindri.Core.Ids.SubjectId subject, out Aw.Sindri.Core.Graph.Ids.WorkflowRunId run) -> bool
