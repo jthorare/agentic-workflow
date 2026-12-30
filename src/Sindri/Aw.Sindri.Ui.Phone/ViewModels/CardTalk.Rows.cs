@@ -15,8 +15,17 @@ internal sealed partial class CardTalk
 
     private static bool IsPhone(string from) => from.Length == 0 || Is(from, "phone");
 
-    private CardWaitingLine Line(CardReplyWaitingView waiting) =>
-        new(waiting.ReplyId, CardLabels.Waits(BoardText.Clean(waiting.Note)), TextOf(waiting), SenderOf(waiting.From), IsPhone(waiting.From) || Is(waiting.From, "owner"), new PhoneCommand(() => TakeBack(waiting.ReplyId)));
+    private CardWaitingLine Line(CardReplyWaitingView waiting)
+    {
+        // why: only the seat's row tells the time, and its reason says more than the sentence of the reply's row
+        var seated = Seat.Waiting.FirstOrDefault(w => Is(w.RequestId, waiting.ReplyId));
+        var note = BoardText.Clean(seated?.Note) is { Length: > 0 } why ? why : BoardText.Clean(waiting.Note);
+        return new(waiting.ReplyId, CardLabels.Waits(note), TextOf(waiting), SenderOf(waiting.From), IsPhone(waiting.From) || Is(waiting.From, "owner"),
+            new PhoneCommand(() => TakeBack(waiting.ReplyId)), SinceOf(seated?.At));
+    }
+
+    // why: a Sindri that lost the time writes the start of 1970
+    private string? SinceOf(DateTimeOffset? at) => at is { } since && since > DateTimeOffset.UnixEpoch ? CardLabels.WaitingSince(CardReplyLine.When(since, _clock)) : null;
 
     // why: what Sindri holds is what goes to the agent, so it wins over what this phone remembers
     private string? TextOf(CardReplyWaitingView waiting)

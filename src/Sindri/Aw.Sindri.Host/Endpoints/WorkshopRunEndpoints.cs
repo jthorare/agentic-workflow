@@ -11,7 +11,7 @@ namespace Aw.Sindri.Host.Endpoints;
 
 /// <summary>
 /// POST /sindri/workshop/start starts a checkout's app, GET /sindri/workshop/runs and /sindri/workshop/runs/{run} read each step, its port and its last lines, and POST /sindri/workshop/runs/{run}/stop ends
-/// it. An agent session gets the lines inside the untrusted fence.
+/// it. An agent session or the Home Mate gets the lines inside the untrusted fence.
 /// </summary>
 internal static class WorkshopRunEndpoints
 {
@@ -33,6 +33,6 @@ internal static class WorkshopRunEndpoints
         return group;
     }
 
-    private static IResult Answer<T>(Result<T> answer, ICallerContextAccessor callers, IWorkshopFencing fencing) =>
-        answer.IsSuccess && callers.Current?.Class == CallerClass.Session ? fencing.Fenced(answer.Value) : answer.ToHttpResult();
+    internal static IResult Answer<T>(Result<T> answer, ICallerContextAccessor callers, IWorkshopFencing fencing) =>
+        answer.IsSuccess && callers.Current is { Class: CallerClass.Session } or { IsMate: true } ? fencing.Fenced(answer.Value) : answer.ToHttpResult();
 }

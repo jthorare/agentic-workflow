@@ -79,6 +79,7 @@ internal sealed partial class PhoneView : UserControl
         _top = TopLevel.GetTopLevel(this);
         _top?.AddHandler(PointerPressedEvent, OnBubblePressed, RoutingStrategies.Tunnel);
         Fit();
+        Speak();
     }
 
     /// <inheritdoc />
@@ -87,6 +88,7 @@ internal sealed partial class PhoneView : UserControl
         _insets?.SafeAreaChanged -= OnEdges;
         _keyboard?.StateChanged -= OnKeyboard;
         _finger.Stop();
+        Hush();
         _top?.RemoveHandler(PointerPressedEvent, OnBubblePressed);
         base.OnDetachedFromVisualTree(e);
     }
@@ -165,12 +167,14 @@ internal sealed partial class PhoneView : UserControl
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
         // why: handled, so that nothing on the way to the list lights up, clicks or takes the focus
-        if (CoastGuard.Stops(e) || (_closed && e.ClickCount > 1))
+        var consumed = CoastGuard.Stops(e);
+        if (consumed || (_closed && e.ClickCount > 1))
         {
             e.Handled = true;
         }
 
-        _closed = false;
+        // why: a replayed press still needs to know if dismissing the keyboard moved a button under the finger
+        _closed &= consumed;
         _away?.Dispose();
     }
 

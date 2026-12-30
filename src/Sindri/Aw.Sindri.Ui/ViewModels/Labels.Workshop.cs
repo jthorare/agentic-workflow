@@ -109,6 +109,7 @@ internal static partial class Labels
         ["ApproveWorkshop"] = "Approve how the app starts",
         ["StartWorkshop"] = "Start the app of a worktree",
         ["StopWorkshop"] = "Stop the app of a worktree",
+        ["WriteWorkshopDraft"] = "Write the drafted workshop file",
     };
 
     // A mailto: link has a host too, but it names no site.

@@ -78,7 +78,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         Grid.SetRowSpan(_said, 2);
         layout.Children.Add(new Grid { RowDefinitions = new("Auto,*"), Children = { screen, _said } });
         _scroll.Tapped += (_, _) => Keyboard.Open();
-        _scroll.AddHandler(InputElement.PointerPressedEvent, (_, _) => _history.Hush(), RoutingStrategies.Tunnel);   // why: the next tap or swipe takes the words away
+        _scroll.AddHandler(InputElement.PointerPressedEvent, (_, _) => _history.Hush(), RoutingStrategies.Tunnel, handledEventsToo: true);   // why: the next tap or swipe takes the words away
         View = layout;
         _pane.SizeChanged += (_, _) => Fit();   // the first layout measures a cell, which sizes the pane
         _retry.Click += (_, _) =>
@@ -141,7 +141,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         {
             // why: a hello resizes nothing. A Rex block is drawn only as wide and as tall as asked here; tmux ignores it
             TerminalOpen Open() => new(_address(), _target.Provider, _target.Id, Cols: 200, Rows: 200);
-            var end = await LiveStream.Run(_connector, Open, new LiveEvents(Draw, Live, Stale, Waiting, _clock), stream.Token).ConfigureAwait(true);
+            var end = await LiveStream.Run(_connector, Open, new LiveEvents(Draw, Live, Stale, Waiting, _clock), drawnBefore: _grid is not null, stream.Token).ConfigureAwait(true);
             Ended(end.Words(), retry: end != LiveEnd.AccessEnded);
         }
         catch (OperationCanceledException)

@@ -99,6 +99,10 @@ internal sealed class WorkshopRunner(WorkshopRunParts parts) : IWorkshopRunner, 
         {
             return SindriErrors.WorkshopNotStarted.With("the run can't be written down, so nothing was started: " + e.Message);
         }
+        catch (InvalidOperationException e)
+        {
+            return SindriErrors.WorkshopNotStarted.With("no free port for the app, so nothing was started: " + e.Message);
+        }
     }
 
     // without the runs whose end was given up: those are left ones by then

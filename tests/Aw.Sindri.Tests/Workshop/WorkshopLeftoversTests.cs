@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Redaction;
 using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Infrastructure.Registration;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Tests.Ledger;
@@ -80,7 +81,7 @@ public sealed class WorkshopLeftoversTests
         using var process = System.Diagnostics.Process.Start("sleep", "600");
         try
         {
-            var real = RunnerRig.PlatformProcesses();
+            var real = WorkshopInfrastructureServiceCollectionExtensions.Processes();
             var limits = new WorkshopLimits(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(400));
             var ending = new WorkshopEnding(new DeafProcesses(real) { Blind = blind, Slow = TimeSpan.FromMilliseconds(500) }, limits, TimeProvider.System);
 

@@ -199,6 +199,13 @@ public sealed class FakeBrowserSession(FakePage page, BrowserSessionOptions opti
     }
 
     /// <inheritdoc/>
+    public ValueTask<PageState> PageStateAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return ValueTask.FromResult(Page.State);
+    }
+
+    /// <inheritdoc/>
     public ValueTask<Result<byte[]>> ScreenshotAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

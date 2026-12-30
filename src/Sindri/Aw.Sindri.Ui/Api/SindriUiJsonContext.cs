@@ -90,6 +90,8 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Boards.BoardsView))]   // boards spec D14: GET /sindri/boards[/{board}]
 [JsonSerializable(typeof(Boards.FocusRexBody))]
 [JsonSerializable(typeof(Boards.FocusRexResult))]
+[JsonSerializable(typeof(Boards.CardProofView))]   // the proof of a repair (issue 7049)
+[JsonSerializable(typeof(Boards.ProofPictureView))]
 [JsonSerializable(typeof(Boards.MateStatusView))]
 [JsonSerializable(typeof(Boards.SwitchMateBody))]
 [JsonSerializable(typeof(Boards.MateMessagesView))]   // the chat with the Mate (issue 5668)

@@ -2,11 +2,13 @@ using Aw.Kernel.Services;
 using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Features.ApproveWorkshop;
 using Aw.Sindri.Features.Commands;
+using Aw.Sindri.Features.DraftWorkshop;
 using Aw.Sindri.Features.GetWorkshop;
 using Aw.Sindri.Features.GetWorkshopRun;
 using Aw.Sindri.Features.ListWorkshopRuns;
 using Aw.Sindri.Features.StartWorkshop;
 using Aw.Sindri.Features.StopWorkshop;
+using Aw.Sindri.Features.WriteWorkshopDraft;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Features;
@@ -24,5 +26,7 @@ internal static class WorkshopServiceCollectionExtensions
         .AddScoped<IValidator<ListWorkshopRunsRequest>, AcceptAllValidator<ListWorkshopRunsRequest>>().AddQuery<ListWorkshopRunsRequest, ListWorkshopRunsResponse, ListWorkshopRunsService>()
         .AddScoped<IValidator<GetWorkshopRunRequest>, AcceptAllValidator<GetWorkshopRunRequest>>().AddQuery<GetWorkshopRunRequest, WorkshopRun, GetWorkshopRunService>()
         .AddScoped<IValidator<StartWorkshopRequest>, AcceptAllValidator<StartWorkshopRequest>>().AddCommand<StartWorkshopRequest, WorkshopRun, StartWorkshopService>()
-        .AddScoped<IValidator<StopWorkshopRequest>, AcceptAllValidator<StopWorkshopRequest>>().AddCommand<StopWorkshopRequest, WorkshopRun, StopWorkshopService>();
+        .AddScoped<IValidator<StopWorkshopRequest>, AcceptAllValidator<StopWorkshopRequest>>().AddCommand<StopWorkshopRequest, WorkshopRun, StopWorkshopService>()
+        .AddScoped<IValidator<DraftWorkshopRequest>, AcceptAllValidator<DraftWorkshopRequest>>().AddQuery<DraftWorkshopRequest, DraftWorkshopResponse, DraftWorkshopService>()
+        .AddScoped<IValidator<WriteWorkshopDraftRequest>, AcceptAllValidator<WriteWorkshopDraftRequest>>().AddCommand<WriteWorkshopDraftRequest, WriteWorkshopDraftResponse, WriteWorkshopDraftService>();
 }

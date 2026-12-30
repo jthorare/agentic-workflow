@@ -22,7 +22,7 @@ public sealed class WorkshopStarts(IWorkshopFiles files, IWorkshopOrigins origin
             return plan.Error;
         }
 
-        var origin = await origins.Of(target.Worktree, cancellationToken).ConfigureAwait(false);
+        var origin = await origins.Of(target, cancellationToken).ConfigureAwait(false);
         var approval = await approvals.Find(target, plan.Value.Hash, origin, cancellationToken).ConfigureAwait(false);
         if (approval.IsError)
         {

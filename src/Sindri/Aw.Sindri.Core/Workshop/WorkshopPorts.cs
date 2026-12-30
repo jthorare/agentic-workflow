@@ -17,6 +17,12 @@ internal static partial class WorkshopPorts
     /// <returns>The word.</returns>
     internal static string Fill(string word, Func<string, int> port) => Port.Replace(word, m => port(m.Groups["server"].Value).ToString(CultureInfo.InvariantCulture));
 
+    /// <summary>The environment variable name that holds a step's allocated port.</summary>
+    /// <param name="stepName">The step's name.</param>
+    /// <returns>The STEP_&lt;UPPER_SNAKE&gt;_PORT variable name.</returns>
+    internal static string StepPortVariable(string stepName) =>
+        "STEP_" + new string([.. stepName.Select(static c => char.IsAsciiLetterOrDigit(c) ? char.ToUpperInvariant(c) : '_')]) + "_PORT";
+
     [GeneratedRegex("\\{port(?::(?<server>[^{}]*))?\\}", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Port { get; }
 }

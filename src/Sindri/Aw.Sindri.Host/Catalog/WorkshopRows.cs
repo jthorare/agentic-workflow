@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.ApproveWorkshop;
 using Aw.Sindri.Features.StartWorkshop;
 using Aw.Sindri.Features.StopWorkshop;
+using Aw.Sindri.Features.WriteWorkshopDraft;
 
 namespace Aw.Sindri.Host.Catalog;
 
@@ -20,5 +21,8 @@ internal static class WorkshopRows
         new(ActionId.From("StopWorkshop"), typeof(StopWorkshopRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/workshop/runs/{run}/stop", ShellRows.Form("sindri workshop stop <run>"), "pending:Workshop", SessionOk: false) { OwnerOnly = true },
+        new(ActionId.From("WriteWorkshopDraft"), typeof(WriteWorkshopDraftRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/workshop/draft/write", ShellRows.Form("sindri workshop draft <hash>"), "pending:Workshop", SessionOk: false) { OwnerOnly = true },
     ];
 }

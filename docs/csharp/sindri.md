@@ -22,6 +22,7 @@ One binary, `sindri`, is both the control plane and its CLI. It publishes framew
 | `sindri` | Prints the banner, starts the control plane if it isn't running (detached in its own session, so a Ctrl-C or a kill of the terminal's process group doesn't reach it; `sindri serve`, output in `<home>/logs/serve.log`), opens the Sindri app (`sindri-ui` next to the binary, or `AW_SINDRI_UI`; detached), then prints the startup summary, whose `ui` line says what opening the app did (`opened (sindri-ui, pid N)`, or `not found at <path>` / `not executable at <path>` with the fix); the app never changes the exit code. It starts one only when nothing runs (`SND-API-001`), whoever runs the CLI; one that answers late (`SND-API-002`) is reported as it is. A started child that exits with `SND-LEASE-001` lost the lease to a concurrent start, so it waits up to 10 s for the winner to answer; past that the error ends with the line the child exited with. Only lines written to the log since this start count, not an earlier run's. | 0; 1 when the control plane went away before its status answered (`SND-API-001`); 2 on any other error (e.g. it can't start `SND-CLI-002`, the running one answers late `SND-API-002`, or the status call answers an error without a code `SND-API-004` or from inside `SND-API-005`) |
 | `sindri --headless` | The same without opening the app and without the `ui` line | as above |
 | `sindri serve` | Runs the control plane in the foreground: what bare `sindri` starts, and what launchd will keep alive later. The lease keeps a second one out. After it takes the lease it brings up the Temporal dev server (engine spec rev 8 §0 "Operations"; P4a, the Temporal foundation): it adopts the server already running on `<home>/temporal.db` when that answers, kills and replaces one that doesn't, else starts the pinned `temporal server start-dev` on loopback, waits for the namespace and registers the search attributes. The namespace and the worker's task queue are settings (README X61): `AW_SINDRI_TEMPORAL_NAMESPACE` and `AW_SINDRI_TEMPORAL_TASK_QUEUE`, each `sindri` when unset; the worker, the clients, every instance start and its activities use them (a Step's activity runs on its instance's queue; `StepTaskQueue` is the seam for a per-Step queue). A failure gives the lease back and exits 2 with `SND-CLI-002`. | 0 on a clean stop; 1 when another process holds the lease (`SND-LEASE-001`) or the lease was lost (`SND-LEASE-002`); 2 when the port is taken or refused, or the host fails to start listening (`SND-API-003`; the stop is recorded and the lease released), or `AW_SINDRI_PORT` isn't a port number 0..65535 (`SND-CLI-003`, checked before the lease is taken), or the ledger can't be opened, or the human token file can't be written (`SND-LEDGER-001/002`), or the Temporal dev server didn't come up (`SND-CLI-002`; the lease is given back) |
+| `sindri workshop draft` | `GET /sindri/workshop/draft` and `POST /sindri/workshop/draft/write` (issue 6114, `docs/sindri/learn-a-repo.md`): a drafted workshop file from the repo's own files; a person writes it |
 | `sindri workshop show\|approve` | `GET /sindri/workshop` and `POST /sindri/workshop/approve` (issue 7047, `docs/sindri/workshop.md`): the steps of `.agentic-workflow/workshop.json` that start a checkout's app, and a person's yes to exactly those steps. You see the steps before you approve them, and a person approves at the keyboard | 0 ok, 1 not running, 2 refused or invalid |
 | `sindri workshop start\|status\|stop` | `POST /sindri/workshop/start`, `GET /sindri/workshop/runs[/{run}]` and `POST /sindri/workshop/runs/{run}/stop` (`docs/sindri/workshop.md`): starts the approved steps, shows each step with its port and last lines, and ends everything the run started. A person starts and stops; an agent session reads | 0 ok, 1 not running or the run crashed or failed, 2 refused or invalid |
 | `sindri agents revive <launch>` | `POST /sindri/launches/{launchId}/revive` (`ReviveSession`; issue 6385). A launch that ended as lost can have an agent that still runs, for example after the machine was suspended. Its heartbeats stay refused, and Needs you shows one row that names this command (`launch.returned`; the row goes when the agent is silent again). The command makes the launch live again, so it keeps its card (`launch.revived`). Only a person runs it: an agent session gets `SND-AUTH-002`. Sindri never does it by itself. A workflow step's launch can't come back, because its run already acted on the loss. It can come back for 30 minutes after the loss, and only while its item has no later launch | 0 live again; 1 not running; 2 refused (`SND-CLI-003`: not a lost agent that reports again) |
@@ -1001,6 +1002,9 @@ MCP gives an agent the same card work as a person, apart from the one removal ab
 | `sindri board card move <card> --column <column>` | `POST /sindri/board-cards/move` | Moves the card by hand, also when it is hands-off. A column the board doesn't have is `SND-CLI-003`. |
 | `sindri board card remove <card>` | `POST /sindri/board-cards/archive` | Takes the card off its board. Nothing is deleted. The card's own agent is refused. |
 | `sindri board card restore <card>` | `POST /sindri/board-cards/archive` | Puts a card that was removed, or that cleanup archived, back in its column. |
+| `sindri board card proof-check <card> --file <path>` | `POST /sindri/board-cards/proof-check` | Hands in the card's check. See "Proving a repair". |
+| `sindri board card prove <card> [--old <commit>]` | `POST /sindri/board-cards/prove` | Runs the check on the old and the new commit, as a job. |
+| `sindri board card proof <card>` | `GET /sindri/board-cards/{card}/proof` | Prints the newest verdict. |
 | `sindri board card wake <card> --text <text>` | `POST /sindri/agents/wake` | Sends text to the agent that runs for the card. See "Waking a card's agent". |
 | `sindri board card wake --cancel <uuid>` | `POST /sindri/agents/wake/cancel` | Takes a waiting message back. |
 | `sindri board card agent <card>` | `GET /sindri/boards/cards/{card}/agent` | Prints who works on the card and where typed text goes. |
@@ -1709,6 +1713,57 @@ When a delivered message begins no turn, the card's next message goes in after 3
 
 In the app, typed text is meant for the destination the box showed (#5942). When another agent or question takes over before Send, the box says so, and the
 first press only accepts the new destination.
+
+## Proving a repair
+
+A card can carry a check that shows its fault (issue 7049). Sindri runs the check and writes the verdict. No route, command or
+MCP tool takes a verdict.
+
+1. Write a `ui-evidence` run script (`docs/csharp/evidence.md`). The first step is a `goto`. A later step shows the fault. The
+   script can't sign in.
+2. Hand it in with `sindri board card proof-check <card> --file <path>`. Sindri keeps a copy with its SHA-256. Another script
+   starts over. Sindri checks the digest before each run and again before it saves the verdict. If the check changes,
+   the job stops with `SND-PROOF-001` and writes no verdict.
+3. Run `sindri board card prove <card>`. The new commit is the head of the card's pull request. A card without one uses
+   the commit of its newest worktree. The old commit is where the repair left the branch it goes into, as the forge knows that
+   branch. You can name another one with `--old`.
+4. Read the result with `sindri board card proof <card>`, or on the card. The exit code is 0 only for a "fixed" that is up to date.
+
+| Verdict | When |
+|---|---|
+| fixed | The check fails 3 of 3 times on the old commit and passes 3 of 3 times on the new one. |
+| still there | The check fails 3 of 3 times on both commits. |
+| the check doesn't show the fault | The check passes 3 of 3 times on the old commit. |
+| comes and goes | The check fails once or twice out of 3 on either commit. |
+| can't tell | A run says nothing. The reason names the commit and the step. |
+
+A run says nothing when the app doesn't start, when a step can't be made, when the `goto` misses its page, or when a model had to
+guess a step's target. It also says nothing when a page answers with an error status, or crashes and shows nothing. Sindri stops at the first such run.
+
+The card shows what was checked, how often, and which two commits.
+
+A proof belongs to one check and one commit. It is out of date after the next commit or a changed check. Sindri works that out at
+each read. The commit is the pull request's head when the card has one. The files are in `$AW_SINDRI_HOME/proofs/cards/<card>/`: `check.json`, `proofs.jsonl`, `starts`, `old.png` and `new.png`.
+
+The JSON response gives the proof's SHA-256 digest in `proof.checkHash` and the tested head in `proof.newCommit`.
+The top-level `status` is `proven` only for a current fix. A changed check or commit makes it `stale`.
+Mixed results, a failed run environment or an unknown head give `inconclusive`. The other verdicts give `unproven`.
+A card with no proof has a null status.
+
+Sindri checks out each commit in its own temporary local clone. Workshop starts only steps a person approved
+for that repo. Both commits need a [Workshop file](../sindri/workshop.md) and any settings it names.
+Sindri checks that the server still owns its port after each run, then stops the app before removing its checkout.
+
+Ported from Clawban, blood/capsules/runner.blood at 5abd7ff898fedcd195e856a6b92bd5ffcd26a1a0. See NOTICE.md.
+Ported from Clawban, blood/missions/capsule.blood at 5abd7ff898fedcd195e856a6b92bd5ffcd26a1a0. See NOTICE.md.
+
+The sample page tests (`SampleAppProofTests`) need `ui-evidence` and its browser, so GitHub skips them. Run them on your computer
+before a push, with a `ui-evidence` built from the same commit:
+
+```bash
+dotnet build src/Evidence/Aw.Evidence.Host
+AW_UI_EVIDENCE_BIN="$PWD/artifacts/bin/Aw.Evidence.Host/debug/ui-evidence" dotnet test --project tests/Aw.Sindri.Tests --filter-class "*.SampleAppProofTests"
+```
 
 ## Waking a card's agent
 

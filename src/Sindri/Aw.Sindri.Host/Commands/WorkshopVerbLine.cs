@@ -1,8 +1,8 @@
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>One parsed 'sindri workshop …' line.</summary>
-/// <param name="Verb">show, approve, start, status or stop.</param>
-/// <param name="Operand">The hash of 'approve', the run of 'stop' and 'status'; null for the others.</param>
+/// <param name="Verb">show, approve, draft, start, status or stop.</param>
+/// <param name="Operand">The hash of 'approve' or 'draft', the run of 'stop' and 'status'; null for the others.</param>
 /// <param name="Repo">--repo.</param>
 /// <param name="Worktree">--worktree.</param>
 /// <param name="Json">--json.</param>
@@ -55,6 +55,7 @@ internal sealed record WorkshopVerbLine(string Verb, string? Operand, string? Re
     {
         "start" => Operand is null,
         "show" => Operand is null && !NoWait,
+        "draft" => !NoWait,
         "status" => !NoWait && Repo is null && Worktree is null,
         "stop" => Operand is not null && !NoWait && Repo is null && Worktree is null,
         "approve" => Operand is not null && !NoWait,

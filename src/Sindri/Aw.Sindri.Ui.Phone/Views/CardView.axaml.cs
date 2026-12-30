@@ -35,9 +35,9 @@ internal sealed partial class CardView : UserControl
 
     private void OnLink(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: CardLink link })
+        if (sender is Button { DataContext: CardLink link } && DataContext is PhoneBoardCard card)
         {
-            _ = Open(link);
+            _ = card.Link.Open(link.Address, _browser.OpenUri);
         }
     }
 
@@ -53,11 +53,5 @@ internal sealed partial class CardView : UserControl
     {
         await clipboard.SetTextAsync(text).ConfigureAwait(true);
         talk.Copied();
-    }
-
-    private async Task Open(CardLink link)
-    {
-        var opened = await _browser.OpenUri(link.Address, CancellationToken.None).ConfigureAwait(true);
-        (LinkFailed.Text, LinkFailed.IsVisible) = ($"{CardLabels.LinkFailed} {link.Address.AbsoluteUri}", !opened);
     }
 }

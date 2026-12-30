@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Tests.Workflow.Effects;
 
@@ -36,6 +37,9 @@ public sealed class GitWorkshopOriginsTests
     [Theory]
     [InlineData("remote.origin.fetch", "+refs/pull/*/head:refs/remotes/origin/pr/*")]
     [InlineData("remote.other.fetch", "+refs/heads/*:refs/remotes/origin/other/*")]
+    [InlineData("remote.origin.fetch", "+refs/*:refs/remotes/*")]
+    [InlineData("remote.other.fetch", "+refs/heads/*:refs/remotes/*")]
+    [InlineData("remote.origin.fetch", "+refs/*:refs/*")]
     public async Task A_remote_that_also_fetches_other_peoples_branches_proves_nothing(string key, string fetch)
     {
         using var repo = await TempGitRepo.Create();
@@ -54,6 +58,29 @@ public sealed class GitWorkshopOriginsTests
         _ = await repo.Git("remote", "add", "friend", "https://example.com/friend/demo.git");
 
         Assert.Contains("which remote", await Doubt(repo), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_leading_hyphen_remote_name_is_refused()
+    {
+        using var repo = await TempGitRepo.Create();
+        _ = await repo.Git("config", "remote.-bad.url", Url);
+        _ = await repo.Git("config", "remote.-bad.fetch", "+refs/heads/*:refs/remotes/-bad/*");
+
+        Assert.Contains("which remote", await Doubt(repo), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_git_config_error_fails_closed()
+    {
+        var (lines, failed) = GitWorkshopOrigins.ParseConfig(128, string.Empty);
+        var (emptyLines, emptyFailed) = GitWorkshopOrigins.ParseConfig(1, string.Empty);
+
+        Assert.Null(lines);
+        Assert.Equal("git can't read the repo's remotes", failed);
+        Assert.NotNull(emptyLines);
+        Assert.Empty(emptyLines);
+        Assert.Null(emptyFailed);
     }
 
     [Fact]
@@ -76,7 +103,7 @@ public sealed class GitWorkshopOriginsTests
 
     private static async Task<(string? Commit, string? Doubt)> Of(string path)
     {
-        var (commit, doubt) = await new GitWorkshopOrigins().Of(path, TestContext.Current.CancellationToken);
+        var (commit, doubt) = await new GitWorkshopOrigins().Of(new WorkshopTarget("demo", path, path), TestContext.Current.CancellationToken);
         return (commit, doubt);
     }
 }

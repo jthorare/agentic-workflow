@@ -11,7 +11,9 @@ internal sealed partial class LinkSession
     // The computer to dial at the return, as the rule said it while the links still stood: a lock closes them. A tap, a connect or a disconnect replaces it,
     // and ToDial drops one that rests on something only the person can answer.
     private Computer? _wanted;
-    private bool _away;
+
+    /// <summary>Gets a value indicating whether the app is off the screen.</summary>
+    internal bool IsAway { get; private set; }
 
     private Computer? Up => _up is { } up && IsUp(StateOf(up.Id)) ? up : null;
 
@@ -26,7 +28,7 @@ internal sealed partial class LinkSession
     /// <summary>The app left the screen: no computer counts as live until <see cref="Resume"/> proved it again, and nothing dials.</summary>
     internal void Suspend()
     {
-        _away = true;
+        IsAway = true;
         _wanted = ToDial;
         _links.Suspend();
     }
@@ -43,7 +45,7 @@ internal sealed partial class LinkSession
     /// <summary>The app is back: the computer is probed, or dialled again when the lock closed it or nothing could be reached. It never pairs and never asks for a password.</summary>
     internal void Resume()
     {
-        _away = false;
+        IsAway = false;
         _links.Resume((Reached ?? _wanted)?.Id);
     }
 
@@ -77,7 +79,7 @@ internal sealed partial class LinkSession
         _up = computer;
 
         // why: a late word can arrive after the lock began to close the links, and then what the lock stored is what the unlock dials
-        if (!_away)
+        if (!IsAway)
         {
             _wanted = null;
         }

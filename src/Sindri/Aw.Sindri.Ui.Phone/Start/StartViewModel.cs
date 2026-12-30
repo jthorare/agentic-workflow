@@ -100,6 +100,12 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     /// <summary>Gets why there is nothing to pick from, or null.</summary>
     public string? NoForm { get; private set; }
 
+    /// <summary>Gets <see cref="NoForm"/> while there is nothing to pick from: it leads the page.</summary>
+    public string? NoFormFirst => HasChoices ? null : NoForm;
+
+    /// <summary>Gets <see cref="NoForm"/> over choices read before: it follows them, so that no row moves under a finger.</summary>
+    public string? NoFormLast => HasChoices ? NoForm : null;
+
     /// <summary>Gets a value indicating whether there are repos and agents to pick from.</summary>
     public bool HasChoices => _repos.Count > 0 && _agents.Count > 0;
 
@@ -108,6 +114,12 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
 
     /// <summary>Gets a value indicating whether the read failed or named no repo, so it can be tried again.</summary>
     public bool Unread { get; private set; }
+
+    /// <summary>Gets a value indicating whether "Try again" leads the page.</summary>
+    public bool UnreadFirst => Unread && !HasChoices;
+
+    /// <summary>Gets a value indicating whether "Try again" follows the choices.</summary>
+    public bool UnreadLast => Unread && HasChoices;
 
     /// <summary>Gets the note on the picked repo, or null.</summary>
     public string? RepoNote => _repo switch
@@ -236,7 +248,7 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
 
     private void Changed()
     {
-        foreach (var name in (string[])[nameof(NoForm), nameof(HasChoices), nameof(HasStart), nameof(Unread), nameof(RepoNote), nameof(AgentNote), nameof(Command), nameof(CanEdit), nameof(CanStart), nameof(ButtonLabel), nameof(SentNote), nameof(CanForget), nameof(IsRefused)])
+        foreach (var name in (string[])[nameof(NoForm), nameof(NoFormFirst), nameof(NoFormLast), nameof(UnreadFirst), nameof(UnreadLast), nameof(HasChoices), nameof(HasStart), nameof(Unread), nameof(RepoNote), nameof(AgentNote), nameof(Command), nameof(CanEdit), nameof(CanStart), nameof(ButtonLabel), nameof(SentNote), nameof(CanForget), nameof(IsRefused)])
         {
             OnChanged(name);
         }

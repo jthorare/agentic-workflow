@@ -41,7 +41,7 @@ internal sealed class ApproveWorkshopService(ICallerContextAccessor callers, Wor
         }
 
         var yes = new WorkshopApproval(found.Value.Repo, found.Value.Root, plan.Value.Hash, clock.GetUtcNow(), callers.Current?.Actor ?? "human");
-        var origin = await origins.Of(found.Value.Worktree, cancellationToken).ConfigureAwait(false);
+        var origin = await origins.Of(found.Value, cancellationToken).ConfigureAwait(false);
         if (origin.Doubt is not null)
         {
             if (origin.Commit is null || !string.Equals(origin.Commit, request.Commit, StringComparison.Ordinal))

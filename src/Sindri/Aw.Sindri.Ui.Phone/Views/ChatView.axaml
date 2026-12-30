@@ -124,6 +124,7 @@
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <v:LinkNoteView DataContext="{Binding Link}" />
                       </StackPanel>
                     </Border>
                     <TextBlock Classes="phone-caption" Classes.doubt="{Binding IsDoubtful}" Classes.refused="{Binding IsRefused}" Text="{Binding Caption}" TextWrapping="Wrap" />
@@ -137,9 +138,10 @@
           </StackPanel>
         </ScrollViewer>
         <!-- Over the chat, so that it moves nothing; a finger goes through it. -->
+        <!-- No live region: a scroll starts this read by itself, and that is not spoken. -->
         <Border Classes="phone-card older" Classes.failed="{Binding HasOlderFailed}" HorizontalAlignment="Center" Padding="12,8" IsHitTestVisible="False"
                 IsVisible="{Binding OlderNote, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <TextBlock Classes="phone-caption" Text="{Binding OlderNote}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Classes="phone-caption" Text="{Binding OlderNote}" TextWrapping="Wrap" TextAlignment="Center" />
         </Border>
         <!-- Not filled: Send below may be. -->
         <Button Classes="phone small" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8" Content="New messages" Click="OnNew" IsVisible="{Binding HasNew}" />

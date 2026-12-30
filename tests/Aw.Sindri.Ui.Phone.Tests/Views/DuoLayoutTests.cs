@@ -97,7 +97,7 @@ public sealed class DuoLayoutTests
     // the screens the simulator opens to see the words over a terminal
     [Theory]
     [InlineData("8f-terminal-connecting", "Connecting\u2026")]
-    [InlineData("8g-terminal-ended", "The live view stopped.")]
+    [InlineData("8g-terminal-ended", "This session ended.")]
     [InlineData("8h-terminal-full-screen", "This program fills the screen. Scroll it on the computer.")]
     [InlineData("8i-terminal-view-only", "View only. Type into this one on the computer.")]
     public Task A_terminal_fixture_shows_its_words(string name, string words) => OnUi(1, () =>

@@ -1159,6 +1159,24 @@
       "confirm": null
     },
     {
+      "action": "FreezeProofCheck",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/proof-check",
+      "cli": "sindri board card proof-check <card> --file <path>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "HandBackAgentNode",
       "class": "desk",
       "allowedCallers": [
@@ -2032,6 +2050,25 @@
       "method": "POST",
       "route": "/sindri/context/map/proposals",
       "cli": "sindri context map propose <file>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "ProveFix",
+      "class": "job",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session",
+        "service"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/prove",
+      "cli": "sindri board card prove <card> [--old <commit>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
@@ -3812,6 +3849,23 @@
       "route": "/sindri/memories/{name}/facts",
       "cli": "sindri memory write <name> <text> [--tag <tag>] [--expires-at <time>]",
       "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "WriteWorkshopDraft",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/workshop/draft/write",
+      "cli": "sindri workshop draft <hash>",
+      "ui": "pending:Workshop",
       "destructive": false,
       "readsViews": false,
       "shortcut": null,
