@@ -1103,3 +1103,14 @@ Aw.Sindri.Core.Boards.CardWake.Typed.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Boards.CardWake.Typed.init -> void
 Aw.Sindri.Core.Boards.ICardWakes.Typing(string! request, string! launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Boards.ICardWakes.TypedSince(System.DateTimeOffset since, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardWake!>!>!>
+Aw.Sindri.Core.Workshop.Learn.IWorkshopRouteProber
+Aw.Sindri.Core.Workshop.Learn.IWorkshopRouteProber.Probe(string! worktree, System.Uri! origin, string? directory, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Aw.Sindri.Core.Workshop.Learn.IWorkshopRouteProber.Read(string! worktree) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Learn.LearnedRouteFact!>!
+Aw.Sindri.Core.Workshop.Learn.LearnedRouteFact
+Aw.Sindri.Core.Workshop.Learn.LearnedRouteFact.LearnedRouteFact(string! path, Aw.Sindri.Core.Workshop.Learn.RouteFactState state, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! sourceHashes) -> void
+Aw.Sindri.Core.Workshop.Learn.LearnedRouteFact.Path.get -> string!
+Aw.Sindri.Core.Workshop.Learn.LearnedRouteFact.SourceHashes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Aw.Sindri.Core.Workshop.Learn.LearnedRouteFact.State.get -> Aw.Sindri.Core.Workshop.Learn.RouteFactState
+Aw.Sindri.Core.Workshop.Learn.RouteFactState
+Aw.Sindri.Core.Workshop.Learn.RouteFactState.Proven = 0 -> Aw.Sindri.Core.Workshop.Learn.RouteFactState
+Aw.Sindri.Core.Workshop.Learn.RouteFactState.Stale = 1 -> Aw.Sindri.Core.Workshop.Learn.RouteFactState

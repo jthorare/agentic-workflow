@@ -64,6 +64,22 @@ public sealed class WorkshopDraftTests : IDisposable
         Assert.Equal("shop-api*: dotnet run --project src/Shop.Api/Shop.Api.csproj --launch-profile http -- --urls http://127.0.0.1:{port}", Assert.Single(draft.Plan.Steps.Select(Line)));
     }
 
+    [Theory]
+    [InlineData("process-compose.yaml")]
+    [InlineData("process-compose.yml")]
+    public async Task Process_compose_names_the_processes_without_copying_commands_or_running_them(string file)
+    {
+        Put(file, $"processes:\n  web:\n    command: touch {Marker}\n  api:\n    command: serve\n  -bad:\n    command: other\n");
+
+        var draft = await Draft();
+
+        Assert.Equal($"process-compose*: process-compose -f {file} up", Line(Assert.Single(draft.Plan.Steps)));
+        Assert.Equal(file, Assert.Single(draft.From));
+        Assert.Contains(draft.Notes, static note => note.Contains("api, web", StringComparison.Ordinal));
+        Assert.DoesNotContain(Marker, string.Join(' ', draft.Notes), StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(Root, Marker)));
+    }
+
     [Fact]
     public async Task A_repo_that_says_nothing_has_no_draft()
     {
