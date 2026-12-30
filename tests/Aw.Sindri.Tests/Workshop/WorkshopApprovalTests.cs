@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Workflow.Effects;
 
@@ -197,7 +198,7 @@ public sealed class WorkshopApprovalTests
     {
         using var rig = await WorkshopRig.Create();
         var hash = (await rig.Get()).Value.Hash;
-        var root = new Aw.Sindri.Infrastructure.Workshop.FileWorkshopFiles().Normal(rig.Repo.Path);
+        var root = new FileWorkshopFiles().Normal(rig.Repo.Path);
         _ = Directory.CreateDirectory(Path.GetDirectoryName(rig.ApprovalsFile) ?? rig.Repo.Path);
         var legacy = $$"""{"approvals":[{"repo":"demo","root":"{{root.Replace("\\", "\\\\", StringComparison.Ordinal)}}","hash":"{{hash}}","at":"2026-01-01T00:00:00.0000000Z","by":"human:cli"}]}""";
         await File.WriteAllTextAsync(rig.ApprovalsFile, legacy, TestContext.Current.CancellationToken);
