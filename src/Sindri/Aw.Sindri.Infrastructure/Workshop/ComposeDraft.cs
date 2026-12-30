@@ -62,7 +62,7 @@ internal static class ComposeDraft
             return;
         }
 
-        if (NodeDraft.Property(json?.RootElement, "services") is not { ValueKind: JsonValueKind.Object } services)
+        if (NodeDraft.Property(json.RootElement, "services") is not { ValueKind: JsonValueKind.Object } services)
         {
             return;
         }
