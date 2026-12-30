@@ -33,6 +33,14 @@ public sealed class RecordCleanerTests
     [InlineData("GET /items?page=2&sort=name 200 in 14ms")]
     [InlineData("InternalServerErrorExceptionHandlerMiddleware2 threw")]
     [InlineData("see the-release-notes-of-2026-12-28-and-2027 first")]
+    [InlineData("request_id=7f9c24e5-1b1a-4a0b-9d2e-5c3f8a6b1e42")]
+    [InlineData("trace_id=abcdef0123456789abcdef0123456789")]
+    [InlineData("GET /orders?id=7f9c24e5-1b1a-4a0b-9d2e-5c3f8a6b1e42")]
+    [InlineData("order-7f9c24e5-1b1a-4a0b-9d2e-5c3f8a6b1e42")]
+    [InlineData("SessionStore.cs:42")]
+    [InlineData("PasswordStore.cs:42")]
+    [InlineData("SessionTimeoutError: request took 30s")]
+    [InlineData("PasswordResetException: request timed out")]
     public void Text_keeps_what_is_no_secret(string text) => Assert.Equal(text, _cleaner.Text(text).Text);
 
     [Fact]
@@ -73,6 +81,40 @@ public sealed class RecordCleanerTests
     [InlineData("ref=" + Random, "ref=" + Out)]
     [InlineData("ref=q7Rk2mX9%70L4vT8w" + "Z1cN6bY3h", "ref=" + Out)]
     public void Form_takes_a_value_by_name_and_by_shape(string pairs, string clean) => Assert.Equal(clean, _cleaner.Form(pairs).Text);
+
+    [Fact]
+    public void Json_keeps_ordinary_fields_that_contain_sess()
+    {
+        const string Json = """{"sessions":[1,2],"sessionCount":2,"assessment":{"ok":true}}""";
+
+        Assert.Equal(Json, _cleaner.Json(Json).Text);
+    }
+
+    [Theory]
+    [InlineData("PHPSESSID")]
+    [InlineData("session")]
+    [InlineData("session_id")]
+    [InlineData("x-csrf")]
+    [InlineData("xsrf")]
+    [InlineData("request_signature")]
+    [InlineData("passwd")]
+    [InlineData("clientSecret")]
+    public void Form_hides_short_values_with_secret_names(string name) =>
+        Assert.Equal(name + "=" + Out, _cleaner.Form(name + "=x").Text);
+
+    [Theory]
+    [InlineData("code")]
+    [InlineData("state")]
+    [InlineData("nonce")]
+    [InlineData("ticket")]
+    [InlineData("key")]
+    public void Query_specific_names_stay_visible_in_json(string name)
+    {
+        var json = $$"""{"{{name}}":"x"}""";
+
+        Assert.Equal(json, _cleaner.Json(json).Text);
+        Assert.Equal("?" + name + "=" + Out, _cleaner.Url("?" + name + "=x").Text);
+    }
 
     [Fact]
     public void Json_takes_a_field_by_name_whatever_it_holds()

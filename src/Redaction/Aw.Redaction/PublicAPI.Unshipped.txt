@@ -112,3 +112,8 @@ override Aw.Redaction.Cleaned.Equals(object? obj) -> bool
 override Aw.Redaction.Cleaned.GetHashCode() -> int
 override Aw.Redaction.Cleaned.ToString() -> string!
 static Aw.Redaction.RecordCleaner.Default.get -> Aw.Redaction.RecordCleaner!
+Aw.Redaction.KeyedIdScrambler
+Aw.Redaction.KeyedIdScrambler.KeyedIdScrambler(byte[]! secret) -> void
+Aw.Redaction.KeyedIdScrambler.Scramble(string! id, string! prefix = "f") -> Aw.Redaction.Cleaned!
+Aw.Redaction.SqlNormalizer
+static Aw.Redaction.SqlNormalizer.Normalize(string! sql) -> Aw.Redaction.Cleaned!
