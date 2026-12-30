@@ -107,6 +107,8 @@ internal static partial class Labels
     private static Dictionary<string, string> WorkshopActions() => new(StringComparer.Ordinal)
     {
         ["ApproveWorkshop"] = "Approve how the app starts",
+        ["StartWorkshop"] = "Start the app of a worktree",
+        ["StopWorkshop"] = "Stop the app of a worktree",
         ["WriteWorkshopDraft"] = "Write the drafted workshop file",
     };
 

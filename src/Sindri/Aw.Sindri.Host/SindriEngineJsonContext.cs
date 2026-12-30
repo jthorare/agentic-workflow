@@ -46,7 +46,7 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.GetLastStart.LastStartRepo)), JsonSerializable(typeof(Features.GetLastStart.LastStartAgent))]   // issue 7039: the rows of the last-start answer
 [JsonSerializable(typeof(Core.Workshop.Learn.LearnedRouteFact[]))]
 [JsonSerializable(typeof(Features.DraftWorkshop.DraftWorkshopResponse)), JsonSerializable(typeof(Features.WriteWorkshopDraft.WriteWorkshopDraftRequest)), JsonSerializable(typeof(Features.WriteWorkshopDraft.WriteWorkshopDraftResponse))]   // issue 6114: a drafted workshop file
-[JsonSerializable(typeof(Features.GetWorkshop.GetWorkshopResponse)), JsonSerializable(typeof(Features.ApproveWorkshop.ApproveWorkshopRequest)), JsonSerializable(typeof(Core.Workshop.WorkshopApproval)), JsonSerializable(typeof(Core.Workshop.Proxy.WorkshopTrafficEntry))]   // issue 7047: how a repo's app starts
+[JsonSerializable(typeof(Features.GetWorkshop.GetWorkshopResponse)), JsonSerializable(typeof(Features.ApproveWorkshop.ApproveWorkshopRequest)), JsonSerializable(typeof(Core.Workshop.WorkshopApproval)), JsonSerializable(typeof(Features.StartWorkshop.StartWorkshopRequest)), JsonSerializable(typeof(Features.ListWorkshopRuns.ListWorkshopRunsResponse)), JsonSerializable(typeof(Core.Workshop.WorkshopRun)), JsonSerializable(typeof(Core.Workshop.Proxy.WorkshopTrafficEntry))]   // issue 7047: how a repo's app starts
 [JsonSerializable(typeof(BoardColumnStarted)), JsonSerializable(typeof(BoardColumnReported)), JsonSerializable(typeof(BoardColumnBriefSent))]   // issue 6774: a column's skill and the agent's word on it
 [JsonSerializable(typeof(Features.Mate.SwitchMateRequest))]   // issue 5696: another agent goes on as the Mate
 internal sealed partial class SindriEngineJsonContext : JsonSerializerContext;

@@ -1,0 +1,36 @@
+{
+  "id": "00000000000000000000000000000007",
+  "repo": "demo",
+  "worktree": "/work/demo",
+  "state": "starting",
+  "detail": null,
+  "url": null,
+  "startedAt": "2026-01-01T00:00:00.0000000Z",
+  "endedAt": null,
+  "steps": [
+    {
+      "name": "install",
+      "kind": "command",
+      "state": "waiting",
+      "port": null,
+      "exitCode": null,
+      "lines": []
+    },
+    {
+      "name": "api",
+      "kind": "server",
+      "state": "waiting",
+      "port": null,
+      "exitCode": null,
+      "lines": []
+    },
+    {
+      "name": "web",
+      "kind": "server",
+      "state": "waiting",
+      "port": null,
+      "exitCode": null,
+      "lines": []
+    }
+  ]
+}

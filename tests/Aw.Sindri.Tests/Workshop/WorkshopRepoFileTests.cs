@@ -14,7 +14,7 @@ public sealed class WorkshopRepoFileTests
     {
         var root = new FileWorkshopFiles().Normal(LibraryValidateTests.RepoRoot());
         var plan = (await new FileWorkshopFiles().Read(root, TestContext.Current.CancellationToken)).Value;
-        var approved = ApprovedWorkshop.Of(new WorkshopTarget("demo", root, root), plan, new WorkshopApproval("demo", root, plan.Hash, DateTimeOffset.UnixEpoch, "human:cli")).Value;
+        var approved = ApprovedWorkshop.Of(new WorkshopTarget("demo", root, root), plan, new WorkshopOrigin(Commit: null, Doubt: null), new WorkshopApproval("demo", root, plan.Hash, DateTimeOffset.UnixEpoch, "human:cli")).Value;
         await using var rig = new RunnerRig();
         var runner = rig.Runner();
 

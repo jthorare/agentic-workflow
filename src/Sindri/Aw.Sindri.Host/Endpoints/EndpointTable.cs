@@ -62,7 +62,7 @@ internal static class EndpointTable
         _ = queries.MapMemoryReads();
         _ = queries.MapResourceReads();
         _ = queries.MapWorktreeReads();
-        _ = queries.MapToolkitReads().MapWorkshopReads();
+        _ = queries.MapToolkitReads().MapWorkshopReads().MapWorkshopRunReads();
         _ = queries.MapProposalReads();
         _ = queries.MapGetDigest();
         _ = queries.MapListLinearProjects();
@@ -141,7 +141,7 @@ internal static class EndpointTable
         _ = commands.MapApproveProfile();
         _ = commands.MapCancelJob().MapRunWorkflow().MapCancelWorkflowRun().MapArmWorkflowTimer().MapRerunWorkflowRun().MapMarkWorkflowRunSeen().MapClearNotices().MapWorkflowWrites().MapAgentNodeControl().MapAnswerQuestion().MapResumeWorkflow().MapReopenTriage();
         _ = commands.MapResumeJob();
-        _ = commands.MapCloseItem().MapProjectWrites().MapConnectionWrites().MapMemoryWrites().MapResourceWrites().MapWorktreeWrites().MapToolkitWrites().MapWorkshopWrites().MapProposalWrites().MapChangeLinearIssue().MapLinearTriageWrites().MapTodoWrites().MapBoardWrites().MapFixProofWrites().MapBoardDefinitionWrites().MapCardMateWrites().MapMergeWrites().MapFocusRexSession().MapMintGatewayToken().MapMateWrites().MapSessionChatWrites().MapBindAgent().MapHomeWrites().MapWakeWrites().MapInstructionsWrite();
+        _ = commands.MapCloseItem().MapProjectWrites().MapConnectionWrites().MapMemoryWrites().MapResourceWrites().MapWorktreeWrites().MapToolkitWrites().MapWorkshopWrites().MapWorkshopRunWrites().MapProposalWrites().MapChangeLinearIssue().MapLinearTriageWrites().MapTodoWrites().MapBoardWrites().MapFixProofWrites().MapBoardDefinitionWrites().MapCardMateWrites().MapMergeWrites().MapFocusRexSession().MapMintGatewayToken().MapMateWrites().MapSessionChatWrites().MapBindAgent().MapHomeWrites().MapWakeWrites().MapInstructionsWrite();
         _ = commands.MapEndLearnMode().MapAllowDenial().MapReviveSession();
         _ = commands.MapMissionWrites();
         _ = commands.MapOpenItem();

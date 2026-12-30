@@ -28,7 +28,7 @@ internal static class WorkshopInfrastructureServiceCollectionExtensions
     /// <param name="environment">Reads an environment variable of Sindri.</param>
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddWorkshopInfrastructure(this IServiceCollection services, Func<string, string?> environment) => services
-        .AddSingleton<IWorkshopFiles, FileWorkshopFiles>()
+        .AddSingleton<IWorkshopFiles, FileWorkshopFiles>().AddSingleton<IWorkshopOrigins, GitWorkshopOrigins>()
         .AddSingleton<IWorkshopDrafts, FileWorkshopDrafts>()
         .AddSingleton(static sp => new WorkshopFactStore(sp.GetRequiredService<ISindriHome>().Path, sp.GetRequiredService<JsonSerializerOptions>()))
         .AddSingleton<IWorkshopRouteProber, WorkshopRouteProber>()

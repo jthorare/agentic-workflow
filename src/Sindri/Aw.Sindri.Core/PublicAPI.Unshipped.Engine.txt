@@ -855,7 +855,7 @@ Aw.Sindri.Core.Launches.IWorkFolders.Same(string! left, string! right) -> bool
 const Aw.Sindri.Core.Launch.LaunchFiles.WrapLogSuffix = ".wrap.log" -> string!
 static Aw.Sindri.Core.Launch.LaunchFiles.WrapLogName(Aw.Sindri.Core.Launch.LaunchId launch) -> string!
 Aw.Sindri.Core.Workshop.IWorkshopApprovals
-Aw.Sindri.Core.Workshop.IWorkshopApprovals.Find(string! repo, string! root, string! hash, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopApproval?>!>
+Aw.Sindri.Core.Workshop.IWorkshopApprovals.Find(Aw.Sindri.Core.Workshop.WorkshopTarget! target, string! hash, Aw.Sindri.Core.Workshop.WorkshopOrigin! origin, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopApproval?>!>
 Aw.Sindri.Core.Workshop.IWorkshopApprovals.Keep(Aw.Sindri.Core.Workshop.WorkshopApproval! approval, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopApproval!>!>
 Aw.Sindri.Core.Workshop.IWorkshopFiles
 Aw.Sindri.Core.Workshop.IWorkshopFiles.Normal(string! path) -> string!
@@ -866,7 +866,10 @@ Aw.Sindri.Core.Workshop.WorkshopApproval.At.get -> System.DateTimeOffset
 Aw.Sindri.Core.Workshop.WorkshopApproval.At.init -> void
 Aw.Sindri.Core.Workshop.WorkshopApproval.By.get -> string!
 Aw.Sindri.Core.Workshop.WorkshopApproval.By.init -> void
-Aw.Sindri.Core.Workshop.WorkshopApproval.Deconstruct(out string! Repo, out string! Root, out string! Hash, out System.DateTimeOffset At, out string! By) -> void
+Aw.Sindri.Core.Workshop.WorkshopApproval.Commit.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopApproval.Commit.init -> void
+Aw.Sindri.Core.Workshop.WorkshopApproval.Covers(Aw.Sindri.Core.Workshop.WorkshopTarget! target, string! hash, Aw.Sindri.Core.Workshop.WorkshopOrigin! origin) -> bool
+Aw.Sindri.Core.Workshop.WorkshopApproval.Deconstruct(out string! Repo, out string! Root, out string! Hash, out System.DateTimeOffset At, out string! By, out string? Worktree, out string? Commit) -> void
 Aw.Sindri.Core.Workshop.WorkshopApproval.Equals(Aw.Sindri.Core.Workshop.WorkshopApproval? other) -> bool
 Aw.Sindri.Core.Workshop.WorkshopApproval.Hash.get -> string!
 Aw.Sindri.Core.Workshop.WorkshopApproval.Hash.init -> void
@@ -874,7 +877,25 @@ Aw.Sindri.Core.Workshop.WorkshopApproval.Repo.get -> string!
 Aw.Sindri.Core.Workshop.WorkshopApproval.Repo.init -> void
 Aw.Sindri.Core.Workshop.WorkshopApproval.Root.get -> string!
 Aw.Sindri.Core.Workshop.WorkshopApproval.Root.init -> void
-Aw.Sindri.Core.Workshop.WorkshopApproval.WorkshopApproval(string! Repo, string! Root, string! Hash, System.DateTimeOffset At, string! By) -> void
+Aw.Sindri.Core.Workshop.WorkshopApproval.WorkshopApproval(string! Repo, string! Root, string! Hash, System.DateTimeOffset At, string! By, string? Worktree = null, string? Commit = null) -> void
+Aw.Sindri.Core.Workshop.WorkshopApproval.Worktree.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopApproval.Worktree.init -> void
+Aw.Sindri.Core.Workshop.IWorkshopOrigins
+Aw.Sindri.Core.Workshop.IWorkshopOrigins.Of(Aw.Sindri.Core.Workshop.WorkshopTarget! target, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Workshop.WorkshopOrigin!>
+Aw.Sindri.Core.Workshop.WorkshopOrigin
+Aw.Sindri.Core.Workshop.WorkshopOrigin.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopOrigin!
+Aw.Sindri.Core.Workshop.WorkshopOrigin.Commit.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopOrigin.Commit.init -> void
+Aw.Sindri.Core.Workshop.WorkshopOrigin.Deconstruct(out string? Commit, out string? Doubt) -> void
+Aw.Sindri.Core.Workshop.WorkshopOrigin.Doubt.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopOrigin.Doubt.init -> void
+Aw.Sindri.Core.Workshop.WorkshopOrigin.Equals(Aw.Sindri.Core.Workshop.WorkshopOrigin? other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopOrigin.WorkshopOrigin(string? Commit, string? Doubt) -> void
+override Aw.Sindri.Core.Workshop.WorkshopOrigin.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.WorkshopOrigin.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.WorkshopOrigin.ToString() -> string!
+static Aw.Sindri.Core.Workshop.WorkshopOrigin.operator !=(Aw.Sindri.Core.Workshop.WorkshopOrigin? left, Aw.Sindri.Core.Workshop.WorkshopOrigin? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopOrigin.operator ==(Aw.Sindri.Core.Workshop.WorkshopOrigin? left, Aw.Sindri.Core.Workshop.WorkshopOrigin? right) -> bool
 Aw.Sindri.Core.Workshop.WorkshopPlan
 Aw.Sindri.Core.Workshop.WorkshopPlan.Hash.get -> string!
 Aw.Sindri.Core.Workshop.WorkshopPlan.Steps.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopStep!>!
@@ -1054,7 +1075,7 @@ Aw.Sindri.Core.Workshop.WorkshopRunStep.State.init -> void
 Aw.Sindri.Core.Workshop.WorkshopRunStep.WorkshopRunStep(string! Name, Aw.Sindri.Core.Workshop.WorkshopStepKind Kind, Aw.Sindri.Core.Workshop.WorkshopStepState State, int? Port, int? ExitCode, System.Collections.Generic.IReadOnlyList<string!>! Lines) -> void
 Aw.Sindri.Core.Workshop.WorkshopStarts
 Aw.Sindri.Core.Workshop.WorkshopStarts.Start(Aw.Sindri.Core.Workshop.WorkshopTarget! target, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopRun!>!>
-Aw.Sindri.Core.Workshop.WorkshopStarts.WorkshopStarts(Aw.Sindri.Core.Workshop.IWorkshopFiles! files, Aw.Sindri.Core.Workshop.IWorkshopApprovals! approvals, Aw.Sindri.Core.Workshop.IWorkshopRunner! runner) -> void
+Aw.Sindri.Core.Workshop.WorkshopStarts.WorkshopStarts(Aw.Sindri.Core.Workshop.IWorkshopFiles! files, Aw.Sindri.Core.Workshop.IWorkshopOrigins! origins, Aw.Sindri.Core.Workshop.IWorkshopApprovals! approvals, Aw.Sindri.Core.Workshop.IWorkshopRunner! runner) -> void
 Aw.Sindri.Core.Workshop.WorkshopStep.Words(System.Collections.Generic.IReadOnlyDictionary<string!, int>! ports) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Workshop.WorkshopStepState
 Aw.Sindri.Core.Workshop.WorkshopStepState.Done = 3 -> Aw.Sindri.Core.Workshop.WorkshopStepState
@@ -1072,7 +1093,7 @@ override Aw.Sindri.Core.Workshop.WorkshopRunId.ToString() -> string!
 override Aw.Sindri.Core.Workshop.WorkshopRunStep.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Workshop.WorkshopRunStep.GetHashCode() -> int
 override Aw.Sindri.Core.Workshop.WorkshopRunStep.ToString() -> string!
-static Aw.Sindri.Core.Workshop.ApprovedWorkshop.Of(Aw.Sindri.Core.Workshop.WorkshopTarget! target, Aw.Sindri.Core.Workshop.WorkshopPlan! plan, Aw.Sindri.Core.Workshop.WorkshopApproval? approval) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.ApprovedWorkshop!>!
+static Aw.Sindri.Core.Workshop.ApprovedWorkshop.Of(Aw.Sindri.Core.Workshop.WorkshopTarget! target, Aw.Sindri.Core.Workshop.WorkshopPlan! plan, Aw.Sindri.Core.Workshop.WorkshopOrigin! origin, Aw.Sindri.Core.Workshop.WorkshopApproval? approval) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.ApprovedWorkshop!>!
 static Aw.Sindri.Core.Workshop.WorkshopRun.operator !=(Aw.Sindri.Core.Workshop.WorkshopRun? left, Aw.Sindri.Core.Workshop.WorkshopRun? right) -> bool
 static Aw.Sindri.Core.Workshop.WorkshopRun.operator ==(Aw.Sindri.Core.Workshop.WorkshopRun? left, Aw.Sindri.Core.Workshop.WorkshopRun? right) -> bool
 static Aw.Sindri.Core.Workshop.WorkshopRunId.From(string! value) -> Aw.Sindri.Core.Workshop.WorkshopRunId

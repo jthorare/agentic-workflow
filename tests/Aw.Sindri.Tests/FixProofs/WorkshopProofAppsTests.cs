@@ -31,7 +31,7 @@ public sealed class WorkshopProofAppsTests
         await File.WriteAllTextAsync(Path.Combine(folder, "index.html"), "dirty", Token);
         using var approvals = new FileWorkshopApprovals(runs.Outside);
         var files = new FileWorkshopFiles();
-        var starts = new WorkshopStarts(files, approvals, runner);
+        var starts = new WorkshopStarts(files, new GitWorkshopOrigins(), approvals, runner);
         var apps = new WorkshopProofApps(rig.Worktrees(WorkshopRig.Human()), starts, runner, new FakeSindriHome(runs.Outside), TimeProvider.System);
 
         Assert.Equal(SindriErrors.WorkshopNotApproved.Code, (await apps.Start(folder, before, Token)).Error.Code);

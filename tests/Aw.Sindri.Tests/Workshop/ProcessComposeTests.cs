@@ -618,6 +618,7 @@ public sealed class ProcessComposeTests
         ApprovedWorkshop.Of(
             new WorkshopTarget(repo, worktree, worktree),
             plan,
+            new WorkshopOrigin(Commit: null, Doubt: null),
             new WorkshopApproval(repo, worktree, plan.Hash, DateTimeOffset.UnixEpoch, "human:cli")).Value;
 
     private static string MinimalWeb(string command) => Yaml(

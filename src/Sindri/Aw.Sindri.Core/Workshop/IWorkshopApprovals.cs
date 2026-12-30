@@ -6,12 +6,12 @@ namespace Aw.Sindri.Core.Workshop;
 public interface IWorkshopApprovals
 {
     /// <summary>The approval of these steps.</summary>
-    /// <param name="repo">The repo's name.</param>
-    /// <param name="root">The repo's folder (<see cref="WorkshopTarget.Root"/>).</param>
+    /// <param name="target">The checkout.</param>
     /// <param name="hash">The hash of the steps.</param>
+    /// <param name="origin">Where the checkout's commits come from.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The approval, null when there is none, or SND-WORKSHOP-004 when the store can't be read.</returns>
-    public ValueTask<Result<WorkshopApproval?>> Find(string repo, string root, string hash, CancellationToken cancellationToken);
+    public ValueTask<Result<WorkshopApproval?>> Find(WorkshopTarget target, string hash, WorkshopOrigin origin, CancellationToken cancellationToken);
 
     /// <summary>Keeps an approval. Steps that are approved already keep their first one.</summary>
     /// <param name="approval">The approval.</param>

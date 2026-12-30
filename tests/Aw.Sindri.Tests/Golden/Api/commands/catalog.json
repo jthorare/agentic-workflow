@@ -3461,6 +3461,23 @@
       "confirm": null
     },
     {
+      "action": "StartWorkshop",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/workshop/start",
+      "cli": "sindri workshop start",
+      "ui": "pending:Workshop",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "StopProcess",
       "class": "desk",
       "allowedCallers": [
@@ -3511,6 +3528,23 @@
       "route": "/sindri/toolkits/{name}/stop",
       "cli": "sindri toolkit stop <name>",
       "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "StopWorkshop",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/workshop/runs/{run}/stop",
+      "cli": "sindri workshop stop <run>",
+      "ui": "pending:Workshop",
       "destructive": false,
       "readsViews": false,
       "shortcut": null,

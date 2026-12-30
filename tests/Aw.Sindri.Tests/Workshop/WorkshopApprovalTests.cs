@@ -191,4 +191,20 @@ public sealed class WorkshopApprovalTests
 
         Assert.Equal(SindriErrors.WorkshopFileMissing.Code, (await rig.Get(repo: "other")).Error.Code);
     }
+
+    [Fact]
+    public async Task A_legacy_five_field_approval_file_still_reads_and_covers_own_commits()
+    {
+        using var rig = await WorkshopRig.Create();
+        var hash = (await rig.Get()).Value.Hash;
+        var root = new Aw.Sindri.Infrastructure.Workshop.FileWorkshopFiles().Normal(rig.Repo.Path);
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(rig.ApprovalsFile) ?? rig.Repo.Path);
+        var legacy = $$"""{"approvals":[{"repo":"demo","root":"{{root.Replace("\\", "\\\\", StringComparison.Ordinal)}}","hash":"{{hash}}","at":"2026-01-01T00:00:00.0000000Z","by":"human:cli"}]}""";
+        await File.WriteAllTextAsync(rig.ApprovalsFile, legacy, TestContext.Current.CancellationToken);
+
+        var workshop = (await rig.Get()).Value;
+
+        Assert.True(workshop.Approved);
+        Assert.Equal((null, null), (workshop.Approval?.Worktree, workshop.Approval?.Commit));
+    }
 }

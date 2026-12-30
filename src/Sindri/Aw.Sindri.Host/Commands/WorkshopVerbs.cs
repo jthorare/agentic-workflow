@@ -12,17 +12,18 @@ using Aw.Sindri.Features.WriteWorkshopDraft;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri workshop show|approve|draft' (issues 7047 and 6114): how the app of a checkout starts, and a person's yes to it. Without --worktree and --repo it is the checkout of the current directory. 'approve' takes the
+/// 'sindri workshop show|approve|draft|start|status|stop' (issues 7047 and 6114): how the app of a checkout starts, a person's yes to it, and the app itself (<see cref="WorkshopRunVerbs"/>). Without --worktree and --repo it is the checkout of the current directory. 'approve' takes the
 /// hash that 'show' printed, prints the steps again and asks: a person types yes at the keyboard. The hash alone approves nothing.
 /// </summary>
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verbs write.</param>
 /// <param name="directory">The current directory.</param>
 /// <param name="prompt">Where 'approve' asks.</param>
+/// <param name="clock">The time between two looks of 'start'.</param>
 /// <param name="ensureRunning">Starts the control plane or names why not; null: never start it.</param>
-internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, string directory, KeyboardPrompt prompt, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
+internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, string directory, KeyboardPrompt prompt, TimeProvider clock, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
 {
-    internal const string Usage = "usage: sindri workshop show [--repo <r>] [--worktree <path>] [--json] | approve <hash> [--repo <r>] [--worktree <path>] [--json] | draft [<hash>] [--repo <r>] [--worktree <path>] [--json]";
+    internal const string Usage = "usage: sindri workshop show [--repo <r>] [--worktree <path>] [--json] | approve <hash> [--repo <r>] [--worktree <path>] [--json] | draft [<hash>] [--repo <r>] [--worktree <path>] [--json] | start [--repo <r>] [--worktree <path>] [--no-wait] [--json] | status [<run>] [--json] | stop <run> [--json]";
 
     private static readonly SearchValues<char> _plain = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789{}:./-_=@,+%");
 
@@ -34,19 +35,23 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
             return await output.Error(SindriErrors.InvalidInput.With(Usage)).ConfigureAwait(false);
         }
 
-        if (line.Operand is { } typed && !prompt.Terminal)
+        if (!line.IsRun && line.Operand is { } typed && !prompt.Terminal)
         {
             return await output.Error(SindriErrors.AuthRefused.With($"a person {(string.Equals(line.Verb, "approve", StringComparison.Ordinal) ? "approves" : "writes the draft")} at the keyboard (fix: run sindri workshop {line.Verb} {typed} in a terminal)")).ConfigureAwait(false);
         }
 
-        var down = ensureRunning is null ? null : await ensureRunning(true, ct).ConfigureAwait(false);
-        if (down is not null)
-        {
-            return await output.Error(down).ConfigureAwait(false);
-        }
+        var down = ensureRunning is null ? null : await ensureRunning(line.Verb is not ("status" or "stop"), ct).ConfigureAwait(false);
+        return down is not null
+            ? await output.Error(down).ConfigureAwait(false)
+            : await Dispatch(line, ct).ConfigureAwait(false);
+    }
 
+    private Task<int> Dispatch(WorkshopVerbLine line, CancellationToken ct)
+    {
         var worktree = line.Worktree is { } named ? Path.GetFullPath(named, directory) : line.Repo is null ? directory : null;
-        return string.Equals(line.Verb, "draft", StringComparison.Ordinal) ? await Draft(line, worktree, ct).ConfigureAwait(false) : await ShowOrApprove(line, worktree, ct).ConfigureAwait(false);
+        return line.IsRun ? new WorkshopRunVerbs(client, output, clock).Run(line, worktree, ct)
+            : string.Equals(line.Verb, "draft", StringComparison.Ordinal) ? Draft(line, worktree, ct)
+            : ShowOrApprove(line, worktree, ct);
     }
 
     private async Task<int> ShowOrApprove(WorkshopVerbLine line, string? worktree, CancellationToken ct)
@@ -71,7 +76,7 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
         }
 
         // why: the checkout that was shown, so the yes can't land on another one
-        var approved = await client.Post<ApproveWorkshopRequest, WorkshopApproval>("/sindri/workshop/approve", new ApproveWorkshopRequest(hash, workshop.Repo, workshop.Worktree), ct).ConfigureAwait(false);
+        var approved = await client.Post<ApproveWorkshopRequest, WorkshopApproval>("/sindri/workshop/approve", new ApproveWorkshopRequest(hash, workshop.Repo, workshop.Worktree, workshop.Doubt is null ? null : workshop.Commit), ct).ConfigureAwait(false);
         return await Show(approved, json, static a => $"approved for {a.Repo}\n").ConfigureAwait(false);
     }
 
@@ -119,11 +124,12 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
         ? string.Create(CultureInfo.InvariantCulture, $"approved by {yes.By} at {yes.At.UtcDateTime:yyyy-MM-dd HH:mm} UTC\n")
         : $"not approved. A person approves exactly these steps and settings files with: sindri workshop approve {workshop.Hash}\n");
 
-    private static string Steps(GetWorkshopResponse workshop) => Steps(workshop.Repo, workshop.Worktree, workshop.Steps, workshop.SettingsFiles);
+    private static string Steps(GetWorkshopResponse workshop) => Steps(workshop.Repo, workshop.Worktree, workshop.Steps, workshop.SettingsFiles,
+        workshop.Doubt is { } doubt ? $"  look closer: {doubt}.\n  a yes counts for commit {workshop.Commit} in this worktree only\n" : null);
 
-    private static string Steps(string repo, string worktree, IReadOnlyList<WorkshopStep> steps, IReadOnlyList<WorkshopSettingsView>? settings = null)
+    private static string Steps(string repo, string worktree, IReadOnlyList<WorkshopStep> steps, IReadOnlyList<WorkshopSettingsView>? settings = null, string? notice = null)
     {
-        var text = new StringBuilder().Append(CultureInfo.InvariantCulture, $"{repo}  {Quoted(worktree)}\n");
+        var text = new StringBuilder().Append(CultureInfo.InvariantCulture, $"{repo}  {Quoted(worktree)}\n").Append(notice);
         foreach (var (at, step) in steps.Index())
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"  {at + 1}. {step.Name}  {KindText(step.Kind)}\n")
