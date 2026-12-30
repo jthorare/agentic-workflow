@@ -1499,6 +1499,563 @@ Aw.Sindri.Core.Launches.ILaunchEfforts.Of(Aw.Sindri.Core.Launch.LaunchId launch,
 Aw.Sindri.Core.Launches.LaunchEfforts
 static Aw.Sindri.Core.Launches.LaunchEfforts.Read(Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Events.EventFactory! events, Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 static Aw.Sindri.Core.Launches.LaunchEfforts.Read(Aw.Sindri.Core.Ledger.ILedgerStore! ledger, Aw.Sindri.Core.Events.EventFactory! events, Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Sindri.Core.Workshop.Chaos.ChaosAction
+Aw.Sindri.Core.Workshop.Chaos.ChaosAction.Delay = 1 -> Aw.Sindri.Core.Workshop.Chaos.ChaosAction
+Aw.Sindri.Core.Workshop.Chaos.ChaosAction.Drop = 2 -> Aw.Sindri.Core.Workshop.Chaos.ChaosAction
+Aw.Sindri.Core.Workshop.Chaos.ChaosAction.Duplicate = 3 -> Aw.Sindri.Core.Workshop.Chaos.ChaosAction
+Aw.Sindri.Core.Workshop.Chaos.ChaosAction.HoldUntil = 0 -> Aw.Sindri.Core.Workshop.Chaos.ChaosAction
+Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId
+Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId.ChaosBarrierId() -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId.Equals(Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId other) -> bool
+Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId.Equals(Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId>! comparer) -> bool
+Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId.GetTypeCode() -> System.TypeCode
+Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId.IsInitialized() -> bool
+Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId.Value.get -> string!
+Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition
+Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition.Delayed = 1 -> Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition
+Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition.Dropped = 3 -> Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition
+Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition.Duplicated = 4 -> Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition
+Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition.HeldAndReleased = 2 -> Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition
+Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition.PassThrough = 0 -> Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition
+Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition.QueueFull = 6 -> Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition
+Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition.Refused = 5 -> Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition
+Aw.Sindri.Core.Workshop.Chaos.ChaosErrors
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.<Clone>$() -> Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome!
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.AppliedDelayMs.get -> int
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.AppliedDelayMs.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.ChaosOutcome(Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition Disposition, Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier TrustTier, Aw.Sindri.Core.Workshop.Chaos.ResourceCoverage Coverage, Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId? MatchedRuleId = null, int DeliveryCount = 1, int AppliedDelayMs = 0, string? RefusalReason = null) -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.Coverage.get -> Aw.Sindri.Core.Workshop.Chaos.ResourceCoverage
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.Coverage.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.Deconstruct(out Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition Disposition, out Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier TrustTier, out Aw.Sindri.Core.Workshop.Chaos.ResourceCoverage Coverage, out Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId? MatchedRuleId, out int DeliveryCount, out int AppliedDelayMs, out string? RefusalReason) -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.DeliveryCount.get -> int
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.DeliveryCount.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.Disposition.get -> Aw.Sindri.Core.Workshop.Chaos.ChaosDisposition
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.Disposition.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.Equals(Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome? other) -> bool
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.MatchedRuleId.get -> Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId?
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.MatchedRuleId.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.RefusalReason.get -> string?
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.RefusalReason.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.TrustTier.get -> Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier
+Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.TrustTier.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosRequest
+Aw.Sindri.Core.Workshop.Chaos.ChaosRequest.<Clone>$() -> Aw.Sindri.Core.Workshop.Chaos.ChaosRequest!
+Aw.Sindri.Core.Workshop.Chaos.ChaosRequest.ChaosRequest(string! Method, string! Path, System.Uri? Origin = null, bool RoutedThroughProxy = true) -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosRequest.Deconstruct(out string! Method, out string! Path, out System.Uri? Origin, out bool RoutedThroughProxy) -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosRequest.Equals(Aw.Sindri.Core.Workshop.Chaos.ChaosRequest? other) -> bool
+Aw.Sindri.Core.Workshop.Chaos.ChaosRequest.Method.get -> string!
+Aw.Sindri.Core.Workshop.Chaos.ChaosRequest.Method.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosRequest.Origin.get -> System.Uri?
+Aw.Sindri.Core.Workshop.Chaos.ChaosRequest.Origin.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosRequest.Path.get -> string!
+Aw.Sindri.Core.Workshop.Chaos.ChaosRequest.Path.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosRequest.RoutedThroughProxy.get -> bool
+Aw.Sindri.Core.Workshop.Chaos.ChaosRequest.RoutedThroughProxy.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag
+Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag.<Clone>$() -> Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag!
+Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag.ChaosResourceTag(Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier Tier, Aw.Sindri.Core.Workshop.Chaos.ResourceCoverage Coverage, string! Reason) -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag.Coverage.get -> Aw.Sindri.Core.Workshop.Chaos.ResourceCoverage
+Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag.Coverage.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag.Deconstruct(out Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier Tier, out Aw.Sindri.Core.Workshop.Chaos.ResourceCoverage Coverage, out string! Reason) -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag.Equals(Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag? other) -> bool
+Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag.Reason.get -> string!
+Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag.Reason.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag.Tier.get -> Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier
+Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag.Tier.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.<Clone>$() -> Aw.Sindri.Core.Workshop.Chaos.ChaosRule!
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.Action.get -> Aw.Sindri.Core.Workshop.Chaos.ChaosAction
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.Action.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.BarrierId.get -> Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId?
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.BarrierId.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.ChaosRule(Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId Id, string! PathPattern, string! Method, Aw.Sindri.Core.Workshop.Chaos.ChaosAction Action, int DelayMs = 0, Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId? BarrierId = null, int DuplicateCount = 2) -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.Deconstruct(out Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId Id, out string! PathPattern, out string! Method, out Aw.Sindri.Core.Workshop.Chaos.ChaosAction Action, out int DelayMs, out Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId? BarrierId, out int DuplicateCount) -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.DelayMs.get -> int
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.DelayMs.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.DuplicateCount.get -> int
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.DuplicateCount.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.Equals(Aw.Sindri.Core.Workshop.Chaos.ChaosRule? other) -> bool
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.Id.get -> Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.Id.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.Matches(string! method, string! path) -> bool
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.Method.get -> string!
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.Method.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.PathPattern.get -> string!
+Aw.Sindri.Core.Workshop.Chaos.ChaosRule.PathPattern.init -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId
+Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId.ChaosRuleId() -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId.Equals(Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId other) -> bool
+Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId.Equals(Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId>! comparer) -> bool
+Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId.GetTypeCode() -> System.TypeCode
+Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId.IsInitialized() -> bool
+Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId.Value.get -> string!
+Aw.Sindri.Core.Workshop.Chaos.ChaosScheduleEngine
+Aw.Sindri.Core.Workshop.Chaos.ChaosScheduleEngine.AddRule(Aw.Sindri.Core.Workshop.Chaos.ChaosRule! rule, Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier tier) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.Chaos.ChaosRule!>!
+Aw.Sindri.Core.Workshop.Chaos.ChaosScheduleEngine.ChaosScheduleEngine(System.TimeProvider! clock, Aw.Sindri.Core.Workshop.Chaos.TrustPolicy? policy = null, int maxQueueDepth = 64, int maxRules = 64) -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosScheduleEngine.ClearRules() -> void
+Aw.Sindri.Core.Workshop.Chaos.ChaosScheduleEngine.EvaluateAsync(Aw.Sindri.Core.Workshop.Chaos.ChaosRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome!>
+Aw.Sindri.Core.Workshop.Chaos.ChaosScheduleEngine.HeldCount.get -> int
+Aw.Sindri.Core.Workshop.Chaos.ChaosScheduleEngine.ListRules() -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Chaos.ChaosRule!>!
+Aw.Sindri.Core.Workshop.Chaos.ChaosScheduleEngine.Release(Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId barrierId) -> int
+Aw.Sindri.Core.Workshop.Chaos.ChaosScheduleEngine.ReleaseAll() -> int
+Aw.Sindri.Core.Workshop.Chaos.ChaosScheduleEngine.RemoveRule(Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId id) -> bool
+Aw.Sindri.Core.Workshop.Chaos.ChaosTrustGuard
+Aw.Sindri.Core.Workshop.Chaos.IChaosScheduleEngine
+Aw.Sindri.Core.Workshop.Chaos.IChaosScheduleEngine.AddRule(Aw.Sindri.Core.Workshop.Chaos.ChaosRule! rule, Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier tier) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.Chaos.ChaosRule!>!
+Aw.Sindri.Core.Workshop.Chaos.IChaosScheduleEngine.ClearRules() -> void
+Aw.Sindri.Core.Workshop.Chaos.IChaosScheduleEngine.EvaluateAsync(Aw.Sindri.Core.Workshop.Chaos.ChaosRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome!>
+Aw.Sindri.Core.Workshop.Chaos.IChaosScheduleEngine.HeldCount.get -> int
+Aw.Sindri.Core.Workshop.Chaos.IChaosScheduleEngine.ListRules() -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Chaos.ChaosRule!>!
+Aw.Sindri.Core.Workshop.Chaos.IChaosScheduleEngine.Release(Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId barrierId) -> int
+Aw.Sindri.Core.Workshop.Chaos.IChaosScheduleEngine.ReleaseAll() -> int
+Aw.Sindri.Core.Workshop.Chaos.IChaosScheduleEngine.RemoveRule(Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId id) -> bool
+Aw.Sindri.Core.Workshop.Chaos.ResourceCoverage
+Aw.Sindri.Core.Workshop.Chaos.ResourceCoverage.Covered = 1 -> Aw.Sindri.Core.Workshop.Chaos.ResourceCoverage
+Aw.Sindri.Core.Workshop.Chaos.ResourceCoverage.Uncovered = 0 -> Aw.Sindri.Core.Workshop.Chaos.ResourceCoverage
+Aw.Sindri.Core.Workshop.Chaos.TrustPolicy
+Aw.Sindri.Core.Workshop.Chaos.TrustPolicy.<Clone>$() -> Aw.Sindri.Core.Workshop.Chaos.TrustPolicy!
+Aw.Sindri.Core.Workshop.Chaos.TrustPolicy.Classify(System.Uri? uri) -> Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier
+Aw.Sindri.Core.Workshop.Chaos.TrustPolicy.Classify(string? rawUrl) -> Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier
+Aw.Sindri.Core.Workshop.Chaos.TrustPolicy.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! OwnedOrigins, out System.Collections.Generic.IReadOnlyList<string!>! PreviewOrigins) -> void
+Aw.Sindri.Core.Workshop.Chaos.TrustPolicy.Equals(Aw.Sindri.Core.Workshop.Chaos.TrustPolicy? other) -> bool
+Aw.Sindri.Core.Workshop.Chaos.TrustPolicy.OwnedOrigins.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.Chaos.TrustPolicy.OwnedOrigins.init -> void
+Aw.Sindri.Core.Workshop.Chaos.TrustPolicy.PreviewOrigins.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.Chaos.TrustPolicy.PreviewOrigins.init -> void
+Aw.Sindri.Core.Workshop.Chaos.TrustPolicy.TrustPolicy(System.Collections.Generic.IReadOnlyList<string!>! OwnedOrigins, System.Collections.Generic.IReadOnlyList<string!>! PreviewOrigins) -> void
+Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier
+Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier.Foreign = 0 -> Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier
+Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier.Owned = 2 -> Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier
+Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier.Preview = 1 -> Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.<Clone>$() -> Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate!
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.AppKey.get -> string?
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.AppKey.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.AriaName.get -> string?
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.AriaName.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.AriaRole.get -> string?
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.AriaRole.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.CssSelector.get -> string?
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.CssSelector.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.Deconstruct(out string! ElementKey, out Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId? TestId, out string? AriaRole, out string? AriaName, out string? AppKey, out string? CssSelector, out bool IsVisible) -> void
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.DomElementCandidate(string! ElementKey, Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId? TestId = null, string? AriaRole = null, string? AriaName = null, string? AppKey = null, string? CssSelector = null, bool IsVisible = true) -> void
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.ElementKey.get -> string!
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.ElementKey.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.Equals(Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate? other) -> bool
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.IsVisible.get -> bool
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.IsVisible.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.TestId.get -> Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId?
+Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.TestId.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.IMultiverseWorldDriver
+Aw.Sindri.Core.Workshop.Multiverse.IMultiverseWorldDriver.InspectCandidatesAsync(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld! world, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate!>!>
+Aw.Sindri.Core.Workshop.Multiverse.IMultiverseWorldDriver.ReplayActionAsync(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld! world, Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction! action, Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate! matched, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot!>
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction.<Clone>$() -> Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction.Deconstruct(out string! Kind, out Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget! Target, out string? Text) -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction.Equals(Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction? other) -> bool
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction.Kind.get -> string!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction.Kind.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction.MultiverseAction(string! Kind, Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget! Target, string? Text = null) -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction.Target.get -> Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction.Target.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction.Text.get -> string?
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction.Text.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseErrors
+Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState
+Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.<Clone>$() -> Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState!
+Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.Branch.get -> string?
+Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.Branch.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.Deconstruct(out bool IsPaused, out Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId? WorldId, out string? Branch, out string? MissingAnchor, out string! Reason) -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.Equals(Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState? other) -> bool
+Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.IsPaused.get -> bool
+Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.IsPaused.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.MissingAnchor.get -> string?
+Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.MissingAnchor.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.MultiversePauseState(bool IsPaused, Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId? WorldId = null, string? Branch = null, string? MissingAnchor = null, string! Reason = "") -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.Reason.get -> string!
+Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.Reason.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.WorldId.get -> Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId?
+Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.WorldId.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.<Clone>$() -> Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.Deconstruct(out bool Dispatched, out bool PausedForMissingTarget, out Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState! PauseState, out System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId, Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult!>! Matches, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence!>! Divergences) -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.Dispatched.get -> bool
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.Dispatched.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.Divergences.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence!>!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.Divergences.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.Equals(Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome? other) -> bool
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.Matches.get -> System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId, Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult!>!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.Matches.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.MultiverseReplayOutcome(bool Dispatched, bool PausedForMissingTarget, Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState! PauseState, System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId, Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult!>! Matches, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence!>! Divergences) -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.PauseState.get -> Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.PauseState.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.PausedForMissingTarget.get -> bool
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.PausedForMissingTarget.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseSession
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseSession.ConfigureViewport(double totalWidth) -> double
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseSession.Divergences.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence!>!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseSession.MasterWorld.get -> Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseSession.MasterWorldId.get -> Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseSession.PauseState.get -> Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseSession.RecordTelemetry(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId worldId, Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot! telemetry) -> Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence!>!>!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseSession.ReplayAsync(Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction! action, Aw.Sindri.Core.Workshop.Multiverse.IMultiverseWorldDriver! driver, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome!>!>
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseSession.Resume() -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseSession.SwitchMaster(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId worldId) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld!>!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseSession.Worlds.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld!>!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.<Clone>$() -> Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.Branch.get -> string!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.Branch.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.Deconstruct(out Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId Id, out string! Branch, out string! Label, out System.Uri! Url, out double PageZoom, out Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot! Telemetry, out string? MissingAnchor) -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.Equals(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld? other) -> bool
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.Id.get -> Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.Id.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.Label.get -> string!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.Label.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.MissingAnchor.get -> string?
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.MissingAnchor.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.MultiverseWorld(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId Id, string! Branch, string! Label, System.Uri! Url, double PageZoom, Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot! Telemetry, string? MissingAnchor = null) -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.PageZoom.get -> double
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.PageZoom.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.Telemetry.get -> Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.Telemetry.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.Url.get -> System.Uri!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.Url.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId.Equals(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId other) -> bool
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId.Equals(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId>! comparer) -> bool
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId.GetTypeCode() -> System.TypeCode
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId.IsInitialized() -> bool
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId.MultiverseWorldId() -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId.Value.get -> string!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec.<Clone>$() -> Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec.Branch.get -> string!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec.Branch.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec.Deconstruct(out Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId Id, out string! Branch, out string! Label, out System.Uri! Url) -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec.Equals(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec? other) -> bool
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec.Id.get -> Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec.Id.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec.Label.get -> string!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec.Label.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec.MultiverseWorldSpec(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId Id, string! Branch, string! Label, System.Uri! Url) -> void
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec.Url.get -> System.Uri!
+Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec.Url.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence
+Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.<Clone>$() -> Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence!
+Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.CandidateCount.get -> int
+Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.CandidateCount.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.CandidateStatus.get -> int
+Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.CandidateStatus.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.Deconstruct(out string! RouteKey, out int MasterCount, out int CandidateCount, out int MasterStatus, out int CandidateStatus) -> void
+Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.Equals(Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence? other) -> bool
+Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.MasterCount.get -> int
+Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.MasterCount.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.MasterStatus.get -> int
+Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.MasterStatus.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.RouteDivergence(string! RouteKey, int MasterCount, int CandidateCount, int MasterStatus = 0, int CandidateStatus = 0) -> void
+Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.RouteKey.get -> string!
+Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.RouteKey.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchRank
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchRank.AppKey = 3 -> Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchRank
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchRank.AriaRoleAndName = 2 -> Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchRank
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchRank.CssSelector = 4 -> Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchRank
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchRank.None = 0 -> Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchRank
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchRank.TestId = 1 -> Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchRank
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.<Clone>$() -> Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult!
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.Candidate.get -> Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate?
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.Candidate.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.Deconstruct(out bool Matched, out Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchRank Rank, out Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate? Candidate, out string! Reason) -> void
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.Equals(Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult? other) -> bool
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.Matched.get -> bool
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.Matched.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.Rank.get -> Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchRank
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.Rank.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.Reason.get -> string!
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.Reason.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.SemanticMatchResult(bool Matched, Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchRank Rank, Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate? Candidate, string! Reason) -> void
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.<Clone>$() -> Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget!
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.AppKey.get -> string?
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.AppKey.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.AriaName.get -> string?
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.AriaName.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.AriaRole.get -> string?
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.AriaRole.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.CssSelector.get -> string?
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.CssSelector.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.Deconstruct(out Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId? TestId, out string? AriaRole, out string? AriaName, out string? AppKey, out string? CssSelector) -> void
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.Equals(Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget? other) -> bool
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.IsEmpty.get -> bool
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.RankedLabel() -> string!
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.SemanticTarget(Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId? TestId = null, string? AriaRole = null, string? AriaName = null, string? AppKey = null, string? CssSelector = null) -> void
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.TestId.get -> Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId?
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.TestId.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTargetMatcher
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId.Equals(Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId other) -> bool
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId.Equals(Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId>! comparer) -> bool
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId.GetTypeCode() -> System.TypeCode
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId.IsInitialized() -> bool
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId.SemanticTestId() -> void
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId.Value.get -> string!
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.<Clone>$() -> Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence!
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.Branch.get -> string!
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.Branch.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.Deconstruct(out Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId WorldId, out string! Branch, out bool Diverged, out string! Headline, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence!>! RouteDiffs, out System.Collections.Generic.IReadOnlyList<string!>! DomDiffs, out double TimingDeltaMs) -> void
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.Diverged.get -> bool
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.Diverged.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.DomDiffs.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.DomDiffs.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.Equals(Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence? other) -> bool
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.Headline.get -> string!
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.Headline.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.RouteDiffs.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence!>!
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.RouteDiffs.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.TimingDeltaMs.get -> double
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.TimingDeltaMs.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.WorldDivergence(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId WorldId, string! Branch, bool Diverged, string! Headline, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence!>! RouteDiffs, System.Collections.Generic.IReadOnlyList<string!>! DomDiffs, double TimingDeltaMs) -> void
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.WorldId.get -> Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.WorldId.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.WorldDivergenceComparer
+Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot
+Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.<Clone>$() -> Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot!
+Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.Deconstruct(out int OrderCount, out System.Collections.Generic.IReadOnlyDictionary<string!, int>! RouteCounts, out System.Collections.Generic.IReadOnlyDictionary<string!, int>! RouteStatuses, out string! RenderedText, out double DurationMs, out bool MobileCollapsed) -> void
+Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.DurationMs.get -> double
+Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.DurationMs.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.Equals(Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot? other) -> bool
+Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.MobileCollapsed.get -> bool
+Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.MobileCollapsed.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.OrderCount.get -> int
+Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.OrderCount.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.RenderedText.get -> string!
+Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.RenderedText.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.RouteCounts.get -> System.Collections.Generic.IReadOnlyDictionary<string!, int>!
+Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.RouteCounts.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.RouteStatuses.get -> System.Collections.Generic.IReadOnlyDictionary<string!, int>!
+Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.RouteStatuses.init -> void
+Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.WorldTelemetrySnapshot(int OrderCount, System.Collections.Generic.IReadOnlyDictionary<string!, int>! RouteCounts, System.Collections.Generic.IReadOnlyDictionary<string!, int>! RouteStatuses, string! RenderedText = "", double DurationMs = 0, bool MobileCollapsed = false) -> void
+Aw.Sindri.Core.Workshop.Personas.PersonaErrors
+Aw.Sindri.Core.Workshop.Personas.PersonaId
+Aw.Sindri.Core.Workshop.Personas.PersonaId.Equals(Aw.Sindri.Core.Workshop.Personas.PersonaId other) -> bool
+Aw.Sindri.Core.Workshop.Personas.PersonaId.Equals(Aw.Sindri.Core.Workshop.Personas.PersonaId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Workshop.Personas.PersonaId>! comparer) -> bool
+Aw.Sindri.Core.Workshop.Personas.PersonaId.GetTypeCode() -> System.TypeCode
+Aw.Sindri.Core.Workshop.Personas.PersonaId.IsInitialized() -> bool
+Aw.Sindri.Core.Workshop.Personas.PersonaId.PersonaId() -> void
+Aw.Sindri.Core.Workshop.Personas.PersonaId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Sindri.Core.Workshop.Personas.PersonaId.Value.get -> string!
+Aw.Sindri.Core.Workshop.Personas.PersonaPartition
+Aw.Sindri.Core.Workshop.Personas.PersonaPartition.<Clone>$() -> Aw.Sindri.Core.Workshop.Personas.PersonaPartition!
+Aw.Sindri.Core.Workshop.Personas.PersonaPartition.Deconstruct(out Aw.Sindri.Core.Workshop.Personas.PersonaId Id, out string! Label, out string! StorageKey, out string! Role) -> void
+Aw.Sindri.Core.Workshop.Personas.PersonaPartition.Equals(Aw.Sindri.Core.Workshop.Personas.PersonaPartition? other) -> bool
+Aw.Sindri.Core.Workshop.Personas.PersonaPartition.Id.get -> Aw.Sindri.Core.Workshop.Personas.PersonaId
+Aw.Sindri.Core.Workshop.Personas.PersonaPartition.Id.init -> void
+Aw.Sindri.Core.Workshop.Personas.PersonaPartition.Label.get -> string!
+Aw.Sindri.Core.Workshop.Personas.PersonaPartition.Label.init -> void
+Aw.Sindri.Core.Workshop.Personas.PersonaPartition.PersonaPartition(Aw.Sindri.Core.Workshop.Personas.PersonaId Id, string! Label, string! StorageKey, string! Role = "") -> void
+Aw.Sindri.Core.Workshop.Personas.PersonaPartition.Role.get -> string!
+Aw.Sindri.Core.Workshop.Personas.PersonaPartition.Role.init -> void
+Aw.Sindri.Core.Workshop.Personas.PersonaPartition.StorageKey.get -> string!
+Aw.Sindri.Core.Workshop.Personas.PersonaPartition.StorageKey.init -> void
+Aw.Sindri.Core.Workshop.Personas.PersonaSessionState
+Aw.Sindri.Core.Workshop.Personas.PersonaSessionState.<Clone>$() -> Aw.Sindri.Core.Workshop.Personas.PersonaSessionState!
+Aw.Sindri.Core.Workshop.Personas.PersonaSessionState.Cookies.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Aw.Sindri.Core.Workshop.Personas.PersonaSessionState.Cookies.init -> void
+Aw.Sindri.Core.Workshop.Personas.PersonaSessionState.Deconstruct(out Aw.Sindri.Core.Workshop.Personas.PersonaPartition! Partition, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Cookies, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Storage, out bool IsActive) -> void
+Aw.Sindri.Core.Workshop.Personas.PersonaSessionState.Equals(Aw.Sindri.Core.Workshop.Personas.PersonaSessionState? other) -> bool
+Aw.Sindri.Core.Workshop.Personas.PersonaSessionState.IsActive.get -> bool
+Aw.Sindri.Core.Workshop.Personas.PersonaSessionState.IsActive.init -> void
+Aw.Sindri.Core.Workshop.Personas.PersonaSessionState.Partition.get -> Aw.Sindri.Core.Workshop.Personas.PersonaPartition!
+Aw.Sindri.Core.Workshop.Personas.PersonaSessionState.Partition.init -> void
+Aw.Sindri.Core.Workshop.Personas.PersonaSessionState.PersonaSessionState(Aw.Sindri.Core.Workshop.Personas.PersonaPartition! Partition, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Cookies, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! Storage, bool IsActive) -> void
+Aw.Sindri.Core.Workshop.Personas.PersonaSessionState.Storage.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Aw.Sindri.Core.Workshop.Personas.PersonaSessionState.Storage.init -> void
+Aw.Sindri.Core.Workshop.Personas.SplitPersonaCoordinator
+Aw.Sindri.Core.Workshop.Personas.SplitPersonaCoordinator.ActivePersonaId.get -> Aw.Sindri.Core.Workshop.Personas.PersonaId?
+Aw.Sindri.Core.Workshop.Personas.SplitPersonaCoordinator.AddPersona(Aw.Sindri.Core.Workshop.Personas.PersonaPartition! partition) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.Personas.PersonaSessionState!>!
+Aw.Sindri.Core.Workshop.Personas.SplitPersonaCoordinator.ClearSession(Aw.Sindri.Core.Workshop.Personas.PersonaId id) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.Personas.PersonaSessionState!>!
+Aw.Sindri.Core.Workshop.Personas.SplitPersonaCoordinator.GetCookie(Aw.Sindri.Core.Workshop.Personas.PersonaId id, string! name) -> string?
+Aw.Sindri.Core.Workshop.Personas.SplitPersonaCoordinator.GetSession(Aw.Sindri.Core.Workshop.Personas.PersonaId id) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.Personas.PersonaSessionState!>!
+Aw.Sindri.Core.Workshop.Personas.SplitPersonaCoordinator.GetStorageItem(Aw.Sindri.Core.Workshop.Personas.PersonaId id, string! key) -> string?
+Aw.Sindri.Core.Workshop.Personas.SplitPersonaCoordinator.ListSessions() -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Personas.PersonaSessionState!>!
+Aw.Sindri.Core.Workshop.Personas.SplitPersonaCoordinator.RemovePersona(Aw.Sindri.Core.Workshop.Personas.PersonaId id) -> bool
+Aw.Sindri.Core.Workshop.Personas.SplitPersonaCoordinator.SelectPersona(Aw.Sindri.Core.Workshop.Personas.PersonaId id) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.Personas.PersonaSessionState!>!
+Aw.Sindri.Core.Workshop.Personas.SplitPersonaCoordinator.SetCookie(Aw.Sindri.Core.Workshop.Personas.PersonaId id, string! name, string! value) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.Personas.PersonaSessionState!>!
+Aw.Sindri.Core.Workshop.Personas.SplitPersonaCoordinator.SetStorageItem(Aw.Sindri.Core.Workshop.Personas.PersonaId id, string! key, string! value) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.Personas.PersonaSessionState!>!
+Aw.Sindri.Core.Workshop.Personas.SplitPersonaCoordinator.SplitPersonaCoordinator(int maxPersonas = 4) -> void
+const Aw.Sindri.Core.Workshop.Chaos.ChaosScheduleEngine.DefaultMaxQueueDepth = 64 -> int
+const Aw.Sindri.Core.Workshop.Chaos.ChaosScheduleEngine.DefaultMaxRules = 64 -> int
+const Aw.Sindri.Core.Workshop.Multiverse.MultiverseSession.DefaultLogicalWidth = 1200 -> double
+const Aw.Sindri.Core.Workshop.Multiverse.MultiverseSession.MaxWorlds = 3 -> int
+const Aw.Sindri.Core.Workshop.Multiverse.MultiverseSession.MinWorlds = 2 -> int
+const Aw.Sindri.Core.Workshop.Personas.SplitPersonaCoordinator.DefaultMaxPersonas = 4 -> int
+override Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Chaos.ChaosRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Chaos.ChaosRequest.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Chaos.ChaosRequest.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Chaos.ChaosRule.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Chaos.ChaosRule.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Chaos.ChaosRule.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Chaos.TrustPolicy.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Chaos.TrustPolicy.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Chaos.TrustPolicy.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Personas.PersonaId.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Personas.PersonaId.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Personas.PersonaId.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Personas.PersonaPartition.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Personas.PersonaPartition.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Personas.PersonaPartition.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Personas.PersonaSessionState.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Personas.PersonaSessionState.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Personas.PersonaSessionState.ToString() -> string!
+static Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId.From(string! value) -> Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId
+static Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId
+static Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId.TryFrom(string? value, out Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId vo) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId result) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId.operator !=(Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId left, Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId right) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId.operator ==(Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId left, Aw.Sindri.Core.Workshop.Chaos.ChaosBarrierId right) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.operator !=(Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome? left, Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome? right) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome.operator ==(Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome? left, Aw.Sindri.Core.Workshop.Chaos.ChaosOutcome? right) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.ChaosRequest.operator !=(Aw.Sindri.Core.Workshop.Chaos.ChaosRequest? left, Aw.Sindri.Core.Workshop.Chaos.ChaosRequest? right) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.ChaosRequest.operator ==(Aw.Sindri.Core.Workshop.Chaos.ChaosRequest? left, Aw.Sindri.Core.Workshop.Chaos.ChaosRequest? right) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag.operator !=(Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag? left, Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag? right) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag.operator ==(Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag? left, Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag? right) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.ChaosRule.operator !=(Aw.Sindri.Core.Workshop.Chaos.ChaosRule? left, Aw.Sindri.Core.Workshop.Chaos.ChaosRule? right) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.ChaosRule.operator ==(Aw.Sindri.Core.Workshop.Chaos.ChaosRule? left, Aw.Sindri.Core.Workshop.Chaos.ChaosRule? right) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId.From(string! value) -> Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId
+static Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId
+static Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId.TryFrom(string? value, out Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId vo) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId result) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId.operator !=(Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId left, Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId right) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId.operator ==(Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId left, Aw.Sindri.Core.Workshop.Chaos.ChaosRuleId right) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.ChaosTrustGuard.CheckRule(Aw.Sindri.Core.Workshop.Chaos.UrlTrustTier tier, Aw.Sindri.Core.Workshop.Chaos.ChaosRule! rule) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.Chaos.ChaosRule!>!
+static Aw.Sindri.Core.Workshop.Chaos.ChaosTrustGuard.IsWriteOrWildcardMethod(string? method) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.ChaosTrustGuard.TagResource(System.Uri? origin, Aw.Sindri.Core.Workshop.Chaos.TrustPolicy! policy, bool routedThroughProxy) -> Aw.Sindri.Core.Workshop.Chaos.ChaosResourceTag!
+static Aw.Sindri.Core.Workshop.Chaos.TrustPolicy.Empty.get -> Aw.Sindri.Core.Workshop.Chaos.TrustPolicy!
+static Aw.Sindri.Core.Workshop.Chaos.TrustPolicy.operator !=(Aw.Sindri.Core.Workshop.Chaos.TrustPolicy? left, Aw.Sindri.Core.Workshop.Chaos.TrustPolicy? right) -> bool
+static Aw.Sindri.Core.Workshop.Chaos.TrustPolicy.operator ==(Aw.Sindri.Core.Workshop.Chaos.TrustPolicy? left, Aw.Sindri.Core.Workshop.Chaos.TrustPolicy? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.operator !=(Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate? left, Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate.operator ==(Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate? left, Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction.operator !=(Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction? left, Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction.operator ==(Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction? left, Aw.Sindri.Core.Workshop.Multiverse.MultiverseAction? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.MissingTarget(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId worldId, string! branch, string! anchor) -> Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState!
+static Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.None.get -> Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState!
+static Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.operator !=(Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState? left, Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState.operator ==(Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState? left, Aw.Sindri.Core.Workshop.Multiverse.MultiversePauseState? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.operator !=(Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome? left, Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome.operator ==(Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome? left, Aw.Sindri.Core.Workshop.Multiverse.MultiverseReplayOutcome? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.MultiverseSession.Create(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec!>! specs, double logicalWidth = 1200) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.Multiverse.MultiverseSession!>!
+static Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.operator !=(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld? left, Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld.operator ==(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld? left, Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId.From(string! value) -> Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId
+static Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId
+static Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId.TryFrom(string? value, out Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId vo) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId result) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId.operator !=(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId left, Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId.operator ==(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId left, Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldId right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec.operator !=(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec? left, Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec.operator ==(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec? left, Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorldSpec? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.operator !=(Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence? left, Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence.operator ==(Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence? left, Aw.Sindri.Core.Workshop.Multiverse.RouteDivergence? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.Found(Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchRank rank, Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate! candidate) -> Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult!
+static Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.Missing(string! reason) -> Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult!
+static Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.operator !=(Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult? left, Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult.operator ==(Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult? left, Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.operator !=(Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget? left, Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget.operator ==(Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget? left, Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.SemanticTargetMatcher.Match(Aw.Sindri.Core.Workshop.Multiverse.SemanticTarget! target, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Multiverse.DomElementCandidate!>! candidates) -> Aw.Sindri.Core.Workshop.Multiverse.SemanticMatchResult!
+static Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId.From(string! value) -> Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId
+static Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId
+static Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId.TryFrom(string? value, out Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId vo) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId result) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId.operator !=(Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId left, Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId.operator ==(Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId left, Aw.Sindri.Core.Workshop.Multiverse.SemanticTestId right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.operator !=(Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence? left, Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence.operator ==(Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence? left, Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.WorldDivergenceComparer.Compare(Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld! master, Aw.Sindri.Core.Workshop.Multiverse.MultiverseWorld! candidate) -> Aw.Sindri.Core.Workshop.Multiverse.WorldDivergence!
+static Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.Empty.get -> Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot!
+static Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.operator !=(Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot? left, Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot? right) -> bool
+static Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot.operator ==(Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot? left, Aw.Sindri.Core.Workshop.Multiverse.WorldTelemetrySnapshot? right) -> bool
+static Aw.Sindri.Core.Workshop.Personas.PersonaId.From(string! value) -> Aw.Sindri.Core.Workshop.Personas.PersonaId
+static Aw.Sindri.Core.Workshop.Personas.PersonaId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Workshop.Personas.PersonaId
+static Aw.Sindri.Core.Workshop.Personas.PersonaId.TryFrom(string? value, out Aw.Sindri.Core.Workshop.Personas.PersonaId vo) -> bool
+static Aw.Sindri.Core.Workshop.Personas.PersonaId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Workshop.Personas.PersonaId result) -> bool
+static Aw.Sindri.Core.Workshop.Personas.PersonaId.operator !=(Aw.Sindri.Core.Workshop.Personas.PersonaId left, Aw.Sindri.Core.Workshop.Personas.PersonaId right) -> bool
+static Aw.Sindri.Core.Workshop.Personas.PersonaId.operator ==(Aw.Sindri.Core.Workshop.Personas.PersonaId left, Aw.Sindri.Core.Workshop.Personas.PersonaId right) -> bool
+static Aw.Sindri.Core.Workshop.Personas.PersonaPartition.operator !=(Aw.Sindri.Core.Workshop.Personas.PersonaPartition? left, Aw.Sindri.Core.Workshop.Personas.PersonaPartition? right) -> bool
+static Aw.Sindri.Core.Workshop.Personas.PersonaPartition.operator ==(Aw.Sindri.Core.Workshop.Personas.PersonaPartition? left, Aw.Sindri.Core.Workshop.Personas.PersonaPartition? right) -> bool
+static Aw.Sindri.Core.Workshop.Personas.PersonaSessionState.operator !=(Aw.Sindri.Core.Workshop.Personas.PersonaSessionState? left, Aw.Sindri.Core.Workshop.Personas.PersonaSessionState? right) -> bool
+static Aw.Sindri.Core.Workshop.Personas.PersonaSessionState.operator ==(Aw.Sindri.Core.Workshop.Personas.PersonaSessionState? left, Aw.Sindri.Core.Workshop.Personas.PersonaSessionState? right) -> bool
+static readonly Aw.Sindri.Core.Workshop.Chaos.ChaosErrors.DuplicateRule -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.Workshop.Chaos.ChaosErrors.InvalidRule -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.Workshop.Chaos.ChaosErrors.RuleLimitReached -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.Workshop.Chaos.ChaosErrors.TrustRefused -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.Workshop.Multiverse.MultiverseErrors.DuplicateWorld -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.Workshop.Multiverse.MultiverseErrors.EmptyTarget -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.Workshop.Multiverse.MultiverseErrors.InvalidWorldCount -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.Workshop.Multiverse.MultiverseErrors.SessionPaused -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.Workshop.Multiverse.MultiverseErrors.UnknownWorld -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.Workshop.Personas.PersonaErrors.DuplicateId -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.Workshop.Personas.PersonaErrors.DuplicateStorageKey -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.Workshop.Personas.PersonaErrors.Invalid -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.Workshop.Personas.PersonaErrors.NotFound -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Workshop.Otel.IWorkshopOtelReceiver
 Aw.Sindri.Core.Workshop.Otel.IWorkshopOtelReceiver.Start(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.Otel.WorkshopOtelHandle!>!>
 Aw.Sindri.Core.Workshop.Otel.IWorkshopXRayCorrelator
