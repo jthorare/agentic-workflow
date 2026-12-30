@@ -98,7 +98,7 @@ public sealed class WorkshopRunnerTests
 
         var ready = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
 
-        Assert.Equal("DOTNET_CLI_USE_MSBUILD_SERVER,HOST,MODE,MSBUILDDISABLENODEREUSE,PATH,PORT,SINDRI_WORKSHOP_RUN,UseSharedCompilation", ready.Steps[0].Lines[0]);
+        Assert.Equal("DOTNET_CLI_USE_MSBUILD_SERVER,HOST,MODE,MSBUILDDISABLENODEREUSE,PATH,PORT,SINDRI_WORKSHOP_RUN,STEP_WEB_PORT,UseSharedCompilation", ready.Steps[0].Lines[0]);
     }
 
     [Fact]

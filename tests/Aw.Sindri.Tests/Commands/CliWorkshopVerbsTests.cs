@@ -42,6 +42,23 @@ public sealed class CliWorkshopVerbsTests : IDisposable
     }
 
     [Fact]
+    public async Task Show_prints_step_env_sorted_with_quoted_values()
+    {
+        var env = new Dictionary<string, string>(StringComparer.Ordinal) { ["Z_FLAG"] = "it's\nfake", ["API_URL"] = "http://127.0.0.1:${STEP_API_PORT}" };
+        var api = new RoutedApi().On("/sindri/workshop", HttpStatusCode.OK, new GetWorkshopResponse("demo", "/work/demo", "abc", Approved: false, Approval: null,
+        [
+            new WorkshopStep("web", WorkshopStepKind.Server, ["/bin/bash", "-c", "pnpm web"], Ready: "/", Open: true, Env: env),
+        ], []));
+
+        Assert.Equal(0, await Run(api, "show"));
+
+        var shown = _out.ToString();
+        var apiIdx = shown.IndexOf("       env       API_URL='http://127.0.0.1:${STEP_API_PORT}'\n", StringComparison.Ordinal);
+        var zIdx = shown.IndexOf("       env       Z_FLAG='it'\\''s\\nfake'\n", StringComparison.Ordinal);
+        Assert.True(apiIdx >= 0 && zIdx > apiIdx, shown);
+    }
+
+    [Fact]
     public async Task Draft_shows_the_hash_and_the_last_route_proof_without_writing()
     {
         var api = Draft();

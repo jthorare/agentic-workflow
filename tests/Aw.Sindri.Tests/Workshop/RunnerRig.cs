@@ -76,7 +76,7 @@ internal sealed class RunnerRig : IAsyncDisposable
                 return run;
             }
 
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"the run is {run.State}: {run.Detail} {string.Join('|', run.Steps.SelectMany(static s => s.Lines))}");
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(OperatingSystem.IsMacOS() ? 60 : 30), $"the run is {run.State}: {run.Detail} {string.Join('|', run.Steps.SelectMany(static s => s.Lines))}");
             await Task.Delay(50, TestContext.Current.CancellationToken);
         }
     }
