@@ -22,6 +22,6 @@ internal static class WorkshopInfrastructureServiceCollectionExtensions
             new WorkshopRunRecords(sp.GetRequiredService<ISindriHome>().Path), Processes(), new WorkshopPortPool(), sp.GetRequiredService<ITextScrubber>(), WorkshopLimits.Default,
             sp.GetRequiredService<TimeProvider>(), WorkshopEnvironment.Read(environment))));
 
-    private static IWorkshopProcesses Processes() =>
+    internal static IWorkshopProcesses Processes() =>
         OperatingSystem.IsMacOS() ? new PsWorkshopProcesses(new MacToolRunner(TimeSpan.FromSeconds(5)), OwnUid.Read(), WorkshopAnswers.Open) : new ProcWorkshopProcesses();
 }

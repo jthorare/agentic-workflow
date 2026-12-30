@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Aw.Redaction;
 using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Infrastructure.Registration;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Tests.Ledger;
@@ -20,7 +21,7 @@ internal sealed class RunnerRig : IAsyncDisposable
 
     internal string Worktree { get; }
 
-    internal ProcWorkshopProcesses Processes { get; } = new();
+    internal IWorkshopProcesses Processes { get; } = WorkshopInfrastructureServiceCollectionExtensions.Processes();
 
     /// <summary>A folder beside the worktree, so outside of the repo.</summary>
     internal string Outside => Directory.CreateDirectory(Path.Combine(_home.RealPath, "outside")).FullName;
