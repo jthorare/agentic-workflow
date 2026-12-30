@@ -61,7 +61,19 @@ internal sealed partial class ShellViewModel
     private void TryCard(BoardCardViewModel card)
     {
         GoTo(PageId.Workshop);
-        _ = Workshop.TryIt?.Open(new TryTarget(card.Id, card.Title, card.WorktreeIds));
+        _ = Workshop.TryIt?.Open(new TryTarget(card.Id, card.Title, card.WorktreeIds, card.SessionIds, ProfileRepoName(Board.Repo)));
+    }
+
+    private static string? ProfileRepoName(string? slug)
+    {
+        if (string.IsNullOrWhiteSpace(slug))
+        {
+            return null;
+        }
+
+        var trimmed = slug.Trim();
+        var slash = trimmed.LastIndexOf('/');
+        return slash >= 0 && slash + 1 < trimmed.Length ? trimmed[(slash + 1)..] : trimmed;
     }
 
     private IMarkablePage? OpenWebPage() => Workshop.Page as IMarkablePage;

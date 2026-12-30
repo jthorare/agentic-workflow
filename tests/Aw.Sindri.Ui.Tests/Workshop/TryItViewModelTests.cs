@@ -250,6 +250,22 @@ public sealed class TryItViewModelTests
     }
 
     [Fact]
+    public async Task A_card_started_with_an_untracked_session_worktree_refreshes_the_repo_and_opens()
+    {
+        var trying = Trying();
+        Workshop(approved: false);
+        _api.FreshWorktrees =
+        [
+            new WorktreeView(WorktreeId: null, Tree, "demo-app", "sindri/open/launch/work", string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, string.Empty, Session: "claude-code/s1"),
+        ];
+
+        await trying.Open(new TryTarget("c1", "Fix the list", [], ["claude-code/s1"], "demo-app"));
+
+        Assert.Equal(TryStage.Ask, trying.Stage);
+        Assert.Contains("read demo-app", _api.WorktreeCallLog, StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task Back_leaves_the_app_running_and_stops_looking()
     {
         var trying = Trying();

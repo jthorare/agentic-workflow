@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Workshop;
+using Aw.Sindri.Ui.Api.Worktrees;
 
 namespace Aw.Sindri.Ui.ViewModels.Workshop;
 
@@ -34,8 +35,12 @@ internal sealed partial class TryItViewModel
             return null;
         }
 
-        var ids = _target?.Worktrees ?? [];
-        var found = ids.Select(id => list.Value.Worktrees.FirstOrDefault(w => string.Equals(w.WorktreeId, id, StringComparison.Ordinal))).FirstOrDefault(static w => w is not null);
+        var found = MatchWorktree(list.Value.Worktrees) ?? await RefreshWorktree(address, token).ConfigureAwait(true);
+        if (token.IsCancellationRequested)
+        {
+            return null;
+        }
+
         if (found is null)
         {
             Fail(Labels.TryNoWorktree);
@@ -43,6 +48,30 @@ internal sealed partial class TryItViewModel
 
         _repo = found?.Repo ?? string.Empty;
         return found?.Path;
+    }
+
+    private async Task<WorktreeView?> RefreshWorktree(Uri address, CancellationToken token)
+    {
+        if (_target?.Repo is not { Length: > 0 } repo)
+        {
+            return null;
+        }
+
+        var fresh = await api.ReadWorktrees(address, repo, token).ConfigureAwait(true);
+        return token.IsCancellationRequested || fresh.IsError ? null : MatchWorktree(fresh.Value.Worktrees);
+    }
+
+    private WorktreeView? MatchWorktree(IReadOnlyList<WorktreeView> worktrees)
+    {
+        var ids = _target?.Worktrees ?? [];
+        var byId = ids.Select(id => worktrees.FirstOrDefault(w => string.Equals(w.WorktreeId, id, StringComparison.Ordinal))).FirstOrDefault(static w => w is not null);
+        if (byId is not null)
+        {
+            return byId;
+        }
+
+        var sessions = _target?.Sessions ?? [];
+        return sessions.Select(session => worktrees.FirstOrDefault(w => !w.Missing && string.Equals(w.Session, session, StringComparison.Ordinal))).FirstOrDefault(static w => w is not null);
     }
 
     // A run that goes on already is taken up; otherwise the steps are read, and approved ones start when the person asked for that.
