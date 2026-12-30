@@ -76,9 +76,9 @@ public sealed class WorkshopRunCallersTests
         var mate = new FixedCallerContextAccessor(new CallerContextBuilder().Mate().InRepo("demo").Build());
         var human = new FixedCallerContextAccessor(WorkshopRig.Human());
 
-        var mateRunBody = await Render(WorkshopRunEndpoints.Answer(Aw.Kernel.Results.Success(run), mate, fencing));
-        var mateListBody = await Render(WorkshopRunEndpoints.Answer(Aw.Kernel.Results.Success(new ListWorkshopRunsResponse([run])), mate, fencing));
-        var humanBody = await Render(WorkshopRunEndpoints.Answer(Aw.Kernel.Results.Success(run), human, fencing));
+        var mateRunBody = await Render(WorkshopRunEndpoints.Answer(Kernel.Results.Success(run), mate, fencing));
+        var mateListBody = await Render(WorkshopRunEndpoints.Answer(Kernel.Results.Success(new ListWorkshopRunsResponse([run])), mate, fencing));
+        var humanBody = await Render(WorkshopRunEndpoints.Answer(Kernel.Results.Success(run), human, fencing));
 
         var mateRun = JsonNode.Parse(mateRunBody)!;   // why: WorkshopFencing writes a JSON object
         var mateList = JsonNode.Parse(mateListBody)!;   // why: WorkshopFencing writes a JSON object
