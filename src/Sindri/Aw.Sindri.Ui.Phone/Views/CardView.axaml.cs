@@ -41,6 +41,14 @@ internal sealed partial class CardView : UserControl
         }
     }
 
+    private void OnNoteLink(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: CardLink link } && DataContext is PhoneBoardCard card)
+        {
+            _ = card.NoteLink.Open(link.Address, _browser.OpenUri);
+        }
+    }
+
     private void OnCopy(object? sender, RoutedEventArgs e)
     {
         if (DataContext is PhoneBoardCard { Talk: { Kept: { } text } talk } && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
