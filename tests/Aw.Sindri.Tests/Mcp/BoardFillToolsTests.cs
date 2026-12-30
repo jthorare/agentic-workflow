@@ -24,13 +24,14 @@ public sealed class BoardFillToolsTests
         await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
         var (_, id) = await NewCard(mcp, ct);
 
-        var set = await mcp.Call("board_card_details", $$"""{"card":"{{id}}","notes":"Goal: {{Canary}}","priority":"high {{Canary}}","due":"2027-01-05 {{Canary}}","labels":"mcp {{Canary}}"}""", ct);
+        var set = await mcp.Call("board_card_details", $$"""{"card":"{{id}}","title":"Renamed {{Canary}}","notes":"Goal: {{Canary}}","priority":"high {{Canary}}","due":"2027-01-05 {{Canary}}","labels":"mcp {{Canary}}"}""", ct);
         var edited = await mcp.Call("board_card_details", $$"""{"card":"{{id}}","priority":"low","labels":""}""", ct);
 
         Assert.All([set, edited], static r => Assert.NotEqual(true, r.IsError));
         AssertNoCanaryOutsideAFence(set, Canary);
         AssertNoCanaryOutsideAFence(edited, Canary);
         var written = edited.StructuredContent!.Value.GetProperty("card");
+        Assert.Contains("Renamed", written.GetProperty("title").GetString(), StringComparison.Ordinal);
         Assert.Contains(Canary, written.GetProperty("notes").GetString(), StringComparison.Ordinal);
         Assert.Contains("low", written.GetProperty("priority").GetString(), StringComparison.Ordinal);
         Assert.Contains("2027-01-05", written.GetProperty("due").GetString(), StringComparison.Ordinal);

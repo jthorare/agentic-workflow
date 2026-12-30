@@ -1035,7 +1035,7 @@
   },
   {
     "name": "board_card_details",
-    "description": "Set a board card's notes, priority, due date and labels. A field left out stays as it is; an empty text clears it. They move no card and keep its version. Reads fence them as untrusted.",
+    "description": "Set a board card's title, notes, priority, due date and labels. A field left out stays as it is; an empty text clears it, but a card always keeps a title, and a card from Linear keeps its issue's. They move no card and keep its version. Reads fence them as untrusted.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1043,6 +1043,10 @@
         "card": {
           "type": "string",
           "description": "The board card's id, e.g. crd_0123456789abcdef"
+        },
+        "title": {
+          "type": "string",
+          "description": "A new title, one line of at most 300 characters"
         },
         "notes": {
           "type": "string",

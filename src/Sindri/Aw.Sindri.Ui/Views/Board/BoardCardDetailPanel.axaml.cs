@@ -9,7 +9,7 @@ using Aw.Sindri.Ui.Views.Terminal;
 
 namespace Aw.Sindri.Ui.Views.Board;
 
-/// <summary>The right Card Detail &amp; Live Chat side rail (Clawban parity): live interactive terminal chat + waiting prompt banner, editable Status, Priority, Due, Labels, Hands-off switch, Notes, and Agent · Rex section.</summary>
+/// <summary>The right Card Detail &amp; Live Chat side rail (Clawban parity): live interactive terminal chat + waiting prompt banner, editable Title, Status, Priority, Due, Labels, Hands-off switch, Notes, and Agent · Rex section.</summary>
 internal sealed partial class BoardCardDetailPanel : UserControl
 {
     private readonly TerminalTyping _typing;
@@ -216,6 +216,20 @@ internal sealed partial class BoardCardDetailPanel : UserControl
     }
 
     private void OnDetailEdited(object? sender, RoutedEventArgs e) => SaveDetails();
+
+    private void OnTitleKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            SaveDetails();
+        }
+        else if (e.Key == Key.Escape && CurrentCard is { HasTypedTitle: true } card)
+        { // why: Escape would close the panel, and closing saves what is in the box
+            e.Handled = true;
+            card.RestoreTitle();
+        }
+    }
 
     private void OnPriorityChanged(object? sender, SelectionChangedEventArgs e) => SaveDetails();
 

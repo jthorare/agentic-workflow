@@ -78,4 +78,82 @@ public sealed class BoardCardDetailsSaveTests
 
         Assert.Equal((true, "Not saved yet"), (card.HasUnsavedNotes, card.NotesStateText));
     }
+
+    [Fact]
+    public async Task A_new_title_is_sent_by_itself()
+    {
+        var (hub, card) = await Opened();
+
+        card.TitleText = "A better title";
+        card.Notes = "already scoped";
+        await hub.SaveDetails(card, Token);
+
+        Assert.Equal(new (string?, string?)[] { ("A better title", null), (null, "already scoped") }, _server.DetailSaves.Select(static s => (s.Title, s.Notes)));
+    }
+
+    [Fact]
+    public async Task A_refused_title_goes_back_to_the_one_Sindri_has()
+    {
+        var (hub, card) = await Opened();
+        var was = card.TitleText;
+        _server.DetailsError = new Error("SND-CLI-003", ErrorKind.Invalid, "its title comes from Linear");
+
+        card.TitleText = "A better title";
+        await hub.SaveDetails(card, Token);
+
+        Assert.Equal(was, card.TitleText);
+    }
+
+    [Fact]
+    public async Task An_emptied_title_is_not_sent()
+    {
+        var (hub, card) = await Opened();
+        var was = card.TitleText;
+
+        card.TitleText = "  ";
+        await hub.SaveDetails(card, Token);
+
+        Assert.Empty(_server.DetailSaves);
+        Assert.Equal(was, card.TitleText);
+    }
+
+    [Fact]
+    public async Task Quitting_with_the_card_open_sends_a_new_title()
+    {
+        var (hub, card) = await Opened();
+        card.TitleText = "A better title";
+
+        await hub.SaveOpenCard();
+
+        Assert.Equal("A better title", Assert.Single(_server.DetailSaves).Title);
+    }
+
+    // Enter, then Escape before Sindri answers: the old title must not be sent after the new one
+    [Fact]
+    public async Task Putting_the_title_back_while_it_is_being_saved_keeps_the_one_being_sent()
+    {
+        var (hub, card) = await Opened();
+        var answer = new TaskCompletionSource();
+        _server.HoldBoardCall($"details {card.Id}", answer.Task);
+        card.TitleText = "A better title";
+        var saving = hub.SaveDetails(card, Token);
+
+        card.RestoreTitle();
+        answer.SetResult();
+        await saving;
+        await hub.SaveDetails(card, Token);
+
+        Assert.Equal("A better title", card.TitleText);
+        Assert.Equal("A better title", Assert.Single(_server.DetailSaves).Title);
+    }
+
+    private async Task<(BoardHubViewModel Hub, BoardCardViewModel Card)> Opened()
+    {
+        _server.SeedBoards(BoardSamples.Typical);
+        var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), new FakeLauncher());
+        await hub.Refresh(_url, Token);
+        var card = hub.Columns.SelectMany(static c => c.All).First(static c => c.Id.StartsWith("crd_", StringComparison.Ordinal));
+        hub.SelectCard(card);
+        return (hub, card);
+    }
 }

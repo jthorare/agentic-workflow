@@ -241,9 +241,17 @@
           <!-- The subtasks of its issue: here, where they scroll, so a long list never pushes the terminal out of the panel -->
           <boardViews:BoardCardSubtasks x:Name="DetailSubtasks" IsVisible="{Binding Family.HasRows}" />
 
-          <!-- Properties Card: Status, Priority, Due, Labels -->
+          <!-- Properties Card: Title, Status, Priority, Due, Labels -->
           <Border Classes="board-detail-section">
             <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="68,*" ColumnSpacing="8" IsVisible="{Binding CanRename}">
+                <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailTitleLabel}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Spacing="4">
+                  <TextBox x:Name="DetailTitleBox" LostFocus="OnDetailEdited" KeyDown="OnTitleKeyDown" Text="{Binding TitleText, Mode=TwoWay}" TextWrapping="Wrap" MaxHeight="120" MaxLength="300"
+                           IsReadOnly="{Binding IsTitleFromIssue}" AutomationProperties.Name="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailTitleLabel}" />
+                  <TextBlock Classes="caption subtle" Text="{Binding TitleFromIssueText}" IsVisible="{Binding IsTitleFromIssue}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Grid>
               <Grid ColumnDefinitions="68,*" ColumnSpacing="8">
                 <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailStatusLabel}" VerticalAlignment="Center" />
                 <ComboBox x:Name="DetailStatusPicker" Grid.Column="1" HorizontalAlignment="Stretch"
