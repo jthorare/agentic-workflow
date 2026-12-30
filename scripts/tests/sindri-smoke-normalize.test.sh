@@ -42,7 +42,7 @@ check "a request and its decision id are REQ-ID and DEC-ID" "REQ-0192a1b2c3d4e5f
 check "a decision's command line names DEC-ID" "  sindri decide DEC-0192a1b2c3d4e5f6a7b8c9d0e1f2a302 accept" "  sindri decide DEC-ID accept"
 check "a job id is JOB-ID" "job JOB-0123456789abcdef0123456789abcdef started" "job JOB-ID started"
 # why (#6388): the scheduler holds these for its first minutes. A fast run lists them before their first slot (next: -), a slow one after it (a time).
-for name in code-index-embed code-index-main-move context-concept-scan context-map-refresh context-sync-gaps context-upkeep index-decisions index-embed index-sync; do
+for name in code-index-embed code-index-main-move context-concept-scan context-map-refresh context-purge context-sync-gaps context-upkeep index-decisions index-embed index-sync; do
   check "$name's next run reads the same before and after its first scheduled slot" "$(printf '%s  every 1m  last: ok  next: -\n%s  every 1m  last: ok  next: 2026-12-24T12:00:00Z' "$name" "$name")" "$(printf '%s  every 1m  last: ok  next: HELD\n%s  every 1m  last: ok  next: HELD' "$name" "$name")"
 done
 check "a held service's other next values are kept" "index-sync  every 5m  last: ok  next: paused" "index-sync  every 5m  last: ok  next: paused"
