@@ -2,6 +2,8 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Tests.Support;
@@ -70,8 +72,8 @@ public sealed partial class MateChatOlderViewTests
         var finger = new TimedFinger();
         var talk = Talk(window);
         var (ended, coasting) = (0, false);
-        talk.AddHandler(Avalonia.Input.InputElement.ScrollGestureInertiaStartingEvent, (_, _) => coasting = true, handledEventsToo: true);
-        talk.AddHandler(Avalonia.Input.InputElement.ScrollGestureEndedEvent, (_, _) => ended++, handledEventsToo: true);
+        talk.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, (_, _) => coasting = true, handledEventsToo: true);
+        talk.AddHandler(InputElement.ScrollGestureEndedEvent, (_, _) => ended++, handledEventsToo: true);
         talk.GestureRecognizers.Add(finger);
 
         // why: Avalonia gives no coast when 40 ms of real time pass between the last move and the lift: such a drag is made again
@@ -112,6 +114,24 @@ public sealed partial class MateChatOlderViewTests
 
         Fingers.Draw(window);
         window.MouseWheel(Fingers.Middle(window, Scroll(window)), new Vector(0, 1));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal((2, 80), (computer.Asked.Count, chat.Lines.Count));
+        window.Close();
+    });
+
+    // why: the finger that stops a rolling list has its press marked handled, and a flick may begin with that very finger
+    [Fact]
+    public Task A_drag_whose_press_is_already_handled_tries_a_failed_read_again() => OnUi(() =>
+    {
+        var computer = new Computer(80) { Fails = 1 };
+        var (window, chat) = Show(Closed, computer);
+        ToTop(window);
+        Assert.Equal(ChatWords.OlderFailed, chat.OlderNote);
+        window.AddHandler(InputElement.PointerPressedEvent, static (_, e) => e.Handled = true, RoutingStrategies.Tunnel);
+
+        Fingers.Draw(window);
+        Fingers.Swipe(window, Fingers.Middle(window, Scroll(window)), new Vector(0, 120));
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal((2, 80), (computer.Asked.Count, chat.Lines.Count));
