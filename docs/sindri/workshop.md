@@ -2,7 +2,7 @@
 
 A repo says in `.agentic-workflow/workshop.json` how its app starts. Sindri shows the steps. A person approves them once.
 
-This page covers the file and the approval. Starting and stopping the app comes in the next part of issue 7047.
+This repo's Workshop file serves the course in `docs/sindri-course` with Python 3 on `127.0.0.1`.
 
 ## The file
 
@@ -36,6 +36,14 @@ A step that needs a variable with a port in it sets it in `run`: `["/usr/bin/env
 Sindri reads every settings file once, when the run starts. An earlier step can't create a settings file for a later one: that step fails, and the next start needs a new approval.
 
 Sindri refuses a field it doesn't know and a character that a reader can't see. A path that leads out of the repo is refused. The file has at most 64 KB. The schema is `schemas/repo-config/workshop.schema.json`.
+
+## While it runs
+
+A server can listen through a child process. Sindri counts an answer only when it can trace the listener to the run. If a container proxy hides the owner, start the server directly on the host.
+
+Once all steps are ready, Sindri checks the ports every 5 seconds. If an unrelated program takes a port or a server listens beyond loopback, Sindri checks again after 250 milliseconds. If the problem persists, Sindri ends the run, marks it `failed` and explains why. It leaves unrelated programs alone.
+
+If a port closes or Sindri loses sight of its owner, the run continues without showing a URL. The URL returns when Sindri can verify the listeners again.
 
 ## The approval
 
