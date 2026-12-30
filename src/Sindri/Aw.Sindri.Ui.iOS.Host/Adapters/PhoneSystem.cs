@@ -6,7 +6,7 @@ using Network;
 
 namespace Aw.Sindri.Ui.iOS.Host.Adapters;
 
-/// <summary>What the iPhone itself allows, its Settings, and its network.</summary>
+/// <summary>What the iPhone itself allows, its Settings, its network, and two of its Accessibility settings.</summary>
 #pragma warning disable CA1001 // why: one object for as long as the app runs, and iOS ends the monitor with the app
 internal sealed class PhoneSystem : IPhoneSystem
 #pragma warning restore CA1001
@@ -14,12 +14,17 @@ internal sealed class PhoneSystem : IPhoneSystem
     private readonly NWPathMonitor _paths = new();
     private readonly NetworkShape _shape = new();
 
-    /// <summary>Starts to watch the network. The answers come on the UI thread.</summary>
+    /// <summary>Starts to watch the network and the settings. The answers come on the UI thread.</summary>
     internal PhoneSystem()
     {
         _paths.SetQueue(DispatchQueue.MainQueue);
         _paths.SnapshotHandler = Changed;
         _paths.Start();
+        var center = NSNotificationCenter.DefaultCenter;
+
+        // why: the center holds on to each, for as long as the app runs
+        _ = center.AddObserver(UIView.DarkerSystemColorsStatusDidChangeNotification, _ => LookChanged?.Invoke(this, EventArgs.Empty));
+        _ = center.AddObserver(UIView.ReduceMotionStatusDidChangeNotification, _ => LookChanged?.Invoke(this, EventArgs.Empty));
     }
 
     /// <inheritdoc />
@@ -42,6 +47,15 @@ internal sealed class PhoneSystem : IPhoneSystem
 
     /// <inheritdoc />
     public event EventHandler? NetworkChanged;
+
+    /// <inheritdoc />
+    public bool MoreContrast => UIAccessibility.DarkerSystemColorsEnabled;
+
+    /// <inheritdoc />
+    public bool LessMotion => UIAccessibility.IsReduceMotionEnabled;
+
+    /// <inheritdoc />
+    public event EventHandler? LookChanged;
 
     /// <inheritdoc />
     /// <remarks>iOS has no call that says what the person chose, so the "Can't reach" screen names it as one possible cause.</remarks>

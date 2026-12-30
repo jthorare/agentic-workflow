@@ -1,8 +1,10 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Rendering.Composition;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Platform;
@@ -16,6 +18,7 @@ public sealed class PhoneApp : Application
 {
     private readonly PhonePorts? _ports;
     private PhoneViewModel? _phone;
+    private bool _contrast;
 
     /// <summary>The theme only: for the XAML loader and the headless tests.</summary>
     public PhoneApp()
@@ -46,6 +49,7 @@ public sealed class PhoneApp : Application
             AvaloniaSynchronizationContext.InstallIfNeeded();
             _phone = new PhoneViewModel(_ports, PhoneTabs.All);
             lifetime.MainView = new PhoneView { DataContext = _phone };
+            _ = Follow(_ports.System);
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -58,6 +62,42 @@ public sealed class PhoneApp : Application
     /// <summary>The app is on the screen again.</summary>
     /// <returns>Ends when the link was told.</returns>
     public Task Return() => _phone?.Return() ?? Task.CompletedTask;
+
+    /// <summary>Takes the phone's Increase Contrast and Reduce Motion, now and each time one of them changes.</summary>
+    /// <param name="system">The phone.</param>
+    /// <returns>Stops following.</returns>
+    internal Action Follow(IPhoneSystem system)
+    {
+        void Changed(object? sender, EventArgs e) => Show(system);
+        system.LookChanged += Changed;
+        Show(system);
+        return () => system.LookChanged -= Changed;
+    }
+
+    private void Show(IPhoneSystem system)
+    {
+        Resources["Phone.LessMotion"] = system.LessMotion;
+        if (system.MoreContrast == _contrast)
+        {
+            return;
+        }
+
+        // why: the light look already has a dictionary of its own, so the stronger colours go over it; the dark one is the tokens themselves
+        _contrast = system.MoreContrast;
+        var looks = Resources.ThemeDictionaries;
+        var light = (ResourceDictionary)looks[ThemeVariant.Light];
+        var stronger = (ResourceDictionary)Resources["Contrast.Light"]!;   // why: declared in PhoneApp.axaml
+        if (_contrast)
+        {
+            light.MergedDictionaries.Add(stronger);
+            looks[ThemeVariant.Dark] = (ResourceDictionary)Resources["Contrast.Dark"]!;   // why: declared in PhoneApp.axaml
+        }
+        else
+        {
+            _ = light.MergedDictionaries.Remove(stronger);
+            _ = looks.Remove(ThemeVariant.Dark);
+        }
+    }
 
     /// <summary>Gets the colour behind every screen, for what a head draws itself.</summary>
     internal Color Canvas => TryGetResource("Color.Canvas", ActualThemeVariant, out var found) && found is Color color ? color : Colors.Black;

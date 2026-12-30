@@ -18,6 +18,15 @@ public interface IPhoneSystem
     /// <summary>Raised on the UI thread when the phone has another network that can be used. It may also be raised when nothing changed for the app.</summary>
     public event EventHandler? NetworkChanged;
 
+    /// <summary>Gets a value indicating whether the phone's Increase Contrast is on.</summary>
+    public bool MoreContrast { get; }
+
+    /// <summary>Gets a value indicating whether the phone's Reduce Motion is on.</summary>
+    public bool LessMotion { get; }
+
+    /// <summary>Raised on the UI thread when one of the two settings above changes.</summary>
+    public event EventHandler? LookChanged;
+
     /// <summary>Opens this app's page in the phone's Settings.</summary>
     public void OpenSettings();
 
