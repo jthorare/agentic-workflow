@@ -84,16 +84,16 @@ public sealed class ReviewReadinessCommandTests : IDisposable
         }
     }
 
-    private async Task SeedProofFiles(CancellationToken ct)
+    private async Task SeedProofFiles(CancellationToken ct, string? briefJson = null, string? proofJson = null)
     {
         var briefsDir = Path.Combine(_home.Path, "reviews", "briefs", "4242");
         var proofsDir = Path.Combine(_home.Path, "reviews", "proofs", "4242");
         Directory.CreateDirectory(briefsDir);
         Directory.CreateDirectory(proofsDir);
-        var briefJson = "{\"scopeDigest\":\"" + _scope + "\",\"amendmentDigest\":\"" + _scope + "\",\"approvedSourceDigest\":\"" + _scope + "\",\"requirements\":[{\"requirement\":\"REQ-1\",\"owner\":\"src/notes/save.cs\"}]}";
-        var proofJson = "[{\"requirement\":\"REQ-1\",\"origin\":\"ThisPull\",\"pullLink\":\"acme/widgets#7\",\"head\":\"" + _head + "\",\"mergeBase\":\"" + _mergeBase + "\",\"scopeDigest\":\"" + _scope + "\",\"artifactDigests\":[\"sha256:" + new string('e', 64) + "\"],\"readable\":true,\"passed\":true}]";
-        await File.WriteAllTextAsync(Path.Combine(briefsDir, "7.json"), briefJson, ct);
-        await File.WriteAllTextAsync(Path.Combine(proofsDir, "7.json"), proofJson, ct);
+        var defaultBrief = "{\"scopeDigest\":\"" + _scope + "\",\"amendmentDigest\":\"" + _scope + "\",\"approvedSourceDigest\":\"" + _scope + "\",\"requirements\":[{\"requirement\":\"REQ-1\",\"owner\":\"src/notes/save.cs\"}]}";
+        var defaultProof = "[{\"requirement\":\"REQ-1\",\"origin\":\"ThisPull\",\"pullLink\":\"acme/widgets#7\",\"head\":\"" + _head + "\",\"mergeBase\":\"" + _mergeBase + "\",\"scopeDigest\":\"" + _scope + "\",\"artifactDigests\":[\"sha256:" + new string('e', 64) + "\"],\"readable\":true,\"passed\":true}]";
+        await File.WriteAllTextAsync(Path.Combine(briefsDir, "7.json"), briefJson ?? defaultBrief, ct);
+        await File.WriteAllTextAsync(Path.Combine(proofsDir, "7.json"), proofJson ?? defaultProof, ct);
     }
 
     [Fact, Trait("Lane", "integration")]
@@ -139,6 +139,54 @@ public sealed class ReviewReadinessCommandTests : IDisposable
         Assert.Equal("PROOF-READER-UNAVAILABLE", hold.GetProperty("code").GetString());
         Assert.Equal("SND-READY-002", hold.GetProperty("detail").GetString());
         Assert.DoesNotContain(_pulls.Calls, c => c is not ("Observe" or "Files"));
+    }
+
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("undefined-origin")]
+    [InlineData("null-entry")]
+    [InlineData("null-artifact")]
+    [InlineData("blank-artifact")]
+    public async Task An_invalid_proof_entry_holds_on_SND_READY_002_through_the_command(string variant)
+    {
+        await SeedCleanInputs(withProof: false);
+        var proofJson = variant switch
+        {
+            "undefined-origin" => "[{\"requirement\":\"REQ-1\",\"origin\":99,\"pullLink\":\"acme/widgets#7\",\"head\":\"" + new string('0', 40) + "\",\"mergeBase\":\"" + _mergeBase + "\",\"scopeDigest\":\"" + _scope + "\",\"artifactDigests\":[\"sha256:" + new string('e', 64) + "\"],\"readable\":true,\"passed\":true}]",
+            "null-entry" => "[null]",
+            "null-artifact" => "[{\"requirement\":\"REQ-1\",\"origin\":\"ThisPull\",\"pullLink\":\"acme/widgets#7\",\"head\":\"" + _head + "\",\"mergeBase\":\"" + _mergeBase + "\",\"scopeDigest\":\"" + _scope + "\",\"artifactDigests\":[null],\"readable\":true,\"passed\":true}]",
+            _ => "[{\"requirement\":\"REQ-1\",\"origin\":\"ThisPull\",\"pullLink\":\"acme/widgets#7\",\"head\":\"" + _head + "\",\"mergeBase\":\"" + _mergeBase + "\",\"scopeDigest\":\"" + _scope + "\",\"artifactDigests\":[\"   \"],\"readable\":true,\"passed\":true}]",
+        };
+        await SeedProofFiles(TestContext.Current.CancellationToken, proofJson: proofJson);
+
+        var code = await Run("review", "readiness", Link, "--json");
+
+        Assert.Equal(1, code);
+        using var json = JsonDocument.Parse(_out.ToString());
+        var decision = json.RootElement.GetProperty("decision");
+        Assert.False(decision.GetProperty("ready").GetBoolean());
+        var hold = Assert.Single(decision.GetProperty("holds").EnumerateArray());
+        Assert.Equal("SND-READY-002", hold.GetProperty("detail").GetString());
+    }
+
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("empty-requirements")]
+    [InlineData("blank-digest")]
+    public async Task An_invalid_brief_holds_on_SND_READY_002_through_the_command(string variant)
+    {
+        await SeedCleanInputs(withProof: false);
+        var briefJson = variant == "empty-requirements"
+            ? "{\"scopeDigest\":\"" + _scope + "\",\"amendmentDigest\":\"" + _scope + "\",\"approvedSourceDigest\":\"" + _scope + "\",\"requirements\":[]}"
+            : "{\"scopeDigest\":\" \",\"amendmentDigest\":\"" + _scope + "\",\"approvedSourceDigest\":\"" + _scope + "\",\"requirements\":[{\"requirement\":\"REQ-1\",\"owner\":\"src/notes/save.cs\"}]}";
+        await SeedProofFiles(TestContext.Current.CancellationToken, briefJson: briefJson, proofJson: "[]");
+
+        var code = await Run("review", "readiness", Link, "--json");
+
+        Assert.Equal(1, code);
+        using var json = JsonDocument.Parse(_out.ToString());
+        var decision = json.RootElement.GetProperty("decision");
+        Assert.False(decision.GetProperty("ready").GetBoolean());
+        var hold = Assert.Single(decision.GetProperty("holds").EnumerateArray());
+        Assert.Equal("SND-READY-002", hold.GetProperty("detail").GetString());
     }
 
     [Fact, Trait("Lane", "integration")]

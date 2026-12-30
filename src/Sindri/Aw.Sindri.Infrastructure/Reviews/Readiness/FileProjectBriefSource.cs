@@ -1,7 +1,4 @@
-using System.Globalization;
-using System.Text.Json;
 using Aw.Kernel;
-using Aw.Kernel.Json;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Reviews.Readiness;
@@ -15,35 +12,19 @@ namespace Aw.Sindri.Infrastructure.Reviews.Readiness;
 /// </summary>
 internal sealed class FileProjectBriefSource(ISindriHome home) : IProjectBriefSource
 {
-    private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(ReadinessJsonContext.Default);
     private readonly string _root = Path.Combine(home.Path, "reviews", "briefs");
 
     public async ValueTask<Result<ProjectBrief>> Read(ProjectProofRequest request, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        var path = Path.Combine(_root, request.RepoId.ToString(CultureInfo.InvariantCulture), request.Number.ToString(CultureInfo.InvariantCulture) + ".json");
-        if (!File.Exists(path))
+        var parsed = await ReadinessJsonFile.Read<ProjectBrief>(_root, request, "no frozen brief for this pull request", cancellationToken).ConfigureAwait(false);
+        if (parsed.IsError)
         {
-            return SindriErrors.ReadyProofUnavailable.With("no frozen brief for this pull request");
+            return parsed.Error;
         }
 
-        try
-        {
-            var bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
-            var parsed = AwJson.Deserialize<ProjectBrief>(bytes, _json);
-            if (parsed.IsError)
-            {
-                return SindriErrors.ReadyProofUnavailable.With(parsed.Error.Message);
-            }
-
-            return Problem(parsed.Value) is { } issue
-                ? SindriErrors.ReadyProofUnavailable.With(issue)
-                : parsed.Value;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return SindriErrors.ReadyProofUnavailable.With(e.Message);
-        }
+        return Problem(parsed.Value) is { } issue
+            ? SindriErrors.ReadyProofUnavailable.With(issue)
+            : parsed.Value;
     }
 
     private static string? Problem(ProjectBrief brief) =>
