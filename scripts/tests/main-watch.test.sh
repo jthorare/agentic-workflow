@@ -4,7 +4,7 @@
 # is never changed. Linux only (the script needs flock).
 # Run: bash scripts/tests/main-watch.test.sh
 set -uo pipefail
-command -v flock > /dev/null || { echo "skip - no flock: main-watch runs on linux only"; exit 0; }
+command -v flock > /dev/null || { echo "SUITE SKIPPED: no flock: main-watch runs on linux only"; exit 0; }
 SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/main-watch.sh"
 fail=0
 check() {

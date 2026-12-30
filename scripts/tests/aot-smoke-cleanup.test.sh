@@ -40,7 +40,7 @@
 # The fakes are scripts named like the real ones, "$tmp/fakebin/sindri" (serve: own session via setsid, ignores TERM,
 # has a child; stop: refused with exit 1, or hangs 60 s when FAKE_STOP_HANG=1) and "$tmp/fakebin/temporal" (own session).
 # Only pids this suite started are ever signalled, by recorded pid.
-if [ "$(uname -s)" != "Linux" ]; then echo "skip - aot-smoke-cleanup reads /proc, setsid and EPOCHREALTIME (Linux only)"; exit 0; fi
+if [ "$(uname -s)" != "Linux" ]; then echo "SUITE SKIPPED: aot-smoke-cleanup reads /proc, setsid and EPOCHREALTIME (Linux only)"; exit 0; fi
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 RUN="$ROOT/src/Sindri/aot-smoke/run.sh"

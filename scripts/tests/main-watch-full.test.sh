@@ -28,7 +28,7 @@ check "the format part checks one project per heavy entry, outside the slot for 
 check "and its list is every project of the solution" \
   "$(cd "$ROOT" && bash -c "$(jq -r '.parts[] | select(.name == "format") | .each // "true"' scripts/ci/full-run.json)" | while read -r f; do [ -f "$f" ] && echo "$f"; done | wc -l | tr -d ' ')" \
   "$(grep -c '<Project ' "$ROOT/AgenticWorkflow.slnx")"
-command -v flock > /dev/null || { echo "skip - no flock: main-watch runs on linux only"; exit $fail; }
+command -v flock > /dev/null || { echo "SUITE SKIPPED: no flock: main-watch runs on linux only"; exit $fail; }
 WORK="$(mktemp -d)"
 trap 'find "$WORK" -delete 2> /dev/null' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null XDG_CONFIG_HOME="$WORK/config"

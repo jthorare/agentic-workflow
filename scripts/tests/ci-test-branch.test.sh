@@ -3,7 +3,7 @@
 # split, what is refused and what the result says. A scratch repo and a stub dotnet. Linux only (GNU realpath).
 # Run: bash scripts/tests/ci-test-branch.test.sh
 set -uo pipefail
-command -v flock > /dev/null || { echo "skip - no flock: the test-branch workflow runs on linux only"; exit 0; }
+command -v flock > /dev/null || { echo "SUITE SKIPPED: no flock: the test-branch workflow runs on linux only"; exit 0; }
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPT="$ROOT/scripts/ci/test-branch.sh"
 fail=0

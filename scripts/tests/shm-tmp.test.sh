@@ -3,7 +3,7 @@
 # after it, a missing or too full mount stops it before the command runs, and a leak there still turns the step red.
 set -uo pipefail
 
-if [ ! -r /proc/meminfo ]; then echo "SKIP: shm-tmp.sh is for Linux"; exit 0; fi
+if [ ! -r /proc/meminfo ]; then echo "SUITE SKIPPED: shm-tmp.sh is for Linux"; exit 0; fi
 
 # Temp-dir cleanup (#3262): every mktemp this suite makes is recorded and removed when it exits.
 __aw_tmp_reg="$(command mktemp)"

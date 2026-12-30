@@ -11,7 +11,7 @@ check() {
     echo "not ok - $1"; echo "  expected: $3"; echo "  actual:   $2"; fail=1
   fi
 }
-command -v jq > /dev/null || { echo "ok - skipped: jq not installed"; exit 0; }
+command -v jq > /dev/null || { echo "SUITE SKIPPED: jq not installed"; exit 0; }
 W="$(mktemp -d)"; trap 'rm -r "$W"' EXIT
 # shellcheck source=../meta-team-lib.sh
 . "$DIR/meta-team-lib.sh"
