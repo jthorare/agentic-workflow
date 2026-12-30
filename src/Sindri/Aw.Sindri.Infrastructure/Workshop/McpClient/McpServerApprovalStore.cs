@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Json;
@@ -73,7 +72,7 @@ internal sealed class McpServerApprovalStore : IMcpServerApprovalStore, IDisposa
                 : new Dictionary<string, McpPinnedTool>(StringComparer.Ordinal);
             var approval = new McpServerApproval(server.Name, fingerprint, approvedAt, pinned);
             loaded.Value[server.Name] = approval;
-            var saved = await SaveAsync(loaded.Value, cancellationToken).ConfigureAwait(false);
+            var saved = Save(loaded.Value);
             return saved.IsError ? saved.Error : approval;
         }
         finally
@@ -105,7 +104,7 @@ internal sealed class McpServerApprovalStore : IMcpServerApprovalStore, IDisposa
             };
             var updated = existing with { PinnedTools = updatedPins };
             loaded.Value[serverName] = updated;
-            var saved = await SaveAsync(loaded.Value, cancellationToken).ConfigureAwait(false);
+            var saved = Save(loaded.Value);
             return saved.IsError ? saved.Error : updated;
         }
         finally
@@ -126,7 +125,7 @@ internal sealed class McpServerApprovalStore : IMcpServerApprovalStore, IDisposa
             }
 
             _ = loaded.Value.Remove(serverName);
-            return await SaveAsync(loaded.Value, cancellationToken).ConfigureAwait(false);
+            return Save(loaded.Value);
         }
         finally
         {
@@ -170,7 +169,7 @@ internal sealed class McpServerApprovalStore : IMcpServerApprovalStore, IDisposa
         }
     }
 
-    private async ValueTask<Result<Unit>> SaveAsync(Dictionary<string, McpServerApproval> map, CancellationToken cancellationToken)
+    private Result<Unit> Save(Dictionary<string, McpServerApproval> map)
     {
         try
         {
@@ -190,9 +189,7 @@ internal sealed class McpServerApprovalStore : IMcpServerApprovalStore, IDisposa
                         .Select(static p => new McpPinnedToolRow(p.ToolName, p.PinnedSchemaDigest, p.ApprovedAt, p.CanonicalOp))]))
                 .ToArray();
             var json = AwJson.Serialize(new McpApprovalsDocument(1, rows), _jsonOptions);
-            var temp = string.Create(CultureInfo.InvariantCulture, $"{_filePath}.{Environment.ProcessId}.tmp");
-            await File.WriteAllBytesAsync(temp, json, cancellationToken).ConfigureAwait(false);
-            File.Move(temp, _filePath, overwrite: true);
+            OwnerOnly.WriteAtomically(_filePath, json);
             return Unit.Value;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

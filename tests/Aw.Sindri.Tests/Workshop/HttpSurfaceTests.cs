@@ -81,9 +81,97 @@ public sealed class HttpSurfaceTests
         var invalid = HttpSurfaceTarget.Create("ftp://acme.example");
 
         Assert.Equal(HttpTrustTier.Owned, owned.Value.Tier);
+        Assert.Equal("secret-tok", owned.Value.AuthToken);
         Assert.Equal(HttpTrustTier.Foreign, missingToken.Value.Tier);
+        Assert.Null(missingToken.Value.AuthToken);
         Assert.Equal(HttpTrustTier.Preview, preview.Value.Tier);
+        Assert.Null(preview.Value.AuthToken);
         Assert.Equal(SindriErrors.WorkshopHttpInvalid.Code, invalid.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Target_clears_auth_token_on_non_owned_and_rejects_userinfo_and_forbidden_headers()
+    {
+        var foreignWithToken = HttpSurfaceTarget.Create("https://external.acme.example", frontDoorPort: 4300, authToken: "must-strip").Value;
+        var previewWithToken = HttpSurfaceTarget.Create("https://preview.acme.example", frontDoorPort: 4300, authToken: "must-strip", previewHosts: ["preview.acme.example"]).Value;
+        var urlWithUserInfo = string.Concat("http://", "alice", ":", "redacted", "@127.0.0.1:4300");
+        var withUserInfo = HttpSurfaceTarget.Create(urlWithUserInfo, frontDoorPort: 4300, authToken: "tok");
+
+        Assert.Equal(HttpTrustTier.Foreign, foreignWithToken.Tier);
+        Assert.Null(foreignWithToken.AuthToken);
+        Assert.Equal(0, foreignWithToken.FrontDoorPort);
+        Assert.Equal(HttpTrustTier.Preview, previewWithToken.Tier);
+        Assert.Null(previewWithToken.AuthToken);
+        Assert.Equal(SindriErrors.WorkshopHttpInvalid.Code, withUserInfo.Error.Code);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("Host", "evil.example")]
+    [InlineData("X-Sindri-Workshop-Token", "spoofed-token")]
+    public async Task Runner_and_transport_refuse_caller_supplied_host_or_workshop_token_headers(string header, string value)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var target = HttpSurfaceTarget.Create("http://127.0.0.1:4300", frontDoorPort: 4300, authToken: "real-tok").Value;
+        var request = new HttpSurfaceRequest("GET", "/health", Headers: new Dictionary<string, string>(StringComparer.Ordinal) { [header] = value });
+        var stub = new StubTransport(new HttpSurfaceReply(200, 1.0, "{}"));
+        var runner = new HttpSurfaceRunner(stub);
+        using var transport = new LoopbackHttpSurfaceTransport(new FakeTimeProvider());
+
+        var runnerResult = await runner.Execute(target, request, ct);
+        var transportResult = await transport.Send(target, request, ct);
+
+        Assert.Equal(SindriErrors.WorkshopHttpInvalid.Code, runnerResult.Error.Code);
+        Assert.Equal(0, stub.Calls);
+        Assert.Equal(SindriErrors.WorkshopHttpInvalid.Code, transportResult.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Ip_guard_blocks_metadata_private_and_non_owned_loopback_and_enforces_owned_loopback_only()
+    {
+        Assert.True(HttpSurfaceIpGuard.IsPermitted(IPAddress.Loopback, ownedLoopbackOnly: true));
+        Assert.True(HttpSurfaceIpGuard.IsPermitted(IPAddress.IPv6Loopback, ownedLoopbackOnly: true));
+        Assert.False(HttpSurfaceIpGuard.IsPermitted(IPAddress.Parse("93.184.216.34"), ownedLoopbackOnly: true));
+        Assert.False(HttpSurfaceIpGuard.IsPermitted(IPAddress.Parse("169.254.169.254"), ownedLoopbackOnly: false));
+        Assert.False(HttpSurfaceIpGuard.IsPermitted(IPAddress.Parse("10.0.0.1"), ownedLoopbackOnly: false));
+        Assert.False(HttpSurfaceIpGuard.IsPermitted(IPAddress.Parse("172.16.5.1"), ownedLoopbackOnly: false));
+        Assert.False(HttpSurfaceIpGuard.IsPermitted(IPAddress.Parse("192.168.1.1"), ownedLoopbackOnly: false));
+        Assert.False(HttpSurfaceIpGuard.IsPermitted(IPAddress.Parse("100.64.0.1"), ownedLoopbackOnly: false));
+        Assert.False(HttpSurfaceIpGuard.IsPermitted(IPAddress.Parse("0.0.0.0"), ownedLoopbackOnly: false));
+        Assert.False(HttpSurfaceIpGuard.IsPermitted(IPAddress.Parse("::ffff:169.254.169.254"), ownedLoopbackOnly: false));
+        Assert.False(HttpSurfaceIpGuard.IsPermitted(IPAddress.Parse("fe80::1"), ownedLoopbackOnly: false));
+        Assert.False(HttpSurfaceIpGuard.IsPermitted(IPAddress.Parse("fc00::1"), ownedLoopbackOnly: false));
+        Assert.False(HttpSurfaceIpGuard.IsPermitted(IPAddress.Loopback, ownedLoopbackOnly: false));
+        Assert.True(HttpSurfaceIpGuard.IsPermitted(IPAddress.Parse("93.184.216.34"), ownedLoopbackOnly: false));
+    }
+
+    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
+    public async Task Transport_blocks_non_owned_loopback_ssrf_and_never_sends_auth_token_to_foreign()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var port = FreeLoopbackPort();
+        using var transport = new LoopbackHttpSurfaceTransport(new FakeTimeProvider());
+        var handConstructedForeign = new HttpSurfaceTarget(
+            string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{port}"),
+            HttpTrustTier.Foreign,
+            FrontDoorPort: port,
+            AuthToken: "leaked-token");
+
+        var blocked = await transport.Send(handConstructedForeign, new HttpSurfaceRequest("GET", "/health"), ct);
+
+        Assert.True(blocked.IsError);
+        Assert.Equal(SindriErrors.WorkshopHttpInvalid.Code, blocked.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Workshop_error_codes_do_not_collide_with_main_draft_codes()
+    {
+        Assert.Equal("SND-WORKSHOP-009", SindriErrors.WorkshopNothingToDraft.Code);
+        Assert.Equal("SND-WORKSHOP-010", SindriErrors.WorkshopFileExists.Code);
+        Assert.Equal("SND-WORKSHOP-011", SindriErrors.WorkshopDuplicateRefused.Code);
+        Assert.Equal("SND-WORKSHOP-018", SindriErrors.WorkshopAgentReadDisabled.Code);
+        Assert.Equal("SND-WORKSHOP-021", SindriErrors.WorkshopInvalidArgument.Code);
+        var duplicates = SindriErrors.All.GroupBy(static e => e.Code, StringComparer.Ordinal).Where(static g => g.Skip(1).Any()).ToList();
+        Assert.Empty(duplicates);
     }
 
     [Fact, Trait("Lane", "unit")]

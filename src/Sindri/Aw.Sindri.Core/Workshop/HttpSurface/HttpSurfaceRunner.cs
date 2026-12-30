@@ -104,8 +104,18 @@ public sealed class HttpSurfaceRunner(IHttpSurfaceTransport transport) : IHttpSu
             return SindriErrors.WorkshopDuplicateRefused.With($"refused duplicate webhook delivery on {target.Tier} target '{target.BaseUrl}' (Owned world required)");
         }
 
+        if (HasForbiddenHeader(request.Headers))
+        {
+            return SindriErrors.WorkshopHttpInvalid.With("caller-supplied Host or X-Sindri-Workshop-Token headers are refused");
+        }
+
         return null;
     }
+
+    private static bool HasForbiddenHeader(IReadOnlyDictionary<string, string>? headers) =>
+        headers is not null
+        && headers.Keys.Any(static k => string.Equals(k, "Host", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(k, "X-Sindri-Workshop-Token", StringComparison.OrdinalIgnoreCase));
 
     private HttpSurfaceExchange Record(HttpSurfaceRequest request, HttpSurfaceReply reply, bool isDuplicateCopy)
     {

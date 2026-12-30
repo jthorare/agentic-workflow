@@ -4,7 +4,7 @@ namespace Aw.Sindri.Core.Workshop;
 
 /// <summary>
 /// Enforces Workshop agent tool authorization: default-off 'workshop_agent_read' opt-in (defaults to <see langword="false"/>,
-/// refusing reads with 'SND-WORKSHOP-016'), cross-board scope isolation ('SND-WORKSHOP-017'), durable 'op_id'
+/// refusing reads with 'SND-WORKSHOP-018'), board-to-repo scope isolation ('SND-WORKSHOP-019'), durable 'op_id'
 /// reconciliation, and zero auto-merge paths.
 /// </summary>
 /// <param name="store">Workshop tool state store.</param>
@@ -34,7 +34,7 @@ public sealed partial class WorkshopToolAuth(IWorkshopToolStore store, TimeProvi
         string? snapshotFilter,
         CancellationToken cancellationToken)
     {
-        var scope = ResolveScope(caller, boardKey);
+        var scope = await ResolveAuthorizedScopeAsync(caller, boardKey, cancellationToken).ConfigureAwait(false);
         if (scope.IsError)
         {
             return scope.Error;
@@ -45,7 +45,13 @@ public sealed partial class WorkshopToolAuth(IWorkshopToolStore store, TimeProvi
             return denied;
         }
 
-        var map = await store.GetMap(scope.Value.BoardKey, scope.Value.RepoKey, cancellationToken).ConfigureAwait(false);
+        var mapResult = await store.GetMap(scope.Value.BoardKey, scope.Value.RepoKey, cancellationToken).ConfigureAwait(false);
+        if (mapResult.IsError)
+        {
+            return mapResult.Error;
+        }
+
+        var map = mapResult.Value;
         var routes = string.IsNullOrWhiteSpace(routeFilter)
             ? map.Routes
             : [.. map.Routes.Where(r => r.Contains(routeFilter, StringComparison.OrdinalIgnoreCase))];
@@ -66,7 +72,7 @@ public sealed partial class WorkshopToolAuth(IWorkshopToolStore store, TimeProvi
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var scope = ResolveScope(caller, query.BoardKey);
+        var scope = await ResolveAuthorizedScopeAsync(caller, query.BoardKey, cancellationToken).ConfigureAwait(false);
         if (scope.IsError)
         {
             return scope.Error;
@@ -74,7 +80,7 @@ public sealed partial class WorkshopToolAuth(IWorkshopToolStore store, TimeProvi
 
         if (!string.IsNullOrWhiteSpace(query.EvidenceKey))
         {
-            return await ReadSingleEvidenceAsync(scope.Value, query.EvidenceKey, cancellationToken).ConfigureAwait(false);
+            return await ReadSingleEvidenceAsync(caller, scope.Value, query.EvidenceKey, cancellationToken).ConfigureAwait(false);
         }
 
         if (await RequireAgentReadAsync(scope.Value.RepoKey, cancellationToken).ConfigureAwait(false) is { } denied)
@@ -83,9 +89,14 @@ public sealed partial class WorkshopToolAuth(IWorkshopToolStore store, TimeProvi
         }
 
         var cap = Math.Clamp(query.Limit ?? DefaultEvidenceLimit, 1, MaxEvidenceLimit);
-        var items = await store.ListEvidence(scope.Value.BoardKey, cancellationToken).ConfigureAwait(false);
-        var filtered = items
-            .Where(e => string.IsNullOrWhiteSpace(query.TraceKey) || string.Equals(e.TraceKey, query.TraceKey, StringComparison.Ordinal))
+        var listed = await store.ListEvidence(scope.Value.BoardKey, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        var filtered = listed.Value
+            .Where(e => RepoMatchesCaller(caller, e.RepoKey) && (string.IsNullOrWhiteSpace(query.TraceKey) || string.Equals(e.TraceKey, query.TraceKey, StringComparison.Ordinal)))
             .Take(cap)
             .ToArray();
         return new WorkshopEvidenceResult(scope.Value.BoardKey, scope.Value.RepoKey, filtered);
@@ -105,7 +116,7 @@ public sealed partial class WorkshopToolAuth(IWorkshopToolStore store, TimeProvi
         string? missionFilter,
         CancellationToken cancellationToken)
     {
-        var scope = ResolveScope(caller, boardKey);
+        var scope = await ResolveAuthorizedScopeAsync(caller, boardKey, cancellationToken).ConfigureAwait(false);
         if (scope.IsError)
         {
             return scope.Error;
@@ -113,7 +124,7 @@ public sealed partial class WorkshopToolAuth(IWorkshopToolStore store, TimeProvi
 
         if (!string.IsNullOrWhiteSpace(capsuleKey))
         {
-            return await ReadSingleCapsuleAsync(scope.Value, capsuleKey, cancellationToken).ConfigureAwait(false);
+            return await ReadSingleCapsuleAsync(caller, scope.Value, capsuleKey, cancellationToken).ConfigureAwait(false);
         }
 
         if (await RequireAgentReadAsync(scope.Value.RepoKey, cancellationToken).ConfigureAwait(false) is { } denied)
@@ -121,9 +132,14 @@ public sealed partial class WorkshopToolAuth(IWorkshopToolStore store, TimeProvi
             return denied;
         }
 
-        var capsules = await store.ListCapsules(scope.Value.BoardKey, cancellationToken).ConfigureAwait(false);
-        var filtered = capsules
-            .Where(c => string.IsNullOrWhiteSpace(missionFilter) || string.Equals(c.MissionKey, missionFilter, StringComparison.OrdinalIgnoreCase))
+        var listed = await store.ListCapsules(scope.Value.BoardKey, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        var filtered = listed.Value
+            .Where(c => RepoMatchesCaller(caller, c.RepoKey) && (string.IsNullOrWhiteSpace(missionFilter) || string.Equals(c.MissionKey, missionFilter, StringComparison.OrdinalIgnoreCase)))
             .ToArray();
         return new WorkshopCapsuleResult(scope.Value.BoardKey, scope.Value.RepoKey, filtered);
     }
@@ -148,7 +164,7 @@ public sealed partial class WorkshopToolAuth(IWorkshopToolStore store, TimeProvi
             return SindriErrors.WorkshopScopeRefused.With("workshop_compare is not available to confined card agents");
         }
 
-        var scope = ResolveScope(caller, boardKey);
+        var scope = await ResolveAuthorizedScopeAsync(caller, boardKey, cancellationToken).ConfigureAwait(false);
         if (scope.IsError)
         {
             return scope.Error;
@@ -159,10 +175,21 @@ public sealed partial class WorkshopToolAuth(IWorkshopToolStore store, TimeProvi
             return denied;
         }
 
-        var compare = await store.GetComparison(scope.Value.BoardKey, cancellationToken).ConfigureAwait(false);
+        var compareResult = await store.GetComparison(scope.Value.BoardKey, cancellationToken).ConfigureAwait(false);
+        return compareResult.IsError
+            ? compareResult.Error
+            : FilterComparison(compareResult.Value, scope.Value, runKey, worlds);
+    }
+
+    private static WorkshopCompareSnapshot FilterComparison(
+        WorkshopCompareSnapshot? compare,
+        ResolvedScope scope,
+        string? runKey,
+        IReadOnlyList<string>? worlds)
+    {
         if (compare is null || (!string.IsNullOrWhiteSpace(runKey) && !string.Equals(compare.RunKey, runKey, StringComparison.Ordinal)))
         {
-            return new WorkshopCompareSnapshot(scope.Value.BoardKey, scope.Value.RepoKey, runKey ?? string.Empty, 0, []);
+            return new WorkshopCompareSnapshot(scope.BoardKey, scope.RepoKey, runKey ?? string.Empty, 0, []);
         }
 
         var branches = worlds is { Count: > 0 }
@@ -171,12 +198,18 @@ public sealed partial class WorkshopToolAuth(IWorkshopToolStore store, TimeProvi
         return compare with { Branches = branches, DiffCount = branches.Count > 0 ? compare.DiffCount : 0 };
     }
 
-    private async ValueTask<Result<WorkshopEvidenceResult>> ReadSingleEvidenceAsync(ResolvedScope scope, string evidenceKey, CancellationToken cancellationToken)
+    private async ValueTask<Result<WorkshopEvidenceResult>> ReadSingleEvidenceAsync(WorkshopCallerScope caller, ResolvedScope scope, string evidenceKey, CancellationToken cancellationToken)
     {
-        var found = await store.FindEvidence(evidenceKey, cancellationToken).ConfigureAwait(false);
-        if (found is not null && !string.Equals(found.BoardKey, scope.BoardKey, StringComparison.Ordinal))
+        var foundResult = await store.FindEvidence(evidenceKey, cancellationToken).ConfigureAwait(false);
+        if (foundResult.IsError)
         {
-            return SindriErrors.WorkshopScopeRefused.With($"evidence '{evidenceKey}' belongs to another board");
+            return foundResult.Error;
+        }
+
+        var found = foundResult.Value;
+        if (found is not null && (!string.Equals(found.BoardKey, scope.BoardKey, StringComparison.Ordinal) || !RepoMatchesCaller(caller, found.RepoKey)))
+        {
+            return SindriErrors.WorkshopScopeRefused.With($"evidence '{evidenceKey}' belongs to another board or repo");
         }
 
         var repoKey = found?.RepoKey ?? scope.RepoKey;
@@ -190,12 +223,18 @@ public sealed partial class WorkshopToolAuth(IWorkshopToolStore store, TimeProvi
             : new WorkshopEvidenceResult(scope.BoardKey, repoKey, [found]);
     }
 
-    private async ValueTask<Result<WorkshopCapsuleResult>> ReadSingleCapsuleAsync(ResolvedScope scope, string capsuleKey, CancellationToken cancellationToken)
+    private async ValueTask<Result<WorkshopCapsuleResult>> ReadSingleCapsuleAsync(WorkshopCallerScope caller, ResolvedScope scope, string capsuleKey, CancellationToken cancellationToken)
     {
-        var found = await store.FindCapsule(capsuleKey, cancellationToken).ConfigureAwait(false);
-        if (found is not null && !string.Equals(found.BoardKey, scope.BoardKey, StringComparison.Ordinal))
+        var foundResult = await store.FindCapsule(capsuleKey, cancellationToken).ConfigureAwait(false);
+        if (foundResult.IsError)
         {
-            return SindriErrors.WorkshopScopeRefused.With($"capsule '{capsuleKey}' belongs to another board");
+            return foundResult.Error;
+        }
+
+        var found = foundResult.Value;
+        if (found is not null && (!string.Equals(found.BoardKey, scope.BoardKey, StringComparison.Ordinal) || !RepoMatchesCaller(caller, found.RepoKey)))
+        {
+            return SindriErrors.WorkshopScopeRefused.With($"capsule '{capsuleKey}' belongs to another board or repo");
         }
 
         var repoKey = found?.RepoKey ?? scope.RepoKey;
@@ -208,31 +247,4 @@ public sealed partial class WorkshopToolAuth(IWorkshopToolStore store, TimeProvi
             ? SindriErrors.WorkshopNotFound.With($"capsule '{capsuleKey}' was not found in board '{scope.BoardKey}'")
             : new WorkshopCapsuleResult(scope.BoardKey, repoKey, [found]);
     }
-
-    private static Result<ResolvedScope> ResolveScope(WorkshopCallerScope caller, string? requestedBoard)
-    {
-        ArgumentNullException.ThrowIfNull(caller);
-        if (!string.IsNullOrWhiteSpace(caller.BoardKey)
-            && !string.IsNullOrWhiteSpace(requestedBoard)
-            && !string.Equals(caller.BoardKey, requestedBoard.Trim(), StringComparison.Ordinal))
-        {
-            return SindriErrors.WorkshopScopeRefused.With($"caller is scoped to board '{caller.BoardKey}' and cannot access board '{requestedBoard.Trim()}'");
-        }
-
-        var board = !string.IsNullOrWhiteSpace(requestedBoard)
-            ? requestedBoard.Trim()
-            : !string.IsNullOrWhiteSpace(caller.BoardKey) ? caller.BoardKey.Trim() : caller.RepoKey?.Trim() ?? "default";
-        var repo = !string.IsNullOrWhiteSpace(caller.RepoKey) ? caller.RepoKey.Trim() : board;
-        return new ResolvedScope(board, repo);
-    }
-
-    private async ValueTask<Error?> RequireAgentReadAsync(string repoKey, CancellationToken cancellationToken)
-    {
-        var enabled = await store.IsAgentReadEnabled(repoKey, cancellationToken).ConfigureAwait(false);
-        return enabled
-            ? null
-            : SindriErrors.WorkshopAgentReadDisabled.With($"workshop_agent_read is false for '{repoKey}' (reads stay off by default until explicitly enabled)");
-    }
-
-    private readonly record struct ResolvedScope(string BoardKey, string RepoKey);
 }

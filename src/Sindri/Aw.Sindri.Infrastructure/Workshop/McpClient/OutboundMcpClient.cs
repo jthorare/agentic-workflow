@@ -48,14 +48,16 @@ internal sealed partial class OutboundMcpClient : IOutboundMcpClient, IDisposabl
             return approved.Error;
         }
 
-        if (!IsJsonObject(request.ArgumentsJson))
+        var normalizedArgs = string.IsNullOrWhiteSpace(request.ArgumentsJson) ? "{}" : request.ArgumentsJson;
+        if (!IsJsonObject(normalizedArgs))
         {
             return SindriErrors.WorkshopInvalidArgument.With("MCP tool call arguments must be a valid JSON object");
         }
 
+        var normalized = request with { ArgumentsJson = normalizedArgs };
         return server.Transport == McpTransportKind.Http
-            ? await CallHttpPinnedAsync(server, approved.Value, request, cancellationToken).ConfigureAwait(false)
-            : await CallStdioPinnedAsync(server, approved.Value, request, cancellationToken).ConfigureAwait(false);
+            ? await CallHttpPinnedAsync(server, approved.Value, normalized, cancellationToken).ConfigureAwait(false)
+            : await CallStdioPinnedAsync(server, approved.Value, normalized, cancellationToken).ConfigureAwait(false);
     }
 
     public void Dispose() => _http.Dispose();

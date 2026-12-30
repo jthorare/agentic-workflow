@@ -10,7 +10,7 @@ namespace Aw.Sindri.Host.Mcp;
 /// <summary>
 /// The six 'workshop_*' agent MCP tools ('workshop_map', 'workshop_evidence', 'workshop_capsule',
 /// 'workshop_compare', 'workshop_run', 'workshop_result'). All reads enforce default-off
-/// 'workshop_agent_read' authorization through <see cref="WorkshopToolAuth"/> (refusing with 'SND-WORKSHOP-016' until opted in).
+/// 'workshop_agent_read' authorization through <see cref="WorkshopToolAuth"/> (refusing with 'SND-WORKSHOP-018' until opted in).
 /// </summary>
 internal static class WorkshopTools
 {
@@ -255,18 +255,7 @@ internal static class WorkshopTools
     {
         var caller = services.GetService<ICallerContextAccessor>()?.Current;
         var kind = McpEndpointKinds.Of(services) == McpEndpointKind.Mate ? "mate" : caller?.Actor ?? "session";
-        return new WorkshopCallerScope(kind, ReadBoardHeader(services), caller?.Repo?.Value, IsConfined: false);
-    }
-
-    private static string? ReadBoardHeader(IServiceProvider services)
-    {
-        var headers = services.GetService<IHttpContextAccessor>()?.HttpContext?.Request.Headers;
-        if (headers is null || !headers.TryGetValue("X-Sindri-Board", out var raw))
-        {
-            return null;
-        }
-
-        var text = raw.ToString();
-        return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        // why: never trust unauthenticated HTTP headers (such as X-Sindri-Board) to widen or spoof board scope
+        return new WorkshopCallerScope(kind, BoardKey: null, caller?.Repo?.Value, IsConfined: false);
     }
 }

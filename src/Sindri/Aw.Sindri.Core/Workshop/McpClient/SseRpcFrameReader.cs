@@ -12,6 +12,7 @@ public sealed class SseRpcFrameReader(long expectedRpcId, int maxBytes = SseRpcF
     public const int DefaultMaxBytes = 1_048_576;
 
     private readonly StringBuilder _buffer = new();
+    private readonly Decoder _utf8 = Encoding.UTF8.GetDecoder();
     private int _totalBytes;
     private string? _matched;
 
@@ -31,7 +32,7 @@ public sealed class SseRpcFrameReader(long expectedRpcId, int maxBytes = SseRpcF
             return false;
         }
 
-        _ = _buffer.Append(Encoding.UTF8.GetString(chunk));
+        AppendUtf8(chunk, flush: false);
         if (DrainSseBlocks())
         {
             return false;
@@ -56,6 +57,7 @@ public sealed class SseRpcFrameReader(long expectedRpcId, int maxBytes = SseRpcF
             return _matched;
         }
 
+        AppendUtf8([], flush: true);
         var remaining = _buffer.ToString();
         var sse = ExtractSseData(remaining);
         if (sse.Length > 0 && MatchesReply(sse, expectedRpcId))
@@ -65,6 +67,19 @@ public sealed class SseRpcFrameReader(long expectedRpcId, int maxBytes = SseRpcF
 
         var trimmed = remaining.Trim();
         return MatchesReply(trimmed, expectedRpcId) ? trimmed : string.Empty;
+    }
+
+    private void AppendUtf8(ReadOnlySpan<byte> bytes, bool flush)
+    {
+        var charCount = _utf8.GetCharCount(bytes, flush);
+        if (charCount == 0)
+        {
+            return;
+        }
+
+        var chars = new char[charCount];
+        var written = _utf8.GetChars(bytes, chars, flush);
+        _ = _buffer.Append(chars, 0, written);
     }
 
     private bool DrainSseBlocks()

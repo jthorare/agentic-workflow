@@ -9,17 +9,20 @@ using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Workshop.McpClient;
 
-/// <summary>Bounded stdio JSON-RPC session for one approved outbound MCP server.</summary>
+/// <summary>Bounded stdio JSON-RPC session for one approved outbound MCP server (drains stderr, enforces inline stdout byte cap, and kills children on init failure).</summary>
 internal sealed class OutboundMcpStdioTransport : IDisposable
 {
     private const int MaxLinesPerRpc = 32;
-    private const int MaxLineBytes = 1_048_576;
+    internal const int MaxLineBytes = 1_048_576;
 
     private readonly Process _process;
+    private readonly CancellationTokenSource _stderrStop = new();
+    private readonly Task _stderrDrain;
 
     private OutboundMcpStdioTransport(Process process)
     {
         _process = process;
+        _stderrDrain = DrainStderrAsync(process.StandardError.BaseStream, _stderrStop.Token);
     }
 
     internal static async ValueTask<Result<OutboundMcpStdioTransport>> OpenAsync(DiscoveredMcpServer server, TimeSpan timeout, CancellationToken cancellationToken)
@@ -30,6 +33,7 @@ internal sealed class OutboundMcpStdioTransport : IDisposable
         startInfo.RedirectStandardError = true;
         startInfo.CreateNoWindow = true;
 
+        OutboundMcpStdioTransport? transport = null;
         try
         {
             var process = Process.Start(startInfo);
@@ -38,7 +42,7 @@ internal sealed class OutboundMcpStdioTransport : IDisposable
                 return SindriErrors.WorkshopMcpCallFailed.With($"failed to spawn MCP server '{server.Name}'");
             }
 
-            var transport = new OutboundMcpStdioTransport(process);
+            transport = new OutboundMcpStdioTransport(process);
             var init = await transport.InitializeAsync(timeout, cancellationToken).ConfigureAwait(false);
             if (init.IsError)
             {
@@ -46,11 +50,19 @@ internal sealed class OutboundMcpStdioTransport : IDisposable
                 return init.Error;
             }
 
-            return transport;
+            var opened = transport;
+            transport = null;
+            return opened;
         }
         catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
+            transport?.Dispose();
             return SindriErrors.WorkshopMcpCallFailed.With($"failed to start MCP server '{server.Name}': {e.Message}");
+        }
+        catch
+        {
+            transport?.Dispose();
+            throw;
         }
     }
 
@@ -90,7 +102,10 @@ internal sealed class OutboundMcpStdioTransport : IDisposable
             // process already exited
         }
 
+        _stderrStop.Cancel();
+        _ = _stderrDrain.IsCompleted;
         _process.Dispose();
+        _stderrStop.Dispose();
     }
 
     private async ValueTask<Result<Unit>> InitializeAsync(TimeSpan timeout, CancellationToken cancellationToken)
@@ -102,33 +117,94 @@ internal sealed class OutboundMcpStdioTransport : IDisposable
             return reply.Error;
         }
 
-        await _process.StandardInput.WriteLineAsync("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}".AsMemory(), cancellationToken).ConfigureAwait(false);
-        await _process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
-        return Unit.Value;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cts.CancelAfter(timeout);
+        try
+        {
+            await _process.StandardInput.WriteLineAsync("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}".AsMemory(), cts.Token).ConfigureAwait(false);
+            await _process.StandardInput.FlushAsync(cts.Token).ConfigureAwait(false);
+            return Unit.Value;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return SindriErrors.WorkshopMcpCallFailed.With("MCP stdio notifications/initialized timed out");
+        }
     }
 
     private async ValueTask<Result<JsonElement>> ReadReplyAsync(long expectedId, string method, CancellationToken cancellationToken)
     {
+        var stdout = _process.StandardOutput.BaseStream;
         for (var i = 0; i < MaxLinesPerRpc; i++)
         {
-            var raw = await _process.StandardOutput.ReadLineAsync(cancellationToken).ConfigureAwait(false);
-            if (raw is null)
+            var lineResult = await ReadBoundedLineAsync(stdout, method, cancellationToken).ConfigureAwait(false);
+            if (lineResult.IsError)
             {
-                return SindriErrors.WorkshopMcpCallFailed.With($"MCP stdio server closed output while waiting for '{method}'");
+                return lineResult.Error;
             }
 
-            if (Encoding.UTF8.GetByteCount(raw) > MaxLineBytes)
-            {
-                return SindriErrors.WorkshopMcpCallFailed.With($"MCP stdio response for '{method}' exceeded byte cap");
-            }
-
-            if (TryMatchReply(raw, expectedId, method, out var result))
+            if (TryMatchReply(lineResult.Value, expectedId, method, out var result))
             {
                 return result;
             }
         }
 
         return SindriErrors.WorkshopMcpCallFailed.With($"no matching JSON-RPC response for '{method}'");
+    }
+
+    internal static async ValueTask<Result<string>> ReadBoundedLineAsync(Stream stream, string method, CancellationToken cancellationToken)
+    {
+        using var line = new MemoryStream();
+        var single = new byte[1];
+        while (true)
+        {
+            var read = await stream.ReadAsync(single.AsMemory(0, 1), cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+            {
+                return line.Length > 0
+                    ? Encoding.UTF8.GetString(line.GetBuffer(), 0, (int)line.Length)
+                    : SindriErrors.WorkshopMcpCallFailed.With($"MCP stdio server closed output while waiting for '{method}'");
+            }
+
+            if (single[0] == (byte)'\n')
+            {
+                return TrimTrailingCarriageReturn(line);
+            }
+
+            if (line.Length >= MaxLineBytes)
+            {
+                return SindriErrors.WorkshopMcpCallFailed.With($"MCP stdio response for '{method}' exceeded byte cap");
+            }
+
+            line.WriteByte(single[0]);
+        }
+    }
+
+    private static string TrimTrailingCarriageReturn(MemoryStream line)
+    {
+        var len = (int)line.Length;
+        var buf = line.GetBuffer();
+        if (len > 0 && buf[len - 1] == (byte)'\r')
+        {
+            len--;
+        }
+
+        return Encoding.UTF8.GetString(buf, 0, len);
+    }
+
+    private static async Task DrainStderrAsync(Stream stderr, CancellationToken cancellationToken)
+    {
+        var discard = new byte[4096];
+        try
+        {
+            while (await stderr.ReadAsync(discard, cancellationToken).ConfigureAwait(false) > 0)
+            {
+                // discard bounded stderr chunks to prevent pipe buffer deadlocks
+            }
+        }
+        catch (Exception e) when (e is OperationCanceledException or IOException or ObjectDisposedException)
+        {
+            // stream closed on shutdown
+        }
     }
 
     private static bool TryMatchReply(string raw, long expectedId, string method, out Result<JsonElement> matched)

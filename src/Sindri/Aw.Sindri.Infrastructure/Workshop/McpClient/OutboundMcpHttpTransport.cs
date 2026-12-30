@@ -25,9 +25,9 @@ internal sealed class OutboundMcpHttpTransport : IDisposable
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cts.CancelAfter(call.Timeout);
-        using var request = BuildRequest(call);
         try
         {
+            using var request = BuildRequest(call);
             using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false);
             return await ReadResponseAsync(response, call, cts.Token).ConfigureAwait(false);
         }
@@ -35,7 +35,7 @@ internal sealed class OutboundMcpHttpTransport : IDisposable
         {
             return SindriErrors.WorkshopMcpCallFailed.With($"MCP HTTP call '{call.Method}' timed out");
         }
-        catch (Exception e) when (e is HttpRequestException or InvalidOperationException or IOException)
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException or IOException or UriFormatException)
         {
             return SindriErrors.WorkshopMcpCallFailed.With($"MCP HTTP call '{call.Method}' failed: {e.Message}");
         }

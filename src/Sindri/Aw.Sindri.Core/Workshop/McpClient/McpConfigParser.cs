@@ -133,10 +133,23 @@ public static class McpConfigParser
             ? [.. v.EnumerateObject().Select(static p => p.Name).Order(StringComparer.Ordinal)]
             : [];
 
-    private static string ReadAuthHeader(JsonElement element) =>
-        element.TryGetProperty("headers", out var h) && h.ValueKind == JsonValueKind.Object
-            ? ReadString(h, "Authorization")
-            : string.Empty;
+    private static string ReadAuthHeader(JsonElement element)
+    {
+        if (!element.TryGetProperty("headers", out var h) || h.ValueKind != JsonValueKind.Object)
+        {
+            return string.Empty;
+        }
+
+        foreach (var prop in h.EnumerateObject())
+        {
+            if (string.Equals(prop.Name, "Authorization", StringComparison.OrdinalIgnoreCase) && prop.Value.ValueKind == JsonValueKind.String)
+            {
+                return prop.Value.GetString() ?? string.Empty;
+            }
+        }
+
+        return string.Empty;
+    }
 
     private static TomlBuilder? BeginTomlSection(string header)
     {

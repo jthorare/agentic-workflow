@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Json;
@@ -7,7 +6,10 @@ using Aw.Sindri.Core.Workshop;
 
 namespace Aw.Sindri.Infrastructure.Workshop.Tools;
 
-/// <summary>File-backed <see cref="IWorkshopToolStore"/> keeping per-repo 'workshop_agent_read' flags (default false), scrubbed evidence, capsules, and durable ops.</summary>
+/// <summary>
+/// File-backed <see cref="IWorkshopToolStore"/> keeping per-repo 'workshop_agent_read' flags (default false),
+/// scrubbed evidence, capsules, and atomically reconciled durable ops under 0600 permissions (failing closed on corruption).
+/// </summary>
 internal sealed class FileWorkshopToolStore : IWorkshopToolStore, IDisposable
 {
     private static readonly JsonSerializerOptions _jsonOptions = AwJson.CreateOptions(WorkshopToolsJsonContext.Default, indented: true);
@@ -20,128 +22,72 @@ internal sealed class FileWorkshopToolStore : IWorkshopToolStore, IDisposable
         _filePath = Path.Combine(sindriHome, "workshop", "tools-state.json");
     }
 
-    public async ValueTask<bool> IsAgentReadEnabled(string repoKey, CancellationToken cancellationToken)
-    {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            var doc = await LoadOrEmptyAsync(cancellationToken).ConfigureAwait(false);
-            return doc.AgentReadEnabled.TryGetValue(repoKey, out var enabled) && enabled;
-        }
-        finally
-        {
-            _ = _gate.Release();
-        }
-    }
+    public ValueTask<Result<bool>> IsAgentReadEnabled(string repoKey, CancellationToken cancellationToken) =>
+        ReadAsync(doc => doc.AgentReadEnabled.TryGetValue(repoKey, out var enabled) && enabled, cancellationToken);
 
     public ValueTask<Result<Unit>> SetAgentReadEnabled(string repoKey, bool enabled, CancellationToken cancellationToken) =>
         MutateAsync(doc => doc.AgentReadEnabled[repoKey] = enabled, cancellationToken);
 
-    public async ValueTask<WorkshopMapSnapshot> GetMap(string boardKey, string repoKey, CancellationToken cancellationToken)
-    {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            var doc = await LoadOrEmptyAsync(cancellationToken).ConfigureAwait(false);
-            return doc.Maps.TryGetValue(boardKey, out var found)
-                ? found
-                : new WorkshopMapSnapshot(boardKey, repoKey, 0, 0, [], []);
-        }
-        finally
-        {
-            _ = _gate.Release();
-        }
-    }
+    public ValueTask<Result<string?>> FindBoardRepo(string boardKey, CancellationToken cancellationToken) =>
+        ReadAsync(doc => FindRepoForBoard(doc, boardKey), cancellationToken);
 
-    public async ValueTask<IReadOnlyList<WorkshopEvidenceItem>> ListEvidence(string boardKey, CancellationToken cancellationToken)
-    {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            var doc = await LoadOrEmptyAsync(cancellationToken).ConfigureAwait(false);
-            return [.. doc.Evidence.Where(e => string.Equals(e.BoardKey, boardKey, StringComparison.Ordinal))];
-        }
-        finally
-        {
-            _ = _gate.Release();
-        }
-    }
+    public ValueTask<Result<WorkshopMapSnapshot>> GetMap(string boardKey, string repoKey, CancellationToken cancellationToken) =>
+        ReadAsync(
+            doc => doc.Maps.TryGetValue(boardKey, out var found) ? found : new WorkshopMapSnapshot(boardKey, repoKey, 0, 0, [], []),
+            cancellationToken);
 
-    public async ValueTask<WorkshopEvidenceItem?> FindEvidence(string evidenceKey, CancellationToken cancellationToken)
-    {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            var doc = await LoadOrEmptyAsync(cancellationToken).ConfigureAwait(false);
-            return doc.Evidence.FirstOrDefault(e => string.Equals(e.EvidenceKey, evidenceKey, StringComparison.Ordinal));
-        }
-        finally
-        {
-            _ = _gate.Release();
-        }
-    }
+    public ValueTask<Result<IReadOnlyList<WorkshopEvidenceItem>>> ListEvidence(string boardKey, CancellationToken cancellationToken) =>
+        ReadAsync<IReadOnlyList<WorkshopEvidenceItem>>(
+            doc => [.. doc.Evidence.Where(e => string.Equals(e.BoardKey, boardKey, StringComparison.Ordinal))],
+            cancellationToken);
 
-    public async ValueTask<IReadOnlyList<WorkshopCapsuleItem>> ListCapsules(string boardKey, CancellationToken cancellationToken)
-    {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            var doc = await LoadOrEmptyAsync(cancellationToken).ConfigureAwait(false);
-            return [.. doc.Capsules.Where(c => string.Equals(c.BoardKey, boardKey, StringComparison.Ordinal))];
-        }
-        finally
-        {
-            _ = _gate.Release();
-        }
-    }
+    public ValueTask<Result<WorkshopEvidenceItem?>> FindEvidence(string evidenceKey, CancellationToken cancellationToken) =>
+        ReadAsync(doc => doc.Evidence.FirstOrDefault(e => string.Equals(e.EvidenceKey, evidenceKey, StringComparison.Ordinal)), cancellationToken);
 
-    public async ValueTask<WorkshopCapsuleItem?> FindCapsule(string capsuleKey, CancellationToken cancellationToken)
-    {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            var doc = await LoadOrEmptyAsync(cancellationToken).ConfigureAwait(false);
-            return doc.Capsules.FirstOrDefault(c => string.Equals(c.CapsuleKey, capsuleKey, StringComparison.Ordinal));
-        }
-        finally
-        {
-            _ = _gate.Release();
-        }
-    }
+    public ValueTask<Result<IReadOnlyList<WorkshopCapsuleItem>>> ListCapsules(string boardKey, CancellationToken cancellationToken) =>
+        ReadAsync<IReadOnlyList<WorkshopCapsuleItem>>(
+            doc => [.. doc.Capsules.Where(c => string.Equals(c.BoardKey, boardKey, StringComparison.Ordinal))],
+            cancellationToken);
 
-    public async ValueTask<WorkshopCompareSnapshot?> GetComparison(string boardKey, CancellationToken cancellationToken)
-    {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            var doc = await LoadOrEmptyAsync(cancellationToken).ConfigureAwait(false);
-            return doc.Comparisons.TryGetValue(boardKey, out var found) ? found : null;
-        }
-        finally
-        {
-            _ = _gate.Release();
-        }
-    }
+    public ValueTask<Result<WorkshopCapsuleItem?>> FindCapsule(string capsuleKey, CancellationToken cancellationToken) =>
+        ReadAsync(doc => doc.Capsules.FirstOrDefault(c => string.Equals(c.CapsuleKey, capsuleKey, StringComparison.Ordinal)), cancellationToken);
 
-    public async ValueTask<WorkshopRunOperation?> FindOperation(string operationKey, CancellationToken cancellationToken)
-    {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            var doc = await LoadOrEmptyAsync(cancellationToken).ConfigureAwait(false);
-            return doc.Operations.FirstOrDefault(o => string.Equals(o.OperationKey, operationKey, StringComparison.Ordinal));
-        }
-        finally
-        {
-            _ = _gate.Release();
-        }
-    }
+    public ValueTask<Result<WorkshopCompareSnapshot?>> GetComparison(string boardKey, CancellationToken cancellationToken) =>
+        ReadAsync(doc => doc.Comparisons.TryGetValue(boardKey, out var found) ? found : null, cancellationToken);
+
+    public ValueTask<Result<WorkshopRunOperation?>> FindOperation(string operationKey, CancellationToken cancellationToken) =>
+        ReadAsync(doc => doc.Operations.FirstOrDefault(o => string.Equals(o.OperationKey, operationKey, StringComparison.Ordinal)), cancellationToken);
 
     public async ValueTask<Result<WorkshopRunOperation>> QueueOperation(WorkshopRunOperation operation, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(operation);
-        var saved = await MutateAsync(doc => doc.Operations.Add(operation), cancellationToken).ConfigureAwait(false);
-        return saved.IsError ? saved.Error : operation;
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var loaded = await LoadAsync(cancellationToken).ConfigureAwait(false);
+            if (loaded.IsError)
+            {
+                return loaded.Error;
+            }
+
+            var doc = loaded.Value;
+            var existing = doc.Operations.FirstOrDefault(o => string.Equals(o.OperationKey, operation.OperationKey, StringComparison.Ordinal));
+            if (existing is not null)
+            {
+                return string.Equals(existing.BoardKey, operation.BoardKey, StringComparison.Ordinal)
+                    && string.Equals(existing.RepoKey, operation.RepoKey, StringComparison.Ordinal)
+                    ? existing
+                    : SindriErrors.WorkshopScopeRefused.With($"operation '{operation.OperationKey}' belongs to another board or repo");
+            }
+
+            doc.Operations.Add(operation);
+            var saved = Save(doc);
+            return saved.IsError ? saved.Error : operation;
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
     }
 
     internal ValueTask<Result<Unit>> RecordMap(WorkshopMapSnapshot map, CancellationToken cancellationToken) =>
@@ -158,14 +104,13 @@ internal sealed class FileWorkshopToolStore : IWorkshopToolStore, IDisposable
 
     public void Dispose() => _gate.Dispose();
 
-    private async ValueTask<Result<Unit>> MutateAsync(Action<WorkshopToolsStateDocument> mutate, CancellationToken cancellationToken)
+    private async ValueTask<Result<T>> ReadAsync<T>(Func<WorkshopToolsStateDocument, T> selector, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var doc = await LoadOrEmptyAsync(cancellationToken).ConfigureAwait(false);
-            mutate(doc);
-            return await SaveAsync(doc, cancellationToken).ConfigureAwait(false);
+            var loaded = await LoadAsync(cancellationToken).ConfigureAwait(false);
+            return loaded.IsError ? loaded.Error : selector(loaded.Value);
         }
         finally
         {
@@ -173,7 +118,27 @@ internal sealed class FileWorkshopToolStore : IWorkshopToolStore, IDisposable
         }
     }
 
-    private async ValueTask<WorkshopToolsStateDocument> LoadOrEmptyAsync(CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> MutateAsync(Action<WorkshopToolsStateDocument> mutate, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var loaded = await LoadAsync(cancellationToken).ConfigureAwait(false);
+            if (loaded.IsError)
+            {
+                return loaded.Error;
+            }
+
+            mutate(loaded.Value);
+            return Save(loaded.Value);
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+    }
+
+    private async ValueTask<Result<WorkshopToolsStateDocument>> LoadAsync(CancellationToken cancellationToken)
     {
         if (!File.Exists(_filePath))
         {
@@ -184,15 +149,17 @@ internal sealed class FileWorkshopToolStore : IWorkshopToolStore, IDisposable
         {
             var bytes = await File.ReadAllBytesAsync(_filePath, cancellationToken).ConfigureAwait(false);
             var parsed = AwJson.Deserialize<WorkshopToolsStateDocument>(bytes, _jsonOptions);
-            return parsed.IsSuccess ? parsed.Value : Empty();
+            return parsed.IsError || parsed.Value.Version != 1
+                ? SindriErrors.WorkshopApprovalsUnusable.With("workshop tool state file is corrupt or has an unsupported format")
+                : parsed.Value;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
-            return Empty();
+            return SindriErrors.WorkshopApprovalsUnusable.With($"workshop tool state file could not be read: {e.Message}");
         }
     }
 
-    private async ValueTask<Result<Unit>> SaveAsync(WorkshopToolsStateDocument doc, CancellationToken cancellationToken)
+    private Result<Unit> Save(WorkshopToolsStateDocument doc)
     {
         try
         {
@@ -203,9 +170,7 @@ internal sealed class FileWorkshopToolStore : IWorkshopToolStore, IDisposable
             }
 
             var json = AwJson.Serialize(doc, _jsonOptions);
-            var temp = string.Create(CultureInfo.InvariantCulture, $"{_filePath}.{Environment.ProcessId}.tmp");
-            await File.WriteAllBytesAsync(temp, json, cancellationToken).ConfigureAwait(false);
-            File.Move(temp, _filePath, overwrite: true);
+            OwnerOnly.WriteAtomically(_filePath, json);
             return Unit.Value;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -213,6 +178,26 @@ internal sealed class FileWorkshopToolStore : IWorkshopToolStore, IDisposable
             return SindriErrors.WorkshopApprovalsUnusable.With($"workshop tool state could not be written: {e.Message}");
         }
     }
+
+    private static string? FindRepoForBoard(WorkshopToolsStateDocument doc, string boardKey)
+    {
+        if (doc.Maps.TryGetValue(boardKey, out var map))
+        {
+            return map.RepoKey;
+        }
+
+        if (doc.Comparisons.TryGetValue(boardKey, out var cmp))
+        {
+            return cmp.RepoKey;
+        }
+
+        return FindRepoInLists(doc, boardKey);
+    }
+
+    private static string? FindRepoInLists(WorkshopToolsStateDocument doc, string boardKey) =>
+        doc.Evidence.FirstOrDefault(e => string.Equals(e.BoardKey, boardKey, StringComparison.Ordinal))?.RepoKey
+        ?? doc.Capsules.FirstOrDefault(c => string.Equals(c.BoardKey, boardKey, StringComparison.Ordinal))?.RepoKey
+        ?? doc.Operations.FirstOrDefault(o => string.Equals(o.BoardKey, boardKey, StringComparison.Ordinal))?.RepoKey;
 
     private static WorkshopToolsStateDocument Empty() =>
         new(1, new Dictionary<string, bool>(StringComparer.Ordinal), new Dictionary<string, WorkshopMapSnapshot>(StringComparer.Ordinal), [], [], new Dictionary<string, WorkshopCompareSnapshot>(StringComparer.Ordinal), []);
