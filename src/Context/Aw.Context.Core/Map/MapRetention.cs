@@ -20,23 +20,45 @@ public static class MapRetention
     public static TimeSpan EvalWindow { get; } = TimeSpan.FromDays(90);
 
     /// <summary>
-    /// The retained versions that nothing needs: beyond the newest <see cref="RetainedVersions"/> and not read by an as-of lookup
-    /// inside <see cref="EvalWindow"/>. A version is read for the dates from its own creation until its successor's, so one
-    /// stays while its successor was created within the window.
+    /// Retained versions to delete beyond the newest <see cref="RetainedVersions"/> (#7277).
+    /// Keeps the current version and the newest <see cref="RetainedVersions"/> retained versions, then walks older
+    /// versions newest-to-oldest inside <see cref="EvalWindow"/> (90 days), keeping at most one surplus version per
+    /// UTC day not already covered by a kept version. Any surplus version whose successor predates
+    /// <paramref name="now"/> minus <see cref="EvalWindow"/> is deleted so at most the single boundary version active
+    /// across the window start can stay from before the window.
     /// </summary>
     /// <param name="versions">Every version.</param>
     /// <param name="now">The time now.</param>
     /// <returns>The versions to delete.</returns>
     public static IReadOnlyList<int> ExcessVersions(IReadOnlyList<MapVersion> versions, DateTimeOffset now)
     {
-        var readable = versions.Where(v => v.Status is MapVersionStatus.Current or MapVersionStatus.Retained).OrderBy(v => v.Number).ToList();
+        var readable = versions.Where(static v => v.Status is MapVersionStatus.Current or MapVersionStatus.Retained).OrderBy(static v => v.Number).ToList();
         var windowStart = now - EvalWindow;
-        var surplus = readable.Where(v => v.Status == MapVersionStatus.Retained).OrderByDescending(v => v.Number).Skip(RetainedVersions).Select(v => v.Number).ToHashSet();
-        return
-        [
-            .. readable.Select((v, i) => (Version: v, Next: i + 1 < readable.Count ? readable[i + 1] : null))
-                .Where(x => surplus.Contains(x.Version.Number) && x.Next is not null && x.Next.Created < windowStart)
-                .Select(x => x.Version.Number),
-        ];
+        var kept = readable.Where(static v => v.Status == MapVersionStatus.Current)
+            .Concat(readable.Where(static v => v.Status == MapVersionStatus.Retained).OrderByDescending(static v => v.Number).Take(RetainedVersions))
+            .Select(static v => v.Number)
+            .ToHashSet();
+        var keptDays = readable.Where(v => kept.Contains(v.Number))
+            .Select(static v => DateOnly.FromDateTime(v.Created.UtcDateTime))
+            .ToHashSet();
+        var excess = new List<int>();
+        for (var i = readable.Count - 1; i >= 0; i--)
+        {
+            var version = readable[i];
+            if (kept.Contains(version.Number))
+            {
+                continue;
+            }
+
+            var next = i + 1 < readable.Count ? readable[i + 1] : null;
+            var inWindow = next is not null && next.Created >= windowStart;
+            if (!inWindow || !keptDays.Add(DateOnly.FromDateTime(version.Created.UtcDateTime)))
+            {
+                excess.Add(version.Number);
+            }
+        }
+
+        excess.Reverse();
+        return excess;
     }
 }

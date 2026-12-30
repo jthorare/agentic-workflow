@@ -29,6 +29,11 @@
       "lastRun": null
     },
     {
+      "name": "context-purge",
+      "every": "24h",
+      "lastRun": null
+    },
+    {
       "name": "context-sync-gaps",
       "every": "1m",
       "lastRun": null
