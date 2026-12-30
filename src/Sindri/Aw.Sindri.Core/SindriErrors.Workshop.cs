@@ -28,6 +28,43 @@ public static partial class SindriErrors
     /// <summary>SND-WORKSHOP-008: the run couldn't begin, so nothing was started.</summary>
     public static readonly ErrorDefinition WorkshopNotStarted = new("SND-WORKSHOP-008", ErrorKind.Unavailable, "The app wasn't started");
 
+    /// <summary>SND-WORKSHOP-009: duplicate webhook replay is only allowed on an Owned workshop world.</summary>
+    public static readonly ErrorDefinition WorkshopDuplicateRefused = new("SND-WORKSHOP-009", ErrorKind.Forbidden, "Duplicate webhook replay requires an Owned workshop world");
+
+    /// <summary>SND-WORKSHOP-010: the HTTP surface target URL or request is invalid.</summary>
+    public static readonly ErrorDefinition WorkshopHttpInvalid = new("SND-WORKSHOP-010", ErrorKind.Invalid, "The HTTP surface target or request is invalid");
+
+    /// <summary>SND-WORKSHOP-011: the JSON path was not found in the exchange payload.</summary>
+    public static readonly ErrorDefinition WorkshopJsonPathNotFound = new("SND-WORKSHOP-011", ErrorKind.NotFound, "The JSON path was not found in the exchange payload");
+
+    /// <summary>SND-WORKSHOP-012: an outbound MCP server has not been approved or its fingerprint changed.</summary>
+    public static readonly ErrorDefinition WorkshopMcpUnapproved = new("SND-WORKSHOP-012", ErrorKind.Forbidden, "This MCP server requires explicit approval before connecting");
+
+    /// <summary>SND-WORKSHOP-013: an outbound MCP tool is not pinned in the approval store.</summary>
+    public static readonly ErrorDefinition WorkshopMcpToolUnpinned = new("SND-WORKSHOP-013", ErrorKind.Forbidden, "This MCP tool is not pinned for execution");
+
+    /// <summary>SND-WORKSHOP-014: an outbound MCP tool's schema digest changed since approval.</summary>
+    public static readonly ErrorDefinition WorkshopMcpSchemaDrift = new("SND-WORKSHOP-014", ErrorKind.Conflict, "The MCP tool schema digest drifted since approval");
+
+    /// <summary>SND-WORKSHOP-015: an outbound MCP server call failed, timed out, or returned an error.</summary>
+    public static readonly ErrorDefinition WorkshopMcpCallFailed = new("SND-WORKSHOP-015", ErrorKind.Unavailable, "The outbound MCP call failed");
+
+    /// <summary>SND-WORKSHOP-016: workshop_agent_read is disabled by default until explicitly enabled for the repo.</summary>
+    public static readonly ErrorDefinition WorkshopAgentReadDisabled = new("SND-WORKSHOP-016", ErrorKind.Forbidden, "Workshop agent reads are off by default for this repo (fix: enable workshop_agent_read)");
+
+    /// <summary>SND-WORKSHOP-017: cross-board or out-of-scope workshop tool access is refused.</summary>
+    public static readonly ErrorDefinition WorkshopScopeRefused = new("SND-WORKSHOP-017", ErrorKind.Forbidden, "Cross-board or out-of-scope workshop access is refused");
+
+    /// <summary>SND-WORKSHOP-018: the requested workshop evidence, capsule, or operation was not found.</summary>
+    public static readonly ErrorDefinition WorkshopNotFound = new("SND-WORKSHOP-018", ErrorKind.NotFound, "The requested workshop item was not found");
+
+    /// <summary>SND-WORKSHOP-019: the workshop tool request arguments are invalid.</summary>
+    public static readonly ErrorDefinition WorkshopInvalidArgument = new("SND-WORKSHOP-019", ErrorKind.Invalid, "The workshop tool request is invalid");
+
     private static ErrorDefinition[] EveryWorkshop() =>
-        [WorkshopFileMissing, WorkshopFileInvalid, WorkshopChanged, WorkshopApprovalsUnusable, WorkshopNotApproved, WorkshopAlreadyRuns, WorkshopRunUnknown, WorkshopNotStarted];
+    [
+        WorkshopFileMissing, WorkshopFileInvalid, WorkshopChanged, WorkshopApprovalsUnusable, WorkshopNotApproved, WorkshopAlreadyRuns, WorkshopRunUnknown, WorkshopNotStarted,
+        WorkshopDuplicateRefused, WorkshopHttpInvalid, WorkshopJsonPathNotFound, WorkshopMcpUnapproved, WorkshopMcpToolUnpinned, WorkshopMcpSchemaDrift, WorkshopMcpCallFailed,
+        WorkshopAgentReadDisabled, WorkshopScopeRefused, WorkshopNotFound, WorkshopInvalidArgument,
+    ];
 }

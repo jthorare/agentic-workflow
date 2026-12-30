@@ -18,6 +18,8 @@ using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Todos;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.Workflow.Blocks;
+using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Core.Workshop.HttpSurface;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Core.Registration;
@@ -62,6 +64,8 @@ public static class SindriCoreServiceCollectionExtensions
             .AddScoped<ReportedIdAdmission>()
             .AddScoped<LaunchSessionEvents>()
             .AddScoped<LaunchRevival>()
+            .AddSingleton<IHttpSurfaceRunner, HttpSurfaceRunner>()
+            .AddSingleton<WorkshopToolAuth>()
             .AddSandboxCore();
 
     /// <summary>The views' projections, in the order the projector folds them.</summary>
