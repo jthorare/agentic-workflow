@@ -21,4 +21,4 @@ execution:
   - Edit
 context:
   scaffold_script: fixture.sh
-# Sindri mode: writes status, report_path, baseline_path, parity_diffs, speedup, artifacts, and summary to .aw-state/sindri-result.json without calling AskUserQuestion.
+# Sindri mode: writes status, report_path, baseline_path, parity_diffs, speedup, pr, artifacts, and summary to .aw-state/sindri-result.json without calling AskUserQuestion.

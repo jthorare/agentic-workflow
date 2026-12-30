@@ -2,7 +2,7 @@
 name: deep-performance
 description: "End-to-end performance engineering for step-function (5x to 100x+) throughput, latency, or memory gains across any language, runtime, or datastore. Builds a replay harness, writes a systems-language ceiling prototype with bit-exact parity, runs a 4-lane research swarm, takes architectural swings, and ships a parity-gated rolling-deploy PR stack."
 argument-hint: "[--mode full|replay|ceiling|swarm|fix] [--slug <name>] <workload, entry point or SLA target>"
-allowed-tools: Bash(git *), Bash(SHARED_DIR=*), Bash(source *), Bash(f=*), Bash([ *), Bash(date *), Bash(aw-run *), Agent, Read, Write, Edit, Glob, Grep, Skill, WebSearch, WebFetch, AskUserQuestion
+allowed-tools: Bash, Agent, Read, Write, Edit, Glob, Grep, Skill, WebSearch, WebFetch, AskUserQuestion
 ---
 
 # Deep Performance Engineering
@@ -26,20 +26,22 @@ Not this skill: small local refactors (`/simplify`), functional bug hunting with
 
 - **Target** (required): the workload, service, entry point (`file:line`, endpoint, RPC, job, or command), and target SLA (throughput, tail latency, consumer count, memory cap). If the request names no target or SLA, **Ask the user** before benchmarking (under Sindri, emit `waiting` instead).
 - **`--mode full|replay|ceiling|swarm|fix`** (default `full`):
-  - `full`: run Steps 1 through 5 end to end.
-  - `replay`: run Step 1 only and write the replay harness + `baseline.json`.
-  - `ceiling`: run Step 2 against an existing replay corpus/baseline and write `ceiling.md`.
-  - `swarm`: run Step 3 (parallel 4-lane research/forensics swarm) and write ranked bottlenecks.
-  - `fix`: run Steps 4 and 5 using existing baseline, ceiling, and swarm artifacts.
+  - `full`: run Steps 1 through 5 end to end and write `report.md`.
+  - `replay`: run Step 1 only and write `baseline.json` plus a stage summary in `report.md`.
+  - `ceiling`: run Step 2 against an existing corpus and write `ceiling.md` plus a stage summary in `report.md`.
+  - `swarm`: run Step 3 (4-lane swarm) and write ranked bottlenecks to `swarm/` and `report.md`.
+  - `fix`: run Steps 4 and 5 using existing baseline, ceiling, and swarm artifacts and write `report.md`.
 - **`--slug <name>`**: output folder name under `$AW_DIR/deep-performance/<slug>/` (default: short kebab-case slug from the target).
 
 ## Under Sindri (`AW_RESULT_SKILL=deep-performance`)
 
 Only when the Result block's gate printed `AW_RESULT_SKILL=deep-performance`:
 
-- Write the final JSON result to `AW_RESULT_FILE` instead of `$AW_DIR/results/`, with every key from the `aw-result` example below.
+- Write the final JSON result to `AW_RESULT_FILE` instead of `$AW_DIR/results/`. Include every key from the `aw-result` example below.
 - Put any question for the person in `"waiting": "<one-line question>"`, print the `aw-result` block, and end the turn. Never call AskUserQuestion.
-- Respect `--mode` so Sindri workflow graphs can chain individual stages (`replay` -> parallel `ceiling` + `swarm` -> `fix`) or run `full` in one session.
+- Always write `$AW_DIR/deep-performance/<slug>/report.md` before finishing with `status: "complete"`, in every `--mode`.
+- In `replay`, `ceiling`, and `swarm` modes, push nothing and set `"pr": "none"`.
+- In `full` and `fix` modes, push to `$AW_SINDRI_BRANCH` and open a draft PR when the sandbox permits pushes. If pushes stay off, keep local commits and set `"pr": "none"`.
 
 ## Output layout
 
@@ -145,10 +147,11 @@ When the gate printed `AW_RESULT_SKILL=deep-performance`, write the result to `A
 Keys:
 - `skill`: `deep-performance`
 - `status`: `complete | parity_failed | blocked`
-- `report_path`: absolute path to `report.md`, or `null` if stopped early
+- `report_path`: absolute path to `report.md` (always written on `complete`; `null` only when stopped early)
 - `baseline_path`: absolute path to `baseline.json`, or `null` if not written
 - `parity_diffs`: integer diff count, or `null` when parity did not run
 - `speedup`: one-line measured gain (e.g. `"12.4x throughput (p95 410ms -> 38ms)"`), or `"unmeasured"`
+- `pr`: PR URL when opened, or `"none"` when a run opens no PR
 - `artifacts`: absolute paths of all written files
 - `summary`: one line describing what happened
 
@@ -160,6 +163,7 @@ Keys:
   "baseline_path": "/home/u/.agentic-workflow/acme-api/deep-performance/checkout-burst/baseline.json",
   "parity_diffs": 0,
   "speedup": "12.4x throughput (p95 410ms -> 38ms)",
+  "pr": "https://github.com/acme/api/pull/412",
   "artifacts": [
     "/home/u/.agentic-workflow/acme-api/deep-performance/checkout-burst/report.md",
     "/home/u/.agentic-workflow/acme-api/deep-performance/checkout-burst/baseline.json"
