@@ -61,7 +61,21 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     public string? EmptyHint { get; private set => Set(ref field, value); }
 
     /// <summary>Gets why the last read failed, or null.</summary>
-    public string? Problem { get; private set => Set(ref field, value); }
+    public string? Problem
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            Place();
+        }
+    }
+
+    /// <summary>Gets <see cref="Problem"/> while no card shows: it stands where the board would.</summary>
+    public string? ProblemOver => ProblemUnder is null ? Problem : null;
+
+    /// <summary>Gets <see cref="Problem"/> while a card or its page shows: it stands under them, so that none moves under a finger.</summary>
+    public string? ProblemUnder => Cards.Count > 0 || Panes.IsGone ? Problem : null;
 
     /// <summary>Gets what the button that closes a card's page says.</summary>
     public string BackLabel { get; private set => Set(ref field, value); } = "Back";
@@ -164,6 +178,13 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         BackLabel = _radar ? CardLabels.BackToLeftBehind : $"Back to {_column}";
         Gone = Panes.IsGone ? Gone : GoneNow;
         (Empty, EmptyHint) = Cards.Count > 0 ? (null, null) : _radar ? (Labels.BoardRadarEmpty, null) : ($"{_column} is empty", "Cards show here when they move to this column.");
+        Place();
+    }
+
+    private void Place()
+    {
+        OnChanged(nameof(ProblemOver));
+        OnChanged(nameof(ProblemUnder));
     }
 
     private List<CardFacts> Listed() => _radar ? Left() : _column is null ? [] : In(_column);

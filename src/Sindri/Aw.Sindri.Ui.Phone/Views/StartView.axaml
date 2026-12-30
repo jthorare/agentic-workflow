@@ -55,8 +55,8 @@
         <Button x:Name="ForgetButton" Classes="phone" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding Forget}" IsVisible="{Binding CanForget}">
           <TextBlock Text="Forget this start" TextWrapping="Wrap" TextAlignment="Center" />
         </Button>
-        <TextBlock Classes="phone-body" TextWrapping="Wrap" Text="{Binding NoForm}" IsVisible="{Binding NoForm, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <Button Classes="phone" Content="Try again" Command="{Binding Reload}" IsVisible="{Binding Unread}" />
+        <TextBlock Classes="phone-body" TextWrapping="Wrap" Text="{Binding NoFormFirst}" IsVisible="{Binding NoFormFirst, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button Classes="phone" Content="Try again" Command="{Binding Reload}" IsVisible="{Binding UnreadFirst}" />
         <TextBox x:Name="PromptBox" Classes="phone" Text="{Binding Prompt}" AutomationProperties.Name="Prompt" AcceptsReturn="True" TextInputOptions.ReturnKeyType="Return" TextWrapping="Wrap" MaxLength="8000"
                  MinHeight="{DynamicResource Phone.Prose.MinHeight}" MaxHeight="{DynamicResource Phone.Prose.MaxHeight}" IsReadOnly="{Binding !CanEdit}" PlaceholderText="What should it do?" />
         <StackPanel IsVisible="{Binding HasChoices}" IsEnabled="{Binding CanEdit}" Spacing="{DynamicResource Phone.Form.Gap}">
@@ -77,6 +77,9 @@
             <Border Classes="phone-code"><SelectableTextBlock Classes="phone-mono" TextWrapping="Wrap" Text="{Binding Command}" /></Border>
           </StackPanel>
         </StackPanel>
+        <!-- With choices on the page, what a later read has to say stands under them: above, it would move the rows under a finger. -->
+        <TextBlock Classes="phone-body" TextWrapping="Wrap" Text="{Binding NoFormLast}" IsVisible="{Binding NoFormLast, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+        <Button Classes="phone" Content="Try again" Command="{Binding Reload}" IsVisible="{Binding UnreadLast}" />
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

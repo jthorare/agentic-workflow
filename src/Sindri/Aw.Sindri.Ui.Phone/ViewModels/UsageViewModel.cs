@@ -146,6 +146,6 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     private static string WithReason(string words, string? reason) => reason is null ? words : words + ": " + reason;
 
     private string Since(DateTimeOffset? read) => read is { } at
-        ? "Not read lately. This is from " + UsageCards.When(at, Clock.GetUtcNow(), Clock.LocalTimeZone) + "."
+        ? "Not read lately. This is from " + PhoneTime.Of(Clock).Past(at) + "."
         : "Not read lately.";
 }

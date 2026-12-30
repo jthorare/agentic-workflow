@@ -1034,12 +1034,20 @@ The view models use no Avalonia type (`The_phones_view_models_use_no_avalonia_ty
 - **Another place with this phone's key** is kept in `SavedComputer.KeysElsewhere`: the old machine after a new fingerprint, the old account after a new login name, and an install that answered or was replaced. A computer with such a place leaves the list only after the remove screen named it.
 - **Another install**: the screen says what that computer got. `SavedComputer.PasswordWentOut` is saved before a password is sent, and ends when the phone connects.
 - **A card's page** (Boards tab): the closed phone shows the column as rows, and a tap opens the card over them. The open phone shows it beside the rows. `CardTalk` keeps the typed text until Sindri took it. A text keeps its reply id while nobody knows what became of it, so a second Send never delivers it twice. The app never sends again by itself. A send of unknown fate is released only after a second yes. The shown card is read again every 5 seconds, because an agent's message writes no ledger event. Only that card is read.
-- **A card's links and terminal**: a reference becomes a link only as `https`, or as `owner/name#42` on GitHub. "Open terminal" shows for a session that Sindri lists as running, and streams only while it is seen. A question of the card's run is answered in Needs You: "Answer in Needs You" goes to its row.
+- **A card's links and terminal**: a reference becomes a link only as `https`, or as `owner/name#42` on GitHub. A session that Sindri lists as running gets a button: "Open chat" for Claude Code and Codex, to the session's page with chat and terminal, else "Open terminal". The terminal streams only while it is seen. A waiting message says since when it waits, and why when Sindri tells. A question of the card's run is answered in Needs You: "Answer in Needs You" goes to its row.
 - **The lock** is on by default. It asks when the app opens and after 5 minutes in the background. While it is locked, no link is open and no screen is drawn behind it. A phone with no passcode has no lock.
 - **The head's part**: call `PhoneApp.Leave` when the app enters the background, not when it only becomes inactive. The Touch ID or Face ID sheet makes the app inactive too. An iPhone head also covers its windows there with a plain view (`ICoverSurface`), because the app draws no frame before iOS takes the app switcher's picture. `SwitcherCover` takes the view down after a return, when the returned page has been drawn.
 - **Dark only.**
 
 `tests/Aw.Sindri.Ui.Phone.Tests` draws each screen at the iPhone Duo's sizes (closed, open, upright) and at the narrowest iPhone width, at normal and at 1.5x text. `ScreenTests` fails on text that is cut, a control outside the screen, a small tap target and a control with no name. `AW_UI_FRAMES=1` writes the pictures.
+
+### The phone's accessibility settings
+
+The phone follows Increase Contrast and Reduce Motion while the app runs. Increase Contrast changes the text, button and border colours.
+Selected controls and focused text boxes use a separate edge colour so they stay visible when the button fill darkens.
+The app still requests the dark theme. `PhoneSettingsFollowTests` checks both palettes with explicit theme variants.
+The terminal, fixed colours in Fluent styles and text dimmed by opacity keep their own rendering.
+Reduce Motion stops the switch animation through the `reduce-motion` class. The waiting bar still moves.
 
 ### The iPhone head
 

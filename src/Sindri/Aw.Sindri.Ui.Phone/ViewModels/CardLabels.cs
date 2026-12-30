@@ -42,6 +42,8 @@ internal static class CardLabels
     internal const string Copied = "Copied";
 
     internal const string LinkFailed = "This phone couldn't open the page.";
+    internal const string CopyLink = "Copy link";
+    internal const string OnlyOnComputer = "This only opens on the computer, not on this phone.";
 
     internal const string Gone = "This card left the column. Pick another from the list.";
 
@@ -97,6 +99,11 @@ internal static class CardLabels
     /// <param name="note">Sindri's words, cleaned.</param>
     /// <returns>Them, or our own when it sent none.</returns>
     internal static string Waits(string note) => note.Length == 0 ? Held : note;
+
+    /// <summary>The line about how long a reply waits.</summary>
+    /// <param name="when">The moment it was sent.</param>
+    /// <returns>The line.</returns>
+    internal static string WaitingSince(string when) => "Waiting since " + when;
 
     /// <summary>Whether a refusal says that Sindri never takes this reply id again.</summary>
     /// <param name="code">Sindri's code.</param>

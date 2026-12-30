@@ -15,6 +15,11 @@ internal sealed partial class CardTalk
     // why: Sindri answered "not built" to a wake, so its seat promised too much. Until the app starts again this page is as it was before the seat.
     private bool _wakeOff;
 
+    private static readonly string[] _liveStates = ["starting", "working", "asking", "idle"];
+
+    /// <summary>Gets the session of the agent that sits on the card now, as the seat names it, or null.</summary>
+    internal string? SeatSession => _read?.Agent is { } agent && _liveStates.Contains(agent.State, StringComparer.Ordinal) ? agent.Session : null;
+
     private CardSeat Seat => new(_wakeOff ? null : _read?.Agent);
 
     private bool TakesText => Seat.Wakes || (!Seat.Blocks && Place.TakesText);

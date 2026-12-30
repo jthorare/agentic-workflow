@@ -25,6 +25,9 @@ internal sealed partial class PhoneView : UserControl
     public PhoneView()
     {
         InitializeComponent();
+
+        // why: FluentOverrides turns a stock control's own movement off under this class
+        ResourcesChanged += (_, _) => Classes.Set("reduce-motion", this.TryFindResource("Phone.LessMotion", out var still) && still is true);
         _finger = new Finger(Composing);
         AddHandler(BoxRow.UnderChangedEvent, (_, _) => Composing());
         AddHandler(KeyDownEvent, OnReturn);

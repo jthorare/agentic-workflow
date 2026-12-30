@@ -29,6 +29,20 @@ internal sealed class Memory(Action<string> say) : ILinkSecrets, ILinkKeys, IPho
 
     public bool HasNetwork => true;
 
+    public bool Uses24HourClock => false;
+
+    public bool DayBeforeMonth => false;
+
+    public bool MoreContrast => false;
+
+    public bool LessMotion => false;
+
+    public event EventHandler? LookChanged
+    {
+        add { }
+        remove { }
+    }
+
     public void OpenSettings() => say("open-settings");
 
     public void Announce(string words, bool interrupts) => say($"announce: {words}");

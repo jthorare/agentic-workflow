@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "name": "web",
+      "kind": "server",
+      "run": ["node", "server.mjs", "{port}"],
+      "ready": "/health",
+      "open": true
+    }
+  ]
+}
