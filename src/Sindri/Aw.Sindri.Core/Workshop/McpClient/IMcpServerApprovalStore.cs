@@ -29,7 +29,7 @@ public interface IMcpServerApprovalStore
     /// <param name="approvedAt">Timestamp of pinning.</param>
     /// <param name="canonicalOp">Optional canonical observability op binding.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
-    /// <returns>The updated server approval or SND-WORKSHOP-012 if the server is not approved.</returns>
+    /// <returns>The updated server approval or SND-WORKSHOP-014 if the server is not approved.</returns>
     public ValueTask<Result<McpServerApproval>> PinTool(string serverName, McpToolDefinition tool, DateTimeOffset approvedAt, string? canonicalOp, CancellationToken cancellationToken);
 
     /// <summary>Revokes approval for <paramref name="serverName"/>.</summary>

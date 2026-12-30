@@ -12,7 +12,7 @@ public interface IHttpSurfaceRunner
     /// <param name="target">Validated target endpoint and trust tier.</param>
     /// <param name="request">HTTP request and optional duplicate count.</param>
     /// <param name="cancellationToken">Cancels execution.</param>
-    /// <returns>All recorded exchanges for this execution, or an error (SND-WORKSHOP-009 when duplicating on Foreign/Preview).</returns>
+    /// <returns>All recorded exchanges for this execution, or an error (SND-WORKSHOP-011 when duplicating on Foreign/Preview).</returns>
     public ValueTask<Result<IReadOnlyList<HttpSurfaceExchange>>> Execute(HttpSurfaceTarget target, HttpSurfaceRequest request, CancellationToken cancellationToken);
 
     /// <summary>Replays a previously captured exchange, optionally with duplicate webhook copies on Owned worlds.</summary>
@@ -26,7 +26,7 @@ public interface IHttpSurfaceRunner
     /// <summary>Inspects one extracted JSON-path field from an exchange for X-Ray or capsule checks.</summary>
     /// <param name="exchange">The exchange to inspect.</param>
     /// <param name="jsonPath">The path (for example '$.orders_count' or 'json:$.orders_count').</param>
-    /// <returns>The matching JSON-path entry, or SND-WORKSHOP-011 when absent.</returns>
+    /// <returns>The matching JSON-path entry, or SND-WORKSHOP-013 when absent.</returns>
     public Result<JsonPathEntry> InspectJsonPath(HttpSurfaceExchange exchange, string jsonPath);
 
     /// <summary>Snapshot of the bounded recent exchanges kept by this runner.</summary>

@@ -2,7 +2,7 @@
 
 A repo says in `.agentic-workflow/workshop.json` how its app starts. Sindri shows the steps. A person approves them once.
 
-This page covers the file and the approval. Starting and stopping the app comes in the next part of issue 7047.
+This repo's Workshop file serves the course in `docs/sindri-course` with Python 3 on `127.0.0.1`.
 
 ## The file
 
@@ -37,6 +37,14 @@ Sindri reads every settings file once, when the run starts. An earlier step can'
 
 Sindri refuses a field it doesn't know and a character that a reader can't see. A path that leads out of the repo is refused. The file has at most 64 KB. The schema is `schemas/repo-config/workshop.schema.json`.
 
+## While it runs
+
+A server can listen through a child process. Sindri counts an answer only when it can trace the listener to the run. If a container proxy hides the owner, start the server directly on the host.
+
+Once all steps are ready, Sindri checks the ports every 5 seconds. If an unrelated program takes a port or a server listens beyond loopback, Sindri checks again after 250 milliseconds. If the problem persists, Sindri ends the run, marks it `failed` and explains why. It leaves unrelated programs alone.
+
+If a port closes or Sindri loses sight of its owner, the run continues without showing a URL. The URL returns when Sindri can verify the listeners again.
+
 ## The approval
 
 1. Run `sindri workshop show` in the worktree. It prints the steps, what their settings files set, and one hash.
@@ -58,5 +66,9 @@ Sindri keeps the approvals in `$AW_SINDRI_HOME/workshop/approvals.json`, readabl
 |---|---|
 | `sindri workshop show [--repo <r>] [--worktree <path>] [--json]` | `GET /sindri/workshop?repo=&worktree=` |
 | `sindri workshop approve <hash> [--repo <r>] [--worktree <path>] [--json]` | `POST /sindri/workshop/approve` with `{hash, repo, worktree}` |
+| `sindri workshop draft [--repo <r>] [--worktree <path>] [--json]` | `GET /sindri/workshop/draft?repo=&worktree=` |
+| `sindri workshop draft <hash> [--repo <r>] [--worktree <path>] [--json]` | `POST /sindri/workshop/draft/write` with `{hash, repo, worktree}` |
+
+The last two draft the file from the repo's own files: [learn a repo](learn-a-repo.md).
 
 Without `--repo` and `--worktree` the command takes the checkout of the current folder. With only `--repo` it takes that repo's main checkout. The folder must be in a repo of the profile or in one of its worktrees.

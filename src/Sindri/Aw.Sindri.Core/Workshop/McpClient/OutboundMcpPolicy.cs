@@ -8,7 +8,7 @@ public static class OutboundMcpPolicy
     /// <summary>Verifies that <paramref name="server"/> has an approval matching its live fingerprint before any spawn or connection.</summary>
     /// <param name="server">Candidate server.</param>
     /// <param name="approval">Stored approval record, or null if none.</param>
-    /// <returns>The verified approval or SND-WORKSHOP-012.</returns>
+    /// <returns>The verified approval or SND-WORKSHOP-014.</returns>
     public static Result<McpServerApproval> VerifyServerApproved(DiscoveredMcpServer server, McpServerApproval? approval)
     {
         ArgumentNullException.ThrowIfNull(server);
@@ -29,7 +29,7 @@ public static class OutboundMcpPolicy
     /// <summary>Verifies that <paramref name="liveTool"/> is pinned in <paramref name="approval"/> with an identical SHA-256 schema digest; ignores 'ReadOnlyHint'.</summary>
     /// <param name="liveTool">Live tool definition from the server.</param>
     /// <param name="approval">Verified server approval.</param>
-    /// <returns>The pinned tool record, SND-WORKSHOP-013 if unpinned, or SND-WORKSHOP-014 if schema digest drifted.</returns>
+    /// <returns>The pinned tool record, SND-WORKSHOP-015 if unpinned, or SND-WORKSHOP-016 if schema digest drifted.</returns>
     public static Result<McpPinnedTool> VerifyToolPinned(McpToolDefinition liveTool, McpServerApproval approval)
     {
         ArgumentNullException.ThrowIfNull(liveTool);

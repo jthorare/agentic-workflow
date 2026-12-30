@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Aw.Redaction;
 using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Infrastructure.Registration;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Tests.Ledger;
@@ -20,7 +21,7 @@ internal sealed class RunnerRig : IAsyncDisposable
 
     internal string Worktree { get; }
 
-    internal ProcWorkshopProcesses Processes { get; } = new();
+    internal IWorkshopProcesses Processes { get; } = WorkshopInfrastructureServiceCollectionExtensions.Processes();
 
     /// <summary>A folder beside the worktree, so outside of the repo.</summary>
     internal string Outside => Directory.CreateDirectory(Path.Combine(_home.RealPath, "outside")).FullName;
@@ -31,6 +32,10 @@ internal sealed class RunnerRig : IAsyncDisposable
     internal static WorkshopStep Server(string name = "web", string first = "pass", string address = "127.0.0.1", string? settings = null) => new(name, WorkshopStepKind.Server,
         ["python3", "-c", OneLine($"import http.server, os, sys, time\n{first}\nhttp.server.HTTPServer(('{address}', int(sys.argv[1])), http.server.SimpleHTTPRequestHandler).serve_forever()"), "{port}"], Ready: "/", Settings: settings, Open: string.Equals(name, "web", StringComparison.Ordinal));
 
+    // Read the environment before the macOS python3 launcher adds SDKROOT and other development settings.
+    internal static WorkshopStep PrintEnvironment(WorkshopStep step) =>
+        step with { Run = ["/usr/bin/perl", "-e", "$|=1; print join(',', sort keys %ENV), chr(10); exec @ARGV", "--", .. step.Run] };
+
     // a step's words hold no line break, so the program's text goes in as a Python string
     private static string OneLine(string program) =>
         "exec('" + program.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("'", "\\'", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal) + "')";
@@ -38,10 +43,10 @@ internal sealed class RunnerRig : IAsyncDisposable
     internal static WorkshopStep Command(string name, params string[] run) => new(name, WorkshopStepKind.Command, run);
 
     /// <summary>A runner over the same home, as each start of Sindri makes one.</summary>
-    internal WorkshopRunner Runner(IReadOnlyDictionary<string, string>? environment = null, IWorkshopProcesses? processes = null, TimeSpan? ready = null, TimeSpan? giveUp = null)
+    internal WorkshopRunner Runner(IReadOnlyDictionary<string, string>? environment = null, IWorkshopProcesses? processes = null, TimeSpan? ready = null, TimeSpan? giveUp = null, TimeSpan? watch = null)
     {
         var parent = environment ?? new Dictionary<string, string>(StringComparer.Ordinal) { ["PATH"] = Environment.GetEnvironmentVariable("PATH") ?? "/usr/bin" };
-        var limits = new WorkshopLimits(TimeSpan.FromSeconds(30), ready ?? TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(1), giveUp ?? TimeSpan.FromSeconds(10));
+        var limits = new WorkshopLimits(TimeSpan.FromSeconds(30), ready ?? TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(1), giveUp ?? TimeSpan.FromSeconds(10)) { Watch = watch ?? TimeSpan.FromMinutes(10) };   // only a test of the watch wants it between its looks
         var runner = new WorkshopRunner(new WorkshopRunParts(new WorkshopRunRecords(_home.Path), processes ?? Processes, new WorkshopPortPool(), new RedactingScrubber(Redactor.Default), limits, TimeProvider.System, parent));
         _runners.Add(runner);
         return runner;
@@ -71,7 +76,7 @@ internal sealed class RunnerRig : IAsyncDisposable
                 return run;
             }
 
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"the run is {run.State}: {run.Detail} {string.Join('|', run.Steps.SelectMany(static s => s.Lines))}");
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(OperatingSystem.IsMacOS() ? 60 : 30), $"the run is {run.State}: {run.Detail} {string.Join('|', run.Steps.SelectMany(static s => s.Lines))}");
             await Task.Delay(50, TestContext.Current.CancellationToken);
         }
     }

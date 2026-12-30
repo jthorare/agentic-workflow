@@ -12,4 +12,4 @@ namespace Aw.Sindri.Infrastructure.Workshop;
 /// <param name="Settings">A file with settings.</param>
 /// <param name="Open">Whether its page opens.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-internal sealed record WorkshopFileStep(string Name, WorkshopStepKind Kind, IReadOnlyList<string?> Run, string? Dir = null, string? Ready = null, string? Settings = null, bool Open = false);
+internal sealed record WorkshopFileStep(string Name, WorkshopStepKind Kind, IReadOnlyList<string?> Run, string? Dir = null, string? Ready = null, string? Settings = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Open = false);

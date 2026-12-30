@@ -64,8 +64,9 @@
       </Panel>
     </Border>
 
-    <!-- Beside the page, never over it: what lies under a form can't be marked. -->
-    <ScrollViewer Grid.Column="1" x:Name="WorkshopFault" Width="320" Margin="12,0,0,0" IsVisible="{Binding Marking.IsOpen, FallbackValue=False}" HorizontalScrollBarVisibility="Disabled">
+    <!-- Beside the page, never over it: what lies under a form can't be marked.
+         Right padding reserves the 16 px overlay vertical scroll bar plus 4 px of gutter so it never covers fields or borders (issue 7232). -->
+    <ScrollViewer Grid.Column="1" x:Name="WorkshopFault" Width="320" Margin="12,0,0,0" Padding="0,0,20,0" IsVisible="{Binding Marking.IsOpen, FallbackValue=False}" HorizontalScrollBarVisibility="Disabled">
       <wsv:FaultForm DataContext="{Binding Marking}" />
     </ScrollViewer>
     </Grid>

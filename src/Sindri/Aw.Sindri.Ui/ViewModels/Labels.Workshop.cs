@@ -107,6 +107,7 @@ internal static partial class Labels
     private static Dictionary<string, string> WorkshopActions() => new(StringComparer.Ordinal)
     {
         ["ApproveWorkshop"] = "Approve how the app starts",
+        ["WriteWorkshopDraft"] = "Write the drafted workshop file",
     };
 
     // A mailto: link has a host too, but it names no site.

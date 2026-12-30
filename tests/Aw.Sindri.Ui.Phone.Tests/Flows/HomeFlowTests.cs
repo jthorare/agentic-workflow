@@ -25,17 +25,21 @@ public sealed class HomeFlowTests
     });
 
     [Fact]
-    public void A_link_that_stays_away_gives_the_reason_and_retry() => Flow(async home =>
+    public void A_link_that_stays_away_gives_the_reason_and_retry()
     {
-        _rig.Machine.Reachable = false;
-        _rig.Transport.Drop();
-        await _rig.Until(() => home.CanRetry, clock: true);
-        Assert.StartsWith("Lost the connection", home.Banner, StringComparison.Ordinal);
-        Assert.Same(home, _rig.App.Screen);
-        _rig.Machine.Reachable = true;
-        await home.Retry.Run();
-        await _rig.Until(() => home.IsLive);
-    });
+        _rig.KeepTrying = false;   // why: the app's own link gives up only when the phone can't use its key
+        Flow(async home =>
+        {
+            _rig.Machine.Reachable = false;
+            _rig.Transport.Drop();
+            await _rig.Until(() => home.CanRetry, clock: true);
+            Assert.StartsWith("Lost the connection", home.Banner, StringComparison.Ordinal);
+            Assert.Same(home, _rig.App.Screen);
+            _rig.Machine.Reachable = true;
+            await home.Retry.Run();
+            await _rig.Until(() => home.IsLive);
+        });
+    }
 
     // Removing the phone on the computer ends the event stream, and the next read is refused. That is noticed before any probe on a timer is due.
     [Fact]
