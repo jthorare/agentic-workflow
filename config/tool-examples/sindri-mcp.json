@@ -6,6 +6,16 @@
     { "tool": "context_neighbors", "args": { "key": "checkout" }, "source": "skills/system-design/SKILL.md:40" },
     { "tool": "context_lenses", "args": { "anchor": "checkout" }, "source": "skills/system-design-video/SKILL.md:57" },
     { "tool": "context_query", "args": { "symbol": "src/checkout/total.ts" }, "source": "skills/system-design-video/SKILL.md:57" },
-    { "tool": "board_card_get", "args": { "card": "crd_0123456789abcdef" }, "source": "skills/system-design/SKILL.md:120" }
+    { "tool": "board_card_get", "args": { "card": "crd_0123456789abcdef" }, "source": "skills/system-design/SKILL.md:120" },
+    { "tool": "workflow_list", "args": {}, "source": "skills/harvest-workflow/SKILL.md:60" },
+    { "tool": "workflow_get", "args": { "slug": "verify-migration-drift" }, "source": "skills/harvest-workflow/SKILL.md:66" },
+    { "tool": "workflow_blocks", "args": {}, "source": "skills/harvest-workflow/SKILL.md:73" },
+    { "tool": "workflow_docs", "args": { "page": "block-manual" }, "source": "skills/harvest-workflow/SKILL.md:73" },
+    { "tool": "workflow_validate", "args": { "spec": { "version": 1, "name": "Verify migration drift", "nodes": [{ "id": "start", "type": "manual", "config": {} }], "edges": [] } }, "source": "skills/harvest-workflow/SKILL.md:85" },
+    { "tool": "board_card_finish", "args": { "skill": "harvest-workflow", "outcome": "needs-answer", "note": "Clarify whether high-risk reset needs owner approval" }, "source": "skills/harvest-workflow/SKILL.md:89" },
+    { "tool": "workflow_create", "args": { "slug": "verify-migration-drift", "spec": { "version": 1, "name": "Verify migration drift", "nodes": [{ "id": "start", "type": "manual", "config": {} }], "edges": [] } }, "source": "skills/harvest-workflow/SKILL.md:95" },
+    { "tool": "workflow_replace", "args": { "slug": "verify-migration-drift", "baseRevision": 1, "spec": { "version": 1, "name": "Verify migration drift", "nodes": [{ "id": "start", "type": "manual", "config": {} }], "edges": [] } }, "source": "skills/harvest-workflow/SKILL.md:96" },
+    { "tool": "workflow_apply_ops", "args": { "slug": "verify-migration-drift", "baseRevision": 1, "ops": [{ "op": "set_meta", "description": "Checks schema drift after ledger changes." }] }, "source": "skills/harvest-workflow/SKILL.md:96" },
+    { "tool": "board_card_finish", "args": { "skill": "harvest-workflow", "outcome": "done" }, "source": "skills/harvest-workflow/SKILL.md:106" }
   ]
 }
