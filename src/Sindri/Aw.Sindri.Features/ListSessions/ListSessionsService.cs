@@ -12,9 +12,9 @@ namespace Aw.Sindri.Features.ListSessions;
 
 /// <summary>
 /// The live sessions (collector spec CA-1): the collector's snapshot, trimmed to the caller. A session caller sees only its repo's rows and none of the human-only fields;
-/// the head counts cover what the caller may see, before the request's filters. SND-SESSION-002 replaces the list.
+/// the head counts cover what the caller may see, before the request's filters. SND-SESSION-002 replaces the list, also before the first pass.
 /// </summary>
-internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatalog catalog, SessionCheckouts checkouts, ICallerContextAccessor callers, TimeProvider clock, LaunchFacts launchFacts, ListSessionsBoardScope boardScope)
+internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatalog catalog, SessionCheckouts checkouts, ICallerContextAccessor callers, LaunchFacts launchFacts, ListSessionsBoardScope boardScope)
     : IService<ListSessionsRequest, SessionList>
 {
     internal const string EmptyText = "No agent sessions are running.";
@@ -29,12 +29,18 @@ internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatal
 
         if (snapshot.Current is not { } current)
         {
-            return new SessionList([], [], [], new SessionCounts(0, 0, 0), EmptyText, clock.GetUtcNow());
+            // why: right after a restart an empty list reads as "nothing runs", and a client clears the rows it has
+            return UnavailableReasons.ToError(UnavailableReason.NotReadYet);
         }
 
         if (SessionRows.Unavailable(current.Problems) is { } unavailable)
         {
             return unavailable;
+        }
+
+        if (current.NoListYet is { } none)   // after the reasons above: a system that can't be seen says why
+        {
+            return none;
         }
 
         var paths = await checkouts.Paths(cancellationToken).ConfigureAwait(false);

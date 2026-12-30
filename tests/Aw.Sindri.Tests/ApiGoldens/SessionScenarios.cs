@@ -25,6 +25,7 @@ internal static class SessionScenarios
     [
         ("sessions", "empty"), ("sessions", "fixture-three-providers"), ("sessions", "session-scoped"), ("sessions", "problems-source-failed"),
         ("sessions", "recently-ended"), ("sessions", "unsupported-platform"), ("sessions", "proc-unreadable"), ("sessions", "disabled"),
+        ("sessions", "not-read-yet"),   // no pass has been published
         ("sessions-id", "claude-tmux"), ("sessions-id", "codex-hook"), ("sessions-id", "not-found"), ("sessions-id", "session-caller-hidden-fields"), ("sessions-id", "cursor-engine-launch"),
         ("status", "sessions"),
         ("sessions", "sandboxed"), ("sessions-id", "cursor-sandboxed"), ("sessions-id", "cursor-sandbox-unavailable"),
@@ -71,7 +72,11 @@ internal static class SessionScenarios
     {
         ct.ThrowIfCancellationRequested();
         var (sessions, ended, problems) = Snapshot(scenario);
-        host.App.Services.GetRequiredService<ISessionSnapshot>().Publish(new SessionSnapshot(sessions, ended, problems, SessionData.T0.AddMinutes(5)) { History = History() });
+        if (scenario != "not-read-yet")
+        {
+            host.App.Services.GetRequiredService<ISessionSnapshot>().Publish(new SessionSnapshot(sessions, ended, problems, SessionData.T0.AddMinutes(5)) { History = History() });
+        }
+
         var human = Human(host.Token.Value);
         if (_engineLaunch.Contains(scenario, StringComparer.Ordinal))
         {

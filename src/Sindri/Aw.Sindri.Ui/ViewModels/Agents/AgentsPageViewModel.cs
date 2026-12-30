@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Platform;
@@ -81,8 +82,11 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
     /// <summary>"Reading sessions…" until the first answer.</summary>
     public string ReadingText { get; private set => Set(ref field, value); } = Labels.ReadingSessions;
 
-    /// <summary>True until the first answer.</summary>
-    public bool IsReading { get; private set { Set(ref field, value); OnChanged(nameof(ReadingText)); } } = true;
+    /// <summary>True until the first answer, and while the server has not read its list.</summary>
+    public bool IsReading { get; private set { Set(ref field, value); OnChanged(nameof(ReadingText)); OnChanged(nameof(ShowsSkeleton)); } } = true;
+
+    /// <summary>True while reading with no list to show yet.</summary>
+    public bool ShowsSkeleton => IsReading && _list is null;
 
     /// <summary>The line that replaces the list when the collector can't run here (SND-SESSION-002); empty otherwise.</summary>
     public string UnavailableText { get; private set { Set(ref field, value); OnChanged(nameof(IsUnavailable)); OnChanged(nameof(ShowsFilters)); OnChanged(nameof(FiltersEnabled)); } } = string.Empty;
@@ -165,7 +169,11 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
         {
             Show(list.Value);
         }
-        else if (string.Equals(list.Error.Code, "SND-SESSION-002", StringComparison.Ordinal))
+        else if (SessionRefusals.IsNotReadYet(list.Error))
+        {
+            Wait();
+        }
+        else if (SaysWhyThereIsNoList(list.Error))
         {
             Unavailable(list.Error.Message);
         }
@@ -180,6 +188,11 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
             OnChanged(nameof(FiltersEnabled));
         }
     }
+
+    // why: a failed source with no list on the page has nothing to mark as out of date, so the fault itself is shown
+    private bool SaysWhyThereIsNoList(Error error) =>
+        string.Equals(error.Code, "SND-SESSION-002", StringComparison.Ordinal)
+        || (_list is null && string.Equals(error.Code, "SND-SESSION-001", StringComparison.Ordinal));
 
     private void Show(SessionList list)
     {

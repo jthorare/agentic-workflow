@@ -78,6 +78,14 @@ internal sealed partial class AgentsPageViewModel
         }
     }
 
+    // the rows stay: nothing is known to have ended, and nothing is wrong
+    private void Wait()
+    {
+        (ReadingText, UnavailableText) = (Labels.ReadingAgentList, string.Empty);
+        (IsReading, IsUnreadable, IsStale) = (true, false, false);
+        OnChanged(nameof(FiltersEnabled));
+    }
+
     private void Poll()
     {
         if (IsActive && Url is { } url)

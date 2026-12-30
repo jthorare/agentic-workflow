@@ -190,6 +190,28 @@ public sealed class CliAgentsTests : IDisposable
         Assert.Contains("SND-SESSION-404", _error.ToString(), StringComparison.Ordinal);
     }
 
+    // not yet, so it exits as for a list that may miss sessions, not as a refusal
+    [Fact, Trait("Lane", "unit")]
+    public async Task Agents_before_the_first_pass_exits_1_with_the_reason()
+    {
+        var api = new Api(HttpStatusCode.ServiceUnavailable, """{"title":"SND-SESSION-002","status":503,"detail":"the agent list is not read yet"}""");
+
+        var code = await Verbs(_up, api).Run([], Token);
+
+        Assert.Equal(1, code);
+        Assert.Contains("the agent list is not read yet", _error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Agents_without_a_list_because_the_scans_fail_exits_1()
+    {
+        var api = new Api(HttpStatusCode.ServiceUnavailable, """{"title":"SND-SESSION-001","status":503,"detail":"no agent list since the start: proc-unreadable"}""");
+
+        var code = await Verbs(_up, api).Run([], Token);
+
+        Assert.Equal(1, code);
+    }
+
     private sealed class Api(HttpStatusCode status, string body) : HttpMessageHandler
     {
         public int Calls { get; private set; }

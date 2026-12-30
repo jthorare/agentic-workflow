@@ -41,7 +41,17 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, the list read waits on it before answering (the page shows its reading state meanwhile).</summary>
     public TaskCompletionSource? SessionsGate { get; set; }
 
-    public async Task<Result<SessionList>> Sessions(Uri api, SessionQuery query, CancellationToken cancellationToken)
+    /// <summary>The latest list read, done when it has answered.</summary>
+    public Task LastSessionsRead { get; private set; } = Task.CompletedTask;
+
+    public Task<Result<SessionList>> Sessions(Uri api, SessionQuery query, CancellationToken cancellationToken)
+    {
+        var read = ReadSessions(api, query, cancellationToken);
+        LastSessionsRead = read;
+        return read;
+    }
+
+    private async Task<Result<SessionList>> ReadSessions(Uri api, SessionQuery query, CancellationToken cancellationToken)
     {
         _ = Interlocked.Increment(ref _sessionsCalls);
         LastSessionsQuery = query;
