@@ -21,6 +21,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 [Trait("Lane", "integration")]
 public sealed class BoardCardNotesTests : IDisposable
 {
+    private const string Row = """{"id":"brd_1","name":"Sprint","columns":["To Do"],"autoMove":false}""";
     private const string Line = "Check the reader.";
 
     // 5,400 characters once read, far past what shows at first
@@ -36,7 +37,8 @@ public sealed class BoardCardNotesTests : IDisposable
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 3, 10, 12, 0, 0, TimeSpan.Zero));
         var api = RemoteSindri.Client(_http, new InMemoryLinkSecrets(new FakeStepGate()), ComputerId.Create("studio").Value, clock);
         _tab = new BoardsViewModel(api, static () => RemoteSindri.Address(5000), doors: null, clock);
-        _sindri.On("GET /sindri/boards", """{"boards":[{"id":"brd_1","name":"Sprint"}]}""");
+        _sindri.On("GET /sindri/boards", $$"""{"boards":[{{Row}}]}""");
+        _sindri.On("GET /sindri/board-cards/card_1", """{"card":{"version":1},"replies":[],"reply":{"availability":"unavailable","reason":"none"}}""");
     }
 
     public void Dispose() => _http.Dispose();
@@ -202,8 +204,8 @@ public sealed class BoardCardNotesTests : IDisposable
     private static void Tap(Window window, Button button)
     {
         button.BringIntoView();
-        Dispatcher.UIThread.RunJobs();
-        var middle = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window) ?? default;
+        Fingers.Draw(window);
+        var middle = Fingers.Middle(window, button);
         window.MouseDown(middle, MouseButton.Left);
         window.MouseUp(middle, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
@@ -222,12 +224,14 @@ public sealed class BoardCardNotesTests : IDisposable
 
     private void CardFields(string fields) => _sindri.On(
         "GET /sindri/boards/brd_1",
-        $$$"""{"boards":null,"board":{"board":{"id":"brd_1","name":"Sprint","columns":["To Do"]},"cards":[{"card":{"id":"card_1","column":"To Do","title":"Export","version":1{{{fields}}}}}],"prOnly":[],"leftBehind":0}}""");
+        $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[{"card":{"id":"card_1","column":"To Do","title":"Export","version":1{{{fields}}}}}],"prOnly":[],"leftBehind":0}}""");
 
     // the open phone, where the first card shows beside the list
     private async Task<Window> Open()
     {
         await _tab.Load();
+        Assert.Null(_tab.Problem);
+        Assert.Single(_tab.Cards);
         var window = new Window { Width = 866, Height = 669, Content = new BoardsView { DataContext = _tab } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
