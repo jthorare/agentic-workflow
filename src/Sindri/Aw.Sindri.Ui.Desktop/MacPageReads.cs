@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Aw.Sindri.Ui.Platform;
@@ -5,146 +6,211 @@ using Aw.Sindri.Ui.Platform;
 namespace Aw.Sindri.Ui.Desktop;
 
 /// <summary>
-/// Captures a non-blank bitmap snapshot of a macOS WKWebView (NSView) through the Objective-C runtime (issue 7048, row 126).
-/// Uses AOT-safe [LibraryImport] calls to libobjc.A.dylib and fails closed returning null when the view is absent, empty, or blank.
+/// Captures a non-blank bitmap snapshot of an out-of-process macOS WKWebView via
+/// 'takeSnapshotWithConfiguration:completionHandler:' and CoreGraphics BGRA8 rendering (issue 7048, row 126).
+/// Uses AOT-safe [LibraryImport] and [UnmanagedCallersOnly] Objective-C block callbacks with deferred native lookups
+/// so referencing this type on non-macOS platforms never triggers native loader errors.
 /// </summary>
-/// <param name="view">Native WKWebView* (NSView*) handle.</param>
+/// <param name="view">Native WKWebView* handle.</param>
 [SupportedOSPlatform("macos")]
 internal sealed partial class MacPageReads(nint view)
 {
-    private const string ObjC = "/usr/lib/libobjc.A.dylib";
-    private const string AppKit = "/System/Library/Frameworks/AppKit.framework/AppKit";
-
-    private static readonly nint _selBounds = RegisterName("bounds");
-    private static readonly nint _selBitmapRep = RegisterName("bitmapImageRepForCachingDisplayInRect:");
-    private static readonly nint _selCacheDisplay = RegisterName("cacheDisplayInRect:toBitmapImageRep:");
-    private static readonly nint _selPixelsWide = RegisterName("pixelsWide");
-    private static readonly nint _selPixelsHigh = RegisterName("pixelsHigh");
-    private static readonly nint _selBytesPerRow = RegisterName("bytesPerRow");
-    private static readonly nint _selSamplesPerPixel = RegisterName("samplesPerPixel");
-    private static readonly nint _selBitsPerPixel = RegisterName("bitsPerPixel");
-    private static readonly nint _selBitmapFormat = RegisterName("bitmapFormat");
-    private static readonly nint _selBitmapData = RegisterName("bitmapData");
+    private const int BlockHasCopyDispose = 1 << 25;
+    private const uint Bgra32Little = 2u | (2u << 12); // kCGImageAlphaPremultipliedFirst | kCGImageByteOrder32Little
 
     /// <summary>Captures what shows in the WKWebView and encodes a marked PNG off the UI thread.</summary>
     /// <param name="marked">Where the marked part stands on the page.</param>
-    /// <param name="cancellationToken">Cancels PNG encoding.</param>
+    /// <param name="cancellationToken">Cancels waiting or PNG encoding.</param>
     /// <returns>The picture, or null when capture fails or yields a blank image.</returns>
-    internal Task<PagePicture?> Picture(PartBox marked, CancellationToken cancellationToken)
+    internal async Task<PagePicture?> Picture(PartBox marked, CancellationToken cancellationToken)
     {
         if (!OperatingSystem.IsMacOS() || view == 0 || cancellationToken.IsCancellationRequested)
         {
-            return Task.FromResult<PagePicture?>(null);
+            return null;
         }
 
-        if (CaptureRaw() is not { } raw)
+        var captured = await TakeSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        if (captured is null)
         {
-            return Task.FromResult<PagePicture?>(null);
+            return null;
         }
 
-        return Task.Run(
-            () => MacBitmapPixels.ToPicture(raw.Bytes, raw.Layout, marked),
-            cancellationToken);
+        return await Task.Run(() => PagePicture.Of(captured.BgraPixels, captured.Width, marked), cancellationToken).ConfigureAwait(false);
     }
 
-    private CapturedBitmap? CaptureRaw()
+    private async Task<CapturedImage?> TakeSnapshotAsync(CancellationToken cancellationToken) =>
+        await BeginSnapshot().WaitAsync(cancellationToken).ConfigureAwait(false);
+
+    private unsafe Task<CapturedImage?> BeginSnapshot()
     {
-        _ = NativeLibrary.TryLoad(AppKit, out _);
+        if (MacNative.StackBlockIsa == 0 || MacNative.SelTakeSnapshot == 0 || MacNative.Descriptor == 0)
+        {
+            return Task.FromResult<CapturedImage?>(null);
+        }
+
+        var state = new SnapshotState();
+        var block = new SnapshotBlock
+        {
+            Isa = MacNative.StackBlockIsa,
+            Flags = BlockHasCopyDispose,
+            Reserved = 0,
+            Invoke = &OnSnapshotCompleted,
+            Descriptor = MacNative.Descriptor,
+            StateHandle = state.HandlePtr,
+        };
+
         var pool = AutoreleasePoolPush();
         try
         {
-            var bounds = GetBounds(view);
-            if (!double.IsFinite(bounds.Width) || !double.IsFinite(bounds.Height) || bounds.Width <= 0 || bounds.Height <= 0)
-            {
-                return null;
-            }
-
-            var rep = SendPointerRect(view, _selBitmapRep, bounds);
-            if (rep == 0)
-            {
-                return null;
-            }
-
-            SendVoidRectPointer(view, _selCacheDisplay, bounds, rep);
-            return CopyBitmap(rep);
+            SendTakeSnapshot(view, MacNative.SelTakeSnapshot, configuration: 0, (nint)(&block));
         }
         finally
         {
             AutoreleasePoolPop(pool);
+            state.Release();
+        }
+
+        return state.Task;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static unsafe void CopyBlock(nint dst, nint src)
+    {
+        var ptr = ((SnapshotBlock*)src)->StateHandle;
+        if (ptr != 0 && GCHandle.FromIntPtr(ptr).Target is SnapshotState state)
+        {
+            state.AddRef();
         }
     }
 
-    private static CapturedBitmap? CopyBitmap(nint rep)
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static unsafe void DisposeBlock(nint block)
     {
-        var width = SendNint(rep, _selPixelsWide);
-        var height = SendNint(rep, _selPixelsHigh);
-        var bytesPerRow = SendNint(rep, _selBytesPerRow);
-        var samplesPerPixel = SendNint(rep, _selSamplesPerPixel);
-        var bitsPerPixel = SendNint(rep, _selBitsPerPixel);
-        var bitmapFormat = SendNuint(rep, _selBitmapFormat);
-        var dataPtr = SendNint(rep, _selBitmapData);
-        if (dataPtr == 0 || width <= 0 || height <= 0 || width > MacBitmapPixels.MaxDimension || height > MacBitmapPixels.MaxDimension)
+        var ptr = ((SnapshotBlock*)block)->StateHandle;
+        if (ptr != 0 && GCHandle.FromIntPtr(ptr).Target is SnapshotState state)
+        {
+            state.Release();
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static unsafe void OnSnapshotCompleted(nint block, nint nsImage, nint nsError)
+    {
+        var ptr = ((SnapshotBlock*)block)->StateHandle;
+        if (ptr == 0 || GCHandle.FromIntPtr(ptr).Target is not SnapshotState state)
+        {
+            return;
+        }
+
+        try
+        {
+            state.Complete(RenderNsImage(nsImage, nsError));
+        }
+#pragma warning disable CA1031 // why: unmanaged Obj-C callback boundary must never throw across native frames
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            state.Complete(image: null);
+        }
+    }
+
+    private static CapturedImage? RenderNsImage(nint nsImage, nint nsError)
+    {
+        if (nsError != 0 || nsImage == 0)
         {
             return null;
         }
 
-        var totalBytes = (long)bytesPerRow * height;
-        if (bytesPerRow < (long)width * MacBitmapPixels.PixelBytes || totalBytes <= 0 || totalBytes > int.MaxValue)
+        var cgImage = SendCgImage(nsImage, MacNative.SelCgImage, proposedRect: 0, context: 0, hints: 0);
+        if (cgImage == 0)
         {
             return null;
         }
 
-        var buffer = new byte[(int)totalBytes];
-        Marshal.Copy(dataPtr, buffer, 0, buffer.Length);
-        return new CapturedBitmap(buffer, new MacBitmapLayout((int)width, (int)height, (int)bytesPerRow, (int)samplesPerPixel, (int)bitsPerPixel, bitmapFormat));
+        var width = CGImageGetWidth(cgImage);
+        var height = CGImageGetHeight(cgImage);
+        return TryAllocBgra(width, height) is { } pixels && DrawBgra(cgImage, (int)width, (int)height, pixels)
+            ? new CapturedImage(pixels, (int)width)
+            : null;
     }
 
-    private static CGRect GetBounds(nint target)
+    private static byte[]? TryAllocBgra(nuint width, nuint height)
     {
-        if (RuntimeInformation.ProcessArchitecture == Architecture.X64)
+        if (width is 0 or > MacBitmapPixels.MaxDimension || height is 0 or > MacBitmapPixels.MaxDimension)
         {
-            SendRectStret(out var rect, target, _selBounds);
-            return rect;
+            return null;
         }
 
-        return SendRect(target, _selBounds);
+        var totalBytes = (long)width * (long)height * MacBitmapPixels.PixelBytes;
+        return totalBytes is <= 0 or > int.MaxValue ? null : new byte[(int)totalBytes];
     }
 
-    [LibraryImport(ObjC, EntryPoint = "objc_autoreleasePoolPush")]
-    private static partial nint AutoreleasePoolPush();
-
-    [LibraryImport(ObjC, EntryPoint = "objc_autoreleasePoolPop")]
-    private static partial void AutoreleasePoolPop(nint pool);
-
-    [LibraryImport(ObjC, EntryPoint = "sel_registerName", StringMarshalling = StringMarshalling.Utf8)]
-    private static partial nint RegisterName(string name);
-
-    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
-    private static partial CGRect SendRect(nint receiver, nint selector);
-
-    [LibraryImport(ObjC, EntryPoint = "objc_msgSend_stret")]
-    private static partial void SendRectStret(out CGRect result, nint receiver, nint selector);
-
-    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
-    private static partial nint SendPointerRect(nint receiver, nint selector, CGRect rect);
-
-    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
-    private static partial void SendVoidRectPointer(nint receiver, nint selector, CGRect rect, nint arg);
-
-    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
-    private static partial nint SendNint(nint receiver, nint selector);
-
-    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
-    private static partial nuint SendNuint(nint receiver, nint selector);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private readonly struct CGRect
+    private static unsafe bool DrawBgra(nint cgImage, int width, int height, byte[] pixels)
     {
-        public readonly double X;
-        public readonly double Y;
-        public readonly double Width;
-        public readonly double Height;
+        var colorSpace = CGColorSpaceCreateDeviceRGB();
+        if (colorSpace == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            fixed (byte* ptr = pixels)
+            {
+                var ctx = CGBitmapContextCreate((nint)ptr, (nuint)width, (nuint)height, 8, (nuint)(width * MacBitmapPixels.PixelBytes), colorSpace, Bgra32Little);
+                if (ctx == 0)
+                {
+                    return false;
+                }
+
+                try
+                {
+                    CGContextDrawImage(ctx, new CGRect(0, 0, width, height), cgImage);
+                    return true;
+                }
+                finally
+                {
+                    CGContextRelease(ctx);
+                }
+            }
+        }
+        finally
+        {
+            CGColorSpaceRelease(colorSpace);
+        }
     }
 
-    private sealed record CapturedBitmap(byte[] Bytes, MacBitmapLayout Layout);
+    private sealed class SnapshotState
+    {
+        private readonly TaskCompletionSource<CapturedImage?> _tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private GCHandle _handle;
+        private int _refs = 1;
+
+        internal SnapshotState()
+        {
+            _handle = GCHandle.Alloc(this);
+        }
+
+        internal nint HandlePtr => GCHandle.ToIntPtr(_handle);
+
+        internal Task<CapturedImage?> Task => _tcs.Task;
+
+        internal void AddRef() => _ = Interlocked.Increment(ref _refs);
+
+        internal void Complete(CapturedImage? image) => _ = _tcs.TrySetResult(image);
+
+        internal void Release()
+        {
+            if (Interlocked.Decrement(ref _refs) == 0)
+            {
+                _ = _tcs.TrySetResult(null);
+                if (_handle.IsAllocated)
+                {
+                    _handle.Free();
+                }
+            }
+        }
+    }
+
+    private sealed record CapturedImage(byte[] BgraPixels, int Width);
 }

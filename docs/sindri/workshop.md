@@ -97,3 +97,18 @@ These limits hold:
 The `draft` commands draft the file from the repo's own files: [learn a repo](learn-a-repo.md).
 
 Without `--repo` and `--worktree` the command takes the checkout of the current folder. With only `--repo` it takes that repo's main checkout. The folder must be in a repo of the profile or in one of its worktrees.
+
+## Let an agent write the file
+
+Press `Try it` on a card whose repo has no workshop file (`.agentic-workflow/workshop.json` or `process-compose.yaml`). The page shows four steps.
+
+1. Press `Set it up with an agent`. Sindri makes a setup card for the repo and starts its agent. The card's notes hold the four-step guide (`Discover` via `sindri workshop draft`, `Draft`, `Verify` via `sindri workshop show`, and `Save`). The repo needs a board.
+2. The agent writes the file on the card's branch. It doesn't run the steps or `sindri workshop approve`. Another card of the repo now says `An agent is setting this up`.
+3. Open the setup card and press `Try it`. Read the steps and approve them.
+4. Sindri starts the app. It is ready when the server's own process answers on its port.
+
+Then merge the setup card's pull request. New cards of the repo have the file.
+
+A setup card that is done or removed is not used again: the next press makes a new one.
+
+Ported from Clawban, `blood/screens/work/trial.blood` and `blood/screens/workshop/setup.blood` at `5abd7ff898fedcd195e856a6b92bd5ffcd26a1a0`. See `NOTICE.md`.

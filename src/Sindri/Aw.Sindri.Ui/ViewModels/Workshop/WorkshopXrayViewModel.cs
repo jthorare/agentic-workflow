@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Workshop;
 
@@ -197,7 +198,7 @@ internal sealed class WorkshopXrayViewModel(ISindriApi api, Func<Uri?> url, Func
 
         if (xray.IsError)
         {
-            ApplyEmpty(Labels.WorkshopXrayNoTraces);
+            ApplyEmpty(xray.Error.Kind == ErrorKind.Unavailable ? Labels.WorkshopXrayOffline : Labels.WorkshopXrayNoTraces);
             return;
         }
 

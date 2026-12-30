@@ -60,6 +60,29 @@ public sealed class MacBitmapPixelsTests
     }
 
     [Fact]
+    public void ThirtyTwoBitLittleEndian_flag_handles_bgra_and_abgr_layouts()
+    {
+        // LE + AlphaFirst: memory bytes are already [B, G, R, A]
+        byte[] leArgb = [50, 100, 200, 255, 220, 180, 40, 128];
+        var leArgbLayout = new MacBitmapLayout(2, 1, 8, 4, 32, MacBitmapPixels.ThirtyTwoBitLittleEndianFlag | MacBitmapPixels.AlphaFirstFlag);
+        Assert.Equal(leArgb, MacBitmapPixels.ToBgra(leArgb, leArgbLayout));
+
+        // LE without AlphaFirst: memory bytes are [A, B, G, R] -> [B, G, R, A]
+        byte[] leRgba = [255, 50, 100, 200, 128, 220, 180, 40];
+        var leRgbaLayout = new MacBitmapLayout(2, 1, 8, 4, 32, MacBitmapPixels.ThirtyTwoBitLittleEndianFlag);
+        Assert.Equal([50, 100, 200, 255, 220, 180, 40, 128], MacBitmapPixels.ToBgra(leRgba, leRgbaLayout));
+    }
+
+    [Fact]
+    public void Planar_or_non_8bit_samples_fail_closed_returning_null()
+    {
+        var raw = new byte[1024];
+
+        Assert.Null(MacBitmapPixels.ToBgra(raw, new MacBitmapLayout(8, 8, 32, 4, 32, 0, BitsPerSample: 8, IsPlanar: true)));
+        Assert.Null(MacBitmapPixels.ToBgra(raw, new MacBitmapLayout(8, 8, 32, 4, 32, 0, BitsPerSample: 16, IsPlanar: false)));
+    }
+
+    [Fact]
     public void Blank_or_solid_buffers_fail_closed_returning_null_picture()
     {
         var allBlack = new byte[16 * 16 * 4];

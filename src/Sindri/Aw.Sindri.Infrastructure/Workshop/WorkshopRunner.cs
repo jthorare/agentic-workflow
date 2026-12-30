@@ -80,10 +80,13 @@ internal sealed class WorkshopRunner(WorkshopRunParts parts) : IWorkshopRunner, 
     {
         lock (_gate)
         {
+            _stopping = true;
             foreach (var run in _runs.Values)
             {
                 run.Dispose();
             }
+
+            _runs.Clear();
         }
     }
 

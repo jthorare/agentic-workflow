@@ -116,6 +116,10 @@ public sealed class WorkshopXrayViewModelTests
         await vm.Toggle(TestContext.Current.CancellationToken);
         Assert.True(vm.IsOpen);
         Assert.True(vm.IsPinned);
+        Assert.Equal(Labels.WorkshopXrayOffline, vm.StatusText);
+
+        api.WorkshopXray = new Error("SND-WORKSHOP-007", ErrorKind.NotFound, "no traces");
+        await vm.Refresh(TestContext.Current.CancellationToken);
         Assert.Equal(Labels.WorkshopXrayNoTraces, vm.StatusText);
 
         await vm.SetHeld(held: true, TestContext.Current.CancellationToken);

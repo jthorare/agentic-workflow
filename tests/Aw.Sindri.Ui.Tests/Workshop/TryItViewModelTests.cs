@@ -1,0 +1,265 @@
+using Aw.Kernel;
+using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Workshop;
+using Aw.Sindri.Ui.Api.Worktrees;
+using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.ViewModels.Workshop;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Aw.Sindri.Ui.Tests.Workshop;
+
+/// <summary>"Try it" against a fake Sindri (issue 7050): when it asks, when it starts, what it shows while it runs and when it ends.</summary>
+[Lane(TestLane.Unit)]
+public sealed class TryItViewModelTests
+{
+    private const string Tree = "/work/wt";
+    private const string Page = "http://127.0.0.1:5173/";
+
+    private readonly FakeSindriApi _api = new();
+    private readonly FakeTimeProvider _clock = new(A.Noon);
+    private readonly List<string> _shown = [];
+    private int _closed;
+    private int _back;
+
+    private static WorkshopStepView Server(params string[] run) => new("web", "server", run, Dir: null, Ready: "/", Settings: null, Open: true);
+
+    private static WorkshopRunView Run(string state, string? url = null, params string[] lines) =>
+        new("r1", "demo-app", Tree, state, Ended(state) ? "web ended with 1" : null, url, A.Noon, EndedAt: null,
+            [new WorkshopRunStepView("web", "server", state switch { "ready" => "ready", "failed" => "failed", "stopped-by-a-crash" => "failed", _ => "running" }, 5173, ExitCode: null, lines)]);
+
+    private static bool Ended(string state) => string.Equals(state, "failed", StringComparison.Ordinal) || string.Equals(state, "stopped-by-a-crash", StringComparison.Ordinal);
+
+    private TryItViewModel Trying()
+    {
+        _api.SeedWorktrees(new WorktreeView("wt_1", Tree, "demo-app", "b", "git_worktree", Reclaimable: false, Tracked: true, Dirty: false, Merged: false, Missing: false, "human"));
+        return new TryItViewModel(_api, static () => new Uri("http://127.0.0.1:7410/"), _clock)
+        {
+            ShowPage = _shown.Add,
+            ClosePage = () => _closed++,
+            BackToCard = () => _back++,
+        };
+    }
+
+    private void Workshop(bool approved, IReadOnlyList<WorkshopStepView>? previous = null, string? doubt = null) =>
+        _api.Workshop = new WorkshopView("demo-app", Tree, "h1", approved, Approval: null, doubt is null ? null : "abc", doubt, [Server("npm", "run", "dev")], [], previous);
+
+    private static TryTarget Card(params string[] worktrees) => new("c1", "Fix the list", worktrees.Length > 0 ? worktrees : ["wt_1"]);
+
+    [Fact]
+    public async Task Unapproved_steps_are_shown_and_nothing_starts()
+    {
+        var trying = Trying();
+        Workshop(approved: false);
+
+        await trying.Open(Card());
+
+        Assert.Equal((TryStage.Ask, "Start this app?"), (trying.Stage, trying.Heading));
+        Assert.Equal("npm run dev · ready at / · its page opens", Assert.Single(trying.Steps).Text);
+        Assert.DoesNotContain(_api.WorkshopCallLog, static c => c.StartsWith("start", StringComparison.Ordinal) || c.StartsWith("approve", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Approve_sends_the_hash_that_was_shown_starts_and_opens_the_page()
+    {
+        var trying = Trying();
+        Workshop(approved: false);
+        _api.WorkshopRun = Run("ready", Page);
+        _api.WorkshopApproval = new WorkshopApprovalView("demo-app", "/work", "h1", A.Noon, "human", Worktree: null, Commit: null);
+        await trying.Open(Card());
+
+        var going = trying.Approve();
+
+        Assert.Equal((TryStage.Live, Page), (trying.Stage, Assert.Single(_shown)));
+        Assert.Contains(_api.WorkshopCallLog, static c => string.Equals(c, "approve h1", StringComparison.Ordinal));
+        trying.Leave();
+        await going;
+    }
+
+    [Fact]
+    public async Task Approved_steps_start_at_once()
+    {
+        var trying = Trying();
+        Workshop(approved: true);
+        _api.WorkshopRun = Run("starting", url: null, "compiling");
+
+        var going = trying.Open(Card());
+
+        Assert.Equal((TryStage.Starting, "compiling"), (trying.Stage, trying.Lines));
+        Assert.Equal("Starting · port 5173", Assert.Single(trying.Steps).Text);
+        Assert.Empty(_shown);
+        _api.WorkshopRun = Run("ready", Page);
+        _clock.Advance(TimeSpan.FromMilliseconds(500));
+        Assert.Equal(TryStage.Live, trying.Stage);
+        trying.Leave();
+        await going;
+    }
+
+    [Fact]
+    public async Task A_run_that_goes_on_already_is_taken_up_without_a_second_start()
+    {
+        var trying = Trying();
+        _api.WorkshopRuns = [Run("ready", Page)];
+
+        var going = trying.Open(Card());
+
+        Assert.Equal(TryStage.Live, trying.Stage);
+        Assert.DoesNotContain(_api.WorkshopCallLog, static c => c.StartsWith("start", StringComparison.Ordinal));
+        trying.Leave();
+        await going;
+    }
+
+    [Fact]
+    public async Task A_crash_closes_the_page_says_the_last_lines_and_offers_to_start_again()
+    {
+        var trying = Trying();
+        _api.WorkshopRuns = [Run("ready", Page)];
+        var going = trying.Open(Card());
+        var closed = _closed;
+
+        _api.WorkshopRun = Run("stopped-by-a-crash", url: null, "panic: port gone");
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await going;
+
+        Assert.Equal((TryStage.Crashed, "panic: port gone", "web ended with 1"), (trying.Stage, trying.Lines, trying.Text));
+        Assert.True(trying.CanStartAgain);
+        Assert.Equal(closed + 1, _closed);
+    }
+
+    [Fact]
+    public async Task Stop_ends_the_run_and_closes_the_page()
+    {
+        var trying = Trying();
+        _api.WorkshopRuns = [Run("ready", Page)];
+        var going = trying.Open(Card());
+        _api.WorkshopRun = Run("stopped");
+
+        await trying.Stop();
+
+        Assert.Equal(TryStage.Stopped, trying.Stage);
+        Assert.Contains(_api.WorkshopCallLog, static c => string.Equals(c, "stop r1", StringComparison.Ordinal));
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await going;
+    }
+
+    [Fact]
+    public async Task Cancel_before_the_start_answers_stops_what_it_started()
+    {
+        var trying = Trying();
+        Workshop(approved: true);
+        _api.WorkshopRun = Run("starting");
+        _api.StartWorkshopGate = new TaskCompletionSource();
+        var going = trying.Open(Card());
+
+        await trying.Stop();
+        _api.WorkshopRun = Run("stopped");
+        _api.StartWorkshopGate.SetResult();
+        await going;
+
+        Assert.Equal(TryStage.Stopped, trying.Stage);
+        Assert.Contains(_api.WorkshopCallLog, static c => string.Equals(c, "stop r1", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Changed_steps_ask_again_and_say_what_changed()
+    {
+        var trying = Trying();
+        Workshop(approved: false, previous: [Server("npm", "start"), new WorkshopStepView("db", "command", ["make", "db"], Dir: null, Ready: null, Settings: null, Open: false)]);
+
+        await trying.Open(Card());
+
+        Assert.Equal("The start steps changed", trying.Heading);
+        Assert.Equal(["Changed: web. It was: npm start · ready at / · its page opens", "Gone: db."], trying.Changes);
+    }
+
+    [Fact]
+    public async Task Process_compose_env_and_depends_on_are_shown_and_diffed()
+    {
+        var trying = Trying();
+        var before = new WorkshopStepView("web", "server", ["npm", "run", "dev"], Dir: null, Ready: "/", Settings: null, Open: true, Env: new Dictionary<string, string>(StringComparer.Ordinal) { ["MODE"] = "dev" }, DependsOn: ["api"]);
+        var now = before with { Env = new Dictionary<string, string>(StringComparer.Ordinal) { ["MODE"] = "staging" } };
+        _api.Workshop = new WorkshopView("demo-app", Tree, "h2", Approved: false, Approval: null, Commit: null, Doubt: null, [now], [], [before]);
+
+        await trying.Open(Card());
+
+        Assert.Equal("The start steps changed", trying.Heading);
+        Assert.Contains("env MODE=staging", Assert.Single(trying.Steps).Text, StringComparison.Ordinal);
+        Assert.Contains("after api", Assert.Single(trying.Steps).Text, StringComparison.Ordinal);
+        Assert.Contains("MODE=dev", Assert.Single(trying.Changes), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_doubt_about_the_commits_is_said()
+    {
+        var trying = Trying();
+        Workshop(approved: false, doubt: "the commits come from a fork");
+
+        await trying.Open(Card());
+
+        Assert.StartsWith("Look closer: the commits come from a fork.", trying.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Steps_that_change_while_they_are_read_are_read_again()
+    {
+        var trying = Trying();
+        Workshop(approved: false);
+        await trying.Open(Card());
+        _api.WorkshopApproval = new Error("SND-WORKSHOP-003", ErrorKind.Conflict, "changed");
+
+        await trying.Approve();
+
+        Assert.Equal(TryStage.Ask, trying.Stage);
+        Assert.Equal("The steps changed while you read them. Read them again.", trying.Note);
+    }
+
+    [Fact]
+    public async Task A_repo_without_the_file_says_so_and_looks_again()
+    {
+        var trying = Trying();
+        _api.Workshop = new Error("SND-WORKSHOP-001", ErrorKind.NotFound, "no file");
+        await trying.Open(Card());
+        Assert.Equal((TryStage.NoFile, true), (trying.Stage, trying.CanLookAgain));
+
+        Workshop(approved: false);
+        await trying.StartAgain();
+
+        Assert.Equal(TryStage.Ask, trying.Stage);
+    }
+
+    [Fact]
+    public async Task A_run_that_cannot_be_ended_offers_to_stop_again()
+    {
+        var trying = Trying();
+        _api.WorkshopRuns = [Run("still-running")];
+
+        var going = trying.Open(Card());
+
+        Assert.Equal((TryStage.Stuck, true, false), (trying.Stage, trying.CanStopAgain, trying.CanStartAgain));
+        trying.Leave();
+        await going;
+    }
+
+    [Fact]
+    public async Task A_card_without_a_known_worktree_says_so()
+    {
+        var trying = Trying();
+
+        await trying.Open(Card("wt_other"));
+
+        Assert.Equal((TryStage.Error, "This card has no worktree that Sindri knows."), (trying.Stage, trying.Text));
+    }
+
+    [Fact]
+    public async Task Back_leaves_the_app_running_and_stops_looking()
+    {
+        var trying = Trying();
+        _api.WorkshopRuns = [Run("ready", Page)];
+        var going = trying.Open(Card());
+
+        trying.Back();
+        await going;
+
+        Assert.Equal((TryStage.None, 1), (trying.Stage, _back));
+        Assert.DoesNotContain(_api.WorkshopCallLog, static c => string.Equals(c, "stop r1", StringComparison.Ordinal));
+    }
+}

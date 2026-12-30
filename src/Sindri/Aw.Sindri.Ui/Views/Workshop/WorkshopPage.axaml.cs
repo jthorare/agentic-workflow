@@ -12,12 +12,14 @@ namespace Aw.Sindri.Ui.Views.Workshop;
 internal sealed partial class WorkshopPage : UserControl
 {
     private WorkshopPageViewModel? _followed;
+    private Window? _window;
 
     public WorkshopPage()
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnPageKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnPageKeyUp, RoutingStrategies.Tunnel);
+        LostFocus += OnPageLostFocus;
     }
 
     private WorkshopPageViewModel? Page => DataContext as WorkshopPageViewModel;
@@ -37,6 +39,12 @@ internal sealed partial class WorkshopPage : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        if (TopLevel.GetTopLevel(this) is Window window)
+        {
+            _window = window;
+            _window.Deactivated += OnWindowDeactivated;
+        }
+
         OnShown(this, EventArgs.Empty);   // built because it shows: the view model said so before there was a view
     }
 
@@ -64,7 +72,19 @@ internal sealed partial class WorkshopPage : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        _window?.Deactivated -= OnWindowDeactivated;
+        _window = null;
         Page?.SetXrayHeld(held: false);
+    }
+
+    private void OnWindowDeactivated(object? sender, EventArgs e) => Page?.SetXrayHeld(held: false);
+
+    private void OnPageLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (!IsKeyboardFocusWithin)
+        {
+            Page?.SetXrayHeld(held: false);
+        }
     }
 
     private void OnPageKeyDown(object? sender, KeyEventArgs e)

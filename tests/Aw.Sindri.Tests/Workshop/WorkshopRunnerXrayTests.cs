@@ -61,6 +61,30 @@ public sealed class WorkshopRunnerXrayTests
         await AssertPortClosedAsync(otelPort, ct);
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task Disposing_runner_without_Stop_closes_proxy_and_otel_sockets()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var rig = new RunnerRig();
+        var runner = rig.Runner(proxy: new LoopbackWorkshopProxy(TimeProvider.System, Redactor.Default), otel: new LoopbackOtelReceiver());
+        var started = rig.Start(runner, RunnerRig.Server());
+        try
+        {
+            var ready = await RunnerRig.Until(runner, started.Id, WorkshopRunState.Ready);
+            var frontPort = new Uri(ready.FrontDoorUrl!).Port;   // why: proxy is wired in this test
+            var otelPort = new Uri(ready.OtelEndpoint!).Port;    // why: OTLP receiver is wired in this test
+
+            runner.Dispose();
+
+            await AssertPortClosedAsync(frontPort, ct);
+            await AssertPortClosedAsync(otelPort, ct);
+        }
+        finally
+        {
+            _ = await rig.Runner().Recover(CancellationToken.None);
+        }
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void Environment_defaults_do_not_override_explicit_step_env()
     {
@@ -121,6 +145,7 @@ public sealed class WorkshopRunnerXrayTests
         var session = new FixedCallerContextAccessor(new CallerContextBuilder().Session().InRepo("demo").Build());
         var fencedBody = await RenderAsync(WorkshopRunEndpoints.Answer(result, session, new WorkshopFencing(SliceHarness.Json)), ct);
         var parsed = JsonNode.Parse(fencedBody)!;   // why: WorkshopFencing renders a JSON object
+        Assert.Equal("""<untrusted source="sindri:workshop">GET</untrusted>""", (string?)parsed["entries"]![0]!["method"]);
         Assert.Equal("""<untrusted source="sindri:workshop">/orders/42</untrusted>""", (string?)parsed["entries"]![0]!["path"]);
         Assert.Equal("""<untrusted source="sindri:workshop">src/orders/handler.ts</untrusted>""", (string?)parsed["entries"]![0]!["handlerFile"]);
         Assert.Equal("""<untrusted source="sindri:workshop">getOrder</untrusted>""", (string?)parsed["entries"]![0]!["handlerFunction"]);

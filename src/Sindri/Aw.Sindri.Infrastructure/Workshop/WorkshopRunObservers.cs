@@ -126,7 +126,19 @@ internal sealed class WorkshopRunObservers(IWorkshopProxy? proxyFactory, IWorksh
         await DisposePairAsync(proxy, otel).ConfigureAwait(false);
     }
 
-    public void Dispose() => _ = StopAsync();
+    public void Dispose()
+    {
+        try
+        {
+#pragma warning disable RS0030 // why: IDisposable.Dispose must synchronously release loopback proxy/OTLP sockets with a bounded timeout when StopAll/End was not awaited
+            _ = Task.Run(StopAsync).Wait(TimeSpan.FromSeconds(5));
+#pragma warning restore RS0030
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            _ = e.HResult;
+        }
+    }
 
     private async Task<WorkshopOtelHandle?> StartOtelAsync(WorkshopMask mask, CancellationToken cancellationToken)
     {

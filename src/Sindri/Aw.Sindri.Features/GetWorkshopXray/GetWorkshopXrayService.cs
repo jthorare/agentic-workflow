@@ -96,7 +96,7 @@ internal sealed class GetWorkshopXrayService(
     {
         var handler = FindHandlerSpan(trace?.Spans);
         return new WorkshopXrayEntry(
-            traffic.Method,
+            scrubber.Scrub(traffic.Method),
             scrubber.Scrub(traffic.Path),
             traffic.Status,
             traffic.DurationMs,
@@ -111,7 +111,7 @@ internal sealed class GetWorkshopXrayService(
     {
         var handler = FindHandlerSpan(trace.Spans);
         return new WorkshopXrayEntry(
-            string.IsNullOrWhiteSpace(trace.HttpMethod) ? "TRACE" : trace.HttpMethod.Trim(),
+            scrubber.Scrub(string.IsNullOrWhiteSpace(trace.HttpMethod) ? "TRACE" : trace.HttpMethod.Trim()),
             scrubber.Scrub(string.IsNullOrWhiteSpace(trace.HttpRoute) ? "/" : trace.HttpRoute.Trim()),
             Status: 0,
             (long)Math.Round(trace.TotalDurationMs, MidpointRounding.AwayFromZero),

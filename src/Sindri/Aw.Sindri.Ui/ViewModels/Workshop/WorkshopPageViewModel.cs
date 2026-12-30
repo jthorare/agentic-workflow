@@ -66,7 +66,7 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
     public bool IsMissing => Missing is not null;
 
     /// <summary>True before the first address.</summary>
-    public bool IsEmpty => !IsMissing && !IsFailed && Page is null;
+    public bool IsEmpty => !IsMissing && !IsFailed && Page is null && TryIt is not { IsOpen: true };
 
     /// <summary>True while the web page shows, or is on its way.</summary>
     public bool IsPageShown => Page is not null && !IsFailed;
@@ -93,7 +93,7 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
     public bool CanOpen => !IsMissing;
 
     /// <summary>True while Open is the next step; on a page that failed it is Try again.</summary>
-    public bool IsOpenMain => !IsFailed;
+    public bool IsOpenMain => !IsFailed && TryIt is not { IsPanelShown: true };
 
     /// <summary>True when there is a page to load again.</summary>
     public bool CanReload => Page is not null || IsFailed;
@@ -122,6 +122,7 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
         }
         else
         {
+            TryIt?.Leave();   // the person shows something else now
             AddressText = _shownWords = LocalAddress.Words(address);
             _ = Go(address);
         }

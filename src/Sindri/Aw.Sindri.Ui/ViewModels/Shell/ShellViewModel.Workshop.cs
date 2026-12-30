@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.ViewModels.Board;
 using Aw.Sindri.Ui.ViewModels.Linear;
 using Aw.Sindri.Ui.ViewModels.Workshop;
 
@@ -31,12 +32,15 @@ internal sealed partial class ShellViewModel
     [MemberNotNull(nameof(Workshop))]
     private void InitWorkshop(IWebEngine? engine)
     {
+        var trying = new TryItViewModel(_api, Health.ApiUrl, _clock) { BackToCard = () => _ = OpenBoard(), OpenCard = OpenLinkedCard };
         Workshop = new WorkshopPageViewModel(engine, _clock, () => Health.ApiUrl())
         {
             ReadOwnPorts = ReadOwnPorts,
+            TryIt = trying,
             Marking = new FaultMarkViewModel(_api, Health.ApiUrl, OpenWebPage, _clock) { OpenCard = OpenLinkedCard },
             Xray = new WorkshopXrayViewModel(_api, Health.ApiUrl, () => Workshop?.CurrentAddress),
         };
+        (trying.ShowPage, trying.ClosePage) = (Workshop.ShowApp, Workshop.Clear);
         Health.PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(Health.Api), StringComparison.Ordinal))
@@ -51,6 +55,13 @@ internal sealed partial class ShellViewModel
                 ShowWorkshop();
             }
         };
+    }
+
+    // "Try it" on a card (issue 7050): the Workshop opens, and the card's app starts there
+    private void TryCard(BoardCardViewModel card)
+    {
+        GoTo(PageId.Workshop);
+        _ = Workshop.TryIt?.Open(new TryTarget(card.Id, card.Title, card.WorktreeIds));
     }
 
     private IMarkablePage? OpenWebPage() => Workshop.Page as IMarkablePage;
