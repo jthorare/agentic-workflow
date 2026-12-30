@@ -57,16 +57,16 @@ Skip one-off debugging probes, single standard commands (`git status`, `dotnet t
 
 Before drafting anything, check what already exists:
 
-1. List stored Sindri workflows with `mcp: sindri/workflow_list` (if the Sindri MCP server is unavailable, run `sindri wf list --json`).
+1. List stored Sindri workflows with `mcp: sindri/workflow_list` (if the Sindri MCP server is unavailable, run `sindri wf list --json`). If both fail (for example, `sindri serve` is stopped or `sindri` is not on `PATH`), mark Sindri unreachable: continue checking `.agentic-workflow/commands.json` so obvious local duplicates are still caught, but do not treat the run as `done` (even under `--dry-run`) because Sindri deduplication did not run.
 2. Read `.agentic-workflow/commands.json` in the repository root if it exists. Check each entry's `id`, `purpose`, and `run.argv`.
 3. Check `$AW_DIR/harvest/` for recent harvest records if the folder exists.
 
 Classify each candidate:
-- **Duplicate**: an active Sindri workflow or a `.agentic-workflow/commands.json` entry already covers the same job. Drop it.
-- **Update**: an existing Sindri workflow covers the same domain, and this run found a missing check, parameter, or branch. Read its current graph and revision with `mcp: sindri/workflow_get` (or `sindri wf show <slug> --json`).
-- **Create**: genuinely new and reusable. Choose a short kebab-case slug (`^[a-z0-9-]+$`).
+- **Duplicate**: any existing Sindri workflow (active or draft/`off`) or `.agentic-workflow/commands.json` entry already covers the same job with nothing missing. Drop it.
+- **Update**: an existing Sindri workflow (active or draft/`off`) covers the same domain, and this run found a missing check, parameter, or branch. Read its current graph and revision with `mcp: sindri/workflow_get` (or `sindri wf show <slug> --json`).
+- **Create**: genuinely new and reusable. Choose a short kebab-case slug matching `^[a-z0-9][a-z0-9-]{0,62}$` (starts with a lowercase letter or digit, max 63 characters).
 
-If no candidate remains after deduplication, go straight to Step 5 with `verdict: skipped`, `action: skipped`, `harvested_count: 0`, and `workflows: []`.
+If no candidate remains after deduplication and Sindri was reachable, go straight to Step 5 with `verdict: skipped`, `action: skipped`, `harvested_count: 0`, and `workflows: []`.
 
 ### 3. Extract, parameterize, and sanitize the workflow
 
@@ -74,7 +74,7 @@ Inspect the live block catalog with `mcp: sindri/workflow_blocks` (or `mcp: sind
 
 Build each workflow spec (`version: 1`, `name`, `description`, `nodes`, `edges`):
 - Use a `manual` trigger (`{ "id": "start", "type": "manual", "config": {} }`) unless the task clearly calls for a schedule or event trigger. Pass dynamic values through `{{trigger.payload.<name>}}`.
-- For shell commands, use `command_gate` with an explicit argv array (never a shell string that concatenates untrusted text). Set `risk: "low"` for read-only commands. Any mutating command requires `risk: "high"` wired after an `ask_owner` approval node.
+- For shell commands, use `command_gate` with `command` as an explicit argv array and a required `cwd` (never a shell string that concatenates untrusted text). Set `risk: "low"` for read-only commands. Any mutating command requires `risk: "high"`, an upstream `ask_owner` node, and `approvalNode` set to that `ask_owner` node's id.
 - For pure data transforms (filtering, parsing, counting), prefer a `code` node over an LLM prompt.
 
 Run this mandatory sanitization check on every node before saving:
@@ -82,24 +82,25 @@ Run this mandatory sanitization check on every node before saving:
 - **No hardcoded personal paths**: zero `/Users/<name>/...`, `/home/<name>/...`, or temporary worktree paths. Use `{{trigger.payload.<field>}}` or repo-relative paths.
 - **No hardcoded one-off IDs**: replace specific PR numbers, commit SHAs, branch names, or issue keys with `{{trigger.payload.<field>}}`.
 
-Validate every candidate spec with `mcp: sindri/workflow_validate` (passing `spec`, or write a temp file under `$AW_DIR/harvest/` and run `sindri wf validate <file> --json`). Fix every validator finding before saving.
+Validate every candidate spec with `mcp: sindri/workflow_validate` (passing `spec`). When the MCP tool is unavailable, write a temporary file at `$AW_DIR/harvest/.validate-<slug>.json`, run `sindri wf validate "$AW_DIR/harvest/.validate-<slug>.json" --json`, and delete `.validate-<slug>.json` immediately after validation (whether it passes or fails). Fix every validator finding before saving. If both MCP and the `sindri` CLI are unavailable, record the draft as unvalidated rather than claiming schema validation passed.
 
 **When owner input is required** (for example, a candidate runs a high-risk mutating command whose approval policy is unclear, or two existing workflows overlap and it is ambiguous which one to update):
 - Under `AW_RESULT_SKILL=harvest-workflow`: write the single clarifying question into `"waiting"` in `AW_RESULT_FILE` (with `verdict: blocked`, `action: blocked`, `harvested_count: 0`, `workflows: []`), print the `aw-result` block, and end the turn. Never call AskUserQuestion.
-- On a board card (outside `AW_RESULT_SKILL`): call `mcp: sindri/board_card_finish` with `skill: "harvest-workflow"`, `outcome: "needs-answer"`, and a concise `note`, then end the turn.
+- On a board card (outside `AW_RESULT_SKILL`): call `mcp: sindri/board_card_finish` with `skill: "harvest-workflow"`, `outcome: "needs-answer"`, and a concise `note`, then complete the [Result block](#result-block) (with `verdict: blocked`, `action: blocked`, `harvested_count: 0`, `workflows: []`) before ending the turn.
 - On an interactive standalone run: **Ask the user** before saving.
 
 ### 4. Save the workflow draft and record the harvest
 
-- **Under `--dry-run`**: do not save to Sindri. Write the harvest summary to `$AW_DIR/harvest/harvest-<timestamp>.md` and go to Step 5 with `verdict: dry-run`, `action: dry-run`, `harvested_count: 0`, and the candidate slugs in `workflows`.
+- **If Sindri is unreachable** (neither MCP nor CLI could list workflows in Step 2, or Sindri cannot save): write each candidate draft JSON to `$AW_DIR/harvest/<slug>.json`, state clearly whether schema validation ran or was skipped (`unvalidated`), write the harvest record, and go to Step 5 with `verdict: blocked`, `action: blocked`, `harvested_count: 0` (even under `--dry-run`), noting the `sindri wf create <slug> --file <path>` import command.
+- **Under `--dry-run`** (when Sindri was reachable and deduplication ran): do not save to Sindri. Write the harvest summary to `$AW_DIR/harvest/harvest-<timestamp>.md` and go to Step 5 with `verdict: dry-run`, `action: dry-run`, `harvested_count: 0`, and the candidate slugs in `workflows`.
 - **Create**: call `mcp: sindri/workflow_create` with `slug` and `spec` (saves off/draft at revision 1; do not activate it automatically so the owner can review first).
-- **Update**: call `mcp: sindri/workflow_replace` (or `mcp: sindri/workflow_apply_ops` for small edits) with `slug`, `baseRevision`, and `spec`.
-- **If Sindri is unreachable** (neither MCP nor CLI can list or save workflows): write the validated draft JSON to `$AW_DIR/harvest/<slug>.json`, report `verdict: blocked`, `action: blocked`, `harvested_count: 0`, and note the `sindri wf create <slug> --file <path>` import command.
+- **Update**: call `mcp: sindri/workflow_replace` with `slug`, `baseRevision`, and `spec`, or call `mcp: sindri/workflow_apply_ops` for small edits with `slug`, `baseRevision`, and `ops`. On a stale `baseRevision` conflict, re-read the workflow once with `workflow_get`, rebase the edit onto the new revision, and retry once.
+- **Partial write recovery**: when saving multiple candidates and a later create or update fails after an earlier one already succeeded, still write `$AW_DIR/harvest/harvest-<timestamp>.md` documenting both the saved workflow(s) and the failed slug/reason, and report the actual `harvested_count` and saved `workflows` with `verdict: blocked` rather than resetting them to `0`.
 
 Write a short harvest record to `$AW_DIR/harvest/harvest-<timestamp>.md` (source `$SHARED_DIR/repo-slug.sh` first to resolve `$AW_DIR`; use the Write tool) noting:
 - Branch / task context inspected
 - Each created or updated workflow (`slug`, action, revision, trigger payload parameters, sanitization verified)
-- Any duplicates skipped (naming the matching workflow slug or `commands.json` entry id)
+- Any duplicates skipped (naming the matching workflow slug or `commands.json` entry id) and any failed or offline drafts
 
 ### 5. Finish (board card handoff and Result block)
 

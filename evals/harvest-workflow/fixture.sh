@@ -39,11 +39,9 @@ class BalanceTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 Q
+aw_fixture_repo "base"
 (
   export AW_GIT_MODE=full
-  git init -q -b main .
-  git config user.email "eval@example.invalid"; git config user.name "eval"; git config commit.gpgsign false
-  git add -A; git commit -q -m "base"
   git checkout -q -b feat/reconcile-check
   cat > scratch-verify-migrations.sh <<'Q'
 #!/usr/bin/env bash
