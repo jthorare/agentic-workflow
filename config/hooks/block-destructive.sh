@@ -32,13 +32,19 @@ fi
 # Judge only the commands themselves (#3621). Text that merely mentions one (a quoted grep pattern, a commit message, a
 # heredoc body) must not match. Steps: blank out heredoc bodies and quoted strings, split the rest into simple commands at
 # `;`, `&&`, `||` and `|`, and run every rule against one command at a time. A shell `-c` string or `eval` runs its quoted
-# text as commands, so a command line holding one is judged unblanked. (The same sanitizer is in block-push-main.sh: the
-# hooks ship as single files, with no shared sourced file.)
+# text as commands, so a command line holding one is judged unblanked. Of a quoted string two facts stay, for the kill-server
+# rule: that it ends in the shared tmux server's name, and that it ends in adb. (Without that, the same sanitizer is in
+# block-push-main.sh: the hooks ship as single files, with no shared sourced file.)
 # A deny prints its reason on stderr: Claude Code shows only stderr on exit 2 (the adapters join stdout and stderr).
 if grep -qE '(^|[^[:alnum:]_])(ba|z|da|k)?sh[[:space:]]+(-[a-zA-Z]+[[:space:]]+)*-[a-zA-Z]*c\b|(^|[^[:alnum:]_])eval\b' <<<"$COMMAND"; then
   SANITIZED="$COMMAND"
 else
   SANITIZED=$(printf '%s\n' "$COMMAND" | awk '
+function kept(q) {
+  if (q ~ /(^|\/)(sindri-launch|default)$/) return "/sindri-launch"
+  if (q ~ /(^|[^A-Za-z0-9])[Aa][Dd][Bb][}]?$/) return "adb"
+  return ""
+}
 BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0 }
 {
   line = $0
@@ -51,15 +57,15 @@ BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; h
   out = ""; n = length(line); i = 1; pend = ""
   while (i <= n) {
     c = substr(line, i, 1)
-    if (st == "s") { if (c == sq) { st = "n"; out = out c } i++; continue }
+    if (st == "s") { if (c == sq) { st = "n"; out = out kept(q) c } else q = q c; i++; continue }
     if (st == "d") {
       if (c == "\\") { i += 2; continue }
-      if (c == dquote) { st = "n"; out = out c }
+      if (c == dquote) { st = "n"; out = out kept(q) c } else q = q c
       i++; continue
     }
     if (c == "\\") { out = out c substr(line, i + 1, 1); i += 2; continue }
-    if (c == sq) { st = "s"; out = out c; i++; continue }
-    if (c == dquote) { st = "d"; out = out c; i++; continue }
+    if (c == sq) { st = "s"; q = ""; out = out c; i++; continue }
+    if (c == dquote) { st = "d"; q = ""; out = out c; i++; continue }
     if (c == "<" && substr(line, i, 2) == "<<" && substr(line, i, 3) != "<<<") {
       rest = substr(line, i + 2)
       if (match(rest, /^-?[ \t]*[\047"\\]?[A-Za-z_][A-Za-z0-9_]*/)) {
@@ -125,6 +131,18 @@ while IFS= read -r SEG; do
      grep -qE '(\s-[a-zA-Z]*f|\s--force)' <<<"$SEG"; then
     echo "BLOCKED: git clean -f permanently deletes untracked files." >&2
     echo "Suggestion: Use 'git clean -n' (dry run) first to preview what would be deleted." >&2
+    exit 2
+  fi
+
+  # tmux kill-server without a private socket path (#7062): by name (-L), a TMUX_TMPDIR whose folder is missing makes tmux use /tmp
+  # without a word, and there the same name is the server that holds every agent's terminal. That server's own path is refused too.
+  # adb has a kill-server of its own. A segment that starts with kill-server follows a tmux `\;`.
+  if grep -qE "(^[[:space:]]*|(^|[[:space:]({\`\"'/])tmux[[:space:]]+(.*[[:space:]])?|^[[:space:]]*(\"|\\$)[^[:space:]]*[[:space:]]+(.*[[:space:]])?)kill-serv(er?)?([^[:alnum:]_-]|\$)" <<<"$SEG" && \
+     ! grep -qE "^[[:space:]]*[\"\$][^[:space:]]*[Aa][Dd][Bb][}\"]*[[:space:]]" <<<"$SEG" && \
+     { ! grep -qE "[[:space:]]-S[[:space:]]*[\"'/\$~].*kill-serv" <<<"$SEG" || \
+       grep -qE "[[:space:]]-S.*[/\"'](sindri-launch|default)[\"']*[[:space:]].*kill-serv" <<<"$SEG"; }; then
+    echo "BLOCKED: tmux kill-server without a private socket path can end the server that holds every agent's terminal." >&2
+    echo "Suggestion: name your own server by its full socket path in every call: tmux -S <your scratch folder>/t.sock kill-server" >&2
     exit 2
   fi
 done <<EOF

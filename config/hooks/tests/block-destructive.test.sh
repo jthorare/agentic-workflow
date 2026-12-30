@@ -55,6 +55,40 @@ blocked "command substitution" 'x=$(git reset --hard)'
 allowed "timeout wrapper around a harmless command" "timeout 30 ls -f"
 allowed "echo in then" 'if true; then echo "rm -rf x"; fi'
 
+# --- #7062: kill-server only with a full socket path; by name it can reach the server that holds every agent's terminal ---
+blocked "kill-server by name" "tmux -L t1 kill-server"
+blocked "kill-server without a socket" "tmux kill-server"
+blocked "kill-server by name with TMUX_TMPDIR" 'TMUX_TMPDIR="$H/tmux" tmux -L sindri-launch kill-server 2>/dev/null'
+blocked "kill-server after another command" "tmux -S /tmp/x/t.sock ls; tmux -L t1 kill-server"
+blocked "kill-server behind env and timeout" "env -u TMUX timeout 5 tmux -L t1 kill-server"
+blocked "kill-server in a command substitution" 'x=$(tmux -L t1 kill-server)'
+blocked "kill-server with tmux's full path" "/usr/bin/tmux -L t1 kill-server"
+blocked "kill-server through a variable" '$T kill-server'
+blocked "kill-server in bash -c" "bash -c 'tmux -L t1 kill-server'"
+blocked "kill-server after a tmux separator" 'tmux -L t1 kill-session -t a \; kill-server'
+blocked "kill-server with a relative socket path" "tmux -S t.sock kill-server"
+blocked "kill-server at the path of the agents' own server" "tmux -S /tmp/tmux-1000/sindri-launch kill-server"
+blocked "the agents' own server, path in double quotes" 'tmux -S "/tmp/tmux-1000/sindri-launch" kill-server'
+blocked "the agents' own server, path in single quotes" "tmux -S '/tmp/tmux-1000/sindri-launch' -f /dev/null kill-server"
+blocked "the agents' own server, folder in a variable" 'env -u TMUX tmux -S "$d/sindri-launch" kill-server'
+blocked "the agents' own server, only the folder quoted" 'tmux -S "$d"/sindri-launch kill-server'
+blocked "the agents' own server, a command in the path" 'tmux -S /tmp/tmux-$(id -u)/sindri-launch kill-server'
+blocked "the agents' own server, path in bash -c" "bash -c 'tmux -S /tmp/tmux-1000/sindri-launch kill-server'"
+allowed "another home's server name with its hash" 'tmux -S "$d/sindri-launch-1a2b3c4d" kill-server'
+allowed "adb's own kill-server" "adb kill-server"
+allowed "adb's kill-server after a tmux command" "tmux -L t1 ls; adb kill-server && adb start-server"
+allowed "adb's kill-server by its path" "/opt/android/platform-tools/adb kill-server"
+allowed "adb's kill-server by a quoted path" '"$ANDROID_HOME/platform-tools/adb" kill-server'
+allowed "adb's kill-server through a variable" '$ADB -s emulator-5554 kill-server'
+allowed "adb's kill-server through a quoted variable" '"${ADB}" kill-server'
+allowed "adb's kill-server in bash -c" "bash -c 'adb kill-server'"
+allowed "kill-server with a full socket path" "tmux -S /tmp/x/t.sock kill-server"
+allowed "kill-server with a quoted socket path" 'env -u TMUX tmux -S "$d/t.sock" -f /dev/null kill-server'
+allowed "kill-server with a socket path in a variable" 'tmux -S $SOCK kill-server'
+allowed "a search for kill-server" "grep -rn kill-server scripts/test-tmux.sh"
+allowed "a commit message that names kill-server" 'git commit -m "fix: tmux -L x kill-server"'
+allowed "another tmux command by name" "tmux -L t1 list-sessions"
+
 # --- text that only mentions one is not one ---
 allowed "grep with a quoted rm -rf pattern" 'grep -nE "TMPDIR|sandbox|rm -rf" notes.md'
 allowed "grep with a single-quoted pattern" "grep -n 'git reset --hard' notes.md"
