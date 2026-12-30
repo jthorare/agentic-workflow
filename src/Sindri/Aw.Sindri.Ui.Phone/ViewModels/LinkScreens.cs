@@ -160,7 +160,7 @@ internal sealed class LinkScreens
             _home?.Drop();
             // The port is read at each call: a reconnect may forward another one.
             Uri Forward() => RemoteSindri.Address(_session.StateOf(computer.Id).LocalPort ?? 0);
-            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers, show => _taps.Pages(computer, Forward, show), readAll => _taps.Live(computer, Forward, readAll), new AwayBanner(_taps.HasNetwork, _taps.Clock, () => _session.DialNow(computer.Id)));
+            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers, show => _taps.Pages(computer, Forward, show), readAll => _taps.Live(computer, Forward, readAll), new AwayBanner(_taps.HasNetwork, _taps.Clock, () => _session.DialNow(computer.Id), () => StartLost(computer.Id)));
             _off = false;
         }
 
@@ -178,6 +178,18 @@ internal sealed class LinkScreens
         }
 
         return _home;
+    }
+
+    // why: the link refuses a start while it is being made again, so it is closed first
+    private async Task StartLost(ComputerId id)
+    {
+        await _session.Disconnect(id).ConfigureAwait(true);
+
+        // why: while it closed the person may have picked another computer, or the app may have left the screen
+        if (_session.Current?.Id == id && !_session.IsAway)
+        {
+            await _taps.Act(FailureAction.StartSindri).ConfigureAwait(true);
+        }
     }
 
     private ConnectingViewModel Connecting(Computer computer, LinkState state)

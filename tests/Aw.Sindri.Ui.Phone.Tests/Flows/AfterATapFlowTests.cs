@@ -10,7 +10,8 @@ namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 [Trait("Lane", "unit")]
 public sealed class AfterATapFlowTests
 {
-    private readonly PhoneRig _rig = new(new SavedComputer(PhoneRig.Studio, HasKey: true), new SavedComputer(PhoneRig.Work, HasKey: true));
+    // why: these tests want a link that gave up, which the app's own link does only when the phone can't use its key
+    private readonly PhoneRig _rig = new(new SavedComputer(PhoneRig.Studio, HasKey: true), new SavedComputer(PhoneRig.Work, HasKey: true)) { KeepTrying = false };
 
     [Fact]
     public void A_refused_Retry_is_dialled_again_at_the_unlock() => _rig.Run(async () =>
