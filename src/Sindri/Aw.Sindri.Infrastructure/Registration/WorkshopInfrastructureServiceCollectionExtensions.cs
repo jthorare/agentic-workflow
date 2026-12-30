@@ -16,6 +16,7 @@ internal static class WorkshopInfrastructureServiceCollectionExtensions
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddWorkshopInfrastructure(this IServiceCollection services, Func<string, string?> environment) => services
         .AddSingleton<IWorkshopFiles, FileWorkshopFiles>()
+        .AddSingleton<IWorkshopDrafts, FileWorkshopDrafts>()
         .AddSingleton<IWorkshopApprovals>(static sp => new FileWorkshopApprovals(sp.GetRequiredService<ISindriHome>().Path))
         .AddSingleton<IWorkshopRunner>(sp => new WorkshopRunner(new WorkshopRunParts(
             new WorkshopRunRecords(sp.GetRequiredService<ISindriHome>().Path), Processes(), new WorkshopPortPool(), sp.GetRequiredService<ITextScrubber>(), WorkshopLimits.Default,

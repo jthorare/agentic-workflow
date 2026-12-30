@@ -960,6 +960,29 @@ Aw.Sindri.Core.Sessions.OwnWorkWords
 static Aw.Sindri.Core.Sessions.OwnWorkWords.After(System.DateTimeOffset? since) -> string!
 Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Sessions.SessionRow.BackgroundSince.init -> void
+Aw.Sindri.Core.Workshop.IWorkshopDrafts
+Aw.Sindri.Core.Workshop.IWorkshopDrafts.Draft(string! worktree, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopDraft!>!>
+Aw.Sindri.Core.Workshop.IWorkshopDrafts.Write(string! worktree, Aw.Sindri.Core.Workshop.WorkshopPlan! plan, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.Sindri.Core.Workshop.WorkshopDraft
+Aw.Sindri.Core.Workshop.WorkshopDraft.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopDraft!
+Aw.Sindri.Core.Workshop.WorkshopDraft.Deconstruct(out Aw.Sindri.Core.Workshop.WorkshopPlan! Plan, out System.Collections.Generic.IReadOnlyList<string!>! From, out System.Collections.Generic.IReadOnlyList<string!>! Notes, out bool Exists) -> void
+Aw.Sindri.Core.Workshop.WorkshopDraft.Equals(Aw.Sindri.Core.Workshop.WorkshopDraft? other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopDraft.Exists.get -> bool
+Aw.Sindri.Core.Workshop.WorkshopDraft.Exists.init -> void
+Aw.Sindri.Core.Workshop.WorkshopDraft.From.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.WorkshopDraft.From.init -> void
+Aw.Sindri.Core.Workshop.WorkshopDraft.Notes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.WorkshopDraft.Notes.init -> void
+Aw.Sindri.Core.Workshop.WorkshopDraft.Plan.get -> Aw.Sindri.Core.Workshop.WorkshopPlan!
+Aw.Sindri.Core.Workshop.WorkshopDraft.Plan.init -> void
+Aw.Sindri.Core.Workshop.WorkshopDraft.WorkshopDraft(Aw.Sindri.Core.Workshop.WorkshopPlan! Plan, System.Collections.Generic.IReadOnlyList<string!>! From, System.Collections.Generic.IReadOnlyList<string!>! Notes, bool Exists) -> void
+override Aw.Sindri.Core.Workshop.WorkshopDraft.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.WorkshopDraft.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.WorkshopDraft.ToString() -> string!
+static Aw.Sindri.Core.Workshop.WorkshopDraft.operator !=(Aw.Sindri.Core.Workshop.WorkshopDraft? left, Aw.Sindri.Core.Workshop.WorkshopDraft? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopDraft.operator ==(Aw.Sindri.Core.Workshop.WorkshopDraft? left, Aw.Sindri.Core.Workshop.WorkshopDraft? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.WorkshopFileExists -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorkshopNothingToDraft -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Workshop.ApprovedWorkshop
 Aw.Sindri.Core.Workshop.ApprovedWorkshop.Plan.get -> Aw.Sindri.Core.Workshop.WorkshopPlan!
 Aw.Sindri.Core.Workshop.ApprovedWorkshop.Target.get -> Aw.Sindri.Core.Workshop.WorkshopTarget!

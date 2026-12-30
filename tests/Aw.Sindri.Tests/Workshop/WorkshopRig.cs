@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.ApproveWorkshop;
 using Aw.Sindri.Features.GetWorkshop;
+using Aw.Sindri.Features.WriteWorkshopDraft;
 using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Testing;
@@ -87,6 +88,13 @@ internal sealed class WorkshopRig : IDisposable
         using var approvals = new FileWorkshopApprovals(_home.Path);
         return await new ApproveWorkshopService(new FixedCallerContextAccessor(who), Worktrees(who), _files, approvals, new FakeTimeProvider(KnownInstants.Epoch))
             .Handle(new ApproveWorkshopRequest(hash, repo, worktree), TestContext.Current.CancellationToken);
+    }
+
+    internal async Task<Result<WriteWorkshopDraftResponse>> WriteDraft(string hash, CallerContext caller)
+    {
+        var worktrees = Worktrees(caller);
+        return await new WriteWorkshopDraftService(new FixedCallerContextAccessor(caller), worktrees, new FileWorkshopDrafts())
+            .Handle(new WriteWorkshopDraftRequest(hash), TestContext.Current.CancellationToken);
     }
 
     /// <summary>Starts a checkout's app, so the approval decides.</summary>
