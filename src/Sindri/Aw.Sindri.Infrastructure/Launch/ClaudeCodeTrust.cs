@@ -22,12 +22,16 @@ internal sealed class ClaudeCodeTrust(string configPath) : IAgentTrust
     internal TimeSpan LockWait { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <inheritdoc/>
-    public ValueTask<Result<Unit>> Trust(string directory, CancellationToken cancellationToken) =>
-        Store().Edit(directory, createIfMissing: true, Mark, cancellationToken);
+    public async ValueTask<Result<Unit>> Trust(string directory, CancellationToken cancellationToken) =>
+        JsonTrustFile.ToUnit(await TrustAdded(directory, cancellationToken).ConfigureAwait(false));
 
     /// <inheritdoc/>
-    public ValueTask<Result<Unit>> Untrust(string directory, CancellationToken cancellationToken) =>
-        Store().Edit(directory, createIfMissing: false, Remove, cancellationToken);
+    public async ValueTask<Result<Unit>> Untrust(string directory, CancellationToken cancellationToken) =>
+        JsonTrustFile.ToUnit(await Store().Edit(directory, createIfMissing: false, Remove, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Marks <paramref name="directory"/> trusted and reports <see langword="true"/> only when a new or false entry was written.</summary>
+    internal ValueTask<Result<bool>> TrustAdded(string directory, CancellationToken cancellationToken) =>
+        Store().Edit(directory, createIfMissing: true, Mark, cancellationToken);
 
     /// <summary>The config file Claude Code reads for a user: <c lang="text">$CLAUDE_CONFIG_DIR/.claude.json</c> when the variable is set, else <c lang="text">~/.claude.json</c>.</summary>
     /// <param name="environment">Reads a variable.</param>
@@ -45,13 +49,13 @@ internal sealed class ClaudeCodeTrust(string configPath) : IAgentTrust
 
     private static Result<bool> Mark(JsonObject root, string key)
     {
-        var projects = Child(root, Projects, create: true);
+        var projects = JsonTrustFile.Child<JsonObject>(root, Projects, static () => [], "an object");
         if (projects.IsError)
         {
             return projects.Error;
         }
 
-        var entry = Child(projects.Value ?? [], key, create: true);   // create: true never answers null; the fallback only satisfies nullability
+        var entry = JsonTrustFile.Child<JsonObject>(projects.Value ?? [], key, static () => [], "an object");   // non-null factory never answers null; the fallback only satisfies nullability
         if (entry.IsError)
         {
             return entry.Error;
@@ -69,32 +73,12 @@ internal sealed class ClaudeCodeTrust(string configPath) : IAgentTrust
 
     private static Result<bool> Remove(JsonObject root, string key)
     {
-        var projects = Child(root, Projects, create: false);
+        var projects = JsonTrustFile.Child<JsonObject>(root, Projects, make: null, "an object");
         if (projects.IsError)
         {
             return projects.Error;
         }
 
         return projects.Value?.Remove(key) ?? false;
-    }
-
-    private static Result<JsonObject?> Child(JsonObject parent, string name, bool create)
-    {
-        switch (parent[name])
-        {
-            case JsonObject existing:
-                return existing;
-            case null when !parent.ContainsKey(name):
-                if (!create)
-                {
-                    return (JsonObject?)null;
-                }
-
-                var made = new JsonObject();
-                parent[name] = made;
-                return made;
-            default:
-                return JsonTrustFile.Refused($"'{name}' in the file isn't an object");
-        }
     }
 }

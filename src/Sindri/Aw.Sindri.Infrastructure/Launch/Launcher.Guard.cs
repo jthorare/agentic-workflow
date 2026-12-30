@@ -31,7 +31,9 @@ internal sealed partial class Launcher
             return null;
         }
 
-        var trusted = await parts.Trust.Trust(workDir, cancellationToken).ConfigureAwait(false);
+        var trusted = parts.Trust is CompositeAgentTrust composite
+            ? await composite.TrustFor(entry, workDir, cancellationToken).ConfigureAwait(false)
+            : await parts.Trust.Trust(workDir, cancellationToken).ConfigureAwait(false);
         return trusted.IsError ? trusted.Error : null;
     }
 

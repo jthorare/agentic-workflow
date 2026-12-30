@@ -77,6 +77,18 @@ public sealed class AntigravityAttendedStagingTests : IDisposable
         Assert.Contains(LaunchFiles.StartedSuffix, only.Value[0].GetProperty("command").GetString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Attended_antigravity_open_with_root_worktree_falls_back_to_empty_settings_json()
+    {
+        var (stages, request) = Setup("root-wt", LaunchMode.Open, opening: null);
+
+        var built = await stages.Request(request with { Worktree = "/" }, chosenSession: null, Token);
+
+        Assert.True(built.IsSuccess, built.IsError ? built.Error.Message : null);
+        var loginDir = built.Value.Login!.Handle.Value;
+        Assert.Equal("{}\n", await File.ReadAllTextAsync(Path.Combine(loginDir, "antigravity-cli", "settings.json"), Token));
+    }
+
     private (SandboxLaunchStages Stages, LaunchRequest Request) Setup(string name, LaunchMode mode, string? opening, SessionId? resume = null)
     {
         var ownerHome = Path.Combine(_temp.Path, "owner-" + name);

@@ -66,4 +66,28 @@ public sealed class CompositeAgentTrustTests : IDisposable
         var agy = (JsonObject)JsonNode.Parse(await File.ReadAllTextAsync(AntigravityConfig, TestContext.Current.CancellationToken))!;
         Expect.Sequence(["/keep"], (agy["trustedWorkspaces"] as JsonArray ?? []).Select(static n => n?.GetValue<string>() ?? string.Empty));
     }
+
+    [Fact]
+    public async Task Trust_rolls_back_only_newly_added_entries_when_a_later_adapter_fails()
+    {
+        await File.WriteAllTextAsync(ClaudeConfig, """{"projects":{"/existing":{"hasTrustDialogAccepted":true}}}""", TestContext.Current.CancellationToken);
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(AntigravityConfig)!);   // why: AntigravityConfig sits in a subdirectory
+        await File.WriteAllTextAsync(AntigravityConfig, """{"trustedWorkspaces":null}""", TestContext.Current.CancellationToken);
+
+        var composite = new CompositeAgentTrust(new ClaudeCodeTrust(ClaudeConfig), new AntigravityTrust(AntigravityConfig));
+
+        var failedNew = await composite.Trust(Worktree, TestContext.Current.CancellationToken);
+
+        Expect.True(failedNew.IsError);
+        Expect.Equal(SindriErrors.LaunchTrustUnavailable.Code, failedNew.Error.Code);
+        var claudeAfterNew = (JsonObject)JsonNode.Parse(await File.ReadAllTextAsync(ClaudeConfig, TestContext.Current.CancellationToken))!;
+        Expect.True(claudeAfterNew["projects"]?[Worktree] is null);
+        Expect.True(claudeAfterNew["projects"]?["/existing"]?["hasTrustDialogAccepted"]?.GetValue<bool>() == true);
+
+        var failedExisting = await composite.Trust("/existing", TestContext.Current.CancellationToken);
+
+        Expect.True(failedExisting.IsError);
+        var claudeAfterExisting = (JsonObject)JsonNode.Parse(await File.ReadAllTextAsync(ClaudeConfig, TestContext.Current.CancellationToken))!;
+        Expect.True(claudeAfterExisting["projects"]?["/existing"]?["hasTrustDialogAccepted"]?.GetValue<bool>() == true);
+    }
 }

@@ -22,12 +22,16 @@ internal sealed class AntigravityTrust(string configPath) : IAgentTrust
     internal TimeSpan LockWait { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <inheritdoc/>
-    public ValueTask<Result<Unit>> Trust(string directory, CancellationToken cancellationToken) =>
-        Store().Edit(directory, createIfMissing: true, Mark, cancellationToken);
+    public async ValueTask<Result<Unit>> Trust(string directory, CancellationToken cancellationToken) =>
+        JsonTrustFile.ToUnit(await TrustAdded(directory, cancellationToken).ConfigureAwait(false));
 
     /// <inheritdoc/>
-    public ValueTask<Result<Unit>> Untrust(string directory, CancellationToken cancellationToken) =>
-        Store().Edit(directory, createIfMissing: false, Remove, cancellationToken);
+    public async ValueTask<Result<Unit>> Untrust(string directory, CancellationToken cancellationToken) =>
+        JsonTrustFile.ToUnit(await Store().Edit(directory, createIfMissing: false, Remove, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Marks <paramref name="directory"/> trusted and reports <see langword="true"/> only when a new entry was appended.</summary>
+    internal ValueTask<Result<bool>> TrustAdded(string directory, CancellationToken cancellationToken) =>
+        Store().Edit(directory, createIfMissing: true, Mark, cancellationToken);
 
     /// <summary>The settings file Antigravity CLI reads for a user: <c lang="text">$HOME/.gemini/antigravity-cli/settings.json</c>.</summary>
     /// <param name="environment">Reads a variable.</param>
@@ -45,13 +49,13 @@ internal sealed class AntigravityTrust(string configPath) : IAgentTrust
 
     private static Result<bool> Mark(JsonObject root, string key)
     {
-        var workspaces = Workspaces(root, create: true);
+        var workspaces = JsonTrustFile.Child<JsonArray>(root, TrustedWorkspaces, static () => [], "an array");
         if (workspaces.IsError)
         {
             return workspaces.Error;
         }
 
-        var list = workspaces.Value ?? [];   // create: true never answers null; the fallback only satisfies nullability
+        var list = workspaces.Value ?? [];   // non-null factory never answers null; the fallback only satisfies nullability
         if (list.Any(n => Matches(n, key)))
         {
             return false;
@@ -63,7 +67,7 @@ internal sealed class AntigravityTrust(string configPath) : IAgentTrust
 
     private static Result<bool> Remove(JsonObject root, string key)
     {
-        var workspaces = Workspaces(root, create: false);
+        var workspaces = JsonTrustFile.Child<JsonArray>(root, TrustedWorkspaces, make: null, "an array");
         if (workspaces.IsError)
         {
             return workspaces.Error;
@@ -91,24 +95,4 @@ internal sealed class AntigravityTrust(string configPath) : IAgentTrust
         node is JsonValue value
         && value.TryGetValue<string>(out var entry)
         && string.Equals(entry.TrimEnd('/'), key, StringComparison.Ordinal);
-
-    private static Result<JsonArray?> Workspaces(JsonObject root, bool create)
-    {
-        switch (root[TrustedWorkspaces])
-        {
-            case JsonArray existing:
-                return existing;
-            case null when !root.ContainsKey(TrustedWorkspaces):
-                if (!create)
-                {
-                    return (JsonArray?)null;
-                }
-
-                var made = new JsonArray();
-                root[TrustedWorkspaces] = made;
-                return made;
-            default:
-                return JsonTrustFile.Refused($"'{TrustedWorkspaces}' in the file isn't an array");
-        }
-    }
 }

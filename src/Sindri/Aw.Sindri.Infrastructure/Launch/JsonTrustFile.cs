@@ -30,7 +30,31 @@ internal sealed class JsonTrustFile(string configPath)
     internal static Error Refused(string why) =>
         SindriErrors.LaunchTrustUnavailable.With(why + " (fix: accept the trust prompt once by hand, or repair the file; Sindri never rewrites a file it can't parse)");
 
-    internal async ValueTask<Result<Unit>> Edit(string directory, bool createIfMissing, Func<JsonObject, string, Result<bool>> mutate, CancellationToken cancellationToken)
+    internal static Result<Unit> ToUnit(Result<bool> result) => result.IsError ? result.Error : Results.Ok();
+
+    internal static Result<TNode?> Child<TNode>(JsonObject parent, string name, Func<TNode>? make, string kind)
+        where TNode : JsonNode
+    {
+        switch (parent[name])
+        {
+            case TNode existing:
+                return existing;
+            case null when !parent.ContainsKey(name):
+                if (make is null)
+                {
+                    return (TNode?)null;
+                }
+
+                var made = make();
+                parent[name] = made;
+                return made;
+            default:
+                return Refused($"'{name}' in the file isn't {kind}");
+        }
+    }
+
+    /// <summary>Applies <paramref name="mutate"/> under the advisory lock and returns <see langword="true"/> when the file was updated, <see langword="false"/> when no write was needed.</summary>
+    internal async ValueTask<Result<bool>> Edit(string directory, bool createIfMissing, Func<JsonObject, string, Result<bool>> mutate, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(directory);
         if (!Path.IsPathRooted(directory))
@@ -47,7 +71,7 @@ internal sealed class JsonTrustFile(string configPath)
             }
             else if (!File.Exists(configPath))
             {
-                return Results.Ok();
+                return Results.Success(value: false);
             }
 
             var gate = await Lock(cancellationToken).ConfigureAwait(false);
@@ -67,7 +91,7 @@ internal sealed class JsonTrustFile(string configPath)
         }
     }
 
-    private Result<Unit> Apply(string key, Func<JsonObject, string, Result<bool>> mutate)
+    private Result<bool> Apply(string key, Func<JsonObject, string, Result<bool>> mutate)
     {
         for (var attempt = 0; attempt < Attempts; attempt++)
         {
@@ -87,7 +111,7 @@ internal sealed class JsonTrustFile(string configPath)
 
             if (!changed.Value)
             {
-                return Results.Ok();   // already so: nothing is written
+                return Results.Success(value: false);   // already so: nothing is written
             }
 
             AfterRead?.Invoke();
@@ -97,7 +121,7 @@ internal sealed class JsonTrustFile(string configPath)
             }
 
             Write(root, read);
-            return Results.Ok();
+            return Results.Success(value: true);
         }
 
         return Refused($"{configPath} kept changing while it was updated");
