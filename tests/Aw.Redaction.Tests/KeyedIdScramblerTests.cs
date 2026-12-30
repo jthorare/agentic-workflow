@@ -30,5 +30,23 @@ public sealed class KeyedIdScramblerTests
     }
 
     [Fact]
+    public void Rejects_a_nonzero_key_shorter_than_sixteen_bytes() =>
+        Assert.Throws<ArgumentException>("secret", () => new KeyedIdScrambler("123456789012345"u8.ToArray()));
+
+    [Theory]
+    [InlineData(16)]
+    [InlineData(32)]
+    public void Rejects_an_all_zero_key_even_at_valid_lengths(int length) =>
+        Assert.Throws<ArgumentException>("secret", () => new KeyedIdScrambler(new byte[length]));
+
+    [Fact]
+    public void Accepts_a_nonzero_sixteen_byte_key()
+    {
+        var scrambler = new KeyedIdScrambler("1234567890123456"u8.ToArray());
+
+        Assert.StartsWith("f:", scrambler.Scramble("row-1").Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Empty_key_is_rejected() => Assert.Throws<ArgumentException>(() => new KeyedIdScrambler([]));
 }

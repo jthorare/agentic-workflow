@@ -11,7 +11,19 @@ public sealed class RecordCleanerTests
 
     private static readonly RecordCleaner _cleaner = RecordCleaner.Default;
 
+    [Fact]
+    public void Constructor_rejects_a_missing_redactor() =>
+        Assert.Throws<ArgumentNullException>("redactor", () => new RecordCleaner(null!));
+
     [Theory]
+    [InlineData("Cookie: sid=\"private\"; theme=dark\r\nnext", "Cookie: " + Out + "\r\nnext")]
+    [InlineData("Authorization: Digest username=\"demo\", response=\"hidden\"", "Authorization: " + Out)]
+    [InlineData("{Authorization:  \"private\", page: 2}", "{Authorization:  " + Out + ", page: 2}")]
+    [InlineData("{\"Cookie\":\"sid=private\",\"page\":2}", "{\"Cookie\":" + Out + ",\"page\":2}")]
+    [InlineData("password='can\\'t show this' end", "password=" + Out + " end")]
+    [InlineData("GET /?code=abc[1]def&next=2", "GET /?code=" + Out + "&next=2")]
+    [InlineData("PasswordResetException: password=hunter2", "PasswordResetException: password=" + Out)]
+    [InlineData("PasswordStore.cs:private", "PasswordStore.cs:" + Out)]
     [InlineData("password: hunter2", "password: " + Out)]
     [InlineData("Password=\"hunter 2\" then", "Password=" + Out + " then")]
     [InlineData("{\"apiKey\":\"abc123\",\"page\":2}", "{\"apiKey\":" + Out + ",\"page\":2}")]
@@ -62,6 +74,8 @@ public sealed class RecordCleanerTests
     [InlineData("cookie", "sid=abc; theme=dark", "cookie: sid=" + Out + "; theme=" + Out)]
     [InlineData("Set-Cookie", "sid=abc; Path=/; HttpOnly", "Set-Cookie: sid=" + Out + "; Path=/; HttpOnly")]
     [InlineData("Cookie", "abcdef", "Cookie: " + Out)]
+    [InlineData("Location", "/app#/callback?code=4abc&state=xyz", "Location: /app#/callback?code=" + Out + "&state=" + Out)]
+    [InlineData("Referer", "/app#/callback?%63ode=4abc&page=2", "Referer: /app#/callback?%63ode=" + Out + "&page=2")]
     [InlineData("Location", "/done?token=abc", "Location: /done?token=" + Out)]
     [InlineData("Referer", "http://localhost:3000/a?sig=abc#access_token=x", "Referer: http://localhost:3000/a?sig=" + Out + "#access_token=" + Out)]
     public void Header_keeps_a_value_only_when_the_name_is_known_to_be_harmless(string name, string value, string clean) =>
@@ -72,6 +86,9 @@ public sealed class RecordCleanerTests
     [InlineData("/a?page=2&session=abc", "/a?page=2&session=" + Out)]
     [InlineData("/reset/" + Random + "/done", "/reset/" + Out + "/done")]
     [InlineData("/a?pass%77ord=abc", "/a?pass%77ord=" + Out)]
+    [InlineData("/app#/callback?code=4abc&state=xyz", "/app#/callback?code=" + Out + "&state=" + Out)]
+    [InlineData("/app?page=2#/callback?%63ode=4abc&next=1", "/app?page=2#/callback?%63ode=" + Out + "&next=1")]
+    [InlineData("/app#code=abc?def&next=1", "/app#code=" + Out + "&next=1")]
     [InlineData("/a#/home", "/a#/home")]
     public void Url_keeps_the_names_and_takes_the_secrets(string url, string clean) => Assert.Equal(clean, _cleaner.Url(url).Text);
 

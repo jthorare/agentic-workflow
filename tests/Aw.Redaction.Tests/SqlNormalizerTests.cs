@@ -21,6 +21,20 @@ public sealed class SqlNormalizerTests
         Assert.Equal(expected, SqlNormalizer.Normalize(sql).Text);
 
     [Fact]
+    public void Normalize_scrubs_a_secret_used_as_an_identifier() =>
+        Assert.Equal("SELECT [REDACTED:aws-access-key] FROM t", SqlNormalizer.Normalize("SELECT " + Shapes.Aws("AKIA") + " FROM t").Text);
+
+    [Theory]
+    [InlineData(511, "")]
+    [InlineData(510, "\U0001F680")]
+    public void Truncation_keeps_only_complete_surrogate_pairs(int length, string suffix)
+    {
+        var prefix = "SELECT " + new string('a', length - 7);
+
+        Assert.Equal(prefix + suffix, SqlNormalizer.Normalize(prefix + "\U0001F680 FROM t").Text);
+    }
+
+    [Fact]
     public void Normalize_limits_the_template_after_removing_literals()
     {
         var sql = "SELECT '" + new string('x', 600) + "', " + new string('a', 600);
