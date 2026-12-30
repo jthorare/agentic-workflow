@@ -106,6 +106,7 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
     // why: a path comes from the repo, so it is quoted like a word of a step; a note holds only names that passed a rule
     private static string Drafted(DraftWorkshopResponse draft) => Steps(draft.Repo, draft.Worktree, draft.Steps)
         + string.Concat(draft.From.Select(static f => $"  from   {Quoted(f)}\n"))
+        + string.Concat(draft.Routes.Select(static r => $"  route  {Quoted(r.Path)}  {r.State}\n"))
         + string.Concat(draft.Notes.Select(static n => $"  check  {n}\n"));
 
     private static string Query(string? repo, string? worktree)

@@ -9,6 +9,45 @@ internal static class ComposeDraft
 {
     private static readonly string[] _files = ["compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml"];
 
+    private static readonly string[] _processFiles = ["process-compose.yaml", "process-compose.yml"];
+
+    internal static void Processes(RepoFolder repo, DraftParts parts)
+    {
+        if (_processFiles.FirstOrDefault(repo.Has) is not { } file)
+        {
+            return;
+        }
+
+        using var json = Read(repo, file);
+        if (NodeDraft.Property(json?.RootElement, "processes") is not { ValueKind: JsonValueKind.Object } processes)
+        {
+            parts.Note($"Sindri couldn't read the processes in {file}.");
+            return;
+        }
+
+        var names = processes.EnumerateObject().Where(static p => IsName(p.Name) && p.Value.ValueKind == JsonValueKind.Object)
+            .Select(static p => p.Name).Order(StringComparer.Ordinal).Take(21).ToList();
+        if (names.Count == 0)
+        {
+            return;
+        }
+
+        _ = parts.From.Add(file);
+        parts.Note($"{file} declares these processes: {string.Join(", ", names.Take(20))}{(names.Count > 20 ? ", …" : string.Empty)}.");
+        if (parts.Servers.Count == 0)
+        {
+            _ = parts.Server("process-compose", ["process-compose", "up", "-f", file, "--tui=false", "--no-server", "--disable-dotenv"], dir: null, settings: null);
+            parts.Note("Review all processes before approval. Check that the web process reads PORT.");
+        }
+        else
+        {
+            parts.Note("Check whether these processes replace the drafted servers. Sindri left process-compose out to avoid starting them twice.");
+        }
+    }
+
+    private static JsonDocument? Read(RepoFolder repo, string file) =>
+        repo.Read(file) is { } yaml && YamlToJson.TryConvert(System.Text.Encoding.UTF8.GetString(yaml), out var converted) is null ? NodeDraft.Json(converted) : null;
+
     internal static void Add(RepoFolder repo, DraftParts parts)
     {
         if (_files.FirstOrDefault(repo.Has) is not { } file)
@@ -16,13 +55,13 @@ internal static class ComposeDraft
             return;
         }
 
-        if (repo.Read(file) is not { } yaml || YamlToJson.TryConvert(System.Text.Encoding.UTF8.GetString(yaml), out var converted) is not null)
+        using var json = Read(repo, file);
+        if (json is null)
         {
             parts.Note($"Sindri couldn't read {file}. Add the command that starts its services.");
             return;
         }
 
-        using var json = NodeDraft.Json(converted);
         if (NodeDraft.Property(json?.RootElement, "services") is not { ValueKind: JsonValueKind.Object } services)
         {
             return;

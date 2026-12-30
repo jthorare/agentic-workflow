@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Core.Workshop.Learn;
 
 namespace Aw.Sindri.Features.DraftWorkshop;
 
@@ -10,4 +11,5 @@ namespace Aw.Sindri.Features.DraftWorkshop;
 /// <param name="From">The files the steps come from.</param>
 /// <param name="Notes">What a person checks before the write.</param>
 /// <param name="Steps">The drafted steps.</param>
-internal sealed record DraftWorkshopResponse(string Repo, string Worktree, string Hash, bool Exists, IReadOnlyList<string> From, IReadOnlyList<string> Notes, IReadOnlyList<WorkshopStep> Steps);
+/// <param name="Routes">Previously verified routes and whether their sources still match.</param>
+internal sealed record DraftWorkshopResponse(string Repo, string Worktree, string Hash, bool Exists, IReadOnlyList<string> From, IReadOnlyList<string> Notes, IReadOnlyList<WorkshopStep> Steps, IReadOnlyList<LearnedRouteFact> Routes);

@@ -73,11 +73,25 @@ public sealed class WorkshopDraftTests : IDisposable
 
         var draft = await Draft();
 
-        Assert.Equal($"process-compose*: process-compose -f {file} up", Line(Assert.Single(draft.Plan.Steps)));
+        Assert.Equal($"process-compose*: process-compose up -f {file} --tui=false --no-server --disable-dotenv", Line(Assert.Single(draft.Plan.Steps)));
         Assert.Equal(file, Assert.Single(draft.From));
         Assert.Contains(draft.Notes, static note => note.Contains("api, web", StringComparison.Ordinal));
         Assert.DoesNotContain(Marker, string.Join(' ', draft.Notes), StringComparison.Ordinal);
         Assert.False(File.Exists(Path.Combine(Root, Marker)));
+    }
+
+    [Fact]
+    public async Task A_process_file_alongside_a_package_is_summarized_without_starting_the_app_twice()
+    {
+        Put("package.json", """{ "scripts": { "dev": "vite" } }""");
+        Put("process-compose.yml", $"processes:\n  web:\n    command: {Marker}\n");
+
+        var draft = await Draft();
+
+        Assert.Single(draft.Plan.Steps, static step => step.Kind == WorkshopStepKind.Server);
+        Assert.Contains("process-compose.yml", draft.From, StringComparer.Ordinal);
+        Assert.Contains(draft.Notes, static note => note.Contains("web", StringComparison.Ordinal));
+        Assert.DoesNotContain(Marker, string.Join(' ', draft.Notes), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -34,9 +34,10 @@ internal sealed class FileWorkshopDrafts : IWorkshopDrafts
         var parts = new DraftParts();
         NodeDraft.Add(repo, parts);
         DotnetDraft.Add(repo, parts);
+        ComposeDraft.Processes(repo, parts);
         if (parts.Servers.Count == 0)
         {
-            return SindriErrors.WorkshopNothingToDraft.With("no 'dev' or 'start' script in a package.json and no web profile in a launchSettings.json");
+            return SindriErrors.WorkshopNothingToDraft.With("no dev or start script, web launch profile or process-compose processes");
         }
 
         ComposeDraft.Add(repo, parts);

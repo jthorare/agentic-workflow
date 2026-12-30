@@ -70,6 +70,5 @@ internal sealed class RepoFolder(string root)
         }
     }
 
-    private string? Place(string relative) =>
-        RealPath.Of(Path.Combine(Root, relative)) is { } real && (string.Equals(real, Root, StringComparison.Ordinal) || real.StartsWith(Root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) ? real : null;
+    private string? Place(string relative) => WorkshopPlace.Of(Root, relative);
 }

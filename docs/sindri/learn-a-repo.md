@@ -9,12 +9,12 @@ This is row 119 of the [parity list](../parity/clawban.md). Part of issue 6114.
 | Draft | State |
 |---|---|
 | The workshop file, `.agentic-workflow/workshop.json` ([how a repo's app starts](workshop.md)) | built |
-| The routes of the app, and the pages a check can open | not built |
+| Pages whose paths come from file names | verified against the running app |
 | A recipe for tests that sign in and click (row 120) | not built |
 
 ## From what
 
-Sindri reads files only. It runs nothing and asks no model.
+Static discovery reads files only. It starts no processes, sends no requests and asks no model.
 
 | File | What it gives |
 |---|---|
@@ -22,6 +22,7 @@ Sindri reads files only. It runs nothing and asks no model.
 | `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock` | the program: npm, pnpm, yarn or bun |
 | `Properties/launchSettings.json` beside one project file | one server for each project whose profile serves a web address |
 | `compose.yaml` or `docker-compose.yml` at the root | one command that starts the services that the repo doesn't build |
+| `process-compose.yaml` or `process-compose.yml` at the root | a summary of process names. If no package or project supplies a server, the draft starts the group with [process-compose up](https://f1bonacc1.github.io/process-compose/cli/process-compose_up/) and disables its terminal UI, management server and automatic dotenv loading |
 | `.env` beside a package or a project | its name as `settings`. Sindri never opens it for a draft |
 
 ## What never goes into a draft
@@ -37,17 +38,28 @@ Sindri reads files only. It runs nothing and asks no model.
 3. Sindri writes the file. It never replaces a file that is there.
 4. The written file is not approved. [`sindri workshop approve`](workshop.md#the-approval) still applies.
 
-When the repo changed between step 1 and step 2, the hash no longer fits and nothing is written.
+If the drafted steps change between reads, Sindri refuses the write. The draft hash covers the steps. A script body, a process command or a route observation can change without changing those steps.
+
+## Which routes answered
+
+When an approved run becomes ready, Sindri probes the server marked `open`. Only the numeric loopback address of that server can receive the requests. A local proxy can serve as that server. The probe follows no redirects and sends no cookies.
+
+Sindri looks under `app`, `src/app`, `pages` and `src/pages` in the server's working directory. It recognizes JavaScript and TypeScript pages, including JSX and TSX. For example, `app/orders/page.tsx` and `pages/orders/index.tsx` both suggest `/orders`. It skips dynamic segments and `pages/api`. A pass visits up to 256 folders and checks up to 32 paths within ten seconds.
+
+A 2xx GET response proves that the path answered. A fallback page can also answer 200. Sindri keeps no response body. It records the SHA-256 of the page and each applicable layout under `$AW_SINDRI_HOME/workshop/routes/`, in a separate file per checkout.
+
+Run `sindri workshop draft --json` to see each path, its state and `sourceHashes`. Each read compares the saved hashes with the current files. A changed, missing or unreadable file makes the route stale. The next completed probe replaces the observations. Reading a draft never contacts the server.
 
 ## What goes stale, and when
 
 | What | Stale when | Today |
 |---|---|---|
-| A draft on the screen | a file it was read from changes | each read drafts again; nothing is kept |
+| A route proof | a source hash no longer matches | the CLI shows `Stale` instead of `Proven` |
+| A draft on the screen | its steps change | each read drafts again |
 | A written workshop file | a script, a project or a service is added, renamed or removed | not noticed. The next start fails and says which step |
 | An approval | a step in the file changes | the approval no longer counts |
 
-Not built: a written file keeps the hashes of the files it was drafted from, and Sindri marks the step whose file changed.
+A written workshop file keeps no source hashes. Route proofs stay separate from the steps and the approval.
 
 ## What the draft can't know
 
@@ -59,4 +71,4 @@ The draft says each of these as a line under the steps.
 
 ## Source
 
-The idea of reading a repo's files into boot steps is Clawban's (`blood/learn/discover.blood` and `packages.blood` at `f7bcc83b`). See `NOTICE.md`.
+Ported from Clawban, blood/learn/discover.blood at 5abd7ff898fedcd195e856a6b92bd5ffcd26a1a0. See NOTICE.md.
