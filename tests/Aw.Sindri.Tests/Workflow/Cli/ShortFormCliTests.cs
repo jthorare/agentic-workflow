@@ -40,6 +40,6 @@ public sealed class ShortFormCliTests : IDisposable
         var text = _out.ToString() + _error.ToString();
         Assert.Equal(2, exit);
         Assert.DoesNotContain("SND-CLI-001", text, StringComparison.Ordinal);
-        Assert.Contains($"usage: sindri {verb} <item-or-address>", text, StringComparison.Ordinal);
+        Assert.Contains($"usage: sindri {verb} <run> <node> [--item <index>] [--json]", text, StringComparison.Ordinal);
     }
 }

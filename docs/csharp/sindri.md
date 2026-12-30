@@ -1250,7 +1250,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-MATE-015` | No question to the Mate has that id (404) |
 | `SND-MATE-016` | The question id was reused for another card or question, is too old, or was already answered with another text (409) |
 | `SND-MSG-011` | The conversation or thread root is not in `messages.db` (404; CLI exit 1): the sync writes a conversation before its messages (messages spec §10) |
-| `SND-MSG-025` | `messages.db` is newer than this build, or damaged (503; CLI exit 1); the message keeps the store's own `AW-DATA-*` code; `sindri messages doctor`, and `purge` rebuilds the cache (messages spec §10) |
+| `SND-MSG-025` | `messages.db` is newer than this build, or damaged (503; CLI exit 1); the message keeps the store's own `AW-DATA-*` code (messages spec §10) |
 | `SND-PROFILE-001` | No profile file |
 | `SND-PROFILE-002` | The profile doesn't parse or doesn't match the schema (file, key path, expected type, fix) |
 | `SND-PROFILE-004` | The profile file exists but can't be read (permissions or an I/O error; fix: `chmod 600 <path>`). Not "no profile": `sindri repo add` refuses it instead of writing a fresh profile over it, and the setup step shows it as failed |
@@ -1329,7 +1329,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-LAUNCH-006` | No session to resume or attach to; the mode falls back to Open (404; API P10a). `-005` is unassigned and stays unused |
 | `SND-LAUNCH-007` | The launch was interrupted: Sindri restarted mid-launch, or the request passed its 60 s deadline; never retried on its own (503; API P10a) |
 | `SND-LAUNCH-008` | A launch is already in progress for the item (409; API P10a) |
-| `SND-LAUNCH-009` | The launch timed out: the 15 s host start (`launch.failed`, `detail.stage: host`), the viewer's window (a viewer outcome), or E-1's 30 s backstop (`stage: backstop`) (504; API P10a) |
+| `SND-LAUNCH-009` | The launch timed out, or tmux could not start the session: the 15 s host start or tmux problem (`launch.failed`, `detail.stage: host`), the viewer's window (a viewer outcome), or E-1's 30 s backstop (`stage: backstop`) (504; API P10a) |
 | `SND-LAUNCH-010` | The target's spend today reached its `dailyBudget`, or a `dailyBudget` is set on a target with `usage: none` (`detail: no-usage-reader`) (429; API P10a). The budget states on `GET /launch/targets` are `none`, `ok`, `soft`, `hard`, `no-usage-reader` and `counting`: `counting` means a budget is set and the agent's first spend read of the day hasn't landed, so the list answers at once and refuses nothing; an open still waits on the real read (#3418). |
 | `SND-QUOTA-001` | A stream's worst-case cost plus what is spent and held would pass the daily cap, so it does not start (`QuotaLedger.Reserve`). A held reservation is released only by a settle, or by an abort after its lease ran out |
 | `SND-QUOTA-002` | A usage reader could not say how much of an allotment is used. The billing governor fails closed: it never moves to extra usage on a read it could not make |
@@ -1355,7 +1355,7 @@ The DELETE ends a sign-in in progress, removes the `github:gh` and `github:defau
 | `SND-LAUNCH-030` | The agent entry's `sessionIdPattern` timed out on a session id (2 s limit, non-backtracking), so the id was refused unjudged, not as a mismatch: an argv build (open or resume) fails with it, a heartbeat or exit report that carries the id returns it (the heartbeat still counts and the exit still ends the session), and `session wrap` prints it on stderr when a hook file or a scanned file hit the limit. `-014` is reserved by the sandbox spec (a gap, not a reuse) (launcher L-9) |
 | `SND-LAUNCH-404` | No launch has that id: `GET /sindri/launches/{launchId}` (404; API P10a) |
 | `SND-MODEL-004` | The launch probe couldn't read an agent's model list (`codex debug models` failed or took over 5 s, or the agent has no list: Cursor, an added entry). Informational: the target shows `no-model-list` in its limits, the agent's models stay empty, nothing is invented and no launch fails; a pick for that agent is the agent's own default (model-pick spec §3) |
-| `SND-MSG-001` | Messages has no Slack connection (409, CLI exit 1): "fix: sindri messages connect" (messages spec §10) |
+| `SND-MSG-001` | Messages has no Slack connection (409, CLI exit 1) (messages spec §10) |
 | `SND-MSG-002` | Slack refused the Messages token: HTTP 401 or `ok:false` with `invalid_auth`, `not_authed`, `token_revoked`, `token_expired` or `account_inactive` (403: its kind is Forbidden, like every refused credential; CLI exit 1); the message names the Slack method and slug |
 | `SND-MSG-003` | `ok:false` `missing_scope`: the message names the scope Slack's `needed` field gives (403, CLI exit 1) |
 | `SND-MSG-005` | Slack rate-limited a method (a 429, or `ok:false` `ratelimited`), or the method is still held from one: only that method waits, every other method goes on; the message and the `retryAfter` extension carry the seconds (Retry-After, 60 when Slack sends none) (429, CLI exit 1) |

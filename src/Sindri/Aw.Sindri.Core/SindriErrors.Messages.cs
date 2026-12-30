@@ -4,17 +4,17 @@ namespace Aw.Sindri.Core;
 
 public static partial class SindriErrors
 {
-    /// <summary>SND-MSG-011: the conversation is not in the store (messages spec §10); `sindri messages status`, or open it once to load.</summary>
+    /// <summary>SND-MSG-011: the conversation is not in the store (messages spec §10); check GET /sindri/messages/status.</summary>
     public static readonly ErrorDefinition MessagesConversationUnknown = new("SND-MSG-011", ErrorKind.NotFound, "The conversation is not in the store");
 
-    /// <summary>SND-MSG-025: messages.db is newer than this build, or damaged (messages spec §10); `sindri messages doctor`, and `purge` rebuilds the cache.</summary>
+    /// <summary>SND-MSG-025: messages.db is newer than this build, or damaged (messages spec §10).</summary>
     public static readonly ErrorDefinition MessagesStoreUnusable = new("SND-MSG-025", ErrorKind.Unavailable, "messages.db is newer than this build, or damaged");
 
-    /// <summary>SND-MSG-001: no Slack connection for this workspace (messages spec §10; 409, CLI exit 1). Fix: sindri messages connect.</summary>
-    public static readonly ErrorDefinition MessagesNotConnected = new("SND-MSG-001", ErrorKind.Conflict, "Messages has no Slack connection (fix: sindri messages connect)");
+    /// <summary>SND-MSG-001: no Slack connection for this workspace (messages spec §10; 409, CLI exit 1).</summary>
+    public static readonly ErrorDefinition MessagesNotConnected = new("SND-MSG-001", ErrorKind.Conflict, "Messages has no Slack connection");
 
-    /// <summary>SND-MSG-002: Slack says the token is revoked or invalid ('invalid_auth', 'token_revoked'; 401, CLI exit 1). Fix: make a new token, sindri messages connect.</summary>
-    public static readonly ErrorDefinition MessagesTokenInvalid = new("SND-MSG-002", ErrorKind.Forbidden, "Slack refused the token (fix: make a new token, sindri messages connect)");
+    /// <summary>SND-MSG-002: Slack says the token is revoked or invalid ('invalid_auth', 'token_revoked'; 401, CLI exit 1).</summary>
+    public static readonly ErrorDefinition MessagesTokenInvalid = new("SND-MSG-002", ErrorKind.Forbidden, "Slack refused the token (fix: make a new Slack User OAuth Token and reconnect)");
 
     /// <summary>SND-MSG-003: the token lacks a scope; the message carries the scope name and the feature is off (403, CLI exit 1).</summary>
     public static readonly ErrorDefinition MessagesScopeMissing = new("SND-MSG-003", ErrorKind.Forbidden, "The Slack token lacks a scope (fix: add the scope in the Slack app, reinstall, reconnect)");

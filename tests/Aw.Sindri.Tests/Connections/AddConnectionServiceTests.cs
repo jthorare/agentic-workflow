@@ -36,7 +36,8 @@ public sealed class AddConnectionServiceTests
         var added = await world.Add().Handle(ConnectionHarness.Rest("slack:messages"), Token);
 
         Assert.Equal(SindriErrors.ConnectionNameReserved.Code, added.Error.Code);
-        Assert.Contains("sindri messages connect", added.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("reserved for Messages", added.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("sindri messages", added.Error.Message, StringComparison.Ordinal);
         Assert.Empty(world.Store.Rows);
         Assert.Empty(world.Secrets.Pointers);
     }
