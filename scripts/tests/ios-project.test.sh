@@ -35,6 +35,15 @@ ok "the app names Fixtures only in DEBUG" "" "$(find "$DIR" -name '*.cs' -not -p
 ok "no signing id, certificate or profile" "" "$(grep -rnoE 'CodesignKey|CodesignProvision|CodesignTeamId|TeamIdentifier|\b[A-Z0-9]{10}\.[a-z]+\.' "$DIR")"
 ok "the bundle id is a placeholder" 1 "$(grep -c '>com.example.sindri<' "$PROJ")"
 ok "the version and the bundle id are not in Info.plist" "" "$(grep -oE 'CFBundle(Identifier|Version|ShortVersionString)' "$DIR/Info.plist")"
+# AvaloniaAppDelegate supplies the scene delegate and its unnamed configuration at connection time.
+ok "iOS 27 uses Avalonia's single scene" yes "$(python3 - "$DIR/Info.plist" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    scene = plistlib.load(f).get("UIApplicationSceneManifest", {})
+if scene.get("UIApplicationSupportsMultipleScenes") is False and not scene.get("UISceneConfigurations"):
+    print("yes")
+PY
+)"
 ok "only the simulator gets the entitlements" 1 "$(grep -c "<CodesignEntitlements Condition=\"\$(RuntimeIdentifier.StartsWith('iossimulator'))\">Simulator.entitlements<" "$PROJ")"
 ok "no file that every build would sign with" "" "$(find "$DIR" -name Entitlements.plist)"
 ok "the privacy file is in the app and reads as a plist" 3 "$([ "$(grep -c 'BundleResource Include="PrivacyInfo.xcprivacy"' "$PROJ")" = 1 ] && python3 -c 'import plistlib,sys; print(len(plistlib.load(open(sys.argv[1],"rb"))["NSPrivacyAccessedAPITypes"]))' "$DIR/PrivacyInfo.xcprivacy")"
