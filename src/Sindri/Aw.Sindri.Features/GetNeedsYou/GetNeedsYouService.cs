@@ -126,20 +126,23 @@ internal sealed class GetNeedsYouService(IViewReader views, IProjectorStatus sta
         var appended = await AppendAll(marks, extra, cancellationToken).ConfigureAwait(false);
         return appended.IsError || RowCount(rows.Value) == 0
             ? appended
-            : await AppendIfNonEmpty(marks, ViewNames.BoardCards, cancellationToken).ConfigureAwait(false);
+            : await AppendAllIfNonEmpty(marks, [ViewNames.BoardCards, ViewNames.Boards], cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<string>> AppendIfNonEmpty(StringBuilder marks, string view, CancellationToken cancellationToken)
+    private async ValueTask<Result<string>> AppendAllIfNonEmpty(StringBuilder marks, IReadOnlyList<string> names, CancellationToken cancellationToken)
     {
-        var mark = await views.Mark(view, cancellationToken).ConfigureAwait(false);
-        if (mark.IsError)
+        foreach (var view in names)
         {
-            return mark;
-        }
+            var mark = await views.Mark(view, cancellationToken).ConfigureAwait(false);
+            if (mark.IsError)
+            {
+                return mark;
+            }
 
-        if (RowCount(mark.Value) is not 0)
-        {
-            _ = marks.Append(view).Append('=').Append(mark.Value).Append(';');
+            if (RowCount(mark.Value) is not 0)
+            {
+                _ = marks.Append(view).Append('=').Append(mark.Value).Append(';');
+            }
         }
 
         return marks.ToString();

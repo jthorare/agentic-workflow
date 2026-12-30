@@ -13,118 +13,185 @@ namespace Aw.Sindri.Features.GetNeedsYou;
 
 /// <summary>
 /// Joins each card-bound workflow notice on Home to its board card at read time (issue 7235): the title names the card (with its issue number when it has one),
-/// the body starts with what the agent said, and a click opens the card while it is still on a board. Notices whose card is gone keep their stored text and run link.
+/// the body starts with what the agent said, and a click opens the card while it is still shown on an active board. Notices whose card is gone keep their stored text and run link.
 /// </summary>
 internal static partial class CardNoticeRows
 {
     private const int TitleMax = 120;
     private const int ReasonMax = 300;
+    private const int PointLookupLimit = 2;
     private const string NotifyPrefix = "workflow-notify:";
+    private const string NothingToDoSuffix = ": nothing to do";
     private const string ExpiredPrefix = "No answer for ";
+    private const string ExpiredSuffix = " in one day. Nothing was built. Start a new plan run.";
 
-    /// <summary>Rewrites card-bound workflow notice rows in place.</summary>
+    /// <summary>Rewrites card-bound workflow notice rows in place using bounded O(1) view reads regardless of notice count.</summary>
     /// <param name="rows">The rows about to be served.</param>
-    /// <param name="views">Reads the workflow runs and board cards.</param>
+    /// <param name="views">Reads the board cards, boards, and workflow runs.</param>
     /// <param name="scrubber">Scrubs the card's title and rewritten body.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The rows, with card-bound notices enriched.</returns>
     public static async ValueTask<Result<List<NeedsYouRow>>> Join(List<NeedsYouRow> rows, IViewReader views, ITextScrubber scrubber, CancellationToken cancellationToken)
     {
-        Dictionary<string, WorkflowRunRow?>? runs = null;
-        Dictionary<BoardCardId, BoardCardRow?>? cards = null;
-
-        for (var i = 0; i < rows.Count; i++)
+        var targets = NotifyIndices(rows);
+        if (targets is null)
         {
-            var row = rows[i];
-            if (row.Kind != NeedsYouKind.WorkflowNotify || !row.Id.Value.StartsWith(NotifyPrefix, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            runs ??= new Dictionary<string, WorkflowRunRow?>(StringComparer.Ordinal);
-            var cardId = await CardIdOf(row, views, runs, cancellationToken).ConfigureAwait(false);
-            if (cardId.IsError)
-            {
-                return cardId.Error;
-            }
-
-            if (cardId.Value is not { } id)
-            {
-                continue;
-            }
-
-            cards ??= [];
-            var card = await CardOf(id, views, cards, cancellationToken).ConfigureAwait(false);
-            if (card.IsError)
-            {
-                return card.Error;
-            }
-
-            if (card.Value is not { } found)
-            {
-                continue;   // card is gone: keep the notice's stored text and its run link
-            }
-
-            rows[i] = Format(row, found, scrubber);
+            return rows;
         }
 
+        var listedCards = await views.List<BoardCardRow>(ViewNames.BoardCards, cancellationToken).ConfigureAwait(false);
+        if (listedCards.IsError || listedCards.Value.Count == 0)
+        {
+            return listedCards.IsError ? listedCards.Error : rows;
+        }
+
+        var listedBoards = await views.List<BoardRow>(ViewNames.Boards, cancellationToken).ConfigureAwait(false);
+        if (listedBoards.IsError)
+        {
+            return listedBoards.Error;
+        }
+
+        var runs = await LoadRuns(rows, targets, views, cancellationToken).ConfigureAwait(false);
+        if (runs.IsError)
+        {
+            return runs.Error;
+        }
+
+        var context = new NoticeContext(listedCards.Value.ToDictionary(static c => c.Id), listedBoards.Value.ToDictionary(static b => b.Id), runs.Value);
+        Apply(rows, targets, context, scrubber);
         return rows;
     }
 
-    private static async ValueTask<Result<BoardCardId?>> CardIdOf(NeedsYouRow row, IViewReader views, Dictionary<string, WorkflowRunRow?> runs, CancellationToken cancellationToken)
+    private static List<int>? NotifyIndices(List<NeedsYouRow> rows)
     {
-        if (row.Subject.Kind == SubjectKind.WorkflowRun && WorkflowRunId.TryFrom(row.Subject.Id.Value.Replace('.', '@'), out var runId))
+        List<int>? targets = null;
+        for (var i = 0; i < rows.Count; i++)
         {
-            if (!runs.TryGetValue(runId.Value, out var run))
+            if (rows[i].Kind == NeedsYouKind.WorkflowNotify && rows[i].Id.Value.StartsWith(NotifyPrefix, StringComparison.Ordinal))
             {
-                var read = await views.Get<WorkflowRunRow>(ViewNames.WorkflowRuns, runId.Value, cancellationToken).ConfigureAwait(false);
-                if (read.IsError)
-                {
-                    return read.Error;
-                }
+                targets ??= [];
+                targets.Add(i);
+            }
+        }
 
-                run = read.Value;
-                runs[runId.Value] = run;
+        return targets;
+    }
+
+    private static void Apply(List<NeedsYouRow> rows, List<int> targets, NoticeContext context, ITextScrubber scrubber)
+    {
+        foreach (var index in targets)
+        {
+            var row = rows[index];
+            if (CardIdOf(row, context.Runs) is { } id && context.Cards.TryGetValue(id, out var found))
+            {
+                rows[index] = Format(row, found, context.Boards, scrubber);
+            }
+        }
+    }
+
+    private sealed record NoticeContext(Dictionary<BoardCardId, BoardCardRow> Cards, Dictionary<BoardId, BoardRow> Boards, Dictionary<string, WorkflowRunRow> Runs);
+
+    // Use point lookups for 1–2 distinct runs to avoid scanning the full workflow-runs table, and one List query for 3+ distinct runs to avoid N+1 SQLite sessions.
+    private static async ValueTask<Result<Dictionary<string, WorkflowRunRow>>> LoadRuns(List<NeedsYouRow> rows, List<int> targets, IViewReader views, CancellationToken cancellationToken)
+    {
+        var needed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var index in targets)
+        {
+            if (RunIdOf(rows[index]) is { } runId)
+            {
+                _ = needed.Add(runId.Value);
+            }
+        }
+
+        if (needed.Count == 0)
+        {
+            return new Dictionary<string, WorkflowRunRow>(StringComparer.Ordinal);
+        }
+
+        return needed.Count <= PointLookupLimit
+            ? await LoadRunsById(needed, views, cancellationToken).ConfigureAwait(false)
+            : await LoadRunsBatch(needed, views, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async ValueTask<Result<Dictionary<string, WorkflowRunRow>>> LoadRunsById(HashSet<string> needed, IViewReader views, CancellationToken cancellationToken)
+    {
+        var map = new Dictionary<string, WorkflowRunRow>(StringComparer.Ordinal);
+        foreach (var id in needed)
+        {
+            var read = await views.Get<WorkflowRunRow>(ViewNames.WorkflowRuns, id, cancellationToken).ConfigureAwait(false);
+            if (read.IsError)
+            {
+                return read.Error;
             }
 
-            if (run is not null && (CardBoundRun.CardOf(run.Trigger) ?? RunSubject.CardOf(run.Trigger)) is { } fromRun)
+            if (read.Value is { } found)
             {
-                return (BoardCardId?)fromRun;
+                map[id] = found;
             }
+        }
+
+        return map;
+    }
+
+    private static async ValueTask<Result<Dictionary<string, WorkflowRunRow>>> LoadRunsBatch(HashSet<string> needed, IViewReader views, CancellationToken cancellationToken)
+    {
+        var all = await views.List<WorkflowRunRow>(ViewNames.WorkflowRuns, cancellationToken).ConfigureAwait(false);
+        if (all.IsError)
+        {
+            return all.Error;
+        }
+
+        var map = new Dictionary<string, WorkflowRunRow>(StringComparer.Ordinal);
+        foreach (var run in all.Value)
+        {
+            if (needed.Contains(run.Id.Value))
+            {
+                map[run.Id.Value] = run;
+            }
+        }
+
+        return map;
+    }
+
+    private static WorkflowRunId? RunIdOf(NeedsYouRow row) =>
+        row.Subject.Kind == SubjectKind.WorkflowRun && NeedsYouRows.TryWorkflowRun(row.Subject.Id, out var runId)
+            ? runId
+            : null;
+
+    private static BoardCardId? CardIdOf(NeedsYouRow row, Dictionary<string, WorkflowRunRow> runs)
+    {
+        if (RunIdOf(row) is { } runId
+            && runs.TryGetValue(runId.Value, out var run)
+            && (CardBoundRun.CardOf(run.Trigger) ?? RunSubject.CardOf(run.Trigger)) is { } fromRun)
+        {
+            return fromRun;
         }
 
         return CardIdFromTitle(row.Title);
     }
 
-    private static async ValueTask<Result<BoardCardRow?>> CardOf(BoardCardId id, IViewReader views, Dictionary<BoardCardId, BoardCardRow?> cards, CancellationToken cancellationToken)
-    {
-        if (cards.TryGetValue(id, out var cached))
-        {
-            return cached;
-        }
-
-        var read = await views.Get<BoardCardRow>(ViewNames.BoardCards, id.Value, cancellationToken).ConfigureAwait(false);
-        if (read.IsError)
-        {
-            return read.Error;
-        }
-
-        cards[id] = read.Value;
-        return read.Value;
-    }
-
-    private static NeedsYouRow Format(NeedsYouRow row, BoardCardRow card, ITextScrubber scrubber)
+    private static NeedsYouRow Format(NeedsYouRow row, BoardCardRow card, Dictionary<BoardId, BoardRow> boards, ITextScrubber scrubber)
     {
         var name = BoardCardNames.Numbered(card.IssueKey, card.Title);
-        var title = SafeText.Clean(scrubber, RewriteTitle(row.Title, card, name, scrubber), TitleMax);
+        var title = SafeText.Clean(scrubber, RewriteTitle(row.Title, NodeOf(row.Id.Value), card, name, scrubber), TitleMax);
         var reason = SafeText.Clean(scrubber, RewriteReason(row.Reason), ReasonMax);
-        var open = card is { Archived: false, Removed: false }
+        var open = IsShownOnBoard(card, boards)
             ? new NeedsYouOpen(NeedsYouRoutes.Card(card.Board, card.Id), "Open the card")
             : row.Open;
         return row with { Title = title, Reason = reason, Open = open };
     }
 
-    private static string RewriteTitle(string title, BoardCardRow card, string cardName, ITextScrubber scrubber)
+    private static bool IsShownOnBoard(BoardCardRow card, Dictionary<BoardId, BoardRow> boards) =>
+        card is { Archived: false, Removed: false }
+        && boards.TryGetValue(card.Board, out var board)
+        && !board.Archived
+        && board.Shows(card.Id);
+
+    private static string RewriteTitle(string title, string? node, BoardCardRow card, string cardName, ITextScrubber scrubber) =>
+        RewriteLegacyTitle(title, card.Id.Value, cardName)
+        ?? RewriteCurrentTitle(title, node, card.Title, cardName, scrubber);
+
+    private static string? RewriteLegacyTitle(string title, string cardId, string cardName)
     {
         if (LegacyReport.IsMatch(title))
         {
@@ -141,68 +208,77 @@ internal static partial class CardNoticeRows
             return ExpiredPrefix + cardName + expired.Groups["rest"].Value;
         }
 
-        if (title.Contains(card.Id.Value, StringComparison.Ordinal))
+        return title.Contains(cardId, StringComparison.Ordinal)
+            ? title
+                .Replace("Card " + cardId, cardName, StringComparison.Ordinal)
+                .Replace("card " + cardId, cardName, StringComparison.Ordinal)
+                .Replace(cardId, cardName, StringComparison.Ordinal)
+            : null;
+    }
+
+    private static string RewriteCurrentTitle(string title, string? node, string rawCardTitle, string cardName, ITextScrubber scrubber)
+    {
+        if (string.Equals(node, "idle", StringComparison.Ordinal) || title.EndsWith(NothingToDoSuffix, StringComparison.Ordinal))
         {
-            return title
-                .Replace("Card " + card.Id.Value, cardName, StringComparison.Ordinal)
-                .Replace("card " + card.Id.Value, cardName, StringComparison.Ordinal)
-                .Replace(card.Id.Value, cardName, StringComparison.Ordinal);
+            return cardName + NothingToDoSuffix;
         }
 
-        var plain = SafeText.Clean(scrubber, card.Title, TitleMax);
-        if (string.Equals(title, plain, StringComparison.Ordinal) || string.Equals(title, card.Title, StringComparison.Ordinal))
+        if (string.Equals(node, "expired", StringComparison.Ordinal) || title.StartsWith(ExpiredPrefix, StringComparison.Ordinal))
+        {
+            return ExpiredPrefix + cardName + ExpiredSuffix;
+        }
+
+        if (string.Equals(node, "tell", StringComparison.Ordinal))
         {
             return cardName;
         }
 
-        if (SuffixAfter(title, plain, card.Title, prefix: string.Empty, separator: ":") is { } idleRest)
-        {
-            return cardName + idleRest;
-        }
-
-        return SuffixAfter(title, plain, card.Title, prefix: ExpiredPrefix, separator: " ") is { } expiredRest
-            ? ExpiredPrefix + cardName + expiredRest
+        var plain = SafeText.Clean(scrubber, rawCardTitle, TitleMax);
+        return string.Equals(title, plain, StringComparison.Ordinal) || string.Equals(title, rawCardTitle, StringComparison.Ordinal)
+            ? cardName
             : title;
     }
 
-    private static string? SuffixAfter(string title, string plain, string raw, string prefix, string separator)
+    // workflow-notify:<slug>@<rev>:<occ>:<node>[:<item>] -> <node>
+    private static string? NodeOf(string rowId)
     {
-        foreach (var candidate in new[] { plain, raw })
+        var rest = rowId.AsSpan(NotifyPrefix.Length);
+        var colon1 = rest.IndexOf(':');
+        if (colon1 < 0)
         {
-            var head = prefix + candidate;
-            if (candidate.Length > 0 && title.StartsWith(head + separator, StringComparison.Ordinal))
-            {
-                return title[head.Length..];
-            }
+            return null;
         }
 
-        return null;
+        var afterOcc = rest[(colon1 + 1)..];
+        var colon2 = afterOcc.IndexOf(':');
+        if (colon2 < 0)
+        {
+            return null;
+        }
+
+        var nodePart = afterOcc[(colon2 + 1)..];
+        var colon3 = nodePart.IndexOf(':');
+        var node = colon3 < 0 ? nodePart : nodePart[..colon3];
+        return node.Length > 0 ? node.ToString() : null;
     }
 
     private static string RewriteReason(string reason)
     {
-        var match = LegacyLead.Match(reason);
-        if (!match.Success)
+        if (LegacyLead.Match(reason) is not { Success: true } match)
         {
             return reason;
         }
 
         var summary = match.Groups["rest"].Value.Trim();
-        if (summary.Length == 0)
-        {
-            return reason;
-        }
-
-        return summary.EndsWith('\u2026')
-            ? summary
-            : $"{summary} / {match.Groups["branch"].Value} {match.Groups["commit"].Value}";
+        return summary.Length == 0
+            ? reason
+            : summary.EndsWith('\u2026')
+                ? summary
+                : $"{summary} / {match.Groups["branch"].Value} {match.Groups["commit"].Value}";
     }
 
-    private static BoardCardId? CardIdFromTitle(string title)
-    {
-        var match = LegacyCardId.Match(title);
-        return match.Success && BoardCardId.TryFrom(match.Groups["id"].Value, out var id) ? id : null;
-    }
+    private static BoardCardId? CardIdFromTitle(string title) =>
+        LegacyCardId.Match(title) is { Success: true } match && BoardCardId.TryFrom(match.Groups["id"].Value, out var id) ? id : null;
 
     [GeneratedRegex(@"^Card\s+(?<id>[A-Za-z0-9][A-Za-z0-9._:-]{0,127})\s+v\d+\s*\u2022\s*", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking)]
     private static partial Regex LegacyReport { get; }
