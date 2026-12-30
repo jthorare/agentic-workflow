@@ -5,6 +5,7 @@
              xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
              xmlns:ctl="using:Aw.Sindri.Ui.ViewModels.Controls"
              xmlns:term="using:Aw.Sindri.Ui.Views.Terminal"
+             xmlns:vm="using:Aw.Sindri.Ui.ViewModels"
              x:Class="Aw.Sindri.Ui.Views.Board.BoardCardDetailPanel"
              x:DataType="board:BoardHubViewModel">
   <!-- Right Card Detail & Live Chat Side Rail (Clawban parity):
@@ -159,6 +160,8 @@
             </Border>
             <Button Classes="board-btn-rex" Content="{Binding OpenInRexText}" Click="OnOpenInRex" IsEnabled="{Binding CanOpenInRex}" Margin="0,0,6,4"
                     ToolTip.Tip="{Binding RexTip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding OpenInRexText}" />
+            <Button x:Name="DetailTryItButton" Classes="board-btn-rex" Content="{x:Static vm:Labels.TryIt}" Click="OnTryIt" IsVisible="{Binding !!WorktreeCount}" Margin="0,0,6,4"
+                    AutomationProperties.Name="{x:Static vm:Labels.TryItName}" />
             <Button Classes="board-btn-rex" Click="OnPeek" IsVisible="{Binding CanPeek}" Margin="0,0,6,4"
                     AutomationProperties.Name="{Binding PeekName}">
               <TextBlock Text="{Binding PeekText}" />
