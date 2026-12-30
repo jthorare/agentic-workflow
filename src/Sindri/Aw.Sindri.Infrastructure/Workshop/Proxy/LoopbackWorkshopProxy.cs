@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Cryptography;
 using Aw.Redaction;
 using Aw.Sindri.Core.Workshop.Proxy;
@@ -61,9 +62,9 @@ internal sealed class LoopbackWorkshopProxy(TimeProvider clock, IRedactor? redac
             throw new ArgumentOutOfRangeException(nameof(options), "UpstreamPort must be between 1 and 65535");
         }
 
-        if (string.IsNullOrWhiteSpace(options.UpstreamHost))
+        if (!IsValidLoopbackHost(options.UpstreamHost))
         {
-            throw new ArgumentException("UpstreamHost must be non-empty", nameof(options));
+            throw new ArgumentException("UpstreamHost must be a valid loopback host without whitespace or control characters", nameof(options));
         }
 
         if (options.TrafficCapacity < 1)
@@ -75,5 +76,21 @@ internal sealed class LoopbackWorkshopProxy(TimeProvider clock, IRedactor? redac
         {
             throw new ArgumentOutOfRangeException(nameof(options), "Listen ports must be between 0 and 65535");
         }
+    }
+
+    private static bool IsValidLoopbackHost(string host)
+    {
+        if (string.IsNullOrWhiteSpace(host) || host.Any(static c => char.IsControl(c) || char.IsWhiteSpace(c)))
+        {
+            return false;
+        }
+
+        if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var unbracketed = host.Length >= 2 && host[0] == '[' && host[^1] == ']' ? host[1..^1] : host;
+        return IPAddress.TryParse(unbracketed, out var ip) && IPAddress.IsLoopback(ip);
     }
 }

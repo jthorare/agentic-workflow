@@ -7,6 +7,7 @@ namespace Aw.Sindri.Infrastructure.Workshop.Proxy;
 internal static class HttpChunkedWire
 {
     private const int MaxChunkLineBytes = 1024;
+    private const int MaxTrailerLines = 256;
     private const int CopyBufferSize = 16_384;
 
     internal static async ValueTask<byte[]> ReadBodyAsync(BufferedSocketStream stream, int maxBytes, CancellationToken cancellationToken)
@@ -30,7 +31,7 @@ internal static class HttpChunkedWire
 
             var chunk = await ReadExactAsync(stream, size, cancellationToken).ConfigureAwait(false);
             await output.WriteAsync(chunk, cancellationToken).ConfigureAwait(false);
-            _ = await stream.ReadLineAsync(MaxChunkLineBytes, cancellationToken).ConfigureAwait(false);
+            await RequireChunkTerminatorAsync(stream, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -51,7 +52,7 @@ internal static class HttpChunkedWire
             }
 
             await StreamFixedLengthAsync(upstream, client, size, cancellationToken).ConfigureAwait(false);
-            _ = await upstream.ReadLineAsync(MaxChunkLineBytes, cancellationToken).ConfigureAwait(false);
+            await RequireChunkTerminatorAsync(upstream, cancellationToken).ConfigureAwait(false);
             await client.WriteAsync(crlf, cancellationToken).ConfigureAwait(false);
             await client.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -96,35 +97,71 @@ internal static class HttpChunkedWire
 
     private static int ParseChunkSize(string line)
     {
+        if (HttpHeaderValidation.ContainsControlOrLineBreak(line))
+        {
+            throw new InvalidDataException("Control character in HTTP chunk size line");
+        }
+
         var semi = line.IndexOf(';', StringComparison.Ordinal);
-        var token = (semi >= 0 ? line[..semi] : line).Trim();
-        return !int.TryParse(token, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var size) || size < 0
+        var token = (semi >= 0 ? line[..semi] : line).Trim(' ', '\t');
+        return token.Length == 0 || !int.TryParse(token, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var size) || size < 0
             ? throw new InvalidDataException("Malformed HTTP chunk size")
             : size;
     }
 
+    private static async ValueTask RequireChunkTerminatorAsync(BufferedSocketStream stream, CancellationToken cancellationToken)
+    {
+        var line = await stream.ReadLineAsync(MaxChunkLineBytes, cancellationToken).ConfigureAwait(false);
+        if (line is null || line.Length != 0)
+        {
+            throw new InvalidDataException("Expected CRLF after HTTP chunk payload");
+        }
+    }
+
     private static async ValueTask DrainTrailersAsync(BufferedSocketStream stream, CancellationToken cancellationToken)
     {
+        var totalBytes = 0;
+        var lines = 0;
         while (true)
         {
-            var trailer = await stream.ReadLineAsync(MaxChunkLineBytes, cancellationToken).ConfigureAwait(false);
-            if (string.IsNullOrEmpty(trailer))
+            var trailer = await stream.ReadLineAsync(MaxChunkLineBytes, cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidDataException("Unexpected EOF in HTTP chunked trailers");
+            if (trailer.Length == 0)
             {
                 return;
+            }
+
+            totalBytes += trailer.Length + 2;
+            lines++;
+            if (totalBytes > HttpWire.MaxHeaderBytes || lines > MaxTrailerLines || HttpHeaderValidation.ContainsControlOrLineBreak(trailer))
+            {
+                throw new InvalidDataException("HTTP chunked trailers exceed limit or contain invalid characters");
             }
         }
     }
 
     private static async ValueTask ForwardTrailersAsync(BufferedSocketStream upstream, NetworkStream client, CancellationToken cancellationToken)
     {
+        var totalBytes = 0;
+        var lines = 0;
         while (true)
         {
-            var trailer = await upstream.ReadLineAsync(MaxChunkLineBytes, cancellationToken).ConfigureAwait(false);
-            await client.WriteAsync(Encoding.ASCII.GetBytes((trailer ?? string.Empty) + "\r\n"), cancellationToken).ConfigureAwait(false);
-            if (string.IsNullOrEmpty(trailer))
+            var trailer = await upstream.ReadLineAsync(MaxChunkLineBytes, cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidDataException("Unexpected EOF in upstream chunked trailers");
+            if (trailer.Length == 0)
             {
+                await client.WriteAsync("\r\n"u8.ToArray(), cancellationToken).ConfigureAwait(false);
                 return;
             }
+
+            totalBytes += trailer.Length + 2;
+            lines++;
+            if (totalBytes > HttpWire.MaxHeaderBytes || lines > MaxTrailerLines || HttpHeaderValidation.ContainsControlOrLineBreak(trailer))
+            {
+                throw new InvalidDataException("Upstream chunked trailers exceed limit or contain invalid characters");
+            }
+
+            await client.WriteAsync(Encoding.ASCII.GetBytes(trailer + "\r\n"), cancellationToken).ConfigureAwait(false);
         }
     }
 }

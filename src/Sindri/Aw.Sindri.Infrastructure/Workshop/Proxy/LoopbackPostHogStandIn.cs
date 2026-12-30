@@ -15,6 +15,7 @@ internal sealed class LoopbackPostHogStandIn : IAsyncDisposable
     private static readonly SimpleHttpResponse _okResponse = new(200, "OK", OkBody, "application/json; charset=utf-8", CloseConnection: false);
     private static readonly SimpleHttpResponse _notFoundResponse = new(404, "Not Found", NotFoundBody, "application/json; charset=utf-8", CloseConnection: false);
     private static readonly SimpleHttpResponse _optionsResponse = new(204, "No Content", string.Empty, "text/plain; charset=utf-8", CloseConnection: false);
+    private static readonly SimpleHttpResponse _forbiddenResponse = new(403, "Forbidden", "Forbidden");
 
     private readonly TcpListener _listener;
     private readonly CancellationTokenSource _cts = new();
@@ -73,7 +74,6 @@ internal sealed class LoopbackPostHogStandIn : IAsyncDisposable
         await _cts.CancelAsync().ConfigureAwait(false);
         _listener.Stop();
         _listener.Dispose();
-        await _sockets.CloseAllAndDrainAsync().ConfigureAwait(false);
         try
         {
             await _acceptLoop.ConfigureAwait(false);
@@ -83,6 +83,7 @@ internal sealed class LoopbackPostHogStandIn : IAsyncDisposable
             _ = ex;
         }
 
+        await _sockets.CloseAllAndDrainAsync().ConfigureAwait(false);
         _cts.Dispose();
     }
 
@@ -136,6 +137,12 @@ internal sealed class LoopbackPostHogStandIn : IAsyncDisposable
             var head = await HttpWire.ReadRequestHeadAsync(stream, cancellationToken).ConfigureAwait(false);
             if (head is null)
             {
+                return;
+            }
+
+            if (!ProxyAuth.IsValidHost(head, Port))
+            {
+                await HttpWire.WriteSimpleResponseAsync(stream.Inner, _forbiddenResponse, extraHeaders: null, cancellationToken).ConfigureAwait(false);
                 return;
             }
 
@@ -211,10 +218,7 @@ internal sealed class LoopbackPostHogStandIn : IAsyncDisposable
 
     private static List<KeyValuePair<string, string>>? BuildCorsHeaders(HttpRequestHead head)
     {
-        var origin = head.FirstHeader("Origin")?.Trim();
-        if (origin is null
-            || (!origin.StartsWith("http://localhost:", StringComparison.OrdinalIgnoreCase)
-                && !origin.StartsWith("http://127.0.0.1:", StringComparison.OrdinalIgnoreCase)))
+        if (!TryGetStrictLoopbackOrigin(head, out var origin))
         {
             return null;
         }
@@ -225,5 +229,48 @@ internal sealed class LoopbackPostHogStandIn : IAsyncDisposable
             new("Access-Control-Allow-Methods", "GET, POST, OPTIONS"),
             new("Access-Control-Allow-Headers", "Content-Type"),
         ];
+    }
+
+    internal static bool TryGetStrictLoopbackOrigin(HttpRequestHead head, out string origin)
+    {
+        origin = string.Empty;
+        if (!head.TryGetSingleHeader("Origin", out var raw) || string.IsNullOrEmpty(raw))
+        {
+            return false;
+        }
+
+        if (raw.Any(static c => char.IsControl(c) || char.IsWhiteSpace(c)) || !raw.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (!IsStrictLoopbackAuthority(raw["http://".Length..]))
+        {
+            return false;
+        }
+
+        origin = raw;
+        return true;
+    }
+
+    private static bool IsStrictLoopbackAuthority(string authority)
+    {
+        if (authority.IndexOfAny(['@', '/', '?', '#']) >= 0)
+        {
+            return false;
+        }
+
+        var colon = authority.LastIndexOf(':');
+        if (colon <= 0 || colon == authority.Length - 1)
+        {
+            return false;
+        }
+
+        var host = authority[..colon];
+        var validHost = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(host, "127.0.0.1", StringComparison.Ordinal);
+        return validHost
+            && int.TryParse(authority[(colon + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var port)
+            && port is >= 1 and <= 65_535;
     }
 }

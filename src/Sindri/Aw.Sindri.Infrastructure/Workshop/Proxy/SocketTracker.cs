@@ -42,6 +42,7 @@ internal sealed class SocketTracker
     internal void RunTracked(Func<Task> work)
     {
         Task? running = null;
+        var completed = false;
         running = Task.Run(async () =>
         {
             try
@@ -52,6 +53,7 @@ internal sealed class SocketTracker
             {
                 lock (_gate)
                 {
+                    completed = true;
                     if (running is not null)
                     {
                         _ = _tasks.Remove(running);
@@ -62,7 +64,7 @@ internal sealed class SocketTracker
 
         lock (_gate)
         {
-            if (!running.IsCompleted)
+            if (!completed && !_closed)
             {
                 _ = _tasks.Add(running);
             }

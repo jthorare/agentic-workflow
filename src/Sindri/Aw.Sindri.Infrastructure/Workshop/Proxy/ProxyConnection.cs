@@ -6,7 +6,7 @@ internal sealed class ProxyConnection(int listenPort, string expectedToken, Prox
 {
     private static readonly SimpleHttpResponse _forbidden = new(403, "Forbidden", "Forbidden");
     private static readonly SimpleHttpResponse _badRequest = new(400, "Bad Request", "Bad Request");
-    private static readonly SimpleHttpResponse _bootstrapRedirect = new(302, "Found", string.Empty, "text/plain; charset=utf-8", CloseConnection: false);
+    private static readonly SimpleHttpResponse _bootstrapRedirect = new(302, "Found", string.Empty, "text/plain; charset=utf-8", CloseConnection: true);
 
     internal async Task ServeAsync(TcpClient client, CancellationToken cancellationToken)
     {
@@ -47,7 +47,8 @@ internal sealed class ProxyConnection(int listenPort, string expectedToken, Prox
 
         if (ProxyAuth.TryMatchBootstrap(head, out var bootstrapToken))
         {
-            return await HandleBootstrapAsync(stream.Inner, head, bootstrapToken, cancellationToken).ConfigureAwait(false);
+            await HandleBootstrapAsync(stream.Inner, bootstrapToken, cancellationToken).ConfigureAwait(false);
+            return false;
         }
 
         if (!ProxyAuth.HasValidToken(head, expectedToken))
@@ -71,12 +72,12 @@ internal sealed class ProxyConnection(int listenPort, string expectedToken, Prox
         return await forwarder.ForwardHttpAsync(stream, head, body, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<bool> HandleBootstrapAsync(NetworkStream client, HttpRequestHead head, string? token, CancellationToken cancellationToken)
+    private async ValueTask HandleBootstrapAsync(NetworkStream client, string? token, CancellationToken cancellationToken)
     {
         if (!ProxyAuth.ConstantTimeEquals(token, expectedToken))
         {
             await HttpWire.WriteSimpleResponseAsync(client, _forbidden, extraHeaders: null, cancellationToken).ConfigureAwait(false);
-            return false;
+            return;
         }
 
         KeyValuePair<string, string>[] headers =
@@ -86,7 +87,6 @@ internal sealed class ProxyConnection(int listenPort, string expectedToken, Prox
             new("Set-Cookie", ProxyAuth.BuildBootstrapCookieHeader(expectedToken)),
         ];
         await HttpWire.WriteSimpleResponseAsync(client, _bootstrapRedirect, headers, cancellationToken).ConfigureAwait(false);
-        return !head.WantsClose();
     }
 
     private static async ValueTask WriteErrorQuietlyAsync(NetworkStream client, SimpleHttpResponse response, CancellationToken cancellationToken)

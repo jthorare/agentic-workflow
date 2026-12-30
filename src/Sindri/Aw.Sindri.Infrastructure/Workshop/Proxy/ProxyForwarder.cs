@@ -165,7 +165,9 @@ internal sealed class ProxyForwarder(ProxyForwarderContext context)
 
     private async ValueTask SendHttpRequestAsync(NetworkStream upstream, ForwardAttempt attempt, CancellationToken cancellationToken)
     {
-        var bodyLen = attempt.Body.Length > 0 ? attempt.Body.Length : (int?)null;
+        var hasBodyHeader = attempt.Head.FirstHeader("Content-Length") is not null
+            || attempt.Head.FirstHeader("Transfer-Encoding") is not null;
+        var bodyLen = attempt.Body.Length > 0 || hasBodyHeader ? attempt.Body.Length : (int?)null;
         var headers = ProxyHeaderRewrite.BuildUpstreamHeaders(_upstreamAuthority, attempt.Head, attempt.Traceparent, isWebSocket: false, bodyLen);
         await HttpWire.WriteHeadersBlockAsync(upstream, $"{attempt.Head.Method} {attempt.Head.Target} HTTP/1.1", headers, cancellationToken).ConfigureAwait(false);
         if (attempt.Body.Length > 0)

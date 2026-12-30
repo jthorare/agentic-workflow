@@ -46,7 +46,6 @@ internal sealed class ProxyServer : IAsyncDisposable
         await _cts.CancelAsync().ConfigureAwait(false);
         _listener.Stop();
         _listener.Dispose();
-        await _sockets.CloseAllAndDrainAsync().ConfigureAwait(false);
         try
         {
             await _acceptLoop.ConfigureAwait(false);
@@ -56,6 +55,7 @@ internal sealed class ProxyServer : IAsyncDisposable
             _ = ex;
         }
 
+        await _sockets.CloseAllAndDrainAsync().ConfigureAwait(false);
         _cts.Dispose();
     }
 

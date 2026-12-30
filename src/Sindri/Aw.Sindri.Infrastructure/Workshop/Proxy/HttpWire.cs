@@ -24,13 +24,8 @@ internal static class HttpWire
             throw new InvalidDataException("Empty HTTP request line");
         }
 
-        var parts = lines[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length != 3 || !parts[2].StartsWith("HTTP/1.", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidDataException("Malformed HTTP request line");
-        }
-
-        return new HttpRequestHead(parts[0], parts[1], parts[2], ParseHeaders(lines));
+        var (method, target, version) = HttpHeaderValidation.ParseRequestLine(lines[0]);
+        return new HttpRequestHead(method, target, version, HttpHeaderValidation.ParseHeaders(lines));
     }
 
     internal static async ValueTask<HttpResponseHead> ReadResponseHeadAsync(BufferedSocketStream stream, CancellationToken cancellationToken)
@@ -39,34 +34,41 @@ internal static class HttpWire
             ?? throw new InvalidDataException("Upstream closed before sending HTTP response headers");
         var lines = Encoding.ASCII.GetString(raw).Split("\r\n", StringSplitOptions.None);
         var statusLine = lines.Length > 0 ? lines[0] : string.Empty;
+        if (HttpHeaderValidation.ContainsControlOrLineBreak(statusLine))
+        {
+            throw new InvalidDataException("Control character in upstream HTTP status line");
+        }
+
         var parts = statusLine.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length < 2 || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var statusCode))
+        if (parts.Length < 2 || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var statusCode))
         {
             throw new InvalidDataException("Malformed upstream HTTP status line");
         }
 
-        return new HttpResponseHead(statusLine, statusCode, ParseHeaders(lines));
+        return new HttpResponseHead(statusLine, statusCode, HttpHeaderValidation.ParseHeaders(lines));
     }
 
     internal static async ValueTask<byte[]> ReadRequestBodyAsync(BufferedSocketStream stream, HttpRequestHead head, int maxBytes, CancellationToken cancellationToken)
     {
-        var transfer = head.FirstHeader("Transfer-Encoding");
-        if (transfer is not null && transfer.Contains("chunked", StringComparison.OrdinalIgnoreCase))
+        var transferValues = head.HeaderValues("Transfer-Encoding").ToList();
+        var contentLengthValues = head.HeaderValues("Content-Length").ToList();
+        if (transferValues.Count > 0 && contentLengthValues.Count > 0)
         {
+            throw new InvalidDataException("Conflicting Transfer-Encoding and Content-Length headers");
+        }
+
+        if (transferValues.Count > 0)
+        {
+            ValidateChunkedTransferEncoding(transferValues);
             return await HttpChunkedWire.ReadBodyAsync(stream, maxBytes, cancellationToken).ConfigureAwait(false);
         }
 
-        var rawLen = head.FirstHeader("Content-Length");
-        if (rawLen is null)
+        if (contentLengthValues.Count == 0)
         {
             return [];
         }
 
-        if (!int.TryParse(rawLen.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var length) || length < 0 || length > maxBytes)
-        {
-            throw new InvalidDataException("Invalid or oversized Content-Length");
-        }
-
+        var length = ParseValidatedContentLength(contentLengthValues, maxBytes);
         return await HttpChunkedWire.ReadExactAsync(stream, length, cancellationToken).ConfigureAwait(false);
     }
 
@@ -143,19 +145,43 @@ internal static class HttpWire
         await client.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private static List<KeyValuePair<string, string>> ParseHeaders(string[] lines)
+    private static void ValidateChunkedTransferEncoding(List<string> values)
     {
-        var headers = new List<KeyValuePair<string, string>>(Math.Max(0, lines.Length - 1));
-        for (var i = 1; i < lines.Length; i++)
+        var codings = new List<string>();
+        foreach (var header in values)
         {
-            var colon = lines[i].IndexOf(':', StringComparison.Ordinal);
-            if (colon > 0)
+            foreach (var part in header.Split(','))
             {
-                headers.Add(new KeyValuePair<string, string>(lines[i][..colon].Trim(), lines[i][(colon + 1)..].Trim()));
+                var trimmed = part.Trim(' ', '\t');
+                if (trimmed.Length == 0)
+                {
+                    throw new InvalidDataException("Empty coding in Transfer-Encoding header");
+                }
+
+                codings.Add(trimmed);
             }
         }
 
-        return headers;
+        if (codings.Count != 1 || !string.Equals(codings[0], "chunked", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException("Unsupported Transfer-Encoding header");
+        }
+    }
+
+    private static int ParseValidatedContentLength(List<string> values, int maxBytes)
+    {
+        if (values.Count != 1)
+        {
+            throw new InvalidDataException("Multiple Content-Length headers are not permitted");
+        }
+
+        var raw = values[0];
+        if (!long.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var length) || length > maxBytes)
+        {
+            throw new InvalidDataException("Invalid or oversized Content-Length header");
+        }
+
+        return (int)length;
     }
 
     private static async ValueTask StreamUntilEofAsync(BufferedSocketStream upstream, NetworkStream client, CancellationToken cancellationToken)

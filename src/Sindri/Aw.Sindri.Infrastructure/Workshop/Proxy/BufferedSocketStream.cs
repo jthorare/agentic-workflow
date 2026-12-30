@@ -52,6 +52,11 @@ internal sealed class BufferedSocketStream(NetworkStream inner)
         while (true)
         {
             var found = _buffer.AsSpan(_offset, _count).IndexOf(delimiter);
+            if (found > maxBytes)
+            {
+                throw new InvalidDataException("HTTP frame exceeds maximum allowed size");
+            }
+
             if (found >= 0)
             {
                 var result = _buffer.AsSpan(_offset, found).ToArray();

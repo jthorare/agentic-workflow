@@ -62,12 +62,29 @@ internal sealed class TrafficRingBuffer(int capacity, IRedactor redactor)
         for (var i = 0; i < pairs.Length; i++)
         {
             var eq = pairs[i].IndexOf('=', StringComparison.Ordinal);
-            if (eq > 0 && _redactor.IsSecretName(pairs[i][..eq]))
+            if (eq > 0)
             {
-                pairs[i] = pairs[i][..eq] + "=[REDACTED:secret-name]";
+                var rawKey = pairs[i][..eq];
+                var decodedKey = TryUnescape(rawKey);
+                if (_redactor.IsSecretName(rawKey) || _redactor.IsSecretName(decodedKey))
+                {
+                    pairs[i] = rawKey + "=[REDACTED:secret-name]";
+                }
             }
         }
 
         return prefix + "?" + string.Join('&', pairs);
+    }
+
+    private static string TryUnescape(string value)
+    {
+        try
+        {
+            return Uri.UnescapeDataString(value);
+        }
+        catch (UriFormatException)
+        {
+            return value;
+        }
     }
 }

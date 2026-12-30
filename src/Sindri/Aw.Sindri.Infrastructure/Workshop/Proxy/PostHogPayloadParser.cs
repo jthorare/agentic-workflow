@@ -65,8 +65,9 @@ internal static class PostHogPayloadParser
 
             return output.ToArray();
         }
-        catch (InvalidDataException)
+        catch (Exception ex) when (ex is InvalidDataException or IOException)
         {
+            _ = ex;
             return [];
         }
     }
