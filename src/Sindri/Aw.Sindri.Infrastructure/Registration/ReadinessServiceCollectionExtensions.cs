@@ -3,13 +3,15 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Aw.Sindri.Infrastructure.Registration;
 
-/// <summary>The review readiness stores (issue 5222, PR 2): the decision record, the policy file and the two producer stubs.</summary>
+/// <summary>The review readiness stores (issue 5222, PR 2 and position 08): decisions, policy, receipts, brief and proof sources, and the fallback proof reader stub.</summary>
 internal static class ReadinessServiceCollectionExtensions
 {
-    // why: TryAdd, so a proof reader (position 08) or another receipt store registered anywhere wins
+    // why: TryAdd, so a proof reader (position 08) or source registered earlier wins
     internal static IServiceCollection AddReadiness(this IServiceCollection services)
     {
         services.TryAddSingleton<Core.Reviews.Readiness.IReviewReceipts, Reviews.Readiness.FileReviewReceipts>();
+        services.TryAddSingleton<Core.Reviews.Readiness.IProjectBriefSource, Reviews.Readiness.FileProjectBriefSource>();
+        services.TryAddSingleton<Core.Reviews.Readiness.IProjectProofSource, Reviews.Readiness.FileProjectProofSource>();
         services.TryAddSingleton<Core.Reviews.Readiness.IProjectProofReader, Reviews.Readiness.UnavailableProjectProofReader>();
         return services
             .AddSingleton<Core.Reviews.Readiness.IReadinessDecisions, Reviews.Readiness.FileReadinessDecisions>()
