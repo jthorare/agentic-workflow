@@ -423,7 +423,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-CONN-014` | The provider is rate limiting this connection (429 or 5xx on a poll, or a rate limit during a `connection test`). | nothing: the next poll waits for Retry-After, then doubles the wait on each repeat |
 | `SND-CONN-015` | A rename was refused: an active workflow's `connection_event` trigger watches the connection, and the old name would stop it firing. The message names the workflows. | pause those workflows (`sindri wf pause <slug>`), rename, point their triggers at the new name, then activate them again |
 | `SND-CONN-016` | The poller was given a connection with no preset (`slack:messages` has none on purpose), so it made no call. | none; the Messages page reads that connection, not the poller |
-| `SND-CONN-017` | A generic add or a rename used the name `slack:messages` (a rename counts when `slack:messages` is the old name or the new one). | run `sindri messages connect` |
+| `SND-CONN-017` | A generic add or a rename used the reserved name `slack:messages` (a rename counts when `slack:messages` is the old name or the new one). | pick another label |
 | `SND-CONN-018` | The service refused the pasted key when Sindri checked it. Nothing was stored. | check that the key was copied whole and has not expired or been revoked, then paste it again |
 | `SND-CONN-019` | Sindri could not reach the service to check the pasted key: no answer in 15 s, no network, or a 5xx. Sindri stored nothing, and a `connection test` keeps the row's status. | check the network and try again |
 | `SND-CONN-020` | The service is rate limiting Sindri, so the pasted key was not checked: a 429, or a 403 with `Retry-After` or `x-ratelimit-remaining: 0` (GitHub's secondary rate limit), or a GitHub 403 whose body names that limit. Sindri stored nothing, and a `connection test` keeps the row's status. | wait a minute and try again |
@@ -624,7 +624,7 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 | `SND-GRAPH-101` | No such workflow run |
 | `SND-GRAPH-102` | A block could not finish |
 | `SND-GRAPH-103` | The model's answer does not fit the prompt's output schema |
-| `SND-GRAPH-104` | Run controls that come back with the graph engine (`sindri workflow takeover` and `handback` of an instance); a `run_agent` node uses `sindri wf takeover` and `wf handback` |
+| `SND-GRAPH-104` | Removed recipe-engine instance controls (`sindri takeover` or `handback` with one argument); a `run_agent` node uses `sindri wf takeover` and `wf handback` |
 | `SND-GRAPH-105` | This workflow is not active; activate a revision to run it |
 | `SND-GRAPH-106` | A manual run's payload must be a JSON object |
 | `SND-GRAPH-107` | This run already ended |

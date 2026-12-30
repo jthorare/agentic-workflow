@@ -21,7 +21,7 @@ internal static class CompleteCommand
     private const string SecretVariable = "AW_SINDRI_LAUNCH_SECRET";
 
     private const string Usage =
-        "usage: sindri workflow complete <address> --run <token> --outcome <o> [--output <fact>=<file>]... [--nonce <n>] [--json]";
+        "usage: sindri workflow complete <run> --run <token> --outcome <o> [--output <fact>=<file>]... [--nonce <n>] [--json]";
 
     internal static async Task<int> Run(string[] args, RecipeDesk desk, IServiceProvider services, Output output, CancellationToken ct)
     {
@@ -129,7 +129,7 @@ internal static class CompleteCommand
     {
         if (args is not [{ Length: > 0 } instance, .. var pairs] || instance.StartsWith("--", StringComparison.Ordinal))
         {
-            return SindriErrors.InvalidInput.With($"the first argument is the instance: its address ('{{item}}/{{recipe}}/{{attempt}}') or a bare item ({Usage})");
+            return SindriErrors.InvalidInput.With($"the first argument is the run's id, such as 'contract-drift@3:12' ({Usage})");
         }
 
         if (pairs.Length % 2 != 0)

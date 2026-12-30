@@ -74,6 +74,7 @@ public sealed class SlackWebClientTests
 
         Assert.Equal(code, auth.Error.Code);
         Assert.DoesNotContain("A0B1C2D3E4", auth.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("sindri messages", auth.Error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -109,6 +110,7 @@ public sealed class SlackWebClientTests
         var auth = await client.AuthTest(_token, TestContext.Current.CancellationToken);
 
         Assert.Equal(code, auth.Error.Code);
+        Assert.DoesNotContain("sindri messages", auth.Error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

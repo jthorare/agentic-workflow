@@ -158,8 +158,8 @@ public static partial class SindriErrors
     /// <summary>SND-LAUNCH-008: a launch is already in progress for the item.</summary>
     public static readonly ErrorDefinition LaunchInProgress = new("SND-LAUNCH-008", ErrorKind.Conflict, "A launch is already in progress for the item");
 
-    /// <summary>SND-LAUNCH-009: the launch (or its host start) timed out; a session or a window may still have opened.</summary>
-    public static readonly ErrorDefinition LaunchTimedOut = new("SND-LAUNCH-009", ErrorKind.Timeout, "The launch timed out");
+    /// <summary>SND-LAUNCH-009: the launch timed out, or tmux could not start the session (missing, too old, broken or refused); a session or a window may still have opened.</summary>
+    public static readonly ErrorDefinition LaunchTimedOut = new("SND-LAUNCH-009", ErrorKind.Timeout, "The launch timed out, or tmux could not start the session");
 
     /// <summary>SND-LAUNCH-010: the target's spend today reached its dailyBudget, or a budget is set on a target with no usage reader (detail 'no-usage-reader').</summary>
     public static readonly ErrorDefinition LaunchBudgetReached = new("SND-LAUNCH-010", ErrorKind.RateLimited, "The target's daily budget is reached");
