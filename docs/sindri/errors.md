@@ -525,6 +525,8 @@ The message of each code carries ssh's own last line when ssh said something.
 | `SND-WORKSHOP-006` | The app of this worktree already runs. | `sindri workshop stop <run>` first. |
 | `SND-WORKSHOP-007` | Sindri knows no run with this id since it started. | `sindri workshop status` |
 | `SND-WORKSHOP-008` | The run couldn't begin, so nothing started. | The message names the reason. |
+| `SND-WORKSHOP-009` | Nothing in the checkout says how its app starts, so there is no draft. | Write the file by hand: `docs/sindri/workshop.md`. |
+| `SND-WORKSHOP-010` | The checkout has a workshop file already. A draft never replaces it. | Edit the file, or remove it and draft again. |
 
 ## SND-WF (the old recipe workflow)
 

@@ -98,6 +98,7 @@ internal sealed class WorkshopLiveRun : IDisposable
             }
 
             Set(() => _state = _cause is null ? WorkshopRunState.Ready : _state);
+            await _parts.Learn(Show, _plan, _over.Token).ConfigureAwait(false);
             await WorkshopPortGuard.Watch(_steps, Listening, (step, wrong) => Fail(step, wrong), _parts, _over.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (_over.IsCancellationRequested)

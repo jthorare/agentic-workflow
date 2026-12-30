@@ -11,7 +11,8 @@ internal static class WorkshopScenarios
 {
     /// <summary>The (slug, scenario) pairs of this class.</summary>
     public static IReadOnlyList<(string Slug, string Scenario)> All { get; } =
-        [("workshop", "not-approved"), ("workshop", "approved"), ("workshop-approve", "approved"), ("workshop-approve", "changed"), ("workshop-approve", "session")];
+        [("workshop", "not-approved"), ("workshop", "approved"), ("workshop-approve", "approved"), ("workshop-approve", "changed"), ("workshop-approve", "session"),
+            ("workshop-draft", "drafted"), ("workshop-draft-write", "written"), ("workshop-draft-write", "changed"), ("workshop-draft-write", "session")];
 
     /// <summary>Whether this class owns the scenario.</summary>
     /// <param name="slug">The route.</param>
@@ -23,7 +24,7 @@ internal static class WorkshopScenarios
     /// <param name="ct">Cancels the start.</param>
     /// <returns>The host.</returns>
     public static Task<GoldenHost> Start(CancellationToken ct) =>
-        GoldenHost.Start(temporary: true, ct, ItemScenarios.ProfileYaml, extra: static services => services.Replace(ServiceDescriptor.Singleton<IWorkshopFiles>(new FixedFiles())));
+        GoldenHost.Start(temporary: true, ct, ItemScenarios.ProfileYaml, extra: static services => services.Replace(ServiceDescriptor.Singleton<IWorkshopFiles>(new FixedFiles())).Replace(ServiceDescriptor.Singleton<IWorkshopDrafts>(new FixedDrafts())));
 
     /// <summary>The scenario's body.</summary>
     /// <param name="host">The golden host.</param>
@@ -39,6 +40,18 @@ internal static class WorkshopScenarios
         {
             using var session = scenario == "session" ? AsSession() : null;
             return (await host.Http.Ask(Post("/sindri/workshop/approve", approve, Human(host.Token.Value)))).Body;
+        }
+
+        if (slug == "workshop-draft")
+        {
+            return (await host.Http.Ask(Get("/sindri/workshop/draft?repo=demo", human))).Body;
+        }
+
+        if (slug == "workshop-draft-write")
+        {
+            using var session = scenario == "session" ? AsSession() : null;
+            var write = $$"""{"hash":"{{(scenario == "changed" ? new string('0', 64) : FixedFiles.Plan.Hash)}}","repo":"demo"}""";
+            return (await host.Http.Ask(Post("/sindri/workshop/draft/write", write, Human(host.Token.Value)))).Body;
         }
 
         if (scenario == "approved")
@@ -61,5 +74,14 @@ internal static class WorkshopScenarios
         public ValueTask<Result<WorkshopPlan>> Read(string worktree, CancellationToken cancellationToken) => ValueTask.FromResult<Result<WorkshopPlan>>(Plan);
 
         public string Normal(string path) => path;
+    }
+
+    private sealed class FixedDrafts : IWorkshopDrafts
+    {
+        public ValueTask<Result<WorkshopDraft>> Draft(string worktree, CancellationToken cancellationToken) => ValueTask.FromResult<Result<WorkshopDraft>>(
+            new WorkshopDraft(FixedFiles.Plan, ["package-lock.json", "web/package.json"], ["Sindri sets PORT for 'api'. Check that its program reads it."], Exists: false));
+
+        public ValueTask<Result<string>> Write(string worktree, WorkshopPlan plan, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<Result<string>>("/work/demo/" + WorkshopPlan.RelativePath);
     }
 }
