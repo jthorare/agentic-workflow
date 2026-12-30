@@ -20,21 +20,15 @@ public sealed class WorkshopRunnerTests
         try
         {
             var runner = rig.Runner();
-            var run = rig.Start(runner, RunnerRig.Server(first: "import subprocess; subprocess.Popen(['sleep', '601']); subprocess.Popen(['sleep', '602'], start_new_session=True)"));
-            _ = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
-            if (OperatingSystem.IsMacOS())
-            {
-                Assert.NotEmpty(rig.Marked(run.Id));
-            }
-            else
-            {
-                Assert.Equal(3, rig.Marked(run.Id).Count);
-            }
+            var run = rig.Start(runner, RunnerRig.Server(first: "import subprocess; print(os.getpid(), subprocess.Popen(['sleep', '601']).pid, subprocess.Popen(['sleep', '602'], start_new_session=True).pid, flush=True)"));
+            var ready = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
+            var family = ready.Steps[0].Lines[0].Split(' ').Select(static id => int.Parse(id, CultureInfo.InvariantCulture)).ToArray();
+            Assert.All(family, pid => _ = Assert.NotNull(rig.Processes.Started(pid)));
 
             var ended = (await runner.Stop(run.Id, TestContext.Current.CancellationToken)).Value;
 
             Assert.Equal((WorkshopRunState.Stopped, WorkshopStepState.Stopped), (ended.State, ended.Steps[0].State));
-            Assert.Empty(rig.Marked(run.Id));
+            Assert.All(family, pid => Assert.Null(rig.Processes.Started(pid)));
             Assert.Empty(Directory.EnumerateFiles(rig.Records));
             Assert.False(bystander.HasExited);
         }
@@ -100,14 +94,11 @@ public sealed class WorkshopRunnerTests
             ["AW_SINDRI_HOME"] = "/work/sindri-home",
             ["CLAUDECODE"] = "1",
         });
-        var run = rig.Start(runner, RunnerRig.Server(first: "print(','.join(sorted(k for k in os.environ if not k.startswith('LC_'))), flush=True)", settings: "app.settings"));
+        var run = rig.Start(runner, RunnerRig.PrintEnvironment(RunnerRig.Server(settings: "app.settings")));
 
         var ready = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
-        var keys = OperatingSystem.IsMacOS()
-            ? string.Join(',', ready.Steps[0].Lines[0].Split(',').Where(static k => !new HashSet<string>(StringComparer.Ordinal) { "CPATH", "LIBRARY_PATH", "MANPATH", "SDKROOT", "__CF_USER_TEXT_ENCODING" }.Contains(k)))
-            : ready.Steps[0].Lines[0];
 
-        Assert.Equal("DOTNET_CLI_USE_MSBUILD_SERVER,HOST,MODE,MSBUILDDISABLENODEREUSE,PATH,PORT,SINDRI_WORKSHOP_RUN,STEP_WEB_PORT,UseSharedCompilation", keys);
+        Assert.Equal("DOTNET_CLI_USE_MSBUILD_SERVER,HOST,MODE,MSBUILDDISABLENODEREUSE,PATH,PORT,SINDRI_WORKSHOP_RUN,STEP_WEB_PORT,UseSharedCompilation", ready.Steps[0].Lines[0]);
     }
 
     [Fact]
