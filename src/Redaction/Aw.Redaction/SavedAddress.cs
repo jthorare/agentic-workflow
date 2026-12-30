@@ -46,7 +46,8 @@ internal static class SavedAddress
 
         // why: a secret can hide behind %70 and the like, so the value is judged as the server reads it
         var read = Uri.UnescapeDataString(value);
-        return clean(name) + "=" + (string.Equals(clean(read), read, StringComparison.Ordinal) ? value : clean(read));
+        var cleaned = clean(read);
+        return clean(name) + "=" + (string.Equals(cleaned, read, StringComparison.Ordinal) ? value : cleaned);
     }
 
     private static (string Before, string? After) Cut(string text, char at)

@@ -1,8 +1,8 @@
 namespace Aw.Redaction;
 
 /// <summary>
-/// A text that went through <see cref="RecordCleaner"/>. Only the cleaner makes one, so code that saves a record takes this type and a text
-/// that no one cleaned doesn't compile there.
+/// A value produced by <see cref="RecordCleaner"/>, <see cref="SqlNormalizer"/> or <see cref="KeyedIdScrambler"/>.
+/// A recorder can require this type to prevent accidental writes of raw strings.
 /// </summary>
 public sealed class Cleaned : IEquatable<Cleaned>
 {

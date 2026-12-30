@@ -22,7 +22,8 @@ internal static partial class SavedPairs
         foreach (Match match in Pair.Matches(text))
         {
             var value = match.Groups["value"];
-            if (value.Index >= done && SavedNames.IsSecret(redactor, match.Groups["name"].Value))
+            var name = match.Groups["name"];
+            if (value.Index >= done && !IsDiagnostic(text, name, value) && SavedNames.IsSecret(redactor, name.Value))
             {
                 _ = clean.Append(text, done, value.Index - done).Append(ScrubResult.SecretFieldText);
                 done = value.Index + value.Length;
@@ -30,6 +31,19 @@ internal static partial class SavedPairs
         }
 
         return clean.Append(text, done, text.Length - done).ToString();
+    }
+
+    // Only a colon in plain text introduces a source position or an exception message.
+    private static bool IsDiagnostic(string text, Group name, Group value)
+    {
+        if (text[name.Index + name.Length] != ':')
+        {
+            return false;
+        }
+
+        var label = name.ValueSpan;
+        return label.EndsWith("Exception", StringComparison.Ordinal) || label.EndsWith("Error", StringComparison.Ordinal)
+            || (label.EndsWith(".cs", StringComparison.Ordinal) && !value.ValueSpan.ContainsAnyExceptInRange('0', '9'));
     }
 
     // The user and password in front of a host.
