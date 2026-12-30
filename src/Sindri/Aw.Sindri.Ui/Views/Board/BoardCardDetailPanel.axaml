@@ -312,6 +312,16 @@
             <TextBlock x:Name="DetailPrNote" Classes="caption" Classes.error="{Binding IsPrRefused}" Classes.subtle="{Binding !IsPrRefused}" Text="{Binding PrNote}" IsVisible="{Binding HasPrNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
           </StackPanel>
 
+          <!-- BRANCH: only for a card that has no branch linked yet -->
+          <StackPanel x:Name="DetailBranchSection" Spacing="6" DataContext="{Binding $parent[UserControl].DataContext}" x:DataType="board:BoardHubViewModel" IsVisible="{Binding ShowLinkBranch}">
+            <TextBlock Classes="eyebrow subtle" Text="{Binding DetailBranchTitle}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+              <TextBox x:Name="DetailBranchBox" Text="{Binding BranchDraft, Mode=TwoWay}" IsReadOnly="{Binding IsSendingBranch}" PlaceholderText="{Binding DetailBranchPrompt}" KeyDown="OnBranchKeyDown" AutomationProperties.Name="{Binding DetailBranchName}" />
+              <Button x:Name="DetailBranchLink" Grid.Column="1" Content="{Binding DetailBranchLinkText}" Click="OnLinkBranch" IsEnabled="{Binding CanLinkBranch}" />
+            </Grid>
+            <TextBlock x:Name="DetailBranchNote" Classes="caption" Classes.error="{Binding IsBranchRefused}" Classes.subtle="{Binding !IsBranchRefused}" Text="{Binding BranchNote}" IsVisible="{Binding HasBranchNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+
           <!-- NOTES Section -->
           <StackPanel Spacing="6">
             <TextBlock Classes="eyebrow subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailNotesTitle}" />
@@ -338,9 +348,9 @@
                     <TextBlock Text="{Binding DetailAgentStatus}" />
                   </Border>
                 </Grid>
-                <Grid ColumnDefinitions="68,*" ColumnSpacing="8" IsVisible="{Binding HasBranch}">
+                <Grid x:Name="DetailBranchRow" ColumnDefinitions="68,*" ColumnSpacing="8" IsVisible="{Binding HasBranch}">
                   <TextBlock Classes="caption subtle" Text="{Binding $parent[UserControl].((board:BoardHubViewModel)DataContext).DetailBranchLabel}" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Classes="caption mono" Text="{Binding BranchText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock x:Name="DetailBranchValue" Grid.Column="1" Classes="caption mono" Text="{Binding BranchText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 </Grid>
 
                 <!-- Pull requests (N) -->

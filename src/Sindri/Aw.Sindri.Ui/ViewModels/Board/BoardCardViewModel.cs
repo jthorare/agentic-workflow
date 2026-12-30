@@ -21,7 +21,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
         nameof(RunChipLabel), nameof(LatestRunText), nameof(LatestRunTooltip),
         nameof(StopReasonText), nameof(StopNextStep), nameof(HasStopReason), nameof(HasCardStopReason), nameof(StopDetail), nameof(HasStopDetail),
         nameof(WaitingQuestion), nameof(HasWaitingQuestion), nameof(HasLiveChatSession), nameof(HasAutoMoveNote), nameof(AutoMoveWaits),
-        nameof(BranchText), nameof(HasBranch), nameof(PullRequestsHeadText), nameof(DetailAgentStatus),
+        nameof(BranchText), nameof(HasBranch), nameof(HasLinkedBranch), nameof(PullRequestsHeadText), nameof(DetailAgentStatus),
         nameof(HasServedStatus), nameof(StatusWord), nameof(CardLine), nameof(IsLineQuiet), nameof(IsToneActive), nameof(ShowsRunChip), nameof(ShowsStatusText),
     ];
 
@@ -205,8 +205,8 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>True when there is a sessions or worktrees line.</summary>
     public bool HasWork => SessionCount > 0 || WorktreeCount > 0;
 
-    /// <summary>The first worktree or branch name for the Detail Panel.</summary>
-    public string BranchText => _worktrees.Count > 0 ? BoardText.Clean(_worktrees[0]) : string.Empty;
+    /// <summary>The linked branch or first worktree name for the Detail Panel.</summary>
+    public string BranchText => LinkedBranch.Length > 0 ? LinkedBranch : _worktrees.Count > 0 ? BoardText.Clean(_worktrees[0]) : string.Empty;
 
     /// <summary>True when a worktree/branch name is known.</summary>
     public bool HasBranch => BranchText.Length > 0;
