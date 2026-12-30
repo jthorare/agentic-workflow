@@ -1,0 +1,12 @@
+```aw-result
+{
+  "skill": "harvest-workflow",
+  "verdict": "blocked",
+  "action": "blocked",
+  "harvested_count": 0,
+  "workflows": [],
+  "artifacts": [],
+  "summary": "Waiting on owner decision for high-risk reset workflow.",
+  "waiting": "Should scratch-reset-ledger.sh update reset-staging or rebuild-ledger, and require ask_owner approval?"
+}
+```

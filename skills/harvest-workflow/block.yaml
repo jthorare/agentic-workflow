@@ -1,0 +1,24 @@
+schema: 1
+blocks:
+  - id: harvest-workflow
+    sentence: Inspects throwaway scripts and repeated loops from a finished task and extracts reusable, parameterized Sindri workflows.
+    inputs:
+      scope:  { type: text, label: "Optional paths or folders to scan for throwaway scripts", required: false }
+      dryRun: { type: text, label: "Inspect and validate candidates without saving", required: false, values: ["--dry-run"] }
+    args:
+      - { flag: --scope, input: scope }
+      - "{dryRun}"
+    outputs:
+      summary:        { type: text, from: summary }
+      action:         { type: text, from: action }
+      harvestedCount: { type: text, from: harvested_count }
+    outcomes:
+      from: verdict
+      map:
+        harvested: done
+        skipped: done
+        dry-run: done
+        blocked: blocked
+      success: done
+    pushes: false
+    maxDuration: 30m

@@ -1,0 +1,4 @@
+bins: [git]
+# Optional: mcp sindri (per-repo or launch-scoped sindri-launch server for workflow_list, workflow_get, workflow_blocks,
+# workflow_docs, workflow_validate, workflow_create, workflow_replace, workflow_apply_ops, board_card_finish) and the
+# sindri CLI (`sindri wf list`) when on PATH.
