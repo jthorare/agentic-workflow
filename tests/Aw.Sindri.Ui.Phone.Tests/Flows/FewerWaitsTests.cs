@@ -82,12 +82,10 @@ public sealed class FewerWaitsTests : IDisposable
         Assert.Equal("Second card", Assert.Single(boards.Cards).Title);
     }
 
-
     private static string Row(string id) => $$"""{"id":"{{id}}","name":"Sprint","columns":["In Progress"],"autoMove":false}""";
 
     private static string Board(string id, string title) =>
         $$$"""{"boards":null,"board":{"board":{{{Row(id)}}},"cards":[{"card":{"id":"card_{{{id}}}","column":"In Progress","title":"{{{title}}}","version":1}}],"prOnly":[],"leftBehind":0}}""";
-
 
     private BoardsViewModel Boards() => new(_api, static () => RemoteSindri.Address(5000), doors: null, _clock);
 }
