@@ -14,12 +14,15 @@ internal sealed class BoardRepos(IApprovedProfile approvals, IRepoScanTree tree,
     /// <summary>The live profile source behind these repos.</summary>
     internal IApprovedProfile Profiles { get; } = approvals;
 
-    /// <summary>Reads the profile's repos.</summary>
+    /// <summary>Reads the profile's repos. Degrades an invalid profile to empty when <paramref name="forRead"/> is set (#3435); otherwise fails closed.</summary>
     /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <param name="forRead">True for read surfaces that tolerate an invalid profile; false to fail closed.</param>
     /// <returns>Each repo with its 'owner/name', null for a checkout with no usable origin; none without a profile; or the profile's error.</returns>
-    public async ValueTask<Result<IReadOnlyList<(RepoEntry Checkout, string? Repo)>>> Read(CancellationToken cancellationToken)
+    public async ValueTask<Result<IReadOnlyList<(RepoEntry Checkout, string? Repo)>>> Read(CancellationToken cancellationToken, bool forRead = true)
     {
-        var profile = await Profiles.ForRead(cancellationToken).ConfigureAwait(false);
+        var profile = forRead
+            ? await Profiles.ForRead(cancellationToken).ConfigureAwait(false)
+            : await Profiles.Latest(cancellationToken).ConfigureAwait(false);
         if (profile.IsError)
         {
             return profile.Error;

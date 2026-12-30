@@ -1,6 +1,7 @@
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Launching;
@@ -147,8 +148,13 @@ public sealed partial class CardReplyServiceTests
         first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Target = AgentId.From("codex"), SessionId = null });
         first.Cards.Card = first.Cards.Card with { Agent = null };
 
-        _ = await waker.Handle(Wake(Second, text: string.Empty), Token);
+        var seat = (await first.Seat()).Value;
+        Assert.Equal(("none", "SND-WAKE-099"), (seat.Route, seat.Refusal!.Code));
+        Assert.Null(seat.Choices);
 
+        var refused = await waker.Handle(Wake(Second, text: string.Empty), Token);
+
+        Assert.Equal("SND-WAKE-099", refused.Error.Code);
         _ = Assert.Single(await Requests(w));
     }
 
@@ -202,25 +208,91 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(("wake", "ended"), (seat.Route, seat.State));
         Assert.Equal("codex", Assert.Single(seat.Choices!, static c => c.Picked).Id.Value);
 
-        var again = await waker.Handle(Wake(Second, text: string.Empty), Token);
+        var nonPress = await waker.Handle(Wake(Second, text: Typed), Token);
+        Assert.True(nonPress.IsError);
+        Assert.Equal("SND-WAKE-099", nonPress.Error.Code);
+        _ = Assert.Single(await Requests(w));
+
+        var again = await waker.Handle(Wake(Third, text: string.Empty), Token);
         Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
         Assert.Equal("codex", (await Requests(w))[1].Target.Value);
     }
 
     [Fact]
-    public async Task An_invalid_profile_fails_closed_on_replacement_start_while_keeping_the_seat_readable()
+    public async Task Start_launches_a_pinned_card_agent_after_an_unresumable_launch_while_non_press_wake_stays_blocked()
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
-        var (first, waker, asked) = await Ran(w, "codex");
-        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Target = AgentId.From("codex"), SessionId = null });
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, ChosenBy = "default", Target = AgentId.From("claude-code"), SessionId = null });
+        first.Cards.Card = first.Cards.Card with { Agent = "codex" };
+
+        var seat = (await first.Seat()).Value;
+        Assert.Equal(("wake", "ended", null), (seat.Route, seat.State, seat.Refusal));
+        Assert.Equal("codex", Assert.Single(seat.Choices!, static c => c.Picked).Id.Value);
+
+        var nonPress = await waker.Handle(Wake(Second, text: Typed), Token);
+        Assert.True(nonPress.IsError);
+        Assert.Equal("SND-WAKE-099", nonPress.Error.Code);
+        _ = Assert.Single(await Requests(w));
+
+        var again = await waker.Handle(Wake(Third, text: string.Empty), Token);
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.Equal("codex", (await Requests(w))[1].Target.Value);
+    }
+
+    [Fact]
+    public async Task Lost_conversation_of_a_default_launch_keeps_start_and_picker_aligned_after_profile_target_changes()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, ChosenBy = "default", Target = AgentId.From("claude-code") });
+        _ = await waker.Handle(Wake(Second, text: string.Empty), Token);
+        var resumed = (await Requests(w))[1];
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = resumed.Launch, Item = resumed.Item, Mode = LaunchMode.Resume, State = LaunchState.Failed, Code = SindriErrors.LaunchNoSession.Code, SessionId = null, Ended = null, Sequence = 2 });
+
+        var updated = w.Slice.Profiles.Live.Value with { Profile = w.Slice.Profiles.Live.Value.Profile with { Workflow = new WorkflowSettings(Agent: new WorkflowAgentSettings(Target: AgentId.From("codex"))) } };
+        _ = await w.Slice.Profiles.Save(updated, Token);
+
+        var seat = (await first.Seat()).Value;
+        Assert.Equal(("wake", "ended", false), (seat.Route, seat.State, seat.Resumable));
+        Assert.Equal("codex", Assert.Single(seat.Choices!, static c => c.Picked).Id.Value);
+
+        var again = await waker.Handle(Wake(Third, text: string.Empty), Token);
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.Equal("codex", (await Requests(w))[2].Target.Value);
+    }
+
+    [Theory]
+    [InlineData("click", "codex", "none", "SND-WAKE-099")]
+    [InlineData("default", "claude-code", "wake", null)]
+    public async Task An_invalid_profile_fails_closed_on_replacement_start_while_keeping_the_seat_readable(string chosenBy, string previousAgent, string expectedRoute, string? expectedRefusal)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, waker, asked) = await Ran(w, previousAgent);
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, ChosenBy = chosenBy, Target = AgentId.From(previousAgent), SessionId = null });
         first.Cards.Card = first.Cards.Card with { Agent = null };
 
         w.Slice.Profiles.Live = SindriErrors.ProfileInvalid.With("bad yaml");
 
         var seat = (await first.Seat()).Value;
-        Assert.Equal("wake", seat.Route);
-        Assert.Equal("claude-code", Assert.Single(seat.Choices!, static c => c.Picked).Id.Value);
+        Assert.Equal((expectedRoute, expectedRefusal), (seat.Route, seat.Refusal?.Code));
+        if (string.Equals(expectedRoute, "wake", StringComparison.Ordinal))
+        {
+            Assert.Equal("claude-code", Assert.Single(seat.Choices!, static c => c.Picked).Id.Value);
+        }
+        else
+        {
+            Assert.Null(seat.Choices);
+        }
 
         var failed = await waker.Handle(Wake(Second, text: string.Empty), Token);
         Assert.True(failed.IsError);

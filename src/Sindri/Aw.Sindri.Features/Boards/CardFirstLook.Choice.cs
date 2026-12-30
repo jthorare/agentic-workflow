@@ -15,9 +15,9 @@ internal sealed partial class CardFirstLook
     internal ValueTask<Result<string>> DefaultOf(BoardCardRow card, CancellationToken cancellationToken, bool forRead = false) =>
         CardAgents.Of(card, profiles, cancellationToken, forRead);
 
-    /// <summary>Whether the card's seat is open for a person to choose and start a new agent (issue 7468).</summary>
-    internal ValueTask<Result<FirstStart?>> ForSeat(BoardCardDetail card, bool lost, bool pressed, CancellationToken cancellationToken) =>
-        Look(card, (lost, pressed, Chosen: null, AnyAgent: true), stopped: null, cancellationToken);
+    /// <summary>Whether the card's seat is open for a person's Start press (issue 7468): uses the same rule as a Start press with read-side fallback on an invalid profile.</summary>
+    internal ValueTask<Result<FirstStart?>> ForSeat(BoardCardDetail card, bool lost, CancellationToken cancellationToken) =>
+        Look(card, (lost, Pressed: true, Chosen: null, ForRead: true), stopped: null, cancellationToken);
 
     /// <summary>The effort recorded for <paramref name="launch"/>, or null when none was chosen.</summary>
     internal ValueTask<Result<string?>> EffortOf(LaunchId launch, CancellationToken cancellationToken) =>

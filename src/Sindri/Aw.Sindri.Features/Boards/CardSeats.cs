@@ -216,7 +216,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         }
 
         // why: the seat says what a press of Start would do, and a press gets an agent where a step's can't come back
-        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.ForSeat(card, lost: false, pressed: true, cancellationToken).ConfigureAwait(false);
+        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.ForSeat(card, lost: false, cancellationToken).ConfigureAwait(false);
         if (own.IsError)
         {
             return own.Error;
@@ -246,8 +246,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return next.Error;
         }
 
-        var step = await resume.OfAStep(gone, cancellationToken).ConfigureAwait(false);
-        return step.IsError ? step.Error : await Replaced(card, ended with { Resumable = false }, step.Value, cancellationToken).ConfigureAwait(false);
+        return await Replaced(card, ended with { Resumable = false }, cancellationToken).ConfigureAwait(false);
     }
 
     // Resume, or Start alone for a step whose settings can't be built again
@@ -255,14 +254,14 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
     {
         var never = await notes.NeverBack(gone, cancellationToken).ConfigureAwait(false);
         return never.IsError ? never.Error
-            : never.Value ? await Replaced(card, ended with { Resumable = false }, pressed: true, cancellationToken).ConfigureAwait(false)
+            : never.Value ? await Replaced(card, ended with { Resumable = false }, cancellationToken).ConfigureAwait(false)
             : ended;
     }
 
     // why: a wake starts a new agent for a lost conversation where the card gets one, so the route says wake only there
-    private async ValueTask<Result<CardAgentSeat>> Replaced(BoardCardDetail card, CardAgentSeat lost, bool pressed, CancellationToken cancellationToken)
+    private async ValueTask<Result<CardAgentSeat>> Replaced(BoardCardDetail card, CardAgentSeat lost, CancellationToken cancellationToken)
     {
-        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.ForSeat(card, lost: true, pressed, cancellationToken).ConfigureAwait(false);
+        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.ForSeat(card, lost: true, cancellationToken).ConfigureAwait(false);
         if (own.IsError)
         {
             return own.Error;
