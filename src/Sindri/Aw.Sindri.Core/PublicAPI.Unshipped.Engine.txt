@@ -1080,3 +1080,130 @@ Aw.Sindri.Core.Boards.CardWake.Typed.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Boards.CardWake.Typed.init -> void
 Aw.Sindri.Core.Boards.ICardWakes.Typing(string! request, string! launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Boards.ICardWakes.TypedSince(System.DateTimeOffset since, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Boards.CardWake!>!>!>
+Aw.Sindri.Core.Workshop.Proxy.BundlerAssetFilter
+static Aw.Sindri.Core.Workshop.Proxy.BundlerAssetFilter.IsExcluded(string? path) -> bool
+Aw.Sindri.Core.Workshop.Proxy.IWorkshopProxy
+Aw.Sindri.Core.Workshop.Proxy.IWorkshopProxy.Start(Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions! options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyHandle!>
+Aw.Sindri.Core.Workshop.Proxy.IWorkshopRequestGate
+Aw.Sindri.Core.Workshop.Proxy.IWorkshopRequestGate.Evaluate(Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision!>
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.<Clone>$() -> Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.Action.get -> Aw.Sindri.Core.Workshop.Proxy.WorkshopRequestGateAction
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.Action.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.Deconstruct(out Aw.Sindri.Core.Workshop.Proxy.WorkshopRequestGateAction Action, out System.TimeSpan Delay, out System.DateTimeOffset? HoldUntilUtc, out int DuplicateCount) -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.Delay.get -> System.TimeSpan
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.Delay.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.DuplicateCount.get -> int
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.DuplicateCount.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.Equals(Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision? other) -> bool
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.HoldUntilUtc.get -> System.DateTimeOffset?
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.HoldUntilUtc.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.WorkshopGateDecision(Aw.Sindri.Core.Workshop.Proxy.WorkshopRequestGateAction Action, System.TimeSpan Delay = default(System.TimeSpan), System.DateTimeOffset? HoldUntilUtc = null, int DuplicateCount = 1) -> void
+override Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.ToString() -> string!
+static Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.Allow() -> Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision!
+static Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.Drop() -> Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision!
+static Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.Duplicate(int count = 2, System.TimeSpan delay = default(System.TimeSpan)) -> Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision!
+static Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.HoldUntil(System.DateTimeOffset untilUtc) -> Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision!
+static Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.WithDelay(System.TimeSpan delay) -> Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision!
+static Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.operator !=(Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision? left, Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision? right) -> bool
+static Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision.operator ==(Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision? left, Aw.Sindri.Core.Workshop.Proxy.WorkshopGateDecision? right) -> bool
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest.<Clone>$() -> Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest.Deconstruct(out string! Method, out string! Path, out string? Traceparent) -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest.Equals(Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest? other) -> bool
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest.Method.get -> string!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest.Method.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest.Path.get -> string!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest.Path.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest.Traceparent.get -> string?
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest.Traceparent.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest.WorkshopGateRequest(string! Method, string! Path, string? Traceparent) -> void
+override Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest.ToString() -> string!
+static Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest.operator !=(Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest? left, Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest? right) -> bool
+static Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest.operator ==(Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest? left, Aw.Sindri.Core.Workshop.Proxy.WorkshopGateRequest? right) -> bool
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints.<Clone>$() -> Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints.Deconstruct(out int ProxyPort, out int PostHogPort, out string! Token) -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints.Equals(Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints? other) -> bool
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints.PostHogPort.get -> int
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints.PostHogPort.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints.ProxyPort.get -> int
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints.ProxyPort.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints.Token.get -> string!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints.Token.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints.WorkshopProxyEndpoints(int ProxyPort, int PostHogPort, string! Token) -> void
+override Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints.ToString() -> string!
+static Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints.operator !=(Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints? left, Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints? right) -> bool
+static Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints.operator ==(Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints? left, Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints? right) -> bool
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyHandle
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyHandle.BootstrapUrl.get -> string!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyHandle.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyHandle.FrontDoorUrl.get -> string!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyHandle.PostHogEnvironment.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyHandle.PostHogEventsSnapshot() -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyHandle.PostHogPort.get -> int
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyHandle.PostHogUrl.get -> string!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyHandle.ProxyPort.get -> int
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyHandle.Token.get -> string!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyHandle.TrafficSnapshot() -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry!>!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyHandle.WorkshopProxyHandle(Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyEndpoints! endpoints, System.Func<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry!>!>! trafficSnapshot, System.Func<System.Collections.Generic.IReadOnlyList<string!>!>! postHogEventsSnapshot, System.IAsyncDisposable! lifetime) -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.<Clone>$() -> Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.Deconstruct(out int UpstreamPort, out string! UpstreamHost, out int TrafficCapacity, out Aw.Sindri.Core.Workshop.Proxy.IWorkshopRequestGate? RequestGate, out int ProxyPort, out int PostHogPort) -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.Equals(Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions? other) -> bool
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.PostHogPort.get -> int
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.PostHogPort.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.ProxyPort.get -> int
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.ProxyPort.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.RequestGate.get -> Aw.Sindri.Core.Workshop.Proxy.IWorkshopRequestGate?
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.RequestGate.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.TrafficCapacity.get -> int
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.TrafficCapacity.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.UpstreamHost.get -> string!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.UpstreamHost.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.UpstreamPort.get -> int
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.UpstreamPort.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.WorkshopProxyOptions(int UpstreamPort, string! UpstreamHost = "127.0.0.1", int TrafficCapacity = 500, Aw.Sindri.Core.Workshop.Proxy.IWorkshopRequestGate? RequestGate = null, int ProxyPort = 0, int PostHogPort = 0) -> void
+override Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.ToString() -> string!
+static Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.operator !=(Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions? left, Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions? right) -> bool
+static Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions.operator ==(Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions? left, Aw.Sindri.Core.Workshop.Proxy.WorkshopProxyOptions? right) -> bool
+Aw.Sindri.Core.Workshop.Proxy.WorkshopRequestGateAction
+Aw.Sindri.Core.Workshop.Proxy.WorkshopRequestGateAction.Allow = 0 -> Aw.Sindri.Core.Workshop.Proxy.WorkshopRequestGateAction
+Aw.Sindri.Core.Workshop.Proxy.WorkshopRequestGateAction.Delay = 2 -> Aw.Sindri.Core.Workshop.Proxy.WorkshopRequestGateAction
+Aw.Sindri.Core.Workshop.Proxy.WorkshopRequestGateAction.Drop = 3 -> Aw.Sindri.Core.Workshop.Proxy.WorkshopRequestGateAction
+Aw.Sindri.Core.Workshop.Proxy.WorkshopRequestGateAction.Duplicate = 4 -> Aw.Sindri.Core.Workshop.Proxy.WorkshopRequestGateAction
+Aw.Sindri.Core.Workshop.Proxy.WorkshopRequestGateAction.HoldUntil = 1 -> Aw.Sindri.Core.Workshop.Proxy.WorkshopRequestGateAction
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.<Clone>$() -> Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.Deconstruct(out long Id, out string! Method, out string! Path, out int Status, out long DurationMs, out string? Traceparent, out System.DateTimeOffset TimestampUtc, out bool Uncovered) -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.DurationMs.get -> long
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.DurationMs.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.Equals(Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry? other) -> bool
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.Id.get -> long
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.Id.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.Method.get -> string!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.Method.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.Path.get -> string!
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.Path.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.Status.get -> int
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.Status.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.TimestampUtc.get -> System.DateTimeOffset
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.TimestampUtc.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.Traceparent.get -> string?
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.Traceparent.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.Uncovered.get -> bool
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.Uncovered.init -> void
+Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.WorkshopTrafficEntry(long Id, string! Method, string! Path, int Status, long DurationMs, string? Traceparent, System.DateTimeOffset TimestampUtc, bool Uncovered) -> void
+override Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.ToString() -> string!
+static Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.operator !=(Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry? left, Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry? right) -> bool
+static Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry.operator ==(Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry? left, Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry? right) -> bool

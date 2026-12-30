@@ -1,8 +1,11 @@
+using Aw.Redaction;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Core.Workshop.Proxy;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Workshop;
+using Aw.Sindri.Infrastructure.Workshop.Proxy;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Infrastructure.Registration;
@@ -19,7 +22,8 @@ internal static class WorkshopInfrastructureServiceCollectionExtensions
         .AddSingleton<IWorkshopApprovals>(static sp => new FileWorkshopApprovals(sp.GetRequiredService<ISindriHome>().Path))
         .AddSingleton<IWorkshopRunner>(sp => new WorkshopRunner(new WorkshopRunParts(
             new WorkshopRunRecords(sp.GetRequiredService<ISindriHome>().Path), Processes(), new WorkshopPortPool(), sp.GetRequiredService<ITextScrubber>(), WorkshopLimits.Default,
-            sp.GetRequiredService<TimeProvider>(), WorkshopEnvironment.Read(environment))));
+            sp.GetRequiredService<TimeProvider>(), WorkshopEnvironment.Read(environment))))
+        .AddSingleton<IWorkshopProxy>(static sp => new LoopbackWorkshopProxy(sp.GetRequiredService<TimeProvider>(), Redactor.Default));
 
     private static IWorkshopProcesses Processes() =>
         OperatingSystem.IsMacOS() ? new PsWorkshopProcesses(new MacToolRunner(TimeSpan.FromSeconds(5)), OwnUid.Read(), WorkshopAnswers.Open) : new ProcWorkshopProcesses();
