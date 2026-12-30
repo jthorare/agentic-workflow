@@ -24,6 +24,19 @@ public sealed class SindriApiClientLinkCardTests
         Assert.Equal(("/sindri/board-cards/link", """{"card":"crd_1","kind":"pr","reference":"acme/api#42","primary":true,"version":3}"""), handler.Seen);
     }
 
+    [Fact]
+    public async Task LinkBoardCard_posts_a_branch_link_with_primary_false_and_the_version()
+    {
+        using var handler = new Canned();
+        using var http = new HttpClient(handler);
+
+        var linked = await new SindriApiClient(http, new InMemoryHumanToken("tok-1"), TimeProvider.System)
+            .LinkBoardCard(new Uri("http://127.0.0.1:7410/"), new LinkBoardCardBody("crd_1", "branch", "acme/api:work/link-branch", Primary: false, Version: 3), TestContext.Current.CancellationToken);
+
+        Assert.True(linked.IsSuccess, linked.IsError ? linked.Error.Message : string.Empty);
+        Assert.Equal(("/sindri/board-cards/link", """{"card":"crd_1","kind":"branch","reference":"acme/api:work/link-branch","primary":false,"version":3}"""), handler.Seen);
+    }
+
     private sealed class Canned : HttpMessageHandler
     {
         internal (string Path, string Body) Seen { get; private set; }

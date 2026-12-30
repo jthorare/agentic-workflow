@@ -33,7 +33,7 @@ internal sealed partial class BoardCardDetailPanel
         }
 
         await hub.LinkPr(CancellationToken.None).ConfigureAwait(true);
-        if (ReferenceEquals(hub.SelectedCard, card) && !IsFocusElsewhere())
+        if (ReferenceEquals(hub.SelectedCard, card) && !IsFocusOutside(DetailPrSection))
         {
             _ = (hub.ShowLinkPr ? DetailPrBox : (Control)DetailPrOpen).Focus(NavigationMethod.Tab);
         }
@@ -56,13 +56,13 @@ internal sealed partial class BoardCardDetailPanel
 
     private void FocusOpenPr(BoardCardViewModel card)
     {
-        if (ReferenceEquals(CurrentCard, card) && card.ShowsPr && !IsFocusElsewhere())
+        if (ReferenceEquals(CurrentCard, card) && card.ShowsPr && !IsFocusOutside(DetailPrSection))
         {
             _ = DetailPrOpen.Focus(NavigationMethod.Tab);
         }
     }
 
-    // true when the person moved on to another control, so nothing takes the focus from them
-    private bool IsFocusElsewhere() =>
-        TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Visual { IsEffectivelyVisible: true } focused and not TopLevel && !DetailPrSection.IsVisualAncestorOf(focused);
+    // true when the person moved on to another control outside the given link row, so nothing takes the focus from them
+    private bool IsFocusOutside(Visual section) =>
+        TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Visual { IsEffectivelyVisible: true } focused and not TopLevel && !section.IsVisualAncestorOf(focused);
 }

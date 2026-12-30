@@ -20,6 +20,7 @@ internal sealed partial class BoardCardDetailPanel : UserControl
         _typing = new TerminalTyping(DetailChatTerminal, DispatchChatKey);
         OpenDetailsAtTheirTop();
         KeepPrFocus();
+        KeepBranchFocus();
         DataContextChanged += (_, _) => FollowRail();
         DetailChatTerminal.FitChanged += (_, e) => _ = Hub?.FitDetailPane(e.Columns, e.Rows);
         DetailChatTerminal.AttentionChanged += (_, e) => _ = Hub?.AttendDetailPane(e.Attention);

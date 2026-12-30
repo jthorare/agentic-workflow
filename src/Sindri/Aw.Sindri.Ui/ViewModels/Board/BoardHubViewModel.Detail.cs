@@ -190,6 +190,7 @@ internal sealed partial class BoardHubViewModel
         SyncDetailChat(card);
         ClearIssueDraft();
         ClearPrDraft();
+        ClearBranchDraft();
         _ = LoadReplies(CancellationToken.None);
         _ = LoadProof(CancellationToken.None);
     }

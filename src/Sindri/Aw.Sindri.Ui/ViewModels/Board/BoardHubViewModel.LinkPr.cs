@@ -89,7 +89,8 @@ internal sealed partial class BoardHubViewModel
 
         // the version makes Sindri refuse when somebody else changed the card, so their pull request is not replaced unseen
         var link = new LinkBoardCardBody(card.Id, "pr", reference, Primary: true, Version: card.Version > 0 ? card.Version : null);
-        await SendLink(link, note => SayAboutPr(note, refused: true, sent: reference), ShowPrLinked, cancellationToken).ConfigureAwait(true);
+        var row = new LinkRowCallbacks(() => Changed(nameof(IsSendingPr), nameof(CanLinkPr)), note => SayAboutPr(note, refused: true, sent: reference), ShowPrLinked, ShowsPullRequest, () => ShowLinkPr);
+        await SendLink(link, row, cancellationToken).ConfigureAwait(true);
     }
 
     // the note is seen until a read draws the pull request and the row goes; it stays when that read fails
