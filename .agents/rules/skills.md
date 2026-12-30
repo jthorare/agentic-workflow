@@ -145,6 +145,7 @@ Result: `org-repo` (e.g., `myorg-myrepo`). All output paths use `$AW_DIR/<domain
 | Security | `/cso` | `security/` |
 | Videos | `/system-design-video` | `videos/<design>/<persona>/` |
 | Formal verification | `/formal-verify` | `formal-verify/<slug>/` (<Module>.tla, .cfg, .witness.cfg, properties.md, report.md) |
+| Performance | `/deep-performance` | `deep-performance/<slug>/` (baseline.json, ceiling.md, swarm/, parity.md, report.md) |
 
 Skills that output files always write to `$AW_DIR/<domain>/` — never to the project directory.
 
@@ -207,7 +208,7 @@ Every skill name and description a provider loads costs tokens in every session,
 | `scaffolds` | `--with-scaffolds` | The C# generators: `new-package`, `new-slice`, `new-toolkit` (3) |
 | `design` | `--with-design` (also turns on `external`) | The web and desktop design pipeline: `design-analyze`, `design-language`, `design-mockup`, `design-implement`, `design-refine`, `design-shotgun`, `design-verify` and their web and desktop members, plus `clickable-prototype` and `verify-desktop` (16) |
 | `ios` | `--with-ios` | `design-*-ios` and `verify-ios` (6). The pack also carries the `xcodebuildmcp` MCP server (macOS) and Claude's `swift-lsp` plugin, both on macOS only: off means setup removes that MCP registration from every provider |
-| `extra` | `--with-extra` | Rarely used skills: `bugReport`, `ui-before-after`, `meta`, `judge`, `bugFixOrchestrator`, `testAudit`, `syncDocs`, `weeklyRetro`, `verify-web` (9). `--with-meta` links `meta` alone |
+| `extra` | `--with-extra` | Rarely used skills: `bugReport`, `ui-before-after`, `meta`, `judge`, `bugFixOrchestrator`, `testAudit`, `syncDocs`, `weeklyRetro`, `verify-web`, `deep-performance` (10). `--with-meta` links `meta` alone |
 | `external` | `--with-external`, `--with-design` | The fetched packs: impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk. Off means they are not fetched either |
 
 `--with-all` turns on every pack: use it for CI and for anything that needs every skill linked. Skill evals stage `skills/` directly and never depend on the packs.

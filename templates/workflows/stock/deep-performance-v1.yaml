@@ -1,0 +1,171 @@
+version: 1
+name: Deep Performance Engineering
+description: End-to-end app-agnostic performance engineering pipeline using Antigravity (gemini-4-neon-high). Chains a faithful production-shaped replay harness into a parallel systems-language ceiling prototype plus 4-lane research/forensics swarm (industry patterns, storage physics, hot-path forensics, invariant and rolling-deploy audit), then lands architectural swings behind a deterministic zero-diff parity and SLA gate. Start by hand with payload {repo, target, sla, slug}.
+concurrency: one-per-workflow
+budget:
+  tokens: 8000000
+nodes:
+  - id: start
+    type: manual
+    title: Start deep-performance run
+    config: {}
+  - id: replay_harness
+    type: run_agent
+    title: Step 1 - Build faithful replay harness
+    config:
+      repo: "{{trigger.payload.repo}}"
+      agent: antigravity
+      model: gemini-4-neon-high
+      timeout: "2h"
+      outputs:
+        baselinePath: string
+        baselineSummary: string
+        harnessCmd: string
+        entryPoint: string
+        datastore: string
+      prompt: "Follow Step 1 of the /deep-performance skill (skills/deep-performance/SKILL.md) for target '{{trigger.payload.target}}' with SLA '{{trigger.payload.sla}}' and slug '{{trigger.payload.slug}}'. Build a repeatable, production-shaped replay harness matching real arrival curves, data shape, datastore layout, and fan-out, with load generators isolated in separate OS processes. Warm up honestly, alternate run order, and capture the full baseline vector (throughput, p50/p95/p99/max latency, refusals, errors, CPU, peak RSS, GC/event-loop lag, and datastore commit counts) into $AW_DIR/deep-performance/{{trigger.payload.slug}}/baseline.json. Report baselinePath, baselineSummary, harnessCmd, entryPoint (file:line), and datastore."
+  - id: ceiling_prototype
+    type: run_agent
+    title: Step 2 - Systems-language ceiling prototype
+    config:
+      repo: "{{trigger.payload.repo}}"
+      agent: antigravity
+      model: gemini-4-neon-high
+      timeout: "3h"
+      outputs:
+        ceilingSummary: string
+        parityDiffs: number
+        algorithmicWins: string
+        ceilingReport: string
+      prompt: "Follow Step 2 of the /deep-performance skill for '{{trigger.payload.target}}' (entry point {{replay_harness.entryPoint}}, datastore {{replay_harness.datastore}}, baseline {{replay_harness.baselinePath}}, harness '{{replay_harness.harnessCmd}}'). Port the hot kernel to Rust, Zig, C, or Blood (based on available host toolchains), run against the exact same fixture corpus, prove bit-exact parity (0 diffs) before reporting timing numbers, and write $AW_DIR/deep-performance/{{trigger.payload.slug}}/ceiling.md. Report ceilingSummary, parityDiffs (integer, 0 required for trusted timings), algorithmicWins to backport, and ceilingReport path."
+  - id: swarm_patterns
+    type: run_agent
+    title: Step 3 Lane 1 - Industry high-burst patterns
+    config:
+      repo: "{{trigger.payload.repo}}"
+      agent: antigravity
+      model: gemini-4-neon-high
+      timeout: "1h"
+      outputs:
+        findings: string
+      prompt: "Read-only research lane (change no repo files). Execute Brief 1 (Industry high-burst patterns) from skills/deep-performance/references/swarm-briefs.md for workload '{{trigger.payload.target}}', SLA '{{trigger.payload.sla}}', datastore '{{replay_harness.datastore}}', baseline '{{replay_harness.baselineSummary}}'. Compare single-writer/actor serialization + adaptive group commit vs distributed locks vs optimistic concurrency, admission control and backpressure, fan-out multiplexing and slow-consumer eviction/resync, and split-brain cache hazards. Save notes to $AW_DIR/deep-performance/{{trigger.payload.slug}}/swarm/patterns.md and report ranked recommendations in findings."
+  - id: swarm_storage
+    type: run_agent
+    title: Step 3 Lane 2 - Storage and commit physics
+    config:
+      repo: "{{trigger.payload.repo}}"
+      agent: antigravity
+      model: gemini-4-neon-high
+      timeout: "1h"
+      outputs:
+        findings: string
+      prompt: "Read-only research lane (change no repo files). Execute Brief 2 (Storage and commit physics) from skills/deep-performance/references/swarm-briefs.md on datastore '{{replay_harness.datastore}}' starting from entry point '{{replay_harness.entryPoint}}' for SLA '{{trigger.payload.sla}}'. Analyze lock/partition contention and deterministic ordering, WAL/journal/fsync group commit amortization, bulk batched writes, write amplification (indexes, triggers, outbox/CDC, framework persistence tables vs domain idempotency), and per-item partial-failure isolation. Save notes to $AW_DIR/deep-performance/{{trigger.payload.slug}}/swarm/storage.md and report ranked bottlenecks and target write shapes in findings."
+  - id: swarm_forensics
+    type: run_agent
+    title: Step 3 Lane 3 - Hot-path file:line forensics
+    config:
+      repo: "{{trigger.payload.repo}}"
+      agent: antigravity
+      model: gemini-4-neon-high
+      timeout: "1h"
+      outputs:
+        findings: string
+      prompt: "Read-only forensics lane (change no repo files). Execute Brief 3 (Codebase hot-path forensics) from skills/deep-performance/references/swarm-briefs.md starting at '{{replay_harness.entryPoint}}' for target '{{trigger.payload.target}}'. Trace every datastore/network I/O call, lock/mutex/semaphore/queue, serialization/validation boundary, and O(N) rebuild, sort, or per-consumer allocation in execution order with exact file:line citations. Save notes to $AW_DIR/deep-performance/{{trigger.payload.slug}}/swarm/forensics.md and report the ranked hot-path findings."
+  - id: swarm_invariants
+    type: run_agent
+    title: Step 3 Lane 4 - Invariant and rolling-deploy audit
+    config:
+      repo: "{{trigger.payload.repo}}"
+      agent: antigravity
+      model: gemini-4-neon-high
+      timeout: "1h"
+      outputs:
+        findings: string
+      prompt: "Read-only audit lane (change no repo files). Execute Brief 4 (Invariant and rolling-deploy audit) from skills/deep-performance/references/swarm-briefs.md for '{{trigger.payload.target}}' at '{{replay_harness.entryPoint}}'. Audit domain invariants, idempotency and unknown commit outcomes, writer-to-projection watermark consistency, crash recovery, and mixed-version rolling-deploy wire/schema ordering. Save notes to $AW_DIR/deep-performance/{{trigger.payload.slug}}/swarm/invariants.md and report the required invariant checklist and regression tests in findings."
+  - id: architectural_fix
+    type: run_agent
+    title: Steps 4-5 - Architectural swings and parity proof
+    config:
+      repo: "{{trigger.payload.repo}}"
+      agent: antigravity
+      model: gemini-4-neon-high
+      timeout: "4h"
+      allowPush: true
+      outputs:
+        parityReport: string
+        prUrl: string
+        summary: string
+      prompt: "Follow Steps 4 and 5 of /deep-performance for '{{trigger.payload.target}}' (SLA '{{trigger.payload.sla}}', slug '{{trigger.payload.slug}}'). Inputs — Baseline: {{replay_harness.baselineSummary}} ({{replay_harness.baselinePath}}, cmd: {{replay_harness.harnessCmd}}); Ceiling prototype ({{ceiling_prototype.parityDiffs}} diffs): {{ceiling_prototype.ceilingSummary}} — backportable wins: {{ceiling_prototype.algorithmicWins}}; Lane 1 patterns: {{swarm_patterns.findings}}; Lane 2 storage physics: {{swarm_storage.findings}}; Lane 3 forensics: {{swarm_forensics.findings}}; Lane 4 invariants & deploy order: {{swarm_invariants.findings}}. Implement the highest-impact structural swings, prove zero-diff parity against the baseline across snapshots/replays/property tests, verify before/after replay numbers on alternating runs, ensure rolling-deploy wire/schema safety, add benchmarks and concurrency/retry/partial-failure regression tests, write $AW_DIR/deep-performance/{{trigger.payload.slug}}/parity.md and report.md, and open a rolling-deploy-safe draft PR (or stacked PRs). Report ONE JSON object as the text of parityReport with keys parityDiffs (integer), slaMet (boolean), rollingDeploySafe (boolean), speedup (string), and prUrl (string). Also report prUrl and a concise summary."
+  - id: parity_gate
+    type: invariant_gate
+    title: Zero-diff parity and SLA gate
+    config:
+      format: json
+      input: "{{architectural_fix.parityReport}}"
+      assertions:
+        - "parityDiffs == 0"
+        - "slaMet == true"
+        - "rollingDeploySafe == true"
+  - id: notify_ready
+    type: notify
+    title: Performance win verified
+    config:
+      title: "Deep performance verified: {{trigger.payload.target}}"
+      body: "{{architectural_fix.summary}} PR: {{architectural_fix.prUrl}} Parity & SLA gate passed."
+  - id: escalate_parity
+    type: ask_owner
+    title: Parity or SLA gate failed
+    config:
+      question: "Deep performance gate failed for {{trigger.payload.target}}. Take over or re-run the architectural fix?"
+      observed: "Gate reason: {{parity_gate.reason}}. Summary: {{architectural_fix.summary}}. Report: {{architectural_fix.parityReport}}"
+      choices:
+        - take_over
+        - rerun_fix
+      recommended: take_over
+      timeout: "24h"
+      default: take_over
+      rerunOn: rerun_fix
+      rerunFrom: architectural_fix
+  - id: notify_decision
+    type: notify
+    title: Owner decision recorded
+    config:
+      title: "Deep performance decision: {{escalate_parity.answer}}"
+      body: "Decision for {{trigger.payload.target}}: {{escalate_parity.answer}} ({{escalate_parity.answeredBy}}). {{escalate_parity.note}}"
+edges:
+  - from: start
+    to: replay_harness
+  - from: replay_harness
+    to: ceiling_prototype
+  - from: replay_harness
+    to: swarm_patterns
+  - from: replay_harness
+    to: swarm_storage
+  - from: replay_harness
+    to: swarm_forensics
+  - from: replay_harness
+    to: swarm_invariants
+  - from: ceiling_prototype
+    to: architectural_fix
+  - from: swarm_patterns
+    to: architectural_fix
+  - from: swarm_storage
+    to: architectural_fix
+  - from: swarm_forensics
+    to: architectural_fix
+  - from: swarm_invariants
+    to: architectural_fix
+  - from: architectural_fix
+    to: parity_gate
+  - from: parity_gate
+    to: notify_ready
+    output: pass
+  - from: parity_gate
+    to: escalate_parity
+    output: fail
+  - from: escalate_parity
+    to: notify_decision
+    output: answered
+  - from: escalate_parity
+    to: notify_decision
+    output: timeout

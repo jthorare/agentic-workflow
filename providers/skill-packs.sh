@@ -21,7 +21,7 @@ PLANNING_SKILLS=(autoplan productReview archReview planDesignReview planDevexRev
 SCAFFOLD_SKILLS=(new-package new-slice new-toolkit)
 DESIGN_SKILLS=(design-analyze design-analyze-web design-language design-evolve design-evolve-web design-mockup design-mockup-web design-implement design-implement-web design-refine design-shotgun design-verify design-verify-web design-verify-desktop clickable-prototype verify-desktop)
 IOS_SKILLS=(design-analyze-ios design-evolve-ios design-mockup-ios design-implement-ios design-verify-ios verify-ios)
-EXTRA_SKILLS=(bugReport ui-before-after meta judge bugFixOrchestrator testAudit syncDocs weeklyRetro verify-web)
+EXTRA_SKILLS=(bugReport ui-before-after meta judge bugFixOrchestrator testAudit syncDocs weeklyRetro verify-web deep-performance)
 
 # Retire Prism skills, then stale standalone copies of impeccable skills from an older setup.sh that
 # copied (cp -r) individual skills. Canonical pbakaus/impeccable v3.1.1+ is a
