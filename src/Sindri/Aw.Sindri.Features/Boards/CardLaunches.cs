@@ -14,6 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 internal sealed class CardLaunches
 {
+    private const int IndexedCardLimit = 32;
     private static readonly CardLaunches _none = new([], new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
 
     private readonly Dictionary<BoardCardId, List<Agent>> _byCard;
@@ -46,13 +47,36 @@ internal sealed class CardLaunches
         }
 
         var launches = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
-        if (launches.IsError || !launches.Value.Any(l => l.StartedProcess || Alive(l, now)))
+        if (launches.IsError || (!launches.Value.Any(l => l.StartedProcess || Alive(l, now)) && scan is not { Sessions.Count: > 0 }))
         {
             return launches.IsError ? launches.Error : _none;
         }
 
-        var lines = await views.List<BoardCardHistoryRow>(ViewNames.BoardCardHistory, cancellationToken).ConfigureAwait(false);
+        var lines = await ReadHistory(views, cards, cancellationToken).ConfigureAwait(false);
         return lines.IsError ? lines.Error : Of(cards, lines.Value, launches.Value, scan, now);
+    }
+
+    // why: view_board_card_history indexes card, so single-card and normal board reads avoid scanning all historical rows
+    private static async ValueTask<Result<IReadOnlyList<BoardCardHistoryRow>>> ReadHistory(IViewReader views, IReadOnlyList<BoardCardRow> cards, CancellationToken cancellationToken)
+    {
+        if (cards.Count > IndexedCardLimit)
+        {
+            return await views.List<BoardCardHistoryRow>(ViewNames.BoardCardHistory, cancellationToken).ConfigureAwait(false);
+        }
+
+        var rows = new List<BoardCardHistoryRow>();
+        foreach (var card in cards)
+        {
+            var part = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
+            if (part.IsError)
+            {
+                return part.Error;
+            }
+
+            rows.AddRange(part.Value);
+        }
+
+        return rows;
     }
 
     /// <summary><paramref name="listed"/> and the card's launched agents that it does not hold under any of their names.</summary>
@@ -81,7 +105,9 @@ internal sealed class CardLaunches
         {
             // why: IsLink is true only for a line that names a target
             var ids = links.Select(static l => CardSessionLinks.Id(BoardCardTarget.Reference(l.Target!))).ToHashSet(StringComparer.Ordinal);
-            var agents = CardSessionLinks.Follow(launches, ids).Where(l => Alive(l, now)).Select(l => Of(l, scan, now, starting)).ToList();
+            var followed = CardSessionLinks.Follow(launches, ids);
+            var agents = followed.Where(l => Alive(l, now)).Select(l => Of(l, scan, now, starting)).ToList();
+            AddObservedLinks(agents, ids, followed, scan, now);
             (byCard[links.Key], linked[links.Key]) = (agents, ids);
             claimed.UnionWith(agents.SelectMany(static a => a.Names));
         }
@@ -89,10 +115,35 @@ internal sealed class CardLaunches
         return new CardLaunches(byCard, claimed, starting) { Launches = launches, Links = linked };
     }
 
+    // why: a live session linked by hand with no launch row (for example an external terminal session) still shows on the card while observed
+    private static void AddObservedLinks(List<Agent> agents, HashSet<string> ids, IReadOnlyList<LaunchRow> followed, SessionSnapshot? scan, DateTimeOffset now)
+    {
+        if (scan is not { Sessions.Count: > 0 })
+        {
+            return;
+        }
+
+        var taken = agents.SelectMany(static a => a.Names).ToHashSet(StringComparer.Ordinal);
+        var ended = followed.Where(l => !Alive(l, now)).ToList();
+        var endedIds = ended.Select(static l => l.Id).ToHashSet();
+        var endedNames = ended.SelectMany(static l => NamesOf(l, seen: null)).ToHashSet(StringComparer.Ordinal);
+        foreach (var session in scan.Sessions)
+        {
+            var bare = session.Ref.Id.Value;
+            if (!ids.Contains(bare) || taken.Contains(bare) || endedNames.Contains(bare) || (session.LaunchId is { } lid && endedIds.Contains(lid)))
+            {
+                continue;
+            }
+
+            _ = taken.Add(bare);
+            agents.Add(new Agent(session.Ref.ToString(), [bare]));
+        }
+    }
+
     // why: the session a scan saw goes by the ref the session list has; before that, by the ref the card's link and seat have
     private static Agent Of(LaunchRow launch, SessionSnapshot? scan, DateTimeOffset now, HashSet<string> starting)
     {
-        var seen = scan?.Sessions.FirstOrDefault(s => s.LaunchId == launch.Id);
+        var seen = ObservedFor(launch, scan, now);
         if (seen is null && now - (launch.OutcomeAt ?? launch.RequestedAt) < LaunchRules.LostAfter)
         {
             _ = starting.Add(LaunchSessionName.For(launch.Id));
@@ -100,6 +151,15 @@ internal sealed class CardLaunches
 
         return new Agent(seen?.Ref.ToString() ?? $"{launch.Target.Value}/{LaunchSessionName.For(launch.Id)}", NamesOf(launch, seen));
     }
+
+    private static ObservedSession? ObservedFor(LaunchRow launch, SessionSnapshot? scan, DateTimeOffset now) =>
+        scan?.Sessions.FirstOrDefault(s => s.LaunchId == launch.Id)
+        ?? (BoardWorkingSessions.Fresh(scan, now) is { } fresh && fresh.ObservedAt >= (launch.OutcomeAt ?? launch.RequestedAt)
+            ? fresh.Sessions.FirstOrDefault(s => s.LaunchId is null && s.Ref.Provider == launch.Target && MatchesSessionId(launch, s.Ref.Id))
+            : null);
+
+    private static bool MatchesSessionId(LaunchRow launch, SessionId id) =>
+        (launch.SessionId is { } known && known == id) || (launch.ReportedSessionId is { } reported && reported == id);
 
     /// <summary>Every name one launch's agent goes by, as a bare id.</summary>
     internal static IReadOnlyList<string> NamesOf(LaunchRow launch, ObservedSession? seen)
