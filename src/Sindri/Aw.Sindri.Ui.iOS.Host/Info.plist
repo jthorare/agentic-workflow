@@ -6,6 +6,12 @@
 <dict>
   <key>LSRequiresIPhoneOS</key>
   <true/>
+  <!-- AvaloniaAppDelegate supplies the scene delegate and window configuration at runtime. -->
+  <key>UIApplicationSceneManifest</key>
+  <dict>
+    <key>UIApplicationSupportsMultipleScenes</key>
+    <false/>
+  </dict>
   <key>UIDeviceFamily</key>
   <array>
     <integer>1</integer>
