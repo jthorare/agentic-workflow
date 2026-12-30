@@ -21,7 +21,10 @@ public sealed class RefusedUpgradeTests : IDisposable
     private readonly FakeTerminals _terminals = new();
     private readonly HttpClient _http;
 
-    public RefusedUpgradeTests() => _http = new HttpClient(_sindri);
+    public RefusedUpgradeTests()
+    {
+        _http = new HttpClient(_sindri);
+    }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
