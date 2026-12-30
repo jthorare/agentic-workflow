@@ -48,10 +48,10 @@ public sealed partial class BoardCardUsageTests
 
     private static string[] UsageForms() => BoardCardVerbs.Usage[Prefix.Length..].Split(" | " + Prefix);
 
-    // a help line is the form, three spaces, then what it does; 'wake' is another class's verb (CardWakeVerbs), with its own usage
+    // a help line is the form, three spaces, then what it does; 'wake' and the proof verbs are other classes' (CardWakeVerbs, CardProofVerbs), with their own usage
     private static string[] HelpForms() =>
     [
-        .. Usage.Text.Split('\n').Select(static l => l.Trim()).Where(static l => l.StartsWith("sindri " + Prefix, StringComparison.Ordinal) && !l.StartsWith("sindri " + Prefix + "wake ", StringComparison.Ordinal))
+        .. Usage.Text.Split('\n').Select(static l => l.Trim()).Where(static l => l.StartsWith("sindri " + Prefix, StringComparison.Ordinal) && Verb(l[("sindri " + Prefix).Length..]) is not ("wake" or "proof-check" or "prove" or "proof"))
             .Select(static l => l.Split("   ", 2)[0][("sindri " + Prefix).Length..]),
     ];
 

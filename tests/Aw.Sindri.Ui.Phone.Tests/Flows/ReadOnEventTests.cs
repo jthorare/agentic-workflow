@@ -100,6 +100,32 @@ public sealed class ReadOnEventTests : IDisposable
         _ = Assert.Single(needsYou.Cards);
     });
 
+    // why: a Sindri that starts again can take the event stream before it answers a read, and then nothing may be announced for long
+    [Fact]
+    public void A_list_whose_read_fails_when_the_stream_comes_back_is_read_until_it_works() => UiPump.Run(async () =>
+    {
+        var (home, needsYou, _) = Home();
+        var stream = Stream();
+        await Start(home);
+        var before = Count(Rows);
+        _sindri.Drop(Rows);
+        stream.SetResult();
+        await Settle();
+        _ = _sindri.Open.Add(Events);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await Until(() => Count(Rows) > before);
+        await Settle();
+        _sindri.On(Rows, Waiting(8, question: true));
+
+        for (var i = 0; i < 4 && needsYou.Cards.Count == 0; i++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            await Settle();
+        }
+
+        _ = Assert.Single(needsYou.Cards);
+    });
+
     [Fact]
     public void The_history_is_not_streamed_from_its_start_when_the_first_read_fails() => UiPump.Run(async () =>
     {

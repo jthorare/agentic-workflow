@@ -255,7 +255,8 @@ internal sealed class HomeViewModel : ObservableObject
             }
         }
 
-        return followed.Model.Head ?? 0;
+        // why: after a failed read the head is an older read's: the stream would open behind a page that nothing reads again until an event comes
+        return followed.Model.Problem is null ? followed.Model.Head ?? 0 : LiveReads.NotRead;
     }
 
     private PhonePage? Shown => Pages.FirstOrDefault(static p => p.IsShown);

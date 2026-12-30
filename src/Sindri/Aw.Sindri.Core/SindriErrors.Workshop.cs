@@ -28,6 +28,15 @@ public static partial class SindriErrors
     /// <summary>SND-WORKSHOP-008: the run couldn't begin, so nothing was started.</summary>
     public static readonly ErrorDefinition WorkshopNotStarted = new("SND-WORKSHOP-008", ErrorKind.Unavailable, "The app wasn't started");
 
+    /// <summary>Nothing in the checkout says how its app starts, so there is no draft.</summary>
+    public static readonly ErrorDefinition WorkshopNothingToDraft = new("SND-WORKSHOP-009", ErrorKind.NotFound, "Sindri found nothing that says how this app starts");
+
+    /// <summary>The checkout has a workshop file already; a draft never replaces it.</summary>
+    public static readonly ErrorDefinition WorkshopFileExists = new("SND-WORKSHOP-010", ErrorKind.Conflict, "This checkout already has a workshop file");
+
     private static ErrorDefinition[] EveryWorkshop() =>
-        [WorkshopFileMissing, WorkshopFileInvalid, WorkshopChanged, WorkshopApprovalsUnusable, WorkshopNotApproved, WorkshopAlreadyRuns, WorkshopRunUnknown, WorkshopNotStarted];
+    [
+        WorkshopFileMissing, WorkshopFileInvalid, WorkshopChanged, WorkshopApprovalsUnusable, WorkshopNotApproved, WorkshopAlreadyRuns, WorkshopRunUnknown, WorkshopNotStarted,
+        WorkshopNothingToDraft, WorkshopFileExists,
+    ];
 }

@@ -1,10 +1,13 @@
+using System.Text.Json;
 using Aw.Redaction;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Core.Workshop.Learn;
 using Aw.Sindri.Core.Workshop.Proxy;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Workshop;
+using Aw.Sindri.Infrastructure.Workshop.Learn;
 using Aw.Sindri.Infrastructure.Workshop.Proxy;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,12 +22,15 @@ internal static class WorkshopInfrastructureServiceCollectionExtensions
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddWorkshopInfrastructure(this IServiceCollection services, Func<string, string?> environment) => services
         .AddSingleton<IWorkshopFiles, FileWorkshopFiles>()
+        .AddSingleton<IWorkshopDrafts, FileWorkshopDrafts>()
+        .AddSingleton(static sp => new WorkshopFactStore(sp.GetRequiredService<ISindriHome>().Path, sp.GetRequiredService<JsonSerializerOptions>()))
+        .AddSingleton<IWorkshopRouteProber, WorkshopRouteProber>()
         .AddSingleton<IWorkshopApprovals>(static sp => new FileWorkshopApprovals(sp.GetRequiredService<ISindriHome>().Path))
         .AddSingleton<IWorkshopRunner>(sp => new WorkshopRunner(new WorkshopRunParts(
             new WorkshopRunRecords(sp.GetRequiredService<ISindriHome>().Path), Processes(), new WorkshopPortPool(), sp.GetRequiredService<ITextScrubber>(), WorkshopLimits.Default,
-            sp.GetRequiredService<TimeProvider>(), WorkshopEnvironment.Read(environment))))
+            sp.GetRequiredService<TimeProvider>(), WorkshopEnvironment.Read(environment), sp.GetRequiredService<IWorkshopRouteProber>())))
         .AddSingleton<IWorkshopProxy>(static sp => new LoopbackWorkshopProxy(sp.GetRequiredService<TimeProvider>(), Redactor.Default));
 
-    private static IWorkshopProcesses Processes() =>
+    internal static IWorkshopProcesses Processes() =>
         OperatingSystem.IsMacOS() ? new PsWorkshopProcesses(new MacToolRunner(TimeSpan.FromSeconds(5)), OwnUid.Read(), WorkshopAnswers.Open) : new ProcWorkshopProcesses();
 }
