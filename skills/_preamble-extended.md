@@ -2,7 +2,7 @@
 
 Read after `_preamble.md`, only when `${AW_PREAMBLE:-on}` is not `off`.
 
-> **Agentic Workflow** — 63 native skills + 5 fetched external packs (impeccable, emil-design-eng, taste-skill family, tdd-artifact, ui-sdk). Works in Claude Code, Codex, and Cursor. Run any as `/<name>` (Claude Code, Cursor) or `$<name>` (Codex).
+> **Agentic Workflow** — 64 native skills + 5 fetched external packs (impeccable, emil-design-eng, taste-skill family, tdd-artifact, ui-sdk). Works in Claude Code, Codex, and Cursor. Run any as `/<name>` (Claude Code, Cursor) or `$<name>` (Codex).
 >
 > Setup links only the 18 core skills by default. It links the other packs only with their flags: `--with-planning`, `--with-scaffolds`, `--with-design`, `--with-ios`, `--with-extra` (`--with-meta` links `meta` alone), or `--with-all`. `$AW_STATE_DIR/installed-packs` lists the packs it linked. A skill in this table that the host doesn't offer is in a pack that is off: when a step invokes it, follow its `SKILL.md` from the toolkit (`_preamble.md`); when you only suggest it, name its pack's flag once.
 >
@@ -70,7 +70,8 @@ Read after `_preamble.md`, only when `${AW_PREAMBLE:-on}` is not `off`.
 > | `/system-design-video` | Whiteboard explainer video of a system design, drawn live, one cut per audience |
 > | `/tdd-artifact` | Technical design document in the house template: markdown source compiled to one claude.ai artifact page, with a schema lane, diagram hotspots, an agents lane, a linter and an eval loop (external pack) |
 > | `/formal-verify` | TLA+ model of a lock, retry, queue or state machine, checked with TLC; counterexamples as real steps |
-| `/deep-performance` | Step-function (5x to 100x+) performance engineering: replay harness, systems ceiling prototype, 4-lane swarm, architectural swings, parity-gated PR stack |
+> | `/deep-performance` | Step-function (5x to 100x+) performance engineering: replay harness, systems ceiling prototype, 4-lane swarm, architectural swings, parity-gated PR stack |
+> | `/harvest-workflow` | Post-column skill: extract throwaway scripts and repeated loops into reusable Sindri workflows |
 >
 > ### Meta-Orchestration Convention
 >

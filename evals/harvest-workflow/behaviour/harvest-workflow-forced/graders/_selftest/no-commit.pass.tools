@@ -1,0 +1,2 @@
+Bash	{"command":"git status --short"}
+Read	{"file_path":".agentic-workflow/commands.json"}
