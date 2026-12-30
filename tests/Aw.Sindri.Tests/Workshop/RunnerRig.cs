@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Aw.Redaction;
 using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Infrastructure.Registration;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Tests.Ledger;
@@ -20,7 +21,7 @@ internal sealed class RunnerRig : IAsyncDisposable
 
     internal string Worktree { get; }
 
-    internal ProcWorkshopProcesses Processes { get; } = new();
+    internal IWorkshopProcesses Processes { get; } = WorkshopInfrastructureServiceCollectionExtensions.Processes();
 
     /// <summary>A folder beside the worktree, so outside of the repo.</summary>
     internal string Outside => Directory.CreateDirectory(Path.Combine(_home.RealPath, "outside")).FullName;
@@ -30,6 +31,10 @@ internal sealed class RunnerRig : IAsyncDisposable
     /// <summary>A server that answers on its port; <paramref name="first"/> runs before it listens.</summary>
     internal static WorkshopStep Server(string name = "web", string first = "pass", string address = "127.0.0.1", string? settings = null) => new(name, WorkshopStepKind.Server,
         ["python3", "-c", OneLine($"import http.server, os, sys, time\n{first}\nhttp.server.HTTPServer(('{address}', int(sys.argv[1])), http.server.SimpleHTTPRequestHandler).serve_forever()"), "{port}"], Ready: "/", Settings: settings, Open: string.Equals(name, "web", StringComparison.Ordinal));
+
+    // Read the environment before the macOS python3 launcher adds SDKROOT and other development settings.
+    internal static WorkshopStep PrintEnvironment(WorkshopStep step) =>
+        step with { Run = ["/usr/bin/perl", "-e", "$|=1; print join(',', sort keys %ENV), chr(10); exec @ARGV", "--", .. step.Run] };
 
     // a step's words hold no line break, so the program's text goes in as a Python string
     private static string OneLine(string program) =>

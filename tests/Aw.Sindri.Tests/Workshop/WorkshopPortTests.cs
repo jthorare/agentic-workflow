@@ -15,6 +15,35 @@ public sealed class WorkshopPortTests
     private static readonly string _me = string.Create(CultureInfo.InvariantCulture, $"(process {Environment.ProcessId})");
 
     [Fact]
+    public async Task A_child_can_serve_but_an_unidentified_proxy_hides_the_url_until_it_leaves()
+    {
+        Assert.SkipUnless(Socket.OSSupportsIPv6, "needs ::1");
+        await using var rig = new RunnerRig();
+        var processes = new OtherUsersListener(rig.Processes);
+        var runner = rig.Runner(processes: processes, watch: _often);
+        const string Child = "import subprocess; sys.exit(subprocess.call([sys.executable, '-m', 'http.server', sys.argv[1], '--bind', '127.0.0.1'], env={}, start_new_session=True))";
+        var run = rig.Start(runner, RunnerRig.Server(first: Child));
+        var ready = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
+
+        using (var proxy = new TcpListener(IPAddress.IPv6Loopback, ready.Steps[0].Port ?? 0))
+        {
+            proxy.Start();
+            var watch = Stopwatch.StartNew();
+            while (processes.Hidden < 3)
+            {
+                Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), "the watch stopped checking the unidentified listener");
+                await Task.Delay(50, TestContext.Current.CancellationToken);
+            }
+
+            var hidden = Assert.Single(runner.List());
+            Assert.Equal((WorkshopRunState.Starting, null), (hidden.State, hidden.Url));
+        }
+
+        var back = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
+        Assert.Equal(ready.Url, back.Url);
+    }
+
+    [Fact]
     public async Task A_port_that_is_taken_before_the_server_starts_says_by_whom_and_the_server_does_not_start()
     {
         Assert.SkipUnless(Socket.OSSupportsIPv6, "needs ::1");
@@ -144,7 +173,7 @@ public sealed class WorkshopPortTests
         await using var rig = new RunnerRig();
         var runner = rig.Runner(watch: _often);
         var run = rig.Start(runner, RunnerRig.Server(first: OpensLater));
-        await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
+        _ = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
         await File.WriteAllTextAsync(Path.Combine(rig.Worktree, "go"), string.Empty, TestContext.Current.CancellationToken);
 
         await Gone(rig, run.Id);
@@ -161,7 +190,7 @@ public sealed class WorkshopPortTests
         var processes = new OddOnce(rig.Processes);
         var runner = rig.Runner(processes: processes, watch: _often);
         var run = rig.Start(runner, RunnerRig.Server());
-        await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
+        _ = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
 
         processes.Arm();
         var watch = Stopwatch.StartNew();
@@ -175,17 +204,16 @@ public sealed class WorkshopPortTests
     }
 
     // a second listener of the same program on the same port, for every address of the other family
-    private const string OpensLater = """
-        import socket, threading
-        def wide():
-            while not os.path.exists('go'): time.sleep(0.05)
-            s = socket.socket(socket.AF_INET6)
-            s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
-            s.bind(('::', int(sys.argv[1])))
-            s.listen()
-            time.sleep(600)
-        threading.Thread(target=wide, daemon=True).start()
-        """;
+    private const string OpensLater =
+        "import socket, threading\n" +
+        "def wide():\n" +
+        "    while not os.path.exists('go'): time.sleep(0.05)\n" +
+        "    s = socket.socket(socket.AF_INET6)\n" +
+        "    s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)\n" +
+        "    s.bind(('::', int(sys.argv[1])))\n" +
+        "    s.listen()\n" +
+        "    time.sleep(600)\n" +
+        "threading.Thread(target=wide, daemon=True).start()\n";
 
     private static readonly TimeSpan _often = TimeSpan.FromMilliseconds(100);
 
@@ -193,9 +221,9 @@ public sealed class WorkshopPortTests
     private static async Task Gone(RunnerRig rig, WorkshopRunId id)
     {
         var watch = Stopwatch.StartNew();
-        while (rig.Marked(id).Count > 0)
+        while (File.Exists(Path.Combine(rig.Records, id.Value + ".json")))
         {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), "the run's processes are still there");
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), "the run still has a record");
             await Task.Delay(50, TestContext.Current.CancellationToken);
         }
     }
