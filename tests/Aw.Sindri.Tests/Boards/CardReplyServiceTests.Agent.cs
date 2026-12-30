@@ -165,6 +165,24 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
+    public async Task A_card_without_an_override_starts_new_for_the_profiles_default_after_an_unresumable_launch()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w, agent: AgentId.From("codex"));
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        Assert.Equal("codex", asked.Target.Value);
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Target = AgentId.From("codex"), SessionId = null });
+
+        var again = await waker.Handle(Wake(Second, text: string.Empty), Token);
+
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.Equal("codex", (await Requests(w))[1].Target.Value);
+    }
+
+    [Fact]
     public async Task A_chosen_agent_starts_new_when_the_old_conversation_cannot_be_resumed()
     {
         var w = await World.Start(_home.Path);

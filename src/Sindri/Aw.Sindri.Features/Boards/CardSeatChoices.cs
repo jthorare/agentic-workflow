@@ -1,11 +1,12 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>A card's seat with the agents a person can choose for its next Start (issue 6916): which are offered, and why one can't be picked here.</summary>
-internal sealed class CardSeatChoices(ICardSeats seats, IAgentCatalog catalog, IStartChecks checks) : ICardSeats
+internal sealed class CardSeatChoices(ICardSeats seats, IAgentCatalog catalog, IStartChecks checks, IApprovedProfile profiles) : ICardSeats
 {
     // in the order of the list
     private static readonly string[] _offered = ["antigravity", CardAgents.Claude, "codex"];
@@ -15,9 +16,15 @@ internal sealed class CardSeatChoices(ICardSeats seats, IAgentCatalog catalog, I
         var read = await seats.Read(card, cancellationToken).ConfigureAwait(false);
 
         // why: a choice is offered only where the next Start opens a new conversation; a resume keeps its own agent
-        return read.IsError || read.Value is not { Route: "wake", Resumable: false, Occupant: "none", State: "none" or "ended" }
-            ? read
-            : read.Value with { Choices = await Offered(CardAgents.Of(card.Card), catalog, checks, cancellationToken).ConfigureAwait(false) };
+        if (read.IsError || read.Value is not { Route: "wake", Resumable: false, Occupant: "none", State: "none" or "ended" })
+        {
+            return read;
+        }
+
+        var picked = await CardAgents.Of(card.Card, profiles, cancellationToken).ConfigureAwait(false);
+        return picked.IsError
+            ? picked.Error
+            : read.Value with { Choices = await Offered(picked.Value, catalog, checks, cancellationToken).ConfigureAwait(false) };
     }
 
     /// <summary>Why <paramref name="ready"/> can't start: 'not installed' or 'not signed in'; null when it can.</summary>

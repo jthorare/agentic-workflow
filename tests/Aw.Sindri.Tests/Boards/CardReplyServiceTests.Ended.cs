@@ -364,7 +364,7 @@ public sealed partial class CardReplyServiceTests
         var ports = new CardWakePorts(w.Wakes, history, new OneCard(), real ?? w.Files, new CardTerminal(w.Terminal, targets));
         return new CardWakeDelivery(ports, targets, turns, w.Slice.Clock,
             // why: these cards have no column rule, so the rule returns before it would build a line
-            columns: new CardColumnLines(gate, new CardHistoryEntries(), ports, views, new CardColumnRule(views, null!, w.Ledger, w.Slice.Events, w.Slice.Held), starts));
+            columns: new CardColumnLines(gate, new CardHistoryEntries(), ports, views, new CardColumnRule(views, null!, w.Ledger, w.Slice.Events, w.Slice.Held), w.Slice.Profiles, starts));
     }
 
     private static WakeCardAgentService Waker(World w, Launches views, OneCard? card = null)

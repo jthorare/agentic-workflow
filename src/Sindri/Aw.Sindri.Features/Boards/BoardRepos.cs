@@ -11,12 +11,15 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="seen">The origins this process read already.</param>
 internal sealed class BoardRepos(IApprovedProfile approvals, IRepoScanTree tree, TimeProvider clock, DefaultBoardsSeen seen)
 {
+    /// <summary>The live profile source behind these repos.</summary>
+    internal IApprovedProfile Profiles { get; } = approvals;
+
     /// <summary>Reads the profile's repos.</summary>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>Each repo with its 'owner/name', null for a checkout with no usable origin; none without a profile; or the profile's error.</returns>
     public async ValueTask<Result<IReadOnlyList<(RepoEntry Checkout, string? Repo)>>> Read(CancellationToken cancellationToken)
     {
-        var profile = await approvals.ForRead(cancellationToken).ConfigureAwait(false);
+        var profile = await Profiles.ForRead(cancellationToken).ConfigureAwait(false);
         if (profile.IsError)
         {
             return profile.Error;

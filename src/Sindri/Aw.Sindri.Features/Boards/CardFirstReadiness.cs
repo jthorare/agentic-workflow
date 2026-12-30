@@ -3,11 +3,12 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>What a card's first agent needs before it starts (issue 6086): the agent on this computer, its chosen model and effort, and the instructions it starts with.</summary>
-internal sealed class CardFirstReadiness(IAgentCatalog catalog, IStartChecks checks, ICardMateBrief brief, IModelCatalog models, CardAgentUsage usage)
+internal sealed class CardFirstReadiness(IAgentCatalog catalog, IStartChecks checks, ICardMateBrief brief, IModelCatalog models, CardAgentUsage usage, IApprovedProfile profiles)
 {
     private const string Switched = "switched";
 
@@ -33,7 +34,13 @@ internal sealed class CardFirstReadiness(IAgentCatalog catalog, IStartChecks che
     /// <param name="old">The replaced launch when switching on an existing seat, or null.</param>
     internal async ValueTask<Result<(string Agent, string Brief)>> Instructions(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken, LaunchRow? old = null)
     {
-        var chosen = message.Agent ?? old?.Target.Value ?? CardAgents.Of(card.Card);
+        var resolved = await AgentOf(card, message, old, cancellationToken).ConfigureAwait(false);
+        if (resolved.IsError)
+        {
+            return resolved.Error;
+        }
+
+        var chosen = resolved.Value;
         var agent = catalog.Resolve(AgentId.From(chosen));
         var ready = agent is null ? null : await checks.Agent(agent, cancellationToken).ConfigureAwait(false);
         if (CardSeatChoices.Lacks(ready) is { } lacks)
@@ -49,6 +56,11 @@ internal sealed class CardFirstReadiness(IAgentCatalog catalog, IStartChecks che
         var found = await brief.For(card.Card.Id, new CardWakeCause(message.Source, message.EventKey, message.Payload), cancellationToken).ConfigureAwait(false);
         return found.IsError ? found.Error : (chosen, found.Value.Instructions);
     }
+
+    private ValueTask<Result<string>> AgentOf(BoardCardDetail card, NewCardWake message, LaunchRow? old, CancellationToken cancellationToken) =>
+        (message.Agent ?? old?.Target.Value) is { } named
+            ? ValueTask.FromResult(Results.Success(named))
+            : CardAgents.Of(card.Card, profiles, cancellationToken);
 
     // why: an unknown model, unreadable model list, or unsupported effort is refused before anything is closed or started
     private async ValueTask<Error?> InvalidChoice(AgentEntry agent, string chosen, NewCardWake message, LaunchRow? old, CancellationToken cancellationToken)

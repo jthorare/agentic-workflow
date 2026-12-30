@@ -30,14 +30,29 @@ internal sealed partial class CardFirstLook
             return holder.Error;
         }
 
-        return SameHolder(holder.Value, message)
-            ? Unit.Value
-            : SindriErrors.WakeNotBuilt.With($"The card already has an agent or a conversation that differs from {ChosenLabel(card, holder.Value.Agent, message)}, and only the card's own agent can be switched here; nothing was sent or started (fix: for a workflow step use sindri wf switch <run> <node>, for another session put the work on a new card)");
+        if (SameHolder(holder.Value, message))
+        {
+            return Unit.Value;
+        }
+
+        var label = await ChosenLabel(card, holder.Value.Agent, message, cancellationToken).ConfigureAwait(false);
+        return label.IsError
+            ? label.Error
+            : SindriErrors.WakeNotBuilt.With($"The card already has an agent or a conversation that differs from {label.Value}, and only the card's own agent can be switched here; nothing was sent or started (fix: for a workflow step use sindri wf switch <run> <node>, for another session put the work on a new card)");
     }
 
-    private static string ChosenLabel(BoardCardDetail card, string? holder, NewCardWake message)
+    private async ValueTask<Result<string>> ChosenLabel(BoardCardDetail card, string? holder, NewCardWake message, CancellationToken cancellationToken)
     {
-        var name = CardAgents.Name(message.Agent ?? holder ?? CardAgents.Of(card.Card));
+        var named = message.Agent ?? holder;
+        var resolved = named is not null
+            ? Results.Success(named)
+            : await DefaultOf(card.Card, cancellationToken).ConfigureAwait(false);
+        if (resolved.IsError)
+        {
+            return resolved.Error;
+        }
+
+        var name = CardAgents.Name(resolved.Value);
         var detail = string.Join(", ", new[] { message.Model, message.Effort }.Where(static v => v is not null));
         return detail.Length == 0 ? name : $"{name} ({detail})";
     }

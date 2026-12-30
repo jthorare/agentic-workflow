@@ -27,6 +27,19 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal((agent, trigger + Line42[1..]), (asked.Target.Value, asked.Say));
     }
 
+    [Fact]
+    public async Task A_card_without_an_override_runs_column_skills_with_the_profiles_workflow_agent_target()
+    {
+        var (w, _, columns) = await Columns(agent: AgentId.From("codex"));
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+
+        var sent = await columns.Send(Champion(Entry), Token);
+
+        Assert.True(sent.IsSuccess, sent.IsError ? sent.Error.Message : null);
+        var asked = Assert.Single(await Requests(w));
+        Assert.Equal(("codex", "$" + Line42[1..]), (asked.Target.Value, asked.Say));
+    }
+
     [Theory]
     [InlineData("antigravity", '/')]
     [InlineData("codex", '$')]

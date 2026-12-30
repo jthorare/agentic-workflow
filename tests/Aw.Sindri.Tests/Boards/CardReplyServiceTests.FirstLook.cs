@@ -47,7 +47,7 @@ public sealed partial class CardReplyServiceTests
     private async Task<FirstStart?> Look(BoardCardDetail card, bool lost, params object[] rows)
     {
         var w = await World.Start(_home.Path);
-        var found = await new CardFirstLook(new StepViews(rows), w.Ledger, w.Slice.Events, new CardAgentProof(w.Slice.Clock)).Look(card, lost, Token);
+        var found = await new CardFirstLook(new StepViews(rows), w.Ledger, w.Slice.Events, new CardAgentProof(w.Slice.Clock), w.Slice.Profiles).Look(card, lost, Token);
         Assert.True(found.IsSuccess, found.IsError ? found.Error.Message : null);
         return found.Value;
     }
