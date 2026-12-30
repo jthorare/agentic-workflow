@@ -209,7 +209,7 @@ public sealed class BoardCardNotesTests : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static Task OnUi(Func<Task> test) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardCardNotesTests).Assembly).Dispatch(
+    private static Task<bool> OnUi(Func<Task> test) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardCardNotesTests).Assembly).Dispatch(
         async () =>
         {
             await test();

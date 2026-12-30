@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -34,7 +35,7 @@ public sealed class PhoneSettingsFollowTests
             foreach (var behind in _behind)
             {
                 var ratio = Ratio(Of(words, look), Of(behind, look));
-                Assert.True(ratio >= 7, FormattableString.Invariant($"{words} on {behind}: {ratio:0.00}"));
+                Assert.True(ratio >= 7, string.Create(CultureInfo.InvariantCulture, $"{words} on {behind}: {ratio:0.00}"));
             }
         }
 
@@ -52,7 +53,7 @@ public sealed class PhoneSettingsFollowTests
         foreach (var behind in _edged)
         {
             var ratio = Ratio(Of("SelectedEdge", look), Of(behind, look));
-            Assert.True(ratio >= 3, FormattableString.Invariant($"SelectedEdge on {behind}: {ratio:0.00}"));
+            Assert.True(ratio >= 3, string.Create(CultureInfo.InvariantCulture, $"SelectedEdge on {behind}: {ratio:0.00}"));
         }
     });
 
@@ -69,13 +70,13 @@ public sealed class PhoneSettingsFollowTests
         {
             var selected = Ratio(Of("SelectedEdge", look), Of(behind, look));
             var other = Ratio(Of("HairlineStrong", look), Of(behind, look));
-            Assert.True(selected >= 4.5 && selected >= other, FormattableString.Invariant($"SelectedEdge on {behind}: {selected:0.00}, others {other:0.00}"));
+            Assert.True(selected >= 4.5 && selected >= other, string.Create(CultureInfo.InvariantCulture, $"SelectedEdge on {behind}: {selected:0.00}, others {other:0.00}"));
             var line = Ratio(Of("Hairline", look), Of(behind, look));
-            Assert.True(line >= 3, FormattableString.Invariant($"Hairline on {behind}: {line:0.00}"));
+            Assert.True(line >= 3, string.Create(CultureInfo.InvariantCulture, $"Hairline on {behind}: {line:0.00}"));
         }
 
         Assert.True(Application.Current!.TryGetResource("TextControlBorderBrushFocused", look, out var focused));
-        Assert.Equal(Of("SelectedEdge", look), Assert.IsAssignableFrom<ISolidColorBrush>(focused).Color);
+        Assert.Equal(Of("SelectedEdge", look), Assert.IsType<ISolidColorBrush>(focused, exactMatch: false).Color);
     });
 
     [Theory]
@@ -88,12 +89,12 @@ public sealed class PhoneSettingsFollowTests
         var window = new Window { RequestedThemeVariant = look, Content = pill };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(Of("Primary", look), Assert.IsAssignableFrom<ISolidColorBrush>(pill.BorderBrush).Color);
+        Assert.Equal(Of("Primary", look), Assert.IsType<ISolidColorBrush>(pill.BorderBrush, exactMatch: false).Color);
 
         system.ChangeLook(contrast: true, stiller: false);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(Of("SelectedEdge", look), Assert.IsAssignableFrom<ISolidColorBrush>(pill.BorderBrush).Color);
+        Assert.Equal(Of("SelectedEdge", look), Assert.IsType<ISolidColorBrush>(pill.BorderBrush, exactMatch: false).Color);
         Assert.NotEqual(Of("Primary", look), Of("SelectedEdge", look));
         window.Close();
     });
@@ -130,15 +131,15 @@ public sealed class PhoneSettingsFollowTests
         var window = new Window { Content = view };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        Assert.DoesNotContain("reduce-motion", view.Classes);
+        Assert.DoesNotContain("reduce-motion", view.Classes, StringComparer.Ordinal);
 
         system.ChangeLook(contrast: false, stiller: true);
         Dispatcher.UIThread.RunJobs();
-        Assert.Contains("reduce-motion", view.Classes);
+        Assert.Contains("reduce-motion", view.Classes, StringComparer.Ordinal);
 
         system.ChangeLook(contrast: false, stiller: false);
         Dispatcher.UIThread.RunJobs();
-        Assert.DoesNotContain("reduce-motion", view.Classes);
+        Assert.DoesNotContain("reduce-motion", view.Classes, StringComparer.Ordinal);
         window.Close();
     });
 
@@ -151,11 +152,11 @@ public sealed class PhoneSettingsFollowTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Contains("reduce-motion", view.Classes);
+        Assert.Contains("reduce-motion", view.Classes, StringComparer.Ordinal);
         window.Close();
     });
 
-    private static Color Painted(TextBlock words) => Assert.IsAssignableFrom<ISolidColorBrush>(words.Foreground).Color;
+    private static Color Painted(TextBlock words) => Assert.IsType<ISolidColorBrush>(words.Foreground, exactMatch: false).Color;
 
     private static Color Of(string name, ThemeVariant look)
     {
