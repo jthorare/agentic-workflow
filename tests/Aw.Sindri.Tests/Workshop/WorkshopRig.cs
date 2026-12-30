@@ -105,5 +105,5 @@ internal sealed class WorkshopRig : IDisposable
         Other.Dispose();
     }
 
-    private WorkshopWorktrees Worktrees(CallerContext caller) => new(new WorktreeAccess(new FixedCallerContextAccessor(caller), _profiles), new GitWorktreeInspector(), _registry, _files);
+    internal WorkshopWorktrees Worktrees(CallerContext caller) => new(new WorktreeAccess(new FixedCallerContextAccessor(caller), _profiles), new GitWorktreeInspector(), _registry, _files);
 }

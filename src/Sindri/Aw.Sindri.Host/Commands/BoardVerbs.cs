@@ -23,7 +23,7 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
         + " | board assign <board> [--json] [--no-start]"
         + " | board sync <board> [--json] [--no-start]"
         + " | " + BoardNumbersVerb.Usage
-        + " | board wall <board> [--rebuild] [--json] [--no-start] | board wall <board> --restore [--json] [--no-start] | " + BoardCardVerbs.Usage + " | " + CardWakeVerbs.Usage;
+        + " | board wall <board> [--rebuild] [--json] [--no-start] | board wall <board> --restore [--json] [--no-start] | " + BoardCardVerbs.Usage + " | " + CardProofVerbs.Usage + " | " + CardWakeVerbs.Usage;
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -68,6 +68,7 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
         ["wall", .. var wallRest] => await new BoardWallCommand(client, output, ensureRunning).Run(wallRest, ct).ConfigureAwait(false),
         ["numbers", .. var numberRest] => await new BoardNumbersVerb(client, output, ensureRunning, stdoutIsTerminal).Run(numberRest, ct).ConfigureAwait(false),
         ["card", "wake" or "agent", ..] => await new CardWakeVerbs(client, output, ensureRunning, stdoutIsTerminal: stdoutIsTerminal).Run(args, ct).ConfigureAwait(false),
+        ["card", "proof-check" or "prove" or "proof", ..] => await new CardProofVerbs(client, output, ensureRunning).Run(args[1..], ct).ConfigureAwait(false),
         ["card", .. var card] => await new BoardCardVerbs(client, output, ensureRunning, stdoutIsTerminal).Run(card, ct).ConfigureAwait(false),
         _ => null,
     };
