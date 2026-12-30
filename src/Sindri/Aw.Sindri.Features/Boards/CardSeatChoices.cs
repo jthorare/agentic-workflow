@@ -21,7 +21,7 @@ internal sealed class CardSeatChoices(ICardSeats seats, IAgentCatalog catalog, I
             return read;
         }
 
-        var picked = await CardAgents.OfForRead(card.Card, profiles, cancellationToken).ConfigureAwait(false);
+        var picked = await CardAgents.Of(card.Card, profiles, cancellationToken, forRead: true).ConfigureAwait(false);
         return picked.IsError
             ? picked.Error
             : read.Value with { Choices = await Offered(picked.Value, catalog, checks, cancellationToken).ConfigureAwait(false) };

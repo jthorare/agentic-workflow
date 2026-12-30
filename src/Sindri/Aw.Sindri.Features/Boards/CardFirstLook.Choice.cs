@@ -11,13 +11,9 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Choice matching for <see cref="CardFirstLook"/>: compares the card's active or starting holder against a chosen agent, model and effort.</summary>
 internal sealed partial class CardFirstLook
 {
-    /// <summary>Which agent <paramref name="card"/> gets for a new conversation when nothing was chosen for it. Fails closed on an invalid profile.</summary>
-    internal ValueTask<Result<string>> DefaultOf(BoardCardRow card, CancellationToken cancellationToken) =>
-        CardAgents.Of(card, profiles, cancellationToken);
-
-    /// <summary>The same for read and formatting surfaces (#3435): an invalid profile degrades to Claude Code.</summary>
-    internal ValueTask<Result<string>> DefaultForRead(BoardCardRow card, CancellationToken cancellationToken) =>
-        CardAgents.OfForRead(card, profiles, cancellationToken);
+    /// <summary>Which agent <paramref name="card"/> gets for a new conversation when nothing was chosen for it. Fails closed on an invalid profile unless <paramref name="forRead"/> is set.</summary>
+    internal ValueTask<Result<string>> DefaultOf(BoardCardRow card, CancellationToken cancellationToken, bool forRead = false) =>
+        CardAgents.Of(card, profiles, cancellationToken, forRead);
 
     /// <summary>Whether the card's seat is open for a person to choose and start a new agent (issue 7468).</summary>
     internal ValueTask<Result<FirstStart?>> ForSeat(BoardCardDetail card, bool lost, bool pressed, CancellationToken cancellationToken) =>
@@ -58,7 +54,7 @@ internal sealed partial class CardFirstLook
         var named = message.Agent ?? holder;
         var resolved = named is not null
             ? Results.Success(named)
-            : await DefaultForRead(card.Card, cancellationToken).ConfigureAwait(false);
+            : await DefaultOf(card.Card, cancellationToken, forRead: true).ConfigureAwait(false);
         if (resolved.IsError)
         {
             return resolved.Error;

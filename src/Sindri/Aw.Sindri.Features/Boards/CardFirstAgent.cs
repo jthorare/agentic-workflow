@@ -102,7 +102,7 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
     {
         var resolved = first.Provider is { } known
             ? Results.Success(known)
-            : await look.DefaultForRead(card.Card, cancellationToken).ConfigureAwait(false);
+            : await look.DefaultOf(card.Card, cancellationToken, forRead: true).ConfigureAwait(false);
         if (resolved.IsError)
         {
             return resolved.Error;
