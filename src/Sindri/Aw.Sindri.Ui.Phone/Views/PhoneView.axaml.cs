@@ -79,6 +79,7 @@ internal sealed partial class PhoneView : UserControl
         _top = TopLevel.GetTopLevel(this);
         _top?.AddHandler(PointerPressedEvent, OnBubblePressed, RoutingStrategies.Tunnel);
         Fit();
+        Speak();
     }
 
     /// <inheritdoc />
@@ -87,6 +88,7 @@ internal sealed partial class PhoneView : UserControl
         _insets?.SafeAreaChanged -= OnEdges;
         _keyboard?.StateChanged -= OnKeyboard;
         _finger.Stop();
+        Hush();
         _top?.RemoveHandler(PointerPressedEvent, OnBubblePressed);
         base.OnDetachedFromVisualTree(e);
     }

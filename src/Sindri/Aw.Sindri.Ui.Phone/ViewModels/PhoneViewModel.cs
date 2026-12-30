@@ -22,6 +22,7 @@ internal sealed class PhoneViewModel : ObservableObject
         (_ports, _book, Session) = (ports, new PhoneBook(ports.Store), new LinkSession(ports));
         _lock = new LockViewModel(ports.Lock.Name, asks: true, Unlock);
         _cover = new LockViewModel(ports.Lock.Name, asks: false, Unlock);
+        Voice = new PhoneVoice(ports.System.Announce, ports.Clock);
         _screens = new PhoneScreens(ports, _book, Session, OpenLock, tabs) { Listener = Changed };
         ports.System.NetworkChanged += (_, _) =>
         {
@@ -48,6 +49,9 @@ internal sealed class PhoneViewModel : ObservableObject
 
     /// <summary>Gets what lies over the <see cref="Page"/> while the app is away, or null. The phone's app switcher shows it.</summary>
     public ObservableObject? Cover => _gate.IsAway ? _cover : null;
+
+    /// <summary>Gets what speaks to a person who uses VoiceOver: one for the app, so that nothing is said twice.</summary>
+    internal PhoneVoice Voice { get; }
 
     /// <summary>Gets the link the screens follow.</summary>
     internal LinkSession Session { get; }
@@ -130,7 +134,19 @@ internal sealed class PhoneViewModel : ObservableObject
         }
     }
 
-    private void OpenLock() => _screens.Open(new LockSettingsViewModel(LockOn, _book.Data.LockAfter, ChangeLock, _screens.ShowComputers));
+    private void OpenLock() => _screens.Open(new LockSettingsViewModel(LockOn, _book.Data.LockAfter, ChangeLockAndSay, _screens.ShowComputers));
+
+    // why: a press that is refused again shows the same words, and its mark alone would leave the second press silent
+    private async Task<string?> ChangeLockAndSay(bool on, TimeSpan after)
+    {
+        var why = await ChangeLock(on, after).ConfigureAwait(true);
+        if (why is not null)
+        {
+            Voice.Say(why, urgent: true);
+        }
+
+        return why;
+    }
 
     private async Task<string?> ChangeLock(bool on, TimeSpan after)
     {

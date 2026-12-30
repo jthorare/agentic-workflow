@@ -19,6 +19,7 @@ Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.HasNetwork.get -> bool
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.NetworkChanged -> System.EventHandler?
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.AsksForLocalNetwork.get -> bool
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.OpenSettings() -> void
+Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.Announce(string! words, bool interrupts) -> void
 Aw.Sindri.Ui.Phone.Platform.KeyLeft
 Aw.Sindri.Ui.Phone.Platform.KeyLeft.<Clone>$() -> Aw.Sindri.Ui.Phone.Platform.KeyLeft!
 Aw.Sindri.Ui.Phone.Platform.KeyLeft.Deconstruct(out string! User, out string! Host, out string? Install, out string? Fingerprint) -> void
