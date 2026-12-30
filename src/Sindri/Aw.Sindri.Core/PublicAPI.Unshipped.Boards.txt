@@ -1499,6 +1499,155 @@ Aw.Sindri.Core.Launches.ILaunchEfforts.Of(Aw.Sindri.Core.Launch.LaunchId launch,
 Aw.Sindri.Core.Launches.LaunchEfforts
 static Aw.Sindri.Core.Launches.LaunchEfforts.Read(Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Events.EventFactory! events, Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 static Aw.Sindri.Core.Launches.LaunchEfforts.Read(Aw.Sindri.Core.Ledger.ILedgerStore! ledger, Aw.Sindri.Core.Events.EventFactory! events, Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Sindri.Core.Workshop.Otel.IWorkshopOtelReceiver
+Aw.Sindri.Core.Workshop.Otel.IWorkshopOtelReceiver.Start(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.Otel.WorkshopOtelHandle!>!>
+Aw.Sindri.Core.Workshop.Otel.IWorkshopXRayCorrelator
+Aw.Sindri.Core.Workshop.Otel.IWorkshopXRayCorrelator.CorrelateRoute(string! httpMethod, string! httpRoute) -> Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace?
+Aw.Sindri.Core.Workshop.Otel.IWorkshopXRayCorrelator.CorrelateTraceParent(string? traceParent) -> Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace?
+Aw.Sindri.Core.Workshop.Otel.IWorkshopXRayCorrelator.SnapshotSpans() -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Otel.WorkshopSpan!>!
+Aw.Sindri.Core.Workshop.Otel.OtelSpanId
+Aw.Sindri.Core.Workshop.Otel.OtelSpanId.Equals(Aw.Sindri.Core.Workshop.Otel.OtelSpanId other) -> bool
+Aw.Sindri.Core.Workshop.Otel.OtelSpanId.Equals(Aw.Sindri.Core.Workshop.Otel.OtelSpanId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Workshop.Otel.OtelSpanId>! comparer) -> bool
+Aw.Sindri.Core.Workshop.Otel.OtelSpanId.GetTypeCode() -> System.TypeCode
+Aw.Sindri.Core.Workshop.Otel.OtelSpanId.IsInitialized() -> bool
+Aw.Sindri.Core.Workshop.Otel.OtelSpanId.OtelSpanId() -> void
+Aw.Sindri.Core.Workshop.Otel.OtelSpanId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Sindri.Core.Workshop.Otel.OtelSpanId.Value.get -> string!
+Aw.Sindri.Core.Workshop.Otel.OtelTraceId
+Aw.Sindri.Core.Workshop.Otel.OtelTraceId.Equals(Aw.Sindri.Core.Workshop.Otel.OtelTraceId other) -> bool
+Aw.Sindri.Core.Workshop.Otel.OtelTraceId.Equals(Aw.Sindri.Core.Workshop.Otel.OtelTraceId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Workshop.Otel.OtelTraceId>! comparer) -> bool
+Aw.Sindri.Core.Workshop.Otel.OtelTraceId.GetTypeCode() -> System.TypeCode
+Aw.Sindri.Core.Workshop.Otel.OtelTraceId.IsInitialized() -> bool
+Aw.Sindri.Core.Workshop.Otel.OtelTraceId.OtelTraceId() -> void
+Aw.Sindri.Core.Workshop.Otel.OtelTraceId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Sindri.Core.Workshop.Otel.OtelTraceId.Value.get -> string!
+Aw.Sindri.Core.Workshop.Otel.W3CTraceParent
+Aw.Sindri.Core.Workshop.Otel.W3CTraceParent.<Clone>$() -> Aw.Sindri.Core.Workshop.Otel.W3CTraceParent!
+Aw.Sindri.Core.Workshop.Otel.W3CTraceParent.Deconstruct(out Aw.Sindri.Core.Workshop.Otel.OtelTraceId TraceId, out Aw.Sindri.Core.Workshop.Otel.OtelSpanId ParentSpanId, out string! TraceFlags) -> void
+Aw.Sindri.Core.Workshop.Otel.W3CTraceParent.Equals(Aw.Sindri.Core.Workshop.Otel.W3CTraceParent? other) -> bool
+Aw.Sindri.Core.Workshop.Otel.W3CTraceParent.Format() -> string!
+Aw.Sindri.Core.Workshop.Otel.W3CTraceParent.ParentSpanId.get -> Aw.Sindri.Core.Workshop.Otel.OtelSpanId
+Aw.Sindri.Core.Workshop.Otel.W3CTraceParent.ParentSpanId.init -> void
+Aw.Sindri.Core.Workshop.Otel.W3CTraceParent.TraceFlags.get -> string!
+Aw.Sindri.Core.Workshop.Otel.W3CTraceParent.TraceFlags.init -> void
+Aw.Sindri.Core.Workshop.Otel.W3CTraceParent.TraceId.get -> Aw.Sindri.Core.Workshop.Otel.OtelTraceId
+Aw.Sindri.Core.Workshop.Otel.W3CTraceParent.TraceId.init -> void
+Aw.Sindri.Core.Workshop.Otel.W3CTraceParent.W3CTraceParent(Aw.Sindri.Core.Workshop.Otel.OtelTraceId TraceId, Aw.Sindri.Core.Workshop.Otel.OtelSpanId ParentSpanId, string! TraceFlags) -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopOtelHandle
+Aw.Sindri.Core.Workshop.Otel.WorkshopOtelHandle.Correlator.get -> Aw.Sindri.Core.Workshop.Otel.IWorkshopXRayCorrelator!
+Aw.Sindri.Core.Workshop.Otel.WorkshopOtelHandle.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Workshop.Otel.WorkshopOtelHandle.Endpoint.get -> string!
+Aw.Sindri.Core.Workshop.Otel.WorkshopOtelHandle.EnvironmentVariables() -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Aw.Sindri.Core.Workshop.Otel.WorkshopOtelHandle.Port.get -> int
+Aw.Sindri.Core.Workshop.Otel.WorkshopOtelHandle.Token.get -> string!
+Aw.Sindri.Core.Workshop.Otel.WorkshopOtelHandle.WorkshopOtelHandle(int port, string! token, Aw.Sindri.Core.Workshop.Otel.IWorkshopXRayCorrelator! correlator, System.Func<System.Threading.Tasks.ValueTask>! dispose) -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.<Clone>$() -> Aw.Sindri.Core.Workshop.Otel.WorkshopSpan!
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.CodeFilePath.get -> string?
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.CodeFilePath.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.CodeFunctionName.get -> string?
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.CodeFunctionName.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.CodeLineNumber.get -> int?
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.CodeLineNumber.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.Deconstruct(out Aw.Sindri.Core.Workshop.Otel.OtelTraceId TraceId, out Aw.Sindri.Core.Workshop.Otel.OtelSpanId SpanId, out Aw.Sindri.Core.Workshop.Otel.OtelSpanId? ParentSpanId, out string! ServiceName, out string! Name, out long StartUnixNano, out long EndUnixNano, out string? CodeFilePath, out int? CodeLineNumber, out string? CodeFunctionName, out string? NormalizedSql, out string? HttpMethod, out string? HttpRoute) -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.DurationMs.get -> double
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.EndUnixNano.get -> long
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.EndUnixNano.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.Equals(Aw.Sindri.Core.Workshop.Otel.WorkshopSpan? other) -> bool
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.HandlerLocation() -> string?
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.HttpMethod.get -> string?
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.HttpMethod.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.HttpRoute.get -> string?
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.HttpRoute.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.Name.get -> string!
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.Name.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.NormalizedSql.get -> string?
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.NormalizedSql.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.ParentSpanId.get -> Aw.Sindri.Core.Workshop.Otel.OtelSpanId?
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.ParentSpanId.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.ServiceName.get -> string!
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.ServiceName.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.SpanId.get -> Aw.Sindri.Core.Workshop.Otel.OtelSpanId
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.SpanId.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.StartUnixNano.get -> long
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.StartUnixNano.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.TraceId.get -> Aw.Sindri.Core.Workshop.Otel.OtelTraceId
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.TraceId.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.WorkshopSpan(Aw.Sindri.Core.Workshop.Otel.OtelTraceId TraceId, Aw.Sindri.Core.Workshop.Otel.OtelSpanId SpanId, Aw.Sindri.Core.Workshop.Otel.OtelSpanId? ParentSpanId, string! ServiceName, string! Name, long StartUnixNano, long EndUnixNano, string? CodeFilePath, int? CodeLineNumber, string? CodeFunctionName, string? NormalizedSql, string? HttpMethod, string? HttpRoute) -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode.<Clone>$() -> Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode!
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode.Children.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode!>!
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode.Children.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode.Deconstruct(out Aw.Sindri.Core.Workshop.Otel.WorkshopSpan! Span, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode!>! Children) -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode.Equals(Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode? other) -> bool
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode.Span.get -> Aw.Sindri.Core.Workshop.Otel.WorkshopSpan!
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode.Span.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode.WorkshopSpanNode(Aw.Sindri.Core.Workshop.Otel.WorkshopSpan! Span, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode!>! Children) -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopSqlNormalizer
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.<Clone>$() -> Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace!
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.BuildSpanTree() -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode!>!
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.Deconstruct(out Aw.Sindri.Core.Workshop.Otel.OtelTraceId TraceId, out string! ServiceName, out string? HttpMethod, out string? HttpRoute, out string? HandlerLocation, out System.Collections.Generic.IReadOnlyList<string!>! SqlQueries, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Otel.WorkshopSpan!>! Spans, out double TotalDurationMs) -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.Equals(Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace? other) -> bool
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.HandlerLocation.get -> string?
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.HandlerLocation.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.HttpMethod.get -> string?
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.HttpMethod.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.HttpRoute.get -> string?
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.HttpRoute.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.ServiceName.get -> string!
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.ServiceName.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.Spans.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Otel.WorkshopSpan!>!
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.Spans.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.SqlQueries.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.SqlQueries.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.TotalDurationMs.get -> double
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.TotalDurationMs.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.TraceId.get -> Aw.Sindri.Core.Workshop.Otel.OtelTraceId
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.TraceId.init -> void
+Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.WorkshopXRayTrace(Aw.Sindri.Core.Workshop.Otel.OtelTraceId TraceId, string! ServiceName, string? HttpMethod, string? HttpRoute, string? HandlerLocation, System.Collections.Generic.IReadOnlyList<string!>! SqlQueries, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Otel.WorkshopSpan!>! Spans, double TotalDurationMs) -> void
+override Aw.Sindri.Core.Workshop.Otel.OtelSpanId.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Otel.OtelSpanId.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Otel.OtelSpanId.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Otel.OtelTraceId.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Otel.OtelTraceId.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Otel.OtelTraceId.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Otel.W3CTraceParent.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Otel.W3CTraceParent.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Otel.W3CTraceParent.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode.ToString() -> string!
+override Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.ToString() -> string!
+static Aw.Sindri.Core.Workshop.Otel.OtelSpanId.From(string! value) -> Aw.Sindri.Core.Workshop.Otel.OtelSpanId
+static Aw.Sindri.Core.Workshop.Otel.OtelSpanId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Workshop.Otel.OtelSpanId
+static Aw.Sindri.Core.Workshop.Otel.OtelSpanId.TryFrom(string? value, out Aw.Sindri.Core.Workshop.Otel.OtelSpanId vo) -> bool
+static Aw.Sindri.Core.Workshop.Otel.OtelSpanId.TryNormalize(string? raw, out Aw.Sindri.Core.Workshop.Otel.OtelSpanId spanId) -> bool
+static Aw.Sindri.Core.Workshop.Otel.OtelSpanId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Workshop.Otel.OtelSpanId result) -> bool
+static Aw.Sindri.Core.Workshop.Otel.OtelSpanId.operator !=(Aw.Sindri.Core.Workshop.Otel.OtelSpanId left, Aw.Sindri.Core.Workshop.Otel.OtelSpanId right) -> bool
+static Aw.Sindri.Core.Workshop.Otel.OtelSpanId.operator ==(Aw.Sindri.Core.Workshop.Otel.OtelSpanId left, Aw.Sindri.Core.Workshop.Otel.OtelSpanId right) -> bool
+static Aw.Sindri.Core.Workshop.Otel.OtelTraceId.From(string! value) -> Aw.Sindri.Core.Workshop.Otel.OtelTraceId
+static Aw.Sindri.Core.Workshop.Otel.OtelTraceId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Workshop.Otel.OtelTraceId
+static Aw.Sindri.Core.Workshop.Otel.OtelTraceId.TryFrom(string? value, out Aw.Sindri.Core.Workshop.Otel.OtelTraceId vo) -> bool
+static Aw.Sindri.Core.Workshop.Otel.OtelTraceId.TryNormalize(string? raw, out Aw.Sindri.Core.Workshop.Otel.OtelTraceId traceId) -> bool
+static Aw.Sindri.Core.Workshop.Otel.OtelTraceId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Workshop.Otel.OtelTraceId result) -> bool
+static Aw.Sindri.Core.Workshop.Otel.OtelTraceId.operator !=(Aw.Sindri.Core.Workshop.Otel.OtelTraceId left, Aw.Sindri.Core.Workshop.Otel.OtelTraceId right) -> bool
+static Aw.Sindri.Core.Workshop.Otel.OtelTraceId.operator ==(Aw.Sindri.Core.Workshop.Otel.OtelTraceId left, Aw.Sindri.Core.Workshop.Otel.OtelTraceId right) -> bool
+static Aw.Sindri.Core.Workshop.Otel.W3CTraceParent.TryParse(string? header, out Aw.Sindri.Core.Workshop.Otel.W3CTraceParent? parsed) -> bool
+static Aw.Sindri.Core.Workshop.Otel.W3CTraceParent.operator !=(Aw.Sindri.Core.Workshop.Otel.W3CTraceParent? left, Aw.Sindri.Core.Workshop.Otel.W3CTraceParent? right) -> bool
+static Aw.Sindri.Core.Workshop.Otel.W3CTraceParent.operator ==(Aw.Sindri.Core.Workshop.Otel.W3CTraceParent? left, Aw.Sindri.Core.Workshop.Otel.W3CTraceParent? right) -> bool
+static Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.operator !=(Aw.Sindri.Core.Workshop.Otel.WorkshopSpan? left, Aw.Sindri.Core.Workshop.Otel.WorkshopSpan? right) -> bool
+static Aw.Sindri.Core.Workshop.Otel.WorkshopSpan.operator ==(Aw.Sindri.Core.Workshop.Otel.WorkshopSpan? left, Aw.Sindri.Core.Workshop.Otel.WorkshopSpan? right) -> bool
+static Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode.operator !=(Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode? left, Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode? right) -> bool
+static Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode.operator ==(Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode? left, Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode? right) -> bool
+static Aw.Sindri.Core.Workshop.Otel.WorkshopSqlNormalizer.Normalize(string? sql) -> string!
+static Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.operator !=(Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace? left, Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace? right) -> bool
+static Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.operator ==(Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace? left, Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace? right) -> bool
 Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals
 Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.<Clone>$() -> Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals!
 Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! Manifests, out int RouteCount, out bool HasHtmlRoot, out bool HasCookieSession) -> void
