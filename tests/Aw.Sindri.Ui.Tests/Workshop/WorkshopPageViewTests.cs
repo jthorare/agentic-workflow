@@ -1,9 +1,14 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
@@ -22,10 +27,23 @@ public sealed class WorkshopPageViewTests : FrameHost
 {
     private const string Home = "http://localhost:5173/";
 
-    private Task OnWorkshop(Func<ShellWindow, ShellViewModel, Task> body) => OnUi(async () =>
+    private static readonly string[] _draftControls =
+    [
+        "FaultStopButton",
+        "FaultSentence",
+        "FaultDetails",
+        "FaultLarge",
+        "FaultPictureButton",
+        "FaultBoards",
+        "FaultTargets",
+        "FaultSend",
+        "FaultAddOnly",
+    ];
+
+    private Task OnWorkshop(Func<ShellWindow, ShellViewModel, Task> body, double? height = null) => OnUi(async () =>
     {
         Web = new FakeWebEngine();
-        var (window, shell) = await Connected();
+        var (window, shell) = await Connected(height: height);
         shell.GoTo(PageId.Workshop);
         Settle(window);
         await body(window, shell);
@@ -165,4 +183,50 @@ public sealed class WorkshopPageViewTests : FrameHost
         Assert.False(Visible(window, "WorkshopFault"));
         return Task.CompletedTask;
     });
+
+    [Fact]
+    public Task The_draft_columns_vertical_scrollbar_never_covers_its_fields() => OnWorkshop((window, _) =>
+    {
+        Server.SeedBoards(
+            BoardSamples.Board([], [], leftBehind: 0, BoardSamples.Github),
+            new ComposedBoardView(new BoardRowView("brd_2", "Design", ["Backlog", "Done"], "acme/app"), [], [], 0, BoardSamples.Github));
+        OpenByKeyboard(window);
+        (Page.Answer, Page.Shows) = (PartAnswers.PayButton, PagePictures.Of(ground: 255, others: 900, other: 20));
+        Named<Button>(window, "WorkshopMark").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        var layer = Named<MarkLayer>(window, "WorkshopMarkLayer");
+        var at = layer.TranslatePoint(new Point(50, 50), window) ?? default;
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Settle(window);
+
+        var scroll = Named<ScrollViewer>(window, "WorkshopFault");
+        Assert.True(scroll.Extent.Height > scroll.Viewport.Height, string.Create(CultureInfo.InvariantCulture, $"expected vertical overflow: extent={scroll.Extent.Height:0.##}, viewport={scroll.Viewport.Height:0.##}"));
+        var bar = scroll.GetVisualDescendants().OfType<ScrollBar>().Single(b => b.Orientation == Orientation.Vertical && ReferenceEquals(b.TemplatedParent, scroll));
+        var barCenter = bar.TranslatePoint(new Point(bar.Bounds.Width / 2, bar.Bounds.Height / 2), window);
+        Assert.True(barCenter.HasValue);
+        window.MouseMove(barCenter.Value);
+        Settle(window);
+        Assert.True(bar.IsEffectivelyVisible && bar.Bounds.Width > 0);
+        Assert.True(scroll.Padding.Right > bar.Bounds.Width, string.Create(CultureInfo.InvariantCulture, $"WorkshopFault right padding {scroll.Padding.Right:0.##} should exceed vertical scrollbar width {bar.Bounds.Width:0.##}"));
+        var barOrigin = bar.TranslatePoint(default, scroll);
+        Assert.True(barOrigin.HasValue);
+        var form = scroll.GetVisualDescendants().OfType<FaultForm>().Single();
+        AssertClearOfScrollBar(scroll, form, barOrigin.Value.X, bar.Bounds.Width);
+        foreach (var name in _draftControls)
+        {
+            AssertClearOfScrollBar(scroll, Named<Control>(form, name), barOrigin.Value.X, bar.Bounds.Width);
+        }
+
+        return Task.CompletedTask;
+    }, height: 600);
+
+    private static void AssertClearOfScrollBar(ScrollViewer scroll, Control control, double barLeft, double barWidth)
+    {
+        Assert.True(control.IsEffectivelyVisible, $"{control.Name ?? control.GetType().Name} should be visible");
+        var rightEdge = control.TranslatePoint(new Point(control.Bounds.Width, 0), scroll);
+        Assert.True(rightEdge.HasValue, $"{control.Name ?? control.GetType().Name} could not be mapped to WorkshopFault");
+        var right = rightEdge.Value.X;
+        Assert.True(right < barLeft, string.Create(CultureInfo.InvariantCulture, $"{control.Name ?? control.GetType().Name} right edge {right:0.##} overlaps vertical scrollbar at {barLeft:0.##} (barWidth={barWidth:0.##}, paddingRight={scroll.Padding.Right:0.##})"));
+    }
 }

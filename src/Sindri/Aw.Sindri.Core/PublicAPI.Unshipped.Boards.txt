@@ -968,6 +968,214 @@ override Aw.Sindri.Core.Boards.InstalledSkill.ToString() -> string!
 static Aw.Sindri.Core.Boards.InstalledSkill.operator !=(Aw.Sindri.Core.Boards.InstalledSkill? left, Aw.Sindri.Core.Boards.InstalledSkill? right) -> bool
 static Aw.Sindri.Core.Boards.InstalledSkill.operator ==(Aw.Sindri.Core.Boards.InstalledSkill? left, Aw.Sindri.Core.Boards.InstalledSkill? right) -> bool
 Aw.Sindri.Core.Boards.ICardWakes.Reword(string! request, string! payload, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.FixProofs.ProofAnswer
+Aw.Sindri.Core.FixProofs.ProofAnswer.Failed = 2 -> Aw.Sindri.Core.FixProofs.ProofAnswer
+Aw.Sindri.Core.FixProofs.ProofAnswer.Passed = 1 -> Aw.Sindri.Core.FixProofs.ProofAnswer
+Aw.Sindri.Core.FixProofs.ProofAnswer.Unknown = 3 -> Aw.Sindri.Core.FixProofs.ProofAnswer
+Aw.Sindri.Core.FixProofs.ProofFinding
+Aw.Sindri.Core.FixProofs.ProofFinding.<Clone>$() -> Aw.Sindri.Core.FixProofs.ProofFinding!
+Aw.Sindri.Core.FixProofs.ProofFinding.Deconstruct(out Aw.Sindri.Core.FixProofs.ProofVerdict Verdict, out string! Reason) -> void
+Aw.Sindri.Core.FixProofs.ProofFinding.Equals(Aw.Sindri.Core.FixProofs.ProofFinding? other) -> bool
+Aw.Sindri.Core.FixProofs.ProofFinding.ProofFinding(Aw.Sindri.Core.FixProofs.ProofVerdict Verdict, string! Reason) -> void
+Aw.Sindri.Core.FixProofs.ProofFinding.Reason.get -> string!
+Aw.Sindri.Core.FixProofs.ProofFinding.Reason.init -> void
+Aw.Sindri.Core.FixProofs.ProofFinding.Verdict.get -> Aw.Sindri.Core.FixProofs.ProofVerdict
+Aw.Sindri.Core.FixProofs.ProofFinding.Verdict.init -> void
+Aw.Sindri.Core.FixProofs.ProofRules
+Aw.Sindri.Core.FixProofs.ProofRun
+Aw.Sindri.Core.FixProofs.ProofRun.<Clone>$() -> Aw.Sindri.Core.FixProofs.ProofRun!
+Aw.Sindri.Core.FixProofs.ProofRun.Answer.get -> Aw.Sindri.Core.FixProofs.ProofAnswer
+Aw.Sindri.Core.FixProofs.ProofRun.Answer.init -> void
+Aw.Sindri.Core.FixProofs.ProofRun.Deconstruct(out Aw.Sindri.Core.FixProofs.ProofSide Side, out int Number, out Aw.Sindri.Core.FixProofs.ProofAnswer Answer, out string? Reason) -> void
+Aw.Sindri.Core.FixProofs.ProofRun.Equals(Aw.Sindri.Core.FixProofs.ProofRun? other) -> bool
+Aw.Sindri.Core.FixProofs.ProofRun.Number.get -> int
+Aw.Sindri.Core.FixProofs.ProofRun.Number.init -> void
+Aw.Sindri.Core.FixProofs.ProofRun.ProofRun(Aw.Sindri.Core.FixProofs.ProofSide Side, int Number, Aw.Sindri.Core.FixProofs.ProofAnswer Answer, string? Reason) -> void
+Aw.Sindri.Core.FixProofs.ProofRun.Reason.get -> string?
+Aw.Sindri.Core.FixProofs.ProofRun.Reason.init -> void
+Aw.Sindri.Core.FixProofs.ProofRun.Side.get -> Aw.Sindri.Core.FixProofs.ProofSide
+Aw.Sindri.Core.FixProofs.ProofRun.Side.init -> void
+Aw.Sindri.Core.FixProofs.ProofScript
+Aw.Sindri.Core.FixProofs.ProofSide
+Aw.Sindri.Core.FixProofs.ProofSide.New = 2 -> Aw.Sindri.Core.FixProofs.ProofSide
+Aw.Sindri.Core.FixProofs.ProofSide.Old = 1 -> Aw.Sindri.Core.FixProofs.ProofSide
+Aw.Sindri.Core.FixProofs.ProofStep
+Aw.Sindri.Core.FixProofs.ProofStep.<Clone>$() -> Aw.Sindri.Core.FixProofs.ProofStep!
+Aw.Sindri.Core.FixProofs.ProofStep.Action.get -> string!
+Aw.Sindri.Core.FixProofs.ProofStep.Action.init -> void
+Aw.Sindri.Core.FixProofs.ProofStep.Deconstruct(out string! Viewport, out int Index, out string! Action, out string! Status) -> void
+Aw.Sindri.Core.FixProofs.ProofStep.Equals(Aw.Sindri.Core.FixProofs.ProofStep? other) -> bool
+Aw.Sindri.Core.FixProofs.ProofStep.Index.get -> int
+Aw.Sindri.Core.FixProofs.ProofStep.Index.init -> void
+Aw.Sindri.Core.FixProofs.ProofStep.ProofStep(string! Viewport, int Index, string! Action, string! Status) -> void
+Aw.Sindri.Core.FixProofs.ProofStep.Status.get -> string!
+Aw.Sindri.Core.FixProofs.ProofStep.Status.init -> void
+Aw.Sindri.Core.FixProofs.ProofStep.Viewport.get -> string!
+Aw.Sindri.Core.FixProofs.ProofStep.Viewport.init -> void
+Aw.Sindri.Core.FixProofs.ProofVerdict
+Aw.Sindri.Core.FixProofs.ProofVerdict.CantTell = 5 -> Aw.Sindri.Core.FixProofs.ProofVerdict
+Aw.Sindri.Core.FixProofs.ProofVerdict.ComesAndGoes = 4 -> Aw.Sindri.Core.FixProofs.ProofVerdict
+Aw.Sindri.Core.FixProofs.ProofVerdict.Fixed = 1 -> Aw.Sindri.Core.FixProofs.ProofVerdict
+Aw.Sindri.Core.FixProofs.ProofVerdict.NeverFailed = 3 -> Aw.Sindri.Core.FixProofs.ProofVerdict
+Aw.Sindri.Core.FixProofs.ProofVerdict.StillThere = 2 -> Aw.Sindri.Core.FixProofs.ProofVerdict
+const Aw.Sindri.Core.FixProofs.ProofRules.RunsPerSide = 3 -> int
+const Aw.Sindri.Core.FixProofs.ProofScript.MaxLength = 65536 -> int
+override Aw.Sindri.Core.FixProofs.ProofFinding.Equals(object? obj) -> bool
+override Aw.Sindri.Core.FixProofs.ProofFinding.GetHashCode() -> int
+override Aw.Sindri.Core.FixProofs.ProofFinding.ToString() -> string!
+override Aw.Sindri.Core.FixProofs.ProofRun.Equals(object? obj) -> bool
+override Aw.Sindri.Core.FixProofs.ProofRun.GetHashCode() -> int
+override Aw.Sindri.Core.FixProofs.ProofRun.ToString() -> string!
+override Aw.Sindri.Core.FixProofs.ProofStep.Equals(object? obj) -> bool
+override Aw.Sindri.Core.FixProofs.ProofStep.GetHashCode() -> int
+override Aw.Sindri.Core.FixProofs.ProofStep.ToString() -> string!
+static Aw.Sindri.Core.FixProofs.ProofFinding.operator !=(Aw.Sindri.Core.FixProofs.ProofFinding? left, Aw.Sindri.Core.FixProofs.ProofFinding? right) -> bool
+static Aw.Sindri.Core.FixProofs.ProofFinding.operator ==(Aw.Sindri.Core.FixProofs.ProofFinding? left, Aw.Sindri.Core.FixProofs.ProofFinding? right) -> bool
+static Aw.Sindri.Core.FixProofs.ProofRules.Decide(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.FixProofs.ProofRun!>! runs) -> Aw.Sindri.Core.FixProofs.ProofFinding!
+static Aw.Sindri.Core.FixProofs.ProofRules.Read(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.FixProofs.ProofStep!>! steps) -> (Aw.Sindri.Core.FixProofs.ProofAnswer Answer, string? Reason)
+static Aw.Sindri.Core.FixProofs.ProofRun.operator !=(Aw.Sindri.Core.FixProofs.ProofRun? left, Aw.Sindri.Core.FixProofs.ProofRun? right) -> bool
+static Aw.Sindri.Core.FixProofs.ProofRun.operator ==(Aw.Sindri.Core.FixProofs.ProofRun? left, Aw.Sindri.Core.FixProofs.ProofRun? right) -> bool
+static Aw.Sindri.Core.FixProofs.ProofScript.Problem(string? script) -> string?
+static Aw.Sindri.Core.FixProofs.ProofStep.operator !=(Aw.Sindri.Core.FixProofs.ProofStep? left, Aw.Sindri.Core.FixProofs.ProofStep? right) -> bool
+static Aw.Sindri.Core.FixProofs.ProofStep.operator ==(Aw.Sindri.Core.FixProofs.ProofStep? left, Aw.Sindri.Core.FixProofs.ProofStep? right) -> bool
+Aw.Sindri.Core.FixProofs.FixProof
+Aw.Sindri.Core.FixProofs.FixProof.<Clone>$() -> Aw.Sindri.Core.FixProofs.FixProof!
+Aw.Sindri.Core.FixProofs.FixProof.AgeAt(string? checkHash, string? head) -> Aw.Sindri.Core.FixProofs.ProofAge
+Aw.Sindri.Core.FixProofs.FixProof.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.FixProofs.FixProof.At.init -> void
+Aw.Sindri.Core.FixProofs.FixProof.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.FixProofs.FixProof.Card.init -> void
+Aw.Sindri.Core.FixProofs.FixProof.CheckHash.get -> string!
+Aw.Sindri.Core.FixProofs.FixProof.CheckHash.init -> void
+Aw.Sindri.Core.FixProofs.FixProof.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! CheckHash, out string! OldCommit, out string! NewCommit, out System.DateTimeOffset At, out Aw.Sindri.Core.FixProofs.ProofVerdict Verdict, out string! Reason, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.FixProofs.ProofRun!>! Runs, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.FixProofs.ProofSide>! Pictures) -> void
+Aw.Sindri.Core.FixProofs.FixProof.Equals(Aw.Sindri.Core.FixProofs.FixProof? other) -> bool
+Aw.Sindri.Core.FixProofs.FixProof.FixProof(Aw.Sindri.Core.Ids.BoardCardId Card, string! CheckHash, string! OldCommit, string! NewCommit, System.DateTimeOffset At, Aw.Sindri.Core.FixProofs.ProofVerdict Verdict, string! Reason, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.FixProofs.ProofRun!>! Runs, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.FixProofs.ProofSide>! Pictures) -> void
+Aw.Sindri.Core.FixProofs.FixProof.NewCommit.get -> string!
+Aw.Sindri.Core.FixProofs.FixProof.NewCommit.init -> void
+Aw.Sindri.Core.FixProofs.FixProof.OldCommit.get -> string!
+Aw.Sindri.Core.FixProofs.FixProof.OldCommit.init -> void
+Aw.Sindri.Core.FixProofs.FixProof.Pictures.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.FixProofs.ProofSide>!
+Aw.Sindri.Core.FixProofs.FixProof.Pictures.init -> void
+Aw.Sindri.Core.FixProofs.FixProof.Reason.get -> string!
+Aw.Sindri.Core.FixProofs.FixProof.Reason.init -> void
+Aw.Sindri.Core.FixProofs.FixProof.Runs.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.FixProofs.ProofRun!>!
+Aw.Sindri.Core.FixProofs.FixProof.Runs.init -> void
+Aw.Sindri.Core.FixProofs.FixProof.Verdict.get -> Aw.Sindri.Core.FixProofs.ProofVerdict
+Aw.Sindri.Core.FixProofs.FixProof.Verdict.init -> void
+Aw.Sindri.Core.FixProofs.FrozenProofCheck
+Aw.Sindri.Core.FixProofs.FrozenProofCheck.<Clone>$() -> Aw.Sindri.Core.FixProofs.FrozenProofCheck!
+Aw.Sindri.Core.FixProofs.FrozenProofCheck.At.get -> System.DateTimeOffset
+Aw.Sindri.Core.FixProofs.FrozenProofCheck.At.init -> void
+Aw.Sindri.Core.FixProofs.FrozenProofCheck.By.get -> string!
+Aw.Sindri.Core.FixProofs.FrozenProofCheck.By.init -> void
+Aw.Sindri.Core.FixProofs.FrozenProofCheck.Card.get -> Aw.Sindri.Core.Ids.BoardCardId
+Aw.Sindri.Core.FixProofs.FrozenProofCheck.Card.init -> void
+Aw.Sindri.Core.FixProofs.FrozenProofCheck.Deconstruct(out Aw.Sindri.Core.Ids.BoardCardId Card, out string! Hash, out string! Script, out System.DateTimeOffset At, out string! By) -> void
+Aw.Sindri.Core.FixProofs.FrozenProofCheck.Equals(Aw.Sindri.Core.FixProofs.FrozenProofCheck? other) -> bool
+Aw.Sindri.Core.FixProofs.FrozenProofCheck.FrozenProofCheck(Aw.Sindri.Core.Ids.BoardCardId Card, string! Hash, string! Script, System.DateTimeOffset At, string! By) -> void
+Aw.Sindri.Core.FixProofs.FrozenProofCheck.Hash.get -> string!
+Aw.Sindri.Core.FixProofs.FrozenProofCheck.Hash.init -> void
+Aw.Sindri.Core.FixProofs.FrozenProofCheck.Script.get -> string!
+Aw.Sindri.Core.FixProofs.FrozenProofCheck.Script.init -> void
+Aw.Sindri.Core.FixProofs.IProofApp
+Aw.Sindri.Core.FixProofs.IProofApp.Address.get -> System.Uri!
+Aw.Sindri.Core.FixProofs.IProofApp.IsReady.get -> bool
+Aw.Sindri.Core.FixProofs.IProofApps
+Aw.Sindri.Core.FixProofs.IProofApps.Start(string! repoPath, string! commit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.FixProofs.IProofApp!>!>
+Aw.Sindri.Core.FixProofs.IProofChecks
+Aw.Sindri.Core.FixProofs.IProofChecks.Run(string! script, System.Uri! address, string! commit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Sindri.Core.FixProofs.ProofCheckRun!>
+Aw.Sindri.Core.FixProofs.IProofCommits
+Aw.Sindri.Core.FixProofs.IProofCommits.Find(string! checkout, string! commit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.FixProofs.IProofCommits.Follows(string! checkout, string! newer, string! older, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+Aw.Sindri.Core.FixProofs.IProofStore
+Aw.Sindri.Core.FixProofs.IProofStore.Add(Aw.Sindri.Core.FixProofs.FixProof! proof, System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.FixProofs.ProofSide, System.ReadOnlyMemory<byte>>! pictures, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.FixProofs.IProofStore.Check(Aw.Sindri.Core.Ids.BoardCardId card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.FixProofs.FrozenProofCheck?>!>
+Aw.Sindri.Core.FixProofs.IProofStore.Freeze(Aw.Sindri.Core.FixProofs.FrozenProofCheck! check, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.FixProofs.IProofStore.Picture(Aw.Sindri.Core.Ids.BoardCardId card, Aw.Sindri.Core.FixProofs.ProofSide side, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.ReadOnlyMemory<byte>?>!>
+Aw.Sindri.Core.FixProofs.ProofAge
+Aw.Sindri.Core.FixProofs.ProofAge.CheckChanged = 3 -> Aw.Sindri.Core.FixProofs.ProofAge
+Aw.Sindri.Core.FixProofs.ProofAge.CommitChanged = 2 -> Aw.Sindri.Core.FixProofs.ProofAge
+Aw.Sindri.Core.FixProofs.ProofAge.CommitUnknown = 4 -> Aw.Sindri.Core.FixProofs.ProofAge
+Aw.Sindri.Core.FixProofs.ProofAge.Current = 1 -> Aw.Sindri.Core.FixProofs.ProofAge
+Aw.Sindri.Core.FixProofs.ProofCheckRun
+Aw.Sindri.Core.FixProofs.ProofCheckRun.<Clone>$() -> Aw.Sindri.Core.FixProofs.ProofCheckRun!
+Aw.Sindri.Core.FixProofs.ProofCheckRun.Answer.get -> Aw.Sindri.Core.FixProofs.ProofAnswer
+Aw.Sindri.Core.FixProofs.ProofCheckRun.Answer.init -> void
+Aw.Sindri.Core.FixProofs.ProofCheckRun.Deconstruct(out Aw.Sindri.Core.FixProofs.ProofAnswer Answer, out string? Reason, out System.ReadOnlyMemory<byte>? Picture) -> void
+Aw.Sindri.Core.FixProofs.ProofCheckRun.Equals(Aw.Sindri.Core.FixProofs.ProofCheckRun? other) -> bool
+Aw.Sindri.Core.FixProofs.ProofCheckRun.Picture.get -> System.ReadOnlyMemory<byte>?
+Aw.Sindri.Core.FixProofs.ProofCheckRun.Picture.init -> void
+Aw.Sindri.Core.FixProofs.ProofCheckRun.ProofCheckRun(Aw.Sindri.Core.FixProofs.ProofAnswer Answer, string? Reason, System.ReadOnlyMemory<byte>? Picture) -> void
+Aw.Sindri.Core.FixProofs.ProofCheckRun.Reason.get -> string?
+Aw.Sindri.Core.FixProofs.ProofCheckRun.Reason.init -> void
+override Aw.Sindri.Core.FixProofs.FixProof.Equals(object? obj) -> bool
+override Aw.Sindri.Core.FixProofs.FixProof.GetHashCode() -> int
+override Aw.Sindri.Core.FixProofs.FixProof.ToString() -> string!
+override Aw.Sindri.Core.FixProofs.FrozenProofCheck.Equals(object? obj) -> bool
+override Aw.Sindri.Core.FixProofs.FrozenProofCheck.GetHashCode() -> int
+override Aw.Sindri.Core.FixProofs.FrozenProofCheck.ToString() -> string!
+override Aw.Sindri.Core.FixProofs.ProofCheckRun.Equals(object? obj) -> bool
+override Aw.Sindri.Core.FixProofs.ProofCheckRun.GetHashCode() -> int
+override Aw.Sindri.Core.FixProofs.ProofCheckRun.ToString() -> string!
+static Aw.Sindri.Core.FixProofs.FixProof.operator !=(Aw.Sindri.Core.FixProofs.FixProof? left, Aw.Sindri.Core.FixProofs.FixProof? right) -> bool
+static Aw.Sindri.Core.FixProofs.FixProof.operator ==(Aw.Sindri.Core.FixProofs.FixProof? left, Aw.Sindri.Core.FixProofs.FixProof? right) -> bool
+static Aw.Sindri.Core.FixProofs.FrozenProofCheck.HashOf(string! script) -> string!
+static Aw.Sindri.Core.FixProofs.FrozenProofCheck.Of(Aw.Sindri.Core.Ids.BoardCardId card, string! script, System.DateTimeOffset at, string! by) -> Aw.Sindri.Core.FixProofs.FrozenProofCheck!
+static Aw.Sindri.Core.FixProofs.FrozenProofCheck.operator !=(Aw.Sindri.Core.FixProofs.FrozenProofCheck? left, Aw.Sindri.Core.FixProofs.FrozenProofCheck? right) -> bool
+static Aw.Sindri.Core.FixProofs.FrozenProofCheck.operator ==(Aw.Sindri.Core.FixProofs.FrozenProofCheck? left, Aw.Sindri.Core.FixProofs.FrozenProofCheck? right) -> bool
+static Aw.Sindri.Core.FixProofs.ProofCheckRun.operator !=(Aw.Sindri.Core.FixProofs.ProofCheckRun? left, Aw.Sindri.Core.FixProofs.ProofCheckRun? right) -> bool
+static Aw.Sindri.Core.FixProofs.ProofCheckRun.operator ==(Aw.Sindri.Core.FixProofs.ProofCheckRun? left, Aw.Sindri.Core.FixProofs.ProofCheckRun? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.ProofAppFailed -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.ProofAppsMissing -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.ProofCheckInvalid -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.ProofCommitsMissing -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.ProofNotFound -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.ProofStoreUnusable -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.FixProofs.FixProof.OldNamedBy.get -> string?
+Aw.Sindri.Core.FixProofs.FixProof.OldNamedBy.init -> void
+Aw.Sindri.Core.FixProofs.FixProof.Steps.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.FixProofs.FixProof.Steps.init -> void
+Aw.Sindri.Core.FixProofs.IProofCommits.Start(string! checkout, string! commit, string! other, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+Aw.Sindri.Core.FixProofs.IProofStore.Begin(Aw.Sindri.Core.Ids.BoardCardId card, System.DateTimeOffset at, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.FixProofs.IProofStore.History(Aw.Sindri.Core.Ids.BoardCardId card, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.FixProofs.ProofHistory!>!>
+Aw.Sindri.Core.FixProofs.ProofHistory
+Aw.Sindri.Core.FixProofs.ProofHistory.<Clone>$() -> Aw.Sindri.Core.FixProofs.ProofHistory!
+Aw.Sindri.Core.FixProofs.ProofHistory.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.FixProofs.FixProof!>! Proofs, out int Starts) -> void
+Aw.Sindri.Core.FixProofs.ProofHistory.Equals(Aw.Sindri.Core.FixProofs.ProofHistory? other) -> bool
+Aw.Sindri.Core.FixProofs.ProofHistory.Newest.get -> Aw.Sindri.Core.FixProofs.FixProof?
+Aw.Sindri.Core.FixProofs.ProofHistory.ProofHistory(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.FixProofs.FixProof!>! Proofs, int Starts) -> void
+Aw.Sindri.Core.FixProofs.ProofHistory.Proofs.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.FixProofs.FixProof!>!
+Aw.Sindri.Core.FixProofs.ProofHistory.Proofs.init -> void
+Aw.Sindri.Core.FixProofs.ProofHistory.Starts.get -> int
+Aw.Sindri.Core.FixProofs.ProofHistory.Starts.init -> void
+Aw.Sindri.Core.FixProofs.ProofStep.PageProblem.get -> string?
+Aw.Sindri.Core.FixProofs.ProofStep.PageProblem.init -> void
+Aw.Sindri.Core.FixProofs.ProofTally
+Aw.Sindri.Core.FixProofs.ProofTally.<Clone>$() -> Aw.Sindri.Core.FixProofs.ProofTally!
+Aw.Sindri.Core.FixProofs.ProofTally.Deconstruct(out int Times, out int Others, out int OthersHere, out int WithoutVerdict) -> void
+Aw.Sindri.Core.FixProofs.ProofTally.Equals(Aw.Sindri.Core.FixProofs.ProofTally? other) -> bool
+Aw.Sindri.Core.FixProofs.ProofTally.Others.get -> int
+Aw.Sindri.Core.FixProofs.ProofTally.Others.init -> void
+Aw.Sindri.Core.FixProofs.ProofTally.OthersHere.get -> int
+Aw.Sindri.Core.FixProofs.ProofTally.OthersHere.init -> void
+Aw.Sindri.Core.FixProofs.ProofTally.ProofTally(int Times, int Others, int OthersHere, int WithoutVerdict) -> void
+Aw.Sindri.Core.FixProofs.ProofTally.Times.get -> int
+Aw.Sindri.Core.FixProofs.ProofTally.Times.init -> void
+Aw.Sindri.Core.FixProofs.ProofTally.WithoutVerdict.get -> int
+Aw.Sindri.Core.FixProofs.ProofTally.WithoutVerdict.init -> void
+Aw.Sindri.Core.FixProofs.ProofWords
+override Aw.Sindri.Core.FixProofs.ProofHistory.Equals(object? obj) -> bool
+override Aw.Sindri.Core.FixProofs.ProofHistory.GetHashCode() -> int
+override Aw.Sindri.Core.FixProofs.ProofHistory.ToString() -> string!
+override Aw.Sindri.Core.FixProofs.ProofTally.Equals(object? obj) -> bool
+override Aw.Sindri.Core.FixProofs.ProofTally.GetHashCode() -> int
+override Aw.Sindri.Core.FixProofs.ProofTally.ToString() -> string!
+static Aw.Sindri.Core.FixProofs.ProofHistory.operator !=(Aw.Sindri.Core.FixProofs.ProofHistory? left, Aw.Sindri.Core.FixProofs.ProofHistory? right) -> bool
+static Aw.Sindri.Core.FixProofs.ProofHistory.operator ==(Aw.Sindri.Core.FixProofs.ProofHistory? left, Aw.Sindri.Core.FixProofs.ProofHistory? right) -> bool
+static Aw.Sindri.Core.FixProofs.ProofTally.Of(Aw.Sindri.Core.FixProofs.ProofHistory! history) -> Aw.Sindri.Core.FixProofs.ProofTally!
+static Aw.Sindri.Core.FixProofs.ProofTally.operator !=(Aw.Sindri.Core.FixProofs.ProofTally? left, Aw.Sindri.Core.FixProofs.ProofTally? right) -> bool
+static Aw.Sindri.Core.FixProofs.ProofTally.operator ==(Aw.Sindri.Core.FixProofs.ProofTally? left, Aw.Sindri.Core.FixProofs.ProofTally? right) -> bool
+static Aw.Sindri.Core.FixProofs.ProofWords.Of(string! script) -> System.Collections.Generic.IReadOnlyList<string!>!
 Aw.Sindri.Core.Boards.ICardWakes.DeliveredSince(Aw.Sindri.Core.Ids.BoardCardId card, string! keyPrefix, System.DateTimeOffset since, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<int>!>
 Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Comment.get -> bool
 Aw.Sindri.Core.Graph.Blocks.BoardWakeAsk.Comment.init -> void
@@ -1440,3 +1648,8 @@ static Aw.Sindri.Core.Workshop.Otel.WorkshopSpanNode.operator ==(Aw.Sindri.Core.
 static Aw.Sindri.Core.Workshop.Otel.WorkshopSqlNormalizer.Normalize(string? sql) -> string!
 static Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.operator !=(Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace? left, Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace? right) -> bool
 static Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace.operator ==(Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace? left, Aw.Sindri.Core.Workshop.Otel.WorkshopXRayTrace? right) -> bool
+Aw.Sindri.Core.FixProofs.ProofStatus
+Aw.Sindri.Core.FixProofs.ProofStatus.Proven = 1 -> Aw.Sindri.Core.FixProofs.ProofStatus
+Aw.Sindri.Core.FixProofs.ProofStatus.Unproven = 2 -> Aw.Sindri.Core.FixProofs.ProofStatus
+Aw.Sindri.Core.FixProofs.ProofStatus.Inconclusive = 3 -> Aw.Sindri.Core.FixProofs.ProofStatus
+Aw.Sindri.Core.FixProofs.ProofStatus.Stale = 4 -> Aw.Sindri.Core.FixProofs.ProofStatus

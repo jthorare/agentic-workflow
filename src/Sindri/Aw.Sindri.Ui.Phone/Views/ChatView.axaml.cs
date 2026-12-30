@@ -43,7 +43,8 @@ internal sealed partial class ChatView : UserControl, ChatRows.IReader
         Scroll.ScrollChanged += OnScroll;
         Message.TextChanged += (_, _) => Flatten();
         Message.AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
-        Scroll.AddHandler(PointerPressedEvent, (_, _) => Again(), RoutingStrategies.Tunnel);
+        // why: handled too, since a flick may begin with the finger that stopped a roll
+        Scroll.AddHandler(PointerPressedEvent, (_, _) => Again(), RoutingStrategies.Tunnel, handledEventsToo: true);
         Scroll.AddHandler(PointerWheelChangedEvent, (_, _) => Again(), RoutingStrategies.Tunnel);
     }
 

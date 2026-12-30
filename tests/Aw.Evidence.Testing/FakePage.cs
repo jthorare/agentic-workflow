@@ -20,6 +20,9 @@ public sealed class FakePage
     /// <summary>Input values by test id or CSS selector.</summary>
     public IDictionary<string, string> Inputs { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
+    /// <summary>What the page came with.</summary>
+    public PageState State { get; set; } = new(200, Problem: null);
+
     /// <summary>The URL path.</summary>
     public string Path { get; set; } = "/";
 

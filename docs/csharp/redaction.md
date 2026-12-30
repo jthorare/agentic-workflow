@@ -184,3 +184,36 @@ compares its output with `expected.txt`; CI's .NET job runs it. `Aw.Redaction.Ao
 (text to stdout, outcome and hits to stderr; exit 3 when blocked); `--extra <id>=<pattern>` (repeatable) and
 `--timeout-ms <n>` add extra patterns, and a refused one exits 2 with each refusal on stderr. The canary's samples
 include an accepted, a refused and a timing-out extra pattern.
+
+## The cleaner for saved records
+
+`RecordCleaner` cleans a record before it is saved (issue 6114). `Redactor` looks for known shapes of secrets in a log line. A saved record stays, so `RecordCleaner` also takes a value out by its name.
+
+| Input | What goes |
+|---|---|
+| Header | Every value, except of a short list of harmless headers. A cookie keeps its names. |
+| Address, query, form | Credentials before the host and values with secret names, including queries in hash routes such as `#/callback?code=...`. |
+| JSON body | Each field with a secret name, whatever it holds. |
+| Every text | The shapes `Redactor` knows, `name: value` pairs with a secret name, and long values that a program made. |
+| SQL | `SqlNormalizer.Normalize(sql)` removes comments and replaces literals with `?`. |
+| Identifier | `scrambler.Scramble(id, prefix)` replaces the ID with a stable token for this machine. |
+
+All three APIs return `Cleaned`. Its constructor is internal. A recorder can require `Cleaned` before it writes to a ring buffer or disk. Pass SQL and IDs directly to their respective helpers. Free text keeps diagnostic IDs such as request UUIDs and commit hashes. The cleaner does not process pictures.
+
+### SQL templates
+
+`SqlNormalizer.Normalize` turns `SELECT name FROM t2 WHERE id = 42 AND tag = 'a''b'` into `SELECT name FROM t2 WHERE id = ? AND tag = ?`.
+It recognizes standard SQL strings with doubled quotes, PostgreSQL escape and dollar strings, national, hex and bit strings, decimal and exponential numbers, hex numbers and UUIDs.
+It keeps simple double-quoted identifiers and parameter markers such as `$1`. It collapses whitespace, runs the built-in redactor and caps the result at 512 UTF-16 code units without splitting a surrogate pair.
+Use it for statements with these quoting rules. Keep personal data out of schema names and never append parameter values to the template.
+
+### Machine-specific ID tokens
+
+The caller supplies and persists a random key per machine. `KeyedIdScrambler` rejects keys shorter than 16 bytes and all-zero keys. The scrambler copies it and performs no I/O.
+The allowed prefixes are `f`, `s`, `w`, `v`, `e` and `r`. The default and fallback are `f`.
+The input to HMAC-SHA256 is the UTF-8 encoding of the prefix, a line feed and the ID.
+The token contains the prefix, a colon and the first eight digest bytes in lowercase hex. Changing the key breaks correlation across records.
+Use these tokens only to correlate observations. Truncation permits collisions.
+
+Ported from Clawban, `blood/redact/clean.blood` and `blood/redact/sql.blood` at `5abd7ff898fedcd195e856a6b92bd5ffcd26a1a0`. See [NOTICE.md](../../NOTICE.md).
+The C# implementation uses HMAC-SHA256 and also masks unquoted UUIDs. No source lines were copied.

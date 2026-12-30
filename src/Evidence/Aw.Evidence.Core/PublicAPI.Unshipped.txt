@@ -3063,3 +3063,22 @@ static Aw.Evidence.Core.Scripts.UrlSearch.operator ==(Aw.Evidence.Core.Scripts.U
 virtual Aw.Evidence.Core.Scripts.StepTarget.EqualityContract.get -> System.Type!
 virtual Aw.Evidence.Core.Scripts.StepTarget.Equals(Aw.Evidence.Core.Scripts.StepTarget? other) -> bool
 virtual Aw.Evidence.Core.Scripts.StepTarget.PrintMembers(System.Text.StringBuilder! builder) -> bool
+Aw.Evidence.Core.Browser.IBrowserSession.PageStateAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Evidence.Core.Browser.PageState!>
+Aw.Evidence.Core.Browser.PageState
+Aw.Evidence.Core.Browser.PageState.<Clone>$() -> Aw.Evidence.Core.Browser.PageState!
+Aw.Evidence.Core.Browser.PageState.Deconstruct(out int? Status, out string? Problem) -> void
+Aw.Evidence.Core.Browser.PageState.Equals(Aw.Evidence.Core.Browser.PageState? other) -> bool
+Aw.Evidence.Core.Browser.PageState.PageState(int? Status, string? Problem) -> void
+Aw.Evidence.Core.Browser.PageState.Problem.get -> string?
+Aw.Evidence.Core.Browser.PageState.Problem.init -> void
+Aw.Evidence.Core.Browser.PageState.Status.get -> int?
+Aw.Evidence.Core.Browser.PageState.Status.init -> void
+Aw.Evidence.Core.Runs.RunStep.PageProblem.get -> string?
+Aw.Evidence.Core.Runs.RunStep.PageProblem.init -> void
+Aw.Evidence.Core.Runs.RunStep.PageStatus.get -> int?
+Aw.Evidence.Core.Runs.RunStep.PageStatus.init -> void
+override Aw.Evidence.Core.Browser.PageState.Equals(object? obj) -> bool
+override Aw.Evidence.Core.Browser.PageState.GetHashCode() -> int
+override Aw.Evidence.Core.Browser.PageState.ToString() -> string!
+static Aw.Evidence.Core.Browser.PageState.operator !=(Aw.Evidence.Core.Browser.PageState? left, Aw.Evidence.Core.Browser.PageState? right) -> bool
+static Aw.Evidence.Core.Browser.PageState.operator ==(Aw.Evidence.Core.Browser.PageState? left, Aw.Evidence.Core.Browser.PageState? right) -> bool

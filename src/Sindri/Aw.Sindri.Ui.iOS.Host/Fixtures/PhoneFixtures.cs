@@ -33,7 +33,8 @@ internal static class PhoneFixtures
         ["4-connecting"] = Connecting,
         ["4a-connecting-starting"] = ConnectingStarting,
         ["4b-home-reconnecting"] = () => Home(LinkState.Reconnecting(1)),
-        ["4e-home-still-away"] = StillAway,
+        ["4e-home-still-away"] = static () => StillAway(LinkFailure.ConnectionRefused),
+        ["4f-home-not-running"] = static () => StillAway(LinkFailure.SindriNotRunning),
         ["4d-home-no-network"] = () => Home(LinkState.Failed(LinkFailure.Unreachable), hasNetwork: false),
         ["4c-home-lost"] = () => Home(LinkState.Failed(LinkFailure.ConnectionLost, "the network changed.")),
         ["6-home"] = () => Home(LinkState.Connected(7415)),
@@ -187,10 +188,11 @@ internal static class PhoneFixtures
         return home;
     }
 
-    private static HomeViewModel StillAway()
+    private static HomeViewModel StillAway(LinkFailure why)
     {
-        var home = Home(LinkState.Failed(LinkFailure.ConnectionRefused));
-        home.Follow(LinkState.Reconnecting(6, detail: null, LinkFailure.ConnectionRefused));
+        var home = Home(LinkState.Failed(why));
+        // why: a next try long past reads "Trying now", so the picture shows that line and doesn't change with the clock
+        home.Follow(LinkState.Reconnecting(6, detail: null, why) with { NextTry = DateTimeOffset.UnixEpoch });
         return home;
     }
 
