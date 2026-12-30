@@ -166,12 +166,35 @@ public sealed class BoardCardNotesTests : IDisposable
     public Task Only_https_addresses_in_the_notes_have_a_button() => OnUi(async () =>
     {
         // why: the second address stands past the start, and the chat offers such a one too
-        Card("See http://plain.example and https://example.com/runbook\\n" + _long + " https://docs.example.org/x");
+        Card("See http://plain.example, http://localhost:5000, file:///report and https://example.com/runbook\\n" + _long + " https://docs.example.org/x");
 
         var window = await Open();
 
         var links = Buttons(window).Select(AutomationProperties.GetName).Where(static n => n?.StartsWith("Open ", StringComparison.Ordinal) == true);
         Assert.Equal(["Open example.com, https://example.com/runbook", "Open docs.example.org, https://docs.example.org/x"], links, StringComparer.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_failed_note_link_offers_a_copy_until_the_address_changes() => OnUi(async () =>
+    {
+        Card("See https://example.com/runbook");
+        var window = await Open();
+        var card = Assert.Single(_tab.Cards);
+        var address = Assert.Single(card.NoteLinks).Address;
+
+        await card.NoteLink.Open(address, static (_, _) => Task.FromResult(false));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains(CardLabels.CopyLink, Texts(window), StringComparer.Ordinal);
+        Assert.Equal(address, card.NoteLink.Address);
+        Assert.Null(card.Link.Unopened);
+
+        Card("See https://example.com/new");
+        await _tab.Load();
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotContain(CardLabels.CopyLink, Texts(window), StringComparer.Ordinal);
+        Assert.Null(card.NoteLink.Address);
         window.Close();
     });
 

@@ -21,9 +21,8 @@ internal static partial class TextLinks
         [
             .. Links.Matches(text).Select(static m => m.Value.TrimEnd('.', ',', ';', ':', '!', '?'))
                 .Distinct(StringComparer.Ordinal)
-                .Select(static found => Uri.TryCreate(found, UriKind.Absolute, out var page) && IsLink(page) ? page : null)
+                .Select(found => Uri.TryCreate(found, UriKind.Absolute, out var page) && IsLink(page, includeComputer) ? page : null)
                 .OfType<Uri>()
-                .Where(page => includeComputer || string.Equals(page.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
                 .OrderBy(static p => CardLink.IsOnComputer(p))   // why: what the phone can open is not pushed out by files
                 .Take(MostLinks),
         ];
@@ -32,7 +31,8 @@ internal static partial class TextLinks
     }
 
     // why: a plain page of the web stays text; a file and the computer's own server are links only to say where they open
-    private static bool IsLink(Uri page) => page.UserInfo.Length == 0 && (string.Equals(page.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) || CardLink.IsOnComputer(page));
+    private static bool IsLink(Uri page, bool includeComputer) => page.UserInfo.Length == 0
+        && (string.Equals(page.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) || (includeComputer && CardLink.IsOnComputer(page)));
 
     // why: only github.com's own pull request pages are named by their number; anywhere else a path can say anything
     private static string Opens(Uri page) =>
