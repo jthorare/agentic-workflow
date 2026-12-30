@@ -31,15 +31,22 @@ public sealed class WorkshopMacToolTests
     }
 
     [Fact]
-    public void An_unidentified_address_cannot_hide_a_wildcard_listener_owned_by_the_run()
+    public void A_wildcard_listener_owned_by_the_run_resolves_to_loopback_while_a_specific_lan_address_is_refused()
     {
         const string Process = "  123  1  123  501 S  Mon Dec 28 08:00:00 2026  server SINDRI_WORKSHOP_RUN=abc";
-        var processes = new PsWorkshopProcesses(new FixedTools("p123\ncserver\nn*:4002\n", Process), 501, static _ => [IPAddress.Any, IPAddress.Loopback]);
+        var wildcard = new PsWorkshopProcesses(new FixedTools("p123\ncserver\nn*:4002\n", Process), 501, static _ => [IPAddress.Any]);
 
-        var view = new WorkshopPortHolders(processes).After(4002, "abc", []);
+        var allowed = new WorkshopPortHolders(wildcard).After(4002, "abc", []);
 
-        Assert.Null(view.Address);
-        Assert.Contains("listens for other computers", view.Problem, StringComparison.Ordinal);
+        Assert.Null(allowed.Problem);
+        Assert.Equal(IPAddress.Loopback, allowed.Address);
+
+        var lan = new PsWorkshopProcesses(new FixedTools("p123\ncserver\nn192.168.1.10:4002\n", Process), 501, static _ => [IPAddress.Parse("192.168.1.10"), IPAddress.Loopback]);
+
+        var refused = new WorkshopPortHolders(lan).After(4002, "abc", []);
+
+        Assert.Null(refused.Address);
+        Assert.Contains("listens for other computers", refused.Problem, StringComparison.Ordinal);
     }
 
     [Theory]

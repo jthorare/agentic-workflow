@@ -35,8 +35,9 @@ internal sealed class WorkshopPortHolders(IWorkshopProcesses processes)
             return new WorkshopPortView(Address: null, Taken(port, other));
         }
 
-        // A second address without a known owner cannot undo direct evidence that our server listens beyond loopback.
-        if (listeners.Any(l => l.Address is { } address && !IPAddress.IsLoopback(address) && l.Pids.Any(own.Contains)))
+        // A specific non-loopback interface address (not wildcard 0.0.0.0 / ::) is rejected.
+        // Wildcard binds (0.0.0.0 / ::) are accepted and probed on loopback (127.0.0.1 / ::1), matching Clawban's worlds_probe.
+        if (listeners.Any(l => l.Address is { } address && !IsAllowedBind(address) && l.Pids.Any(own.Contains)))
         {
             return _exposed;
         }
@@ -51,10 +52,21 @@ internal sealed class WorkshopPortHolders(IWorkshopProcesses processes)
             return WorkshopPortView.None;
         }
 
-        return open.All(IPAddress.IsLoopback)
-            ? new WorkshopPortView(listeners.Select(static l => l.Address).OfType<IPAddress>().OrderBy(static a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).FirstOrDefault(), Problem: null)
+        return open.All(IsAllowedBind)
+            ? new WorkshopPortView(SelectLoopbackAddress(listeners), Problem: null)
             : _exposed;
     }
+
+    private static bool IsAllowedBind(IPAddress address) =>
+        IPAddress.IsLoopback(address) || address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any);
+
+    private static IPAddress? SelectLoopbackAddress(IReadOnlyList<WorkshopListener> listeners) =>
+        listeners
+            .Select(static l => l.Address)
+            .OfType<IPAddress>()
+            .Select(static a => a.Equals(IPAddress.Any) || a.Equals(IPAddress.IPv6Any) ? IPAddress.Loopback : a)
+            .OrderBy(static a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1)
+            .FirstOrDefault();
 
     private static string Taken(int port, WorkshopListener by) => string.Create(CultureInfo.InvariantCulture, $"its port {port} is taken by {by.Words()}");
 }
