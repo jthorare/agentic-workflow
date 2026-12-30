@@ -21,9 +21,9 @@ public static class AgentProcessRules
     }
 
     /// <summary>
-    /// Whether a process may be an agent: it matches, or its program path can't be read (on Linux, together with its folder) and what is left
-    /// could be a Cursor agent (started by either of its two names) or a Claude Code process (named after its version). For a guard, where a
-    /// wrong yes only refuses; discovery uses <see cref="Match"/>.
+    /// Whether a process may be an agent: it matches, or its program path isn't known (unreadable alongside its folder on Linux, or absent from
+    /// ps on macOS) and what is left could be a Cursor agent (named 'agent', 'cursor-agent' or the entry's match name) or a Claude Code
+    /// process (a version path or a version-number command name). For a guard, where a wrong yes only refuses; discovery uses <see cref="Match"/>.
     /// </summary>
     /// <param name="process">The process.</param>
     /// <param name="agents">The catalog entries to match.</param>
@@ -31,7 +31,7 @@ public static class AgentProcessRules
     public static bool MayBe(ProcessEntry process, IReadOnlyList<AgentEntry> agents) =>
         Match(process, agents) is not null || (process.ExePath is null && agents.Any(a => a.Id.Value switch
         {
-            "cursor" => Base(process.Argv0) is { } started && (string.Equals(started, a.MatchName, StringComparison.Ordinal) || string.Equals(started, "cursor-agent", StringComparison.Ordinal)),
+            "cursor" => MayBeCursor(process, a),
             "claude-code" => process.Argv0?.Contains(ClaudeVersions, StringComparison.Ordinal) == true || IsVersion(process.Comm),
             _ => false,
         }));
@@ -79,6 +79,15 @@ public static class AgentProcessRules
 
         return false;
     }
+
+    private static bool MayBeCursor(ProcessEntry process, AgentEntry agent) =>
+        IsCursorName(Base(process.Argv0), agent.MatchName)
+        || IsCursorName(process.Comm, agent.MatchName);
+
+    private static bool IsCursorName(string? name, string matchName) =>
+        name is not null && (string.Equals(name, matchName, StringComparison.Ordinal)
+            || string.Equals(name, "agent", StringComparison.Ordinal)
+            || string.Equals(name, "cursor-agent", StringComparison.Ordinal));
 
     // three numbers: '2.1.358'
     private static bool IsVersion(string name) => name.Split('.') is { Length: 3 } parts && parts.All(static p => p.Length > 0 && p.All(char.IsAsciiDigit));

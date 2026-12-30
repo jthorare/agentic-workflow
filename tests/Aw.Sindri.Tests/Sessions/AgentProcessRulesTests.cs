@@ -35,6 +35,17 @@ public sealed class AgentProcessRulesTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void AgentProcess_MayBe_accepts_overridden_cursor_names_only_when_exe_is_unknown()
+    {
+        var overridden = Cursor with { ProcessName = "cursor-cli" };
+        Assert.True(AgentProcessRules.MayBe(Proc(1, 0, "node", argv0: "/h/.local/bin/agent"), [overridden]));
+        Assert.True(AgentProcessRules.MayBe(Proc(2, 0, "node", argv0: "/h/.local/bin/cursor-agent"), [overridden]));
+        Assert.True(AgentProcessRules.MayBe(Proc(3, 0, "node", argv0: "/h/.local/bin/cursor-cli"), [overridden]));
+        Assert.False(AgentProcessRules.MayBe(Proc(4, 0, "agent", argv0: "/usr/local/bin/agent", exe: "/usr/local/bin/agent"), [overridden]));
+        Assert.Null(AgentProcessRules.Match(Proc(5, 0, "node", argv0: "/h/.local/bin/agent"), [overridden]));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void AgentProcess_skips_a_claude_p_under_judge()
     {
         var table = new[] { Proc(1, 0, "bash", argv0: "bash"), Proc(10, 1, "claude", argv0: "claude"), Proc(11, 10, "claude", argv0: "claude", tty: 0) };

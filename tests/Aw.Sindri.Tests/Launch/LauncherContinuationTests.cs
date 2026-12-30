@@ -71,10 +71,12 @@ public sealed class LauncherContinuationTests : IDisposable
     [InlineData("node", "/h/.local/bin/agent")]
     [InlineData("node", "/h/.local/bin/cursor-agent")]
     [InlineData("MainThread", "agent")]
+    [InlineData("agent", null)]
+    [InlineData("cursor-agent", null)]
     [InlineData("2.1.358", "ugrep")]
     [InlineData("2.1.358", "/h/.local/share/claude/versions/2.1.358")]
     [InlineData("node", "/h/.local/share/claude/versions/2.1.358")]
-    public async Task An_agent_that_only_its_program_path_would_name_refuses(string comm, string argv0)
+    public async Task An_agent_that_only_its_program_path_would_name_refuses(string comm, string? argv0)
     {
         _ = _processes.With(new ProcessEntry(45, 1, comm, 0, 1) { Argv0 = argv0 });
 
@@ -82,13 +84,14 @@ public sealed class LauncherContinuationTests : IDisposable
     }
 
     [Theory]
-    [InlineData("ssh-agent", "/usr/bin/ssh-agent")]
-    [InlineData("gpg-agent", "gpg-agent")]
-    [InlineData("node", "/usr/bin/node")]
-    [InlineData("python3.12", "/usr/bin/python3.12")]
-    public async Task A_program_that_only_looks_like_one_is_accepted(string comm, string argv0)
+    [InlineData("ssh-agent", "/usr/bin/ssh-agent", null)]
+    [InlineData("gpg-agent", "gpg-agent", null)]
+    [InlineData("node", "/usr/bin/node", null)]
+    [InlineData("python3.12", "/usr/bin/python3.12", null)]
+    [InlineData("agent", "/usr/local/bin/agent", "/usr/local/bin/agent")]
+    public async Task A_program_that_only_looks_like_one_is_accepted(string comm, string argv0, string? exe)
     {
-        _ = _processes.With(new ProcessEntry(46, 1, comm, 0, 1) { Argv0 = argv0 });
+        _ = _processes.With(new ProcessEntry(46, 1, comm, 0, 1) { Argv0 = argv0, ExePath = exe });
 
         Assert.Null(await Refusal(_processes));
     }

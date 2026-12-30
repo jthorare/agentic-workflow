@@ -6299,7 +6299,6 @@ static Aw.Sindri.Core.Sessions.AgentProcess.operator !=(Aw.Sindri.Core.Sessions.
 static Aw.Sindri.Core.Sessions.AgentProcess.operator ==(Aw.Sindri.Core.Sessions.AgentProcess? left, Aw.Sindri.Core.Sessions.AgentProcess? right) -> bool
 static Aw.Sindri.Core.Sessions.AgentProcessRules.Find(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.ProcessEntry!>! table, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.AgentEntry!>! agents, System.Func<int, bool>! isJudgeChild, System.Func<int, bool>! hasRecord) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Sessions.AgentProcess!>!
 static Aw.Sindri.Core.Sessions.AgentProcessRules.Match(Aw.Sindri.Core.Sessions.ProcessEntry! process, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.AgentEntry!>! agents) -> Aw.Sindri.Core.Launch.AgentEntry?
-static Aw.Sindri.Core.Sessions.AgentProcessRules.MayBe(Aw.Sindri.Core.Sessions.ProcessEntry! process, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.AgentEntry!>! agents) -> bool
 static Aw.Sindri.Core.Sessions.ClaudeRecord.operator !=(Aw.Sindri.Core.Sessions.ClaudeRecord? left, Aw.Sindri.Core.Sessions.ClaudeRecord? right) -> bool
 static Aw.Sindri.Core.Sessions.ClaudeRecord.operator ==(Aw.Sindri.Core.Sessions.ClaudeRecord? left, Aw.Sindri.Core.Sessions.ClaudeRecord? right) -> bool
 static Aw.Sindri.Core.Sessions.EndedSession.operator !=(Aw.Sindri.Core.Sessions.EndedSession? left, Aw.Sindri.Core.Sessions.EndedSession? right) -> bool
