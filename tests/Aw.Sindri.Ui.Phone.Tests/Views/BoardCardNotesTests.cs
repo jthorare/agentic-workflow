@@ -231,7 +231,7 @@ public sealed class BoardCardNotesTests : IDisposable
     {
         await _tab.Load();
         Assert.Null(_tab.Problem);
-        Assert.Single(_tab.Cards);
+        _ = Assert.Single(_tab.Cards);
         var window = new Window { Width = 866, Height = 669, Content = new BoardsView { DataContext = _tab } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
