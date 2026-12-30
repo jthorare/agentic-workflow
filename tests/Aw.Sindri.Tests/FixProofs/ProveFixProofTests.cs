@@ -149,7 +149,7 @@ public sealed partial class ProveFixProofTests
 
         Assert.True(result.IsError);
         Assert.Equal("SND-PROOF-001", result.Error.Code);
-        Assert.Single(_checks.Scripts);
+        Assert.Equal(Script, Assert.Single(_checks.Scripts));
         Assert.Null((await Read(card)).Value.Proof);
         Assert.Equal(["start a", "stop a"], _apps.Calls, StringComparer.Ordinal);
     }

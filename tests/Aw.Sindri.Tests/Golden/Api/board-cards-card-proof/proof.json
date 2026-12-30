@@ -43,5 +43,6 @@
     "others": 0,
     "othersHere": 0,
     "withoutVerdict": 0
-  }
+  },
+  "status": "inconclusive"
 }
