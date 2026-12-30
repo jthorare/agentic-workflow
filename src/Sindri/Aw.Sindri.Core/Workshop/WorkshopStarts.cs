@@ -4,9 +4,10 @@ namespace Aw.Sindri.Core.Workshop;
 
 /// <summary>Starts a checkout's app: it reads the file once, looks for a person's approval of what it read, and starts those same steps. It makes no difference who asks.</summary>
 /// <param name="files">Reads the repo's file.</param>
+/// <param name="origins">Says where the checkout's commits come from.</param>
 /// <param name="approvals">What a person approved.</param>
 /// <param name="runner">Starts the steps.</param>
-public sealed class WorkshopStarts(IWorkshopFiles files, IWorkshopApprovals approvals, IWorkshopRunner runner)
+public sealed class WorkshopStarts(IWorkshopFiles files, IWorkshopOrigins origins, IWorkshopApprovals approvals, IWorkshopRunner runner)
 {
     /// <summary>Starts the app and returns at once.</summary>
     /// <param name="target">The checkout.</param>
@@ -21,13 +22,14 @@ public sealed class WorkshopStarts(IWorkshopFiles files, IWorkshopApprovals appr
             return plan.Error;
         }
 
-        var approval = await approvals.Find(target.Repo, target.Root, plan.Value.Hash, cancellationToken).ConfigureAwait(false);
+        var origin = await origins.Of(target.Worktree, cancellationToken).ConfigureAwait(false);
+        var approval = await approvals.Find(target, plan.Value.Hash, origin, cancellationToken).ConfigureAwait(false);
         if (approval.IsError)
         {
             return approval.Error;
         }
 
-        var approved = ApprovedWorkshop.Of(target, plan.Value, approval.Value);
+        var approved = ApprovedWorkshop.Of(target, plan.Value, origin, approval.Value);
         return approved.IsError ? approved.Error : runner.Start(approved.Value);
     }
 }

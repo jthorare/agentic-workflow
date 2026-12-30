@@ -10,9 +10,10 @@ namespace Aw.Sindri.Features.ApproveWorkshop;
 /// <param name="callers">The caller.</param>
 /// <param name="worktrees">Finds the checkout.</param>
 /// <param name="files">Reads the repo's file.</param>
+/// <param name="origins">Says where the checkout's commits come from.</param>
 /// <param name="approvals">Keeps the approval.</param>
 /// <param name="clock">The time of the approval.</param>
-internal sealed class ApproveWorkshopService(ICallerContextAccessor callers, WorkshopWorktrees worktrees, IWorkshopFiles files, IWorkshopApprovals approvals, TimeProvider clock) : IService<ApproveWorkshopRequest, WorkshopApproval>
+internal sealed class ApproveWorkshopService(ICallerContextAccessor callers, WorkshopWorktrees worktrees, IWorkshopFiles files, IWorkshopOrigins origins, IWorkshopApprovals approvals, TimeProvider clock) : IService<ApproveWorkshopRequest, WorkshopApproval>
 {
     public async ValueTask<Result<WorkshopApproval>> Handle(ApproveWorkshopRequest request, CancellationToken cancellationToken)
     {
@@ -34,8 +35,23 @@ internal sealed class ApproveWorkshopService(ICallerContextAccessor callers, Wor
             return plan.Error;
         }
 
-        return string.Equals(plan.Value.Hash, request.Hash, StringComparison.Ordinal)
-            ? await approvals.Keep(new WorkshopApproval(found.Value.Repo, found.Value.Root, plan.Value.Hash, clock.GetUtcNow(), callers.Current?.Actor ?? "human"), cancellationToken).ConfigureAwait(false)
-            : SindriErrors.WorkshopChanged.With("the steps or a settings file are no longer the ones you read (fix: sindri workshop show)");
+        if (!string.Equals(plan.Value.Hash, request.Hash, StringComparison.Ordinal))
+        {
+            return SindriErrors.WorkshopChanged.With("the steps or a settings file are no longer the ones you read (fix: sindri workshop show)");
+        }
+
+        var yes = new WorkshopApproval(found.Value.Repo, found.Value.Root, plan.Value.Hash, clock.GetUtcNow(), callers.Current?.Actor ?? "human");
+        var origin = await origins.Of(found.Value.Worktree, cancellationToken).ConfigureAwait(false);
+        if (origin.Doubt is not null)
+        {
+            if (origin.Commit is null || !string.Equals(origin.Commit, request.Commit, StringComparison.Ordinal))
+            {
+                return SindriErrors.WorkshopChanged.With($"a yes here counts for the commit you saw, and that isn't this worktree's commit now: {origin.Doubt} (fix: sindri workshop show)");
+            }
+
+            yes = yes with { Worktree = found.Value.Worktree, Commit = origin.Commit };
+        }
+
+        return await approvals.Keep(yes, cancellationToken).ConfigureAwait(false);
     }
 }

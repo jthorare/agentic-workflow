@@ -44,6 +44,35 @@ public sealed class WorkshopStartsTests
         Assert.Null(runner.Started);
     }
 
+    [Fact]
+    public async Task Commits_that_may_come_from_a_fork_need_a_yes_of_their_own_for_that_worktree_and_commit()
+    {
+        using var rig = await WorkshopRig.Create();
+        var (one, two) = (await rig.Worktree("one"), await rig.Worktree("two"));
+        var hash = (await rig.Get()).Value.Hash;
+        _ = (await rig.Approve(hash)).Value;
+        var commit = await rig.Foreign(one);
+        _ = await rig.Repo.Git("-C", two, "reset", "-q", "--hard", commit);
+        WorkshopRig.Write(one, WorkshopRig.File);
+        WorkshopRig.Write(two, WorkshopRig.File);
+        var runner = new SeenRunner();
+
+        var asked = (await rig.Start(runner, one)).Error;
+        Assert.Equal(SindriErrors.WorkshopNotApproved.Code, asked.Code);
+        Assert.Contains("may come from a fork", asked.Message, StringComparison.Ordinal);
+        Assert.Equal((commit, false), ((await rig.Get(worktree: one)).Value.Commit, (await rig.Get(worktree: one)).Value.Approved));
+        Assert.Equal(SindriErrors.WorkshopChanged.Code, (await rig.Approve(hash, worktree: one)).Error.Code);
+        Assert.Null(runner.Started);
+
+        _ = (await rig.Approve(hash, worktree: one, commit: commit)).Value;
+
+        Assert.True((await rig.Start(runner, one)).IsSuccess);
+        Assert.Equal(SindriErrors.WorkshopNotApproved.Code, (await rig.Start(runner, two)).Error.Code);
+        _ = await rig.Foreign(one);
+        WorkshopRig.Write(one, WorkshopRig.File);
+        Assert.Equal(SindriErrors.WorkshopNotApproved.Code, (await rig.Start(runner, one)).Error.Code);
+    }
+
     [Theory]
     [InlineData("other", "/work/demo", null)]
     [InlineData("demo", "/work/other", null)]
@@ -53,13 +82,15 @@ public sealed class WorkshopStartsTests
         var plan = WorkshopPlan.Create([RunnerRig.Server()]).Value;
         var target = new WorkshopTarget("demo", "/work/demo", "/work/demo");
 
-        Assert.True(ApprovedWorkshop.Of(target, plan, Approval("demo", "/work/demo", plan.Hash)).IsSuccess);
-        Assert.Equal(SindriErrors.WorkshopNotApproved.Code, ApprovedWorkshop.Of(target, plan, Approval(repo, root, hash ?? plan.Hash)).Error.Code);
+        var own = new WorkshopOrigin(new string('a', 40), Doubt: null);
+
+        Assert.True(ApprovedWorkshop.Of(target, plan, own, Approval("demo", "/work/demo", plan.Hash)).IsSuccess);
+        Assert.Equal(SindriErrors.WorkshopNotApproved.Code, ApprovedWorkshop.Of(target, plan, own, Approval(repo, root, hash ?? plan.Hash)).Error.Code);
     }
 
     private static WorkshopApproval Approval(string repo, string root, string hash) => new(repo, root, hash, DateTimeOffset.UnixEpoch, "human:cli");
 
-    private sealed class SeenRunner : IWorkshopRunner
+    internal sealed class SeenRunner : IWorkshopRunner
     {
         internal ApprovedWorkshop? Started { get; private set; }
 
@@ -69,12 +100,26 @@ public sealed class WorkshopStartsTests
             return new WorkshopRun(WorkshopRunId.From(new string('a', 32)), approved.Target.Repo, approved.Target.Worktree, WorkshopRunState.Starting, Detail: null, Url: null, DateTimeOffset.UnixEpoch, EndedAt: null, []);
         }
 
+        internal List<string> Calls { get; } = [];
+
         public IReadOnlyList<WorkshopRun> List() => [];
 
-        public ValueTask<Result<WorkshopRun>> Stop(WorkshopRunId id, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public ValueTask<Result<WorkshopRun>> Stop(WorkshopRunId id, CancellationToken cancellationToken)
+        {
+            Calls.Add("stop");
+            return ValueTask.FromResult<Result<WorkshopRun>>(SindriErrors.WorkshopRunUnknown.With("no such run"));
+        }
 
-        public ValueTask StopAll(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+        public ValueTask StopAll(CancellationToken cancellationToken)
+        {
+            Calls.Add("stop all");
+            return ValueTask.CompletedTask;
+        }
 
-        public ValueTask<int> Recover(CancellationToken cancellationToken) => ValueTask.FromResult(0);
+        public ValueTask<int> Recover(CancellationToken cancellationToken)
+        {
+            Calls.Add("recover");
+            return ValueTask.FromResult(0);
+        }
     }
 }

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Aw.Redaction;
 using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Tests.Ledger;
@@ -20,7 +21,10 @@ internal sealed class RunnerRig : IAsyncDisposable
 
     internal string Worktree { get; }
 
-    internal ProcWorkshopProcesses Processes { get; } = new();
+    internal IWorkshopProcesses Processes { get; } = PlatformProcesses();
+
+    internal static IWorkshopProcesses PlatformProcesses() =>
+        OperatingSystem.IsMacOS() ? new PsWorkshopProcesses(new MacToolRunner(TimeSpan.FromSeconds(5)), OwnUid.Read(), WorkshopAnswers.Open) : new ProcWorkshopProcesses();
 
     /// <summary>A folder beside the worktree, so outside of the repo.</summary>
     internal string Outside => Directory.CreateDirectory(Path.Combine(_home.RealPath, "outside")).FullName;
@@ -53,7 +57,7 @@ internal sealed class RunnerRig : IAsyncDisposable
     internal ApprovedWorkshop Approved(params WorkshopStep[] steps)
     {
         var plan = WorkshopPlan.Create(steps, [.. steps.Select(static s => s.Settings).OfType<string>().Distinct(StringComparer.Ordinal).Select(path => WorkshopSettings.Read(Worktree, path).Value)]).Value;
-        return ApprovedWorkshop.Of(new WorkshopTarget("demo", Worktree, Worktree), plan, new WorkshopApproval("demo", Worktree, plan.Hash, DateTimeOffset.UnixEpoch, "human:cli")).Value;
+        return ApprovedWorkshop.Of(new WorkshopTarget("demo", Worktree, Worktree), plan, new WorkshopOrigin(Commit: null, Doubt: null), new WorkshopApproval("demo", Worktree, plan.Hash, DateTimeOffset.UnixEpoch, "human:cli")).Value;
     }
 
     /// <summary>Waits until the run is in one of the states.</summary>

@@ -10,17 +10,18 @@ using Aw.Sindri.Features.GetWorkshop;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri workshop show|approve' (issue 7047): how the app of a checkout starts, and a person's yes to it. Without --worktree and --repo it is the checkout of the current directory. 'approve' takes the
+/// 'sindri workshop show|approve|start|status|stop' (issue 7047): how the app of a checkout starts, a person's yes to it, and the app itself (<see cref="WorkshopRunVerbs"/>). Without --worktree and --repo it is the checkout of the current directory. 'approve' takes the
 /// hash that 'show' printed, prints the steps again and asks: a person types yes at the keyboard. The hash alone approves nothing.
 /// </summary>
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verbs write.</param>
 /// <param name="directory">The current directory.</param>
 /// <param name="prompt">Where 'approve' asks.</param>
+/// <param name="clock">The time between two looks of 'start'.</param>
 /// <param name="ensureRunning">Starts the control plane or names why not; null: never start it.</param>
-internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, string directory, KeyboardPrompt prompt, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
+internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, string directory, KeyboardPrompt prompt, TimeProvider clock, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
 {
-    internal const string Usage = "usage: sindri workshop show [--repo <r>] [--worktree <path>] [--json] | approve <hash> [--repo <r>] [--worktree <path>] [--json]";
+    internal const string Usage = "usage: sindri workshop show [--repo <r>] [--worktree <path>] [--json] | approve <hash> [--repo <r>] [--worktree <path>] [--json] | start [--repo <r>] [--worktree <path>] [--no-wait] [--json] | status [<run>] [--json] | stop <run> [--json]";
 
     private static readonly SearchValues<char> _plain = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789{}:./-_=@,+%");
 
@@ -32,7 +33,7 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
             return await output.Error(SindriErrors.InvalidInput.With(Usage)).ConfigureAwait(false);
         }
 
-        if (line.Operand is { } typed && !prompt.Terminal)
+        if (!line.IsRun && line.Operand is { } typed && !prompt.Terminal)
         {
             return await output.Error(SindriErrors.AuthRefused.With($"a person approves at the keyboard (fix: run sindri workshop approve {typed} in a terminal)")).ConfigureAwait(false);
         }
@@ -44,6 +45,16 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
         }
 
         var worktree = line.Worktree is { } named ? Path.GetFullPath(named, directory) : line.Repo is null ? directory : null;
+        if (line.IsRun)
+        {
+            return await new WorkshopRunVerbs(client, output, clock).Run(line, worktree, ct).ConfigureAwait(false);
+        }
+
+        return await ReadSteps(line, worktree, ct).ConfigureAwait(false);
+    }
+
+    private async Task<int> ReadSteps(WorkshopVerbLine line, string? worktree, CancellationToken ct)
+    {
         var read = await client.Get<GetWorkshopResponse>("/sindri/workshop" + Query(line.Repo, worktree), ct).ConfigureAwait(false);
         return line.Operand is { } hash && !read.IsError ? await Approve(read.Value.Value, hash, line.Json, ct).ConfigureAwait(false) : await Show(read, line.Json, Text).ConfigureAwait(false);
     }
@@ -64,7 +75,7 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
         }
 
         // why: the checkout that was shown, so the yes can't land on another one
-        var approved = await client.Post<ApproveWorkshopRequest, WorkshopApproval>("/sindri/workshop/approve", new ApproveWorkshopRequest(hash, workshop.Repo, workshop.Worktree), ct).ConfigureAwait(false);
+        var approved = await client.Post<ApproveWorkshopRequest, WorkshopApproval>("/sindri/workshop/approve", new ApproveWorkshopRequest(hash, workshop.Repo, workshop.Worktree, workshop.Doubt is null ? null : workshop.Commit), ct).ConfigureAwait(false);
         return await Show(approved, json, static a => $"approved for {a.Repo}\n").ConfigureAwait(false);
     }
 
@@ -81,6 +92,11 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
     private static string Steps(GetWorkshopResponse workshop)
     {
         var text = new StringBuilder().Append(CultureInfo.InvariantCulture, $"{workshop.Repo}  {Quoted(workshop.Worktree)}\n");
+        if (workshop.Doubt is { } doubt)
+        {
+            _ = text.Append(CultureInfo.InvariantCulture, $"  look closer: {doubt}.\n  a yes counts for commit {workshop.Commit} in this worktree only\n");
+        }
+
         foreach (var (at, step) in workshop.Steps.Index())
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"  {at + 1}. {step.Name}  {(step.Kind == WorkshopStepKind.Server ? "server" : "command")}\n")

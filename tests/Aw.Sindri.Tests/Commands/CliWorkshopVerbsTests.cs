@@ -49,7 +49,19 @@ public sealed class CliWorkshopVerbsTests : IDisposable
         Assert.Equal(Printed + "Your yes covers these steps and settings files as they are now, not the scripts they start.\nApprove them? Type yes: ", _asked.ToString());
         Assert.Equal("approved for demo\n", _out.ToString().ReplaceLineEndings("\n"));
         Assert.EndsWith("worktree=%2Fwork%2Fdemo%2Fother", api.Calls[0].Query, StringComparison.Ordinal);
-        Assert.Equal("""{"hash":"abc","repo":"demo","worktree":"/work/demo"}""", api.Calls[^1].Body);
+        Assert.Equal("""{"hash":"abc","repo":"demo","worktree":"/work/demo","commit":null}""", api.Calls[^1].Body);
+    }
+
+    [Fact]
+    public async Task Approve_says_when_the_commits_may_come_from_a_fork_and_sends_the_commit_that_was_shown()
+    {
+        var api = Steps("commit cccccccccc may come from a fork").OnPost("/sindri/workshop/approve", HttpStatusCode.OK, _approval);
+        _typed = "yes\n";
+
+        Assert.Equal(0, await Run(api, "approve", "abc"));
+
+        Assert.StartsWith("demo  '/work/demo'\n  look closer: commit cccccccccc may come from a fork.\n  a yes counts for commit " + new string('c', 40) + " in this worktree only\n", _asked.ToString(), StringComparison.Ordinal);
+        Assert.EndsWith(",\"commit\":\"" + new string('c', 40) + "\"}", api.Calls[^1].Body, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -103,6 +115,10 @@ public sealed class CliWorkshopVerbsTests : IDisposable
     [Theory]
     [InlineData("show", "extra")]
     [InlineData("approve")]
+    [InlineData("approve", "abc", "--no-wait")]
+    [InlineData("stop")]
+    [InlineData("status", "--no-wait")]
+    [InlineData("start", "extra")]
     [InlineData("approve", "abc", "--repo")]
     [InlineData("other")]
     [InlineData]
@@ -127,7 +143,7 @@ public sealed class CliWorkshopVerbsTests : IDisposable
         "       ready     '/health'\n" +
         "       opens\n";
 
-    private static RoutedApi Steps() => new RoutedApi().On("/sindri/workshop", HttpStatusCode.OK, new GetWorkshopResponse("demo", "/work/demo", "abc", Approved: false, Approval: null,
+    private static RoutedApi Steps(string? doubt = null) => new RoutedApi().On("/sindri/workshop", HttpStatusCode.OK, new GetWorkshopResponse("demo", "/work/demo", "abc", Approved: false, Approval: null, Commit: new string('c', 40), doubt,
     [
         new WorkshopStep("install", WorkshopStepKind.Command, ["npm", "ci"], Dir: "web"),
         new WorkshopStep("api", WorkshopStepKind.Server, ["serve", "a b", "{port}", "opens"], Ready: "/health", Settings: ".env", Open: true),
@@ -137,6 +153,6 @@ public sealed class CliWorkshopVerbsTests : IDisposable
     {
         using var client = new ControlPlaneClient(_probe, SliceHarness.Json, handler: api);
         using var typed = new StringReader(_typed);
-        return await new WorkshopVerbs(client, new Output(_out, _error, SliceHarness.Json), "/work/demo/src", new KeyboardPrompt(typed, _asked, _terminal)).Run(["workshop", .. args], TestContext.Current.CancellationToken);
+        return await new WorkshopVerbs(client, new Output(_out, _error, SliceHarness.Json), "/work/demo/src", new KeyboardPrompt(typed, _asked, _terminal), TimeProvider.System).Run(["workshop", .. args], TestContext.Current.CancellationToken);
     }
 }

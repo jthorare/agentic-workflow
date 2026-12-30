@@ -103,6 +103,8 @@ public sealed class WriteAttributionTests
         ["POST /sindri/resources/purge"] = AuditOnlyReason,
         ["POST /sindri/worktrees"] = "the tracked record carries the caller (ManagedWorktree.Owner, CreateWorktreeService); proven by CreateWorktreeTests.A_launched_session_owns_what_it_creates",
         ["DELETE /sindri/worktrees/{worktreeId}"] = AuditOnlyReason,
+        ["POST /sindri/workshop/start"] = "the owner's alone; the run is in memory and its record is deleted when it ends, no ledger event (WorkshopRunner.cs)",
+        ["POST /sindri/workshop/runs/{run}/stop"] = "the owner's alone; ends a run Sindri started, no ledger event (WorkshopRunner.cs)",
         ["POST /sindri/workshop/approve"] = "the owner's alone; the kept approval names who said yes (WorkshopApproval.By) and no ledger event is written (ApproveWorkshopService.cs)",
         ["POST /sindri/toolkits/{name}/start"] = AuditOnlyReason,
         ["POST /sindri/toolkits/{name}/stop"] = AuditOnlyReason,

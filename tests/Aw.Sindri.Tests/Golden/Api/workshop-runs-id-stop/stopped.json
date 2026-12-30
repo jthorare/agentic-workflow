@@ -1,0 +1,40 @@
+{
+  "id": "00000000000000000000000000000007",
+  "repo": "demo",
+  "worktree": "/work/demo",
+  "state": "stopped",
+  "detail": null,
+  "url": null,
+  "startedAt": "2026-01-01T00:00:00.0000000Z",
+  "endedAt": "2026-01-01T00:01:00.0000000Z",
+  "steps": [
+    {
+      "name": "install",
+      "kind": "command",
+      "state": "done",
+      "port": null,
+      "exitCode": 0,
+      "lines": [
+        "added 3 packages"
+      ]
+    },
+    {
+      "name": "api",
+      "kind": "server",
+      "state": "stopped",
+      "port": 4001,
+      "exitCode": null,
+      "lines": [
+        "listening"
+      ]
+    },
+    {
+      "name": "web",
+      "kind": "server",
+      "state": "stopped",
+      "port": 4002,
+      "exitCode": null,
+      "lines": []
+    }
+  ]
+}

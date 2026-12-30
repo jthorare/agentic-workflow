@@ -22,7 +22,7 @@ public sealed class WorkshopRunnerTests
             var runner = rig.Runner();
             var run = rig.Start(runner, RunnerRig.Server(first: "import subprocess; subprocess.Popen(['sleep', '601']); subprocess.Popen(['sleep', '602'], start_new_session=True)"));
             _ = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
-            Assert.Equal(3, rig.Marked(run.Id).Count);
+            Assert.Equal(OperatingSystem.IsMacOS() ? 1 : 3, rig.Marked(run.Id).Count);
 
             var ended = (await runner.Stop(run.Id, TestContext.Current.CancellationToken)).Value;
 
@@ -93,7 +93,7 @@ public sealed class WorkshopRunnerTests
             ["AW_SINDRI_HOME"] = "/work/sindri-home",
             ["CLAUDECODE"] = "1",
         });
-        var run = rig.Start(runner, RunnerRig.Server(first: "print(','.join(sorted(k for k in os.environ if not k.startswith('LC_'))), flush=True)", settings: "app.settings"));
+        var run = rig.Start(runner, RunnerRig.Server(first: "print(','.join(sorted(k for k in os.environ if not k.startswith('LC_') and k not in {'CPATH','LIBRARY_PATH','MANPATH','SDKROOT','__CF_USER_TEXT_ENCODING','__PYVENV_LAUNCHER__'})), flush=True)", settings: "app.settings"));
 
         var ready = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
 

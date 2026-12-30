@@ -44,7 +44,7 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(BoardCardAgentStopped))]   // issue 6086: the card's agent stopped for a workflow step
 [JsonSerializable(typeof(Features.SessionChat.GetSessionMessagesResponse)), JsonSerializable(typeof(Features.SessionChat.MessageSessionResponse)), JsonSerializable(typeof(SessionChatEndpoints.MessageSessionBody))]   // the chat with any other session (issue 7040)
 [JsonSerializable(typeof(Features.GetLastStart.LastStartRepo)), JsonSerializable(typeof(Features.GetLastStart.LastStartAgent))]   // issue 7039: the rows of the last-start answer
-[JsonSerializable(typeof(Features.GetWorkshop.GetWorkshopResponse)), JsonSerializable(typeof(Features.ApproveWorkshop.ApproveWorkshopRequest)), JsonSerializable(typeof(Core.Workshop.WorkshopApproval))]   // issue 7047: how a repo's app starts
+[JsonSerializable(typeof(Features.GetWorkshop.GetWorkshopResponse)), JsonSerializable(typeof(Features.ApproveWorkshop.ApproveWorkshopRequest)), JsonSerializable(typeof(Core.Workshop.WorkshopApproval)), JsonSerializable(typeof(Features.StartWorkshop.StartWorkshopRequest)), JsonSerializable(typeof(Features.ListWorkshopRuns.ListWorkshopRunsResponse)), JsonSerializable(typeof(Core.Workshop.WorkshopRun))]   // issue 7047: how a repo's app starts
 [JsonSerializable(typeof(BoardColumnStarted)), JsonSerializable(typeof(BoardColumnReported)), JsonSerializable(typeof(BoardColumnBriefSent))]   // issue 6774: a column's skill and the agent's word on it
 [JsonSerializable(typeof(Features.Mate.SwitchMateRequest))]   // issue 5696: another agent goes on as the Mate
 internal sealed partial class SindriEngineJsonContext : JsonSerializerContext;

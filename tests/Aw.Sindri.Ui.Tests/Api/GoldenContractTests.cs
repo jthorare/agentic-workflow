@@ -168,6 +168,12 @@ public sealed class GoldenContractTests
         ["resources"] = As<ResourceList>,   // GET /sindri/resources: the Resources page's rows (#2258 PR18b); bad-owner is a ProblemDetails
         ["resources-purge"] = As<PurgeResourcesResult>,   // POST /sindri/resources/purge: the purged count; the 409 SND-RES-003 and 400 SND-RES-006 bodies are ProblemDetails
         ["worktrees"] = As<Ui.Api.Worktrees.WorktreeList>,   // GET /sindri/worktrees: the Worktrees page's rows and cap (#5042)
+        ["workshop"] = As<Ui.Api.Workshop.WorkshopView>,   // GET /sindri/workshop: how a checkout's app starts (issue 7047)
+        ["workshop-approve"] = As<Ui.Api.Workshop.WorkshopApprovalView>,   // POST /sindri/workshop/approve
+        ["workshop-start"] = As<Ui.Api.Workshop.WorkshopRunView>,   // POST /sindri/workshop/start
+        ["workshop-runs"] = As<Ui.Api.Workshop.WorkshopRunList>,   // GET /sindri/workshop/runs
+        ["workshop-runs-id"] = As<Ui.Api.Workshop.WorkshopRunView>,   // GET /sindri/workshop/runs/{run}
+        ["workshop-runs-id-stop"] = As<Ui.Api.Workshop.WorkshopRunView>,   // POST /sindri/workshop/runs/{run}/stop
         ["usage-limits"] = As<UsageLimitsView>,   // GET /sindri/usage-limits: what is left of each provider, on the phone's usage cards (#6062)
     };
 
@@ -196,7 +202,6 @@ public sealed class GoldenContractTests
     {
         "stop",
         "remote-pair-codes",   // issue 5561: 'sindri remote pair --json' prints this; Settings' Remote access card makes no code
-        "workshop", "workshop-approve",   // issue 7047: no screen yet; the CLI's `workshop` verbs call these
         "toolkits", "toolkits-build", "toolkits-name-start", "toolkits-name-stop", "toolkits-name-pause", "toolkits-name-resume", "toolkits-name-calls",   // agent-first PR 16c: the app has no Toolkits page; the CLI's `toolkit` verbs and the toolkit_* MCP tools call these
         "workflow-runs-run-rerun",   // #3204: POST /workflow-runs/{run}/rerun, 'sindri wf rerun' and the workflow_rerun MCP tool; its goldens are refusals (ProblemDetails) until the run page's Re-run button reads it
         "workflow-runs-run-nodes-node-answer",   // #2425: POST .../nodes/{node}/answer, the engine's answer to an ask_owner question; the app calls it once the Needs-you question row has its answer form (UI lane)

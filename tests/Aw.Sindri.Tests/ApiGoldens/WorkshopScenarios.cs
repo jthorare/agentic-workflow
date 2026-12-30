@@ -11,7 +11,7 @@ internal static class WorkshopScenarios
 {
     /// <summary>The (slug, scenario) pairs of this class.</summary>
     public static IReadOnlyList<(string Slug, string Scenario)> All { get; } =
-        [("workshop", "not-approved"), ("workshop", "approved"), ("workshop-approve", "approved"), ("workshop-approve", "changed"), ("workshop-approve", "session")];
+        [("workshop", "not-approved"), ("workshop", "approved"), ("workshop-approve", "approved"), ("workshop-approve", "changed"), ("workshop-approve", "session"), .. WorkshopRunScenarios.All];
 
     /// <summary>Whether this class owns the scenario.</summary>
     /// <param name="slug">The route.</param>
@@ -23,7 +23,11 @@ internal static class WorkshopScenarios
     /// <param name="ct">Cancels the start.</param>
     /// <returns>The host.</returns>
     public static Task<GoldenHost> Start(CancellationToken ct) =>
-        GoldenHost.Start(temporary: true, ct, ItemScenarios.ProfileYaml, extra: static services => services.Replace(ServiceDescriptor.Singleton<IWorkshopFiles>(new FixedFiles())));
+        GoldenHost.Start(temporary: true, ct, ItemScenarios.ProfileYaml, extra: static services =>
+        {
+            _ = services.Replace(ServiceDescriptor.Singleton<IWorkshopFiles>(new FixedFiles())).Replace(ServiceDescriptor.Singleton<IWorkshopOrigins>(new OwnCommits()));
+            WorkshopRunScenarios.Use(services);
+        });
 
     /// <summary>The scenario's body.</summary>
     /// <param name="host">The golden host.</param>
@@ -33,6 +37,11 @@ internal static class WorkshopScenarios
     public static async Task<string> Body(GoldenHost host, string slug, string scenario)
     {
         ArgumentNullException.ThrowIfNull(host);
+        if (WorkshopRunScenarios.Handles(slug, scenario))
+        {
+            return await WorkshopRunScenarios.Body(host, slug, scenario, FixedFiles.Plan.Hash);
+        }
+
         var human = Human(host.Token.Value);
         var approve = $$"""{"hash":"{{(scenario == "changed" ? new string('0', 64) : FixedFiles.Plan.Hash)}}","repo":"demo"}""";
         if (slug == "workshop-approve")
@@ -47,6 +56,11 @@ internal static class WorkshopScenarios
         }
 
         return (await host.Http.Ask(Get("/sindri/workshop?repo=demo", human))).Body;
+    }
+
+    private sealed class OwnCommits : IWorkshopOrigins
+    {
+        public ValueTask<WorkshopOrigin> Of(string worktree, CancellationToken cancellationToken) => ValueTask.FromResult(new WorkshopOrigin(new string('c', 40), Doubt: null));
     }
 
     private sealed class FixedFiles : IWorkshopFiles
