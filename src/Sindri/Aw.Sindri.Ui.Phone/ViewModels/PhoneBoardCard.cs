@@ -63,6 +63,9 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     /// <summary>Gets its web pages.</summary>
     public IReadOnlyList<CardLink> Links { get; private set; }
 
+    /// <summary>Gets what stands under a link that didn't open.</summary>
+    public LinkNote Link { get; } = new();
+
     /// <summary>Gets what its agent waits for an answer to, or null.</summary>
     public string? Question => Talk?.Question ?? Facts.Question;
 

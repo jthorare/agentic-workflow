@@ -103,7 +103,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBlock x:Name="LinkFailed" Classes="phone-problem" IsVisible="False" AutomationProperties.LiveSetting="Assertive" />
+        <v:LinkNoteView DataContext="{Binding Link}" />
       </StackPanel>
     </Border>
 
