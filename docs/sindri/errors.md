@@ -527,6 +527,17 @@ The message of each code carries ssh's own last line when ssh said something.
 | `SND-WORKSHOP-008` | The run couldn't begin, so nothing started. | The message names the reason. |
 | `SND-WORKSHOP-009` | Nothing in the checkout says how its app starts, so there is no draft. | Write the file by hand: `docs/sindri/workshop.md`. |
 | `SND-WORKSHOP-010` | The checkout has a workshop file already. A draft never replaces it. | Edit the file, or remove it and draft again. |
+| `SND-WORKSHOP-011` | Duplicate webhook replay was requested on a Foreign or Preview target. | Replay duplicates only against an Owned loopback Workshop world. |
+| `SND-WORKSHOP-012` | The HTTP surface target URL, header, or request is invalid or refused. | Pass a valid `http://` or `https://` target without credentials or blocked addresses. |
+| `SND-WORKSHOP-013` | The requested JSON path was not found in the exchange payload. | Inspect the exchange's extracted paths and retry with a matching `$.path`. |
+| `SND-WORKSHOP-014` | An outbound MCP server has not been approved, or its fingerprint changed. | Approve the server before connecting or calling tools. |
+| `SND-WORKSHOP-015` | An outbound MCP tool has not been pinned (`readOnlyHint` is ignored). | Pin the tool's SHA-256 `schema_digest` in the approval store. |
+| `SND-WORKSHOP-016` | An outbound MCP tool's `schema_digest` drifted since approval. | Review the updated tool schema and re-pin it. |
+| `SND-WORKSHOP-017` | An outbound MCP server call failed, timed out, or returned an error. | Check the outbound MCP server logs and transport health. |
+| `SND-WORKSHOP-018` | `workshop_agent_read` is disabled by default for this repository. | Opt in explicitly for the repo before calling Workshop read tools. |
+| `SND-WORKSHOP-019` | Cross-board or out-of-scope Workshop tool access was refused. | Stay within the caller's authorized board and repository scope. |
+| `SND-WORKSHOP-020` | The requested Workshop evidence, capsule, or operation was not found. | Verify the key within your board scope. |
+| `SND-WORKSHOP-021` | The Workshop tool request arguments are invalid. | Check the tool's input schema and required parameters. |
 
 ## SND-WF (the old recipe workflow)
 

@@ -1499,6 +1499,696 @@ Aw.Sindri.Core.Launches.ILaunchEfforts.Of(Aw.Sindri.Core.Launch.LaunchId launch,
 Aw.Sindri.Core.Launches.LaunchEfforts
 static Aw.Sindri.Core.Launches.LaunchEfforts.Read(Aw.Sindri.Core.Ledger.ILedgerReader! ledger, Aw.Sindri.Core.Events.EventFactory! events, Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
 static Aw.Sindri.Core.Launches.LaunchEfforts.Read(Aw.Sindri.Core.Ledger.ILedgerStore! ledger, Aw.Sindri.Core.Events.EventFactory! events, Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals
+Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.<Clone>$() -> Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals!
+Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! Manifests, out int RouteCount, out bool HasHtmlRoot, out bool HasCookieSession) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.Equals(Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals? other) -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.HasCookieSession.get -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.HasCookieSession.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.HasHtmlRoot.get -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.HasHtmlRoot.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.Manifests.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.Manifests.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.RouteCount.get -> int
+Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.RouteCount.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap.<Clone>$() -> Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap!
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap.Capability.get -> string!
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap.Capability.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap.Deconstruct(out string! Capability, out string! Reason) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap.Equals(Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap? other) -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap.Reason.get -> string!
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap.Reason.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput.<Clone>$() -> Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput!
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput.Deconstruct(out Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceKind Kind, out bool HasHttpRoutes, out bool HasBrowserUi, out bool HasOtel) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput.Equals(Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput? other) -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput.HasBrowserUi.get -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput.HasBrowserUi.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput.HasHttpRoutes.get -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput.HasHttpRoutes.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput.HasOtel.get -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput.HasOtel.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput.Kind.get -> Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceKind
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput.Kind.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.<Clone>$() -> Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport!
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.BrowserChaosSupported.get -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.BrowserChaosSupported.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.Deconstruct(out Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceKind Kind, out System.Collections.Generic.IReadOnlyList<string!>! Supported, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap!>! Gaps, out bool BrowserChaosSupported, out bool HttpWebhookSupported, out bool WebViewsRequired) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.Equals(Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport? other) -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.Gaps.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap!>!
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.Gaps.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.HttpWebhookSupported.get -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.HttpWebhookSupported.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.Kind.get -> Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceKind
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.Kind.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.Supported.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.Supported.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.WebViewsRequired.get -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.WebViewsRequired.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.<Clone>$() -> Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange!
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.Deconstruct(out long Sequence, out string! Method, out string! Path, out string! RequestBody, out int StatusCode, out double DurationMs, out string! ResponseBody, out string? TraceParent, out bool IsDuplicateCopy, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry!>! Paths) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.DurationMs.get -> double
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.DurationMs.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.Equals(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange? other) -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.IsDuplicateCopy.get -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.IsDuplicateCopy.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.Method.get -> string!
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.Method.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.Path.get -> string!
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.Path.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.Paths.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry!>!
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.Paths.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.RequestBody.get -> string!
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.RequestBody.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.ResponseBody.get -> string!
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.ResponseBody.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.Sequence.get -> long
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.Sequence.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.StatusCode.get -> int
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.StatusCode.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.TraceParent.get -> string?
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.TraceParent.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceKind
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceKind.Http = 1 -> Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceKind
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceKind.Web = 0 -> Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceKind
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceKind.WorkerNone = 2 -> Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceKind
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.<Clone>$() -> Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply!
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.Body.get -> string!
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.Body.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.Deconstruct(out int StatusCode, out double DurationMs, out string! Body, out string? TraceParent, out string? Failure) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.DurationMs.get -> double
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.DurationMs.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.Equals(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply? other) -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.Failure.get -> string?
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.Failure.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.StatusCode.get -> int
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.StatusCode.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.TraceParent.get -> string?
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.TraceParent.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.<Clone>$() -> Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest!
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.Body.get -> string!
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.Body.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.Deconstruct(out string! Method, out string! Path, out string! Body, out int DuplicateCopies, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Headers) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.DuplicateCopies.get -> int
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.DuplicateCopies.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.Equals(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest? other) -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.Headers.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.Method.get -> string!
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.Method.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.Path.get -> string!
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.Path.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRunner
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.<Clone>$() -> Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget!
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.AuthToken.get -> string?
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.AuthToken.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.BaseUrl.get -> string!
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.BaseUrl.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.Deconstruct(out string! BaseUrl, out Aw.Sindri.Core.Workshop.HttpSurface.HttpTrustTier Tier, out int FrontDoorPort, out string? AuthToken) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.Equals(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget? other) -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.FrontDoorPort.get -> int
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.FrontDoorPort.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.Tier.get -> Aw.Sindri.Core.Workshop.HttpSurface.HttpTrustTier
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.Tier.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpTrustTier
+Aw.Sindri.Core.Workshop.HttpSurface.HttpTrustTier.Foreign = 0 -> Aw.Sindri.Core.Workshop.HttpSurface.HttpTrustTier
+Aw.Sindri.Core.Workshop.HttpSurface.HttpTrustTier.Owned = 2 -> Aw.Sindri.Core.Workshop.HttpSurface.HttpTrustTier
+Aw.Sindri.Core.Workshop.HttpSurface.HttpTrustTier.Preview = 1 -> Aw.Sindri.Core.Workshop.HttpSurface.HttpTrustTier
+Aw.Sindri.Core.Workshop.HttpSurface.IHttpSurfaceRunner
+Aw.Sindri.Core.Workshop.HttpSurface.IHttpSurfaceTransport
+Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry
+Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry.<Clone>$() -> Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry!
+Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry.Deconstruct(out string! Path, out string! Value) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry.Equals(Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry? other) -> bool
+Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry.Path.get -> string!
+Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry.Path.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry.Value.get -> string!
+Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry.Value.init -> void
+Aw.Sindri.Core.Workshop.HttpSurface.JsonPathExtractor
+Aw.Sindri.Core.Workshop.HttpSurface.SurfaceArchetypes
+Aw.Sindri.Core.Workshop.IWorkshopToolStore
+Aw.Sindri.Core.Workshop.McpClient.CanonicalJson
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.<Clone>$() -> Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer!
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.Args.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.Args.init -> void
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.AuthConfigured.get -> bool
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.AuthConfigured.init -> void
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.Command.get -> string!
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.Command.init -> void
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.Deconstruct(out string! Name, out string! Source, out Aw.Sindri.Core.Workshop.McpClient.McpTransportKind Transport, out string! Command, out System.Collections.Generic.IReadOnlyList<string!>! Args, out System.Collections.Generic.IReadOnlyList<string!>! EnvKeys, out string! Url, out bool AuthConfigured, out string! Fingerprint, out Aw.Sindri.Core.Workshop.McpClient.McpServerState State) -> void
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.EnvKeys.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.EnvKeys.init -> void
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.Equals(Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer? other) -> bool
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.Fingerprint.get -> string!
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.Fingerprint.init -> void
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.Name.get -> string!
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.Name.init -> void
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.Source.get -> string!
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.Source.init -> void
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.State.get -> Aw.Sindri.Core.Workshop.McpClient.McpServerState
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.State.init -> void
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.Transport.get -> Aw.Sindri.Core.Workshop.McpClient.McpTransportKind
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.Transport.init -> void
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.Url.get -> string!
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.Url.init -> void
+Aw.Sindri.Core.Workshop.McpClient.IMcpServerApprovalStore
+Aw.Sindri.Core.Workshop.McpClient.McpConfigParser
+Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool
+Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool.<Clone>$() -> Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool!
+Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool.ApprovedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool.ApprovedAt.init -> void
+Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool.CanonicalOp.get -> string?
+Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool.CanonicalOp.init -> void
+Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool.Deconstruct(out string! ToolName, out string! PinnedSchemaDigest, out System.DateTimeOffset ApprovedAt, out string? CanonicalOp) -> void
+Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool.Equals(Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool? other) -> bool
+Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool.PinnedSchemaDigest.get -> string!
+Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool.PinnedSchemaDigest.init -> void
+Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool.ToolName.get -> string!
+Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool.ToolName.init -> void
+Aw.Sindri.Core.Workshop.McpClient.McpServerState.Discovered = 0 -> Aw.Sindri.Core.Workshop.McpClient.McpServerState
+Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition
+Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition.<Clone>$() -> Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition!
+Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition.Deconstruct(out string! Name, out string! Description, out string! SchemaDigest, out bool ReadOnlyHint) -> void
+Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition.Description.get -> string!
+Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition.Description.init -> void
+Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition.Equals(Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition? other) -> bool
+Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition.Name.get -> string!
+Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition.Name.init -> void
+Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition.ReadOnlyHint.get -> bool
+Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition.ReadOnlyHint.init -> void
+Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition.SchemaDigest.get -> string!
+Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition.SchemaDigest.init -> void
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem.Approved.get -> bool
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem.Approved.init -> void
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem.PinnedSchemaDigest.get -> string?
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem.PinnedSchemaDigest.init -> void
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem.Stale.get -> bool
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem.Stale.init -> void
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem.Tool.get -> Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition!
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem.Tool.init -> void
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.<Clone>$() -> Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest!
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.ArgumentsJson.get -> string!
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.ArgumentsJson.init -> void
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.AuthHeader.get -> string?
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.AuthHeader.init -> void
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.Deconstruct(out string! ToolName, out string! ArgumentsJson, out string? SessionHeader, out string? AuthHeader, out System.TimeSpan? Timeout) -> void
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.Equals(Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest? other) -> bool
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.SessionHeader.get -> string?
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.SessionHeader.init -> void
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.Timeout.get -> System.TimeSpan?
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.Timeout.init -> void
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.ToolName.get -> string!
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.ToolName.init -> void
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult.ToolName.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopCallerScope
+Aw.Sindri.Core.Workshop.WorkshopCallerScope.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopCallerScope!
+Aw.Sindri.Core.Workshop.WorkshopCallerScope.BoardKey.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopCallerScope.BoardKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCallerScope.CallerKind.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopCallerScope.CallerKind.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCallerScope.Deconstruct(out string! CallerKind, out string? BoardKey, out string? RepoKey, out bool IsConfined) -> void
+Aw.Sindri.Core.Workshop.WorkshopCallerScope.Equals(Aw.Sindri.Core.Workshop.WorkshopCallerScope? other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopCallerScope.IsConfined.get -> bool
+Aw.Sindri.Core.Workshop.WorkshopCallerScope.IsConfined.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCallerScope.RepoKey.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopCallerScope.RepoKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopCapsuleItem!
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.AcceptanceKey.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.AcceptanceKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.BoardKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.BoardKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.CapsuleKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.CapsuleKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.CheckDigest.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.CheckDigest.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.Deconstruct(out string! CapsuleKey, out string! BoardKey, out string! RepoKey, out string! CheckDigest, out string? MissionKey, out string? StageTag, out string? AcceptanceKey, out string? Verdict) -> void
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.Equals(Aw.Sindri.Core.Workshop.WorkshopCapsuleItem? other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.MissionKey.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.MissionKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.RepoKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.RepoKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.StageTag.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.StageTag.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.Verdict.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.Verdict.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCapsuleResult
+Aw.Sindri.Core.Workshop.WorkshopCapsuleResult.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopCapsuleResult!
+Aw.Sindri.Core.Workshop.WorkshopCapsuleResult.BoardKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopCapsuleResult.BoardKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCapsuleResult.Capsules.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopCapsuleItem!>!
+Aw.Sindri.Core.Workshop.WorkshopCapsuleResult.Capsules.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCapsuleResult.Deconstruct(out string! BoardKey, out string! RepoKey, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopCapsuleItem!>! Capsules) -> void
+Aw.Sindri.Core.Workshop.WorkshopCapsuleResult.Equals(Aw.Sindri.Core.Workshop.WorkshopCapsuleResult? other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopCapsuleResult.RepoKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopCapsuleResult.RepoKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCompareBranch
+Aw.Sindri.Core.Workshop.WorkshopCompareBranch.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopCompareBranch!
+Aw.Sindri.Core.Workshop.WorkshopCompareBranch.Branch.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopCompareBranch.Branch.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCompareBranch.Deconstruct(out string! World, out string! Branch, out string! Summary) -> void
+Aw.Sindri.Core.Workshop.WorkshopCompareBranch.Equals(Aw.Sindri.Core.Workshop.WorkshopCompareBranch? other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopCompareBranch.Summary.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopCompareBranch.Summary.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCompareBranch.World.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopCompareBranch.World.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot
+Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot!
+Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.BoardKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.BoardKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.Branches.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopCompareBranch!>!
+Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.Branches.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.Deconstruct(out string! BoardKey, out string! RepoKey, out string! RunKey, out int DiffCount, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopCompareBranch!>! Branches) -> void
+Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.DiffCount.get -> int
+Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.DiffCount.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.Equals(Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot? other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.RepoKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.RepoKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.RunKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.RunKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopEvidenceItem!
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.BoardKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.BoardKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.Deconstruct(out string! EvidenceKey, out string! BoardKey, out string! RepoKey, out string! Kind, out string! TraceKey, out string! Route, out string! Summary) -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.Equals(Aw.Sindri.Core.Workshop.WorkshopEvidenceItem? other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.EvidenceKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.EvidenceKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.Kind.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.Kind.init -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.RepoKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.RepoKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.Route.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.Route.init -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.Summary.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.Summary.init -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.TraceKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.TraceKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery
+Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery!
+Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery.BoardKey.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery.BoardKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery.Deconstruct(out string? BoardKey, out string? EvidenceKey, out string? TraceKey, out int? Limit) -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery.Equals(Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery? other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery.EvidenceKey.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery.EvidenceKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery.Limit.get -> int?
+Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery.Limit.init -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery.TraceKey.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery.TraceKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceResult
+Aw.Sindri.Core.Workshop.WorkshopEvidenceResult.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopEvidenceResult!
+Aw.Sindri.Core.Workshop.WorkshopEvidenceResult.BoardKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopEvidenceResult.BoardKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceResult.Deconstruct(out string! BoardKey, out string! RepoKey, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopEvidenceItem!>! Items) -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceResult.Equals(Aw.Sindri.Core.Workshop.WorkshopEvidenceResult? other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopEvidenceResult.Items.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopEvidenceItem!>!
+Aw.Sindri.Core.Workshop.WorkshopEvidenceResult.Items.init -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceResult.RepoKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopEvidenceResult.RepoKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopMapSnapshot
+Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopMapSnapshot!
+Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.BoardKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.BoardKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.Deconstruct(out string! BoardKey, out string! RepoKey, out int FactsCount, out int EdgesCount, out System.Collections.Generic.IReadOnlyList<string!>! Routes, out System.Collections.Generic.IReadOnlyList<string!>! Snapshots) -> void
+Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.EdgesCount.get -> int
+Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.EdgesCount.init -> void
+Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.Equals(Aw.Sindri.Core.Workshop.WorkshopMapSnapshot? other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.FactsCount.get -> int
+Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.FactsCount.init -> void
+Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.RepoKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.RepoKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.Routes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.Routes.init -> void
+Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.Snapshots.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.Snapshots.init -> void
+Aw.Sindri.Core.Workshop.WorkshopToolAuth
+const Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRunner.MaxDuplicateCopies = 8 -> int
+const Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRunner.MaxRetainedExchanges = 64 -> int
+const Aw.Sindri.Core.Workshop.HttpSurface.JsonPathExtractor.DefaultMaxValueLength = 80 -> int
+const Aw.Sindri.Core.Workshop.HttpSurface.JsonPathExtractor.MaxDepth = 6 -> int
+const Aw.Sindri.Core.Workshop.HttpSurface.JsonPathExtractor.MaxPaths = 32 -> int
+const Aw.Sindri.Core.Workshop.WorkshopToolAuth.DefaultAgentReadEnabled = false -> bool
+const Aw.Sindri.Core.Workshop.WorkshopToolAuth.DefaultEvidenceLimit = 20 -> int
+const Aw.Sindri.Core.Workshop.WorkshopToolAuth.MaxEvidenceLimit = 50 -> int
+override Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.ToString() -> string!
+override Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap.ToString() -> string!
+override Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput.ToString() -> string!
+override Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.ToString() -> string!
+override Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.ToString() -> string!
+override Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.ToString() -> string!
+override Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.ToString() -> string!
+override Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.ToString() -> string!
+override Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry.ToString() -> string!
+override Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.ToString() -> string!
+override Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool.ToString() -> string!
+override Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition.ToString() -> string!
+override Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem.ToString() -> string!
+override Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.ToString() -> string!
+override Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult.ToString() -> string!
+override Aw.Sindri.Core.Workshop.WorkshopCallerScope.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.WorkshopCallerScope.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.WorkshopCallerScope.ToString() -> string!
+override Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.ToString() -> string!
+override Aw.Sindri.Core.Workshop.WorkshopCapsuleResult.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.WorkshopCapsuleResult.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.WorkshopCapsuleResult.ToString() -> string!
+override Aw.Sindri.Core.Workshop.WorkshopCompareBranch.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.WorkshopCompareBranch.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.WorkshopCompareBranch.ToString() -> string!
+override Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.ToString() -> string!
+override Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.ToString() -> string!
+override Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery.ToString() -> string!
+override Aw.Sindri.Core.Workshop.WorkshopEvidenceResult.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.WorkshopEvidenceResult.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.WorkshopEvidenceResult.ToString() -> string!
+override Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.ToString() -> string!
+static Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.operator !=(Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals? left, Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals? right) -> bool
+static Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.operator ==(Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals? left, Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals? right) -> bool
+static Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap.operator !=(Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap? left, Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap? right) -> bool
+static Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap.operator ==(Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap? left, Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap? right) -> bool
+static Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput.operator !=(Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput? left, Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput? right) -> bool
+static Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput.operator ==(Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput? left, Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput? right) -> bool
+static Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.operator !=(Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport? left, Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport? right) -> bool
+static Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.operator ==(Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport? left, Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport? right) -> bool
+static Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.operator !=(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange? left, Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange? right) -> bool
+static Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.operator ==(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange? left, Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange? right) -> bool
+static Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.operator !=(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply? left, Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply? right) -> bool
+static Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.operator ==(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply? left, Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply? right) -> bool
+static Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.operator !=(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest? left, Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest? right) -> bool
+static Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.operator ==(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest? left, Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest? right) -> bool
+static Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.operator !=(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget? left, Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget? right) -> bool
+static Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.operator ==(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget? left, Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget? right) -> bool
+static Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry.operator !=(Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry? left, Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry? right) -> bool
+static Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry.operator ==(Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry? left, Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry? right) -> bool
+static Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.operator !=(Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer? left, Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer? right) -> bool
+static Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.operator ==(Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer? left, Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer? right) -> bool
+static Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool.operator !=(Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool? left, Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool? right) -> bool
+static Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool.operator ==(Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool? left, Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool? right) -> bool
+static Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition.operator !=(Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition? left, Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition? right) -> bool
+static Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition.operator ==(Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition? left, Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition? right) -> bool
+static Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem.operator !=(Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem? left, Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem? right) -> bool
+static Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem.operator ==(Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem? left, Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem? right) -> bool
+static Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.operator !=(Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest? left, Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest? right) -> bool
+static Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.operator ==(Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest? left, Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest? right) -> bool
+static Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult.operator !=(Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult? left, Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult? right) -> bool
+static Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult.operator ==(Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult? left, Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopCallerScope.operator !=(Aw.Sindri.Core.Workshop.WorkshopCallerScope? left, Aw.Sindri.Core.Workshop.WorkshopCallerScope? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopCallerScope.operator ==(Aw.Sindri.Core.Workshop.WorkshopCallerScope? left, Aw.Sindri.Core.Workshop.WorkshopCallerScope? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.operator !=(Aw.Sindri.Core.Workshop.WorkshopCapsuleItem? left, Aw.Sindri.Core.Workshop.WorkshopCapsuleItem? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.operator ==(Aw.Sindri.Core.Workshop.WorkshopCapsuleItem? left, Aw.Sindri.Core.Workshop.WorkshopCapsuleItem? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopCapsuleResult.operator !=(Aw.Sindri.Core.Workshop.WorkshopCapsuleResult? left, Aw.Sindri.Core.Workshop.WorkshopCapsuleResult? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopCapsuleResult.operator ==(Aw.Sindri.Core.Workshop.WorkshopCapsuleResult? left, Aw.Sindri.Core.Workshop.WorkshopCapsuleResult? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopCompareBranch.operator !=(Aw.Sindri.Core.Workshop.WorkshopCompareBranch? left, Aw.Sindri.Core.Workshop.WorkshopCompareBranch? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopCompareBranch.operator ==(Aw.Sindri.Core.Workshop.WorkshopCompareBranch? left, Aw.Sindri.Core.Workshop.WorkshopCompareBranch? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.operator !=(Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot? left, Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.operator ==(Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot? left, Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.operator !=(Aw.Sindri.Core.Workshop.WorkshopEvidenceItem? left, Aw.Sindri.Core.Workshop.WorkshopEvidenceItem? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.operator ==(Aw.Sindri.Core.Workshop.WorkshopEvidenceItem? left, Aw.Sindri.Core.Workshop.WorkshopEvidenceItem? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery.operator !=(Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery? left, Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery.operator ==(Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery? left, Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopEvidenceResult.operator !=(Aw.Sindri.Core.Workshop.WorkshopEvidenceResult? left, Aw.Sindri.Core.Workshop.WorkshopEvidenceResult? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopEvidenceResult.operator ==(Aw.Sindri.Core.Workshop.WorkshopEvidenceResult? left, Aw.Sindri.Core.Workshop.WorkshopEvidenceResult? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.operator !=(Aw.Sindri.Core.Workshop.WorkshopMapSnapshot? left, Aw.Sindri.Core.Workshop.WorkshopMapSnapshot? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.operator ==(Aw.Sindri.Core.Workshop.WorkshopMapSnapshot? left, Aw.Sindri.Core.Workshop.WorkshopMapSnapshot? right) -> bool
+static readonly Aw.Sindri.Core.SindriErrors.WorkshopAgentReadDisabled -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorkshopDuplicateRefused -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorkshopHttpInvalid -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorkshopInvalidArgument -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorkshopJsonPathNotFound -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorkshopMcpCallFailed -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorkshopMcpSchemaDrift -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorkshopMcpToolUnpinned -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorkshopMcpUnapproved -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorkshopNotFound -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Sindri.Core.SindriErrors.WorkshopScopeRefused -> Aw.Kernel.ErrorDefinition!
+Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals.ArchetypeSignals(System.Collections.Generic.IReadOnlyList<string!>! Manifests, int RouteCount, bool HasHtmlRoot = false, bool HasCookieSession = false) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap.CapabilityGap(string! Capability, string! Reason) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput.CapabilityInput(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceKind Kind, bool HasHttpRoutes = false, bool HasBrowserUi = false, bool HasOtel = false) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport.CapabilityReport(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceKind Kind, System.Collections.Generic.IReadOnlyList<string!>! Supported, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.HttpSurface.CapabilityGap!>! Gaps, bool BrowserChaosSupported, bool HttpWebhookSupported, bool WebViewsRequired) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange.HttpSurfaceExchange(long Sequence, string! Method, string! Path, string! RequestBody, int StatusCode, double DurationMs, string! ResponseBody, string? TraceParent, bool IsDuplicateCopy, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry!>! Paths) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply.HttpSurfaceReply(int StatusCode, double DurationMs, string! Body, string? TraceParent = null, string? Failure = null) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest.HttpSurfaceRequest(string! Method, string! Path, string! Body = "", int DuplicateCopies = 0, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? Headers = null) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRunner.Execute(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget! target, Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange!>!>!>
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRunner.HttpSurfaceRunner(Aw.Sindri.Core.Workshop.HttpSurface.IHttpSurfaceTransport! transport) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRunner.InspectJsonPath(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange! exchange, string! jsonPath) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry!>!
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRunner.Replay(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget! target, Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange! exchange, int duplicateCopies, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange!>!>!>
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRunner.SnapshotExchanges() -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange!>!
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRunner.WebViewsSpawned.get -> int
+Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.HttpSurfaceTarget(string! BaseUrl, Aw.Sindri.Core.Workshop.HttpSurface.HttpTrustTier Tier, int FrontDoorPort = 0, string? AuthToken = null) -> void
+Aw.Sindri.Core.Workshop.HttpSurface.IHttpSurfaceRunner.Execute(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget! target, Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange!>!>!>
+Aw.Sindri.Core.Workshop.HttpSurface.IHttpSurfaceRunner.InspectJsonPath(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange! exchange, string! jsonPath) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry!>!
+Aw.Sindri.Core.Workshop.HttpSurface.IHttpSurfaceRunner.Replay(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget! target, Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange! exchange, int duplicateCopies, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange!>!>!>
+Aw.Sindri.Core.Workshop.HttpSurface.IHttpSurfaceRunner.SnapshotExchanges() -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceExchange!>!
+Aw.Sindri.Core.Workshop.HttpSurface.IHttpSurfaceRunner.WebViewsSpawned.get -> int
+Aw.Sindri.Core.Workshop.HttpSurface.IHttpSurfaceTransport.Send(Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget! target, Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceReply!>!>
+Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry.JsonPathEntry(string! Path, string! Value) -> void
+Aw.Sindri.Core.Workshop.IWorkshopToolStore.FindBoardRepo(string! boardKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string?>!>
+Aw.Sindri.Core.Workshop.IWorkshopToolStore.FindCapsule(string! capsuleKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopCapsuleItem?>!>
+Aw.Sindri.Core.Workshop.IWorkshopToolStore.FindEvidence(string! evidenceKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopEvidenceItem?>!>
+Aw.Sindri.Core.Workshop.IWorkshopToolStore.FindOperation(string! operationKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopRunOperation?>!>
+Aw.Sindri.Core.Workshop.IWorkshopToolStore.GetComparison(string! boardKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot?>!>
+Aw.Sindri.Core.Workshop.IWorkshopToolStore.GetMap(string! boardKey, string! repoKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopMapSnapshot!>!>
+Aw.Sindri.Core.Workshop.IWorkshopToolStore.IsAgentReadEnabled(string! repoKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<bool>!>
+Aw.Sindri.Core.Workshop.IWorkshopToolStore.ListCapsules(string! boardKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopCapsuleItem!>!>!>
+Aw.Sindri.Core.Workshop.IWorkshopToolStore.ListEvidence(string! boardKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopEvidenceItem!>!>!>
+Aw.Sindri.Core.Workshop.IWorkshopToolStore.QueueOperation(Aw.Sindri.Core.Workshop.WorkshopRunOperation! operation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopRunOperation!>!>
+Aw.Sindri.Core.Workshop.IWorkshopToolStore.SetAgentReadEnabled(string! repoKey, bool enabled, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer.DiscoveredMcpServer(string! Name, string! Source, Aw.Sindri.Core.Workshop.McpClient.McpTransportKind Transport, string! Command, System.Collections.Generic.IReadOnlyList<string!>! Args, System.Collections.Generic.IReadOnlyList<string!>! EnvKeys, string! Url, bool AuthConfigured, string! Fingerprint, Aw.Sindri.Core.Workshop.McpClient.McpServerState State = Aw.Sindri.Core.Workshop.McpClient.McpServerState.Discovered) -> void
+Aw.Sindri.Core.Workshop.McpClient.IMcpServerApprovalStore.ApproveServer(Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer! server, System.DateTimeOffset approvedAt, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.McpClient.McpServerApproval!>!>
+Aw.Sindri.Core.Workshop.McpClient.IMcpServerApprovalStore.Get(string! serverName, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.McpClient.McpServerApproval?>!>
+Aw.Sindri.Core.Workshop.McpClient.IMcpServerApprovalStore.List(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.McpClient.McpServerApproval!>!>!>
+Aw.Sindri.Core.Workshop.McpClient.IMcpServerApprovalStore.PinTool(string! serverName, Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition! tool, System.DateTimeOffset approvedAt, string? canonicalOp, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.McpClient.McpServerApproval!>!>
+Aw.Sindri.Core.Workshop.McpClient.IMcpServerApprovalStore.Revoke(string! serverName, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Sindri.Core.Workshop.McpClient.IOutboundMcpClient
+Aw.Sindri.Core.Workshop.McpClient.IOutboundMcpClient.CallPinnedTool(Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer! server, Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult!>!>
+Aw.Sindri.Core.Workshop.McpClient.IOutboundMcpClient.ListTools(Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer! server, string? authHeader, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition!>! Tools, string? SessionHeader)>!>
+Aw.Sindri.Core.Workshop.McpClient.IRepoMcpDiscovery
+Aw.Sindri.Core.Workshop.McpClient.IRepoMcpDiscovery.Discover(string! repoRoot, string? homeDirectory, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult!>!>
+Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool.McpPinnedTool(string! ToolName, string! PinnedSchemaDigest, System.DateTimeOffset ApprovedAt, string? CanonicalOp = null) -> void
+Aw.Sindri.Core.Workshop.McpClient.McpServerApproval
+Aw.Sindri.Core.Workshop.McpClient.McpServerApproval.<Clone>$() -> Aw.Sindri.Core.Workshop.McpClient.McpServerApproval!
+Aw.Sindri.Core.Workshop.McpClient.McpServerApproval.ApprovedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Workshop.McpClient.McpServerApproval.ApprovedAt.init -> void
+Aw.Sindri.Core.Workshop.McpClient.McpServerApproval.Deconstruct(out string! ServerName, out string! ServerFingerprint, out System.DateTimeOffset ApprovedAt, out System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool!>! PinnedTools) -> void
+Aw.Sindri.Core.Workshop.McpClient.McpServerApproval.Equals(Aw.Sindri.Core.Workshop.McpClient.McpServerApproval? other) -> bool
+Aw.Sindri.Core.Workshop.McpClient.McpServerApproval.McpServerApproval(string! ServerName, string! ServerFingerprint, System.DateTimeOffset ApprovedAt, System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool!>! PinnedTools) -> void
+Aw.Sindri.Core.Workshop.McpClient.McpServerApproval.PinnedTools.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool!>!
+Aw.Sindri.Core.Workshop.McpClient.McpServerApproval.PinnedTools.init -> void
+Aw.Sindri.Core.Workshop.McpClient.McpServerApproval.ServerFingerprint.get -> string!
+Aw.Sindri.Core.Workshop.McpClient.McpServerApproval.ServerFingerprint.init -> void
+Aw.Sindri.Core.Workshop.McpClient.McpServerApproval.ServerName.get -> string!
+Aw.Sindri.Core.Workshop.McpClient.McpServerApproval.ServerName.init -> void
+Aw.Sindri.Core.Workshop.McpClient.McpServerFingerprint
+Aw.Sindri.Core.Workshop.McpClient.McpServerState
+Aw.Sindri.Core.Workshop.McpClient.McpServerState.Approved = 1 -> Aw.Sindri.Core.Workshop.McpClient.McpServerState
+Aw.Sindri.Core.Workshop.McpClient.McpServerState.Connected = 2 -> Aw.Sindri.Core.Workshop.McpClient.McpServerState
+Aw.Sindri.Core.Workshop.McpClient.McpServerState.Revoked = 3 -> Aw.Sindri.Core.Workshop.McpClient.McpServerState
+Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition.McpToolDefinition(string! Name, string! Description, string! SchemaDigest, bool ReadOnlyHint = false) -> void
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem.<Clone>$() -> Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem!
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem.Deconstruct(out Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition! Tool, out bool Approved, out bool Stale, out string? PinnedSchemaDigest) -> void
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem.Equals(Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem? other) -> bool
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem.McpToolReconcileItem(Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition! Tool, bool Approved, bool Stale, string? PinnedSchemaDigest) -> void
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult.<Clone>$() -> Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult!
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem!>! Tools, out System.Collections.Generic.IReadOnlyList<string!>! DriftedTools) -> void
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult.DriftedTools.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult.DriftedTools.init -> void
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult.Equals(Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult? other) -> bool
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult.McpToolReconcileResult(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem!>! Tools, System.Collections.Generic.IReadOnlyList<string!>! DriftedTools) -> void
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult.Tools.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem!>!
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult.Tools.init -> void
+Aw.Sindri.Core.Workshop.McpClient.McpToolReconciler
+Aw.Sindri.Core.Workshop.McpClient.McpTransportKind
+Aw.Sindri.Core.Workshop.McpClient.McpTransportKind.Http = 1 -> Aw.Sindri.Core.Workshop.McpClient.McpTransportKind
+Aw.Sindri.Core.Workshop.McpClient.McpTransportKind.Stdio = 0 -> Aw.Sindri.Core.Workshop.McpClient.McpTransportKind
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallRequest.OutboundMcpCallRequest(string! ToolName, string! ArgumentsJson = "{}", string? SessionHeader = null, string? AuthHeader = null, System.TimeSpan? Timeout = null) -> void
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult.<Clone>$() -> Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult!
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult.ContentText.get -> string!
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult.ContentText.init -> void
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult.Deconstruct(out string! ToolName, out string! ContentText, out string? StructuredJson, out string? SessionHeader) -> void
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult.Equals(Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult? other) -> bool
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult.OutboundMcpCallResult(string! ToolName, string! ContentText, string? StructuredJson = null, string? SessionHeader = null) -> void
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult.SessionHeader.get -> string?
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult.SessionHeader.init -> void
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult.StructuredJson.get -> string?
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult.StructuredJson.init -> void
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpCallResult.ToolName.init -> void
+Aw.Sindri.Core.Workshop.McpClient.OutboundMcpPolicy
+Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult
+Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult.<Clone>$() -> Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult!
+Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult.AuthSecrets.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult.AuthSecrets.init -> void
+Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult.Deconstruct(out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer!>! Servers, out System.Collections.Generic.IReadOnlyDictionary<string!, string!>! AuthSecrets) -> void
+Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult.Equals(Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult? other) -> bool
+Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult.RepoMcpDiscoveryResult(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer!>! Servers, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! AuthSecrets) -> void
+Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult.Servers.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer!>!
+Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult.Servers.init -> void
+Aw.Sindri.Core.Workshop.McpClient.SseRpcFrameReader
+Aw.Sindri.Core.Workshop.McpClient.SseRpcFrameReader.Feed(System.ReadOnlySpan<byte> chunk) -> bool
+Aw.Sindri.Core.Workshop.McpClient.SseRpcFrameReader.Finish() -> string!
+Aw.Sindri.Core.Workshop.McpClient.SseRpcFrameReader.SseRpcFrameReader(long expectedRpcId, int maxBytes = 1048576) -> void
+Aw.Sindri.Core.Workshop.WorkshopCallerScope.WorkshopCallerScope(string! CallerKind, string? BoardKey, string? RepoKey, bool IsConfined = false) -> void
+Aw.Sindri.Core.Workshop.WorkshopCapsuleItem.WorkshopCapsuleItem(string! CapsuleKey, string! BoardKey, string! RepoKey, string! CheckDigest, string? MissionKey = null, string? StageTag = null, string? AcceptanceKey = null, string? Verdict = null) -> void
+Aw.Sindri.Core.Workshop.WorkshopCapsuleResult.WorkshopCapsuleResult(string! BoardKey, string! RepoKey, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopCapsuleItem!>! Capsules) -> void
+Aw.Sindri.Core.Workshop.WorkshopCompareBranch.WorkshopCompareBranch(string! World, string! Branch, string! Summary) -> void
+Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot.WorkshopCompareSnapshot(string! BoardKey, string! RepoKey, string! RunKey, int DiffCount, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopCompareBranch!>! Branches) -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceItem.WorkshopEvidenceItem(string! EvidenceKey, string! BoardKey, string! RepoKey, string! Kind, string! TraceKey, string! Route, string! Summary) -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery.WorkshopEvidenceQuery(string? BoardKey = null, string? EvidenceKey = null, string? TraceKey = null, int? Limit = null) -> void
+Aw.Sindri.Core.Workshop.WorkshopEvidenceResult.WorkshopEvidenceResult(string! BoardKey, string! RepoKey, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopEvidenceItem!>! Items) -> void
+Aw.Sindri.Core.Workshop.WorkshopMapSnapshot.WorkshopMapSnapshot(string! BoardKey, string! RepoKey, int FactsCount, int EdgesCount, System.Collections.Generic.IReadOnlyList<string!>! Routes, System.Collections.Generic.IReadOnlyList<string!>! Snapshots) -> void
+Aw.Sindri.Core.Workshop.WorkshopRunInput
+Aw.Sindri.Core.Workshop.WorkshopRunInput.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopRunInput!
+Aw.Sindri.Core.Workshop.WorkshopRunInput.AcceptanceKey.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopRunInput.AcceptanceKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunInput.BaseRef.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopRunInput.BaseRef.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunInput.BoardKey.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopRunInput.BoardKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunInput.CapsuleKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopRunInput.CapsuleKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunInput.Deconstruct(out string? BoardKey, out string! CapsuleKey, out string! BaseRef, out string! HeadRef, out string? MissionKey, out string? StageTag, out string? AcceptanceKey, out string? OperationKey) -> void
+Aw.Sindri.Core.Workshop.WorkshopRunInput.Equals(Aw.Sindri.Core.Workshop.WorkshopRunInput? other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopRunInput.HeadRef.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopRunInput.HeadRef.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunInput.MissionKey.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopRunInput.MissionKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunInput.OperationKey.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopRunInput.OperationKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunInput.StageTag.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopRunInput.StageTag.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunInput.WorkshopRunInput(string? BoardKey, string! CapsuleKey, string! BaseRef = "base", string! HeadRef = "head", string? MissionKey = null, string? StageTag = null, string? AcceptanceKey = null, string? OperationKey = null) -> void
+Aw.Sindri.Core.Workshop.WorkshopRunOperation
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopRunOperation!
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.AcceptanceKey.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.AcceptanceKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.AutoMergeAllowed.get -> bool
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.AutoMergeAllowed.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.BaseRef.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.BaseRef.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.BoardKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.BoardKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.CapsuleKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.CapsuleKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.CheckDigest.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.CheckDigest.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.Deconstruct(out string! OperationKey, out string! BoardKey, out string! RepoKey, out string! CapsuleKey, out string! BaseRef, out string! HeadRef, out string! CheckDigest, out string? MissionKey, out string? StageTag, out string? AcceptanceKey, out string! Status, out bool AutoMergeAllowed, out string? Verdict, out System.DateTimeOffset QueuedAt) -> void
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.Equals(Aw.Sindri.Core.Workshop.WorkshopRunOperation? other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.HeadRef.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.HeadRef.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.MissionKey.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.MissionKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.OperationKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.OperationKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.QueuedAt.get -> System.DateTimeOffset
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.QueuedAt.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.RepoKey.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.RepoKey.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.StageTag.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.StageTag.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.Status.get -> string!
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.Status.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.Verdict.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.Verdict.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunOperation.WorkshopRunOperation(string! OperationKey, string! BoardKey, string! RepoKey, string! CapsuleKey, string! BaseRef, string! HeadRef, string! CheckDigest, string? MissionKey, string? StageTag, string? AcceptanceKey, string! Status, bool AutoMergeAllowed, string? Verdict, System.DateTimeOffset QueuedAt) -> void
+Aw.Sindri.Core.Workshop.WorkshopToolAuth.ReadCapsule(Aw.Sindri.Core.Workshop.WorkshopCallerScope! caller, string? boardKey, string? capsuleKey, string? missionFilter, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopCapsuleResult!>!>
+Aw.Sindri.Core.Workshop.WorkshopToolAuth.ReadCompare(Aw.Sindri.Core.Workshop.WorkshopCallerScope! caller, string? boardKey, string? runKey, System.Collections.Generic.IReadOnlyList<string!>? worlds, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopCompareSnapshot!>!>
+Aw.Sindri.Core.Workshop.WorkshopToolAuth.ReadEvidence(Aw.Sindri.Core.Workshop.WorkshopCallerScope! caller, Aw.Sindri.Core.Workshop.WorkshopEvidenceQuery! query, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopEvidenceResult!>!>
+Aw.Sindri.Core.Workshop.WorkshopToolAuth.ReadMap(Aw.Sindri.Core.Workshop.WorkshopCallerScope! caller, string? boardKey, string? routeFilter, string? snapshotFilter, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopMapSnapshot!>!>
+Aw.Sindri.Core.Workshop.WorkshopToolAuth.ReadResult(Aw.Sindri.Core.Workshop.WorkshopCallerScope! caller, string? boardKey, string! operationKey, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopRunOperation!>!>
+Aw.Sindri.Core.Workshop.WorkshopToolAuth.TriggerRun(Aw.Sindri.Core.Workshop.WorkshopCallerScope! caller, Aw.Sindri.Core.Workshop.WorkshopRunInput! input, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopRunOperation!>!>
+Aw.Sindri.Core.Workshop.WorkshopToolAuth.WorkshopToolAuth(Aw.Sindri.Core.Workshop.IWorkshopToolStore! store, System.TimeProvider! clock) -> void
+const Aw.Sindri.Core.Workshop.McpClient.SseRpcFrameReader.DefaultMaxBytes = 1048576 -> int
+override Aw.Sindri.Core.Workshop.McpClient.McpServerApproval.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.McpClient.McpServerApproval.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.McpClient.McpServerApproval.ToString() -> string!
+override Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileItem.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult.ToString() -> string!
+override Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult.ToString() -> string!
+override Aw.Sindri.Core.Workshop.WorkshopRunInput.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.WorkshopRunInput.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.WorkshopRunInput.ToString() -> string!
+override Aw.Sindri.Core.Workshop.WorkshopRunOperation.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.WorkshopRunOperation.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.WorkshopRunOperation.ToString() -> string!
+static Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget.Create(string! url, int frontDoorPort = 0, string? authToken = null, System.Collections.Generic.IReadOnlyList<string!>? previewHosts = null) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceTarget!>!
+static Aw.Sindri.Core.Workshop.HttpSurface.JsonPathExtractor.Find(System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry!>! entries, string! jsonPath) -> Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry?
+static Aw.Sindri.Core.Workshop.HttpSurface.JsonPathExtractor.Flatten(string! rawJson, int maxValueLength = 80) -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.HttpSurface.JsonPathEntry!>!
+static Aw.Sindri.Core.Workshop.HttpSurface.JsonPathExtractor.NormalizePath(string! jsonPath) -> string!
+static Aw.Sindri.Core.Workshop.HttpSurface.SurfaceArchetypes.Classify(Aw.Sindri.Core.Workshop.HttpSurface.ArchetypeSignals! signals) -> (string! Label, Aw.Sindri.Core.Workshop.HttpSurface.HttpSurfaceKind Kind)
+static Aw.Sindri.Core.Workshop.HttpSurface.SurfaceArchetypes.Evaluate(Aw.Sindri.Core.Workshop.HttpSurface.CapabilityInput! input) -> Aw.Sindri.Core.Workshop.HttpSurface.CapabilityReport!
+static Aw.Sindri.Core.Workshop.McpClient.CanonicalJson.Format(System.Text.Json.JsonElement element) -> string!
+static Aw.Sindri.Core.Workshop.McpClient.CanonicalJson.SchemaDigest(string? schemaJson) -> string!
+static Aw.Sindri.Core.Workshop.McpClient.McpConfigParser.FinalizeResult(System.Collections.Generic.IEnumerable<Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer!>! servers, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! authSecrets) -> Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult!
+static Aw.Sindri.Core.Workshop.McpClient.McpConfigParser.ParseCodexToml(string! toml, System.Collections.Generic.IList<Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer!>! servers) -> void
+static Aw.Sindri.Core.Workshop.McpClient.McpConfigParser.ParseJson(string! source, string! json, System.Collections.Generic.IList<Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer!>! servers, System.Collections.Generic.IDictionary<string!, string!>! authSecrets) -> void
+static Aw.Sindri.Core.Workshop.McpClient.McpServerApproval.operator !=(Aw.Sindri.Core.Workshop.McpClient.McpServerApproval? left, Aw.Sindri.Core.Workshop.McpClient.McpServerApproval? right) -> bool
+static Aw.Sindri.Core.Workshop.McpClient.McpServerApproval.operator ==(Aw.Sindri.Core.Workshop.McpClient.McpServerApproval? left, Aw.Sindri.Core.Workshop.McpClient.McpServerApproval? right) -> bool
+static Aw.Sindri.Core.Workshop.McpClient.McpServerFingerprint.Compute(Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer! server) -> string!
+static Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult.operator !=(Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult? left, Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult? right) -> bool
+static Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult.operator ==(Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult? left, Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult? right) -> bool
+static Aw.Sindri.Core.Workshop.McpClient.McpToolReconciler.Reconcile(System.Collections.Generic.IReadOnlyDictionary<string!, Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool!>! pinned, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition!>! fresh) -> Aw.Sindri.Core.Workshop.McpClient.McpToolReconcileResult!
+static Aw.Sindri.Core.Workshop.McpClient.OutboundMcpPolicy.VerifyServerApproved(Aw.Sindri.Core.Workshop.McpClient.DiscoveredMcpServer! server, Aw.Sindri.Core.Workshop.McpClient.McpServerApproval? approval) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.McpClient.McpServerApproval!>!
+static Aw.Sindri.Core.Workshop.McpClient.OutboundMcpPolicy.VerifyToolPinned(Aw.Sindri.Core.Workshop.McpClient.McpToolDefinition! liveTool, Aw.Sindri.Core.Workshop.McpClient.McpServerApproval! approval) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.McpClient.McpPinnedTool!>!
+static Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult.operator !=(Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult? left, Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult? right) -> bool
+static Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult.operator ==(Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult? left, Aw.Sindri.Core.Workshop.McpClient.RepoMcpDiscoveryResult? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopRunInput.operator !=(Aw.Sindri.Core.Workshop.WorkshopRunInput? left, Aw.Sindri.Core.Workshop.WorkshopRunInput? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopRunInput.operator ==(Aw.Sindri.Core.Workshop.WorkshopRunInput? left, Aw.Sindri.Core.Workshop.WorkshopRunInput? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopRunOperation.operator !=(Aw.Sindri.Core.Workshop.WorkshopRunOperation? left, Aw.Sindri.Core.Workshop.WorkshopRunOperation? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopRunOperation.operator ==(Aw.Sindri.Core.Workshop.WorkshopRunOperation? left, Aw.Sindri.Core.Workshop.WorkshopRunOperation? right) -> bool
 Aw.Sindri.Core.FixProofs.ProofStatus
 Aw.Sindri.Core.FixProofs.ProofStatus.Proven = 1 -> Aw.Sindri.Core.FixProofs.ProofStatus
 Aw.Sindri.Core.FixProofs.ProofStatus.Unproven = 2 -> Aw.Sindri.Core.FixProofs.ProofStatus
