@@ -1,3 +1,4 @@
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
@@ -38,6 +39,28 @@ public sealed partial class CardReplyServiceTests
         Assert.True(sent.IsSuccess, sent.IsError ? sent.Error.Message : null);
         var asked = Assert.Single(await Requests(w));
         Assert.Equal(("codex", "$" + Line42[1..]), (asked.Target.Value, asked.Say));
+    }
+
+    [Fact]
+    public async Task A_transient_invalid_profile_keeps_a_queued_codex_column_skill_instead_of_cancelling_it()
+    {
+        var (w, card, columns) = await Columns(agent: AgentId.From("codex"));
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        _ = OpenRun(w, card);
+        var queued = await columns.Send(Champion(Entry), Token);
+        Assert.Equal("queued", queued.Value.Outcome);
+
+        var saved = w.Slice.Profiles.Live;
+        w.Slice.Profiles.Live = SindriErrors.ProfileInvalid.With("bad yaml");
+        var pass = await card.Delivery.Pass(Token);
+
+        Assert.True(pass.IsError);
+        Assert.Equal("SND-PROFILE-002", pass.Error.Code);
+        Assert.Equal("$" + Line42[1..], Assert.Single((await w.Wakes.Open(_card, Token)).Value).Payload);
+
+        w.Slice.Profiles.Live = saved;
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+        Assert.Equal("$" + Line42[1..], Assert.Single((await w.Wakes.Open(_card, Token)).Value).Payload);
     }
 
     [Theory]

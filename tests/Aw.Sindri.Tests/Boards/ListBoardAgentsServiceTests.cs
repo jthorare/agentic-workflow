@@ -2,9 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
@@ -20,7 +18,6 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed class ListBoardAgentsServiceTests
 {
     private static readonly BoardId _board = BoardId.From("brd-1");
-    private static readonly ProfileHash _hash = ProfileHash.From(new string('a', 64));
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -28,11 +25,8 @@ public sealed class ListBoardAgentsServiceTests
         new BoardViews(new BoardRow(_board, "Work", ["To Do"], Repo: null, KnownInstants.Epoch)),
         new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]),
         new FakeStartChecks(),
-        new FixedCaller(A.Caller().Human().Build()),
+        new FixedCallerContextAccessor(A.Caller().Human().Build()),
         profiles);
-
-    private static FixedProfile Profile(string? target = null) => new(Results.Success<LoadedProfile?>(
-        target is null ? null : new LoadedProfile(new SindriProfile(1, "thor", Workflow: new WorkflowSettings(Agent: new WorkflowAgentSettings(Target: AgentId.From(target)))), _hash, "/profile.yaml")));
 
     [Theory]
     [InlineData(null, "claude-code")]
@@ -41,7 +35,7 @@ public sealed class ListBoardAgentsServiceTests
     [InlineData("cursor", "cursor")]
     public async Task Lists_board_agents_with_the_profiles_workflow_agent_target_marked(string? target, string expected)
     {
-        var result = await Service(Profile(target)).Handle(new ListBoardAgentsRequest(_board.Value), Token);
+        var result = await Service(CardSeatChoicesTests.Profile(target)).Handle(new ListBoardAgentsRequest(_board.Value), Token);
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
         Assert.Equal(expected, Assert.Single(result.Value.Agents, static a => a.Picked).Id.Value);
@@ -50,7 +44,7 @@ public sealed class ListBoardAgentsServiceTests
     [Fact]
     public async Task An_invalid_profile_falls_back_to_claude_code()
     {
-        var result = await Service(new FixedProfile(SindriErrors.ProfileInvalid.With("bad yaml"))).Handle(new ListBoardAgentsRequest(_board.Value), Token);
+        var result = await Service(new InMemoryProfiles { Live = SindriErrors.ProfileInvalid.With("bad yaml") }).Handle(new ListBoardAgentsRequest(_board.Value), Token);
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.Message : null);
         Assert.Equal("claude-code", Assert.Single(result.Value.Agents, static a => a.Picked).Id.Value);
@@ -60,24 +54,10 @@ public sealed class ListBoardAgentsServiceTests
     public async Task An_unexpected_profile_read_error_is_propagated()
     {
         var failure = SindriErrors.ProfileUnreadable.With("disk failed");
-        var result = await Service(new FixedProfile(failure)).Handle(new ListBoardAgentsRequest(_board.Value), Token);
+        var result = await Service(new InMemoryProfiles { Live = failure }).Handle(new ListBoardAgentsRequest(_board.Value), Token);
 
         Assert.True(result.IsError);
         Assert.Equal(failure.Code, result.Error.Code);
-    }
-
-    private sealed class FixedProfile(Result<LoadedProfile?> result) : IApprovedProfile
-    {
-        public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) => ValueTask.FromResult(result);
-    }
-
-    private sealed class FixedCaller(CallerContext? current) : ICallerContextAccessor
-    {
-        public CallerContext? Current => current;
-
-        public IDisposable Enter(CallerContext context) => throw new NotSupportedException();
-
-        public IDisposable EnterService(string service) => throw new NotSupportedException();
     }
 
     private sealed class BoardViews(BoardRow board) : IViewReader

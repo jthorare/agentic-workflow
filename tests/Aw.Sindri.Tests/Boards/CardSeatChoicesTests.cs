@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Tests.StartSession;
 
@@ -23,8 +24,9 @@ public sealed class CardSeatChoicesTests
 
     private static readonly ProfileHash _hash = ProfileHash.From(new string('a', 64));
 
-    private static FixedProfile Profile(string? target = null) => new(Results.Success<LoadedProfile?>(
-        target is null ? null : new LoadedProfile(new SindriProfile(1, "thor", Workflow: new WorkflowSettings(Agent: new WorkflowAgentSettings(Target: AgentId.From(target)))), _hash, "/profile.yaml")));
+    internal static InMemoryProfiles Profile(string? target = null) => target is null
+        ? new InMemoryProfiles()
+        : new InMemoryProfiles { Live = new LoadedProfile(new SindriProfile(1, "thor", Workflow: new WorkflowSettings(Agent: new WorkflowAgentSettings(Target: AgentId.From(target)))), _hash, "/profile.yaml") };
 
     private static async Task<CardAgentSeat> Read(CardAgentSeat seat, bool installed = true, string? agent = null, IApprovedProfile? profiles = null)
     {
@@ -87,7 +89,7 @@ public sealed class CardSeatChoicesTests
     [Fact]
     public async Task An_invalid_profile_falls_back_to_claude_code()
     {
-        var seat = await Read(Seat("none"), profiles: new FixedProfile(SindriErrors.ProfileInvalid.With("bad yaml")));
+        var seat = await Read(Seat("none"), profiles: new InMemoryProfiles { Live = SindriErrors.ProfileInvalid.With("bad yaml") });
 
         Assert.Equal("claude-code", Assert.Single(seat.Choices!, static c => c.Picked).Id.Value);
     }
@@ -102,10 +104,5 @@ public sealed class CardSeatChoicesTests
     private sealed class Fixed(CardAgentSeat seat) : ICardSeats
     {
         public ValueTask<Result<CardAgentSeat>> Read(BoardCardDetail card, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success(seat));
-    }
-
-    private sealed class FixedProfile(Result<LoadedProfile?> result) : IApprovedProfile
-    {
-        public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) => ValueTask.FromResult(result);
     }
 }

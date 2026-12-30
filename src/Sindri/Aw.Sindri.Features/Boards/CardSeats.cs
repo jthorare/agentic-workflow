@@ -216,7 +216,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         }
 
         // why: the seat says what a press of Start would do, and a press gets an agent where a step's can't come back
-        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.Look(card, lost: false, cancellationToken, pressed: true).ConfigureAwait(false);
+        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.ForSeat(card, lost: false, pressed: true, cancellationToken).ConfigureAwait(false);
         if (own.IsError)
         {
             return own.Error;
@@ -262,7 +262,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
     // why: a wake starts a new agent for a lost conversation where the card gets one, so the route says wake only there
     private async ValueTask<Result<CardAgentSeat>> Replaced(BoardCardDetail card, CardAgentSeat lost, bool pressed, CancellationToken cancellationToken)
     {
-        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.Look(card, lost: true, cancellationToken, pressed).ConfigureAwait(false);
+        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.ForSeat(card, lost: true, pressed, cancellationToken).ConfigureAwait(false);
         if (own.IsError)
         {
             return own.Error;

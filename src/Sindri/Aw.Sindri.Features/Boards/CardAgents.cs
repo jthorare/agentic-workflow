@@ -18,8 +18,15 @@ internal static class CardAgents
     /// <summary>The agents that can run a column's skill (issue 6782).</summary>
     internal static IReadOnlyList<string> WithSkills { get; } = [Claude, Codex, Antigravity];
 
-    /// <summary>The agent a new card starts with when nothing was chosen for it: the live profile's 'workflow.agent.target', else Claude Code.</summary>
+    /// <summary>The agent a new card starts with when nothing was chosen for it: the live profile's 'workflow.agent.target', else Claude Code. Fails closed on an invalid profile.</summary>
     internal static async ValueTask<Result<string>> Default(IApprovedProfile profile, CancellationToken cancellationToken)
+    {
+        var loaded = await profile.Latest(cancellationToken).ConfigureAwait(false);
+        return loaded.IsError ? loaded.Error : loaded.Value?.Profile.Workflow?.Agent?.Target?.Value ?? Claude;
+    }
+
+    /// <summary>The same for read and picker surfaces (#3435): an invalid profile (SND-PROFILE-002) degrades to Claude Code.</summary>
+    internal static async ValueTask<Result<string>> DefaultForRead(IApprovedProfile profile, CancellationToken cancellationToken)
     {
         var loaded = await profile.ForRead(cancellationToken).ConfigureAwait(false);
         return loaded.IsError ? loaded.Error : loaded.Value?.Profile.Workflow?.Agent?.Target?.Value ?? Claude;
@@ -28,6 +35,10 @@ internal static class CardAgents
     /// <summary>Which agent <paramref name="card"/> gets for a new conversation: the card's own choice, else <see cref="Default"/>.</summary>
     internal static ValueTask<Result<string>> Of(BoardCardRow card, IApprovedProfile profile, CancellationToken cancellationToken) =>
         card.Agent is { } chosen ? ValueTask.FromResult(Results.Success(chosen)) : Default(profile, cancellationToken);
+
+    /// <summary>Which agent <paramref name="card"/> shows on read and picker surfaces: the card's own choice, else <see cref="DefaultForRead"/>.</summary>
+    internal static ValueTask<Result<string>> OfForRead(BoardCardRow card, IApprovedProfile profile, CancellationToken cancellationToken) =>
+        card.Agent is { } chosen ? ValueTask.FromResult(Results.Success(chosen)) : DefaultForRead(profile, cancellationToken);
 
     /// <summary>The card's running agent, else its last one; never a workflow step's. A start that failed is none: it had no conversation, so the next start is another's.</summary>
     internal static LaunchRow? Last(IReadOnlyList<LaunchRow> launches, BoardCardDetail card) =>

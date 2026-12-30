@@ -1,5 +1,7 @@
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Launching;
 using Aw.Sindri.Features.WakeCardAgent;
@@ -180,6 +182,50 @@ public sealed partial class CardReplyServiceTests
 
         Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
         Assert.Equal("codex", (await Requests(w))[1].Target.Value);
+    }
+
+    [Fact]
+    public async Task Changing_workflow_agent_target_keeps_start_and_picker_available_on_an_unresumable_default_card()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        _ = await waker.Handle(Wake(First, text: string.Empty), Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, ChosenBy = "default", Target = AgentId.From("claude-code"), SessionId = null });
+
+        var updated = w.Slice.Profiles.Live.Value with { Profile = w.Slice.Profiles.Live.Value.Profile with { Workflow = new WorkflowSettings(Agent: new WorkflowAgentSettings(Target: AgentId.From("codex"))) } };
+        _ = await w.Slice.Profiles.Save(updated, Token);
+
+        var seat = (await first.Seat()).Value;
+        Assert.Equal(("wake", "ended"), (seat.Route, seat.State));
+        Assert.Equal("codex", Assert.Single(seat.Choices!, static c => c.Picked).Id.Value);
+
+        var again = await waker.Handle(Wake(Second, text: string.Empty), Token);
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.Equal("codex", (await Requests(w))[1].Target.Value);
+    }
+
+    [Fact]
+    public async Task An_invalid_profile_fails_closed_on_replacement_start_while_keeping_the_seat_readable()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, waker, asked) = await Ran(w, "codex");
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Target = AgentId.From("codex"), SessionId = null });
+        first.Cards.Card = first.Cards.Card with { Agent = null };
+
+        w.Slice.Profiles.Live = SindriErrors.ProfileInvalid.With("bad yaml");
+
+        var seat = (await first.Seat()).Value;
+        Assert.Equal("wake", seat.Route);
+        Assert.Equal("claude-code", Assert.Single(seat.Choices!, static c => c.Picked).Id.Value);
+
+        var failed = await waker.Handle(Wake(Second, text: string.Empty), Token);
+        Assert.True(failed.IsError);
+        Assert.Equal("SND-PROFILE-002", failed.Error.Code);
+        _ = Assert.Single(await Requests(w));
     }
 
     [Fact]

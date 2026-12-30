@@ -38,7 +38,7 @@ internal sealed class ListBoardAgentsService(IViewReader views, IAgentCatalog ca
             return board.IsError ? board.Error : SindriErrors.BoardNotFound.With($"No board {id.Value} (sindri board list shows them)");
         }
 
-        var picked = await CardAgents.Default(profiles, cancellationToken).ConfigureAwait(false);
+        var picked = await CardAgents.DefaultForRead(profiles, cancellationToken).ConfigureAwait(false);
         return picked.IsError
             ? picked.Error
             : new ListBoardAgentsResponse(await CardSeatChoices.Offered(picked.Value, catalog, checks, cancellationToken).ConfigureAwait(false));
