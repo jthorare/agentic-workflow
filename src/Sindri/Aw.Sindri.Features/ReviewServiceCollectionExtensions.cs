@@ -5,6 +5,7 @@ using Aw.Sindri.Features.CreateItem;
 using Aw.Sindri.Features.GetLibrary;
 using Aw.Sindri.Features.GetLibraryDoc;
 using Aw.Sindri.Features.GetReviewPage;
+using Aw.Sindri.Features.GetReviewReadiness;
 using Aw.Sindri.Features.ListReviews;
 using Aw.Sindri.Features.ReadPullRequests;
 using Aw.Sindri.Features.ReviewListFacts;
@@ -44,7 +45,7 @@ internal static class ReviewServiceCollectionExtensions
         return services
             .AddScoped<ReviewAccountReader>().AddScoped<IValidator<ListReviewsRequest>, AcceptAllValidator<ListReviewsRequest>>().AddQuery<ListReviewsRequest, ListReviewsResponse, ListReviewsService>()
             .AddScoped<IValidator<GetReviewPageRequest>, AcceptAllValidator<GetReviewPageRequest>>().AddQuery<GetReviewPageRequest, ReviewPageModel, GetReviewPageService>()
-            .AddScoped<IValidator<GetReviewReadiness.GetReviewReadinessRequest>, AcceptAllValidator<GetReviewReadiness.GetReviewReadinessRequest>>().AddQuery<GetReviewReadiness.GetReviewReadinessRequest, GetReviewReadiness.GetReviewReadinessResponse, GetReviewReadiness.GetReviewReadinessService>()
+            .AddScoped<IValidator<GetReviewReadinessRequest>, AcceptAllValidator<GetReviewReadinessRequest>>().AddQuery<GetReviewReadinessRequest, GetReviewReadinessResponse, GetReviewReadinessService>().AddProjectProofReader()
             .AddScoped<IReviewPageStore, ContextReviewPageStore>().AddScoped<ReviewPageReader>().AddScoped<ReviewPageFactsReader>().AddScoped<ReviewPageCache>().AddScoped<ReviewPageLibraryReader>()
             .AddScoped<IReviewFacts, ContextReviewFacts>()
             .AddScoped<IReviewLibraryState, ContextLibraryState>()

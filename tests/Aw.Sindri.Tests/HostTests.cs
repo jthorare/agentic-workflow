@@ -6,10 +6,12 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Reviews.Readiness;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.CodeIndexReads;
 using Aw.Sindri.Features.ContextCalls;
+using Aw.Sindri.Features.GetReviewReadiness;
 using Aw.Sindri.Features.SweepLostSessions;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Registration;
@@ -80,6 +82,17 @@ public sealed class HostTests : IDisposable
 
         Assert.NotEmpty(serviceTypes);
         Assert.All(serviceTypes, t => Assert.NotNull(scope.ServiceProvider.GetRequiredService(t)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void The_hosts_composition_registers_ProjectProofReader_for_readiness()
+    {
+        using var provider = Compose().BuildServiceProvider(
+            new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        _ = provider.GetRequiredService<TelemetryRuntime>();
+        using var scope = provider.CreateScope();
+
+        _ = Assert.IsType<ProjectProofReader>(scope.ServiceProvider.GetRequiredService<IProjectProofReader>());
     }
 
     [Fact, Trait("Lane", "unit")]

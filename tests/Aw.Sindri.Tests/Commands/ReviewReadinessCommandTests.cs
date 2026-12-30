@@ -2,6 +2,8 @@ using System.Text.Json;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Reviews.Readiness;
 using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Infrastructure.Reviews.Readiness;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Forge;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,7 +18,11 @@ namespace Aw.Sindri.Tests.Commands;
 public sealed class ReviewReadinessCommandTests : IDisposable
 {
     private const string Link = "https://github.com/acme/widgets/pull/7";
+    private const string Clean = "Bugbot reviewed your changes and found no bugs!";
     private static readonly string _head = new('a', 40);
+    private static readonly string _base = new('b', 40);
+    private static readonly string _mergeBase = new('c', 40);
+    private static readonly string _scope = "sha256:" + new string('1', 64);
     private readonly TempHome _home = new();
     private readonly StringWriter _out = new();
     private readonly StringWriter _error = new();
@@ -30,7 +36,7 @@ public sealed class ReviewReadinessCommandTests : IDisposable
         Console.SetError(_error);
         _ = _pulls.Add(new PullRepo("github.com", "acme", "widgets"), 7, "feature", _head);
         _pulls.Observations[Link] = new ObservedPull(
-            new ObservedPullTarget(4242, Link, 7, "main", new string('b', 40), new string('c', 40), _head, Open: true, Draft: true, Mergeable: true),
+            new ObservedPullTarget(4242, Link, 7, "main", _base, _mergeBase, _head, Open: true, Draft: true, Mergeable: true),
             Complete: true,
             [],
             [11, 12],
@@ -53,6 +59,43 @@ public sealed class ReviewReadinessCommandTests : IDisposable
     private Task<int> Run(params string[] args) =>
         CommandTable.Run(args, Environment, TimeProvider.System, services => services.AddSingleton<IPullRequests>(_pulls));
 
+    private async Task SeedCleanInputs(bool withProof)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _pulls.Observations[Link] = new ObservedPull(
+            new ObservedPullTarget(4242, Link, 7, "main", _base, _mergeBase, _head, Open: true, Draft: true, Mergeable: true),
+            Complete: true,
+            [],
+            [],
+            [new ObservedPullReview(1, "COMMENTED", _head, new ObservedPullActor(900, "checker[bot]", IsBot: true, AppId: null), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero), Clean, "body-1", Url: null)],
+            [],
+            [new ObservedPullCheck("build", IsStatus: false, 15368, "success")],
+            new ObservedPullPolicy(Known: true, [new ObservedPullRequirement("build", 15368)]),
+            "obs-clean");
+        var reviewsDir = Path.Combine(_home.Path, "reviews");
+        Directory.CreateDirectory(reviewsDir);
+        await File.WriteAllTextAsync(Path.Combine(reviewsDir, "readiness-policy.json"), "{\"revision\":1,\"botAccountIds\":[900],\"cleanFormats\":[\"^Bugbot reviewed your changes and found no bugs!$\"]}", ct);
+        var diff = PullDiff.Digest((await _pulls.Files(Link, ct)).Value) ?? string.Empty;
+        using var receipts = new FileReviewReceipts(new FakeSindriHome(_home.Path));
+        _ = await receipts.Append(new ReviewReceipt(4242, 7, _base, _mergeBase, _head, diff, "reviewer-session", "receipt-1", AuthorsVerified: true), ct);
+        if (withProof)
+        {
+            await SeedProofFiles(ct);
+        }
+    }
+
+    private async Task SeedProofFiles(CancellationToken ct)
+    {
+        var briefsDir = Path.Combine(_home.Path, "reviews", "briefs", "4242");
+        var proofsDir = Path.Combine(_home.Path, "reviews", "proofs", "4242");
+        Directory.CreateDirectory(briefsDir);
+        Directory.CreateDirectory(proofsDir);
+        var briefJson = "{\"scopeDigest\":\"" + _scope + "\",\"amendmentDigest\":\"" + _scope + "\",\"approvedSourceDigest\":\"" + _scope + "\",\"requirements\":[{\"requirement\":\"REQ-1\",\"owner\":\"src/notes/save.cs\"}]}";
+        var proofJson = "[{\"requirement\":\"REQ-1\",\"origin\":\"ThisPull\",\"pullLink\":\"acme/widgets#7\",\"head\":\"" + _head + "\",\"mergeBase\":\"" + _mergeBase + "\",\"scopeDigest\":\"" + _scope + "\",\"artifactDigests\":[\"sha256:" + new string('e', 64) + "\"],\"readable\":true,\"passed\":true}]";
+        await File.WriteAllTextAsync(Path.Combine(briefsDir, "7.json"), briefJson, ct);
+        await File.WriteAllTextAsync(Path.Combine(proofsDir, "7.json"), proofJson, ct);
+    }
+
     [Fact, Trait("Lane", "integration")]
     public async Task A_held_pull_request_exits_1_and_names_each_hold_with_who_acts_next()
     {
@@ -64,6 +107,37 @@ public sealed class ReviewReadinessCommandTests : IDisposable
         Assert.Contains("THREADS-UNRESOLVED (author): resolve every open review thread. Seen: 2 open review threads\n", text, StringComparison.Ordinal);
         Assert.Contains("BOT-POLICY-UNCONFIGURED (owner): ", text, StringComparison.Ordinal);
         Assert.EndsWith("recorded: new\n", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(_pulls.Calls, c => c is not ("Observe" or "Files"));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_pull_request_with_a_green_proof_and_valid_review_receipt_exits_0_and_answers_ready()
+    {
+        await SeedCleanInputs(withProof: true);
+
+        var code = await Run("review", "readiness", Link);
+
+        Assert.Equal(0, code);
+        var text = _out.ToString();
+        Assert.StartsWith("ready: " + Link + " at aaaaaaaaaaaa, policy revision 1\n", text, StringComparison.Ordinal);
+        Assert.EndsWith("recorded: new\n", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(_pulls.Calls, c => c is not ("Observe" or "Files"));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_pull_request_without_a_proof_holds_on_SND_READY_002_and_never_writes_to_the_forge()
+    {
+        await SeedCleanInputs(withProof: false);
+
+        var code = await Run("review", "readiness", Link, "--json");
+
+        Assert.Equal(1, code);
+        using var json = JsonDocument.Parse(_out.ToString());
+        var decision = json.RootElement.GetProperty("decision");
+        Assert.False(decision.GetProperty("ready").GetBoolean());
+        var hold = Assert.Single(decision.GetProperty("holds").EnumerateArray());
+        Assert.Equal("PROOF-READER-UNAVAILABLE", hold.GetProperty("code").GetString());
+        Assert.Equal("SND-READY-002", hold.GetProperty("detail").GetString());
         Assert.DoesNotContain(_pulls.Calls, c => c is not ("Observe" or "Files"));
     }
 

@@ -102,4 +102,34 @@ public sealed class FileReadinessStoresTests : IDisposable
 
         Assert.Equal(SindriErrors.ReadyProofUnavailable.Code, proof.Error.Code);
     }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Brief_and_proof_file_sources_read_valid_files_and_hold_on_missing_or_invalid_ones()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var home = new FakeSindriHome(_home.Path);
+        var request = new ProjectProofRequest(4242, 7, new string('b', 40), new string('c', 40), new string('a', 40), "sha256:" + new string('d', 64));
+        var briefSource = new FileProjectBriefSource(home);
+        var proofSource = new FileProjectProofSource(home);
+
+        Assert.Equal(SindriErrors.ReadyProofUnavailable.Code, (await briefSource.Read(request, ct)).Error.Code);
+        Assert.Equal(SindriErrors.ReadyProofUnavailable.Code, (await proofSource.Read(request, ct)).Error.Code);
+
+        var briefPath = Path.Combine(_home.Path, "reviews", "briefs", "4242", "7.json");
+        var proofPath = Path.Combine(_home.Path, "reviews", "proofs", "4242", "7.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(briefPath)!);   // why: the path always has a directory
+        Directory.CreateDirectory(Path.GetDirectoryName(proofPath)!);   // why: the path always has a directory
+        await File.WriteAllTextAsync(briefPath, "{\"scopeDigest\":\"s1\",\"amendmentDigest\":\"s1\",\"approvedSourceDigest\":\"s1\",\"requirements\":[]}", ct);
+        await File.WriteAllTextAsync(proofPath, "not json", ct);
+        Assert.Equal(SindriErrors.ReadyProofUnavailable.Code, (await briefSource.Read(request, ct)).Error.Code);
+        Assert.Equal(SindriErrors.ReadyProofUnavailable.Code, (await proofSource.Read(request, ct)).Error.Code);
+
+        await File.WriteAllTextAsync(briefPath, "{\"scopeDigest\":\"s1\",\"amendmentDigest\":\"s1\",\"approvedSourceDigest\":\"s1\",\"requirements\":[{\"requirement\":\"REQ-1\",\"owner\":\"src/app.cs\"}]}", ct);
+        await File.WriteAllTextAsync(proofPath, "[{\"requirement\":\"REQ-1\",\"origin\":\"ThisPull\",\"pullLink\":\"acme/widgets#7\",\"head\":\"" + request.Head + "\",\"mergeBase\":\"" + request.MergeBase + "\",\"scopeDigest\":\"s1\",\"artifactDigests\":[\"sha256:abc\"],\"readable\":true,\"passed\":true}]", ct);
+        var brief = await briefSource.Read(request, ct);
+        var entries = await proofSource.Read(request, ct);
+
+        Assert.Equal(("s1", "REQ-1"), (brief.Value.ScopeDigest, Assert.Single(brief.Value.Requirements).Requirement));
+        Assert.Equal(("REQ-1", ProofOrigin.ThisPull, true), (Assert.Single(entries.Value).Requirement, entries.Value[0].Origin, entries.Value[0].Passed));
+    }
 }
