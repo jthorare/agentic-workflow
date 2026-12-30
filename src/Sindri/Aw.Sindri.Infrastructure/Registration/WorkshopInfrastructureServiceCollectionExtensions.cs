@@ -1,8 +1,10 @@
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Core.Workshop.Otel;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Workshop;
+using Aw.Sindri.Infrastructure.Workshop.Otel;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Infrastructure.Registration;
@@ -17,6 +19,7 @@ internal static class WorkshopInfrastructureServiceCollectionExtensions
     internal static IServiceCollection AddWorkshopInfrastructure(this IServiceCollection services, Func<string, string?> environment) => services
         .AddSingleton<IWorkshopFiles, FileWorkshopFiles>()
         .AddSingleton<IWorkshopApprovals>(static sp => new FileWorkshopApprovals(sp.GetRequiredService<ISindriHome>().Path))
+        .AddSingleton<IWorkshopOtelReceiver>(static _ => new LoopbackOtelReceiver())
         .AddSingleton<IWorkshopRunner>(sp => new WorkshopRunner(new WorkshopRunParts(
             new WorkshopRunRecords(sp.GetRequiredService<ISindriHome>().Path), Processes(), new WorkshopPortPool(), sp.GetRequiredService<ITextScrubber>(), WorkshopLimits.Default,
             sp.GetRequiredService<TimeProvider>(), WorkshopEnvironment.Read(environment))));
