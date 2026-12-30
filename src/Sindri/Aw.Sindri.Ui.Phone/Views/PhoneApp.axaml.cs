@@ -4,6 +4,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;

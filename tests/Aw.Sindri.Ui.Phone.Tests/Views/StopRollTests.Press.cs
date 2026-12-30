@@ -7,8 +7,8 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Tests.Support;
-using Aw.Sindri.Ui.Phone.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 

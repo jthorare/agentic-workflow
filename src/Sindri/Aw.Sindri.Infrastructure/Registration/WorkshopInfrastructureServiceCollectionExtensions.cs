@@ -1,15 +1,18 @@
 using System.Text.Json;
+using Aw.Redaction;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Core.Workshop.HttpSurface;
 using Aw.Sindri.Core.Workshop.Learn;
 using Aw.Sindri.Core.Workshop.McpClient;
+using Aw.Sindri.Core.Workshop.Proxy;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Infrastructure.Workshop.HttpSurface;
 using Aw.Sindri.Infrastructure.Workshop.Learn;
 using Aw.Sindri.Infrastructure.Workshop.McpClient;
+using Aw.Sindri.Infrastructure.Workshop.Proxy;
 using Aw.Sindri.Infrastructure.Workshop.Tools;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -35,7 +38,8 @@ internal static class WorkshopInfrastructureServiceCollectionExtensions
         .AddSingleton<IWorkshopToolStore>(static sp => new FileWorkshopToolStore(sp.GetRequiredService<ISindriHome>().Path))
         .AddSingleton<IWorkshopRunner>(sp => new WorkshopRunner(new WorkshopRunParts(
             new WorkshopRunRecords(sp.GetRequiredService<ISindriHome>().Path), Processes(), new WorkshopPortPool(), sp.GetRequiredService<ITextScrubber>(), WorkshopLimits.Default,
-            sp.GetRequiredService<TimeProvider>(), WorkshopEnvironment.Read(environment), sp.GetRequiredService<IWorkshopRouteProber>())));
+            sp.GetRequiredService<TimeProvider>(), WorkshopEnvironment.Read(environment), sp.GetRequiredService<IWorkshopRouteProber>())))
+        .AddSingleton<IWorkshopProxy>(static sp => new LoopbackWorkshopProxy(sp.GetRequiredService<TimeProvider>(), Redactor.Default));
 
     internal static IWorkshopProcesses Processes() =>
         OperatingSystem.IsMacOS() ? new PsWorkshopProcesses(new MacToolRunner(TimeSpan.FromSeconds(5)), OwnUid.Read(), WorkshopAnswers.Open) : new ProcWorkshopProcesses();

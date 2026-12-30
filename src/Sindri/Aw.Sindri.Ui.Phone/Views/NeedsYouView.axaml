@@ -63,7 +63,7 @@
   </ScrollViewer>
   <ScrollViewer x:Name="Side" Grid.Column="1" IsVisible="{Binding Panes.IsSplit}">
     <StackPanel Margin="0,0,16,16">
-      <TextBlock Classes="phone-text" Margin="12" Text="This one no longer waits. Pick another from the list." TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" />
+      <TextBlock Classes="phone-text" Margin="12" Text="This one no longer waits. Pick another from the list." TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" AutomationProperties.LiveSetting="Polite" />
       <ItemsControl x:Name="Beside" ItemsSource="{Binding Panes.Beside}" ItemTemplate="{StaticResource Card}" />
     </StackPanel>
   </ScrollViewer>

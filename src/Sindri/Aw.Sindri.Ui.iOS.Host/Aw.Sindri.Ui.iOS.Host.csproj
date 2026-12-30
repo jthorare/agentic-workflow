@@ -19,6 +19,9 @@
     <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">1</ApplicationVersion>
     <!-- Directory.Build.props leaves a Host out of the trim and AOT warnings. iOS always compiles ahead of time, so this one keeps them. -->
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- Keep Mono AOT. LLVM spent over 75 minutes optimizing Aw.Sindri.Ui alone on the release Mac,
+         exceeding the 90-minute build limit together with the rest of the build. -->
+    <MtouchUseLlvm Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' == 'ios-arm64'">false</MtouchUseLlvm>
     <!-- Two codes the iOS linker reports about packages today. They stay in the log as warnings, so a new one can be seen: IL2037 (Avalonia.iOS names interface members the linker can't
          find) and IL2104 (Avalonia.DesignerSupport and BouncyCastle have trim warnings of their own). Every other trim warning stays an error. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2037;IL2104</WarningsNotAsErrors>
