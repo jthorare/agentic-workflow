@@ -11,20 +11,44 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// The workflow runs of every card (issue 6000, issue 6286): runs whose trigger names a card and runs linked to a card by hand in board card history.
-/// A board read and a card read each need the runs of a few cards, and the workflow-runs view holds every run ever made, so the rows are read and parsed once,
-/// then kept while the workflow-runs and board-card-history marks stay the same (<see cref="KeptViewRead{T}"/>).
+/// Workflow runs and board-card run links are cached independently by each view's mark (<see cref="KeptViewRead{T}"/>), so card moves or edits never re-read
+/// the workflow-runs view, and unchanged reads reuse the combined <see cref="CardRunLookup"/>.
 /// Which runs started an agent is kept the same way, from the launches. Nothing here is older than the views.
 /// </summary>
 internal sealed class CardRunIndex
 {
-    private readonly KeptViewRead<CardRunLookup> _runs = new(Fresh, ViewNames.WorkflowRuns, ViewNames.BoardCardHistory);
-    private readonly KeptViewRead<FrozenSet<string>> _withAgent = new(FreshWithAgent, ViewNames.Launches);
+    private readonly KeptViewRead<IReadOnlyList<WorkflowRunRow>> _runs = new(ViewNames.WorkflowRuns, FreshRuns);
+    private readonly KeptViewRead<Dictionary<string, List<string>>> _links = new(ViewNames.BoardCardHistory, FreshLinks);
+    private readonly KeptViewRead<FrozenSet<string>> _withAgent = new(ViewNames.Launches, FreshWithAgent);
+    private Memo? _memo;
 
     /// <summary>The runs of every card.</summary>
     /// <param name="views">The workflow-runs and board-card-history views.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The runs by card, or the error of a read.</returns>
-    internal ValueTask<Result<CardRunLookup>> Read(IViewReader views, CancellationToken cancellationToken) => _runs.Read(views, cancellationToken);
+    internal async ValueTask<Result<CardRunLookup>> Read(IViewReader views, CancellationToken cancellationToken)
+    {
+        var runs = await _runs.Read(views, cancellationToken).ConfigureAwait(false);
+        if (runs.IsError)
+        {
+            return runs.Error;
+        }
+
+        var links = await _links.Read(views, cancellationToken).ConfigureAwait(false);
+        if (links.IsError)
+        {
+            return links.Error;
+        }
+
+        if (Volatile.Read(ref _memo) is { } memo && ReferenceEquals(memo.Runs, runs.Value) && ReferenceEquals(memo.Links, links.Value))
+        {
+            return memo.Lookup;
+        }
+
+        var lookup = Index(runs.Value, links.Value);
+        Volatile.Write(ref _memo, new Memo(runs.Value, links.Value, lookup));
+        return lookup;
+    }
 
     /// <summary>The ids of the runs that started an agent, whether it still works or not.</summary>
     /// <param name="views">The launches view.</param>
@@ -38,22 +62,26 @@ internal sealed class CardRunIndex
     /// <returns>The runs by card, or the read's error.</returns>
     internal static async ValueTask<Result<CardRunLookup>> Fresh(IViewReader views, CancellationToken cancellationToken)
     {
-        var listed = await views.List<WorkflowRunRow>(ViewNames.WorkflowRuns, cancellationToken).ConfigureAwait(false);
+        var listed = await FreshRuns(views, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
         {
             return listed.Error;
         }
 
-        var history = await views.List<BoardCardHistoryRow>(ViewNames.BoardCardHistory, cancellationToken).ConfigureAwait(false);
-        if (history.IsError)
-        {
-            return history.Error;
-        }
-
-        return Index(listed.Value, history.Value);
+        var linked = await FreshLinks(views, cancellationToken).ConfigureAwait(false);
+        return linked.IsError ? linked.Error : Index(listed.Value, linked.Value);
     }
 
-    private static CardRunLookup Index(IReadOnlyList<WorkflowRunRow> listed, IReadOnlyList<BoardCardHistoryRow> history)
+    private static ValueTask<Result<IReadOnlyList<WorkflowRunRow>>> FreshRuns(IViewReader views, CancellationToken cancellationToken) =>
+        views.List<WorkflowRunRow>(ViewNames.WorkflowRuns, cancellationToken);
+
+    private static async ValueTask<Result<Dictionary<string, List<string>>>> FreshLinks(IViewReader views, CancellationToken cancellationToken)
+    {
+        var history = await views.List<BoardCardHistoryRow>(ViewNames.BoardCardHistory, cancellationToken).ConfigureAwait(false);
+        return history.IsError ? history.Error : LinkedRuns(history.Value);
+    }
+
+    private static CardRunLookup Index(IReadOnlyList<WorkflowRunRow> listed, Dictionary<string, List<string>> linked)
     {
         var byCard = new Dictionary<string, List<WorkflowRunRow>>(StringComparer.Ordinal);
         var seen = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
@@ -72,10 +100,27 @@ internal sealed class CardRunIndex
             }
         }
 
-        var linked = LinkedRuns(history);
         AttachLinked(byCard, seen, live, linked);
-        return new CardRunLookup(byCard, byCard.Values.SelectMany(StepRuns).ToHashSet(StringComparer.Ordinal), linked);
+        return new CardRunLookup(byCard, HiddenSteps(byCard), linked);
     }
+
+    // why: step hiding is per card so a called run linked to a second card without its caller stays shown there
+    private static Dictionary<string, HashSet<string>> HiddenSteps(Dictionary<string, List<WorkflowRunRow>> byCard)
+    {
+        var hidden = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        foreach (var (card, runs) in byCard)
+        {
+            var steps = StepRuns(runs).ToHashSet(StringComparer.Ordinal);
+            if (steps.Count > 0)
+            {
+                hidden[card] = steps;
+            }
+        }
+
+        return hidden;
+    }
+
+    private sealed record Memo(IReadOnlyList<WorkflowRunRow> Runs, Dictionary<string, List<string>> Links, CardRunLookup Lookup);
 
     private static void AttachLinked(
         Dictionary<string, List<WorkflowRunRow>> byCard,

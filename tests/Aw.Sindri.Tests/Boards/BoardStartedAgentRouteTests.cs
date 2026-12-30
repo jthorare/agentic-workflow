@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -82,6 +83,40 @@ public sealed class BoardStartedAgentRouteTests
         using var seatDoc = JsonDocument.Parse(own.Body);
         var seat = seatDoc.RootElement;
         Assert.Equal(("paused", "step", "none"), (seat.GetProperty("state").GetString(), seat.GetProperty("occupant").GetString(), seat.GetProperty("route").GetString()));
+    }
+
+    [Fact(Timeout = 120_000), Trait("Lane", "integration")]
+    public async Task The_shipped_board_route_does_not_bind_a_conflicted_or_auto_moved_run()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await GoldenHost.Start(temporary: true, ct);
+        await ViewScenarios.Approve(host, ct);
+        await ViewScenarios.CatchUp(host, ct);
+        var human = Human(host.Token.Value);
+        var board = await Id(host, "/sindri/boards", """{"name":"Work"}""", "board", human, ct);
+        var holder = await Id(host, "/sindri/board-cards", $$"""{"board":"{{board}}","title":"Holder"}""", "card", human, ct);
+        var conflicted = await Id(host, "/sindri/board-cards", $$"""{"board":"{{board}}","title":"Conflicted"}""", "card", human, ct);
+        var autoMoved = await Id(host, "/sindri/board-cards", $$"""{"board":"{{board}}","title":"AutoMoved"}""", "card", human, ct);
+        var (run1, run2) = (WorkflowRunId.From("build@1:55"), WorkflowRunId.From("build@1:56"));
+        var wf = WorkflowId.From("WF-" + new string('a', 32));
+        await Record(host, EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(run1, wf, 1, """{"kind":"manual","payload":{}}""", "owner", WorkflowRunMode.Live), ct, "run1");
+        await Record(host, EventTypes.WorkflowRunStarted, new WorkflowRunStartedPayload(run2, wf, 1, """{"kind":"manual","payload":{}}""", "owner", WorkflowRunMode.Live), ct, "run2");
+        await Record(host, EventTypes.BoardBindingSettled, new BoardBindingSettled(BoardCardId.From(autoMoved), Moved: false, BoardAutoMoveReasons.MovedByPerson, "In Review", run2), ct, "auto");
+        await ViewScenarios.CatchUp(host, ct);
+
+        Assert.Equal(HttpStatusCode.OK, (await host.Http.Ask(Post("/sindri/board-cards/link", $$"""{"card":"{{holder}}","kind":"run","reference":"{{run1.Value}}"}""", human))).Status);
+        await ViewScenarios.CatchUp(host, ct);
+        Assert.Equal(HttpStatusCode.Conflict, (await host.Http.Ask(Post("/sindri/board-cards/link", $$"""{"card":"{{conflicted}}","kind":"run","reference":"{{run1.Value}}"}""", human))).Status);
+        await ViewScenarios.CatchUp(host, ct);
+
+        var read = await host.Http.Ask(Get($"/sindri/boards/{board}", human));
+        Assert.Equal(HttpStatusCode.OK, read.Status);
+        using var doc = JsonDocument.Parse(read.Body);
+        var byId = doc.RootElement.GetProperty("board").GetProperty("cards").EnumerateArray().ToDictionary(static c => c.GetProperty("card").GetProperty("id").GetString()!, StringComparer.Ordinal);
+        Assert.Equal(run1.Value, byId[holder].GetProperty("latestRun").GetProperty("runId").GetString());
+        Assert.False(byId[conflicted].TryGetProperty("latestRun", out var cRun) && cRun.ValueKind != JsonValueKind.Null);
+        Assert.False(byId[autoMoved].TryGetProperty("latestRun", out var aRun) && aRun.ValueKind != JsonValueKind.Null);
+        Assert.Equal(("Idle", "Idle"), (byId[conflicted].GetProperty("status").GetProperty("word").GetString(), byId[autoMoved].GetProperty("status").GetProperty("word").GetString()));
     }
 
     [Theory(Timeout = 120_000), Trait("Lane", "integration")]

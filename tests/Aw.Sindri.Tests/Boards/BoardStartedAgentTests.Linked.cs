@@ -2,6 +2,8 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sessions;
 
@@ -66,5 +68,43 @@ public sealed partial class BoardStartedAgentTests
         Publish(Seen("conversation", launch: null, SessionState.Running));
 
         await Expect(1, CardStatusWord.Running, Agent + "/conversation");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_ended_launch_does_not_reattach_from_a_stale_observed_session(bool hasLaunchId)
+    {
+        await Start();
+        await Running(_first);
+        _ = (await _h.Cards().Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, Agent + "/conversation"), Token)).Value;
+        await Ended(_first);
+        Publish(Seen("conversation", hasLaunchId ? _first : null, SessionState.Running));
+
+        await Expect(0, CardStatusWord.Idle);
+    }
+
+    [Fact]
+    public async Task A_pre_launch_stale_or_other_provider_snapshot_without_launch_id_does_not_suppress_starting_on_resume()
+    {
+        await Start();
+        await Running(_first);
+        await Ended(_first);
+        Publish(Seen("conversation", launch: null, SessionState.Idle));
+
+        _h.Boards.Slice.Clock.Advance(TimeSpan.FromSeconds(3));
+        await Ask(_second, resumes: _first);
+        await Started(_second);
+        _h.Boards.Slice.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        await Expect(1, CardStatusWord.Running, Named(_second));
+
+        var otherProvider = new ObservedSession(new SessionRef(AgentId.From("codex"), SessionId.From("conversation")), 1, 1, SessionState.Idle, StateSource.Hook, Now);
+        Publish(otherProvider);
+        await Expect(1, CardStatusWord.Running, Named(_second));
+
+        var stale = new ObservedSession(new SessionRef(AgentId.From(Agent), SessionId.From("conversation")), 1, 1, SessionState.Idle, StateSource.Hook, Now.AddMinutes(-2));
+        _snapshot.Publish(new SessionSnapshot([stale], [], [], Now.AddMinutes(-2)));
+        await Expect(1, CardStatusWord.Running, Named(_second));
     }
 }

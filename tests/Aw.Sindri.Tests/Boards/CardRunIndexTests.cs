@@ -106,9 +106,24 @@ public sealed class CardRunIndexTests
         views.Link(Card, "nightly@3:1", BoardCardChange.LinkConflict);
         var after = await index.Read(views, Token);
 
-        Assert.Equal(2, views.Lists);
+        Assert.Equal((1, 2), (views.Lists, views.HistoryLists));
         Assert.Equal(["nightly@3:2", "nightly@3:1"], after.Value.Of(Card).Select(static r => r.Id.Value), StringComparer.Ordinal);
         Assert.Equal([Card], after.Value.LinkedCardsOf("nightly@3:1"), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_called_run_linked_to_another_card_without_its_caller_stays_shown_on_that_card()
+    {
+        var parent = Run(1, Card);
+        const string childTrigger = $$$"""{"kind":"workflow","parentRun":"nightly@3:1","payload":{"cardId":"{{{Card}}}"}}""";
+        var child = Run(2, Card) with { Trigger = childTrigger, Status = "succeeded", EndedAt = KnownInstants.Epoch.AddMinutes(5) };
+        var views = new RunViews(parent, child);
+        views.Link("crd_other", "nightly@3:2");
+
+        var read = await new CardRunIndex().Read(views, Token);
+
+        Assert.Equal(["nightly@3:1"], read.Value.Shown(Card).Select(static r => r.Id.Value), StringComparer.Ordinal);
+        Assert.Equal(["nightly@3:2"], read.Value.Shown("crd_other").Select(static r => r.Id.Value), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -137,6 +152,8 @@ public sealed class CardRunIndexTests
 
         public int Lists { get; private set; }
 
+        public int HistoryLists { get; private set; }
+
         public bool Fails { get; set; }
 
         public Action? OnList { get; set; }
@@ -156,6 +173,7 @@ public sealed class CardRunIndexTests
 
             if (string.Equals(view, ViewNames.BoardCardHistory, StringComparison.Ordinal))
             {
+                HistoryLists++;
                 IReadOnlyList<TRow> links = [.. _history.OfType<TRow>()];
                 return ValueTask.FromResult(Results.Success(links));
             }
