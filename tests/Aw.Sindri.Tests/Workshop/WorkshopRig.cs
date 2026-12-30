@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.ApproveWorkshop;
 using Aw.Sindri.Features.GetWorkshop;
+using Aw.Sindri.Features.WriteWorkshopDraft;
 using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Testing;
@@ -89,6 +90,13 @@ internal sealed class WorkshopRig : IDisposable
             .Handle(new ApproveWorkshopRequest(hash, repo, worktree), TestContext.Current.CancellationToken);
     }
 
+    internal async Task<Result<WriteWorkshopDraftResponse>> WriteDraft(string hash, CallerContext caller)
+    {
+        var worktrees = Worktrees(caller);
+        return await new WriteWorkshopDraftService(new FixedCallerContextAccessor(caller), worktrees, new FileWorkshopDrafts())
+            .Handle(new WriteWorkshopDraftRequest(hash), TestContext.Current.CancellationToken);
+    }
+
     /// <summary>Starts a checkout's app, so the approval decides.</summary>
     internal async Task<Result<WorkshopRun>> Start(IWorkshopRunner runner, string worktree)
     {
@@ -105,5 +113,5 @@ internal sealed class WorkshopRig : IDisposable
         Other.Dispose();
     }
 
-    private WorkshopWorktrees Worktrees(CallerContext caller) => new(new WorktreeAccess(new FixedCallerContextAccessor(caller), _profiles), new GitWorktreeInspector(), _registry, _files);
+    internal WorkshopWorktrees Worktrees(CallerContext caller) => new(new WorktreeAccess(new FixedCallerContextAccessor(caller), _profiles), new GitWorktreeInspector(), _registry, _files);
 }

@@ -10,12 +10,12 @@ using Aw.Sindri.Ui.Platform;
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 
 /// <summary>Every screen of the app with made-up data, by the name of its mockup. Debug builds show one with AW_PHONE_FIXTURE=name; the screen tests draw all of them.</summary>
-internal static class PhoneFixtures
+internal static partial class PhoneFixtures
 {
     private static readonly Computer _studio = new(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev");
     private static readonly HostKeySeen _first = new("ssh-ed25519", "nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8", 256, IsChanged: false);
 
-    private static readonly Dictionary<string, Func<object>> _all = new(StartFixtures.Screens(Over, PhoneCardFixtures.Screens(Opened, MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample))))).Concat(SessionFixtures.Screens(Over)), StringComparer.Ordinal)
+    private static readonly Dictionary<string, Func<object>> _all = new(StartFixtures.Screens(Over, PhoneCardFixtures.Screens(Opened, MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample))))).Concat(SessionFixtures.Screens(Over)).Concat(States()), StringComparer.Ordinal)
     {
         ["1-computers"] = () => List(
             new ComputerRow("studio-mac", "dev@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
@@ -33,7 +33,8 @@ internal static class PhoneFixtures
         ["4-connecting"] = Connecting,
         ["4a-connecting-starting"] = ConnectingStarting,
         ["4b-home-reconnecting"] = () => Home(LinkState.Reconnecting(1)),
-        ["4e-home-still-away"] = StillAway,
+        ["4e-home-still-away"] = static () => StillAway(LinkFailure.ConnectionRefused),
+        ["4f-home-not-running"] = static () => StillAway(LinkFailure.SindriNotRunning),
         ["4d-home-no-network"] = () => Home(LinkState.Failed(LinkFailure.Unreachable), hasNetwork: false),
         ["4c-home-lost"] = () => Home(LinkState.Failed(LinkFailure.ConnectionLost, "the network changed.")),
         ["6-home"] = () => Home(LinkState.Connected(7415)),
@@ -143,7 +144,7 @@ internal static class PhoneFixtures
     }
 
     // What the made-up computer answers.
-    private sealed record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up");
+    private sealed partial record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up");
 
     // A page over the Wall.
     private static HomeViewModel Over(PhonePage page)
@@ -169,7 +170,7 @@ internal static class PhoneFixtures
     {
         sample ??= new Sample();
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
-        var api = new SindriApiClient(new HttpClient(new Canned(sample.Empty, sample.Offers, sample.Replies, sample.Lanes)), new NoToken(), TimeProvider.System);
+        var api = new SindriApiClient(new HttpClient(new Canned(sample)), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
         var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), new YesOwner(), null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no secret is read; its owner check says yes to every question
         var home = new HomeViewModel(_studio, Wait, Skip, show =>
@@ -187,10 +188,11 @@ internal static class PhoneFixtures
         return home;
     }
 
-    private static HomeViewModel StillAway()
+    private static HomeViewModel StillAway(LinkFailure why)
     {
-        var home = Home(LinkState.Failed(LinkFailure.ConnectionRefused));
-        home.Follow(LinkState.Reconnecting(6, detail: null, LinkFailure.ConnectionRefused));
+        var home = Home(LinkState.Failed(why));
+        // why: a next try long past reads "Trying now", so the picture shows that line and doesn't change with the clock
+        home.Follow(LinkState.Reconnecting(6, detail: null, why) with { NextTry = DateTimeOffset.UnixEpoch });
         return home;
     }
 
@@ -229,7 +231,7 @@ internal static class PhoneFixtures
     }
 
     // Sindri's answers to the tabs, with made-up cards like the mockups'.
-    private sealed class Canned(bool empty, bool offers, string replies, string lanes) : HttpMessageHandler
+    private sealed partial class Canned(Sample sample) : HttpMessageHandler
     {
         private const string AsOf = """{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false}""";
         private const string Row = """{"id":"brd_1","name":"Sprint","columns":["To Do","In Progress","In Review"],"autoMove":false}""";
@@ -237,20 +239,21 @@ internal static class PhoneFixtures
         private const string LimitedRow = """{"id":"lane:limited:api","version":1,"kind":"agent-limited","group":"needs-you","title":"api: stopped at its weekly limit, resets Dec 23 17:00 UTC","facts":[],"waitsOn":"you","since":"2026-01-01T00:00:00Z","rank":{"blocks":0,"weight":1,"sinceRank":1,"position":1},"blocksList":[],"links":[],"state":"open","snoozeUntil":null,"doneAt":null,"actions":["open-session"],"source":{"name":"lanes","readAt":"2026-01-01T00:00:00Z","connection":null}}""";
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(request.RequestUri?.AbsolutePath.EndsWith("/reply", StringComparison.Ordinal) == true ? HttpStatusCode.BadRequest : HttpStatusCode.OK) { Content = new StringContent(Answer(request.RequestUri?.AbsolutePath ?? string.Empty), Encoding.UTF8, "application/json") });
+            Task.FromResult(new HttpResponseMessage(request.RequestUri?.AbsolutePath.EndsWith("/reply", StringComparison.Ordinal) == true ? HttpStatusCode.BadRequest : HttpStatusCode.OK) { Content = new StringContent(Now(request.RequestUri?.AbsolutePath ?? string.Empty), Encoding.UTF8, "application/json") });
 
-        private string Answer(string path) => (empty, path) switch
+        private string Answer(string path) => (sample.Empty, path) switch
         {
             (true, "/sindri/boards/brd_1") => $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[],"prOnly":[],"leftBehind":0}}""",
             (true, "/sindri/needs-you") => $$$"""{"rows":[],"empty":null,"asOf":{{{AsOf}}}}""",
             (true, "/sindri/decisions") => $$$"""{"decisions":[],"empty":null,"asOf":{{{AsOf}}}}""",
             (true, "/sindri/usage-limits") => """{"providers":[{"provider":"codex","state":"missing","observedAt":null,"windows":[]}]}""",
-            (true, "/sindri/home") => $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","state":"{{{lanes}}}","lastGoodRead":null,"reason":"{{{(string.Equals(lanes, "not-set-up", StringComparison.Ordinal) ? "aw-meta has no team on this box" : "not read yet since Sindri started")}}}"}]}""",
+            (true, "/sindri/home") => $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","state":"{{{sample.Lanes}}}","lastGoodRead":null,"reason":"{{{(string.Equals(sample.Lanes, "not-set-up", StringComparison.Ordinal) ? "aw-meta has no team on this box" : "not read yet since Sindri started")}}}"}]}""",
             (_, "/sindri/boards/cards/card_1/reply") => PhoneCardFixtures.Refusal,
             (_, "/sindri/agents/wake/cancel") => PhoneCardFixtures.Cancelled,
             (_, "/sindri/agents/wake") => PhoneSeatFixtures.Woke,
-            _ when path.StartsWith("/sindri/board-cards/", StringComparison.Ordinal) => replies,
-            (_, "/sindri/needs-you") when offers => PhoneQuestionFixtures.Offers(AsOf),
+            (_, "/sindri/sessions") when sample.Replies.Contains("snd-L7", StringComparison.Ordinal) => PhoneSeatFixtures.Listed,
+            _ when path.StartsWith("/sindri/board-cards/", StringComparison.Ordinal) => sample.Replies,
+            (_, "/sindri/needs-you") when sample.Offers => PhoneQuestionFixtures.Offers(AsOf),
             _ => Body(path),
         };
 

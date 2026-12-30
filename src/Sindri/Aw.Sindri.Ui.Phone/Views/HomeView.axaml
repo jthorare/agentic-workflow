@@ -40,17 +40,21 @@
   </UserControl.Styles>
   <DockPanel>
     <Border DockPanel.Dock="Top" Classes="banner" Classes.error="{Binding CanRetry}" IsVisible="{Binding !IsLive}" Margin="{DynamicResource Edge.Banner.Bleed}">
-      <!-- As high as its button from the start, so that at the normal text size nothing under a line of one row moves when the button shows. -->
-      <l:BesideOrUnder Spacing="8" MinHeight="44" Margin="{DynamicResource Edge.Banner.Inset}">
-        <TextBlock Classes="banner-words" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Banner}" AutomationProperties.LiveSetting="Polite" />
-        <Button Classes="phone small" FontSize="{DynamicResource Phone.Size.BannerButton}" Command="{Binding Retry}" IsVisible="{Binding OffersRetry}" IsEnabled="{Binding !IsTrying}" AutomationProperties.Name="{Binding RetryLabel}">
-          <!-- The longest of its words holds the button's width, so the line beside it never wraps anew when they change. -->
-          <Panel>
-            <l:WordRoom Word="Try again" />
-            <TextBlock Text="{Binding RetryLabel}" HorizontalAlignment="Center" />
-          </Panel>
-        </Button>
-      </l:BesideOrUnder>
+      <StackPanel Margin="{DynamicResource Edge.Banner.Inset}">
+        <!-- As high as its button from the start, so that at the normal text size nothing under a line of one row moves when the button shows. -->
+        <l:BesideOrUnder Spacing="8" MinHeight="44">
+          <TextBlock Classes="banner-words" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Banner}" AutomationProperties.LiveSetting="Polite" />
+          <Button Classes="phone small" FontSize="{DynamicResource Phone.Size.BannerButton}" Command="{Binding Retry}" IsVisible="{Binding OffersRetry}" IsEnabled="{Binding !IsTrying}" AutomationProperties.Name="{Binding RetryLabel}">
+            <!-- The longest of its words holds the button's width, so the line beside it never wraps anew when they change. -->
+            <Panel>
+              <l:WordRoom Word="Start Sindri" />
+              <TextBlock Text="{Binding RetryLabel}" HorizontalAlignment="Center" />
+            </Panel>
+          </Button>
+        </l:BesideOrUnder>
+        <!-- Its own block, and not a live one: the number changes each second, and only the reason above is told. -->
+        <TextBlock Classes="banner-words" TextWrapping="Wrap" Text="{Binding NextTry}" IsVisible="{Binding NextTry, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
     </Border>
     <Panel DockPanel.Dock="Bottom" Classes="tabs">
     <Border Classes="tab-bar" IsVisible="{Binding !HasSheet}" Margin="{DynamicResource Edge.Tabs.Bleed}">
@@ -75,7 +79,7 @@
       </ItemsControl>
     </Border>
     </Panel>
-    <Panel Classes="screen">
+    <Panel x:Name="ScreenArea" Classes="screen">
     <DockPanel x:Name="TabPage" IsEnabled="{Binding IsLive}" IsVisible="{Binding !HasSheet}" Classes="content">
       <!-- The page's name (first, for a screen reader), the computer, what the page puts on its row (the Mate's terminal has "Type" and "Fit to phone"), then what
            the tab that shows puts beside the computer. Those last buttons are always on the second row, so they never move. -->

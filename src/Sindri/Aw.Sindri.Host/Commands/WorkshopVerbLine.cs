@@ -1,8 +1,8 @@
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>One parsed 'sindri workshop …' line.</summary>
-/// <param name="Verb">show or approve.</param>
-/// <param name="Operand">The hash of 'approve'; null for show.</param>
+/// <param name="Verb">show, approve or draft.</param>
+/// <param name="Operand">The hash of 'approve' or 'draft'; null for show and for reading a draft.</param>
 /// <param name="Repo">--repo.</param>
 /// <param name="Worktree">--worktree.</param>
 /// <param name="Json">--json.</param>
@@ -45,6 +45,7 @@ internal sealed record WorkshopVerbLine(string Verb, string? Operand, string? Re
     private bool Fits => Verb switch
     {
         "show" => Operand is null,
+        "draft" => true,
         "approve" => Operand is not null,
         _ => false,
     };

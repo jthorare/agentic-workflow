@@ -2,7 +2,10 @@ using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Core.Workshop.Learn;
+using Aw.Sindri.Features.DraftWorkshop;
 using Aw.Sindri.Features.GetWorkshop;
+using Aw.Sindri.Features.WriteWorkshopDraft;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 
@@ -37,6 +40,62 @@ public sealed class CliWorkshopVerbsTests : IDisposable
         Assert.Equal(Printed + "not approved. A person approves exactly these steps and settings files with: sindri workshop approve abc\n", _out.ToString());
         Assert.EndsWith("worktree=%2Fwork%2Fdemo%2Fsrc", api.Calls[^1].Query, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Show_prints_step_env_sorted_with_quoted_values()
+    {
+        var env = new Dictionary<string, string>(StringComparer.Ordinal) { ["Z_FLAG"] = "it's\nfake", ["API_URL"] = "http://127.0.0.1:${STEP_API_PORT}" };
+        var api = new RoutedApi().On("/sindri/workshop", HttpStatusCode.OK, new GetWorkshopResponse("demo", "/work/demo", "abc", Approved: false, Approval: null,
+        [
+            new WorkshopStep("web", WorkshopStepKind.Server, ["/bin/bash", "-c", "pnpm web"], Ready: "/", Open: true, Env: env),
+        ], []));
+
+        Assert.Equal(0, await Run(api, "show"));
+
+        var shown = _out.ToString();
+        var apiIdx = shown.IndexOf("       env       API_URL='http://127.0.0.1:${STEP_API_PORT}'\n", StringComparison.Ordinal);
+        var zIdx = shown.IndexOf("       env       Z_FLAG='it'\\''s\\nfake'\n", StringComparison.Ordinal);
+        Assert.True(apiIdx >= 0 && zIdx > apiIdx, shown);
+    }
+
+    [Fact]
+    public async Task Draft_shows_the_hash_and_the_last_route_proof_without_writing()
+    {
+        var api = Draft();
+
+        Assert.Equal(0, await Run(api, "draft"));
+
+        Assert.Equal("/sindri/workshop/draft", Assert.Single(api.Calls).Path);
+        Assert.Contains("route  '/orders'  Stale", _out.ToString(), StringComparison.Ordinal);
+        Assert.Contains("sindri workshop draft abc", _out.ToString(), StringComparison.Ordinal);
+        Assert.Empty(_asked.ToString());
+    }
+
+    [Theory]
+    [InlineData("yes", "abc", 0)]
+    [InlineData("no", "abc", 2)]
+    [InlineData("yes", "old", 2)]
+    public async Task Writing_requires_the_displayed_hash_and_an_explicit_yes(string answer, string hash, int exit)
+    {
+        var api = Draft().OnPost("/sindri/workshop/draft/write", HttpStatusCode.OK, new WriteWorkshopDraftResponse("demo", "/work/demo/workshop.json", "abc"));
+        _typed = answer + "\n";
+
+        Assert.Equal(exit, await Run(api, "draft", hash));
+
+        if (exit == 0)
+        {
+            Assert.Contains("Write exactly this file?", _asked.ToString(), StringComparison.Ordinal);
+            Assert.Equal("""{"hash":"abc","repo":"demo","worktree":"/work/demo"}""", api.Calls[^1].Body);
+        }
+        else
+        {
+            _ = Assert.Single(api.Calls);
+        }
+    }
+
+    private static RoutedApi Draft() => new RoutedApi().On("/sindri/workshop/draft", HttpStatusCode.OK, new DraftWorkshopResponse(
+        "demo", "/work/demo", "abc", Exists: false, ["package.json"], [], [new WorkshopStep("web", WorkshopStepKind.Server, ["npm", "run", "dev"], Ready: "/")],
+        [new LearnedRouteFact("/orders", RouteFactState.Stale, new Dictionary<string, string>(StringComparer.Ordinal) { ["pages/orders.tsx"] = new string('a', 64) })]));
 
     [Fact]
     public async Task Approve_shows_the_steps_and_sends_the_yes_a_person_types()

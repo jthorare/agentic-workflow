@@ -14,7 +14,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
 /// <summary>A box's handles and its Cut/Copy/Paste bubble (issue 6924): they go with the box's focus, and work while the box has it.</summary>
 [Trait("Lane", "integration")]
-public sealed class SelectionBubbleTests
+public sealed partial class SelectionBubbleTests
 {
     private const string Typed = "please check the nightly importer";
 

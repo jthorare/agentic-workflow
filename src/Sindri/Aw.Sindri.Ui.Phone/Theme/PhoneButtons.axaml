@@ -47,7 +47,7 @@
   <Style Selector="Button.phone:disabled"><Setter Property="Opacity" Value="0.5" /></Style>
   <Style Selector="Button.phone.primary">
     <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.OnPrimary}" />
   </Style>
   <Style Selector="Button.phone.quiet, Button.phone.nav">
@@ -97,7 +97,7 @@
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="CornerRadius" Value="{DynamicResource Radius.Pill}" />
     <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
   </Style>
   <Style Selector="Button.phone.pill TextBlock"><Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" /></Style>
   <Style Selector="Button.phone.tab">

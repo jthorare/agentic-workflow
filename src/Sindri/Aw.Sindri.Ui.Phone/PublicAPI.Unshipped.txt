@@ -16,9 +16,15 @@ Aw.Sindri.Ui.Phone.Platform.IPhoneStore.Load() -> Aw.Sindri.Ui.Phone.Platform.Ph
 Aw.Sindri.Ui.Phone.Platform.IPhoneStore.Save(Aw.Sindri.Ui.Phone.Platform.PhoneData! data) -> void
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.HasNetwork.get -> bool
+Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.Uses24HourClock.get -> bool
+Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.DayBeforeMonth.get -> bool
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.NetworkChanged -> System.EventHandler?
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.AsksForLocalNetwork.get -> bool
 Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.OpenSettings() -> void
+Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.Announce(string! words, bool interrupts) -> void
+Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.MoreContrast.get -> bool
+Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.LessMotion.get -> bool
+Aw.Sindri.Ui.Phone.Platform.IPhoneSystem.LookChanged -> System.EventHandler?
 Aw.Sindri.Ui.Phone.Platform.KeyLeft
 Aw.Sindri.Ui.Phone.Platform.KeyLeft.<Clone>$() -> Aw.Sindri.Ui.Phone.Platform.KeyLeft!
 Aw.Sindri.Ui.Phone.Platform.KeyLeft.Deconstruct(out string! User, out string! Host, out string? Install, out string? Fingerprint) -> void
@@ -127,3 +133,5 @@ Aw.Sindri.Ui.Phone.Platform.PhoneData.SetAside.init -> void
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Sindri.get -> System.Net.Http.HttpMessageHandler?
 Aw.Sindri.Ui.Phone.Platform.PhonePorts.Sindri.init -> void
 const Aw.Sindri.Ui.Phone.Platform.IAppLock.Passcode = "passcode" -> string!
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.KeepTrying.get -> bool
+Aw.Sindri.Ui.Phone.Platform.PhonePorts.KeepTrying.init -> void

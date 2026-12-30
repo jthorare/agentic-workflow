@@ -1,0 +1,8 @@
+{
+  "name": "acme-spa-demo",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "node server.mjs 3000"
+  }
+}

@@ -6,7 +6,7 @@ using Network;
 
 namespace Aw.Sindri.Ui.iOS.Host.Adapters;
 
-/// <summary>What the iPhone itself allows, its Settings, and its network.</summary>
+/// <summary>What the iPhone itself allows, its Settings, its network, and two of its Accessibility settings.</summary>
 #pragma warning disable CA1001 // why: one object for as long as the app runs, and iOS ends the monitor with the app
 internal sealed class PhoneSystem : IPhoneSystem
 #pragma warning restore CA1001
@@ -14,19 +14,48 @@ internal sealed class PhoneSystem : IPhoneSystem
     private readonly NWPathMonitor _paths = new();
     private readonly NetworkShape _shape = new();
 
-    /// <summary>Starts to watch the network. The answers come on the UI thread.</summary>
+    /// <summary>Starts to watch the network and the settings. The answers come on the UI thread.</summary>
     internal PhoneSystem()
     {
         _paths.SetQueue(DispatchQueue.MainQueue);
         _paths.SnapshotHandler = Changed;
         _paths.Start();
+        var center = NSNotificationCenter.DefaultCenter;
+
+        // why: the center holds on to each, for as long as the app runs
+        _ = center.AddObserver(UIView.DarkerSystemColorsStatusDidChangeNotification, _ => LookChanged?.Invoke(this, EventArgs.Empty));
+        _ = center.AddObserver(UIView.ReduceMotionStatusDidChangeNotification, _ => LookChanged?.Invoke(this, EventArgs.Empty));
     }
 
     /// <inheritdoc />
     public bool HasNetwork => _shape.HasNetwork;
 
     /// <inheritdoc />
+    /// <remarks>'j' is the hour in the clock the person chose. A 24 hour one is written H or k; the part of the day is not always written 'a'.</remarks>
+    public bool Uses24HourClock => NSDateFormatter.GetDateFormatFromTemplate("j", 0, NSLocale.CurrentLocale).AsSpan().IndexOfAny('H', 'k') >= 0;
+
+    /// <inheritdoc />
+    /// <remarks>'M' and 'L' are both the month.</remarks>
+    public bool DayBeforeMonth
+    {
+        get
+        {
+            var order = NSDateFormatter.GetDateFormatFromTemplate("dMMM", 0, NSLocale.CurrentLocale).AsSpan();
+            return order.IndexOf('d') < order.IndexOfAny('M', 'L');
+        }
+    }
+
+    /// <inheritdoc />
     public event EventHandler? NetworkChanged;
+
+    /// <inheritdoc />
+    public bool MoreContrast => UIAccessibility.DarkerSystemColorsEnabled;
+
+    /// <inheritdoc />
+    public bool LessMotion => UIAccessibility.IsReduceMotionEnabled;
+
+    /// <inheritdoc />
+    public event EventHandler? LookChanged;
 
     /// <inheritdoc />
     /// <remarks>iOS has no call that says what the person chose, so the "Can't reach" screen names it as one possible cause.</remarks>
@@ -37,6 +66,16 @@ internal sealed class PhoneSystem : IPhoneSystem
     {
         using var settings = new NSUrl(UIApplication.OpenSettingsUrlString);
         UIApplication.SharedApplication.OpenUrl(settings, new UIApplicationOpenUrlOptions(), completion: null);
+    }
+
+    /// <inheritdoc />
+    public void Announce(string words, bool interrupts)
+    {
+        // why: Avalonia 12.1.6 on iOS reads no LiveSetting, so VoiceOver is told here
+        using var queued = NSNumber.FromBoolean(!interrupts);
+        using var how = NSDictionary.FromObjectAndKey(queued, UIView.SpeechAttributeQueueAnnouncement);
+        using var said = new NSAttributedString(words, how);
+        UIAccessibility.PostNotification(UIAccessibilityPostNotification.Announcement, said);
     }
 
     // iOS tells the path at the start and on each change of it, also one that changes nothing for a tunnel.

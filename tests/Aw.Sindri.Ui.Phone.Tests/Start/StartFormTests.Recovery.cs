@@ -1,0 +1,234 @@
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Start;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Start;
+
+public sealed partial class StartFormTests
+{
+    [Fact]
+    public void A_new_form_over_a_start_without_an_answer_checks_that_start_again()
+    {
+        var old = Form();
+        (old.Prompt, old.Worktree) = ("fix it", true);
+        old.Go.Execute(parameter: null);
+        var first = _answer;
+        _answer = new();
+
+        var form = Form();   // another computer and back, or the app was ended
+
+        Assert.Equal(("Not sure it started.", "Check again", "fix it"), (form.Status, form.ButtonLabel, form.Prompt));
+        Assert.False(form.CanEdit);
+        form.Go.Execute(parameter: null);
+        Assert.Equal(_sent[0], _sent[1]);
+
+        _answer.SetResult(Ok("actid0001"));
+        form.Prompt = "the next one";
+        first.SetResult(Ok("actid0001"));
+        Assert.Equal("the next one", _kept.Read());
+        Assert.Null(_kept.Sent());
+    }
+
+    [Theory]
+    [InlineData("PHONE-KEY-UNREAD")]
+    [InlineData("SND-AUTH-002")]
+    public void A_check_whose_refusal_says_nothing_about_the_first_start_stays_locked(string code)
+    {
+        var form = Form();
+        form.Prompt = "fix it";
+        form.Go.Execute(parameter: null);
+        _answer.SetResult(No("SND-UI-002"));
+        _answer = new();
+        form.Go.Execute(parameter: null);
+
+        _answer.SetResult(No(code));
+
+        Assert.StartsWith("Not sure it started.", form.Status, StringComparison.Ordinal);
+        Assert.False(form.CanEdit);
+        _answer = new();
+        form.Go.Execute(parameter: null);
+        Assert.Equal(_sent[0], _sent[2]);
+    }
+
+    // why: after Sindri restarted mid-start it answers 014 for the session name that its first try left running; 012 and 013 are checks it makes before it looks
+    [Theory]
+    [InlineData("SND-AGENT-012", "Not sure it started. The computer no longer has that repo. Look on the computer before you forget this start.")]
+    [InlineData("SND-AGENT-013", "Not sure it started. Codex isn't ready. Look on the computer before you forget this start.")]
+    [InlineData("SND-AGENT-014", "Not sure it started. It may be running already: look on the computer before you forget this start.")]
+    public void A_check_that_the_computer_refuses_stays_locked_until_the_start_is_forgotten(string code, string words)
+    {
+        var form = Form();
+        form.Go.Execute(parameter: null);
+        _answer.SetResult(No("SND-UI-002"));
+        _answer = new();
+        form.Go.Execute(parameter: null);
+
+        _answer.SetResult(No(code));
+
+        Assert.Equal(words, form.Status);
+        Assert.False(form.CanEdit);
+        Assert.True(form.CanForget);
+        Assert.NotNull(_kept.Sent());
+    }
+
+    [Fact]
+    public void A_check_that_says_the_agent_has_ended_leaves_only_Forget_this_start()
+    {
+        var form = Form();
+        form.Prompt = "fix it";
+        form.Go.Execute(parameter: null);
+        _answer.SetResult(No("SND-UI-002"));
+        _answer = new();
+        form.Go.Execute(parameter: null);
+
+        _answer.SetResult(No("SND-AGENT-021"));
+
+        Assert.Equal("The agent this start made has ended, so nothing new was started. Forget this start to start a new agent.", form.Status);
+        Assert.False(form.HasStart);   // the same key gets the same answer each time
+        Assert.False(form.CanStart);
+        Assert.False(form.CanEdit);
+        Assert.Null(form.SentNote);   // it says that the agent may be running
+        Assert.True(form.CanForget);
+        form.Go.Execute(parameter: null);
+        Assert.Equal(2, _sent.Count);
+
+        form.Forget.Execute(parameter: null);
+
+        Assert.Equal((true, true, "Start", "fix it"), (form.HasStart, form.CanStart, form.ButtonLabel, form.Prompt));
+        Assert.Null(form.Status);
+    }
+
+    [Fact]
+    public void A_start_without_an_answer_after_a_while_may_still_be_starting_and_can_be_checked()
+    {
+        var form = Form();
+        form.Go.Execute(parameter: null);
+        var first = _answer;
+
+        _slow.SetResult();
+
+        Assert.Equal(("It may still be starting.", "Check again"), (form.Status, form.ButtonLabel));
+        Assert.True(form.CanStart);
+        Assert.False(form.CanEdit);
+        (_slow, _answer) = (new(), new());
+        form.Go.Execute(parameter: null);
+        Assert.Equal(_sent[0], _sent[1]);
+        first.SetResult(Ok("actid0001"));
+        Assert.True(form.CanEdit);
+        _answer.SetResult(Ok("actid0001"));
+        _ = Assert.Single(_started);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_picked_repo_that_is_gone_stays_unpicked(bool byHand)
+    {
+        var form = Form();
+        if (byHand)
+        {
+            form.Repos[1].Open.Execute(parameter: null);
+        }
+
+        _read = Choices() with { Repos = [new("api", Onboarded: true)] };
+        form.Reload.Execute(parameter: null);
+        form.Reload.Execute(parameter: null);
+
+        Assert.DoesNotContain(form.Repos, static r => r.IsOn);
+        Assert.Equal("The repo web is gone from the computer. Pick another one.", form.RepoNote);
+        Assert.False(form.CanStart);
+        form.Repos[0].Open.Execute(parameter: null);
+        Assert.True(form.CanStart);
+    }
+
+    [Fact]
+    public void The_first_read_shows_its_line_and_Start_off()
+    {
+        var form = new StartViewModel(new StartPorts(
+            "studio-mac",
+            static _ => new TaskCompletionSource<Result<AgentLastStartView>>().Task,
+            _ => _answer.Task,
+            static () => "actid0001",
+            _kept,
+            () => _slow.Task,
+            new StillClock(),
+            static (_, _) => { }));
+
+        form.Reload.Execute(parameter: null);
+
+        Assert.Equal("Reading what the computer can start...", form.NoForm);
+        Assert.True(form.HasStart);
+        Assert.False(form.CanStart);
+    }
+
+    [Fact]
+    public void The_time_limit_of_the_call_leaves_the_line_that_it_may_still_be_starting()
+    {
+        var form = Form();
+        form.Go.Execute(parameter: null);
+        _slow.SetResult();
+
+        _answer.SetResult(SindriUiErrors.Unreachable.With(SindriUiErrors.DeadlineMessage("127.0.0.1:5000", 120)));
+
+        Assert.Equal(("It may still be starting.", "Check again"), (form.Status, form.ButtonLabel));
+    }
+
+    [Fact]
+    public void A_start_that_was_settled_does_not_come_back_when_a_check_hangs()
+    {
+        var form = Form();
+        form.Go.Execute(parameter: null);
+        _slow.SetResult();
+        var (first, slow) = (_answer, _slow = new());
+        _answer = new();
+        form.Go.Execute(parameter: null);
+
+        first.SetResult(Ok("actid0001"));
+        slow.SetResult();
+
+        Assert.False(form.IsUnsure);
+        Assert.Null(form.Status);
+        Assert.Null(_kept.Sent());
+    }
+
+    [Fact]
+    public void A_kept_start_says_when_it_was_sent_and_can_be_forgotten()
+    {
+        _clock = new TwoHoursEast();   // the phone's own time zone, whatever this computer's is
+        var old = Form();
+        old.Prompt = "fix it";
+        old.Go.Execute(parameter: null);
+        var first = _answer;
+        _answer = new();
+        var form = Form();
+        Assert.Equal("Sent Jan 1, 11:30. The agent may be running already.", form.SentNote);
+
+        form.Forget.Execute(parameter: null);
+
+        Assert.Equal((false, "Start", "fix it"), (form.IsUnsure, form.ButtonLabel, form.Prompt));
+        Assert.Null(form.SentNote);
+        Assert.Null(_kept.Sent());
+        Assert.True(form.CanStart);
+        first.SetResult(Ok("actid0001"));
+        Assert.Equal("fix it", form.Prompt);
+        form.Go.Execute(parameter: null);
+        Assert.NotEqual(_sent[0].ActId, _sent[^1].ActId, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void The_typed_prompt_is_kept_and_comes_back()
+    {
+        Form().Prompt = "half typed";
+
+        Assert.Equal("half typed", Form().Prompt);
+    }
+
+    private sealed class TwoHoursEast : TimeProvider
+    {
+        public override TimeZoneInfo LocalTimeZone { get; } = TimeZoneInfo.CreateCustomTimeZone("east", TimeSpan.FromHours(2), "east", "east");
+
+        public override DateTimeOffset GetUtcNow() => new(2026, 1, 1, 9, 30, 0, TimeSpan.Zero);
+    }
+}

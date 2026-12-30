@@ -10,7 +10,7 @@ namespace Aw.Sindri.Infrastructure.Workshop;
 /// and availability is checked from the OS TCP table without opening a socket (falling back to bind-only probes if unreadable): any socket held in this process lives on
 /// in a child between fork and exec and causes the port-free check or server bind to fail (#6572, #7386).
 /// </summary>
-internal sealed class WorkshopPortPool
+internal sealed class WorkshopPortPool(int limit = WorkshopPortPool.Count)
 {
     internal const int First = 11_000;
     internal const int Count = 9_000;
@@ -21,12 +21,29 @@ internal sealed class WorkshopPortPool
 
     private readonly HashSet<int> _owned = [];
 
+    /// <summary>Gets how many ports this pool instance currently holds.</summary>
+    internal int OwnedCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _owned.Count;
+            }
+        }
+    }
+
     /// <summary>Takes a free port and reserves it until <see cref="Return"/>.</summary>
     /// <returns>The port.</returns>
     internal int Take()
     {
         lock (_gate)
         {
+            if (_owned.Count >= limit)
+            {
+                throw new InvalidOperationException("no free port for the workshop server");
+            }
+
             var active = ActivePorts();
             for (var attempt = 0; attempt < Count; attempt++)
             {

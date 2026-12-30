@@ -1,0 +1,48 @@
+{
+  "checkHash": "2e360122ee0cebb4508a08b0e71661bbfb34bb0c554ee8fe709c7ce366081ed1",
+  "check": [
+    "Window: desktop",
+    "1. Open /. Expects the element \"save\" to show.",
+    "2. Click the element \"save\". Expects the text \"Saved\" to show."
+  ],
+  "proof": {
+    "card": "crd-golden",
+    "checkHash": "2e360122ee0cebb4508a08b0e71661bbfb34bb0c554ee8fe709c7ce366081ed1",
+    "oldCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "newCommit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "at": "2026-01-01T00:00:00.0000000Z",
+    "verdict": "cant-tell",
+    "reason": "The check needs 3 runs on each commit",
+    "runs": [
+      {
+        "side": "old",
+        "number": 1,
+        "answer": "failed",
+        "reason": "step 2 (click, desktop) did not show what the check expects"
+      },
+      {
+        "side": "new",
+        "number": 1,
+        "answer": "passed",
+        "reason": null
+      }
+    ],
+    "pictures": [
+      "old"
+    ],
+    "steps": [
+      "Window: desktop",
+      "1. Open /. Expects the element \"save\" to show.",
+      "2. Click the element \"save\". Expects the text \"Saved\" to show."
+    ],
+    "oldNamedBy": "session:cli"
+  },
+  "age": "commit-unknown",
+  "tally": {
+    "times": 1,
+    "others": 0,
+    "othersHere": 0,
+    "withoutVerdict": 0
+  },
+  "status": "inconclusive"
+}

@@ -91,6 +91,7 @@ public sealed class TerminalTwoComputersTests
             _terminals,
             () => new TerminalOpen(_studio!.Address(), _session.Provider, _session.Id, Cols: 200, Rows: 200),
             new LiveEvents(static (_, _) => { }, static (_, _) => { }, static () => { }, static _ => { }, _rig.Clock),
+            drawnBefore: false,
             closed.Token);
         link.Say(FakeTerminals.Frame);
         link.Say(Ping);
