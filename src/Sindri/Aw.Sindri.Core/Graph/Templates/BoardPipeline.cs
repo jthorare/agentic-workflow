@@ -151,10 +151,10 @@ internal static partial class BoardPipeline
 
     private static JsonObject Report(string kind) => new()
     {
-        ["title"] = "Card {{card.cardId}} v{{card.version}} • " + kind,
+        ["title"] = "{{card.title}}",
         ["body"] = kind switch
         {
-            Plan => "{{build.branch}} {{build.commit}} — {{build.summary}} / Independent review: {{review.summary}} / Scope {{route.result.scopeDigest}}",
+            Plan => "{{build.summary}} / Independent review: {{review.summary}} / {{build.branch}} {{build.commit}} / Scope {{route.result.scopeDigest}}",
             Project => "{{work.summary}} / Scope {{route.result.scopeDigest}}",
             _ => "{{work.summary}}",
         },
@@ -218,7 +218,7 @@ internal static partial class BoardPipeline
             ["id"] = "idle",
             ["type"] = "notify",
             ["title"] = "Say why nothing was done",
-            ["config"] = new JsonObject { ["title"] = "Card {{card.cardId}} v{{card.version}}: nothing to do", ["body"] = "{{route.result.reason}}" },
+            ["config"] = new JsonObject { ["title"] = "{{card.title}}: nothing to do", ["body"] = "{{route.result.reason}}" },
         });
         edges.Add((JsonNode)new JsonObject { ["from"] = "act", ["output"] = "false", ["to"] = "idle" });
     }
@@ -231,7 +231,7 @@ internal static partial class BoardPipeline
             ["id"] = "expired",
             ["type"] = "notify",
             ["title"] = "Report the unanswered plan",
-            ["config"] = new JsonObject { ["title"] = "No answer for card {{card.cardId}} v{{card.version}} in one day. Nothing was built. Start a new plan run.", ["body"] = "{{work.summary}}" },
+            ["config"] = new JsonObject { ["title"] = "No answer for {{card.title}} in one day. Nothing was built. Start a new plan run.", ["body"] = "{{work.summary}}" },
         });
         edges.Add((JsonNode)new JsonObject { ["from"] = "decision", ["output"] = "timeout", ["to"] = "expired" });
     }

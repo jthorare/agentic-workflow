@@ -35,6 +35,7 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
     {
         ["boardRepo"] = "org/app",
         ["cardId"] = "crd-1",
+        ["title"] = "Fix login",
         ["version"] = 2,
         ["handsOff"] = false,
         ["issueKey"] = "ENG-1",
@@ -316,7 +317,35 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         await views.Fold(EventTypes.WorkflowRunFinished, new WorkflowRunFinishedPayload(run, "succeeded", Error: null, "service:workflow", WorkflowRunMode.Live));
 
         var row = Assert.Single((await views.Views.List<NeedsYouRowRecord>(ViewNames.NeedsYou, TestContext.Current.CancellationToken)).Value);
-        Assert.Equal("No answer for card crd-1 v2 in one day. Nothing was built. Start a new plan run.", row.Row.Title);
+        Assert.Equal("No answer for Fix login in one day. Nothing was built. Start a new plan run.", row.Row.Title);
+    }
+
+    [Theory]
+    [InlineData(Project)]
+    [InlineData(Plan)]
+    [InlineData(Follow)]
+    public void Report_notices_name_the_card_by_its_title_and_lead_with_the_agents_summary(string name)
+    {
+        var spec = GraphTemplates.Find(name)!.Spec;
+        var tell = spec.Nodes.Single(static node => node.Id.Value == "tell");
+        var title = tell.Config["title"]!.GetValue<string>();
+        var body = tell.Config["body"]!.GetValue<string>();
+
+        Assert.Equal("{{card.title}}", title);
+        Assert.DoesNotContain("cardId", title, StringComparison.Ordinal);
+
+        if (name == Plan)
+        {
+            Assert.StartsWith("{{build.summary}}", body, StringComparison.Ordinal);
+            Assert.True(body.IndexOf("{{build.branch}}", StringComparison.Ordinal) > body.IndexOf("{{build.summary}}", StringComparison.Ordinal));
+            Assert.True(body.IndexOf("{{build.commit}}", StringComparison.Ordinal) > body.IndexOf("{{build.summary}}", StringComparison.Ordinal));
+            var idle = spec.Nodes.Single(static node => node.Id.Value == "idle");
+            Assert.Equal("{{card.title}}: nothing to do", idle.Config["title"]!.GetValue<string>());
+        }
+        else
+        {
+            Assert.StartsWith("{{work.summary}}", body, StringComparison.Ordinal);
+        }
     }
 
     [Theory]

@@ -1,4 +1,7 @@
+using Aw.Kernel;
+using Aw.Kernel.Ids;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Launches;
@@ -20,6 +23,7 @@ namespace Aw.Sindri.Tests.Views;
 /// </summary>
 internal sealed class ViewsHarness
 {
+    private const string SeedType = "test.views-harness.seed";
     private readonly IReadOnlyList<IProjection> _projections;
     private long _sequence;
 
@@ -103,4 +107,26 @@ internal sealed class ViewsHarness
     /// <summary>Publishes the projector at the last folded sequence, fresh or stalled at <paramref name="stalledAt"/>.</summary>
     public void Publish(long? stalledAt) => Progress.Publish(new ViewsStatus(_sequence, Math.Max(_sequence, stalledAt ?? 0), Slice.Clock.GetUtcNow(),
         Rebuilding: false, Stalled: stalledAt is not null, stalledAt, stalledAt is null ? null : "service.ran"));
+
+    /// <summary>Writes rows straight into <paramref name="views"/>, the way a fold would.</summary>
+    /// <param name="views">The views <paramref name="write"/> writes into.</param>
+    /// <param name="write">The row write delegate.</param>
+    /// <returns>The task.</returns>
+    public async Task Seed(IReadOnlyList<string> views, Func<IViewRows, ValueTask<Result<Unit>>> write)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _ = (await Views.Open(ViewSchema.Version, ct)).Value;
+        var seed = Recorded.Of(Slice.Events, SeedType, new ServiceRan(Slice.Ids.New<CommandId>(), ServiceName.From("heartbeat"), Slice.Clock.GetUtcNow(), ServiceOutcome.Ok, Code: null), ++_sequence);
+        var applied = (await Views.Apply([seed], [new SeedRows(views, write)], Slice.Clock.GetUtcNow(), ct)).Value;
+        Assert.Null(applied.Stall);
+    }
+
+    private sealed class SeedRows(IReadOnlyList<string> views, Func<IViewRows, ValueTask<Result<Unit>>> write) : IProjection
+    {
+        public IReadOnlyList<string> Views { get; } = views;
+
+        public bool Handles(string eventType) => eventType == SeedType;
+
+        public ValueTask<Result<Unit>> Apply(LedgerEvent recorded, IViewRows target, CancellationToken cancellationToken) => write(target);
+    }
 }

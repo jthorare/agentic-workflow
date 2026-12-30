@@ -40,8 +40,8 @@ internal sealed class WorkflowRunNotes(IViewReader views, IProjectorStatus progr
             return notes.Error;
         }
 
-        var route = NeedsYouRoutes.WorkflowRun(run);
-        var newest = notes.Value.Where(r => string.Equals(r.Row.Open.Route, route, StringComparison.Ordinal)).Select(static r => r.Sequence).DefaultIfEmpty(0).Max();
+        var subject = NeedsYouRows.RunSubject(run);
+        var newest = notes.Value.Where(r => r.Row.Subject.Id == subject).Select(static r => r.Sequence).DefaultIfEmpty(0).Max();
         if (newest == 0)
         {
             return false;
@@ -77,12 +77,11 @@ internal sealed class WorkflowRunNotes(IViewReader views, IProjectorStatus progr
             bool WasShown(NeedsYouRowRecord r) => seen.TryGetValue(r.Row.Id.Value, out var since) && r.Row.Since <= since;
 
             var selected = run.Where(WasShown).Select(static r => r.Sequence).Order().ToArray();
-            if (selected.Length == 0)
+            if (selected.Length == 0 || !NeedsYouRows.TryWorkflowRun(run.Key, out var id))
             {
                 continue;
             }
 
-            var id = WorkflowRunId.From(run.Key.Value.Replace('.', '@'));   // NeedsYouRows.RunSubject, reversed
             var payload = new WorkflowNotesClearedPayload(id, selected[^1], by) { Sequences = selected };
             var recorded = await Record(payload, cancellationToken).ConfigureAwait(false);
             if (recorded.IsError)

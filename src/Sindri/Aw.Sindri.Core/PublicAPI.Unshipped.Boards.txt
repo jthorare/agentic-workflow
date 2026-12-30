@@ -2900,3 +2900,5 @@ Aw.Sindri.Core.FixProofs.ProofStatus.Proven = 1 -> Aw.Sindri.Core.FixProofs.Proo
 Aw.Sindri.Core.FixProofs.ProofStatus.Unproven = 2 -> Aw.Sindri.Core.FixProofs.ProofStatus
 Aw.Sindri.Core.FixProofs.ProofStatus.Inconclusive = 3 -> Aw.Sindri.Core.FixProofs.ProofStatus
 Aw.Sindri.Core.FixProofs.ProofStatus.Stale = 4 -> Aw.Sindri.Core.FixProofs.ProofStatus
+static Aw.Sindri.Core.NeedsYou.NeedsYouRows.RunSubject(Aw.Sindri.Core.Graph.Ids.WorkflowRunId run) -> Aw.Sindri.Core.Ids.SubjectId
+static Aw.Sindri.Core.NeedsYou.NeedsYouRows.TryWorkflowRun(Aw.Sindri.Core.Ids.SubjectId subject, out Aw.Sindri.Core.Graph.Ids.WorkflowRunId run) -> bool
