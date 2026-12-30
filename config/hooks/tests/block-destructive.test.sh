@@ -72,4 +72,147 @@ allowed "clean dry run" "git clean -n"
 allowed "reset --soft" "git reset --soft HEAD~1"
 allowed "ls" "ls -la"
 
+
+# --- a comment is read as the shell reads it: a quote or a heredoc opener in it hides no later line ---
+blocked "apostrophe in a comment, then rm -rf" $'# don\'t\nrm -rf x'
+blocked "apostrophe in a comment after a command" $'ls # don\'t\ngit reset --hard'
+blocked "double quote in a comment" $'# say "hi\ngit clean -fd'
+blocked "heredoc opener in a comment" $'# use <<EOF here\nrm -rf x'
+blocked "comment right after ;" $'ls ;# don\'t\nrm -rf x'
+blocked "comment after a heredoc opener" $'cat <<EOF # don\'t\nbody\nEOF\nrm -rf x'
+blocked "# inside a word is no comment" 'echo a#b; rm -rf x'
+blocked "escaped space before #" 'echo a\ #b; rm -rf x'
+blocked "# after a continued line is part of the word" $'echo a\\\n#; rm -rf x'
+blocked "# in a quote inside \$( ) in quotes" 'echo "$(printf "%s #" x)"; rm -rf y'
+blocked "# in a parameter expansion" 'echo ${x:- #}; rm -rf y'
+allowed "a comment that names rm -rf" 'ls # never rm -rf here'
+allowed "a whole-line comment that names it" $'# git reset --hard\nls'
+allowed "apostrophe in a comment, then quoted text" $'# don\'t\necho \'rm -rf x\''
+
+# --- a tool the hook needs fails: the command is blocked with one line, never let through ---
+# A stand-in fails in each way a tool can; "missing" is a PATH that holds every tool but that one.
+REAL_PATH="$PATH"
+mkdir -p "$WORK/tools"
+for t in bash sh cat jq awk grep sed dirname printf env; do
+  p="$(command -v "$t")"; case "$p" in /*) ln -sf "$p" "$WORK/tools/$t" ;; esac
+done
+# broken_run <tool> <exit 1|exit 2|kill|missing> <command>: sets rc, out, err.
+broken_run() {
+  local payload stub="$WORK/stub" path
+  payload="$(jq -nc --arg c "$3" '{tool_name:"Bash",tool_input:{command:$c}}')"
+  rm -r "$stub" 2>/dev/null; mkdir -p "$stub"
+  case "$2" in
+    missing) cp -R "$WORK/tools/." "$stub/"; rm "$stub/$1"; path="$stub" ;;
+    kill) printf '#!/bin/sh\nkill -9 $$\n' > "$stub/$1"; chmod +x "$stub/$1"; path="$stub:$REAL_PATH" ;;
+    *) printf '#!/bin/sh\ncat >/dev/null 2>&1\n%s\n' "$2" > "$stub/$1"
+       [ "$1" != cat ] || printf '#!/bin/sh\n%s\n' "$2" > "$stub/$1"
+       chmod +x "$stub/$1"; path="$stub:$REAL_PATH" ;;
+  esac
+  printf '%s' "$payload" | PATH="$path" "$BASH" "$HOOK" > "$WORK/out" 2> "$WORK/err"
+  rc=$?; out="$(cat "$WORK/out")"; err="$(cat "$WORK/err")"
+}
+# says_probe <row> <tool> <stderr>: the Suggestion line asks the person to run a probe, and a healthy tool answers ok to it.
+# macOS sed and cat exit 1 on --version, so a probe of that form calls a healthy tool broken.
+says_probe() {
+  local probe
+  case "$2" in awk) probe='echo ok | awk 1' ;; sed) probe='echo ok | sed -n p' ;; grep) probe='echo ok | grep ok' ;; cat) probe='echo ok | cat' ;; esac
+  check "$1: asks the person to run \"$probe\"" \
+    "$(printf '%s\n' "$3" | grep -cF "Suggestion: ask the person to run \`$probe\` in their own terminal, because your shell is blocked. It must answer ok")" "1"
+  check "$1: the probe answers ok" "$(sh -c "$probe" 2>&1)" "ok"
+}
+broken() {
+  broken_run "$1" "$2" "$3"
+  check "$1 $2, $3: blocked (exit 2)" "$rc" "2"
+  check "$1 $2, $3: one BLOCKED line" "$(printf '%s\n' "$err" | grep -c '^BLOCKED:')" "1"
+  check "$1 $2, $3: names the hook and the tool" "$(printf '%s\n' "$err" | grep -c "^BLOCKED: block-destructive could not check the command: $1 failed\.$")" "1"
+  says_probe "$1 $2, $3" "$1" "$err"
+}
+for how in "exit 1" "kill" "missing"; do broken awk "$how" "rm -rf x"; done
+for how in "exit 2" "kill" "missing"; do broken grep "$how" "rm -rf x"; done
+for tool in sed cat; do for how in "exit 1" "kill" "missing"; do broken "$tool" "$how" "rm -rf x"; done; done
+
+# --- many short commands are read in one pass, not one grep each ---
+MANY="$(printf 'rm a;%.0s' $(seq 4000))"
+start=$SECONDS; run_hook "$MANY"; took=$((SECONDS - start))
+check "4,000 short segments: allowed" "$rc" "0"
+check "4,000 short segments: under 10 s (took ${took} s)" "$([ "$took" -lt 10 ] && echo yes || echo no)" "yes"
+run_hook "${MANY}git reset --hard"
+check "4,000 short segments, then reset --hard: blocked" "$rc" "2"
+
+# --- bytes and locales: the hook reads any byte in every locale ---
+# jq 1.7 turns invalid UTF-8 into U+FFFD. Another jq may pass the raw bytes, and then macOS awk stops ("multibyte
+# conversion failure") and macOS grep matches nothing past the bad byte. This stand-in prints the command's bytes as they are.
+mkdir -p "$WORK/shim"
+cat > "$WORK/shim/jq" <<'SH'
+#!/bin/sh
+for a in "$@"; do case "$a" in *tool_input.command*) cat > /dev/null; cat "$RAW_COMMAND"; exit 0 ;; esac; done
+exec "$REAL_JQ" "$@"
+SH
+chmod +x "$WORK/shim/jq"
+REAL_JQ="$(command -v jq)"
+# in_locale <C|en_US.UTF-8|unset> <command> <raw|jq>: sets rc and err.
+in_locale() {
+  local loc=(LC_ALL="$1") path="$PATH" payload
+  [ "$1" != unset ] || loc=(-u LC_ALL -u LC_CTYPE -u LANG)
+  [ "$3" != raw ] || path="$WORK/shim:$PATH"
+  printf '%s' "$2" > "$WORK/raw"
+  payload="$(jq -nc --arg c "$2" '{tool_name:"Bash",tool_input:{command:$c}}')"
+  printf '%s' "$payload" | env "${loc[@]}" PATH="$path" REAL_JQ="$REAL_JQ" RAW_COMMAND="$WORK/raw" "$BASH" "$HOOK" > /dev/null 2> "$WORK/err"
+  rc=$?; err="$(cat "$WORK/err")"
+}
+E=$'\xc3\xa9' I=$'\xc3\xaf' BAD=$'\xe9' HALF=$'\xc3'
+LOCALES=(C unset)
+if locale -a 2>/dev/null | grep -Ei '^en_US\.utf-?8$' >/dev/null; then LOCALES+=(en_US.UTF-8)
+else echo "skip - en_US.UTF-8 is not installed: its rows did not run"; fi
+for loc in "${LOCALES[@]}"; do
+  for via in jq raw; do
+    for cmd in "echo $E $I" "printf 'cmd $E $I\n' > /dev/null" "echo $BAD" "ls x$HALF"; do
+      in_locale "$loc" "$cmd" "$via"
+      check "$loc, $via: allowed: $(printf %q "$cmd")" "$rc" "0"
+    done
+    for cmd in "rm -rf /tmp/$E" "rm -rf /tmp/$BAD" "rm $BAD -rf x" "git push x$BAD --force" "echo $HALF && git reset --hard" "git clean $BAD -f"; do
+      in_locale "$loc" "$cmd" "$via"
+      check "$loc, $via: blocked: $(printf %q "$cmd")" "$rc $(printf '%s' "$err" | LC_ALL=C grep -c '^BLOCKED:')" "2 1"
+    done
+  done
+done
+
+# A space that is not ASCII: \s matched these in a UTF-8 locale, so they still separate words.
+SPACES=($'\xc2\xa0' $'\xe1\x9a\x80' $'\xe2\x80\x80' $'\xe2\x80\x83' $'\xe2\x80\x8a' $'\xe2\x80\xa8' $'\xe2\x80\xaf' $'\xe2\x81\x9f' $'\xe3\x80\x80')
+for loc in "${LOCALES[@]}"; do
+  for s in "${SPACES[@]}"; do
+    for cmd in "git push$s--force" "rm$s-rf x" "git reset$s--hard"; do
+      in_locale "$loc" "$cmd" jq
+      check "$loc: blocked with a wide space: $(printf %q "$cmd")" "$rc $(printf '%s' "$err" | LC_ALL=C grep -c '^BLOCKED:')" "2 1"
+    done
+  done
+done
+
+# `<<<` is a here-string, not a heredoc: the lines after it are commands. A no-break space is part of its word, and reading it
+# as a plain space before the heredoc pass made a heredoc out of it.
+NBSP=$'\xc2\xa0'
+blocked "here-string, then a line with reset --hard" $'cat <<< EOF\nbody\ngit reset --hard'
+blocked "here-string with no space" $'cat <<<EOF\nbody\ngit reset --hard'
+blocked "here-string with a no-break space" "cat <<<${NBSP}EOF"$'\nbody\n'"${NBSP}EOF"$'\ngit reset --hard'
+blocked "heredoc word behind a no-break space" "cat <<${NBSP}EOF"$'\nbody\n'"${NBSP}EOF"$'\ngit reset --hard'
+blocked "sh -c behind a no-break space" "sh${NBSP}-c 'rm -rf x'"
+allowed "tab-stripped heredoc body" $'cat <<-EOF\n\trm -rf x\n\tEOF\nls'
+
+# A long command finishes: the work grows with its length, not with its square. The payload goes through a file because
+# it is too long for an argument. perl's alarm stands in for timeout, which macOS has not.
+# big <label> <command file> <expected rc>
+big() {
+  jq -Rsc '{tool_name:"Bash",tool_input:{command:.}}' "$2" > "$WORK/big.json"
+  perl -e 'alarm shift; exec @ARGV' 30 "$BASH" "$HOOK" < "$WORK/big.json" > /dev/null 2>&1
+  check "$1: exit $3 within 30 s" "$?" "$3"
+}
+# repeat <text> <times>: the text that many times, on one line.
+repeat() { awk -v t="$1" -v n="$2" 'BEGIN { r = ""; while (n > 0) { if (n % 2) r = r t; n = int(n / 2); if (n) t = t t } printf "%s", r }'; }
+{ printf 'echo '; repeat aaaaaaaa 131072; } > "$WORK/one-line"
+big "1 MB word" "$WORK/one-line" 0
+{ repeat 'a;' 524288; printf 'git reset --hard'; } > "$WORK/many"
+big "1 MB of short commands, then reset --hard" "$WORK/many" 2
+{ repeat 'x <<a ' 174762; printf '\nbody\na\nrm -rf x'; } > "$WORK/heredocs"
+big "1 MB of heredoc openers, then rm -rf" "$WORK/heredocs" 2
+
 [ "$fail" = 0 ] && echo "all passed" || exit 1
