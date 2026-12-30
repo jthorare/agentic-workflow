@@ -25,7 +25,7 @@ public sealed class LoopbackOtelReceiverTests
         + "{\"key\":\"code.lineno\",\"value\":{\"intValue\":19}},{\"key\":\"code.function\",\"value\":{\"stringValue\":\"list_items\"}},"
         + "{\"key\":\"db.query.text\",\"value\":{\"stringValue\":\"SELECT * FROM items WHERE owner = 'secret-user' AND limit_val = 50\"}},"
         + "{\"key\":\"http.request.method\",\"value\":{\"stringValue\":\"GET\"}},"
-        + "{\"key\":\"url.path\",\"value\":{\"stringValue\":\"/items?token=secret\"}}]}]}]}";
+        + "{\"key\":\"url.path\",\"value\":{\"stringValue\":\"/items?token=secret\"}}]}]}]}]}";
 
     [Fact, Trait("Lane", "integration")]
     public async Task Receiver_rejects_missing_or_invalid_auth_and_non_loopback_host()
@@ -121,6 +121,31 @@ public sealed class LoopbackOtelReceiverTests
             using var probe = new TcpClient();
             await probe.ConnectAsync(IPAddress.Loopback, port, TestContext.Current.CancellationToken);
         });
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Receiver_handles_404_405_400_and_chunked_otlp_requests()
+    {
+        var receiver = new LoopbackOtelReceiver();
+        var started = await receiver.Start(TestContext.Current.CancellationToken);
+        Assert.True(started.IsSuccess, started.IsError ? started.Error.Message : string.Empty);
+
+        await using var handle = started.Value;
+        var portText = handle.Port.ToString(CultureInfo.InvariantCulture);
+
+        var wrongPath = await SendRawHttp(handle.Port, $"POST /v1/logs HTTP/1.1\r\nHost: 127.0.0.1:{portText}\r\nAuthorization: Bearer {handle.Token}\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}");
+        Assert.Equal(404, wrongPath);
+
+        var wrongMethod = await SendRawHttp(handle.Port, $"GET /v1/traces HTTP/1.1\r\nHost: 127.0.0.1:{portText}\r\nAuthorization: Bearer {handle.Token}\r\nConnection: close\r\n\r\n");
+        Assert.Equal(405, wrongMethod);
+
+        var badJson = await SendRawHttp(handle.Port, $"POST /v1/traces HTTP/1.1\r\nHost: 127.0.0.1:{portText}\r\nAuthorization: Bearer {handle.Token}\r\nContent-Length: 8\r\nConnection: close\r\n\r\nnot-json");
+        Assert.Equal(400, badJson);
+
+        var chunk = "{\"resourceSpans\":[]}";
+        var chunkHex = chunk.Length.ToString("x", CultureInfo.InvariantCulture);
+        var chunked = await SendRawHttp(handle.Port, $"POST /v1/traces HTTP/1.1\r\nHost: 127.0.0.1:{portText}\r\nAuthorization: Bearer {handle.Token}\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n{chunkHex}\r\n{chunk}\r\n0\r\n\r\n");
+        Assert.Equal(200, chunked);
     }
 
     private static void AssertNoSentinelSql(IReadOnlyList<WorkshopSpan> spans) => Assert.All(spans, static s =>
