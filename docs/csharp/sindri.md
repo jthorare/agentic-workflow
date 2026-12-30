@@ -1000,6 +1000,9 @@ MCP gives an agent the same card work as a person, apart from the one removal ab
 | `sindri board card move <card> --column <column>` | `POST /sindri/board-cards/move` | Moves the card by hand, also when it is hands-off. A column the board doesn't have is `SND-CLI-003`. |
 | `sindri board card remove <card>` | `POST /sindri/board-cards/archive` | Takes the card off its board. Nothing is deleted. The card's own agent is refused. |
 | `sindri board card restore <card>` | `POST /sindri/board-cards/archive` | Puts a card that was removed, or that cleanup archived, back in its column. |
+| `sindri board card proof-check <card> --file <path>` | `POST /sindri/board-cards/proof-check` | Hands in the card's check. See "Proving a repair". |
+| `sindri board card prove <card> [--old <commit>]` | `POST /sindri/board-cards/prove` | Runs the check on the old and the new commit, as a job. |
+| `sindri board card proof <card>` | `GET /sindri/board-cards/{card}/proof` | Prints the newest verdict. |
 | `sindri board card wake <card> --text <text>` | `POST /sindri/agents/wake` | Sends text to the agent that runs for the card. See "Waking a card's agent". |
 | `sindri board card wake --cancel <uuid>` | `POST /sindri/agents/wake/cancel` | Takes a waiting message back. |
 | `sindri board card agent <card>` | `GET /sindri/boards/cards/{card}/agent` | Prints who works on the card and where typed text goes. |
@@ -1708,6 +1711,57 @@ When a delivered message begins no turn, the card's next message goes in after 3
 
 In the app, typed text is meant for the destination the box showed (#5942). When another agent or question takes over before Send, the box says so, and the
 first press only accepts the new destination.
+
+## Proving a repair
+
+A card can carry a check that shows its fault (issue 7049). Sindri runs the check and writes the verdict. No route, command or
+MCP tool takes a verdict.
+
+1. Write a `ui-evidence` run script (`docs/csharp/evidence.md`). The first step is a `goto`. A later step shows the fault. The
+   script can't sign in.
+2. Hand it in with `sindri board card proof-check <card> --file <path>`. Sindri keeps a copy with its SHA-256. Another script
+   starts over. Sindri checks the digest before each run and again before it saves the verdict. If the check changes,
+   the job stops with `SND-PROOF-001` and writes no verdict.
+3. Run `sindri board card prove <card>`. The new commit is the head of the card's pull request. A card without one uses
+   the commit of its newest worktree. The old commit is where the repair left the branch it goes into, as the forge knows that
+   branch. You can name another one with `--old`.
+4. Read the result with `sindri board card proof <card>`, or on the card. The exit code is 0 only for a "fixed" that is up to date.
+
+| Verdict | When |
+|---|---|
+| fixed | The check fails 3 of 3 times on the old commit and passes 3 of 3 times on the new one. |
+| still there | The check fails 3 of 3 times on both commits. |
+| the check doesn't show the fault | The check passes 3 of 3 times on the old commit. |
+| comes and goes | The check fails once or twice out of 3 on either commit. |
+| can't tell | A run says nothing. The reason names the commit and the step. |
+
+A run says nothing when the app doesn't start, when a step can't be made, when the `goto` misses its page, or when a model had to
+guess a step's target. It also says nothing when a page answers with an error status, or crashes and shows nothing. Sindri stops at the first such run.
+
+The card shows what was checked, how often, and which two commits.
+
+A proof belongs to one check and one commit. It is out of date after the next commit or a changed check. Sindri works that out at
+each read. The commit is the pull request's head when the card has one. The files are in `$AW_SINDRI_HOME/proofs/cards/<card>/`: `check.json`, `proofs.jsonl`, `starts`, `old.png` and `new.png`.
+
+The JSON response gives the proof's SHA-256 digest in `proof.checkHash` and the tested head in `proof.newCommit`.
+The top-level `status` is `proven` only for a current fix. A changed check or commit makes it `stale`.
+Mixed results, a failed run environment or an unknown head give `inconclusive`. The other verdicts give `unproven`.
+A card with no proof has a null status.
+
+Sindri checks out each commit in its own temporary local clone. Workshop starts only steps a person approved
+for that repo. Both commits need a [Workshop file](../sindri/workshop.md) and any settings it names.
+Sindri checks that the server still owns its port after each run, then stops the app before removing its checkout.
+
+Ported from Clawban, blood/capsules/runner.blood at 5abd7ff898fedcd195e856a6b92bd5ffcd26a1a0. See NOTICE.md.
+Ported from Clawban, blood/missions/capsule.blood at 5abd7ff898fedcd195e856a6b92bd5ffcd26a1a0. See NOTICE.md.
+
+The sample page tests (`SampleAppProofTests`) need `ui-evidence` and its browser, so GitHub skips them. Run them on your computer
+before a push, with a `ui-evidence` built from the same commit:
+
+```bash
+dotnet build src/Evidence/Aw.Evidence.Host
+AW_UI_EVIDENCE_BIN="$PWD/artifacts/bin/Aw.Evidence.Host/debug/ui-evidence" dotnet test --project tests/Aw.Sindri.Tests --filter-class "*.SampleAppProofTests"
+```
 
 ## Waking a card's agent
 
