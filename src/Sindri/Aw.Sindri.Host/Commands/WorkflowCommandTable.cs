@@ -12,13 +12,13 @@ internal static class WorkflowCommandTable
         "usage: sindri workflow complete <run> --run <token> --outcome <o> [--output <fact>=<file>]... [--nonce <n>] [--json]";
 
     /// <summary>The top-level short forms: 'sindri takeover' and 'sindri handback'.</summary>
-    internal static Task<int> RunShort(string[] args, IServiceProvider services, Output output, RecipeDesk desk, CancellationToken ct) => args switch
+    internal static Task<int> RunShort(string[] args, Output output, RecipeDesk desk, CancellationToken ct) => args switch
     {
         ["takeover" or "handback"] => output.Error(SindriErrors.InvalidInput.With($"usage: sindri {args[0]} <run> <node> [--item <index>] [--json]")),
         ["takeover", var run, var node, .. var rest] => WfAgentNodeCommand.TakeOver([run, node, .. rest], desk, output, ct),   // the short form of 'wf takeover <run> <node>'
         ["handback", var run, var node, .. var rest] => WfAgentNodeCommand.HandBack([run, node, .. rest], desk, output, ct),
         ["takeover" or "handback", ..] => output.Error(SindriErrors.GraphRunControlsPending.With($"'{args[0]}' of a workflow instance was removed with the recipe engine; a run_agent node uses 'sindri wf {args[0]} <run> <node> [--item <index>]'")),
-        _ => Run(args, services, output, desk, ct),
+        _ => output.Error(SindriErrors.UnknownVerb.With($"'{string.Join(' ', args)}' is not a sindri command")),
     };
 
     /// <summary>Runs one 'workflow' verb.</summary>

@@ -7,7 +7,6 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Features.AgentNodeControl;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.Commands;
 
@@ -74,7 +73,7 @@ public sealed class CliAgentNodeTests : IDisposable
     {
         var api = new Recorder(HttpStatusCode.OK, Answer("waiting", 0));
 
-        var code = await Run(api, ensure: null, c => WorkflowCommandTable.RunShort([verb, _run.Value, "agent"], new ServiceCollection().BuildServiceProvider(), c.Output, c.Desk, Token));
+        var code = await Run(api, ensure: null, c => WorkflowCommandTable.RunShort([verb, _run.Value, "agent"], c.Output, c.Desk, Token));
 
         Assert.Equal(0, code);
         Assert.Equal($"{_run.Value} agent {said}\n", Text);
@@ -88,7 +87,7 @@ public sealed class CliAgentNodeTests : IDisposable
     {
         var api = new Recorder(HttpStatusCode.OK, Answer("waiting", 0));
 
-        var code = await Run(api, ensure: null, c => WorkflowCommandTable.RunShort([verb, "ITM-1"], new ServiceCollection().BuildServiceProvider(), c.Output, c.Desk, Token));
+        var code = await Run(api, ensure: null, c => WorkflowCommandTable.RunShort([verb, "ITM-1"], c.Output, c.Desk, Token));
 
         Assert.Equal(2, code);
         Assert.Contains($"sindri wf {verb} <run> <node>", _error.ToString(), StringComparison.Ordinal);
