@@ -10,7 +10,7 @@ internal sealed record PhoneTime(DateTimeOffset Now, TimeZoneInfo Zone, bool Twe
     /// <param name="clock">The app's clock. One without a phone says 24 hours and the month first.</param>
     internal static PhoneTime Of(TimeProvider clock)
     {
-        var phone = (clock as PhoneClock)?.System;
+        var phone = (clock as PhoneClock)?.Phone;
         return new(clock.GetUtcNow(), clock.LocalTimeZone, phone?.Uses24HourClock ?? true, phone?.DayBeforeMonth ?? false);
     }
 
@@ -34,7 +34,7 @@ internal sealed record PhoneTime(DateTimeOffset Now, TimeZoneInfo Zone, bool Twe
         return day + Clock(local);
     }
 
-    /// <summary>A reset that is to come, such as "today at 6:00 PM".</summary>
+    /// <summary>A reset that is to come, such as "today 6:00 PM".</summary>
     internal string Coming(DateTimeOffset at)
     {
         var local = Local(at);

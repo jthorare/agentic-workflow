@@ -6,7 +6,7 @@ namespace Aw.Sindri.Ui.Phone.Platform;
 /// </summary>
 internal sealed class PhoneClock(TimeProvider inner, IPhoneSystem system) : TimeProvider
 {
-    internal IPhoneSystem System => system;
+    internal IPhoneSystem Phone { get; } = system;
 
     public override TimeZoneInfo LocalTimeZone => inner.LocalTimeZone;
 

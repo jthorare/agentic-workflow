@@ -14,7 +14,6 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
     /// <summary>How long the link may be away before the banner says why and offers a try.</summary>
     private static readonly TimeSpan _patience = TimeSpan.FromSeconds(20);
 
-    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly Func<bool> _hasNetwork = hasNetwork ?? (static () => true);
     private LinkState _state = LinkState.Idle;
     private bool _away;
@@ -31,7 +30,7 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
     internal bool Late { get; private set; }
 
     /// <summary>Gets the clock it counts with.</summary>
-    internal TimeProvider Clock => _clock;
+    internal TimeProvider Clock { get; } = clock ?? TimeProvider.System;
 
     internal Task TryNow() => tryNow?.Invoke() ?? Task.CompletedTask;
 
@@ -151,7 +150,7 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
         return PhoneLabels.StillReconnecting(name, _why is { } why ? FailureText.Short(why) : PhoneLabels.NoAnswerYet);
     }
 
-    private TimeSpan UntilNextTry => _state.NextTry is { } at && at > _clock.GetUtcNow() ? at - _clock.GetUtcNow() : TimeSpan.Zero;
+    private TimeSpan UntilNextTry => _state.NextTry is { } at && at > Clock.GetUtcNow() ? at - Clock.GetUtcNow() : TimeSpan.Zero;
 
     // Runs while the banner shows a number of seconds: off the screen, before it says why and with the link up there is none.
     private void CountDown()
@@ -180,7 +179,7 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
                 delay = TimeSpan.FromMilliseconds(1);
             }
 
-            await Task.Delay(delay, _clock, ended).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            await Task.Delay(delay, Clock, ended).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
             if (!ended.IsCancellationRequested)
             {
                 Long?.Invoke();
@@ -211,7 +210,7 @@ internal sealed class AwayBanner(Func<bool>? hasNetwork = null, TimeProvider? cl
 
     private async Task SayWhyLater(CancellationToken ended)
     {
-        await Task.Delay(_patience, _clock, ended).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        await Task.Delay(_patience, Clock, ended).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (!ended.IsCancellationRequested)
         {
             Late = true;
