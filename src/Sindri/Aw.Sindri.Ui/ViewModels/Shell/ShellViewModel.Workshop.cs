@@ -66,14 +66,14 @@ internal sealed partial class ShellViewModel
 
     private static string? ProfileRepoName(string? slug)
     {
-        if (string.IsNullOrWhiteSpace(slug))
+        var trimmed = slug?.Trim().TrimEnd('/');
+        if (string.IsNullOrEmpty(trimmed))
         {
             return null;
         }
 
-        var trimmed = slug.Trim();
         var slash = trimmed.LastIndexOf('/');
-        return slash >= 0 && slash + 1 < trimmed.Length ? trimmed[(slash + 1)..] : trimmed;
+        return slash >= 0 ? trimmed[(slash + 1)..] : trimmed;
     }
 
     private IMarkablePage? OpenWebPage() => Workshop.Page as IMarkablePage;

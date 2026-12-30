@@ -266,6 +266,20 @@ public sealed class TryItViewModelTests
     }
 
     [Fact]
+    public async Task A_bare_session_id_matches_a_provider_prefixed_worktree_and_skips_missing_tracked_worktrees()
+    {
+        var trying = Trying();
+        Workshop(approved: false);
+        _api.SeedWorktrees(
+            new WorktreeView("wt_gone", "/work/gone", "demo-app", "old", "git_worktree", Reclaimable: false, Tracked: true, Dirty: false, Merged: false, Missing: true, "human"),
+            new WorktreeView(WorktreeId: null, Tree, "demo-app", "sindri/open/launch/work", string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, string.Empty, Session: "claude-code/s1"));
+
+        await trying.Open(new TryTarget("c1", "Fix the list", ["wt_gone"], ["s1"], "demo-app"));
+
+        Assert.Equal(TryStage.Ask, trying.Stage);
+    }
+
+    [Fact]
     public async Task Back_leaves_the_app_running_and_stops_looking()
     {
         var trying = Trying();

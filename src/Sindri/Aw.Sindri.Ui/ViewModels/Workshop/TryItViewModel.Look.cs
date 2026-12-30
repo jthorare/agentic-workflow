@@ -64,14 +64,31 @@ internal sealed partial class TryItViewModel
     private WorktreeView? MatchWorktree(IReadOnlyList<WorktreeView> worktrees)
     {
         var ids = _target?.Worktrees ?? [];
-        var byId = ids.Select(id => worktrees.FirstOrDefault(w => string.Equals(w.WorktreeId, id, StringComparison.Ordinal))).FirstOrDefault(static w => w is not null);
+        var byId = ids.Select(id => worktrees.FirstOrDefault(w => !w.Missing && string.Equals(w.WorktreeId, id, StringComparison.Ordinal))).FirstOrDefault(static w => w is not null);
         if (byId is not null)
         {
             return byId;
         }
 
         var sessions = _target?.Sessions ?? [];
-        return sessions.Select(session => worktrees.FirstOrDefault(w => !w.Missing && string.Equals(w.Session, session, StringComparison.Ordinal))).FirstOrDefault(static w => w is not null);
+        return sessions.Select(session => worktrees.FirstOrDefault(w => !w.Missing && MatchesSession(w.Session, session))).FirstOrDefault(static w => w is not null);
+    }
+
+    private static bool MatchesSession(string? worktreeSession, string cardSession)
+    {
+        if (string.IsNullOrEmpty(worktreeSession) || string.IsNullOrEmpty(cardSession))
+        {
+            return false;
+        }
+
+        if (cardSession.Contains('/', StringComparison.Ordinal))
+        {
+            return string.Equals(worktreeSession, cardSession, StringComparison.Ordinal);
+        }
+
+        var slash = worktreeSession.IndexOf('/', StringComparison.Ordinal);
+        var bare = slash >= 0 ? worktreeSession[(slash + 1)..] : worktreeSession;
+        return string.Equals(bare, cardSession, StringComparison.Ordinal);
     }
 
     // A run that goes on already is taken up; otherwise the steps are read, and approved ones start when the person asked for that.
