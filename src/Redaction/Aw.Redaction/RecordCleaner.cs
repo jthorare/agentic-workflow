@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Aw.Redaction;
 
 /// <summary>
@@ -14,31 +16,59 @@ public sealed class RecordCleaner(IRedactor redactor)
     /// <summary>Free text: the words of a page, a person's note, one message.</summary>
     /// <param name="text">The text.</param>
     /// <returns>The clean text.</returns>
-    public Cleaned Text(string text) => throw new NotSupportedException(redactor.ToString());
+    public Cleaned Text(string text) => Within(text, Free);
 
     /// <summary>The last lines of a program. They are cleaned as one text, so a key of many lines goes too.</summary>
     /// <param name="lines">The lines, oldest first.</param>
     /// <returns>The clean text.</returns>
-    public Cleaned Lines(IReadOnlyList<string> lines) => throw new NotSupportedException();
+    public Cleaned Lines(IReadOnlyList<string> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        return Text(string.Join('\n', lines));
+    }
 
     /// <summary>One header. Only a header that is known to hold no secret keeps its value; a cookie keeps its names.</summary>
     /// <param name="name">The header's name.</param>
     /// <param name="value">Its value.</param>
     /// <returns>name: value, clean.</returns>
-    public Cleaned Header(string name, string value) => throw new NotSupportedException();
+    public Cleaned Header(string name, string value)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Within(value, v => Free(name) + ": " + SavedHeader.Value(redactor, name, v, Free));
+    }
 
     /// <summary>An address. The sign-in in front of the host goes, and so does a secret value of the query or the fragment.</summary>
     /// <param name="url">The address, whole or from the path on.</param>
     /// <returns>The clean address.</returns>
-    public Cleaned Url(string url) => throw new NotSupportedException();
+    public Cleaned Url(string url) => Within(url, u => SavedAddress.Url(redactor, u, Free));
 
     /// <summary>A query or a form body, a=1&amp;b=2. Every name stays; a secret value goes.</summary>
     /// <param name="pairs">The pairs, without a leading ?.</param>
     /// <returns>The clean pairs.</returns>
-    public Cleaned Form(string pairs) => throw new NotSupportedException();
+    public Cleaned Form(string pairs) => Within(pairs, p => SavedAddress.Pairs(redactor, p, Free));
 
     /// <summary>A JSON body. A field goes by its name, whatever it holds, or by the shape of its value. What is no JSON is cleaned as text.</summary>
     /// <param name="json">The body.</param>
     /// <returns>The clean body.</returns>
-    public Cleaned Json(string json) => throw new NotSupportedException();
+    public Cleaned Json(string json) => Within(json, j => SavedJson.Clean(redactor, j, Free) ?? Free(j));
+
+    // why: the known shapes go first, so half of a secret is never left where no rule knows it
+    private string Free(string text)
+    {
+        var scrubbed = redactor.Scrub(text).Text;
+        return RandomText.TakeOut(SavedPairs.TakeOut(redactor, scrubbed));
+    }
+
+    private static Cleaned Within(string input, Func<string, string> clean)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        try
+        {
+            return new Cleaned(clean(input));
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return new Cleaned(ScrubResult.BlockedText);
+        }
+    }
 }

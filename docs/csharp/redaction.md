@@ -184,3 +184,18 @@ compares its output with `expected.txt`; CI's .NET job runs it. `Aw.Redaction.Ao
 (text to stdout, outcome and hits to stderr; exit 3 when blocked); `--extra <id>=<pattern>` (repeatable) and
 `--timeout-ms <n>` add extra patterns, and a refused one exits 2 with each refusal on stderr. The canary's samples
 include an accepted, a refused and a timing-out extra pattern.
+
+## The cleaner for saved records
+
+`RecordCleaner` cleans a record before it is saved (issue 6114). `Redactor` looks for known shapes of secrets in a log line. A saved record stays, so `RecordCleaner` also takes a value out by its name.
+
+| Input | What goes |
+|---|---|
+| Header | Every value, except of a short list of harmless headers. A cookie keeps its names. |
+| Address, query, form | The sign-in in front of the host, and each value with a secret name. Every name stays. |
+| JSON body | Each field with a secret name, whatever it holds. |
+| Every text | The shapes `Redactor` knows, `name: value` pairs with a secret name, and long values that a program made. |
+
+The result is a `Cleaned`. Only the cleaner makes one. Code that saves a record takes `Cleaned`, so a text that nobody cleaned does not compile there.
+
+It does not clean pictures.
