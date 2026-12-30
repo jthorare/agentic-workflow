@@ -26,6 +26,20 @@ public sealed class SpokenMarksTests
     });
 
     [Fact]
+    public Task A_text_whose_mark_is_taken_off_after_a_fault_is_not_spoken_any_more() => OnUi(shown =>
+    {
+        shown.Open();
+        shown.Polite.Text = "No address for notifications";
+        shown.Look();
+
+        AutomationProperties.SetLiveSetting(shown.Polite, AutomationLiveSetting.Off);
+        shown.Polite.Text = "Tells this phone when a question waits";
+        shown.Look();
+
+        Assert.Equal([("No address for notifications", false)], shown.Said);
+    });
+
+    [Fact]
     public Task A_text_that_comes_into_view_with_its_words_is_spoken() => OnUi(shown =>
     {
         shown.Polite.IsVisible = false;

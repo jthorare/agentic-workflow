@@ -1,0 +1,157 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Aw.Kernel;
+using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.LiveWall;
+using Aw.Sindri.Ui.Phone.Sindri;
+using Aw.Sindri.Ui.Phone.Terminal;
+using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.Phone.Views;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Aw.Sindri.Ui.Phone.Tests.Views;
+
+/// <summary>What a person meets on the closed Duo when something goes wrong: it is said, and the way on is in reach.</summary>
+[Trait("Lane", "integration")]
+public sealed class EdgeStateTests
+{
+    private const double Largest = 53d / 17;
+
+    [Fact]
+    public Task VoiceOver_says_that_the_open_card_is_gone() => OnUi("6q-boards-card-gone", 1, static window =>
+    {
+        var gone = Text(window, CardLabels.Gone);
+
+        Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(gone));
+    });
+
+    [Fact]
+    public Task A_refused_lock_change_is_brought_into_view_at_the_largest_text() => OnUi("L3b-lock-settings-refused", Largest, static window =>
+    {
+        var why = Text(window, PhoneLabels.LockUnchanged);
+        var page = why.FindAncestorOfType<ScrollViewer>()!;
+
+        Assert.InRange(why.TranslatePoint(default, page)!.Value.Y, 0, page.Bounds.Height - why.Bounds.Height + 0.5);
+    });
+
+    [Fact]
+    public Task The_walls_message_grows_with_the_text_size() => WallScreen.OnUi(Largest, static async () =>
+    {
+        var error = new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri is still starting");
+        using var wall = new PhoneWallViewModel(
+            _ => Task.FromResult<Result<SessionList>>(error),
+            static target => new PhoneTerminal(new FakeTerminals(), static () => RemoteSindri.Address(5000), target),
+            new FakeTimeProvider());
+        var view = new PhoneView();
+        view.Slot.Content = new PhoneWallView { DataContext = wall };
+        var window = new Window { Width = 381, Height = 678, Content = view };
+        window.Show();
+        wall.Show();
+        await wall.Refresh(TestContext.Current.CancellationToken);
+        Dispatcher.UIThread.RunJobs();
+
+        var message = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && t.Text?.StartsWith("Couldn't read the sessions", StringComparison.Ordinal) == true);
+
+        Assert.Equal(16 * Largest, message.FontSize, 3);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Try_again_is_in_reach_under_a_long_error_at_the_largest_text() => WallScreen.OnUi(Largest, static async () =>
+    {
+        var error = new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri is still starting on the computer and can't answer yet (fix: wait a moment, then try again)");
+        using var wall = new PhoneWallViewModel(
+            _ => Task.FromResult<Result<SessionList>>(error),
+            static target => new PhoneTerminal(new FakeTerminals(), static () => RemoteSindri.Address(5000), target),
+            new FakeTimeProvider());
+        var view = new PhoneView();
+        view.Slot.Content = new PhoneWallView { DataContext = wall };
+        // why: the bare view has no head and no tab bar, so they are taken off the closed Duo's 678 points here
+        var window = new Window { Width = 381, Height = 478, Content = view };
+        window.Show();
+        wall.Show();
+        await wall.Refresh(TestContext.Current.CancellationToken);
+        Dispatcher.UIThread.RunJobs();
+
+        var again = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Try again", StringComparison.Ordinal));
+        var scroll = again.FindAncestorOfType<ScrollViewer>()!;
+        Assert.True(scroll.Extent.Height > scroll.Viewport.Height, "the error is too short to prove anything");
+        scroll.ScrollToEnd();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.InRange(again.TranslatePoint(default, scroll)!.Value.Y, 0, scroll.Viewport.Height - again.Bounds.Height + 0.5);
+        Assert.InRange(scroll.TranslatePoint(default, window)!.Value.Y + scroll.Bounds.Height, 0, window.Bounds.Height + 0.5);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_link_that_did_not_open_is_copied_whole() => WallScreen.OnUi(1, static async () =>
+    {
+        const string Address = "https://github.com/acme/shop/pull/88?tab=files&q=a%20b";
+        var view = new PhoneView();
+        view.Slot.Content = PhoneFixtures.Make("6r-card-link-failed");
+        var window = new Window { Width = 381, Height = 678, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var copy = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Copy link", StringComparison.Ordinal));
+        Assert.IsType<PhoneBoardCard>(copy.DataContext).LinkTried(new Uri(Address), opened: false);
+        Dispatcher.UIThread.RunJobs();
+
+        copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(Address, await window.Clipboard!.TryGetTextAsync());
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_link_that_did_not_open_is_forgotten_once_it_opens() => OnUi("6r-card-link-failed", 1, static window =>
+    {
+        var why = Text(window, CardLabels.LinkFailed + " https://github.com/acme/shop/pull/88");
+        var copy = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Copy link", StringComparison.Ordinal));
+        var card = Assert.IsType<PhoneBoardCard>(copy.DataContext);
+
+        Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(why));
+
+        card.LinkTried(new Uri("https://github.com/acme/shop/pull/88"), opened: true);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(why.IsEffectivelyVisible);
+        Assert.False(copy.IsEffectivelyVisible);
+    });
+
+    private static TextBlock Text(Window window, string words) =>
+        Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && string.Equals(t.Text, words, StringComparison.Ordinal));
+
+    private static Task OnUi(string fixture, double scale, Action<Window> check) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EdgeStateTests).Assembly).Dispatch(
+        () =>
+        {
+            // why: the session's app is PhoneApp, set by TestAppBuilder
+            var resources = Application.Current!.Resources;
+            PhoneTextScale.Apply(resources, scale);
+            try
+            {
+                var view = new PhoneView();
+                view.Slot.Content = PhoneFixtures.Make(fixture);
+                var window = new Window { Width = 381, Height = 678, Content = view };
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+                check(window);
+                window.Close();
+            }
+            finally
+            {
+                PhoneTextScale.Apply(resources, 1);
+            }
+        },
+        TestContext.Current.CancellationToken);
+}

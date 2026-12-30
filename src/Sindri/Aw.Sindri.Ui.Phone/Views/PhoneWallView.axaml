@@ -32,10 +32,17 @@
       </ItemsControl>
     </ScrollViewer>
     </DockPanel>
-    <TextBlock DockPanel.Dock="Top" Margin="16,8" TextWrapping="Wrap" Text="{Binding Message}"
-               IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-    <Button DockPanel.Dock="Top" Classes="phone primary" HorizontalAlignment="Center" MinWidth="{DynamicResource Phone.Button.MinWidth}" HorizontalContentAlignment="Center" Margin="{DynamicResource Phone.Form.Inset}"
-            Content="Start an agent" Command="{Binding StartAgent}" IsVisible="{Binding OffersStart}" />
+    <!-- One scroll for the words and the way on: at the largest text a long error is higher than the screen. -->
+    <ScrollViewer DockPanel.Dock="Top">
+      <StackPanel>
+        <StackPanel Margin="16,8" Spacing="8" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock Classes="phone-text" TextWrapping="Wrap" Text="{Binding Message}" AutomationProperties.LiveSetting="Polite" />
+          <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" IsVisible="{Binding CanRetry}" />
+        </StackPanel>
+        <Button Classes="phone primary" HorizontalAlignment="Center" MinWidth="{DynamicResource Phone.Button.MinWidth}" HorizontalContentAlignment="Center" Margin="{DynamicResource Phone.Form.Inset}"
+                Content="Start an agent" Command="{Binding StartAgent}" IsVisible="{Binding OffersStart}" />
+      </StackPanel>
+    </ScrollViewer>
     <!-- One key row for the panes: the typed one's. It lies outside the panes, so a swipe on it changes no session. -->
     <Panel x:Name="KeySlot" DockPanel.Dock="Bottom" Classes="terminal-tools" Margin="12,0,8,0" />
     <Border x:Name="WallPane" Background="Transparent">

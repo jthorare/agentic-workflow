@@ -103,7 +103,10 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBlock x:Name="LinkFailed" Classes="phone-problem" IsVisible="False" AutomationProperties.LiveSetting="Assertive" />
+        <StackPanel x:Name="LinkProblem" Spacing="8" IsVisible="{Binding Unopened, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock x:Name="LinkFailed" Classes="phone-problem" Text="{Binding Unopened}" AutomationProperties.LiveSetting="Assertive" />
+          <Button Classes="phone small" Content="{Binding CopyLinkLabel}" Click="OnCopyLink" />
+        </StackPanel>
       </StackPanel>
     </Border>
 
