@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using Aw.Redaction;
 using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Core.Workshop.Otel;
+using Aw.Sindri.Core.Workshop.Proxy;
 using Aw.Sindri.Infrastructure.Registration;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Infrastructure.Workshop;
@@ -43,11 +45,18 @@ internal sealed class RunnerRig : IAsyncDisposable
     internal static WorkshopStep Command(string name, params string[] run) => new(name, WorkshopStepKind.Command, run);
 
     /// <summary>A runner over the same home, as each start of Sindri makes one.</summary>
-    internal WorkshopRunner Runner(IReadOnlyDictionary<string, string>? environment = null, IWorkshopProcesses? processes = null, TimeSpan? ready = null, TimeSpan? giveUp = null, TimeSpan? watch = null)
+    internal WorkshopRunner Runner(
+        IReadOnlyDictionary<string, string>? environment = null,
+        IWorkshopProcesses? processes = null,
+        TimeSpan? ready = null,
+        TimeSpan? giveUp = null,
+        TimeSpan? watch = null,
+        IWorkshopProxy? proxy = null,
+        IWorkshopOtelReceiver? otel = null)
     {
         var parent = environment ?? new Dictionary<string, string>(StringComparer.Ordinal) { ["PATH"] = Environment.GetEnvironmentVariable("PATH") ?? "/usr/bin" };
         var limits = new WorkshopLimits(TimeSpan.FromSeconds(30), ready ?? TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(1), giveUp ?? TimeSpan.FromSeconds(10)) { Watch = watch ?? TimeSpan.FromMinutes(10) };   // only a test of the watch wants it between its looks
-        var runner = new WorkshopRunner(new WorkshopRunParts(new WorkshopRunRecords(_home.Path), processes ?? Processes, new WorkshopPortPool(), new RedactingScrubber(Redactor.Default), limits, TimeProvider.System, parent));
+        var runner = new WorkshopRunner(new WorkshopRunParts(new WorkshopRunRecords(_home.Path), processes ?? Processes, new WorkshopPortPool(), new RedactingScrubber(Redactor.Default), limits, TimeProvider.System, parent, Routes: null, Proxy: proxy, Otel: otel));
         _runners.Add(runner);
         return runner;
     }

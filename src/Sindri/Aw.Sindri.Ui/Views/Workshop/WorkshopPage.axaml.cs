@@ -16,6 +16,8 @@ internal sealed partial class WorkshopPage : UserControl
     public WorkshopPage()
     {
         InitializeComponent();
+        AddHandler(KeyDownEvent, OnPageKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, OnPageKeyUp, RoutingStrategies.Tunnel);
     }
 
     private WorkshopPageViewModel? Page => DataContext as WorkshopPageViewModel;
@@ -58,7 +60,36 @@ internal sealed partial class WorkshopPage : UserControl
         }
     }, DispatcherPriority.Loaded);
 
+    /// <inheritdoc />
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        Page?.SetXrayHeld(held: false);
+    }
+
+    private void OnPageKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.LeftAlt or Key.RightAlt)
+        {
+            Page?.SetXrayHeld(held: true);
+        }
+        else if (e.Key == Key.Escape && Page?.Xray is { IsOpen: true } xray)
+        {
+            xray.Close();
+        }
+    }
+
+    private void OnPageKeyUp(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.LeftAlt or Key.RightAlt)
+        {
+            Page?.SetXrayHeld(held: false);
+        }
+    }
+
     private void OnMark(object? sender, RoutedEventArgs e) => Page?.Mark();
+
+    private void OnXray(object? sender, RoutedEventArgs e) => Page?.ToggleXray();
 
     private void OnAddressKey(object? sender, KeyEventArgs e)
     {

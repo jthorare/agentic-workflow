@@ -1,6 +1,8 @@
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Core.Workshop.Learn;
+using Aw.Sindri.Core.Workshop.Otel;
+using Aw.Sindri.Core.Workshop.Proxy;
 
 namespace Aw.Sindri.Infrastructure.Workshop;
 
@@ -13,7 +15,19 @@ namespace Aw.Sindri.Infrastructure.Workshop;
 /// <param name="Clock">The time.</param>
 /// <param name="Environment">Sindri's own variables, of which a step gets a few.</param>
 /// <param name="Routes">The optional probe for the open page.</param>
-internal sealed record WorkshopRunParts(WorkshopRunRecords Records, IWorkshopProcesses Processes, WorkshopPortPool Ports, ITextScrubber Scrubber, WorkshopLimits Limits, TimeProvider Clock, IReadOnlyDictionary<string, string> Environment, IWorkshopRouteProber? Routes = null)
+/// <param name="Proxy">Optional loopback reverse proxy and PostHog stand-in factory.</param>
+/// <param name="Otel">Optional loopback OTLP/HTTP JSON span receiver factory.</param>
+internal sealed record WorkshopRunParts(
+    WorkshopRunRecords Records,
+    IWorkshopProcesses Processes,
+    WorkshopPortPool Ports,
+    ITextScrubber Scrubber,
+    WorkshopLimits Limits,
+    TimeProvider Clock,
+    IReadOnlyDictionary<string, string> Environment,
+    IWorkshopRouteProber? Routes = null,
+    IWorkshopProxy? Proxy = null,
+    IWorkshopOtelReceiver? Otel = null)
 {
     internal async Task Learn(Func<WorkshopRun> current, WorkshopPlan plan, CancellationToken cancellationToken)
     {

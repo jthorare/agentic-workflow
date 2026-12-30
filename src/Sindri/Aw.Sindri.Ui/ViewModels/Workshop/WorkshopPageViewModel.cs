@@ -282,6 +282,7 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
         }
 
         Marking?.End(Labels.FaultPageClosed);
+        Xray?.Close();
         page.Changed -= OnChanged;
         Page = null;
         _closing = Task.WhenAll(_closing, page.Close());

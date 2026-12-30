@@ -7,7 +7,7 @@ namespace Aw.Sindri.Infrastructure.Workshop;
 
 /// <summary><see cref="IWorkshopRunner"/>: one open run a worktree, in this process. An ended run stays readable until the next one of its worktree.</summary>
 /// <param name="parts">What the runs work with.</param>
-internal sealed class WorkshopRunner(WorkshopRunParts parts) : IWorkshopRunner, IDisposable
+internal sealed class WorkshopRunner(WorkshopRunParts parts) : IWorkshopRunner, IWorkshopXraySource, IDisposable
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<string, WorkshopLiveRun> _runs = new(StringComparer.Ordinal);
@@ -42,6 +42,9 @@ internal sealed class WorkshopRunner(WorkshopRunParts parts) : IWorkshopRunner, 
     }
 
     public IReadOnlyList<WorkshopRun> List() => [.. All().Select(static r => r.Show()).Concat(_left.List()).DistinctBy(static r => r.Id).OrderBy(static r => r.StartedAt)];
+
+    public WorkshopRunTelemetry? ReadTelemetry(WorkshopRunId id) =>
+        All().FirstOrDefault(r => string.Equals(r.Id, id.Value, StringComparison.Ordinal))?.ReadTelemetry();
 
     public async ValueTask<Result<WorkshopRun>> Stop(WorkshopRunId id, CancellationToken cancellationToken)
     {

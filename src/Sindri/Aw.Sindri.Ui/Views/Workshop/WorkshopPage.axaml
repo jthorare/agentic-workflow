@@ -9,7 +9,7 @@
   <!-- The Workshop (issue 7046): an address, the page of a local app under it, and one line that says what loads or what was refused.
        The page fills the window and scrolls by itself. -->
   <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{StaticResource Space.SM}">
-    <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space.SM}">
+    <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.SM}">
       <TextBlock Classes="page-title" Text="{x:Static vm:Labels.WorkshopPage}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:Labels.WorkshopPage}" />
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
         <Button x:Name="WorkshopBack" Classes="icon" Click="OnBack" IsEnabled="{Binding CanGoBack}" ToolTip.Tip="{x:Static vm:Labels.WorkshopBack}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopBack}">
@@ -31,6 +31,9 @@
               IsEnabled="{Binding CanOpen}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:Labels.WorkshopOpen}" />
       <Button x:Name="WorkshopMark" Grid.Column="4" Classes="plain" Margin="0" Content="{x:Static vm:Labels.FaultMark}" Click="OnMark" IsVisible="{Binding IsPageShown}" IsEnabled="{Binding CanMark}"
               VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:Labels.FaultMark}" />
+      <Button x:Name="WorkshopXray" Grid.Column="5" Classes.main="{Binding Xray.IsOpen, FallbackValue=False}" Classes.plain="{Binding !Xray.IsOpen, FallbackValue=True}" Margin="0"
+              Content="{x:Static vm:Labels.WorkshopXray}" Click="OnXray" IsVisible="{Binding CanXray}" ToolTip.Tip="{x:Static vm:Labels.WorkshopXrayHint}"
+              VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:Labels.WorkshopXray}" />
     </Grid>
 
     <!-- The one line. Its row keeps its height, so the page below never jumps. -->
@@ -45,6 +48,7 @@
       <Panel>
         <wsv:WebSurface x:Name="WorkshopSurface" Page="{Binding Page}" IsVisible="{Binding IsPageShown}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopSurface}" />
         <wsv:MarkLayer x:Name="WorkshopMarkLayer" DataContext="{Binding Marking}" />
+        <wsv:WorkshopXrayOverlay x:Name="WorkshopXrayOverlay" DataContext="{Binding Xray}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" />
 
         <StackPanel x:Name="WorkshopEmpty" IsVisible="{Binding IsEmpty}" Spacing="{StaticResource Space.XS}" Margin="{StaticResource Space.LG.Thickness}" HorizontalAlignment="Center" VerticalAlignment="Center">
           <TextBlock Classes="detail-title" Text="{x:Static vm:Labels.WorkshopEmptyTitle}" TextWrapping="Wrap" TextAlignment="Center" />

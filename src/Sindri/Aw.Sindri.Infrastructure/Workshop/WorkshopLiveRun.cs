@@ -21,6 +21,7 @@ internal sealed class WorkshopLiveRun : IDisposable
     private readonly WorkshopMask _mask;
     private readonly IReadOnlyList<WorkshopLiveStep> _steps;
     private readonly WorkshopPortHolders _holders;
+    private readonly WorkshopRunObservers _observers;
     private WorkshopRunRecord _record;
     private WorkshopRunState _state = WorkshopRunState.Starting;
     private WorkshopRunState? _cause;
@@ -32,6 +33,7 @@ internal sealed class WorkshopLiveRun : IDisposable
         (_parts, _left, _plan) = (parts, left, approved.Plan);
         _target = approved.Target;
         _holders = new WorkshopPortHolders(parts.Processes);
+        _observers = new WorkshopRunObservers(parts.Proxy, parts.Otel);
         _mask = new WorkshopMask(parts.Scrubber);
         _mask.Hide(_plan.SettingsFiles.SelectMany(static f => f.Values.Values));   // of every step, because an earlier one can print a later one's file
         (_steps, _record) = WorkshopLiveStep.AllocateAndRecord(parts, _target, _plan.Steps, id);
@@ -67,12 +69,15 @@ internal sealed class WorkshopLiveRun : IDisposable
                 (state, detail, url) = WorkshopReadiness.Of(_steps, views, steps, detail);
             }
 
-            return new WorkshopRun(WorkshopRunId.From(_record.Id), _target.Repo, _target.Worktree, state, detail is null ? null : _mask.Show(detail), url, _record.StartedAt, _endedAt, steps);
+            return new WorkshopRun(WorkshopRunId.From(_record.Id), _target.Repo, _target.Worktree, state, detail is null ? null : _mask.Show(detail), url, _record.StartedAt, _endedAt, steps) { FrontDoorUrl = _observers.FrontDoorUrl, OtelEndpoint = _observers.OtelEndpoint };
         }
     }
 
+    internal WorkshopRunTelemetry? ReadTelemetry() => _observers.ReadTelemetry();
+
     public void Dispose()
     {
+        _observers.Dispose();
         _over.Dispose();
         foreach (var step in _steps)
         {
@@ -84,6 +89,7 @@ internal sealed class WorkshopLiveRun : IDisposable
     {
         try
         {
+            await _observers.StartAsync(_steps, _mask, _over.Token).ConfigureAwait(false);
             foreach (var step in _steps)
             {
                 await Run(step).ConfigureAwait(false);
@@ -149,7 +155,7 @@ internal sealed class WorkshopLiveRun : IDisposable
         }
 
         var ports = _steps.Where(static s => s.Port is not null).ToDictionary(static s => s.Step.Name, static s => s.Port ?? 0, StringComparer.Ordinal);
-        var env = WorkshopEnvironment.Of(_parts.Environment, step.Step, settings?.Values, ports, _record.Id);
+        var env = WorkshopEnvironment.WithDefaults(WorkshopEnvironment.Of(_parts.Environment, step.Step, settings?.Values, ports, _record.Id), _observers.EnvironmentVariables());
         var (process, problem) = WorkshopLauncher.Start(step.Step.Words(ports), folder, env);
         if (process is null)
         {
@@ -226,13 +232,7 @@ internal sealed class WorkshopLiveRun : IDisposable
         Close(WorkshopRunState.Crashed, string.Create(CultureInfo.InvariantCulture, $"the {kind} '{step.Step.Name}' ended by itself with {code}"), step, code);
     }
 
-    private WorkshopStepState StateOf(WorkshopLiveStep step)
-    {
-        lock (_gate)
-        {
-            return step.State;
-        }
-    }
+    private WorkshopStepState StateOf(WorkshopLiveStep step) { lock (_gate) { return step.State; } }
 
     private void Fail(WorkshopLiveStep step, string problem, int? code = null) => Close(WorkshopRunState.Failed, $"step '{step.Step.Name}': {problem}", step, code);
 
@@ -259,6 +259,7 @@ internal sealed class WorkshopLiveRun : IDisposable
 
     private async Task End()
     {
+        await _observers.StopAsync().ConfigureAwait(false);
         var known = _record.Processes.ToHashSet();
         var gone = await new WorkshopEnding(_parts.Processes, _parts.Limits, _parts.Clock).End(_record.Id, known).ConfigureAwait(false);
         _ = await Task.WhenAny(Task.WhenAll(_steps.Select(static s => s.Printed)), Task.Delay(_lastLines, _parts.Clock, CancellationToken.None)).ConfigureAwait(false);
@@ -286,11 +287,5 @@ internal sealed class WorkshopLiveRun : IDisposable
         }
     }
 
-    private void Set(Action change)
-    {
-        lock (_gate)
-        {
-            change();
-        }
-    }
+    private void Set(Action change) { lock (_gate) { change(); } }
 }

@@ -173,9 +173,26 @@ public sealed class WorkshopProxySecurityRegressionTests
         using var encodedResp = await client.SendAsync(encodedReq, ct);
         Assert.Equal(HttpStatusCode.OK, encodedResp.StatusCode);
 
-        var recorded = handle.TrafficSnapshot()[^1];
+        var traffic = await WaitForTrafficAsync(handle, minCount: 2, ct);
+        var recorded = traffic[^1];
         Assert.DoesNotContain("topsecretvalue", recorded.Path, StringComparison.Ordinal);
         Assert.Contains("[REDACTED:secret-name]", recorded.Path, StringComparison.Ordinal);
+    }
+
+    private static async Task<IReadOnlyList<WorkshopTrafficEntry>> WaitForTrafficAsync(WorkshopProxyHandle handle, int minCount, CancellationToken ct)
+    {
+        for (var i = 0; i < 200; i++)
+        {
+            var snapshot = handle.TrafficSnapshot();
+            if (snapshot.Count >= minCount)
+            {
+                return snapshot;
+            }
+
+            await Task.Delay(10, ct);
+        }
+
+        return handle.TrafficSnapshot();
     }
 
     [Fact, Trait("Lane", "unit")]

@@ -35,6 +35,7 @@ internal sealed partial class ShellViewModel
         {
             ReadOwnPorts = ReadOwnPorts,
             Marking = new FaultMarkViewModel(_api, Health.ApiUrl, OpenWebPage, _clock) { OpenCard = OpenLinkedCard },
+            Xray = new WorkshopXrayViewModel(_api, Health.ApiUrl, () => Workshop?.CurrentAddress),
         };
         Health.PropertyChanged += (_, e) =>
         {

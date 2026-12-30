@@ -1021,6 +1021,8 @@ Aw.Sindri.Core.Workshop.IWorkshopRunner.Recover(System.Threading.CancellationTok
 Aw.Sindri.Core.Workshop.IWorkshopRunner.Start(Aw.Sindri.Core.Workshop.ApprovedWorkshop! approved) -> Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopRun!>!
 Aw.Sindri.Core.Workshop.IWorkshopRunner.Stop(Aw.Sindri.Core.Workshop.WorkshopRunId id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workshop.WorkshopRun!>!>
 Aw.Sindri.Core.Workshop.IWorkshopRunner.StopAll(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Aw.Sindri.Core.Workshop.IWorkshopXraySource
+Aw.Sindri.Core.Workshop.IWorkshopXraySource.ReadTelemetry(Aw.Sindri.Core.Workshop.WorkshopRunId id) -> Aw.Sindri.Core.Workshop.WorkshopRunTelemetry?
 Aw.Sindri.Core.Workshop.WorkshopRun
 Aw.Sindri.Core.Workshop.WorkshopRun.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopRun!
 Aw.Sindri.Core.Workshop.WorkshopRun.Deconstruct(out Aw.Sindri.Core.Workshop.WorkshopRunId Id, out string! Repo, out string! Worktree, out Aw.Sindri.Core.Workshop.WorkshopRunState State, out string? Detail, out string? Url, out System.DateTimeOffset StartedAt, out System.DateTimeOffset? EndedAt, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopRunStep!>! Steps) -> void
@@ -1029,8 +1031,12 @@ Aw.Sindri.Core.Workshop.WorkshopRun.Detail.init -> void
 Aw.Sindri.Core.Workshop.WorkshopRun.EndedAt.get -> System.DateTimeOffset?
 Aw.Sindri.Core.Workshop.WorkshopRun.EndedAt.init -> void
 Aw.Sindri.Core.Workshop.WorkshopRun.Equals(Aw.Sindri.Core.Workshop.WorkshopRun? other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopRun.FrontDoorUrl.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopRun.FrontDoorUrl.init -> void
 Aw.Sindri.Core.Workshop.WorkshopRun.Id.get -> Aw.Sindri.Core.Workshop.WorkshopRunId
 Aw.Sindri.Core.Workshop.WorkshopRun.Id.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRun.OtelEndpoint.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopRun.OtelEndpoint.init -> void
 Aw.Sindri.Core.Workshop.WorkshopRun.Repo.get -> string!
 Aw.Sindri.Core.Workshop.WorkshopRun.Repo.init -> void
 Aw.Sindri.Core.Workshop.WorkshopRun.StartedAt.get -> System.DateTimeOffset
@@ -1044,6 +1050,24 @@ Aw.Sindri.Core.Workshop.WorkshopRun.Url.init -> void
 Aw.Sindri.Core.Workshop.WorkshopRun.WorkshopRun(Aw.Sindri.Core.Workshop.WorkshopRunId Id, string! Repo, string! Worktree, Aw.Sindri.Core.Workshop.WorkshopRunState State, string? Detail, string? Url, System.DateTimeOffset StartedAt, System.DateTimeOffset? EndedAt, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.WorkshopRunStep!>! Steps) -> void
 Aw.Sindri.Core.Workshop.WorkshopRun.Worktree.get -> string!
 Aw.Sindri.Core.Workshop.WorkshopRun.Worktree.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunTelemetry
+Aw.Sindri.Core.Workshop.WorkshopRunTelemetry.<Clone>$() -> Aw.Sindri.Core.Workshop.WorkshopRunTelemetry!
+Aw.Sindri.Core.Workshop.WorkshopRunTelemetry.Correlator.get -> Aw.Sindri.Core.Workshop.Otel.IWorkshopXRayCorrelator?
+Aw.Sindri.Core.Workshop.WorkshopRunTelemetry.Correlator.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunTelemetry.Deconstruct(out string? FrontDoorUrl, out string? OtelEndpoint, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry!>! Traffic, out Aw.Sindri.Core.Workshop.Otel.IWorkshopXRayCorrelator? Correlator) -> void
+Aw.Sindri.Core.Workshop.WorkshopRunTelemetry.Equals(Aw.Sindri.Core.Workshop.WorkshopRunTelemetry? other) -> bool
+Aw.Sindri.Core.Workshop.WorkshopRunTelemetry.FrontDoorUrl.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopRunTelemetry.FrontDoorUrl.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunTelemetry.OtelEndpoint.get -> string?
+Aw.Sindri.Core.Workshop.WorkshopRunTelemetry.OtelEndpoint.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunTelemetry.Traffic.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry!>!
+Aw.Sindri.Core.Workshop.WorkshopRunTelemetry.Traffic.init -> void
+Aw.Sindri.Core.Workshop.WorkshopRunTelemetry.WorkshopRunTelemetry(string? FrontDoorUrl, string? OtelEndpoint, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Workshop.Proxy.WorkshopTrafficEntry!>! Traffic, Aw.Sindri.Core.Workshop.Otel.IWorkshopXRayCorrelator? Correlator) -> void
+override Aw.Sindri.Core.Workshop.WorkshopRunTelemetry.Equals(object? obj) -> bool
+override Aw.Sindri.Core.Workshop.WorkshopRunTelemetry.GetHashCode() -> int
+override Aw.Sindri.Core.Workshop.WorkshopRunTelemetry.ToString() -> string!
+static Aw.Sindri.Core.Workshop.WorkshopRunTelemetry.operator !=(Aw.Sindri.Core.Workshop.WorkshopRunTelemetry? left, Aw.Sindri.Core.Workshop.WorkshopRunTelemetry? right) -> bool
+static Aw.Sindri.Core.Workshop.WorkshopRunTelemetry.operator ==(Aw.Sindri.Core.Workshop.WorkshopRunTelemetry? left, Aw.Sindri.Core.Workshop.WorkshopRunTelemetry? right) -> bool
 Aw.Sindri.Core.Workshop.WorkshopRunId
 Aw.Sindri.Core.Workshop.WorkshopRunId.Equals(Aw.Sindri.Core.Workshop.WorkshopRunId other) -> bool
 Aw.Sindri.Core.Workshop.WorkshopRunId.Equals(Aw.Sindri.Core.Workshop.WorkshopRunId other, System.Collections.Generic.IEqualityComparer<Aw.Sindri.Core.Workshop.WorkshopRunId>! comparer) -> bool
