@@ -903,10 +903,10 @@ public sealed partial class CardReplyServiceTests
     private const string AsksForTheReport = " When this skill has ended, call board_card_finish with skill review and outcome done, blocked or needs-answer.";
     private static ColumnSkill Champion(string key) => new(_card, "prChampion", ColumnSkillInput.Pull, key);
 
-    private async Task<(World World, Never Card, IColumnSkills Columns)> Columns(string title = "Add a button")
+    private async Task<(World World, Never Card, IColumnSkills Columns)> Columns(string title = "Add a button", AgentId? agent = null)
     {
         var w = await World.Start(_home.Path);
-        var card = await Never.Start(w, title: title, pr: "acme/app#42");
+        var card = await Never.Start(w, title: title, pr: "acme/app#42", agent: agent);
         Rule(card, "prChampion", ColumnSkillInput.Pull);
         return (w, card, card.Columns());
     }

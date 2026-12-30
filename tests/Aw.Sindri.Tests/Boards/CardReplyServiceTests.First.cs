@@ -513,14 +513,15 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
-    public async Task A_card_agent_is_claude_code_whatever_the_default_is()
+    public async Task A_card_without_an_agent_starts_the_profiles_workflow_agent_target()
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
 
         _ = await (await Never.Start(w, agent: AgentId.From("codex"))).Waker().Handle(Wake(First, text: string.Empty), Token);
 
-        Assert.Equal("claude-code", Assert.Single(await Requests(w)).Target.Value);
+        Assert.Equal("codex", Assert.Single(await Requests(w)).Target.Value);
+        Assert.Empty(await Details(w));
     }
 
     [Theory]
@@ -560,19 +561,22 @@ public sealed partial class CardReplyServiceTests
 
     // why: the mark in the list and a start with nothing chosen read one rule, CardAgents.Of
     [Theory]
-    [InlineData(null)]
-    [InlineData("codex")]
-    public async Task A_start_with_nothing_chosen_takes_the_marked_agent(string? cards)
+    [InlineData(null, null, "claude-code")]
+    [InlineData(null, "codex", "codex")]
+    [InlineData("codex", null, "codex")]
+    [InlineData("antigravity", "codex", "antigravity")]
+    public async Task A_start_with_nothing_chosen_takes_the_marked_agent(string? cards, string? profileTarget, string expected)
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
-        var first = await Never.Start(w);
+        var first = await Never.Start(w, agent: profileTarget is null ? null : AgentId.From(profileTarget));
         first.Cards.Card = first.Cards.Card with { Agent = cards };
         var waker = first.Waker();
         var marked = (await first.Seat()).Value.Choices!.Single(static c => c.Picked).Id;
 
         _ = await waker.Handle(Wake(First, text: string.Empty), Token);
 
+        Assert.Equal(expected, marked.Value);
         Assert.Equal(marked, Assert.Single(await Requests(w)).Target);
     }
 
@@ -914,8 +918,8 @@ public sealed partial class CardReplyServiceTests
             var repos = new BoardRepos(slice.Profiles, Tree(), slice.Clock, new DefaultBoardsSeen());
             var catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity with { Resume = ["{bin}", "--conversation", "{sessionId}"] }, .. ExtraAgents]);
             var proof = new CardAgentProof(slice.Clock, Snapshot, Transcripts, catalog, World.Files, Views);
-            var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
-            var readiness = new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards), Models, new CardAgentUsage(Left.Select(static l => new Figure(l)), Spend, slice.Profiles, slice.Clock));
+            var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof, slice.Profiles);
+            var readiness = new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards), Models, new CardAgentUsage(Left.Select(static l => new Figure(l)), Spend, slice.Profiles, slice.Clock), slice.Profiles);
             var briefing = Briefing = new CardBriefing(Briefs, targets, World.Files, new CardBriefRecords(World.Ledger, slice.Events, slice.Held, Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefRecords>.Instance), Cards, new PassThroughScrubber(), Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefing>.Instance);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
                 readiness,
@@ -932,11 +936,11 @@ public sealed partial class CardReplyServiceTests
             var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, Holder, swap);
             var ports = new CardWakePorts(World.Wakes, history, Cards, World.Files, new CardTerminal(World.Terminal, targets), briefing, swap);
             var rule = new CardColumnRule(Views, new ColumnSkillLine(new Reported(Outputs), Skilled, Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(slice.Clock), slice.Clock), Scrubber, World.Files), World.Ledger, slice.Events, slice.Held);
-            var lines = new CardColumnLines(Gate, new CardHistoryEntries(), ports, Views, rule, new CardColumnStarts(targets, starts, turns));
+            var lines = new CardColumnLines(Gate, new CardHistoryEntries(), ports, Views, rule, slice.Profiles, new CardColumnStarts(targets, starts, turns));
             var delivery = new CardWakeDelivery(ports, targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
             Delivery = delivery;
             Reader = new CardReplyReader(new BoardReplyHistory(new OneLaunch()), new NoCardReplies(), targets, Views, new SaidNothing(), World.Wakes, look);
-            Seats = new CardSeatChoices(new CardSeats(targets, World.Wakes, Views, World.Files, resume, new CardSeatNotes(resume, new PassThroughScrubber(), held), look), catalog, Checks);
+            Seats = new CardSeatChoices(new CardSeats(targets, World.Wakes, Views, World.Files, resume, new CardSeatNotes(resume, new PassThroughScrubber(), held), look), catalog, Checks, slice.Profiles);
             var live = new CardLiveAgent(targets, World.Wakes, delivery, Views, World.Files, new PassThroughScrubber(), starts);
             Live = live;
             Proof = proof;

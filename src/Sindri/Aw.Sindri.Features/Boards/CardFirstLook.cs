@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
@@ -16,7 +17,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Whether a card gets an agent of its own now (issue 6086). The launch's id comes from the card and a count, so a second press finds the first one.
 /// A start that failed, and an agent of the card's own that ended and whose conversation can't go on, make the next count.
 /// </summary>
-internal sealed partial class CardFirstLook(IViewReader views, ILedgerStore ledger, EventFactory events, CardAgentProof proof)
+internal sealed partial class CardFirstLook(IViewReader views, ILedgerStore ledger, EventFactory events, CardAgentProof proof, IApprovedProfile profiles)
 {
     /// <summary>The agent the card gets now, or the one that starts; null when the card has one, or had one that another part of the wake brings back.</summary>
     /// <param name="card">The card.</param>
@@ -25,11 +26,11 @@ internal sealed partial class CardFirstLook(IViewReader views, ILedgerStore ledg
     /// <param name="pressed">True for a person's own press of Start, which may give a card an agent where a step's can't come back.</param>
     /// <param name="chosen">The agent a person chose now, or null.</param>
     internal ValueTask<Result<FirstStart?>> Look(BoardCardDetail card, bool lost, CancellationToken cancellationToken, bool pressed = false, string? chosen = null) =>
-        Look(card, (lost, pressed, chosen), stopped: null, cancellationToken);
+        Look(card, (lost, pressed, chosen, ForRead: false), stopped: null, cancellationToken);
 
     /// <summary>The agent the card gets once <paramref name="old"/> is stopped, or null when something else holds the card (issue 5696).</summary>
     internal ValueTask<Result<FirstStart?>> After(BoardCardDetail card, LaunchRow old, string chosen, CancellationToken cancellationToken) =>
-        Look(card, (Lost: true, Pressed: true, chosen), old, cancellationToken);
+        Look(card, (Lost: true, Pressed: true, chosen, ForRead: false), old, cancellationToken);
 
     /// <summary>The new agent of a switch while it is asked for and not up yet (issue 5696), or null.</summary>
     internal async ValueTask<Result<(LaunchId Launch, string Provider)?>> Arriving(BoardCardId card, CancellationToken cancellationToken)
@@ -60,7 +61,7 @@ internal sealed partial class CardFirstLook(IViewReader views, ILedgerStore ledg
         return row.IsError ? row.Error : Results.Success<(LaunchId Launch, string Provider)?>(row.Value is null || LaunchRules.InFlight(row.Value, proof.Now) ? (request.Launch, request.Target.Value) : null);
     }
 
-    private async ValueTask<Result<FirstStart?>> Look(BoardCardDetail card, (bool Lost, bool Pressed, string? Chosen) why, LaunchRow? stopped, CancellationToken cancellationToken)
+    private async ValueTask<Result<FirstStart?>> Look(BoardCardDetail card, (bool Lost, bool Pressed, string? Chosen, bool ForRead) why, LaunchRow? stopped, CancellationToken cancellationToken)
     {
         var runs = await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false);
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
@@ -85,7 +86,7 @@ internal sealed partial class CardFirstLook(IViewReader views, ILedgerStore ledg
     private IReadOnlyList<LaunchRow> Stopped(IReadOnlyList<LaunchRow> launches, LaunchRow? stopped) =>
         stopped is null ? launches : [.. launches.Select(l => l.Id == stopped.Id ? l with { Ended = new LaunchEnd(SessionEndReason.Interrupted, ExitCode: null, proof.Now) } : l)];
 
-    private async ValueTask<Result<FirstStart?>> Count(BoardCardDetail card, (IReadOnlyList<LaunchRow> All, IReadOnlyList<LaunchRow> Steps) launches, (bool Lost, bool Pressed, string? Chosen) why, CancellationToken cancellationToken)
+    private async ValueTask<Result<FirstStart?>> Count(BoardCardDetail card, (IReadOnlyList<LaunchRow> All, IReadOnlyList<LaunchRow> Steps) launches, (bool Lost, bool Pressed, string? Chosen, bool ForRead) why, CancellationToken cancellationToken)
     {
         var lost = why.Lost;
         var tried = new List<ItemId>();
@@ -103,10 +104,7 @@ internal sealed partial class CardFirstLook(IViewReader views, ILedgerStore ledg
             var row = asked.Value is null ? null : launches.All.FirstOrDefault(l => l.Id == launch);
             if (row is null || !UsedUp(row, lost))
             {
-                var requested = asked.Value is not null;
-                return Free(card, launches, (row, previous, requested), attempt, why)
-                    ? FoundStart(card, launch, asked.Value, (row, after, tried, attempt), launches)
-                    : Results.Success<FirstStart?>(value: null);
+                return await Open(card, launches, (launch, asked.Value, row, previous, after, tried, attempt), why, cancellationToken).ConfigureAwait(false);
             }
 
             var item = ItemOf(asked.Value!);   // why: a row exists only for a request the ledger holds
@@ -119,6 +117,24 @@ internal sealed partial class CardFirstLook(IViewReader views, ILedgerStore ledg
             previous = row;
             after = row.State == LaunchState.Failed ? after : row;
         }
+    }
+
+    private async ValueTask<Result<FirstStart?>> Open(
+        BoardCardDetail card,
+        (IReadOnlyList<LaunchRow> All, IReadOnlyList<LaunchRow> Steps) launches,
+        (LaunchId Launch, LedgerEvent? Asked, LaunchRow? Row, LaunchRow? Previous, LaunchRow? After, List<ItemId> Tried, int Attempt) at,
+        (bool Lost, bool Pressed, string? Chosen, bool ForRead) why,
+        CancellationToken cancellationToken)
+    {
+        var other = await OfAnother(card, at.Previous, why, cancellationToken).ConfigureAwait(false);
+        if (other.IsError)
+        {
+            return other.Error;
+        }
+
+        return !other.Value && Free(card, launches, (at.Row, at.Asked is not null), at.Attempt, why)
+            ? FoundStart(card, at.Launch, at.Asked, (at.Row, at.After, at.Tried, at.Attempt), launches)
+            : Results.Success<FirstStart?>(value: null);
     }
 
     private FirstStart FoundStart(BoardCardDetail card, LaunchId launch, LedgerEvent? asked, (LaunchRow? Row, LaunchRow? After, List<ItemId> Tried, int Attempt) at, (IReadOnlyList<LaunchRow> All, IReadOnlyList<LaunchRow> Steps) launches) =>
@@ -134,9 +150,19 @@ internal sealed partial class CardFirstLook(IViewReader views, ILedgerStore ledg
     private string? ProviderOf(LaunchRow? row, LedgerEvent? asked) =>
         row?.Target.Value ?? (asked is not null && events.Payload<ItemOpenRequested>(asked) is { IsSuccess: true } req ? req.Value.Target.Value : null);
 
-    // why: an agent of another kind never takes the place of an ended one by itself; a start that failed had no conversation to lose
-    private static bool OfAnother(BoardCardDetail card, LaunchRow? previous, string? chosen) =>
-        chosen is null && previous is { State: not LaunchState.Failed } && !string.Equals(previous.Target.Value, CardAgents.Of(card.Card), StringComparison.Ordinal);
+    // why: an agent of another kind never takes the place of an ended one by itself; a start that failed had no conversation to lose.
+    // A person's press of Start follows a pinned card override or a changed profile default when the ended launch used the default.
+    private async ValueTask<Result<bool>> OfAnother(BoardCardDetail card, LaunchRow? previous, (bool Lost, bool Pressed, string? Chosen, bool ForRead) why, CancellationToken cancellationToken)
+    {
+        if (why.Chosen is not null || previous is not { State: not LaunchState.Failed }
+            || (why.Pressed && (card.Card.Agent is not null || string.Equals(previous.ChosenBy, "default", StringComparison.Ordinal))))
+        {
+            return false;
+        }
+
+        var expected = await DefaultOf(card.Card, cancellationToken, why.ForRead).ConfigureAwait(false);
+        return expected.IsError ? expected.Error : !string.Equals(previous.Target.Value, expected.Value, StringComparison.Ordinal);
+    }
 
     // the launch that a worktree 'sindri-open-<launch>' was made for
     private static LaunchId? OpenedIn(LaunchRow? row)
@@ -154,8 +180,8 @@ internal sealed partial class CardFirstLook(IViewReader views, ILedgerStore ledg
     }
 
     // why: a launch that started and is gone, but not used up, is the card's agent still; once a person's Start press already asked for this launch, follow-up messages beside it inherit that handoff over the ended step
-    private bool Free(BoardCardDetail card, (IReadOnlyList<LaunchRow> All, IReadOnlyList<LaunchRow> Steps) launches, (LaunchRow? Row, LaunchRow? Previous, bool Asked) at, int attempt, (bool Lost, bool Pressed, string? Chosen) why) =>
-        at.Row is not { State: LaunchState.Started, Live: false } && !OfAnother(card, at.Previous, why.Chosen) && OnlyOurs(card, launches, attempt, (why.Lost, why.Pressed || at.Asked));
+    private bool Free(BoardCardDetail card, (IReadOnlyList<LaunchRow> All, IReadOnlyList<LaunchRow> Steps) launches, (LaunchRow? Row, bool Asked) at, int attempt, (bool Lost, bool Pressed, string? Chosen, bool ForRead) why) =>
+        at.Row is not { State: LaunchState.Started, Live: false } && OnlyOurs(card, launches, attempt, (why.Lost, why.Pressed || at.Asked));
 
     private Result<ItemId> ItemOf(LedgerEvent asked)
     {

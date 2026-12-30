@@ -11,6 +11,14 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Choice matching for <see cref="CardFirstLook"/>: compares the card's active or starting holder against a chosen agent, model and effort.</summary>
 internal sealed partial class CardFirstLook
 {
+    /// <summary>Which agent <paramref name="card"/> gets for a new conversation when nothing was chosen for it. Fails closed on an invalid profile unless <paramref name="forRead"/> is set.</summary>
+    internal ValueTask<Result<string>> DefaultOf(BoardCardRow card, CancellationToken cancellationToken, bool forRead = false) =>
+        CardAgents.Of(card, profiles, cancellationToken, forRead);
+
+    /// <summary>Whether the card's seat is open for a person's Start press (issue 7468): uses the same rule as a Start press with read-side fallback on an invalid profile.</summary>
+    internal ValueTask<Result<FirstStart?>> ForSeat(BoardCardDetail card, bool lost, CancellationToken cancellationToken) =>
+        Look(card, (lost, Pressed: true, Chosen: null, ForRead: true), stopped: null, cancellationToken);
+
     /// <summary>The effort recorded for <paramref name="launch"/>, or null when none was chosen.</summary>
     internal ValueTask<Result<string?>> EffortOf(LaunchId launch, CancellationToken cancellationToken) =>
         LaunchEfforts.Read(ledger, events, launch, cancellationToken);
@@ -30,14 +38,29 @@ internal sealed partial class CardFirstLook
             return holder.Error;
         }
 
-        return SameHolder(holder.Value, message)
-            ? Unit.Value
-            : SindriErrors.WakeNotBuilt.With($"The card already has an agent or a conversation that differs from {ChosenLabel(card, holder.Value.Agent, message)}, and only the card's own agent can be switched here; nothing was sent or started (fix: for a workflow step use sindri wf switch <run> <node>, for another session put the work on a new card)");
+        if (SameHolder(holder.Value, message))
+        {
+            return Unit.Value;
+        }
+
+        var label = await ChosenLabel(card, holder.Value.Agent, message, cancellationToken).ConfigureAwait(false);
+        return label.IsError
+            ? label.Error
+            : SindriErrors.WakeNotBuilt.With($"The card already has an agent or a conversation that differs from {label.Value}, and only the card's own agent can be switched here; nothing was sent or started (fix: for a workflow step use sindri wf switch <run> <node>, for another session put the work on a new card)");
     }
 
-    private static string ChosenLabel(BoardCardDetail card, string? holder, NewCardWake message)
+    private async ValueTask<Result<string>> ChosenLabel(BoardCardDetail card, string? holder, NewCardWake message, CancellationToken cancellationToken)
     {
-        var name = CardAgents.Name(message.Agent ?? holder ?? CardAgents.Of(card.Card));
+        var named = message.Agent ?? holder;
+        var resolved = named is not null
+            ? Results.Success(named)
+            : await DefaultOf(card.Card, cancellationToken, forRead: true).ConfigureAwait(false);
+        if (resolved.IsError)
+        {
+            return resolved.Error;
+        }
+
+        var name = CardAgents.Name(resolved.Value);
         var detail = string.Join(", ", new[] { message.Model, message.Effort }.Where(static v => v is not null));
         return detail.Length == 0 ? name : $"{name} ({detail})";
     }

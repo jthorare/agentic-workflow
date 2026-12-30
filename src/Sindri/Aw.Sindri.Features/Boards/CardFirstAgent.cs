@@ -100,7 +100,15 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
 
     private async ValueTask<Result<CardAgentTold?>> Beside(BoardCardDetail card, NewCardWake message, FirstStart first, CancellationToken cancellationToken)
     {
-        var provider = first.Provider ?? CardAgents.Of(card.Card);
+        var resolved = first.Provider is { } known
+            ? Results.Success(known)
+            : await look.DefaultOf(card.Card, cancellationToken, forRead: true).ConfigureAwait(false);
+        if (resolved.IsError)
+        {
+            return resolved.Error;
+        }
+
+        var provider = resolved.Value;
         if (message.Payload.Length == 0)
         {
             return Same(message, first.Launch.Value, provider) with { Started = true };

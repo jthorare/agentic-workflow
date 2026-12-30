@@ -114,7 +114,15 @@ internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentS
         }
 
         var last = CardAgents.Last(listed.Value, card);
-        var agent = last?.Target.Value ?? CardAgents.Of(card.Card);
+        var resolved = last is not null
+            ? Results.Success(last.Target.Value)
+            : await CardAgents.Of(card.Card, repos.Profiles, cancellationToken).ConfigureAwait(false);
+        if (resolved.IsError)
+        {
+            return resolved.Error;
+        }
+
+        var agent = resolved.Value;
         if (Refused(last, agent, skill) is { } refused)
         {
             return refused;

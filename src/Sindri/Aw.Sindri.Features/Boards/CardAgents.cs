@@ -1,10 +1,12 @@
+using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>Which agent a card gets for a new conversation (issue 6916): the one a person chose, else Claude Code.</summary>
+/// <summary>Which agent a card gets for a new conversation (issues 6916 and 7468): the one a person chose, else the live profile's workflow.agent.target, else Claude Code.</summary>
 internal static class CardAgents
 {
     internal const string Claude = "claude-code";
@@ -16,7 +18,18 @@ internal static class CardAgents
     /// <summary>The agents that can run a column's skill (issue 6782).</summary>
     internal static IReadOnlyList<string> WithSkills { get; } = [Claude, Codex, Antigravity];
 
-    internal static string Of(BoardCardRow card) => card.Agent ?? Claude;
+    /// <summary>The agent a new card starts with when nothing was chosen for it: the live profile's 'workflow.agent.target', else Claude Code. Fails closed on an invalid profile unless <paramref name="forRead"/> is set (#3435).</summary>
+    internal static async ValueTask<Result<string>> Default(IApprovedProfile profile, CancellationToken cancellationToken, bool forRead = false)
+    {
+        var loaded = forRead
+            ? await profile.ForRead(cancellationToken).ConfigureAwait(false)
+            : await profile.Latest(cancellationToken).ConfigureAwait(false);
+        return loaded.IsError ? loaded.Error : loaded.Value?.Profile.Workflow?.Agent?.Target?.Value ?? Claude;
+    }
+
+    /// <summary>Which agent <paramref name="card"/> gets for a new conversation: the card's own choice, else <see cref="Default"/>.</summary>
+    internal static ValueTask<Result<string>> Of(BoardCardRow card, IApprovedProfile profile, CancellationToken cancellationToken, bool forRead = false) =>
+        card.Agent is { } chosen ? ValueTask.FromResult(Results.Success(chosen)) : Default(profile, cancellationToken, forRead);
 
     /// <summary>The card's running agent, else its last one; never a workflow step's. A start that failed is none: it had no conversation, so the next start is another's.</summary>
     internal static LaunchRow? Last(IReadOnlyList<LaunchRow> launches, BoardCardDetail card) =>

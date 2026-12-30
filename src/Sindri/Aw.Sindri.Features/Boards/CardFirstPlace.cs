@@ -91,7 +91,7 @@ internal sealed class CardFirstPlace(IViewReader views, BoardRepos repos, OpenRe
     private async ValueTask<Result<RepoName>> Repo(BoardCardDetail card, IReadOnlyList<ItemRow> work, string? named, CancellationToken cancellationToken)
     {
         var board = await views.Get<BoardRow>(ViewNames.Boards, card.Card.Board.Value, cancellationToken).ConfigureAwait(false);
-        var read = board.IsError ? board.Error : await repos.Read(cancellationToken).ConfigureAwait(false);
+        var read = board.IsError ? board.Error : await repos.Read(cancellationToken, forRead: false).ConfigureAwait(false);
         if (read.IsError)
         {
             return read.Error;
