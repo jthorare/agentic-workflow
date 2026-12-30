@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Workflow;
@@ -19,7 +20,8 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// </summary>
 /// <param name="git">The git worktrees Resolve goes to.</param>
 /// <param name="clove">The clove executable (a path or a name on PATH).</param>
-internal sealed class CloveWorktrees(IWorktrees git, string clove = "clove") : IWorktrees
+/// <param name="trust">The agent CLI's trust list, which a removed clone leaves; null leaves it alone.</param>
+internal sealed class CloveWorktrees(IWorktrees git, string clove = "clove", IAgentTrust? trust = null) : IWorktrees
 {
     // A clone is a copy, not a checkout, but setup off and no fetch still leave clove a disk copy to make: it ends with the caller's cancellation, never cut off half-made.
     private static readonly TimeSpan _budget = Timeout.InfiniteTimeSpan;
@@ -70,6 +72,11 @@ internal sealed class CloveWorktrees(IWorktrees git, string clove = "clove") : I
 
         if (!Directory.Exists(path))
         {
+            if (trust is not null)
+            {
+                _ = await trust.Untrust(path, CancellationToken.None).ConfigureAwait(false);
+            }
+
             return Results.Ok();
         }
 
@@ -81,6 +88,11 @@ internal sealed class CloveWorktrees(IWorktrees git, string clove = "clove") : I
         var removed = await Run(path, ["remove", "--keep-branch", "--keep-forks", "--json", "--", path], cancellationToken).ConfigureAwait(false);
         if (removed.Exit == 0)
         {
+            if (trust is not null)
+            {
+                _ = await trust.Untrust(path, CancellationToken.None).ConfigureAwait(false);
+            }
+
             return Results.Ok();
         }
 

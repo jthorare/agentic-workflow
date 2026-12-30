@@ -9,6 +9,11 @@ namespace Aw.Sindri.Infrastructure.Launch;
 
 internal static partial class LauncherServiceCollectionExtensions
 {
+    private static CompositeAgentTrust AgentTrust(Func<string, string?> environment) =>
+        new(
+            new ClaudeCodeTrust(ClaudeCodeTrust.PathFor(environment)),
+            new AntigravityTrust(AntigravityTrust.PathFor(environment)));
+
     private static Func<LaunchId, CancellationToken, ValueTask> LaunchEndLive(IServiceProvider sp) => async (launch, cancellationToken) =>
     {
         var scope = sp.CreateAsyncScope();

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Profile;
@@ -229,6 +230,40 @@ public sealed class CloveWorktreesTests : IAsyncLifetime
         var removed = await Clove().Remove(Path.Combine(_temp.Path, "never-made"), Token);
 
         Assert.True(removed.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Remove_untrusts_the_removed_clone_in_claude_and_antigravity_configs()
+    {
+        var path = await Made("untrust-clove");
+        _ = await _repo.Git("update-ref", "refs/remotes/origin/main", "HEAD");
+        var claudeConfig = Path.Combine(_temp.Path, ".claude.json");
+        var agyConfig = Path.Combine(_temp.Path, ".gemini", "antigravity-cli", "settings.json");
+        var trust = new CompositeAgentTrust(new ClaudeCodeTrust(claudeConfig), new AntigravityTrust(agyConfig));
+        Assert.True((await trust.Trust(path, Token)).IsSuccess);
+
+        var removed = await new CloveWorktrees(new GitWorktrees(trust), _stub, trust).Remove(path, Token);
+
+        Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.Message : null);
+        var claude = (JsonObject)JsonNode.Parse(await File.ReadAllTextAsync(claudeConfig, Token))!;
+        var agy = (JsonObject)JsonNode.Parse(await File.ReadAllTextAsync(agyConfig, Token))!;
+        Assert.Null(claude["projects"]?[path.TrimEnd('/')]);
+        Assert.DoesNotContain(path.TrimEnd('/'), (agy["trustedWorkspaces"] as JsonArray ?? []).Select(static n => n?.GetValue<string>()), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task GitWorktrees_remove_untrusts_the_removed_worktree_in_antigravity_settings()
+    {
+        var path = await Made("untrust-git");
+        var agyConfig = Path.Combine(_temp.Path, ".gemini", "antigravity-cli", "settings.json");
+        var trust = new CompositeAgentTrust(new ClaudeCodeTrust(Path.Combine(_temp.Path, ".claude.json")), new AntigravityTrust(agyConfig));
+        Assert.True((await trust.Trust(path, Token)).IsSuccess);
+
+        var removed = await new GitWorktrees(trust).Remove(path, Token);
+
+        Assert.True(removed.IsSuccess, removed.IsError ? removed.Error.Message : null);
+        var agy = (JsonObject)JsonNode.Parse(await File.ReadAllTextAsync(agyConfig, Token))!;
+        Assert.DoesNotContain(path.TrimEnd('/'), (agy["trustedWorkspaces"] as JsonArray ?? []).Select(static n => n?.GetValue<string>()), StringComparer.Ordinal);
     }
 
     [Theory]

@@ -49,7 +49,7 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddScoped<LaunchStopEnd>()
             .AddSingleton(_ => Options(environment, settings))
             .AddSingleton<ILaunchFiles>(static sp => new LaunchFileStore(sp.GetRequiredService<LauncherOptions>(), new StaleSweepSeams(Mac: OperatingSystem.IsMacOS()), sp.GetService<ISlotWaits>(), sp.GetService<TimeProvider>()))
-            .AddSingleton<IAgentTrust>(new ClaudeCodeTrust(ClaudeCodeTrust.PathFor(environment)))
+            .AddSingleton<IAgentTrust>(AgentTrust(environment))
             .AddSingleton(sp => new Launcher(Parts(sp, BuiltinHash)))   // no CardStageLaunches until a stage session can take later turns (GH-5741)
             .AddSingleton<ILauncher>(static sp => sp.GetRequiredService<Launcher>())
             .AddSingleton<ILaunchShutdown>(static sp => sp.GetRequiredService<Launcher>())
@@ -176,7 +176,7 @@ internal static partial class LauncherServiceCollectionExtensions
     private static LaunchWorktrees LaunchWorktreesFor(IServiceProvider sp, Func<string, string?> environment)
     {
         var git = sp.GetRequiredService<Core.Worktrees.IWorktrees>();
-        return new LaunchWorktrees(git, new CloveWorktrees(git), async ct =>
+        return new LaunchWorktrees(git, new CloveWorktrees(git, trust: sp.GetService<IAgentTrust>()), async ct =>
         {
             var latest = await sp.GetRequiredService<IApprovedProfile>().Latest(ct).ConfigureAwait(false);
             return latest.IsError ? null : latest.Value?.Profile.Worktrees;

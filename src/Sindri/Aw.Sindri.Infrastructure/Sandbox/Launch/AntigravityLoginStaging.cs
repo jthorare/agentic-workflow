@@ -28,7 +28,7 @@ internal static class AntigravityLoginStaging
             var cliSettings = cliDir + "/settings.json";
             if (!File.Exists(cliSettings))
             {
-                OwnerOnly.WriteAtomically(cliSettings, "{}\n"u8.ToArray());
+                OwnerOnly.WriteAtomically(cliSettings, CliSettings(request));
             }
 
             StageOnboarding(cliDir, ownerHome);
@@ -51,6 +51,23 @@ internal static class AntigravityLoginStaging
         {
             return false;
         }
+    }
+
+    private static byte[] CliSettings(LaunchRequest request)
+    {
+        if (!request.Attended)
+        {
+            return "{}\n"u8.ToArray();
+        }
+
+        var workDir = (request.Worktree ?? request.RepoPath).TrimEnd('/');
+        if (workDir.Length == 0)
+        {
+            return "{}\n"u8.ToArray();
+        }
+
+        var settings = new JsonObject { ["trustedWorkspaces"] = new JsonArray(workDir) };
+        return Encoding.UTF8.GetBytes(settings.ToJsonString(_indented) + "\n");
     }
 
     // Preserve any registered host MCP servers copied by AntigravityLogin.Copy while writing this launch's scoped 'sindri' entry.

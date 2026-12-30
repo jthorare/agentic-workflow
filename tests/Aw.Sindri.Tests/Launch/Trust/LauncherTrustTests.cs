@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
@@ -22,11 +23,15 @@ public sealed class LauncherTrustTests : IDisposable
 
     public void Dispose() => Directory.Delete(_home, recursive: true);
 
-    private Launcher Make(params AgentEntry[] entries) =>
-        new(new LauncherParts(new AgentCatalog(entries.Length == 0 ? [AgentEntries.ClaudeCode, AgentEntries.Cursor] : entries), _ => _host, new FakeTerminalViewer(), new LauncherOptions(_home), _clock)
+    private static readonly AgentEntry _antigravity = AgentEntries.Antigravity with { Open = ["{bin}", "--prompt-interactive", "{seed}"] };
+
+    private Launcher Make(params AgentEntry[] entries) => Make(_trust, entries);
+
+    private Launcher Make(IAgentTrust trust, params AgentEntry[] entries) =>
+        new(new LauncherParts(new AgentCatalog(entries.Length == 0 ? [AgentEntries.ClaudeCode, _antigravity, AgentEntries.Cursor] : entries), _ => _host, new FakeTerminalViewer(), new LauncherOptions(_home), _clock)
         {
             ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
-            Trust = _trust,
+            Trust = trust,
             EndLive = (launch, _) =>
             {
                 _ended.Add(launch);
@@ -57,6 +62,94 @@ public sealed class LauncherTrustTests : IDisposable
 
         Expect.True(result is FailedLaunch failed && failed.Error.Code == SindriErrors.LaunchTrustUnavailable.Code);
         Expect.Equal(0, _host.Started.Count);
+    }
+
+    [Fact]
+    public async Task An_attended_antigravity_card_open_in_a_worktree_trusts_its_worktree_before_the_session_starts()
+    {
+        _trust.OnTrust = () => Expect.Equal(0, _host.Started.Count);
+        var request = A.LaunchRequest().WithAgent(AgentEntries.Antigravity.Id).InDirectory(_home).InWorktree(_home).Build();
+
+        var result = await Make().Launch(request, CancellationToken.None);
+
+        Expect.True(result is StartedLaunch);
+        Expect.Sequence([_home], _trust.Trusted);
+    }
+
+    [Fact]
+    public async Task An_antigravity_step_trusts_its_worktree_before_the_session_starts()
+    {
+        _trust.OnTrust = () => Expect.Equal(0, _host.Started.Count);
+        var step = new StepArgs(Model: null, new StepPolicy([], StepPermissionMode.Default, _home), new StepRef("build", "agent"));
+        var request = A.LaunchRequest().WithAgent(_antigravity.Id).Unattended(step).Build() with { Worktree = _home, RepoPath = _home };
+
+        var result = await Make().Launch(request, CancellationToken.None);
+
+        Expect.True(result is StartedLaunch);
+        Expect.Sequence([_home], _trust.Trusted);
+    }
+
+    [Fact]
+    public async Task An_attended_claude_code_open_in_a_worktree_trusts_its_worktree()
+    {
+        var request = A.LaunchRequest().WithAgent(AgentEntries.ClaudeCode.Id).InDirectory(_home).InWorktree(_home).Build();
+
+        var result = await Make().Launch(request, CancellationToken.None);
+
+        Expect.True(result is StartedLaunch);
+        Expect.Sequence([_home], _trust.Trusted);
+    }
+
+    [Fact]
+    public async Task Launching_antigravity_updates_only_antigravity_settings_and_ignores_broken_claude_config()
+    {
+        var claudeConfig = Path.Combine(_home, ".claude.json");
+        var agyConfig = Path.Combine(_home, ".gemini", "antigravity-cli", "settings.json");
+        await File.WriteAllTextAsync(claudeConfig, "{broken", TestContext.Current.CancellationToken);
+        var trust = new CompositeAgentTrust(new ClaudeCodeTrust(claudeConfig), new AntigravityTrust(agyConfig));
+        var request = A.LaunchRequest().WithAgent(_antigravity.Id).InDirectory(_home).InWorktree(_home).Build();
+
+        var result = await Make(trust).Launch(request, TestContext.Current.CancellationToken);
+
+        Expect.True(result is StartedLaunch);
+        Expect.Equal("{broken", await File.ReadAllTextAsync(claudeConfig, TestContext.Current.CancellationToken));
+        var agy = (JsonObject)JsonNode.Parse(await File.ReadAllTextAsync(agyConfig, TestContext.Current.CancellationToken))!;
+        Assert.Contains(_home.TrimEnd('/'), (agy["trustedWorkspaces"] as JsonArray ?? []).Select(static n => n?.GetValue<string>()), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task Launching_claude_code_updates_only_claude_config_and_ignores_broken_antigravity_settings()
+    {
+        var claudeConfig = Path.Combine(_home, ".claude.json");
+        var agyConfig = Path.Combine(_home, ".gemini", "antigravity-cli", "settings.json");
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(agyConfig)!);   // why: agyConfig sits in a subdirectory
+        await File.WriteAllTextAsync(agyConfig, """{"trustedWorkspaces":null}""", TestContext.Current.CancellationToken);
+        var trust = new CompositeAgentTrust(new ClaudeCodeTrust(claudeConfig), new AntigravityTrust(agyConfig));
+
+        var result = await Make(trust).Launch(Step(), TestContext.Current.CancellationToken);
+
+        Expect.True(result is StartedLaunch);
+        Expect.Equal("""{"trustedWorkspaces":null}""", await File.ReadAllTextAsync(agyConfig, TestContext.Current.CancellationToken));
+        var claude = (JsonObject)JsonNode.Parse(await File.ReadAllTextAsync(claudeConfig, TestContext.Current.CancellationToken))!;
+        Expect.True(claude["projects"]?[_home.TrimEnd('/')]?["hasTrustDialogAccepted"]?.GetValue<bool>() == true);
+    }
+
+    [Fact]
+    public async Task Launching_antigravity_fails_when_settings_trustedWorkspaces_is_not_an_array()
+    {
+        var claudeConfig = Path.Combine(_home, ".claude.json");
+        var agyConfig = Path.Combine(_home, ".gemini", "antigravity-cli", "settings.json");
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(agyConfig)!);   // why: agyConfig sits in a subdirectory
+        await File.WriteAllTextAsync(agyConfig, """{"trustedWorkspaces":null}""", TestContext.Current.CancellationToken);
+        var trust = new CompositeAgentTrust(new ClaudeCodeTrust(claudeConfig), new AntigravityTrust(agyConfig));
+        var request = A.LaunchRequest().WithAgent(_antigravity.Id).InDirectory(_home).InWorktree(_home).Build();
+
+        var result = await Make(trust).Launch(request, TestContext.Current.CancellationToken);
+
+        Expect.True(result is FailedLaunch failed && failed.Error.Code == SindriErrors.LaunchTrustUnavailable.Code);
+        Expect.Equal(0, _host.Started.Count);
+        Expect.Equal("""{"trustedWorkspaces":null}""", await File.ReadAllTextAsync(agyConfig, TestContext.Current.CancellationToken));
+        Assert.False(File.Exists(claudeConfig));
     }
 
     [Fact]
