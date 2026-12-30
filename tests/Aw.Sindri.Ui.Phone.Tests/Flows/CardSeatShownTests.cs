@@ -35,7 +35,7 @@ public sealed class CardSeatShownTests : IDisposable
     [Theory]
     [InlineData("2026-01-01T00:00:00Z", "Waiting since 02:00")]
     [InlineData("2025-12-31T23:00:00Z", "Waiting since 01:00")]
-    [InlineData("2025-12-30T09:05:00Z", "Waiting since 30 Dec, 11:05")]
+    [InlineData("2025-12-30T09:05:00Z", "Waiting since Dec 30, 2025 11:05")]
     public async Task A_waiting_text_says_since_when(string at, string since)
     {
         Says(Listed, Message($",\"at\":\"{at}\""));

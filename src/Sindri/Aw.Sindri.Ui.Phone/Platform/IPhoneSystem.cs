@@ -9,6 +9,12 @@ public interface IPhoneSystem
     /// <summary>Gets a value indicating whether the phone has a network now. It chooses words only: no dial waits for it or is held back by it.</summary>
     public bool HasNetwork { get; }
 
+    /// <summary>Gets a value indicating whether the phone shows the time with 24 hours, as its settings are now.</summary>
+    public bool Uses24HourClock { get; }
+
+    /// <summary>Gets a value indicating whether the phone's region writes the day before the month, as its settings are now.</summary>
+    public bool DayBeforeMonth { get; }
+
     /// <summary>Raised on the UI thread when the phone has another network that can be used. It may also be raised when nothing changed for the app.</summary>
     public event EventHandler? NetworkChanged;
 

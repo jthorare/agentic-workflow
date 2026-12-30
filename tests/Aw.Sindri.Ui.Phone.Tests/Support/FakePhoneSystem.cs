@@ -9,6 +9,10 @@ internal sealed class FakePhoneSystem : IPhoneSystem
 
     public bool HasNetwork { get; set; } = true;
 
+    public bool Uses24HourClock { get; set; }
+
+    public bool DayBeforeMonth { get; set; }
+
     public event EventHandler? NetworkChanged;
 
     internal int SettingsOpened { get; private set; }
