@@ -14,6 +14,9 @@ internal static class AntigravityLaunchMcp
     private const string AddDir = "--add-dir";
     private const string Settings = "--settings";
 
+    /// <summary>Tells an Antigravity launch to use its per-launch <c lang="text">sindri-launch</c> MCP server instead of any global <c lang="text">sindri</c> entry.</summary>
+    internal const string ToolNote = "Use the sindri-launch MCP server for Sindri tools (including board_card_finish) instead of any global sindri server.";
+
     internal static string FolderFor(string directory, LaunchId launch) => Path.Combine(directory, "agy-" + launch.Value);
 
     // why: --no-server, so the session's own process reads the added folder and not a shared server that started without it

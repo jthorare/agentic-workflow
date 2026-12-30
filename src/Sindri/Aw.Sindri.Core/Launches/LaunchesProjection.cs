@@ -144,7 +144,7 @@ internal sealed class LaunchesProjection(EventFactory events) : IProjection
         return new LaunchRow(request.Launch, request.Item, repo, request.Mode, request.Target, request.ChosenBy, LaunchState.Requested, recorded.Envelope.OccurredAt,
             OutcomeAt: null, Code: null, Message: null, Stage: null, SessionId: null, ReportedSessionId: null, TabTitle: null, Viewer: null, Late: false, Attach: null,
             CatalogSource: null, ArgvHash: null, Ended: null, LaunchStep.None, recorded.Sequence)
-        { Resumes = request.Resumes };
+        { Resumes = request.Resumes, TakesOverFrom = request.TakesOverFrom };
     }
 
     /// <summary>The row after a 'launch.started'. The first outcome wins (they share one key): a launch that already has one ignores it.</summary>

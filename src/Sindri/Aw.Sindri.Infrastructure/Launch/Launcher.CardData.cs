@@ -45,6 +45,10 @@ internal sealed partial class Launcher
     private static string WithCardNote(string opening, string? cardNote) =>
         string.IsNullOrEmpty(cardNote) ? opening : opening.Length > 0 ? opening + " " + cardNote : cardNote;
 
+    // why: attended Antigravity sessions keep the owner's global 'sindri' server alongside 'sindri-launch', so the seed points them at the launch-scoped server
+    private static string WithMcpNote(string seed, AgentEntry entry, string? mcpPath) =>
+        entry.McpForm == McpForm.AntigravityPlugin && mcpPath is not null ? WithCardNote(seed, AntigravityLaunchMcp.ToolNote) : seed;
+
     // why: before the process starts, for its prompt hook runs on the first message at once
     private void PutBrief(LaunchRequest request, AgentEntry entry, string firstMessage) =>
         _ = ColumnBriefFile.Put(parts.Options.LaunchesDirectory, request.Launch, firstMessage, entry.PolicyForm == PolicyForm.ClaudeSettingsFile ? request.ColumnBrief : null);
