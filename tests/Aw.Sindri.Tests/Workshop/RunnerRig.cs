@@ -32,6 +32,13 @@ internal sealed class RunnerRig : IAsyncDisposable
     internal static WorkshopStep Server(string name = "web", string first = "pass", string address = "127.0.0.1", string? settings = null) => new(name, WorkshopStepKind.Server,
         ["python3", "-c", OneLine($"import http.server, os, sys, time\n{first}\nhttp.server.HTTPServer(('{address}', int(sys.argv[1])), http.server.SimpleHTTPRequestHandler).serve_forever()"), "{port}"], Ready: "/", Settings: settings, Open: string.Equals(name, "web", StringComparison.Ordinal));
 
+    // The macOS Python launcher adds SDK variables. Print the inherited names before that launcher runs.
+    internal static WorkshopStep PrintEnvironment(string settings)
+    {
+        var server = Server(settings: settings);
+        return server with { Run = ["/usr/bin/perl", "-e", "$|=1; print join(',',sort keys %ENV), qq(\\n); exec { $ARGV[0] } @ARGV", "--", .. server.Run] };
+    }
+
     // a step's words hold no line break, so the program's text goes in as a Python string
     private static string OneLine(string program) =>
         "exec('" + program.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("'", "\\'", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal) + "')";

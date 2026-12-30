@@ -20,7 +20,7 @@ public sealed class WorkshopRunnerTests
         try
         {
             var runner = rig.Runner();
-            var run = rig.Start(runner, RunnerRig.Server(first: "import subprocess; subprocess.Popen(['sleep', '601']); subprocess.Popen(['sleep', '602'], start_new_session=True)"));
+            var run = rig.Start(runner, RunnerRig.Server(first: "import subprocess; wait = [sys.executable, '-c', 'import time; time.sleep(600)']; subprocess.Popen(wait); subprocess.Popen(wait, start_new_session=True)"));
             _ = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
             Assert.Equal(3, rig.Marked(run.Id).Count);
 
@@ -93,7 +93,7 @@ public sealed class WorkshopRunnerTests
             ["AW_SINDRI_HOME"] = "/work/sindri-home",
             ["CLAUDECODE"] = "1",
         });
-        var run = rig.Start(runner, RunnerRig.Server(first: "print(','.join(sorted(k for k in os.environ if not k.startswith('LC_'))), flush=True)", settings: "app.settings"));
+        var run = rig.Start(runner, RunnerRig.PrintEnvironment("app.settings"));
 
         var ready = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
 
@@ -136,7 +136,7 @@ public sealed class WorkshopRunnerTests
         try
         {
             var crashed = rig.Runner();
-            var run = rig.Start(crashed, RunnerRig.Server(first: "import subprocess; subprocess.Popen(['sleep', '603'], start_new_session=True)"));
+            var run = rig.Start(crashed, RunnerRig.Server(first: "import subprocess; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'], start_new_session=True)"));
             _ = await RunnerRig.Until(crashed, run.Id, WorkshopRunState.Ready);
             var file = Path.Combine(rig.Records, run.Id.Value + ".json");
             var record = await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken);
