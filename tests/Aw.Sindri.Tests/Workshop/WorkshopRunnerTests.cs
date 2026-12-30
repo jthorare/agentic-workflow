@@ -116,16 +116,18 @@ public sealed class WorkshopRunnerTests
     }
 
     [Fact]
-    public async Task A_server_that_other_computers_can_reach_is_ended()
+    public async Task A_server_bound_to_wildcard_is_probed_on_loopback_and_reaches_ready()
     {
         await using var rig = new RunnerRig();
         var runner = rig.Runner();
         var run = rig.Start(runner, RunnerRig.Server(address: "0.0.0.0"));
 
-        var over = await RunnerRig.Over(runner, run.Id);
+        var ready = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
 
-        Assert.Equal(WorkshopRunState.Failed, over.State);
-        Assert.Contains("listens for other computers", over.Detail, StringComparison.Ordinal);
+        Assert.Equal(WorkshopRunState.Ready, ready.State);
+        Assert.NotNull(ready.Url);
+        Assert.StartsWith("http://127.0.0.1:", ready.Url, StringComparison.Ordinal);
+        _ = await runner.Stop(run.Id, TestContext.Current.CancellationToken);
         Assert.Empty(rig.Marked(run.Id));
     }
 

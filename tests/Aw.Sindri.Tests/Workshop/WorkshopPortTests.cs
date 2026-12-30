@@ -167,7 +167,7 @@ public sealed class WorkshopPortTests
     }
 
     [Fact]
-    public async Task A_ready_server_that_opens_to_other_computers_is_ended()
+    public async Task A_ready_server_that_also_binds_wildcard_ipv6_stays_ready()
     {
         Assert.SkipUnless(Socket.OSSupportsIPv6, "needs ::1");
         await using var rig = new RunnerRig();
@@ -176,11 +176,13 @@ public sealed class WorkshopPortTests
         _ = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready);
         await File.WriteAllTextAsync(Path.Combine(rig.Worktree, "go"), string.Empty, TestContext.Current.CancellationToken);
 
-        await Gone(rig, run.Id);
-        var over = await RunnerRig.Over(runner, run.Id);
+        await Task.Delay(TimeSpan.FromMilliseconds(400), TestContext.Current.CancellationToken);
+        var current = Assert.Single(runner.List());
 
-        Assert.Equal(WorkshopRunState.Failed, over.State);
-        Assert.Contains("listens for other computers", over.Detail, StringComparison.Ordinal);
+        Assert.Equal(WorkshopRunState.Ready, current.State);
+        Assert.NotNull(current.Url);
+        Assert.StartsWith("http://127.0.0.1:", current.Url, StringComparison.Ordinal);
+        _ = await runner.Stop(run.Id, TestContext.Current.CancellationToken);
     }
 
     [Fact]

@@ -21,11 +21,23 @@ internal static class WorkshopAnswers
         return new Uri(string.Create(CultureInfo.InvariantCulture, $"http://{host}:{port}{path}"));
     }
 
-    /// <summary>What a page answers with.</summary>
+    /// <summary>What a page answers with. Falls back from 127.0.0.1 to ::1 when IPv4 refuses (matching Clawban's worlds_probe).</summary>
     /// <param name="page">Its address.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>The HTTP status; a server is ready below 400. Null without an answer.</returns>
     internal static async Task<int?> Status(Uri page, CancellationToken cancellationToken)
+    {
+        var first = await ProbeOnce(page, cancellationToken).ConfigureAwait(false);
+        if (first is not null || !string.Equals(page.Host, "127.0.0.1", StringComparison.Ordinal))
+        {
+            return first;
+        }
+
+        var v6 = Address(IPAddress.IPv6Loopback, page.Port, page.PathAndQuery);
+        return await ProbeOnce(v6, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<int?> ProbeOnce(Uri page, CancellationToken cancellationToken)
     {
         try
         {
