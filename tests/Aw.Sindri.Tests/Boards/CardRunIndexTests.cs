@@ -2,8 +2,11 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 
@@ -88,6 +91,37 @@ public sealed class CardRunIndexTests
         Assert.Equal(["nightly@3:1"], next.Value.Of(Card).Select(static r => r.Id.Value), StringComparer.Ordinal);
     }
 
+    [Fact]
+    public async Task A_run_linked_by_hand_is_indexed_and_linking_invalidates_the_kept_read()
+    {
+        var views = new RunViews(Run(1, card: null), Run(2, Card), Run(3, card: null) with { Mode = WorkflowRunMode.Test });
+        var index = new CardRunIndex();
+
+        var before = await index.Read(views, Token);
+        Assert.Equal(["nightly@3:2"], before.Value.Of(Card).Select(static r => r.Id.Value), StringComparer.Ordinal);
+
+        views.Link(Card, "nightly@3:1");
+        views.Link(Card, "nightly@3:2");   // already bound by trigger: must not duplicate
+        views.Link(Card, "nightly@3:3");   // test run: stays excluded
+        views.Link(Card, "nightly@3:1", BoardCardChange.LinkConflict);
+        var after = await index.Read(views, Token);
+
+        Assert.Equal(2, views.Lists);
+        Assert.Equal(["nightly@3:2", "nightly@3:1"], after.Value.Of(Card).Select(static r => r.Id.Value), StringComparer.Ordinal);
+        Assert.Equal([Card], after.Value.LinkedCardsOf("nightly@3:1"), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_link_conflict_alone_does_not_bind_the_run_to_the_asking_card()
+    {
+        var views = new RunViews(Run(1, card: null));
+        views.Link(Card, "nightly@3:1", BoardCardChange.LinkConflict);
+
+        var read = await new CardRunIndex().Read(views, Token);
+
+        Assert.Empty(read.Value.Of(Card));
+    }
+
     private static WorkflowRunRow Run(int n, string? card)
     {
         var trigger = card is null ? """{"kind":"manual","payload":{}}""" : $$$"""{"kind":"manual","payload":{"cardId":"{{{card}}}"}}""";
@@ -95,10 +129,11 @@ public sealed class CardRunIndexTests
             Error: null, KnownInstants.Epoch, EndedAt: null, LastNodeId: null, ItemId: null, Sequence: n);
     }
 
-    /// <summary>The workflow-runs view: its rows, a mark that moves with every write, and a count of the listings.</summary>
+    /// <summary>The workflow-runs and board-card-history views: their rows, marks that move with every write, and a count of run listings.</summary>
     private sealed class RunViews(params WorkflowRunRow[] seeded) : IViewReader
     {
         private readonly List<WorkflowRunRow> _rows = [.. seeded];
+        private readonly List<BoardCardHistoryRow> _history = [];
 
         public int Lists { get; private set; }
 
@@ -108,6 +143,9 @@ public sealed class CardRunIndexTests
 
         public void Put(WorkflowRunRow row) => _rows.Add(row);
 
+        public void Link(string card, string runId, BoardCardChange change = BoardCardChange.Linked) =>
+            _history.Add(new BoardCardHistoryRow(BoardCardId.From(card), BoardId.From("brd-1"), _history.Count + 1, KnownInstants.Epoch, "human:cli", change, BoardCardTarget.Of(BoardCardLinkKind.Run, runId)));
+
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class
         {
@@ -116,14 +154,23 @@ public sealed class CardRunIndexTests
                 return ValueTask.FromResult<Result<IReadOnlyList<TRow>>>(SindriErrors.ServiceFailed.With("the view can't be read"));
             }
 
+            if (string.Equals(view, ViewNames.BoardCardHistory, StringComparison.Ordinal))
+            {
+                IReadOnlyList<TRow> links = [.. _history.OfType<TRow>()];
+                return ValueTask.FromResult(Results.Success(links));
+            }
+
             Lists++;
             IReadOnlyList<TRow> rows = [.. _rows.OfType<TRow>()];
             OnList?.Invoke();
             return ValueTask.FromResult(Results.Success(rows));
         }
 
-        public ValueTask<Result<string>> Mark(string view, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(Results.Success(string.Create(CultureInfo.InvariantCulture, $"{_rows.Count}:{_rows.Count}")));
+        public ValueTask<Result<string>> Mark(string view, CancellationToken cancellationToken)
+        {
+            var count = string.Equals(view, ViewNames.BoardCardHistory, StringComparison.Ordinal) ? _history.Count : _rows.Count;
+            return ValueTask.FromResult(Results.Success(string.Create(CultureInfo.InvariantCulture, $"{count}:{count}")));
+        }
 
         public ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
             where TRow : class => throw new NotSupportedException();
