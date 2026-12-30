@@ -30,6 +30,18 @@ public sealed class WorkshopMacToolTests
         Assert.Equal([IPAddress.Loopback, IPAddress.IPv6Loopback, IPAddress.Any], found.Select(static l => l.Address));
     }
 
+    [Fact]
+    public void An_unidentified_address_cannot_hide_a_wildcard_listener_owned_by_the_run()
+    {
+        const string Process = "  123  1  123  501 S  Mon Dec 28 08:00:00 2026  server SINDRI_WORKSHOP_RUN=abc";
+        var processes = new PsWorkshopProcesses(new FixedTools("p123\ncserver\nn*:4002\n", Process), 501, static _ => [IPAddress.Any, IPAddress.Loopback]);
+
+        var view = new WorkshopPortHolders(processes).After(4002, "abc", []);
+
+        Assert.Null(view.Address);
+        Assert.Contains("listens for other computers", view.Problem, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("p123\ncnode\nf21\nn[::1]:4002\n")]
@@ -94,8 +106,8 @@ public sealed class WorkshopMacToolTests
         Assert.Equal((42, "node"), (owned.Pids[0], owned.Name));
     }
 
-    private sealed class FixedTools(string? output) : IMacTools
+    private sealed class FixedTools(string? output, string ps = "") : IMacTools
     {
-        public string? Run(string tool, IReadOnlyList<string> arguments, CancellationToken cancellationToken) => tool.EndsWith("lsof", StringComparison.Ordinal) ? output : string.Empty;
+        public string? Run(string tool, IReadOnlyList<string> arguments, CancellationToken cancellationToken) => tool.EndsWith("lsof", StringComparison.Ordinal) ? output : ps;
     }
 }
