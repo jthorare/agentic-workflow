@@ -38,12 +38,12 @@ public sealed partial class StopRollTests
 
         phone.TouchAt(spot);
 
-        Assert.IsNotType<TextBox>(window.FocusManager!.GetFocusedElement());
+        Assert.IsNotType<TextBox>(window.FocusManager.GetFocusedElement());
         Assert.Equal(1, coast.Ended);
 
         phone.TouchAt(spot);
 
-        _ = Assert.IsType<TextBox>(window.FocusManager!.GetFocusedElement());
+        _ = Assert.IsType<TextBox>(window.FocusManager.GetFocusedElement());
     });
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed partial class StopRollTests
 
         phone.TouchAt(new Point(250, 260));
 
-        _ = Assert.IsType<TextBox>(phone.Window.FocusManager!.GetFocusedElement());
+        _ = Assert.IsType<TextBox>(phone.Window.FocusManager.GetFocusedElement());
     });
 
     // a terminal with a picture of its newest lines and a hundred older ones, and the panel that takes its finger

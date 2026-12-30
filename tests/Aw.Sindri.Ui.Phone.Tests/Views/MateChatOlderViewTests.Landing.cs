@@ -72,8 +72,8 @@ public sealed partial class MateChatOlderViewTests
         var finger = new TimedFinger();
         var talk = Talk(window);
         var (ended, coasting) = (0, false);
-        talk.AddHandler(Avalonia.Input.InputElement.ScrollGestureInertiaStartingEvent, (_, _) => coasting = true, handledEventsToo: true);
-        talk.AddHandler(Avalonia.Input.InputElement.ScrollGestureEndedEvent, (_, _) => ended++, handledEventsToo: true);
+        talk.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, (_, _) => coasting = true, handledEventsToo: true);
+        talk.AddHandler(InputElement.ScrollGestureEndedEvent, (_, _) => ended++, handledEventsToo: true);
         talk.GestureRecognizers.Add(finger);
 
         // why: Avalonia gives no coast when 40 ms of real time pass between the last move and the lift: such a drag is made again

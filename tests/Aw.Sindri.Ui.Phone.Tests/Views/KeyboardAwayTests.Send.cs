@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Views;
 using Microsoft.Extensions.Time.Testing;
@@ -61,7 +62,6 @@ public sealed partial class KeyboardAwayTests
         CoastGuard.Clock = new FakeTimeProvider();
         try
         {
-            Fingers.Draw(window);
             var flick = new TimedFinger();
             roller.GestureRecognizers.Add(flick);
             flick.Drag(roller, Enumerable.Range(1, 10).Select(static i => new Point(0, i * 2)));
@@ -107,5 +107,7 @@ public sealed partial class KeyboardAwayTests
         send.FindAncestorOfType<ScrollViewer>()!.ScrollToEnd();
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
+        // Hit testing reads the last rendered frame, which may still show Send at its old position.
+        Fingers.Draw(window);
     }
 }
