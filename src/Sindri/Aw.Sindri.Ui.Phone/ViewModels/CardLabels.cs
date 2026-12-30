@@ -43,6 +43,7 @@ internal static class CardLabels
 
     internal const string LinkFailed = "This phone couldn't open the page.";
     internal const string CopyLink = "Copy link";
+    internal const string OnlyOnComputer = "This only opens on the computer, not on this phone.";
 
     internal const string Gone = "This card left the column. Pick another from the list.";
 

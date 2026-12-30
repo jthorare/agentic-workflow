@@ -103,7 +103,7 @@ public sealed class EdgeStateTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var copy = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Copy link", StringComparison.Ordinal));
-        Assert.IsType<PhoneBoardCard>(copy.DataContext).LinkTried(new Uri(Address), opened: false);
+        _ = Assert.IsType<LinkNote>(copy.DataContext).Open(new Uri(Address), static (_, _) => Task.FromResult(false));
         Dispatcher.UIThread.RunJobs();
 
         copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -118,15 +118,24 @@ public sealed class EdgeStateTests
     {
         var why = Text(window, CardLabels.LinkFailed + " https://github.com/acme/shop/pull/88");
         var copy = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Copy link", StringComparison.Ordinal));
-        var card = Assert.IsType<PhoneBoardCard>(copy.DataContext);
+        var note = Assert.IsType<LinkNote>(copy.DataContext);
 
         Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(why));
 
-        card.LinkTried(new Uri("https://github.com/acme/shop/pull/88"), opened: true);
+        _ = note.Open(new Uri("https://github.com/acme/shop/pull/88"), static (_, _) => Task.FromResult(true));
         Dispatcher.UIThread.RunJobs();
 
         Assert.False(why.IsEffectivelyVisible);
         Assert.False(copy.IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task A_chat_link_to_the_computer_says_that_it_only_opens_there() => OnUi("9v-mate-link-on-computer", 1, static window =>
+    {
+        var why = Text(window, "This only opens on the computer, not on this phone. http://localhost:3000/orders");
+
+        Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(why));
+        _ = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Copy link", StringComparison.Ordinal));
     });
 
     private static TextBlock Text(Window window, string words) =>
