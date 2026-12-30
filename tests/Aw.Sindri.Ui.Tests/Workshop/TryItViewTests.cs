@@ -70,6 +70,37 @@ public sealed class TryItViewTests : FrameHost
     });
 
     [Fact]
+    public Task Try_it_shows_for_a_started_card_with_a_session_worktree_and_opens_Workshop() => OnUi(async () =>
+    {
+        Web = new FakeWebEngine();
+        Server.FreshWorktrees =
+        [
+            new WorktreeView(WorktreeId: null, Tree, "demo-app", "sindri/open/launch/work", string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, string.Empty, Session: "claude-code/s1"),
+        ];
+        var withSession = BoardSamples.Card("crd_sess", "In Progress", "Started card") with { Sessions = ["claude-code/s1"] };
+        var board = BoardSamples.Board([withSession], [], leftBehind: 0, BoardSamples.Github);
+        Server.SeedBoards(board with { Board = board.Board with { Repo = "owner/demo-app" } });
+        Server.Workshop = new WorkshopView("demo-app", Tree, "h1", Approved: false, Approval: null, Commit: null, Doubt: null,
+            [new WorkshopStepView("web", "server", ["npm", "run", "dev"], Dir: null, Ready: "/", Settings: null, Open: true)], [], Previous: null);
+
+        var (window, shell) = await Connected();
+        Assert.True(shell.OpenBoard());
+        await shell.Board.Refresh(new Uri("http://127.0.0.1:7410/"), CancellationToken.None);
+        Settle(window);
+
+        var card = shell.Board.Columns.SelectMany(static c => c.Cards).Single(static c => string.Equals(c.Id, "crd_sess", StringComparison.Ordinal));
+        shell.Board.SelectCard(card);
+        Settle(window);
+        Assert.True(Visible(window, "DetailTryItButton"));
+
+        Named<Button>(window, "DetailTryItButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        Assert.Equal((PageId.Workshop, TryStage.Ask), (shell.CurrentPage, shell.Workshop.TryIt!.Stage));
+        Assert.Contains("read demo-app", Server.WorktreeCallLog, StringComparer.Ordinal);
+    });
+
+    [Fact]
     public Task Esc_closes_modal_overlay_before_leaving_Try_it() => OnBoardWithWorktree((window, shell) =>
     {
         var card = shell.Board.Columns.SelectMany(static c => c.Cards).Single(static c => string.Equals(c.Id, "crd_wt", StringComparison.Ordinal));
