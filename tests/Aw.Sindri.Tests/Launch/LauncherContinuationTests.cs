@@ -68,17 +68,19 @@ public sealed class LauncherContinuationTests : IDisposable
 
     // issue 7364: what hides a process's folder hides its program path too; the real shapes of a Cursor and a Claude Code process then
     [Theory]
-    [InlineData("node", "/h/.local/bin/agent")]
-    [InlineData("node", "/h/.local/bin/cursor-agent")]
-    [InlineData("MainThread", "agent")]
-    [InlineData("agent", null)]
-    [InlineData("cursor-agent", null)]
-    [InlineData("2.1.358", "ugrep")]
-    [InlineData("2.1.358", "/h/.local/share/claude/versions/2.1.358")]
-    [InlineData("node", "/h/.local/share/claude/versions/2.1.358")]
-    public async Task An_agent_that_only_its_program_path_would_name_refuses(string comm, string? argv0)
+    [InlineData("node", "/h/.local/bin/agent", null)]
+    [InlineData("node", "/h/.local/bin/cursor-agent", null)]
+    [InlineData("node", "/h/.local/bin/cursor-agent", "/h/.local/share/cursor-agent/versions/1/node")]
+    [InlineData("MainThread", "agent", null)]
+    [InlineData("agent", null, null)]
+    [InlineData("cursor-agent", null, null)]
+    [InlineData("cursor-agent", null, "/h/.local/share/cursor-agent/versions/1/node")]
+    [InlineData("2.1.358", "ugrep", null)]
+    [InlineData("2.1.358", "/h/.local/share/claude/versions/2.1.358", null)]
+    [InlineData("node", "/h/.local/share/claude/versions/2.1.358", null)]
+    public async Task An_agent_that_only_its_program_path_would_name_refuses(string comm, string? argv0, string? exe)
     {
-        _ = _processes.With(new ProcessEntry(45, 1, comm, 0, 1) { Argv0 = argv0 });
+        _ = _processes.With(new ProcessEntry(45, 1, comm, 0, 1) { Argv0 = argv0, ExePath = exe });
 
         Assert.Equal($"process 45 ({comm}) is an agent whose folder can't be read, so it may still work in the step's worktree", await Refusal(_processes));
     }

@@ -35,14 +35,16 @@ public sealed class AgentProcessRulesTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void AgentProcess_MayBe_accepts_overridden_cursor_names_only_when_exe_is_unknown()
+    public void AgentProcess_MayBe_accepts_overridden_cursor_names_when_exe_is_unknown_or_cursor()
     {
         var overridden = Cursor with { ProcessName = "cursor-cli" };
         Assert.True(AgentProcessRules.MayBe(Proc(1, 0, "node", argv0: "/h/.local/bin/agent"), [overridden]));
         Assert.True(AgentProcessRules.MayBe(Proc(2, 0, "node", argv0: "/h/.local/bin/cursor-agent"), [overridden]));
         Assert.True(AgentProcessRules.MayBe(Proc(3, 0, "node", argv0: "/h/.local/bin/cursor-cli"), [overridden]));
-        Assert.False(AgentProcessRules.MayBe(Proc(4, 0, "agent", argv0: "/usr/local/bin/agent", exe: "/usr/local/bin/agent"), [overridden]));
-        Assert.Null(AgentProcessRules.Match(Proc(5, 0, "node", argv0: "/h/.local/bin/agent"), [overridden]));
+        Assert.True(AgentProcessRules.MayBe(Proc(4, 0, "node", argv0: "/h/.local/bin/agent", exe: "/h/.local/share/cursor-agent/versions/1/agent"), [overridden]));
+        Assert.True(AgentProcessRules.MayBe(Proc(5, 0, "node", argv0: "/h/.local/bin/cursor-agent", exe: "/h/.local/share/cursor-agent/versions/1/node"), Agents));
+        Assert.False(AgentProcessRules.MayBe(Proc(6, 0, "agent", argv0: "/usr/local/bin/agent", exe: "/usr/local/bin/agent"), [overridden]));
+        Assert.Null(AgentProcessRules.Match(Proc(7, 0, "node", argv0: "/h/.local/bin/agent"), [overridden]));
     }
 
     [Fact, Trait("Lane", "unit")]
