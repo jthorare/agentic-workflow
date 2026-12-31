@@ -80,7 +80,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         _scroll.Tapped += (_, _) => Keyboard.Open();
         _scroll.AddHandler(InputElement.PointerPressedEvent, (_, _) => _history.Hush(), RoutingStrategies.Tunnel, handledEventsToo: true);   // why: the next tap or swipe takes the words away
         View = layout;
-        _pane.SizeChanged += (_, _) => Fit();   // the first layout measures a cell, which sizes the pane
+        FitWhenItChanges();
         _retry.Click += (_, _) =>
         {
             _hangUp();   // a stream that waits to ask again ends, and the new one dials at once
