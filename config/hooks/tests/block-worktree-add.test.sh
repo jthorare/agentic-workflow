@@ -328,7 +328,11 @@ fill() {
 # Drops comments, so an apostrophe or a quote in one can never hide a command from the hook.
 uncomment() { sed -e '/^[[:space:]]*#/d' -e 's/[[:space:]][[:space:]]*#.*$//'; }
 for skill in bugFixOrchestrator prChampion; do
-  md="$SKILLS/$skill/SKILL.md"
+  md="$WORK/${skill}-combined.md"
+  cat "$SKILLS/$skill/SKILL.md" > "$md"
+  for ref in "$SKILLS/$skill"/references/*.md; do
+    [ -f "$ref" ] && printf '\n' >> "$md" && cat "$ref" >> "$md"
+  done
   helper="$(skill_block "$md" 'sindri-worktree.sh" create')" || helper=""
   gitadd="$(skill_block "$md" 'worktree-path.sh"')" || gitadd=""
   check "$skill: one block asks Sindri and one runs git" "$([ -n "$helper" ] && [ -n "$gitadd" ] && echo found || echo missing)" "found"

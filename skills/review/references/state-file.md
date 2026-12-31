@@ -67,7 +67,10 @@ When `{number}.json` already exists, increment `review_run` and set `previous_ru
    bash "$S/gate-reopen.sh" "$AW_DIR/reviews/{number}.json" "{head_sha}"   # <id><TAB>keep|reopen<TAB><reason>
    ```
    - `keep`: preserve the close.
-   - `reopen` (or exit 2): set `addressed: false`, drop `outcome`, `rejected_reason`, `reply_body`, `replied_at`, `evidence`, `closed_head_sha`, `addressed_at`, `addressed_by`, keep `fix_commit`, set `reopened_at` (`date -u +%Y-%m-%dT%H:%M:%SZ`), and quote the reason in the report.
+   - `reopen`: the code changed since the close (or exit 2). Set `addressed: false` and drop
+     `outcome`, `rejected_reason`, `reply_body`, `replied_at`, `evidence`, `closed_head_sha`, `addressed_at` and
+     `addressed_by`, so `/addressReview` takes it up again. Keep `fix_commit`: it names the fix commit when the new run
+     changes no code. Set `reopened_at` to the time now (`date -u +%Y-%m-%dT%H:%M:%SZ`), and quote the reason in the report.
 
 Carried findings sit under `agent: "earlier-runs"` unless replaced by a matching new finding.
 

@@ -62,7 +62,12 @@ Status rules:
      R="$AW_DIR/reviews"
      bash "$S/near-pairs.sh" "$R/{number}.json" "{head_sha}" "<path>" <id@line ...>
      ```
-     If any returned saved finding describes a **different problem**, mask its saved ID as `<id>=<lens_id>@-` (Bash 3.2 `case` with `(`) and re-run `finding-id.sh` for that finding only with updated `--seen`; repeat until clean (on exit 2, keep IDs and quote stderr).
+     If any returned saved finding describes a **different problem**, run `finding-id.sh` once more for that finding only, taking each saved id of a different problem out of `saved` (keep each `(` for Bash 3.2) and passing all kept and new IDs in `--seen`:
+     ```bash
+     fixed=" <the saved ids of the different problems> "
+     saved="$(for e in $saved; do case "$fixed" in (*" ${e%%=*} "*) echo "${e%@*}@-" ;; (*) echo "$e" ;; esac; done)"
+     ```
+     Stop if the new answer is already in `--seen` (merge on the same line); otherwise run `near-pairs.sh` on it alone, and if that saved id is a different problem too, add it to `fixed` and repeat (on exit 2, keep IDs and quote stderr).
    - Then restore closed gate IDs on that `path` once per `(gate, slug)`:
      ```bash
      source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"

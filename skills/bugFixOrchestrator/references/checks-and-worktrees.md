@@ -37,7 +37,7 @@ Branch name: `bugfix/<ticket-slug>-a<attempt>` (mode B: `-h<hypothesis#>`). Cut 
    `exit 0` → use printed path. `exit 3` (not Sindri-profiled) → run fallback in a **separate** Bash call (never combine, because the worktree hook inspects full command text):
    ```bash
    SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
-   WT=$("$SHARED_DIR/worktree-path.sh" <branch with / as ->) && git worktree add -b <branch> "$WT" <baseline-commit> && echo "$WT"
+   WT=$("$SHARED_DIR/worktree-path.sh" <branch with each / as ->) && git worktree add -b <branch> "$WT" <baseline-commit> && echo "$WT"
    ```
    Any other exit (`SND-WT-005`/`008`) → stop and report. Install worktree dependencies once under `locked` if needed.
 
