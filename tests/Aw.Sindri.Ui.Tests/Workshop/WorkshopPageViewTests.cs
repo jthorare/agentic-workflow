@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Api.Workshop;
@@ -204,7 +205,8 @@ public sealed class WorkshopPageViewTests : FrameHost
         window.MouseUp(at, MouseButton.Left);
         Settle(window);
 
-        var scroll = Named<ScrollViewer>(window, "WorkshopFault");
+        var drawer = Named<Control>(window, "WorkshopFault");
+        var scroll = Named<ScrollViewer>(drawer, "WorkshopFaultScroll");
         Assert.True(scroll.Extent.Height > scroll.Viewport.Height, string.Create(CultureInfo.InvariantCulture, $"expected vertical overflow: extent={scroll.Extent.Height:0.##}, viewport={scroll.Viewport.Height:0.##}"));
         var bar = scroll.GetVisualDescendants().OfType<ScrollBar>().Single(b => b.Orientation == Orientation.Vertical && ReferenceEquals(b.TemplatedParent, scroll));
         var barCenter = bar.TranslatePoint(new Point(bar.Bounds.Width / 2, bar.Bounds.Height / 2), window);
@@ -212,15 +214,20 @@ public sealed class WorkshopPageViewTests : FrameHost
         window.MouseMove(barCenter.Value);
         Settle(window);
         Assert.True(bar.IsEffectivelyVisible && bar.Bounds.Width > 0);
-        Assert.True(scroll.Padding.Right > bar.Bounds.Width, string.Create(CultureInfo.InvariantCulture, $"WorkshopFault right padding {scroll.Padding.Right:0.##} should exceed vertical scrollbar width {bar.Bounds.Width:0.##}"));
+        Assert.True(scroll.Padding.Right > bar.Bounds.Width, string.Create(CultureInfo.InvariantCulture, $"WorkshopFaultScroll right padding {scroll.Padding.Right:0.##} should exceed vertical scrollbar width {bar.Bounds.Width:0.##}"));
         var barOrigin = bar.TranslatePoint(default, scroll);
         Assert.True(barOrigin.HasValue);
-        var form = scroll.GetVisualDescendants().OfType<FaultForm>().Single();
-        AssertClearOfScrollBar(scroll, form, barOrigin.Value.X, bar.Bounds.Width);
+        var form = drawer.GetVisualDescendants().OfType<FaultForm>().Single();
+        AssertClearOfScrollBar(scroll, Assert.IsType<Control>(scroll.Content, exactMatch: false), barOrigin.Value.X, bar.Bounds.Width);
         foreach (var name in _draftControls)
         {
             AssertClearOfScrollBar(scroll, Named<Control>(form, name), barOrigin.Value.X, bar.Bounds.Width);
         }
+
+        Assert.DoesNotContain(scroll, Named<Control>(form, "FaultSend").GetVisualAncestors().OfType<ScrollViewer>());
+        Assert.DoesNotContain(scroll, Named<Control>(form, "FaultAddOnly").GetVisualAncestors().OfType<ScrollViewer>());
+        AssertActionVisibleWithoutScrolling(window, drawer, "FaultSend");
+        AssertActionVisibleWithoutScrolling(window, drawer, "FaultAddOnly");
 
         return Task.CompletedTask;
     }, height: 600);
@@ -328,4 +335,35 @@ public sealed class WorkshopPageViewTests : FrameHost
                 string.Create(CultureInfo.InvariantCulture, $"{name} [{top.Value.Y:0.##}..{bottom.Value.Y:0.##}] is clipped by {scroller.Name ?? nameof(ScrollViewer)} viewport height {scroller.Viewport.Height:0.##}"));
         }
     }
+
+    [Fact]
+    public Task Try_it_setup_card_prefers_originating_board_when_multiple_boards_share_a_repo() => OnUi(async () =>
+    {
+        const string tree = "/work/wt";
+        Web = new FakeWebEngine();
+        Server.SeedWorktrees(new WorktreeView("wt_2", tree, "demo-app", "feat/demo", "git_worktree", Reclaimable: false, Tracked: true, Dirty: false, Merged: false, Missing: false, "human"));
+        var card1 = BoardSamples.Card("crd_1", "To Do", "Main task");
+        var card2 = BoardSamples.Card("crd_2", "In Progress", "Design task") with { Worktrees = ["wt_2"] };
+        var board1 = BoardSamples.Board([card1], [], leftBehind: 0, BoardSamples.Github);
+        Server.SeedBoards(
+            board1 with { Board = board1.Board with { Repo = "demo-app" } },
+            new ComposedBoardView(new BoardRowView("brd_2", "Design", ["Backlog", "In Progress", "Done"], "demo-app"), [card2], [], 0, BoardSamples.Github));
+        Server.Workshop = new Error("SND-WORKSHOP-001", ErrorKind.NotFound, "no file");
+
+        var (window, shell) = await Connected();
+        Assert.True(shell.OpenBoard());
+        await shell.Board.Refresh(new Uri("http://127.0.0.1:7410/"), Token);
+        await shell.Board.Pick("brd_2", Token);
+        Settle(window);
+
+        var card = shell.Board.Columns.SelectMany(static c => c.Cards).Single(static c => string.Equals(c.Id, "crd_2", StringComparison.Ordinal));
+        shell.Board.SelectCard(card);
+        Settle(window);
+        Named<Button>(window, "DetailTryItButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => shell.Workshop.TryIt is { Stage: TryStage.NoFile });
+
+        await Assert.IsType<TryItViewModel>(shell.Workshop.TryIt).AskAgent();
+
+        Assert.Equal("brd_2", Assert.Single(Server.AddedCards).Board);
+    });
 }

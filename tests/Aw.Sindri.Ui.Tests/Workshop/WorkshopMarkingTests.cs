@@ -186,6 +186,19 @@ public sealed class WorkshopMarkingTests
         }
     }, Token);
 
+    [Fact]
+    public async Task Missing_preferred_board_falls_back_to_first_board()
+    {
+        _server.SeedBoards(
+            BoardSamples.Board([], [], leftBehind: 0, BoardSamples.Github),
+            new ComposedBoardView(new BoardRowView("brd_2", "Design", ["Backlog", "Done"], "acme/design"), [], [], 0, BoardSamples.Github));
+        _marking.PreferBoard("brd_missing");
+
+        await _marking.Start(Token);
+
+        Assert.Equal("brd_1", _marking.Board?.Id);
+    }
+
     private static async Task<(ShellViewModel Shell, FakeWebEngine Engine)> ConnectTwoBoardShell(CancellationToken stopToken)
     {
         var records = new InMemoryEndpointRecords();
