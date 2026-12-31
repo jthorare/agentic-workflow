@@ -70,7 +70,16 @@ internal sealed partial class LinkSession
             removal.Stopped = true;
         }
 
-        _ = await _links.Do(computer, static (link, _) => link.Disconnect(), CancellationToken.None).ConfigureAwait(true);
+        var drain = BeginDrain(computer);
+        try
+        {
+            await drain.ConfigureAwait(true);
+            _ = await _links.Do(computer, static (link, _) => link.Disconnect(), CancellationToken.None).ConfigureAwait(true);
+        }
+        finally
+        {
+            EndDrain(computer);
+        }
     }
 
     private sealed class Removal(Computer computer)

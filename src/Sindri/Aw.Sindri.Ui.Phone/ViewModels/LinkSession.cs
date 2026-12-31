@@ -137,7 +137,16 @@ internal sealed partial class LinkSession
             removal.Stopped = true;
         }
 
-        await _links.DisconnectAll().ConfigureAwait(true);
+        var drain = BeginDrainAll();
+        try
+        {
+            await drain.ConfigureAwait(true);
+            await _links.DisconnectAll().ConfigureAwait(true);
+        }
+        finally
+        {
+            EndDrainAll();
+        }
     }
 
     /// <summary>Finds a computer's link, for a test.</summary>

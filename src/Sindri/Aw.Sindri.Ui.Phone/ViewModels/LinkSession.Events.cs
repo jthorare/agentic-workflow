@@ -86,8 +86,8 @@ internal sealed partial class LinkSession
 
         if (before is not null && before.Id != computer.Id)
         {
-            // Not waited for: the new computer is up, and closing the old link only ever ends in idle.
-            _ = _links.Do(before.Id, static (link, _) => link.Disconnect(), CancellationToken.None).AsTask();
+            // Not waited for: the new computer is up, and closing waits for any leased intent to drain before disconnecting.
+            _ = Close(before.Id);
         }
     }
 
