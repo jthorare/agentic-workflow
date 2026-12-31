@@ -18,10 +18,10 @@
 #                 branch with exactly the worktree's HEAD (a squash merge leaves no other proof). Their branches stay.
 #
 # A target is blocked, never forced, when its path goes through a symlink or out of the checkout, git tracks a file in it,
-# it holds a file that git doesn't ignore or an ignored one that no build makes again (.env, a database), or, for a worktree,
-# its branch has a stash. A worktree that is locked, in use by a process, detached, outside the checkout or not proven merged is
-# no target: it is listed as skipped and is not a failure. "In use" is a process with its working directory in the folder or the
-# folder in its arguments.
+# it holds a file that git doesn't ignore, an ignored one that no build makes again (.env, a database) or a file marked
+# assume-unchanged or skip-worktree, or, for a worktree, its branch has a stash. A worktree that is locked, in use by a
+# process, detached, outside the checkout or not proven merged is no target: it is listed as skipped and is not a failure.
+# "In use" is a process with its working directory in the folder or the folder in its arguments.
 #
 # Exit: 0 done, 1 a target was blocked or could not be removed, 2 usage, or git, gh, jq or the process list failed (nothing
 # is removed then). Bash 3.2 safe. Needs git, jq, lsof where there is no /proc, and gh when a worktree has to be looked up.
@@ -93,6 +93,9 @@ is_plain() { # <path>
 }
 
 # Prints the first file that a removal would lose for good: changed, untracked, or ignored and not made by a build or a tool.
+# The ignored files that may go are those of src/Sindri/Aw.Sindri.Core/Worktrees/IgnoredFiles.cs, which `sindri worktree sweep`
+# asks (the suite checks that every entry there is here), plus two that git ignores here: the card file of a Sindri launch and
+# the Playwright captures.
 # Exits 1 when git fails, so an unreadable tree is not taken for an empty one.
 precious() { # <git dir> [<pathspec> [<number of its scratch file>]]
   local line path n="${3:-0}"
@@ -101,13 +104,31 @@ precious() { # <git dir> [<pathspec> [<number of its scratch file>]]
     path="${line#???}"
     if [ "${line%% *}" = '!!' ]; then
       case "/$path" in
-        */artifacts/|*/node_modules/|*/TestResults/|*/dist/|*/coverage/|*/__pycache__/|*/.playwright-mcp/|*/.serena/cache/|*/.serena/logs/|*/.DS_Store) continue ;;
+        */bin/*|*/obj/*|*/artifacts/*|*/node_modules/*|*/dist/*|*/dev-dist/*|*/build/*|*/coverage/*|*/TestResults/*) continue ;;
+        */.next/*|*/.turbo/*|*/.rollup.cache/*|*/__pycache__/*|*/.venv/*|*/.DS_Store|*.tsbuildinfo) continue ;;
+        /.codex/hooks.json|/.cursor/cli.json|/.husky/_/*|/.serena/cache/*|/.serena/logs/*) continue ;;
+        /.sindri-card.md|/.playwright-mcp/*) continue ;;
       esac
       # git lists an empty ignored folder too, and Serena makes some in every tree.
       [ ! -d "$1/$path" ] || [ -n "$(find "$1/$path" ! -type d 2>&1 | head -1)" ] || continue
     fi
     printf '%s\n' "$path"; return 0
   done < "$work/status.$n"
+  # git status and git worktree remove say nothing about a change in a file marked assume-unchanged (a lower-case tag) or
+  # skip-worktree (S). A sparse checkout marks the files it leaves out, so only a file on disk counts.
+  git -C "$1" -c core.quotePath=false ls-files -v -- "${2:-.}" > "$work/marks.$n" 2> /dev/null || return 1
+  while IFS= read -r line; do
+    path="${line#??}"
+    case "$path" in '"'*) ;; *) [ -e "$1/$path" ] || [ -L "$1/$path" ] || continue ;; esac
+    printf '%s\n' "$path (marked assume-unchanged or skip-worktree)"; return 0
+  done < <(LC_ALL=C grep '^[a-zS] ' "$work/marks.$n")
+}
+
+# The look-up, the survey and earlier removals take a while, so --apply reads the processes again right before each removal.
+# Exits 0 when the path may go; otherwise it is on the skipped list.
+still_free() { # <path>
+  [ "$apply" = 0 ] || processes || { block "$1" "the process list could not be read"; return 1; }
+  ! in_use "$1" || { skip "$1" "in use by a process"; return 1; }
 }
 
 size_of() { du -sk -- "$1" 2> /dev/null | awk '{ print $1 * 1024; exit }'; }
@@ -123,22 +144,24 @@ remove() { # <path> <its bytes> <command...>
 }
 
 clean_residue() { # <path relative to the checkout>
-  local path="$root/$1" found
+  local path="$root/$1" found size
   [ -e "$path" ] || [ -L "$path" ] || return 0
   is_plain "$path" && [ -d "$path" ] || { block "$path" "a symlink, or not a folder of this checkout"; return; }
   found="$(git ls-files -- "$1" | head -1)" || { block "$path" "git ls-files failed"; return; }
   [ -z "$found" ] || { block "$path" "git tracks $found"; return; }
+  size="$(size_of "$path")"
+  still_free "$path" || return
   found="$(precious "$root" "$1")" || { block "$path" "git status failed"; return; }
   [ -z "$found" ] || { block "$path" "holds $found, which no build makes again"; return; }
-  ! in_use "$path" || { skip "$path" "in use by a process"; return; }
-  remove "$path" "$(size_of "$path")" rm -rf -- "$path"
+  remove "$path" "$size" rm -rf -- "$path"
 }
 
 clean_diag() { # <path relative to the checkout>
-  local path="$root/$1"
+  local path="$root/$1" found
   [ -e "$path" ] || [ -L "$path" ] || return 0
   is_plain "$path" && [ -f "$path" ] || { block "$path" "a symlink, or not a file of this checkout"; return; }
-  [ -z "$(git ls-files -- "$1")" ] || { block "$path" "git tracks it"; return; }
+  found="$(git ls-files -- "$1")" || { block "$path" "git ls-files failed"; return; }
+  [ -z "$found" ] || { block "$path" "git tracks it"; return; }
   [ -n "$(find "$path" -mmin +60 2> /dev/null)" ] || { skip "$path" "written in the last hour"; return; }
   remove "$path" "$(size_of "$path")" rm -f -- "$path"
 }
@@ -171,7 +194,7 @@ merged_heads() {
   slug="$(git remote get-url origin 2> /dev/null | sed -E 's#/$##; s#\.git$##; s#^.*[:/]([^/:]+/[^/]+)$#\1#')"
   case "$slug" in ?*/?*) ;; *) echo "origin is no GitHub repository" >&2; return 1 ;; esac
   jq -Rnr --arg owner "${slug%%/*}" --arg name "${slug#*/}" '
-    [inputs | split("\t")[2]] | unique | _nwise(50) | to_entries
+    [inputs | split("\t")[2]] | unique | . as $all | range(0; length; 50) as $at | $all[$at:$at + 50] | to_entries
     | "query{repository(owner:\($owner | tojson),name:\($name | tojson)){defaultBranchRef{name} "
       + (map("b\(.key):pullRequests(headRefName:\(.value | tojson),states:MERGED,first:10,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{headRefName headRefOid baseRefName}}") | join(" "))
       + "}}"' "$work/candidates" > "$work/queries" || return 1
@@ -216,10 +239,11 @@ clean_worktree() { # <path> <head> <branch> <line in "candidates">
   if awk -v b="$branch" 'index($0, "On " b ":") == 1 || index($0, "WIP on " b ":") == 1 { hit = 1 } END { exit !hit }' "$work/stash"; then
     block "$path" "merged, but $branch has a stash"; return
   fi
-  # The look-up and the survey took a while: a session may have opened the tree since.
+  still_free "$path" || return
+  # The survey can be minutes old, and git worktree remove deletes an ignored file written since without a word.
   if [ "$apply" = 1 ]; then
-    processes || { block "$path" "the process list could not be read"; return; }
-    ! in_use "$path" || { skip "$path" "in use by a process"; return; }
+    found="$(precious "$path")" || { block "$path" "git status failed"; return; }
+    [ -z "$found" ] || { block "$path" "merged, but holds $found"; return; }
   fi
   remove "$path" "$(cat "$work/size.$n")" remove_worktree "$path"
 }

@@ -27,7 +27,7 @@ TestResults/
 .claude/settings.local.json
 
 # Codex and Cursor settings of this machine (sindri mcp register writes them), and the Playwright MCP server's captures
-.codex/
+.codex/config.toml
 .cursor/mcp.json
 .playwright-mcp/
 

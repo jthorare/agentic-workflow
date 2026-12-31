@@ -13,16 +13,18 @@ check() {
   fi
 }
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
-trap 'rc=$?; [ ! -s "$WORK/holder" ] || kill "$(cat "$WORK/holder")" 2> /dev/null; find "$WORK" -delete 2> /dev/null; [ "$fail" -eq 0 ] || rc=1; exit "$rc"' EXIT
+trap 'rc=$?; for h in "$WORK"/holder*; do [ ! -s "$h" ] || kill "$(cat "$h")" 2> /dev/null; done; find "$WORK" -delete 2> /dev/null; [ "$fail" -eq 0 ] || rc=1; exit "$rc"' EXIT
 . "$DIR/lib/test-portable.sh"   # touch_ago
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 g() { git -c user.name=t -c user.email=t@example.invalid -c init.defaultBranch=main "$@"; }
 
 # The stub gh: $GH_MERGED holds "<branch> <sha> <base>" lines, one merged pull request each. GH_FAIL=1 is a dead network.
+# $GH_HOOK is a script it runs first: what another session does while the cleaner waits for GitHub.
 mkdir -p "$WORK/bin"
 cat > "$WORK/bin/gh" <<'GH'
 #!/usr/bin/env bash
 echo "$*" >> "$GH_LOG"
+[ -z "${GH_HOOK:-}" ] || . "$GH_HOOK"
 [ "${GH_FAIL:-0}" = 0 ] || { echo "error connecting to api.github.com" >&2; exit 1; }
 jq -Rn '{data: {repository: {defaultBranchRef: {name: "main"}, b0: {nodes: [inputs | split(" ") | {headRefName: .[0], headRefOid: .[1], baseRefName: .[2]}]}}}}' "$GH_MERGED"
 GH
@@ -36,7 +38,7 @@ new_repo() {
   export GH_LOG="$WORK/$1.log" GH_MERGED="$WORK/$1.merged"; : > "$GH_LOG"; : > "$GH_MERGED"
   g -C "$R" init -q
   g -C "$R" remote add origin https://github.com/o/n.git
-  printf '%s\n' node_modules/ dist/ coverage/ .playwright-mcp/ TestResults/ artifacts/ .claude/worktrees/ .env '*.db' > "$R/.gitignore"
+  printf '%s\n' node_modules/ dist/ coverage/ .playwright-mcp/ TestResults/ artifacts/ .claude/worktrees/ .env '*.db' .codex/hooks.json .sindri-card.md '*.tsbuildinfo' > "$R/.gitignore"
   echo x > "$R/tests/Aw.X.Tests/x.cs"; echo x > "$R/skills/s/SKILL.md"
   g -C "$R" add -A; g -C "$R" commit -qm first
 }
@@ -58,7 +60,8 @@ removes() { # --- what goes, and that a dry run removes nothing ---
   for f in judge/dist/a scorer/node_modules/a sindri/coverage/a .playwright-mcp/a skills/s/node_modules/a skills/s/dist/a tests/Aw.X.Tests/TestResults/keep.trx artifacts/a; do echo a > "$R/$f"; done
   head -c 200000 /dev/zero > "$R/tests/Aw.X.Tests/TestResults/old.diag"; touch_ago "$R/tests/Aw.X.Tests/TestResults/old.diag" "2 hours ago"
   echo a > "$R/tests/Aw.X.Tests/TestResults/new.diag"
-  tree done merged; mkdir -p "$T/artifacts" "$T/.empty"; echo a > "$T/artifacts/a"
+  tree done merged; mkdir -p "$T/artifacts" "$T/.empty" "$T/.codex"; echo a > "$T/artifacts/a"
+  echo a > "$T/.codex/hooks.json"; echo a > "$T/.sindri-card.md"; echo a > "$T/x.tsbuildinfo"
   tree open
   residue=".playwright-mcp judge scorer sindri skills/s/dist skills/s/node_modules "
   safe=".claude/worktrees/done tests/Aw.X.Tests/TestResults/old.diag "
@@ -119,15 +122,19 @@ blocked_trees() { # --- merged worktrees that stay ---
   tree untracked merged; echo new > "$T/new.txt"; g -C "$T" config status.showUntrackedFiles no
   tree secret merged; echo S=1 > "$T/.env"
   tree stashed merged; echo more >> "$T/stashed.txt"; g -C "$T" stash -q
+  tree assumed merged; g -C "$T" update-index --assume-unchanged assumed.txt; echo more >> "$T/assumed.txt"
+  tree marked merged; g -C "$T" update-index --skip-worktree marked.txt; echo more >> "$T/marked.txt"
   tree linked merged; mv "$T" "$WORK/moved"; ln -s "$WORK/moved" "$T"
   run --apply --json
   check "merged worktrees with something to lose are blocked, exit 1" "$rc $(removed)" "1 "
   check "an uncommitted change" "$(reason "$W/dirty")" "merged, but holds dirty.txt"
   check "an untracked file, also with showUntrackedFiles=no" "$(reason "$W/untracked")" "merged, but holds new.txt"
   check "an ignored .env" "$(reason "$W/secret")" "merged, but holds .env"
+  check "a file marked assume-unchanged" "$(reason "$W/assumed")" "merged, but holds assumed.txt (marked assume-unchanged or skip-worktree)"
+  check "a file marked skip-worktree" "$(reason "$W/marked")" "merged, but holds marked.txt (marked assume-unchanged or skip-worktree)"
   check "a stash of its branch" "$(reason "$W/stashed")" "merged, but fix/stashed has a stash"
   check "a worktree path that is a symlink" "$(reason "$W/linked")" "a symlink, or not a folder of this checkout"
-  check "they are all still there" "$(ls "$W" | tr '\n' ' ')$(there "$WORK/moved/linked.txt")" "dirty linked secret stashed untracked yes"
+  check "they are all still there" "$(ls "$W" | tr '\n' ' ')$(there "$WORK/moved/linked.txt")" "assumed dirty linked marked secret stashed untracked yes"
 }
 
 skipped_trees() { # --- worktrees that are no target ---
@@ -153,6 +160,47 @@ skipped_trees() { # --- worktrees that are no target ---
   run --apply --json; check "the same worktree goes when the process has ended" "$rc $(removed)" "0 .claude/worktrees/busy "
 }
 
+busy() { # --- what happens while the cleaner runs, and each "in use" check on its own ---
+  new_repo busy
+  W="$R/.claude/worktrees"
+  mkdir -p "$R/skills/s/dist" "$R/judge/dist" "$R/scorer/dist"; for d in skills/s judge scorer; do echo a > "$R/$d/dist/a"; done
+  (cd "$R/skills/s/dist" && exec sleep 300) & echo "$!" > "$WORK/holder1"
+  tree named merged; (cd / && exec -a "tool --in $T" sleep 300) & echo "$!" > "$WORK/holder2"
+  tree late merged
+  cat > "$WORK/hook" <<HOOK
+(cd "$W/late" && exec sleep 300) > /dev/null 2>&1 & echo "\$!" > "$WORK/holder3"
+(cd "$R/judge" && exec sleep 300) > /dev/null 2>&1 & echo "\$!" > "$WORK/holder4"
+HOOK
+  GH_HOOK="$WORK/hook" run --apply --json
+  check "only the folder nobody uses goes, exit 0" "$rc $(removed)" "0 scorer "
+  check "a process in a residue folder" "$(reason "$R/skills/s/dist")" "in use by a process"
+  check "a process that has the worktree in its arguments" "$(reason "$W/named")" "in use by a process"
+  check "a process that starts in a worktree during the look-up" "$(reason "$W/late")" "in use by a process"
+  check "a process that starts in a residue folder during the look-up" "$(reason "$R/judge")" "in use by a process"
+
+  # The stub du runs right after a worktree's files were read in the survey: another session saves a .env there.
+  new_repo written
+  tree late merged
+  mkdir -p "$WORK/late"; printf '#!/bin/sh\necho S=1 > "%s/.env"\necho 4\n' "$T" > "$WORK/late/du"; chmod +x "$WORK/late/du"
+  PATH="$WORK/late:$PATH" run --apply --json
+  check "a .env written after the survey keeps its worktree" "$rc $(reason "$T") $(there "$T/.env")" "1 merged, but holds .env yes"
+
+  # A git whose ls-files fails: nothing is known about a tracked file, so nothing goes.
+  new_repo broken
+  mkdir -p "$R/tests/Aw.X.Tests/TestResults" "$WORK/broken-git"; F="$R/tests/Aw.X.Tests/TestResults/old.diag"; echo a > "$F"; touch_ago "$F" "2 hours ago"
+  printf '#!/bin/sh\n[ "$1" != ls-files ] || exit 128\nexec "%s" "$@"\n' "$(command -v git)" > "$WORK/broken-git/git"; chmod +x "$WORK/broken-git/git"
+  PATH="$WORK/broken-git:$PATH" run --apply --json
+  check "a .diag file stays when git ls-files fails" "$rc $(reason "$F") $(there "$F")" "1 git ls-files failed yes"
+}
+
+lists() { # --- the rebuildable files of the C# sweep are all known here ---
+  local cs="$DIR/../src/Sindri/Aw.Sindri.Core/Worktrees/IgnoredFiles.cs" names name missing=""
+  names="$(awk '/_buildFolders = new/,/};/; /_written = /' "$cs" | grep -oE '"[^"]+"' | tr -d '"')"
+  check "the C# list was read" "$([ "$(grep -c . <<< "$names")" -ge 15 ] && echo yes)" yes
+  for name in $names; do grep -qF "/${name%/}" <(grep 'continue ;;$' "$SCRIPT") || missing="$missing $name"; done
+  check "every file IgnoredFiles.cs lets go may go here too" "$missing" ""
+}
+
 errors() { # --- exit 2: nothing is removed ---
   new_repo errors
   tree done merged; mkdir -p "$R/judge/dist"; echo a > "$R/judge/dist/a"
@@ -167,7 +215,7 @@ errors() { # --- exit 2: nothing is removed ---
   mkdir -p "$WORK/plain"; R="$WORK/plain"; run; check "a folder that is no checkout exits 2" "$rc" 2
 }
 
-groups="removes blocked_residue blocked_trees skipped_trees errors"
+groups="removes blocked_residue blocked_trees skipped_trees busy lists errors"
 for group in $groups; do ( trap - EXIT; "$group"; exit "$fail" ) > "$WORK/$group.out" 2>&1 & echo "$!" > "$WORK/$group.pid"; done
 for group in $groups; do wait "$(cat "$WORK/$group.pid")" || fail=1; cat "$WORK/$group.out"; done
 exit "$fail"
