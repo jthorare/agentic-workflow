@@ -97,7 +97,7 @@ internal sealed partial class HookState(HooksSettings settings, TimeProvider clo
         var start = Stopwatch.GetTimestamp();
         do
         {
-            var lease = outbox ? OutboxLease.TryAcquire(path) : SafeRegularFile.Lock(path);
+            var lease = outbox ? OutboxLease.TryAcquire(path, clock.GetUtcNow()) : SafeRegularFile.Lock(path);
             if (lease != null || waitMs == 0)
             {
                 return lease;

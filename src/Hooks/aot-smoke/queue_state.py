@@ -63,6 +63,46 @@ class HookStateTests(unittest.TestCase):
         self.assertIn("merge main first", self.invoke().stderr)
         self.assertFalse(lock.exists())
 
+    def test_interrupted_release_or_reclaim(self):
+        child = subprocess.Popen(["true"])
+        child.wait()
+        lock = Path(str(self.queue) + ".lock")
+        for name in (None, f"pid.reclaim.{child.pid}", f"owner.reclaim.{child.pid}"):
+            with self.subTest(marker=name):
+                self.queue.write_text(self.lead)
+                lock.mkdir()
+                if name:
+                    (lock / name).write_text(f"{child.pid}\n")
+                else:
+                    old = time.time() - 900
+                    os.utime(lock, (old, old))
+                try:
+                    result = self.invoke()
+                    self.assertEqual(result.returncode, 2, result)
+                    self.assertIn("merge main first", result.stderr)
+                    self.assertFalse(lock.exists())
+                finally:
+                    if lock.exists():
+                        if name:
+                            (lock / name).unlink(missing_ok=True)
+                        lock.rmdir()
+
+    def test_preserve_live_or_unrecognized_lock(self):
+        lock = Path(str(self.queue) + ".lock")
+        self.queue.write_text(self.lead)
+        lock.mkdir()
+        for name in ("pid", f"pid.reclaim.{os.getpid()}", "unrelated", None):
+            with self.subTest(marker=name):
+                if name:
+                    (lock / name).write_text(f"{os.getpid()}\n")
+                before = {p.name: p.read_bytes() for p in lock.iterdir()}
+                result = self.invoke()
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""), result)
+                self.assertEqual(self.queue.read_text(), self.lead)
+                self.assertEqual({p.name: p.read_bytes() for p in lock.iterdir()}, before)
+                if name:
+                    (lock / name).unlink()
+
     def test_expiry(self):
         session = self.root / "judge/sessions/s1.json"
         session.parent.mkdir()

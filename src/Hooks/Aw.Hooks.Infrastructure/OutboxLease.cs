@@ -7,9 +7,9 @@ namespace Aw.Hooks.Infrastructure;
 // see a directory with a pid, never a persistent flock file at the same path.
 internal sealed partial class OutboxLease(string path) : IDisposable
 {
-    internal static OutboxLease? TryAcquire(string path)
+    internal static OutboxLease? TryAcquire(string path, DateTimeOffset now)
     {
-        if (File.Exists(path) || (Directory.Exists(path) && !ReclaimDeadOwner(path)))
+        if (File.Exists(path) || (Directory.Exists(path) && !Reclaim(path, now)))
         {
             return null;
         }
@@ -37,39 +37,91 @@ internal sealed partial class OutboxLease(string path) : IDisposable
         }
     }
 
-    // Like locks.sh, only the waiter that moved and rechecked the dead owner's pid may remove the directory.
-    private static bool ReclaimDeadOwner(string directory)
+    // A crashed release can leave a bare directory. A crashed reclaim leaves its own PID in the marker name.
+    private static bool Reclaim(string directory, DateTimeOffset now)
     {
         if (OperatingSystem.IsWindows() || SafeRegularFile.IsSymlink(directory))
         {
             return false;
         }
 
-        var holder = Path.Combine(directory, "pid");
-        var line = SafeRegularFile.ReadText(holder);
-        const int noSuchProcess = 3; // ESRCH on Linux and macOS. EPERM is not proof of death.
-        if (!int.TryParse(line?.TrimEnd(), NumberStyles.None, CultureInfo.InvariantCulture, out var pid)
-            || pid <= 1 || Kill(pid, 0) == 0 || Marshal.GetLastPInvokeError() != noSuchProcess)
-        {
-            return false;
-        }
-
-        var claim = string.Create(CultureInfo.InvariantCulture, $"{holder}.reclaim.{Environment.ProcessId}");
         try
         {
-            File.Move(holder, claim);
-            if (!string.Equals(SafeRegularFile.ReadText(claim), line, StringComparison.Ordinal))
+            var holder = Path.Combine(directory, "pid");
+            var entries = Directory.GetFileSystemEntries(directory);
+            var cleared = entries.Length switch
             {
-                File.Move(claim, holder);
+                // Bash writes pid after mkdir. A fresh empty directory may still belong to a live writer.
+                0 => Directory.GetLastWriteTimeUtc(directory) <= now.UtcDateTime.AddMinutes(-2),
+                1 when entries[0] == holder => ClaimDeadOwner(holder),
+                _ => ClearDeadClaims(entries, holder),
+            };
+            if (!cleared)
+            {
                 return false;
             }
 
-            SafeRegularFile.TryDelete(claim);
             Directory.Delete(directory);
             return true;
         }
         catch (IOException) { return false; }
         catch (UnauthorizedAccessException) { return false; }
+    }
+
+    private static bool Dead(string? value)
+    {
+        const int NoSuchProcess = 3; // ESRCH on Linux and macOS. EPERM is not proof of death.
+        return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var pid)
+            && pid > 1 && Kill(pid, 0) != 0 && Marshal.GetLastPInvokeError() == NoSuchProcess;
+    }
+
+    private static bool DeadClaim(string path)
+    {
+        var parts = Path.GetFileName(path).Split('.');
+        return parts.Length == 3 && parts[0] is "owner" or "pid" && parts[1] == "reclaim"
+            && Dead(parts[2]) && SafeRegularFile.IsRegularExistingFile(path);
+    }
+
+    private static bool ClearDeadClaims(string[] entries, string holder)
+    {
+        if (!entries.All(DeadClaim))
+        {
+            return false;
+        }
+
+        foreach (var entry in entries)
+        {
+            // Only one waiter may win the move. If it dies, its marker can itself be recovered.
+            File.Delete(Claim(entry, holder));
+        }
+        return true;
+    }
+
+    private static string Claim(string entry, string holder)
+    {
+        var claim = string.Create(CultureInfo.InvariantCulture, $"{holder}.reclaim.{Environment.ProcessId}");
+        File.Move(entry, claim);
+        return claim;
+    }
+
+    private static bool ClaimDeadOwner(string holder)
+    {
+        var line = SafeRegularFile.ReadText(holder);
+        if (!Dead(line?.TrimEnd()))
+        {
+            return false;
+        }
+
+        // As in locks.sh, restore the marker if the directory changed owners during our liveness check.
+        var claim = Claim(holder, holder);
+        if (!string.Equals(SafeRegularFile.ReadText(claim), line, StringComparison.Ordinal))
+        {
+            File.Move(claim, holder);
+            return false;
+        }
+
+        File.Delete(claim);
+        return true;
     }
 
     [LibraryImport("libc", EntryPoint = "kill", SetLastError = true)]
