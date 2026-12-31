@@ -1,12 +1,5 @@
 # Sindri UI (C#): the app shell
 
-## HTTP records
-
-Use the records in `Aw.Sindri.Contracts` directly in the desktop and phone clients. Add a payload to its domain's generated JSON context there. Keep `SindriUiJsonContext` for `PreferencesFile` and `ControlRecord` only. Keep display logic in the UI. A new copy of a wire record in `Api/` fails the ownership test.
-
-`GoldenContractTests` reads the Host fixtures in `Golden/Api` and client examples in `Golden/UiScenarios`. Reuse the Host file when the same example already exists. A UI example with a different body can share a name with a Host file.
-
-
 The Sindri app is an [Avalonia UI](https://avaloniaui.net/) app (readiness spec §4a "UI", `csharp-architecture.md`
 "The UI package"). Stage S1b ships its shell: one window that shows the control plane's status, the same status
 `sindri status` prints, kept live from the event stream, and that says "Not running" with the fix when the control plane
@@ -422,11 +415,11 @@ scripts/sindri-ui-fixture.sh down
 
 **Tests.** Unit lane: `Palette/*` (the palette and the sheet), `Controls/ControlViewModelTests`, `Shell/FreshnessTests`
 (the pill, the banners, the catalog on connect, the 250 ms re-read), `Api/*` (headers, token, ProblemDetails, and
-`GoldenContractTests`, which deserializes every golden through the combined contract and app contexts). Integration lane:
+`GoldenContractTests`, which reads each golden with the [shared HTTP records](sindri-contracts.md#http-records)). Integration lane:
 `Views/CommandPaletteTests` (⌘K, the field's click, arrows, Enter, Esc returning focus, `?` never while typing; frames
 `palette`, `palette-filtered`, `palette-top`, `palette-sending`, `palette-done`, `palette-refused`, `shortcuts`) and `Views/CatalogFramesTests` (frames `u1-banner-stalled`,
-`u1-banner-rebuilding`, `u1-control-sending`, `u1-control-accepted`, `u1-health-controls`). The fake serves P1's and
-P2's goldens (`tests/Aw.Sindri.Tests/Golden/Api/**`) and U1's spec-shaped ones (`tests/Aw.Sindri.Ui.Tests/Golden/UiScenarios/**`, to be replaced by P2's as they land).
+`u1-banner-rebuilding`, `u1-control-sending`, `u1-control-accepted`, `u1-health-controls`). The fake serves P1 and P2 goldens from
+`tests/Aw.Sindri.Tests/Golden/Api/`. Replace U1 fixtures in `tests/Aw.Sindri.Ui.Tests/Golden/UiScenarios/` as P2 goldens land.
 
 **Real-app runs (the Linux proof).** A run of the real app on Linux uses its own Xvfb display (for example `:99`) and a
 private AT-SPI bus with a private `XDG_RUNTIME_DIR`. It never inherits `DISPLAY`, never uses the owner's desktop (`:0`,
@@ -866,7 +859,7 @@ U9 builds the Context page in stages that run in parallel after U9a0: the lens s
 
 ### U9a0: contract, seams and lane anchors (no visible change)
 
-**Contract.** The context routes are served (context spec §8; Sindri's goldens `context-lenses`, `context-filemap`, `context-map`, `context-map-review`, `context-map-review-history`, `context-map-promote`, `context-node`). The app mirrors them in `Api/Context/` and reads them through the combined contract and app contexts. `ISindriApi` gains `Lenses`, `FileMap`, `ReviewQueue`, `ReviewDecision`, `ReviewHistory`, `MapStatus`, `Node` and `Sources` (the client's are in `SindriApiClient.Context.cs`, the paths in `ContextRoutes`). A key, an anchor or a path is only ever a query value, escaped, and each anchor of a set is a repeated `anchor=` value; the answers are reads of the context database, so none carries `X-Sindri-After`. `ReviewDecision` is a desk send, once and never retried; the protected verbs (apply-file, merge, add, delete, promote) are never sent, the page shows the catalog's `cli`.
+**Contract.** The context routes are served (context spec §8; Sindri's goldens `context-lenses`, `context-filemap`, `context-map`, `context-map-review`, `context-map-review-history`, `context-map-promote`, `context-node`). The app reads these responses with `SindriContractsJson.App`. `ISindriApi` gains `Lenses`, `FileMap`, `ReviewQueue`, `ReviewDecision`, `ReviewHistory`, `MapStatus`, `Node` and `Sources` (the client's are in `SindriApiClient.Context.cs`, the paths in `ContextRoutes`). A key, an anchor or a path is only ever a query value, escaped, and each anchor of a set is a repeated `anchor=` value; the answers are reads of the context database, so none carries `X-Sindri-After`. `ReviewDecision` is a desk send, once and never retried; the protected verbs (apply-file, merge, add, delete, promote) are never sent, the page shows the catalog's `cli`.
 
 **Words are strings.** Every served word (a group, a status, a conflict kind, a source state) is a string; `ContextWords` lists the ones this build knows and `ContextWords.Known` says whether a word is one of them, so a word added later reads and is drawn raw instead of making the page unreadable. `LensesView.Anchors` is the set in both schema 1 (`anchor`) and schema 2 (`anchors`); a band item belongs to the list it is in (`own`, `neighbors`, `affects`); `mapCommit` is absent when the map has none. A context refusal carries its extra members as `Error.Extensions` (`suggestedAnchors` of SND-CONTEXT-003, `candidates` of -037).
 
