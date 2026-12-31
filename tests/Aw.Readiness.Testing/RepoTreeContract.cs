@@ -69,6 +69,7 @@ public abstract class RepoTreeContract
     {
         var tree = Sample();
 
+        Expect.True(tree.TryFiles("README.md", ".md") is null, "A regular file cannot be listed");
         Expect.Sequence(["src/A/b/B.cs"], tree.TryFiles("src", ".cs") ?? [], "TryFiles returns a complete list");
         Expect.Sequence(["src/A/b/B.cs"], tree.Files("src", ".cs"), "Files(src, .cs) skips bin, obj and dot-directories");
         Expect.Sequence(["src/A/A.csproj"], tree.Files("src", ".csproj"), "Files(src, .csproj)");

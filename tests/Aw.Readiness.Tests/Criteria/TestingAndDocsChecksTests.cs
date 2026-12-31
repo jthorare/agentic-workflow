@@ -65,10 +65,25 @@ public sealed class TestingAndDocsChecksTests
     [InlineData("- name: Docs\n  env:\n    run: scripts/sync-rules.sh --check\n  run: echo hello", false)]
     [InlineData("- run: >\n    echo\n    scripts/sync-rules.sh --check", false)]
     [InlineData("- name: Docs\n  run: >-\n    scripts/sync-rules.sh\n    --check", true)]
+    [InlineData("steps:\n  - run: >\n      echo hello\n\n      scripts/sync-rules.sh --check", true)]
+    [InlineData("steps:\n  -\n    name: Docs\n    run: scripts/sync-rules.sh --check", true)]
+    [InlineData("steps:\n  -\n    run: scripts/sync-rules.sh --check", true)]
+    [InlineData("strategy:\n  matrix:\n    include:\n      - run: scripts/sync-rules.sh --check\nsteps:\n  - run: echo hello", false)]
     public void Doc3_distinguishes_steps_from_environment_and_folded_text(string workflow, bool passes)
     {
         var tree = new InMemoryRepoTree().With("scripts/sync-rules.sh").With(TemplateTree.Workflow, workflow);
         Assert.Equal(passes ? CriterionState.Pass : CriterionState.Fail, Check(tree, "DOC-3").State);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Doc1_fails_when_the_rules_path_cannot_be_listed()
+    {
+        var tree = new InMemoryRepoTree().With("AGENTS.md", "dotnet").With(".agents/rules");
+
+        var finding = Check(tree, "DOC-1");
+
+        Assert.Equal(CriterionState.Fail, finding.State);
+        Assert.Contains("cannot list", finding.Evidence, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
