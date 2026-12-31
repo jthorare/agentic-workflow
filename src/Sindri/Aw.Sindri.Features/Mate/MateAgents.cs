@@ -141,6 +141,12 @@ internal sealed class MateAgents(IAgentCatalog catalog, IStartChecks checks, IMo
 
     private async ValueTask<string?> ResolveModel(AgentId agent, SwitchMateRequest request, MateRecord? kept, CancellationToken cancellationToken)
     {
+        // The drawer sends the provider alone when the owner chooses its default.
+        if (IsAntigravity(agent) && request is { Provider: not null, Model: null, Effort: null })
+        {
+            return null;
+        }
+
         if ((request.Model ?? kept?.Model) is { } chosen)
         {
             return chosen;

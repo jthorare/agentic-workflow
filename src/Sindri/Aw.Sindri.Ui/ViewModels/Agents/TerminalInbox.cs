@@ -46,7 +46,10 @@ internal sealed class TerminalInbox(bool preserveColumns = false)
         {
             if (Pull() is { } message)
             {
-                return new TerminalInboxItem(message, message.Kind == TerminalServerKind.Frame ? TerminalFrameParser.Parse(message.Rows, message.Status, preserveColumns) : null);
+                var grid = message.Kind == TerminalServerKind.Frame
+                    ? TerminalFrameParser.Parse(message.Rows, message.Status, preserveColumns)
+                    : null;
+                return new TerminalInboxItem(message, grid);
             }
 
             if (!await _news.Reader.WaitToReadAsync(cancellationToken).ConfigureAwait(false))
