@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Reviews;
@@ -136,16 +137,19 @@ public sealed class ReviewChatTests
     [Fact]
     public async Task Send_pastes_the_text_with_its_citation_then_presses_Enter_and_empties_the_box()
     {
+        _terminal.Script = ["""{"t":"ready","v":1}"""];
         var chat = Chat();
         await chat.Start(Token);
+        // Start returns while the socket is connecting. Keys queued before ready expire after one second.
+        await Eventually(() => chat.Terminal.State == ViewModels.Agents.TerminalState.Attached);
         chat.Draft = "is this safe?";
         chat.Cite("[src/Sync.cs:42 new `return x;`]");
 
         await chat.Send(Token);
 
         Assert.Equal(string.Empty, chat.Draft);
-        await Eventually(() => _terminal.Sent.Any(static m => m.Contains("Enter", StringComparison.Ordinal)));
-        Assert.Contains(_terminal.Sent, static m => m.Contains("is this safe?", StringComparison.Ordinal) && m.Contains("src/Sync.cs:42", StringComparison.Ordinal));
+        var paste = TerminalSocketMessages.Paste("is this safe? [src/Sync.cs:42 new `return x;`]");
+        Assert.Equal([paste, TerminalSocketMessages.Key("Enter")], _terminal.Sent);
     }
 
     [Fact]
