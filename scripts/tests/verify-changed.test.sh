@@ -539,6 +539,66 @@ assert_eq "a launch failure takes the command failure branch" "2" "$rc"
 assert_contains "the failed launch names the check" "$(cat "$TMPROOT/launch.err")" "deps could not run"
 assert_eq "a launch failure produces no gate input" "" "$(cat "$TMPROOT/launch.json")"
 
+# Only a completed suite has a status. The checkout and toolkit have no runner initially.
+make_scratch_repo "report-runner"
+report_tools="$TMPROOT/report-tools"
+mkdir -p "$report_tools/ci"
+cp "$SCRIPT" "$report_tools/verify-changed.sh"
+cp "$REPO/scripts/ci/affected-tests.sh" "$report_tools/ci/"
+echo 'exit 2' > "$SCRATCH_REPO/scripts/tests/example.test.sh"
+runner_args=(--root "$SCRATCH_REPO" --no-fetch --json --report-only)
+for mode in missing crashed no-result bad-result sandbox; do
+  if [ "$mode" != missing ]; then
+    cat > "$report_tools/ci/bash-tests.sh" <<'EOF'
+[ "$1" = --run-one ] || exit 0
+case "$RUNNER_CASE" in
+  crashed) echo 0 > "$4/$5.rc"; exit 1 ;;
+  no-result) exit 0 ;;
+  bad-result) echo broken > "$4/$5.rc" ;;
+  sandbox) echo 2 > "$4/$5.rc"; echo "cannot create sandbox" > "$4/$5.log" ;;
+esac
+EOF
+  fi
+  rc=0
+  RUNNER_CASE="$mode" /bin/bash "$report_tools/verify-changed.sh" "${runner_args[@]}" \
+    >"$TMPROOT/runner.json" 2>"$TMPROOT/runner.err" || rc=$?
+  assert_eq "$mode runner is a tool error" 2 "$rc"
+  assert_eq "$mode runner emits no gate input" "" "$(cat "$TMPROOT/runner.json")"
+  assert_contains "$mode runner names the problem" "$(cat "$TMPROOT/runner.err")" "bash-tests"
+done
+rc=0
+/bin/bash "$SCRIPT" "${runner_args[@]}" > "$TMPROOT/suite.json" || rc=$?
+assert_eq "a completed suite can return 2" 0 "$rc"
+assert_eq "a completed suite failure reaches the invariant" false "$(jq -r .passed "$TMPROOT/suite.json")"
+
+# No test project can mask the formatter's exit.
+make_scratch_repo "report-format"
+mkdir -p "$SCRATCH_REPO/standalone"
+echo '<Project Sdk="Microsoft.NET.Sdk"></Project>' > "$SCRATCH_REPO/standalone/Only.csproj"
+echo 'class Only {}' > "$SCRATCH_REPO/standalone/Only.cs"
+git -C "$SCRATCH_REPO" add standalone
+git -C "$SCRATCH_REPO" commit -qm "standalone formatter fixture"
+echo "// edit" >> "$SCRATCH_REPO/standalone/Only.cs"
+cat > "$SCRATCH_BIN/format-heavy" <<'EOF'
+#!/usr/bin/env bash
+echo "formatter exit $FORMAT_EXIT" >&2
+exit "$FORMAT_EXIT"
+EOF
+chmod +x "$SCRATCH_BIN/format-heavy"
+for code in 75 124 127 2; do
+  rc=0
+  FORMAT_EXIT="$code" AW_HEAVY="$SCRATCH_BIN/format-heavy" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" \
+    --base HEAD --no-fetch --json --report-only >"$TMPROOT/format.json" 2>"$TMPROOT/format.err" || rc=$?
+  if [ "$code" = 2 ]; then
+    assert_eq "format findings return a report" 0 "$rc"
+    assert_eq "format findings reach the invariant" false "$(jq -r .passed "$TMPROOT/format.json")"
+  else
+    assert_eq "formatter tool exit $code fails the command" 2 "$rc"
+    assert_eq "formatter tool exit $code emits no gate input" "" "$(cat "$TMPROOT/format.json")"
+    assert_contains "formatter tool exit $code preserves its diagnostic" "$(cat "$TMPROOT/format.err")" "formatter exit $code"
+  fi
+done
+
 echo "6. guards, regressions, delegation, precedence, interrupts, and FD=3"
 
 # Guard 1: validate_repo_path refuses unsafe changed path (literal tab character) with exit 2.
