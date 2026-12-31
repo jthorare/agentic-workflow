@@ -16,8 +16,16 @@ internal static class SetupServiceCollectionExtensions
     internal static IServiceCollection AddGetSetup(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return services.AddScoped<IValidator<GetSetupRequest>, AcceptAllValidator<GetSetupRequest>>().AddQuery<GetSetupRequest, GetSetupResponse, GetSetupService>()
-            .AddScoped<IService<GetSetupOfflineRequest, GetSetupResponse>, GetSetupOfflineService>()   // 'sindri setup' with serve down (first-run spec decision 8)
-            .AddScoped<ISetupFacts, SetupFacts>().AddScoped<GetNeedsYou.SetupNotices>().AddScoped<ProfileSetupReader>().AddScoped<McpSetupReader>().AddScoped<MapSetupReader>().AddScoped<SourcesSetupReader>();
+        return services
+            .AddScoped<IValidator<GetSetupRequest>, AcceptAllValidator<GetSetupRequest>>()
+            .AddQuery<GetSetupRequest, GetSetupResponse, GetSetupService>()
+            // 'sindri setup' with serve down (first-run spec decision 8)
+            .AddScoped<IService<GetSetupOfflineRequest, GetSetupResponse>, GetSetupOfflineService>()
+            .AddScoped<ISetupFacts, SetupFacts>()
+            .AddScoped<GetNeedsYou.SetupNotices>()
+            .AddScoped<ProfileSetupReader>()
+            .AddScoped<McpSetupReader>()
+            .AddScoped<MapSetupReader>()
+            .AddScoped<SourcesSetupReader>();
     }
 }

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <!-- Aw.Sindri.Host (scaffolded by /new-package): the composition root and the minimal API endpoints
-       (one per slice). Framework-dependent entry point 'sindri' (.agents/rules/csharp.md "AOT scope"; owner,
+       (one per slice). Framework-dependent entry point 'sindri' (.agents/rules/csharp-aot-di.md "AOT scope"; owner,
        2026-10-11, README X54): it hosts the Temporal worker through Aw.Sindri.Workflows, and the Temporal .NET SDK has
        no trimming or NativeAOT support (temporalio/sdk-dotnet#286), so this host is not an AwAotEntryPoint and never
        sets PublishAot. The only project that uses Infrastructure, in Composition. -->
@@ -63,10 +63,6 @@
   <ItemGroup>
     <!-- /sindri/mcp (Host/Mcp): context spec §8.5, API spec §8 -->
     <PackageReference Include="ModelContextProtocol.AspNetCore" />
-    <!-- Sindri never scales images (the judge's scaler does): without these, judge's SkiaSharp natives would add about 440 MB to every stamp. -->
-    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" ExcludeAssets="native" />
-    <PackageReference Include="SkiaSharp.NativeAssets.Win32" ExcludeAssets="native" />
-    <PackageReference Include="SkiaSharp.NativeAssets.macOS" ExcludeAssets="native" />
   </ItemGroup>
 
   <ItemGroup>

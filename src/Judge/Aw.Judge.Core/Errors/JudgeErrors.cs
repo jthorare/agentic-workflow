@@ -46,5 +46,6 @@ public static class JudgeErrors
 
     /// <summary>Every Judge error, for ErrorCatalogue.Validate.</summary>
     public static IReadOnlyList<ErrorDefinition> All { get; } =
-        [Invalid, UnknownDecision, DecisionExists, BriefExists, NoBrief, ConfigMalformed, ProvidersFlag, UnreadableDecision, ProviderExcluded, ProviderUnavailable, UnknownItem, NoTranscript, ModelPickInput];
+        [Invalid, UnknownDecision, DecisionExists, BriefExists, NoBrief, ConfigMalformed, ProvidersFlag, UnreadableDecision, ProviderExcluded,
+            ProviderUnavailable, UnknownItem, NoTranscript, ModelPickInput];
 }

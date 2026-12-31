@@ -36,7 +36,8 @@ internal static class PhoneLabels
     internal const string LostConnection = "Lost the connection.";
 
     /// <summary>What to run on a computer without Sindri (README.md, "Setup").</summary>
-    internal const string InstallSteps = "git clone https://github.com/jthorare/agentic-workflow.git ~/repos/agentic-workflow\ncd ~/repos/agentic-workflow\n./setup.sh";
+    internal const string InstallSteps =
+        "git clone https://github.com/jthorare/agentic-workflow.git ~/repos/agentic-workflow\ncd ~/repos/agentic-workflow\n./setup.sh";
 
     internal static string Reaching(string host) => $"Reaching {host}";
 
@@ -63,7 +64,8 @@ internal static class PhoneLabels
     // An agent wrote these words: no line break or hidden character may change how the question reads.
     private static string OneLine(string text, int most)
     {
-        var seen = string.Concat(text.Select(static c => char.IsWhiteSpace(c) ? " " : char.IsControl(c) || char.GetUnicodeCategory(c) == UnicodeCategory.Format ? string.Empty : c.ToString()));
+        var seen = string.Concat(text.Select(static c => char.IsWhiteSpace(c) ? " " : char.IsControl(c)
+            || char.GetUnicodeCategory(c) == UnicodeCategory.Format ? string.Empty : c.ToString()));
         var line = string.Join(' ', seen.Split(' ', StringSplitOptions.RemoveEmptyEntries));
         return line.Length <= most ? line : line[..(char.IsHighSurrogate(line[most - 1]) ? most - 1 : most)] + "…";
     }
@@ -118,7 +120,8 @@ internal static class PhoneLabels
     internal static string ByHand(Computer computer)
     {
         ArgumentNullException.ThrowIfNull(computer);
-        return $"To take the key off by hand, delete its line on that computer. The line ends in {AuthorizedKeyLine.CommentPrefix}{computer.Id} and is normally in ~/.ssh/authorized_keys.";
+        return $"To take the key off by hand, delete its line on that computer. The line ends in {AuthorizedKeyLine.CommentPrefix}{computer.Id} and is "
+            + "normally in ~/.ssh/authorized_keys.";
     }
 
     internal static string KeysElsewhere(Computer computer, IReadOnlyList<KeyLeft> places)
@@ -126,7 +129,8 @@ internal static class PhoneLabels
         ArgumentNullException.ThrowIfNull(computer);
         ArgumentNullException.ThrowIfNull(places);
         var start = places.Any(static p => p.Install is not null)
-            ? $"More than one Sindri install answered as {computer.Name}, and this phone can't tell them apart here. Its key may still be on one of them, such as"
+            ? $"More than one Sindri install answered as {computer.Name}, and this phone can't tell them apart here. Its key may still be on one of them, "
+                + "such as"
             : "This phone's key may still be on";
         return $"{start} {string.Join(", and on ", places.Select(static p => Place(p)))}, so {computer.Name} stays in the list.";
     }

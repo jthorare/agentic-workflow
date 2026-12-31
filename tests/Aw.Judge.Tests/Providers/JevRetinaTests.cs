@@ -3,7 +3,7 @@ using Aw.Judge.Core.Images;
 using Aw.Judge.Core.Providers;
 using Aw.Judge.Core.Questions;
 using Aw.Judge.Host.Commands;
-using Aw.Judge.Infrastructure.Images;
+using Aw.Judge.Infrastructure.Imaging;
 using Aw.Judge.Testing;
 using Aw.Judge.Tests.Images;
 using Aw.Judge.Tests.Questions;

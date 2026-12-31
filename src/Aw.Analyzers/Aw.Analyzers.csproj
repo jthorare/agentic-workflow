@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Aw.Analyzers: tier 0, build-time only and edge-less (deps.yaml node Analyzers, analyzer: true). The rules no
-       pinned analyzer pack or ArchUnitNET test covers (spec §4b.6, .agents/rules/csharp.md). Production projects
+       pinned analyzer pack or ArchUnitNET test covers (spec §4b.6, .agents/rules/csharp*.md). Production projects
        get it from Directory.Build.targets as an analyzer reference (OutputItemType="Analyzer",
        ReferenceOutputAssembly="false"); nothing references it at run time. Roslyn loads analyzers built for
        netstandard2.0. The compiler API is pinned to the .NET 10.0.100 SDK's Roslyn (5.0.0): an analyzer must not

@@ -1,0 +1,16 @@
+schema: 1
+blocks:
+  - id: deslop
+    sentence: Prunes AI-generated slop and repo-hygiene regressions on a PR branch and verifies tests pass.
+    inputs:
+      pr: { type: text, label: Pull request (number or link), required: true }
+    args: ["{pr}"]
+    outputs:
+      summary: { type: text, from: summary }
+      edits: { type: text, from: edits }
+    outcomes:
+      from: status
+      map: { done: done, no_change: noChange }
+      success: done
+    pushes: true
+    maxDuration: 1h

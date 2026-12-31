@@ -120,7 +120,8 @@ public static partial class SindriErrors
     public static readonly ErrorDefinition JobConflict = new("SND-JOB-409", ErrorKind.Conflict, "The job conflicts with one that is running or ended");
 
     /// <summary>SND-JOB-001: the process stopped while the job ran; it appears only as a job's code, never as an HTTP response.</summary>
-    public static readonly ErrorDefinition JobInterrupted = new("SND-JOB-001", ErrorKind.Unavailable, "The job was interrupted: the process stopped while it ran");
+    public static readonly ErrorDefinition JobInterrupted = new("SND-JOB-001", ErrorKind.Unavailable,
+        "The job was interrupted: the process stopped while it ran");
 
     /// <summary>SND-JOB-002: the most jobs are running (8); start again when one ends.</summary>
     public static readonly ErrorDefinition JobsRateLimited = new("SND-JOB-002", ErrorKind.RateLimited, "Too many jobs are running");
@@ -159,13 +160,15 @@ public static partial class SindriErrors
     public static readonly ErrorDefinition LaunchInProgress = new("SND-LAUNCH-008", ErrorKind.Conflict, "A launch is already in progress for the item");
 
     /// <summary>SND-LAUNCH-009: the launch timed out, or tmux could not start the session (missing, too old, broken or refused); a session or a window may still have opened.</summary>
-    public static readonly ErrorDefinition LaunchTimedOut = new("SND-LAUNCH-009", ErrorKind.Timeout, "The launch timed out, or tmux could not start the session");
+    public static readonly ErrorDefinition LaunchTimedOut = new("SND-LAUNCH-009", ErrorKind.Timeout,
+        "The launch timed out, or tmux could not start the session");
 
     /// <summary>SND-LAUNCH-010: the target's spend today reached its dailyBudget, or a budget is set on a target with no usage reader (detail 'no-usage-reader').</summary>
     public static readonly ErrorDefinition LaunchBudgetReached = new("SND-LAUNCH-010", ErrorKind.RateLimited, "The target's daily budget is reached");
 
     /// <summary>SND-LAUNCH-012: the agent entry isn't approved for unattended Steps (detail 'not-approved' or 'hash-changed'; launcher SL8).</summary>
-    public static readonly ErrorDefinition LaunchNotApproved = new("SND-LAUNCH-012", ErrorKind.Forbidden, "This agent entry isn't approved for unattended Steps");
+    public static readonly ErrorDefinition LaunchNotApproved = new("SND-LAUNCH-012", ErrorKind.Forbidden,
+        "This agent entry isn't approved for unattended Steps");
 
     /// <summary>SND-MODEL-003: no model is left for a step after its floor, the profile's cap or pin and the challenger rule (model-pick spec §12); the step parks with the fix.</summary>
     public static readonly ErrorDefinition ModelNoneAllowed = new("SND-MODEL-003", ErrorKind.Conflict, "No model is allowed for this step");
@@ -180,13 +183,15 @@ public static partial class SindriErrors
     public static readonly ErrorDefinition LaunchNoUsableAgent = new("SND-LAUNCH-028", ErrorKind.Conflict, "No agent may run this Step");
 
     /// <summary>SND-LAUNCH-029: a fact a Step reads would be written over a file git tracks in the Step's worktree; the launch is refused and the file is left as it is.</summary>
-    public static readonly ErrorDefinition LaunchFactFileTracked = new("SND-LAUNCH-029", ErrorKind.Conflict, "A Step's fact file would overwrite a tracked file");
+    public static readonly ErrorDefinition LaunchFactFileTracked = new("SND-LAUNCH-029", ErrorKind.Conflict,
+        "A Step's fact file would overwrite a tracked file");
 
     /// <summary>SND-LAUNCH-022: the pre-push guard of a Step's worktree could not be written, so the Step is not launched without it.</summary>
     public static readonly ErrorDefinition LaunchPrePushForeign = new("SND-LAUNCH-022", ErrorKind.Conflict, "The Step's pre-push guard could not be written");
 
     /// <summary>SND-LAUNCH-024: the agent CLI's trust file can't be updated for the Step's worktree (unparseable, locked or not writable); the file is left untouched and the launch is refused.</summary>
-    public static readonly ErrorDefinition LaunchTrustUnavailable = new("SND-LAUNCH-024", ErrorKind.Unavailable, "The agent CLI's trust file couldn't be updated");
+    public static readonly ErrorDefinition LaunchTrustUnavailable = new("SND-LAUNCH-024", ErrorKind.Unavailable,
+        "The agent CLI's trust file couldn't be updated");
 
     /// <summary>SND-LAUNCH-025: the launcher's host is T3 and T3 Code can't be reached (not running, its 't3' CLI missing, or a tool call failed); nothing starts.</summary>
     public static readonly ErrorDefinition LaunchT3Unavailable = new("SND-LAUNCH-025", ErrorKind.Unavailable, "T3 Code can't be reached");
@@ -198,7 +203,8 @@ public static partial class SindriErrors
     public static readonly ErrorDefinition LaunchT3NoProvider = new("SND-LAUNCH-027", ErrorKind.Invalid, "T3 Code can't run that agent");
 
     /// <summary>SND-LAUNCH-013: a Step asked for a model or a policy, and the entry's matching form is 'none'; nothing launches (launcher L-17).</summary>
-    public static readonly ErrorDefinition LaunchFormUnsupported = new("SND-LAUNCH-013", ErrorKind.Invalid, "The agent entry can't express the Step's model or policy");
+    public static readonly ErrorDefinition LaunchFormUnsupported = new("SND-LAUNCH-013", ErrorKind.Invalid,
+        "The agent entry can't express the Step's model or policy");
 
     /// <summary>SND-AUTH-003: the launch secret doesn't match an open launch, or the run was taken over (API spec §8.1).</summary>
     public static readonly ErrorDefinition AuthLaunchSecret = new("SND-AUTH-003", ErrorKind.Forbidden, "The launch secret doesn't match an open launch");
@@ -222,19 +228,24 @@ public static partial class SindriErrors
     public static readonly ErrorDefinition SessionConflict = new("SND-SESSION-409", ErrorKind.Conflict, "The session at that ref is a different process");
 
     /// <summary>SND-SETUP-001: the folder to add is missing, is not a git checkout, is unreadable, is inside the Sindri home, is '/', is the home folder, or contains the Sindri home (setup-once spec §7.6).</summary>
-    public static readonly ErrorDefinition SetupFolderInvalid = new("SND-SETUP-001", ErrorKind.Invalid, "That folder can't be added as a repo (fix: pick the repo's top folder)");
+    public static readonly ErrorDefinition SetupFolderInvalid = new("SND-SETUP-001", ErrorKind.Invalid,
+        "That folder can't be added as a repo (fix: pick the repo's top folder)");
 
     /// <summary>SND-SETUP-002: the repo is already in the profile, or its name collides with another repo's.</summary>
-    public static readonly ErrorDefinition SetupRepoExists = new("SND-SETUP-002", ErrorKind.Conflict, "That repo is already in the profile, or its name is taken (fix: pick another folder, or give a different name)");
+    public static readonly ErrorDefinition SetupRepoExists = new("SND-SETUP-002", ErrorKind.Conflict,
+        "That repo is already in the profile, or its name is taken (fix: pick another folder, or give a different name)");
 
     /// <summary>SND-SETUP-003: the app's confirmation was not given: a hold that was too short, an answer less than 2 seconds after the challenge, or the wrong kind of answer.</summary>
-    public static readonly ErrorDefinition SetupConfirmationRefused = new("SND-SETUP-003", ErrorKind.Forbidden, "The confirmation was not given (fix: for a held one, hold the button for the full time or type the text; for a typed one, type the text exactly)");
+    public static readonly ErrorDefinition SetupConfirmationRefused = new("SND-SETUP-003", ErrorKind.Forbidden,
+        "The confirmation was not given (fix: for a held one, hold the button for the full time or type the text; for a typed one, type the text exactly)");
 
     /// <summary>SND-SETUP-004: RegisterMcp for a repo the profile does not name.</summary>
-    public static readonly ErrorDefinition SetupRepoNotInProfile = new("SND-SETUP-004", ErrorKind.Conflict, "The profile does not name that repo (fix: add the repo, then try again)");
+    public static readonly ErrorDefinition SetupRepoNotInProfile = new("SND-SETUP-004", ErrorKind.Conflict,
+        "The profile does not name that repo (fix: add the repo, then try again)");
 
     /// <summary>SND-FORGE-001: a pull-request call while the profile names no forge ('workflow.forge.adapter' is absent).</summary>
-    public static readonly ErrorDefinition NoForge = new("SND-FORGE-001", ErrorKind.Conflict, "No forge is configured (fix: set workflow.forge.adapter in the profile)");
+    public static readonly ErrorDefinition NoForge = new("SND-FORGE-001", ErrorKind.Conflict,
+        "No forge is configured (fix: set workflow.forge.adapter in the profile)");
 
     /// <summary>SND-FORGE-002: the forge port refused the call: a host outside 'workflow.forge.hosts', a missing or rejected credential, input the forge doesn't accept.</summary>
     public static readonly ErrorDefinition ForgeRefused = new("SND-FORGE-002", ErrorKind.Forbidden, "The forge refused the call");
@@ -252,7 +263,8 @@ public static partial class SindriErrors
     public static readonly ErrorDefinition ForgeSsoRequired = new("SND-FORGE-006", ErrorKind.Forbidden, "The organization needs this token authorized for SSO");
 
     /// <summary>SND-ENGINE-001: the Temporal server, or the SDK call to it, didn't answer (API spec §3.8, E-30).</summary>
-    public static readonly ErrorDefinition EngineUnavailable = new("SND-ENGINE-001", ErrorKind.Unavailable, "The Temporal server didn't answer (fix: sindri doctor; sindri serve starts the dev server)");
+    public static readonly ErrorDefinition EngineUnavailable = new("SND-ENGINE-001", ErrorKind.Unavailable,
+        "The Temporal server didn't answer (fix: sindri doctor; sindri serve starts the dev server)");
 
     /// <summary>SND-ENGINE-404: Temporal has no execution for that address, a retention edge (API spec §3.8, E-30).</summary>
     public static readonly ErrorDefinition EngineNotFound = new("SND-ENGINE-404", ErrorKind.NotFound, "Temporal has no execution for that address");
@@ -261,40 +273,72 @@ public static partial class SindriErrors
     public static IReadOnlyList<ErrorDefinition> All => field ??= Every();
 
     // A method, not a static initializer: the codes live in several partial files, whose static initializers run in file order.
-    private static ErrorDefinition[] Every() =>
+    private static ErrorDefinition[] Every() => [.. EveryCore(), .. EveryFeatures()];
+
+    private static ErrorDefinition[] EveryCore() =>
     [
         LeaseHeld, LeaseLost, LeaseStale, ProfileMissing, ProfileInvalid, ProfileUnreadable, ProfileUnwritable, ModelKeyInvalid, ProfileHashMismatch,
         LedgerSchema, LedgerUnavailable, NotRunning, ApiTimeout, PortInUse, ApiNoCode, ApiInternal,
         CallerUnknown, OriginRefused, CommandBusy, AuthTokenRequired, AuthRefused, UnknownVerb, StartFailed,
-        InvalidInput, ServiceFailed, ViewsRebuilding, ViewsBehind, StreamsFull, ViewsStalled, BoardNotFound, GatewayOff, GatewayNoRepo, GatewayUnauthorized, GatewayRepoMismatch, RexUnavailable, ItemNotFound, ItemConflict, RequestInvalid, RequestsRateLimited, DecisionNotFound, DecisionInvalid, JobNotFound, JobConflict, JobInterrupted, JobsRateLimited, JobNotWaiting, JobStalled, ServiceNotFound, SecretNotStored, SecretPointerInvalid, SecretUnresolved, SecretFileUnsafe, IndexTokenUnresolved, IndexRepoUnreadable, IndexNotInProfile, IndexOnyxLeftover, IndexOnyxInProfile,
-        LaunchNotFound, LaunchViewerFailed, LaunchNoViewer, LaunchAgentMissing, LaunchRepoMissing, LaunchNoSession, LaunchInterrupted, LaunchInProgress, LaunchTimedOut, LaunchBudgetReached,
-        LauncherInvalid, LaunchNotApproved, LaunchFormUnsupported, LaunchPrePushForeign, LaunchTrustUnavailable, LaunchFactFileTracked, LaunchT3Unavailable, LaunchT3NoProject, LaunchT3NoProvider,
-        LaunchSandboxUnavailable, LaunchUnconfinable, LaunchSelfCheckFailed, LaunchLoginUnavailable, LaunchGitHubTokenFailed, LaunchLimitHit, LaunchSessionWait, LaunchPrepareFailed, SandboxAllowRefused, LaunchSessionIdTimedOut, LaunchNoUsableAgent, ModelNoneAllowed, ModelListUnavailable, AuthLaunchSecret, SessionSourceFailed, SessionsUnavailable, SessionsTestOverride, SessionNotFound, SessionConflict,
-        WorktreeInvalid, WorktreeConflict, WorktreeGitFailed, WorktreeDirty, WorktreeQuota, WorktreeUnknown, WorktreeInUse, WorktreeBaseUnknown, WorktreeRegistryUnusable, WorktreeTerraformRootClaimed, SetupFolderInvalid, SetupRepoExists, SetupConfirmationRefused, SetupRepoNotInProfile, SetupScanRootInvalid, SetupRestartRunsOpen, SetupNoRepoToAdd, SetupInstallUnfinished, SetupServeDidNotStart, SetupOauthBlocked, SetupNoClientId, SetupPassTimedOut, SetupPassFailed,
-        NoForge, ForgeRefused, ForgeNotFound, ForgeUnavailable, ForgeRepoRefused, ForgeSsoRequired, EngineUnavailable, EngineNotFound, GatewayUnreachable, GatewayBadFrame, GatewayBadReply, QuotaCapReached, QuotaUnknown, QuotaReservationInvalid, InvalidQuery, RouteRemoved, HandoffTooLarge, HandoffRateLimited,
+        InvalidInput, ServiceFailed, ViewsRebuilding, ViewsBehind, StreamsFull, ViewsStalled, BoardNotFound, GatewayOff, GatewayNoRepo, GatewayUnauthorized,
+        GatewayRepoMismatch, RexUnavailable, ItemNotFound, ItemConflict, RequestInvalid, RequestsRateLimited, DecisionNotFound, DecisionInvalid,
+        JobNotFound, JobConflict, JobInterrupted, JobsRateLimited, JobNotWaiting, JobStalled, ServiceNotFound, SecretNotStored, SecretPointerInvalid,
+        SecretUnresolved, SecretFileUnsafe, IndexTokenUnresolved, IndexRepoUnreadable, IndexNotInProfile, IndexOnyxLeftover, IndexOnyxInProfile,
+        LaunchNotFound, LaunchViewerFailed, LaunchNoViewer, LaunchAgentMissing, LaunchRepoMissing, LaunchNoSession, LaunchInterrupted, LaunchInProgress,
+        LaunchTimedOut, LaunchBudgetReached,
+        LauncherInvalid, LaunchNotApproved, LaunchFormUnsupported, LaunchPrePushForeign, LaunchTrustUnavailable, LaunchFactFileTracked, LaunchT3Unavailable,
+        LaunchT3NoProject, LaunchT3NoProvider,
+        LaunchSandboxUnavailable, LaunchUnconfinable, LaunchSelfCheckFailed, LaunchLoginUnavailable, LaunchGitHubTokenFailed, LaunchLimitHit, LaunchSessionWait,
+        LaunchPrepareFailed, SandboxAllowRefused, LaunchSessionIdTimedOut, LaunchNoUsableAgent, ModelNoneAllowed, ModelListUnavailable, AuthLaunchSecret,
+        SessionSourceFailed, SessionsUnavailable, SessionsTestOverride, SessionNotFound, SessionConflict,
+        WorktreeInvalid, WorktreeConflict, WorktreeGitFailed, WorktreeDirty, WorktreeQuota, WorktreeUnknown, WorktreeInUse, WorktreeBaseUnknown,
+        WorktreeRegistryUnusable, WorktreeTerraformRootClaimed, SetupFolderInvalid, SetupRepoExists, SetupConfirmationRefused, SetupRepoNotInProfile,
+        SetupScanRootInvalid, SetupRestartRunsOpen, SetupNoRepoToAdd, SetupInstallUnfinished, SetupServeDidNotStart, SetupOauthBlocked, SetupNoClientId,
+        SetupPassTimedOut, SetupPassFailed,
+        NoForge, ForgeRefused, ForgeNotFound, ForgeUnavailable, ForgeRepoRefused, ForgeSsoRequired, EngineUnavailable, EngineNotFound, GatewayUnreachable,
+        GatewayBadFrame, GatewayBadReply, QuotaCapReached, QuotaUnknown, QuotaReservationInvalid, InvalidQuery, RouteRemoved, HandoffTooLarge,
+        HandoffRateLimited,
         ScrubStagedSecrets, ScrubForeignHook, ScrubNotARepo, ScrubGitFailed, ScrubPushedSecrets, ScrubPushUnreadable, SelfHealDraftUnwritable,
         ProjectAlreadyOnPage, ProjectFactsUnavailable, ProjectNotSynced, ProjectInvalid, ProjectNotFound, ProjectConflict,
-        GraphInvalid, GraphFindings, GraphUnknownBlock, GraphBadReference, GraphBadExpression, GraphBadCron, GraphStaleRevision, GraphNotFound, GraphSlugTaken, GraphIdTaken, GraphArchived, GraphRunIdTaken, GraphRunNotFound, GraphBlockFailed, GraphPromptAnswer, GraphPromptFieldEmpty, GraphPromptCouldNotAnswer, GraphOverBudget, GraphRunControlsPending, GraphNotActive, GraphBadPayload, GraphRunEnded, GraphOutputTruncated, GraphOpInvalid, GraphRunLoop, GraphResultUnavailable, GraphNodeNotWaiting, GraphNodeNotTakenOver, GraphDeleteActive, GraphDeleteRunInFlight, GraphNotWaiting, GraphSetupRunRefused, GraphReferenceToContinuedFailure, GraphRerunNotEnded, GraphRerunUpstreamNotDone, GraphRerunBranchNotTaken, GraphRunsFilterInvalid, GraphContinueRefused,
-        GraphQuestionVersionMismatch, GraphQuestionExpired, GraphResumeBranchChanged, GraphResumeCardPaused, GraphWorkflowReplaced, GraphResumeAlreadyClaimed, GraphResumeDisabled, GraphRequestIdReused, GraphInputsRefused, GraphRunBusy,
-        SkillResultUnreadable, SkillResultWrongSkill, SkillVerdictUnmapped, SkillOutputInvalid, SkillRequirementMissing, SkillPrInputInvalid, SkillAgentCopyDiffers, SkillPrFetchFailed,
-        ReviewInvalid, ReviewProjectUnknown, ReviewCommandCheck, ReviewNotSynced, ReviewFixNotPosted, ReviewCommentNotPosted, ReviewRepoUnsynced, ReviewNoLogin, ReviewNoConnection, ReviewSignInAgain, ReviewPrNotFound, ReviewOfflineUncached,
-        ReadyPolicyInvalid, ReadyProofUnavailable, ReadyReceiptsUnavailable, ReadyRecordFailed, ReadyProofNotRead, ReadyReceiptRefused, ReadyReceiptKeysUnreadable,
+    ];
+
+    private static ErrorDefinition[] EveryFeatures() =>
+    [
+        GraphInvalid, GraphFindings, GraphUnknownBlock, GraphBadReference, GraphBadExpression, GraphBadCron, GraphStaleRevision, GraphNotFound, GraphSlugTaken,
+        GraphIdTaken, GraphArchived, GraphRunIdTaken, GraphRunNotFound, GraphBlockFailed, GraphPromptAnswer, GraphPromptFieldEmpty,
+        GraphPromptCouldNotAnswer, GraphOverBudget, GraphRunControlsPending, GraphNotActive, GraphBadPayload, GraphRunEnded, GraphOutputTruncated,
+        GraphOpInvalid, GraphRunLoop, GraphResultUnavailable, GraphNodeNotWaiting, GraphNodeNotTakenOver, GraphDeleteActive, GraphDeleteRunInFlight,
+        GraphNotWaiting, GraphSetupRunRefused, GraphReferenceToContinuedFailure, GraphRerunNotEnded, GraphRerunUpstreamNotDone,
+        GraphRerunBranchNotTaken, GraphRunsFilterInvalid, GraphContinueRefused,
+        GraphQuestionVersionMismatch, GraphQuestionExpired, GraphResumeBranchChanged, GraphResumeCardPaused, GraphWorkflowReplaced, GraphResumeAlreadyClaimed,
+        GraphResumeDisabled, GraphRequestIdReused, GraphInputsRefused, GraphRunBusy,
+        SkillResultUnreadable, SkillResultWrongSkill, SkillVerdictUnmapped, SkillOutputInvalid, SkillRequirementMissing, SkillPrInputInvalid,
+        SkillAgentCopyDiffers, SkillPrFetchFailed,
+        ReviewInvalid, ReviewProjectUnknown, ReviewCommandCheck, ReviewNotSynced, ReviewFixNotPosted, ReviewCommentNotPosted, ReviewRepoUnsynced, ReviewNoLogin,
+        ReviewNoConnection, ReviewSignInAgain, ReviewPrNotFound, ReviewOfflineUncached,
+        ReadyPolicyInvalid, ReadyProofUnavailable, ReadyReceiptsUnavailable, ReadyRecordFailed, ReadyProofNotRead, ReadyReceiptRefused,
+        ReadyReceiptKeysUnreadable,
         RecheckStale, RecheckTargetMoved, RecheckCardChanged, RecheckSlotRace, RecheckUnavailable, RecheckSlotUnreadable,
-        LibraryDocNotFound, LinearTeamNotPicked, LinearNothingStored, LinearNoWriteKey, LinearBadValue, LinearNoAnswer, LinearWriteKeySameAsRead, LinearNoKeychain,
-        ConnectionNotFound, ConnectionNeedsSignIn, ConnectionSignInTimeout, ConnectionStateMismatch, ConnectionRefreshFailed, ConnectionSecretUnavailable, ConnectionNeedsClientId, ConnectionNameInvalid, ConnectionConsentDenied, ConnectionExists, ConnectionKindNoSignIn,
-        ConnectionRateLimited, ConnectionProviderChanged, ConnectionCursorRejected, ConnectionRunIdsHeld, ConnectionWatched, ConnectionPresetMissing, ConnectionNameReserved, ConnectionKeyRefused, ConnectionKeyUnchecked, ConnectionKeyRateLimited, ConnectionSsoRequired,
+        LibraryDocNotFound, LinearTeamNotPicked, LinearNothingStored, LinearNoWriteKey, LinearBadValue, LinearNoAnswer, LinearWriteKeySameAsRead,
+        LinearNoKeychain,
+        ConnectionNotFound, ConnectionNeedsSignIn, ConnectionSignInTimeout, ConnectionStateMismatch, ConnectionRefreshFailed, ConnectionSecretUnavailable,
+        ConnectionNeedsClientId, ConnectionNameInvalid, ConnectionConsentDenied, ConnectionExists, ConnectionKindNoSignIn,
+        ConnectionRateLimited, ConnectionProviderChanged, ConnectionCursorRejected, ConnectionRunIdsHeld, ConnectionWatched, ConnectionPresetMissing,
+        ConnectionNameReserved, ConnectionKeyRefused, ConnectionKeyUnchecked, ConnectionKeyRateLimited, ConnectionSsoRequired,
         InboxContractViolation, InboxClaimLost, InboxOfferGone, InboxSubmitFailed, InboxUnavailable, InboxHostNotAllowed,
         MemoryNotFound, MemoryNameTaken, MemoryFactInvalid, MemoryEmbedUnavailable, MemoryMatchLevelInvalid, MemoryNameInvalid, MemoryExpiryPast,
-        ResourceDiskOverSize, ResourceNameClash, ResourcePurgeRefused, ResourcePathEscapes, ResourceSandboxOverCap, ResourceInvalid, ResourceDiskUnmeasured, ResourcePurgeFailed,
+        ResourceDiskOverSize, ResourceNameClash, ResourcePurgeRefused, ResourcePathEscapes, ResourceSandboxOverCap, ResourceInvalid, ResourceDiskUnmeasured,
+        ResourcePurgeFailed,
         GraphCallDepth, GraphSelfStart, GraphHttpRefused, GraphHttpFailed, GraphOnlyTriggerReplaceable, GraphNotBuilt,
         CodeCompileFailed, CodeTimeout, CodeMemory, CodeFailed, CodeRunnerUnavailable,
-        ToolkitNotBuilt, ToolkitTestsFailed, ToolkitManifestInvalid, ToolkitProcessDied, ToolkitPaused, ToolkitCallTimedOut, ToolkitToolUnknown, ToolkitSandboxUnavailable, ToolkitNotFound, ToolkitNameInvalid, ToolkitToolFailed, ToolkitExists, ToolkitCreateFailed,
+        ToolkitNotBuilt, ToolkitTestsFailed, ToolkitManifestInvalid, ToolkitProcessDied, ToolkitPaused, ToolkitCallTimedOut, ToolkitToolUnknown,
+        ToolkitSandboxUnavailable, ToolkitNotFound, ToolkitNameInvalid, ToolkitToolFailed, ToolkitExists, ToolkitCreateFailed,
         ProposalNotFound, ProposalNotRejectable, ProposalNotReleasable,
         TriageHighRisk, TriageSettled, TriageNotHeld, TriageNotFound,
         .. EveryTodo(),
         .. EveryHome(),
         .. EveryMessages(),
-        .. EveryMissions(),
-        .. EveryAgentStart(), .. EveryBoards(), .. EveryCanvases(), .. EveryOutcomes(), .. EveryRemote(), .. EveryTunnel(), .. EveryMate(), .. EveryWake(), .. EveryLease(), .. EveryWorkshop(), .. EveryChat(),
+        .. EveryAgentStart(), .. EveryBoards(), .. EveryCanvases(), .. EveryOutcomes(), .. EveryRemote(), .. EveryTunnel(), .. EveryMate(), .. EveryWake(),
+        .. EveryLease(), .. EveryWorkshop(), .. EveryChat(),
     ];
 }

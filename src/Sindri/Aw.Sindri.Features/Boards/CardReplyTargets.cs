@@ -112,7 +112,7 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
     // delivery passes cannot each spend the same idle observation on another message.
     internal async ValueTask<DateTimeOffset?> IdleTurn(LaunchId launch, LaunchRow? row, CancellationToken cancellationToken)
     {
-        var ended = files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch);
+        var ended = CardAgentTurns.End(files, launch);
         if (ended is not null && (files.ReportsTurnEnds(launch) || row is not { Target.Value: CardAgents.Codex }))
         {
             return ended;

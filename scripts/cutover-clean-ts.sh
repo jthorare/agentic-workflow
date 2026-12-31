@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# @removeAfter 2027-02-01: Retire this cleanup once every installation has migrated from TypeScript to C#.
 # scripts/cutover-clean-ts.sh — remove the TypeScript install once the C# build is published (cutover spec §8, §8.1).
 #
 #   cutover-clean-ts.sh [--pre-link | --post-link] [--dry-run]

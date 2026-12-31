@@ -47,6 +47,7 @@
 #   judge        src/Judge/Aw.Judge.Host          NativeAOT, with libe_sqlite3.* beside it
 #   aw-packets   src/Packets/Aw.Packets.App       NativeAOT
 #   bugfix-state src/BugFix/Aw.BugFix.Host        NativeAOT
+#   aw-hook      src/Hooks/Aw.Hooks.Host          NativeAOT, symlinked directly via link_through_current (no bash wrapper)
 #   ui-evidence  src/Evidence/Aw.Evidence.Host    framework-dependent
 #   aw-readiness src/Readiness/Aw.Readiness.App   NativeAOT
 # aw-meta is not here: it stays opt-in through scripts/install-meta.sh.
@@ -144,7 +145,7 @@ if [ -f "$here/lib/install-desktop-app.sh" ]; then
   # shellcheck source=lib/install-desktop-app.sh
   source "$here/lib/install-desktop-app.sh"
 fi
-PATHSPECS=("${SINDRI_BUILD_PATHSPECS[@]}" src/Evidence src/BugFix src/Readiness scripts/heavy.sh scripts/meta-gate-reserve.sh scripts/aw-commands.sh config/commands.toolkit.json scripts/aw-run.sh scripts/aw-pr-watch.sh scripts/aw-evolution.py scripts/evolution config/lib/heavy-config.sh scripts/lib/install-desktop-app.sh)
+PATHSPECS=("${SINDRI_BUILD_PATHSPECS[@]}" src/Evidence src/BugFix src/Hooks src/Readiness scripts/heavy.sh scripts/meta-gate-reserve.sh scripts/aw-commands.sh config/commands.toolkit.json scripts/aw-run.sh scripts/aw-pr-watch.sh scripts/aw-evolution.py scripts/evolution config/lib/heavy-config.sh scripts/lib/install-desktop-app.sh)
 sha256() { shasum -a 256 2> /dev/null || sha256sum; }
 # hash_list <list> <header line>...: sha256 (16 hex) of the header lines, the file list and git's hash of each listed file. A git that
 # dies (killed under memory pressure) stops the script with a message; piped into sha256 it ended the script silently (#3218).
@@ -477,7 +478,7 @@ publish_failed() { # publish_failed <binary> <log>
 publish() {
   # 1. The pinned SDK and temporal.
   if [ "$dry" = 1 ]; then
-    say "[dry-run] would ensure the .NET SDK $sdk, fetch the pinned temporal CLI, and publish ${BINARIES[*]} sindri-ui sindri-code-runner into $base/$stamp"
+    say "[dry-run] would ensure the .NET SDK $sdk, fetch the pinned temporal CLI, and publish ${BINARIES[*]} sindri-ui sindri-code-runner aw-hook into $base/$stamp"
     return 0
   fi
   local dotnet_root_given="${DOTNET_ROOT:-}" sdk_line sdk_dir
@@ -626,6 +627,7 @@ publish() {
   # Keep sindri-ui BEFORE judge: pub() keeps the first file of a name, so the staged libSkiaSharp.so is sindri-ui's (SkiaSharp.NativeAssets.Linux,
   # which links fontconfig, so Avalonia finds system fonts), not judge's NoDependencies build. check_skia_fontconfig fails the install if that flips.
   pub sindri-ui src/Sindri/Aw.Sindri.Ui.Desktop/Aw.Sindri.Ui.Desktop.csproj "${aot[@]}"
+  pub aw-hook src/Hooks/Aw.Hooks.Host/Aw.Hooks.Host.csproj "${aot[@]}"
   pub judge src/Judge/Aw.Judge.Host/Aw.Judge.Host.csproj "${aot[@]}"
   pub aw-packets src/Packets/Aw.Packets.App/Aw.Packets.App.csproj "${aot[@]}"
   pub bugfix-state src/BugFix/Aw.BugFix.Host/Aw.BugFix.Host.csproj "${aot[@]}"
@@ -694,7 +696,7 @@ check_skia_fontconfig() { # check_skia_fontconfig <dir>
 verify() { # verify <dir> <revision> <heavy source> <meta-gate-reserve source> <aw-pr-watch source, may be missing>
   local d="$1" rev="$2" src="$3" rsrc="$4" wsrc="$5" scratch b out rc
   scratch="$(mktemp -d "$cache/verify.XXXXXX")"
-  for b in "${BINARIES[@]}" sindri-ui sindri-code-runner; do
+  for b in "${BINARIES[@]}" sindri-ui sindri-code-runner aw-hook; do
     [ -x "$d/$b" ] || { rm -rf "$scratch"; die "install didn't take: $d/$b is missing or not executable"; }
   done
   run() { env -i HOME="$scratch" PATH="/usr/bin:/bin" DOTNET_ROOT="$DOTNET_ROOT" AW_STATE_DIR="$scratch/state" AW_JUDGE_PROVIDERS=rules \
@@ -719,7 +721,7 @@ verify() { # verify <dir> <revision> <heavy source> <meta-gate-reserve source> <
   rc=0; out="$(run "$d/ui-evidence" version)" || rc=$?
   { [ "$rc" = 0 ] && grep -qF "${rev:0:7}" <<<"$out"; } \
     || { rm -rf "$scratch"; die "install didn't take: ui-evidence version (exit $rc) does not name commit ${rev:0:7}: $out"; }
-  for b in aw-packets bugfix-state aw-readiness; do
+  for b in aw-packets bugfix-state aw-readiness aw-hook; do
     rc=0; out="$(run "$d/$b")" || rc=$?
     { [ "$rc" -lt 126 ] && [ -n "$out" ]; } || { rm -rf "$scratch"; die "install didn't take: $b answered nothing usable (exit $rc)"; }
   done
@@ -784,6 +786,7 @@ link() {
     say "[dry-run] would link $pr_watch -> $base/current/aw-pr-watch when the build has it"
     say "[dry-run] would link $link_dir/aw-commands -> $base/current/aw-commands (when the build carries aw-commands)"
     say "[dry-run] would link $link_dir/aw-run -> $base/current/aw-run (when the build carries aw-run)"
+    say "[dry-run] would link $link_dir/aw-hook -> $base/current/aw-hook (when the build carries aw-hook)"
     say "[dry-run] would point $base/current at $stamp, write wrappers for ${BINARIES[*]} into $link_dir, and run ui-evidence install-browser"
     if declare -F aw_install_desktop_app_dry > /dev/null 2>&1; then aw_install_desktop_app_dry "$state"; fi
     return 0
@@ -814,6 +817,7 @@ link() {
   if [ -x "$base/$stamp/aw-pr-watch" ]; then link_through_current aw-pr-watch "$pr_watch"; fi
   if [ -x "$base/$stamp/aw-commands" ]; then link_through_current aw-commands "$link_dir/aw-commands"; fi
   if [ -x "$base/$stamp/aw-run" ]; then link_through_current aw-run "$link_dir/aw-run"; fi
+  if [ -x "$base/$stamp/aw-hook" ]; then link_through_current aw-hook "$link_dir/aw-hook"; fi
   for b in "${BINARIES[@]}"; do write_wrapper "$b"; done
   say "wrappers in $link_dir: ${BINARIES[*]}"
   if declare -F aw_install_desktop_app > /dev/null 2>&1; then

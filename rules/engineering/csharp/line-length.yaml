@@ -1,0 +1,26 @@
+schemaVersion: 1
+id: engineering.csharp.line-length
+kind: engineering
+section: "4b.6"
+text: "A non-comment, non-raw-string, non-URL C# line is at most 160 characters (enforced at compile time on audited declarative registries by AW1011 and on added/modified src/**/*.cs lines in PR diffs)."
+why: "Stops horizontal line-packing workarounds that hurt both human review and agent diffs."
+select:
+  languages: [csharp]
+  paths: ["src/**"]
+checks:
+  - type: analyzer
+    id: "AW1011"
+    status: active
+  - type: script
+    id: "check-line-length-diff.mjs"
+    ref: "scripts/ci/check-line-length-diff.mjs"
+    status: active
+  - type: ci
+    id: "Added or modified C# lines are at most 160 chars (AW1011)"
+    ref: ".github/workflows/ci.yml"
+    status: active
+gap: closed
+source:
+  type: import
+  ref: ".agents/rules/csharp-aot-di.md"
+status: active

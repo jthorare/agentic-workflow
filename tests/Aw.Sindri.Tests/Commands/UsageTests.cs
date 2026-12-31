@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Host.Catalog;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -125,12 +126,25 @@ public sealed class UsageTests
             FakeControlPlaneProbe.For(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 1, 1), new Ping(1, 1)),
             SliceHarness.Json,
             CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), InMemoryHumanTokenStore.WithToken(), static _ => ValueTask.FromResult((RepoName?)null)));
-        var desk = new RecipeDesk(client, TextReader.Null, static _ => Task.FromResult<Kernel.Error?>(null));
+        var desk = new WorkflowDesk(client, TextReader.Null, static _ => Task.FromResult<Kernel.Error?>(null));
 
         var exit = await WorkflowCommandTable.Run([verb, "ITM-1"], new ServiceCollection().BuildServiceProvider(), new Output(stdout, stderr, SliceHarness.Json), desk, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, exit);
         Assert.Contains("SND-CLI-001", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Help_and_the_command_list_name_no_recipe_verb_and_no_unbuilt_mission_route()
+    {
+        var copy = new CommandCatalog().Rows.Where(static r => r.Ui == "ready").SelectMany(static r => new[] { r.Cli.Text, r.Route }).Append(Usage.Text).OfType<string>().ToList();
+
+        Assert.NotEmpty(copy);
+        Assert.All(copy, static text =>
+        {
+            Assert.DoesNotContain("sindri recipe", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("/missions", text, StringComparison.OrdinalIgnoreCase);
+        });
     }
 
     private static IEnumerable<string> Lines() => Usage.Text.Split('\n').Select(static l => l.Trim().Replace("usage: ", string.Empty, StringComparison.Ordinal));

@@ -26,13 +26,10 @@ const portsNs = (s) => `Aw.${s.pkg}.Core.Ports`;
 
 // ---------------------------------------------------------------- Features
 
-export const request = (s) => `${s.requestIds.length ? `${usingsBlock([idsNs(s)])}\n\n` : ""}namespace ${s.featuresNs};
+export const contracts = (s) => `${s.requestIds.length ? `${usingsBlock([idsNs(s)])}\n\n` : ""}namespace ${s.featuresNs};
 
 /// <summary>The ${s.slice} request.</summary>
 ${s.visibility} sealed record ${s.slice}Request(${params(s.requestIds)});
-`;
-
-export const response = (s) => `namespace ${s.featuresNs};
 
 /// <summary>The ${s.slice} response.</summary>
 ${s.visibility} sealed record ${s.slice}Response();
@@ -253,7 +250,7 @@ export const contract = (s, name) => `using ${portsNs(s)};
 namespace Aw.${s.pkg}.Testing;
 
 /// <summary>
-/// The ${name} contract: the same tests run against the in-memory fake and every real adapter (.agents/rules/csharp.md,
+/// The ${name} contract: the same tests run against the in-memory fake and every real adapter (.agents/rules/csharp-aot-di.md,
 /// Seams). Add one abstract test per member as the port grows; derive from a Aw.Kernel.Testing base where one fits.
 /// </summary>
 public abstract class ${name.slice(1)}Contract

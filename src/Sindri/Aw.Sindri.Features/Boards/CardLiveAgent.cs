@@ -64,7 +64,7 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
         }
 
         return own.Value is { RunOpen: false, Launch: null }
-            ? await starts.Tell(card, message, cancellationToken).ConfigureAwait(false)
+            ? await starts.TellInTurn(card, message, cancellationToken).ConfigureAwait(false)
             : await Keep(card, message, own.Value.Launch, cancellationToken).ConfigureAwait(false);
     }
 

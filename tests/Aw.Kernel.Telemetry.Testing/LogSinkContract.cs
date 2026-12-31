@@ -6,7 +6,7 @@ namespace Aw.Kernel.Telemetry.Testing;
 
 /// <summary>
 /// The contract every <see cref="ILogSink"/> honours, run against the in-memory fake and each real sink (spec §4b.5,
-/// csharp.md Seams). A derived class binds a sink and carries its lane: unit for in-memory writers, integration for a
+/// csharp-aot-di.md Seams). A derived class binds a sink and carries its lane: unit for in-memory writers, integration for a
 /// real file.
 /// </summary>
 public abstract class LogSinkContract

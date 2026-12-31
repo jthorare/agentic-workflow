@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Commands;
@@ -34,6 +35,7 @@ internal sealed class WorkshopRig : IDisposable
     private readonly FileWorkshopFiles _files = new();
     private readonly GitWorkshopOrigins _origins = new();
     private readonly InMemoryProfiles _profiles = new();
+    private int _foreign;
 
     private WorkshopRig(TempGitRepo repo, TempGitRepo other)
     {
@@ -80,7 +82,7 @@ internal sealed class WorkshopRig : IDisposable
     /// <summary>Puts a commit into a worktree that nobody made or pushed here, as a fetch of a fork's branch does. It has the owner's own author name.</summary>
     internal async Task<string> Foreign(string worktree)
     {
-        var commit = (await Repo.Git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "from a fork")).Trim();
+        var commit = (await Repo.Git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", string.Create(CultureInfo.InvariantCulture, $"from a fork {++_foreign}"))).Trim();
         _ = await Repo.Git("-C", worktree, "reset", "-q", "--hard", commit);
         return commit;
     }

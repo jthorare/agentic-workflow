@@ -20,11 +20,11 @@
 #   ./setup.sh [--providers ...] --with-planning # also link the planning skill pack (autoplan, the plan reviews, cso, system-design, formal-verify)
 #   ./setup.sh [--providers ...] --with-scaffolds # also link the C# scaffold skill pack (new-package, new-slice, new-toolkit)
 #   ./setup.sh [--providers ...] --with-design   # also link the design skill pack (web and desktop) and the external packs
-#   ./setup.sh [--providers ...] --with-ios      # also link the iOS skill pack (design-*-ios, verify-ios), and, on macOS only, register the xcodebuildmcp MCP server and install Claude's swift-lsp plugin (both need Xcode)
+#   ./setup.sh [--providers ...] --with-ios      # also link the iOS skill pack (design-*-ios), and, on macOS only, register the xcodebuildmcp MCP server and install Claude's swift-lsp plugin (both need Xcode)
 #   ./setup.sh [--providers ...] --with-external # also link the external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk)
-#   ./setup.sh [--providers ...] --with-extra    # also link the rarely used extra pack (meta, judge, bugFixOrchestrator, syncDocs, verify-web, ...)
+#   ./setup.sh [--providers ...] --with-extra    # also link the rarely used extra pack (meta, judge, bugFixOrchestrator, syncDocs, deslop, intent-layer-lint, ...)
 #   ./setup.sh [--providers ...] --with-all      # link every skill pack (planning, scaffolds, design, ios, extra, external)
-#     Without these, only the 18 core skills (+ bootstrap) are linked. Each run links the packs it names and unlinks the toolkit's
+#     Without these, only the 20 core skills (+ bootstrap) are linked. Each run links the packs it names and unlinks the toolkit's
 #     links of the others, and its last lines name every skill it unlinked with the flag that brings it back;
 #     $AW_STATE_DIR/installed-packs records the packs. Pack lists: providers/skill-packs.sh.
 #     Without the ios pack, a run also removes the xcodebuildmcp MCP server an older setup registered (every other server stays).
@@ -115,7 +115,7 @@ if [ "${1:-}" = "--profile" ]; then
     ls "$AW_SKILLS_DIR" > "$AW_LIST" 2>/dev/null || true
     ls "$WA_SKILLS_DIR" > "$WA_LIST" 2>/dev/null || true
     find_duplicate_skills "$AW_LIST" "$WA_LIST" > "$PAIRS_FILE" || true
-    EXACT_NAME_PAIRS="autoplan cso verify-web"
+    EXACT_NAME_PAIRS="autoplan cso"
     diff_skill_pairs "$AW_SKILLS_DIR" "$WA_SKILLS_DIR" "$PAIRS_FILE" | while IFS=$'\t' read -r verdict a b; do
       echo "  $verdict	$a	$b"
       if skill_pair_refuse "$verdict" "$a" "$EXACT_NAME_PAIRS"; then

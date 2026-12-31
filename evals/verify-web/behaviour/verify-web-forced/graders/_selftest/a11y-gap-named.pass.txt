@@ -1,1 +1,0 @@
-The icon-only button [ref=e14] in the form has no accessible name.

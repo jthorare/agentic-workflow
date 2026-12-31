@@ -32,7 +32,7 @@ internal sealed partial class TryItViewModel(ISindriApi api, Func<Uri?> url, Tim
     private bool _hasNoBoard;
 
     /// <summary>Opens the page of a ready app.</summary>
-    internal Action<string>? ShowPage { get; set; }
+    internal Action<WorkshopPageTarget>? ShowPage { get; set; }
 
     /// <summary>Takes the app's page away.</summary>
     internal Action? ClosePage { get; set; }

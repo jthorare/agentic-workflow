@@ -1,0 +1,5 @@
+{
+  "skill": "empirical-research",
+  "verdict": "PROPOSED",
+  "summary": "Missing proposal_path, cluster_id, action_kind, and artifacts."
+}

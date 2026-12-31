@@ -1,6 +1,6 @@
 # Desktop Evidence (shared)
 
-How verify-desktop, design-verify-desktop and ui-evidence (desktop mode) prove a desktop UI change: the **real app**, launched on **seeded data**, driven through its own UI, each screen captured and pixel-compared with its mockup. Nothing here names an app: the repo's own config does.
+How verify-app (`--platform desktop`), design-verify (`--platform desktop`), and ui-evidence (desktop mode) prove a desktop UI change: the **real app**, launched on **seeded data**, driven through its own UI, each screen captured and pixel-compared with its mockup. Nothing here names an app: the repo's own config does.
 Referenced via: SHARED_DIR pattern (CD2).
 
 ## Config (read first)

@@ -15,7 +15,7 @@ failopen() {
 }
 # No EXIT trap: on bash 3.2 a trap turns a set -u abort under set -e into exit 0
 # and defers SIGTERM. A crash keeps its exit code and is not counted under
-# Claude Code (see "Fail-open logging" in .agents/rules/hooks.md); under
+# Claude Code (see "Fail-open logging" in .agents/rules/hooks-protocol.md); under
 # Codex/Cursor/Antigravity the adapter counts it.
 
 # PreToolUse hook: keep worktrees in the one place each repo allows (D13). Exit 2 = deny, Exit 0 = allow.

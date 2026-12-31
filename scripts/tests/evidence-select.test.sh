@@ -203,8 +203,10 @@ hits="$(cd "$ROOT" && grep -rnE 'ls -1d?t "\$AW_DIR/(verification|design/verify)
 if [ -z "$hits" ]; then ok "no skill takes the newest run folder for a PR"; else bad "newest-folder picks left:"; printf '%s\n' "$hits" | sed 's/^/      | /'; fi
 
 # 9. Every producer stamps its record.
-for s in verify-web verify-ios verify-desktop design-verify-web design-verify-ios design-verify-desktop; do
-  if grep -q 'evidence-select\.sh" stamp' "$ROOT/skills/$s/SKILL.md"; then ok "$s stamps its record"; else bad "skills/$s/SKILL.md does not call evidence-select.sh stamp"; fi
+for f in \
+  skills/verify-app/references/web.md skills/verify-app/references/ios.md skills/verify-app/references/desktop.md \
+  skills/design-verify/references/web.md skills/design-verify/references/ios.md skills/design-verify/references/desktop.md; do
+  if grep -q 'evidence-select\.sh" stamp' "$ROOT/$f"; then ok "$f stamps its record"; else bad "$f does not call evidence-select.sh stamp"; fi
 done
 
 echo "evidence-select: $passes passed, $fails failed"

@@ -98,7 +98,7 @@ for _aw_f in "$(cd "$(dirname "${BASH_SOURCE[0]}")" 2> /dev/null && pwd)/lib/ima
 done
 type aw_images_attach > /dev/null 2>&1 || { aw_images_attach() { printf '%s' "$1"; }; aw_image_paths() { :; }; aw_image_files() { cat > /dev/null; }; }
 # No EXIT trap: on bash 3.2 a trap turns a set -u abort under set -e into exit 0. A crash keeps its exit code and
-# is not counted under Claude Code (see "Fail-open logging" in .agents/rules/hooks.md); under Codex/Cursor the
+# is not counted under Claude Code (see "Fail-open logging" in .agents/rules/hooks-protocol.md); under Codex/Cursor the
 # adapter counts it. The host-timeout TERM is counted by the wrapper above (`host-term`), not by this inner script.
 [ -n "${AW_JUDGE_CHILD:-}" ] && exit 0
 
@@ -305,7 +305,7 @@ fi
 if grep -qE '^[A-Za-z0-9._-]{1,80}$' <<<"$SESSION_ID" && [ "${SESSION_ID#*..}" = "$SESSION_ID" ]; then
   SORT_FILE="$SESSIONS_DIR/$SESSION_ID.sort.json"
   if [ -f "$SORT_FILE" ] && [ "$(jq -r '.requirements.uiEvidence // false' "$SORT_FILE" 2>/dev/null)" = "true" ]; then
-    if ! grep -qiE '(screenshot|ui-evidence|playwright|verify-web|verify-ios|snapshot_ui|\.png\b)' <<<"$CLAIM_TEXT"; then
+    if ! grep -qiE '(screenshot|ui-evidence|playwright|verify-app|design-verify|verify-web|verify-ios|snapshot_ui|\.png\b)' <<<"$CLAIM_TEXT"; then
       echo "This session changes the UI (judged from your prompt). Show UI evidence (a screenshot, a Playwright/ui-evidence run or an iOS snapshot) before claiming done." >&2
       exit 2
     fi

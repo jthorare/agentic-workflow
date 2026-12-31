@@ -1,6 +1,6 @@
 # Platform Detection (shared)
 
-Canonical web/iOS/desktop detection and dispatch contract for the 6 dispatcher skills: verify-app, design-analyze, design-evolve, design-mockup, design-implement, design-verify.
+Canonical web/iOS/desktop detection and tie-breaking contract for verify-app, design-verify, design-analyze, design-evolve, design-mockup, and design-implement.
 Referenced via: SHARED_DIR pattern (CD2).
 
 ## Detection
@@ -14,15 +14,14 @@ Referenced via: SHARED_DIR pattern (CD2).
 
 **Desktop** — a desktop UI toolkit the evidence recipe can drive. Today: Avalonia, detected by any `**/*.axaml` file or a `*.csproj`/`Directory.Packages.props` referencing a package named `Avalonia` or `Avalonia.*`, ignoring `bin/`, `obj/`, `node_modules/`, `vendor/`, `external-skills/`. The list is open: another toolkit is added here as one more detection line, and the desktop sub-skills do not change. Desktop verification also needs `<repo>/.agentic-workflow/evidence.json` with a `desktop` section (`_shared/desktop-evidence.md`); a desktop project without it is detected but not verifiable, and the sub-skill stops on that.
 
-Only the dispatchers that have a desktop sub-skill (verify-app → `verify-desktop`, design-verify → `design-verify-desktop`) act on desktop; the others (design-analyze, design-evolve, design-mockup, design-implement) ignore it and resolve web/iOS as before.
+Only the skills that support desktop (`verify-app`, `design-verify`) act on desktop; the others (design-analyze, design-evolve, design-mockup, design-implement) ignore it and resolve web/iOS as before.
 
 A change counts as a **desktop UI change** when its diff touches a detected desktop project's view, style or resource files (`*.axaml`, the code-behind and view-model files beside them, theme and resource dictionaries).
 
 ## UI-surface gate
 
 Platform detection says what kind of project this is. The UI-surface gate says whether this change needs UI evidence at
-all. Browser and desktop evidence runs only when the change touches a UI surface. `ui-evidence`, `verify-app`,
-`verify-web` and `verify-desktop` run the gate first; any other skill that decides on UI evidence may run it too.
+all. Browser and desktop evidence runs only when the change touches a UI surface. `ui-evidence` and `verify-app` run the gate first; any other skill that decides on UI evidence may run it too.
 
 ```bash
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
@@ -47,11 +46,10 @@ routes, a journey or criteria, run what they asked for.
 
 | Detected | Action |
 |----------|--------|
-| iOS only | Invoke the iOS sub-skill with original arguments |
-| Web only | Invoke the web sub-skill with original arguments |
-| Desktop only | Invoke the desktop sub-skill with original arguments |
-| More than one present | If the diff touches exactly one platform's files, that platform. Otherwise **Ask the user**: "<detected platforms> project files detected. Which platform should I verify? (web / ios / desktop)" → invoke chosen (a change that spans platforms is verified once per platform) |
-| None present | If the request names the platform, that platform. Otherwise **Ask the user**: "No iOS, web or desktop project files detected. Which platform should I verify? (web / ios / desktop)" → invoke chosen |
+| `--platform <web\|ios\|desktop>` or platform named in request | Use that platform directly |
+| Exactly one platform detected (`web`, `ios`, or `desktop`) | Use that platform directly |
+| More than one detected (and no `--platform` / named platform) | Never silently guess. **Ask the user** once: "<detected platforms> project files detected. Which platform should I verify? Pass `--platform <web\|ios\|desktop>` or pick one." |
+| None detected (and no `--platform` / named platform) | Never silently guess. **Ask the user** once: "No web, iOS, or desktop project files detected. Pass `--platform <web\|ios\|desktop>` or tell me which platform to verify." |
 
 All user-supplied arguments are passed through to the sub-skill unchanged.
 

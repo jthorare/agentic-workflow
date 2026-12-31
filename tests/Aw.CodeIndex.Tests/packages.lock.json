@@ -228,6 +228,7 @@
         "type": "Project",
         "dependencies": {
           "Aw.CodeIndex.Core": "[1.0.0, )",
+          "Aw.Embeddings": "[1.0.0, )",
           "Aw.Kernel": "[1.0.0, )",
           "Aw.Kernel.Data": "[1.0.0, )",
           "Aw.Redaction": "[1.0.0, )",
@@ -241,6 +242,12 @@
           "Aw.CodeIndex.Core": "[1.0.0, )",
           "Aw.CodeIndex.Features": "[1.0.0, )",
           "Aw.Kernel.Testing": "[1.0.0, )"
+        }
+      },
+      "aw.embeddings": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )"
         }
       },
       "aw.kernel": {

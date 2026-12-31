@@ -10,7 +10,8 @@ namespace Aw.Sindri.Host.ContextVectors;
 internal static class ContextVectorsServiceCollectionExtensions
 {
     /// <summary>The model and manifest digest of the 'ollama-model' row of context/code-index.lock.</summary>
-    internal static readonly OllamaOptions DefaultOptions = new(EmbeddingSettings.DefaultUrl, "nomic-embed-text:latest", "sha256:0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f");
+    internal static readonly OllamaOptions DefaultOptions = new(EmbeddingSettings.DefaultUrl, "nomic-embed-text:latest",
+        "sha256:0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f");
 
     private static string ModelKey { get; } = $"{DefaultOptions.Model}@{DefaultOptions.Digest}";
 
@@ -21,5 +22,6 @@ internal static class ContextVectorsServiceCollectionExtensions
         .AddSingleton<IQueryEmbedder>(static _ => new EmbeddingsQueryEmbedder(new OllamaEmbedder(DefaultOptions), ModelKey))
         .AddSingleton<IChunkEmbedder>(static _ => new EmbeddingsChunkEmbedder(new OllamaEmbedder(DefaultOptions), ModelKey))
         .AddSingleton<IVectorScan>(static _ => new EmbeddingsVectorScan(new ScanInProcess()))
-        .Replace(ServiceDescriptor.Singleton<IRecordEmbedderProbe, OllamaRecordEmbedderProbe>());   // doctor's 'context:index-ollama' looks at the server the records embed with
+        // doctor's 'context:index-ollama' looks at the server the records embed with
+        .Replace(ServiceDescriptor.Singleton<IRecordEmbedderProbe, OllamaRecordEmbedderProbe>());
 }

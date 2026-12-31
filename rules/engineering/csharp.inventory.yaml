@@ -1,4 +1,4 @@
-# The §4b rule list (readiness spec), plus the rules the C# rules docs (.agents/rules/csharp.md, csharp-testing.md)
+# The §4b rule list (readiness spec), plus the rules the C# rules docs (.agents/rules/csharp*.md)
 # state under a §4b heading beyond the spec; those records cite that doc as their source, and docs/csharp/rule-records.md
 # lists them. The sindri-cqrs-* records file the Sindri API spec's §2.5 architecture rules under 4b.2 and cite that spec.
 # One record per entry in rules/engineering/csharp/<slug>.yaml. Checked by node scripts/check-rules.mjs.
@@ -133,11 +133,15 @@ records:
     section: "4b.6"
   - id: engineering.csharp.file-length
     section: "4b.6"
+  - id: engineering.csharp.line-length
+    section: "4b.6"
   - id: engineering.csharp.method-length
     section: "4b.6"
   - id: engineering.csharp.cyclomatic-complexity
     section: "4b.6"
   - id: engineering.csharp.parameter-count
+    section: "4b.6"
+  - id: engineering.csharp.remove-after-expiry
     section: "4b.6"
   - id: engineering.csharp.no-todo-comments
     section: "4b.6"

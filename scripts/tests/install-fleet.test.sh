@@ -69,7 +69,7 @@ check "install with no settings file: creates it, 8 entries" "$(fleet_entries "$
 bash "$INSTALL" --uninstall --provider claude >/dev/null 2>&1
 
 # Uninstall with no settings file at all: exit 0, and none is made.
-rm -r "$WORK/claude"
+rm -rf "$WORK/claude"
 bash "$INSTALL" --uninstall --provider claude >/dev/null 2>&1
 check "uninstall with no settings file: exit 0, none created" "$?:$([ -e "$CLAUDE_SETTINGS_FILE" ] && echo made || echo none)" "0:none"
 

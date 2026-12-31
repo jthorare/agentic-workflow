@@ -1560,7 +1560,7 @@
   },
   {
     "name": "board_settings_update",
-    "description": "Update board-level automation settings, such as turning auto-move on or off when bound workflows succeed.",
+    "description": "Update board-level automation settings, such as turning auto-move on or off when bound workflows succeed, and how many agents of the board's cards may run at a time. A field left out stays as it is.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1572,11 +1572,15 @@
         "autoMove": {
           "type": "boolean",
           "description": "True lets bound workflows move cards to their outcome destination on success; false disables auto-move"
+        },
+        "maxConcurrentAgents": {
+          "type": "integer",
+          "description": "How many agents of this board's cards may run at a time; a card that enters a column with a skill then waits its turn. 0 takes the board's limit away. The profile's boards.maxConcurrentAgents still holds for the whole computer",
+          "minimum": 0
         }
       },
       "required": [
-        "board",
-        "autoMove"
+        "board"
       ]
     },
     "annotations": {

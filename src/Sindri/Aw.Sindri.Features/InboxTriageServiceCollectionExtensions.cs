@@ -23,10 +23,12 @@ internal static class InboxTriageServiceCollectionExtensions
             .AddSingleton<InboxTriageQueue>().AddSingleton<IInboxTriageScheduler>(static sp => sp.GetRequiredService<InboxTriageQueue>())
             .AddScoped<TriageAuthority>().AddScoped<TriageAnswerPort>()
             .AddSingleton<ITriageAnswerPort>(static sp => new ScopedTriageAnswerPort((run, answer, ct) => AnswerScoped(sp, run, answer, ct)))
-            .AddScoped<IValidator<ReopenTriageRequest>, AcceptAllValidator<ReopenTriageRequest>>().AddCommand<ReopenTriageRequest, ReopenTriageResponse, ReopenTriageService>();
+            .AddScoped<IValidator<ReopenTriageRequest>, AcceptAllValidator<ReopenTriageRequest>>()
+            .AddCommand<ReopenTriageRequest, ReopenTriageResponse, ReopenTriageService>();
     }
 
-    private static async ValueTask<Result<TriageAnswered>> AnswerScoped(IServiceProvider provider, WorkflowRunId run, TriageAnswerAsk answer, CancellationToken cancellationToken)
+    private static async ValueTask<Result<TriageAnswered>> AnswerScoped(IServiceProvider provider, WorkflowRunId run, TriageAnswerAsk answer,
+        CancellationToken cancellationToken)
     {
         var scope = provider.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))

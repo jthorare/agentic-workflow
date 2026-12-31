@@ -49,6 +49,8 @@ public sealed class BoardBindingsHttpAndMcpTests
         }
 
         Assert.Equal(HttpStatusCode.OK, (await host.Http.Ask(Post($"/sindri/boards/{boardId}/settings", """{"autoMove":true}""", human))).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await host.Http.Ask(Post($"/sindri/boards/{boardId}/settings", """{"maxConcurrentAgents":-1}""", human))).Status);
+        Assert.Contains("\"maxConcurrentAgents\":2", (await host.Http.Ask(Post($"/sindri/boards/{boardId}/settings", """{"maxConcurrentAgents":2}""", human))).Body, StringComparison.Ordinal);
         await ViewScenarios.CatchUp(host, ct);
 
         var loopRefused = await host.Http.Ask(Post($"/sindri/boards/{boardId}/bindings", """{"column":"In Progress","event":"enter","workflow":"bug-to-pr","outcomeDestination":"In Progress"}""", human));
@@ -221,6 +223,25 @@ public sealed class BoardBindingsHttpAndMcpTests
             Assert.StartsWith(Fence, args, StringComparison.Ordinal);
             Assert.Contains("--ready --skip-initial-review", args, StringComparison.Ordinal);
         });
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task Mcp_board_settings_update_sets_and_takes_away_the_limit_on_agents()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var world = await McpWorld.Start(ct);
+        await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
+        var created = await mcp.Call("board_create", """{"name":"Limited Board"}""", ct);
+        var boardId = created.StructuredContent!.Value.GetProperty("board").GetProperty("id").GetString()!;
+        _ = await mcp.Call("board_settings_update", $$"""{"board":"{{boardId}}","autoMove":true}""", ct);
+
+        // a limit alone leaves auto-move on, 0 takes it away, and a negative one is refused
+        var limited = await mcp.Call("board_settings_update", $$"""{"board":"{{boardId}}","maxConcurrentAgents":3}""", ct);
+        var limitedBoard = limited.StructuredContent!.Value.GetProperty("board");
+        Assert.Equal((3, true), (limitedBoard.GetProperty("maxConcurrentAgents").GetInt32(), limitedBoard.GetProperty("autoMove").GetBoolean()));
+        var unlimited = await mcp.Call("board_settings_update", $$"""{"board":"{{boardId}}","maxConcurrentAgents":0}""", ct);
+        Assert.False(unlimited.StructuredContent!.Value.GetProperty("board").TryGetProperty("maxConcurrentAgents", out _));
+        Assert.Equal(true, (await mcp.Call("board_settings_update", $$"""{"board":"{{boardId}}","maxConcurrentAgents":-1}""", ct)).IsError);
     }
 
     [Fact(Timeout = 60_000)]

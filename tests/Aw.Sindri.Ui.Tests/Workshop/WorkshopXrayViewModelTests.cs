@@ -131,4 +131,31 @@ public sealed class WorkshopXrayViewModelTests
         Assert.False(vm.IsPinned);
         Assert.False(vm.IsHeld);
     }
+
+    [Fact]
+    public async Task IsOpen_notifications_track_held_and_pinned_transitions()
+    {
+        var api = new FakeSindriApi();
+        var vm = new WorkshopXrayViewModel(api, static () => null);
+        var openStates = new List<bool>();
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(WorkshopXrayViewModel.IsOpen), StringComparison.Ordinal))
+            {
+                openStates.Add(vm.IsOpen);
+            }
+        };
+
+        await vm.SetHeld(held: true, TestContext.Current.CancellationToken);
+        await vm.SetHeld(held: false, TestContext.Current.CancellationToken);
+        await vm.Toggle(TestContext.Current.CancellationToken);
+        await vm.SetHeld(held: true, TestContext.Current.CancellationToken);
+        await vm.SetHeld(held: false, TestContext.Current.CancellationToken);
+        await vm.Toggle(TestContext.Current.CancellationToken);
+
+        Assert.Equal([true, false, true, true, true, false], openStates);
+        Assert.False(vm.IsOpen);
+        Assert.False(vm.IsHeld);
+        Assert.False(vm.IsPinned);
+    }
 }

@@ -17,7 +17,8 @@ internal static class CommandTable
     internal const string Synopsis = "<command> [args] | judge <question> < input.json";
 
     // The first words the switch routes; any other is a question.
-    private static readonly FrozenSet<string> _routed = FrozenSet.Create(StringComparer.Ordinal, GetHealthCommand.Name, BriefCommands.Name, ExplainDecisionCommand.Name, UndoDecisionCommand.Name, ApproveDecisionCommand.Name, ConfigCommands.Name,
+    private static readonly FrozenSet<string> _routed = FrozenSet.Create(StringComparer.Ordinal, GetHealthCommand.Name, BriefCommands.Name,
+        ExplainDecisionCommand.Name, UndoDecisionCommand.Name, ApproveDecisionCommand.Name, ConfigCommands.Name,
         PromptSortCommands.Name, TraitCheckCommand.Name, LabelCommand.Name, AdjudicateCommand.Name, EvalCommand.Name, CheckCommand.Name);
 
     // The commands use the one AwJson options instance Compose registers, the same the adapters get.
@@ -41,7 +42,8 @@ internal static class CommandTable
             var rest = args[1..];
             return _routed.Contains(args[0])
                 ? await Route(args[0], rest, flag, scope.ServiceProvider, json).ConfigureAwait(false)
-                : await Question(args[0], rest, flag ?? scope.ServiceProvider.GetRequiredService<ProvidersVariable>().Value, scope.ServiceProvider, json).ConfigureAwait(false);
+                : await Question(args[0], rest, flag ?? scope.ServiceProvider.GetRequiredService<ProvidersVariable>().Value, scope.ServiceProvider, json)
+                    .ConfigureAwait(false);
         }
     }
 

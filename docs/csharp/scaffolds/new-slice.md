@@ -1,8 +1,7 @@
 # `/new-slice` — scaffold spec
 
 Status: **built** (R1b). This file is the contract; the generator is `scripts/scaffold/new-slice.mjs`, driven by the
-`/new-slice` skill (`skills/new-slice/SKILL.md`), and `/new-package` calls it for the first slice. Rules it must satisfy: `.agents/rules/csharp.md`,
-`.agents/rules/csharp-testing.md`, spec §4b.2 and §4b.5, and the root build settings from the .NET solution PR #89.
+`/new-slice` skill (`skills/new-slice/SKILL.md`), and `/new-package` calls it for the first slice. Rules it must satisfy: the `csharp*.md` files in `.agents/rules/`, spec §4b.2 and §4b.5, and the root build settings from the .NET solution PR #89.
 
 ## Purpose
 
@@ -43,8 +42,7 @@ types; tests reach them through `App`'s `InternalsVisibleTo`).
 
 ```
 src/<Pkg>/Aw.<Pkg>.Features/<Slice>/
-├── <Slice>Request.cs        # public sealed record <Slice>Request(<typed ids / value objects>), /// summary
-├── <Slice>Response.cs       # public sealed record <Slice>Response(...), /// summary
+├── <Slice>Contracts.cs      # public sealed record <Slice>Request(<typed ids / value objects>) and <Slice>Response(...), /// summaries
 ├── <Slice>Service.cs        # internal sealed class, no constructor parameters, Handle throws NotSupportedException
 └── <Slice>Validator.cs      # internal sealed class, IValidator<<Slice>Request>; accepts everything until a rule is added
 src/<Pkg>/Aw.<Pkg>.Host/
@@ -90,7 +88,7 @@ IL2026/IL3050 (errors under warnings-as-errors). The test reaches the `internal`
 | `src/<Pkg>/Aw.<Pkg>.Host/<Pkg>JsonContext.cs`; for Sindri `src/Sindri/Aw.Sindri.Host/SindriEngineJsonContext.cs` | `[JsonSerializable]` for `<Slice>Request`, `<Slice>Response`, and `<Slice>Body` (http). `SindriJsonContext.cs` takes no new rows (`ARCH-JSON-CLOSED-001`) |
 | `src/<Pkg>/Aw.<Pkg>.Core/PublicAPI.Unshipped.txt` | Only when `Core` sets `AwTrackPublicApi=true`, and `ids` is non-empty or a new port interface is added. Each new id adds its type and its Vogen-generated members (about 17 lines for a string id), and each new port its interface, all recorded from the build's `RS0016` diagnostics (below; `docs/csharp/typed-ids.md`, "Public ids and PublicAPI files") and reviewed |
 | `tests/Aw.<Pkg>.Testing/A.cs` | One factory method: `public static <Slice>RequestBuilder <Slice>Request() => new();` |
-| `tests/Aw.<Pkg>.Testing/` | A fake and a contract base per new port, one type per file. The contract base lives here, not in `Aw.Kernel.Testing`, and derives from a Kernel base where one fits (`ReadRepositoryContract`); the fake and every real adapter pass it (`.agents/rules/csharp.md`, Seams) |
+| `tests/Aw.<Pkg>.Testing/` | A fake and a contract base per new port, one type per file. The contract base lives here, not in `Aw.Kernel.Testing`, and derives from a Kernel base where one fits (`ReadRepositoryContract`); the fake and every real adapter pass it (`.agents/rules/csharp-aot-di.md`, Seams) |
 
 No other slice is read or referenced. Don't copy logic from another slice (`ARCH-SLICE-001` fails a cross-slice
 reference): move shared logic into `Core` first (second use → generalize), then scaffold the slice.
@@ -238,7 +236,7 @@ _ = services
 ```
 
 The edit also adds `using Aw.<Pkg>.Features.<Slice>;`, plus `using Aw.Kernel.Services;` when the file doesn't have it yet (the first slice); the file already has `Microsoft.Extensions.DependencyInjection` for `IServiceCollection`. M.E.DI has no decorators, so the decorator is a factory registration. Its `IServiceProvider` parameter is the one
-exception to "no `IServiceProvider` outside `Host`" (`.agents/rules/csharp.md`, DI): it lives only inside the project's
+exception to "no `IServiceProvider` outside `Host`" (`.agents/rules/csharp-aot-di.md`, DI): it lives only inside the project's
 own `Add…()` method and only resolves and constructs. `HostTests` resolves every `IService<,>` in a scope, which covers
 what `ValidateOnBuild` can't see inside the factory.
 

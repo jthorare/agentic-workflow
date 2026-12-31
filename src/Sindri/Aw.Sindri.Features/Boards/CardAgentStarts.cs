@@ -9,7 +9,7 @@ using Aw.Sindri.Core.Text;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>A message for a card where no agent runs (issues 6030 and 6086): the ended conversation goes on, or the card's first agent starts.</summary>
-internal sealed partial class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, ITextScrubber scrubber, CardFirstAgent? first = null, CardResumeGate? gate = null, CardSeatHolder? seat = null, CardAgentSwitch? swap = null)
+internal sealed partial class CardAgentStarts(CardAgentResume resume, ICardWakes wakes, ITextScrubber scrubber, CardFirstAgent? first = null, CardResumeGate? gate = null, CardStartPlaces? places = null, CardAgentSwitch? swap = null)
 {
     private const string NotBack = "No agent of this card runs, and bringing this one back is not built yet; nothing was sent or started";
     private const string StepLost = "The conversation of this step's agent can't go on, and can't come back. Your message is kept. Press Start to give it to a new agent.";
@@ -24,7 +24,7 @@ internal sealed partial class CardAgentStarts(CardAgentResume resume, ICardWakes
             return decided;
         }
 
-        var coming = seat is null ? Results.Success<LaunchId?>(value: null) : await seat.Coming(card.Card.Id, cancellationToken).ConfigureAwait(false);
+        var coming = places?.Seat is not { } seat ? Results.Success<LaunchId?>(value: null) : await seat.Coming(card.Card.Id, cancellationToken).ConfigureAwait(false);
         if (coming.IsError || coming.Value is not { } launch)
         {
             return coming.IsError ? coming.Error : Results.Success<CardAgentTold?>(value: null);

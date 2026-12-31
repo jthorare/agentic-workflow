@@ -84,6 +84,15 @@ internal sealed class WorkshopRunObservers(IWorkshopProxy? proxyFactory, IWorksh
         return env;
     }
 
+    /// <summary>Reads the active proxy front-door and bootstrap URLs while running, or null once stopped.</summary>
+    internal WorkshopFrontDoor? ReadFrontDoor()
+    {
+        lock (_gate)
+        {
+            return _proxy is { } proxy ? new WorkshopFrontDoor(proxy.FrontDoorUrl, proxy.BootstrapUrl) : null;
+        }
+    }
+
     /// <summary>Reads live telemetry while active, or the last captured snapshot after shutdown.</summary>
     internal WorkshopRunTelemetry? ReadTelemetry()
     {

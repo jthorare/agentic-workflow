@@ -14,6 +14,8 @@ internal static class GatewayServiceCollectionExtensions
     internal static IServiceCollection AddGatewaySlices(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return services.AddScoped<IValidator<MintGatewayTokenRequest>, MintGatewayTokenValidator>().AddCommand<MintGatewayTokenRequest, MintGatewayTokenResponse, MintGatewayTokenService>();
+        return services
+            .AddScoped<IValidator<MintGatewayTokenRequest>, MintGatewayTokenValidator>()
+            .AddCommand<MintGatewayTokenRequest, MintGatewayTokenResponse, MintGatewayTokenService>();
     }
 }

@@ -12,18 +12,22 @@ internal static class ScaffoldCatalog
         new Scaffold(
             "brief",
             [SortAxes.Ambiguity, SortAxes.VerificationDefined, SortAxes.IsTask],
-            static v => v.Flag(SortAxes.IsTask) && v.Is(SortAxes.Ambiguity, "vague") && !v.Flag(SortAxes.VerificationDefined) && !v.Is(SortAxes.Complexity, "trivial"),
-            "Before editing, state in two lines the Goal and how you will Verify it (a test, a command's output, or a screenshot). If you cannot say how to verify it, ask one question first."),
+            static v =>
+                v.Flag(SortAxes.IsTask) && v.Is(SortAxes.Ambiguity, "vague") && !v.Flag(SortAxes.VerificationDefined) && !v.Is(SortAxes.Complexity, "trivial"),
+            "Before editing, state in two lines the Goal and how you will Verify it (a test, a command's output, or a screenshot). If you cannot say how to "
+                + "verify it, ask one question first."),
         new Scaffold(
             "bugfix",
             [SortAxes.IsBugReport],
             static v => v.Flag(SortAxes.IsBugReport),
-            "This reads as a bug report. /bugFixOrchestrator drives a bug to a fix proven by the check that failed before it; otherwise reproduce the failure before you change code."),
+            "This reads as a bug report. /bugFixOrchestrator drives a bug to a fix proven by the check that failed before it; otherwise reproduce the failure "
+                + "before you change code."),
         new Scaffold(
             "ui-evidence",
             [SortAxes.TouchesUi],
             static v => v.Flag(SortAxes.IsTask) && v.Flag(SortAxes.TouchesUi),
-            "This changes what users see. Before you say it is done, show UI evidence (a screenshot, a Playwright run or an iOS snapshot); the done gate will ask for it.",
+            "This changes what users see. Before you say it is done, show UI evidence (a screenshot, a Playwright run or an iOS snapshot); the done gate will "
+                + "ask for it.",
             RequiresUiEvidence: true),
         new Scaffold(
             "plan-first",

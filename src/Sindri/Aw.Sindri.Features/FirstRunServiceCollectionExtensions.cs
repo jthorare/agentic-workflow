@@ -24,13 +24,18 @@ internal static class FirstRunServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         return services
-            .AddScoped<IValidator<SkipSetupStepRequest>, AcceptAllValidator<SkipSetupStepRequest>>().AddCommand<SkipSetupStepRequest, SkipSetupStepResponse, SkipSetupStepService>()
-            .AddScoped<IValidator<RestartProcessRequest>, AcceptAllValidator<RestartProcessRequest>>().AddRestartCommand<RestartProcessRequest, RestartProcessResponse, RestartProcessService>()
+            .AddScoped<IValidator<SkipSetupStepRequest>, AcceptAllValidator<SkipSetupStepRequest>>()
+            .AddCommand<SkipSetupStepRequest, SkipSetupStepResponse, SkipSetupStepService>()
+            .AddScoped<IValidator<RestartProcessRequest>, AcceptAllValidator<RestartProcessRequest>>()
+            .AddRestartCommand<RestartProcessRequest, RestartProcessResponse, RestartProcessService>()
             .AddScoped<AccountProfileWrites>().AddScoped<DeviceAccountStore>().AddSingleton(DeviceSignIn)
-            .AddScoped<IValidator<DisconnectAccountRequest>, AcceptAllValidator<DisconnectAccountRequest>>().AddCommand<DisconnectAccountRequest, ConnectAccountResponse, DisconnectAccountService>()
-            .AddScoped<IValidator<ConnectAccountRequest>, AcceptAllValidator<ConnectAccountRequest>>().AddCommand<ConnectAccountRequest, ConnectAccountResponse, ConnectAccountService>()
+            .AddScoped<IValidator<DisconnectAccountRequest>, AcceptAllValidator<DisconnectAccountRequest>>()
+            .AddCommand<DisconnectAccountRequest, ConnectAccountResponse, DisconnectAccountService>()
+            .AddScoped<IValidator<ConnectAccountRequest>, AcceptAllValidator<ConnectAccountRequest>>()
+            .AddCommand<ConnectAccountRequest, ConnectAccountResponse, ConnectAccountService>()
             .AddScoped<IOpenRuns, OpenRunsRead>().AddScoped<IServeStop, ServeStopPort>()
-            .AddScoped<IValidator<GetOpenRunsRequest>, AcceptAllValidator<GetOpenRunsRequest>>().AddQuery<GetOpenRunsRequest, GetOpenRunsResponse, GetOpenRunsService>()
+            .AddScoped<IValidator<GetOpenRunsRequest>, AcceptAllValidator<GetOpenRunsRequest>>()
+            .AddQuery<GetOpenRunsRequest, GetOpenRunsResponse, GetOpenRunsService>()
             .AddScoped<IValidator<ScanReposRequest>, AcceptAllValidator<ScanReposRequest>>().AddQuery<ScanReposRequest, ScanReposResponse, ScanReposService>();
     }
 

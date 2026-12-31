@@ -1,12 +1,12 @@
 ---
 name: design-evolve-ios
-description: Use when design-tokens.json exists and a local Swift file or Xcode project, such as a new theme, has changes to fold in without losing tokens the source lacks. Not for reference websites (design-evolve-web) or a first extraction (design-analyze-ios).
+description: "Fold local Swift/Xcode theme updates into existing design-tokens.json without dropping tokens. Not for URLs (design-evolve-web) or initial extraction (design-analyze-ios)."
 argument-hint: <path/to/Theme.swift or project dir>
 allowed-tools: Bash(SHARED_DIR=*), Read, Write, Edit, Glob, AskUserQuestion
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 <!-- design-preamble -->
 **Design context:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_design-preamble.md` and follow it before continuing.

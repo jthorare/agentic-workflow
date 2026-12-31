@@ -16,7 +16,7 @@ rules themselves live in `.agents/rules/` (one file per domain); this guide is t
 
 ## C# (`src/`, `tests/`)
 
-- [ ] **Follows `.agents/rules/csharp.md`** -- package shape and dependency direction, typed ids, `Result<T>` errors,
+- [ ] **Follows `.agents/rules/csharp-*.md`** -- package shape and dependency direction, typed ids, `Result<T>` errors,
   explicit DI in each project's `Add…()` method, one source-generated JSON context, ports for every technology.
 - [ ] **Red test first** -- the failing test was committed before the code (`.agents/rules/csharp-testing.md`); new
   use cases come from `/new-slice`, new packages from `/new-package`.
@@ -28,7 +28,7 @@ rules themselves live in `.agents/rules/` (one file per domain); this guide is t
 
 ## Shell and hooks
 
-- [ ] **Hooks follow `.agents/rules/hooks.md`** -- one canonical script, a provider adapter, fail-open logged as
+- [ ] **Hooks follow `.agents/rules/hooks-protocol.md`** -- one canonical script, a provider adapter, fail-open logged as
   `HOOK-FAILOPEN`.
 - [ ] **Bash tests never touch the real `~/.claude`, `~/.codex`, `~/.cursor` or `~/.agentic-workflow`** -- point
   `HOME` at a `mktemp -d` directory.

@@ -13,7 +13,8 @@ public static partial class ContextFeaturesServiceCollectionExtensions
     // The answers the concepts and glossary reads and the publish fill share; a host without Aw.Context.Infrastructure keeps none and builds every answer.
     private static IServiceCollection AddConceptAnswers(this IServiceCollection services)
     {
-        services.TryAddSingleton<IConceptAnswerStore, UnkeptConceptAnswerStore>();   // the host that wires Aw.Context.Infrastructure replaces it with the SQLite store
+        // the host that wires Aw.Context.Infrastructure replaces it with the SQLite store
+        services.TryAddSingleton<IConceptAnswerStore, UnkeptConceptAnswerStore>();
         return services.AddScoped<ConceptAnswers>()
             .AddSingleton<IConceptAnswerFills>(static sp => new ConceptAnswerFills(async (scope, ct) =>
             {

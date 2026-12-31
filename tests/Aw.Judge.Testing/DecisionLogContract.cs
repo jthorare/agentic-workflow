@@ -9,7 +9,7 @@ namespace Aw.Judge.Testing;
 
 /// <summary>
 /// The IDecisionLog contract: the same tests run against the in-memory fake and every real adapter
-/// (.agents/rules/csharp.md, Seams). A derived class supplies a fresh, empty log and one whose store can't be used.
+/// (.agents/rules/csharp-aot-di.md, Seams). A derived class supplies a fresh, empty log and one whose store can't be used.
 /// </summary>
 public abstract partial class DecisionLogContract
 {

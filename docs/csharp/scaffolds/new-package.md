@@ -3,7 +3,7 @@
 Status: **built** (R1b). This file is the contract; the generator is `scripts/scaffold/new-package.mjs`, driven by the
 `/new-package` skill (`skills/new-package/SKILL.md`), and the first two packages built with it are `Aw.Readiness` and
 `Aw.Packets` (spec §10 R1b). Its tests: `scripts/tests/scaffold.test.sh` (inputs, refusals, files, revert; no dotnet)
-and `scripts/scaffold/e2e.sh` (scaffold, build and test real packages; CI job "C# scaffold generators"). Rules it must satisfy: `.agents/rules/csharp.md`, `.agents/rules/csharp-testing.md`,
+and `scripts/scaffold/e2e.sh` (scaffold, build and test real packages; CI job "C# scaffold generators"). Rules it must satisfy: the `csharp*.md` files in `.agents/rules/`,
 spec §4b, and the root build settings (`Directory.Build.props`, `.editorconfig`, `tests/.editorconfig`,
 `Directory.Packages.props` from the .NET solution PR #89).
 
@@ -141,7 +141,7 @@ tests/
 
 **`shape: small`** replaces `Features`, `Infrastructure` and `Host` with one `Aw.<Name>.App` project: same files under
 `Features/`, `Infrastructure/`, `Commands/`, same `Add…()` methods, `OutputType=Exe` when `host`
-is `cli` (then `AwAotEntryPoint=true` and `PublishAot` under a RuntimeIdentifier too, see csharp.md "AOT scope"; `http` is refused for `small`, see Inputs). As the host, `App` references `Aw.Kernel.Telemetry` beside the package's `Core` and `Aw.Kernel`, and `App` isn't exempt from fan-out the way a `Host` is (`NP-FANOUT` checks its non-tier-0 references against `limits.projectFanOut` and its tier-0 references against `limits.tier0FanOut`). `App` is a library under `Directory.Build.props`' project roles, so it gets
+is `cli` (then `AwAotEntryPoint=true` and `PublishAot` under a RuntimeIdentifier too, see csharp-aot-di.md "AOT scope"; `http` is refused for `small`, see Inputs). As the host, `App` references `Aw.Kernel.Telemetry` beside the package's `Core` and `Aw.Kernel`, and `App` isn't exempt from fan-out the way a `Host` is (`NP-FANOUT` checks its non-tier-0 references against `limits.projectFanOut` and its tier-0 references against `limits.tier0FanOut`). `App` is a library under `Directory.Build.props`' project roles, so it gets
 `IsAotCompatible=true` from the root. Nothing outside the package references `App`, and with `host: cli` it is an Exe,
 where `CA1515` (an error under the root `.editorconfig`) rejects public types. So `App`'s types, its `Add…()` methods
 and its slice request and response records are `internal`; `App` declares `InternalsVisibleTo Aw.<Name>.Tests,
@@ -290,7 +290,7 @@ internal static class Composition
 ```
 
 `Composition` passes the environment, never a settings record: `Infrastructure` reads its own settings, so swapping a
-technology (`.agents/rules/csharp.md`, Seams) changes `Infrastructure` and this one `Add…()` call, not the rest of
+technology (`.agents/rules/csharp-aot-di.md`, Seams) changes `Infrastructure` and this one `Add…()` call, not the rest of
 `Host`. When `Infrastructure` offers more than one adapter for a port (`Add<Name>SqliteInfrastructure(environment)`,
 `Add<Name>PostgresInfrastructure(environment)`), this is where one is picked. The environment is a `Func<string, string?>` rather
 than `IConfiguration`: settings never bind from configuration (spec §4b.4), even though `Aw.Kernel.Telemetry`'s

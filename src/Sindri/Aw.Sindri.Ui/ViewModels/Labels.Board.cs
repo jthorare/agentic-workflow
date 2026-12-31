@@ -81,9 +81,17 @@ internal static partial class Labels
     /// <summary>The menu entry that opens the card's GitHub issue.</summary>
     internal const string BoardOpenIssue = "Open issue";
 
-    /// <summary>What a link to the card's GitHub issue opens.</summary>
-    /// <param name="tag">The issue's number, such as '#34'.</param>
-    internal static string BoardOpenIssueOnGithub(string tag) => $"Open issue {tag} on GitHub";
+    /// <summary>What a link to the card's issue opens: names GitHub only when the resolved link points to GitHub.</summary>
+    /// <param name="tag">The issue tag (such as '#34' or 'ENG-123'), or empty.</param>
+    /// <param name="link">The resolved issue page, or null when the issue has no page to open.</param>
+    /// <returns>The accessible name, or empty when there is no issue tag.</returns>
+    internal static string BoardOpenIssueName(string tag, Uri? link) =>
+        string.IsNullOrWhiteSpace(tag)
+            ? string.Empty
+            : string.Equals(link?.Host, "github.com", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(link?.Host, "www.github.com", StringComparison.OrdinalIgnoreCase)
+                ? $"Open issue {tag} on GitHub"
+                : $"Open issue {tag}";
 
     /// <summary>The note of a linked PR that Sindri has no state for.</summary>
     internal const string BoardPrStateUnknown = "PR state unknown";
