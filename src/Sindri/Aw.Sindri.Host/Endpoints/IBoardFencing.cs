@@ -1,4 +1,4 @@
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Mate;
 

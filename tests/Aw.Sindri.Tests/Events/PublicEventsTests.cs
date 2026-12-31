@@ -15,7 +15,7 @@ public sealed class PublicEventsTests
     [InlineData(true)]    // 'sindri ledger' as the owner
     public void A_failed_sessions_terminal_lines_are_in_no_public_event(bool includeNonPublic)
     {
-        var ended = new SessionEnded(Core.Launch.LaunchId.From("LCH-" + new string('a', 32)), SessionEndReason.Exit, ExitCode: 1) { Terminal = "boom" };
+        var ended = new SessionEnded(Core.Ids.LaunchId.From("LCH-" + new string('a', 32)), SessionEndReason.Exit, ExitCode: 1) { Terminal = "boom" };
         var entry = _h.Events.Entry(EventTypes.SessionEnded, ended, "session.ended:x", A.FirstItemId.Value);
         var row = new LedgerEvent(Sequence: 1, Epoch: 1, entry.Envelope, entry.IdempotencyKey, entry.Item);
 

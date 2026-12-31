@@ -1,8 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.GetEndedSessionMessage;
 using Aw.Sindri.Testing;

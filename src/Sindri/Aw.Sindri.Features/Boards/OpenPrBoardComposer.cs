@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
@@ -22,9 +23,9 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="clock">The read time the radar measures idle time against.</param>
 /// <param name="sources">The live sessions and the Rex block each runs in: a fleet file's block is served only while its session runs in it.</param>
 internal sealed class OpenPrBoardComposer(
-    IViewReader views, BoardPullReads pulls, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, BoardLiveSources sources)
+    IBoardViewReader views, BoardPullReads pulls, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, BoardLiveSources sources)
 {
-    internal OpenPrBoardComposer(IViewReader views, IReviewFacts facts, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, BoardLiveSources sources)
+    internal OpenPrBoardComposer(IBoardViewReader views, IReviewFacts facts, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, BoardLiveSources sources)
         : this(views, new BoardPullReads(facts, closed: null), summaries, approvals, clock, sources)
     {
     }

@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
 
@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="views">The boards and cards views.</param>
 /// <param name="ledger">The ledger head used to wait for current views before PR lookup.</param>
 /// <param name="progress">The projector status for view freshness.</param>
-internal sealed class BoardSettleLookup(IViewReader views, ILedgerStore ledger, IProjectorStatus progress)
+internal sealed class BoardSettleLookup(IBoardViewReader views, IBoardLedger ledger, IProjectorStatus progress)
 {
     /// <summary>Finds the stored card whose primary PR matches <paramref name="formattedPr"/> (case-insensitive) once views reach the ledger head.</summary>
     internal async ValueTask<Result<BoardCardRow?>> FindByPr(string formattedPr, CancellationToken cancellationToken)

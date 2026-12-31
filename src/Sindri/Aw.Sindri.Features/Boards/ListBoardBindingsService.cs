@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
@@ -11,7 +12,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Lists a board's column-to-workflow bindings and its auto-move setting (issue 5524).</summary>
 /// <param name="views">The views, read as they stand (a query takes no ledger port; read-your-writes holds the response until the views catch up).</param>
 /// <param name="callers">The caller; a read needs one.</param>
-internal sealed class ListBoardBindingsService(IViewReader views, ICallerContextAccessor callers)
+internal sealed class ListBoardBindingsService(IBoardViewReader views, ICallerContextAccessor callers)
     : IService<ListBoardBindingsRequest, ListBoardBindingsResponse>
 {
     public async ValueTask<Result<ListBoardBindingsResponse>> Handle(ListBoardBindingsRequest request, CancellationToken cancellationToken)

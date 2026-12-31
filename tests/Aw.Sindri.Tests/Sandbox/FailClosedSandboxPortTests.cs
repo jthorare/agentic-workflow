@@ -1,6 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Infrastructure.Sandbox;
+using Aw.Sindri.Host.Sandbox;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Server;
 
@@ -21,8 +21,8 @@ public sealed class FailClosedSandboxPortTests
         Assert.True((await slice.Store.Append(malformed, grant, ct)).IsSuccess);
         var ledger = new SwitchableLedgerReader(slice.Store) { Failing = failedScan };
 
-        var history = await new LedgerLearnHistory(ledger, slice.Events).Read("web", ct);
-        var owners = await new LedgerLaunchOwners(ledger, slice.Events).Read(ct);
+        var history = await new LedgerLearnHistoryAdapter(ledger, slice.Events).Read("web", ct);
+        var owners = await new LedgerLaunchOwnersAdapter(ledger, slice.Events).Read(ct);
 
         Assert.Equal(int.MaxValue, history.LearnRuns);
         Assert.Empty(owners);

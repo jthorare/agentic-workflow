@@ -1,8 +1,9 @@
 using System.Text.RegularExpressions;
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Text;
@@ -37,7 +38,7 @@ internal static partial class CardStartFailure
     };
 
     /// <summary><paramref name="seat"/>, with the reason where the launch of the card that was asked for last failed.</summary>
-    internal static async ValueTask<Result<CardAgentSeat>> Tell(IViewReader views, ITextScrubber scrubber, BoardCardDetail card, CardAgentSeat seat, CancellationToken cancellationToken)
+    internal static async ValueTask<Result<CardAgentSeat>> Tell(IBoardViewReader views, ITextScrubber scrubber, BoardCardDetail card, CardAgentSeat seat, CancellationToken cancellationToken)
     {
         if (seat is not { Route: "wake", State: "none" or "ended", Refusal: null })
         {

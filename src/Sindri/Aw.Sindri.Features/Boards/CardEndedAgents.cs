@@ -1,6 +1,6 @@
 using System.Collections.Frozen;
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
@@ -13,7 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, SilentLaunches silent, ICardWakes wakes, CardWakeTurns? turns = null)
 {
-    public async ValueTask<Result<IReadOnlyDictionary<BoardCardId, CardSeatRefusal?>>> Of(IViewReader views, IReadOnlyList<BoardCardRow> cards, CardLaunches launched, CancellationToken cancellationToken)
+    public async ValueTask<Result<IReadOnlyDictionary<BoardCardId, CardSeatRefusal?>>> Of(IBoardViewReader views, IReadOnlyList<BoardCardRow> cards, CardLaunches launched, CancellationToken cancellationToken)
     {
         var linked = cards.Where(c => !c.HandsOff && !c.Archived && launched.Links.ContainsKey(c.Id)).ToList();
         if (linked.Count == 0)

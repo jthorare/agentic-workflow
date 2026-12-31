@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 
 namespace Aw.Sindri.Features.Boards;
 

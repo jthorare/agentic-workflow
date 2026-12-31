@@ -1,6 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
@@ -13,7 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The 'board-linear-sync' scheduled service (issue 5524): every two minutes, syncs every board linked to a Linear project from Context's stored Linear issues.
 /// Quiet when no project-backed board exists or when nothing changed.
 /// </summary>
-internal sealed class BoardLinearSyncService(IViewReader views, BoardLinearProjectSync sync, ICallerContextAccessor callers) : IScheduledService
+internal sealed class BoardLinearSyncService(IBoardViewReader views, BoardLinearProjectSync sync, ICallerContextAccessor callers) : IScheduledService
 {
     /// <summary>What the service does, as GET /sindri/services says it.</summary>
     public const string Description = "Syncs Linear issues onto project and Assigned to me boards.";

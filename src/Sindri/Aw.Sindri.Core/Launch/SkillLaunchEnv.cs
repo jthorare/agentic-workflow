@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Launch;
 
@@ -51,15 +52,8 @@ public static class SkillLaunchEnv
         ArgumentNullException.ThrowIfNull(stateDirectory);
         ArgumentNullException.ThrowIfNull(repoSlug);
         var state = stateDirectory.TrimEnd('/');
-        return [workFolder, runDirectory, .. StateFoldersOf(StateFolderOf(state, repoSlug), state).Select(static f => f.Path)];
+        return [workFolder, runDirectory, .. Execution.SkillPaths.StateFoldersOf(StateFolderOf(state, repoSlug), state).Select(static f => f.Path)];
     }
-
-    // why: one list for what the sandbox binds read-write for a skill (PlanMounts) and what its result may name (issue 4967): AW_DIR, and bugfix-state's own folder for the same repo beside it (S-0 item 7)
-    internal static (string Path, string Reason)[] StateFoldersOf(string skillDirectory, string stateDirectory) =>
-    [
-        (skillDirectory, "the skill's results and plans for this repo ($AW_DIR)"),
-        ($"{stateDirectory}/bugfix/{skillDirectory[(skillDirectory.LastIndexOf('/') + 1)..]}", "bugfix-state's own folder for this repo"),
-    ];
 
     private static string StateFolderOf(string stateDirectory, string repoSlug) => $"{stateDirectory.TrimEnd('/')}/{repoSlug}";
 

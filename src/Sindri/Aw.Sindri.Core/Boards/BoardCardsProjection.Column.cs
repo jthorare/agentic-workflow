@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 
 namespace Aw.Sindri.Core.Boards;

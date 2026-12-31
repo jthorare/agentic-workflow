@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 
@@ -7,7 +8,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Puts on each card of a board the subtasks of its issue, or the issue it is a subtask of. Read at the time of the board read and never stored: no card moves.</summary>
 /// <param name="views">The cards and boards, to say which other board holds a subtask.</param>
 /// <param name="issues">The stored Linear issues.</param>
-internal sealed class CardSubtasks(IViewReader views, IBoardSubtaskReader issues)
+internal sealed class CardSubtasks(IBoardViewReader views, IBoardSubtaskReader issues)
 {
     /// <summary>The board with its cards' subtasks. The count is an extra: when Linear's store can't be read, the board comes as it was.</summary>
     /// <param name="board">The composed board.</param>

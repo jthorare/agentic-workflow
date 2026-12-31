@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.Worktrees;
@@ -15,7 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="facts">The open PR records, read for the caller.</param>
 /// <param name="index">Which bound PRs a stored record says closed or merged.</param>
 /// <param name="repos">The 'owner/name' of each profile repo's checkout.</param>
-internal sealed class WorktreePullStates(IViewReader views, IReviewFacts facts, IOpenPrIndex index, BoardRepos repos) : IWorktreePulls
+internal sealed class WorktreePullStates(IBoardViewReader views, IReviewFacts facts, IOpenPrIndex index, BoardRepos repos) : IWorktreePulls
 {
     internal const string Open = "open";
     internal const string Draft = "draft";

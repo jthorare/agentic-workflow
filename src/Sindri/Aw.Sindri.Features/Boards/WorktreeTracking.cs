@@ -1,5 +1,5 @@
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.Worktrees;
@@ -16,7 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="repos">The 'owner/name' of a checkout.</param>
 /// <param name="views">The tracked rows: a release names the one it ends.</param>
 /// <param name="logger">Where a missed event is logged.</param>
-internal sealed partial class WorktreeTracking(WorktreeEvents events, HeldLease held, BoardRepos repos, IViewReader views, ILogger<WorktreeTracking> logger) : IWorktreeTracking
+internal sealed partial class WorktreeTracking(WorktreeEvents events, HeldLease held, BoardRepos repos, IBoardViewReader views, ILogger<WorktreeTracking> logger) : IWorktreeTracking
 {
     public async ValueTask Track(ManagedWorktree worktree, CancellationToken cancellationToken)
     {

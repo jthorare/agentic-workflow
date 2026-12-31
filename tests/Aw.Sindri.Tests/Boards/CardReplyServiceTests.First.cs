@@ -2,7 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Ids;
@@ -933,7 +933,7 @@ public sealed partial class CardReplyServiceTests
             Taken ??= new CardStepSeats(World.Slice.Clock);
             Holder = new CardSeatHolder(Taken, Views, WorkflowRuns, proof);
             var held = new CardResumeGate(Views, slice.Profiles, StepRunStore ?? (StepRuns ??= new InMemoryWorkflowRunStore(slice.Clock)), StepWorkflows ??= new InMemoryWorkflowStore(slice.Clock), World.Folders);
-            var history = new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held);
+            var history = new Host.Boards.BoardWakeHistoryAdapter(new Infrastructure.Ledger.CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held));
             var own = new CardOwnAgents(Views, World.Ledger);
             var auto = new CardSwitchAuto(Views, World.Ledger, slice.Events, Cards, Gate, World.Wakes, history, resume, own, proof, readiness, World.Files, slice.Profiles, new PassThroughScrubber(), Terminal: new PaneTail(PaneTails));
             var swap = Swap(look, first, proof, turns, auto);

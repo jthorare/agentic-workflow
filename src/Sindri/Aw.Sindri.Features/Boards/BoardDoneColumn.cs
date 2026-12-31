@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
@@ -39,7 +39,7 @@ internal static class BoardDoneColumn
     }
 
     /// <summary>Reads the card's history for <see cref="Since(BoardCardRow, IEnumerable{BoardCardHistoryRow})"/>.</summary>
-    public static async ValueTask<Result<DateTimeOffset?>> Since(BoardCardRow card, IViewReader views, CancellationToken cancellationToken)
+    public static async ValueTask<Result<DateTimeOffset?>> Since(BoardCardRow card, IBoardViewReader views, CancellationToken cancellationToken)
     {
         var lines = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
         return lines.IsError ? lines.Error : Results.Success(Since(card, lines.Value));

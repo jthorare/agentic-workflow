@@ -16,7 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="views">The other launches of a conversation.</param>
 internal sealed class CardAgentProof(
     TimeProvider clock, ISessionSnapshot? snapshot = null, ITranscripts? transcripts = null, IAgentCatalog? catalog = null,
-    ILaunchFiles? files = null, IViewReader? views = null)
+    ILaunchSignals? files = null, IBoardViewReader? views = null)
 {
     private static readonly SessionEndReason[] _stopped = [SessionEndReason.Exit, SessionEndReason.Limit, SessionEndReason.Interrupted];
 

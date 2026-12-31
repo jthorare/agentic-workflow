@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 using Aw.Kernel;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Profile;
 

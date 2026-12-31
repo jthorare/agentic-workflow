@@ -1,5 +1,5 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Infrastructure.Sandbox.Launch;
+using Aw.Sindri.Infrastructure.Confinement;
 
 namespace Aw.Sindri.Tests.Sandbox.Launch;
 

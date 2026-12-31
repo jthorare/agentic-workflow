@@ -1,4 +1,4 @@
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Lease;
 
 namespace Aw.Sindri.Host.Server;

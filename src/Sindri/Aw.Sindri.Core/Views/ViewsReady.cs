@@ -15,7 +15,7 @@ public static class ViewsReady
     /// <param name="notDone">What didn't happen, for the refusal: "the command wasn't run".</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>Success, SND-API-010 while they rebuild, SND-VIEW-001 while they stall, or SND-API-011 when they are still behind.</returns>
-    public static async ValueTask<Result<Unit>> Wait(IProjectorStatus views, ILedgerStore ledger, string notDone, CancellationToken cancellationToken)
+    public static async ValueTask<Result<Unit>> Wait(IProjectorStatus views, IBoardLedger ledger, string notDone, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(views);
         ArgumentNullException.ThrowIfNull(ledger);

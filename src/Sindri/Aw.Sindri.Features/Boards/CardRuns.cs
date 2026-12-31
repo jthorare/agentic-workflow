@@ -1,9 +1,10 @@
 using System.Collections.Frozen;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
@@ -24,8 +25,8 @@ internal static partial class CardRuns
     /// <returns>The board with <see cref="BoardCardView.LatestRun"/> populated where a live run exists.</returns>
     internal static async ValueTask<Result<ComposedBoard>> Join(
         ComposedBoard board,
-        IViewReader views,
-        ILaunchFiles? launchFiles,
+        IBoardViewReader views,
+        ILaunchSignals? launchFiles,
         CardRunSources sources,
         CancellationToken cancellationToken)
     {
@@ -61,11 +62,11 @@ internal static partial class CardRuns
         return board with { Cards = placed.Value, SessionOnly = FilterWorkflowGhosts(board.SessionOnly, latestByCard.Values, launchesByRun) };
     }
 
-    private static ValueTask<Result<CardRunLookup>> ReadRuns(CardRunProgressReader? progress, IViewReader views, CancellationToken cancellationToken) =>
+    private static ValueTask<Result<CardRunLookup>> ReadRuns(CardRunProgressReader? progress, IBoardViewReader views, CancellationToken cancellationToken) =>
         progress?.Runs is { } kept ? kept.Read(views, cancellationToken) : CardRunIndex.Fresh(views, cancellationToken);
 
     // why: launches that can't be read leave the agent not known, and never fail the board
-    private static async ValueTask<FrozenSet<string>> ReadWithAgent(CardRunProgressReader? progress, IViewReader views, CancellationToken cancellationToken)
+    private static async ValueTask<FrozenSet<string>> ReadWithAgent(CardRunProgressReader? progress, IBoardViewReader views, CancellationToken cancellationToken)
     {
         var read = progress?.Runs is { } kept
             ? await kept.WithAgent(views, cancellationToken).ConfigureAwait(false)
@@ -76,7 +77,7 @@ internal static partial class CardRuns
     private sealed record AttachContext(
         Dictionary<string, LaunchRow> LaunchesByRun,
         CardRunStepLookup Lookup,
-        ILaunchFiles? LaunchFiles,
+        ILaunchSignals? LaunchFiles,
         LaunchLiveness? Liveness,
         DateTimeOffset? Now,
         CardRunLookup Runs,
@@ -126,7 +127,7 @@ internal static partial class CardRuns
         (card.Worktree is { Length: > 0 } wt && worktreeTokens.Exists(t => wt.Contains(t, StringComparison.OrdinalIgnoreCase)))
         || card.Sessions.Any(s => claimedIds.Contains(BoardLiveSessionMetadata.BareId(s)));
 
-    private static async ValueTask<Dictionary<string, LaunchRow>> IndexLiveLaunches(IEnumerable<WorkflowRunRow> runs, IViewReader views, CancellationToken cancellationToken)
+    private static async ValueTask<Dictionary<string, LaunchRow>> IndexLiveLaunches(IEnumerable<WorkflowRunRow> runs, IBoardViewReader views, CancellationToken cancellationToken)
     {
         var activeRunIds = runs.Where(static r => RunWords.IsActive(r.Status)).Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal);
         if (activeRunIds.Count == 0)
@@ -190,7 +191,7 @@ internal static partial class CardRuns
         };
     }
 
-    private static bool IsOwnerWaiting(LaunchRow? launch, ILaunchFiles? files) =>
+    private static bool IsOwnerWaiting(LaunchRow? launch, ILaunchSignals? files) =>
         launch is not null && files is not null && files.OwnerWaiting(launch.Id) && files.TurnEndedAt(launch.Id) is not null
         && launch.OwnerWait?.PromptedPast(files.OwnerPromptedAt(launch.Id)) != true;
 

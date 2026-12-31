@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Data;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
@@ -43,7 +42,7 @@ internal sealed class CardStageLaunches(LedgerDatabase database)
                 return moves.Error;
             }
 
-            return Owner(moves.Value, moveSequence, stage, BoardBindingRules.EventAction) is { } current ? current : Stale();
+            return Owner(moves.Value, moveSequence, stage, BoardTrigger.EventAction) is { } current ? current : Stale();
         }, cancellationToken);
 
     internal ValueTask<Result<Unit>> Check(LaunchRequest request, bool dispatch, CancellationToken cancellationToken) =>
@@ -124,9 +123,9 @@ internal sealed class CardStageLaunches(LedgerDatabase database)
 
         return action switch
         {
-            BoardBindingRules.EventExit when moves.Count == 2 && moves[0].Type == EventTypes.BoardCardMoved &&
+            BoardTrigger.EventExit when moves.Count == 2 && moves[0].Type == EventTypes.BoardCardMoved &&
                 !string.Equals(current, moves[1].Column, StringComparison.OrdinalIgnoreCase) => moves[1].Column,
-            BoardBindingRules.EventEnter or BoardBindingRules.EventAction => current,
+            BoardTrigger.EventEnter or BoardTrigger.EventAction => current,
             _ => null,
         };
     }

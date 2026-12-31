@@ -155,7 +155,7 @@ internal static class SandboxShims
     /// <returns>The script.</returns>
     internal static string BranchOnlyPrePush(string runNamespace, string? sindri, string? allowedBranch = null)
     {
-        var extra = allowedBranch is { } branch && Core.Launch.PrReference.IsAllowedPushTarget(branch) ? branch : string.Empty;
+        var extra = allowedBranch is { } branch && Core.Execution.PushBranch.IsAllowedPushTarget(branch) ? branch : string.Empty;
         var allowedLabel = extra.Length > 0
             ? "only the run branch refs/heads/$ns or PR branch refs/heads/$extra can be pushed"
             : "only the run branch refs/heads/$ns can be pushed";

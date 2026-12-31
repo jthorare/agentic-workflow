@@ -1,13 +1,13 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.CardContracts;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>What the card detail shows about replies: a page of history and where the next one would go.</summary>
-internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore store, CardReplyTargets targets, IViewReader views, IAgentLastMessage said, ICardWakes wakes, CardFirstLook? first = null)
+internal sealed class CardReplyReader(BoardReplyHistory history, ICardReplyStore store, CardReplyTargets targets, IBoardViewReader views, IAgentLastMessage said, ICardWakes wakes, CardFirstLook? first = null)
 {
     internal async ValueTask<Result<(BoardReplyPage Page, CardReplyState State)>> Read(BoardCardDetail detail, long? before, int limit, CancellationToken cancellationToken)
     {

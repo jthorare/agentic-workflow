@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -39,7 +39,7 @@ internal sealed class CardLaunches
     public IReadOnlyDictionary<BoardCardId, HashSet<string>> Links { get; private init; } = new Dictionary<BoardCardId, HashSet<string>>();
 
     /// <summary>Reads the launches and the card links once for all of <paramref name="cards"/>.</summary>
-    public static async ValueTask<Result<CardLaunches>> Read(IViewReader views, IReadOnlyList<BoardCardRow> cards, SessionSnapshot? scan, DateTimeOffset now, CancellationToken cancellationToken)
+    public static async ValueTask<Result<CardLaunches>> Read(IBoardViewReader views, IReadOnlyList<BoardCardRow> cards, SessionSnapshot? scan, DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (cards.Count == 0)
         {
@@ -57,7 +57,7 @@ internal sealed class CardLaunches
     }
 
     // why: view_board_card_history indexes card, so single-card and normal board reads avoid scanning all historical rows
-    private static async ValueTask<Result<IReadOnlyList<BoardCardHistoryRow>>> ReadHistory(IViewReader views, IReadOnlyList<BoardCardRow> cards, CancellationToken cancellationToken)
+    private static async ValueTask<Result<IReadOnlyList<BoardCardHistoryRow>>> ReadHistory(IBoardViewReader views, IReadOnlyList<BoardCardRow> cards, CancellationToken cancellationToken)
     {
         if (cards.Count > IndexedCardLimit)
         {

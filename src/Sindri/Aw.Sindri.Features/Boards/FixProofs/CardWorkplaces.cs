@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards.FixProofs;
 /// <param name="views">The card's history.</param>
 /// <param name="launches">The agents Sindri started.</param>
 /// <param name="repos">The profile's checkouts.</param>
-internal sealed class CardWorkplaces(IViewReader views, ILaunchViews launches, BoardRepos repos)
+internal sealed class CardWorkplaces(IBoardViewReader views, ILaunchViews launches, BoardRepos repos)
 {
     /// <summary>The card's workplace.</summary>
     /// <param name="card">The card.</param>

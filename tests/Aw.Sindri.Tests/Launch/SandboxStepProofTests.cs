@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Execution;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox.Plan;
@@ -13,7 +14,7 @@ namespace Aw.Sindri.Tests.Launch;
 
 /// <summary>
 /// SB-5a in-process proof, written against the seam (<see cref="LauncherParts.Sandbox"/>): the real <see cref="Launcher"/>, a PassThroughSandbox behind a test
-/// <see cref="ISandboxLaunch"/>, and a stub agent on a private tmux server (never the box's default one). An unattended Step goes through the sandbox step,
+/// <see cref="ISandboxExecPort"/>, and a stub agent on a private tmux server (never the box's default one). An unattended Step goes through the sandbox step,
 /// the wrapped argv runs, 'launch.started' carries the plan's summary, and Stop releases the launch.
 /// </summary>
 [Lane(TestLane.Integration)]
@@ -71,7 +72,7 @@ public sealed class SandboxStepProofTests : IDisposable
     }
 
     /// <summary>What the flow's adapter does with a sandbox, minus credentials, egress and the session home: plan, self-check, wrap.</summary>
-    private sealed class PassThroughSandboxLaunch(ISandbox sandbox) : ISandboxLaunch
+    private sealed class PassThroughSandboxLaunch(ISandbox sandbox) : ISandboxExecPort
     {
         public int Prepared { get; private set; }
 

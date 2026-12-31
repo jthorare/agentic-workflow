@@ -1,5 +1,5 @@
 using Aw.Kernel.Data;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Infrastructure.Views;

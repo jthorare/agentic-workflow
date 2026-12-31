@@ -2,6 +2,7 @@ using Aw.Kernel.Events;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Ids;

@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Boards.Definitions;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Infrastructure.Profile;
 

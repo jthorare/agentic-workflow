@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Boards.WipQueue;
@@ -17,7 +18,7 @@ internal sealed class CardStatuses(ISessionSnapshot collector, TimeProvider cloc
     /// <param name="board">The board.</param>
     /// <param name="files">The launch marker files, which say that an agent left work running; null when not wired.</param>
     /// <returns>The board.</returns>
-    public ComposedBoard Fill(ComposedBoard board, ILaunchFiles? files = null)
+    public ComposedBoard Fill(ComposedBoard board, ILaunchSignals? files = null)
     {
         bool Finished(string column) => BoardDoneColumn.Finished(column, board.Board.Columns);
 

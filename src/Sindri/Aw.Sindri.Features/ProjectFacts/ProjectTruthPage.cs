@@ -28,7 +28,7 @@ internal static class ProjectTruthPage
                 c.Repos, profileRepos.GetValueOrDefault(c.Key) ?? [], c.Branches, c.Items),
             StringComparer.Ordinal);
         var union = Union(sources.Values);
-        if (union.Repos.Count == 0 && union.LinearRepos.Count == 0 && union.PullUrls.Count == 0 && (union.Items?.Count ?? 0) == 0)
+        if (Empty(union))
         {
             return page;
         }
@@ -45,6 +45,9 @@ internal static class ProjectTruthPage
     }
 
     // why: a branch source reads its repo's PRs; each project then keeps only its own branch's PRs (#4333); a typed item id is read from the items view (#4499)
+    private static bool Empty(ProjectSources union) =>
+        union.Repos.Count == 0 && union.LinearRepos.Count == 0 && union.PullUrls.Count == 0 && (union.Items?.Count ?? 0) == 0;
+
     private static ProjectSources Union(IEnumerable<ProjectSources> all)
     {
         var list = all.ToList();

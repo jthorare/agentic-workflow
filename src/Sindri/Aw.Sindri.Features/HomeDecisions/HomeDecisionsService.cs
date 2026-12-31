@@ -1,6 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.HomeWrites;
 using Aw.Sindri.Core.Ids;

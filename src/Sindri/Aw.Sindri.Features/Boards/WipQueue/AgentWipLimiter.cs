@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards.WipQueue;
 /// The gate before a column starts a card's agent: the profile's 'boards.maxConcurrentAgents' for the whole computer, and the board's own limit on top of it.
 /// Without a limit it reads nothing more and lets every card through.
 /// </summary>
-internal sealed class AgentWipLimiter(AgentWipQueue queue, IRunningCardAgents running, IApprovedProfile profiles, IViewReader views)
+internal sealed class AgentWipLimiter(AgentWipQueue queue, IRunningCardAgents running, IApprovedProfile profiles, IBoardViewReader views)
 {
     /// <summary>Whether the card's agent may start now. When not, the card is in the queue and asks again.</summary>
     /// <param name="card">The card.</param>

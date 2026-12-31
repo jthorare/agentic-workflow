@@ -89,7 +89,7 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.WakeCardAgent.WakeCardAgentResponse))]
 [JsonSerializable(typeof(Features.WakeCardAgent.CancelCardWakeRequest))]
 [JsonSerializable(typeof(Features.WakeCardAgent.CancelCardWakeResponse))]
-[JsonSerializable(typeof(Core.Boards.CardAgentSeat))]
+[JsonSerializable(typeof(Core.CardContracts.CardAgentSeat))]
 // give an agent a file (issue 6083)
 [JsonSerializable(typeof(Features.KeepAttachment.KeepAttachmentRequest)), JsonSerializable(typeof(Features.KeepAttachment.KeepAttachmentResponse))]
 [JsonSerializable(typeof(WaitForWorkflowRunRequest)), JsonSerializable(typeof(WaitForWorkflowRunResponse))]   // issue 6379: workflow_wait

@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
@@ -14,7 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 internal static class BoardCardStanding
 {
     /// <summary>The id of the card that stands for <paramref name="source"/> on <paramref name="board"/>; the id derived from the source when the board has none yet.</summary>
-    internal static async ValueTask<Result<BoardCardId>> Of(IViewReader views, BoardId board, BoardCardSource source, string? issueKey, CancellationToken cancellationToken)
+    internal static async ValueTask<Result<BoardCardId>> Of(IBoardViewReader views, BoardId board, BoardCardSource source, string? issueKey, CancellationToken cancellationToken)
     {
         var derived = BoardCardIds.For(board, source);
         var key = issueKey?.Trim();
@@ -41,7 +41,7 @@ internal static class BoardCardStanding
         source.Kind == BoardCardSource.Linear || (key is not null && source.Same(BoardCardIds.OfIssueKey(key)));
 
     // the card another source made for the issue, or null
-    private static async ValueTask<Result<BoardCardId?>> Other(IViewReader views, BoardId board, BoardCardSource source, string? key, CancellationToken cancellationToken)
+    private static async ValueTask<Result<BoardCardId?>> Other(IBoardViewReader views, BoardId board, BoardCardSource source, string? key, CancellationToken cancellationToken)
     {
         if (source.Kind != BoardCardSource.Linear)
         {
@@ -56,14 +56,14 @@ internal static class BoardCardStanding
     }
 
     // the board's card a sync recorded this Linear issue on
-    private static async ValueTask<Result<BoardCardId?>> Named(IViewReader views, BoardId board, BoardCardSource source, CancellationToken cancellationToken)
+    private static async ValueTask<Result<BoardCardId?>> Named(IBoardViewReader views, BoardId board, BoardCardSource source, CancellationToken cancellationToken)
     {
         var lines = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Target, BoardCardTarget.OfSource(source.Identity), cancellationToken).ConfigureAwait(false);
         return lines.IsError ? lines.Error : Results.Success(lines.Value.FirstOrDefault(l => l.Board == board && l.IsHold())?.Card);
     }
 
     // the card made from the key, unless a sync recorded another Linear issue on it; one row by id, so a sync reads no board per issue
-    private static async ValueTask<Result<BoardCardId?>> FromTheKey(IViewReader views, BoardId board, string key, CancellationToken cancellationToken)
+    private static async ValueTask<Result<BoardCardId?>> FromTheKey(IBoardViewReader views, BoardId board, string key, CancellationToken cancellationToken)
     {
         var id = BoardCardIds.For(board, BoardCardIds.OfIssueKey(key));
         var card = await views.Get<BoardCardRow>(ViewNames.BoardCards, id.Value, cancellationToken).ConfigureAwait(false);
@@ -77,7 +77,7 @@ internal static class BoardCardStanding
     }
 
     // the key's card among those a sync made or recorded an issue on: on the board before removed before archived, then the one added first
-    private static async ValueTask<Result<BoardCardId?>> OfLinear(IViewReader views, BoardId board, string key, CancellationToken cancellationToken)
+    private static async ValueTask<Result<BoardCardId?>> OfLinear(IBoardViewReader views, BoardId board, string key, CancellationToken cancellationToken)
     {
         var rows = await views.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.Board, board.Value, cancellationToken).ConfigureAwait(false);
         if (rows.IsError)

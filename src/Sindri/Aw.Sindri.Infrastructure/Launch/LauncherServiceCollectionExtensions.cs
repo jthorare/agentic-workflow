@@ -2,6 +2,7 @@ using Aw.Redaction;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Ledger;
@@ -38,11 +39,11 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddSingleton<IStartChoices>(static sp => new StartChoicesFile(sp.GetRequiredService<ISindriHome>()))
             .AddSingleton<Core.Worktrees.IOneOffWorktrees>(sp => new Worktrees.OneOffWorktrees(sp.GetRequiredService<Core.Worktrees.IWorktrees>(), environment))
             // issue 5895
-            .AddSingleton<Core.Boards.IAgentSkills>(sp =>
+            .AddSingleton<Core.SkillCatalog.IAgentSkills>(sp =>
                 AgentSkills.For(sp.GetRequiredService<LauncherOptions>().SindriHome, environment,
                     Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)))
-            .AddSingleton<Core.Boards.ICardReplyTerminal>(static sp =>
-                new Core.Boards.ResultFileTerminal(new TmuxCardReplyTerminal(sp.GetRequiredService<TmuxSessionHost>(),
+            .AddSingleton<Core.TerminalDelivery.ICardReplyTerminal>(static sp =>
+                new Core.TerminalDelivery.ResultFileTerminal(new TmuxCardReplyTerminal(sp.GetRequiredService<TmuxSessionHost>(),
                     sp.GetRequiredService<LauncherOptions>().Home, sp.GetRequiredService<ILaunchFiles>()),
                     sp.GetRequiredService<ILedgerReader>(), sp.GetRequiredService<EventFactory>()))
             .AddSingleton<ISessionNudges>(static sp => new TmuxSessionNudges(sp.GetRequiredService<TmuxSessionHost>(), sp.GetRequiredService<ILaunchFiles>()))
@@ -66,7 +67,7 @@ internal static partial class LauncherServiceCollectionExtensions
             .AddSingleton(_ => Options(environment, settings))
             .AddSingleton<ILaunchFiles>(static sp =>
                 new LaunchFileStore(sp.GetRequiredService<LauncherOptions>(), new StaleSweepSeams(Mac: OperatingSystem.IsMacOS()), sp.GetService<ISlotWaits>(),
-                    sp.GetService<TimeProvider>()))
+                    sp.GetService<TimeProvider>(), sp.GetService<LaunchSecretRegistry>() is { } registry ? registry.Forget : null))
             .AddSingleton<IAgentTrust>(AgentTrust(environment))
             .AddSingleton(sp => new Launcher(Parts(sp, BuiltinHash)))   // no CardStageLaunches until a stage session can take later turns (GH-5741)
             .AddSingleton<ILauncher>(static sp => sp.GetRequiredService<Launcher>())
@@ -160,7 +161,7 @@ internal static partial class LauncherServiceCollectionExtensions
             Worktrees = sp.GetRequiredService<Core.Worktrees.ILaunchWorktrees>(),
             Prepare = sp.GetService<IWorkspacePrepare>(),   // null when nothing registers the host-side prepare: a Step starts with whatever its worktree holds
             // null only in a test host; the product always registers a sandbox step (bubblewrap, Seatbelt or the refusing one)
-            Sandbox = sp.GetService<ISandboxLaunch>(),
+            Sandbox = sp.GetService<ISandboxExecPort>(),
             SandboxModeFor = SandboxModeFor(sp),
             MemoryWait = new MemoryHold(FreeMemory.Read, LeastFreeMemory(sp), sp.GetRequiredService<TimeProvider>()).Ask,
             IsLive = LaunchIsLive(sp),

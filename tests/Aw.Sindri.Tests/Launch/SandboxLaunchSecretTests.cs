@@ -11,9 +11,9 @@ using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Core.Workflow.Ids;
 using Aw.Sindri.Features.CompleteStep;
 using Aw.Sindri.Infrastructure;
+using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Sandbox;
-using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Sandbox;
@@ -76,7 +76,7 @@ public sealed class SandboxLaunchSecretTests : IDisposable
             new HostlessBox(_provider.GetRequiredService<ISandbox>(), Path.Combine(SindriHome, "launch"), hideLaunchDirectory),
             new FixedStages(Request()),
             new SandboxLaunchOptions("systemd-run", new BoxFacts(32L * 1024 * 1024 * 1024, 8), SindriHome, new LauncherOptions(LauncherHome).SecretsDirectory, () => control),
-            Registry);   // wiring only (#2163): SandboxLaunch now takes the registry it Puts the launch secret into
+            Registry, new Host.Sandbox.LaunchSandboxContext(new LaunchFileStore(new LauncherOptions(LauncherHome))));
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class SandboxLaunchSecretTests : IDisposable
         var request = A.LaunchRequest().Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "agent"))).Build();
         var hidden = Path.Combine(SindriHome, "launch", "mcp-hidden.json");   // a path the plan's mask hides: refused before the agent starts (#2151)
         var secrets = Directory.CreateDirectory(new LauncherOptions(LauncherHome).SecretsDirectory).FullName;   // the launcher makes this folder before it mints
-        await File.WriteAllTextAsync(LaunchSecrets.SecretPathFor(secrets, request.Launch), "secret", TestContext.Current.CancellationToken);
+        LaunchSecrets.Write(secrets, request.Launch, "secret");
 
         var prepared = await launch.Prepare(request, ["claude", "--mcp-config", hidden], chosenSession: null, TestContext.Current.CancellationToken);
 
@@ -200,7 +200,7 @@ public sealed class SandboxLaunchSecretTests : IDisposable
         var launch = MakeLaunch(hideLaunchDirectory: false);
         var request = A.LaunchRequest().Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "agent"))).Build();
         var secrets = Directory.CreateDirectory(new LauncherOptions(LauncherHome).SecretsDirectory).FullName;
-        await File.WriteAllTextAsync(LaunchSecrets.SecretPathFor(secrets, request.Launch), "secret", TestContext.Current.CancellationToken);
+        LaunchSecrets.Write(secrets, request.Launch, "secret");
         var prepared = await launch.Prepare(request, ["claude"], chosenSession: null, TestContext.Current.CancellationToken);
         Assert.True(prepared.IsSuccess, prepared.IsError ? prepared.Error.Message : null);
         Assert.True(Registry.For(request.Launch).ContainsKey(SecretVariable));

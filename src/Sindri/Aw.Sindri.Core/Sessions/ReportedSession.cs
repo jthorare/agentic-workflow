@@ -14,5 +14,5 @@ public sealed record ReportedSession(int? Pid, long? StartTicks, bool AskingRepo
     public string HostKind { get; init; } = "unknown";
 
     /// <summary>The Sindri launch it appeared with.</summary>
-    public Launch.LaunchId? LaunchId { get; init; }
+    public Ids.LaunchId? LaunchId { get; init; }
 }

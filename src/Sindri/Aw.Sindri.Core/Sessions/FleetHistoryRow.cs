@@ -13,5 +13,5 @@ public sealed record FleetHistoryRow(SessionRef Ref, FleetChangeKind Kind, DateT
     public string HostKind { get; init; } = "unknown";
 
     /// <summary>The launch the row carried.</summary>
-    public Launch.LaunchId? LaunchId { get; init; }
+    public Ids.LaunchId? LaunchId { get; init; }
 }

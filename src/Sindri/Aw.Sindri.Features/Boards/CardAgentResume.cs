@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
@@ -19,7 +19,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Continues the ended conversation of a card's agent in a new session (issue 6030, docs/teams/linux/seams.md section 1, step 7). Built for an
 /// agent the card links, not for a workflow step's. The new launch's id comes from the one it continues, so one ended session starts one new one.
 /// </summary>
-internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore ledger, EventFactory events, HeldLease held, OpenRequests opening, IBoardCards cards, CardOldSession old)
+internal sealed partial class CardAgentResume(IBoardViewReader views, IBoardLedger ledger, EventFactory events, HeldLease held, OpenRequests opening, IBoardCards cards, CardOldSession old)
 {
     /// <summary>The card's last agent when none runs: gone and able to go on, or not proven gone; null when there is nothing to continue.</summary>
     internal ValueTask<Result<CardConversation?>> Find(BoardCardDetail card, CancellationToken cancellationToken) => Find(card, besideForeign: false, cancellationToken);

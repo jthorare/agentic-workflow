@@ -1,7 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.CardContracts;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 
@@ -46,7 +46,7 @@ internal static class CardAgents
     internal static bool OnlyInTerminal(bool reportsTurnEnds, string? agent) => !reportsTurnEnds && agent is not null && !string.Equals(agent, Claude, StringComparison.Ordinal);
 
     // Codex can load the user's Sindri hooks without a per-launch settings file. Require evidence from this launch.
-    internal static bool ReportsTurns(ILaunchFiles files, LaunchId launch, string? provider) =>
+    internal static bool ReportsTurns(ILaunchSignals files, LaunchId launch, string? provider) =>
         files.ReportsTurnEnds(launch) || (string.Equals(provider, Codex, StringComparison.Ordinal)
             && (files.PromptedAt(launch) is not null || files.HadTurn(launch)));
 
@@ -78,7 +78,7 @@ internal static class CardAgents
         row is { Live: true } && string.Equals(row.Target.Value, Codex, StringComparison.Ordinal) && string.IsNullOrEmpty(row.Step.Run);
 
     /// <summary>Whether the agent holding the card would leave a column skill waiting forever.</summary>
-    internal static bool WaitsInTerminal(LaunchRow? last, string agent, ILaunchFiles files) =>
+    internal static bool WaitsInTerminal(LaunchRow? last, string agent, ILaunchSignals files) =>
         last is not null && (last.Live || last.ResumableId is not null || last.State == LaunchState.Requested)
         && !CanInspectForSkill(last) && OnlyInTerminal(ReportsTurns(files, last.Id, agent), agent);
 

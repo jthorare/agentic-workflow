@@ -1,5 +1,5 @@
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
@@ -377,7 +377,7 @@ public sealed partial class CardReplyServiceTests
             WorkflowRunStatus.Running, Outputs: null, Error: null, ItemId: null, w.Slice.Clock.GetUtcNow(), EndedAt: null, Mode: mode);
         var kept = (await runs.Insert(run, Token)).Value;
         var rest = new CardAgentRest(first.Proof, w.Wakes, w.Files, first.Snapshot, new CardWakeMessages(w.Wakes, first.Turns!), input ?? new TerminalInputTimes(new FakeTimeProvider(w.Slice.Clock.GetUtcNow() - TimeSpan.FromHours(1))));   // nobody typed, and no restart just now
-        var stop = new CardOwnAgentStop(first.Proof, rest, launcher, new CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held));
+        var stop = new CardOwnAgentStop(first.Proof, rest, launcher, new Host.Boards.BoardWakeHistoryAdapter(new Infrastructure.Ledger.CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held)));
         var seat = new CardStepSeat(runs, first.Gate, first.Cards, first.Own, stop, first.Holder);
         return new StepClaim(seat, kept.Id);
     }

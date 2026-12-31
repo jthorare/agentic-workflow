@@ -3,19 +3,19 @@ using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Billing;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Host.Proxy;
 
 /// <summary>
 /// Dedicated loopback LLM proxy for claude-code (anthropic) and codex (openai).
-/// Authenticates via per-launch path token (<see cref="ILaunchFiles.Verify"/>), refuses Origin,
+/// Authenticates via per-launch path token (<see cref="ILaunchSecretVerifier.Verify"/>), refuses Origin,
 /// strips inbound auth/host/Sindri headers, injects upstream credentials, enforces stream/body caps,
 /// and records token usage alongside settlement.
 /// </summary>
 internal sealed partial class LlmProxyService(
-    ILaunchFiles launchFiles,
+    ILaunchSecretVerifier launchFiles,
     IQuotaLedgerStore quotaStore,
     HttpMessageInvoker upstreamInvoker,
     Func<string, string, CancellationToken, Task<string?>> secretReader,

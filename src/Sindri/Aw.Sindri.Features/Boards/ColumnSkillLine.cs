@@ -2,10 +2,11 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.SkillCatalog;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 
@@ -15,7 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Builds '/skill value arguments' ('$skill value arguments' for Codex) (issue 6782). The value comes from the card and the arguments from the column's rule; both and the skill's name are checked for form, the skill must be
 /// installed where the card's agent works.
 /// </summary>
-internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentSkills skills, IViewReader views, BoardRepos repos, CardFirstPlace places, ITextScrubber scrubber, ILaunchFiles files)
+internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentSkills skills, IBoardViewReader views, BoardRepos repos, CardFirstPlace places, ITextScrubber scrubber, ILaunchSignals files)
 {
     internal async ValueTask<Result<string>> Of(BoardCardDetail card, ColumnSkill skill, CancellationToken cancellationToken)
     {

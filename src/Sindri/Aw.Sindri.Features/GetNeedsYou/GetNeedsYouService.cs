@@ -6,9 +6,9 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Items.Vocabulary;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Triage;
@@ -167,7 +167,7 @@ internal sealed class GetNeedsYouService(IViewReader views, IProjectorStatus sta
     private static bool MayShowCounts(IReadOnlyList<NeedsYouRow> setup, ViewsStatus current, string rowsMark) =>
         current.Text is null && setup.Count == 0 && RowCount(rowsMark) is null or 0;
 
-    /// <summary>The row count a view's mark ends with (<see cref="IViewReader.Mark"/>: '…:&lt;count&gt;'), or null when it names none.</summary>
+    /// <summary>The row count a view's mark ends with (<see cref="IBoardViewReader.Mark"/>: '…:&lt;count&gt;'), or null when it names none.</summary>
     private static long? RowCount(string mark) =>
         long.TryParse(mark.AsSpan(mark.LastIndexOf(':') + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var count) ? count : null;
 

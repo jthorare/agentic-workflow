@@ -21,8 +21,10 @@ using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.EngineReads;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Execution;
 using Aw.Sindri.Core.Handoff;
 using Aw.Sindri.Core.Health;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Launch;
@@ -171,7 +173,7 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(BoardCardReplied))]
 [JsonSerializable(typeof(BoardCardReplyRejected))]
 [JsonSerializable(typeof(BoardCardReplyReconciled))]
-[JsonSerializable(typeof(Core.Boards.BoardCardReplyRow))]
+[JsonSerializable(typeof(Core.CardContracts.BoardCardReplyRow))]
 [JsonSerializable(typeof(TodoConflicted))]
 [JsonSerializable(typeof(TodoConflictResolved))]
 [JsonSerializable(typeof(TodoConflictReopened))]
@@ -218,10 +220,10 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(WorktreeReleased))]
 [JsonSerializable(typeof(WorktreeCollisionDetected))]
 [JsonSerializable(typeof(BoardEventPublic))]
-[JsonSerializable(typeof(Core.Boards.BoardRow))]
-[JsonSerializable(typeof(Core.Boards.BoardCardRow))]
-[JsonSerializable(typeof(Core.Boards.SessionLinkRow))]
-[JsonSerializable(typeof(Core.Boards.WorktreeRow))]
+[JsonSerializable(typeof(Core.CardContracts.BoardRow))]
+[JsonSerializable(typeof(Core.CardContracts.BoardCardRow))]
+[JsonSerializable(typeof(Core.CardContracts.SessionLinkRow))]
+[JsonSerializable(typeof(Core.CardContracts.WorktreeRow))]
 [JsonSerializable(typeof(Features.Boards.GetBoardsRequest))]
 [JsonSerializable(typeof(Features.Boards.GetBoardsResponse))]
 [JsonSerializable(typeof(Features.Boards.GetBoardPrRadarRequest))]
@@ -234,8 +236,8 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(BoardCardLinked))]
 [JsonSerializable(typeof(BoardCardLinkConflicted))]
 [JsonSerializable(typeof(BoardCardReopened))]
-[JsonSerializable(typeof(Core.Boards.BoardCardHistoryRow))]
-[JsonSerializable(typeof(Core.Boards.BoardCardDetail))]
+[JsonSerializable(typeof(Core.CardContracts.BoardCardHistoryRow))]
+[JsonSerializable(typeof(Core.CardContracts.BoardCardDetail))]
 [JsonSerializable(typeof(Features.Boards.UpsertBoardCardRequest))]
 [JsonSerializable(typeof(Features.Boards.LinkBoardCardRequest))]
 [JsonSerializable(typeof(Features.Boards.ReopenBoardCardRequest))]

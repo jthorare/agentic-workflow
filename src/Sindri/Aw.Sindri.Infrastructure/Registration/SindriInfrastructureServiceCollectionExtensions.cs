@@ -48,6 +48,7 @@ using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Auth;
 using Aw.Sindri.Infrastructure.Challenges;
 using Aw.Sindri.Infrastructure.Checks;
+using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Connections;
 using Aw.Sindri.Infrastructure.Connections.Polling;
 using Aw.Sindri.Infrastructure.Control;
@@ -69,7 +70,6 @@ using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Infrastructure.Resources;
 using Aw.Sindri.Infrastructure.Sandbox;
-using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Infrastructure.Setup;
 using Aw.Sindri.Infrastructure.Skills;
@@ -170,8 +170,6 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IBranchChanges, GitBranchChanges>()
             .AddSingleton<IAgentSessions, LedgerAgentSessions>()
             .AddSingleton<IRunSuspensions, LedgerRunSuspensions>()
-            .AddSingleton<ILearnHistory, LedgerLearnHistory>()
-            .AddSingleton<ILaunchOwners, LedgerLaunchOwners>()
             .AddSingleton<IPrepareSource, GitPrepareSource>()
             // <real home>/cache/prepare/<key>/ (sandbox spec 3.8)
             .AddSingleton<IPrepareCache>(sp =>
@@ -280,10 +278,10 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
                 new SqliteStoreCheckpoints([sp.GetRequiredService<SindriSettings>().LedgerPath, sp.GetRequiredService<SindriSettings>().ViewsPath,
                     Path.Combine(sp.GetRequiredService<SindriSettings>().Home, Telemetry.TelemetryDatabase.FileName)]))
             .AddSingleton<SqliteLedger>()
-            .AddSingleton<Core.Boards.ICardWakes, Boards.SqliteCardWakes>()
-            .AddSingleton<Core.Boards.ICardWakeHistory, Boards.CardWakeHistory>()
+            .AddSingleton<Core.CardContracts.ICardWakes, Boards.SqliteCardWakes>()
+            .AddSingleton<Core.Ledger.IWakeEventWriter, Ledger.CardWakeHistory>()
             .AddSingleton<ReplyReservations>()
-            .AddSingleton<Core.Boards.ICardReplyStore, CardReplyStore>()
+            .AddSingleton<Core.CardContracts.ICardReplyStore, CardReplyStore>()
             .AddSingleton<Core.Missions.IMissionStore, SqliteMissionStore>()
             .AddSingleton<ILedgerStore>(static sp => sp.GetRequiredService<SqliteLedger>())
             .AddSingleton<ILedgerReader, SqliteLedgerReader>()
@@ -434,9 +432,9 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton(static sp =>
                 new Connections.GitHub.GitHubClosedIssueReader(sp.GetRequiredService<IConnectionStore>(), NoRedirectClient(sp),
                     sp.GetRequiredService<IConnectionCredentials>(), sp.GetRequiredService<TimeProvider>(), sp.GetService<IProfileSource>()))
-            .AddSingleton<Core.Boards.IGitHubIssueStateReader>(static sp => sp.GetRequiredService<Connections.GitHub.GitHubClosedIssueReader>())
-            .AddSingleton<Core.Boards.IGitHubIssueTitleReader>(static sp => sp.GetRequiredService<Connections.GitHub.GitHubClosedIssueReader>())
-            .AddSingleton<Core.Boards.IGitHubIssueBodyReader>(static sp => sp.GetRequiredService<Connections.GitHub.GitHubClosedIssueReader>())
+            .AddSingleton<Core.CardContracts.IGitHubIssueStateReader>(static sp => sp.GetRequiredService<Connections.GitHub.GitHubClosedIssueReader>())
+            .AddSingleton<Core.CardContracts.IGitHubIssueTitleReader>(static sp => sp.GetRequiredService<Connections.GitHub.GitHubClosedIssueReader>())
+            .AddSingleton<Core.CardContracts.IGitHubIssueBodyReader>(static sp => sp.GetRequiredService<Connections.GitHub.GitHubClosedIssueReader>())
             .AddSingleton<IPollCursors, SqlitePollCursors>()   // PR 11: poll cursors in ledger.db
             .AddSingleton<IEventPoller>(static sp =>
                 new GitHubEventPoller(NoRedirectClient(sp), sp.GetRequiredService<IConnectionSecrets>(), sp.GetRequiredService<TimeProvider>(),

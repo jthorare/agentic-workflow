@@ -14,7 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="inspector">Reads a tree's branch and ignored files.</param>
 /// <param name="agents">Whether an agent works in a tree.</param>
 /// <param name="clock">The time.</param>
-internal sealed class EndedRunChecks(IViewReader views, IWorktreeInspector inspector, WorktreeAgents agents, TimeProvider clock)
+internal sealed class EndedRunChecks(IBoardViewReader views, IWorktreeInspector inspector, WorktreeAgents agents, TimeProvider clock)
 {
     private const string Succeeded = "succeeded";
 

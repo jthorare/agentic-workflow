@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
@@ -18,7 +18,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="views">The cards.</param>
 /// <param name="ledger">The ledger's head.</param>
 /// <param name="progress">How far the views are.</param>
-internal sealed class CardAutomationGate(IViewReader views, ILedgerStore ledger, IProjectorStatus progress) : ICardAutomationGate, IDisposable
+internal sealed class CardAutomationGate(IBoardViewReader views, IBoardLedger ledger, IProjectorStatus progress) : ICardAutomationGate, IDisposable
 {
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new(StringComparer.Ordinal);
 
@@ -90,7 +90,7 @@ internal sealed class CardAutomationGate(IViewReader views, ILedgerStore ledger,
     /// Answers SND-API-010 while rebuilding, SND-VIEW-001 while stalled, or SND-API-011 if the snapshot is still behind the ledger head.
     /// </summary>
     internal static async ValueTask<Result<BoardCardRow?>> Fresh(
-        IViewReader views, ILedgerStore ledger, IProjectorStatus progress, BoardCardId card, CancellationToken cancellationToken)
+        IBoardViewReader views, IBoardLedger ledger, IProjectorStatus progress, BoardCardId card, CancellationToken cancellationToken)
     {
         const string NotDone = "the card wasn't checked";
         var head = await ledger.Head(cancellationToken).ConfigureAwait(false);

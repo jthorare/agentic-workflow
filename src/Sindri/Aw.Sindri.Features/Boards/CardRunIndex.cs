@@ -1,7 +1,7 @@
 using System.Collections.Frozen;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launches;
@@ -26,7 +26,7 @@ internal sealed class CardRunIndex
     /// <param name="views">The workflow-runs and board-card-history views.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The runs by card, or the error of a read.</returns>
-    internal async ValueTask<Result<CardRunLookup>> Read(IViewReader views, CancellationToken cancellationToken)
+    internal async ValueTask<Result<CardRunLookup>> Read(IBoardViewReader views, CancellationToken cancellationToken)
     {
         var runs = await _runs.Read(views, cancellationToken).ConfigureAwait(false);
         if (runs.IsError)
@@ -54,13 +54,13 @@ internal sealed class CardRunIndex
     /// <param name="views">The launches view.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The run ids, or the error of a read.</returns>
-    internal ValueTask<Result<FrozenSet<string>>> WithAgent(IViewReader views, CancellationToken cancellationToken) => _withAgent.Read(views, cancellationToken);
+    internal ValueTask<Result<FrozenSet<string>>> WithAgent(IBoardViewReader views, CancellationToken cancellationToken) => _withAgent.Read(views, cancellationToken);
 
     /// <summary>The runs of every card, read from the views now and not kept.</summary>
     /// <param name="views">The workflow-runs and board-card-history views.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The runs by card, or the read's error.</returns>
-    internal static async ValueTask<Result<CardRunLookup>> Fresh(IViewReader views, CancellationToken cancellationToken)
+    internal static async ValueTask<Result<CardRunLookup>> Fresh(IBoardViewReader views, CancellationToken cancellationToken)
     {
         var listed = await FreshRuns(views, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
@@ -72,10 +72,10 @@ internal sealed class CardRunIndex
         return linked.IsError ? linked.Error : Index(listed.Value, linked.Value);
     }
 
-    private static ValueTask<Result<IReadOnlyList<WorkflowRunRow>>> FreshRuns(IViewReader views, CancellationToken cancellationToken) =>
+    private static ValueTask<Result<IReadOnlyList<WorkflowRunRow>>> FreshRuns(IBoardViewReader views, CancellationToken cancellationToken) =>
         views.List<WorkflowRunRow>(ViewNames.WorkflowRuns, cancellationToken);
 
-    private static async ValueTask<Result<Dictionary<string, List<string>>>> FreshLinks(IViewReader views, CancellationToken cancellationToken)
+    private static async ValueTask<Result<Dictionary<string, List<string>>>> FreshLinks(IBoardViewReader views, CancellationToken cancellationToken)
     {
         var history = await views.List<BoardCardHistoryRow>(ViewNames.BoardCardHistory, cancellationToken).ConfigureAwait(false);
         return history.IsError ? history.Error : LinkedRuns(history.Value);
@@ -209,7 +209,7 @@ internal sealed class CardRunIndex
     /// <param name="views">The launches view.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The run ids, or the read's error.</returns>
-    internal static async ValueTask<Result<FrozenSet<string>>> FreshWithAgent(IViewReader views, CancellationToken cancellationToken)
+    internal static async ValueTask<Result<FrozenSet<string>>> FreshWithAgent(IBoardViewReader views, CancellationToken cancellationToken)
     {
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
         return listed.IsError

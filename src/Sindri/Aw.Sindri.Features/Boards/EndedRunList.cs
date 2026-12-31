@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="runTrees">The trees the runs made.</param>
 /// <param name="registry">The worktrees the manager holds; they are the sweep's.</param>
 /// <param name="folders">Resolves a tracked tree's real path.</param>
-internal sealed class EndedRunList(IViewReader views, BoardRepos repos, CardRunWorktrees runTrees, IWorktreeRegistry registry, IRepoScanTree folders)
+internal sealed class EndedRunList(IBoardViewReader views, BoardRepos repos, CardRunWorktrees runTrees, IWorktreeRegistry registry, IRepoScanTree folders)
 {
     /// <summary>The trees of every checkout of the profile.</summary>
     /// <param name="cancellationToken">Cancels the reads.</param>

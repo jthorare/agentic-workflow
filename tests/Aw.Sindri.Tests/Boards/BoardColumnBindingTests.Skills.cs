@@ -1,9 +1,11 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.SkillCatalog;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;

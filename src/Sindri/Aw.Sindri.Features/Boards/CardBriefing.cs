@@ -1,6 +1,5 @@
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Text;
 using Microsoft.Extensions.Logging;
@@ -11,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Decides which text brings the brief of a card's column to its agent (issue 6858, docs/teams/linux/seams.md "The brief of a column"): each skill line, and in a column
 /// without a skill the next text, once. A brief that can't be read, written or recorded never holds a text back.
 /// </summary>
-internal sealed partial class CardBriefing(ICardColumnBrief briefs, CardReplyTargets targets, ILaunchFiles files, CardBriefRecords records, IBoardCards cards, ITextScrubber scrubber, ILogger<CardBriefing> logger)
+internal sealed partial class CardBriefing(ICardColumnBrief briefs, CardReplyTargets targets, ILaunchSignals files, CardBriefRecords records, IBoardCards cards, ITextScrubber scrubber, ILogger<CardBriefing> logger)
 {
     /// <summary>The brief for a column's line, when the line is of the card's current stay.</summary>
     internal async ValueTask<CardBrief?> ForLine(BoardCardDetail card, string stamp, CancellationToken cancellationToken) =>

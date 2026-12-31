@@ -1,7 +1,7 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 
@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The last workflow step's agent of a card (issue 6752, docs/teams/linux/seams.md section 1, step 7). Once the card's runs are over, its
 /// conversation goes on as a session of the card; the finished run stays as it is. Asked only after the card's own conversation gave nothing.
 /// </summary>
-internal sealed class CardStepResume(IViewReader views, CardAgentProof proof)
+internal sealed class CardStepResume(IBoardViewReader views, CardAgentProof proof)
 {
     private const int MostResumes = 10;
 

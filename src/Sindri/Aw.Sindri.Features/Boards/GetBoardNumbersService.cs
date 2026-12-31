@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -20,7 +21,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="events">Reads payloads.</param>
 /// <param name="callers">The caller; a read needs one.</param>
 /// <param name="clock">The end of the period.</param>
-internal sealed class GetBoardNumbersService(IViewReader views, ILedgerReader ledger, EventFactory events, ICallerContextAccessor callers, TimeProvider clock) : IService<GetBoardNumbersRequest, GetBoardNumbersResponse>
+internal sealed class GetBoardNumbersService(IBoardViewReader views, ILedgerReader ledger, EventFactory events, ICallerContextAccessor callers, TimeProvider clock) : IService<GetBoardNumbersRequest, GetBoardNumbersResponse>
 {
     private const int Page = 2_000;
 

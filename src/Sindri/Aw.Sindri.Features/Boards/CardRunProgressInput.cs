@@ -12,7 +12,7 @@ internal sealed record CardRunProgressInput(
     GraphSpec? Spec,
     IReadOnlyList<NodeRun> NodeRuns,
     LaunchRow? Launch,
-    ILaunchFiles? LaunchFiles,
+    ILaunchSignals? LaunchFiles,
     LaunchLiveness? Liveness,
     bool Active,
     bool Waiting)

@@ -6,9 +6,9 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
+using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Sandbox;
-using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Sandbox;
@@ -37,7 +37,7 @@ public sealed class SandboxMcpConfigTests : IDisposable
         Directory.Delete(_dir, recursive: true);
     }
 
-    private Launcher Make(ISandboxLaunch? sandbox, McpForm form) =>
+    private Launcher Make(ISandboxExecPort? sandbox, McpForm form) =>
         new(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode with { McpForm = form }]), _ => _host, new FakeTerminalViewer(), new LauncherOptions(Path.Combine(_dir, "home")) { SindriHome = SindriHome }, new FakeTimeProvider(KnownInstants.Epoch))
         {
             Sandbox = sandbox,
@@ -45,7 +45,7 @@ public sealed class SandboxMcpConfigTests : IDisposable
             McpFor = static (_, _) => ValueTask.FromResult<McpTarget?>(new McpTarget("web", 7410)),
         });
 
-    private async Task<(LaunchRequest Request, IReadOnlyList<string> Argv)> Launch(ISandboxLaunch? sandbox, McpForm form)
+    private async Task<(LaunchRequest Request, IReadOnlyList<string> Argv)> Launch(ISandboxExecPort? sandbox, McpForm form)
     {
         var request = A.LaunchRequest().Unattended(new StepArgs(Model: null, Policy: null, new StepRef("scoping", "agent"))).InDirectory(_dir).Build();
         _ = await Make(sandbox, form).Launch(request, TestContext.Current.CancellationToken);
@@ -96,11 +96,11 @@ public sealed class SandboxMcpConfigTests : IDisposable
             Host = SandboxRequests.WriteScope.Host with { SindriHome = SindriHome },
             Paths = SandboxRequests.WriteScope.Paths with { RunDirectory = runDirectory, RunArea = runArea },
         };
-        File.WriteAllText(LaunchSecrets.SecretPathFor(secrets, request.Launch), "secret");
+        LaunchSecrets.Write(secrets, request.Launch, "secret");
         var control = new ControlEndpoint(new Uri("http://127.0.0.1:7480"), Environment.ProcessId, Epoch: 0);
         var launch = new SandboxLaunch(
             sandbox ?? new PassThroughSandbox(), new FixedStages(request),
-            new SandboxLaunchOptions("systemd-run", new BoxFacts(32L * 1024 * 1024 * 1024, 8), SindriHome, secrets, () => control), new LaunchSecretRegistry());
+            new SandboxLaunchOptions("systemd-run", new BoxFacts(32L * 1024 * 1024 * 1024, 8), SindriHome, secrets, () => control), new LaunchSecretRegistry(), new Host.Sandbox.LaunchSandboxContext(new LaunchFileStore(new LauncherOptions(Path.Combine(_dir, "home")))));
         return (launch, request, McpLaunchConfig.PathFor(launchDirectory, request.Launch));
     }
 

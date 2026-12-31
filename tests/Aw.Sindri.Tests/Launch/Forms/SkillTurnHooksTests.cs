@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Execution;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launch.Argv;
 using Aw.Sindri.Infrastructure.Launch;

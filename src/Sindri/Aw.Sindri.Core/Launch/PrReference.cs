@@ -10,9 +10,6 @@ namespace Aw.Sindri.Core.Launch;
 /// </summary>
 public static partial class PrReference
 {
-    private static readonly string[] _protectedBranches = ["main", "master", "HEAD"];
-    private static readonly string[] _forbiddenPrefixes = ["refs/", "heads/", "remotes/", "tags/", "origin/"];
-
     /// <summary>The input key that names the PR.</summary>
     public const string InputKey = "pr";
 
@@ -94,24 +91,7 @@ public static partial class PrReference
     /// <param name="baseBranch">Optional PR base branch name to reject as a push target.</param>
     /// <returns>True when the branch is a valid relative branch name and not a protected or base branch.</returns>
     public static bool IsAllowedPushTarget(string? branch, string? baseBranch = null) =>
-        !string.IsNullOrWhiteSpace(branch)
-        && HasSafeBranchShape(branch)
-        && !_protectedBranches.Any(p => string.Equals(branch, p, StringComparison.OrdinalIgnoreCase))
-        && (string.IsNullOrWhiteSpace(baseBranch) || !string.Equals(branch, baseBranch.Trim(), StringComparison.OrdinalIgnoreCase));
-
-    private static bool HasSafeBranchShape(string branch) =>
-        branch.Length <= 200
-        && branch[0] is not ('-' or '/' or '.')
-        && branch[^1] is not ('/' or '.')
-        && !branch.EndsWith(".lock", StringComparison.OrdinalIgnoreCase)
-        && !_forbiddenPrefixes.Any(p => branch.StartsWith(p, StringComparison.OrdinalIgnoreCase))
-        && !_forbiddenSubstrings.Any(s => branch.Contains(s, StringComparison.Ordinal))
-        && !branch.Any(IsForbiddenBranchChar);
-
-    private static readonly string[] _forbiddenSubstrings = ["..", "@{", "//"];
-
-    private static bool IsForbiddenBranchChar(char c) =>
-        char.IsControl(c) || char.IsWhiteSpace(c) || c is '~' or '^' or ':' or '?' or '*' or '[' or '\\';
+        Execution.PushBranch.IsAllowedPushTarget(branch, baseBranch);
 
     /// <summary>The branch the PR head is fetched to: the run's own namespace plus '/pr' ('sindri/&lt;instance&gt;/&lt;run&gt;/pr'), which the sandbox lets the run write and read.</summary>
     /// <param name="instance">The workflow instance the launch belongs to.</param>

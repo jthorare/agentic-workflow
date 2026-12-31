@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Sessions;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Reads a board's Rex Wall moves from the ledger (issue 5537): the windows its syncs moved out of other sessions and no restore has undone.</summary>
-internal sealed class RexWallMoveLog(ILedgerStore ledger, EventFactory events)
+internal sealed class RexWallMoveLog(IBoardLedger ledger, EventFactory events)
 {
     private const int PageSize = 1000;
 

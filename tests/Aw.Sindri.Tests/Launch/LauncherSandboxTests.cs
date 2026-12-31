@@ -31,7 +31,7 @@ public sealed class LauncherSandboxTests : IDisposable
     private LaunchRequest Step() =>
         A.LaunchRequest().InDirectory(_work).Unattended(new StepArgs(Model: null, Policy: null, Ref: new StepRef("build", "agent"))).Build();
 
-    private Launcher Make(ISandboxLaunch? sandbox) =>
+    private Launcher Make(ISandboxExecPort? sandbox) =>
         new(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => _host, new FakeTerminalViewer(), Options, _clock) { Sandbox = sandbox, ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null) });
 
     [Fact]

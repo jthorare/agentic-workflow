@@ -1,6 +1,6 @@
 using Aw.Context.Core.Facade;
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 
 namespace Aw.Sindri.Features.LinearIssues;
 

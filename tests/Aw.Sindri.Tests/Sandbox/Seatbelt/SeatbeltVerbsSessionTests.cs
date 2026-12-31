@@ -1,7 +1,7 @@
 using Aw.Kernel.Json;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Commands;
-using Aw.Sindri.Infrastructure.Sandbox.Launch;
+using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Sandbox.Plan;
 using Req = Aw.Sindri.Testing.Sandbox.SandboxRequests;

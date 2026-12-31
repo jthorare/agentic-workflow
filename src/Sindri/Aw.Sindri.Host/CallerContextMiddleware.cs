@@ -54,7 +54,7 @@ internal static partial class CallerContextMiddleware
         }
 
         // why: a lost launch has no open launch files; a route that checks the launch secret itself still hears its heartbeat (issue 6385)
-        if (caller.Launch is { } launch && context.GetEndpoint()?.Metadata.GetMetadata<OwnProofRoute>() is null && !context.RequestServices.GetRequiredService<ILaunchFiles>().Launches().Contains(launch))
+        if (caller.Launch is { } launch && context.GetEndpoint()?.Metadata.GetMetadata<OwnProofRoute>() is null && !context.RequestServices.GetRequiredService<ILaunchSecretVerifier>().IsOpen(launch))
         {
             LogUnknownLaunch(log, method, path);
             await ApiProblems.Write(context, SindriErrors.AuthLaunchSecret.Code, StatusCodes.Status403Forbidden,

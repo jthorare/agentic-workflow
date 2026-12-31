@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.WakeCardAgent;
 using ModelContextProtocol.Protocol;

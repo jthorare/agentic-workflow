@@ -48,7 +48,7 @@ public static class GraphTestBindings
         typeof(Forge.IPullRequests),
         typeof(Remote.IOwnerDevices),
         typeof(Text.ITextScrubber),   // rewrites a string in memory: no file, no network
-        typeof(Boards.IOpenPrIndex),   // reads stored pull request records
-        typeof(Boards.IGitHubIssueBodyReader),   // reads one issue's text from GitHub
+        typeof(CardContracts.IOpenPrIndex),   // reads stored pull request records
+        typeof(CardContracts.IGitHubIssueBodyReader),   // reads one issue's text from GitHub
     };
 }

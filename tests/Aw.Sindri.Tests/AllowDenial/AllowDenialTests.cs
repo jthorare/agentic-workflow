@@ -13,7 +13,7 @@ using Aw.Sindri.Core.Sandbox.Denials;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Features.AllowDenial;
 using Aw.Sindri.Host.Catalog;
-using Aw.Sindri.Infrastructure.Sandbox;
+using Aw.Sindri.Host.Sandbox;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Sandbox.Denials;
 
@@ -82,7 +82,7 @@ public sealed class AllowDenialTests
 
     // The real launch-owner reader over the slice's ledger store, instead of a stub.
     private AllowDenialService LedgerService() => new(
-        new StubFiles(new DenialFile(_launch, _noon, _entries, [])), new LedgerLaunchOwners(_slice.Store, _slice.Events), _writer, _profiles, _slice.Callers, _slice.Held, new SandboxAllowedRecorder(_slice.Store, _slice.Events));
+        new StubFiles(new DenialFile(_launch, _noon, _entries, [])), new LedgerLaunchOwnersAdapter(_slice.Store, _slice.Events), _writer, _profiles, _slice.Callers, _slice.Held, new SandboxAllowedRecorder(_slice.Store, _slice.Events));
 
     private static LaunchStarted StartedLaunch(LaunchId launch, ItemId item) =>
         new(launch, item, LaunchMode.Open, AgentId.From("claude-code"), SessionId: null, "sindri", new LaunchViewer("warp", "Warp", ViewerOutcomeKind.Opened, Code: null, Detail: null),

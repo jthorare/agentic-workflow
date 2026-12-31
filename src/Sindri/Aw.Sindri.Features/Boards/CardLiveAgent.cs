@@ -1,8 +1,8 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
@@ -13,7 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Tells the agent that runs for a card (issue 6030): the message is kept in the card's queue first, and typed when the agent's turn has ended.
 /// A card whose agent cannot take a line is refused, and nothing is kept for it.
 /// </summary>
-internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, CardWakeDelivery delivery, IViewReader views, ILaunchFiles files, ITextScrubber scrubber, CardAgentStarts starts) : ICardLiveAgent
+internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, CardWakeDelivery delivery, IBoardViewReader views, ILaunchSignals files, ITextScrubber scrubber, CardAgentStarts starts) : ICardLiveAgent
 {
     private const string Unseen = "Sent now: this agent does not report the end of its turn, so it may be in the middle of one.";
     private const string Asking = "The card's run waits for the owner's answer. Your message goes in after that.";

@@ -11,6 +11,7 @@ using Aw.RemoteLink.Features;
 using Aw.RemoteLink.Infrastructure;
 using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -26,9 +27,9 @@ using Aw.Sindri.Host.Forge;
 using Aw.Sindri.Host.Models;
 using Aw.Sindri.Host.Registration;
 using Aw.Sindri.Infrastructure;
+using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Registration;
-using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Aw.Sindri.Infrastructure.Workflows.DevServer;
 using Aw.Transcripts.Infrastructure;
 
@@ -81,6 +82,16 @@ internal static partial class Composition
             .AddSindriCore()
             .AddSindriFeatures()
             .AddSindriInfrastructure(environment, secrets)
+            .AddSingleton<Core.Sandbox.ILearnHistory, Sandbox.LedgerLearnHistoryAdapter>()
+            .AddSingleton<Core.Sandbox.Denials.ILaunchOwners, Sandbox.LedgerLaunchOwnersAdapter>()
+            .AddSingleton<ILaunchStop>(static sp => sp.GetRequiredService<ILauncher>())
+            .AddSingleton<Core.Launches.ILaunchSignals>(static sp => sp.GetRequiredService<Core.Launches.ILaunchFiles>())
+            .AddSingleton<Core.Launches.ILaunchSecretVerifier>(static sp => sp.GetRequiredService<Core.Launches.ILaunchFiles>())
+            .AddSingleton<Core.Sandbox.ILaunchSandboxContext, Sandbox.LaunchSandboxContext>()
+            .AddSingleton<Core.Views.IViewLookup>(static sp => sp.GetRequiredService<Core.Views.IViewReader>())
+            .AddSingleton<Core.Views.IBoardViewReader>(static sp => sp.GetRequiredService<Core.Views.IViewReader>())
+            .AddSingleton<Core.Ledger.IBoardLedger>(static sp => sp.GetRequiredService<Core.Ledger.ILedgerStore>())
+            .AddSingleton<ICardWakeHistory, Boards.BoardWakeHistoryAdapter>()
             .AddProfileRecheck()   // wraps the profile writer ports Infrastructure just registered: Sindri's own writes record a profile check at once (#1826)
             .AddSindriPlatformSandbox(environment)   // SB-5a: the one switch (bubblewrap on Linux, UnavailableSandbox elsewhere)
             .AddSindriWorkflows(environment, ChildEnvironment.Start)   // the Temporal dev server serve keeps beside itself (engine spec rev 8 §0), the worker and 'workflow complete'

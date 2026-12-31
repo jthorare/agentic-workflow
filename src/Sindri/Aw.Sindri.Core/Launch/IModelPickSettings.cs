@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Ids;
 namespace Aw.Sindri.Core.Launch;
 
 /// <summary>The approved profile's model-pick settings (model-pick spec §8) for one agent and recipe state; an adapter reads 'workflow.agent' and the recorded consent.</summary>

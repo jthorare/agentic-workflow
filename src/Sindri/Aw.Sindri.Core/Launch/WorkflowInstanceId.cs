@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Aw.Kernel.Ids;
 using Aw.Kernel.Json;
+using Aw.Sindri.Core.Ids;
 using Vogen;
 
 namespace Aw.Sindri.Core.Launch;

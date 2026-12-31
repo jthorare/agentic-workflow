@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
@@ -19,7 +20,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="status">How fresh the views are.</param>
 /// <param name="callers">The caller; a read needs one.</param>
 internal sealed class GetBoardsService(
-    IViewReader views,
+    IBoardViewReader views,
     BoardReading reading,
     DefaultBoards defaults,
     IProjectorStatus status,

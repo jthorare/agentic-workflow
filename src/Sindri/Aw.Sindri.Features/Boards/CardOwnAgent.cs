@@ -1,8 +1,7 @@
 using System.Collections.Frozen;
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 
@@ -15,7 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 internal static class CardOwnAgent
 {
-    internal static async ValueTask<Result<bool>> Is(IViewReader views, BoardCardDetail card, LaunchId launch, CancellationToken cancellationToken)
+    internal static async ValueTask<Result<bool>> Is(IBoardViewReader views, BoardCardDetail card, LaunchId launch, CancellationToken cancellationToken)
     {
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
         var runs = await CardRunIndex.Fresh(views, cancellationToken).ConfigureAwait(false);

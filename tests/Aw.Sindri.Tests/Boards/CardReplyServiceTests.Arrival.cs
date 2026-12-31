@@ -1,9 +1,10 @@
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Mate;
+using Aw.Sindri.Core.TerminalDelivery;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Testing;
@@ -376,7 +377,7 @@ public sealed partial class CardReplyServiceTests
     private static World Listening(World w, FakeMateTranscript talk)
     {
         var turns = new CardWakeTurns(w.Slice.Clock);
-        var history = new CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held);
+        var history = new Host.Boards.BoardWakeHistoryAdapter(new Infrastructure.Ledger.CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held));
         var ports = new CardWakePorts(w.Wakes, history, w.Cards, w.Files, new CardTerminal(w.Terminal, w.Targets), w.Briefing);
         return w with { Delivery = new CardWakeDelivery(ports, w.Targets, turns, w.Slice.Clock, arrival: new CardWakeArrival(ports, w.Targets, turns, talk)), Turns = turns };
     }

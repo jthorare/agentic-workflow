@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Sandbox;
-using Aw.Sindri.Infrastructure.Sandbox;
+using Aw.Sindri.Host.Sandbox;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Sandbox.Learn;
@@ -24,12 +24,12 @@ public sealed class LedgerLearnHistoryTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private async Task<LedgerLearnHistory> Seeded()
+    private async Task<LedgerLearnHistoryAdapter> Seeded()
     {
         _grant = await _slice.HoldLease();
         await Append(EventTypes.ItemCreated, new ItemCreated(_slice.Ids.New<CommandId>(), _web, "web work", RepoName.From("web"), Link: null, Body: null, Owner: null), $"item.created:{_web.Value}", _web.Value);
         await Append(EventTypes.ItemCreated, new ItemCreated(_slice.Ids.New<CommandId>(), _api, "api work", RepoName.From("api"), Link: null, Body: null, Owner: null), $"item.created:{_api.Value}", _api.Value);
-        return new LedgerLearnHistory(_slice.Store, _slice.Events);
+        return new LedgerLearnHistoryAdapter(_slice.Store, _slice.Events);
     }
 
     [Fact]

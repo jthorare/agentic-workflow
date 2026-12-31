@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Ids;
 namespace Aw.Sindri.Core.Launch;
 
 /// <summary>One agent in the catalog, as far as the session collector reads it (launcher spec SL3; SL-2 adds the launch fields).</summary>

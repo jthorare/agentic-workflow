@@ -6,7 +6,6 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Canvases;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Testing;

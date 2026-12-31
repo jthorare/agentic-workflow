@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Ids;
 namespace Aw.Sindri.Core.Launch;
 
 /// <summary>The models each agent offers, as the launch probe read them (model-pick spec §3).</summary>

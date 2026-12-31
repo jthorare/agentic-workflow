@@ -11,6 +11,8 @@ public sealed class DomainCycleRulesTests
 
     [Theory]
     [InlineData("Core.Sandbox.Plan", "Core.Launch", "LaunchRequest")]
+    [InlineData("Host.Sandbox", "Core.Views", "IViewReader")]
+    [InlineData("Core.CardContracts", "Core.Launches", "LaunchRow")]
     [InlineData("Infrastructure.Launch", "Core.Boards", "CardReplySend")]
     [InlineData("Features.Boards", "Core.Views", "IViewReader")]
     [InlineData("Infrastructure.Boards", "Infrastructure.Ledger", "SqliteLedger")]

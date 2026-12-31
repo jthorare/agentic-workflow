@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox;
 using HostKind = Aw.Sindri.Core.Launch.HostKind;

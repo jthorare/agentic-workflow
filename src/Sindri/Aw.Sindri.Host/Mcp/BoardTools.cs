@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using ModelContextProtocol.Protocol;
 
 namespace Aw.Sindri.Host.Mcp;

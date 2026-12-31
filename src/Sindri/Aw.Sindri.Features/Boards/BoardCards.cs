@@ -3,6 +3,7 @@ using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
@@ -27,7 +28,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="progress">How far the views are.</param>
 /// <param name="scrubber">Redacts the text a card stores.</param>
 /// <param name="gate">The per-card automation lock, guarding automated revert reopens against a concurrent hands-off write.</param>
-internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger, HeldLease held, EventFactory events, IProjectorStatus progress, ITextScrubber scrubber, ICardAutomationGate gate) : IBoardCards
+internal sealed partial class BoardCards(IBoardViewReader views, IBoardLedger ledger, HeldLease held, EventFactory events, IProjectorStatus progress, ITextScrubber scrubber, ICardAutomationGate gate) : IBoardCards
 {
     /// <summary>How many times a write that lost a race reads the card again.</summary>
     internal const int Tries = 3;

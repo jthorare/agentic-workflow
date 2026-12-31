@@ -2,7 +2,7 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -17,9 +17,9 @@ namespace Aw.Sindri.Features.Boards;
 /// Keeping the archived row ensures <see cref="DefaultBoards"/> does not recreate an archived default 'repo:*' board, frees the name for reuse, and keeps history intact.
 /// </summary>
 internal sealed class ArchiveBoardService(
-    IViewReader views,
+    IBoardViewReader views,
     IProjectorStatus progress,
-    ILedgerStore ledger,
+    IBoardLedger ledger,
     HeldLease held,
     EventFactory events,
     ICallerContextAccessor callers,

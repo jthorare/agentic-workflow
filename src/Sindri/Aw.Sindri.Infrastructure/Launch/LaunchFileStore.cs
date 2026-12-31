@@ -1,8 +1,6 @@
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
-using Aw.Kernel;
-using Aw.Sindri.Core;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Infrastructure.Sandbox;
@@ -14,30 +12,9 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <param name="seams">What the sweep of a dead launch's sandbox files asks of the box (SB-9c); null is this box.</param>
 /// <param name="waits">The jobs that wait for a build slot, as 'heavy' records them; null reads only the launch's own wait file.</param>
 /// <param name="clock">The time a job is seen waiting at; null is the system's.</param>
-internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSweepSeams? seams = null, ISlotWaits? waits = null, TimeProvider? clock = null) : ILaunchFiles
+/// <param name="forgetSecrets">Forgets the in-memory sandbox values when an exit removes the launch files.</param>
+internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSweepSeams? seams = null, ISlotWaits? waits = null, TimeProvider? clock = null, Action<LaunchId>? forgetSecrets = null) : ILaunchFiles
 {
-    public Result<Unit> Verify(LaunchId launch, LaunchSecret secret) => Matches(LaunchSecrets.PathFor(options.SecretsDirectory, launch), secret)
-        ? Unit.Value
-        : SindriErrors.AuthLaunchSecret.With("the launch secret doesn't match an open launch");
-
-    private static bool Matches(string path, LaunchSecret secret)
-    {
-        if (string.IsNullOrEmpty(secret.Value))
-        {
-            return false;
-        }
-
-        try
-        {
-            return File.Exists(path)
-                && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(File.ReadAllText(path).Trim()), Encoding.UTF8.GetBytes(LaunchSecrets.Hash(secret.Value)));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
     // why: Claude Code's settings file of a launch always carries the Stop hook; other agents keep today's answer
     public bool ReportsTurnEnds(LaunchId launch) => StepPolicyFile.Hooked(options.PolicyDirectory, launch);
 
@@ -53,8 +30,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
             return null;
         }
     }
-
-    public bool IsOpen(LaunchId launch) => File.Exists(LaunchSecrets.PathFor(options.SecretsDirectory, launch));
 
     public bool RequestSwitch(LaunchId launch)
     {
@@ -184,6 +159,7 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
 
     public void Forget(LaunchId launch)
     {
+        forgetSecrets?.Invoke(launch);
         LaunchSecrets.Delete(options.SecretsDirectory, launch);
         DeleteFlat(options, launch);
         DeleteIn(options.WrapsDirectory, Path.Combine(options.WrapsDirectory, launch.Value + ".log"));

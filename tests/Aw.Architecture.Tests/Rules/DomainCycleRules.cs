@@ -1,25 +1,64 @@
+using Mono.Cecil;
+
 namespace Aw.Architecture.Tests.Rules;
 
-/// <summary>Enforce the dependency order across projects, including subnamespaces hidden by the per-assembly cycle rule.</summary>
+/// <summary>Check the order of Sindri domains across projects and subnamespaces, including calls inside async state machines.</summary>
 internal static class DomainCycleRules
 {
-    internal static IEnumerable<string> Violations(IEnumerable<Edge> edges) =>
-        edges.Where(static e => Forbidden(TypeNames.NamespaceOf(e.Origin), TypeNames.NamespaceOf(e.Target), TypeNames.TopLevel(e.Target)))
-            .Select(static e => e.Text).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
+    private const string Prefix = "Aw.Sindri.";
 
-    internal static bool Forbidden(string from, string to, string target)
+    internal static IEnumerable<string> Violations(IEnumerable<Edge> edges)
     {
-        if (!from.StartsWith("Aw.Sindri.", StringComparison.Ordinal) || from.StartsWith("Aw.Sindri.Host", StringComparison.Ordinal))
+        var declared = edges.Where(static e => Forbidden(TypeNames.NamespaceOf(e.Origin), TypeNames.NamespaceOf(e.Target), TypeNames.TopLevel(e.Target), TypeNames.TopLevel(e.Origin)))
+            .Select(static e => e.Text);
+        return declared.Concat(Calls()).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
+    }
+
+    internal static bool Forbidden(string from, string to, string target, string origin = "")
+    {
+        if (!from.StartsWith(Prefix, StringComparison.Ordinal) || !to.StartsWith(Prefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (from is "Aw.Sindri.Host.Sandbox" && target is "IViewReader" or "IBoardViewReader")
+        {
+            return true;
+        }
+
+        if (from.StartsWith("Aw.Sindri.Host", StringComparison.Ordinal))
         {
             return false;
         }
 
         var source = Domain(from);
         var destination = Domain(to);
-        return (source == "Sandbox" && destination is "Launch" or "Launches")
-            || (source != "Boards" && destination == "Boards" && !from.EndsWith(".Registration", StringComparison.Ordinal))
-            || (source == "Boards" && target is "SqliteLedger" or "IViewReader" or "ILedgerStore");
+        return (source == "Sandbox" && destination is "Launch" or "Launches" or "Confinement")
+            || (source is "Launch" or "Launches" && destination == "Confinement")
+            || (destination == "Boards" && source != "Boards" && !origin.EndsWith("ServiceCollectionExtensions", StringComparison.Ordinal))
+            || (source == "Boards" && target is "SqliteLedger" or "IViewReader" or "ILedgerStore" or "ILauncher" or "ILaunchFiles")
+            || (source == "CardContracts" && destination is "Launch" or "Launches" or "Sandbox");
     }
 
     private static string Domain(string name) => name.Split('.').ElementAtOrDefault(3) ?? string.Empty;
+
+    private static IEnumerable<string> Calls()
+    {
+        foreach (var layer in new[] { "Core", "Features", "Infrastructure", "Workflows" })
+        {
+            using var module = ModuleDefinition.ReadModule(Path.Combine(AppContext.BaseDirectory, Prefix + layer + ".dll"));
+            foreach (var type in module.GetTypes())
+            {
+                var source = IlReferences.Outermost(type);
+                var instructions = type.Methods.Where(static m => m.HasBody).SelectMany(static m => m.Body.Instructions);
+                foreach (var target in instructions.SelectMany(IlReferences.Named).Select(IlReferences.Outermost))
+                {
+                    if (Forbidden(source.Namespace, target.Namespace, target.Name, source.Name))
+                    {
+                        yield return $"{source.FullName} -> {target.FullName}";
+                    }
+                }
+            }
+        }
+    }
 }

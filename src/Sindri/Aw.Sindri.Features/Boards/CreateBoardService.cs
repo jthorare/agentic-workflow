@@ -4,6 +4,7 @@ using Aw.Kernel.Ids;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -26,7 +27,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="ids">The id source for the board.</param>
 /// <param name="linearSync">Best-effort initial Linear project sync when a project key is supplied; optional for unit tests.</param>
 internal sealed class CreateBoardService(
-    IViewReader views,
+    IBoardViewReader views,
     BoardRepos repos,
     BoardWriter writer,
     ITextScrubber scrubber,

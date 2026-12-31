@@ -3,9 +3,9 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure;
+using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Sandbox;
-using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Microsoft.Extensions.DependencyInjection;
@@ -57,7 +57,7 @@ public sealed class PlatformSandboxRegistrationTests
         var dir = Directory.CreateTempSubdirectory("aw-other-os-step-").FullName;
         try
         {
-            var step = provider.GetService<ISandboxLaunch>();
+            var step = provider.GetService<ISandboxExecPort>();
 
             Assert.NotNull(step);
             var request = Step(dir);
@@ -84,7 +84,7 @@ public sealed class PlatformSandboxRegistrationTests
             var host = new FakeSessionHost();
             var parts = new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => host, new FakeTerminalViewer(), new LauncherOptions(home) { SindriHome = "/real/sindri-home" }, new FakeTimeProvider(KnownInstants.Epoch))
             {
-                Sandbox = provider.GetService<ISandboxLaunch>(),
+                Sandbox = provider.GetService<ISandboxExecPort>(),
                 ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
             };
 

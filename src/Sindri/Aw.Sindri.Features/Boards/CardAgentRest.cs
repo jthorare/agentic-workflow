@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Whether a card's agent is at rest, so that a waiting step may end it: never in a turn, never while it asks or is asked something, never while a
 /// person is at its terminal. Whatever can't be told counts as not at rest.
 /// </summary>
-internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILaunchFiles files, ISessionSnapshot snapshot, ISessionMessages messages, TerminalInputTimes input)
+internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILaunchSignals files, ISessionSnapshot snapshot, ISessionMessages messages, TerminalInputTimes input)
 {
     private static readonly TimeSpan _typed = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan _unsent = TimeSpan.FromMinutes(10);

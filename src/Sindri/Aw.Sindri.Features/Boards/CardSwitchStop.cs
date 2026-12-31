@@ -1,7 +1,7 @@
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -9,7 +9,7 @@ using Aw.Sindri.Core.Launches;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Ends the card's own agent for a switch (issue 5696): never in a turn or at a question, and a command it left running is shown to the person first.</summary>
-internal sealed class CardSwitchStop(CardAgentRest rest, ILauncher launcher, ILaunchFiles files, CardSwitchWarnings warnings)
+internal sealed class CardSwitchStop(CardAgentRest rest, ILaunchStop launcher, ILaunchSignals files, CardSwitchWarnings warnings)
 {
     /// <summary>SND-WAKE-020 while the agent can't be ended, and at the first press while a command of it still runs in the background.</summary>
     internal async ValueTask<Result<Unit>> Waits(BoardCardId card, LaunchRow old, NewCardWake message, CancellationToken cancellationToken)

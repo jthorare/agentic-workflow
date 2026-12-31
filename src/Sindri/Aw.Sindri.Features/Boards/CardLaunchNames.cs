@@ -1,11 +1,11 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary><see cref="ICardLaunchNames"/> over the launches the board read shows (<see cref="CardLaunches"/>).</summary>
-internal sealed class CardLaunchNames(IViewReader views, TimeProvider clock) : ICardLaunchNames
+internal sealed class CardLaunchNames(IBoardViewReader views, TimeProvider clock) : ICardLaunchNames
 {
     public async ValueTask<Result<IReadOnlySet<string>>> Of(IReadOnlyList<BoardCardRow> cards, CancellationToken cancellationToken)
     {

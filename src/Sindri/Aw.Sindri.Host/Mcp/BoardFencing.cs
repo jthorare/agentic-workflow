@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Mate;
 using Aw.Sindri.Host.Endpoints;

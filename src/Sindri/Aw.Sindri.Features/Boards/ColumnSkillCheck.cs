@@ -1,7 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.SkillCatalog;
 using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Features.Boards;

@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Ends one launch of the card's own agent for a step that waits, only when the agent is at rest: never in a turn, never while it asks or is asked
 /// something. Whatever can't be told counts as not at rest. Its conversation is kept, and the card's history says why it stopped.
 /// </summary>
-internal sealed class CardOwnAgentStop(CardAgentProof proof, CardAgentRest rest, ILauncher launcher, ICardWakeHistory history)
+internal sealed class CardOwnAgentStop(CardAgentProof proof, CardAgentRest rest, ILaunchStop launcher, ICardWakeHistory history)
 {
     /// <summary>The sentence the step waits with, or null when this launch is in the way no more.</summary>
     internal async ValueTask<Result<string?>> Waits((BoardCardId Card, WorkflowRunId Run) by, LaunchId launch, LaunchRow? row, CancellationToken cancellationToken)

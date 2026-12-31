@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Connections.Polling;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;

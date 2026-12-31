@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using SessionId = Aw.Sindri.Core.Ids.SessionId;
@@ -10,7 +11,7 @@ using TerminalInputTimes = Aw.Sindri.Core.Sessions.TerminalInputTimes;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>The session of an ended conversation, which may still run: an idle end records the end and stops nothing.</summary>
-internal sealed class CardOldSession(ILauncher launcher, ISessionHost host, CardAgentProof proof, TerminalInputTimes? terminals = null)
+internal sealed class CardOldSession(ILaunchStop launcher, ISessionHost host, CardAgentProof proof, TerminalInputTimes? terminals = null)
 {
     /// <summary>Whether an ended agent is really gone.</summary>
     internal CardAgentProof Proof { get; } = proof;

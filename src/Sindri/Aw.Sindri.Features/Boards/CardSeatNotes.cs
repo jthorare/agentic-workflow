@@ -1,6 +1,6 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.CardContracts;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
@@ -16,7 +16,7 @@ internal sealed class CardSeatNotes(CardAgentResume resume, ITextScrubber scrubb
     /// <summary>What a message to a resumed agent without an input box says, or null.</summary>
     internal string? NotReady(string? live) => live is not null && turns?.Unready(LaunchId.From(live)) == true ? CardWakeSentences.NotReady : null;
 
-    internal ValueTask<Result<CardAgentSeat>> Failure(IViewReader views, BoardCardDetail card, CardAgentSeat seat, CancellationToken cancellationToken) =>
+    internal ValueTask<Result<CardAgentSeat>> Failure(IBoardViewReader views, BoardCardDetail card, CardAgentSeat seat, CancellationToken cancellationToken) =>
         CardStartFailure.Tell(views, scrubber, card, seat, cancellationToken);
 
     // why: what holds the resume back comes first; a message written for another agent says so before 'no turn yet'

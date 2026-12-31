@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Aw.Context.Core.Trust;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 
 namespace Aw.Sindri.Features.Mate;
