@@ -9,14 +9,17 @@ namespace Aw.Sindri.Ui.Phone.Intents;
 internal sealed partial class PhoneIntentDispatcher
 #pragma warning restore MA0182
 {
-    private async Task<IntentResponse> HandleCheckBoardStatusAsync(IntentRequest request, CancellationToken cancellationToken)
+    private Task<IntentResponse> HandleCheckBoardStatusAsync(IntentRequest request, CancellationToken cancellationToken) =>
+        RunIntentAsync("CheckBoardStatus", request.ComputerId, isIdempotentRead: true, (ctx, ct) => CheckBoardStatusLiveAsync(ctx, request.Board, ct), cancellationToken);
+
+    private async Task<IntentResponse> RunIntentAsync(
+        string intentName,
+        string? computerId,
+        bool isIdempotentRead,
+        Func<IntentRunContext, CancellationToken, Task<Result<IntentResponse>>> action,
+        CancellationToken cancellationToken)
     {
-        var run = await _runner.ExecuteAsync(
-            "CheckBoardStatus",
-            request.ComputerId,
-            isIdempotentRead: true,
-            (ctx, ct) => CheckBoardStatusLiveAsync(ctx, request.Board, ct),
-            cancellationToken).ConfigureAwait(false);
+        var run = await _runner.ExecuteAsync(intentName, computerId, isIdempotentRead, action, cancellationToken).ConfigureAwait(false);
         return run.IsSuccess ? run.Value : ErrorResponse(run.Error);
     }
 
@@ -59,22 +62,13 @@ internal sealed partial class PhoneIntentDispatcher
             : _formatter.FormatBoardStatus(board.Value.Board, computerId, ctx.Saved.Computer.Name, ctx.MultipleComputers);
     }
 
-    private async Task<IntentResponse> HandleAddBoardCardAsync(IntentRequest request, CancellationToken cancellationToken)
+    private Task<IntentResponse> HandleAddBoardCardAsync(IntentRequest request, CancellationToken cancellationToken)
     {
         var title = TrimOrNull(request.Title);
         var boardQuery = TrimOrNull(request.Board);
-        if (title is null || boardQuery is null)
-        {
-            return IntentResponse.Failure(PhoneIntentErrors.InvalidRequest.Code, "Specify both a board and a card title.");
-        }
-
-        var run = await _runner.ExecuteAsync(
-            "AddBoardCard",
-            request.ComputerId,
-            isIdempotentRead: false,
-            (ctx, ct) => AddBoardCardLiveAsync(ctx, boardQuery, request, ct),
-            cancellationToken).ConfigureAwait(false);
-        return run.IsSuccess ? run.Value : ErrorResponse(run.Error);
+        return title is null || boardQuery is null
+            ? Task.FromResult(IntentResponse.Failure(PhoneIntentErrors.InvalidRequest.Code, "Specify both a board and a card title."))
+            : RunIntentAsync("AddBoardCard", request.ComputerId, isIdempotentRead: false, (ctx, ct) => AddBoardCardLiveAsync(ctx, boardQuery, request, ct), cancellationToken);
     }
 
     private async Task<Result<IntentResponse>> AddBoardCardLiveAsync(
@@ -146,6 +140,8 @@ internal sealed partial class PhoneIntentDispatcher
         };
     }
 
+    private static readonly TimeSpan _rollbackGraceTimeout = TimeSpan.FromSeconds(2);
+
     private async Task<Result<IntentResponse>?> EnsureHandsOffAsync(
         IntentRunContext ctx,
         CardCreateSpec spec,
@@ -166,20 +162,51 @@ internal sealed partial class PhoneIntentDispatcher
             return null;
         }
 
-        var marked = await ctx.Api.SetBoardCardHandsOff(ctx.Address, created.Id, on: true, created.Version, ct).ConfigureAwait(false);
-        if (marked.IsSuccess)
+        var (markedOk, markedError) = await TrySetHandsOffAsync(ctx, created, ct).ConfigureAwait(false);
+        if (markedOk)
         {
             return null;
         }
 
-        var rolledBack = await ctx.Api.SetBoardCardArchived(ctx.Address, created.Id, archived: true, created.Version, ct).ConfigureAwait(false);
-        if (rolledBack.IsSuccess)
+        if (await TryArchiveCompensateAsync(ctx, created).ConfigureAwait(false))
         {
-            return marked.Error;
+            if (markedError is { } error)
+            {
+                return error;
+            }
+
+            ct.ThrowIfCancellationRequested();
         }
 
         var failedPrompt = IntentSpokenFormatter.TruncateText($"Added {_formatter.Scrub(spec.Title)}, but couldn't turn on hands-off. Open Sindri to check {_formatter.Scrub(spec.Target.Name)}{where}.");
         return IntentResponse.Foreground("hands_off_failed", failedPrompt, "boards", created.Id) with { ComputerId = computerId, ComputerName = mac };
+    }
+
+    private static async Task<(bool Ok, Error? Error)> TrySetHandsOffAsync(IntentRunContext ctx, BoardCardRowView created, CancellationToken ct)
+    {
+        try
+        {
+            var marked = await ctx.Api.SetBoardCardHandsOff(ctx.Address, created.Id, on: true, created.Version, ct).ConfigureAwait(false);
+            return marked.IsSuccess ? (true, null) : (false, marked.Error);
+        }
+        catch (OperationCanceledException)
+        {
+            return (false, null);
+        }
+    }
+
+    private async Task<bool> TryArchiveCompensateAsync(IntentRunContext ctx, BoardCardRowView created)
+    {
+        using var graceCts = new CancellationTokenSource(_rollbackGraceTimeout, _clock);
+        try
+        {
+            var rolledBack = await ctx.Api.SetBoardCardArchived(ctx.Address, created.Id, archived: true, created.Version, graceCts.Token).ConfigureAwait(false);
+            return rolledBack.IsSuccess;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
     }
 
     private async Task<Result<(bool RequiresForeground, bool DefaultHandsOff)>> CheckBoardAutomationAsync(
@@ -218,23 +245,15 @@ internal sealed partial class PhoneIntentDispatcher
     }
 
     private static bool ColumnHasActiveBinding(List<BoardBindingRowView> activeBindings, string? targetColumn) =>
-        activeBindings.Exists(b =>
-            string.IsNullOrWhiteSpace(targetColumn)
-            || string.Equals(b.Column.Trim(), targetColumn, StringComparison.OrdinalIgnoreCase));
+        activeBindings.Exists(b => string.IsNullOrWhiteSpace(targetColumn) || string.Equals(b.Column.Trim(), targetColumn, StringComparison.OrdinalIgnoreCase));
 
-    private static List<BoardBindingRowView> ActiveBindings(BoardBindingsListView list)
-    {
-        var all = (list.Bindings ?? []).Concat(list.SkillRules ?? []);
-        return [.. all.Where(static b => !b.Paused && !b.Disabled)];
-    }
+    private static List<BoardBindingRowView> ActiveBindings(BoardBindingsListView list) =>
+        [.. (list.Bindings ?? []).Concat(list.SkillRules ?? []).Where(static b => !b.Paused && !b.Disabled)];
 
-    private async Task<Result<BoardMatch>> ResolveBoardAsync(IntentRunContext ctx, string query, CancellationToken ct)
-    {
-        var cached = _boards.Resolve(ctx.Saved.Computer.Id.Value, query);
-        return cached.Kind != BoardMatchKind.NotFound
+    private async Task<Result<BoardMatch>> ResolveBoardAsync(IntentRunContext ctx, string query, CancellationToken ct) =>
+        _boards.Resolve(ctx.Saved.Computer.Id.Value, query) is { Kind: not BoardMatchKind.NotFound } cached
             ? cached
             : await ResolveBoardLiveAsync(ctx, query, ct).ConfigureAwait(false);
-    }
 
     private async Task<Result<BoardMatch>> ResolveBoardLiveAsync(IntentRunContext ctx, string query, CancellationToken ct)
     {

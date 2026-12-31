@@ -84,6 +84,36 @@ public sealed class PhoneIntentDispatcherEdgeTests
     }
 
     [Fact]
+    public async Task AddBoardCard_reports_foreground_on_null_card_or_cancelled_SetBoardCardHandsOff()
+    {
+        var (rig, runner, _, dispatcher) = await SetupDispatcherAsync();
+        using var ownedRunner = runner;
+        var ct = TestContext.Current.CancellationToken;
+        rig.Sindri.On("GET /sindri/boards", """{"boards":[{"id":"brd_auto","name":"Ship","columns":["Backlog"],"autoMove":true}]}""");
+        rig.Sindri.On("GET /sindri/boards/brd_auto/bindings", """{"board":"brd_auto","autoMove":true,"bindings":[]}""");
+
+        rig.Sindri.On("POST /sindri/board-cards", """{"card":null,"changed":true}""");
+        var unconfirmed = await dispatcher.DispatchAsync(new IntentRequest("AddBoardCard") { Board = "Ship", Title = "Null card" }, ct);
+        Assert.True(unconfirmed.Ok && unconfirmed.RequiresForeground);
+        Assert.Equal("hands_off_unconfirmed", unconfirmed.ForegroundReason);
+        Assert.Equal("brd_auto", unconfirmed.TargetId);
+
+        rig.Sindri.On("POST /sindri/board-cards", """{"card":{"id":"crd_77","column":"Backlog","title":"Slow hands-off","handsOff":false,"version":1},"changed":true}""");
+        rig.Sindri.On("POST /sindri/board-cards/hands-off", """{"card":{"id":"crd_77","column":"Backlog","title":"Slow hands-off","handsOff":true,"version":2},"changed":true}""");
+        rig.Sindri.On("POST /sindri/board-cards/archive", """{"error":"archive boom"}""", HttpStatusCode.InternalServerError);
+        _ = rig.Sindri.Hold("POST /sindri/board-cards/hands-off");
+
+        var pending = dispatcher.DispatchAsync(new IntentRequest("AddBoardCard") { Board = "Ship", Title = "Slow hands-off" }, ct);
+        await rig.Until(() => rig.Sindri.Calls.Contains("POST /sindri/board-cards/hands-off", StringComparer.Ordinal));
+        rig.Clock.Advance(TimeSpan.FromSeconds(16));
+        var cancelledHandsOff = await pending;
+        Assert.True(cancelledHandsOff.Ok && cancelledHandsOff.RequiresForeground);
+        Assert.Equal("hands_off_failed", cancelledHandsOff.ForegroundReason);
+        Assert.Equal("crd_77", cancelledHandsOff.TargetId);
+        Assert.Contains("POST /sindri/board-cards/archive", rig.Sindri.Calls, StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task CheckReviews_prompts_foreground_when_GitHub_is_disconnected_and_formats_waiting_PRs()
     {
         var (rig, runner, _, dispatcher) = await SetupDispatcherAsync();

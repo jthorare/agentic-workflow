@@ -55,7 +55,7 @@ public sealed class LinkSessionLeasesTests
         Assert.Null(session.TryAcquireIntentLease(PhoneRig.Studio.Id));
 
         studioLease.Dispose();
-        await WaitUntilAsync(() => session.StateOf(PhoneRig.Studio.Id).Phase == LinkPhase.Idle);
+        await rig.Until(() => session.StateOf(PhoneRig.Studio.Id).Phase == LinkPhase.Idle);
         Assert.Equal(LinkPhase.Idle, session.StateOf(PhoneRig.Studio.Id).Phase);
         Assert.Equal(LinkPhase.Connected, session.StateOf(PhoneRig.Work.Id).Phase);
     });
@@ -77,11 +77,34 @@ public sealed class LinkSessionLeasesTests
         session.Pick(PhoneRig.Studio);
         await session.Connect();
         studioLease.Dispose();
-        await WaitUntilAsync(() => session.StateOf(PhoneRig.Work.Id).Phase == LinkPhase.Idle);
-        await Task.Delay(25, TestContext.Current.CancellationToken);
+        await rig.Until(() =>
+        {
+            using var probe = session.TryAcquireIntentLease(PhoneRig.Studio.Id);
+            return probe is not null;
+        });
 
         Assert.Equal(PhoneRig.Studio.Id, session.Current?.Id);
         Assert.Equal(LinkPhase.Connected, session.StateOf(PhoneRig.Studio.Id).Phase);
+    });
+
+    [Fact]
+    public void LinkSession_RemoveKey_completes_after_active_intent_lease_drains() => UiPump.Run(async () =>
+    {
+        var rig = await PairedRigAsync(PhoneRig.Studio);
+        var session = new LinkSession(rig.Ports());
+        session.Pick(PhoneRig.Studio);
+        await session.Connect();
+
+        var lease = session.TryAcquireIntentLease(PhoneRig.Studio.Id);
+        Assert.NotNull(lease);
+        var removeTask = session.RemoveKey(PhoneRig.Studio);
+        await Task.Yield();
+        Assert.False(removeTask.IsCompleted);
+
+        lease.Dispose();
+        var why = await removeTask;
+        Assert.Null(why);
+        Assert.DoesNotContain("sindri-phone:studio", rig.Machine.AuthorizedKeys, StringComparison.Ordinal);
     });
 
     [Fact]
@@ -118,13 +141,5 @@ public sealed class LinkSessionLeasesTests
         }
 
         return rig;
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> predicate)
-    {
-        for (var i = 0; i < 40 && !predicate(); i++)
-        {
-            await Task.Delay(10, TestContext.Current.CancellationToken);
-        }
     }
 }

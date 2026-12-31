@@ -173,20 +173,7 @@ internal sealed partial class LinkSession
     /// <summary>Closes a computer's link, whatever it does.</summary>
     /// <param name="computer">Which computer.</param>
     /// <returns>Ends when the link is idle.</returns>
-    internal async Task Disconnect(ComputerId computer)
-    {
-        if (_up?.Id == computer)
-        {
-            _up = null;
-        }
-
-        if (_wanted?.Id == computer)
-        {
-            _wanted = null;
-        }
-
-        await Close(computer).ConfigureAwait(true);
-    }
+    internal Task Disconnect(ComputerId computer) => DisconnectCore(computer, except: null);
 
     private static bool IsUp(LinkState state) => state.Phase is LinkPhase.Connected or LinkPhase.CheckingLink or LinkPhase.Reconnecting;
 

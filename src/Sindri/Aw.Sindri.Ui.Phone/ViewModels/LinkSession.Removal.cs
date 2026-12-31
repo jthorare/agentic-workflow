@@ -15,10 +15,10 @@ internal sealed partial class LinkSession
     /// <returns>Null when the computer said that the line is gone, else why that isn't known and what to do.</returns>
     internal async Task<string?> RemoveKey(Computer computer)
     {
-        // Disconnect stops earlier removals synchronously. Register this one before yielding to Cancel.
-        var disconnecting = Disconnect(computer.Id);
+        // Register this removal before disconnecting so a draining DisconnectCore excludes this removal while stopping earlier ones.
         var removal = new Removal(computer);
         _removals.Add(removal);
+        var disconnecting = DisconnectCore(computer.Id, except: removal);
         try
         {
             await disconnecting.ConfigureAwait(true);
@@ -61,6 +61,21 @@ internal sealed partial class LinkSession
         {
             await Close(removal.Computer.Id).ConfigureAwait(true);
         }
+    }
+
+    private async Task DisconnectCore(ComputerId computer, Removal? except)
+    {
+        if (_up?.Id == computer)
+        {
+            _up = null;
+        }
+
+        if (_wanted?.Id == computer)
+        {
+            _wanted = null;
+        }
+
+        await Close(computer, except: except).ConfigureAwait(true);
     }
 
     private async Task Close(ComputerId computer, bool onlyIfInactive = false, Removal? except = null)

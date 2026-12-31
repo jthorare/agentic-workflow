@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Redaction;
+using Aw.Sindri.Ui.Phone.Platform;
 
 namespace Aw.Sindri.Ui.Phone.Widgets;
 
@@ -15,10 +16,8 @@ internal sealed class WidgetSnapshotStore : IWidgetSnapshotStore, IDisposable
     private readonly IWidgetSnapshotStorage _storage;
     private readonly IRedactor _redactor;
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly Lock _stateLock = new();
+    private readonly DeferredDisposeGate _disposeGate = new();
     private DateTimeOffset? _highWaterAsOf;
-    private int _activeOps;
-    private bool _disposed;
 
     /// <summary>Creates a guarded snapshot store over <paramref name="storage"/>.</summary>
     /// <param name="storage">The underlying atomic byte storage.</param>
@@ -50,29 +49,13 @@ internal sealed class WidgetSnapshotStore : IWidgetSnapshotStore, IDisposable
             cancellationToken);
 
     /// <inheritdoc />
-    public void Dispose()
-    {
-        bool disposeNow;
-        lock (_stateLock)
-        {
-            if (_disposed)
-            {
-                return;
-            }
+    public void Dispose() => _disposeGate.Dispose(DisposeGate);
 
-            _disposed = true;
-            disposeNow = _activeOps == 0;
-        }
-
-        if (disposeNow)
-        {
-            _gate.Dispose();
-        }
-    }
+    private void DisposeGate() => _gate.Dispose();
 
     private async Task<Result<T>> RunGuardedAsync<T>(Func<CancellationToken, Task<Result<T>>> body, CancellationToken cancellationToken)
     {
-        if (!TryEnterOp())
+        if (!_disposeGate.TryEnter())
         {
             return WidgetSnapshotErrors.Disposed.With(WidgetSnapshotErrors.Disposed.Title);
         }
@@ -91,7 +74,7 @@ internal sealed class WidgetSnapshotStore : IWidgetSnapshotStore, IDisposable
                 _ = _gate.Release();
             }
 
-            ExitOp();
+            _disposeGate.Exit(DisposeGate);
         }
     }
 
@@ -216,35 +199,6 @@ internal sealed class WidgetSnapshotStore : IWidgetSnapshotStore, IDisposable
 
         // Preserve _highWaterAsOf across deletes so queued stale writes cannot resurrect wiped or revoked computer data.
         return await _storage.DeleteAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    private bool TryEnterOp()
-    {
-        lock (_stateLock)
-        {
-            if (_disposed)
-            {
-                return false;
-            }
-
-            _activeOps++;
-            return true;
-        }
-    }
-
-    private void ExitOp()
-    {
-        bool disposeNow;
-        lock (_stateLock)
-        {
-            _activeOps--;
-            disposeNow = _disposed && _activeOps == 0;
-        }
-
-        if (disposeNow)
-        {
-            _gate.Dispose();
-        }
     }
 
     private static DateTimeOffset? MaxTimestamp(DateTimeOffset? first, DateTimeOffset? second) =>

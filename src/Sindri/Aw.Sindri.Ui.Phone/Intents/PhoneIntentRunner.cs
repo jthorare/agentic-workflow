@@ -21,9 +21,7 @@ internal sealed partial class PhoneIntentRunner : IDisposable
     private readonly HttpClient _http;
     private readonly ConcurrentDictionary<ComputerId, SemaphoreSlim> _dialLocks = new();
     private readonly CancellationTokenSource _shutdownCts = new();
-    private readonly Lock _stateLock = new();
-    private int _activeCalls;
-    private bool _disposed;
+    private readonly DeferredDisposeGate _disposeGate = new();
 
     internal PhoneIntentRunner(
         PhonePorts ports,
@@ -78,7 +76,7 @@ internal sealed partial class PhoneIntentRunner : IDisposable
         CancellationToken cancellationToken = default)
     {
         var started = _ports.Clock.GetTimestamp();
-        if (!TryEnterCall())
+        if (!_disposeGate.TryEnter())
         {
             Record(intentName, "resolve", "error", started, computerId: null);
             return PhoneIntentErrors.Disposed.With(PhoneIntentErrors.Disposed.Title);
@@ -102,31 +100,12 @@ internal sealed partial class PhoneIntentRunner : IDisposable
         }
         finally
         {
-            ExitCall();
+            _disposeGate.Exit(CleanupResources);
         }
     }
 
     /// <inheritdoc />
-    public void Dispose()
-    {
-        bool cleanupNow;
-        lock (_stateLock)
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            _disposed = true;
-            cleanupNow = _activeCalls == 0;
-        }
-
-        _shutdownCts.Cancel();
-        if (cleanupNow)
-        {
-            CleanupResources();
-        }
-    }
+    public void Dispose() => _disposeGate.Dispose(CleanupResources, _shutdownCts.Cancel);
 
     private async Task<Result<T>?> TryRunLeasedAsync<T>(
         RunPlan plan,
@@ -183,35 +162,6 @@ internal sealed partial class PhoneIntentRunner : IDisposable
         finally
         {
             _ = gate.Release();
-        }
-    }
-
-    private bool TryEnterCall()
-    {
-        lock (_stateLock)
-        {
-            if (_disposed)
-            {
-                return false;
-            }
-
-            _activeCalls++;
-            return true;
-        }
-    }
-
-    private void ExitCall()
-    {
-        bool cleanupNow;
-        lock (_stateLock)
-        {
-            _activeCalls--;
-            cleanupNow = _disposed && _activeCalls == 0;
-        }
-
-        if (cleanupNow)
-        {
-            CleanupResources();
         }
     }
 
