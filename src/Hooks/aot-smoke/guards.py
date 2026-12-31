@@ -81,6 +81,35 @@ class Guards(unittest.TestCase):
         self.assertIn("250001", self.invoke("post-tool-use", "context-guard", transcript_path=path).stdout)
         self.assertFalse(self.invoke("post-tool-use", "context-guard", transcript_path=path).stdout)
 
+    def test_attachment_cannot_impersonate_assistant(self):
+        self.transcript.write_text(
+            '{"type":"assistant","message":{"content":"Done.","usage":{"input_tokens":250002}}}\n'
+            + json.dumps(dict(type="attachment", data="x" * 1080000, role="assistant", nested=dict(type="assistant")))
+            + '\n' + json.dumps(dict(type="attachment", label="assistant")) + '\n')
+        self.assert_done_and_usage("250002")
+
+    def test_assistant_across_three_windows(self):
+        content = [dict(type="thinking", thinking="x" * 2300000), dict(type="text", text="Done.")]
+        message = dict(content=content, usage=dict(input_tokens=250003))
+        self.transcript.write_text(json.dumps(dict(type="assistant", message=message)) + '\n')
+        self.assert_done_and_usage("250003")
+
+    def assert_done_and_usage(self, tokens):
+        path = str(self.transcript)
+        with self.subTest("completion"):
+            result = self.invoke("stop", "done-gate", transcript_path=path)
+            self.assertEqual(result.returncode, 2, result)
+            self.assertIn("no evidence", result.stderr, result)
+        result = self.invoke("post-tool-use", "context-guard", transcript_path=path)
+        self.assertIn(tokens, result.stdout, result)
+
+    def test_codex_usage_before_large_output(self):
+        payload = dict(type="token_count", info=dict(last_token_usage=dict(input_tokens=250004)))
+        self.transcript.write_text(json.dumps(dict(type="event_msg", payload=payload)) + '\n'
+                                   + json.dumps(dict(type="function_call_output", output="x" * 1100000)))
+        result = self.invoke("post-tool-use", "context-guard", transcript_path=str(self.transcript))
+        self.assertIn("250004", result.stdout, result)
+
     def test_read_images(self):
         def read(name):
             path = self.repo / name

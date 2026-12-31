@@ -19,7 +19,7 @@ internal sealed partial class HookCall
         var size = Env("AW_CONTEXT_GUARD_STATE_DIR", State + "/context-guard/state") + "/" + Sid + ".size";
         _ = long.TryParse(Files.Read(size), CultureInfo.InvariantCulture, out var last);
         var growth = Budget("AW_CONTEXT_GUARD_GROWTH_GATE_BYTES", 20000);
-        if (Files.ReadTranscript(path, last + growth) is not (var text, var bytes, var earlier))
+        if (Files.ReadTranscript(path, last + growth, usage: true) is not (var text, var bytes, var earlier))
         {
             return Allow;
         }

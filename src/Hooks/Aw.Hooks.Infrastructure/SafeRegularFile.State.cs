@@ -32,7 +32,8 @@ internal static partial class SafeRegularFile
         return null;
     }
 
-    internal static (string Text, long Length, string? Earlier)? ReadTranscript(string path, long minimumLength = 0, bool fallback = true)
+    internal static (string Text, long Length, string? Earlier)? ReadTranscript(
+        string path, long minimumLength = 0, bool fallback = true, bool usage = false)
     {
         const int TailBytes = 1_048_576;
         try
@@ -50,63 +51,119 @@ internal static partial class SafeRegularFile
                 return null;
             }
 
-            var buffer = new byte[Math.Min(length, TailBytes)];
+            // Include one preceding byte to distinguish a record boundary from a clipped first line.
+            var buffer = new byte[Math.Min(length, TailBytes + 1)];
             var offset = length - buffer.Length;
-            var tail = Window(stream, buffer, offset, buffer.Length);
-            var earlier = fallback && offset > 0 && !tail.Contains("\"assistant\"", StringComparison.Ordinal)
-                ? EarlierAssistant(stream, buffer, offset, tail) : null;
+            stream.Position = offset;
+            stream.ReadExactly(buffer);
+            var first = length <= TailBytes ? 0 : FirstCompleteLine(buffer);
+            var tail = Encoding.UTF8.GetString(buffer.AsSpan(first));
+            var earlier = fallback && first > 0 ? EarlierRecord(stream, buffer, length, offset + first, usage) : null;
             return (tail, length, earlier);
         }
         catch (IOException) { return null; }
         catch (UnauthorizedAccessException) { return null; }
     }
 
-    private static string Window(FileStream stream, byte[] buffer, long position, int size)
+    private static int FirstCompleteLine(byte[] buffer)
     {
-        stream.Position = position;
-        var count = stream.ReadAtLeast(buffer.AsSpan(0, size), size, throwOnEndOfStream: false);
-        return Encoding.UTF8.GetString(buffer, 0, count);
+        var newline = Array.IndexOf(buffer, (byte)'\n');
+        return newline < 0 ? buffer.Length : newline + 1;
     }
 
-    // Large attachments can push the last assistant line out of the tail. Keep only two windows
-    // in memory and return text separately so a fallback never widens the set of screenshots.
-    private static string? EarlierAssistant(FileStream stream, byte[] buffer, long offset, string next)
+    // Walk complete records newest first. Keep byte offsets across windows, so a long row can be
+    // recovered without splitting UTF-8 or expanding the tail used for screenshot collection.
+    private static string? EarlierRecord(FileStream stream, byte[] buffer, long length, long tailStart, bool usage)
     {
-        while (offset > 0)
+        var end = length;
+        var offset = length - buffer.Length;
+        var count = buffer.Length;
+        while (true)
         {
-            var count = (int)Math.Min(offset, buffer.Length);
-            offset -= count;
-            var chunk = Window(stream, buffer, offset, count);
-
-            var end = next.IndexOf('\n', StringComparison.Ordinal);
-            var lines = end >= 0 ? chunk + next[..end] : chunk;
-            foreach (var line in lines.Split('\n').Reverse())
+            var cursor = count;
+            while (cursor > 0)
             {
-                if (IsAssistant(line))
+                var newline = buffer.AsSpan(0, cursor).LastIndexOf((byte)'\n');
+                if (newline < 0 && offset > 0)
                 {
-                    return line;
+                    break;
                 }
+
+                var start = offset + newline + 1;
+                var row = RecordBytes(stream, buffer.AsMemory(newline + 1, count - newline - 1), start, end);
+                if (MatchesRecord(row, usage))
+                {
+                    return start < tailStart ? Encoding.UTF8.GetString(row.Span) : null;
+                }
+
+                end = start - 1;
+                cursor = newline;
             }
 
-            next = chunk;
+            if (offset == 0)
+            {
+                return null;
+            }
+
+            count = (int)Math.Min(offset, buffer.Length);
+            offset -= count;
+            stream.Position = offset;
+            stream.ReadExactly(buffer.AsSpan(0, count));
         }
-        return null;
     }
 
-    private static bool IsAssistant(string line)
+    private static ReadOnlyMemory<byte> RecordBytes(FileStream stream, Memory<byte> available, long start, long end)
     {
-        if (!line.Contains("\"assistant\"", StringComparison.Ordinal))
+        var size = end - start;
+        if (size <= available.Length)
+        {
+            return available[..(int)size];
+        }
+
+        if (size > 16 * 1024 * 1024)
+        {
+            return ReadOnlyMemory<byte>.Empty;
+        }
+
+        var row = new byte[size];
+        stream.Position = start;
+        stream.ReadExactly(row);
+        return row;
+    }
+
+    private static bool MatchesRecord(ReadOnlyMemory<byte> row, bool usage)
+    {
+        if (row.IsEmpty)
         {
             return false;
         }
 
         try
         {
-            using var doc = JsonDocument.Parse(line);
-            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("type", out var type)
+            using var doc = JsonDocument.Parse(row, new JsonDocumentOptions { MaxDepth = 128 });
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            return usage ? HasUsage(root) : root.TryGetProperty("type", out var type)
                 && type.ValueKind == JsonValueKind.String && type.ValueEquals("assistant");
         }
         catch (JsonException) { return false; }
+    }
+
+    private static bool HasUsage(JsonElement root)
+    {
+        if (root.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.Object
+            && message.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object)
+        {
+            return true;
+        }
+
+        return root.TryGetProperty("payload", out var payload) && payload.ValueKind == JsonValueKind.Object
+            && payload.TryGetProperty("info", out var info) && info.ValueKind == JsonValueKind.Object
+            && info.TryGetProperty("last_token_usage", out var count) && count.ValueKind == JsonValueKind.Object;
     }
 
     internal static string? ReadText(string path)

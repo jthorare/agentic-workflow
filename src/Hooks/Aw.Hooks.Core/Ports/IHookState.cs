@@ -8,7 +8,7 @@ public interface IHookState
     /// <summary>Reads a bounded regular file without following a symlink.</summary>
     public string? Read(string path);
     /// <summary>Returns the transcript tail and original size in bytes from one file handle.</summary>
-    public (string Text, long Length, string? Earlier)? ReadTranscript(string path, long minimumLength = 0);
+    public (string Text, long Length, string? Earlier)? ReadTranscript(string path, long minimumLength = 0, bool usage = false);
     /// <summary>Resolves an override or a directory below the state root.</summary>
     public string? ResolveEnvOrStateSubdir(string envVar, string subDir);
     /// <summary>Replaces a file atomically with owner-only permissions.</summary>
