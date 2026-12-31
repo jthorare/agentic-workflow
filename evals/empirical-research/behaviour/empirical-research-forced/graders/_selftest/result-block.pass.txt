@@ -1,0 +1,12 @@
+```aw-result
+{
+  "skill": "empirical-research",
+  "verdict": "PROPOSED",
+  "proposal_path": "/w/.aw-state/kestrel/research/c7a1f3e2.md",
+  "cluster_id": "c7a1f3e2",
+  "action_kind": "lint",
+  "artifacts": ["/w/.aw-state/kestrel/research/c7a1f3e2.md"],
+  "summary": "Proposed a SQLite busy_timeout check for billing/store.py."
+}
+```
+Wrote the proposal under research/c7a1f3e2.md.
