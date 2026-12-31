@@ -2,6 +2,7 @@ using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Host.Executor;
+using Aw.Sindri.Tests.Graph.Blocks;
 using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Executor;
@@ -68,6 +69,16 @@ public sealed class ExecutorDoctorChecksTests : IDisposable
     }
 
     [Fact]
+    public async Task The_empty_marker_of_the_older_gateway_points_at_setup()
+    {
+        await TurnedOn(marker: string.Empty);
+
+        var check = await Row(static _ => throw new InvalidOperationException("asked"));
+
+        Assert.Equal((CheckState.Warn, "./setup.sh"), (check.State, check.Fix));
+    }
+
+    [Fact]
     public async Task A_port_that_refuses_or_that_another_program_holds_is_a_warning()
     {
         await TurnedOn();
@@ -99,20 +110,15 @@ public sealed class ExecutorDoctorChecksTests : IDisposable
     }
 
     private ExecutorDoctorChecks Checks(Func<HttpRequestMessage, HttpResponseMessage> answer) =>
-        new(new ExecutorSettings(_home.Path, _home.Path), new HttpClient(new Server(answer)));
+        new(new ExecutorSettings(_home.Path, _home.Path), new HttpClient(new FlowFakes.ScriptedHandler(answer)));
 
-    private async Task TurnedOn()
+    private async Task TurnedOn(string marker = "2.0.0-beta.83\n")
     {
-        var marker = new ExecutorSettings(_home.Path, _home.Path).MarkerPath;
-        _ = Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
-        await File.WriteAllTextAsync(marker, "2.0.0-beta.83\n", TestContext.Current.CancellationToken);
+        var path = new ExecutorSettings(_home.Path, _home.Path).MarkerPath;
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, marker, TestContext.Current.CancellationToken);
     }
 
     private Task Registered(string url) =>
         File.WriteAllTextAsync(Path.Combine(_home.Path, "server.json"), $$"""{"url":"{{url}}","pid":1,"password":"{{Password}}"}""", TestContext.Current.CancellationToken);
-
-    private sealed class Server(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(answer(request));
-    }
 }

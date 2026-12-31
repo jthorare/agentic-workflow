@@ -18,9 +18,9 @@ The installer does this:
 
 When one registration fails, the installer removes the entries that the run added. An `executor` entry that is not ours stays as it is. An entry of our own older gateway (`aw-executor-stdio`) is replaced.
 
-`./setup.sh --no-executor` removes the entries. When no agent uses the gateway any more, it stops the server and removes the link and the marker. Your accounts stay in `~/.executor`.
+`./setup.sh --no-executor` removes the entries. When no agent uses the gateway any more, it stops the server and removes the link and the marker. When the server doesn't stop, both stay and the script exits 1, so you can run it again. Your accounts stay in `~/.executor`.
 
-A plain `./setup.sh` changes nothing. The gateway goes on by default once `config/hooks/external-write-guard.sh` reads the tool names inside `call` ([card L36](../teams/linux/prs/pr-36.md)). Today that hook can't stop a write that goes through Executor.
+A plain `./setup.sh` does not turn it on or off. It only removes the entries of our older gateway, because their program is gone. The gateway goes on by default once `config/hooks/external-write-guard.sh` reads the tool names inside `call` ([card L36](../teams/linux/prs/pr-36.md)). Today that hook can't stop a write that goes through Executor.
 
 ## The tools
 
@@ -43,6 +43,7 @@ Your existing MCP servers stay registered. Sindri's own tools also stay on their
 |---|---|
 | ok: the address answers and has the installed version | |
 | warn: not running, or no answer | `aw-executor service start` |
+| warn: an older gateway was turned on | `./setup.sh` |
 | warn: another version runs | `aw-executor service restart` |
 | warn: another program answers on the address | stop that program, or `aw-executor service set port <free port>` |
 

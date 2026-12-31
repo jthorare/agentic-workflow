@@ -26,6 +26,11 @@ internal sealed class ExecutorDoctorChecks(ExecutorSettings settings, HttpClient
         try
         {
             var installed = (await File.ReadAllTextAsync(settings.MarkerPath, cancellationToken).ConfigureAwait(false)).Trim();
+            if (installed.Length == 0)   // the gateway before this one (#5783) left an empty marker, and this build no longer has its program
+            {
+                return [new DoctorCheck(Name, CheckState.Warn, "an older gateway was turned on, and this build no longer has it", "./setup.sh")];
+            }
+
             return [await Address(cancellationToken).ConfigureAwait(false) is { } address
                 ? await Ask(address, installed, cancellationToken).ConfigureAwait(false)
                 : new DoctorCheck(Name, CheckState.Warn, "turned on, but not running: the first agent that needs it waits for its start", StartFix)];

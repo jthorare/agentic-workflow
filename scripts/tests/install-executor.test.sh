@@ -5,6 +5,8 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+# For the lines with several tests: set -e does not stop on the first test of an && list.
+fail() { echo "FAIL: line $1"; exit 1; }
 export HOME="$work/home" AW_STATE_DIR="$work/state" AW_DRY_RUN=0
 export CODEX_HOME="$HOME/.codex" CLAUDE_CONFIG_DIR="$HOME/.claude" CLAUDE_DIR="$HOME/.claude"
 export CURSOR_DIR="$HOME/.cursor" ANTIGRAVITY_CONFIG_DIR="$HOME/.gemini/config"
@@ -17,7 +19,8 @@ mkdir -p "${program%/*}"
 cat > "$program" <<STUB
 #!/bin/sh
 echo "\$* analytics-off=\$EXECUTOR_DISABLE_ANALYTICS updates-off=\$EXECUTOR_NO_UPDATE_CHECK" >> "$work/executor.log"
-[ "\$*" != "service start" ] || [ "\$(grep -c '^service start' "$work/executor.log")" -gt "\${FAIL_START:-0}" ] || exit 1
+[ "\$*" != "service start" ] || [ "\$(grep -c '^service start' "$work/executor.log")" -gt "\${FAIL_START:-0}" ] || { printf '%s\n' "Starting background Executor..." "The background Executor could not start." "Port 4312 is already in use by another program." >&2; exit 1; }
+[ "\$*" != "service stop" ] || [ -z "\${FAIL_STOP:-}" ] || exit 1
 [ "\$*" != "service start" ] || echo http://127.0.0.1:4312
 STUB
 chmod +x "$program"
@@ -49,7 +52,7 @@ run() { bash "$root/scripts/install-executor.sh" "$@"; }
 command_in() { jq -r '.mcpServers.executor.command // ""' "$1"; }
 
 run --dry-run
-[ ! -e "$marker" ] && [ ! -e "$link" ] && [ ! -e "$CURSOR_DIR/mcp.json" ] && [ ! -e "$CODEX_HOME/executor" ] && [ ! -e "$work/executor.log" ]
+[ ! -e "$marker" ] && [ ! -e "$link" ] && [ ! -e "$CURSOR_DIR/mcp.json" ] && [ ! -e "$CODEX_HOME/executor" ] && [ ! -e "$work/executor.log" ] || fail "$LINENO"
 
 echo '{"mcpServers":{"executor":{"command":"mine"}}}' > "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json"
 printf '%s' /old/build/aw-executor-stdio > "$CODEX_HOME/executor"   # our gateway before this one: replaced
@@ -67,29 +70,29 @@ jq -e '.mcpServers.executor == {command: $l, args: ["mcp"]}' --arg l "$link" "$C
 
 # One provider off: the others still use the server, so it stays.
 run --providers codex --uninstall
-[ -f "$marker" ] && [ -x "$link" ] && [ ! -e "$CODEX_HOME/executor" ]
+[ -f "$marker" ] && [ -x "$link" ] && [ ! -e "$CODEX_HOME/executor" ] || fail "$LINENO"
 if grep -q '^service stop' "$work/executor.log"; then echo "FAIL: stopped while claude and cursor still use it"; exit 1; fi
 run --providers codex
 
 run --uninstall
-[ ! -e "$marker" ] && [ ! -e "$link" ] && [ ! -e "$CODEX_HOME/executor" ]
+[ ! -e "$marker" ] && [ ! -e "$link" ] && [ ! -e "$CODEX_HOME/executor" ] || fail "$LINENO"
 grep -q '^service stop' "$work/executor.log"
-[ -z "$(command_in "$CLAUDE_CONFIG_DIR/.claude.json")" ] && [ -z "$(command_in "$CURSOR_DIR/mcp.json")" ]
+[ -z "$(command_in "$CLAUDE_CONFIG_DIR/.claude.json")" ] && [ -z "$(command_in "$CURSOR_DIR/mcp.json")" ] || fail "$LINENO"
 [ "$(command_in "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json")" = mine ]
 
 rc=0
 FAIL_CODEX=1 run || rc=$?
 [ "$rc" = 1 ]
-[ ! -e "$marker" ] && [ ! -e "$link" ] && [ -z "$(command_in "$CLAUDE_CONFIG_DIR/.claude.json")" ]
+[ ! -e "$marker" ] && [ ! -e "$link" ] && [ -z "$(command_in "$CLAUDE_CONFIG_DIR/.claude.json")" ] || fail "$LINENO"
 # A codex that cannot be read is never overwritten or removed.
 printf mine > "$CODEX_HOME/executor"
 rc=0
 BROKEN_CODEX=1 run || rc=$?
-[ "$rc" = 1 ] && [ "$(cat "$CODEX_HOME/executor")" = mine ]
-[ ! -e "$marker" ] && [ -z "$(command_in "$CLAUDE_CONFIG_DIR/.claude.json")" ]
+[ "$rc" = 1 ] && [ "$(cat "$CODEX_HOME/executor")" = mine ] || fail "$LINENO"
+[ ! -e "$marker" ] && [ -z "$(command_in "$CLAUDE_CONFIG_DIR/.claude.json")" ] || fail "$LINENO"
 rc=0
 BROKEN_CODEX=1 run --uninstall || rc=$?
-[ "$rc" = 1 ] && [ "$(cat "$CODEX_HOME/executor")" = mine ]
+[ "$rc" = 1 ] && [ "$(cat "$CODEX_HOME/executor")" = mine ] || fail "$LINENO"
 rm -f "$CODEX_HOME/executor"
 
 # A config whose mcpServers is not an object is left byte for byte, on register and on removal.
@@ -110,5 +113,48 @@ case "$out" in *http://127.0.0.1:4312*) ;; *) echo "FAIL: no third try: $out"; e
 : > "$work/executor.log"
 out="$(FAIL_START=99 run --providers cursor)"
 case "$out" in *"did not start yet"*) ;; *) echo "FAIL: no word about the start: $out"; exit 1 ;; esac
-[ -f "$marker" ] && [ "$(command_in "$CURSOR_DIR/mcp.json")" = "$link" ]
+case "$out" in *"    Port 4312 is already in use"*) ;; *) echo "FAIL: the cause is not named: $out"; exit 1 ;; esac
+[ -f "$marker" ] && [ "$(command_in "$CURSOR_DIR/mcp.json")" = "$link" ] || fail "$LINENO"
+
+# A server that does not stop keeps aw-executor and the marker, so the next run stops it.
+rc=0
+FAIL_STOP=1 run --uninstall || rc=$?
+[ "$rc" = 1 ] && [ -f "$marker" ] && [ -x "$link" ] || fail "$LINENO"
+run --uninstall
+[ ! -e "$marker" ] && [ ! -e "$link" ] || fail "$LINENO"
+
+# A failed run takes its link back only when no provider uses it (cursor does, from a run that ended before the marker).
+run --providers cursor
+rm -f "$marker"
+rc=0
+FAIL_CODEX=1 run --providers cursor,codex || rc=$?
+[ "$rc" = 1 ] && [ -x "$link" ] || fail "$LINENO"
+run --providers cursor
+run --uninstall
+
+# The gateway before this one: its program is no longer built. A plain setup removes its entries and nothing else.
+older() {
+  printf '%s' /old/current/aw-executor-stdio > "$CODEX_HOME/executor"
+  echo '{"mcpServers":{"executor":{"command":"/old/current/aw-executor-stdio"},"mine":{"command":"manual"}}}' > "$CURSOR_DIR/mcp.json"
+  echo '{"mcpServers":{"executor":{"command":"theirs"}}}' > "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json"
+  mkdir -p "${marker%/*}"
+  : > "$marker"
+}
+older
+run --retire-old --dry-run
+[ -f "$marker" ] && [ -f "$CODEX_HOME/executor" ] || fail "$LINENO"
+: > "$work/executor.log"
+rc=0
+BROKEN_CODEX=1 run --retire-old || rc=$?
+[ "$rc" = 1 ] && [ -f "$marker" ] && [ -f "$CODEX_HOME/executor" ] || fail "$LINENO"   # one that can't be read: tried again next time
+run --retire-old
+[ ! -e "$marker" ] && [ ! -e "$link" ] && [ ! -e "$CODEX_HOME/executor" ] && [ ! -s "$work/executor.log" ] || fail "$LINENO"
+[ "$(jq -c .mcpServers "$CURSOR_DIR/mcp.json")" = '{"mine":{"command":"manual"}}' ]
+[ "$(command_in "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json")" = theirs ]
+[ -z "$(run --retire-old)" ]
+# Turned on for one provider: the others lose their dead entry too. A gateway of the new kind is not touched.
+older
+run --providers cursor
+[ "$(command_in "$CURSOR_DIR/mcp.json")" = "$link" ] && [ ! -e "$CODEX_HOME/executor" ] || fail "$LINENO"
+[ -z "$(run --retire-old)" ] && [ -s "$marker" ] || fail "$LINENO"
 echo "PASS: executor on, off, old entry replaced, usage data off, user entry kept, rollback, unreadable entry and bad config left alone"

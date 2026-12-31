@@ -23,7 +23,7 @@ public sealed class ListenerFoldersTests
 
     [Fact(Timeout = 60_000), Trait("Lane", "integration")]
     public Task The_mate_forwarder_watches_no_folder_of_the_working_directory() =>
-        AddsNoWatches(static async (app, _, check, ct) =>
+        AddsNoWatches(static async (app, check, ct) =>
         {
             var port = await app.Services.GetRequiredService<IMateForwarder>().EnsureStarted(ct);
 
@@ -31,7 +31,7 @@ public sealed class ListenerFoldersTests
             check();
         }, TestContext.Current.CancellationToken);
 
-    private static async Task AddsNoWatches(Func<WebApplication, string, Action, CancellationToken, Task> listen, CancellationToken ct)
+    private static async Task AddsNoWatches(Func<WebApplication, Action, CancellationToken, Task> listen, CancellationToken ct)
     {
         if (!Directory.Exists("/proc/self/fdinfo"))
         {
@@ -56,7 +56,7 @@ public sealed class ListenerFoldersTests
             var before = Watches();
             var isChecked = false;
 
-            await listen(app, home.Path, Check, ct);
+            await listen(app, Check, ct);
 
             Assert.True(isChecked);
 

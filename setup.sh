@@ -348,12 +348,15 @@ if [ "$_cs_rc" != 0 ]; then
   echo "FATAL: linking the C# wrappers failed (see above). Re-run ./setup.sh."
   exit 1
 fi
-# The Executor gateway (#5510): only on request until the write guard sees through it (docs/csharp/executor.md). A plain run changes nothing about it.
+# The Executor gateway (#5510): only on request until the write guard sees through it (docs/csharp/executor.md). A plain run only
+# removes what the gateway before it left (#5783), whose program this build no longer has.
 if [ -n "$WITH_EXECUTOR" ]; then
   _executor_args=(--providers "${PROVIDERS// /,}")
   [ "$WITH_EXECUTOR" = 1 ] || _executor_args+=(--uninstall)
   aw_dry && _executor_args+=(--dry-run)
   bash "$SCRIPT_DIR/scripts/install-executor.sh" "${_executor_args[@]}" || echo "  WARN: the Executor gateway was not changed completely (see above; non-fatal)"
+else
+  bash "$SCRIPT_DIR/scripts/install-executor.sh" --retire-old $(aw_dry && echo --dry-run) || echo "  WARN: an entry of the older Executor gateway is left (see above; non-fatal)"
 fi
 aw_cutover --post-link
 

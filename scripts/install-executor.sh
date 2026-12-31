@@ -5,18 +5,23 @@
 # write the marker doctor reads. Off (--uninstall): remove the registrations, then the server, link and marker once no
 # provider is left. Your accounts stay in Executor's own folder (~/.executor). Other MCP servers are never touched, and an
 # 'executor' entry that is not ours is left as it is.
-# Usage: scripts/install-executor.sh [--providers claude,codex,cursor,antigravity] [--uninstall] [--dry-run]
-# Exit: 0 done, 1 the fetch or a registration failed (entries this run added are removed again), 2 usage.
+# --retire-old, which every ./setup.sh runs: only removes the entries of the gateway we built ourselves before this one (#5783).
+# Its program is no longer built, so they would name a missing file. It installs nothing and is silent when there are none.
+# Usage: scripts/install-executor.sh [--providers claude,codex,cursor,antigravity] [--uninstall | --retire-old] [--dry-run]
+# Exit: 0 done, 1 the fetch, a registration (entries this run added are removed again), a removal or the server's stop failed,
+#       2 usage.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 TOOLKIT_DIR="${TOOLKIT_DIR:-$root}"
 AW_DRY_RUN="${AW_DRY_RUN:-0}"
 uninstall=0
+retire=0
 providers=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --providers) providers="${2:-}"; shift 2 || { echo "--providers needs a value" >&2; exit 2; } ;;
     --uninstall) uninstall=1; shift ;;
+    --retire-old) retire=1; shift ;;
     --dry-run) AW_DRY_RUN=1; shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -76,8 +81,18 @@ registered() {
   esac
 }
 
-# aw-executor-stdio: the entry of the gateway we built ourselves before this one (#5783). It is replaced or removed.
-ours() { case "${1##*/}" in aw-executor|aw-executor-stdio) return 0 ;; *) return 1 ;; esac; }
+# The entry of the gateway we built ourselves before this one (#5783). It is replaced or removed.
+old() { [ "${1##*/}" = aw-executor-stdio ]; }
+ours() { [ "${1##*/}" = aw-executor ] || old "$1"; }
+
+# The providers with an entry of ours, or with one that can't be read: each may still start the program.
+in_use() {
+  local p current
+  for p in claude codex cursor antigravity; do
+    current="$(registered "$p")"
+    if ours "$current" || { [ "$current" = "$UNKNOWN" ] && installed "$p"; }; then printf ' %s' "$p"; fi
+  done
+}
 
 add() {
   case "$1" in
@@ -104,6 +119,36 @@ remove() {
   esac
 }
 
+# Remove the old gateway's entries from every provider but the ones named. Exit 1: one could not be read or removed.
+retire_old() {
+  local p current rc=0
+  for p in claude codex cursor antigravity; do
+    case " $* " in *" $p "*) continue ;; esac
+    installed "$p" || continue
+    current="$(registered "$p")"
+    if [ "$current" = "$UNKNOWN" ]; then echo "  WARN: executor: could not read $p's 'executor' entry, left as it is"; rc=1; continue; fi
+    old "$current" || continue
+    if aw_dry; then echo "  [dry-run] would remove the older 'executor' entry from $p"
+    elif remove "$p"; then echo "  executor: removed the older gateway's entry from $p"
+    else echo "  WARN: executor: could not remove the older gateway's entry from $p"; rc=1
+    fi
+  done
+  return "$rc"
+}
+
+# The old gateway left an empty marker; ours holds a version.
+had_old=0
+if [ -f "$marker" ] && [ ! -s "$marker" ]; then had_old=1; fi
+
+if [ "$retire" = 1 ]; then
+  [ "$had_old" = 1 ] || exit 0
+  retire_old || exit 1   # the marker stays, so the next setup tries again
+  if aw_dry; then echo "  [dry-run] would remove $marker"; exit 0; fi
+  rm -f "$marker"
+  echo "  The older Executor gateway is gone. Its successor connects your own services too: ./setup.sh --with-executor"
+  exit 0
+fi
+
 if [ "$uninstall" = 1 ]; then
   failed=0
   for p in $providers; do
@@ -119,17 +164,17 @@ if [ "$uninstall" = 1 ]; then
     fi
   done
   # A provider that was not asked for, or failed, may still use the server: the marker goes only when none does.
-  left=""
-  for p in claude codex cursor antigravity; do
-    current="$(registered "$p")"
-    if ours "$current" || { [ "$current" = "$UNKNOWN" ] && installed "$p"; }; then left="$left $p"; fi
-  done
+  left="$(in_use)"
   if aw_dry; then
     echo "  [dry-run] would remove $marker once no provider is registered"
   elif [ -n "$left" ]; then
     echo "  the gateway stays on: still registered with$left"
   elif [ -f "$marker" ]; then
-    if [ -x "$link" ] && ! "$link" service stop >/dev/null 2>&1; then echo "  WARN: executor: its server could not be stopped"; fi
+    if [ -x "$link" ] && ! "$link" service stop >/dev/null 2>&1; then
+      # aw-executor and the marker stay: the next run needs both to try again.
+      echo "  WARN: executor: its server could not be stopped; run this again, or: aw-executor service stop"
+      exit 1
+    fi
     rm -f "$marker" "$link"
     echo "  Executor gateway off. Your accounts are still in Executor's own folder."
   fi
@@ -177,9 +222,10 @@ if [ "$failed" = 1 ]; then
   for p in $added; do
     if remove "$p"; then echo "  executor: rolled back $p"; else echo "  WARN: executor: could not roll back $p"; fi
   done
-  [ -f "$marker" ] || rm -f "$link"
+  if [ ! -f "$marker" ] && [ -z "$(in_use)" ]; then rm -f "$link"; fi
   exit 1
 fi
+if [ "$had_old" = 1 ]; then retire_old $providers || true; fi
 if aw_dry; then
   echo "  [dry-run] would write $marker"
   exit 0
@@ -190,10 +236,16 @@ printf '%s\n' "$version" > "$marker"
 # Started here, because the first start sets up a database and can take longer than an agent waits for its MCP server.
 # Executor gives up by itself after about a minute, so a busy computer gets three tries.
 at=""
+why="$(mktemp)"
 for _ in 1 2 3; do
-  if at="$("$link" service start 2>/dev/null)"; then break; fi
+  if at="$("$link" service start 2>"$why")"; then break; fi
   at=""
 done
 if [ -n "$at" ]; then echo "  executor: $version, ${at##*$'\n'}"
-else echo "  WARN: executor: its server did not start yet (try: aw-executor service start)"; fi
+else
+  echo "  WARN: executor: its server did not start yet (try: aw-executor service start)"
+  grep -v '^Starting background' "$why" | sed -n '1,4s/^/    /p'
+  if [ "$had_old" = 1 ]; then echo "    The older gateway may still hold its port: run 'sindri restart' first."; fi
+fi
+rm -f "$why"
 echo "  Executor gateway on. Connect your services with 'aw-executor', then start a new agent session."
