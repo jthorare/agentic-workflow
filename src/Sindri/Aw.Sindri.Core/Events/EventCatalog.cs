@@ -195,7 +195,7 @@ public static class EventCatalog
         new(EventTypes.RexWallSynced, Public: false, PublicPayload: null, "rex.wall.synced:<commandId>"),
         new(EventTypes.BoardAssigneeSet, Public: true, typeof(BoardEventPublic), "board.assignee.set:<board>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardAssigneeSynced, Public: true, typeof(BoardEventPublic), "board.assignee.synced:<board>:<snapshot>") { Invalidates = [ApiViews.Boards] },
-        new(EventTypes.BoardSettingsUpdated, Public: true, typeof(BoardEventPublic), "board.settings.updated:<board>:<autoMove>:<atTicks>") { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardSettingsUpdated, Public: true, typeof(BoardEventPublic), "board.settings.updated:<board>:<autoMove>:<maxConcurrentAgents>:<atTicks>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardArchived, Public: true, typeof(BoardEventPublic), "board.archived:<board>:<archived>:<atTicks>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardBindingSaved, Public: true, typeof(BoardEventPublic), "board.binding.saved:<binding>:r<revision>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardColumnRuleSaved, Public: true, typeof(BoardEventPublic), "board.column.rule.saved:<binding>:r<revision>") { Invalidates = [ApiViews.Boards] },

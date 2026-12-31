@@ -73,11 +73,12 @@ public static class CardStatusRules
         return at.Stage is { } stage ? at with { Line = Line($"Waiting · {stage}") } : at;
     }
 
-    // rows 8 to 11: nothing runs and nothing waits
+    // rows 8 to 11: nothing runs, and at most the start of an agent waits for a free slot
     // why: work left in the background is said only where the card would else say Idle, so a failed or finished card keeps its word.
     // Its colour is quiet; a dev server never ends, and the card must not look busy for ever
     private static CardStatus Resting(CardFacts facts) => facts switch
     {
+        { QueuedLine: { } queued } => New(CardStatusWord.Waiting, CardStatusTone.Quiet, queued, facts.QueuedSince),
         { Finished: true } => Finished(facts),
         { BackgroundSince: { } since } when EndedInIdle(facts.Run) => New(CardStatusWord.Running, CardStatusTone.Quiet, "Running · work runs in the background", since),
         _ => AfterLastRun(facts.Run),

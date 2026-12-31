@@ -17,7 +17,9 @@ using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Projects.Facts;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.Boards.WipQueue;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Launch;
@@ -47,13 +49,27 @@ public sealed class CardStatusReadTests
 
     private DateTimeOffset Now => _h.Boards.Slice.Clock.GetUtcNow();
 
-    private BoardReading Reading()
+    [Fact]
+    public async Task A_card_that_waits_for_an_agent_slot_says_its_place_on_the_board()
+    {
+        await Start();
+        using var queue = new AgentWipQueue(_h.Boards.Slice.Clock);
+        var row = (await _h.Boards.Views.Views.Get<BoardCardRow>(ViewNames.BoardCards, _card.Value, Token)).Value!;
+        _ = queue.Ask(row, limit: null, since: null);
+        queue.Hold(_card, AgentWipStop.Host);
+
+        var status = await OnTheBoard(queue);
+
+        Assert.Equal((CardStatusWord.Waiting, "Queued (slot 1 of 1)", (DateTimeOffset?)Now), (status!.Word, status.Line, status.Since));
+    }
+
+    private BoardReading Reading(AgentWipQueue? queue = null)
     {
         var views = _h.Boards.Views.Views;
         var composer = new OpenPrBoardComposer(views, new BoardPullReads(_facts, _pulls), new NoSummaries(), _h.Boards.Slice.Profiles, _h.Boards.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), _snapshot));
         var progress = new CardRunProgressReader(
             new LaunchLiveness(), _runs, _workflows, _h.Boards.Slice.Clock, new QuestionAsks(views, _h.Boards.Slice.Store, _h.Boards.Slice.Events));
-        return new BoardReading(views, composer, new CardStatuses(_snapshot, _h.Boards.Slice.Clock), _files, progress);
+        return new BoardReading(views, composer, new CardStatuses(_snapshot, _h.Boards.Slice.Clock, queue), _files, progress);
     }
 
     private InMemoryWorkflowRunStore _runs = null!;
@@ -141,10 +157,10 @@ public sealed class CardStatusReadTests
         Assert.Equal(CardStatusWord.Running, (await OnTheBoard())!.Word);
     }
 
-    private async Task<CardStatus?> OnTheBoard()
+    private async Task<CardStatus?> OnTheBoard(AgentWipQueue? queue = null)
     {
         using var human = _h.Boards.Human();
-        var read = await Reading().Read(_board, _h.Boards.Slice.Callers.Current!, Token);
+        var read = await Reading(queue).Read(_board, _h.Boards.Slice.Callers.Current!, Token);
         Assert.True(read.IsSuccess, read.IsError ? read.Error.ToString() : null);
         return read.Value!.Cards.FirstOrDefault(c => c.Card.Id == _card)?.Status;
     }

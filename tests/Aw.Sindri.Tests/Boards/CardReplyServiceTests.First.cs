@@ -17,6 +17,7 @@ using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Usage;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.Boards.WipQueue;
 using Aw.Sindri.Features.Launching;
 using Aw.Sindri.Features.WakeCardAgent;
 using Aw.Sindri.Host;
@@ -839,6 +840,9 @@ public sealed partial class CardReplyServiceTests
         /// <summary>What the delivery remembers, the same for each waker as in one process.</summary>
         public CardWakeTurns? Turns { get; set; }
 
+        /// <summary>The limit on agents at a time; none unless a test sets it.</summary>
+        public AgentWipLimiter? Slots { get; set; }
+
         public BoardWakeMessenger Messenger { get; private set; } = null!;
 
         public CardOwnAgents Own { get; private set; } = null!;
@@ -933,7 +937,7 @@ public sealed partial class CardReplyServiceTests
             var own = new CardOwnAgents(Views, World.Ledger);
             var auto = new CardSwitchAuto(Views, World.Ledger, slice.Events, Cards, Gate, World.Wakes, history, resume, own, proof, readiness, World.Files, slice.Profiles, new PassThroughScrubber(), Terminal: new PaneTail(PaneTails));
             var swap = Swap(look, first, proof, turns, auto);
-            var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, Holder, swap);
+            var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, new CardStartPlaces(Holder, Slots), swap);
             var ports = new CardWakePorts(World.Wakes, history, Cards, World.Files, new CardTerminal(World.Terminal, targets), briefing, swap);
             var rule = new CardColumnRule(Views, new ColumnSkillLine(new Reported(Outputs), Skilled, Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(slice.Clock), slice.Clock), Scrubber, World.Files), World.Ledger, slice.Events, slice.Held);
             var lines = new CardColumnLines(Gate, new CardHistoryEntries(), ports, Views, rule, slice.Profiles, new CardColumnStarts(targets, starts, turns));

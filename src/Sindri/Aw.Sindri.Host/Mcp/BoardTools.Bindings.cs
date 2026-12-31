@@ -131,27 +131,28 @@ internal static partial class BoardTools
 
     private static async ValueTask<CallToolResult> CallSettingsUpdate(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
-        var refused = McpArguments.Only(SettingsUpdate, arguments, "board", "autoMove");
+        var refused = McpArguments.Only(SettingsUpdate, arguments, "board", "autoMove", "maxConcurrentAgents");
         var board = McpArguments.RequiredString(SettingsUpdate, arguments, "board", "brd_0123456789abcdef");
         var autoMove = McpArguments.OptionalBool(SettingsUpdate, arguments, "autoMove");
-        if (McpArguments.FirstError(refused, McpArguments.Failed(board), McpArguments.Failed(autoMove)) is { } error)
+        var limit = McpArguments.OptionalLong(SettingsUpdate, arguments, "maxConcurrentAgents", min: 0, max: int.MaxValue);
+        if (McpArguments.FirstError(refused, McpArguments.Failed(board), McpArguments.Failed(autoMove), McpArguments.Failed(limit)) is { } error)
         {
             return McpResults.Failure(services, error);
         }
 
-        if (autoMove.Value is not { } flag)
+        if (autoMove.Value is null && limit.Value is null)
         {
-            return McpResults.Failure(services, ContextErrors.McpArgumentsInvalid.With($"{SettingsUpdate} needs 'autoMove' (true or false) (fix: call with {{\"board\": \"{board.Value}\", \"autoMove\": true}})"));
+            return McpResults.Failure(services, ContextErrors.McpArgumentsInvalid.With($"{SettingsUpdate} needs 'autoMove' (true or false) or 'maxConcurrentAgents' (0 for no limit) (fix: call with {{\"board\": \"{board.Value}\", \"autoMove\": true}})"));
         }
 
         var updated = await services.GetRequiredService<IService<SetBoardSettingsRequest, BoardSettingsResponse>>()
-            .Handle(new SetBoardSettingsRequest(board.Value, flag), ct).ConfigureAwait(false);
+            .Handle(new SetBoardSettingsRequest(board.Value, autoMove.Value, (int?)limit.Value), ct).ConfigureAwait(false);
         if (updated.IsSuccess)
         {
             _ = await CatchUp(services, updated.Value.Sequence, ct).ConfigureAwait(false);
         }
 
-        return McpResults.From(services, updated, static r => string.Create(CultureInfo.InvariantCulture, $"board {r.Board.Id.Value} autoMove={(r.Board.AutoMove ? "on" : "off")} (seq {r.Sequence})"), FencePlan.BoardCreated);
+        return McpResults.From(services, updated, static r => string.Create(CultureInfo.InvariantCulture, $"{r.Line()} (seq {r.Sequence})"), FencePlan.BoardCreated);
     }
 
     private static async ValueTask<CallToolResult> CallArchive(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
