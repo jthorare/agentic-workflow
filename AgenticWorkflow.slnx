@@ -62,6 +62,7 @@
   <Folder Name="/src/Judge/">
     <Project Path="src/Judge/Aw.Judge.Core/Aw.Judge.Core.csproj" />
     <Project Path="src/Judge/Aw.Judge.Features/Aw.Judge.Features.csproj" />
+    <Project Path="src/Judge/Aw.Judge.Imaging/Aw.Judge.Imaging.csproj" />
     <Project Path="src/Judge/Aw.Judge.Infrastructure/Aw.Judge.Infrastructure.csproj" />
     <Project Path="src/Judge/Aw.Judge.Host/Aw.Judge.Host.csproj" />
   </Folder>

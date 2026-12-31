@@ -25,6 +25,7 @@ internal static class Packages
         "Aw.Redaction",
         "Aw.Judge.Core",
         "Aw.Judge.Features",
+        "Aw.Judge.Imaging",
         "Aw.Judge.Infrastructure",
         "Aw.Judge.Host",
         "Aw.Evidence.Core",

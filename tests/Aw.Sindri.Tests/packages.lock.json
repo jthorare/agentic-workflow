@@ -564,6 +564,7 @@
         "type": "Project",
         "dependencies": {
           "Aw.CodeIndex.Core": "[1.0.0, )",
+          "Aw.Embeddings": "[1.0.0, )",
           "Aw.Kernel": "[1.0.0, )",
           "Aw.Kernel.Data": "[1.0.0, )",
           "Aw.Redaction": "[1.0.0, )",
@@ -695,8 +696,6 @@
           "Aw.Kernel.Data": "[1.0.0, )",
           "Aw.Redaction": "[1.0.0, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
-          "SkiaSharp": "[3.119.4, 3.119.4]",
-          "SkiaSharp.NativeAssets.Linux.NoDependencies": "[3.119.4, 3.119.4]",
           "YamlDotNet": "[18.1.2, 18.1.2]"
         }
       },
@@ -893,10 +892,7 @@
           "Aw.Sindri.Workflows": "[1.0.0, )",
           "Aw.Transcripts.Core": "[1.0.0, )",
           "Aw.Transcripts.Infrastructure": "[1.0.0, )",
-          "ModelContextProtocol.AspNetCore": "[2.2.0, 2.2.0]",
-          "SkiaSharp.NativeAssets.Linux.NoDependencies": "[3.119.4, 3.119.4]",
-          "SkiaSharp.NativeAssets.Win32": "[3.119.4, 3.119.4]",
-          "SkiaSharp.NativeAssets.macOS": "[3.119.4, 3.119.4]"
+          "ModelContextProtocol.AspNetCore": "[2.2.0, 2.2.0]"
         }
       },
       "Microsoft.CodeAnalysis.CSharp": {
@@ -965,34 +961,6 @@
           "Microsoft.Extensions.Logging.Configuration": "10.0.0",
           "OpenTelemetry.Api.ProviderBuilderExtensions": "1.19.1"
         }
-      },
-      "SkiaSharp": {
-        "type": "CentralTransitive",
-        "requested": "[3.119.4, 3.119.4]",
-        "resolved": "3.119.4",
-        "contentHash": "53NOSUZ1Us+91Sm0uCkIivh/k7jOowRErZT2sIWwPFN9mLUvdxnE6rS4sWo4255+Rd2MWUSF+j0NMZHD6Cke+Q==",
-        "dependencies": {
-          "SkiaSharp.NativeAssets.Win32": "3.119.4",
-          "SkiaSharp.NativeAssets.macOS": "3.119.4"
-        }
-      },
-      "SkiaSharp.NativeAssets.Linux.NoDependencies": {
-        "type": "CentralTransitive",
-        "requested": "[3.119.4, 3.119.4]",
-        "resolved": "3.119.4",
-        "contentHash": "iFnpOfZoim2SwhSPy0EJNZtQAaWM7D0A6Q1YvquwOXUdQAFrSy81Tfb1I4c0IHrrQnoVjcZPcwOc1+VM2ja77w=="
-      },
-      "SkiaSharp.NativeAssets.macOS": {
-        "type": "CentralTransitive",
-        "requested": "[3.119.4, 3.119.4]",
-        "resolved": "3.119.4",
-        "contentHash": "fgBOWEqbY012x7gMfJU4ezgz6dfhJb30Z6YdW35h85Zoe39+a8YNbAAwL29ihPfWoppg5AjvyKNzD1oCvlqWwA=="
-      },
-      "SkiaSharp.NativeAssets.Win32": {
-        "type": "CentralTransitive",
-        "requested": "[3.119.4, 3.119.4]",
-        "resolved": "3.119.4",
-        "contentHash": "XOpbx/4CReO2wYsq2s6rbvdauc6dntG4Zv499sHGTJ87bwZaFXszFkwql3+FIZMc8kUPeaj3Mx2ezIJmo8a1Kg=="
       },
       "SSH.NET": {
         "type": "CentralTransitive",

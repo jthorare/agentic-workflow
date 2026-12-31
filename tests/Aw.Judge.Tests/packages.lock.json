@@ -320,6 +320,15 @@
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
         }
       },
+      "aw.judge.imaging": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Judge.Core": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
+          "SkiaSharp": "[3.119.4, 3.119.4]",
+          "SkiaSharp.NativeAssets.Linux.NoDependencies": "[3.119.4, 3.119.4]"
+        }
+      },
       "aw.judge.infrastructure": {
         "type": "Project",
         "dependencies": {
@@ -328,8 +337,6 @@
           "Aw.Kernel.Data": "[1.0.0, )",
           "Aw.Redaction": "[1.0.0, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
-          "SkiaSharp": "[3.119.4, 3.119.4]",
-          "SkiaSharp.NativeAssets.Linux.NoDependencies": "[3.119.4, 3.119.4]",
           "YamlDotNet": "[18.1.2, 18.1.2]"
         }
       },
@@ -375,6 +382,7 @@
         "dependencies": {
           "Aw.Judge.Core": "[1.0.0, )",
           "Aw.Judge.Features": "[1.0.0, )",
+          "Aw.Judge.Imaging": "[1.0.0, )",
           "Aw.Judge.Infrastructure": "[1.0.0, )",
           "Aw.Kernel": "[1.0.0, )",
           "Aw.Kernel.Telemetry": "[1.0.0, )",

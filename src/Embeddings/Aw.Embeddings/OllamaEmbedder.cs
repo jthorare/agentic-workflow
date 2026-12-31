@@ -7,10 +7,11 @@ namespace Aw.Embeddings;
 
 /// <summary>
 /// Ollama on the loopback address (spec §5.6): an IP-literal URL, no proxy, no redirect, never a cloud model, and the pinned
-/// model must be installed with the pinned digest; it never pulls. Texts go in batches of 32 with truncate off; an
-/// input the model's context cannot hold is halved and retried once. Errors carry codes and counts only, never what the server said.
+/// model must be installed with the pinned digest (when a digest is set); it never pulls. Texts go in batches of 32 with
+/// truncate off by default (halving once on context-length errors), or with optional pre-truncation and per-item empty-vector
+/// refusal markers via <see cref="OllamaOptions"/>. Errors carry codes and counts only, never what the server said.
 /// </summary>
-public sealed class OllamaEmbedder : IEmbedder, IDisposable
+public sealed partial class OllamaEmbedder : IEmbedder, IDisposable
 {
     /// <summary>The batch size.</summary>
     public const int BatchSize = 32;
@@ -29,14 +30,17 @@ public sealed class OllamaEmbedder : IEmbedder, IDisposable
 
 #pragma warning disable CA2000 // the HttpClient owns the handler and this class disposes the HttpClient
     /// <summary>Makes an embedder over a loopback-only client with no proxy and no redirects.</summary>
-    /// <param name="options">The server, model and pin.</param>
+    /// <param name="options">The default server, model and pin.</param>
     public OllamaEmbedder(OllamaOptions options)
         : this(options, new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false })
     {
     }
 #pragma warning restore CA2000
 
-    internal OllamaEmbedder(OllamaOptions options, HttpMessageHandler handler)
+    /// <summary>Makes an embedder over a caller-supplied HTTP message handler (for tests and custom loopback transports).</summary>
+    /// <param name="options">The default server, model and pin.</param>
+    /// <param name="handler">The HTTP message handler; disposed with this embedder.</param>
+    public OllamaEmbedder(OllamaOptions options, HttpMessageHandler handler)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(handler);
@@ -59,12 +63,28 @@ public sealed class OllamaEmbedder : IEmbedder, IDisposable
     /// <inheritdoc />
     public async ValueTask<Result<Unit>> Probe(CancellationToken cancellationToken)
     {
-        if (CheckTarget() is { } refused)
+        var probe = await Probe(_options, cancellationToken).ConfigureAwait(false);
+        if (probe.IsSuccess)
+        {
+            _verified = true;
+        }
+
+        return probe;
+    }
+
+    /// <summary>Checks that <paramref name="options"/> points at a loopback server with the requested model installed (and matching its pinned digest, when set).</summary>
+    /// <param name="options">The per-call target, model and optional digest pin.</param>
+    /// <param name="cancellationToken">Cancels the check.</param>
+    /// <returns>Success, AW-EMBEDDINGS-003 (target refused), 004 (server failed) or 005 (model missing or not the pinned digest).</returns>
+    public async ValueTask<Result<Unit>> Probe(OllamaOptions options, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (CheckTarget(options) is { } refused)
         {
             return refused;
         }
 
-        var response = await Send(HttpMethod.Get, TagsPath, body: null, _probeTimeout, cancellationToken).ConfigureAwait(false);
+        var response = await Send(new Uri(new Uri(options.Url), TagsPath), body: null, _probeTimeout, cancellationToken).ConfigureAwait(false);
         if (response.IsError)
         {
             return response.Error;
@@ -76,20 +96,14 @@ public sealed class OllamaEmbedder : IEmbedder, IDisposable
             return Failed(response.Value.Status == 200 ? "the embedding server answered an unexpected shape" : Status(response.Value.Status));
         }
 
-        if (CheckInstalled(tags.Value) is { } mismatch)
-        {
-            return mismatch;
-        }
-
-        _verified = true;
-        return Unit.Value;
+        return CheckInstalled(tags.Value, options) is { } mismatch ? mismatch : Unit.Value;
     }
 
     /// <inheritdoc />
     public async ValueTask<Result<IReadOnlyList<ReadOnlyMemory<float>>>> Embed(IReadOnlyList<string> texts, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(texts);
-        if (CheckTarget() is { } refused)
+        if (CheckTarget(_options) is { } refused)
         {
             return refused;
         }
@@ -104,21 +118,42 @@ public sealed class OllamaEmbedder : IEmbedder, IDisposable
             return probe.Error;
         }
 
-        var vectors = new List<ReadOnlyMemory<float>>(texts.Count);
-        for (var start = 0; start < texts.Count; start += BatchSize)
-        {
-            var batch = await EmbedBatch([.. texts.Skip(start).Take(BatchSize)], cancellationToken).ConfigureAwait(false);
-            if (batch.IsError)
-            {
-                return batch.Error;
-            }
+        return await EmbedCore(_options, texts, onItemRefused: null, cancellationToken).ConfigureAwait(false);
+    }
 
-            vectors.AddRange(batch.Value);
+    /// <summary>Embeds texts using per-call <paramref name="options"/> without caching probe state.</summary>
+    /// <param name="options">The per-call target, model, truncation and refusal options.</param>
+    /// <param name="texts">The texts to embed, in order.</param>
+    /// <param name="cancellationToken">Cancels the call; cancellation is thrown, not returned.</param>
+    /// <returns>One vector per text (empty when refused under <see cref="OllamaOptions.RefusedAsEmpty"/>); AW-EMBEDDINGS-001, 003 or 004.</returns>
+    public ValueTask<Result<IReadOnlyList<ReadOnlyMemory<float>>>> Embed(OllamaOptions options, IReadOnlyList<string> texts, CancellationToken cancellationToken)
+        => Embed(options, texts, onItemRefused: null, cancellationToken);
+
+    /// <summary>Embeds texts using per-call <paramref name="options"/> without caching probe state, invoking <paramref name="onItemRefused"/> for each refused item index.</summary>
+    /// <param name="options">The per-call target, model, truncation and refusal options.</param>
+    /// <param name="texts">The texts to embed, in order.</param>
+    /// <param name="onItemRefused">Optional callback invoked with the zero-based input index whenever an item is refused under <see cref="OllamaOptions.RefusedAsEmpty"/>.</param>
+    /// <param name="cancellationToken">Cancels the call; cancellation is thrown, not returned.</param>
+    /// <returns>One vector per text (empty when refused under <see cref="OllamaOptions.RefusedAsEmpty"/>); AW-EMBEDDINGS-001, 003 or 004.</returns>
+    public async ValueTask<Result<IReadOnlyList<ReadOnlyMemory<float>>>> Embed(
+        OllamaOptions options,
+        IReadOnlyList<string> texts,
+        Action<int>? onItemRefused,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(texts);
+        if (CheckTarget(options) is { } refused)
+        {
+            return refused;
         }
 
-        return vectors.Exists(v => v.Length != vectors[0].Length)
-            ? Failed("the embedding server answered vectors of different sizes")
-            : vectors;
+        if (texts.Count == 0)
+        {
+            return Results.Success<IReadOnlyList<ReadOnlyMemory<float>>>([]);
+        }
+
+        return await EmbedCore(options, texts, onItemRefused, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -135,122 +170,38 @@ public sealed class OllamaEmbedder : IEmbedder, IDisposable
 
     private static Result<T> Parse<T>(byte[] body) => AwJson.Deserialize<T>(body, OllamaWire.Options);
 
-    private static bool IsContextLength(Reply reply)
-        => reply.Status == 400
-            && Parse<ErrorResponse>(reply.Body) is { IsSuccess: true } parsed
-            && parsed.Value.Error?.Contains(ContextLengthMessage, StringComparison.OrdinalIgnoreCase) == true;
-
-    private static Result<IReadOnlyList<ReadOnlyMemory<float>>> Vectors(Reply reply, int expected)
+    private static Error? CheckInstalled(TagsResponse tags, OllamaOptions options)
     {
-        if (reply.Status != 200)
-        {
-            return Failed(Status(reply.Status));
-        }
-
-        var parsed = Parse<EmbedResponse>(reply.Body);
-        var vectors = parsed.IsSuccess ? parsed.Value.Embeddings : null;
-        return vectors is null || vectors.Length != expected || vectors.Any(v => v.Length == 0 || v.Length != vectors[0].Length)
-            ? Failed("the embedding server answered an unexpected shape")
-            : Results.Success<IReadOnlyList<ReadOnlyMemory<float>>>([.. vectors.Select(v => (ReadOnlyMemory<float>)v)]);
-    }
-
-    private static string FirstHalf(string text)
-    {
-        var cut = text.Length / 2;
-        return cut > 0 && char.IsHighSurrogate(text[cut - 1]) ? text[..(cut - 1)] : text[..cut];
-    }
-
-    private Error? CheckInstalled(TagsResponse tags)
-    {
-        var installed = (tags.Models ?? []).FirstOrDefault(m => string.Equals(m.Name, _options.Model, StringComparison.Ordinal));
+        var installed = (tags.Models ?? []).FirstOrDefault(m => string.Equals(m.Name, options.Model, StringComparison.Ordinal));
         if (installed is null)
         {
             return EmbeddingsErrors.PinMismatch.With("the embedding model is not installed; run scripts/install-deps.sh");
         }
 
-        return SameDigest(installed.Digest, _options.Digest)
+        if (string.IsNullOrEmpty(options.Digest))
+        {
+            return null;
+        }
+
+        return SameDigest(installed.Digest, options.Digest)
             ? null
             : EmbeddingsErrors.PinMismatch.With("the embedding model's digest is not the pinned one; run scripts/install-deps.sh");
     }
 
-    private Error? CheckTarget()
-        => !IsLoopbackUrl(_options.Url)
+    private static Error? CheckTarget(OllamaOptions options)
+        => !IsLoopbackUrl(options.Url)
             ? EmbeddingsErrors.TargetRefused.With("the embedding URL must be http://127.0.0.1 or http://[::1], with no credentials")
-            : _options.Model.Length == 0 || _options.Model.Contains("cloud", StringComparison.OrdinalIgnoreCase)
+            : options.Model.Length == 0 || options.Model.Contains("cloud", StringComparison.OrdinalIgnoreCase)
                 ? EmbeddingsErrors.TargetRefused.With("the embedding model must be a local model, never a cloud model")
                 : null;
 
-    private async ValueTask<Result<IReadOnlyList<ReadOnlyMemory<float>>>> EmbedBatch(IReadOnlyList<string> batch, CancellationToken cancellationToken)
-    {
-        var reply = await Post(batch, cancellationToken).ConfigureAwait(false);
-        if (reply.IsError)
-        {
-            return reply.Error;
-        }
-
-        if (!IsContextLength(reply.Value))
-        {
-            return Vectors(reply.Value, batch.Count);
-        }
-
-        // The server does not say which input is too long: send them one at a time, halving the one that is.
-        var vectors = new List<ReadOnlyMemory<float>>(batch.Count);
-        foreach (var text in batch)
-        {
-            var one = await EmbedOne(text, cancellationToken).ConfigureAwait(false);
-            if (one.IsError)
-            {
-                return one.Error;
-            }
-
-            vectors.Add(one.Value);
-        }
-
-        return vectors;
-    }
-
-    private async ValueTask<Result<ReadOnlyMemory<float>>> EmbedOne(string text, CancellationToken cancellationToken)
-    {
-        var reply = await Post([text], cancellationToken).ConfigureAwait(false);
-        if (reply.IsError)
-        {
-            return reply.Error;
-        }
-
-        if (IsContextLength(reply.Value))
-        {
-            var half = FirstHalf(text);
-            if (half.Length == 0)
-            {
-                return Failed("an input is too long for the embedding model and cannot be cut further");
-            }
-
-            reply = await Post([half], cancellationToken).ConfigureAwait(false);
-            if (reply.IsError)
-            {
-                return reply.Error;
-            }
-
-            if (IsContextLength(reply.Value))
-            {
-                return Failed("an input is too long for the embedding model even halved");
-            }
-        }
-
-        var vectors = Vectors(reply.Value, 1);
-        return vectors.IsError ? vectors.Error : vectors.Value[0];
-    }
-
-    private ValueTask<Result<Reply>> Post(IReadOnlyList<string> input, CancellationToken cancellationToken)
-        => Send(HttpMethod.Post, EmbedPath, new EmbedRequest(_options.Model, input, Truncate: false), _embedTimeout, cancellationToken);
-
-    private async ValueTask<Result<Reply>> Send(HttpMethod method, string path, EmbedRequest? body, TimeSpan timeout, CancellationToken cancellationToken)
+    private async ValueTask<Result<Reply>> Send(Uri uri, EmbedRequest? body, TimeSpan timeout, CancellationToken cancellationToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(timeout);
         try
         {
-            using var request = new HttpRequestMessage(method, new Uri(new Uri(_options.Url), path));
+            using var request = new HttpRequestMessage(body is null ? HttpMethod.Get : HttpMethod.Post, uri);
             if (body is not null)
             {
                 request.Content = new ByteArrayContent(AwJson.Serialize(body, OllamaWire.Options));

@@ -187,4 +187,49 @@ public sealed class OllamaEmbedderTests
 
         Assert.Empty(fake.Calls);
     }
+
+    [Fact]
+    public async Task Per_call_options_support_unpinned_custom_models_and_pre_truncation()
+    {
+        var fake = A.Ollama();
+        fake.Models["custom-embed:latest"] = "sha256:" + new string('f', 64);
+        fake.MaxInputChars = 2_500;
+        using var embedder = Make(fake);
+        var custom = new OllamaOptions("http://[::1]:11434", "custom-embed:latest", Digest: null)
+        {
+            Truncate = true,
+            MaxInputChars = 2_500,
+        };
+
+        var probed = await embedder.Probe(custom, TestContext.Current.CancellationToken);
+        var embedded = await embedder.Embed(custom, ["short", new string('z', 5_000)], TestContext.Current.CancellationToken);
+
+        Assert.True(probed.IsSuccess);
+        Assert.True(embedded.IsSuccess);
+        Assert.Equal(2, embedded.Value.Count);
+        var post = Assert.Single(fake.Calls, c => c.Path == "/api/embed");
+        Assert.Equal("[::1]", post.Host);
+        Assert.Equal("custom-embed:latest", post.Model);
+        Assert.True(post.Truncate);
+        Assert.Equal(2_500, post.Inputs[1].Length);
+    }
+
+    [Fact]
+    public async Task Refused_as_empty_retries_individually_and_reports_refused_indices()
+    {
+        var fake = A.Ollama();
+        fake.MaxInputChars = 10;
+        using var embedder = Make(fake);
+        var options = A.Options() with { RefusedAsEmpty = true };
+        var refused = new List<int>();
+
+        var embedded = await embedder.Embed(options, ["ok", new string('x', 50), "fine"], refused.Add, TestContext.Current.CancellationToken);
+
+        Assert.True(embedded.IsSuccess);
+        Assert.Equal(3, embedded.Value.Count);
+        Assert.Equal(FakeOllamaHandler.VectorOf("ok"), embedded.Value[0].ToArray());
+        Assert.True(embedded.Value[1].IsEmpty);
+        Assert.Equal(FakeOllamaHandler.VectorOf("fine"), embedded.Value[2].ToArray());
+        Assert.Equal([1], refused);
+    }
 }
