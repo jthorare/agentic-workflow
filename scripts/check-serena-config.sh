@@ -110,23 +110,25 @@ else
 
   if [ "$has_csharp" -eq 1 ]; then
     # scripts/serena-docker matches `^[[:space:]]*-[[:space:]]*csharp([[:space:]]|$)`.
-    # Inline `language_servers: [csharp]` does not match that regex and must fail.
+    # Require canonical `language_servers:` (legacy `languages:` triggers a startup migration
+    # write that crashes Serena >= 1.7 when .serena/project.yml is mounted :ro) and block-sequence
+    # `- csharp` (inline `[csharp]` does not match scripts/serena-docker).
     has_block_csharp="$(awk '
       /^[ \t]*#/ || /^[ \t]*$/ { next }
       {
         line = $0
         sub(/[ \t]+#.*$/, "", line)
-        if (line ~ /^(language_servers|languages):[ \t]*$/) { in_ls = 1; next }
-        if (line ~ /^(language_servers|languages):/) { in_ls = 0; next }
+        if (line ~ /^language_servers:[ \t]*$/) { in_ls = 1; next }
+        if (line ~ /^language_servers:/) { in_ls = 0; next }
         if (in_ls && line ~ /^[ \t]*-[ \t]*csharp([ \t]*)$/) { found = 1; exit }
         if (in_ls && line !~ /^[ \t]*-/) { in_ls = 0 }
       }
       END { print found + 0 }
     ' "$project_yml")"
 
-    if [ "$has_block_csharp" -ne 1 ] || ! grep -qE '^[[:space:]]*-[[:space:]]*csharp([[:space:]]|$)' "$project_yml"; then
+    if [ "$has_block_csharp" -ne 1 ]; then
       actual_ls="$(grep -E '^(language_servers|languages):' "$project_yml" | head -n 1 || echo "missing")"
-      if [ -n "$actual_ls" ] && [ "$actual_ls" = "language_servers:" ]; then
+      if [ "$actual_ls" = "language_servers:" ]; then
         first_item="$(yaml_list_items "$project_yml" "language_servers" | tr '\n' ',' | sed 's/,$//')"
         actual_ls="language_servers=[${first_item:-empty}]"
       fi

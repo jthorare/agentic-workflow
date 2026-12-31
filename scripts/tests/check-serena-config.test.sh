@@ -56,7 +56,7 @@ run_case() {
     printf 'FAIL: %s (expected exit %s, got %s)\n%s\n' "$name" "$want_rc" "$rc" "$out"
     exit 1
   fi
-  if [ -n "$want_pattern" ] && ! printf '%s\n' "$out" | grep -qE -- "$want_pattern"; then
+  if [ -n "$want_pattern" ] && ! grep -qE -- "$want_pattern" <<< "$out"; then
     printf 'FAIL: %s (output did not match /%s/)\n%s\n' "$name" "$want_pattern" "$out"
     exit 1
   fi
@@ -78,6 +78,19 @@ f_inline="$(make_fixture)"
 sed 's/^  - csharp$//' "$f_inline/.serena/project.yml" | sed 's/^language_servers:$/language_servers: [csharp]/' > "$f_inline/.serena/project.yml.new"
 mv "$f_inline/.serena/project.yml.new" "$f_inline/.serena/project.yml"
 run_case "inline [csharp] fails" 1 '^FAIL: \.serena/project\.yml measured: .*limit: block-sequence .*fix: ' --root "$f_inline"
+
+# 3b. Legacy `languages:` key fails (crashes Serena >= 1.7 under :ro mount).
+f_legacy="$(make_fixture)"
+sed 's/^language_servers:$/languages:/' "$f_legacy/.serena/project.yml" > "$f_legacy/.serena/project.yml.new"
+mv "$f_legacy/.serena/project.yml.new" "$f_legacy/.serena/project.yml"
+run_case "legacy languages: key fails" 1 '^FAIL: \.serena/project\.yml measured: languages:, limit: block-sequence .*fix: ' --root "$f_legacy"
+
+# 3c. Non-C# repo without *.slnx/*.csproj passes with typescript.
+f_noncs="$(make_fixture)"
+rm -f "$f_noncs/App.slnx"
+sed 's/^  - csharp$/  - typescript/' "$f_noncs/.serena/project.yml" > "$f_noncs/.serena/project.yml.new"
+mv "$f_noncs/.serena/project.yml.new" "$f_noncs/.serena/project.yml"
+run_case "non-C# repo with typescript passes" 0 '^PASS:' --root "$f_noncs"
 
 # 4. Missing read_only: true fails.
 f_ro="$(make_fixture)"
@@ -145,16 +158,27 @@ YAML
 #!/usr/bin/env bash
 case "${1:-}" in
   images) echo "img123456" ;;
-  ps) printf '%s' "${STUB_RUNNING_CONTAINERS:-}" ;;
+  image)
+    if [ "${2:-}" = "inspect" ]; then
+      printf '%s\n' "${STUB_OFFLINE_LABEL-1}"
+    fi
+    ;;
+  ps)
+    if [ "${STUB_PS_FAIL:-0}" = "1" ]; then
+      echo "Cannot connect to the Docker daemon" >&2
+      exit 1
+    fi
+    printf '%s' "${STUB_RUNNING_CONTAINERS:-}"
+    ;;
   run) printf '%s\n' "$@" > "${STUB_ARGS_FILE}" ;;
   *) exit 0 ;;
 esac
 STUB
   chmod +x "$stub_bin/docker"
 
-  # Run in wt1 and verify hardening flags + C# image + :ro project.yml mount.
+  # Run in wt1 and verify hardening flags + v2 C# image + :ro project.yml mount + Linux DAC caps.
   (cd "$wt1" && PATH="$stub_bin:$PATH" STUB_ARGS_FILE="$args_file" bash "$DIR/../serena-docker")
-  for flag in "--memory=4g" "--cpus=2" "--cap-drop=ALL" "--security-opt=no-new-privileges" "--network=none" "serena-local:latest-csharp"; do
+  for flag in "--memory=4g" "--cpus=2" "--cap-drop=ALL" "--cap-add=DAC_OVERRIDE" "--cap-add=DAC_READ_SEARCH" "--security-opt=no-new-privileges" "--network=none" "serena-local:v2-csharp"; do
     grep -qxF -- "$flag" "$args_file" || { echo "FAIL: serena-docker missing flag $flag"; cat "$args_file"; exit 1; }
   done
   grep -qE '\.serena/project\.yml:/workspaces/projects/[^:]+/\.serena/project\.yml:ro$' "$args_file" \
@@ -164,21 +188,55 @@ STUB
   # Run in wt2 (same basename, different path) and confirm distinct worktree container hash.
   (cd "$wt2" && PATH="$stub_bin:$PATH" STUB_ARGS_FILE="$args_file" bash "$DIR/../serena-docker")
   name2="$(awk '$0 == "--name" { getline; print; exit }' "$args_file")"
-  if [ "$name1" = "$name2" ] || ! printf '%s\n' "$name1" | grep -qE '^serena-repo-a-[0-9a-f]{8}$'; then
+  if [ "$name1" = "$name2" ] || ! grep -qE '^serena-repo-a-[0-9a-f]{8}$' <<< "$name1"; then
     echo "FAIL: serena-docker did not isolate worktree container names ($name1 vs $name2)"
     exit 1
   fi
-  echo "PASS: serena-docker hardens container, mounts project.yml :ro, selects csharp image, and isolates worktree names"
+  echo "PASS: serena-docker hardens container, mounts project.yml :ro, selects v2-csharp image, and isolates worktree names"
 
-  # Verify MAX_CONTAINERS=4 blocks starting a 5th concurrent container.
+  # Verify stale C# image missing offline label fails fast with rebuild hint.
   rc=0
-  out="$(cd "$wt1" && PATH="$stub_bin:$PATH" STUB_ARGS_FILE="$args_file" \
-    STUB_RUNNING_CONTAINERS="$(printf 'serena-a-11111111\nserena-b-22222222\nserena-c-33333333\nserena-d-44444444\n')" \
-    bash "$DIR/../serena-docker" 2>&1)" || rc=$?
-  if [ "$rc" -ne 1 ] || ! printf '%s\n' "$out" | grep -q 'MAX_CONTAINERS=4'; then
-    echo "FAIL: serena-docker should block at MAX_CONTAINERS=4 (got rc=$rc: $out)"
+  out="$(cd "$wt1" && PATH="$stub_bin:$PATH" STUB_ARGS_FILE="$args_file" STUB_OFFLINE_LABEL="" bash "$DIR/../serena-docker" 2>&1)" || rc=$?
+  if [ "$rc" -ne 1 ] || ! grep -q 'org.agentic-workflow.serena.csharp.offline=1' <<< "$out"; then
+    echo "FAIL: serena-docker should reject stale C# image lacking offline label (got rc=$rc: $out)"
     exit 1
   fi
-  echo "PASS: serena-docker enforces MAX_CONTAINERS=4"
+  echo "PASS: serena-docker rejects stale C# image lacking offline label"
+
+  # Verify MAX_CONTAINERS=4 blocks starting a 5th concurrent container BEFORE creating .serena/cache.
+  local wt_cap
+  wt_cap="$(mktemp -d)/repo-cap"
+  mkdir -p "$wt_cap/.serena"
+  cp "$wt1/.serena/project.yml" "$wt_cap/.serena/project.yml"
+  rc=0
+  out="$(cd "$wt_cap" && PATH="$stub_bin:$PATH" STUB_ARGS_FILE="$args_file" \
+    STUB_RUNNING_CONTAINERS="$(printf 'serena-a-11111111\nserena-b-22222222\nserena-c-33333333\nserena-d-44444444\n')" \
+    bash "$DIR/../serena-docker" 2>&1)" || rc=$?
+  if [ "$rc" -ne 1 ] || ! grep -q 'MAX_CONTAINERS=4' <<< "$out" || [ -d "$wt_cap/.serena/cache" ]; then
+    echo "FAIL: serena-docker should block at MAX_CONTAINERS=4 before mkdir (got rc=$rc, cache_exists=$([ -d "$wt_cap/.serena/cache" ] && echo yes || echo no): $out)"
+    exit 1
+  fi
+  echo "PASS: serena-docker enforces MAX_CONTAINERS=4 before creating .serena dirs"
+
+  # Verify docker ps failure surfaces diagnostic stderr rather than exiting silently.
+  rc=0
+  out="$(cd "$wt1" && PATH="$stub_bin:$PATH" STUB_ARGS_FILE="$args_file" STUB_PS_FAIL=1 bash "$DIR/../serena-docker" 2>&1)" || rc=$?
+  if [ "$rc" -ne 1 ] || ! grep -q 'Cannot connect to the Docker daemon' <<< "$out"; then
+    echo "FAIL: serena-docker should surface docker ps error (got rc=$rc: $out)"
+    exit 1
+  fi
+  echo "PASS: serena-docker surfaces docker ps failure diagnostics"
+
+  # Verify missing .serena/project.yml omits the explicit project.yml mount (repo :ro mount remains).
+  local wt_no_yml
+  wt_no_yml="$(mktemp -d)/repo-noyml"
+  mkdir -p "$wt_no_yml"
+  (cd "$wt_no_yml" && PATH="$stub_bin:$PATH" STUB_ARGS_FILE="$args_file" bash "$DIR/../serena-docker")
+  if grep -q 'project\.yml:ro$' "$args_file"; then
+    echo "FAIL: serena-docker mounted nonexistent project.yml"
+    cat "$args_file"
+    exit 1
+  fi
+  echo "PASS: serena-docker omits explicit project.yml mount when absent"
 }
 test_serena_docker_wrapper
