@@ -92,9 +92,10 @@ internal static class ContextMapText
         {
             "held" => $"held: {version}, until {at}" + (p.WaitingOn is { Count: > 0 } on ? ", on " + string.Join(", ", on) : string.Empty),
             "overdue" => $"overdue: {version}, was due {at}",
-            "published"WithoutWaiting => $"published: {version} without waiting ({WithoutWaiting(p.Reason)})",
-            "published"Stale => $"published stale: {version} (reason {Kebab(p.Reason)}, {string.Join(", ", p.StaleRepos.Select(static r => r.Repo))} stale)",
-            "published"ByHand => $"published by hand: {version}",
+            "published-without-waiting" => $"published: {version} without waiting ({WithoutWaiting(p.Reason)})",
+            "published-stale" =>
+                $"published stale: {version} (reason {Kebab(p.Reason)}, {string.Join(", ", p.StaleRepos.Select(static r => r.Repo))} stale)",
+            "published-by-hand" => $"published by hand: {version}",
             _ => $"published: {version}",
         };
     }
