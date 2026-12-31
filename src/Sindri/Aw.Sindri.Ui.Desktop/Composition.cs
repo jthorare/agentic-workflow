@@ -74,6 +74,35 @@ internal static class Composition
             .LogToTrace()
             .UseAwUiDriver(args);
 
+    /// <summary>Wakes a sleeping macOS display if needed, composes the app, and runs its desktop lifetime.</summary>
+    /// <param name="platform">The head's adapters.</param>
+    /// <param name="clock">The clock for every timing rule.</param>
+    /// <param name="args">The command line.</param>
+    /// <returns>The desktop lifetime's exit code.</returns>
+    internal static int StartDesktop(SindriPlatform platform, TimeProvider clock, string[] args) =>
+        StartDesktop(
+            () => OperatingSystem.IsMacOS() ? MacDisplayWake.EnsureActiveDisplay(clock) : null,
+            onPlatformReady =>
+            {
+                var builder = Compose(platform, clock, args);
+                if (onPlatformReady is not null)
+                {
+                    builder = builder.AfterPlatformServicesSetup(_ => onPlatformReady());
+                }
+
+                return builder.StartWithClassicDesktopLifetime(args);
+            });
+
+    /// <summary>Runs <paramref name="ensureDisplay"/> before Avalonia starts and releases any wake assertion once platform setup finishes.</summary>
+    /// <param name="ensureDisplay">Pre-flight display check; returns a wake assertion to release after platform setup, or <see langword="null"/>.</param>
+    /// <param name="runLifetime">Starts Avalonia's desktop lifetime, invoking its callback once platform services are initialized.</param>
+    /// <returns>The desktop lifetime's exit code.</returns>
+    internal static int StartDesktop(Func<IDisposable?> ensureDisplay, Func<Action?, int> runLifetime)
+    {
+        using var wake = ensureDisplay();
+        return runLifetime(wake is null ? null : wake.Dispose);
+    }
+
     /// <summary>This OS's reduce-motion reader: macOS NSWorkspace, Windows SPI_GETCLIENTAREAANIMATION, GNOME enable-animations; elsewhere never.</summary>
     /// <returns>The reader.</returns>
     internal static Func<bool> MotionReader()

@@ -1,4 +1,3 @@
-using Avalonia;
 using Aw.Kernel.Telemetry;
 
 namespace Aw.Sindri.Ui.Desktop;
@@ -18,7 +17,7 @@ internal static class Program
         return SingleLaunch.Run(
             () => Composition.Platform(Environment.GetEnvironmentVariable, home, TimeProvider.System) with { Log = log },
             args,
-            platform => Composition.Compose(platform, TimeProvider.System, args).StartWithClassicDesktopLifetime(args),
+            platform => Composition.StartDesktop(platform, TimeProvider.System, args),
             Console.Error,
             log);
     }
