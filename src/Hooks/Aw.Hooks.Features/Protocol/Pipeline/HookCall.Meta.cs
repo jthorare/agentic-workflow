@@ -161,6 +161,11 @@ internal sealed partial class HookCall
             return await LaneStop().ConfigureAwait(false);
         }
 
+        return await LaneInbox().ConfigureAwait(false);
+    }
+
+    private async Task<HookDecision> LaneInbox()
+    {
         var inbox = await MetaRun(["lane-inbox"]).ConfigureAwait(false);
         if (inbox.ExitCode != 0) { Trace("lane-inbox-failed"); return Fail(string.Create(CultureInfo.InvariantCulture, $"lane-inbox-exit-{inbox.ExitCode}")); }
         if (inbox.Stdout.Length > 0)

@@ -45,7 +45,7 @@ internal static class HookPipeline
         add("meta-outbox", SideEffect, e => e.Event == PostToolUse && e.ToolName == "SendMessage", c => c.Meta(), true);
         add("meta-stop-gate", Safety, e => e.Event == Stop, c => c.Meta(), true);
         add("done-gate", Safety, e => e.Event is Stop or SubagentStop or AfterAgentResponse, c => c.Done(), true);
-        add("done-gate-annotate", Advisory, e => e.Event == PostToolUse && e.ToolName is null or "Agent", c => c.Annotate(), true);
+        add("done-gate-annotate", Advisory, e => e.Event == PostToolUse && (e.ToolName == null || e.ToolName == "Agent"), c => c.Annotate(), true);
         add("scope-gate", Safety, e => Pre(e) && e.ToolName == "Agent", c => c.Scope(), true);
         add("send-gate", Safety, e => Pre(e) && e.ToolName == "SendMessage", c => c.Send(), true);
         add("outbox-flush", Safety, e => e.Event is Stop or TeammateIdle, c => Task.FromResult(c.Flush()), true);
