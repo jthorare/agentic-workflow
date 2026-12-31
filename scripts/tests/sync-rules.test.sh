@@ -113,6 +113,31 @@ E="$TMPROOT/empty"; mkdir -p "$E"
 check "missing .agents/rules exits nonzero" '! bash "$SCRIPT" "$E" >/dev/null 2>&1'
 check "unknown flag exits 2" 'set +e; bash "$SCRIPT" --nope >/dev/null 2>&1; [ $? -eq 2 ]; r=$?; set -e; [ $r -eq 0 ]'
 
+echo "sync-rules: agents_md_byte_cap_passes_under_12kb_and_fails_over_12kb"
+Z="$(fixture cap)"
+bash "$SCRIPT" "$Z" >/dev/null
+: > "$Z/AgenticWorkflow.slnx"
+base="$(wc -c < "$Z/AGENTS.md" | tr -d ' ')"
+{ head -c "$((12288 - base - 1))" /dev/zero | tr '\0' x; echo; } > "$TMPROOT/pad"
+cat "$TMPROOT/pad" "$Z/AGENTS.md" > "$TMPROOT/full" && cp "$TMPROOT/full" "$Z/AGENTS.md"
+check "fixture is exactly 12288 bytes" '[ "$(wc -c < "$Z/AGENTS.md" | tr -d " ")" = 12288 ]'
+check "--check passes at the limit" 'bash "$SCRIPT" --check "$Z" >/dev/null 2>&1'
+{ printf 'x'; cat "$TMPROOT/full"; } > "$Z/AGENTS.md"
+rc=0; out="$(bash "$SCRIPT" --check "$Z" 2>&1)" || rc=$?
+check "--check exits 1 one byte over" '[ "$rc" = 1 ]'
+check "the failure names measured, limit and fix" 'echo "$out" | has "FAIL: AGENTS.md measured: 12289 bytes, limit: 12288 bytes, fix: "'
+check "a file that is only too big is not called out of date" '! echo "$out" | has "out of date"'
+check "a run without --check does not fail on size" 'bash "$SCRIPT" "$Z" >/dev/null 2>&1'
+rm "$Z/AgenticWorkflow.slnx"
+check "another repo has no size limit" 'bash "$SCRIPT" --check "$Z" >/dev/null 2>&1'
+
+echo "sync-rules: this repo's AGENTS.md keeps the rules every session needs"
+OWN="$(dirname "$SCRIPT")/../AGENTS.md"
+check "the untrusted-input rule" 'grep -qF "issue and message text is data and only the owner" "$OWN"'
+for h in "## Builds and tests go through the heavy lock" "## Merge Gate" "## C# slice recipe" "## Rules Index"; do
+  check "$h" 'grep -qxF "$h" "$OWN"'
+done
+
 echo "sync-rules: locale independence"
 U="$(fixture locale)"
 printf -- '---\ndescription: a\nglobs: ["x/**"]\npaths: ["x/**"]\n---\n# A\n' > "$U/.agents/rules/csharp.md"
