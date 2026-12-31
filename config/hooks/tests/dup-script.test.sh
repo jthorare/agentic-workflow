@@ -333,8 +333,13 @@ check "nit 3: the installer ships lib/policy.sh and policy/interventions.json" "
 reset
 bash_p s40 'git status --short' > "$WORK/plain.json"
 ns() { if [ -n "${EPOCHREALTIME:-}" ]; then echo "${EPOCHREALTIME/./}"; else perl -MTime::HiRes=time -e 'printf "%d\n", time * 1e6'; fi; }
-: > "$WORK/times"
-for i in $(seq 1 50); do a=$(ns); bash "$GATE" < "$WORK/plain.json" > /dev/null 2>&1; b=$(ns); echo $((b - a)) >> "$WORK/times"; done
+if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
+  . "$HOOKS/tests/time-native.sh"
+  time_native_hook "dup-script-gate" "$WORK/plain.json" "$WORK/times" || exit 1
+else
+  : > "$WORK/times"
+  for i in $(seq 1 50); do a=$(ns); bash "$GATE" < "$WORK/plain.json" > /dev/null 2>&1; b=$(ns); echo $((b - a)) >> "$WORK/times"; done
+fi
 MED="$(sort -n "$WORK/times" | sed -n 25p)"
 echo "# no-match median: $((MED / 1000)).$(((MED % 1000) / 100)) ms over 50 runs"
 check "latency: the no-match median is under 20 ms" "$([ "$MED" -lt 20000 ] && echo yes || echo "no ($MED us)")" "yes"

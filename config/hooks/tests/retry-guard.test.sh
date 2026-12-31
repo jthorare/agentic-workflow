@@ -433,11 +433,16 @@ reset
 EMPTY="$(pre s-fast Bash "$(bash_in 'ls -la')")"
 printf '%s' "$EMPTY" > "$WORK/empty.json"
 ns() { if [ -n "${EPOCHREALTIME:-}" ]; then echo "${EPOCHREALTIME/./}"; else perl -MTime::HiRes=time -e 'printf "%d\n", time * 1e6'; fi; }
-: > "$WORK/times"
-for i in $(seq 1 50); do
-  a=$(ns); bash "$GATE" < "$WORK/empty.json" > /dev/null 2>&1; b=$(ns)
-  echo $(( b - a )) >> "$WORK/times"
-done
+if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
+  . "$HOOKS/tests/time-native.sh"
+  time_native_hook "retry-gate" "$WORK/empty.json" "$WORK/times" || exit 1
+else
+  : > "$WORK/times"
+  for i in $(seq 1 50); do
+    a=$(ns); bash "$GATE" < "$WORK/empty.json" > /dev/null 2>&1; b=$(ns)
+    echo $(( b - a )) >> "$WORK/times"
+  done
+fi
 MED_US="$(sort -n "$WORK/times" | sed -n 25p)"
 echo "# empty-path median: $((MED_US / 1000)).$(( (MED_US % 1000) / 100 )) ms over 50 runs"
 check "latency: the empty path's median is under 20 ms" "$([ "$MED_US" -lt 20000 ] && echo yes || echo "no ($MED_US us)")" "yes"
