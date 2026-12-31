@@ -72,7 +72,8 @@ internal static class CommandTable
     internal static IReadOnlyList<CommandEntry> Entries => _entries;
 
     private static string Ambiguity(TeamLayout layout) =>
-        $"several teams exist ({string.Join(", ", layout.Ambiguous)}) and none is selected; pass --team <name> or set AW_META_TEAM (aw-meta team-list shows them)";
+        $"several teams exist ({string.Join(", ", layout.Ambiguous)}) and none is selected; pass --team <name> or set AW_META_TEAM (aw-meta team-list shows "
+            + "them)";
 
     // The team checks before a command runs: an unusable --team name is a usage error; several teams with none selected refuses (a hook passes).
     private static int? TeamGate(CommandEntry entry, TeamLayout layout, ConsoleIo io)
@@ -97,7 +98,8 @@ internal static class CommandTable
         return CommandOutput.Failed;
     }
 
-    internal static async Task<int> Run(string[] args, IServiceProvider provider, JsonSerializerOptions json, ConsoleIo io, CancellationToken cancellationToken = default)
+    internal static async Task<int> Run(string[] args, IServiceProvider provider, JsonSerializerOptions json, ConsoleIo io,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(args);
         if (args.Length == 0)
@@ -131,12 +133,22 @@ internal static class CommandTable
         await using (scope.ConfigureAwait(false))
         {
             var context = new CommandContext(line, scope.ServiceProvider, json, io, cancellationToken);
-            if (entry.NeedsConfig && (await scope.ServiceProvider.GetRequiredService<IMetaConfig>().Load(CancellationToken.None).ConfigureAwait(false)) is { IsError: true } missing)
-            {
-                return CommandOutput.Fail(context, missing.Error);
-            }
-
-            return await entry.Run(context).ConfigureAwait(false);
+            return await RunInScope(entry, context).ConfigureAwait(false);
         }
+    }
+
+    private static async Task<int> RunInScope(CommandEntry entry, CommandContext context)
+    {
+        if (entry.NeedsConfig)
+        {
+            var config = await context.Services.GetRequiredService<IMetaConfig>()
+                .Load(CancellationToken.None).ConfigureAwait(false);
+            if (config.IsError)
+            {
+                return CommandOutput.Fail(context, config.Error);
+            }
+        }
+
+        return await entry.Run(context).ConfigureAwait(false);
     }
 }

@@ -235,7 +235,8 @@ t("small cli: the projects, the deps edge, the registry and the red test", () =>
   const red = read(d, "tests/Aw.Readiness.Tests/CheckRepo/CheckRepoTests.cs");
   assert.match(red, /public async Task CheckRepo_reports_level_one_for_an_empty_repo\(\)/);
   assert.match(red, /Assert\.Fail\("red: assert reports_level_one_for_an_empty_repo"\)/);
-  assert.match(read(d, "src/Readiness/Aw.Readiness.App/Features/CheckRepo/CheckRepoRequest.cs"), /internal sealed record CheckRepoRequest/);
+  assert.match(read(d, "src/Readiness/Aw.Readiness.App/Features/CheckRepo/CheckRepoContracts.cs"), /internal sealed record CheckRepoRequest/);
+  assert.match(read(d, "src/Readiness/Aw.Readiness.App/Features/CheckRepo/CheckRepoContracts.cs"), /internal sealed record CheckRepoResponse/);
   assert.match(read(d, "src/Readiness/Aw.Readiness.App/Commands/CommandTable.cs"), /CheckRepoCommand\.Name => await CheckRepoCommand\.Run/);
   assert.match(read(d, "src/Readiness/Aw.Readiness.App/Commands/CheckRepoCommand.cs"), /Name = "check-repo"/);
   assert.match(r.out, /^Commit: test: readiness package scaffold with a red CheckRepo test$/m);
@@ -423,8 +424,7 @@ t("--slice-only cli: only the slice's files, its id files and its A.cs factory; 
   assert.equal(r.code, 0, r.out);
   const app = "src/Readiness/Aw.Readiness.App";
   assert.deepEqual(changedFiles(before, fileHashes(d)), [
-    `${app}/Features/ListRepos/ListReposRequest.cs`,
-    `${app}/Features/ListRepos/ListReposResponse.cs`,
+    `${app}/Features/ListRepos/ListReposContracts.cs`,
     `${app}/Features/ListRepos/ListReposService.cs`,
     `${app}/Features/ListRepos/ListReposValidator.cs`,
     "src/Readiness/Aw.Readiness.Core/Ids/RepoId.cs",
@@ -469,8 +469,7 @@ t("--slice-only http: a new string route id adds its files and one IdsJsonContex
   const f = "src/Demohttp/Aw.Demohttp.Features/GetJob";
   assert.deepEqual(changedFiles(before, fileHashes(d)), [
     "src/Demohttp/Aw.Demohttp.Core/Ids/JobId.cs",
-    `${f}/GetJobRequest.cs`,
-    `${f}/GetJobResponse.cs`,
+    `${f}/GetJobContracts.cs`,
     `${f}/GetJobService.cs`,
     `${f}/GetJobValidator.cs`,
     "tests/Aw.Demohttp.Testing/A.cs",
@@ -511,8 +510,7 @@ t("--slice-only: a new port gets its interface, fake and contract base past the 
   const f = "src/Demohttp/Aw.Demohttp.Features/ListShelves";
   assert.deepEqual(changedFiles(before, fileHashes(d)), [
     "src/Demohttp/Aw.Demohttp.Core/Ports/IShelfStore.cs",
-    `${f}/ListShelvesRequest.cs`,
-    `${f}/ListShelvesResponse.cs`,
+    `${f}/ListShelvesContracts.cs`,
     `${f}/ListShelvesService.cs`,
     `${f}/ListShelvesValidator.cs`,
     "tests/Aw.Demohttp.Testing/A.cs",

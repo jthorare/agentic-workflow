@@ -267,7 +267,7 @@ printf 'exit 3\n' >>"$REPO/evals/alpha/fixture.sh"
 run --skills alpha --selftest
 expect "a fixture that fails is caught" 1 'SELFTEST-FIXTURE.*exit 3'
 git -C "$REPO" checkout -q -- evals
-rm -r "$REPO/evals/alpha/behaviour/alpha-forced/graders"
+rm -rf "$REPO/evals/alpha/behaviour/alpha-forced/graders"
 mkdir "$REPO/evals/alpha/behaviour/alpha-forced/graders"
 run --skills alpha --selftest
 expect "a case with no graders is caught" 1 'no graders'

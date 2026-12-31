@@ -29,19 +29,30 @@ internal static class SessionsServiceCollectionExtensions
             .AddSingleton<IAgentCatalog>(load.Catalog)
             .AddSingleton(LauncherStartup.Catalog(environment, settings))
             .AddSingleton(load.Sessions)
-            .AddSingleton(sp => mac ? MacSessionSources.Table(sp.GetRequiredService<TimeProvider>()) : new ProcProcessTable(procRoot, OwnUid.Read(), sp.GetRequiredService<TimeProvider>()) as IProcessTable)
-            .AddSingleton<IClaudeSessionRecords>(new ClaudeSessionRecords(load.ClaudeSessionsDirectory, [$"{AgentHomes.For(settings.Home, AgentId.From("claude-code"))}/sessions"]))
+            .AddSingleton(sp =>
+                mac ? MacSessionSources.Table(sp.GetRequiredService<TimeProvider>()) : new ProcProcessTable(procRoot, OwnUid.Read(),
+                    sp.GetRequiredService<TimeProvider>()) as IProcessTable)
+            .AddSingleton<IClaudeSessionRecords>(new ClaudeSessionRecords(load.ClaudeSessionsDirectory,
+                [$"{AgentHomes.For(settings.Home, AgentId.From("claude-code"))}/sessions"]))
             .AddSingleton<IFleetStates>(new FleetStateFiles(fleet, providers, pruning: !load.Sessions.TestOverride))
             .AddSingleton(mac ? MacSessionSources.Sockets() : new UnixSockets(procRoot) as IUnixSockets)
-            .AddSingleton(provider => new TmuxCli(provider.GetRequiredService<TimeProvider>(), "tmux", TmuxCli.CallBudget))   // one instance: the pass and the preview share its caches and marks
+            // one instance: the pass and the preview share its caches and marks
+            .AddSingleton(provider => new TmuxCli(provider.GetRequiredService<TimeProvider>(), "tmux", TmuxCli.CallBudget))
             .AddSingleton<ITmuxServers>(static provider => provider.GetRequiredService<TmuxCli>())
             .AddSingleton<IPaneReader>(static provider => provider.GetRequiredService<TmuxCli>())
             .AddSingleton<ITeamNames>(new TeamNameFiles(settings.StateDirectory))
             .AddSingleton<ITerminalNames>(TerminalProcessNames.Embedded())
             .AddSingleton<ITranscripts>(new TranscriptFiles(home, TranscriptHomes(settings), ClaudeConfigDir(environment)))
-            .AddSingleton<IMateRexHost>(_ => new RexMateHost(new ProcessToolRunner(), environment, label: MateSession.RexLabel + HomeScope.Suffix(settings.Home, HomeScope.DefaultIn(settings.StateDirectory))))   // the Centralized Mate's Rex host: registered here so Launch needn't name Sessions
-            .AddSingleton<ISessionTyping>(static sp => new SessionTyping(sp.GetRequiredService<TmuxSessionHost>(), sp.GetRequiredService<IProcessTable>()))   // the chat with any other session (issue 7040)
-            .AddSingleton<IMateTerminal>(sp => new MateTerminal(sp.GetRequiredService<TmuxSessionHost>(), new RexCli(new ProcessToolRunner(), environment), sp.GetRequiredService<IProcessTable>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IMateStartReport>()))   // the owner's messages to the Mate (issue 5668)
+            // the Centralized Mate's Rex host: registered here so Launch needn't name Sessions
+            .AddSingleton<IMateRexHost>(_ =>
+                new RexMateHost(new ProcessToolRunner(), environment,
+                    label: MateSession.RexLabel + HomeScope.Suffix(settings.Home, HomeScope.DefaultIn(settings.StateDirectory))))
+            // the chat with any other session (issue 7040)
+            .AddSingleton<ISessionTyping>(static sp => new SessionTyping(sp.GetRequiredService<TmuxSessionHost>(), sp.GetRequiredService<IProcessTable>()))
+            // the owner's messages to the Mate (issue 5668)
+            .AddSingleton<IMateTerminal>(sp =>
+                new MateTerminal(sp.GetRequiredService<TmuxSessionHost>(), new RexCli(new ProcessToolRunner(), environment),
+                    sp.GetRequiredService<IProcessTable>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IMateStartReport>()))
             .AddSingleton<IRexSessions>(new RexCliSessions(new ProcessToolRunner(), environment))   // Open in Rex (boards spec D6)
             .AddSingleton(new RexTerminalPaneSource(new ProcessToolRunner(), environment))   // a Rex block in an embedded pane (boards spec PR 4)
             .AddSingleton<ITerminalPaneSource, DualTerminalPaneSource>()   // dual-source live wall: tmux + Rex (boards spec PR 12)

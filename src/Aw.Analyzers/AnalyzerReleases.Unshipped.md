@@ -14,3 +14,4 @@ AW1006 | Aw.Design | Error | ParameterCountAnalyzer
 AW1007 | Aw.Design | Error | ConstructorDependencyAnalyzer
 AW1008 | Aw.Design | Info | ConstructorDependencyAnalyzer
 AW1009 | Aw.Design | Error | GenericArityAnalyzer
+AW1011 | Aw.Design | Error | LineLengthAnalyzer

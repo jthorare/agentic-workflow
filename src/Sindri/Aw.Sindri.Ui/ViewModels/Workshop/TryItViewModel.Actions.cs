@@ -100,7 +100,7 @@ internal sealed partial class TryItViewModel
         }
         else
         {
-            Apply(answer.Value);
+            await Apply(address, answer.Value, token).ConfigureAwait(true);
         }
     }
 

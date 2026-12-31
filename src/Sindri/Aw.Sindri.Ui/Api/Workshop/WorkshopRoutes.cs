@@ -20,4 +20,6 @@ internal static class WorkshopRoutes
     internal static string Stop(string run) => Run(run) + "/stop";
 
     internal static string Xray(string run) => Run(run) + "/xray";
+
+    internal static string Bootstrap(string run) => Run(run) + "/bootstrap";
 }

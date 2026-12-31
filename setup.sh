@@ -24,7 +24,7 @@
 #   ./setup.sh [--providers ...] --with-external # also link the external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk)
 #   ./setup.sh [--providers ...] --with-extra    # also link the rarely used extra pack (meta, judge, bugFixOrchestrator, syncDocs, verify-web, ...)
 #   ./setup.sh [--providers ...] --with-all      # link every skill pack (planning, scaffolds, design, ios, extra, external)
-#     Without these, only the 18 core skills (+ bootstrap) are linked. Each run links the packs it names and unlinks the toolkit's
+#     Without these, only the 20 core skills (+ bootstrap) are linked. Each run links the packs it names and unlinks the toolkit's
 #     links of the others, and its last lines name every skill it unlinked with the flag that brings it back;
 #     $AW_STATE_DIR/installed-packs records the packs. Pack lists: providers/skill-packs.sh.
 #     Without the ios pack, a run also removes the xcodebuildmcp MCP server an older setup registered (every other server stays).

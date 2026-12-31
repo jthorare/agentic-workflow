@@ -12,7 +12,8 @@ public static class LinearHubErrors
     public static readonly ErrorDefinition NoWriteKey = new("SND-LINEAR-002", ErrorKind.Invalid, "No write key is set up, so Sindri can't write to Linear");
 
     /// <summary>SND-LINEAR-004: Linear refused the write key (revoked, or read-only).</summary>
-    public static readonly ErrorDefinition WriteKeyRefused = new("SND-LINEAR-004", ErrorKind.Unavailable, "Linear refused the write key. Make a new one with write permission");
+    public static readonly ErrorDefinition WriteKeyRefused = new("SND-LINEAR-004", ErrorKind.Unavailable,
+        "Linear refused the write key. Make a new one with write permission");
 
     /// <summary>SND-LINEAR-005: no such issue in the profile's teams (deleted, moved, or not synced yet), by a live read or a write.</summary>
     public static readonly ErrorDefinition IssueNotFound = new("SND-LINEAR-005", ErrorKind.NotFound, "No such issue in your teams");

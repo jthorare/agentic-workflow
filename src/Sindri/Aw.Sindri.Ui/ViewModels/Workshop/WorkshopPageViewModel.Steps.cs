@@ -19,7 +19,12 @@ internal sealed partial class WorkshopPageViewModel
     {
         if (e.Step is WebPageStep.Refused or WebPageStep.BoxRefused)
         {
-            Say(e.Step == WebPageStep.BoxRefused ? Labels.WorkshopBox : Refusal(e.Address));
+            if (e.Step == WebPageStep.Refused)
+            {
+                ResetBootstrapIfPending(e.Address);
+            }
+
+            Say(e.Step == WebPageStep.BoxRefused ? Labels.WorkshopBox : Refusal(SanitizeAddress(e.Address)));
             return;
         }
 
@@ -52,14 +57,15 @@ internal sealed partial class WorkshopPageViewModel
         }
 
         (FailedTitle, FailedReason) = (string.Empty, string.Empty);
-        Loading(e.Address ?? _address);
+        Loading(SanitizeAddress(e.Address) ?? _address);
     }
 
     private void Ended(WebPageEventArgs e)
     {
         if (e.Step == WebPageStep.Failed)
         {
-            Fail(Labels.WorkshopFailedTitle(Words(e.Address ?? _address)), Labels.WorkshopFailedText(e.Reason));
+            ResetBootstrapIfPending(e.Address);
+            Fail(Labels.WorkshopFailedTitle(Words(SanitizeAddress(e.Address) ?? _address)), Labels.WorkshopFailedText(e.Reason));
         }
         else if (e.Step == WebPageStep.Crashed)
         {
@@ -77,8 +83,13 @@ internal sealed partial class WorkshopPageViewModel
     private void Arrived(WebPageEventArgs e)
     {
         StopLoading();
+        if (!IsBootstrapAddress(e.Address))
+        {
+            _bootstrapPending = false;
+        }
+
         (CanGoBack, CanGoForward) = (e.CanGoBack, e.CanGoForward);
-        if (e.Address is not { } address || !LocalAddress.IsLocal(address))
+        if (SanitizeAddress(e.Address) is not { } address || !LocalAddress.IsLocal(address))
         {
             return;
         }

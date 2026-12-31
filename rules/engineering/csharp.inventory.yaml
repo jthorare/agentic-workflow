@@ -133,6 +133,8 @@ records:
     section: "4b.6"
   - id: engineering.csharp.file-length
     section: "4b.6"
+  - id: engineering.csharp.line-length
+    section: "4b.6"
   - id: engineering.csharp.method-length
     section: "4b.6"
   - id: engineering.csharp.cyclomatic-complexity

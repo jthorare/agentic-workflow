@@ -153,6 +153,23 @@ jobs:
           fi
       - name: Rule records name real checks
         run: node scripts/check-rules.mjs
+      - name: .editorconfig ratchet baseline and suppression guard
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [ -z "${BASE:-}" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            node scripts/ci/check-editorconfig-ratchet.mjs
+          else
+            node scripts/ci/check-editorconfig-ratchet.mjs --base "$BASE"
+          fi
+      - name: Added or modified C# lines are at most 160 chars (AW1011)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [ -z "${BASE:-}" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            echo "no-op: no base commit to diff against"; exit 0
+          fi
+          node scripts/ci/check-line-length-diff.mjs --base "$BASE"
       - name: Sindri MCP tool examples match the last-known tools/list golden
         # Here, not in the Bash tests job: a C# PR that changes a tool's schema (and its golden) runs only the .NET
         # job and this one, and a skill PR that adds an `mcp: sindri/<tool>` call runs this one too (issue 4249).

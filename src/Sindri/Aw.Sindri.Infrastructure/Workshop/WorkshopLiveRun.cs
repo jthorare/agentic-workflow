@@ -75,6 +75,8 @@ internal sealed class WorkshopLiveRun : IDisposable
 
     internal WorkshopRunTelemetry? ReadTelemetry() => _observers.ReadTelemetry();
 
+    internal WorkshopFrontDoor? ReadFrontDoor() => _observers.ReadFrontDoor();
+
     public void Dispose()
     {
         _observers.Dispose();

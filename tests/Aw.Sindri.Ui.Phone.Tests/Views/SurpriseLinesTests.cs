@@ -124,11 +124,17 @@ public sealed class SurpriseLinesTests
         using var http = new HttpClient(sindri);
         var tab = Boards(http);
         await tab.Load();
-        var home = new HomeViewModel(PhoneRig.Studio, static () => Task.CompletedTask, static () => { }, _ => [new PhonePage("Boards", tab, static () => new BoardsView())]);
+        var home = new HomeViewModel(
+            PhoneRig.Studio,
+            static () => Task.CompletedTask,
+            static () => { },
+            _ => [new PhonePage("Boards", tab, static () => new BoardsView())],
+            banner: new AwayBanner(clock: new FakeTimeProvider(KnownInstants.Epoch)));
+        // why: connect before attaching HomeView, as LinkScreens.Home does; a post-show Idle->Connected transition starts HomeView.TouchHold (400 ms)
+        home.Follow(LinkState.Connected(7415));
         var view = new PhoneView();
         view.Slot.Content = home;
         var window = Show(view);
-        home.Follow(LinkState.Connected(7415));
         Dispatcher.UIThread.RunJobs();
 
         sindri.Drop("GET /sindri/boards");
@@ -141,6 +147,7 @@ public sealed class SurpriseLinesTests
         var words = Assert.Single(page.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && string.Equals(t.Text, tab.ProblemUnder, StringComparison.Ordinal));
         Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(words));
         var again = Assert.Single(page.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Try again", StringComparison.Ordinal));
+        Assert.True(again.Bounds is { Width: >= 44, Height: >= 44 }, $"Try again is {again.Bounds}");
         again.BringIntoView();
         Fingers.Draw(window);
         var hit = window.InputHitTest(Fingers.Middle(window, again)) as Visual;

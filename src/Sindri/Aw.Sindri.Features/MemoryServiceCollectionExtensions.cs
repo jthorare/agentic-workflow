@@ -50,11 +50,16 @@ internal static class MemoryServiceCollectionExtensions
                         return await scope.ServiceProvider.GetRequiredService<WorkflowMemoryPort>().Forget(request, ct).ConfigureAwait(false);
                     }
                 }))
-            .AddScoped<IValidator<CreateMemoryRequest>, AcceptAllValidator<CreateMemoryRequest>>().AddCommand<CreateMemoryRequest, CreateMemoryResponse, CreateMemoryService>()
-            .AddScoped<IValidator<WriteMemoryFactRequest>, AcceptAllValidator<WriteMemoryFactRequest>>().AddCommand<WriteMemoryFactRequest, WriteMemoryFactResponse, WriteMemoryFactService>()
-            .AddScoped<IValidator<ForgetMemoryFactRequest>, AcceptAllValidator<ForgetMemoryFactRequest>>().AddCommand<ForgetMemoryFactRequest, ForgetMemoryFactResponse, ForgetMemoryFactService>()
-            .AddScoped<IValidator<ListMemoriesRequest>, AcceptAllValidator<ListMemoriesRequest>>().AddQuery<ListMemoriesRequest, ListMemoriesResponse, ListMemoriesService>()
-            .AddScoped<IValidator<SearchMemoryRequest>, AcceptAllValidator<SearchMemoryRequest>>().AddQuery<SearchMemoryRequest, SearchMemoryResponse, SearchMemoryService>()
+            .AddScoped<IValidator<CreateMemoryRequest>, AcceptAllValidator<CreateMemoryRequest>>()
+            .AddCommand<CreateMemoryRequest, CreateMemoryResponse, CreateMemoryService>()
+            .AddScoped<IValidator<WriteMemoryFactRequest>, AcceptAllValidator<WriteMemoryFactRequest>>()
+            .AddCommand<WriteMemoryFactRequest, WriteMemoryFactResponse, WriteMemoryFactService>()
+            .AddScoped<IValidator<ForgetMemoryFactRequest>, AcceptAllValidator<ForgetMemoryFactRequest>>()
+            .AddCommand<ForgetMemoryFactRequest, ForgetMemoryFactResponse, ForgetMemoryFactService>()
+            .AddScoped<IValidator<ListMemoriesRequest>, AcceptAllValidator<ListMemoriesRequest>>()
+            .AddQuery<ListMemoriesRequest, ListMemoriesResponse, ListMemoriesService>()
+            .AddScoped<IValidator<SearchMemoryRequest>, AcceptAllValidator<SearchMemoryRequest>>()
+            .AddQuery<SearchMemoryRequest, SearchMemoryResponse, SearchMemoryService>()
             .AddScoped<IScheduledService, ExpireMemoryService>()
             .AddSingleton(ExpireMemoryService.BuiltIn);   // runs without a profile entry, so PauseService refuses it
     }

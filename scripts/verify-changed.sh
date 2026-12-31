@@ -2,6 +2,12 @@
 # scripts/verify-changed.sh — fast inner-loop shift-left verification gate.
 #
 # Usage: scripts/verify-changed.sh [--base REF] [--no-fetch] [--dry-run] [--json] [--root DIR]
+#                                 [--report-only] [--roi-log PATH]
+#   --report-only  Emit compact JSON for Sindri with the first failure and a private log of all failures.
+#                  Check the selected checkout only. A dry run or failed fetch cannot certify it.
+#                  Exit 0 for completed checks, including failures. Setup errors still exit 2.
+#   --roi-log PATH Append one JSON line of counts and timing per run. Failure logs go beside it
+#                  in report mode (otherwise in TMPDIR when no path is given).
 #
 # Fetches origin/main (unless --no-fetch, --dry-run, or a non-origin --base is given), inspects
 # changed files since the merge-base with --base (default origin/main) including uncommitted and
@@ -36,6 +42,8 @@ base_explicit=0
 no_fetch=0
 dry_run=0
 json_out=0
+report_only=0
+roi_log=""
 root_arg=""
 
 while [ $# -gt 0 ]; do
@@ -50,6 +58,10 @@ while [ $# -gt 0 ]; do
     --no-fetch) no_fetch=1; shift ;;
     --dry-run) dry_run=1; shift ;;
     --json) json_out=1; shift ;;
+    --report-only) report_only=1; json_out=1; shift ;;
+    --roi-log)
+      [ $# -ge 2 ] && [ -n "$2" ] || { echo "verify-changed: --roi-log requires a path" >&2; exit 2; }
+      roi_log="$2"; shift 2 ;;
     --root)
       [ $# -ge 2 ] && [ -n "$2" ] || { echo "verify-changed: --root requires a directory" >&2; usage; exit 2; }
       root_arg="$2"; shift 2 ;;
@@ -76,6 +88,12 @@ validate_ref() {
   return 0
 }
 validate_ref "$base" || { echo "verify-changed: unsafe or invalid --base ref: $base" >&2; exit 2; }
+
+if [ "$report_only" -eq 1 ]; then
+  [ "$dry_run" -eq 0 ] || { echo "verify-changed: --report-only cannot certify a --dry-run" >&2; exit 2; }
+  # Never fall back to the toolkit when the workflow's pinned checkout is broken.
+  root_arg="${root_arg:-.}"
+fi
 
 if [ -n "$root_arg" ]; then
   [ -d "$root_arg" ] || { echo "verify-changed: --root is not a directory: $root_arg" >&2; exit 2; }
@@ -250,6 +268,10 @@ else
         fetch_attempted=true
         fetch_err_file="$tmp_dir/fetch.err"
         if ! git -C "$root" fetch --quiet --no-tags origin "$fetch_branch" >"$fetch_err_file" 2>&1; then
+          if [ "$report_only" -eq 1 ]; then
+            echo "verify-changed: could not refresh $base" >&2
+            exit 2
+          fi
           fetch_ok=false
           fetch_warning="$(tr '\n' ' ' < "$fetch_err_file" | sed -E 's/[[:space:]]+/ /g; s/^ //; s/ $//')"
           [ -n "$fetch_warning" ] || fetch_warning="git fetch origin $fetch_branch failed"
@@ -572,6 +594,30 @@ total_checks=0
 passed_checks=0
 failed_checks=0
 planned_checks=0
+failure_log=""
+first_failure=""
+first_excerpt=""
+log_dir="${TMPDIR:-/tmp}"
+if [ -n "$roi_log" ]; then
+  log_dir="$(dirname -- "$roi_log")"
+  mkdir -p -- "$log_dir" || exit 2
+fi
+
+# Keep stdout below command_gate's 40,000-character limit even on a large diff.
+save_failure() {
+  local id="$1" excerpt="$2" log="$3"
+  if [ -z "$failure_log" ]; then
+    failure_log="$(mktemp "$log_dir/verify-changed.XXXXXX")" || exit 2
+    first_failure="$id"
+    first_excerpt="$excerpt"
+  fi
+  printf '\n--- %s ---\n' "$id" >> "$failure_log" || exit 2
+  if [ -f "$log" ]; then
+    cat "$log" >> "$failure_log" || exit 2
+  else
+    printf '%s\n' "$excerpt" >> "$failure_log" || exit 2
+  fi
+}
 
 # Build a concise, ANSI-stripped failure excerpt (capped at 25 lines / 2000 chars).
 make_excerpt() {
@@ -624,7 +670,18 @@ record_check() {
     planned) planned_checks=$((planned_checks + 1)) ;;
   esac
 
-  if [ "$json_out" -eq 1 ]; then
+  if [ "$report_only" -eq 1 ]; then
+    if [ "$status" = failed ]; then
+      # Exit 2 means setup failed for these checkers. Other tools use it for
+      # real findings (for example, a failing dotnet test).
+      case "$kind:$exit_code" in
+        prose:2|tool-examples:2|deps:2|*:126|*:127|dotnet-test:75|dotnet-test:124|dotnet-format:75|dotnet-format:124|dotnet-format:2)
+          printf 'verify-changed: %s could not run (exit %s): %s\n' "$id" "$exit_code" "$excerpt" >&2
+          exit 2 ;;
+      esac
+      save_failure "$id" "$excerpt" "${11:-}"
+    fi
+  elif [ "$json_out" -eq 1 ]; then
     printf '%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0' \
       "$id" "$kind" "$target" "$status" "$exit_code" "$duration_ms" "$cmd_str" "$phase_failed" "$excerpt" "$cmd_count" >> "$checks_rec"
     if [ "$cmd_count" -gt 0 ] && [ -s "$cmd_rec_tmp" ]; then
@@ -696,7 +753,7 @@ run_single_check() {
   else
     local excerpt
     excerpt="$(make_excerpt "$log_file")"
-    record_check "$id" "$kind" "$target" "failed" "$rc" "$dur" "$cmd_str" 1 "" "$excerpt"
+    record_check "$id" "$kind" "$target" "failed" "$rc" "$dur" "$cmd_str" 1 "" "$excerpt" "$log_file"
   fi
 }
 
@@ -716,6 +773,10 @@ run_bash_suite_check() {
   fi
 
   if [ -z "$bash_tests_script" ]; then
+    if [ "$report_only" -eq 1 ]; then
+      echo "verify-changed: scripts/ci/bash-tests.sh not found" >&2
+      exit 2
+    fi
     record_check "$id" "bash-tests" "$suite" "failed" 2 0 "$cmd_str" 1 "" "scripts/ci/bash-tests.sh not found"
     return 0
   fi
@@ -747,6 +808,15 @@ run_bash_suite_check() {
 
   local sandbox inside
   sandbox="$(cat "$bash_run_out/$idx.sandbox" 2>/dev/null || true)"
+  # The runner writes the sandbox path before starting the suite. It can
+  # report status 2 without a sandbox if setup failed, or die without a result.
+  if [ "$report_only" -eq 1 ]; then
+    if [ "$runner_rc" != 0 ] || [ -z "$sandbox" ] || ! [[ "$rc" =~ ^[0-9]{1,3}$ ]] || [ "$rc" -gt 255 ]; then
+      printf 'verify-changed: bash-tests runner failed for %s (exit %s): %s\n' \
+        "$suite" "$runner_rc" "$(make_excerpt "$log_file")" >&2
+      exit 2
+    fi
+  fi
   if [ -n "$sandbox" ] && [ -e "$sandbox" ]; then
     inside="$(cd "$sandbox" 2>/dev/null && find . -mindepth 1 2>/dev/null | LC_ALL=C sort | head -10 | sed 's|^\./||' | tr '\n' ' ')"
     if [ -s "$bash_run_out/$idx.delete" ]; then
@@ -766,7 +836,7 @@ run_bash_suite_check() {
       *) rc_num="$rc" ;;
     esac
     excerpt="$(make_excerpt "$log_file")"
-    record_check "$id" "bash-tests" "$suite" "failed" "$rc_num" "$dur" "$cmd_str" 1 "" "$excerpt"
+    record_check "$id" "bash-tests" "$suite" "failed" "$rc_num" "$dur" "$cmd_str" 1 "" "$excerpt" "$log_file"
   fi
 }
 
@@ -799,7 +869,7 @@ run_dotnet_test_check() {
     t1="$(now_ms)"; dur=$((t1 - t0)); [ "$dur" -ge 0 ] || dur=0
     local excerpt
     excerpt="$(make_excerpt "$build_log")"
-    record_check "$id" "dotnet-test" "$proj" "failed" "$rc" "$dur" "$cmd_str" 2 "build" "$excerpt"
+    record_check "$id" "dotnet-test" "$proj" "failed" "$rc" "$dur" "$cmd_str" 2 "build" "$excerpt" "$build_log"
     return 0
   fi
 
@@ -812,7 +882,7 @@ run_dotnet_test_check() {
   else
     local excerpt
     excerpt="$(make_excerpt "$test_log")"
-    record_check "$id" "dotnet-test" "$proj" "failed" "$rc" "$dur" "$cmd_str" 2 "test" "$excerpt"
+    record_check "$id" "dotnet-test" "$proj" "failed" "$rc" "$dur" "$cmd_str" 2 "test" "$excerpt" "$test_log"
   fi
 }
 
@@ -834,8 +904,15 @@ if [ "${#cs_files[@]}" -gt 0 ]; then
       *) safe_cs_files+=("$f") ;;
     esac
   done
+  # Report mode needs the paired toolkit formatter, which passes through
+  # lock and watchdog timeouts instead of reducing them to a finding.
+  if [ "$report_only" -eq 1 ]; then
+    fmt_script="$script_dir/format-touched.sh"
+  fi
   if [ -n "$fmt_script" ]; then
-    fmt_cmd=(bash "$fmt_script" "${safe_cs_files[@]}")
+    fmt_cmd=(bash "$fmt_script")
+    if [ "$report_only" -eq 1 ]; then fmt_cmd+=(--preserve-tool-errors); fi
+    fmt_cmd+=("${safe_cs_files[@]}")
     if [ -n "$heavy_bin" ]; then
       fmt_cmd=(env "AW_HEAVY=$heavy_bin" "${fmt_cmd[@]}")
     fi
@@ -899,6 +976,19 @@ total_dur_ms=$((run_end_ms - run_start_ms))
 
 overall_ok=true
 [ "$failed_checks" -eq 0 ] || overall_ok=false
+
+if [ -n "$roi_log" ]; then
+  jq -cn --argjson passed "$overall_ok" --argjson total "$total_checks" --argjson failed "$failed_checks" \
+    --argjson durationMs "$total_dur_ms" --argjson planned "$planned_checks" \
+    '{at: now | todate, tool: "verify-changed", $passed, $total, $failed, $planned, $durationMs}' >> "$roi_log" || exit 2
+fi
+
+if [ "$report_only" -eq 1 ]; then
+  jq -cn --argjson passed "$overall_ok" --argjson failed "$failed_checks" \
+    --arg id "$first_failure" --arg errorTail "$first_excerpt" --arg logPath "$failure_log" \
+    '{$passed, $failed, checks: (if $passed then [] else [{$id, $errorTail, $logPath}] end)}' || exit 2
+  exit 0
+fi
 
 # Step 6: Emit final report (one jq process for all checks and changedFiles).
 if [ "$json_out" -eq 1 ]; then
