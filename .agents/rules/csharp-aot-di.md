@@ -1,10 +1,8 @@
 ---
 description: C# composition and build — DI, ports, logging, analyzers, packages, AOT
 globs:
+  - "**/*.cs"
   - "**/*.csproj"
-  - "**/Composition*.cs"
-  - "**/*ServiceCollectionExtensions*.cs"
-  - "src/**/*.Infrastructure/**"
   - "global.json"
   - "Directory.*"
   - "nuget.config"
@@ -13,10 +11,8 @@ globs:
   - "CodeMetricsConfig.txt"
   - "**/packages.lock.json"
 paths:
+  - "**/*.cs"
   - "**/*.csproj"
-  - "**/Composition*.cs"
-  - "**/*ServiceCollectionExtensions*.cs"
-  - "src/**/*.Infrastructure/**"
   - "global.json"
   - "Directory.*"
   - "nuget.config"

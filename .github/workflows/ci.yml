@@ -122,6 +122,9 @@ jobs:
           node-version-file: .nvmrc
       - name: Rules links and index are current
         run: scripts/sync-rules.sh --check
+      - name: The docs agents load agree with the tree
+        # Here, on every PR: a C# rename or a README edit can break it, and neither runs the Bash tests job.
+        run: bash scripts/tests/docs-contradictions.test.sh
       - name: Serena config and mcp-servers.md parity
         run: scripts/check-serena-config.sh
       - name: setup.sh dry run (every provider)

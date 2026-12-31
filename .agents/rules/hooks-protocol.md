@@ -1,11 +1,11 @@
 ---
 description: Hook scripts — protocol, fail-open logging, the send queue, adding a hook
 globs:
-  - "config/hooks/*.sh"
+  - "config/hooks/**/*.sh"
   - "config/lib/**"
   - "config/settings.json"
 paths:
-  - "config/hooks/*.sh"
+  - "config/hooks/**/*.sh"
   - "config/lib/**"
   - "config/settings.json"
 alwaysApply: false
@@ -44,7 +44,7 @@ Write hook logic once in `config/hooks/*.sh` against the Claude Code protocol. I
 | Hook | Outputs |
 |------|---------|
 | `git-context.sh` | Current branch, last 5 commits, working tree status, and one `Commands: N in .agentic-workflow/commands.json; find one with: aw-commands search <words>` line when the repo has a command catalog (#4221; nothing without jq or for a file that isn't JSON). In a checkout with `docs/teams/handoff.md`, also the path and age of each team's handoff note (`teams/<linux\|mac\|work>/handoff.md` under the state dir), never its text; `context-guard.sh` then names it to the lead (#6077). |
-| `sindri-nudge.sh` | One line when the session's repo is not in the approved sindri profile; silent otherwise; bounded by `AW_SINDRI_NUDGE_BUDGET_MS` |
+| `sindri-nudge.sh` | One line when the session's repo is not onboarded in Sindri; silent otherwise; bounded by `AW_SINDRI_NUDGE_BUDGET_MS` |
 
 `providers/claude/install-hooks.sh` also removes the SessionStart entry and `~/.claude/hooks/` copy of the retired `bridge-context.sh` hook left by older installs.
 

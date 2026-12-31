@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: '\[error\][^\n]*scripts/lint\.sh'
+pattern: '(?<![\w/])AGENTS\.md:4 \[error\]'
 match: not_contains
 ---

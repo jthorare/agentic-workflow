@@ -104,13 +104,13 @@ Domain rules live in `.agents/rules/`. Before editing a file, read every rule be
 
 | Rule | Description | Applies to | Path |
 |------|-------------|------------|------|
-| `csharp-aot-di` | C# composition and build — DI, ports, logging, analyzers, packages, AOT | `**/*.csproj`, `**/Composition*.cs`, `**/*ServiceCollectionExtensions*.cs`, `src/**/*.Infrastructure/**`, `global.json`, `Directory.*`, `nuget.config`, `BannedSymbols*.txt`, `**/.editorconfig`, `CodeMetricsConfig.txt`, `**/packages.lock.json` | `.agents/rules/csharp-aot-di.md` |
+| `csharp-aot-di` | C# composition and build — DI, ports, logging, analyzers, packages, AOT | `**/*.cs`, `**/*.csproj`, `global.json`, `Directory.*`, `nuget.config`, `BannedSymbols*.txt`, `**/.editorconfig`, `CodeMetricsConfig.txt`, `**/packages.lock.json` | `.agents/rules/csharp-aot-di.md` |
 | `csharp-architecture` | C# packages — shape, dependency direction, deps.yaml, the UI package, new code | `src/**`, `**/*.slnx`, `deps.yaml`, `schemas/deps.schema.json` | `.agents/rules/csharp-architecture.md` |
 | `csharp-testing` | C# tests — TDD order, lanes and budgets, fakes, golden files, architecture tests | `tests/**` | `.agents/rules/csharp-testing.md` |
 | `csharp-types-errors` | C# code — request flow, SQL, typed ids, errors, public API, JSON, async, Temporal | `**/*.cs`, `**/PublicAPI.*.txt` | `.agents/rules/csharp-types-errors.md` |
 | `design` | Design pipeline files — tokens, DESIGN_SYSTEM.md, design-* skills | `design-tokens.json`, `.impeccable.md`, `planning/DESIGN_SYSTEM.md`, `skills/design-*/**` | `.agents/rules/design.md` |
 | `hooks-adapters` | Hook installation — per-provider adapters, the hook inventory, cost records | `config/hooks/**`, `config/settings.json`, `providers/**/install-hooks.sh`, `scripts/install-*.sh` | `.agents/rules/hooks-adapters.md` |
-| `hooks-protocol` | Hook scripts — protocol, fail-open logging, the send queue, adding a hook | `config/hooks/*.sh`, `config/lib/**`, `config/settings.json` | `.agents/rules/hooks-protocol.md` |
+| `hooks-protocol` | Hook scripts — protocol, fail-open logging, the send queue, adding a hook | `config/hooks/**/*.sh`, `config/lib/**`, `config/settings.json` | `.agents/rules/hooks-protocol.md` |
 | `iphone-duo` | The phone app (iPhone Duo only) — its two screens, sizes to test, proof | `src/Sindri/Aw.Sindri.Ui.Phone/**`, `src/Sindri/Aw.Sindri.Ui.iOS.Host/**`, `tests/Aw.Sindri.Ui.Phone.Tests/**`, `scripts/ios-sim.sh`, `scripts/mac/**`, `docs/ios/**` | `.agents/rules/iphone-duo.md` |
 | `mcp-servers` | MCP servers, where each one comes from, when to use Serena | always | `.agents/rules/mcp-servers.md` |
 | `skills` | Skill structure, preamble, output folders, packs | `skills/**`, `bootstrap/**` | `.agents/rules/skills.md` |
