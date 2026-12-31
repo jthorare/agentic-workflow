@@ -18,14 +18,14 @@
 #   .claude/rules              -> ../.agents/rules            Claude Code
 #   .cursor/rules/<name>.mdc   -> ../../.agents/rules/<name>.md   Cursor (needs the .mdc extension)
 #   CLAUDE.md                  -> AGENTS.md                   Claude Code (created if absent)
-# Links in the toolkit's own repo only (AgenticWorkflow.slnx at the root; other repos have no size limits here either):
+# Links in the toolkit's own repo only (AgenticWorkflow.slnx at the root):
 #   <dir>/CLAUDE.md            -> AGENTS.md                   beside every <dir>/AGENTS.md that git doesn't ignore
 # Generates:
 #   AGENTS.md rules index      Codex has no glob-scoped rules; the table is its routing layer.
 #
 # --check  write nothing; exit 1 if a link is missing, the index is stale, or globs != paths.
 #          In the toolkit's own repo also exit 1 when a file is over its limit, because a host may cut it off:
-#          AGENTS.md 12288 bytes, each .agents/rules/*.md 20480, each AGENTS.md in a subfolder 3072.
+#          AGENTS.md 12288 bytes, each .agents/rules/*.md 20480, each AGENTS.md in a subfolder 3072. Any other repo has no size limit.
 # --force  replace an existing real .claude/rules dir or hand-written .cursor/rules/<name>.mdc.
 
 set -euo pipefail
@@ -94,6 +94,11 @@ link() {
   rm -rf "$dest"
   ln -s "$target" "$dest"
   report "linked: $rel -> $target"
+}
+
+# drop_stale DEST — remove a link of ours whose target is gone, respecting --check.
+drop_stale() {
+  if [ "$CHECK" = true ]; then report "stale: ${1#"$REPO"/}"; else rm -f "$1"; report "removed: ${1#"$REPO"/}"; fi
 }
 
 # list_key FILE KEY — print KEY's list entries (block `- x`, inline `[a, b]`, or `a, b`), one per line.
@@ -169,7 +174,7 @@ for dest in "$REPO"/.cursor/rules/*.mdc; do
   [ -L "$dest" ] || continue
   case "$(readlink "$dest")" in ../../.agents/rules/*) ;; *) continue ;; esac
   [ -e "$dest" ] && continue
-  if [ "$CHECK" = true ]; then report "stale: ${dest#"$REPO"/}"; else rm -f "$dest"; report "removed: ${dest#"$REPO"/}"; fi
+  drop_stale "$dest"
 done
 
 # --- AGENTS.md rules index (Codex).
@@ -215,28 +220,30 @@ cap() {
   TOO_BIG=1
 }
 
-# subtree_files NAME — NUL-separated paths of every NAME below the root that git tracks or would add. git doesn't follow
+# subtree_files — NUL-separated paths of every AGENTS.md and CLAUDE.md below the root that git tracks or would add. git doesn't follow
 # symlinked folders, so .claude/rules and a linked skill are never read twice. A file below a fixtures/ folder is test data.
-subtree_files() { git -C "$REPO" ls-files -z --cached --others --exclude-standard -- "*/$1" ":(exclude,glob)**/fixtures/**"; }
+subtree_files() { git -C "$REPO" ls-files -z --cached --others --exclude-standard -- "*/AGENTS.md" "*/CLAUDE.md" ":(exclude,glob)**/fixtures/**"; }
 
 if [ "$OWN_REPO" = true ]; then
   # --- AGENTS.md in a subfolder: Claude Code reads only CLAUDE.md, so each one gets a link beside it.
-  if ! subtree_files AGENTS.md > "$TMP/subtree-agents" || ! subtree_files CLAUDE.md > "$TMP/subtree-claude"; then
+  if ! subtree_files > "$TMP/subtree"; then
     echo "sync-rules: ERROR git can't list the AGENTS.md files below $REPO" >&2
     exit 1
   fi
   while IFS= read -r -d '' rel; do
+    case "$rel" in */AGENTS.md) ;; *) continue ;; esac
     [ -f "$REPO/$rel" ] && [ ! -L "$REPO/$rel" ] || continue
     link "AGENTS.md" "$REPO/$(dirname "$rel")/CLAUDE.md"
     if [ "$CHECK" = true ]; then
       cap "$rel" "$SUBTREE_MAX_BYTES" "keep a short map of the folder and move detail to docs/ or a rule in .agents/rules/"
     fi
-  done < "$TMP/subtree-agents"
+  done < "$TMP/subtree"
   while IFS= read -r -d '' rel; do
+    case "$rel" in */CLAUDE.md) ;; *) continue ;; esac
     dest="$REPO/$rel"
     [ -L "$dest" ] && [ "$(readlink "$dest")" = AGENTS.md ] && [ ! -e "$dest" ] || continue
-    if [ "$CHECK" = true ]; then report "stale: $rel"; else rm -f "$dest"; report "removed: $rel"; fi
-  done < "$TMP/subtree-claude"
+    drop_stale "$dest"
+  done < "$TMP/subtree"
 
   # --- Sizes.
   if [ "$CHECK" = true ]; then

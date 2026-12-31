@@ -32,9 +32,12 @@ for f in README.md skills/_preamble-extended.md docs/reference/repo-map.md; do
 done
 
 # --- rule names ---
-refs="$(git grep -ohE '\.agents/rules/[a-z0-9-]+\.md' -- . ':!docs/superpowers' ':!docs/sindri/convergence' ':!CHANGELOG.md' ':!evals' ':!bootstrap' ':(exclude,glob)**/*.test.sh' ':(exclude,glob)skills/**/*.md' ':!tests' | sort -u)"
+# Old specs, test data and text that shows another repo's layout name rule files that don't exist here.
+scan=(. ':!docs/superpowers' ':!docs/sindri/convergence' ':!CHANGELOG.md' ':!evals' ':!bootstrap' ':!tests'
+  ':(exclude,glob)**/*.test.sh' ':(exclude,glob)skills/**/*.md')
+refs="$(git grep -ohE '\.agents/rules/[a-z0-9-]+\.md' -- "${scan[@]}" | sort -u)"
 none "the reference scan found something" "$([ -n "$refs" ] || echo "no .agents/rules/ reference found")"
-none "every rule file that is named exists" "$(printf '%s\n' "$refs" | while IFS= read -r r; do [ -f "$r" ] || git grep -nF "$r" -- . ':!docs/superpowers' | head -3; done)"
+none "every rule file that is named exists" "$(printf '%s\n' "$refs" | while IFS= read -r r; do [ -f "$r" ] || git grep -nF "$r" -- "${scan[@]}" | head -3; done)"
 same "ARCHITECTURE.md's tree lists every rule" \
   "$(sed -n '/├── rules\/ .*Generated from/,/settings.json/p' planning/ARCHITECTURE.md | grep -oE '[a-z-]+\.md  ' | tr -d ' ' | sort)" "$(cd .agents/rules && ls -- *.md | sort)"
 
@@ -52,7 +55,7 @@ for m in $maps; do
   dir="$(dirname "$m")"
   # A path is a backticked word with a slash and no placeholder, relative to the repo root or to the map's folder.
   for p in $(grep -oE '`[A-Za-z0-9_.][A-Za-z0-9_./-]*/[A-Za-z0-9_./-]*`' "$m" | tr -d '`'); do
-    [ -e "$p" ] || [ -e "$dir/$p" ] || case "$p" in auth/human.token) ;; *) dead="$dead$m: $p"$'\n' ;; esac
+    [ -e "$p" ] || [ -e "$dir/$p" ] || [ "$p" = auth/human.token ] || dead="$dead$m: $p"$'\n'
   done
 done
 none "every path in a subfolder map exists" "$dead"

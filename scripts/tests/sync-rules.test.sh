@@ -140,16 +140,16 @@ own() {
   echo "$d"
 }
 # bytes FILE N — write a file of exactly N bytes that ends in a newline.
-bytes() { { head -c "$(($2 - 1))" /dev/zero | tr '\0' x; echo; } > "$1"; }
+write_sized() { { head -c "$(($2 - 1))" /dev/zero | tr '\0' x; echo; } > "$1"; }
 run_check() { rc=0; out="$(bash "$SCRIPT" --check "$1" 2>&1)" || rc=$?; }
 
 echo "sync-rules: rule_byte_cap_20480"
 B="$(own rulecap)"
-bytes "$B/.agents/rules/big.md" 20480
+write_sized "$B/.agents/rules/big.md" 20480
 bash "$SCRIPT" "$B" >/dev/null
 run_check "$B"
 check "--check passes a rule of exactly 20480 bytes" '[ "$rc" = 0 ]'
-bytes "$B/.agents/rules/big.md" 20481
+write_sized "$B/.agents/rules/big.md" 20481
 run_check "$B"
 check "--check exits 1 one byte over" '[ "$rc" = 1 ]'
 check "the failure names measured, limit and fix" 'echo "$out" | has "FAIL: .agents/rules/big.md measured: 20481 bytes, limit: 20480 bytes, fix: "'
@@ -161,7 +161,7 @@ check "another repo has no rule size limit" 'bash "$SCRIPT" --check "$B" >/dev/n
 echo "sync-rules: subtree_agents_md_link_and_3072_byte_cap"
 N="$(own subtree)"
 mkdir -p "$N/src/my app"
-bytes "$N/src/my app/AGENTS.md" 3072
+write_sized "$N/src/my app/AGENTS.md" 3072
 run_check "$N"
 check "--check fails without the CLAUDE.md beside it, also before git add" '[ "$rc" = 1 ] && echo "$out" | has "not linked: src/my app/CLAUDE.md -> AGENTS.md"'
 check "--check writes no link" '[ ! -L "$N/src/my app/CLAUDE.md" ]'
@@ -170,10 +170,10 @@ check "a run links CLAUDE.md with a relative target" '[ "$(readlink "$N/src/my a
 git -C "$N" add -A
 run_check "$N"
 check "--check passes at exactly 3072 bytes" '[ "$rc" = 0 ]'
-bytes "$N/src/my app/AGENTS.md" 3073
+write_sized "$N/src/my app/AGENTS.md" 3073
 run_check "$N"
 check "--check exits 1 one byte over" '[ "$rc" = 1 ] && echo "$out" | has "FAIL: src/my app/AGENTS.md measured: 3073 bytes, limit: 3072 bytes, fix: "'
-bytes "$N/src/my app/AGENTS.md" 100
+write_sized "$N/src/my app/AGENTS.md" 100
 rm "$N/src/my app/CLAUDE.md"; echo hand > "$N/src/my app/CLAUDE.md"
 run_check "$N"
 check "a real CLAUDE.md beside it fails --check and is kept" '[ "$rc" = 1 ] && grep -q hand "$N/src/my app/CLAUDE.md"'
@@ -186,14 +186,14 @@ run_check "$N"
 check "a link whose AGENTS.md is gone fails --check" '[ "$rc" = 1 ] && echo "$out" | has "stale: src/my app/CLAUDE.md"'
 bash "$SCRIPT" "$N" >/dev/null
 check "a run removes it" '[ ! -L "$N/src/my app/CLAUDE.md" ]'
-mkdir -p "$N/real" && bytes "$N/real/AGENTS.md" 50 && ln -s real "$N/linked"
-printf 'ignored/\n' > "$N/.gitignore"; mkdir -p "$N/ignored" && bytes "$N/ignored/AGENTS.md" 9000
-mkdir -p "$N/tests/fixtures/repo" && bytes "$N/tests/fixtures/repo/AGENTS.md" 9000
-bash "$SCRIPT" "$N" >/dev/null
+mkdir -p "$N/real" && write_sized "$N/real/AGENTS.md" 50 && ln -s real "$N/linked"
+printf 'ignored/\n' > "$N/.gitignore"; mkdir -p "$N/ignored" && write_sized "$N/ignored/AGENTS.md" 9000
+mkdir -p "$N/tests/fixtures/repo" && write_sized "$N/tests/fixtures/repo/AGENTS.md" 9000
+linked_out="$(bash "$SCRIPT" "$N")"
 run_check "$N"
 check "a file below fixtures/ is test data" '[ "$rc" = 0 ] && [ ! -e "$N/tests/fixtures/repo/CLAUDE.md" ]'
-check "a symlinked folder and an ignored folder are not scanned" '[ "$rc" = 0 ] && [ ! -e "$N/ignored/CLAUDE.md" ]'
-O="$(fixture other)"; git -C "$O" init -q; mkdir -p "$O/pkg"; bytes "$O/pkg/AGENTS.md" 9000
+check "a symlinked folder and an ignored folder are not scanned" '[ "$rc" = 0 ] && [ ! -e "$N/ignored/CLAUDE.md" ] && ! echo "$linked_out" | has "linked/CLAUDE.md"'
+O="$(fixture other)"; git -C "$O" init -q; mkdir -p "$O/pkg"; write_sized "$O/pkg/AGENTS.md" 9000
 bash "$SCRIPT" "$O" >/dev/null
 check "another repo gets no subfolder link and no limit" '[ ! -e "$O/pkg/CLAUDE.md" ] && bash "$SCRIPT" --check "$O" >/dev/null 2>&1'
 G="$(fixture nogit)"; bash "$SCRIPT" "$G" >/dev/null; : > "$G/AgenticWorkflow.slnx"

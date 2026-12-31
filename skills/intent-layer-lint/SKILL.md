@@ -49,7 +49,7 @@ From the repo root:
 bash "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/scripts/sync-rules.sh" --check .
 ```
 
-Each line it prints is a finding. In the toolkit's own repo it also applies the size limits. In another repo, measure with `wc -c` and report these as advice: a root file over 12,288 bytes, a rule over 20,480, a subfolder file over 3,072. A repo without `.agents/rules/` makes the script exit 1 with "no canonical rules": note it, it is not a finding.
+Each line it prints is a finding, except `sync-rules: up to date` and the closing `out of date` hint. In the toolkit's own repo it also applies the size limits. In another repo, measure with `wc -c` and report these as advice: a root file over 12,288 bytes, a rule over 20,480, a subfolder file over 3,072. A repo without `.agents/rules/` makes the script exit 1 with "no canonical rules": note it, it is not a finding.
 
 ### 3. Check each statement against the repo
 
