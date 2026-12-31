@@ -70,6 +70,8 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         layout.Children.Add(_typing.Question);
         var touched = new Panel { Background = Brushes.Transparent, Children = { _pane } };   // why: the pane feels a finger only where it draws
         _scroll = new ScrollViewer { Content = touched, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
+        // The terminal keeps light ink in both appearances, including cells without a background of their own.
+        _ = _scroll.Bind(ScrollViewer.BackgroundProperty, _scroll.GetResourceObservable("Brush.Terminal.Canvas"));
         _history = new TerminalHistory(touched, _scroll, () => _pane.CellSize.Height, _typing.Send, SayOfHistory, () => _follow = true, _clock);
         _scroll.ScrollChanged += (_, e) => Scrolled(e);
         // why: what is said lies over the terminal's first lines, so that no button and no line of it moves when the words come or go
