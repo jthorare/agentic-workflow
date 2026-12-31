@@ -14,14 +14,24 @@ internal sealed class FileSystemRepoTree(string root) : IRepoTree
     /// <summary>The largest file a criterion reads; a bigger one reads as missing.</summary>
     internal const long MaxReadBytes = 1024 * 1024;
 
-    public string? ReadText(string path)
+    public long? ByteLength(string path)
     {
         try
         {
             var file = new FileInfo(Full(path));
-            return Unlinked(path) && file.Exists && file.Length <= MaxReadBytes && Inside(file.FullName)
-                ? File.ReadAllText(file.FullName)
-                : null;
+            return Inside(file.FullName) && Unlinked(path) && file.Exists ? file.Length : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    public string? ReadText(string path)
+    {
+        try
+        {
+            return ByteLength(path) is <= MaxReadBytes ? File.ReadAllText(Full(path)) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

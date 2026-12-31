@@ -12,13 +12,51 @@ internal static class EnvironmentAndObservabilityChecks
         yield return CatalogueEntry.Of(new("DE-2", Pillar.DevelopmentEnvironment, 2), "Environment template",
             "add .env.example covering every variable the packages read", c => Present(c, ".env.example"));
         yield return CatalogueEntry.Of(new("DE-3", Pillar.DevelopmentEnvironment, 2), "Local services setup",
-            "keep setup.sh (one-command setup)", c => Present(c, "setup.sh"));
+            "keep setup.sh and list '- csharp' under language_servers: when using Serena", LocalSetup);
         yield return CatalogueEntry.Of(new("OBS-1", Pillar.DebuggingAndObservability, 3), "Structured logging (one shared JSON-lines logger)",
             "build Aw.Kernel.Telemetry's JSON-lines logger provider (spec §4b.1, W7)", c => InTelemetry(c, "ILoggerProvider", "a logger provider"));
         yield return CatalogueEntry.Of(new("OBS-2", Pillar.DebuggingAndObservability, 3), "Distributed tracing (OpenTelemetry spans)",
             "register the ActivitySources in Aw.Kernel.Telemetry's tracer provider (AddSource)", c => InTelemetry(c, ".AddSource(", "a tracer provider"));
         yield return CatalogueEntry.Of(new("OBS-3", Pillar.DebuggingAndObservability, 3), "Metrics collection (OpenTelemetry meters)",
             "register the Meters in Aw.Kernel.Telemetry's meter provider (AddMeter)", c => InTelemetry(c, ".AddMeter(", "a meter provider"));
+    }
+
+    private static Verdict LocalSetup(RepoContext c)
+    {
+        const string project = ".serena/project.yml";
+        if (!c.Has("setup.sh") || !c.Has(project))
+        {
+            return Present(c, "setup.sh");
+        }
+
+        return Verdict.When(HasCSharpServer(c.Tree.ReadText(project) ?? ""),
+            $"setup.sh present and {project} lists the C# server",
+            $"{project} lacks a '- csharp' block entry under language_servers:");
+    }
+
+    private static bool HasCSharpServer(string config)
+    {
+        var inServers = false;
+        foreach (var raw in config.Split('\n'))
+        {
+            var line = raw.Split('#', 2)[0].TrimEnd();
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            var entry = line.TrimStart();
+            if (!entry.StartsWith("- ", StringComparison.Ordinal))
+            {
+                inServers = string.Equals(line, "language_servers:", StringComparison.Ordinal);
+            }
+            else if (inServers && string.Equals(entry[2..].TrimStart(), "csharp", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static Verdict Present(RepoContext c, params string[] paths)

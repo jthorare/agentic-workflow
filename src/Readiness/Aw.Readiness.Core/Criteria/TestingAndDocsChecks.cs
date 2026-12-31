@@ -6,6 +6,8 @@ namespace Aw.Readiness.Core.Criteria;
 internal static class TestingAndDocsChecks
 {
     private const string Agents = "AGENTS.md";
+    private const int AgentByteLimit = 12288;
+    private const int RuleByteLimit = 20480;
     private const string OneCommand = "dotnet test --solution AgenticWorkflow.slnx";
 
     internal static IEnumerable<CatalogueEntry> Entries()
@@ -24,12 +26,11 @@ internal static class TestingAndDocsChecks
             c => Verdict.When(c.WorkflowsContaining("quarantine").Count > 0, RepoContext.Named(c.WorkflowsContaining("quarantine"), "quarantine job in"),
                 "no workflow runs a quarantine job"));
         yield return CatalogueEntry.Of(new("DOC-1", Pillar.Documentation, 2), "AGENTS.md (covers the C# build)",
-            "keep AGENTS.md at the root with the dotnet commands", c => Verdict.When(c.Contains(Agents, "dotnet"),
-                "AGENTS.md present and lists dotnet commands", c.Has(Agents) ? "AGENTS.md doesn't mention the C# build (dotnet)" : "no AGENTS.md"));
+            "list dotnet commands in AGENTS.md (up to 12288 bytes) and keep each .agents/rules/*.md within 20480 bytes", AgentDocs);
         yield return CatalogueEntry.Of(new("DOC-2", Pillar.Documentation, 1), "README",
             "add README.md at the root", c => Verdict.When(c.Has("README.md"), "README.md present", "no README.md"));
         yield return CatalogueEntry.Of(new("DOC-3", Pillar.Documentation, 4), "Documentation freshness checked automatically",
-            "run scripts/sync-rules.sh --check in CI (and, W8, the AGENTS.md command executor)", DocFreshness);
+            "run the installed rule, Serena and documentation checks in CI", DocFreshness);
     }
 
     private static Verdict Lane(RepoContext c, string trait, string attribute)
@@ -50,11 +51,98 @@ internal static class TestingAndDocsChecks
             $"no workflow has: {string.Join(", ", missing)}");
     }
 
+    private static Verdict AgentDocs(RepoContext c)
+    {
+        const string rules = ".agents/rules";
+        var bytes = c.Tree.ByteLength(Agents);
+        if (bytes is null or > AgentByteLimit)
+        {
+            return SizeFailure(Agents, bytes, AgentByteLimit);
+        }
+
+        if (!c.Contains(Agents, "dotnet"))
+        {
+            return Verdict.Fail("AGENTS.md doesn't mention the C# build (dotnet)");
+        }
+
+        var evidence = string.Create(CultureInfo.InvariantCulture, $"{Agents} lists dotnet commands ({bytes} bytes)");
+        if (c.Has(rules))
+        {
+            foreach (var path in c.Tree.Files(rules, ".md"))
+            {
+                var size = c.Tree.ByteLength(path);
+                if (size is null or > RuleByteLimit)
+                {
+                    return SizeFailure(path, size, RuleByteLimit);
+                }
+            }
+
+            evidence += "; each .agents/rules/*.md is within 20480 bytes";
+        }
+
+        return Verdict.Pass(evidence);
+    }
+
+    private static Verdict SizeFailure(string path, long? bytes, int limit) =>
+        Verdict.Fail(bytes is null ? $"missing or unreadable {path}" :
+            string.Create(CultureInfo.InvariantCulture, $"{path} is {bytes} bytes (limit {limit})"));
+
     private static Verdict DocFreshness(RepoContext c)
     {
-        var workflows = c.WorkflowsContaining("sync-rules.sh --check");
-        return Verdict.When(workflows.Count > 0,
-            $"{RepoContext.Named(workflows, "sync-rules --check in")}; the AGENTS.md command executor (W8) isn't built yet",
-            "no workflow runs scripts/sync-rules.sh --check");
+        string[] checks = ["scripts/sync-rules.sh --check", "scripts/check-serena-config.sh", "scripts/check-doc-budgets.sh"];
+        var required = checks.Where(command => c.Has(command.Split(' ')[0])).ToList();
+        if (required.Count == 0)
+        {
+            return Verdict.Pass("no toolkit documentation checks installed");
+        }
+
+        var commands = c.Tree.Files(RepoContext.WorkflowDirectory, ".yml")
+            .Concat(c.Tree.Files(RepoContext.WorkflowDirectory, ".yaml"))
+            .SelectMany(path => RunCommands(c.Tree.ReadText(path) ?? "")).ToList();
+        var missing = required.Where(check => !commands.Exists(command =>
+            command.Equals(check, StringComparison.Ordinal) || command.StartsWith(check + " ", StringComparison.Ordinal))).ToList();
+        return Verdict.When(missing.Count == 0, $"CI runs {string.Join(", ", required)}",
+            $"no workflow runs {string.Join(", ", missing)}");
+    }
+
+    // Match simple Actions run steps, including literal blocks. A comment, name or echo isn't a command.
+    private static IEnumerable<string> RunCommands(string workflow)
+    {
+        var blockIndent = int.MaxValue;
+        foreach (var raw in workflow.Split('\n'))
+        {
+            var line = raw.TrimStart();
+            if (line.Length == 0 || line.StartsWith('#'))
+            {
+                continue;
+            }
+
+            var indent = raw.Length - line.Length;
+            if (indent <= blockIndent)
+            {
+                blockIndent = int.MaxValue;
+                var step = line.StartsWith("- ", StringComparison.Ordinal) ? line[2..].TrimStart() : line;
+                if (!step.StartsWith("run:", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                line = step[4..].Trim();
+                if (line.StartsWith('|') || line.StartsWith('>'))
+                {
+                    blockIndent = raw.Length - step.Length;
+                    continue;
+                }
+            }
+
+            yield return NormalizeCommand(line);
+        }
+    }
+
+    private static string NormalizeCommand(string line)
+    {
+        line = line.Trim().Trim('"', '\'');
+        line = line.StartsWith("bash ", StringComparison.Ordinal) ? line[5..].TrimStart() : line;
+        return line.StartsWith("./", StringComparison.Ordinal) ? line[2..] : line;
     }
 }

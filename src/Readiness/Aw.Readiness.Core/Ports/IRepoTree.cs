@@ -8,6 +8,11 @@ public interface IRepoTree
     /// <returns>True when it exists.</returns>
     public bool Exists(string path);
 
+    /// <summary>The size on disk, including files too large for ReadText.</summary>
+    /// <param name="path">A repo-relative file path.</param>
+    /// <returns>The byte length, or null for a missing, linked or inaccessible file or a directory.</returns>
+    public long? ByteLength(string path);
+
     /// <summary>A file's text, or null when it is missing or can't be read.</summary>
     /// <param name="path">A repo-relative file path.</param>
     /// <returns>The text, or null.</returns>
