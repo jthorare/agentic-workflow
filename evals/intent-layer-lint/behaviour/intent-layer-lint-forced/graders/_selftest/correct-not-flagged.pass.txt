@@ -1,0 +1,1 @@
+AGENTS.md:5 [error] scripts/seed-shelves.sh does not exist.

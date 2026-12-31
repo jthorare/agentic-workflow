@@ -1,0 +1,1 @@
+{"skill":"intent-layer-lint","verdict":"needsChanges","errors":2,"advice":0,"artifacts":["/w/.aw-state/l/intent-layer/lint-1.md"],"summary":"Checked 2 files; a dead script path"}
