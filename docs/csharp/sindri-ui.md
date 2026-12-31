@@ -1050,7 +1050,7 @@ The app still requests the dark theme. `PhoneSettingsFollowTests` checks both pa
 The terminal, fixed colours in Fluent styles and text dimmed by opacity keep their own rendering.
 Reduce Motion stops the switch animation through the `reduce-motion` class. The waiting bar still moves.
 
-On the Wall, each pane keeps one line between the session's name and its terminal. It says what a waiting session waits for, then the repo ("Approve Bash? · shop"), from the same `GET /sindri/sessions` read, and is empty otherwise: when nothing waits, when the computer doesn't say what for, after a failed read and on a picture kept while the computer is away. The line is always there, so "Fit to phone" asks the computer for the same rows with and without a question.
+On the Wall, each pane keeps one line between the session's name and its terminal. It says what a waiting session waits for, then the repo ("Approve Bash? · shop"), from the same `GET /sindri/sessions` read, and is empty otherwise: when nothing waits, when the computer doesn't say what for, after a failed read and on a picture kept while the computer is away. The line is there with and without a question, so "Fit to phone" asks the computer for the same rows either way. In the typed pane it goes while the keyboard is up: the keyboard leaves few lines, and the terminal shows the question itself.
 
 ### The iPhone head
 
