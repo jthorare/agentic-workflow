@@ -43,18 +43,19 @@ echo "PASS: scrub every commit and verify only fully staged C# files"
 cp "$hook" .githooks/pre-commit
 git add .githooks/pre-commit
 BASH_TESTS_ROOT="$tmp" bash "$root/scripts/ci/bash-tests.sh" --list >/dev/null
+expect_hook_rejection() {
+  if BASH_TESTS_ROOT="$tmp" bash "$root/scripts/ci/bash-tests.sh" --list >log 2>&1; then exit 1; fi
+  grep -q 'FAIL: .githooks' log
+}
 chmod -x .githooks/pre-commit
-if BASH_TESTS_ROOT="$tmp" bash "$root/scripts/ci/bash-tests.sh" --list >log 2>&1; then exit 1; fi
-grep -q 'FAIL: .githooks' log
+expect_hook_rejection
 mv .githooks/pre-commit reviewed-hook
 chmod +x reviewed-hook
 ln -s ../reviewed-hook .githooks/pre-commit
-if BASH_TESTS_ROOT="$tmp" bash "$root/scripts/ci/bash-tests.sh" --list >log 2>&1; then exit 1; fi
-grep -q 'FAIL: .githooks' log
+expect_hook_rejection
 unlink .githooks/pre-commit
 mv reviewed-hook .githooks/pre-commit
 touch .githooks/pre-push
 git add .githooks/pre-push
-if BASH_TESTS_ROOT="$tmp" bash "$root/scripts/ci/bash-tests.sh" --list >log 2>&1; then exit 1; fi
-grep -q 'FAIL: .githooks' log
+expect_hook_rejection
 echo "PASS: CI rejects extra tracked hooks"

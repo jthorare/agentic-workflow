@@ -111,59 +111,135 @@ internal static class TestingAndDocsChecks
             $"no workflow runs {string.Join(", ", missing)}");
     }
 
-    // Only a step's own run key counts. Nested env/with values are data.
     private static IEnumerable<string> RunCommands(string workflow)
     {
         var lines = workflow.Split('\n');
-        var keyIndent = -1;
-        for (var i = 0; i < lines.Length; i++)
+        foreach (var (index, indent, command) in StepRuns(lines))
         {
-            var line = lines[i].TrimStart();
-            if (line.StartsWith("- ", StringComparison.Ordinal))
-            {
-                line = line[2..].TrimStart();
-                keyIndent = lines[i].Length - line.Length;
-            }
-
-            var indent = lines[i].Length - line.Length;
-            if (indent != keyIndent || !line.StartsWith("run:", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            var command = line[4..].Trim();
             if (!command.StartsWith('|') && !command.StartsWith('>'))
             {
                 yield return NormalizeCommand(command);
                 continue;
             }
 
-            var block = BlockLines(lines, i + 1, indent).ToList();
-            i += block.Count;
-            if (command.StartsWith('>'))
-            {
-                yield return NormalizeCommand(string.Join(' ', block));
-                continue;
-            }
-
-            foreach (var item in block)
+            foreach (var item in BlockCommands(lines, index + 1, indent, command.StartsWith('>')))
             {
                 yield return NormalizeCommand(item);
             }
         }
     }
 
-    private static IEnumerable<string> BlockLines(string[] lines, int start, int indent)
+    // A workflow has steps lists. Also accept a list of steps on its own.
+    private static IEnumerable<(int Index, int Indent, string Command)> StepRuns(string[] lines)
     {
+        var item = int.MaxValue;
+        var key = -1;
+        foreach (var (index, indent, text) in StepLines(lines))
+        {
+            if (text.Length == 0)
+            {
+                item = int.MaxValue;
+                key = -1;
+                continue;
+            }
+
+            var line = text;
+            var column = indent;
+            if (IsMarker(line) && column <= item)
+            {
+                item = column;
+                line = text[1..].TrimStart();
+                column += text.Length - line.Length;
+                key = -1;
+            }
+
+            if (column <= item || IsBlankOrComment(line))
+            {
+                continue;
+            }
+
+            if (key < 0)
+            {
+                key = column;
+            }
+
+            if (column == key && line.StartsWith("run:", StringComparison.Ordinal))
+            {
+                yield return (index, column, line[4..].Trim());
+            }
+        }
+    }
+
+    private static bool IsBlankOrComment(string line) => line.Length == 0 || line.StartsWith('#');
+
+    private static bool IsMarker(string line) => line == "-" || line.StartsWith("- ", StringComparison.Ordinal);
+
+    private static IEnumerable<(int Index, int Indent, string Text)> StepLines(string[] lines)
+    {
+        var steps = int.MaxValue;
+        var first = true;
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i].TrimStart();
+            if (IsBlankOrComment(line))
+            {
+                continue;
+            }
+
+            var indent = lines[i].Length - line.Length;
+            line = line.TrimEnd();
+            if (first && IsMarker(line))
+            {
+                steps = indent;
+            }
+
+            first = false;
+            if (line.StartsWith("steps:", StringComparison.Ordinal))
+            {
+                steps = indent;
+                yield return (i, indent, "");
+            }
+            else if (indent > steps || (indent == steps && IsMarker(line)))
+            {
+                yield return (i, indent, line);
+            }
+            else
+            {
+                steps = int.MaxValue;
+            }
+        }
+    }
+
+    // YAML folds adjacent lines into one command, but a blank line ends the paragraph.
+    private static IEnumerable<string> BlockCommands(string[] lines, int start, int indent, bool folded)
+    {
+        var paragraph = new List<string>();
         for (var i = start; i < lines.Length; i++)
         {
             var line = lines[i].TrimStart();
             if (line.Length != 0 && lines[i].Length - line.Length <= indent)
             {
-                yield break;
+                break;
             }
 
-            yield return line.TrimEnd();
+            if (!folded)
+            {
+                yield return line;
+            }
+            else if (line.Length != 0)
+            {
+                paragraph.Add(line.TrimEnd());
+            }
+            else if (paragraph.Count != 0)
+            {
+                yield return string.Join(' ', paragraph);
+                paragraph.Clear();
+            }
+        }
+
+        if (paragraph.Count != 0)
+        {
+            yield return string.Join(' ', paragraph);
         }
     }
 
