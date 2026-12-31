@@ -77,6 +77,13 @@ internal sealed class PushDoctorChecks(ApplePushKeys keys, ApplePushRefusal refu
             return new DoctorCheck(Name, CheckState.Ok, "on hold: remote access is off, so nothing is sent (turn it on: sindri remote on)", Fix: null);
         }
 
+        var devices = await store.Devices(cancellationToken).ConfigureAwait(false);
+        if (devices.IsSuccess && devices.Value.Any(d => d.PushExpired && d.LiveAt(clock.GetUtcNow())))
+        {
+            return new DoctorCheck(Name, CheckState.Warn, "Apple revoked a phone registration (Unregistered)",
+                "open Sindri on the phone to register for notifications again");
+        }
+
         var reasons = refusal.Read();
         return reasons.Count > 0
             ? new DoctorCheck(Name, CheckState.Warn, "the last notification to a phone didn't get through: " + string.Join(", ", reasons), FixFor(reasons))

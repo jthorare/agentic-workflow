@@ -15,6 +15,10 @@ public sealed record PairedDevice(DeviceId Id, string Name, DateTimeOffset Paire
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? PairedBy { get; init; }
 
+    /// <summary>Whether Apple invalidated the last registration. Used only by doctor.</summary>
+    [JsonIgnore]
+    public bool PushExpired { get; init; }
+
     /// <summary>Gets whether the device gave an address for Apple's notifications. The address itself stays in the store.</summary>
     public bool Notifications { get; init; }
 

@@ -269,6 +269,7 @@ The mode keeps other users of the computer out. It does not keep out an agent se
 
 Without both files, the host sends nothing. Sindri retries transient alert failures for up to ten minutes.
 An APNs rejection for an expired address clears that registration unless the phone registered again after Apple's timestamp.
+A token-free warning stays on the paired device until it registers again or clears notifications.
 The `remote:push` row in `sindri doctor` reports the current state and corrective action.
 
 - off: no key file.

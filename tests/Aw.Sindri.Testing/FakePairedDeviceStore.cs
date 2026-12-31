@@ -72,7 +72,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
             {
                 BurnCodes();
                 _categories.Clear();
-                foreach (var id in _addresses.Keys.ToArray())
+                foreach (var id in _byHash.Values.Select(static d => d.Id).ToArray())
                 {
                     _ = Notifications(id, address: null);
                 }
@@ -175,7 +175,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
             BurnCodes();
             if (device.RevokedAt is null)
             {
-                device = device with { RevokedAt = clock.GetUtcNow(), RevokedBy = actor, Notifications = false };
+                device = device with { RevokedAt = clock.GetUtcNow(), RevokedBy = actor, Notifications = false, PushExpired = false };
                 _byHash[hash] = device;
                 _ = _categories.Remove(id);
                 _ = _addresses.Remove(id);
@@ -224,14 +224,14 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
         {
             foreach (var id in _addresses.Where(p => p.Value.Address.DeviceToken == token && (goneSince is null || p.Value.GivenAt <= goneSince)).Select(static p => p.Key).ToList())
             {
-                _ = Notifications(id, address: null);
+                _ = Notifications(id, address: null, expired: true);
             }
 
             return Done(Unit.Value);
         }
     }
 
-    private ValueTask<Result<bool>> Notifications(DeviceId id, PushAddress? address, PushCategoryChanges? changes = null)
+    private ValueTask<Result<bool>> Notifications(DeviceId id, PushAddress? address, PushCategoryChanges? changes = null, bool expired = false)
     {
         lock (_gate)
         {
@@ -245,7 +245,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
                 return Done(false);
             }
 
-            _byHash[hash] = device with { Notifications = address is not null };
+            _byHash[hash] = device with { Notifications = address is not null, PushExpired = expired };
             if (address is null)
             {
                 _ = _addresses.Remove(id);

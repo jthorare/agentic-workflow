@@ -56,68 +56,89 @@ internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush pu
     public ValueTask TellWidgetRefresh(CancellationToken cancellationToken) =>
         Dispatch(PushCategory.WidgetRefresh, static tap => new PushNote(0, tap, PushCategory.WidgetRefresh), cancellationToken);
 
-    private string? Clean(string? text) => text is null ? null : scrubber.Scrub(text);
+    // The general scrubber has a minimum token length. Even a short bearer or an SSH public key must stay off APNs.
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?i)\b(?:bearer|ssh-(?:rsa|ed25519)|ecdsa-sha2-\S+)\s+[A-Za-z0-9._~+/=-]+",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant, 100)]
+    private static partial System.Text.RegularExpressions.Regex Credential();
 
-    private async ValueTask Dispatch(PushCategory category, Func<string, PushNote> create, CancellationToken cancellationToken, bool pendingOnly = false)
+    private string? Clean(string? text)
+    {
+        if (text is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return Credential().Replace(scrubber.Scrub(text), "[REDACTED]");
+        }
+        catch (System.Text.RegularExpressions.RegexMatchTimeoutException)
+        {
+            return "[REDACTED]";
+        }
+    }
+
+    private async ValueTask Dispatch(PushCategory category, Func<string, PushNote> create, CancellationToken cancellationToken, int? waiting = null)
     {
         await _turn.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (!await On(cancellationToken).ConfigureAwait(false) || await Live(cancellationToken).ConfigureAwait(false) is not { } live)
+            var pendingOnly = waiting == _observed;
+            if (waiting is { } count)
             {
-                return;
+                _told = Math.Min(_told, count);
+                if (pendingOnly && !_pending.Any(token => clock.GetElapsedTime(_lastRefresh[token]) >= TimeSpan.FromMinutes(1)))
+                {
+                    return;
+                }
             }
 
-            push.Keep(live);
-            _pending.IntersectWith(live.Select(static a => a.DeviceToken));
-            if (live.Count == 0)
+            if (await SendToLive(category, create, pendingOnly, cancellationToken).ConfigureAwait(false) && waiting.HasValue)
             {
-                return;
-            }
-
-            var install = await store.InstallKey(cancellationToken).ConfigureAwait(false);
-            if (install.IsError)
-            {
-                return;
-            }
-
-            var note = create(install.Value);
-            foreach (var address in live.Where(a => a.Categories.Allows(category) && (!pendingOnly || _pending.Contains(a.DeviceToken))))
-            {
-                Start(address, note);
+                _observed = waiting.Value;
             }
         }
         finally
         {
             _ = _turn.Release();
         }
+    }
+
+    private async ValueTask<bool> SendToLive(PushCategory category, Func<string, PushNote> create, bool pendingOnly, CancellationToken cancellationToken)
+    {
+        if (!await On(cancellationToken).ConfigureAwait(false) || await Live(cancellationToken).ConfigureAwait(false) is not { } live)
+        {
+            return false;
+        }
+
+        push.Keep([.. live.Select(static t => t.Address)]);
+        _pending.IntersectWith(live.Select(static t => t.Address.DeviceToken));
+        if (live.Count == 0)
+        {
+            return true;
+        }
+
+        var install = await store.InstallKey(cancellationToken).ConfigureAwait(false);
+        if (install.IsError)
+        {
+            return false;
+        }
+
+        var note = create(install.Value);
+        foreach (var (device, address) in live)
+        {
+            if (address.Categories.Allows(category) && (!pendingOnly || _pending.Contains(address.DeviceToken)))
+            {
+                Start(address, note, device.ExpiresAt);
+            }
+        }
+
+        return true;
     }
 
     /// <inheritdoc/>
-    public async ValueTask Still(int waiting, CancellationToken cancellationToken)
-    {
-        bool pendingOnly;
-        await _turn.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            _told = Math.Min(_told, waiting);
-            // A later complete poll flushes changes coalesced during the last minute, including a fall to zero.
-            pendingOnly = _observed == waiting;
-            if (pendingOnly && !_pending.Any(token => clock.GetElapsedTime(_lastRefresh[token]) >= TimeSpan.FromMinutes(1)))
-            {
-                return;
-            }
-
-            _observed = waiting;
-        }
-        finally
-        {
-            _ = _turn.Release();
-        }
-
-        await Dispatch(PushCategory.WidgetRefresh, static tap => new PushNote(0, tap, PushCategory.WidgetRefresh),
-            cancellationToken, pendingOnly).ConfigureAwait(false);
-    }
+    public ValueTask Still(int waiting, CancellationToken cancellationToken) =>
+        Dispatch(PushCategory.WidgetRefresh, static tap => new PushNote(0, tap, PushCategory.WidgetRefresh), cancellationToken, waiting);
 
     /// <inheritdoc/>
     public async ValueTask Refresh(CancellationToken cancellationToken)
@@ -127,7 +148,7 @@ internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush pu
         {
             var on = await On(cancellationToken).ConfigureAwait(false);
             var live = await Live(cancellationToken).ConfigureAwait(false);
-            var wanted = on && live is not null ? live.ToDictionary(static a => a.DeviceToken, StringComparer.Ordinal) : [];
+            var wanted = on && live is not null ? live.ToDictionary(static t => t.Address.DeviceToken, static t => t.Address, StringComparer.Ordinal) : [];
             await End([.. _sends.Keys.Where(k =>
                 !wanted.TryGetValue(k.Token, out var address) || !address.Categories.Allows(k.Category))]).ConfigureAwait(false);
             foreach (var token in _lastRefresh.Keys.Except(wanted.Keys, StringComparer.Ordinal).ToArray())
@@ -137,7 +158,7 @@ internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush pu
             }
             if (live is not null)
             {
-                push.Keep(live);
+                push.Keep([.. live.Select(static t => t.Address)]);
             }
         }
         finally
@@ -178,8 +199,14 @@ internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush pu
         _turn.Dispose();
     }
 
-    private void Start(PushAddress address, PushNote note)
+    private void Start(PushAddress address, PushNote note, DateTimeOffset expires)
     {
+        var left = expires - clock.GetUtcNow();
+        if (left <= TimeSpan.Zero)
+        {
+            return;
+        }
+
         var key = (address.DeviceToken, note.Category);
         if (note.Category == PushCategory.WidgetRefresh)
         {
@@ -196,7 +223,7 @@ internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush pu
 
         (CancellationTokenSource Stop, Task Done)? older = _sends.TryGetValue(key, out var found) ? found : null;
 #pragma warning disable CA2000 // the next send to this address, End or Dispose ends it
-        var stop = new CancellationTokenSource();
+        var stop = left <= TimeSpan.FromMinutes(11) ? new CancellationTokenSource(left, clock) : new CancellationTokenSource();
 #pragma warning restore CA2000
         _sends[key] = (stop, Send(older, address, note, stop.Token));
     }
@@ -250,13 +277,13 @@ internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush pu
     }
 
     // each address once, of devices that may connect now; null when the store can't be read
-    private async ValueTask<IReadOnlyList<PushAddress>?> Live(CancellationToken cancellationToken)
+    private async ValueTask<IReadOnlyList<(PairedDevice Device, PushAddress Address)>?> Live(CancellationToken cancellationToken)
     {
         var targets = await store.PushTargets(cancellationToken).ConfigureAwait(false);
         var now = clock.GetUtcNow();
         return targets.IsError
             ? null
-            : [.. targets.Value.Where(t => t.Device.LiveAt(now)).Select(static t => t.Address).DistinctBy(static a => a.DeviceToken, StringComparer.Ordinal)];
+            : [.. targets.Value.Where(t => t.Device.LiveAt(now)).DistinctBy(static t => t.Address.DeviceToken, StringComparer.Ordinal)];
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A notification to a phone broke with {Kind}")]

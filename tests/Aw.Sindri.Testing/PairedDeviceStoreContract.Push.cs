@@ -7,6 +7,19 @@ namespace Aw.Sindri.Testing;
 public abstract partial class PairedDeviceStoreContract
 {
     [Fact]
+    public async Task An_Apple_invalidation_drops_the_token_and_keeps_only_a_warning_until_registration()
+    {
+        var store = Create();
+        var phone = await PairOne(store, "1");
+        _ = await store.SetPushAddress(phone, "a1b2", "sandbox", null, Token);
+        _ = await store.ForgetGonePushAddress("a1b2", null, Token);
+        Expect.True((await store.Devices(Token)).Value.Single().PushExpired);
+        Expect.Equal(0, (await store.PushTargets(Token)).Value.Count);
+        _ = await store.SetPushAddress(phone, "c3d4", "sandbox", null, Token);
+        Expect.True(!(await store.Devices(Token)).Value.Single().PushExpired);
+    }
+
+    [Fact]
     public async Task A_device_gets_notifications_from_when_it_gives_an_address_until_it_forgets_it()
     {
         var store = Create();

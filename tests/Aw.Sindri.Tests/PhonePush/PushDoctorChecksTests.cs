@@ -32,6 +32,25 @@ public sealed class PushDoctorChecksTests
     }
 
     [Fact]
+    public async Task An_invalidated_registration_is_reported_even_if_another_phone_still_receives_pushes()
+    {
+        using var folder = new PushFolder();
+        await PairPhone("production");
+        var first = Assert.Single((await _store.Devices(Cancel)).Value);
+        _ = await _store.Mint("code2", TimeSpan.FromMinutes(5), "owner", Cancel);
+        var other = (await _store.Pair("code2", "hash2", "another", Cancel)).Value.Device!;
+        _ = await _store.SetPushAddress(other.Id, "c3d4", "production", null, Cancel);
+        _ = await _store.ForgetGonePushAddress("a1b2", null, Cancel);
+        var invalid = await Row(folder);
+
+        Assert.Equal(CheckState.Warn, invalid.State);
+        Assert.Contains("Unregistered", invalid.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("a1b2", invalid.Detail, StringComparison.Ordinal);
+        _ = await _store.SetPushAddress(first.Id, "1122", "production", null, Cancel);
+        Assert.Equal(CheckState.Ok, (await Row(folder)).State);
+    }
+
+    [Fact]
     public async Task Without_a_key_it_is_off_and_that_is_fine()
     {
         using var folder = new PushFolder(withKey: false);

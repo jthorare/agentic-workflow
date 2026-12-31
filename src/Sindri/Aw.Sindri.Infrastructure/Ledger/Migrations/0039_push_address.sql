@@ -9,3 +9,6 @@ ALTER TABLE paired_devices ADD COLUMN push_given_at TEXT CHECK ((push_given_at I
 ALTER TABLE paired_devices ADD COLUMN push_needs_you INTEGER NOT NULL DEFAULT 1 CHECK (push_needs_you IN (0, 1));
 ALTER TABLE paired_devices ADD COLUMN push_pr_ready INTEGER NOT NULL DEFAULT 1 CHECK (push_pr_ready IN (0, 1));
 ALTER TABLE paired_devices ADD COLUMN push_mate_update INTEGER NOT NULL DEFAULT 1 CHECK (push_mate_update IN (0, 1));
+-- Preserve the reason for a missing address for doctor, without retaining the token.
+ALTER TABLE paired_devices ADD COLUMN push_expired INTEGER NOT NULL DEFAULT 0
+    CHECK (push_expired IN (0, 1) AND (push_expired = 0 OR push_token IS NULL));
