@@ -1,6 +1,7 @@
 using Aw.Kernel.Services;
 using Aw.Kernel.Telemetry;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
@@ -10,6 +11,7 @@ using Aw.Sindri.Core.Reviews.Readiness;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.CodeIndexReads;
+using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.ContextCalls;
 using Aw.Sindri.Features.GetReviewReadiness;
 using Aw.Sindri.Features.SweepLostSessions;
@@ -39,6 +41,37 @@ public sealed class HostTests : IDisposable
         }
     }
 
+
+    [Fact, Trait("Lane", "unit")]
+    public void Board_commands_keep_their_gate_and_queries_keep_validation()
+    {
+        using var provider = Compose().BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        _ = provider.GetRequiredService<TelemetryRuntime>();
+        using var scope = provider.CreateScope();
+        var services = scope.ServiceProvider;
+
+        Assert.IsType<CommandGate<CreateBoardRequest, CreateBoardResponse>>(
+            Assert.Single(services.GetServices<IService<CreateBoardRequest, CreateBoardResponse>>()));
+        Assert.IsType<AuditingService<MoveBoardCardRequest, BoardCardResponse>>(
+            Assert.Single(services.GetServices<IService<MoveBoardCardRequest, BoardCardResponse>>()));
+        Assert.IsType<QuerySpan<GetBoardsRequest, GetBoardsResponse>>(
+            Assert.Single(services.GetServices<IService<GetBoardsRequest, GetBoardsResponse>>()));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Board_card_ports_share_one_writer_per_scope()
+    {
+        using var provider = Compose().BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        _ = provider.GetRequiredService<TelemetryRuntime>();
+        using var first = provider.CreateScope();
+        using var second = provider.CreateScope();
+
+        var writer = Assert.Single(first.ServiceProvider.GetServices<BoardCards>());
+        Assert.Same(writer, first.ServiceProvider.GetRequiredService<IBoardCards>());
+        Assert.Same(writer, first.ServiceProvider.GetRequiredService<ICardMergeCards>());
+        Assert.Same(writer, first.ServiceProvider.GetRequiredService<IBoardCardDetails>());
+        Assert.NotSame(writer, second.ServiceProvider.GetRequiredService<IBoardCards>());
+    }
 
     [Fact, Trait("Lane", "unit")]
     public async Task The_hosts_ledger_refuses_every_write_while_the_lease_is_paused()

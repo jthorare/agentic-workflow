@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
@@ -13,6 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="gate">The per-card lock, serializing version-bumping writes.</param>
 /// <param name="views">Says whether Sindri launched the session a link names.</param>
 /// <param name="callers">The caller.</param>
+[AwUngatedCommand]
 internal sealed class LinkBoardCardService(IBoardCards cards, ICardAutomationGate gate, IViewReader views, ICallerContextAccessor callers) : IService<LinkBoardCardRequest, BoardCardResponse>
 {
     public async ValueTask<Result<BoardCardResponse>> Handle(LinkBoardCardRequest request, CancellationToken cancellationToken)

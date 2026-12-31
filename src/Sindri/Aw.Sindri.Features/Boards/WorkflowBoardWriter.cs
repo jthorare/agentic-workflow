@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Graph.Blocks;
 
 namespace Aw.Sindri.Features.Boards;
@@ -11,6 +12,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="upserter">Upserts board cards.</param>
 /// <param name="linker">Links PRs, evidence, runs, sessions, and branches onto board cards.</param>
 /// <param name="mover">Moves board cards.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class WorkflowBoardWriter(WorkflowBoardCreator creator, WorkflowBoardCardUpserter upserter, WorkflowBoardCardLinker linker, WorkflowBoardCardMover mover) : IBoardWritePort
 {
     public ValueTask<Result<BoardMade>> CreateBoard(BoardToCreate board, CancellationToken cancellationToken) =>

@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
@@ -16,6 +17,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="cards">The card writer.</param>
 /// <param name="runs">Cancels the card's runs.</param>
 /// <param name="callers">The caller.</param>
+[AwUngatedCommand]
 internal sealed class SetBoardCardHandsOffService(ICardAutomationGate gate, IBoardCards cards, BoardCardRunStop runs, ICallerContextAccessor callers) : IService<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse>
 {
     /// <summary>Who the cancelled runs' events name.</summary>

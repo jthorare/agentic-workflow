@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
@@ -9,6 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Types a waiting message into the card's agent when its turn has ended (issue 6030). The message is marked before it is typed: after a stop in
 /// between it is uncertain, and <see cref="CardWakeArrival"/> says what became of it. A card with no agent, or whose run asks a question, keeps its messages waiting.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTargets targets, CardWakeTurns turns, TimeProvider clock, CardOpenedMessages? openings = null, CardColumnLines? columns = null, CardWakeArrival? arrival = null) : ICardWakeDelivery
 {
     public async ValueTask<Result<Unit>> Start(CancellationToken cancellationToken)

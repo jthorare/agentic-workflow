@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
@@ -8,6 +9,7 @@ using Aw.Sindri.Core.Sessions;
 namespace Aw.Sindri.Features.Mate;
 
 /// <summary>Reads the Mate's conversation for the owner (issue 5668), from the agent's own transcript. It starts nothing and saves nothing.</summary>
+[AwQuery]
 internal sealed class GetMateMessagesService(MateSeats seats, IMateTranscript transcript, ICallerContextAccessor callers) : IService<GetMateMessagesRequest, GetMateMessagesResponse>
 {
     public async ValueTask<Result<GetMateMessagesResponse>> Handle(GetMateMessagesRequest request, CancellationToken cancellationToken)

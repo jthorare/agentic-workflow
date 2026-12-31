@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Collections.Frozen;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Runs;
@@ -15,6 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 /// What the limit on agents at a time reads from the views, each part read again only when its view changed: every waiting card asks at every delivery
 /// pass, and forty of them must not list all launches and cards forty times.
 /// </summary>
+[AwService(AwServiceLifetime.Singleton)]
 internal sealed class CardAgentIndex
 {
     private const string SessionTarget = nameof(BoardCardLinkKind.Session) + ":";

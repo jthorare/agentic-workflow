@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -11,6 +12,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="ledger">Appends the event.</param>
 /// <param name="held">The lease this process holds.</param>
 /// <param name="events">Builds the entry.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BoardWriter(ILedgerStore ledger, HeldLease held, EventFactory events)
 {
     /// <summary>Records the board.</summary>

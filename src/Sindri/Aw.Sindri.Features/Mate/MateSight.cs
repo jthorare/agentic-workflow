@@ -1,3 +1,4 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Sessions;
@@ -8,6 +9,7 @@ namespace Aw.Sindri.Features.Mate;
 /// <param name="snapshot">The collector's last pass.</param>
 /// <param name="home">Where the Mate's folder is.</param>
 /// <param name="starts">When this process last started the Mate.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class MateSight(ISessionSnapshot snapshot, ISindriHome home, MateStarts starts)
 {
     private readonly string _folder = home.Path.TrimEnd('/') + "/" + MateSession.FolderName;

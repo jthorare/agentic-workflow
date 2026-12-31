@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Runs;
@@ -17,6 +18,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="runs">Whether somebody saw a failed run.</param>
 /// <param name="sessions">The agent sessions of the collector's latest pass.</param>
 /// <param name="clock">Says how long nothing happened.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BoardRestingCards(IViewReader views, IOpenPrIndex pulls, IWorkflowRunStore runs, ISessionSnapshot sessions, TimeProvider clock)
 {
     /// <summary>How long a finished card stays after the last thing that happened on it: a day, so what finished overnight is still there in the morning.</summary>

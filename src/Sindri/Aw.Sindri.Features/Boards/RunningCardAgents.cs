@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
@@ -13,6 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The agents of board cards that take a slot: a card's own agent and the agent of a workflow step on it. An agent whose turn has ended, with no work of its own
 /// left and no message on its way, is idle and takes none, and neither does an agent that was asked for before its card came into a finished column. An agent that never reports the end of a turn takes its slot until it ends.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped, typeof(IRunningCardAgents))]
 internal sealed class RunningCardAgents(IViewReader views, CardAgentIndex index, ILaunchFiles files, ICardWakes wakes, TimeProvider clock) : IRunningCardAgents
 {
     public async ValueTask<Result<IReadOnlyList<RunningCardAgent>>> Read(DateTimeOffset since, CancellationToken cancellationToken)

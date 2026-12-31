@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -12,6 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="callers">The caller.</param>
 /// <param name="cards">The cards.</param>
 /// <param name="seats">Reads which agents a card offers.</param>
+[AwUngatedCommand]
 internal sealed class SetBoardCardDetailsService(IBoardCardDetails details, ICallerContextAccessor callers, IBoardCards cards, ICardSeats seats) : IService<SetBoardCardDetailsRequest, BoardCardResponse>
 {
     public async ValueTask<Result<BoardCardResponse>> Handle(SetBoardCardDetailsRequest request, CancellationToken cancellationToken)

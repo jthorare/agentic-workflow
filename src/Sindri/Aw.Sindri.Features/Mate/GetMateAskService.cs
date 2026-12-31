@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
@@ -6,6 +7,7 @@ using Aw.Sindri.Core.Ids;
 namespace Aw.Sindri.Features.Mate;
 
 /// <summary>Reads one card-agent question to the home Mate and its answer (issue 6109).</summary>
+[AwQuery]
 internal sealed class GetMateAskService(MateAskGate gate, MateAskRights rights) : IService<GetMateAskRequest, MateAskView>
 {
     public async ValueTask<Result<MateAskView>> Handle(GetMateAskRequest request, CancellationToken cancellationToken)

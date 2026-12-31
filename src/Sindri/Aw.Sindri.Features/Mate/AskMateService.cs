@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -10,6 +11,7 @@ using Aw.Sindri.Core.Mate;
 namespace Aw.Sindri.Features.Mate;
 
 /// <summary>Sends a card agent's question to the home Mate once and waits for its answer (issue 6109).</summary>
+[AwUngatedCommand]
 internal sealed class AskMateService(MateSeats seats, IMateTerminal terminal, MateAskGate gate, MateAskRights rights) : IService<AskMateRequest, MateAskView>
 {
     private const int QuestionMax = 4000;

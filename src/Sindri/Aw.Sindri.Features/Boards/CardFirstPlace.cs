@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.CardTies;
@@ -13,6 +14,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Where a card's first agent works (issue 6086): its repo and its work item, with no session beside it.</summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardFirstPlace(IViewReader views, BoardRepos repos, OpenRequests opening, TimeProvider clock)
 {
     /// <summary>The repo and the work item, or why no agent can start.</summary>

@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
@@ -16,6 +17,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="asks">Which steps wait on an answer; null reads none as waiting.</param>
 /// <param name="runs">The kept runs of each card; null lists the workflow-runs view on every read.</param>
 /// <param name="seats">Which steps wait for their card's agent; null says none.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardRunProgressReader(
     LaunchLiveness? liveness = null,
     IWorkflowRunStore? workflowRuns = null,

@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -13,6 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="commandGate">Serializes board creation against concurrent writers.</param>
 /// <param name="ledger">Reads ledger head for view catch-up.</param>
 /// <param name="progress">Waits for views to reach ledger head.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class WorkflowBoardCreator(CreateBoardService createBoard, ICallerContextAccessor callers, ICommandGate commandGate, ILedgerStore ledger, IProjectorStatus progress)
 {
     public async ValueTask<Result<BoardMade>> Create(BoardToCreate board, CancellationToken cancellationToken)

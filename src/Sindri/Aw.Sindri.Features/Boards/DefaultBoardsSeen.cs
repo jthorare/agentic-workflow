@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 
 namespace Aw.Sindri.Features.Boards;
@@ -7,6 +8,7 @@ namespace Aw.Sindri.Features.Boards;
 /// What this process knows of the default boards (issue 5044), one per process: each profile checkout's 'owner/name' (git is asked once per checkout; a checkout with no usable origin
 /// is asked again after 30 seconds), and the boards recorded in the ledger that the views don't hold yet, so a read just after the first one still shows them.
 /// </summary>
+[AwService(AwServiceLifetime.Singleton)]
 internal sealed class DefaultBoardsSeen
 {
     private static readonly TimeSpan _askAgain = TimeSpan.FromSeconds(30);

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Aw.Kernel.Registration;
 using Aw.Context.Core.Trust;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
@@ -11,6 +12,7 @@ namespace Aw.Sindri.Features.Mate;
 /// <summary>What one agent leaves for the next one that is the Mate (issue 5696): the last messages, the question that stands open, the cards they name and the owner's message without an answer.</summary>
 /// <param name="transcript">Reads the conversations.</param>
 /// <param name="receipts">Tells the id of a message the owner sent through a chat.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class MateHandoff(IMateTranscript transcript, IMateReceiptStore receipts)
 {
     private const string Source = "sindri:mate";

@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Mate;
 using Microsoft.Extensions.Logging;
@@ -10,6 +11,7 @@ namespace Aw.Sindri.Features.Mate;
 /// A resume whose agent exits at once is followed by one start on a new conversation, never by a second resume. The record of what now runs is saved.
 /// The caller holds <see cref="MateStartGate"/>.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateStarter starter, IMateRecordStore records, MateStarts starts, MateAgents agents, ILogger<MateRunner>? log = null)
 {
     private const string ResumeEnded = "This is a new conversation: the last one could not be resumed, its agent ended at once.";

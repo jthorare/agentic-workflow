@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Setup;
 
@@ -9,6 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="tree">Reads a checkout's origin.</param>
 /// <param name="clock">The read time.</param>
 /// <param name="seen">The origins this process read already.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BoardRepos(IApprovedProfile approvals, IRepoScanTree tree, TimeProvider clock, DefaultBoardsSeen seen)
 {
     /// <summary>The live profile source behind these repos.</summary>

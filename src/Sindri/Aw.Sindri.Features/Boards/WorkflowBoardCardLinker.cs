@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -9,6 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="cards">The card writer.</param>
 /// <param name="callers">Enters 'service:workflow'.</param>
 /// <param name="cardGate">Per-card automation lock guarding hands-off cards.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class WorkflowBoardCardLinker(IBoardCards cards, ICallerContextAccessor callers, ICardAutomationGate cardGate)
 {
     public ValueTask<Result<BoardCardLinkedResult>> Link(BoardCardToLink link, CancellationToken cancellationToken)

@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Sessions;
@@ -9,6 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <inheritdoc cref="IAskingCards"/>
 /// <remarks>It composes no board: composing reads pull requests, which needs a caller, and the look that calls this has none.</remarks>
+[AwService(AwServiceLifetime.Scoped, typeof(IAskingCards))]
 internal sealed class BoardAskingCards(IViewReader views, ISessionSnapshot sessions) : IAskingCards
 {
     public async ValueTask<Result<IReadOnlyList<AskingCard>>> Due(DateTimeOffset now, CancellationToken cancellationToken)

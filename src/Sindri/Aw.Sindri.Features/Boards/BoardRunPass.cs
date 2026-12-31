@@ -1,8 +1,10 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Graph.Ids;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Where the pass over ended runs is in the ledger, for the life of the process (issue 5567): the first pass reads the ledger from its start, the next ones only what came after.</summary>
+[AwService(AwServiceLifetime.Singleton)]
 internal sealed class BoardRunPass : IDisposable
 {
     // the runs going now that no binding started: a run whose start was not read is not in it, so it is looked up

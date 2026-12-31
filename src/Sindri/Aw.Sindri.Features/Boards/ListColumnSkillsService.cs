@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -12,6 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="skills">Reads the skill folders.</param>
 /// <param name="scrubber">Takes secrets out of the descriptions.</param>
 /// <param name="callers">The caller.</param>
+[AwQuery]
 internal sealed class ListColumnSkillsService(ColumnSkillCheck check, IAgentSkills skills, ITextScrubber scrubber, ICallerContextAccessor callers)
     : IService<ListColumnSkillsRequest, ListColumnSkillsResponse>
 {

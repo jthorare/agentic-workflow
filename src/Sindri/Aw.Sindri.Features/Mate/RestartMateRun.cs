@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Microsoft.Extensions.Logging;
@@ -14,6 +15,7 @@ namespace Aw.Sindri.Features.Mate;
 /// <param name="gate">Serve's lifetime.</param>
 /// <param name="time">The clock of the limit.</param>
 /// <param name="log">Where the full reason of a device's failed restart stays.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class RestartMateRun(ICommandGate gate, TimeProvider time, ILogger<RestartMateRun> log)
 {
     // why 90 s: a resume that ends at once is followed by a second start (issue 5966), and each stop, start and host read may take seconds

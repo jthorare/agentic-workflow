@@ -1,3 +1,4 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 
@@ -10,6 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="files">The launches' marker files.</param>
 /// <param name="launches">Which agent a launch runs.</param>
 /// <param name="clock">The clock.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class AgentLimitStops(ILaunchFiles files, ILaunchViews launches, TimeProvider clock)
 {
     // why: the marker has no reset time, and Claude Code's short window is five hours long; an older stop says nothing about now

@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
@@ -11,6 +12,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Rex Wall restore slice (issue 5537): for a person or an agent session. A paired device may sync the wall but not restore it. Reads the board's recorded moves from the ledger, asks <see cref="IRexWallRestore"/> to put each block back
 /// in its original session, and records the ones that came back (code <c lang="text">restored</c>) so a second restore skips them. A block that can't move stays on the ledger and is reported.
 /// </summary>
+[AwCommand]
 internal sealed class RestoreRexWallService(ICallerContextAccessor callers, RexWallMoveLog log, IRexWallRestore restore, BoardWallAudit audit)
     : IService<RestoreRexWallRequest, RestoreRexWallResponse>
 {

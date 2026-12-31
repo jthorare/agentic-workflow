@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -15,6 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="cards">The card writer.</param>
 /// <param name="callers">The caller.</param>
 /// <param name="pasted">Puts the issue a typed title names on the board.</param>
+[AwUngatedCommand]
 internal sealed class UpsertBoardCardService(IBoardCards cards, ICallerContextAccessor callers, PastedIssueCard? pasted = null) : IService<UpsertBoardCardRequest, BoardCardResponse>
 {
     public async ValueTask<Result<BoardCardResponse>> Handle(UpsertBoardCardRequest request, CancellationToken cancellationToken)

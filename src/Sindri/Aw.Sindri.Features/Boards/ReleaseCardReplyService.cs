@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -9,6 +10,7 @@ using Aw.Sindri.Core.Ids;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Frees the destination of an uncertain send. The caller says it checked the conversation; nothing is sent and no reply is recorded.</summary>
+[AwUngatedCommand]
 internal sealed class ReleaseCardReplyService(CardReplyRecords records, ICardWakes wakes, ICallerContextAccessor callers) : IService<ReleaseCardReplyRequest, ReplyToCardResponse>
 {
     public async ValueTask<Result<ReplyToCardResponse>> Handle(ReleaseCardReplyRequest request, CancellationToken cancellationToken)

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
@@ -9,6 +10,7 @@ using Aw.Sindri.Core.Text;
 namespace Aw.Sindri.Features.Mate;
 
 /// <summary>Rights and input checks for card-agent questions to the home Mate (issue 6109).</summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class MateAskRights(ICallerContextAccessor callers, IBoardCards cards, ICardLiveAgent live, ITextScrubber scrubber)
 {
     internal Result<CallerContext> CanAsk() => callers.Current switch

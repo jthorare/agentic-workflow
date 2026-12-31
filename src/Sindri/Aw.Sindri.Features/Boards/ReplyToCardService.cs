@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -15,6 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 /// One reply from a card, sent at most once: the id and destination are reserved in the ledger, the reply goes out, and only then is it recorded as replied.
 /// A send that cannot be proven keeps its reservation and shows as uncertain; a repeat of the id never sends again.
 /// </summary>
+[AwUngatedCommand]
 internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets targets, CardReplySender sender, CardReplyRecords records, ICallerContextAccessor callers, ICardWakes wakes, CardReplyQueue queue)
     : IService<ReplyToCardRequest, ReplyToCardResponse>
 {

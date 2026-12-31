@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -14,6 +15,7 @@ namespace Aw.Sindri.Features;
 /// </summary>
 /// <param name="runs">Every run in flight.</param>
 /// <param name="cancel">The cancel slice.</param>
+[AwService(AwServiceLifetime.Scoped, typeof(ICardRuns))]
 internal sealed class CardRunsPort(IWorkflowRunStore runs, CancelWorkflowRunService cancel) : ICardRuns
 {
     public async ValueTask<Result<IReadOnlyList<WorkflowRun>>> Active(BoardCardId card, CancellationToken cancellationToken)

@@ -1,9 +1,11 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>What the delivery remembers between its passes, for one process. The pass and a wake's own delivery both use it.</summary>
 /// <param name="clock">The time.</param>
+[AwService(AwServiceLifetime.Singleton)]
 internal sealed class CardWakeTurns(TimeProvider clock)
 {
     private static readonly TimeSpan _after = TimeSpan.FromSeconds(30);

@@ -1,11 +1,14 @@
 using System.Collections.Concurrent;
 
+using Aw.Kernel.Registration;
+
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// Which pull requests were read as closed without a merge, and when (issue 6811). In memory only: a close isn't final, so after an hour, after it was seen open, or after a restart it is
 /// read again.
 /// </summary>
+[AwService(AwServiceLifetime.Singleton)]
 internal sealed class ClosedPullMemory
 {
     private static readonly TimeSpan _lasts = TimeSpan.FromHours(1);

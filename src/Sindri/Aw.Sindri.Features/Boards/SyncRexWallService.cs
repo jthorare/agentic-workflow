@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
@@ -12,6 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 /// takes a person or an agent session (<c lang="text">SND-AUTH-002</c> otherwise), collects live tmux-backed and external non-tmux Rex panes for the board, invokes
 /// <see cref="IRexWallSync"/>, and records an audit event `(actor, target, code)` in the ledger.
 /// </summary>
+[AwCommand]
 internal sealed class SyncRexWallService(ICallerContextAccessor callers, BoardWallCollector collector, IRexWallSync wallSync, BoardWallAudit audit, RexWallMoveLog moves)
     : IService<SyncRexWallRequest, SyncRexWallResponse>
 {

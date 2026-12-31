@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
@@ -13,6 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="limits">One reader per provider that writes its usage on this computer.</param>
 /// <param name="stops">The agents whose sessions stopped on their limit.</param>
 /// <param name="clock">The clock.</param>
+[AwQuery]
 internal sealed class ListAgentChoicesService(IAgentCatalog catalog, IStartChecks checks, IModelCatalog models, IEnumerable<IUsageLimitReader> limits, AgentLimitStops stops, TimeProvider clock)
     : IService<ListAgentChoicesRequest, ListAgentChoicesResponse>
 {

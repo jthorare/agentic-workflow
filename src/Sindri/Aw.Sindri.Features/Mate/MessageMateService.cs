@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
@@ -12,6 +13,7 @@ namespace Aw.Sindri.Features.Mate;
 /// Types one message of the owner into the Mate's terminal, at most once (issue 5668). The receipt is saved before the first key, so a repeat of the id never types again,
 /// also after Sindri stopped in between: it answers what is known, and "uncertain" when nothing is. A message for another conversation than the Mate's current one is refused.
 /// </summary>
+[AwUngatedCommand]
 internal sealed class MessageMateService(MateSeats seats, IMateTerminal terminal, IMateReceiptStore receipts, ICallerContextAccessor callers) : IService<MessageMateRequest, MessageMateResponse>
 {
     private static readonly SemaphoreSlim _oneAtATime = new(1, 1);

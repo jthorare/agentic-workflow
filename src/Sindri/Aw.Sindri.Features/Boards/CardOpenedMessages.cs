@@ -1,9 +1,11 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>The messages a card's agent got with its first message (issue 6086): they are delivered once its launch has started, and never typed.</summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardOpenedMessages(CardFirstLook look, ICardWakes wakes)
 {
     /// <summary>Marks what a started agent got, and answers the waiting messages that may still be typed.</summary>

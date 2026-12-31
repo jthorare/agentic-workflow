@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
@@ -7,6 +8,7 @@ using Aw.Sindri.Core.Profile;
 namespace Aw.Sindri.Features.Mate;
 
 /// <summary>Which agent and model the Mate runs on (issue 5696): the ones a person picked, else the first of the agreed order that can start here and has usage left.</summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class MateAgents(IAgentCatalog catalog, IStartChecks checks, IModelCatalog models, IApprovedProfile profile, MateUsage usage, TimeProvider clock)
 {
     // the agreed order: Gemini Neon, Claude Opus, Codex Astra. Cursor isn't in it

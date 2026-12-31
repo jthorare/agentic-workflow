@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ledger;
@@ -15,6 +16,7 @@ namespace Aw.Sindri.Features.Mate;
 /// <param name="cursors">The saved progress.</param>
 /// <param name="gate">One watch at a time.</param>
 /// <param name="live">The wait.</param>
+[AwQuery(typeof(WatchMateValidator))]
 internal sealed class WatchMateService(ILedgerReader ledger, MateEventClassifier classifier, IMateCursorStore cursors, MateWatchGate gate, MateLiveWait live)
     : IService<WatchMateRequest, MateBatch>
 {

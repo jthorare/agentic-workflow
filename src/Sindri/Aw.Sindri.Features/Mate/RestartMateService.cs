@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
@@ -12,6 +13,7 @@ namespace Aw.Sindri.Features.Mate;
 /// (<see cref="MateStartGate"/>). A request that ends while it waits for its turn stops nothing; from the stop of the old Mate on, the start runs to its
 /// end (<see cref="RestartMateRun"/>).
 /// </summary>
+[AwUngatedCommand]
 internal sealed class RestartMateService(MateRunner runner, MateSeat seat, IMateForwarder forwarder, ICallerContextAccessor callers, RestartMateRun run) : IService<RestartMateRequest, MateStatus>
 {
     public async ValueTask<Result<MateStatus>> Handle(RestartMateRequest request, CancellationToken cancellationToken)

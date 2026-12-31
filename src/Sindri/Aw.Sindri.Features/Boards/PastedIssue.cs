@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
@@ -14,6 +15,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="issues">Which tracker issues are closed.</param>
 /// <param name="linear">Linear's stored issue titles.</param>
 /// <param name="github">GitHub's issue titles.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class PastedIssue(IViewReader views, IClosedIssueIndex issues, IIssueTitleLookup? linear = null, IGitHubIssueTitleReader? github = null)
 {
     private const string GitHubPrefix = "GH-";

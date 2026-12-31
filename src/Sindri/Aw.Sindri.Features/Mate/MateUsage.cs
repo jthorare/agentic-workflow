@@ -1,3 +1,4 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Usage;
 
@@ -6,6 +7,7 @@ namespace Aw.Sindri.Features.Mate;
 /// <summary>Whether an agent has usage left, as far as it writes that down on this computer (issue 5696).</summary>
 /// <param name="readers">One per provider that writes a figure.</param>
 /// <param name="clock">The clock.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class MateUsage(IEnumerable<IUsageLimitReader> readers, TimeProvider clock)
 {
     /// <summary>Reads what is known of <paramref name="agent"/>.</summary>

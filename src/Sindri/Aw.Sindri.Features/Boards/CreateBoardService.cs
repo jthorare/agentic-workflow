@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Ids;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -25,6 +26,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="callers">The caller: the command id.</param>
 /// <param name="ids">The id source for the board.</param>
 /// <param name="linearSync">Best-effort initial Linear project sync when a project key is supplied; optional for unit tests.</param>
+[AwCommand]
 internal sealed class CreateBoardService(
     IViewReader views,
     BoardRepos repos,

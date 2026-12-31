@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -8,6 +9,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Why a message on a card waits, for the card's seat.</summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardSeatNotes(CardAgentResume resume, ITextScrubber scrubber, CardResumeGate? gate = null, CardWakeTurns? turns = null)
 {
     /// <summary>Why the card takes no message while an earlier one is uncertain, or null.</summary>

@@ -1,3 +1,4 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 
@@ -7,6 +8,7 @@ namespace Aw.Sindri.Features.Mate;
 /// The Mate's one session, natively in Rex or in tmux: whether it exists, whether its agent still runs, how to stop it and how its status reads.
 /// The status and the restart share it, so they can't disagree on what "running" means (issue 5955).
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class MateSeat(ISessionHost host, ISessionPanes panes, IMateRexHost? rexHost = null)
 {
     private static readonly HostRef _session = new(HostKind.Tmux, MateSession.Name);

@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Mate;
@@ -12,6 +13,7 @@ namespace Aw.Sindri.Features.Mate;
 /// <param name="ledger">The ledger.</param>
 /// <param name="events">Reads the payloads.</param>
 /// <param name="indexes">The scratch store of one scan.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class MateEventClassifier(ILedgerReader ledger, EventFactory events, IMateScanIndexFactory indexes)
 {
     /// <summary>Starts a scan that the caller moves forward and disposes.</summary>

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
@@ -18,6 +19,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="views">The cards.</param>
 /// <param name="ledger">The ledger's head.</param>
 /// <param name="progress">How far the views are.</param>
+[AwService(AwServiceLifetime.Singleton, typeof(ICardAutomationGate))]
 internal sealed class CardAutomationGate(IViewReader views, ILedgerStore ledger, IProjectorStatus progress) : ICardAutomationGate, IDisposable
 {
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new(StringComparer.Ordinal);

@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
@@ -9,6 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="cards">The card writer.</param>
 /// <param name="gate">The per-card lock, serializing version-bumping writes.</param>
 /// <param name="callers">The caller.</param>
+[AwUngatedCommand]
 internal sealed class ReopenBoardCardService(IBoardCards cards, ICardAutomationGate gate, ICallerContextAccessor callers) : IService<ReopenBoardCardRequest, BoardCardResponse>
 {
     public async ValueTask<Result<BoardCardResponse>> Handle(ReopenBoardCardRequest request, CancellationToken cancellationToken)

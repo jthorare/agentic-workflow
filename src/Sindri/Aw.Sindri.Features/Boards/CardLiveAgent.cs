@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -13,6 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Tells the agent that runs for a card (issue 6030): the message is kept in the card's queue first, and typed when the agent's turn has ended.
 /// A card whose agent cannot take a line is refused, and nothing is kept for it.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped, typeof(ICardLiveAgent))]
 internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, CardWakeDelivery delivery, IViewReader views, ILaunchFiles files, ITextScrubber scrubber, CardAgentStarts starts) : ICardLiveAgent
 {
     private const string Unseen = "Sent now: this agent does not report the end of its turn, so it may be in the middle of one.";

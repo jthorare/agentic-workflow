@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -12,6 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Syncs a Linear project-backed board on demand (POST /sindri/boards/{board}/sync-linear, 'sindri board sync &lt;board&gt;', MCP board_sync_linear; issue 5524).
 /// Both the owner and authenticated agent sessions may run it; every card write carries the caller's attribution.
 /// </summary>
+[AwUngatedCommand]
 internal sealed class SyncBoardLinearService(IViewReader views, BoardLinearProjectSync sync, ICallerContextAccessor callers)
     : IService<SyncBoardLinearRequest, SyncBoardLinearResponse>
 {

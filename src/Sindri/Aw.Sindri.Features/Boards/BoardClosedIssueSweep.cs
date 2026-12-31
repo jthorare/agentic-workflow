@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Runs;
@@ -19,6 +20,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="gate">The per-card lock.</param>
 /// <param name="resting">Which finished cards can go.</param>
 /// <param name="merged">Which cards' pull requests merged (issue 6811).</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BoardClosedIssueSweep(IViewReader views, IClosedIssueIndex issues, IBoardCards cards, ICardAutomationGate gate, BoardRestingCards resting, MergedCards? merged = null)
 {
     public ValueTask<Result<int>> Run(CancellationToken cancellationToken) => Run(new(StringComparer.OrdinalIgnoreCase), cancellationToken);

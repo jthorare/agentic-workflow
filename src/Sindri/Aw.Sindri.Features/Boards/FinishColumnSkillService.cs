@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -9,6 +10,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Takes the word of a card's own agent on the skill its column sent to it, and starts what follows (<see cref="ColumnOutcomeRouter"/>).</summary>
+[AwUngatedCommand]
 internal sealed class FinishColumnSkillService(BoardBindings store, ICardWakes wakes, CardCallerAgent agent, ColumnOutcomeRouter router, ICommandGate commandGate)
     : IService<FinishColumnSkillRequest, FinishColumnSkillResponse>
 {

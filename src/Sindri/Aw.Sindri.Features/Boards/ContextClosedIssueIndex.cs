@@ -1,3 +1,4 @@
+using Aw.Kernel.Registration;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Facade;
 using Aw.Context.Core.Linear;
@@ -11,6 +12,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <see cref="IClosedIssueIndex"/> combining GitHub REST checks (via <see cref="IGitHubIssueStateReader"/> for <c lang="text">GH-&lt;num&gt;</c> cards)
 /// and Context's stored Linear issues (for Linear keys like <c lang="text">FRN-8949</c> whose <c lang="text">state_type</c> is completed, canceled, or duplicate).
 /// </summary>
+[AwService(AwServiceLifetime.Scoped, typeof(IClosedIssueIndex))]
 internal sealed class ContextClosedIssueIndex(IApprovedProfile approvals, IContextEngine engine, IGitHubIssueStateReader? github = null) : IClosedIssueIndex
 {
     public async ValueTask<Result<IReadOnlySet<string>>> Closed(IReadOnlyList<BoardIssueRef> issues, CancellationToken cancellationToken)

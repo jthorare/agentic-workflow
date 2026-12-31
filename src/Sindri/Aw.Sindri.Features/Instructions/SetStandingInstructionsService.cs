@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -11,6 +12,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Instructions;
 
 /// <summary>Writes a text for the owner (at this computer or on a paired device): no agent session, no home Mate.</summary>
+[AwCommand]
 internal sealed class SetStandingInstructionsService(ICallerContextAccessor callers, IViewReader views, IStandingInstructions store)
     : IService<SetStandingInstructionsRequest, SetStandingInstructionsResponse>
 {

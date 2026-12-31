@@ -1,3 +1,4 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
@@ -14,6 +15,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="catalog">Where each agent keeps them.</param>
 /// <param name="files">The turns the launches' hooks reported.</param>
 /// <param name="views">The other launches of a conversation.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardAgentProof(
     TimeProvider clock, ISessionSnapshot? snapshot = null, ITranscripts? transcripts = null, IAgentCatalog? catalog = null,
     ILaunchFiles? files = null, IViewReader? views = null)

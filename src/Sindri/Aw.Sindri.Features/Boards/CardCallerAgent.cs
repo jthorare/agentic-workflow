@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Launches;
@@ -7,6 +8,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Says which lines the calling agent session answers for (issue 6774).</summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardCallerAgent(ICallerContextAccessor callers, IViewReader views)
 {
     internal async ValueTask<Result<Caller>> Read(CancellationToken cancellationToken)

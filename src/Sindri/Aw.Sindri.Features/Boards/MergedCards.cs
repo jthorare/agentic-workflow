@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Forge;
@@ -18,6 +19,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="sessions">The agent sessions of the collector's latest pass.</param>
 /// <param name="clock">Says whether that pass is fresh.</param>
 /// <param name="memory">The pull requests lately read as closed without a merge.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class MergedCards(BoardBindings store, BranchPulls finder, IPullRequests pulls, ISessionSnapshot sessions, TimeProvider clock, ClosedPullMemory memory)
 {
     /// <summary>How many pull requests one tick reads, so that a full board doesn't burst.</summary>

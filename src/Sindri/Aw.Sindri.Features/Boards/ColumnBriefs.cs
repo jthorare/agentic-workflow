@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
@@ -7,6 +8,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Reads a card's brief from its column's rule, active offered workflows and configured scoped memories.</summary>
+[AwService(AwServiceLifetime.Scoped, typeof(ICardColumnBrief))]
 internal sealed class ColumnBriefs(BoardBindings store, ICardColumnEntry entries, IColumnMemoryRecall? memoryRecall = null) : ICardColumnBrief
 {
     public ValueTask<Result<CardColumnBrief?>> Current(BoardCardDetail card, CancellationToken cancellationToken) =>

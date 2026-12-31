@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -12,6 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The opt-in of a manual board to the assigned-to-me source, then its first sync. Cards and links stay; until that sync completes the board shows what it showed.
 /// Refused for a project board and for Triage, which receives intake. Asking again just syncs.
 /// </summary>
+[AwCommand]
 internal sealed class SetBoardAssigneeService(IViewReader views, BoardLinearProjectSync sync, BoardWriter writer)
     : IService<SetBoardAssigneeRequest, SyncBoardLinearResponse>
 {
