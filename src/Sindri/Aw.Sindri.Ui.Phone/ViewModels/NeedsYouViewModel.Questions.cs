@@ -9,12 +9,11 @@ internal sealed partial class NeedsYouViewModel
     // A workflow's question: the row's id is 'question:<slug>@<revision>:<occurrence>:<node>[:<item>]'. Its card stays while nothing on it changed.
     private NeedsYouCard? Question(NeedsYouRowView row, Dictionary<string, NeedsYouCard> previous)
     {
-        if (!string.Equals(row.AnswerKind, "text", StringComparison.Ordinal) || row.Id.Split(':') is not ["question", var at, var occurrence, var node, .. var rest])
+        if (!QuestionRowId.TryParse(row, out var target))
         {
             return null;
         }
 
-        int? item = rest is [var text] && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
         var offered = row.Choices ?? [];
         var key = QuestionKey(row, offered);
         if (previous.GetValueOrDefault(row.Id) is { } same && string.Equals(same.Key, key, StringComparison.Ordinal))
@@ -22,8 +21,15 @@ internal sealed partial class NeedsYouViewModel
             return _questions[row.Id] = same;
         }
 
-        var run = $"{at}:{occurrence}";
-        var card = Asked(row, key, offered, (shown, body) => Answer(new NeedsYouTap(row.Id, key, row.Title, shown, AsksOwner: true), run, node, body with { Item = item, Ask = row.Ask }));
+        var card = Asked(
+            row,
+            key,
+            offered,
+            (shown, body) => Answer(
+                new NeedsYouTap(row.Id, key, row.Title, shown, AsksOwner: true),
+                target.Run,
+                target.Node,
+                body with { Item = target.Item, Ask = row.Ask }));
         return _questions[row.Id] = card;
     }
 
