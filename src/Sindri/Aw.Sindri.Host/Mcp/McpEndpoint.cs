@@ -29,7 +29,7 @@ internal static partial class McpEndpoint
     /// <returns>The services.</returns>
     internal static IServiceCollection AddSindriMcp(this IServiceCollection services)
     {
-        _ = services.AddHttpContextAccessor()
+        _ = services.AddSingleton<McpCatalogEvents>().AddHttpContextAccessor()
             .AddMcpServer(o => o.ServerInfo = new Implementation { Name = ServerName, Version = Build })
             .WithHttpTransport(o => o.Stateless = true)   // the 2.2.0 default; set so the intent is in code
             .WithListToolsHandler(McpToolTable.List)
@@ -85,6 +85,7 @@ internal static partial class McpEndpoint
     /// <returns>The app.</returns>
     internal static WebApplication MapSindriMcp(this WebApplication app)
     {
+        _ = app.MapGet(McpCatalogEvents.Path, McpCatalogEvents.Stream).WithMetadata(McpRouteMetadata.Instance);
         _ = app.MapMcp(Path).WithMetadata(McpRouteMetadata.Instance);
         _ = app.MapMcp(MateSession.McpPath).WithMetadata(McpRouteMetadata.Mate);
         return app;

@@ -61,10 +61,9 @@ internal static class McpToolTable
     // why: a profile that cannot be read lists everything, today's behavior, rather than hiding tools on an error
     private static async ValueTask<bool> Compact(IServiceProvider? services, CancellationToken cancellationToken)
     {
-        var headers = services?.GetService<IHttpContextAccessor>()?.HttpContext?.Request.Headers;
-        if (headers is not null && string.Equals(headers[CatalogHeader].ToString(), McpProfileSettings.Full, StringComparison.OrdinalIgnoreCase))
+        if (CatalogOverride(services) is { } compact)
         {
-            return false;
+            return compact;
         }
 
         if (services?.GetService<IApprovedProfile>() is not { } approved)
@@ -74,6 +73,17 @@ internal static class McpToolTable
 
         var latest = await approved.Latest(cancellationToken).ConfigureAwait(false);
         return latest.IsSuccess && McpProfileSettings.IsCompact(latest.Value?.Profile.Mcp);
+    }
+
+    private static bool? CatalogOverride(IServiceProvider? services)
+    {
+        var value = services?.GetService<IHttpContextAccessor>()?.HttpContext?.Request.Headers[CatalogHeader].ToString();
+        if (string.Equals(value, McpProfileSettings.Full, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return string.Equals(value, McpProfileSettings.Compact, StringComparison.OrdinalIgnoreCase) ? true : null;
     }
 
     /// <summary>tools/call: the named tool, or SND-CONTEXT-023.</summary>

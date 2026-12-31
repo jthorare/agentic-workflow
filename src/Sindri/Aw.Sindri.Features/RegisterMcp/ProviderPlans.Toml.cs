@@ -122,7 +122,7 @@ internal static partial class ProviderPlans
     [GeneratedRegex("""^["']?sindri["']?\s*[.=]""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex SindriKey { get; }
 
-    [GeneratedRegex("""^(url|http_headers)\s*=""", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("""^(url|http_headers|command|args)\s*=""", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex CodexSetting { get; }
 
     /// <summary>What a pass over a Codex config found: the lines kept, the sindri table's url and http_headers lines, where they go back, and any problem.</summary>
@@ -146,6 +146,11 @@ internal static partial class ProviderPlans
             }
             else if (sindri && CodexSetting.IsMatch(line))
             {
+                if (line.StartsWith("args", StringComparison.Ordinal) && !StripComment(line).EndsWith(']'))
+                {
+                    Problem = "has multiline or unsupported sindri arguments";
+                }
+
                 Settings.Add(line);
             }
             else

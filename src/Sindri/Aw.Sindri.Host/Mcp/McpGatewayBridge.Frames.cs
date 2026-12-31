@@ -15,7 +15,9 @@ internal sealed partial class McpGatewayBridge
         {
             try
             {
-                if (JsonNode.Parse(candidate) is JsonObject reply && reply["id"] is not null)
+                if (JsonNode.Parse(candidate) is JsonObject reply && JsonNode.DeepEquals(reply["jsonrpc"], "2.0")
+                    && reply["id"] is not null && (id is null || JsonNode.DeepEquals(reply["id"], id))
+                    && (reply.ContainsKey("result") != (reply["error"] is JsonObject)))
                 {
                     return reply;
                 }

@@ -7,7 +7,7 @@ using Aw.Sindri.Features.RegisterMcp;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri mcp register [--repo NAME] [--providers claude,codex,cursor|all] [--apply] [--json]' (context spec §3, API spec
+/// 'sindri mcp register [--repo NAME] [--providers claude,codex,cursor|all] [--apply] [--json] [--transport stdio|http]' (context spec §3, API spec
 /// §8): prints each provider's per-repo registration of /sindri/mcp (Claude Code's local scope, the checkout's
 /// .cursor/mcp.json and .codex/config.toml; Claude Code alone without --providers); --apply writes them. Local: it needs no running process.
 /// </summary>
@@ -15,7 +15,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="output">Where answers go.</param>
 internal sealed class McpVerbs(IServiceProvider services, Output output)
 {
-    private const string Usage = "mcp register [--repo NAME] [--providers claude,codex,cursor|all] [--apply] [--json]";
+    private const string Usage = "mcp register [--repo NAME] [--providers claude,codex,cursor|all] [--apply] [--json] [--transport stdio|http]";
 
     /// <summary>What 'sindri mcp register --help' prints.</summary>
     internal static readonly string Help = string.Join(
@@ -26,6 +26,7 @@ internal sealed class McpVerbs(IServiceProvider services, Output output)
         "",
         "  --repo NAME       a repo the profile names; default: the repo of the current directory",
         "  --providers LIST  claude, codex, cursor (comma separated) or all; default: claude",
+        "  --transport MODE  stdio or http; default: stdio for new entries, keep existing HTTP",
         "  --apply           write the registrations; without it they are only printed",
         "  --json            print the answer as JSON",
         "  -h, --help        print this help",
@@ -41,7 +42,7 @@ internal sealed class McpVerbs(IServiceProvider services, Output output)
         }
 
         var answer = await services.GetRequiredService<IService<RegisterMcpRequest, RegisterMcpResponse>>()
-            .Handle(new RegisterMcpRequest(Environment.CurrentDirectory, options.Repo, options.Apply, options.Providers), ct).ConfigureAwait(false);
+            .Handle(new RegisterMcpRequest(Environment.CurrentDirectory, options.Repo, options.Apply, options.Providers, options.Transport), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return answer.Error.Code == ContextErrors.McpRegisterRepoUnknown.Code
@@ -137,10 +138,18 @@ internal sealed class McpVerbs(IServiceProvider services, Output output)
         return providers;
     }
 
+    private static McpTransport? ParseTransport(string value) => value switch
+    {
+        "http" => McpTransport.Http,
+        "stdio" => McpTransport.Stdio,
+        _ => null,
+    };
+
     /// <summary>The register options; null for an unknown option, a missing value or an option given twice.</summary>
-    private static (string? Repo, bool Apply, bool Json, IReadOnlyList<ProviderFile>? Providers)? Options(string[] rest)
+    private static (string? Repo, bool Apply, bool Json, IReadOnlyList<ProviderFile>? Providers, McpTransport Transport)? Options(string[] rest)
     {
         string? repo = null;
+        var transport = McpTransport.Default;
         var apply = false;
         var json = false;
         List<ProviderFile>? providers = null;
@@ -152,8 +161,13 @@ internal sealed class McpVerbs(IServiceProvider services, Output output)
                 return null;
             }
 
+            var value = i + 1 < rest.Length ? rest[i + 1] : string.Empty;
             switch (rest[i])
             {
+                case "--transport" when ParseTransport(value) is { } mode:
+                    transport = mode;
+                    i++;
+                    break;
                 case "--apply":
                     apply = true;
                     break;
@@ -163,14 +177,15 @@ internal sealed class McpVerbs(IServiceProvider services, Output output)
                 case "--repo" when i + 1 < rest.Length:
                     repo = rest[++i];
                     break;
-                case "--providers" when i + 1 < rest.Length && ParseProviders(rest[++i]) is { } parsed:
+                case "--providers" when ParseProviders(value) is { } parsed:
                     providers = parsed;
+                    i++;
                     break;
                 default:
                     return null;
             }
         }
 
-        return (repo, apply, json, providers);
+        return (repo, apply, json, providers, transport);
     }
 }

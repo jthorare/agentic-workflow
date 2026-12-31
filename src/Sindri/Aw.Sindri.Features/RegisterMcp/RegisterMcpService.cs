@@ -39,7 +39,7 @@ internal sealed class RegisterMcpService(IApprovedProfile approvals, IRepoLocato
             return entry.Error;
         }
 
-        var target = await TargetFor(entry.Value, loaded.Profile, request.Apply, cancellationToken).ConfigureAwait(false);
+        var target = await TargetFor(entry.Value, loaded.Profile, request, cancellationToken).ConfigureAwait(false);
         var results = new List<ProviderResult>();
         foreach (var provider in Requested(request))
         {
@@ -54,11 +54,11 @@ internal sealed class RegisterMcpService(IApprovedProfile approvals, IRepoLocato
         (request.Providers is { Count: > 0 } asked ? asked : [ProviderFile.Claude]).Distinct();
 
     /// <summary>The repo, its checkout and the URL on the running control plane's port (else the profile's).</summary>
-    private async ValueTask<Target> TargetFor((RepoName Repo, string Checkout) entry, SindriProfile profile, bool apply, CancellationToken cancellationToken)
+    private async ValueTask<Target> TargetFor((RepoName Repo, string Checkout) entry, SindriProfile profile, RegisterMcpRequest request, CancellationToken cancellationToken)
     {
         var running = await endpoint.Read(cancellationToken).ConfigureAwait(false);
         var port = McpRegistration.Port(running.IsSuccess ? running.Value?.Url : null, profile.Api?.Port);
-        return new Target(entry.Repo, entry.Checkout, McpRegistration.Url(port), McpRegistration.Arguments(entry.Repo, port), apply);
+        return new Target(entry.Repo, entry.Checkout, port, request.Apply, request.Transport);
     }
 
     private async ValueTask<ProviderResult> Register(ProviderFile provider, Target target, CancellationToken cancellationToken)
@@ -73,8 +73,7 @@ internal sealed class RegisterMcpService(IApprovedProfile approvals, IRepoLocato
             return provider switch
             {
                 ProviderFile.Claude => await RegisterClaude(target, cancellationToken).ConfigureAwait(false),
-                ProviderFile.Cursor => await RegisterFile(provider, target, CursorFile, Cursor(await ReadInCheckout(target, CursorFile, cancellationToken).ConfigureAwait(false), target.Url, target.Repo), cancellationToken).ConfigureAwait(false),
-                ProviderFile.Codex => await RegisterFile(provider, target, CodexFile, Codex(await ReadInCheckout(target, CodexFile, cancellationToken).ConfigureAwait(false), target.Url, target.Repo), cancellationToken).ConfigureAwait(false),
+                ProviderFile.Cursor or ProviderFile.Codex => await PlanFile(provider, target, cancellationToken).ConfigureAwait(false),
                 _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, "Not a provider"),
             };
         }
@@ -84,13 +83,30 @@ internal sealed class RegisterMcpService(IApprovedProfile approvals, IRepoLocato
         }
     }
 
-    private ValueTask<string?> ReadInCheckout(Target target, string relative, CancellationToken cancellationToken) =>
-        host.Read(Path.Combine(target.Checkout, relative), cancellationToken);
+    private static string FileName(ProviderFile provider) => provider == ProviderFile.Codex ? CodexFile : CursorFile;
+
+    private async ValueTask<ProviderResult> PlanFile(ProviderFile provider, Target target, CancellationToken cancellationToken)
+    {
+        var codex = provider == ProviderFile.Codex;
+        var relative = FileName(provider);
+        var existing = await host.Read(Path.Combine(target.Checkout, relative), cancellationToken).ConfigureAwait(false);
+        var http = target.Transport == McpTransport.Http ||
+            (target.Transport == McpTransport.Default && (codex ? CodexUsesHttp(existing) : UsesHttp(existing, checkout: null)));
+        var url = http ? target.HttpUrl : null;
+        var plan = codex ? Codex(existing, url, target.Repo) : Cursor(existing, url, target.Repo);
+        return await RegisterFile(provider, target, plan, url, cancellationToken).ConfigureAwait(false);
+    }
 
     private async ValueTask<ProviderResult> RegisterClaude(Target target, CancellationToken cancellationToken)
     {
         var checkout = target.Checkout;
-        var state = Claude(await host.Read(host.UserConfigPath(ProviderFile.Claude), cancellationToken).ConfigureAwait(false), checkout, target.Url, target.Repo);
+        var existing = await host.Read(host.UserConfigPath(ProviderFile.Claude), cancellationToken).ConfigureAwait(false);
+        if (target.Transport == McpTransport.Default && UsesHttp(existing, checkout))
+        {
+            target.ClaudeTransport = McpTransport.Http;
+        }
+
+        var state = Claude(existing, checkout, target.ClaudeTransport == McpTransport.Http ? target.HttpUrl : null, target.Repo);
         var line = McpRegistration.CommandLine(target.Arguments);
         if (state == ClaudeState.Same)
         {
@@ -123,8 +139,9 @@ internal sealed class RegisterMcpService(IApprovedProfile approvals, IRepoLocato
         $"run it by hand in {checkout}: {line} (install Claude Code or set AW_SINDRI_CLAUDE_BIN if it wasn't found)");
 
     /// <summary>Writes a project file's plan (Codex's also needs the project trusted); a tracked file is never changed.</summary>
-    private async ValueTask<ProviderResult> RegisterFile(ProviderFile provider, Target target, string relative, FilePlan plan, CancellationToken cancellationToken)
+    private async ValueTask<ProviderResult> RegisterFile(ProviderFile provider, Target target, FilePlan plan, string? url, CancellationToken cancellationToken)
     {
+        var relative = FileName(provider);
         var path = Path.Combine(target.Checkout, relative);
         if (plan.Problem is { } problem)
         {
@@ -132,7 +149,7 @@ internal sealed class RegisterMcpService(IApprovedProfile approvals, IRepoLocato
                 provider,
                 ProviderOutcome.Failed,
                 $"{path} {problem}",
-                $"add the sindri entry to {relative} by hand ({HandEntry(provider == ProviderFile.Codex, target.Url, target.Repo)}), or fix the file and run it again");
+                $"add the sindri entry to {relative} by hand ({HandEntry(provider == ProviderFile.Codex, url, target.Repo)}), or fix the file and run it again");
         }
 
         var outcome = ProviderOutcome.Unchanged;
@@ -144,7 +161,7 @@ internal sealed class RegisterMcpService(IApprovedProfile approvals, IRepoLocato
                     provider,
                     ProviderOutcome.Failed,
                     $"{path} is tracked by git, so it is refused and left unchanged",
-                    $"add the sindri entry to {relative} by hand ({HandEntry(provider == ProviderFile.Codex, target.Url, target.Repo)}) and commit it, or untrack {relative}; then run it again");
+                    $"add the sindri entry to {relative} by hand ({HandEntry(provider == ProviderFile.Codex, url, target.Repo)}) and commit it, or untrack {relative}; then run it again");
             }
 
             if (target.Apply)
@@ -209,11 +226,17 @@ internal sealed class RegisterMcpService(IApprovedProfile approvals, IRepoLocato
     /// <summary>Where and what to register: the repo, its main checkout, the MCP URL, the claude CLI's arguments, and whether to write.</summary>
     /// <param name="RepoName">The repo.</param>
     /// <param name="Checkout">Its main checkout.</param>
-    /// <param name="Url">The /sindri/mcp URL.</param>
-    /// <param name="Arguments">The claude CLI's arguments.</param>
+    /// <param name="Port">The port when using direct HTTP.</param>
     /// <param name="Apply">True to write.</param>
-    private sealed record Target(RepoName RepoName, string Checkout, string Url, IReadOnlyList<string> Arguments, bool Apply)
+    /// <param name="Transport">The requested transport.</param>
+    private sealed record Target(RepoName RepoName, string Checkout, int Port, bool Apply, McpTransport Transport)
     {
         public string Repo => RepoName.Value;
+
+        public string HttpUrl => McpRegistration.Url(Port);
+
+        public McpTransport ClaudeTransport { get; set; } = Transport;
+
+        public IReadOnlyList<string> Arguments => McpRegistration.Arguments(RepoName, Port, ClaudeTransport);
     }
 }

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Mcp;
 using Aw.Sindri.Core.Toolkits;
 
 namespace Aw.Sindri.Infrastructure.Toolkits;
@@ -12,7 +13,8 @@ namespace Aw.Sindri.Infrastructure.Toolkits;
 /// <param name="launcher">Starts processes.</param>
 /// <param name="store">Takes the 'failed' state.</param>
 /// <param name="clock">The clock the backoff and the crash window use.</param>
-internal sealed partial class ToolkitSupervisor(IToolkitProcessLauncher launcher, IToolkitStore store, TimeProvider clock) : IToolkitRuntime, IAsyncDisposable, IDisposable
+/// <param name="catalog">Receives changes to the set of live tools.</param>
+internal sealed partial class ToolkitSupervisor(IToolkitProcessLauncher launcher, IToolkitStore store, TimeProvider clock, McpCatalogChanges? catalog = null) : IToolkitRuntime, IAsyncDisposable, IDisposable
 {
     /// <summary>The crashes that make a toolkit 'failed' when they fall inside <see cref="Window"/>.</summary>
     internal const int MaxCrashes = 3;
@@ -57,8 +59,9 @@ internal sealed partial class ToolkitSupervisor(IToolkitProcessLauncher launcher
             }
 
             var running = new Running(launched.Value, toolkit);
-            running.Watcher = Task.Run(() => Watch(toolkit, running), CancellationToken.None);
             _running[toolkit.Name] = running;
+            catalog?.Publish("start");
+            running.Watcher = Task.Run(() => Watch(toolkit, running), CancellationToken.None);
             return Unit.Value;
         }
         finally
@@ -82,6 +85,8 @@ internal sealed partial class ToolkitSupervisor(IToolkitProcessLauncher launcher
             {
                 return Unit.Value;   // not running is already stopped
             }
+
+            catalog?.Publish("stop");
         }
         finally
         {
@@ -105,7 +110,12 @@ internal sealed partial class ToolkitSupervisor(IToolkitProcessLauncher launcher
             return SindriErrors.ToolkitNotBuilt.With($"Toolkit '{name}' isn't running (fix: toolkit_start)");
         }
 
-        running.Paused = paused;
+        if (running.Paused != paused)
+        {
+            running.Paused = paused;
+            catalog?.Publish(paused ? "pause" : "resume");
+        }
+
         return Unit.Value;
     }
 
@@ -215,7 +225,6 @@ internal sealed partial class ToolkitSupervisor(IToolkitProcessLauncher launcher
     private async Task Watch(Toolkit toolkit, Running running)
     {
         var token = running.Stopping.Token;
-        Queue<DateTimeOffset> crashes = [];
         try
         {
             while (!token.IsCancellationRequested)
@@ -224,26 +233,25 @@ internal sealed partial class ToolkitSupervisor(IToolkitProcessLauncher launcher
                 {
                     await process.Exited.WaitAsync(token).ConfigureAwait(false);
                     running.Process = null;
+                    catalog?.Publish("crash");
                     await process.DisposeAsync().ConfigureAwait(false);
                 }
 
-                var now = clock.GetUtcNow();
-                crashes.Enqueue(now);
-                while (crashes.Peek() < now - Window)
-                {
-                    _ = crashes.Dequeue();
-                }
-
-                if (crashes.Count >= MaxCrashes)
+                var crashes = running.RecordCrash(clock.GetUtcNow());
+                if (crashes >= MaxCrashes)
                 {
                     running.GivingUp = true;   // a start that gets the gate before this watcher does treats the entry as gone
                     await GiveUp(toolkit.Name, running).ConfigureAwait(false);
                     return;
                 }
 
-                await Task.Delay(TimeSpan.FromSeconds(Math.Pow(2, crashes.Count - 1)), clock, token).ConfigureAwait(false);
+                await Task.Delay(TimeSpan.FromSeconds(Math.Pow(2, crashes - 1)), clock, token).ConfigureAwait(false);
                 var again = await launcher.Launch(toolkit, token).ConfigureAwait(false);
-                running.Process = again.IsError ? null : again.Value;   // a launch that fails counts as the next crash
+                if (again.IsSuccess)
+                {
+                    running.Process = again.Value;
+                    catalog?.Publish("restart");
+                }
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -269,6 +277,7 @@ internal sealed partial class ToolkitSupervisor(IToolkitProcessLauncher launcher
                 return;   // a newer start owns the row now
             }
 
+            catalog?.Publish("failed");
             // Still under the gate: a start can't land between the check and the save, so the row never says 'failed' while a process runs.
             var fresh = await store.Find(name, CancellationToken.None).ConfigureAwait(false);
             if (fresh.IsSuccess && fresh.Value is { } current)

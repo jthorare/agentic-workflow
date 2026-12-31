@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Aw.Sindri.Core.Mcp;
 
 namespace Aw.Sindri.Features.RegisterMcp;
 
@@ -24,8 +25,25 @@ internal static partial class ProviderPlans
     /// <param name="Problem">Why the file can't be edited safely, or null.</param>
     internal sealed record FilePlan(string? Text, string? Problem);
 
+    internal static bool UsesHttp(string? existing, string? checkout)
+    {
+        try
+        {
+            var root = existing is null ? null : Parse(existing) as JsonObject;
+            var config = checkout is null ? root : (root?["projects"] as JsonObject)?[checkout] as JsonObject;
+            return config?["mcpServers"] is JsonObject servers && servers[Server] is JsonObject entry && entry["url"] is not null;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    internal static bool CodexUsesHttp(string? existing) =>
+        ScanCodex(TomlLines(existing)).Settings.Exists(static line => line.StartsWith("url", StringComparison.Ordinal));
+
     /// <summary>Claude Code's entry for <paramref name="checkout"/> in its .claude.json (a file it can't read counts as absent: the add will say why).</summary>
-    internal static ClaudeState Claude(string? claudeJson, string checkout, string url, string repo)
+    internal static ClaudeState Claude(string? claudeJson, string checkout, string? url, string repo)
     {
         try
         {
@@ -45,7 +63,7 @@ internal static partial class ProviderPlans
     }
 
     /// <summary>Cursor's project .cursor/mcp.json with the sindri entry merged in; other entries are untouched.</summary>
-    internal static FilePlan Cursor(string? existing, string url, string repo)
+    internal static FilePlan Cursor(string? existing, string? url, string repo)
     {
         try
         {
@@ -58,9 +76,9 @@ internal static partial class ProviderPlans
     }
 
     /// <summary>Codex's project .codex/config.toml with the sindri table's url and http_headers written; every other line, including the owner's keys and comments in that table, is kept.</summary>
-    internal static FilePlan Codex(string? existing, string url, string repo)
+    internal static FilePlan Codex(string? existing, string? url, string repo)
     {
-        string[] settings = [$"url = {Quoted(url)}", $"http_headers = {{ {Quoted(RepoHeader)} = {Quoted(repo)} }}"];
+        var settings = Settings(url, repo);
         var scan = ScanCodex(TomlLines(existing));
         if (scan.Problem is { } problem)
         {
@@ -109,11 +127,19 @@ internal static partial class ProviderPlans
     }
 
     /// <summary>The sindri entry as Codex's project file (valid TOML lines) and Cursor's mcp.json spell it, for a human adding it by hand.</summary>
-    internal static string HandEntry(bool codex, string url, string repo) => codex
-        ? $"[{CodexTable}]\nurl = {Quoted(url)}\nhttp_headers = {{ {Quoted(RepoHeader)} = {Quoted(repo)} }}"
-        : $"\"mcpServers\": {{ \"{Server}\": {{ \"url\": \"{url}\", \"headers\": {{ \"{RepoHeader}\": \"{repo}\" }} }} }}";
+    internal static string HandEntry(bool codex, string? url, string repo) => codex
+        ? $"[{CodexTable}]\n" + string.Join('\n', Settings(url, repo))
+        : $"\"mcpServers\": {{ \"{Server}\": {Entry(url, repo).ToJsonString()} }}";
 
-    private static FilePlan CursorPlan(string? existing, string url, string repo)
+    private static string[] Settings(string? url, string repo) => url is null
+        ? ["command = \"sindri\"", McpRegistration.CodexArguments(repo)]
+        : [$"url = {Quoted(url)}", $"http_headers = {{ {Quoted(RepoHeader)} = {Quoted(repo)} }}"];
+
+    private static JsonObject Entry(string? url, string repo) => url is null
+        ? new JsonObject { ["command"] = Server, ["args"] = new JsonArray([.. McpRegistration.Gateway(repo).Select(static value => (JsonNode?)value)]) }
+        : new JsonObject { ["url"] = url, ["headers"] = new JsonObject { [RepoHeader] = repo } };
+
+    private static FilePlan CursorPlan(string? existing, string? url, string repo)
     {
         JsonObject root;
         if (string.IsNullOrWhiteSpace(existing))
@@ -140,9 +166,24 @@ internal static partial class ProviderPlans
             return new FilePlan(Text: null, Problem: null);
         }
 
-        servers[Server] = new JsonObject { ["url"] = url, ["headers"] = new JsonObject { [RepoHeader] = repo } };
+        servers[Server] = Merge(servers[Server] as JsonObject ?? [], url, repo);
         root["mcpServers"] = servers;
         return new FilePlan(Write(root), Problem: null);
+    }
+
+    private static JsonObject Merge(JsonObject entry, string? url, string repo)
+    {
+        foreach (var key in new[] { "url", "headers", "command", "args", "type" })
+        {
+            _ = entry.Remove(key);
+        }
+
+        foreach (var (key, value) in Entry(url, repo))
+        {
+            entry[key] = value?.DeepClone();
+        }
+
+        return entry;
     }
 
     private static bool IsProject(string header, string checkout)
@@ -151,9 +192,10 @@ internal static partial class ProviderPlans
         return match.Success && string.Equals(match.Groups["double"].Success ? Unescape(match.Groups["double"].Value) : match.Groups["single"].Value, checkout, StringComparison.Ordinal);
     }
 
-    private static bool Matches(JsonObject entry, string url, string repo) =>
-        string.Equals((string?)entry["url"], url, StringComparison.Ordinal)
-        && entry["headers"] is JsonObject headers && string.Equals((string?)headers[RepoHeader], repo, StringComparison.Ordinal);
+    private static bool Matches(JsonObject entry, string? url, string repo) => url is null
+        ? entry["url"] is null && McpRegistration.IsGateway(entry, repo)
+        : entry["command"] is null && JsonNode.DeepEquals(entry["url"], url)
+            && entry["headers"] is JsonObject headers && JsonNode.DeepEquals(headers[RepoHeader], repo);
 
     private static JsonNode? Parse(string text)
     {

@@ -3,7 +3,9 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Host.Mcp;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Mcp;
 
@@ -17,6 +19,19 @@ public sealed class McpGatewayBridgeTests
     private static readonly Uri _base = new("http://127.0.0.1:7480/");
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public void Stdio_accepts_a_repo_and_surface_and_listens_for_termination()
+    {
+        Assert.True(Interrupt.Streams(["gateway", "stdio", "--repo", "alpha"]));
+        Assert.False(Interrupt.Streams(["gateway", "token"]));
+        Assert.True(GatewayVerbs.Parse(["--surface", "compact", "--repo", "alpha"], out var repo, out var surface));
+        Assert.Equal(("alpha", "compact"), (repo, surface));
+        Assert.True(GatewayVerbs.Parse(["--surface", "full"], out _, out _));
+        Assert.False(GatewayVerbs.Parse(["--surface", "other"], out _, out _));
+        Assert.False(GatewayVerbs.Parse(["--repo", "--surface"], out _, out _));
+        Assert.False(GatewayVerbs.Parse(["--repo", "alpha", "--repo", "beta"], out _, out _));
+    }
 
     [Fact]
     public async Task A_request_is_forwarded_with_the_repo_header_and_its_reply_is_written_as_one_line()
@@ -55,8 +70,8 @@ public sealed class McpGatewayBridgeTests
     public async Task A_down_Sindri_is_retried_and_the_client_hears_list_changed_once_it_is_back()
     {
         var calls = 0;
-        var server = new FakeSindri { Delay = TimeSpan.FromMilliseconds(200), Reply = _ => Interlocked.Increment(ref calls) <= 3 ? throw new HttpRequestException(HttpRequestError.ConnectionError, "refused") : Json("""{"jsonrpc":"2.0","id":9,"result":{"content":[]}}""") };
-        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{}}""");
+        var server = new FakeSindri { Reply = _ => Interlocked.Increment(ref calls) <= 3 ? throw new HttpRequestException(HttpRequestError.ConnectionError, "refused") : Json("""{"jsonrpc":"2.0","id":9,"result":{"content":[]}}""") };
+        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{}}""", expectNotification: true);
 
         var lines = Lines(output);
         var reply = JsonNode.Parse(lines[0])!;
@@ -166,12 +181,9 @@ public sealed class McpGatewayBridgeTests
     {
         var options = new McpGatewayOptions(TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(40), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(50));
         var server = new FakeSindri { Delay = TimeSpan.FromMilliseconds(250), Reply = static _ => Json("""{"jsonrpc":"2.0","id":5,"result":{"content":[]}}""") };
-        var output = new StringWriter();
-        using var bridge = new McpGatewayBridge(_ => ValueTask.FromResult<Uri?>(_base), server, options, new Dictionary<string, string>(StringComparer.Ordinal), TextWriter.Null);
+        var (output, _) = await RunOnce(server, """{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{}}""", options: options);
 
-        _ = await bridge.Run(new StringReader("""{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{}}""" + "\n"), output, Token);
-
-        var reply = JsonNode.Parse(Assert.Single(Lines(output.ToString())))!;
+        var reply = JsonNode.Parse(Assert.Single(Lines(output)))!;
         Assert.NotNull(reply["result"]);   // not cancelled at the 50 ms try cap and not reported as an outage
         _ = Assert.Single(server.Requests);
     }
@@ -214,6 +226,61 @@ public sealed class McpGatewayBridgeTests
         Assert.Equal(20_000, Lines(output.ToString()).Length);
     }
 
+    [Fact]
+    public async Task Closing_stdin_cancels_a_hung_call_and_joins_the_watcher()
+    {
+        var server = new FakeSindri { Delay = TimeSpan.FromSeconds(10) };
+        using var bridge = Bridge(server);
+        await using var session = new GatewaySession(bridge, Token);
+        session.Input.Send("""{"jsonrpc":"2.0","id":5,"method":"tools/call"}""");
+        await Eventually(() => server.Requests.Count > 0);
+        session.Input.Complete();
+        Assert.Equal(0, await session.Run.WaitAsync(TimeSpan.FromSeconds(1), _fast.Clock, Token));
+    }
+
+    [Fact]
+    public async Task A_hung_tool_call_is_cut_off_at_the_total_deadline_without_replay()
+    {
+        var clock = new FakeTimeProvider();
+        var server = new FakeSindri { Delay = Timeout.InfiniteTimeSpan };
+        using var bridge = Bridge(server, options: McpGatewayOptions.Default with { Clock = clock });
+        await using var session = new GatewaySession(bridge, Token);
+        session.Input.Send("""{"jsonrpc":"2.0","id":5,"method":"tools/call"}""");
+        await Eventually(() => server.Requests.Count > 0);
+        clock.Advance(TimeSpan.FromSeconds(30));
+        await Eventually(() => session.Output.ToString().Contains('\n', StringComparison.Ordinal));
+        session.Input.Complete();
+        Assert.Equal(0, await session.Run);
+        Assert.Contains("SND-GW-002", session.Output.ToString(), StringComparison.Ordinal);
+        _ = Assert.Single(server.Requests);
+    }
+
+    [Fact]
+    public async Task Transient_errors_and_a_bad_upstream_frame_keep_diagnostics_off_stdout()
+    {
+        var calls = 0;
+        var server = new FakeSindri
+        {
+            Reply = _ => Interlocked.Increment(ref calls) switch
+            {
+                1 => throw new HttpRequestException(HttpRequestError.ConnectionError, "refused"),
+                2 => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable),
+                _ => Json("""{"jsonrpc":"2.0","id":99,"result":{}}"""),
+            },
+        };
+        using var log = new StringWriter();
+        using var bridge = new McpGatewayBridge(_ => ValueTask.FromResult<Uri?>(_base), server, _fast, new Dictionary<string, string>(StringComparer.Ordinal), log);
+        await using var session = new GatewaySession(bridge, Token);
+        session.Input.Send("""{"jsonrpc":"2.0","id":7,"method":"tools/call"}""");
+        await Eventually(() => session.Output.ToString().AsSpan().Count('\n') == 2);
+        session.Input.Complete();
+        Assert.Equal(0, await session.Run);
+        Assert.Contains("HttpRequestException", log.ToString(), StringComparison.Ordinal);
+        Assert.All(Lines(session.Output.ToString()), static line => Assert.Equal("2.0", (string?)JsonNode.Parse(line)!["jsonrpc"]));
+        Assert.Equal(7, (int)JsonNode.Parse(Lines(session.Output.ToString())[0])!["id"]!);
+        Assert.Contains("SND-GW-003", session.Output.ToString(), StringComparison.Ordinal);
+    }
+
     private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
     private static string[] Lines(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -221,13 +288,20 @@ public sealed class McpGatewayBridgeTests
     private static McpGatewayBridge Bridge(FakeSindri server, bool endpoint = true, McpGatewayOptions? options = null) =>
         new(_ => ValueTask.FromResult(endpoint ? _base : null), server, options ?? _fast, new Dictionary<string, string>(StringComparer.Ordinal) { ["X-Sindri-Repo"] = "alpha" }, TextWriter.Null);
 
-    private static async Task<(string Output, int Code)> RunOnce(FakeSindri server, string first, string? second = null, bool endpoint = true, McpGatewayOptions? options = null)
+    private static async Task<(string Output, int Code)> RunOnce(FakeSindri server, string first, string? second = null, bool endpoint = true, McpGatewayOptions? options = null, bool expectNotification = false)
     {
-        var output = new StringWriter();
-        var input = new StringReader(second is null ? first + "\n" : first + "\n" + second + "\n");
         using var bridge = Bridge(server, endpoint, options);
-        var code = await bridge.Run(input, output, Token);
-        return (output.ToString(), code);
+        await using var session = new GatewaySession(bridge, Token);
+        session.Input.Send(first);
+        if (second is not null)
+        {
+            session.Input.Send(second);
+        }
+
+        await Eventually(() => session.Output.ToString().AsSpan().Count('\n') >= (second is null && !expectNotification ? 1 : 2));
+        session.Input.Complete();
+        var code = await session.Run;
+        return (session.Output.ToString(), code);
     }
 
     private static async Task Eventually(Func<bool> done)
@@ -241,7 +315,7 @@ public sealed class McpGatewayBridgeTests
     }
 
     // The bridge writes from its own threads while a test reads, which a StringWriter can't take. TextWriter's other writes all end in these two.
-    private sealed class SharedWriter : TextWriter
+    internal sealed class SharedWriter : TextWriter
     {
         private readonly Lock _lock = new();
         private readonly StringBuilder _text = new();
@@ -287,6 +361,11 @@ public sealed class McpGatewayBridgeTests
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            if (request.Method == HttpMethod.Get)
+            {
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }
+
             var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!;   // why: the bridge always sends a JSON body
             var seen = new Seen(request.RequestUri!.AbsolutePath, request.Headers.TryGetValues("X-Sindri-Repo", out var repo) ? repo.Single() : null, (string)body["method"]!);
             lock (_requests)
@@ -294,22 +373,44 @@ public sealed class McpGatewayBridgeTests
                 _requests.Add(seen);
             }
 
-            if (Delay > TimeSpan.Zero)
+            if (Delay != TimeSpan.Zero)
             {
-                await Task.Delay(Delay, cancellationToken);   // a slow tool: the try's cancellation ends it
+                await Task.Delay(Delay, _fast.Clock, cancellationToken);   // a slow tool: the try's cancellation ends it
             }
 
             return Reply(seen);
         }
     }
 
-    private sealed class ChannelReader : TextReader
+    internal sealed class GatewaySession : IAsyncDisposable
+    {
+        internal GatewaySession(McpGatewayBridge bridge, CancellationToken cancellationToken)
+        {
+            Run = bridge.Run(Input, Output, cancellationToken);
+        }
+
+        internal ChannelReader Input { get; } = new();
+
+        internal SharedWriter Output { get; } = new();
+
+        internal Task<int> Run { get; }
+
+        public async ValueTask DisposeAsync()
+        {
+            Input.Complete();
+            _ = await Run;
+            Input.Dispose();
+            await Output.DisposeAsync();
+        }
+    }
+
+    internal sealed class ChannelReader : TextReader
     {
         private readonly Channel<string> _lines = Channel.CreateUnbounded<string>();
 
         public void Send(string line) => _lines.Writer.TryWrite(line);
 
-        public void Complete() => _lines.Writer.Complete();
+        public void Complete() => _lines.Writer.TryComplete();
 
         public override async ValueTask<string?> ReadLineAsync(CancellationToken cancellationToken) =>
             await _lines.Reader.WaitToReadAsync(cancellationToken) ? await _lines.Reader.ReadAsync(cancellationToken) : null;

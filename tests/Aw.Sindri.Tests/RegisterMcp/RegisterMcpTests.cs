@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Mcp;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Features.RegisterMcp;
 using Aw.Sindri.Testing;
 
@@ -26,7 +27,7 @@ public sealed class RegisterMcpTests
         await Approve(apiPort: null);
         _ = await _endpoint.Write(new ControlEndpoint(new Uri("http://127.0.0.1:7495/"), 42, 1), Token);
 
-        var registration = (await Service().Handle(new RegisterMcpRequest("/work/demo-wt/src", Repo: null, Apply: false), Token)).Value;
+        var registration = (await Service().Handle(new RegisterMcpRequest("/work/demo-wt/src", Repo: null, Apply: false, Transport: McpTransport.Http), Token)).Value;
 
         Assert.Equal("demo", registration.Repo.Value);
         Assert.Equal("/work/demo", registration.Checkout);
@@ -39,7 +40,7 @@ public sealed class RegisterMcpTests
     [Fact]
     public void The_server_name_and_url_come_before_the_header_because_claude_reads_every_later_argument_as_a_header()
     {
-        var arguments = McpRegistration.Arguments(RepoName.From("demo"), 7495);
+        var arguments = McpRegistration.Arguments(RepoName.From("demo"), 7495, McpTransport.Http);
 
         var header = arguments.ToList().IndexOf("--header");
         Assert.True(header > arguments.ToList().IndexOf(McpScope.ServerName), "the name must precede the variadic --header");
@@ -50,9 +51,9 @@ public sealed class RegisterMcpTests
     public async Task With_nothing_running_the_port_is_the_profile_api_port_else_the_default()
     {
         await Approve(apiPort: 7444);
-        var profilePort = (await Service().Handle(new RegisterMcpRequest("/elsewhere", "demo", Apply: false), Token)).Value;
+        var profilePort = (await Service().Handle(new RegisterMcpRequest("/elsewhere", "demo", Apply: false, Transport: McpTransport.Http), Token)).Value;
         await Approve(apiPort: null);
-        var defaultPort = (await Service().Handle(new RegisterMcpRequest("/elsewhere", "demo", Apply: false), Token)).Value;
+        var defaultPort = (await Service().Handle(new RegisterMcpRequest("/elsewhere", "demo", Apply: false, Transport: McpTransport.Http), Token)).Value;
 
         Assert.EndsWith("127.0.0.1:7444/sindri/mcp", Url(profilePort.Arguments), StringComparison.Ordinal);
         Assert.EndsWith($"127.0.0.1:{ApiSettings.DefaultPort}/sindri/mcp", Url(defaultPort.Arguments), StringComparison.Ordinal);
@@ -94,7 +95,7 @@ public sealed class RegisterMcpTests
     {
         await Approve(apiPort: 7444, checkout);
 
-        var applied = (await Service().Handle(new RegisterMcpRequest(Directory: string.Empty, "demo", Apply: true), Token)).Value;
+        var applied = (await Service().Handle(new RegisterMcpRequest(Directory: string.Empty, "demo", Apply: true, Transport: McpTransport.Http), Token)).Value;
 
         var run = Assert.Single(_claude.Runs);
         Assert.Equal(checkout, run.Directory);
@@ -108,7 +109,7 @@ public sealed class RegisterMcpTests
     [InlineData("a.b_c-9")]
     public void The_repo_name_is_the_only_variable_argument_and_cannot_lead_with_a_dash_or_hold_a_space(string name)
     {
-        var arguments = McpRegistration.Arguments(RepoName.From(name), 7495);
+        var arguments = McpRegistration.Arguments(RepoName.From(name), 7495, McpTransport.Http);
 
         Assert.Equal("X-Sindri-Repo: " + name, arguments[^1]);
         Assert.Equal(10, arguments.Count);
@@ -156,8 +157,10 @@ public sealed class RegisterMcpTests
         var all = (await Service().Handle(new RegisterMcpRequest("/work/demo", "demo", Apply: true, _allProviders), Token)).Value;
 
         Assert.Equal([ProviderOutcome.Registered, ProviderOutcome.Registered, ProviderOutcome.Registered], all.Providers.Select(p => p.Outcome));
-        Assert.Contains("7444", _host.Files["/work/demo/.cursor/mcp.json"], StringComparison.Ordinal);
-        Assert.Contains("7444", _host.Files["/work/demo/.codex/config.toml"], StringComparison.Ordinal);
+        Assert.True(McpLocalRegistration.IsRegisteredCursor(_host.Files["/work/demo/.cursor/mcp.json"], "demo"));
+        Assert.True(McpLocalRegistration.IsRegisteredCodex(_host.Files["/work/demo/.codex/config.toml"], "demo"));
+        Assert.Contains("gateway", _host.Files["/work/demo/.cursor/mcp.json"], StringComparison.Ordinal);
+        Assert.Contains("gateway", _host.Files["/work/demo/.codex/config.toml"], StringComparison.Ordinal);
 
         var again = (await Service().Handle(new RegisterMcpRequest("/work/demo", "demo", Apply: true, [ProviderFile.Cursor, ProviderFile.Codex]), Token)).Value;
         Assert.Equal([ProviderOutcome.Unchanged, ProviderOutcome.Unchanged], again.Providers.Select(p => p.Outcome));
@@ -312,7 +315,7 @@ public sealed class RegisterMcpTests
         _host.Files[path] = provider == ProviderFile.Cursor ? "{}" : "model = \"x\"\n";
         _ = _host.WithTracked(path);
 
-        var fix = (await Service().Handle(new RegisterMcpRequest("/work/demo", "demo", Apply: true, [provider]), Token)).Value.Providers.Single().Fix;
+        var fix = (await Service().Handle(new RegisterMcpRequest("/work/demo", "demo", Apply: true, [provider], McpTransport.Http), Token)).Value.Providers.Single().Fix;
 
         Assert.Contains(relative, fix, StringComparison.Ordinal);
         Assert.Contains("http://127.0.0.1:7444/sindri/mcp", fix, StringComparison.Ordinal);
@@ -322,6 +325,38 @@ public sealed class RegisterMcpTests
         {
             Assert.Contains("[mcp_servers.sindri]\nurl = \"http://127.0.0.1:7444/sindri/mcp\"\nhttp_headers = ", fix, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public async Task Switching_transports_preserves_other_servers_and_setup_recognizes_both()
+    {
+        await Approve(apiPort: 7444);
+        const string codex = "/work/demo/.codex/config.toml";
+        const string cursor = "/work/demo/.cursor/mcp.json";
+        const string claude = "/home/u/.claude.json";
+        _host.Files[codex] = "[mcp_servers.other]\ncommand = \"keep\"\n[mcp_servers.sindri]\nenabled = true\n";
+        _host.Files[cursor] = """{"mcpServers":{"other":{"command":"keep"},"sindri":{"disabled":false}}}""";
+        _host.Files[claude] = Claude(7444);
+        var request = new RegisterMcpRequest("/work/demo", "demo", Apply: true, _allProviders);
+        var gateway = (await Service().Handle(request with { Transport = McpTransport.Stdio }, Token)).Value;
+        Assert.Equal(["sindri", "--", "sindri", "gateway", "stdio", "--repo", "demo"], gateway.Arguments.Skip(6), StringComparer.Ordinal);
+        _host.Files[claude] = """{"projects":{"/work/demo":{"mcpServers":{"sindri":{"type":"stdio","command":"sindri","args":["gateway","stdio","--repo","demo"]}}}}}""";
+        Assert.True(McpLocalRegistration.IsRegistered(_host.Files[claude], "/work/demo", "demo"));
+        Assert.False(McpLocalRegistration.IsRegisteredCodex(_host.Files[codex], "other"));
+        Assert.All((await Service().Handle(request, Token)).Value.Providers, p => Assert.Equal(ProviderOutcome.Unchanged, p.Outcome));
+
+        _ = await Service().Handle(request with { Transport = McpTransport.Http }, Token);
+        _host.Files[claude] = Claude(7444);
+        Assert.All((await Service().Handle(request, Token)).Value.Providers, p => Assert.Equal(ProviderOutcome.Unchanged, p.Outcome));
+        foreach (var path in new[] { codex, cursor })
+        {
+            Assert.Contains("keep", _host.Files[path], StringComparison.Ordinal);
+            Assert.Contains("7444", _host.Files[path], StringComparison.Ordinal);
+            Assert.DoesNotContain("gateway", _host.Files[path], StringComparison.Ordinal);
+        }
+
+        Assert.Contains("enabled = true", _host.Files[codex], StringComparison.Ordinal);
+        Assert.Contains("disabled", _host.Files[cursor], StringComparison.Ordinal);
     }
 
     private static readonly ProviderFile[] _allProviders = [ProviderFile.Claude, ProviderFile.Cursor, ProviderFile.Codex];
