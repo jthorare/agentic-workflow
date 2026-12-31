@@ -122,8 +122,11 @@ internal sealed partial class HookState(HooksSettings settings, TimeProvider clo
             .Any(dir => CanExecute(Path.Combine(dir, command)));
     }
 
-    private static bool CanExecute(string path) => File.Exists(path) && (OperatingSystem.IsWindows()
-        || (File.GetUnixFileMode(path) & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) != UnixFileMode.None);
+    // Ask the OS for this user's execute permission, including group membership and ACLs.
+    [LibraryImport("libc", EntryPoint = "access", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int Access(string path, int mode);
+
+    private static bool CanExecute(string path) => File.Exists(path) && (OperatingSystem.IsWindows() || Access(path, 1) == 0);
 
     public void Prune() => StateRetentionGc.Run(settings, clock.GetUtcNow());
     public void PruneSessions() => StateRetentionGc.PruneSessions(settings, clock.GetUtcNow());

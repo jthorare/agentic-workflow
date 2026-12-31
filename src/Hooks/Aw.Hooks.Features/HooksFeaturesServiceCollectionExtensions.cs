@@ -24,7 +24,10 @@ public static class HooksFeaturesServiceCollectionExtensions
         _ = services.AddSingleton<ProtocolCodecRegistry>();
         _ = services.AddSingleton<FailOpenPolicy>();
         _ = services.AddScoped<HookObservability>();
-        HookPipeline.Register(services);
+        _ = services.AddScoped<HookRuntime>();
+        HookPipeline.Register((name, stage, when, run, optional) =>
+            services.AddScoped<IHookHandler>(sp => new BuiltinHandler(sp.GetRequiredService<HookRuntime>(),
+                sp.GetRequiredService<HookObservability>(), name, stage, when, run, optional)));
         _ = services.AddScoped<IService<DispatchHookRequest, EncodedHookOutput>>(static sp =>
             new DispatchHookService(
                 sp.GetRequiredService<ProtocolCodecRegistry>(),
