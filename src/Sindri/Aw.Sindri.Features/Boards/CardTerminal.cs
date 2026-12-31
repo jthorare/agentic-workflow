@@ -21,7 +21,7 @@ internal sealed class CardTerminal(ICardReplyTerminal terminal, CardReplyTargets
     internal async ValueTask<(CardReplySend Sent, Error? Why)> Send(LaunchId launch, string line, CancellationToken cancellationToken)
     {
         // why: such an agent may sit at a question, and the Enter after a message would answer it (issue 6916)
-        var silent = await targets.TerminalOnly(launch, cancellationToken).ConfigureAwait(false);
+        var silent = await targets.TerminalOnly(launch, cancellationToken, sending: true).ConfigureAwait(false);
         if (silent.IsError || silent.Value)
         {
             return (CardReplySend.Refused, silent.IsError ? silent.Error : SindriErrors.InvalidInput.With(CardWakeSentences.TerminalOnly));

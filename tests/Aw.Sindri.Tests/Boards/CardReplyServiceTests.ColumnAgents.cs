@@ -64,9 +64,10 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Theory]
-    [InlineData("antigravity", '/')]
-    [InlineData("codex", '$')]
-    public async Task A_live_agent_that_reports_its_turns_gets_the_line_in_its_form(string agent, char trigger)
+    [InlineData("antigravity", '/', true)]
+    [InlineData("codex", '$', true)]
+    [InlineData("codex", '$', false)]
+    public async Task A_live_agent_that_reports_its_turns_gets_the_line_in_its_form(string agent, char trigger, bool registered)
     {
         var (w, card, columns) = await Columns();
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
@@ -74,8 +75,16 @@ public sealed partial class CardReplyServiceTests
         _ = await columns.Send(Champion(Entry), Token);
         var asked = Assert.Single(await Requests(w));
         card.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Ended = null, Target = AgentId.From(agent) });
-        _ = w.Files.Reporting.Add(asked.Launch);
-        w.Files.EndTurn(asked.Launch, w.Slice.Clock.GetUtcNow());
+        if (registered)
+        {
+            _ = w.Files.Reporting.Add(asked.Launch);
+            w.Files.EndTurn(asked.Launch, w.Slice.Clock.GetUtcNow());
+        }
+        else
+        {
+            w.Files.Prompt(asked.Launch, w.Slice.Clock.GetUtcNow());
+            w.Terminal.IdleProvider = agent;
+        }
 
         var sent = await columns.Send(Champion("column:Doing:1:1:2"), Token);
 

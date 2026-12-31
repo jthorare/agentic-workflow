@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 
@@ -11,7 +12,7 @@ internal static class CardAgents
 {
     internal const string Claude = "claude-code";
 
-    private const string Codex = "codex";
+    internal const string Codex = "codex";
 
     private const string Antigravity = "antigravity";
 
@@ -44,6 +45,14 @@ internal static class CardAgents
     /// <param name="agent">The launch's agent, or null when no launch is known.</param>
     internal static bool OnlyInTerminal(bool reportsTurnEnds, string? agent) => !reportsTurnEnds && agent is not null && !string.Equals(agent, Claude, StringComparison.Ordinal);
 
+    // Codex can load the user's Sindri hooks without a per-launch settings file. Require evidence from this launch.
+    internal static bool ReportsTurns(ILaunchFiles files, LaunchId launch, string? provider) =>
+        files.ReportsTurnEnds(launch) || (string.Equals(provider, Codex, StringComparison.Ordinal)
+            && (files.PromptedAt(launch) is not null || files.HadTurn(launch)));
+
+    internal static bool CanReadPrompt(string provider) =>
+        string.Equals(provider, Codex, StringComparison.Ordinal) || string.Equals(provider, Antigravity, StringComparison.Ordinal);
+
     /// <summary>
     /// Whether an ended conversation of the agent comes back without a person's press (issue 6916). Only Claude Code: another agent reports no turn end yet,
     /// and the id it saved can miss, so a message, a red check, a timer or an agent's wake is kept and starts nothing.
@@ -65,8 +74,9 @@ internal static class CardAgents
     internal static string Typed(string agent, string skill) => (string.Equals(agent, Codex, StringComparison.Ordinal) ? "$" : "/") + skill;
 
     /// <summary>Whether <paramref name="last"/> holds the card and gets messages only in its terminal (live, starting or resumable).</summary>
-    internal static bool WaitsInTerminal(LaunchRow? last, string agent, bool reportsTurnEnds) =>
-        last is not null && (last.Live || last.ResumableId is not null || last.State == LaunchState.Requested) && OnlyInTerminal(reportsTurnEnds, agent);
+    internal static bool WaitsInTerminal(LaunchRow? last, string agent, ILaunchFiles files) =>
+        last is not null && (last.Live || last.ResumableId is not null || last.State == LaunchState.Requested)
+        && OnlyInTerminal(ReportsTurns(files, last.Id, agent), agent);
 
     /// <summary>Whether a kept line of a column has the form of <paramref name="agent"/>.</summary>
     internal static bool Runs(string agent, string line) =>
