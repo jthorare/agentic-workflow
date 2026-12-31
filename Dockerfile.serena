@@ -1,11 +1,12 @@
 # Serena base image — TypeScript + Python language servers
 # Base: python:3.11-slim (Debian trixie/13) + Node.js 22 + uv + rust-analyzer
 # C# repos use Dockerfile.serena-csharp (extends this image)
+# Local cache-invalidation tag passed by setup.sh (--build-arg BASE_TAG=...); upstream only publishes :latest.
+ARG BASE_TAG=latest
 # Digest-pinned multi-arch index for ghcr.io/oraios/serena:latest (linux/amd64 + linux/arm64).
 # To upgrade: inspect `docker buildx imagetools inspect ghcr.io/oraios/serena:latest` and bump BASE_DIGEST.
-ARG BASE_TAG=latest
 ARG BASE_DIGEST=sha256:8d91af10fbd5fbf90227fb4c8e5c1e29fa91626135bb8b5169c75f9981690f37
-FROM ghcr.io/oraios/serena:${BASE_TAG}@${BASE_DIGEST}
+FROM ghcr.io/oraios/serena:latest@${BASE_DIGEST}
 
 # --- TypeScript / JavaScript LSP ---
 # Node.js 22 is already in PATH via nvm (/root/.nvm/versions/node/v22.18.0/bin/)

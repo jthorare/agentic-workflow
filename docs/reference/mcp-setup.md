@@ -46,10 +46,10 @@ Each registration sends an `X-Sindri-Repo` header and updates cleanly if the por
 
 First-time setup builds two local images from digest-pinned bases:
 
-1. `serena-local:latest` from `Dockerfile.serena` (~5 min): digest-pinned `ghcr.io/oraios/serena`, TypeScript, and Python language servers.
-2. `serena-local:latest-csharp` from `Dockerfile.serena-csharp` (~15 min one-time): multi-stage copy from digest-pinned `mcr.microsoft.com/dotnet/sdk:10.0.403` (matching `global.json`), pinned `csharp-ls` (`CSHARP_LS_VERSION=0.28.0`), and Serena's SHA-256-verified Roslyn language server pre-baked into `/workspaces/serena/config` for `--network=none`, with no `curl`-pipe-`sh` script.
+1. `serena-local:v2` from `Dockerfile.serena` (~5 min): digest-pinned `ghcr.io/oraios/serena`, TypeScript, and Python language servers.
+2. `serena-local:v2-csharp` from `Dockerfile.serena-csharp` (~15 min one-time): multi-stage copy from digest-pinned `mcr.microsoft.com/dotnet/sdk:10.0.403` (matching `global.json`), pinned `csharp-ls` (`CSHARP_LS_VERSION=0.28.0`), and Serena's SHA-256-verified Roslyn language server pre-baked into `/workspaces/serena/config` for `--network=none`, with no `curl`-pipe-`sh` script.
 
-`scripts/serena-docker` selects `serena-local:latest-csharp` when `.serena/project.yml` declares block-sequence `- csharp`. Use YAML block-sequence format (`language_servers:\n  - csharp`), not inline `[csharp]`.
+`scripts/serena-docker` selects `serena-local:v2-csharp` when `.serena/project.yml` declares block-sequence `- csharp` (bumping `BASE_VERSION="v2"` automatically rebuilds stale `latest` caches on `./setup.sh`). Use YAML block-sequence format (`language_servers:\n  - csharp`), not inline `[csharp]`.
 
 ## Container hardening and Roslyn RSS limits
 
@@ -58,7 +58,7 @@ First-time setup builds two local images from digest-pinned bases:
 - **Per-worktree name:** `serena-<repo>-<8-char-sha256-of-path>` prevents sibling worktrees from colliding.
 - **Concurrent cap:** `MAX_CONTAINERS=4` stops runaway multi-worktree memory growth.
 - **Read-only mounts:** mounts the repository and `.serena/project.yml` with `:ro`; mounts only `.serena/{cache,logs,memory,memories}` writable.
-- **Sandbox flags:** `--cap-drop=ALL`, `--security-opt=no-new-privileges`, and `--network=none`.
+- **Sandbox flags:** `--cap-drop=ALL`, `--cap-add=DAC_OVERRIDE`, `--cap-add=DAC_READ_SEARCH` (for Linux host-UID bind mounts while `:ro` enforces immutability), `--security-opt=no-new-privileges`, and `--network=none`.
 - **Resource limits:** `--memory=4g` and `--cpus=2` per container.
 
 In this 1.6M-LOC C# solution (`AgenticWorkflow.slnx`), Roslyn (`Microsoft.CodeAnalysis.LanguageServer`) measured 1.22 GiB peak RSS during symbol lookup and reference resolution under `--memory=4g` and `--network=none`. Run `scripts/check-serena-config.sh` to verify `.serena/project.yml` and `.agents/rules/mcp-servers.md` parity locally.

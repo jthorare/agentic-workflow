@@ -38,3 +38,5 @@ from solidlsp.settings import SolidLSPSettings; \
 s = SolidLSPSettings(solidlsp_dir=SerenaPaths().serena_user_home_dir); \
 dp = CSharpLanguageServer.DependencyProvider({}, CSharpLanguageServer.ls_resources_dir(s), s, '/tmp'); \
 print('Pre-baked Roslyn LS:', dp._language_server_path)"
+
+LABEL org.agentic-workflow.serena.csharp.offline="1"

@@ -20,7 +20,7 @@ _hash_path() {
 }
 WORKTREE_HASH="$(_hash_path "$REPO_PATH")"
 CONTAINER_NAME="serena-${REPO_NAME}-${WORKTREE_HASH}" # stable per worktree; enables pre-flight eviction on restart
-BASE_VERSION="latest"                                 # single source of truth for version
+BASE_VERSION="v2"                                     # bump to invalidate cached serena-local:* images in setup.sh
 MAX_CONTAINERS=4                                      # cap concurrent Serena containers across worktrees
 
 # Select image based on repo's declared languages in .serena/project.yml
@@ -36,6 +36,27 @@ if [[ -z "$(docker images -q "${IMAGE}" 2>/dev/null)" ]]; then
   if [[ "${IMAGE}" == *-csharp ]]; then
     echo "       C# image is built separately. setup.sh handles this automatically." >&2
   fi
+  exit 1
+fi
+
+# Defense-in-depth: verify C# images carry the offline pre-baked Roslyn LS label before running under --network=none.
+if [[ "${IMAGE}" == *-csharp ]]; then
+  OFFLINE_LABEL="$(docker image inspect -f '{{index .Config.Labels "org.agentic-workflow.serena.csharp.offline"}}' "${IMAGE}" 2>/dev/null || true)"
+  if [ "${OFFLINE_LABEL}" != "1" ]; then
+    echo "ERROR: ${IMAGE} is missing offline Roslyn LS support (label org.agentic-workflow.serena.csharp.offline=1)." >&2
+    echo "       Rebuild with: docker rmi ${IMAGE} && BUILD_CSHARP=1 ./setup.sh" >&2
+    exit 1
+  fi
+fi
+
+# Enforce concurrent container cap across worktrees BEFORE creating directories or evicting/starting Swift bridges.
+if ! DOCKER_PS_OUT="$(docker ps --filter "name=^/serena-" --format '{{.Names}}' 2>&1)"; then
+  echo "ERROR: failed to query running Serena containers via docker ps: ${DOCKER_PS_OUT}" >&2
+  exit 1
+fi
+RUNNING_SERENA="$(awk -v self="${CONTAINER_NAME}" 'NF && $0 != self { n++ } END { print n + 0 }' <<< "${DOCKER_PS_OUT}")"
+if [ "${RUNNING_SERENA}" -ge "${MAX_CONTAINERS}" ]; then
+  echo "ERROR: ${RUNNING_SERENA} Serena containers are already running (MAX_CONTAINERS=${MAX_CONTAINERS}). Stop an unused container before starting another." >&2
   exit 1
 fi
 
@@ -131,27 +152,27 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Enforce concurrent container cap across worktrees (excluding a prior instance of this worktree).
-RUNNING_SERENA="$(docker ps --filter "name=^/serena-" --format '{{.Names}}' 2>/dev/null | awk -v self="${CONTAINER_NAME}" 'NF && $0 != self { n++ } END { print n + 0 }')"
-if [ "${RUNNING_SERENA}" -ge "${MAX_CONTAINERS}" ]; then
-  echo "ERROR: ${RUNNING_SERENA} Serena containers are already running (MAX_CONTAINERS=${MAX_CONTAINERS}). Stop an unused container before starting another." >&2
-  exit 1
-fi
-
-# Build docker run options (bash 3-compatible array approach)
+# Build docker run options (bash 3-compatible array approach).
+# Keep DAC_OVERRIDE and DAC_READ_SEARCH after --cap-drop=ALL so uid=0 inside the container can read
+# 0700 worktrees and write host-owned .serena/{cache,logs,memory,memories} bind mounts on Linux;
+# VFS :ro mounts still reject all writes to the repo and .serena/project.yml with EROFS.
 DOCKER_OPTS=(
   "--name" "${CONTAINER_NAME}" "--rm" "-i"
   "--memory=4g" "--cpus=2"
   "--cap-drop=ALL"
+  "--cap-add=DAC_OVERRIDE"
+  "--cap-add=DAC_READ_SEARCH"
   "--security-opt=no-new-privileges"
   "--network=none"
   "-v" "${REPO_PATH}:/workspaces/projects/${REPO_NAME}:ro"
-  "-v" "${REPO_PATH}/.serena/project.yml:/workspaces/projects/${REPO_NAME}/.serena/project.yml:ro"
   "-v" "${REPO_PATH}/.serena/cache:/workspaces/projects/${REPO_NAME}/.serena/cache"
   "-v" "${REPO_PATH}/.serena/logs:/workspaces/projects/${REPO_NAME}/.serena/logs"
   "-v" "${REPO_PATH}/.serena/memory:/workspaces/projects/${REPO_NAME}/.serena/memory"
   "-v" "${REPO_PATH}/.serena/memories:/workspaces/projects/${REPO_NAME}/.serena/memories"   # Serena >= 1.7 path
 )
+if [ -f "${REPO_PATH}/.serena/project.yml" ]; then
+  DOCKER_OPTS+=("-v" "${REPO_PATH}/.serena/project.yml:/workspaces/projects/${REPO_NAME}/.serena/project.yml:ro")
+fi
 if [ -n "${SOCKET_PATH}" ]; then
   DOCKER_OPTS+=("-v" "${SOCKET_PATH}:/tmp/sourcekit-lsp.sock")
 fi
