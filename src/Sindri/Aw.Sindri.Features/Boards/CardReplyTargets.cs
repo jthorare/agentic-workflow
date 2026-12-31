@@ -134,9 +134,10 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
         return idle && CanInspect(launch) && files.PromptedAt(launch) == prompted ? ended ?? prompted ?? row.RequestedAt : null;
     }
 
-    internal ValueTask<bool> EmptyAfterSend(LaunchId launch, LaunchRow? row, CancellationToken cancellationToken) =>
+    internal async ValueTask<bool> EmptyAfterSend(LaunchId launch, LaunchRow? row, DateTimeOffset turn, CancellationToken cancellationToken) =>
         row is not null && CardAgents.CanReadPrompt(row.Target.Value)
-            ? terminal.HasIdlePrompt(launch, row.Target, cancellationToken) : terminal.HasEmptyBox(launch, cancellationToken);
+            ? await AtPrompt(launch, row, CardAgentTurns.End(files, launch), cancellationToken).ConfigureAwait(false) == turn
+            : await terminal.HasEmptyBox(launch, cancellationToken).ConfigureAwait(false);
 
     private bool CanInspect(LaunchId launch) => files.Started(launch) && !files.TakenOver(launch) && !files.OwnerWaiting(launch)
         && !files.ToolRunning(launch) && !files.BackgroundRunning(launch);

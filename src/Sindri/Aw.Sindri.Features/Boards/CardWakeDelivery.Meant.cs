@@ -38,10 +38,10 @@ internal sealed partial class CardWakeDelivery
 
     private async ValueTask<DateTimeOffset?> EndedTurn(LaunchId launch, LaunchRow? row, CancellationToken cancellationToken)
     {
-        // why: an agent that reports no turn ends gives no mark to wait for, so a wake's message goes in now; a refusal is tried again after the pause
+        // A first hook may arrive during the pass. Keep a terminal-only launch busy so a later wake cannot overtake this one.
         if (!CardAgents.ReportsTurns(ports.Files, launch, row?.Target.Value))
         {
-            return WithoutHooks(launch);
+            return CardAgents.OnlyInTerminal(reportsTurnEnds: false, row?.Target.Value) ? null : WithoutHooks(launch);
         }
 
         if (await targets.IdleTurn(launch, row, cancellationToken).ConfigureAwait(false) is not { } turn)
@@ -57,7 +57,7 @@ internal sealed partial class CardWakeDelivery
 
         // the message before began no turn that was reported, so only an empty box says that the agent waits for text
         var takes = turns.Took(launch, turn)
-            ? await targets.EmptyAfterSend(launch, row, cancellationToken).ConfigureAwait(false)
+            ? await targets.EmptyAfterSend(launch, row, turn, cancellationToken).ConfigureAwait(false)
             : await Drawn(launch, turn, row, cancellationToken).ConfigureAwait(false);
         return takes ? turn : null;
     }
