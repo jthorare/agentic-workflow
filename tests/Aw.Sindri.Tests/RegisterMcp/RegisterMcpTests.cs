@@ -335,6 +335,9 @@ public sealed class RegisterMcpTests
     [InlineData("args = [\n  \"gateway\", \"stdio\"\n]")]
     [InlineData("command = \"\"\"\nsindri\"\"\"")]
     [InlineData("url = '''\nhttp://localhost:7444/sindri/mcp'''")]
+    [InlineData("\"\\u0063ommand\" = \"sindri\"")]
+    [InlineData("\"ar\\U00000067s\" = []")]
+    [InlineData("\"http_headers\" . repo = \"demo\"")]
     public async Task Codex_leaves_unsupported_transport_settings_intact(string setting)
     {
         await Approve(apiPort: 7444);

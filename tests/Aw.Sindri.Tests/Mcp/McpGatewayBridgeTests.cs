@@ -139,6 +139,7 @@ public sealed class McpGatewayBridgeTests
 
     [Theory]
     [InlineData("pr_wait", null, 25)]
+    [InlineData("workflow_wait", null, 25)]
     [InlineData("workflow_wait", 300, 25)]
     [InlineData("pr_wait", 5, 5)]
     [InlineData("workflow_wait", 601, 601)]
@@ -147,9 +148,10 @@ public sealed class McpGatewayBridgeTests
     {
         var server = new FakeSindri { Reply = static _ => Json("""{"jsonrpc":"2.0","id":1,"result":{}}""") };
         var arguments = new JsonObject();
-        if (timeout.HasValue)
+        if (timeout.HasValue || tool == "workflow_wait")
         {
-            arguments["timeoutSeconds"] = timeout.Value;
+            // Exercise both an omitted timeout and the explicit null accepted by McpArguments.
+            arguments["timeoutSeconds"] = timeout;
         }
 
         var request = new JsonObject
@@ -193,10 +195,16 @@ public sealed class McpGatewayBridgeTests
             session.Input.Send(string.Create(CultureInfo.InvariantCulture, $"{{\"jsonrpc\":\"2.0\",\"id\":{id},\"method\":\"tools/call\"}}"));
         }
 
+        session.Input.Send("{");
+        session.Input.Send("""{"jsonrpc":"2.0","id":34,"method":123}""");
         await Eventually(() => server.Requests.Count == 32);
         session.Input.Complete();
         Assert.Equal(0, await session.Run.WaitAsync(TimeSpan.FromSeconds(1), _fast.Clock, Token));
-        var busy = JsonNode.Parse(Assert.Single(Lines(session.Output.ToString())))!;
+        var replies = Lines(session.Output.ToString());
+        Assert.Equal(3, replies.Length);
+        var busy = JsonNode.Parse(replies[0])!;
+        Assert.Equal(-32700, (int)JsonNode.Parse(replies[1])!["error"]!["code"]!);
+        Assert.Equal(-32600, (int)JsonNode.Parse(replies[2])!["error"]!["code"]!);
         Assert.Equal(33, (int)busy["id"]!);
         Assert.Equal(-32000, (int)busy["error"]!["code"]!);
         Assert.Equal(32, server.Requests.Count);
