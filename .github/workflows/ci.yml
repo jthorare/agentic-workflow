@@ -122,6 +122,8 @@ jobs:
           node-version-file: .nvmrc
       - name: Rules links and index are current
         run: scripts/sync-rules.sh --check
+      - name: Serena config and mcp-servers.md parity
+        run: scripts/check-serena-config.sh
       - name: setup.sh dry run (every provider)
         run: ./setup.sh --providers claude,codex,cursor --dry-run
       - name: setup.sh dry run with every skill pack (every provider)

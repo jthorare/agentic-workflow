@@ -1,34 +1,40 @@
 # C# language server extension — opt-in for repos with .csproj / .cs files
 # Extends the base serena-local image; NOT included by default
-# Trigger: add 'csharp' to languages: in .serena/project.yml, then run setup.sh
+# Trigger: add '- csharp' to language_servers: in .serena/project.yml, then run setup.sh
 ARG LOCAL_TAG=latest
+# Digest-pinned multi-arch index for mcr.microsoft.com/dotnet/sdk:10.0.403 (matches global.json).
+# To upgrade: inspect `docker buildx imagetools inspect mcr.microsoft.com/dotnet/sdk:<version>`
+# and bump DOTNET_SDK_VERSION + DOTNET_SDK_DIGEST together with global.json.
+ARG DOTNET_SDK_VERSION=10.0.403
+ARG DOTNET_SDK_DIGEST=sha256:212fe4cb74627d5adf9817a4088906ae3edff1bd853bb27565d4b46731efe61e
+FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_SDK_VERSION}@${DOTNET_SDK_DIGEST} AS dotnet-sdk
+
 FROM serena-local:${LOCAL_TAG}
 
-# --- C# LSP (csharp-ls via .NET 10) ---
-# Use official dotnet-install.sh — more reliable than apt on Debian trixie
-#
-# Security note: dotnet-install.sh is fetched from Microsoft's official CDN (dot.net/v1/).
-# SHA-256 pinning is impractical here since Microsoft updates this script frequently;
-# a pinned hash would silently break builds on every upstream update.
-# Risk mitigations: HTTPS-only fetch from official source, Docker build isolation
-# (no host filesystem access), script deleted immediately after use, and
-# docker build --pull refreshes the base image layer cache.
-# For stricter supply-chain pinning, migrate to:
-#   FROM mcr.microsoft.com/dotnet/sdk:10.0 AS dotnet-stage
-# and COPY the SDK binaries into the final image (multi-stage pattern).
-RUN curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \
-    && chmod +x /tmp/dotnet-install.sh \
-    && /tmp/dotnet-install.sh --channel 10.0 --install-dir /usr/local/dotnet \
-    && rm /tmp/dotnet-install.sh
+# --- C# LSP (csharp-ls via digest-pinned .NET 10 SDK multi-stage copy) ---
+COPY --from=dotnet-sdk /usr/share/dotnet /usr/local/dotnet
+
 # csharp-ls is pinned to a release built for the SDK channel above: 0.29.0 ships net11.0 only,
 # so the .NET 10 SDK can't find its DotnetToolSettings.xml and the install fails (#4206).
-# Bump this pin only together with --channel.
+# Bump this pin only together with DOTNET_SDK_VERSION.
 ARG CSHARP_LS_VERSION=0.28.0
 ENV DOTNET_ROOT=/usr/local/dotnet
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1
 ENV PATH="$PATH:/usr/local/dotnet:/root/.dotnet/tools"
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libicu-dev \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /root/.dotnet/tools \
+    && dotnet --version \
     && dotnet tool install --global csharp-ls --version "${CSHARP_LS_VERSION}" \
-    && csharp-ls --version
+    && csharp-ls --version | grep -qF "${CSHARP_LS_VERSION}"
+
+# Pre-bake Serena's SHA-256-verified Roslyn language server into SerenaPaths().serena_user_home_dir
+# so C# LSP starts completely offline under `--network=none`.
+RUN /workspaces/serena/.venv/bin/python -c "\
+from serena.config.serena_config import SerenaPaths; \
+from solidlsp.language_servers.csharp_language_server import CSharpLanguageServer; \
+from solidlsp.settings import SolidLSPSettings; \
+s = SolidLSPSettings(solidlsp_dir=SerenaPaths().serena_user_home_dir); \
+dp = CSharpLanguageServer.DependencyProvider({}, CSharpLanguageServer.ls_resources_dir(s), s, '/tmp'); \
+print('Pre-baked Roslyn LS:', dp._language_server_path)"
