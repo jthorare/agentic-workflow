@@ -111,6 +111,88 @@ expect_rc "a value on a secret-named entry fails" 1
 expect_out "secret rule id" 'ENV-EXAMPLE-004: AW_T10_API_KEY'
 expect_no_out "never prints the value" 'abc123'
 
+d="$(fixture secret-broadened)"
+mkdir -p "$d/docs/reference/env-vars"
+cat >> "$d/.env.example" <<'EOF'
+# Auth header.
+AW_T10_AUTH_HEADER=sec-auth-1
+# Bearer value.
+AW_T10_BEARER=sec-bearer-2
+# Private key material.
+AW_T10_PRIVATE_PEM=sec-priv-3
+EOF
+cat > "$d/docs/reference/env-vars/extra.env" <<'EOF'
+# Session cookie.
+AW_T10_COOKIE=sec-cookie-4
+# TLS cert.
+AW_T10_CERT=sec-cert-5
+EOF
+cat >> "$d/judge/src/config.ts" <<'EOF'
+process.env.AW_T10_AUTH_HEADER;
+process.env.AW_T10_BEARER;
+process.env.AW_T10_PRIVATE_PEM;
+process.env.AW_T10_COOKIE;
+process.env.AW_T10_CERT;
+EOF
+run "$d"
+expect_rc "broadened secret names (AUTH/BEARER/PRIVATE/COOKIE/CERT) with values fail" 1
+expect_out "flags AUTH" 'ENV-EXAMPLE-004: AW_T10_AUTH_HEADER'
+expect_out "flags BEARER" 'ENV-EXAMPLE-004: AW_T10_BEARER'
+expect_out "flags PRIVATE" 'ENV-EXAMPLE-004: AW_T10_PRIVATE_PEM'
+expect_out "flags COOKIE in catalog" 'ENV-EXAMPLE-004: AW_T10_COOKIE'
+expect_out "flags CERT in catalog" 'ENV-EXAMPLE-004: AW_T10_CERT'
+expect_no_out "never prints broadened secret values" 'sec-(auth|bearer|priv|cookie|cert)'
+
+d="$(fixture union-catalog)"
+mkdir -p "$d/docs/reference/env-vars"
+printf 'const u = process.env.AW_T10_CATALOG_VAR;\n' >> "$d/judge/src/config.ts"
+printf '# From catalog.\n# AW_T10_CATALOG_VAR=\n' > "$d/docs/reference/env-vars/sindri.env"
+run "$d"
+expect_rc "union coverage across .env.example and docs/reference/env-vars/*.env passes" 0
+
+d="$(fixture empty-catalog-dir)"
+mkdir -p "$d/docs/reference/env-vars"
+run "$d"
+expect_rc "empty docs/reference/env-vars/ dir under --root passes" 0
+
+d="$(fixture dup-cross-file)"
+mkdir -p "$d/docs/reference/env-vars"
+printf '# Dup of AW_STATE_DIR.\n# AW_STATE_DIR=~/.agentic-workflow\n' > "$d/docs/reference/env-vars/sindri.env"
+run "$d"
+expect_rc "duplicate across .env.example and catalog fails ENV-EXAMPLE-005" 1
+expect_out "ENV-EXAMPLE-005 cross-file rule id" 'ENV-EXAMPLE-005: AW_STATE_DIR'
+
+d="$(fixture dup-two-catalogs)"
+mkdir -p "$d/docs/reference/env-vars"
+printf 'const x = process.env.AW_T10_DUP;\n' >> "$d/judge/src/config.ts"
+printf '# In a.\n# AW_T10_DUP=\n' > "$d/docs/reference/env-vars/a.env"
+printf '# In b.\n# AW_T10_DUP=\n' > "$d/docs/reference/env-vars/b.env"
+run "$d"
+expect_rc "duplicate across two catalog files fails ENV-EXAMPLE-005" 1
+expect_out "ENV-EXAMPLE-005 between two catalogs" 'ENV-EXAMPLE-005: AW_T10_DUP .*a\.env.*b\.env'
+
+d="$(fixture dup-same-file)"
+printf '\n# Repeat.\n# AW_HOOK_DIR=\n' >> "$d/.env.example"
+run "$d"
+expect_rc "duplicate within the same file fails ENV-EXAMPLE-005" 1
+expect_out "ENV-EXAMPLE-005 same-file" 'ENV-EXAMPLE-005: AW_HOOK_DIR'
+
+d="$(fixture catalog-stale)"
+mkdir -p "$d/docs/reference/env-vars"
+printf '# Unused catalog entry.\n# AW_T10_CAT_STALE=\n' > "$d/docs/reference/env-vars/sindri.env"
+run "$d"
+expect_rc "stale entry in catalog fails ENV-EXAMPLE-002" 1
+expect_out "names catalog file in ENV-EXAMPLE-002" 'ENV-EXAMPLE-002: AW_T10_CAT_STALE .*docs/reference/env-vars/sindri\.env'
+
+d="$(fixture catalog-indirect-reset)"
+mkdir -p "$d/docs/reference/env-vars"
+printf '\n# (indirect: read by tool)\n# AW_T10_IND_A=\n' > "$d/docs/reference/env-vars/a.env"
+printf '# Not indirect in next file.\n# AW_T10_NOT_IND=\n' > "$d/docs/reference/env-vars/b.env"
+run "$d"
+expect_rc "indirect marker does not leak across catalog file boundaries" 1
+expect_out "flags AW_T10_NOT_IND as stale" 'ENV-EXAMPLE-002: AW_T10_NOT_IND'
+expect_no_out "keeps AW_T10_IND_A as indirect" 'ENV-EXAMPLE-002: AW_T10_IND_A'
+
 d="$(fixture lowercase)"; printf 'for f in "${files[@]:-}"; do :; done\necho "${foo:-bar}"\n' >> "$d/config/hooks/demo.sh"; run "$d"
 expect_rc "lowercase shell locals are not env reads" 0
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/check-env-example.sh — every environment variable the repo's code reads is documented in
-# .env.example (readiness spec §6 W5). Exit 0 when it is, 1 on drift, 2 when the root, .env.example or a
-# temp directory is missing (other tool failures are not detected separately).
+# .env.example or docs/reference/env-vars/*.env (readiness spec §6 W5). Exit 0 when it is, 1 on drift,
+# 2 when the root, .env.example or a temp directory is missing (other tool failures are not detected separately).
 #
 # What counts as a read (a heuristic scan, not a proof):
 #   TS / JS   process.env.<NAME>, process.env["<NAME>"], <x>.env.<NAME>, <x>.env['<NAME>'],
@@ -15,12 +15,13 @@
 # check skips every entry in that block.
 #
 # Rules:
-#   ENV-EXAMPLE-001  a name is read but neither in .env.example nor in scripts/env-scan-ignore.txt
-#   ENV-EXAMPLE-002  a name is in .env.example but nothing reads it (and it isn't marked indirect)
-#   ENV-EXAMPLE-003  scripts/env-scan-ignore.txt: an entry without a reason, or a name also in .env.example
-#   ENV-EXAMPLE-004  a secret-named entry (KEY, TOKEN, SECRET, PASSWORD, CREDENTIAL) carries a value
+#   ENV-EXAMPLE-001  a name is read but neither in .env.example, docs/reference/env-vars/*.env, nor in scripts/env-scan-ignore.txt
+#   ENV-EXAMPLE-002  a name is in .env.example or docs/reference/env-vars/*.env but nothing reads it (and it isn't marked indirect)
+#   ENV-EXAMPLE-003  scripts/env-scan-ignore.txt: an entry without a reason, or a name also documented
+#   ENV-EXAMPLE-004  a secret-named entry (KEY, TOKEN, SECRET, PASSWORD, PASSWD, CREDENTIAL, AUTH, BEARER, PRIVATE, COOKIE, CERT) carries a value
+#   ENV-EXAMPLE-005  a name is documented more than once across .env.example and docs/reference/env-vars/*.env
 #
-# .env.example format: each entry is one or more "# what it is" lines, then "NAME=value" (a safe default)
+# Dotenv catalog format: each entry is one or more "# what it is" lines, then "NAME=value" (a safe default)
 # or "# NAME=" (unset by default). scripts/env-scan-ignore.txt: "NAME # reason" per line, for names the
 # OS, the shell or CI sets (HOME, PATH, CI) and for script-internal UPPER_CASE locals the scan can't tell
 # from overrides.
@@ -53,14 +54,12 @@ source_files() {
 
 # Each scan prints "NAME<TAB>path<TAB>line".
 scan() { # $1 = grep -E pattern, $2 = sed script that reduces a match to the name; files on stdin
-  local f
-  while IFS= read -r f; do
-    grep -HnoE -- "$1" "$f" 2>/dev/null | sed -E 's|^\./||' | while IFS= read -r hit; do
-      local path="${hit%%:*}" rest="${hit#*:}"
-      local line="${rest%%:*}" match="${rest#*:}"
-      printf '%s\t%s\t%s\n' "$(printf '%s' "$match" | sed -E "$2")" "$path" "$line"
-    done
-  done
+  local hits
+  hits="$(tr '\n' '\0' | { xargs -0 grep -HnoE -- "$1" /dev/null 2>/dev/null || true; } | sed -E 's|^\./||')"
+  [ -n "$hits" ] || return 0
+  paste \
+    <(printf '%s\n' "$hits" | sed -E 's|^[^:]+:[0-9]+:||' | sed -E "$2") \
+    <(printf '%s\n' "$hits" | awk -F':' '{ printf "%s\t%s\n", $1, $2 }')
 }
 
 {
@@ -77,10 +76,22 @@ scan() { # $1 = grep -E pattern, $2 = sed script that reduces a match to the nam
 LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k2,2 -k3,3n "$TMP/reads.raw" |
   awk -F'\t' '!seen[$1]++ { printf "%s\t%s:%s\n", $1, $2, $3 }' > "$TMP/reads"
 
-# .env.example → "NAME<TAB>indirect(0|1)<TAB>has-value(0|1)" per entry. A block (blank-line separated) is
-# held until it ends, so an "(indirect" comment anywhere in it covers every entry in it.
+# Collect .env.example plus optional docs/reference/env-vars/*.env catalogs (preserving --root fixtures without the folder).
+DOC_FILES=(.env.example)
+if [ -d docs/reference/env-vars ]; then
+  while IFS= read -r env_file; do
+    [ -n "$env_file" ] && DOC_FILES+=("$env_file")
+  done < <(find docs/reference/env-vars -maxdepth 1 -type f -name '*.env' -print | LC_ALL=C sort)
+fi
+
+# Dotenv catalogs → "NAME<TAB>indirect(0|1)<TAB>has-value(0|1)<TAB>file" per entry. A block (blank-line separated,
+# reset at every file boundary) is held until it ends, so an "(indirect" comment anywhere in it covers every entry in it.
 awk '
-  function flush(  i) { for (i = 1; i <= n; i++) printf "%s\t%d\t%d\n", names[i], indirect, values[i]; n = 0; indirect = 0 }
+  function flush(  i) {
+    for (i = 1; i <= n; i++) printf "%s\t%d\t%d\t%s\n", names[i], indirect, values[i], curfile
+    n = 0; indirect = 0
+  }
+  FNR == 1 { if (curfile != "") flush(); curfile = FILENAME }
   /^#[[:space:]]*[A-Z][A-Z0-9_]*=/ || /^[A-Z][A-Z0-9_]*=/ {
     line = $0; sub(/^#[[:space:]]*/, "", line)
     name = line; sub(/=.*/, "", name)
@@ -91,7 +102,7 @@ awk '
   /^#/ { if (index($0, "(indirect") > 0) indirect = 1; next }
   /^[[:space:]]*$/ { flush(); next }
   END { flush() }
-' .env.example | LC_ALL=C sort -u > "$TMP/documented"
+' "${DOC_FILES[@]}" > "$TMP/documented"
 
 # scripts/env-scan-ignore.txt → "NAME<TAB>has-reason(0|1)".
 if [ -f "$IGNORE_FILE" ]; then
@@ -110,8 +121,17 @@ if [ "$LIST" -eq 1 ]; then
 fi
 
 awk -F'\t' -v ignore_file="$IGNORE_FILE" '
-  # A name listed twice keeps its worst case: any copy with a value, any ignore entry without a reason.
-  FILENAME == ARGV[1] { doc[$1] = 1; ind[$1] = $2; val[$1] = val[$1] || $3; next }
+  # A name listed multiple times keeps its worst case (any copy with a value, any ignore entry without a reason)
+  # and triggers ENV-EXAMPLE-005.
+  FILENAME == ARGV[1] {
+    doc[$1] = 1
+    ind[$1] = ind[$1] || $2
+    if ($3) { val[$1] = 1; if (!val_file[$1]) val_file[$1] = $4 }
+    doc_count[$1]++
+    doc_files[$1] = (doc_files[$1] ? doc_files[$1] ", " : "") $4
+    if (!first_file[$1]) first_file[$1] = $4
+    next
+  }
   FILENAME == ARGV[2] { why[$1] = (($1 in ign) ? why[$1] : 1) && $2; ign[$1] = 1; next }
   { read[$1] = $2 }
   function problem(text) { print text | sorted; bad++ }
@@ -119,17 +139,20 @@ awk -F'\t' -v ignore_file="$IGNORE_FILE" '
     sorted = "LC_ALL=C sort"
     bad = 0
     for (n in read) if (!(n in doc) && !(n in ign)) {
-      problem(sprintf("ENV-EXAMPLE-001: %s is read at %s but is not in .env.example — fix: add a \"# <what it does>\" line and \"# %s=\" to .env.example, or \"%s # <reason>\" to %s if the OS, shell or CI sets it", n, read[n], n, n, ignore_file))
+      problem(sprintf("ENV-EXAMPLE-001: %s is read at %s but is not in .env.example or docs/reference/env-vars/*.env — fix: add a \"# <what it does>\" line and \"# %s=\" to .env.example (user-facing) or docs/reference/env-vars/*.env (internal/test), or \"%s # <reason>\" to %s if the OS, shell or CI sets it", n, read[n], n, n, ignore_file))
     }
     for (n in doc) if (!(n in read) && !ind[n] && !(n in ign)) {
-      problem(sprintf("ENV-EXAMPLE-002: %s is in .env.example but nothing reads it — fix: remove the entry, or mark its comment \"(indirect: <where it is read>)\" if it is read through a configured name", n))
+      problem(sprintf("ENV-EXAMPLE-002: %s is in %s but nothing reads it — fix: remove the entry from %s, or mark its comment \"(indirect: <where it is read>)\" if it is read through a configured name", n, first_file[n], first_file[n]))
     }
     for (n in ign) {
       if (!why[n]) problem(sprintf("ENV-EXAMPLE-003: %s in %s has no reason — fix: write \"%s # <why the scan should skip it>\"", n, ignore_file, n))
-      if (n in doc) problem(sprintf("ENV-EXAMPLE-003: %s is both in %s and in .env.example — fix: keep one (document a variable users set; ignore one the OS, shell or CI sets)", n, ignore_file))
+      if (n in doc) problem(sprintf("ENV-EXAMPLE-003: %s is both in %s and in %s — fix: keep one (document a variable in .env.example or docs/reference/env-vars/*.env; ignore one the OS, shell or CI sets)", n, ignore_file, first_file[n]))
     }
-    for (n in doc) if (val[n] && n ~ /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL)/) {
-      problem(sprintf("ENV-EXAMPLE-004: %s in .env.example carries a value — fix: leave secret-named entries empty (\"# %s=\")", n, n))
+    for (n in doc) if (val[n] && n ~ /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|BEARER|PRIVATE|COOKIE|CERT)/) {
+      problem(sprintf("ENV-EXAMPLE-004: %s in %s carries a value — fix: leave secret-named entries empty (\"# %s=\") in %s", n, val_file[n], n, val_file[n]))
+    }
+    for (n in doc_count) if (doc_count[n] > 1) {
+      problem(sprintf("ENV-EXAMPLE-005: %s is documented %d times (%s) — fix: keep a single entry across .env.example and docs/reference/env-vars/*.env", n, doc_count[n], doc_files[n]))
     }
     close(sorted)
     nread = 0; for (n in read) nread++
