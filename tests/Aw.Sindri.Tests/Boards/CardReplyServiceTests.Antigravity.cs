@@ -53,6 +53,49 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
+    public async Task A_prompt_that_becomes_idle_during_a_pass_cannot_let_the_second_wake_overtake_the_first()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, waker, asked) = await Ran(w, "codex");
+        first.Views.Launches.Add(Running(asked) with { Target = AgentId.From("codex") });
+        w.Files.Prompt(asked.Launch, w.Slice.Clock.GetUtcNow());
+        _ = await waker.Handle(Wake(Second, text: Typed), Token);
+        _ = await waker.Handle(Wake(Third, text: Line), Token);
+        w.Terminal.IdleProvider = "codex";
+        var reads = 0;
+        w.Terminal.DuringCapture = () => ++reads > 1;
+
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.Empty(w.Terminal.Sent);
+        Assert.Equal(1, reads);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.Equal([Typed], w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task A_new_prompt_during_capture_keeps_a_direct_reply_queued()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        w.Views.Target = AgentId.From("codex");
+        w.Files.Prompt(_launch, w.Slice.Clock.GetUtcNow());
+        Assert.Equal("queued", (await w.Reply(First, Line, _queued)).Value.Outcome);
+        w.Terminal.IdleProvider = "codex";
+        w.Terminal.DuringCapture = () =>
+        {
+            w.Files.Prompt(_launch, w.Slice.Clock.GetUtcNow().AddSeconds(1));
+            return true;
+        };
+
+        Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
+        Assert.Empty(w.Terminal.Sent);
+        w.Terminal.DuringCapture = null;
+        Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
+        Assert.Equal([Line], w.Terminal.Sent);
+    }
+
+    [Fact]
     public async Task A_codex_stop_counts_even_when_the_hooks_came_from_the_users_settings()
     {
         var w = await World.Start(_home.Path);
@@ -60,6 +103,7 @@ public sealed partial class CardReplyServiceTests
         var (first, waker, asked) = await Ran(w, "codex");
         first.Views.Launches.Add(Running(asked) with { Target = AgentId.From("codex") });
         w.Files.EndTurn(asked.Launch, w.Slice.Clock.GetUtcNow());
+        Assert.Equal("working", (await first.Seat()).Value.State);
         w.Terminal.IdleProvider = "codex";
 
         Assert.Equal("idle", (await first.Seat()).Value.State);

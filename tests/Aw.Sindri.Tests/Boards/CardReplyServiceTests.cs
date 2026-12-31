@@ -241,8 +241,10 @@ public sealed partial class CardReplyServiceTests : IDisposable
 
         public string? IdleProvider { get; set; }
 
+        public Func<bool>? DuringCapture { get; set; }
+
         public ValueTask<bool> HasIdlePrompt(LaunchId launch, string provider, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(string.Equals(IdleProvider, provider, StringComparison.Ordinal));
+            ValueTask.FromResult(Now == TerminalInput.Ready && string.Equals(IdleProvider, provider, StringComparison.Ordinal) && (DuringCapture?.Invoke() ?? true));
 
         public bool Drawn { get; set; } = true;
 
