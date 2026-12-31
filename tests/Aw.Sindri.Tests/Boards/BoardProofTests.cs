@@ -23,7 +23,7 @@ public sealed class BoardProofTests
     public async Task An_external_merge_freezes_only_the_observed_proven_head(string? match, bool expected)
     {
         var h = await Start(Pr);
-        var observed = match is "same" ? _head.ToUpperInvariant() : match;
+        var observed = string.Equals(match, "same", StringComparison.Ordinal) ? _head.ToUpperInvariant() : match;
         await h.Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 7, "merged", "d", "merged", observed), "merged");
         await h.Rebuild();
         var detail = await h.Detail(_card);
@@ -31,7 +31,7 @@ public sealed class BoardProofTests
         var summary = detail.Card.ProofSummary!;
         Assert.Equal(expected, summary.TerminalProven);
         Assert.Equal(expected ? observed : null, summary.MergedAtCommit);
-        Assert.Equal(match is "different" ? 1 : 0, (await Numbers(h)).Stale);
+        Assert.Equal(string.Equals(match, "different", StringComparison.Ordinal) ? 1 : 0, (await Numbers(h)).Stale);
         await h.Record(EventTypes.BoardCardReopened, new BoardCardReopened(_card, "Build", "reverted", null, 3), "reopened");
         Assert.False((await h.Detail(_card)).Card.ProofSummary!.TerminalProven);
     }

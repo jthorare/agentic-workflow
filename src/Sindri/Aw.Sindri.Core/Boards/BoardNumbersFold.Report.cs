@@ -19,7 +19,10 @@ public sealed partial class BoardNumbersFold
         var open = _asked.Values.Select(from => _now - from);
         var waiting = _slot.Values.Select(from => _now - from);
         return new BoardNumbers(cards.Count, finished, Rescues(cards, named), _continuedRecorded ? _continuedBySindri : null,
-            BoardWait.Of([.. _forPerson, .. open]), BoardWait.Of([.. _forMachine, .. waiting]), Repeats(named)) { Proofs = Proofs(cards, named) };
+            BoardWait.Of([.. _forPerson, .. open]), BoardWait.Of([.. _forMachine, .. waiting]), Repeats(named))
+        {
+            Proofs = Proofs(cards, named),
+        };
     }
 
     private static BoardRescues Rescues(List<BoardNumbersCard> cards, bool named)

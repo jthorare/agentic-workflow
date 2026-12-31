@@ -26,8 +26,13 @@ public sealed class ProofOutcomeTests
     {
         var full = _metric with
         {
-            Headline = new string('a', 140), Metric = new string('a', 64), Before = new string('a', 40), After = new string('a', 40),
-            Delta = new string('a', 32), Unit = new string('a', 16), EvidenceRef = new string('a', 300),
+            Headline = new string('a', 140),
+            Metric = new string('a', 64),
+            Before = new string('a', 40),
+            After = new string('a', 40),
+            Delta = new string('a', 32),
+            Unit = new string('a', 16),
+            EvidenceRef = new string('a', 300),
         };
         Assert.True(ProofOutcomeRules.Valid([.. Enumerable.Repeat(full, 8)]));
         Assert.False(ProofOutcomeRules.Valid([.. Enumerable.Repeat(full, 9)]));

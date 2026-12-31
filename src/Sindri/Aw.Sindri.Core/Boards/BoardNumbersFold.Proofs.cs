@@ -27,6 +27,10 @@ public sealed partial class BoardNumbersFold
         }
     }
 
+    private bool Stale(BoardNumbersCard card, BoardCardProofSummary proof) =>
+        !proof.TerminalProven && card.PrimaryPr is { } pr && _heads.TryGetValue(pr, out var head)
+        && !string.Equals(head, proof.HeadCommit, StringComparison.OrdinalIgnoreCase);
+
     private BoardProofNumbers Proofs(List<BoardNumbersCard> cards, bool named)
     {
         var stale = 0;
@@ -39,8 +43,7 @@ public sealed partial class BoardNumbersFold
                 continue;
             }
 
-            if (!proof.TerminalProven && card.PrimaryPr is { } pr && _heads.TryGetValue(pr, out var head)
-                && !string.Equals(head, proof.HeadCommit, StringComparison.OrdinalIgnoreCase))
+            if (Stale(card, proof))
             {
                 stale++;
             }

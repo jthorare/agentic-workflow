@@ -7,6 +7,8 @@ public sealed record ProofRunnerConfig(IReadOnlyList<string> Command, ProofRunne
     public bool IsValid() => Command is { Count: > 0 } && !string.IsNullOrWhiteSpace(Command[0])
         && Command.All(static arg => arg is not null && !arg.Any(char.IsControl))
         && Enum.IsDefined(Mode) && TimeoutSeconds is >= 10 and <= 900
-        && (AllowedEnvKeys is null || AllowedEnvKeys.All(static key => !string.IsNullOrEmpty(key)
-            && !char.IsAsciiDigit(key[0]) && key.All(static ch => char.IsAsciiLetterOrDigit(ch) || ch == '_')));
+        && (AllowedEnvKeys is null || AllowedEnvKeys.All(ValidKey));
+
+    private static bool ValidKey(string key) => !string.IsNullOrEmpty(key) && !char.IsAsciiDigit(key[0])
+        && key.All(static ch => char.IsAsciiLetterOrDigit(ch) || ch == '_');
 }

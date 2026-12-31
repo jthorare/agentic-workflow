@@ -180,8 +180,8 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         }
 
         var p = payload.Value;
-        var merged = p is { Kind: "merged", HeadSha: not null };
-        if (!merged && p is not { Kind: "checks", Outcome: "green" })
+        var merged = p.HeadSha is not null && string.Equals(p.Kind, "merged", StringComparison.Ordinal);
+        if (!merged && !Green(p))
         {
             return Unit.Value;
         }
@@ -194,13 +194,8 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
 
         foreach (var card in cards.Value)
         {
-            if (merged && card.ProofSummary?.Merged(p.HeadSha) == card.ProofSummary)
-            {
-                continue;
-            }
-
             var forgot = merged
-                ? await fold.Rows.Put(ViewNames.BoardCards, card.Id.Value, card with { ProofSummary = card.ProofSummary?.Merged(p.HeadSha) }, fold.Cancellation).ConfigureAwait(false)
+                ? await Merged(fold, card, p.HeadSha).ConfigureAwait(false)
                 : await ForgetBaseLine(fold, card).ConfigureAwait(false);
             if (forgot.IsError)
             {
@@ -209,6 +204,16 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         }
 
         return Unit.Value;
+    }
+
+    private static bool Green(BoardPrObserved p) =>
+        string.Equals(p.Kind, "checks", StringComparison.Ordinal) && string.Equals(p.Outcome, "green", StringComparison.Ordinal);
+
+    private static ValueTask<Result<Unit>> Merged(Fold fold, BoardCardRow card, string? head)
+    {
+        var summary = card.ProofSummary?.Merged(head);
+        return summary == card.ProofSummary ? ValueTask.FromResult<Result<Unit>>(Unit.Value)
+            : fold.Rows.Put(ViewNames.BoardCards, card.Id.Value, card with { ProofSummary = summary }, fold.Cancellation);
     }
 
     private static async ValueTask<Result<Unit>> ForgetStaleWait(Fold fold, BoardCardId id)

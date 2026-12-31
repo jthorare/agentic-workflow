@@ -115,8 +115,7 @@ public sealed partial class BoardNumbersFold
         var (from, to, at) = (Position(card.Column), Position(column), recorded.Envelope.OccurredAt);
         if (to >= 0 && to < from)
         {
-            card.Proof = card.Proof?.Reopened();
-        Rescue(card, BoardRescue.MovedBack, recorded.Envelope.Actor, at);
+            Rescue(card, BoardRescue.MovedBack, recorded.Envelope.Actor, at);
         }
 
         Touch(card, at);

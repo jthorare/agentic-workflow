@@ -52,9 +52,12 @@ internal sealed partial class FileProofStore
         proof.Kind == ProofKind.VerificationPack && proof.Verdict == ProofVerdict.Fixed
         && proof.Outcomes.Any(static o => o.Kind == ProofOutcomeKind.Objective)
         && proof.NewCommit is { Length: 40 } && proof.NewCommit.All(char.IsAsciiHexDigit)
-        && proof.PackDigest is { Length: 71 } digest && digest.StartsWith("sha256:", StringComparison.Ordinal)
+        && ValidSource(proof.PackDigest, proof.Provenance);
+
+    private static bool ValidSource(string? packDigest, string? provenance) =>
+        packDigest is { Length: 71 } digest && digest.StartsWith("sha256:", StringComparison.Ordinal)
         && digest[7..].All(char.IsAsciiHexDigitLower)
-        && proof.Provenance is { Length: > 7 and <= 128 } source && source.StartsWith("sindri:", StringComparison.Ordinal)
+        && provenance is { Length: > 7 and <= 128 } source && source.StartsWith("sindri:", StringComparison.Ordinal)
         && source[7..].All(static ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_');
 
     private static bool MatchesPack(byte[] bytes, FixProof proof)
@@ -65,17 +68,20 @@ internal sealed partial class FileProofStore
             var root = document.RootElement;
             return root.ValueKind == JsonValueKind.Object && Field(root, "schema", "evidence-pack/v1")
                 && Field(root, "card_id", proof.Card.Value) && Field(root, "head", proof.NewCommit) && Field(root, "verdict", "PASS")
-                && root.TryGetProperty("outcomes", out var outcomes) && outcomes.ValueKind == JsonValueKind.Array
-                && outcomes.GetArrayLength() == proof.Outcomes.Count
-                && outcomes.EnumerateArray().Zip(proof.Outcomes).All(static pair => MatchesOutcome(pair.First, pair.Second))
-                && (!root.TryGetProperty("needs_subjective", out var needs) || needs.ValueKind == JsonValueKind.False
-                    || (needs.ValueKind == JsonValueKind.True && proof.PendingSubjectiveKind == ProofOutcomeKind.Subjective));
+                && MatchesEvidence(root, proof);
         }
         catch (JsonException)
         {
             return false;
         }
     }
+
+    private static bool MatchesEvidence(JsonElement root, FixProof proof) =>
+        root.TryGetProperty("outcomes", out var outcomes) && outcomes.ValueKind == JsonValueKind.Array
+        && outcomes.GetArrayLength() == proof.Outcomes.Count
+        && outcomes.EnumerateArray().Zip(proof.Outcomes).All(static pair => MatchesOutcome(pair.First, pair.Second))
+        && (!root.TryGetProperty("needs_subjective", out var needs) || needs.ValueKind == JsonValueKind.False
+            || (needs.ValueKind == JsonValueKind.True && proof.PendingSubjectiveKind == ProofOutcomeKind.Subjective));
 
     private static bool MatchesOutcome(JsonElement element, ProofOutcome expected)
     {

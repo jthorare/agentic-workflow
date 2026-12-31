@@ -34,7 +34,7 @@ internal sealed partial class ProofRecorder(IProofStore store, ICallerContextAcc
         }
 
         var digest = proof.Kind == ProofKind.VerificationPack ? proof.PackDigest : proof.CheckHash;
-        if (string.IsNullOrEmpty(digest) || proof.NewCommit.Length != 40 || !proof.NewCommit.All(char.IsAsciiHexDigit))
+        if (string.IsNullOrEmpty(digest) || !ValidHead(proof.NewCommit))
         {
             return SindriErrors.ProofHeadMismatch.With("Invalid commit or digest (fix: re-run proof on live PR HEAD)");
         }
@@ -67,6 +67,8 @@ internal sealed partial class ProofRecorder(IProofStore store, ICallerContextAcc
         var added = await Store.Add(proof, pictures, commit, cancellationToken).ConfigureAwait(false);
         return added.IsError ? added.Error : new ProveFixResult(proof);
     }
+
+    private static bool ValidHead(string head) => head.Length == 40 && head.All(char.IsAsciiHexDigit);
 
     private static bool Same(FixProof last, FixProof proof) =>
         last.Kind == proof.Kind && last.Verdict == proof.Verdict

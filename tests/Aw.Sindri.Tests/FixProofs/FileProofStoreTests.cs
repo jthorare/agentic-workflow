@@ -104,7 +104,10 @@ public sealed class FileProofStoreTests : IDisposable
         _ = Directory.CreateDirectory(folder);
         var proof = Proof("verified", []) with
         {
-            Kind = ProofKind.VerificationPack, Provenance = "sindri:run", Runs = [], Verdict = ProofVerdict.Fixed,
+            Kind = ProofKind.VerificationPack,
+            Provenance = "sindri:run",
+            Runs = [],
+            Verdict = ProofVerdict.Fixed,
             Outcomes = [new ProofOutcome("Size", "KB", "65.8", "9.4", "-86%", "pack.json", ProofOutcomeKind.Objective)],
         };
         var json = $$"""{"schema":"evidence-pack/v1","card_id":"{{_card.Value}}","head":"{{proof.NewCommit}}","verdict":"PASS","outcomes":[{"headline":"Size","metric":"KB","before":"65.8","after":"9.4","delta":"-86%","evidenceRef":"pack.json","kind":"objective","shape":"metricDelta","improved":true}]}""";

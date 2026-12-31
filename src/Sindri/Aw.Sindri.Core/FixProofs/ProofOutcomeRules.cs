@@ -11,7 +11,10 @@ public static class ProofOutcomeRules
     private static bool Valid(ProofOutcome? value) => value is not null
         && Enum.IsDefined(value.Kind) && Enum.IsDefined(value.Shape)
         && Line(value.Headline, 140) && Line(value.Metric, 64) && Line(value.Before, 40) && Line(value.After, 40)
-        && ((value.Shape == ProofOutcomeShape.Invariant && value.Delta is "") || Line(value.Delta, 32))
+        && Details(value);
+
+    private static bool Details(ProofOutcome value) =>
+        ((value.Shape == ProofOutcomeShape.Invariant && value.Delta.Length == 0) || Line(value.Delta, 32))
         && (value.Unit is null || Line(value.Unit, 16)) && Reference(value.EvidenceRef);
 
     private static bool Line(string? text, int cap) => !string.IsNullOrWhiteSpace(text) && text.Length <= cap
@@ -19,7 +22,10 @@ public static class ProofOutcomeRules
 
     private static bool Reference(string path) => Line(path, 300) && !path.AsSpan().ContainsAny(':', '\\', '~')
         && !path.Contains('%', StringComparison.Ordinal)
-        && path.Split('/').All(static part => part.Trim() is not ("" or "." or ".."));
+        && path.Split('/').All(static part => ValidPart(part.Trim()));
+
+    private static bool ValidPart(string part) => part.Length > 0 && !string.Equals(part, ".", StringComparison.Ordinal)
+        && !string.Equals(part, "..", StringComparison.Ordinal);
 
     /// <summary>Scrubs each string separately before it reaches either store.</summary>
     public static FixProof Scrub(FixProof proof, ITextScrubber scrubber)
