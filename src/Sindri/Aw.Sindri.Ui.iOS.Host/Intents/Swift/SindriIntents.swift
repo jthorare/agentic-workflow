@@ -5,7 +5,7 @@ private extension AppIntent {
         if #available(iOS 18, *) {
             try await requestConfirmation(dialog: prompt)
         } else {
-            try await requestConfirmation(result: .result(dialog: prompt))
+            try await requestConfirmation()
         }
     }
 }

@@ -3,7 +3,7 @@
              x:Class="Aw.Sindri.Ui.Phone.Views.PhoneApp"
              Name="Sindri"
              RequestedThemeVariant="Default">
-  <!-- The desktop app's tokens, icons and Fluent mapping, and the phone's own sizes and controls over them. The phone is dark only (#6112). -->
+  <!-- The desktop app's tokens, icons and Fluent mapping, and the phone's own sizes and controls over them. -->
   <Application.Resources>
     <ResourceDictionary>
       <!-- Not in use until the phone's Increase Contrast is on: PhoneApp.Follow puts them over the two looks. -->
