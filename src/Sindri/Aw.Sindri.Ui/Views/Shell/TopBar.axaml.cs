@@ -265,6 +265,8 @@ internal sealed partial class TopBar : UserControl
         }
     }
 
+    private void OnMate(object? sender, RoutedEventArgs e) => _ = (DataContext as ShellViewModel)?.PressMate();
+
     // Refresh re-reads the status (a query); the pill shows the answer when it comes.
     private void OnRefresh(object? sender, RoutedEventArgs e)
     {

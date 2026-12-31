@@ -1070,9 +1070,9 @@ dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c De
 
 ### Centralized Mate drawer (Boards PR 8)
 
-`Cmd+Shift+M` (`Ctrl+Shift+M` off macOS) opens and closes the Centralized Mate's drawer from any page, also from inside its own terminal. On macOS the chord is also a native menu item (Mate, Centralized Mate), so AppKit hands it to Sindri. The drawer (`MateDrawerViewModel`, `MateDrawer`, layer `MateLayer` in `ShellView.axaml`) reads `GET /sindri/mate` when it opens: a running Mate shows one live terminal on `claude-code/snd-mate`, a stopped one shows a status card with **Start the Mate** (`POST /sindri/mate/restart`). Closing the drawer cancels its read and its stream (never `CancellationToken.None`) and leaves the Mate running. While the drawer is open, page keys are off (it counts as a layer) and Esc belongs to the terminal. Tests: `MateDrawerTests`.
+The **Mate** button in the top bar shows the shortcut in its tooltip. Click it or press `Cmd+Shift+M` (`Ctrl+Shift+M` off macOS) to toggle the Centralized Mate's drawer from any page, also from inside its own terminal. On macOS the chord is also a native menu item (Mate, Centralized Mate), so AppKit hands it to Sindri. The drawer (`MateDrawerViewModel`, `MateDrawer`, layer `MateLayer` in `ShellView.axaml`) reads `GET /sindri/mate` when it opens: a running Mate shows the active provider’s `snd-mate` terminal, a stopped one shows a status card with **Start the Mate** (`POST /sindri/mate/restart`). Closing the drawer cancels its read and its stream (never `CancellationToken.None`) and leaves the Mate running. While the drawer is open, page keys are off (it counts as a layer) and Esc belongs to the terminal. Tests: `MateDrawerTests`.
 
-A running Mate also shows a `ModelPickerButton` in the drawer header (#5696). It names the active agent and model and switches them through `POST /sindri/mate/switch`. Tests: `MateDrawerModelPickerTests`.
+A running Mate also shows a `ModelPickerButton` in the drawer header (#5696). It names the active agent and model and switches them through `POST /sindri/mate/switch`. When Rex captures a row wider than the drawer, scroll horizontally to see the remaining columns. Tests: `MateDrawerModelPickerTests`.
 
 ### Reviews: the Files pane and the updated flags (#5525 R2)
 

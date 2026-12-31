@@ -44,8 +44,8 @@ public sealed class TopBarTests : IDisposable
     {
         _records.Write(A.Record());
         var (window, shell) = await Show(s => s.State == ShellState.Normal);
-        FrameFile.Save(window, "mate-bar");
         var button = Named<Button>(window, "MateButton");
+        FrameFile.Save(window, "mate-bar");
         Assert.True(button.IsEffectivelyVisible && button.Bounds.Width > 0);
         Assert.Equal("Mate", button.Content);
         Assert.Contains(shell.Mate.KeyHint, Assert.IsType<string>(ToolTip.GetTip(button)), StringComparison.Ordinal);
@@ -54,6 +54,7 @@ public sealed class TopBarTests : IDisposable
         Settle(window);
         Assert.True(shell.Mate.IsOpen);
         Assert.True(Named<Border>(window, "MateCard").IsEffectivelyVisible);
+        FrameFile.Save(window, "mate-open");
     });
 
     private async Task OnUi(Func<Task> body) =>

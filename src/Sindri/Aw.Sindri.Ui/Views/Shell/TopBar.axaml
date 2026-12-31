@@ -118,6 +118,8 @@
                  Width="0" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center"
                  Text="{Binding Health.SendingAnnouncement}" IsVisible="{Binding !Health.CanRefresh}" />
       <StackPanel x:Name="PillGroup" Grid.Column="5" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Button x:Name="MateButton" Content="Mate" Click="OnMate" Classes="refresh"
+                AutomationProperties.Name="{Binding Mate.Title}" ToolTip.Tip="{Binding Mate.KeyHint, StringFormat='Centralized Mate ({0})'}" />
         <Button x:Name="RefreshButton" Classes="refresh" IsVisible="{Binding Pill.IsRefreshShown}" IsEnabled="{Binding Health.CanRefresh}"
                 Click="OnRefresh" AutomationProperties.Name="{Binding Text.Refresh}" ToolTip.Tip="{Binding Text.Refresh}">
           <StackPanel Orientation="Horizontal" Spacing="8">
