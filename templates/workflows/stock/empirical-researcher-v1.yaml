@@ -1,0 +1,187 @@
+version: 1
+name: Empirical researcher
+description: Every Wednesday at 10:00 UTC, collects ranked cross-signal friction clusters with zero LLM tokens via collect-empirical-friction.mjs, stays silent when clusterCount == 0 or when the top cluster is already in cooldown memory, wakes the pushes-false /empirical-research skill only on novel clusters, upserts one deduplicated proposal card with a human topic title, links the proposal file as evidence via board_card_link, records a 30-day cooldown fact, and notifies only when a proposal is filed or the collector fails. Never pushes code or opens pull requests unattended. Before activating, create the memory with "sindri memory create empirical-research" (avoids SND-MEM-001 on fresh installs), replace REPO_PATH, TOOLKIT_DIR, REPO_SLUG, and brd_00000000000000000000000000000000 (and adjust the repo alias "app" or cron schedule if needed), then run "sindri wf create empirical-researcher --file templates/workflows/stock/empirical-researcher-v1.yaml" and "sindri wf activate empirical-researcher".
+concurrency: one-per-workflow
+budget:
+  tokens: 1500000
+nodes:
+  - id: weekly
+    type: schedule
+    title: Wednesday 10:00 UTC
+    config:
+      cron: "0 10 * * 3"
+      timezone: "UTC"
+  - id: collect
+    type: command_gate
+    title: Collect cross-signal friction
+    config:
+      command:
+        - "node"
+        - "TOOLKIT_DIR/scripts/collect-empirical-friction.mjs"
+        - "--days"
+        - "14"
+        - "--min-score"
+        - "3"
+        - "--json"
+      cwd: "REPO_PATH"
+      risk: "low"
+      timeout: "5m"
+  - id: has_cluster
+    type: invariant_gate
+    title: At least one friction cluster
+    config:
+      format: json
+      input: "{{collect.stdout}}"
+      assertions:
+        - "clusterCount >= 1"
+  - id: parse
+    type: code
+    title: Parse top friction cluster
+    config:
+      input: "{{collect.stdout}}"
+      timeout: "10s"
+      code: |
+        JsonObject? root = null;
+        if (input is JsonObject obj)
+        {
+            root = obj;
+        }
+        else if (input is JsonValue strVal && strVal.TryGetValue<string>(out var raw) && !string.IsNullOrWhiteSpace(raw))
+        {
+            root = JsonNode.Parse(raw) as JsonObject;
+        }
+
+        if (root is null)
+        {
+            throw new InvalidOperationException("collect-empirical-friction.mjs output must be a JSON object.");
+        }
+
+        static string OneLine(string? value) =>
+            string.IsNullOrWhiteSpace(value)
+                ? string.Empty
+                : string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        static string Clip(string value, int max) => value.Length <= max ? value : value[..max].TrimEnd();
+
+        static string Str(JsonObject? o, string key) =>
+            o is not null && o[key] is JsonValue v && v.TryGetValue<string>(out var s) ? OneLine(s) : string.Empty;
+
+        var topCluster = root["topCluster"] as JsonObject;
+        var topClusterId = Str(root, "topClusterId");
+        if (topClusterId.Length == 0)
+        {
+            topClusterId = Str(topCluster, "clusterId");
+        }
+
+        if (topClusterId.Length == 0)
+        {
+            throw new InvalidOperationException("collect-empirical-friction.mjs payload must include a non-empty topClusterId.");
+        }
+
+        var topTopic = Str(root, "topTopic");
+        if (topTopic.Length == 0)
+        {
+            topTopic = Str(topCluster, "topic");
+        }
+
+        if (topTopic.Length == 0)
+        {
+            topTopic = topClusterId;
+        }
+
+        var clusterCount = root["clusterCount"] is JsonValue countVal && countVal.TryGetValue<int>(out var n)
+            ? n
+            : (root["clusters"] is JsonArray arr ? arr.Count : 0);
+
+        return new JsonObject
+        {
+            ["topClusterId"] = Clip(topClusterId, 80),
+            ["topTopic"] = Clip(topTopic, 160),
+            ["clusterCount"] = clusterCount
+        };
+  - id: seen
+    type: memory_search
+    title: Check cluster cooldown memory
+    config:
+      memory: "empirical-research"
+      query: "{{parse.result.topClusterId}}"
+      level: "strict"
+      limit: 3
+  - id: is_novel
+    type: condition
+    title: Cluster not yet investigated?
+    config:
+      when: "not seen.facts"
+  - id: research
+    type: run_skill
+    title: Research top friction cluster
+    config:
+      skill: empirical-research
+      repo: app
+      timeout: "45m"
+      inputs:
+        cluster: "{{collect.stdout}}"
+  - id: card
+    type: board_card_upsert
+    title: Upsert research proposal card
+    config:
+      board: "brd_00000000000000000000000000000000"
+      localKey: "research-{{research.clusterId}}"
+      title: "Research: {{parse.result.topTopic}} ({{research.actionKind}})"
+  - id: link_proposal
+    type: board_card_link
+    title: Link proposal evidence doc
+    config:
+      cardId: "{{card.cardId}}"
+      kind: "evidence"
+      reference: "{{research.proposalPath}}"
+      from: "empirical-researcher"
+  - id: remember
+    type: memory_write
+    title: Record cluster cooldown
+    config:
+      memory: "empirical-research"
+      fact: "Investigated {{research.clusterId}} ({{parse.result.topTopic}}): {{research.actionKind}} -> {{research.proposalPath}}"
+      tags:
+        - "REPO_SLUG"
+      expires: "30d"
+  - id: notify_proposed
+    type: notify
+    title: Research proposal ready
+    config:
+      title: "Empirical research proposal: {{parse.result.topTopic}}"
+      body: "Filed card {{card.cardId}} for cluster {{research.clusterId}} ({{research.actionKind}}). Proposal: {{research.proposalPath}}"
+  - id: notify_collector_failed
+    type: notify
+    title: Friction collector failed
+    config:
+      title: "Empirical researcher collector failed"
+      body: "collect-empirical-friction.mjs exited {{collect.exitCode}}: {{collect.reason}}"
+edges:
+  - from: weekly
+    to: collect
+  - from: collect
+    to: has_cluster
+    output: succeeded
+  - from: collect
+    to: notify_collector_failed
+    output: failed
+  - from: has_cluster
+    to: parse
+    output: pass
+  - from: parse
+    to: seen
+  - from: seen
+    to: is_novel
+  - from: is_novel
+    to: research
+    output: "true"
+  - from: research
+    to: card
+    output: proposed
+  - from: card
+    to: link_proposal
+  - from: link_proposal
+    to: remember
+  - from: remember
+    to: notify_proposed
