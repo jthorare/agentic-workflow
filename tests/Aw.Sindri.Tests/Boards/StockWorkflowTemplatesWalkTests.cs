@@ -81,6 +81,7 @@ public sealed class StockWorkflowTemplatesWalkTests
         Assert.False(noneCompleted["hasCompletedRun"]!.GetValue<bool>());
         Assert.False(noneCompleted["isRed"]!.GetValue<bool>());
         Assert.False(noneCompleted["isGreen"]!.GetValue<bool>());
+        Assert.Equal(string.Empty, noneCompleted["redTag"]!.GetValue<string>());
 
         const string redWithNewerInProgress = """{"total_count":3,"workflow_runs":[{"id":203,"workflow_id":1,"name":"CI","head_sha":"ccc33339999","status":"in_progress","conclusion":null,"html_url":"https://github.com/acme/app/actions/runs/203","repository":{"full_name":"acme/app"}},{"id":202,"workflow_id":1,"name":"CI\nBuild","head_sha":"aaa11119999","status":"completed","conclusion":"failure","run_attempt":2,"html_url":"https://github.com/acme/app/actions/runs/202","repository":{"full_name":"acme/app"}},{"id":201,"workflow_id":2,"name":"Docs","head_sha":"aaa11119999","status":"completed","conclusion":"timed_out","run_attempt":1,"html_url":"https://github.com/acme/app/actions/runs/201","repository":{"full_name":"acme/app"}}]}""";
         var red = RunCode(parseCode, redWithNewerInProgress);
@@ -88,6 +89,7 @@ public sealed class StockWorkflowTemplatesWalkTests
         Assert.False(red["isGreen"]!.GetValue<bool>());
         Assert.Equal("aaa1111", red["shortSha"]!.GetValue<string>());
         Assert.Equal("main-ci-red:acme/app:aaa1111", red["localKey"]!.GetValue<string>());
+        Assert.Equal("main-ci-red-active:acme/app:main", red["redTag"]!.GetValue<string>());
         Assert.Equal("main-ci-red:acme/app:aaa1111|CI Build=failure#202:2,Docs=timed_out#201:1", red["alertKey"]!.GetValue<string>());
         Assert.Equal(2, red["failedCount"]!.GetValue<int>());
         var title = red["cardTitle"]!.GetValue<string>();
@@ -145,15 +147,24 @@ public sealed class StockWorkflowTemplatesWalkTests
         Assert.False(nullConclusion["isGreen"]!.GetValue<bool>());
         Assert.Equal("pending", nullConclusion["state"]!.GetValue<string>());
 
-        const string shadowedSkipped = """{"total_count":2,"workflow_runs":[{"id":502,"workflow_id":2,"name":"CI","head_sha":"33344449999","status":"completed","conclusion":"skipped","html_url":"https://github.com/acme/app/actions/runs/502","repository":{"full_name":"acme/app"}},{"id":501,"workflow_id":2,"name":"CI","head_sha":"33344449999","status":"completed","conclusion":"failure","html_url":"https://github.com/acme/app/actions/runs/501","repository":{"full_name":"acme/app"}}]}""";
-        var skippedOnly = RunCode(parseCode, shadowedSkipped);
-        Assert.False(skippedOnly["isGreen"]!.GetValue<bool>());
-        Assert.Equal("pending", skippedOnly["state"]!.GetValue<string>());
+        const string shadowedSkippedWithSibling = """{"total_count":3,"workflow_runs":[{"id":502,"workflow_id":2,"name":"CI","head_sha":"33344449999","head_branch":"release/2","status":"completed","conclusion":"skipped","html_url":"https://github.com/acme/app/actions/runs/502","repository":{"full_name":"acme/app"}},{"id":501,"workflow_id":2,"name":"CI","head_sha":"33344449999","head_branch":"release/2","status":"completed","conclusion":"failure","html_url":"https://github.com/acme/app/actions/runs/501","repository":{"full_name":"acme/app"}},{"id":500,"workflow_id":1,"name":"Main build","head_sha":"33344449999","head_branch":"release/2","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/500","repository":{"full_name":"acme/app"}}]}""";
+        var shadowedSkipped = RunCode(parseCode, shadowedSkippedWithSibling);
+        Assert.Equal("red", shadowedSkipped["state"]!.GetValue<string>());
+        Assert.True(shadowedSkipped["isRed"]!.GetValue<bool>());
+        Assert.False(shadowedSkipped["isGreen"]!.GetValue<bool>());
+        Assert.Equal("main-ci-red-active:acme/app:release/2", shadowedSkipped["redTag"]!.GetValue<string>());
 
-        const string skippedBeforeSuccess = """{"total_count":2,"workflow_runs":[{"id":702,"workflow_id":2,"name":"Docs","head_sha":"44455559999","status":"completed","conclusion":"skipped","html_url":"https://github.com/acme/app/actions/runs/702","repository":{"full_name":"acme/app"}},{"id":701,"workflow_id":1,"name":"CI","head_sha":"44455559999","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/701","repository":{"full_name":"acme/app"}}]}""";
+        const string shadowedNeutralWithSibling = """{"total_count":3,"workflow_runs":[{"id":505,"workflow_id":2,"name":"CI","head_sha":"33344449999","head_branch":"main","status":"completed","conclusion":"neutral","html_url":"https://github.com/acme/app/actions/runs/505","repository":{"full_name":"acme/app"}},{"id":504,"workflow_id":2,"name":"CI","head_sha":"33344449999","head_branch":"main","status":"completed","conclusion":"failure","html_url":"https://github.com/acme/app/actions/runs/504","repository":{"full_name":"acme/app"}},{"id":503,"workflow_id":1,"name":"Main build","head_sha":"33344449999","head_branch":"main","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/503","repository":{"full_name":"acme/app"}}]}""";
+        var shadowedNeutral = RunCode(parseCode, shadowedNeutralWithSibling);
+        Assert.Equal("red", shadowedNeutral["state"]!.GetValue<string>());
+        Assert.True(shadowedNeutral["isRed"]!.GetValue<bool>());
+        Assert.False(shadowedNeutral["isGreen"]!.GetValue<bool>());
+
+        const string skippedBeforeSuccess = """{"total_count":2,"workflow_runs":[{"id":702,"workflow_id":2,"name":"Docs","head_sha":"44455559999","head_branch":"main","status":"completed","conclusion":"skipped","html_url":"https://github.com/acme/app/actions/runs/702","repository":{"full_name":"acme/app"}},{"id":701,"workflow_id":1,"name":"CI","head_sha":"44455559999","head_branch":"main","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/701","repository":{"full_name":"acme/app"}}]}""";
         var greenWithSkipped = RunCode(parseCode, skippedBeforeSuccess);
         Assert.True(greenWithSkipped["isGreen"]!.GetValue<bool>());
         Assert.Equal("CI", greenWithSkipped["workflowName"]!.GetValue<string>());
+        Assert.Equal("main-ci-red-active:acme/app:main", greenWithSkipped["redTag"]!.GetValue<string>());
         Assert.Contains("(CI passed)", greenWithSkipped["summary"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.DoesNotContain("Docs passed", greenWithSkipped["summary"]!.GetValue<string>(), StringComparison.Ordinal);
     }

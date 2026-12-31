@@ -71,6 +71,7 @@ public sealed class MainHealthWatchRunTests
         Assert.Equal("main-ci-red:jthorare/agentic-workflow:311281e", card.LocalKey);
         var fact = Assert.Single(env.Memory.AllFacts);
         Assert.Contains("main-ci-red-active", fact.Tags, StringComparer.Ordinal);
+        Assert.Contains("main-ci-red-active:jthorare/agentic-workflow:main", fact.Tags, StringComparer.Ordinal);
         Assert.True(fact.Embedding.IsEmpty);
         _ = Assert.Single(rig.Ports.Notified);
         Assert.Equal(1, rig.Seen.Count);
@@ -222,13 +223,52 @@ public sealed class MainHealthWatchRunTests
         Assert.Equal("pending", (await rig.NodeOutput(nullConclusion.Id, "parse"))!["result"]!["state"]!.GetValue<string>());
 
         env.Handler.NextBody = BulkyPayload([
-            Run(502, 380319716, "CI", "ddd4444000000000000000000000000000000000", "completed", "skipped"),
-            Run(501, 380319716, "CI", "ddd4444000000000000000000000000000000000", "completed", "failure"),
+            Run(502, 380319716, "CI", "3334444999900000000000000000000000000000", "completed", "skipped"),
+            Run(501, 380319716, "CI", "3334444999900000000000000000000000000000", "completed", "failure"),
+            Run(500, 464695966, "Main build", "3334444999900000000000000000000000000000", "completed", "success"),
         ], padTo: 4);
         var shadowedSkipped = await RunTick(rig, workflow, occurrence: 4);
-        Assert.Equal("pending", (await rig.NodeOutput(shadowedSkipped.Id, "parse"))!["result"]!["state"]!.GetValue<string>());
+        var parsedSkipped = (await rig.NodeOutput(shadowedSkipped.Id, "parse"))!["result"]!.AsObject();
+        Assert.Equal("red", parsedSkipped["state"]!.GetValue<string>());
+        Assert.True(parsedSkipped["isRed"]!.GetValue<bool>());
+        Assert.False(parsedSkipped["isGreen"]!.GetValue<bool>());
+        Assert.DoesNotContain(rig.Ports.Notified, static title => title.StartsWith("Main CI recovered", StringComparison.Ordinal));
+        Assert.NotEmpty(env.Memory.AllFacts);
+    }
+
+    [Fact]
+    public async Task Green_repo_does_not_clear_another_repos_red_state_or_emit_false_recovery()
+    {
+        var env = await WatchEnv.Create();
+        await using var rig = await GraphRig.StartAsync(env.Blocks());
+        var apiSpec = WatchEnv.LoadSpec(env.BoardId, "acme", "api");
+        var webSpec = WatchEnv.LoadSpec(env.BoardId, "acme", "web");
+        var apiWorkflow = (WorkflowId.From("WF-00000000000000000000000000000011"), WorkflowSlug.From("main-health-watch-api"));
+        var webWorkflow = (WorkflowId.From("WF-00000000000000000000000000000012"), WorkflowSlug.From("main-health-watch-web"));
+        _ = (await rig.Workflows.Create(apiWorkflow.Item1, apiWorkflow.Item2, apiSpec, "owner", Token)).Value;
+        _ = (await rig.Workflows.Create(webWorkflow.Item1, webWorkflow.Item2, webSpec, "owner", Token)).Value;
+
+        env.Handler.NextBody = TwoRunPayload("aaa1111000000000000000000000000000000000", "completed", "failure", "completed", "success", "acme/api");
+        _ = await RunTick(rig, apiWorkflow, occurrence: 1);
+        var apiFact = Assert.Single(env.Memory.AllFacts);
+        Assert.Contains("main-ci-red-active", apiFact.Tags, StringComparer.Ordinal);
+        Assert.Contains("main-ci-red-active:acme/api:main", apiFact.Tags, StringComparer.Ordinal);
+        _ = Assert.Single(rig.Ports.Notified);
+
+        env.Handler.NextBody = TwoRunPayload("bbb2222000000000000000000000000000000000", "completed", "success", "completed", "success", "acme/web");
+        var webGreen = await RunTick(rig, webWorkflow, occurrence: 1);
+        Assert.Equal(0, (await rig.NodeOutput(webGreen.Id, "clear_red"))!["count"]!.GetValue<int>());
+        Assert.False((await rig.NodeOutput(webGreen.Id, "was_red"))!["result"]!.GetValue<bool>());
         _ = Assert.Single(rig.Ports.Notified);
         _ = Assert.Single(env.Memory.AllFacts);
+
+        env.Handler.NextBody = TwoRunPayload("ccc3333000000000000000000000000000000000", "completed", "success", "completed", "success", "acme/api");
+        var apiRecovered = await RunTick(rig, apiWorkflow, occurrence: 2);
+        Assert.Equal(1, (await rig.NodeOutput(apiRecovered.Id, "clear_red"))!["count"]!.GetValue<int>());
+        Assert.True((await rig.NodeOutput(apiRecovered.Id, "was_red"))!["result"]!.GetValue<bool>());
+        Assert.Equal(2, rig.Ports.Notified.Count);
+        Assert.Equal("Main CI recovered on ccc3333", rig.Ports.Notified[1]);
+        Assert.Empty(env.Memory.AllFacts);
     }
 
     [Fact]
@@ -261,11 +301,11 @@ public sealed class MainHealthWatchRunTests
         Assert.Equal(2, rig.Notify.Posted.Count);
     }
 
-    private static string TwoRunPayload(string sha, string ciStatus, string? conclusion, string buildStatus, string buildConclusion) =>
+    private static string TwoRunPayload(string sha, string ciStatus, string? conclusion, string buildStatus, string buildConclusion, string repoFullName = "jthorare/agentic-workflow") =>
         BulkyPayload([
-            Run(202, 464695966, "Main build", sha, buildStatus, buildConclusion),
-            Run(201, 380319716, "CI", sha, ciStatus, conclusion),
-        ], padTo: 4);
+            Run(202, 464695966, "Main build", sha, buildStatus, buildConclusion, repoFullName),
+            Run(201, 380319716, "CI", sha, ciStatus, conclusion, repoFullName),
+        ], padTo: 4, repoFullName);
 
     private static async Task<WorkflowRun> RunTick(GraphRig rig, (WorkflowId Id, WorkflowSlug Slug) workflow, int occurrence)
     {
@@ -274,7 +314,7 @@ public sealed class MainHealthWatchRunTests
         return run;
     }
 
-    private static JsonObject Run(long id, long workflowId, string name, string headSha, string status, string? conclusion) => new()
+    private static JsonObject Run(long id, long workflowId, string name, string headSha, string status, string? conclusion, string repoFullName = "jthorare/agentic-workflow") => new()
     {
         ["id"] = id,
         ["workflow_id"] = workflowId,
@@ -285,28 +325,28 @@ public sealed class MainHealthWatchRunTests
         ["event"] = "push",
         ["status"] = status,
         ["conclusion"] = conclusion,
-        ["html_url"] = string.Create(CultureInfo.InvariantCulture, $"https://github.com/jthorare/agentic-workflow/actions/runs/{id}"),
+        ["html_url"] = string.Create(CultureInfo.InvariantCulture, $"https://github.com/{repoFullName}/actions/runs/{id}"),
         ["created_at"] = "2026-12-30T23:08:11Z",
         ["updated_at"] = "2026-12-30T23:12:45Z",
         ["run_number"] = 4821,
         ["run_attempt"] = 1,
         ["repository"] = new JsonObject
         {
-            ["full_name"] = "jthorare/agentic-workflow",
-            ["url"] = "https://api.github.com/repos/jthorare/agentic-workflow",
+            ["full_name"] = repoFullName,
+            ["url"] = $"https://api.github.com/repos/{repoFullName}",
             ["owner"] = new JsonObject { ["login"] = "jthorare", ["bio"] = new string('r', 4000) },
         },
-        ["head_repository"] = new JsonObject { ["full_name"] = "jthorare/agentic-workflow", ["urls"] = new string('h', 4000) },
+        ["head_repository"] = new JsonObject { ["full_name"] = repoFullName, ["urls"] = new string('h', 4000) },
         ["actor"] = new JsonObject { ["login"] = "jthorare", ["bio"] = new string('a', 4000) },
         ["head_commit"] = new JsonObject { ["id"] = headSha, ["message"] = new string('m', 4000) },
     };
 
-    private static string BulkyPayload(IReadOnlyList<JsonObject> headRuns, int padTo)
+    private static string BulkyPayload(IReadOnlyList<JsonObject> headRuns, int padTo, string repoFullName = "jthorare/agentic-workflow")
     {
         var runs = new JsonArray([.. headRuns]);
         for (var i = headRuns.Count; i < padTo; i++)
         {
-            runs.Add(Run(1000 - i, 380319716, "CI", string.Create(CultureInfo.InvariantCulture, $"old{i:D4}000000000000000000000000000000000"), "completed", "success"));
+            runs.Add(Run(1000 - i, 380319716, "CI", string.Create(CultureInfo.InvariantCulture, $"old{i:D4}000000000000000000000000000000000"), "completed", "success", repoFullName));
         }
 
         return new JsonObject { ["total_count"] = runs.Count, ["workflow_runs"] = runs }.ToJsonString();
@@ -329,8 +369,9 @@ public sealed class MainHealthWatchRunTests
     {
         private readonly WriteMemoryFactService _writeFact;
 
-        private WatchEnv(GraphSpec spec, ScriptedGitHubHandler handler, ConnectionToolAdapter connections, FakeBoardWritePort boards, InMemoryMemoryStore memory, CountingEmbedder embedder, WriteMemoryFactService writeFact, WorkflowMemoryPort memoryPort)
+        private WatchEnv(BoardId boardId, GraphSpec spec, ScriptedGitHubHandler handler, ConnectionToolAdapter connections, FakeBoardWritePort boards, InMemoryMemoryStore memory, CountingEmbedder embedder, WriteMemoryFactService writeFact, WorkflowMemoryPort memoryPort)
         {
+            BoardId = boardId;
             Spec = spec;
             Handler = handler;
             Connections = connections;
@@ -340,6 +381,8 @@ public sealed class MainHealthWatchRunTests
             _writeFact = writeFact;
             MemoryPort = memoryPort;
         }
+
+        public BoardId BoardId { get; }
 
         public GraphSpec Spec { get; }
 
@@ -402,15 +445,15 @@ public sealed class MainHealthWatchRunTests
                 callers,
                 new InMemoryWorkflowRunStore(clock),
                 clock);
-            return new WatchEnv(spec, handler, connections, boards, memory, embedder, writeFact, memoryPort);
+            return new WatchEnv(board.BoardId, spec, handler, connections, boards, memory, embedder, writeFact, memoryPort);
         }
 
-        private static GraphSpec LoadSpec(BoardId boardId)
+        public static GraphSpec LoadSpec(BoardId boardId, string owner = "jthorare", string repo = "agentic-workflow")
         {
             var path = Path.Combine(FindRepoRoot(), "templates", "workflows", "stock", "main-health-watch-v1.yaml");
             var yaml = File.ReadAllText(path)
-                .Replace("REPLACE_OWNER", "jthorare", StringComparison.Ordinal)
-                .Replace("REPLACE_REPO", "agentic-workflow", StringComparison.Ordinal)
+                .Replace("REPLACE_OWNER", owner, StringComparison.Ordinal)
+                .Replace("REPLACE_REPO", repo, StringComparison.Ordinal)
                 .Replace("REPLACE_BOARD_ID", boardId.Value, StringComparison.Ordinal);
             var json = new YamlToJsonConverter().Convert(yaml);
             Assert.True(json.IsSuccess, json.IsError ? json.Error.ToString() : null);
