@@ -6,7 +6,7 @@
     { "tool": "context_neighbors", "args": { "key": "checkout" }, "source": "skills/system-design/SKILL.md:40" },
     { "tool": "context_lenses", "args": { "anchor": "checkout" }, "source": "skills/system-design-video/SKILL.md:57" },
     { "tool": "context_query", "args": { "symbol": "src/checkout/total.ts" }, "source": "skills/system-design-video/SKILL.md:57" },
-    { "tool": "board_card_get", "args": { "card": "crd_0123456789abcdef" }, "source": "skills/system-design/SKILL.md:123" },
+    { "tool": "board_card_get", "args": { "card": "crd_0123456789abcdef" }, "source": "skills/system-design/SKILL.md:121" },
     { "tool": "workflow_list", "args": {}, "source": "skills/harvest-workflow/SKILL.md:60" },
     { "tool": "workflow_get", "args": { "slug": "verify-migration-drift" }, "source": "skills/harvest-workflow/SKILL.md:66" },
     { "tool": "workflow_blocks", "args": {}, "source": "skills/harvest-workflow/SKILL.md:73" },
