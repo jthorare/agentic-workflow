@@ -51,9 +51,10 @@ internal static partial class Ancestors
 
     internal static (int?, long?) Agent(string provider)
     {
-        foreach (var row in Walk().Take(8))
+        foreach (var row in Walk(withArgs: true).Take(8))
         {
-            if (row.Name == provider || (provider == "claude-code" && row.Name == "claude") || (provider == "cursor" && row.Name == "cursor-agent"))
+            var name = provider switch { "claude-code" => "claude", "cursor" => "cursor-agent", _ => provider };
+            if (row.Name == provider || row.Name == name || Path.GetFileName(row.Args.Split('\0')[0]) == name)
             {
                 return (row.Pid, row.Start);
             }

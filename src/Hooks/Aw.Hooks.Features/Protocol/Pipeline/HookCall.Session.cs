@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 using Aw.Hooks.Core.Model;
 using static Aw.Hooks.Core.Model.HookEventKind;
 
-namespace Aw.Hooks.Features.Pipeline;
+namespace Aw.Hooks.Features.Protocol.Pipeline;
 
 internal sealed partial class HookCall
 {
@@ -139,20 +139,54 @@ internal sealed partial class HookCall
             return Allow;
         }
 
-        using var lease = Files.Acquire(path + ".lock", 500);
+        using var lease = Files.Acquire(dir + "/", 500);
         if (lease == null)
         {
             return Allow;
         }
 
+        return TransitionFleet(provider, dir, path);
+    }
+
+    private HookDecision TransitionFleet(string provider, string dir, string path)
+    {
         var old = Parse(Files.Read(path));
-        var state = FleetState(Field(old, "state"));
+        var previous = Field(old, "state");
+        if (_event.Event is PreToolUse or PostToolUse)
+        {
+            if (previous == "running" && old != null)
+            {
+                return RefreshTool(old, path);
+            }
+
+            if (_event.Event == PreToolUse && Files.Exists(path))
+            {
+                return Allow;
+            }
+        }
+
+        var state = FleetState(previous, provider);
         if (state == "")
         {
             return Allow;
         }
 
         return WriteFleet(provider, state, dir, path);
+    }
+
+    private HookDecision RefreshTool(JsonObject row, string path)
+    {
+        if (Matches(Tool, @"^[A-Za-z0-9_.:-]{1,64}$"))
+        {
+            var at = Now.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+            row["event"] = Event;
+            row["tool"] = Tool;
+            row["at"] = at;
+            row["toolAt"] = at;
+            _ = Files.Save(path, row.ToJsonString() + "\n");
+        }
+
+        return Allow;
     }
 
     private HookDecision WriteFleet(string provider, string state, string dir, string path)
@@ -188,16 +222,16 @@ internal sealed partial class HookCall
         return Allow;
     }
 
-    private string FleetState(string old) => _event.Event switch
+    private string FleetState(string old, string provider) => _event.Event switch
     {
-        SessionStart when Field(Input, "source") == "compact" => Tokens.OneOf(old, "idle", "asking", "running") ? "" : "running",
+        SessionStart when provider == "claude-code" && Field(Input, "source") == "compact" => Tokens.OneOf(old, "idle", "asking", "running") ? "" : "running",
         SessionStart or Stop => "idle",
         SessionEnd => "ended",
         UserPromptSubmit => "running",
         Notification => Field(Input, "notification_type") == "idle_prompt" ? "idle" : "asking",
         PermissionRequest => "asking",
         PostToolUse when old == "asking" => "running",
-        PreToolUse or PostToolUse when Tokens.OneOf(old, "", "running") => "running",
+        PreToolUse => "running",
         PostToolUseFailure or SubagentStart or SubagentStop or TeammateIdle or AfterAgentResponse or BeforeMcpExecution or PreInvocation => "",
         _ => "",
     };

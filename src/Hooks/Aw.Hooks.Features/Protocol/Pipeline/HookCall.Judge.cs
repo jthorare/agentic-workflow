@@ -4,7 +4,7 @@ using Aw.Hooks.Core.Ids;
 using Aw.Hooks.Core.Model;
 using static Aw.Hooks.Core.Model.HookEventKind;
 
-namespace Aw.Hooks.Features.Pipeline;
+namespace Aw.Hooks.Features.Protocol.Pipeline;
 
 internal sealed partial class HookCall
 {
@@ -120,6 +120,8 @@ internal sealed partial class HookCall
         return result.ExitCode == 0 ? Text(Field(Parse(result.Stdout), "context")) : Allow;
     }
 
+    private static readonly string[] _fileFields = ["file_path", "notebook_path", "path", "target_file"];
+
     internal async Task<HookDecision> Scope()
     {
         var id = Field(Input, "tool_use_id");
@@ -145,6 +147,11 @@ internal sealed partial class HookCall
             return Fail("judge-output-unparsable");
         }
 
+        return await ScopeDecision(result, id, type, goal, prompt).ConfigureAwait(false);
+    }
+
+    private async Task<HookDecision> ScopeDecision(JsonObject result, string id, string type, string goal, string prompt)
+    {
         switch (Field(result, "decision"))
         {
             case "ready":
@@ -198,7 +205,7 @@ internal sealed partial class HookCall
             }
 
             args.Add("--edit");
-            var files = new[] { "file_path", "notebook_path", "path", "target_file" }.Select(k => Field(Args, k));
+            var files = _fileFields.Select(k => Field(Args, k));
             var paths = Args.SelectMany(k => (k.Value?.ToString() ?? "").Split('\n')).Where(line => Matches(line, @"^\*\*\* (Add File|Update File|Move to): ")).Select(line => line[(line.IndexOf(':', StringComparison.Ordinal) + 2)..]);
             foreach (var path in files.Concat(paths).Distinct(StringComparer.Ordinal).Where(p => p.Length is > 0 and < 4096))
             {

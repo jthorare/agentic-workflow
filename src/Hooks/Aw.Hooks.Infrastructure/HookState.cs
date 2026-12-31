@@ -79,6 +79,11 @@ internal sealed partial class HookState(HooksSettings settings, TimeProvider clo
             return null;
         }
 
+        if (path.EndsWith('/'))
+        {
+            path = OperatingSystem.IsWindows() ? path + ".lease" : path.TrimEnd('/');
+        }
+
         _ = SafeRegularFile.TryCreateEmpty(path);
         var start = Stopwatch.GetTimestamp();
         do
@@ -113,6 +118,7 @@ internal sealed partial class HookState(HooksSettings settings, TimeProvider clo
         || (File.GetUnixFileMode(path) & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) != UnixFileMode.None);
 
     public void Prune() => StateRetentionGc.Run(settings, clock.GetUtcNow());
+    public void PruneSeen() => StateRetentionGc.PruneSeen(settings, clock.GetUtcNow());
     public void Notify() => WinchNotifier.Notify(settings);
     public bool OwnAgent() => Ancestors.OwnAgent(settings);
     public (int? Pid, long? Start) Agent(string provider) => Ancestors.Agent(provider);

@@ -49,18 +49,28 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
         var error = Task.Run(() => Drain(stderr), CancellationToken.None);
         var input = Task.Run(() => Feed(stdin, text), CancellationToken.None);
         var status = Wait();
+        // Once the direct child exits, a grandchild holding a pipe cannot change its exit status.
+        var timedOut = Volatile.Read(ref _stopped) != 0;
+        using var drain = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        await using var stopDrain = drain.Token.Register(Stop).ConfigureAwait(false);
         await Task.WhenAll(output, error, input).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
         var bytes = await output.ConfigureAwait(false);
         var errors = await error.ConfigureAwait(false);
         var code = (status & 127) == 0 ? (status >> 8) & 255 : 128 + (status & 127);
-        return new(_stopped == 0 ? code : 124, Encoding.UTF8.GetString(bytes), Encoding.UTF8.GetString(errors), bytes.Length, errors.Length, _stopped != 0);
+        return new(timedOut ? 124 : code, Encoding.UTF8.GetString(bytes), Encoding.UTF8.GetString(errors), bytes.Length, errors.Length, timedOut);
     }
 
     private int Wait()
     {
         int status;
-        while (WaitPid(_pid, out status, 0) < 0 && Marshal.GetLastPInvokeError() == 4) { }
+        while (WaitPid(_pid, out status, 0) < 0)
+        {
+            if (Marshal.GetLastPInvokeError() != 4)
+            {
+                throw new IOException("Cannot wait for hook child.");
+            }
+        }
         return status;
     }
 
@@ -162,7 +172,11 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
                 _ = Kill(child, 9);
             }
         }
-        catch (Exception) { /* Group kill is still required when process inspection fails. */ }
+        catch (Exception)
+        {
+            // A process may disappear mid-walk. The caller still kills the whole group.
+            return;
+        }
     }
 
     private nint Strings(IEnumerable<string> values)
@@ -178,7 +192,7 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
             var ptr = Allocate(bytes.Length);
             Marshal.Copy(bytes, 0, ptr, bytes.Length);
             return ptr;
-        }).Append((nint)0).ToArray();
+        }).Append(default).ToArray();
         var array = Allocate(pointers.Length * IntPtr.Size);
         Marshal.Copy(pointers, 0, array, pointers.Length);
         return array;

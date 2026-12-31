@@ -20,7 +20,11 @@ internal static class StateRetentionGc
                 PruneFleet(fleet + "/" + name, now);
             }
         }
-        var home = settings.Get("AW_SINDRI_HOME") ?? (root + "/sindri-app");
+    }
+
+    internal static void PruneSeen(HooksSettings settings, DateTimeOffset now)
+    {
+        var home = settings.Get("AW_SINDRI_HOME") ?? (settings.StateRoot() + "/sindri-app");
         foreach (var file in Files(home + "/fix-tasks/seen", "*"))
         {
             if (now.UtcDateTime - file.LastWriteTimeUtc > TimeSpan.FromDays(7))

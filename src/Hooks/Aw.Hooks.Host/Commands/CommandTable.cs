@@ -12,7 +12,8 @@ namespace Aw.Hooks.Host.Commands;
 internal static class CommandTable
 {
     private const string UsageText =
-        "usage: aw-hook <event> --provider <claude|codex|cursor|antigravity> [--sandbox] [--exclude <csv>] [--raw]\n"
+        "usage: aw-hook <event|dispatch> --provider <claude|codex|cursor|antigravity> [--sandbox] [--only <csv>] [--exclude <csv>] [--raw]\n"
+        + "       aw-hook hook-run aw:<name> <script> [args...]\n"
         + "       aw-hook exec --provider <p> [--event <e>] [--raw] <script> [args...] [# aw:<id>]\n"
         + "events: pre-tool-use, post-tool-use, post-tool-use-failure, stop, session-start, session-end,\n"
         + "        user-prompt-submit, subagent-start, subagent-stop, permission-request, notification,\n"
@@ -74,6 +75,13 @@ internal static class CommandTable
             await using (scope.ConfigureAwait(false))
             {
                 var encoded = await InvokeServiceAsync(command, rawInput, scope.ServiceProvider).ConfigureAwait(false);
+                if (command.Options.CostWrapper)
+                {
+                    stdout.Write(encoded.Stdout);
+                    stderr.Write(encoded.Stderr);
+                    return encoded.ExitCode;
+                }
+
                 WriteStream(stdout, encoded.Stdout);
                 WriteStream(stderr, encoded.Stderr);
                 return encoded.ExitCode;

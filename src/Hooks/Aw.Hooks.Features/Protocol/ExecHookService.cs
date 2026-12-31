@@ -52,6 +52,11 @@ public sealed class ExecHookService : IService<ExecHookRequest, EncodedHookOutpu
         {
             var cause = resolution.FailOpenCause ?? FailOpenCauses.HookScriptMissing;
             _observability.WriteFailOpen(new FailOpenRecord($"{ProviderKindNames.ToWireName(provider)}-adapter", cause, provider));
+            if (request.Options.CostWrapper)
+            {
+                return new EncodedHookOutput(127, "", resolution.ErrorMessage ?? "");
+            }
+
             var errMsg = provider == ProviderKind.Codex ? (resolution.ErrorMessage ?? string.Empty) : string.Empty;
             var fallback = codec.EncodeFailOpen(envelope.Event, envelope.RawEventName);
             return fallback with { Stderr = errMsg };
@@ -84,6 +89,12 @@ public sealed class ExecHookService : IService<ExecHookRequest, EncodedHookOutpu
 
         var startTick = _observability.GetTimestamp();
         var run = await _runner.RunAsync(BuildRunRequest(resolvedPath, request.ScriptArguments, envelope, callTag), ct).ConfigureAwait(false);
+        _observability.RecordExecCost(envelope, hookName, callTag, run, startTick);
+        if (request.Options.CostWrapper)
+        {
+            return new EncodedHookOutput(run.ExitCode, run.Stdout, run.Stderr);
+        }
+
         var decision = ScriptDecisionParser.Parse(run, _json);
         if (decision.IsFailOpen && decision.FailOpenCause is not null)
         {
@@ -91,7 +102,6 @@ public sealed class ExecHookService : IService<ExecHookRequest, EncodedHookOutpu
             _observability.WriteFailOpen(new FailOpenRecord(adapterHook, decision.FailOpenCause, envelope.Provider, callTag));
         }
 
-        _observability.RecordExecCost(envelope, hookName, callTag, run, startTick);
         return codec.Encode(envelope, decision, scriptBase);
     }
 

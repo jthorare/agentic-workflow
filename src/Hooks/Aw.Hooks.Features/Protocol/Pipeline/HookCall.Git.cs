@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using Aw.Hooks.Core.Model;
 
-namespace Aw.Hooks.Features.Pipeline;
+namespace Aw.Hooks.Features.Protocol.Pipeline;
 
 internal sealed partial class HookCall
 {
@@ -16,9 +16,8 @@ internal sealed partial class HookCall
     {
         var scope = new ShellScope(Cwd);
         var stack = new Stack<ShellScope>();
-        foreach (var (words, end) in ShellWords.Commands(Command))
+        foreach (var (w, end) in ShellWords.Executed(Command))
         {
-            var w = ShellWords.Unwrap(words);
             if (w.Length > 0 && Tokens.OneOf(w[0], "git", "clove"))
             {
                 foreach (var d in scope.Candidates())
@@ -31,7 +30,7 @@ internal sealed partial class HookCall
                 UpdateScope(scope, w, end);
             }
 
-            scope.Previous = end;
+            scope.Finish(end);
             if (end == "(")
             {
                 stack.Push(scope);
@@ -48,7 +47,17 @@ internal sealed partial class HookCall
     {
         internal List<string> Dirs { get; init; } = [cwd];
         internal HashSet<string> Seen { get; init; } = new(StringComparer.Ordinal) { cwd };
-        internal string Previous { get; set; } = "";
+        internal string Previous { get; private set; } = "";
+        internal string? Fallback { get; set; }
+        internal void Finish(string end)
+        {
+            if (end != "&&" && Fallback != null)
+            {
+                Dirs[0] = Fallback;
+                Fallback = null;
+            }
+            Previous = end;
+        }
         internal bool Lost { get; set; }
         internal IEnumerable<string> Candidates() => Lost ? Seen : Dirs.Take(1);
         internal ShellScope Copy() => new(Dirs[0]) { Dirs = [.. Dirs], Seen = new(Seen, StringComparer.Ordinal), Lost = Lost };
@@ -63,6 +72,11 @@ internal sealed partial class HookCall
         if (scope.Lost && !arg.StartsWith('/') && scope.Seen.Count < 64)
         {
             scope.Seen.UnionWith([.. scope.Seen.Select(d => Resolve(d, arg))]);
+        }
+
+        if (end == "&&" && !Files.Exists(path))
+        {
+            scope.Fallback ??= scope.Dirs[0];
         }
 
         scope.Lost = ChangeDir(scope.Dirs, words, (arg, path), end, scope.Lost) || scope.Previous == "||" || (scope.Previous == "&&" && end != "&&");

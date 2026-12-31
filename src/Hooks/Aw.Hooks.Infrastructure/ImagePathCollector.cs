@@ -29,13 +29,18 @@ internal static class ImagePathCollector
             images.Add(path);
             size += length;
         }
+        LogDrops(state, settings, images.Count, dropped);
+        return images;
+    }
+
+    private static void LogDrops(HookState state, HooksSettings settings, int sent, int dropped)
+    {
         var probe = settings.Get("AW_PROBE_DIR") ?? (settings.StateRoot() + "/probe");
         if (dropped > 0 && Directory.Exists(probe))
         {
-            _ = state.Append(probe + "/image-paths.jsonl", string.Create(CultureInfo.InvariantCulture, $$$"""{"event":"image-paths","input":{"sent":{{{images.Count}}},"dropped":{{{dropped}}}}}"""));
+            _ = state.Append(probe + "/image-paths.jsonl", string.Create(CultureInfo.InvariantCulture, $$$"""{"event":"image-paths","input":{"sent":{{{sent}}},"dropped":{{{dropped}}}}}"""));
         }
 
-        return images;
     }
 
     private static string? Root(HookState state, string cwd)

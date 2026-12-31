@@ -1,21 +1,26 @@
-using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
-namespace Aw.Hooks.Features.Pipeline;
+namespace Aw.Hooks.Features.Protocol.Pipeline;
 
 internal sealed partial class HookCall
 {
 
-    private JsonObject Problem(string hash, JsonObject? prior, long now)
+    private string ExecutableName()
     {
-        var error = Clip(_event.ErrorMessage ?? "", 8192);
         var exe = Command.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(s => !s.Contains('=', StringComparison.Ordinal))?.Split('/')[^1] ?? "";
         if (!Matches(exe, "^[a-zA-Z0-9._+-]+$"))
         {
             exe = "";
         }
 
+        return exe;
+    }
+
+    private JsonObject Problem(string hash, JsonObject? prior, long now)
+    {
+        var error = Clip(_event.ErrorMessage ?? "", 8192);
+        var exe = ExecutableName();
         var (kind, resource) = Classify(error, exe, hash);
         var old = Field(prior, "kind") == kind ? prior : null;
         var count = Number(old, "failures") + 1;

@@ -150,7 +150,10 @@ PATH="$SHIM:$PATH" bash "$HOOK" < "$FIX/post-tool-use.json" > "$WORK/o" 2>&1; rc
 check "PostToolUse on a running file: tool written, no jq" "$rc:$(field '[.state, .event, .tool] | join(" ")'):$(valid "$FILE"):$(jqcalls)" "0:running PostToolUse Bash:valid:0"
 run permission-request; rm -f "$WORK/jq-calls"
 PATH="$SHIM:$PATH" bash "$HOOK" < "$FIX/post-tool-use.json" > "$WORK/o" 2>&1; rc=$?
-check "PostToolUse on an asking file: running, one jq" "$rc:$(field .state):$(jqcalls)" "0:running:1"
+# The Bash transition parses the row with jq. Native code uses System.Text.Json.
+expected_calls=1
+[ "${AW_NATIVE_CONTRACT:-}" = 1 ] && expected_calls=0
+check "PostToolUse on an asking file: running, expected jq count" "$rc:$(field .state):$(jqcalls)" "0:running:$expected_calls"
 
 # --- the last tool: PreToolUse and PostToolUse write tool + toolAt (the name only) into a running file ---
 STAMP='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$'

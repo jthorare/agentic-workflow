@@ -1,10 +1,9 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Aw.Hooks.Core.Model;
 
-namespace Aw.Hooks.Features.Pipeline;
+namespace Aw.Hooks.Features.Protocol.Pipeline;
 
 internal sealed partial class HookCall
 {
@@ -43,7 +42,7 @@ internal sealed partial class HookCall
                 continue;
             }
 
-            var exe = argv[0]?.ToString().Split('/')[^1] ?? "";
+            var exe = CommandName(argv[0]);
             if (path.Length > 0 && path.Split('/')[^1].Split('.')[0] == exe.Split('.')[0])
             {
                 return Allow;
@@ -67,6 +66,8 @@ internal sealed partial class HookCall
         return entry == null ? Allow : Suggest(entry, run, text);
     }
 
+    private static string CommandName(JsonNode? first) => first?.ToString().Split('/')[^1] ?? "";
+
     private (string, string) Candidate()
     {
         if (Tool == "Bash")
@@ -86,10 +87,23 @@ internal sealed partial class HookCall
         return FileCandidate();
     }
 
+    private string FirstArg(params ReadOnlySpan<string> fields)
+    {
+        foreach (var key in fields)
+        {
+            if (Args[key] is { } value)
+            {
+                return value.ToString();
+            }
+        }
+
+        return "";
+    }
+
     private (string, string) FileCandidate()
     {
-        var path = (Args["file_path"] ?? Args["path"] ?? Args["target_file"])?.ToString() ?? "";
-        var text = (Args["content"] ?? Args["contents"] ?? Args["text"])?.ToString() ?? "";
+        var path = FirstArg("file_path", "path", "target_file");
+        var text = FirstArg("content", "contents", "text");
         if (Tool == "apply_patch")
         {
             var patch = Args.Select(p => p.Value?.ToString()).FirstOrDefault(s => s?.Contains("*** Add File:", StringComparison.Ordinal) == true) ?? "";
@@ -99,7 +113,7 @@ internal sealed partial class HookCall
         return Matches(path, @"\.(sh|bash|py|mjs|js)$") || text.StartsWith("#!", StringComparison.Ordinal) ? (Clip(text, 65536), path) : ("", "");
     }
 
-    private List<JsonObject> Catalog()
+    private string Checkout()
     {
         var root = Files.Physical(Cwd);
         while (root.Length > 1 && !Files.Exists(root + "/.agentic-workflow/commands.json"))
@@ -107,6 +121,12 @@ internal sealed partial class HookCall
             root = root[..Math.Max(0, root.LastIndexOf('/'))];
         }
 
+        return root;
+    }
+
+    private List<JsonObject> Catalog()
+    {
+        var root = Checkout();
         var repo = root + "/.agentic-workflow/commands.json";
         var toolkit = Env("AW_COMMANDS_TOOLKIT", State + "/bin/cs/current/commands.json");
         var key = Hash(repo + Files.Stamp(repo).ToString(CultureInfo.InvariantCulture) + toolkit + Files.Stamp(toolkit).ToString(CultureInfo.InvariantCulture));
@@ -146,6 +166,11 @@ internal sealed partial class HookCall
             return (score >= 3 ? score : 0, "");
         }
 
+        return FormatCommand(entry, argv, detect, text);
+    }
+
+    private static (int, string) FormatCommand(JsonObject entry, JsonArray argv, JsonObject detect, string text)
+    {
         var run = string.Join(' ', argv.Select(a => a?.ToString()));
         foreach (var param in entry["params"] as JsonArray ?? [])
         {
@@ -201,11 +226,13 @@ internal sealed partial class HookCall
         return result;
     }
 
+    private static string CatalogExecutable(JsonObject entry) => entry["run"]?["argv"]?[0]?.ToString() ?? "";
+
     private HookDecision Suggestion(JsonObject entry, string run, JsonObject counters, JsonObject advised, bool mark)
     {
         var id = Field(entry, "id");
         var purpose = Field(entry, "purpose");
-        var exe = entry["run"]?["argv"]?[0]?.ToString() ?? "";
+        var exe = CatalogExecutable(entry);
         var installed = Files.Executable(exe);
         if (!installed || run.Length == 0)
         {
@@ -238,40 +265,4 @@ internal sealed partial class HookCall
         Inc(counters, block ? "denies" : "wouldDeny");
         return block ? Block("duplicate-script: blocked (policy duplicate-script/1, block mode).\n" + message) : Note(message);
     }
-
-    internal HookDecision Context()
-    {
-        if (Sid.Length == 0 || _event.TranscriptPath is not { Length: > 0 } path || Files.Read(path) is not { } text)
-        {
-            return Allow;
-        }
-
-        var dir = Env("AW_CONTEXT_GUARD_DIR", State + "/context-guard");
-        var size = Env("AW_CONTEXT_GUARD_STATE_DIR", State + "/context-guard/state") + "/" + Sid + ".size";
-        _ = int.TryParse(Files.Read(size), CultureInfo.InvariantCulture, out var last);
-        var bytes = Encoding.UTF8.GetByteCount(text);
-        if (bytes - last < Budget("AW_CONTEXT_GUARD_GROWTH_GATE_BYTES", 20000))
-        {
-            return Allow;
-        }
-
-        _ = Files.Save(size, bytes.ToString(CultureInfo.InvariantCulture));
-        var limit = Number(Parse(Files.Read(dir + "/config.json")), "thresholdTokens");
-        if (limit <= 0)
-        {
-            limit = 200000;
-        }
-
-        var usage = text.Split('\n').Reverse().Select(Parse).Select(r => r?["message"]?["usage"] ?? r?["payload"]?["info"]?["last_token_usage"]).FirstOrDefault(u => u != null);
-        var tokens = Number(usage, "input_tokens") + Number(usage, "cache_read_input_tokens") + Number(usage, "cache_creation_input_tokens");
-        if (tokens < limit)
-        {
-            return Allow;
-        }
-
-        var row = new JsonObject { ["ts"] = Timestamp, ["agentId"] = Input["agent_id"]?.DeepClone(), ["sessionId"] = Sid, ["tokens"] = tokens };
-        _ = Files.Append(dir + "/fires.jsonl", row.ToJsonString());
-        return Note(string.Create(CultureInfo.InvariantCulture, $"This session's context is now ~{tokens} tokens (past the {limit}-token guard). Consider writing a handoff digest to {Env("AW_DIGEST_DIR", State + "/digests")}/<task-slug>.md."));
-    }
-
 }

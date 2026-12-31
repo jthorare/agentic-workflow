@@ -9,10 +9,10 @@ root="$(cd "$(dirname "$0")/../../.." && pwd)"
 work="$(mktemp -d)"
 trap 'find "$work" -delete' EXIT
 unset AW_HOOK_LEGACY AW_JUDGE_CHILD AW_SINDRI_LAUNCH AW_SINDRI_CHILD AW_SANDBOX
-export AW_HOOK_BIN HOME="$work/home" AW_STATE_DIR="$work/state" AW_LOG_LEVEL=none
+export AW_NATIVE_CONTRACT=1 AW_HOOK_BIN HOME="$work/home" AW_STATE_DIR="$work/state" AW_LOG_LEVEL=none
 mkdir -p "$HOME" "$AW_STATE_DIR" "$work/tree"
 cd "$root"
-git ls-files -z --cached --others --exclude-standard -- config providers scripts skills schemas tests/fixtures src/Sindri/Aw.Sindri.Core/Sandbox setup.sh .agentic-workflow |
+git ls-files -z --cached --others --exclude-standard -- config providers scripts skills schemas tests/fixtures tests/Aw.Sindri.Tests/Golden/FixTasks src/Sindri/Aw.Sindri.Core/Sandbox setup.sh .agentic-workflow |
   tar --null -T - -cf - | tar -C "$work/tree" -xf -
 cd "$work/tree"
 # These suites inspect Bash source (including the libraries sourced by each hook).
@@ -29,8 +29,14 @@ for suite in "$@"; do
 done
 for hook in config/hooks/*.sh; do
   name="${hook##*/}"; name="${name%.sh}"
-  # hook-run is the cost wrapper, exercised by the exec bridge and the cost/budget suites.
-  [ "$name" != hook-run ] || continue
+  if [ "$name" = hook-run ]; then
+    cat > "$hook" <<'WRAPPER'
+#!/usr/bin/env bash
+export AW_HOOKS_DIR="$(cd "$(dirname "$0")" && pwd)"
+exec "$AW_HOOK_BIN" hook-run "$@"
+WRAPPER
+    continue
+  fi
   case "$name" in
     git-context|judge-health|sindri-nudge|session-id-report) event=session-start ;;
     prompt-sort|turn-origin|sindri-tasks) event=user-prompt-submit ;;

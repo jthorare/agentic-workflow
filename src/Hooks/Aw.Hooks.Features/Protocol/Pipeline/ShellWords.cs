@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Aw.Hooks.Features.Pipeline;
+namespace Aw.Hooks.Features.Protocol.Pipeline;
 
 // Lex only. Never expand or execute user-supplied shell syntax.
 internal sealed class ShellWords(bool blankQuotes)
@@ -49,7 +49,7 @@ internal sealed class ShellWords(bool blankQuotes)
             if (c is not (';' or '|' or '&' or '(' or ')' or '\n')) { Append(c); continue; }
             Finish();
             var end = c.ToString();
-            if (c is '&' or '|' && line[i + 1] == c) { end += c; i++; }
+            if (Doubled(c, line, i)) { end += c; i++; }
             if (_words.Count > 0 || c is '(' or ')')
             {
                 yield return (_words.ToArray(), end);
@@ -58,6 +58,8 @@ internal sealed class ShellWords(bool blankQuotes)
             _words.Clear();
         }
     }
+
+    private static bool Doubled(char c, string line, int i) => c is '&' or '|' && line[i + 1] == c;
 
     private void Redirect(string line, ref int i)
     {
@@ -77,13 +79,15 @@ internal sealed class ShellWords(bool blankQuotes)
         i += m.Length - 1;
     }
 
+    private bool VisibleEscape(char c) => c != '\n' && (!blankQuotes || _quote == 0);
+
     private bool Quoted(string line, ref int i)
     {
         var c = line[i];
         if (c == '\\' && _quote != '\'' && i + 1 < line.Length)
         {
             c = line[++i];
-            if (c != '\n' && (!blankQuotes || _quote == 0))
+            if (VisibleEscape(c))
             {
                 Append(c);
             }
@@ -125,6 +129,29 @@ internal sealed class ShellWords(bool blankQuotes)
         _started = false;
     }
 
+    private static bool Duration(string wrapper, string word) => wrapper == "timeout" && word.Length > 0 && char.IsAsciiDigit(word[0]);
+
+    internal static IEnumerable<(string[] Words, string End)> Executed(string text, int depth = 0)
+    {
+        foreach (var (words, end) in Commands(text))
+        {
+            var w = Unwrap(words);
+            if (depth < 8 && w.Length >= 3 && Tokens.OneOf(w[0].Split('/')[^1], "sh", "bash", "dash", "zsh", "ksh")
+                && w[1].StartsWith('-') && w[1].Contains('c', StringComparison.Ordinal))
+            {
+                yield return ([], "(");
+                foreach (var inner in Executed(w[2], depth + 1))
+                {
+                    yield return inner;
+                }
+                yield return ([], ")");
+                continue;
+            }
+
+            yield return (w, end);
+        }
+    }
+
     internal static string[] Unwrap(string[] words)
     {
         var wrapper = "";
@@ -137,7 +164,7 @@ internal sealed class ShellWords(bool blankQuotes)
                 continue;
             }
 
-            if (Tokens.OneOf(w, "timeout", "sudo", "env", "command", "time", "nohup", "nice", "xargs", "rtk", "exec", "bash", "sh", "zsh"))
+            if (Tokens.OneOf(w, "timeout", "sudo", "env", "command", "time", "nohup", "nice", "xargs", "rtk", "exec", "eval", "stdbuf"))
             { wrapper = w; continue; }
             if (wrapper.Length > 0 && w.StartsWith('-'))
             {
@@ -148,7 +175,7 @@ internal sealed class ShellWords(bool blankQuotes)
 
                 continue;
             }
-            if (wrapper == "timeout" && w.Length > 0 && char.IsAsciiDigit(w[0]))
+            if (Duration(wrapper, w))
             {
                 continue;
             }

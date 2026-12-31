@@ -23,6 +23,8 @@ public interface IHookState
     public long Stamp(string path);
     /// <summary>Performs bounded retention on session start.</summary>
     public void Prune();
+    /// <summary>Prunes old fix task receipts after a prompt.</summary>
+    public void PruneSeen();
     /// <summary>Notifies the current terminal owner.</summary>
     public void Notify();
     /// <summary>Returns whether the current process descends directly from the lane agent.</summary>

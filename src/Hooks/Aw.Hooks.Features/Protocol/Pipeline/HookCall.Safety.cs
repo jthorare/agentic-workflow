@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Aw.Hooks.Core.Model;
 
-namespace Aw.Hooks.Features.Pipeline;
+namespace Aw.Hooks.Features.Protocol.Pipeline;
 
 internal sealed partial class HookCall
 {
@@ -116,9 +116,11 @@ internal sealed partial class HookCall
         return Allow with { UpdatedCommand = "rtk " + cmd };
     }
 
+    private bool RawWorktreeAllowed() => Env("AW_ALLOW_RAW_WORKTREE") == "1" || Env("AW_ALLOW_GIT_WORKTREE_ADD") == "1";
+
     internal async Task<HookDecision> Worktree()
     {
-        if (Env("AW_ALLOW_RAW_WORKTREE") == "1" || Env("AW_ALLOW_GIT_WORKTREE_ADD") == "1")
+        if (RawWorktreeAllowed())
         {
             return Allow;
         }

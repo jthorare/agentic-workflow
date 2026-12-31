@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 using Aw.Hooks.Core.Ids;
 using Aw.Hooks.Core.Model;
 
-namespace Aw.Hooks.Features.Pipeline;
+namespace Aw.Hooks.Features.Protocol.Pipeline;
 
 internal sealed partial class HookCall
 {
@@ -46,13 +46,8 @@ internal sealed partial class HookCall
             : Note($"Brief acceptance criteria NOT clearly addressed in the final message: \"{quote}\". Verify before treating this as done.");
     }
 
-    internal async Task<HookDecision> Done()
+    private (string Text, string? Transcript) LastMessage()
     {
-        if (_event.StopHookActive)
-        {
-            return Allow;
-        }
-
         var text = _event.LastAssistantMessage ?? "";
         var transcript = _event.TranscriptPath is { Length: > 0 } path ? Files.Read(path) : null;
         if (transcript != null)
@@ -63,6 +58,17 @@ internal sealed partial class HookCall
                 text = string.Join('\n', parts.Select(p => Field(p, "text")));
             }
         }
+        return (text, transcript);
+    }
+
+    internal async Task<HookDecision> Done()
+    {
+        if (_event.StopHookActive)
+        {
+            return Allow;
+        }
+
+        var (text, transcript) = LastMessage();
         if (text.Length == 0)
         {
             return Allow;

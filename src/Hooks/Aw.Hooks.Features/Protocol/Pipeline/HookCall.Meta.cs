@@ -4,7 +4,7 @@ using Aw.Hooks.Core.Ids;
 using Aw.Hooks.Core.Model;
 using static Aw.Hooks.Core.Model.HookEventKind;
 
-namespace Aw.Hooks.Features.Pipeline;
+namespace Aw.Hooks.Features.Protocol.Pipeline;
 
 internal sealed partial class HookCall
 {
@@ -26,6 +26,8 @@ internal sealed partial class HookCall
         }
     }
 
+    private bool CanReportLaunch() => State.Length > 0 || Env("AW_SINDRI_HOME").Length > 0;
+
     internal async Task<HookDecision> Report()
     {
         var launch = Env("AW_SINDRI_LAUNCH");
@@ -39,7 +41,7 @@ internal sealed partial class HookCall
             return Fail(Field(Input, "session_id").Length == 0 ? "field-missing" : "id-invalid");
         }
 
-        if (launch.Length > 0 && (State.Length > 0 || Env("AW_SINDRI_HOME").Length > 0))
+        if (launch.Length > 0 && CanReportLaunch())
         {
             if (!SafeId.TryFrom(launch, out _))
             {
@@ -106,7 +108,7 @@ internal sealed partial class HookCall
         if (_name == "meta-outbox")
         {
             var record = await MetaRun(["outbox-record"], _event.CanonicalJson).ConfigureAwait(false);
-            return record.ExitCode == 0 ? Allow : Fail($"meta-exit-{record.ExitCode}");
+            return record.ExitCode == 0 ? Allow : Fail(string.Create(CultureInfo.InvariantCulture, $"meta-exit-{record.ExitCode}"));
         }
         return await MetaStop().ConfigureAwait(false);
     }
@@ -135,7 +137,7 @@ internal sealed partial class HookCall
         {
             0 => Allow with { SystemMessage = output },
             1 => Block(output),
-            _ => Fail($"{verb}-exit-{result.ExitCode}"),
+            _ => Fail(string.Create(CultureInfo.InvariantCulture, $"{verb}-exit-{result.ExitCode}")),
         };
     }
 
@@ -154,7 +156,7 @@ internal sealed partial class HookCall
         }
 
         var inbox = await MetaRun(["lane-inbox"]).ConfigureAwait(false);
-        if (inbox.ExitCode != 0) { Trace("lane-inbox-failed"); return Fail($"lane-inbox-exit-{inbox.ExitCode}"); }
+        if (inbox.ExitCode != 0) { Trace("lane-inbox-failed"); return Fail(string.Create(CultureInfo.InvariantCulture, $"lane-inbox-exit-{inbox.ExitCode}")); }
         if (inbox.Stdout.Length > 0)
         {
             Files.Remove(LaneFile + ".replied");
@@ -180,7 +182,7 @@ internal sealed partial class HookCall
             }
             else
             {
-                _ = Fail($"lane-reply-exit-{r.ExitCode}");
+                _ = Fail(string.Create(CultureInfo.InvariantCulture, $"lane-reply-exit-{r.ExitCode}"));
             }
         }
         if (_event.Event == AfterAgentResponse)

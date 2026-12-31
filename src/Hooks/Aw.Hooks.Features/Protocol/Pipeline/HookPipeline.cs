@@ -1,11 +1,10 @@
 using Aw.Hooks.Core.Model;
 using Aw.Hooks.Core.Ports;
-using Aw.Hooks.Features.Protocol;
 using Microsoft.Extensions.DependencyInjection;
 using static Aw.Hooks.Core.Model.HookEventKind;
 using static Aw.Hooks.Core.Model.HookStage;
 
-namespace Aw.Hooks.Features.Pipeline;
+namespace Aw.Hooks.Features.Protocol.Pipeline;
 
 internal static class HookPipeline
 {

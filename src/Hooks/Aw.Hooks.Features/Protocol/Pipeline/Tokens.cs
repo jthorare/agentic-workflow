@@ -1,4 +1,4 @@
-namespace Aw.Hooks.Features.Pipeline;
+namespace Aw.Hooks.Features.Protocol.Pipeline;
 
 internal static class Tokens
 {

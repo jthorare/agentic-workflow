@@ -21,7 +21,7 @@ internal static partial class SafeRegularFile
             return null;
         }
 
-        if (PosixLseek(fd, 0, SeekCur) >= 0 && Flock(fd, 2 | 4) == 0)
+        if ((Directory.Exists(path) || PosixLseek(fd, 0, SeekCur) >= 0) && Flock(fd, 2 | 4) == 0)
         {
             return new SafeFileHandle(fd, ownsHandle: true);
         }
@@ -34,8 +34,14 @@ internal static partial class SafeRegularFile
     {
         try
         {
-            using var stream = OpenRead(path);
-            if (stream is null || stream.Length > 16 * 1024 * 1024)
+            using var handle = OpenRead(path);
+            if (handle == null)
+            {
+                return null;
+            }
+
+            using var stream = new FileStream(handle, FileAccess.Read);
+            if (stream.Length > 16 * 1024 * 1024)
             {
                 return null;
             }
@@ -47,11 +53,11 @@ internal static partial class SafeRegularFile
         catch (UnauthorizedAccessException) { return null; }
     }
 
-    private static FileStream? OpenRead(string path)
+    private static SafeFileHandle? OpenRead(string path)
     {
         if (OperatingSystem.IsWindows())
         {
-            return IsSymlink(path) ? null : File.OpenRead(path);
+            return IsSymlink(path) ? null : File.OpenHandle(path);
         }
 
         var fd = PosixOpen(path, ReadOnlyNoFollowFlags());
@@ -62,9 +68,7 @@ internal static partial class SafeRegularFile
 
         if (PosixLseek(fd, 0, SeekCur) >= 0)
         {
-            var handle = new SafeFileHandle(fd, ownsHandle: true);
-            try { return new FileStream(handle, FileAccess.Read); }
-            catch { handle.Dispose(); throw; }
+            return new SafeFileHandle(fd, ownsHandle: true);
         }
         _ = PosixClose(fd);
         return null;

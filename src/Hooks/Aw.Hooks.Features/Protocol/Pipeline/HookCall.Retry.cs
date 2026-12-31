@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 using Aw.Hooks.Core.Model;
 using static Aw.Hooks.Core.Model.HookEventKind;
 
-namespace Aw.Hooks.Features.Pipeline;
+namespace Aw.Hooks.Features.Protocol.Pipeline;
 
 internal sealed partial class HookCall
 {
@@ -29,7 +29,8 @@ internal sealed partial class HookCall
             return Allow;
         }
 
-        using var lease = Files.Acquire(file + ".lock", 2000);
+        // Lock the directory inode. Replacing the JSON must not replace the inode being locked.
+        using var lease = Files.Acquire(State + "/retry-guard/", 2000);
         if (lease == null)
         {
             return Fail("state-write");
@@ -67,7 +68,7 @@ internal sealed partial class HookCall
             Args["command"] = Command[..marker.Index];
         }
 
-        var hash = Hash(Tool + "\n" + Canonical(Args));
+        var hash = RetryHash();
         var old = problems[hash] as JsonObject;
         var now = long.TryParse(Env("AW_RETRY_GUARD_NOW"), CultureInfo.InvariantCulture, out var epoch) ? epoch : Now.ToUnixTimeSeconds();
         var decision = Allow;
@@ -93,6 +94,20 @@ internal sealed partial class HookCall
         return Files.Save(file, row.ToJsonString()) ? decision : Fail("state-write");
     }
 
+    private string RetryHash()
+    {
+        if (Tool == "Bash")
+        {
+            _ = Args.Remove("description");
+            if (Field(Args, "working_directory") == Cwd)
+            {
+                _ = Args.Remove("working_directory");
+            }
+        }
+
+        return Hash(Tool + "\n" + Canonical(Args));
+    }
+
     private static void RecordOverride(JsonObject row, JsonObject counters, string hash, string kind, (string Reason, long Now) detail)
     {
         var (reason, now) = detail;
@@ -116,7 +131,8 @@ internal sealed partial class HookCall
     {
         JsonObject obj => "{" + string.Join(',', obj.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => Canonical((JsonNode)k.Key) + ":" + Canonical(k.Value))) + "}",
         JsonArray list => "[" + string.Join(',', list.Select(Canonical)) + "]",
-        _ => node?.ToJsonString(_compact) ?? "null",
+        null => "null",
+        _ => node.ToJsonString(_compact),
     };
 
     private JsonObject NewRetry()

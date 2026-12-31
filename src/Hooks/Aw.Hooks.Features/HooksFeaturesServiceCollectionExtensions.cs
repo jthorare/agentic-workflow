@@ -1,6 +1,6 @@
 using Aw.Hooks.Core.Model;
 using Aw.Hooks.Core.Ports;
-using Aw.Hooks.Features.Pipeline;
+using Aw.Hooks.Features.Protocol.Pipeline;
 using Aw.Hooks.Features.Protocol;
 using Aw.Hooks.Features.Protocol.Codecs;
 using Aw.Kernel.Services;

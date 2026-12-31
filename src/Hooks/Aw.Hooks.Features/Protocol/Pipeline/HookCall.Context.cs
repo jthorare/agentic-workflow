@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Aw.Hooks.Core.Model;
 
-namespace Aw.Hooks.Features.Pipeline;
+namespace Aw.Hooks.Features.Protocol.Pipeline;
 
 internal sealed partial class HookCall
 {
@@ -40,7 +40,7 @@ internal sealed partial class HookCall
             }
 
             var min = (Now.ToUnixTimeSeconds() - stamp) / 60;
-            var age = min < 60 ? string.Create(CultureInfo.InvariantCulture, $"{min} min") : min < 1440 ? string.Create(CultureInfo.InvariantCulture, $"{min / 60} h {min % 60} min") : $"{min / 1440} d";
+            var age = min < 60 ? string.Create(CultureInfo.InvariantCulture, $"{min} min") : min < 1440 ? string.Create(CultureInfo.InvariantCulture, $"{min / 60} h {min % 60} min") : string.Create(CultureInfo.InvariantCulture, $"{min / 1440} d");
             text += $"\n\nTeam handoff note: {path} (changed {age} ago)\nIf you lead this team, read it first and check it against git and GitHub.";
         }
         return Text(text);
@@ -118,6 +118,7 @@ internal sealed partial class HookCall
             return Allow;
         }
 
+        Files.PruneSeen();
         var path = dir + "/seen/" + Sid;
         using var lease = Files.Acquire(path + ".lock", 200);
         if (lease == null)

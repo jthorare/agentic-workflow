@@ -1,9 +1,8 @@
 using System.Text;
 using Aw.Hooks.Core.Model;
 using Aw.Hooks.Core.Ports;
-using Aw.Hooks.Features.Protocol;
 
-namespace Aw.Hooks.Features.Pipeline;
+namespace Aw.Hooks.Features.Protocol.Pipeline;
 
 internal sealed class BuiltinHandler(HookRuntime runtime, HookObservability costs, string name, HookStage stage,
     Func<HookEnvelope, bool> matches, Func<HookCall, Task<HookDecision>> execute, bool optIn) : IHookHandler
@@ -39,11 +38,13 @@ internal sealed class BuiltinHandler(HookRuntime runtime, HookObservability cost
 
         var start = costs.GetTimestamp();
         var result = await Run(call).ConfigureAwait(false);
-        var output = result.PlainTextOutput ?? result.AdditionalContext ?? "";
+        var output = AdvisoryText(result);
         var error = result.StderrText ?? "";
         costs.RecordExecCost(envelope, name, tag, new(0, output, error, Encoding.UTF8.GetByteCount(output), Encoding.UTF8.GetByteCount(error)), start);
         return result;
     }
+
+    private static string AdvisoryText(HookDecision result) => result.PlainTextOutput ?? result.AdditionalContext ?? "";
 
     private Task<HookDecision> Run(HookCall call) =>
         runtime.Environment.GetVariable("AW_HOOK_LEGACY") == "1" && !Tokens.OneOf(name, "winch", "retention")
