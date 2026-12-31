@@ -36,10 +36,13 @@ internal sealed partial class CardWakeDelivery
         return (launch, turn);
     }
 
+    private bool CanCheckTurn(LaunchId launch, LaunchRow? row, bool columnSkill) =>
+        CardAgents.ReportsTurns(ports.Files, launch, row?.Target.Value) || (columnSkill && CardAgents.CanInspectForSkill(row));
+
     private async ValueTask<DateTimeOffset?> EndedTurn(LaunchId launch, LaunchRow? row, bool columnSkill, CancellationToken cancellationToken)
     {
         // A first hook may arrive during the pass. Keep a terminal-only launch busy so a later wake cannot overtake this one.
-        if (!CardAgents.ReportsTurns(ports.Files, launch, row?.Target.Value) && !(columnSkill && CardAgents.CanInspectForSkill(row)))
+        if (!CanCheckTurn(launch, row, columnSkill))
         {
             return CardAgents.OnlyInTerminal(reportsTurnEnds: false, row?.Target.Value) ? null : WithoutHooks(launch);
         }

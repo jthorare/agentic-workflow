@@ -75,7 +75,7 @@ internal static class CardAgents
 
     // Only a card's own live Codex can take a column skill on prompt evidence alone.
     internal static bool CanInspectForSkill(LaunchRow? row) =>
-        row is { Live: true, Target.Value: Codex } && string.IsNullOrEmpty(row.Step.Run);
+        row is { Live: true } && string.Equals(row.Target.Value, Codex, StringComparison.Ordinal) && string.IsNullOrEmpty(row.Step.Run);
 
     /// <summary>Whether the agent holding the card would leave a column skill waiting forever.</summary>
     internal static bool WaitsInTerminal(LaunchRow? last, string agent, ILaunchFiles files) =>
