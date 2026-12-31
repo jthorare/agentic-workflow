@@ -17,6 +17,10 @@ internal static class SessionRows
         Issue("SessionHeartbeat", typeof(SessionHeartbeatRequest), "/sindri/sessions/{launchId}/heartbeat"),
         Issue("SessionExit", typeof(SessionExitRequest), "/sindri/sessions/{launchId}/exit"),
         Issue("RecordLimitHit", typeof(RecordLimitHitRequest), "/sindri/launches/{launchId}/limit-hit"),
+        // The command gate admits sessions only. The runner then checks the active launch proof before inspecting the arguments.
+        new(ActionId.From("SandboxGhRead"), typeof(Sandbox.SandboxGhReadRequest), Variant: null, ActionClass.StepReport,
+            ServiceGrants: [], NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/sandbox/gh-read", ShellRows.Form("sindri sandbox gh-read -- <args>"), "ready"),
     ];
 
     private static CommandRow Issue(string action, Type type, string route) =>

@@ -37,9 +37,7 @@ public sealed class LaunchSecretCustodyTests(LaunchedCallerHost host) : IClassFi
         var answer = await host.Http.Ask(Get("/test/launched-caller", [.. Human(host.Token.Value), (SindriHeaders.LaunchSecret, "wrong")]));
         Assert.Equal((HttpStatusCode.OK, "Session"), (answer.Status, answer.Body));
 
-        var refused = await host.Http.Ask(Post("/sindri/sandbox/gh-read", """{"args":[]}""",
-            (SindriHeaders.Caller, "session"), (SindriHeaders.Launch, launch.Value), (SindriHeaders.LaunchSecret, "wrong")));
-        Assert.Equal("SND-AUTH-003", refused.Code);
+        await CheckGhProof(launch, secret);
 
         files.Retire(launch);
         Assert.False(verifier.IsOpen(launch));
@@ -51,6 +49,17 @@ public sealed class LaunchSecretCustodyTests(LaunchedCallerHost host) : IClassFi
         Assert.Empty(services.GetRequiredService<ILaunchSecrets>().For(launch));
         Assert.False(File.Exists(hash));
         Assert.False(File.Exists(staged));
+    }
+
+    private async Task CheckGhProof(LaunchId launch, string secret)
+    {
+        // A forbidden argument proves that a valid secret reaches the policy without executing gh.
+        HttpRequestMessage Request(string proof) => Post("/sindri/sandbox/gh-read", """{"args":["pr","view","--web"]}""",
+            (SindriHeaders.Caller, "session"), (SindriHeaders.Launch, launch.Value), (SindriHeaders.LaunchSecret, proof));
+        Assert.Equal("SND-AUTH-003", (await host.Http.Ask(Request("wrong"))).Code);
+        var denied = await host.Http.Ask(Request(secret));
+        Assert.Equal("SND-AUTH-002", denied.Code);
+        Assert.Contains("--web", denied.Body, StringComparison.Ordinal);
     }
 
     private static void AssertOwnerOnly(string hash, string staged)
