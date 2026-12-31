@@ -27,7 +27,12 @@
         "projectFanOut": {
           "type": "integer",
           "minimum": 1,
-          "description": "Max in-repo projects one C# project references (§4b.1a; *.Host and *.Tests exempt). DEPS-FANOUT-002."
+          "description": "Max non-tier-0 in-repo projects one C# project references (§4b.1a; *.Host and *.Tests exempt; tier-0 building blocks counted under tier0FanOut). DEPS-FANOUT-002."
+        },
+        "tier0FanOut": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Max tier-0 in-repo projects one C# project references (§4b.1a; *.Host and *.Tests exempt; defaults to projectFanOut when omitted). DEPS-FANOUT-004."
         },
         "thirdPartyFanOut": {
           "type": "integer",
@@ -346,13 +351,14 @@
           "enum": [
             "DEPS-FANOUT-002",
             "DEPS-FANOUT-003",
+            "DEPS-FANOUT-004",
             "DEPS-CYCLE-001"
           ],
           "description": "Only the fan-out rules and the cycle rule take exceptions."
         },
         "subject": {
           "$ref": "#/$defs/id",
-          "description": "The package the exception covers: every project of that package (DEPS-FANOUT-002/003), or the package its excused edge leaves (DEPS-CYCLE-001)."
+          "description": "The package the exception covers: every project of that package (DEPS-FANOUT-002/003/004), or the package its excused edge leaves (DEPS-CYCLE-001)."
         },
         "excuses": {
           "type": "object",

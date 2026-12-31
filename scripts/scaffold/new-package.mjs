@@ -61,16 +61,23 @@ export function resolvePackage(journal, input) {
   const depends = list(input.depends);
   const repeated = depends.find((d, i) => depends.indexOf(d) !== i);
   if (repeated) throw new ScaffoldError("NP-DEPENDS", `${repeated} is listed twice`, "list each package once");
-  // Features (full) or App (small) holds Core, Aw.Kernel and one Core per depends entry; a small App is also the host, so
-  // it references Aw.Kernel.Telemetry too (a full Host is exempt from fan-out).
-  const telemetryRef = shape === "small" && P.startsTelemetry({ host }) ? 1 : 0;
-  const refs = 2 + telemetryRef + depends.length;
-  if (refs > 4) throw new ScaffoldError("NP-FANOUT", `${shape === "small" ? "App" : "Features"} would hold ${refs} in-repo references (Core, Aw.Kernel${telemetryRef ? ", Aw.Kernel.Telemetry" : ""} and ${depends.length} depends); the limit is 4`, "depend on fewer packages, or reach one through its CLI");
   for (const d of depends) {
     const node = R.nodeOf(deps, d);
     if (!node || node.kind !== "package") throw new ScaffoldError("NP-DEPENDS", `'${d}' is not a package in deps.yaml`, "depend only on declared packages");
     if (!(node.tier < tier)) throw new ScaffoldError("NP-DEPENDS", `${d} is tier ${node.tier}, not below ${name}'s tier ${tier}`, "project edges point strictly down the tiers; use a CLI or HTTP contract instead");
     if (node.tier === 0) throw new ScaffoldError("NP-DEPENDS", `${d} is a tier-0 package; Features reference only another package's Core`, "add tier-0 libraries by hand to the project that needs them, with a deps.yaml edge");
+  }
+  // Features (full) or App (small) holds Core + depends (non-tier-0, checked against limits.projectFanOut) and
+  // Aw.Kernel (+ Aw.Kernel.Telemetry for a small App, tier-0, checked against limits.tier0FanOut; a full Host is exempt).
+  const projectLimit = deps.limits?.projectFanOut ?? 4;
+  const tier0Limit = deps.limits?.tier0FanOut ?? projectLimit;
+  const telemetryRef = shape === "small" && P.startsTelemetry({ host }) ? 1 : 0;
+  const domainRefs = 1 + depends.length;
+  const tier0Refs = 1 + telemetryRef;
+  const projLabel = shape === "small" ? "App" : "Features";
+  if (domainRefs > projectLimit) throw new ScaffoldError("NP-FANOUT", `${projLabel} would hold ${domainRefs} non-tier-0 in-repo references (Core and ${depends.length} depends); the limit is ${projectLimit}`, "depend on fewer packages, or reach one through its CLI");
+  if (tier0Refs > tier0Limit) throw new ScaffoldError("NP-FANOUT", `${projLabel} would hold ${tier0Refs} tier-0 references (Aw.Kernel${telemetryRef ? ", Aw.Kernel.Telemetry" : ""}); the limit is ${tier0Limit}`, "use --shape full (Host is exempt), drop a tier-0 reference, or record a dated DEPS-FANOUT-004 exception in deps.yaml");
+  for (const d of depends) {
     if (!journal.exists(`src/${d}/Aw.${d}.Core/Aw.${d}.Core.csproj`)) throw new ScaffoldError("NP-DEPENDS", `${d} is declared but not ported yet (no src/${d}/Aw.${d}.Core)`, `port ${d} first, or reach it through its CLI until then`);
   }
 
