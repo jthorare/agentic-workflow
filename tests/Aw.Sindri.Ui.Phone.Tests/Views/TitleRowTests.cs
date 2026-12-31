@@ -234,7 +234,8 @@ public sealed partial class TitleRowTests
 
     private static void Choose(Window window, string tab)
     {
-        if (tab is "Wall" or "Usage" && Buttons(window).FirstOrDefault(static b => string.Equals(b.Name, "More", StringComparison.Ordinal)) is { } more)
+        var secondary = string.Equals(tab, "Wall", StringComparison.Ordinal) || string.Equals(tab, "Usage", StringComparison.Ordinal);
+        if (secondary && Buttons(window).FirstOrDefault(static b => string.Equals(b.Name, "More", StringComparison.Ordinal)) is { } more)
         {
             more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();

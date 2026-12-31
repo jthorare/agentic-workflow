@@ -25,7 +25,7 @@
   <!-- The shade is opaque and keeps no edge free: it takes the status column, the safe area and the keyboard's place too. -->
   <Panel>
     <DockPanel ClipToBounds="False">
-      <DockPanel x:Name="Notice" DockPanel.Dock="Top" IsVisible="{Binding ShowsNotice}">
+      <DockPanel x:Name="Notice" DockPanel.Dock="Top" IsVisible="{Binding ShowsNotice, FallbackValue=False}">
         <Button Classes="phone nav" DockPanel.Dock="Right" Content="Dismiss" Command="{Binding ClearNotice}" />
         <TextBlock Text="{Binding NavigationNotice}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
       </DockPanel>

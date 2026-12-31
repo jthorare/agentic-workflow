@@ -10,7 +10,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 [Lane(TestLane.Unit)]
 public sealed class PhoneNavigationTests
 {
-    private static readonly Guid _nonce = new("a4aa512e-6cc5-4f13-9413-037740c0d027");
+    private static readonly Guid _nonce = Guid.AllBitsSet;
 
     [Fact]
     public void A_locked_tap_waits_for_unlock_and_only_opens_on_the_named_computer() => UiPump.Run(async () =>
@@ -101,16 +101,16 @@ public sealed class PhoneNavigationTests
         owner.IsAvailable = false;
         Assert.Null(await gate.Confirm(target, TestContext.Current.CancellationToken));
         Assert.Contains("passcode", gate.Guidance, StringComparison.Ordinal);
-        Assert.Single(owner.Asked);
+        _ = Assert.Single(owner.Asked);
     }
 
     [Fact]
     public void Only_unsupported_routes_suggest_updating_the_computer()
     {
         const string expected = "Update Sindri on Studio to use Reviews.";
-        Assert.Equal(expected, RemoteFeatureMismatch.Message(HttpStatusCode.NotFound, null, "Studio", "Reviews"));
-        Assert.Equal(expected, RemoteFeatureMismatch.Message(null, "SND-AUTH-002", "Studio", "Reviews"));
-        Assert.Null(RemoteFeatureMismatch.Message(HttpStatusCode.Conflict, null, "Studio", "Reviews"));
+        Assert.Equal(expected, RemoteFeatureMismatch.Message(HttpStatusCode.NotFound, code: null, computer: "Studio", feature: "Reviews"));
+        Assert.Equal(expected, RemoteFeatureMismatch.Message(status: null, code: "SND-AUTH-002", computer: "Studio", feature: "Reviews"));
+        Assert.Null(RemoteFeatureMismatch.Message(HttpStatusCode.Conflict, code: null, computer: "Studio", feature: "Reviews"));
     }
 
     private static PendingNavigation Target(PhoneRig rig) =>

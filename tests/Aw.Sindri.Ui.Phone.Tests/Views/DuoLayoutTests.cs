@@ -22,6 +22,7 @@ public sealed class DuoLayoutTests
 {
     private const double Closed = 381;
     private const double Open = 866;
+    private static readonly int[] _widths = [375, 381, 585, 699, 700, 866, 381];
 
     [Theory]
     [InlineData(1)]
@@ -30,9 +31,38 @@ public sealed class DuoLayoutTests
     {
         var window = Show("8-live-wall", Closed);
         var phone = Assert.IsType<PhoneView>(window.Content);
+        Assert.False(phone.Notice.IsVisible);
         var home = Assert.IsType<HomeViewModel>(phone.Slot.Content);
         var more = window.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "More", StringComparison.Ordinal));
-        foreach (var width in new[] { 375, 381, 585, 699, 700, 866, 381 })
+        CheckWidths(window, home, more);
+        phone.Classes.Add("cramped");
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(more.IsEffectivelyVisible);
+        more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        var sheet = Assert.Single(window.GetVisualDescendants().OfType<ModalSheetHost>());
+        Assert.True(sheet.IsEffectivelyVisible);
+        FrameFile.Save(window, text > 1 ? "shell-more-large" : "shell-more");
+        var usage = sheet.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Content as string, "Usage", StringComparison.Ordinal));
+        usage.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Usage", home.Tab);
+        Assert.False(sheet.IsVisible);
+        Assert.True(more.IsFocused);
+        _ = phone.Classes.Remove("cramped");
+        more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        window.Width = Open;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(sheet.IsVisible);
+        sheet.Dismiss();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(window.GetVisualDescendants().OfType<Button>(), static b => b.IsFocused && b.Classes.Contains("tab") && b.Classes.Contains("on"));
+        window.Close();
+    });
+
+    private static void CheckWidths(Window window, HomeViewModel home, Button more)
+    {
+        foreach (var width in _widths)
         {
             window.Width = width;
             Dispatcher.UIThread.RunJobs();
@@ -48,31 +78,7 @@ public sealed class DuoLayoutTests
                 Assert.InRange(point.X, 0, width - more.Bounds.Width + 0.5);
             }
         }
-
-        phone.Classes.Add("cramped");
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(more.IsEffectivelyVisible);
-        more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        Dispatcher.UIThread.RunJobs();
-        var sheet = Assert.Single(window.GetVisualDescendants().OfType<ModalSheetHost>());
-        Assert.True(sheet.IsEffectivelyVisible);
-        FrameFile.Save(window, text > 1 ? "shell-more-large" : "shell-more");
-        var usage = sheet.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Content as string, "Usage", StringComparison.Ordinal));
-        usage.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        Dispatcher.UIThread.RunJobs();
-        Assert.Equal("Usage", home.Tab);
-        Assert.False(sheet.IsVisible);
-        Assert.True(more.IsFocused);
-        phone.Classes.Remove("cramped");
-        more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        window.Width = Open;
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(sheet.IsVisible);
-        sheet.Dismiss();
-        Dispatcher.UIThread.RunJobs();
-        Assert.Contains(window.GetVisualDescendants().OfType<Button>(), static b => b.IsFocused && b.Classes.Contains("tab") && b.Classes.Contains("on"));
-        window.Close();
-    });
+    }
 
     [Fact]
     public Task Modal_keeps_the_editor_on_disconnect_and_confirms_escape_before_restoring_focus() => OnUi(1, () =>
