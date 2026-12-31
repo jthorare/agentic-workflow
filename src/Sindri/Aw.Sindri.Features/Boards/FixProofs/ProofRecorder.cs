@@ -33,7 +33,7 @@ internal sealed partial class ProofRecorder(IProofStore store, ICallerContextAcc
             return BoardBindings.NotRunning();
         }
 
-        var digest = proof.Kind == ProofKind.VerificationPack ? proof.PackDigest : proof.CheckHash;
+        var digest = Digest(proof);
         if (string.IsNullOrEmpty(digest) || !ValidHead(proof.NewCommit))
         {
             return SindriErrors.ProofHeadMismatch.With("Invalid commit or digest (fix: re-run proof on live PR HEAD)");
@@ -54,7 +54,7 @@ internal sealed partial class ProofRecorder(IProofStore store, ICallerContextAcc
                 return history.Error;
             }
 
-            if (history.Value.Newest is { } last && Same(last, proof))
+            if (Latest(history.Value, proof) is { } last)
             {
                 return new ProveFixResult(last);
             }
@@ -67,6 +67,11 @@ internal sealed partial class ProofRecorder(IProofStore store, ICallerContextAcc
         var added = await Store.Add(proof, pictures, commit, cancellationToken).ConfigureAwait(false);
         return added.IsError ? added.Error : new ProveFixResult(proof);
     }
+
+    private static string? Digest(FixProof proof) => proof.Kind == ProofKind.VerificationPack ? proof.PackDigest : proof.CheckHash;
+
+    private static FixProof? Latest(ProofHistory history, FixProof proof) =>
+        history.Newest is { } last && Same(last, proof) ? last : null;
 
     private static bool ValidHead(string head) => head.Length == 40 && head.All(char.IsAsciiHexDigit);
 
