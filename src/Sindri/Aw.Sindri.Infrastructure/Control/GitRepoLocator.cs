@@ -41,7 +41,7 @@ internal sealed class GitRepoLocator : IRepoLocator
         }
 
         var real = RealEntries(repos);
-        if ((Named(real, r => Same(r.Path, top)) ?? Owner(checkout, real)) is { } name)
+        if (Owner(checkout, real) is { } name)
         {
             return new RepoPlacement(top, name);
         }
@@ -53,16 +53,17 @@ internal sealed class GitRepoLocator : IRepoLocator
     public string Real(string path) => RealPath.Of(path) ?? path;
 
     // The entry this checkout is a checkout of, never one that only contains it: a clone nested in a profiled repo has no owner.
+    // A worktree belongs to the entry whose git folder holds the worktree's shared one; the longest wins, so a submodule with an entry of its own comes before the repo around it.
     private static RepoName? Owner(GitCheckout checkout, List<RepoEntry> real) =>
-        Named(real, r => Same(r.Path, checkout.Home) || checkout.SharesGitFolderOf(r.Path))
+        Named(real, checkout.Top)
+        ?? Named(real, checkout.Home)
+        ?? (checkout.IsGitFolder ? RepoScope.Longest(checkout.Home, [.. real.SelectMany(static r => GitCheckout.GitFolderOf(r.Path) is { } git ? [r with { Path = git }] : Array.Empty<RepoEntry>())]) : null)
         ?? RepoScope.Longest(checkout.Home, [.. real.Select(static r => r with { Path = RealPath.Normal(r.Path + ClovesSuffix) })]);
 
-    private static RepoName? Named(List<RepoEntry> real, Func<RepoEntry, bool> matches) =>
-        real.Where(r => matches(r) && RepoName.TryFrom(r.Name, out _)).Select(static r => (RepoName?)RepoName.From(r.Name)).FirstOrDefault();
+    private static RepoName? Named(List<RepoEntry> real, string? path) =>
+        real.Where(r => string.Equals(r.Path, path, StringComparison.Ordinal) && RepoName.TryFrom(r.Name, out _)).Select(static r => (RepoName?)RepoName.From(r.Name)).FirstOrDefault();
 
     private static List<RepoEntry> RealEntries(IReadOnlyList<RepoEntry> repos) => [.. repos.Select(static r => r with { Path = RealPath.Normal(r.Path) })];
-
-    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.Ordinal);
 
     // The checkout a submodule sits in, as the files around it say, or null when this is no submodule.
     private static async Task<string?> Around(string directory, GitCheckout checkout, CancellationToken cancellationToken) =>

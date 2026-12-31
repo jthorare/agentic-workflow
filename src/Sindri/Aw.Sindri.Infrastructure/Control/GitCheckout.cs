@@ -32,20 +32,10 @@ internal sealed record GitCheckout(string? Top, string Home, bool IsGitFolder)
             : new GitCheckout(root, root, IsGitFolder: false);
     }
 
-    /// <summary>Whether <see cref="Home"/> is the git folder of the checkout at <paramref name="path"/>, or the git folder of one of its submodules.</summary>
+    /// <summary>The git folder of the checkout at <paramref name="path"/>. The git folders of its submodules, and of the submodules of its worktrees, are inside it.</summary>
     /// <param name="path">A profile entry's real path.</param>
-    /// <returns>True for a worktree of that checkout, or of its submodule.</returns>
-    internal bool SharesGitFolderOf(string path)
-    {
-        if (!IsGitFolder || GitFolder(path) is not { } git)
-        {
-            return false;
-        }
-
-        return string.Equals(git, Home, StringComparison.Ordinal) || Home.StartsWith(Path.Combine(git, "modules") + "/", StringComparison.Ordinal);
-    }
-
-    private static string? GitFolder(string path)
+    /// <returns>The folder's real path, or null when there is none or it can't be read.</returns>
+    internal static string? GitFolderOf(string path)
     {
         try
         {
