@@ -70,7 +70,7 @@ internal sealed class TellWaitingService(
             HighRisk = highRisk,
             Title = row?.Title,
             Summary = row?.Reason,
-            Target = row?.Id.Value ?? single?.Card?.Card.Value,
+            Target = single?.Card?.Card.Value,
         };
         foreach (var teller in tellers)
         {

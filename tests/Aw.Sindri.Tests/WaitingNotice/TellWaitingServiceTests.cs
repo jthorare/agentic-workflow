@@ -52,7 +52,7 @@ public sealed class TellWaitingServiceTests
         _ = await Look();
 
         Assert.Equal(highRisk, _heard.HighRisk);
-        Assert.NotNull(_heard.Target);
+        Assert.Null(_heard.Target);
     }
 
     [Fact]
@@ -131,6 +131,7 @@ public sealed class TellWaitingServiceTests
         var banner = Assert.Single(_banners.Sent);
         Assert.Equal("A card waits for you.", banner.Text);
         Assert.Equal("card/brd-1/crd-1", banner.DeepLink);
+        Assert.Equal("crd-1", _heard.Target);
         Assert.DoesNotContain("orders", banner.Text + banner.ItemTitle, StringComparison.Ordinal);
     }
 

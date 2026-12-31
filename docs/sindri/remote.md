@@ -247,7 +247,7 @@ A computer that sleeps can't answer a phone. So Sindri keeps this computer from 
 
 ## Notifications to the phone
 
-A question that still blocks work after 20 seconds triggers one alert per batch. Only a single question classified as low risk
+A question that still blocks work after 20 seconds triggers one alert per batch. Only a single card question classified as low risk
 gets the reply-capable `SINDRI_NEEDS_YOU` category. Other waits use `SINDRI_NEEDS_YOU_HIGH_RISK`.
 A new review request or review round uses `SINDRI_PR_READY`. A new question for the Mate uses `SINDRI_MATE_UPDATE`.
 Newer alerts replace older ones for the same computer and category.

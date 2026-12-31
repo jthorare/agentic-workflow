@@ -225,7 +225,7 @@ public sealed class PhoneSendsTests : IDisposable
         var secret = new string('x', 32) + "123";
         var title = "Fix checkout Bearer " + secret;
         var summary = "Deploy " + "-----BEGIN OPENSSH " + "PRIVATE KEY-----\n" + secret + "\n-----END OPENSSH " + "PRIVATE KEY-----";
-        var batch = Batch(1) with { CardTitle = title, Summary = summary, Target = "question:1" };
+        var batch = Batch(1) with { CardTitle = title, Summary = summary, Target = "crd-1" };
         await _sends.Tell(batch, Cancel);
         await _sends.Tell(batch with { HighRisk = false }, Cancel);
         await _sends.TellPrReady("owner/repo", 15, title, summary, Cancel);
@@ -248,7 +248,7 @@ public sealed class PhoneSendsTests : IDisposable
         var phone = await Phone("aaaa");
         _ = await _store.SetPushAddress(phone, "aaaa", "sandbox", new PushCategoryChanges(false, false, false), Cancel);
         await Tell(1);
-        await _sends.Tell(Batch(1) with { HighRisk = false }, Cancel);
+        await _sends.Tell(Batch(1) with { HighRisk = false, Target = "crd-1" }, Cancel);
         await _sends.TellPrReady("owner/repo", 1, "Review me", "Requested", Cancel);
         await _sends.TellMateWaiting("ask-1", "Fix checkout", "Which store?", Cancel);
         await _sends.Still(1, Cancel);

@@ -37,7 +37,7 @@ internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush pu
     public async ValueTask Tell(WaitingBatch batch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(batch);
-        var category = batch.HighRisk == false ? PushCategory.NeedsYou : PushCategory.NeedsYouHighRisk;
+        var category = batch is { HighRisk: false, Target: not null } ? PushCategory.NeedsYou : PushCategory.NeedsYouHighRisk;
         await Dispatch(category, tap =>
         {
             // Partial reads can miss agents. Only a complete count can lower the last total.
