@@ -47,11 +47,13 @@ If `--journey` is given and the path does not exist, **stop** and report through
 **UI-surface gate:** in auto mode (`auto` or no arguments, with no `--journey`, `--screens`, or explicit criteria) and whenever `--no-ui-evidence` is given, run:
 
 ```bash
+set -o pipefail
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
-git diff --name-only HEAD~3..HEAD | bash "$SHARED_DIR/ui-surface.sh" - [--no-ui-evidence]
+DIFF_FILES="$(git diff --name-only HEAD~3..HEAD)" || { echo "git diff failed (shallow clone or <4 commits); pass an explicit base ref or criteria" >&2; exit 2; }
+printf '%s\n' "$DIFF_FILES" | bash "$SHARED_DIR/ui-surface.sh" - [--no-ui-evidence]
 ```
 
-Exit 1 ends the run with no browser/app launch and no pack: verdict `SKIPPED`, line 1 as `skip_reason`, no question. `SKIPPED` is not `FAIL`.
+Exit 1 ends the run with no browser/app launch and no pack: verdict `SKIPPED`, line 1 as `skip_reason`, no question. `SKIPPED` is not `FAIL`. Exit 2 (or any other non-zero exit) fails the gate loudly — never turn a `git diff` error into `SKIPPED`.
 
 ## Step 2: Resolve Platform (Explicit Tie-Breaking)
 
@@ -78,13 +80,10 @@ Read **only** the matching platform sub-guide from the toolkit — never load th
 
 Follow every step in that sub-guide (including spawning a verifier subagent for web/desktop per `_shared/thin-orchestrator.md`, acquiring/releasing locks, stamping with `evidence-select.sh stamp`, recording preconditions/regression rows where applicable, and writing `$AW_DIR/verification/<run-id>/pack.json` + `report.md` with `"skill": "verify-app"` and `"platform": "<web|ios|desktop>"`).
 
-After execution completes, confirm `pack.json` exists in `$AW_DIR/verification/<run-id>/`:
+After execution completes, confirm `pack.json` exists in the exact `$RUN_DIR` returned by Step 3 (never pick the newest folder with `ls -1dt`, which can mask a crashed run behind an older pack):
 
 ```bash
-SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
-source "$SHARED_DIR/repo-slug.sh"
-RUN_DIR="$(ls -1dt "$AW_DIR/verification/"*/ 2>/dev/null | head -1)"
-ls "${RUN_DIR}pack.json"
+[ -n "$RUN_DIR" ] && [ -f "${RUN_DIR%/}/pack.json" ]
 ```
 
 If no `pack.json` exists (and the run was not `SKIPPED`), fail loudly and treat the run as `FAIL`.

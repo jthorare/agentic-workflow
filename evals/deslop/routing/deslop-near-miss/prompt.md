@@ -5,4 +5,4 @@ allowed_tools: [Skill]
 tags: [deslop, routing]
 ---
 
-Split this giant 1,400-line branch into three stacked pull requests, schema layer first, then service, then UI.
+Review PR #7506 for logic bugs, security holes, and missing edge-case tests without editing any files or pushing commits.

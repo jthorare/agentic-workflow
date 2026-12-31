@@ -7,29 +7,29 @@ Loaded by `skills/verify-app/SKILL.md` only when the resolved platform is `ios`.
 - **Journeys** (`_shared/verification-lenses.md`): ordered `{action, target, assertion}` steps with targets from `mcp: xcodebuildmcp/snapshot_ui`. Require ≥3 non-navigate interactive steps and ≥1 post-mutation assertion, or record `journey: waived — <reason>` (caps verdict at `WARN`).
 - **iOS lenses:** `functional`, `visual`, `accessibility`, `error-state`, `appearance` (light + dark + one Dynamic Type step-up). Every lens lands in `pack.json.lenses[]`; skipped lenses carry `reason_if_skipped`.
 
-## Step 1: Boot Simulator & Probe Gestures
+## Step 1: Acquire Simulator Lock
 
-Follow `_shared/sim-bootstrap.md`:
-1. `mcp: xcodebuildmcp/session_show_defaults` (if missing/wrong: `discover_projs` → `list_schemes`).
-2. `mcp: xcodebuildmcp/list_sims` → `boot_sim` (and `open_sim` if helpful).
-3. `mcp: xcodebuildmcp/build_run_sim` (or `build_sim` → `get_app_bundle_id` → `install_app_sim` → `launch_app_sim`). If build/launch fails, **Ask the user** instead of guessing a bundle ID.
-
-**Gesture capability probe:** before any tap/swipe/type step, check whether UI-automation tools are enabled. If absent, print verbatim in reply text and repeat in the final reply:
-
-"XcodeBuildMCP UI-automation workflow not enabled — see github.com/getsentry/XcodeBuildMCP/docs/CONFIGURATION.md. Interaction steps will be SKIPPED (verdict capped at WARN)."
-
-Skip interaction steps, mark each `SKIPPED` with that reason, and cap the run verdict at `WARN`. Never call unprobed gesture tools.
-
-## Step 2: Acquire Simulator Lock
-
-Single Bash invocation (`skill-lock.sh` enables `set -euo pipefail`):
+Acquire the shared simulator lock **before** booting, installing, or launching any app on the simulator. Single Bash invocation (`skill-lock.sh` enables `set -euo pipefail`):
 
 ```bash
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
 LOCK_NAME=ios-sim source "$SHARED_DIR/skill-lock.sh"; acquire_lock
 ```
 
-On timeout: `"Another iOS simulator session is in progress. Wait for it to finish or remove ~/.agentic-workflow/.ios-sim.lock if stale."` Every failure branch must re-source and call `release_lock` (use `return`, not `exit`).
+On timeout: `"Another iOS simulator session is in progress. Wait for it to finish or remove ~/.agentic-workflow/.ios-sim.lock if stale."` Every failure branch after acquisition must re-source and call `release_lock` (use `return`, not `exit`).
+
+## Step 2: Boot Simulator & Probe Gestures
+
+Follow `_shared/sim-bootstrap.md`:
+1. `mcp: xcodebuildmcp/session_show_defaults` (if missing/wrong: `discover_projs` → `list_schemes`).
+2. `mcp: xcodebuildmcp/list_sims` → `boot_sim` (and `open_sim` if helpful).
+3. `mcp: xcodebuildmcp/build_run_sim` (or `build_sim` → `get_app_bundle_id` → `install_app_sim` → `launch_app_sim`). If build/launch fails, release the lock and **Ask the user** instead of guessing a bundle ID.
+
+**Gesture capability probe:** before any tap/swipe/type step, check whether UI-automation tools are enabled. If absent, print verbatim in reply text and repeat in the final reply:
+
+"XcodeBuildMCP UI-automation workflow not enabled — see github.com/getsentry/XcodeBuildMCP/docs/CONFIGURATION.md. Interaction steps will be SKIPPED (verdict capped at WARN)."
+
+Skip interaction steps, mark each `SKIPPED` with that reason, and cap the run verdict at `WARN`. Never call unprobed gesture tools.
 
 ## Step 3: Create Run Directory, Stamp & Build Plan
 

@@ -305,7 +305,7 @@ fi
 if grep -qE '^[A-Za-z0-9._-]{1,80}$' <<<"$SESSION_ID" && [ "${SESSION_ID#*..}" = "$SESSION_ID" ]; then
   SORT_FILE="$SESSIONS_DIR/$SESSION_ID.sort.json"
   if [ -f "$SORT_FILE" ] && [ "$(jq -r '.requirements.uiEvidence // false' "$SORT_FILE" 2>/dev/null)" = "true" ]; then
-    if ! grep -qiE '(screenshot|ui-evidence|playwright|verify-web|verify-ios|snapshot_ui|\.png\b)' <<<"$CLAIM_TEXT"; then
+    if ! grep -qiE '(screenshot|ui-evidence|playwright|verify-app|design-verify|verify-web|verify-ios|snapshot_ui|\.png\b)' <<<"$CLAIM_TEXT"; then
       echo "This session changes the UI (judged from your prompt). Show UI evidence (a screenshot, a Playwright/ui-evidence run or an iOS snapshot) before claiming done." >&2
       exit 2
     fi

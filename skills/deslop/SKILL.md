@@ -24,8 +24,8 @@ Every run ends with the [Result block](#result-block), whatever the outcome: don
 ## Under Sindri (`AW_RESULT_SKILL=deslop`)
 
 When the Result block's gate printed `AW_RESULT_SKILL=deslop`:
-- Target the PR named by the `pr` input (already checked out in this worktree, or resolve via `git rev-parse HEAD`).
-- If edits were made and tests pass, commit cleanly (`chore(deslop): remove branch slop and hygiene issues`) and push to the branch; set `status` to `"done"`.
+- Stay in `$AW_SINDRI_WORKTREE` (never run `gh pr checkout` or `cd` into sibling worktrees). Target the PR named by the `pr` input (already checked out on `$AW_SINDRI_BRANCH`, or resolve via `git rev-parse HEAD`).
+- If edits pass tests, commit cleanly (`chore(deslop): remove branch slop and hygiene issues`) and push explicitly with `git push origin "HEAD:refs/heads/${AW_SINDRI_PR_BRANCH:-<headRefName>}"` (or `HEAD:refs/heads/$AW_SINDRI_BRANCH` if neither is known); set `status` to `"done"`. Never emit `status: "done"` if `git push` fails — report the push failure in `"waiting"`.
 - If the diff is already clean (zero actionable slop), make no commit and push nothing; set `status` to `"no_change"`.
 - Any ambiguity or blocker goes in `"waiting"` (non-empty string), never `AskUserQuestion`.
 
@@ -58,11 +58,12 @@ If zero actionable items are found, stop cleanly with `status: "no_change"` and 
 
 ## Step 3: Apply Behavior-Preserving Edits & Verify
 
-1. Apply only clear, behavior-preserving cleanups. Do not alter public contracts or remove intentional guards/tests.
-2. Run the repo's relevant build, lint, and test commands (check `.agentic-workflow/commands.json` or `AGENTS.md`; use `scripts/heavy.sh` where required).
-3. If any test or build fails, revert the offending edit or fix it until all checks pass — never commit a broken build.
-4. Review `git diff` to confirm every edit is concise, accurate, and scoped to the diff.
-5. Under `AW_GIT_MODE=full`: stage, commit, and push if running on a PR branch (unless the user asked not to push).
+1. Check `git status --porcelain` first; if the tree already has uncommitted edits, stop and ask the user (or emit `"waiting"` under `AW_RESULT_SKILL=deslop`) rather than reverting or committing unrelated changes.
+2. Apply only clear, behavior-preserving cleanups. Do not alter public contracts or remove intentional guards/tests.
+3. Run the repo's relevant build, lint, and test commands (check `.agentic-workflow/commands.json` or `AGENTS.md`; use `scripts/heavy.sh` where required).
+4. If any test or build fails, revert the offending edit or fix it until all checks pass — never commit a broken build.
+5. Review `git diff` to confirm every edit is concise, accurate, and scoped to the diff.
+6. Under `AW_GIT_MODE=full`: stage, commit, and push if running on a PR branch (unless the user asked not to push). If `git push` fails, report the error and stop (under `AW_RESULT_SKILL=deslop`, put the failure in `"waiting"`) — never report `status: "done"`.
 
 ## Next steps
 

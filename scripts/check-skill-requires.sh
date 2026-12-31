@@ -183,7 +183,10 @@ if [ -f "$RATCHET_FILE" ]; then
       finding "$RATCHET_FILE" "$rdir has no SKILL.md (drop it from the ratchet)"
       continue
     fi
-    rsize="$(wc -c < "$rdir/SKILL.md" | tr -d ' ')"
+    if ! rsize="$(wc -c < "$rdir/SKILL.md" 2>/dev/null | tr -d ' ')" || [ -z "$rsize" ]; then
+      echo "SKILL-REQUIRES: cannot read $rdir/SKILL.md" >&2
+      exit 2
+    fi
     if [ "$rcap" -gt "$DEFAULT_MAX_BYTES" ] && [ "$rsize" -le "$DEFAULT_MAX_BYTES" ]; then
       finding "$RATCHET_FILE" "$rdir/SKILL.md is $rsize bytes (<= $DEFAULT_MAX_BYTES); drop its legacy ratchet entry"
     fi
@@ -269,7 +272,10 @@ for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
       || finding "$file" "runs $how/$rel but no skills/_shared/require-scripts.sh call names $rel (add it to the call in SKILL.md, after the variable is set; #4993)"
   done < <(refs=(); for r in "$dir"/references/*.md; do [ -f "$r" ] && refs+=("$r"); done; own_scripts "$dir" "$skill_md" ${refs[@]+"${refs[@]}"})
   # Byte cap check
-  skill_bytes="$(wc -c < "$skill_md" | tr -d ' ')"
+  if ! skill_bytes="$(wc -c < "$skill_md" 2>/dev/null | tr -d ' ')" || [ -z "$skill_bytes" ]; then
+    echo "SKILL-REQUIRES: cannot read $skill_md" >&2
+    exit 2
+  fi
   skill_cap="$(cap_for_dir "$dir")"
   if [ "$skill_bytes" -gt "$skill_cap" ]; then
     finding "$skill_md" "SKILL.md is $skill_bytes bytes, over the $skill_cap-byte cap (move details into references/)"
@@ -290,13 +296,19 @@ done
 # Block private internal domains across skills/ and evals/
 for scan_root in skills evals; do
   [ -d "$scan_root" ] || continue
+  rc=0
+  hits="$(grep -rniE 'vitalizecare|vitalize\.care' "$scan_root")" || rc=$?
+  if [ "$rc" -gt 1 ]; then
+    echo "SKILL-REQUIRES: grep failed while scanning $scan_root (exit $rc)" >&2
+    exit 2
+  fi
   while IFS= read -r hit; do
     [ -n "$hit" ] || continue
     hit_file="${hit%%:*}"
     hit_rest="${hit#*:}"
     hit_line="${hit_rest%%:*}"
     finding "${hit_file}:${hit_line}" "contains private domain reference (vitalizecare / vitalize.care is forbidden in public skills/ and evals/)"
-  done < <(grep -rniE 'vitalizecare|vitalize\.care' "$scan_root" 2>/dev/null || true)
+  done <<<"$hits"
 done
 
 [ "$FINDINGS" -eq 0 ]

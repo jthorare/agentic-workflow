@@ -201,6 +201,11 @@ perl -e 'print "x" x 19000, "\n"' >> "$T/skills/review/SKILL.md"
 run "$T"; expect_rc "skills/review/SKILL.md over 18 KB fails" 1
 expect_out "review over 18 KB names 18432 cap" 'review/SKILL\.md: SKILL\.md is [0-9]+ bytes, over the 18432-byte cap'
 
+T="$(fixture bugfix-over-18kb)"; skill "$T" bugFixOrchestrator '{}'
+perl -e 'print "x" x 19000, "\n"' >> "$T/skills/bugFixOrchestrator/SKILL.md"
+run "$T"; expect_rc "skills/bugFixOrchestrator/SKILL.md over 18 KB fails" 1
+expect_out "bugFixOrchestrator over 18 KB names 18432 cap" 'bugFixOrchestrator/SKILL\.md: SKILL\.md is [0-9]+ bytes, over the 18432-byte cap'
+
 T="$(fixture ratchet-holds)"; skill "$T" legacy '{}'
 perl -e 'print "x" x 27000, "\n"' >> "$T/skills/legacy/SKILL.md"
 sz="$(wc -c < "$T/skills/legacy/SKILL.md" | tr -d ' ')"
@@ -214,6 +219,31 @@ T="$(fixture ratchet-stale)"; skill "$T" small '{}'
 mkdir -p "$T/scripts"; printf 'skills/small 30000\n' > "$T/scripts/skill-size-ratchet.txt"
 run "$T"; expect_rc "legacy ratchet entry already <= 25 KB fails" 1
 expect_out "stale legacy ratchet reason" 'drop its legacy ratchet entry'
+
+T="$(fixture ratchet-trailing-slash)"; skill "$T" legacy '{}'
+mkdir -p "$T/scripts"; printf 'skills/legacy/ 30000\n' > "$T/scripts/skill-size-ratchet.txt"
+run "$T"; expect_rc "ratchet entry with trailing slash fails" 1
+expect_out "ratchet trailing slash reason" 'ends in /'
+
+T="$(fixture ratchet-bad-cap)"; skill "$T" legacy '{}'
+mkdir -p "$T/scripts"; printf 'skills/legacy notanumber\nskills/legacy 0\n' > "$T/scripts/skill-size-ratchet.txt"
+run "$T"; expect_rc "ratchet entry with invalid or zero byte cap fails" 1
+expect_out "ratchet invalid cap reason" "invalid byte cap 'notanumber'"
+expect_out "ratchet zero cap reason" "invalid byte cap '0'"
+
+T="$(fixture ratchet-missing-skill)"
+mkdir -p "$T/scripts"; printf 'skills/ghost 30000\n' > "$T/scripts/skill-size-ratchet.txt"
+run "$T"; expect_rc "ratchet entry for missing skill fails" 1
+expect_out "ratchet missing skill reason" 'has no SKILL\.md'
+
+T="$(fixture private-domain-unreadable)"
+mkdir -p "$T/skills/good/references"
+printf 'vitalizecare/web-app\n' > "$T/skills/good/references/secret.md"
+chmod 000 "$T/skills/good/references/secret.md"
+run "$T"
+chmod 644 "$T/skills/good/references/secret.md"
+expect_rc "unreadable file during private-domain scan exits 2" 2
+expect_out "unreadable file reason" 'grep failed while scanning skills'
 
 T="$(fixture missing-ref)"; skill "$T" withref '{}'
 printf '\nSee `references/missing-guide.md` for details.\n' >> "$T/skills/withref/SKILL.md"

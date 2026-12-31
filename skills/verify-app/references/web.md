@@ -21,18 +21,18 @@ When already running inside a verifier subagent spawned by a parent, run the ste
 
 ## Step 1: Detect the App URL
 
-Use `--base-url` if provided. Otherwise check `package.json` (`scripts.dev`/`scripts.start`: Next.js `:3000`, Vite `:5173`, Angular `:4200`, generic `:3000`) and `AGENTS.md`. Verify reachability via `mcp: playwright/browser_navigate`; if unreachable, report and stop.
+Use `--base-url` if provided. Otherwise check `package.json` (`scripts.dev`/`scripts.start`: Next.js `:3000`, Vite `:5173`, Angular `:4200`, generic `:3000`) and `AGENTS.md`. Probe reachability with a read-only HTTP request (or wait until Step 2 holds the browser lock before calling `mcp: playwright/browser_navigate`); if unreachable, close any opened browser, release the lock if acquired, and report `FAIL`.
 
 ## Step 2: Acquire Browser Lock
 
-Single Bash invocation (shell state does not persist between calls; `skill-lock.sh` enables `set -euo pipefail`):
+Acquire the browser lock **before** driving Playwright (`browser_navigate`, clicks, or snapshots). Single Bash invocation (shell state does not persist between calls; `skill-lock.sh` enables `set -euo pipefail`):
 
 ```bash
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
 LOCK_NAME=browser source "$SHARED_DIR/skill-lock.sh"; acquire_lock
 ```
 
-On timeout: `"Another browser verification session is in progress. Wait for it to finish or remove ~/.agentic-workflow/.browser.lock if stale."` Every failure branch after acquisition must re-source and call `release_lock` (use `return`, not `exit`, in sourced context).
+On timeout: `"Another browser verification session is in progress. Wait for it to finish or remove ~/.agentic-workflow/.browser.lock if stale."` Every failure branch after acquisition must close the browser, re-source, and call `release_lock` (use `return`, not `exit`, in sourced context).
 
 ## Step 3: Create Run Directory, Stamp & Preconditions
 

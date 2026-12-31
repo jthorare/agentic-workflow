@@ -57,11 +57,17 @@ Status rules:
    ```
    - After all calls for a `path`, when `{number}.json` exists, run `near-pairs.sh`:
      ```bash
+     source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
+     S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+     R="$AW_DIR/reviews"
      bash "$S/near-pairs.sh" "$R/{number}.json" "{head_sha}" "<path>" <id@line ...>
      ```
      If any returned saved finding describes a **different problem**, mask its saved ID as `<id>=<lens_id>@-` (Bash 3.2 `case` with `(`) and re-run `finding-id.sh` for that finding only with updated `--seen`; repeat until clean (on exit 2, keep IDs and quote stderr).
    - Then restore closed gate IDs on that `path` once per `(gate, slug)`:
      ```bash
+     source "${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"
+     S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/review/scripts"
+     R="$AW_DIR/reviews"
      bash "$S/gate-reopen.sh" --ids "$R/{number}.json" "{head_sha}" "<path>" <gate> <slug> <id@line ...>
      ```
 4. **Cap & metadata:** sort `blocking > issue > suggestion > nit` (defects before gate findings), keep top **8** plus all blocking sprawl findings on top of the 8; count dropped findings as `cut`. Set `source: "review"`, `addressed: false`, `posted_comment_id: null`, `thread_id: null` on new findings.
