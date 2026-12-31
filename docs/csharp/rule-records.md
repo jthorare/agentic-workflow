@@ -25,6 +25,13 @@ lexer, C# with its verbatim, interpolated and raw strings).
 Records use the same YAML subset as `deps.yaml` (block mappings and sequences, quoted scalars, flow lists of scalars,
 comments; no flow mappings, anchors or block scalars), so the check needs no install step.
 
+## Generated registrations
+
+`engineering.csharp.explicit-di-registration` covers the public composition method. An internal method such as
+`AddSindriFeaturesGenerated` expands annotated types into ordinary DI calls at compile time.
+Review the call site for order and factories. AWG001–AWG004 check service classes, interface mappings,
+validators and Sindri request contracts. Host tests resolve the registered services in a scope.
+
 ## A record
 
 ```yaml

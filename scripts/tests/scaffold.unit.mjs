@@ -664,6 +664,39 @@ t("Journal insert: the edit guard runs before the anchor test, so a guarded file
 });
 
 const newSliceLib = await import(NEW_SLICE);
+t("generated Sindri slices use query and command validators without a shared registration edit", () => {
+  for (const [verb, kind] of [["GET", "Query"], ["POST", "Command"]]) {
+    const d = tree();
+    for (const layer of ["Features", "Host"]) {
+      const rel = `src/Sindri/Aw.Sindri.${layer}/Aw.Sindri.${layer}.csproj`;
+      fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true });
+      fs.copyFileSync(path.join(REPO, rel), path.join(d, rel));
+    }
+    fs.mkdirSync(path.join(d, "tests/Aw.Sindri.Testing"), { recursive: true });
+    fs.writeFileSync(path.join(d, "tests/Aw.Sindri.Testing/A.cs"), "internal static class A\n{\n}\n");
+    const result = sliceOnly(d, { package: "Sindri", slice: "GetJob", behavior: "gets_a_job", surface: "http", route: `${verb} /jobs` });
+    assert.equal(result.code, 0, result.err);
+    const read = (suffix) => fs.readFileSync(path.join(d, `src/Sindri/Aw.Sindri.Features/GetJob/GetJob${suffix}.cs`), "utf8");
+    assert.ok(read("Contracts").includes(` : I${kind}<GetJobResponse>`));
+    assert.ok(read("Service").includes(`[Aw${kind}(typeof(GetJobValidator))]`));
+    assert.doesNotMatch(result.out + read("Validator"), /AddScoped|MA0182/);
+  }
+});
+
+t("other generator-enabled projects register the validating wrapper as IService", () => {
+  const d = tree();
+  demohttp(d);
+  const dir = path.join(d, "src/Demohttp/Aw.Demohttp.Features");
+  const project = path.join(dir, "Aw.Demohttp.Features.csproj");
+  fs.writeFileSync(project, fs.readFileSync(project, "utf8").replace("</Project>",
+    '<ItemGroup><ProjectReference Include="../../Aw.Generators/Aw.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" /></ItemGroup></Project>'));
+  const result = slice(d, { package: "Demohttp", slice: "GetJob", behavior: "gets_a_job", surface: "http", route: "GET /jobs" });
+  assert.equal(result.code, 0, result.err);
+  const wrapper = fs.readFileSync(path.join(dir, "GetJob/ValidatedGetJobService.cs"), "utf8");
+  assert.ok(wrapper.includes("[AwService(AwServiceLifetime.Scoped, typeof(IService<GetJobRequest, GetJobResponse>))]"));
+  assert.ok(wrapper.includes("ValidatingService<GetJobRequest, GetJobResponse>"));
+});
+
 t("sharedLines: the ICommand/IQuery note prints for Sindri only", () => {
   const s = (pkg) => ({ pkg, slice: "GetJob", surface: "none", featuresNs: `Aw.${pkg}.Features.GetJob`, ports: [], visibility: "public", dirs: { registration: `src/${pkg}/R.cs` } });
   assert.match(newSliceLib.sharedLines(s("Sindri")), /For Sindri: mark GetJobRequest ICommand<GetJobResponse> or IQuery<GetJobResponse>/);

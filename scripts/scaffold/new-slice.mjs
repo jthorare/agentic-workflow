@@ -110,7 +110,11 @@ export function resolveSlice(journal, input) {
     }
   }
 
+  const project = small ? `${app}/Aw.${pkg}.App.csproj` : `src/${pkg}/Aw.${pkg}.Features/Aw.${pkg}.Features.csproj`;
+  const generated = journal.exists(project) && /<ProjectReference\b[^>]*Aw\.Generators\.csproj"[^>]*OutputItemType="Analyzer"/.test(journal.read(project));
   return {
+    generated,
+    handler: generated && pkg === "Sindri" ? (method === "GET" ? "Query" : "Command") : null,
     pkg,
     shape: shape.shape,
     host: shape.host,
@@ -204,7 +208,10 @@ export function writeSlice(journal, resolved, { sliceOnly = false } = {}) {
   journal.create(`${d.features}/${s.slice}Service.cs`, T.service(s));
   journal.create(`${d.features}/${s.slice}Validator.cs`, T.validator(s));
 
-  if (!sliceOnly) {
+  if (s.generated && !s.handler) {
+    journal.create(`${d.features}/Validated${s.slice}Service.cs`, T.validatedService(s));
+  }
+  if (!sliceOnly && !s.generated) {
     journal.insert(d.registration, /^ {8}return services;$/m, `${T.registration(s)}        return services;`, "NS-EDIT", `the ${s.slice} registration (before 'return services;')`);
     journal.edit(d.registration, (text) => addUsings(text, ["Aw.Kernel.Services", s.featuresNs]));
   }
@@ -269,7 +276,7 @@ async function sliceApi(journal, s, log) {
 export function sharedLines(s) {
   const d = s.dirs;
   const out = ["Shared lines to add in your branch (--slice-only left these files alone):"];
-  out.push(`  ${d.registration}, before 'return services;' (usings Aw.Kernel.Services, ${s.featuresNs}):`, T.registration(s).trimEnd());
+  if (!s.generated) out.push(`  ${d.registration}, before 'return services;' (usings Aw.Kernel.Services, ${s.featuresNs}):`, T.registration(s).trimEnd());
   if (s.surface === "cli") out.push(`  ${d.commands}/CommandTable.cs, above '_ => CommandOutput.Usage':`, T.commandArm(s).trimEnd());
   if (s.surface === "http") out.push(`  ${d.endpoints}/EndpointTable.cs, on the '_ = app.MapGroup(...)' chain:`, `        ${T.endpointCall(s)}`);
   if (s.surface !== "none") {
@@ -278,8 +285,8 @@ export function sharedLines(s) {
   }
   const hand = s.surface === "cli" ? [`${d.commands}/${s.slice}Command.cs`] : s.surface === "http" ? [`${d.endpoints}/${s.slice}Endpoint.cs`, ...(T.hasBody(s) ? [`${d.endpoints}/${s.slice}Body.cs`] : [])] : [];
   if (hand.length) out.push(`  Write by hand: ${hand.join(", ")} (the normal mode's templates are in scripts/scaffold/lib/slice-templates.mjs).`);
-  out.push(`  With the registration, remove the [SuppressMessage] for MA0182 from ${s.slice}Service and ${s.slice}Validator.`);
-  if (s.pkg === "Sindri") out.push(`  For Sindri: mark ${s.slice}Request ICommand<${s.slice}Response> or IQuery<${s.slice}Response>, and register it with AddCommand or AddQuery in place of the block above (spec §12).`);
+  if (!s.generated) out.push(`  With the registration, remove the [SuppressMessage] for MA0182 from ${s.slice}Service and ${s.slice}Validator.`);
+  if (!s.generated && s.pkg === "Sindri") out.push(`  For Sindri: mark ${s.slice}Request ICommand<${s.slice}Response> or IQuery<${s.slice}Response>, and register it with AddCommand or AddQuery in place of the block above (spec §12).`);
   return out.join("\n");
 }
 

@@ -118,7 +118,7 @@ integrator resolves them by keeping both sides (the spec's "Parallel delivery"),
 added: two slices that declare the same new id each add its `[JsonSerializable]` and PublicAPI lines, and a duplicate
 PublicAPI line fails the build. An id more than one slice needs belongs in the contract unit.
 
-It leaves out the registration, the `CommandTable` arm or `EndpointTable` call, the `<Pkg>JsonContext` lines
+In projects with manual DI it leaves out the registration. In all projects it omits the `CommandTable` arm or `EndpointTable` call, the `<Pkg>JsonContext` lines
 (`SindriEngineJsonContext` for Sindri), and the surface files (`Endpoints/<Slice>Endpoint.cs`,
 `Endpoints/<Slice>Body.cs`, `Commands/<Slice>Command.cs`). After
 the file list it prints a "Shared lines to add in your branch" block. It lists the lines the normal mode would have
@@ -222,6 +222,16 @@ internal sealed class <Slice>Validator : IValidator<<Slice>Request>
     public Result<Unit> Validate(<Slice>Request value) => Unit.Value;
 }
 ```
+
+### Generated registration
+
+A project opts in with an analyzer reference to `Aw.Generators` and one call to its generated extension inside
+its composition method. The scaffold skips the shared DI file, including in `--slice-only` mode.
+In `Aw.Sindri.Features`, GET creates an `IQuery<TResponse>` request and an `[AwQuery(typeof(MyValidator))]` handler.
+Other verbs create an `ICommand<TResponse>` request and an `[AwCommand(typeof(MyValidator))]` handler.
+Use `AwUngatedCommand` only when the command must take the gate itself. Without a validator argument, Sindri
+uses `AcceptAllValidator<TRequest>`. Other opted-in projects use scoped `AwService` attributes on the service,
+validator and a wrapper that runs `ValidatingService` before the handler. JSON entries still go in the area's context.
 
 ### Template: the registration (added to `Add<Pkg>Features()`, before its `return services;`)
 
