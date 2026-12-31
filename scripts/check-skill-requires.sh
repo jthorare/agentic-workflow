@@ -183,10 +183,11 @@ if [ -f "$RATCHET_FILE" ]; then
       finding "$RATCHET_FILE" "$rdir has no SKILL.md (drop it from the ratchet)"
       continue
     fi
-    if ! rsize="$(wc -c < "$rdir/SKILL.md" 2>/dev/null | tr -d ' ')" || [ -z "$rsize" ]; then
+    if [ ! -r "$rdir/SKILL.md" ]; then
       echo "SKILL-REQUIRES: cannot read $rdir/SKILL.md" >&2
       exit 2
     fi
+    rsize="$(wc -c < "$rdir/SKILL.md" | tr -d ' ')"
     if [ "$rcap" -gt "$DEFAULT_MAX_BYTES" ] && [ "$rsize" -le "$DEFAULT_MAX_BYTES" ]; then
       finding "$RATCHET_FILE" "$rdir/SKILL.md is $rsize bytes (<= $DEFAULT_MAX_BYTES); drop its legacy ratchet entry"
     fi
@@ -210,6 +211,10 @@ cap_for_dir() {
 
 for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
   [ -f "$skill_md" ] || continue
+  if [ ! -r "$skill_md" ]; then
+    echo "SKILL-REQUIRES: cannot read $skill_md" >&2
+    exit 2
+  fi
   dir="$(dirname "$skill_md")"
   req="$dir/requires.yaml"
 
@@ -272,10 +277,7 @@ for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
       || finding "$file" "runs $how/$rel but no skills/_shared/require-scripts.sh call names $rel (add it to the call in SKILL.md, after the variable is set; #4993)"
   done < <(refs=(); for r in "$dir"/references/*.md; do [ -f "$r" ] && refs+=("$r"); done; own_scripts "$dir" "$skill_md" ${refs[@]+"${refs[@]}"})
   # Byte cap check
-  if ! skill_bytes="$(wc -c < "$skill_md" 2>/dev/null | tr -d ' ')" || [ -z "$skill_bytes" ]; then
-    echo "SKILL-REQUIRES: cannot read $skill_md" >&2
-    exit 2
-  fi
+  skill_bytes="$(wc -c < "$skill_md" | tr -d ' ')"
   skill_cap="$(cap_for_dir "$dir")"
   if [ "$skill_bytes" -gt "$skill_cap" ]; then
     finding "$skill_md" "SKILL.md is $skill_bytes bytes, over the $skill_cap-byte cap (move details into references/)"

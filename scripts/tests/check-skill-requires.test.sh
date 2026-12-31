@@ -236,14 +236,31 @@ mkdir -p "$T/scripts"; printf 'skills/ghost 30000\n' > "$T/scripts/skill-size-ra
 run "$T"; expect_rc "ratchet entry for missing skill fails" 1
 expect_out "ratchet missing skill reason" 'has no SKILL\.md'
 
-T="$(fixture private-domain-unreadable)"
-mkdir -p "$T/skills/good/references"
-printf 'vitalizecare/web-app\n' > "$T/skills/good/references/secret.md"
-chmod 000 "$T/skills/good/references/secret.md"
-run "$T"
-chmod 644 "$T/skills/good/references/secret.md"
-expect_rc "unreadable file during private-domain scan exits 2" 2
-expect_out "unreadable file reason" 'grep failed while scanning skills'
+if [ "$(id -u)" -ne 0 ]; then
+  T="$(fixture private-domain-unreadable)"
+  mkdir -p "$T/skills/good/references"
+  printf 'vitalizecare/web-app\n' > "$T/skills/good/references/secret.md"
+  chmod 000 "$T/skills/good/references/secret.md"
+  run "$T"
+  chmod 644 "$T/skills/good/references/secret.md"
+  expect_rc "unreadable file during private-domain scan exits 2" 2
+  expect_out "unreadable file reason" 'grep failed while scanning skills'
+
+  T="$(fixture unreadable-skill-md)"; skill "$T" bad '{}'
+  chmod 000 "$T/skills/bad/SKILL.md"
+  run "$T"
+  chmod 644 "$T/skills/bad/SKILL.md"
+  expect_rc "unreadable SKILL.md without ratchet exits 2" 2
+  expect_out "unreadable SKILL.md reason" 'SKILL-REQUIRES: cannot read skills/bad/SKILL\.md'
+
+  T="$(fixture unreadable-ratchet-skill)"; skill "$T" legacy '{}'
+  mkdir -p "$T/scripts"; printf 'skills/legacy 30000\n' > "$T/scripts/skill-size-ratchet.txt"
+  chmod 000 "$T/skills/legacy/SKILL.md"
+  run "$T"
+  chmod 644 "$T/skills/legacy/SKILL.md"
+  expect_rc "unreadable SKILL.md in ratchet exits 2" 2
+  expect_out "unreadable ratchet SKILL.md reason" 'SKILL-REQUIRES: cannot read skills/legacy/SKILL\.md'
+fi
 
 T="$(fixture missing-ref)"; skill "$T" withref '{}'
 printf '\nSee `references/missing-guide.md` for details.\n' >> "$T/skills/withref/SKILL.md"
