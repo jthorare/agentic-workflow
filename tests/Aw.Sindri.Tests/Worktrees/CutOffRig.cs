@@ -73,12 +73,7 @@ internal sealed class CutOffRig : IDisposable
     {
         var hooks = Directory.CreateDirectory(Path.Combine(Repo.Path, ".git", "slow-hooks")).FullName;
         var hook = Path.Combine(hooks, name);
-        await File.WriteAllTextAsync(hook, "#!/bin/sh\n" + body + "\n", Token);
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-
+        _ = ExecutableScript.Write(hook, body + "\n");
         _ = await Repo.Git("config", "core.hooksPath", hooks);
     }
 
