@@ -130,7 +130,7 @@ internal sealed partial class TryItViewModel
     }
 
     private BoardRowView? PickBoard(IReadOnlyList<BoardRowView> boards) =>
-        (_target?.BoardId is { Length: > 0 } preferred ? boards.FirstOrDefault(b => string.Equals(b.Id, preferred, StringComparison.Ordinal)) : null)
+        (_target?.BoardId is { Length: > 0 } preferred ? boards.FirstOrDefault(b => string.Equals(b.Id, preferred, StringComparison.Ordinal) && string.Equals(b.Repo, _repo, StringComparison.Ordinal)) : null)
         ?? boards.FirstOrDefault(b => string.Equals(b.Repo, _repo, StringComparison.Ordinal));
 
     // Says why the agent isn't at work, or nothing when the state says what happened.

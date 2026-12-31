@@ -211,7 +211,7 @@ public sealed class WorkshopPageViewTests : FrameHost
     });
 
     [Fact]
-    public Task The_draft_columns_vertical_scrollbar_never_covers_its_fields() => OnWorkshop((window, _) =>
+    public Task The_draft_columns_vertical_scrollbar_never_covers_its_fields() => OnWorkshop(async (window, shell) =>
     {
         Server.SeedBoards(
             BoardSamples.Board([], [], leftBehind: 0, BoardSamples.Github),
@@ -229,20 +229,13 @@ public sealed class WorkshopPageViewTests : FrameHost
         var drawer = Named<Control>(window, "WorkshopFault");
         var scroll = Named<ScrollViewer>(drawer, "WorkshopFaultScroll");
         Assert.True(scroll.Extent.Height > scroll.Viewport.Height, string.Create(CultureInfo.InvariantCulture, $"expected vertical overflow: extent={scroll.Extent.Height:0.##}, viewport={scroll.Viewport.Height:0.##}"));
-        var bar = scroll.GetVisualDescendants().OfType<ScrollBar>().Single(b => b.Orientation == Orientation.Vertical && ReferenceEquals(b.TemplatedParent, scroll));
-        var barCenter = bar.TranslatePoint(new Point(bar.Bounds.Width / 2, bar.Bounds.Height / 2), window);
-        Assert.True(barCenter.HasValue);
-        window.MouseMove(barCenter.Value);
-        Settle(window);
-        Assert.True(bar.IsEffectivelyVisible && bar.Bounds.Width > 0);
-        Assert.True(scroll.Padding.Right > bar.Bounds.Width, string.Create(CultureInfo.InvariantCulture, $"WorkshopFaultScroll right padding {scroll.Padding.Right:0.##} should exceed vertical scrollbar width {bar.Bounds.Width:0.##}"));
-        var barOrigin = bar.TranslatePoint(default, scroll);
-        Assert.True(barOrigin.HasValue);
+        var (barLeft, barWidth) = ProbeVerticalScrollBar(window, scroll);
+        Assert.True(scroll.Padding.Right > barWidth, string.Create(CultureInfo.InvariantCulture, $"WorkshopFaultScroll right padding {scroll.Padding.Right:0.##} should exceed vertical scrollbar width {barWidth:0.##}"));
         var form = drawer.GetVisualDescendants().OfType<FaultForm>().Single();
-        AssertClearOfScrollBar(scroll, Assert.IsType<Control>(scroll.Content, exactMatch: false), barOrigin.Value.X, bar.Bounds.Width);
+        AssertClearOfScrollBar(scroll, Assert.IsType<Control>(scroll.Content, exactMatch: false), barLeft, barWidth);
         foreach (var name in _draftControls)
         {
-            AssertClearOfScrollBar(scroll, Named<Control>(form, name), barOrigin.Value.X, bar.Bounds.Width);
+            AssertClearOfScrollBar(scroll, Named<Control>(form, name), barLeft, barWidth);
         }
 
         Assert.DoesNotContain(scroll, Named<Control>(form, "FaultSend").GetVisualAncestors().OfType<ScrollViewer>());
@@ -250,7 +243,10 @@ public sealed class WorkshopPageViewTests : FrameHost
         AssertActionVisibleWithoutScrolling(window, drawer, "FaultSend");
         AssertActionVisibleWithoutScrolling(window, drawer, "FaultAddOnly");
 
-        return Task.CompletedTask;
+        Named<TextBox>(form, "FaultSentence").Text = "Button stays disabled";
+        Settle(window);
+        await AssertSendFailurePinned(window, shell, drawer, scroll, form);
+        AssertClearOfScrollBar(scroll, Named<Control>(form, "FaultProblem"), barLeft, barWidth);
     }, height: 600);
 
     private static void AssertClearOfScrollBar(ScrollViewer scroll, Control control, double barLeft, double barWidth)
@@ -545,5 +541,50 @@ public sealed class WorkshopPageViewTests : FrameHost
                 string.Create(CultureInfo.InvariantCulture, $"{name} [{top.Value.Y:0.##}..{bottom.Value.Y:0.##}] is clipped outside FaultFooter height {footer.Bounds.Height:0.##}"));
             AssertActionVisibleWithoutScrolling(window, drawer, name);
         }
+    }
+
+    [Fact]
+    public Task Fault_problem_stays_visible_without_scrolling_on_send_failure_and_after_page_leaves() => OnUi(async () =>
+    {
+        Web = new FakeWebEngine();
+        SeedTwoBoardsWithLiveTryRun();
+        var (window, shell) = await Connected(width: 1440, height: 920);
+        await OpenTryItAndMarkFault(window, shell);
+
+        var drawer = Named<Control>(window, "WorkshopFault");
+        var scroll = Named<ScrollViewer>(drawer, "WorkshopFaultScroll");
+        var form = drawer.GetVisualDescendants().OfType<FaultForm>().Single();
+        FillOverflowingFaultFields(window, drawer);
+
+        await AssertSendFailurePinned(window, shell, drawer, scroll, form);
+        Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
+
+        Page.Say(WebPageStep.Started, Home + "next");
+        Settle(window);
+
+        Assert.False(shell.Workshop.Marking?.HasPart ?? true);
+        Assert.False(Visible(drawer, "FaultFooter"));
+        AssertActionVisibleWithoutScrolling(window, drawer, "FaultProblem");
+        AssertActionVisibleWithoutScrolling(window, drawer, "FaultDismiss");
+        var problem = Named<Control>(form, "FaultProblem");
+        var problemBottom = problem.TranslatePoint(new Point(0, problem.Bounds.Height), drawer);
+        var dismissTop = Named<Control>(form, "FaultDismiss").TranslatePoint(default, drawer);
+        Assert.True(problemBottom.HasValue && dismissTop.HasValue);
+        Assert.True(dismissTop.Value.Y >= problemBottom.Value.Y && dismissTop.Value.Y - problemBottom.Value.Y < 40,
+            string.Create(CultureInfo.InvariantCulture, $"FaultDismiss top {dismissTop.Value.Y:0.##} should sit right under FaultProblem bottom {problemBottom.Value.Y:0.##}"));
+    });
+
+    private async Task AssertSendFailurePinned(ShellWindow window, ShellViewModel shell, Control drawer, ScrollViewer scroll, FaultForm form)
+    {
+        Server.BoardWriteError = new Error("SND-BOARD-001", ErrorKind.Unavailable, "server busy");
+        Named<Button>(form, "FaultSend").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => !string.IsNullOrEmpty(shell.Workshop.Marking?.Problem));
+        Settle(window);
+
+        Assert.Equal(0, scroll.Offset.Y);
+        Assert.DoesNotContain(scroll, Named<Control>(form, "FaultProblem").GetVisualAncestors().OfType<ScrollViewer>());
+        AssertActionVisibleWithoutScrolling(window, drawer, "FaultProblem");
+        AssertActionVisibleWithoutScrolling(window, drawer, "FaultSend");
+        AssertActionVisibleWithoutScrolling(window, drawer, "FaultAddOnly");
     }
 }

@@ -229,4 +229,59 @@ public sealed class TryItRecipeTests
         Assert.Equal(2, _api.Woken.Count);
         Assert.Equal(_api.Woken[0].RequestId, _api.Woken[1].RequestId);
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("other")]
+    public async Task Originating_board_with_missing_or_other_repo_falls_back_to_repo_board(string? originRepo)
+    {
+        var trying = Trying();
+        var repoBoard = BoardSamples.Board([], [], leftBehind: 0, BoardSamples.Github);
+        _api.SeedBoards(
+            new ComposedBoardView(new BoardRowView("brd_origin", "Chores", ["Backlog", "Done"], originRepo), [], [], 0, BoardSamples.Github),
+            repoBoard with { Board = repoBoard.Board with { Id = "brd_repo", Repo = "demo-app" } });
+        _api.Workshop = new Error("SND-WORKSHOP-001", ErrorKind.NotFound, "no file");
+
+        await trying.Open(new TryTarget("c1", "Fix the list", ["wt_1"], BoardId: "brd_origin"));
+        await trying.AskAgent();
+
+        var card = Assert.Single(_api.AddedCards);
+        Assert.Equal("brd_repo", card.Board);
+        Assert.Equal(TryStage.Asked, trying.Stage);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("other")]
+    public async Task Originating_board_with_missing_or_other_repo_and_no_matching_board_makes_nothing(string? originRepo)
+    {
+        var trying = Trying();
+        _api.SeedBoards(new ComposedBoardView(new BoardRowView("brd_origin", "Chores", ["Backlog", "Done"], originRepo), [], [], 0, BoardSamples.Github));
+        _api.Workshop = new Error("SND-WORKSHOP-001", ErrorKind.NotFound, "no file");
+
+        await trying.Open(new TryTarget("c1", "Fix the list", ["wt_1"], BoardId: "brd_origin"));
+        await trying.AskAgent();
+
+        Assert.Equal((TryStage.NoFile, "No board has this repo. Make one on Work first."), (trying.Stage, trying.Note));
+        Assert.Empty(_api.AddedCards);
+        Assert.Empty(_api.Woken);
+    }
+
+    [Fact]
+    public async Task Originating_board_with_null_repo_still_finds_running_setup_card_on_repo_board()
+    {
+        var trying = Trying();
+        var setupId = SetupCards.Id("brd_repo", SetupCards.Key("demo-app", 1));
+        var repoBoard = BoardSamples.Board([new BoardCardView(new BoardCardRowView(setupId, "To Do", SetupTitle), HadAgent: true)], [], leftBehind: 0, BoardSamples.Github);
+        _api.SeedBoards(
+            new ComposedBoardView(new BoardRowView("brd_origin", "Chores", ["Backlog", "Done"], Repo: null), [], [], 0, BoardSamples.Github),
+            repoBoard with { Board = repoBoard.Board with { Id = "brd_repo", Repo = "demo-app" } });
+        _api.Workshop = new Error("SND-WORKSHOP-001", ErrorKind.NotFound, "no file");
+
+        await trying.Open(new TryTarget("c1", "Fix the list", ["wt_1"], BoardId: "brd_origin"));
+
+        Assert.Equal((TryStage.Asked, true), (trying.Stage, trying.CanOpenSetupCard));
+        trying.OpenSetupCard();
+        Assert.Equal(("brd_repo", setupId), Assert.Single(_opened));
+    }
 }

@@ -6,7 +6,7 @@
              x:Class="Aw.Sindri.Ui.Views.Workshop.FaultForm"
              x:DataType="workshop:FaultMarkViewModel">
   <!-- Marking a fault, beside the running page (issue 7048): the sentence, the text, the picture, where it goes, and what became of it. -->
-  <Grid RowDefinitions="*,Auto">
+  <Grid RowDefinitions="*,Auto" VerticalAlignment="Top">
     <!-- Right padding reserves the 16 px overlay vertical scroll bar plus 4 px of gutter so it never covers fields or borders (issue 7232). -->
     <ScrollViewer x:Name="WorkshopFaultScroll" Grid.Row="0" Padding="0,0,20,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="{StaticResource Space.XS}">
@@ -42,20 +42,21 @@
           </StackPanel>
         </StackPanel>
 
-        <TextBlock x:Name="FaultProblem" Classes="caption error" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-        <StackPanel Spacing="{StaticResource Space.XS}" IsVisible="{Binding WasSent}">
+        <StackPanel Spacing="{StaticResource Space.XS}" Margin="0,0,0,4" IsVisible="{Binding WasSent}">
           <TextBlock x:Name="FaultSentLine" Classes="caption" Text="{Binding SentText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
           <Button x:Name="FaultOpenCard" Classes="plain" Margin="0" HorizontalAlignment="Left" Content="{x:Static vm:Labels.FaultOpenCard}" IsVisible="{Binding CanOpenCard}" Click="OnOpenCard" AutomationProperties.Name="{x:Static vm:Labels.FaultOpenCard}" />
         </StackPanel>
-        <Button x:Name="FaultDismiss" Classes="plain" Margin="0" HorizontalAlignment="Left" Content="{x:Static vm:Labels.FaultDismiss}" IsVisible="{Binding !IsMarking}" Click="OnDismiss" AutomationProperties.Name="{x:Static vm:Labels.FaultDismiss}" />
       </StackPanel>
     </ScrollViewer>
 
-    <Border x:Name="FaultFooter" Grid.Row="1" IsVisible="{Binding HasPart}" BorderBrush="{DynamicResource Brush.HairlineStrong}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,8,20,0">
-      <WrapPanel ItemSpacing="{StaticResource Space.XS}" LineSpacing="{StaticResource Space.XS}">
+    <StackPanel Grid.Row="1" Spacing="{StaticResource Space.XS}">
+      <Border Height="1" Background="{DynamicResource Brush.HairlineStrong}" IsVisible="{Binding HasPart}" Margin="0,8,0,0" />
+      <TextBlock x:Name="FaultProblem" Classes="caption error" Margin="0,0,20,0" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      <WrapPanel x:Name="FaultFooter" IsVisible="{Binding HasPart}" Margin="0,0,20,0" ItemSpacing="{StaticResource Space.XS}" LineSpacing="{StaticResource Space.XS}">
         <controls:BusyButton x:Name="FaultSend" Classes="main" Margin="0" Content="{Binding SendLabel}" IsBusy="{Binding IsStarting}" IsEnabled="{Binding CanStart}" Click="OnSend" AutomationProperties.Name="{Binding SendLabel}" />
         <controls:BusyButton x:Name="FaultAddOnly" Classes="plain" Margin="0" Content="{x:Static vm:Labels.FaultAddOnly}" IsVisible="{Binding MakesCard}" IsBusy="{Binding IsAdding}" IsEnabled="{Binding CanAdd}" Click="OnAddOnly" AutomationProperties.Name="{x:Static vm:Labels.FaultAddOnly}" />
       </WrapPanel>
-    </Border>
+      <Button x:Name="FaultDismiss" Classes="plain" Margin="0" HorizontalAlignment="Left" Content="{x:Static vm:Labels.FaultDismiss}" IsVisible="{Binding !IsMarking}" Click="OnDismiss" AutomationProperties.Name="{x:Static vm:Labels.FaultDismiss}" />
+    </StackPanel>
   </Grid>
 </UserControl>

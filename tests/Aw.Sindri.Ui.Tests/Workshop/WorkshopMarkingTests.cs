@@ -214,12 +214,12 @@ public sealed class WorkshopMarkingTests
         _marking.PreferBoard("brd_2");
 
         Assert.Equal("brd_2", _marking.Board?.Id);
-        await WaitUntil(() => _marking.Targets.Any(static t => string.Equals(t.Card, "crd_2", StringComparison.Ordinal)));
+        await ShellWait.Until(_marking, () => _marking.Targets.Any(static t => string.Equals(t.Card, "crd_2", StringComparison.Ordinal)), Token);
 
         _marking.PreferBoard("brd_1");
 
         Assert.Equal("brd_1", _marking.Board?.Id);
-        await WaitUntil(() => _marking.Targets.Any(static t => string.Equals(t.Card, "crd_1", StringComparison.Ordinal)));
+        await ShellWait.Until(_marking, () => _marking.Targets.Any(static t => string.Equals(t.Card, "crd_1", StringComparison.Ordinal)), Token);
 
         _marking.Stop();
         await _marking.Start(Token);
@@ -235,7 +235,7 @@ public sealed class WorkshopMarkingTests
         var shell = new ShellViewModel(records, server, new FakeTimeProvider(A.Noon), new Preferences(new InMemoryPreferencesStore()), new FakeClipboard(), window: WindowPorts.None with { Web = engine });
         await shell.Restore(Token);
         _ = shell.Run(stopToken);
-        await WaitUntil(() => shell.Health.ApiUrl() is not null);
+        await ShellWait.Until(shell, () => shell.Health.ApiUrl() is not null, Token);
         Assert.True(shell.OpenBoard());
         await shell.Board.Refresh(Assert.IsType<Uri>(shell.Health.ApiUrl()), Token);
         return (shell, engine);
@@ -274,18 +274,8 @@ public sealed class WorkshopMarkingTests
         var pagesBefore = engine.Pages.Count;
         Assert.NotNull(shell.Board.OpenTryIt);
         shell.Board.OpenTryIt(card);
-        await WaitUntil(() => shell.Workshop.TryIt is { Stage: TryStage.Live } && engine.Pages.Count > pagesBefore);
+        await ShellWait.Until([shell.Workshop, Assert.IsType<TryItViewModel>(shell.Workshop.TryIt)], () => shell.Workshop.TryIt is { Stage: TryStage.Live } && engine.Pages.Count > pagesBefore, Token);
         engine.Last.Say(WebPageStep.Started, Home);
         engine.Last.Say(WebPageStep.Arrived, Home);
-    }
-
-    private static async Task WaitUntil(Func<bool> condition)
-    {
-        for (var i = 0; i < 400 && !condition(); i++)
-        {
-            await Task.Delay(10, Token);
-        }
-
-        Assert.True(condition());
     }
 }
