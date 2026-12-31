@@ -7,6 +7,16 @@ namespace Aw.Sindri.Tests.PollConnections;
 public sealed class BoardPrObservationTests
 {
     [Fact, Trait("Lane", "unit")]
+    public async Task Synchronize_records_the_updated_head()
+    {
+        var world = await BoardPrWorld.Create(observe: true);
+        var head = new string('a', 40);
+        world.Poller.Events[EventKind.GitHubPrUpdated] = [BoardPrWorld.Pull("sync", EventKind.GitHubPrUpdated, "Acme/Web", 7, ("headSha", head))];
+        _ = await world.Tick();
+        Assert.Equal(new BoardPrObserved("acme/web", 7, "updated", "sync", "updated", head), Assert.Single(world.Observed()));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_linked_repository_with_no_workflow_trigger_records_its_changes_and_starts_nothing()
     {
         var world = await BoardPrWorld.Create(observe: true);

@@ -20,6 +20,18 @@ namespace Aw.Sindri.Core.Boards;
 public sealed record BoardRow(BoardId Id, string Name, IReadOnlyList<string> Columns, string? Repo, DateTimeOffset CreatedAt, bool AutoMove = false, string? ProjectKey = null, bool Archived = false,
     BoardAssignee? Assignee = null, IReadOnlyList<string>? Members = null, int Snapshot = 0, DateTimeOffset? SyncedAt = null)
 {
+    /// <summary>Whether an eligible proven head may merge automatically.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AutoMergeProven { get; init; }
+
+    /// <summary>Evidence required for closing this board.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BoardClosePolicy? ClosePolicy { get; init; }
+
+    /// <summary>The command pinned by the owner.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProofRunnerConfig? ProofRunner { get; init; }
+
     /// <summary>How many agents of this board's cards may run at a time, on top of the profile's 'boards.maxConcurrentAgents'; null for no limit of its own.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? MaxConcurrentAgents { get; init; }

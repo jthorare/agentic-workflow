@@ -213,14 +213,16 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         "recovery.reason", "recovery.check.what", "recovery.check.found", "recovery.check.question", "outcome.text",
     ];
 
-    private static IEnumerable<FenceField> CardTexts(string card) => _cardTexts.Select(field => new FenceField(card + field));
+    private static IEnumerable<FenceField> CardTexts(string card) =>
+        _cardTexts.Concat(["proofSummary.headCommit", "proofSummary.digest", "proofSummary.provenance", "proofSummary.subjectiveApprovedBy", "proofSummary.mergedAtCommit"])
+            .Select(field => new FenceField(card + field)).Concat(OutcomeTexts(card + "proofSummary.primaryOutcome."));
 
     private static IEnumerable<FenceField> RunTexts(string run) => _runTexts.Select(field => new FenceField(run + field));
 
     /// <summary>GET /sindri/boards for a fenced caller: board and card names, the PR titles and authors Context stored from GitHub, the live session titles/issue keys/worktrees, and the issue keys, workspaces, reopen reasons, conflict notes/targets and PR refs of cards and session links.</summary>
     internal static FencePlan Boards { get; } = new("sindri:board",
     [
-        new("boards[].name"), new("board.board.name"), new("board.cards[].pr.title"), new("board.cards[].pr.author"), new("board.cards[].pr.notRun"),
+        new("boards[].name"), new("boards[].proofRunner.command[]"), new("board.board.name"), new("board.board.proofRunner.command[]"), new("board.cards[].pr.title"), new("board.cards[].pr.author"), new("board.cards[].pr.notRun"),
         new("board.cards[].partOf"), new("board.cards[].subtasks.children[].issueKey"), new("board.cards[].subtasks.children[].title"), new("board.cards[].subtasks.children[].state"), new("board.cards[].subtasks.children[].board"),
         .. CardTexts("board.cards[].card."), .. CardTexts("board.removed[]."), .. CardTexts("board.finished[]."), .. CardTexts("board.saved[]."),
         .. RunTexts("board.cards[].latestRun."), new("board.cards[].resumeRefusal.detail"),
@@ -240,7 +242,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     internal static FencePlan BoardPrRadar { get; } = new("sindri:board", [new("prs[].title"), new("prs[].author"), new("prs[].pr"), new("prs[].board")]);
 
     /// <summary>board_create and board_settings_update for a fenced caller: the board's name.</summary>
-    internal static FencePlan BoardCreated { get; } = new("sindri:board", [new("board.name")]);
+    internal static FencePlan BoardCreated { get; } = new("sindri:board", [new("board.name"), new("board.proofRunner.command[]")]);
 
     /// <summary>POST /sindri/boards/{board}/sync-linear and board_sync_linear for a fenced caller (issue 5524): the project key.</summary>
     internal static FencePlan BoardLinearSynced { get; } = new("sindri:board", [new("projectKey")]);

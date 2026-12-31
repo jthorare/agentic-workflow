@@ -1,4 +1,5 @@
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Features.Boards.FixProofs;
 
 namespace Aw.Sindri.Host.Endpoints;
@@ -11,8 +12,11 @@ internal static class FixProofEndpoints
 {
     internal static RouteGroupBuilder MapFixProofReads(this RouteGroupBuilder group)
     {
-        _ = group.MapGet("/board-cards/{card}/proof", static async (string card, IService<GetFixProofRequest, GetFixProofResponse> service, CancellationToken ct)
-            => (await service.Handle(new GetFixProofRequest(card), ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapGet("/board-cards/{card}/proof", static async Task<IResult> (string card, string? fence, IService<GetFixProofRequest, GetFixProofResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var read = await service.Handle(new GetFixProofRequest(card), ct).ConfigureAwait(false);
+            return read.IsSuccess && BoardEndpoints.Fenced(callers, fence) ? fencing.Proof(read.Value) : read.ToHttpResult();
+        });
         _ = group.MapGet("/board-cards/{card}/proof/{side}", static async (string card, string side, IService<GetProofPictureRequest, GetProofPictureResponse> service, CancellationToken ct)
             => (await service.Handle(new GetProofPictureRequest(card, side), ct).ConfigureAwait(false)).ToHttpResult());
         return group;

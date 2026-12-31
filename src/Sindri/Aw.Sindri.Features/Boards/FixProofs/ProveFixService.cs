@@ -15,10 +15,10 @@ namespace Aw.Sindri.Features.Boards.FixProofs;
 /// <param name="places">Where the card's work is.</param>
 /// <param name="pairs">Finds the two commits.</param>
 /// <param name="runner">Makes the runs.</param>
-/// <param name="store">The checks and proofs.</param>
 /// <param name="callers">Who asks.</param>
 /// <param name="clock">The time.</param>
-internal sealed class ProveFixService(IBoardCards cards, CardWorkplaces places, ProofCommitPairs pairs, ProofRunner runner, IProofStore store, ICallerContextAccessor callers, TimeProvider clock) : IService<ProveFixRequest, ProveFixResult>
+/// <param name="recorder">Commits the proof and the board event together.</param>
+internal sealed class ProveFixService(IBoardCards cards, CardWorkplaces places, ProofCommitPairs pairs, ProofRunner runner, ICallerContextAccessor callers, TimeProvider clock, ProofRecorder recorder) : IService<ProveFixRequest, ProveFixResult>
 {
     public async ValueTask<Result<ProveFixResult>> Handle(ProveFixRequest request, CancellationToken cancellationToken)
     {
@@ -29,7 +29,7 @@ internal sealed class ProveFixService(IBoardCards cards, CardWorkplaces places, 
             return card.Error;
         }
 
-        var check = await store.Check(card.Value.Id, cancellationToken).ConfigureAwait(false);
+        var check = await recorder.Store.Check(card.Value.Id, cancellationToken).ConfigureAwait(false);
         if (check.IsError)
         {
             return check.Error;
@@ -60,7 +60,7 @@ internal sealed class ProveFixService(IBoardCards cards, CardWorkplaces places, 
             return pair.Error;
         }
 
-        var begun = await store.Begin(check.Card, at, cancellationToken).ConfigureAwait(false);
+        var begun = await recorder.Store.Begin(check.Card, at, cancellationToken).ConfigureAwait(false);
         if (begun.IsError)
         {
             return begun.Error;
@@ -76,9 +76,12 @@ internal sealed class ProveFixService(IBoardCards cards, CardWorkplaces places, 
         var proof = new FixProof(check.Card, check.Hash, pair.Value.Old, pair.Value.New, at, finding.Verdict, finding.Reason, made.Value.Runs, [.. made.Value.Pictures.Keys.Order()])
         {
             Steps = ProofWords.Of(check.Script),
+            Provenance = "sindri:fix-check",
+            Outcomes = finding.Verdict == ProofVerdict.Fixed
+                ? [new ProofOutcome("The frozen check now passes", "Check runs", "3/3 fail", "3/3 pass", "", "proofs.jsonl", ProofOutcomeKind.Objective, ProofOutcomeShape.Invariant)]
+                : [],
             OldNamedBy = asked.Old is null ? null : callers.Current?.Actor ?? "unknown",
         };
-        var added = await store.Add(proof, made.Value.Pictures, cancellationToken).ConfigureAwait(false);
-        return added.IsError ? added.Error : new ProveFixResult(proof);
+        return await recorder.Record(proof, made.Value.Pictures, cancellationToken).ConfigureAwait(false);
     }
 }

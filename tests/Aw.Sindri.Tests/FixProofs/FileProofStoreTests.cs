@@ -1,4 +1,7 @@
+using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Infrastructure.FixProofs;
@@ -92,6 +95,78 @@ public sealed class FileProofStoreTests : IDisposable
         await File.WriteAllTextAsync(path, text.Replace("cant-tell", "fixed", StringComparison.Ordinal), Token);
 
         Assert.Equal("SND-PROOF-005", (await store.History(_card, Token)).Error.Code);
+    }
+
+    [Fact]
+    public async Task A_pack_must_match_the_staged_bytes_card_head_and_runner()
+    {
+        var folder = Path.Combine(_home.Path, "proofs", "staging", "run");
+        _ = Directory.CreateDirectory(folder);
+        var proof = Proof("verified", []) with
+        {
+            Kind = ProofKind.VerificationPack, Provenance = "sindri:run", Runs = [], Verdict = ProofVerdict.Fixed,
+            Outcomes = [new ProofOutcome("Size", "KB", "65.8", "9.4", "-86%", "pack.json", ProofOutcomeKind.Objective)],
+        };
+        var json = $$"""{"schema":"evidence-pack/v1","card_id":"{{_card.Value}}","head":"{{proof.NewCommit}}","verdict":"PASS","outcomes":[{"headline":"Size","metric":"KB","before":"65.8","after":"9.4","delta":"-86%","evidenceRef":"pack.json","kind":"objective","shape":"metricDelta","improved":true}]}""";
+        await File.WriteAllTextAsync(Path.Combine(folder, "pack.json"), json, Token);
+        proof = proof with { PackDigest = "sha256:" + FrozenProofCheck.HashOf(json) };
+        using var store = new FileProofStore(new FakeSindriHome(_home.Path));
+        var pictures = new Dictionary<ProofSide, ReadOnlyMemory<byte>>();
+        Assert.Equal("SND-PROOF-007", (await store.Add(proof with { PackDigest = "bad" }, pictures, Token)).Error.Code);
+        Assert.Equal("SND-PROOF-007", (await store.Add(proof with { NewCommit = new string('d', 40) }, pictures, Token)).Error.Code);
+        Assert.Equal("SND-PROOF-007", (await store.Add(proof with { Provenance = "sindri:../run" }, pictures, Token)).Error.Code);
+        Assert.Equal("SND-PROOF-008", (await store.Add(proof with { Outcomes = [] }, pictures, Token)).Error.Code);
+        _ = (await store.Add(proof, pictures, Token)).Value;
+        Assert.Equal(proof.PackDigest, (await store.History(_card, Token)).Value.Newest!.PackDigest);
+    }
+
+    [Fact]
+    public async Task A_failed_commit_does_not_replace_the_previous_proof_or_picture()
+    {
+        using var store = new FileProofStore(new FakeSindriHome(_home.Path));
+        _ = (await store.Freeze(FrozenProofCheck.Of(_card, """{"steps":["ü"]}""", KnownInstants.Epoch, "agent"), Token)).Value;
+        var pictures = new Dictionary<ProofSide, ReadOnlyMemory<byte>> { [ProofSide.New] = new byte[] { 1 } };
+        _ = (await store.Add(Proof("before", [ProofSide.New]), pictures, Token)).Value;
+        var refused = new ProofCommit("test", static (_, _) => ValueTask.FromResult<Result<Unit>>(SindriErrors.EngineUnavailable.With("down")));
+        pictures[ProofSide.New] = new byte[] { 2 };
+        Assert.True((await store.Add(Proof("after", [ProofSide.New]), pictures, refused, Token)).IsError);
+        Assert.Equal("before", Assert.Single((await store.History(_card, Token)).Value.Proofs).Reason);
+        Assert.Equal([1], (await store.Picture(_card, ProofSide.New, Token)).Value!.Value.ToArray());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Restart_resolves_interrupted_publication_from_the_ledger(bool committed)
+    {
+        var slice = new SliceHarness();
+        var grant = await slice.HoldLease();
+        var home = new FakeSindriHome(_home.Path);
+        var check = FrozenProofCheck.Of(_card, """{"steps":["ü"]}""", KnownInstants.Epoch, "agent");
+        var proof = Proof("staged", [ProofSide.New]);
+        var pictures = new Dictionary<ProofSide, ReadOnlyMemory<byte>> { [ProofSide.New] = new byte[] { 3 } };
+        var key = $"{EventTypes.BoardCardProofRecorded}:{_card.Value}:{proof.NewCommit}:{proof.CheckHash}";
+        var commit = new ProofCommit(key, async (clean, ct) =>
+        {
+            if (committed)
+            {
+                var payload = new BoardCardProofRecorded(clean.Card, BoardId.From("brd-proof"), clean.Kind, clean.NewCommit, clean.CheckHash,
+                    clean.Verdict, null, 0, 0, true, "proofs.jsonl", "sindri:fix-check", false, null, null, "host:sindri");
+                _ = (await slice.Store.Append(slice.Events.Entry(EventTypes.BoardCardProofRecorded, payload, key), grant, ct)).Value;
+            }
+
+            throw new OperationCanceledException();
+        });
+        using (var first = new FileProofStore(home, slice.Store))
+        {
+            _ = (await first.Freeze(check, Token)).Value;
+            _ = await Assert.ThrowsAsync<OperationCanceledException>(async () => await first.Add(proof, pictures, commit, Token));
+        }
+
+        using var next = new FileProofStore(home, slice.Store);
+        Assert.Equal(committed, (await next.Picture(_card, ProofSide.New, Token)).Value.HasValue);
+        Assert.Equal(committed ? 1 : 0, (await next.History(_card, Token)).Value.Proofs.Count);
+        Assert.False(File.Exists(Path.Combine(_home.Path, "proofs", "cards", _card.Value, "pending")));
     }
 
     private static FixProof Proof(string reason, IReadOnlyList<ProofSide> pictures) =>

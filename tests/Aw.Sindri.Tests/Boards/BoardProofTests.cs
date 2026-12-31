@@ -1,0 +1,103 @@
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.FixProofs;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Views;
+using Aw.Sindri.Host.Commands;
+
+namespace Aw.Sindri.Tests.Boards;
+
+[Trait("Lane", "unit")]
+public sealed class BoardProofTests
+{
+    private const string Pr = "acme/web#7";
+    private static readonly string _head = new('a', 40);
+    private static readonly BoardCardId _card = BoardCardId.From("crd-test");
+    private static readonly BoardId _board = BoardCardsHarness.Work;
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("different", false)]
+    [InlineData("same", true)]
+    public async Task An_external_merge_freezes_only_the_observed_proven_head(string? match, bool expected)
+    {
+        var h = await Start(Pr);
+        var observed = match is "same" ? _head.ToUpperInvariant() : match;
+        await h.Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 7, "merged", "d", "merged", observed), "merged");
+        await h.Rebuild();
+        var detail = await h.Detail(_card);
+        Assert.Equal("proof recorded", BoardCardVerbs.Words(Assert.Single(detail.History, static l => l.Change == BoardCardChange.ProofRecorded)));
+        var summary = detail.Card.ProofSummary!;
+        Assert.Equal(expected, summary.TerminalProven);
+        Assert.Equal(expected ? observed : null, summary.MergedAtCommit);
+        Assert.Equal(match is "different" ? 1 : 0, (await Numbers(h)).Stale);
+        await h.Record(EventTypes.BoardCardReopened, new BoardCardReopened(_card, "Build", "reverted", null, 3), "reopened");
+        Assert.False((await h.Detail(_card)).Card.ProofSummary!.TerminalProven);
+    }
+
+    [Theory]
+    [InlineData(Pr)]
+    [InlineData(null)]
+    public async Task A_merge_or_a_pr_less_move_to_done_locks_until_the_card_leaves_done(string? pr)
+    {
+        var h = await Start(pr);
+        if (pr is not null)
+        {
+            await h.Record(EventTypes.BoardCardMerged, new BoardCardMerged(_card, pr, _head, MergeAllowance.Press, "human:cli", DateTimeOffset.UnixEpoch, false), "merge");
+        }
+
+        await h.Record(EventTypes.BoardCardMoved, new BoardCardMoved(_card, "Done", 2), "done");
+        await h.Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 7, "updated", "d", "updated", "squash"), "updated");
+        await h.Rebuild();
+        Assert.True((await h.Detail(_card)).Card.ProofSummary!.TerminalProven);
+        Assert.Equal(1, (await Numbers(h)).Proven);
+        await h.Record(EventTypes.BoardCardMoved, new BoardCardMoved(_card, "Build", 3), "build");
+        Assert.False((await h.Detail(_card)).Card.ProofSummary!.TerminalProven);
+        Assert.Equal(pr is null ? 0 : 1, (await Numbers(h)).Stale);
+    }
+
+    [Fact]
+    public async Task Legacy_command_classes_do_not_hide_proof_counts_and_public_reports_drop_the_text()
+    {
+        var h = await Start(Pr);
+        var fold = await Fold(h);
+        foreach (var legacy in new[] { "\"protected\"", "2" })
+        {
+            var payload = $$"""{"command":"CancelWorkflowRun","caller":"human:cli","outcome":"accepted","class":{{legacy}}}""";
+            var entry = h.Boards.Slice.Events.Entry(EventTypes.CommandHandled, new BoardNumberCommand(ActionId.From("CancelWorkflowRun"), "human:cli", Aw.Sindri.Core.Commands.CommandOutcome.Accepted), "test");
+            Assert.Null(fold.Apply(new LedgerEvent(100, 1, entry.Envelope with { Payload = payload }, "test", null)));
+        }
+
+        var counts = fold.Numbers(named: true).Proofs!;
+        Assert.Equal((1, 0, 0, 1), (counts.Proven, counts.Unproven, counts.Stale, counts.WithMetricDelta));
+        Assert.Equal("Smaller", Assert.Single(counts.TopOutcomes!).Headline);
+        Assert.DoesNotContain("topOutcomes", BoardCardsHarness.Json(fold.Numbers(named: false).Proofs!), StringComparison.Ordinal);
+        await h.Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 7, "updated", "d", "updated", "next"), "updated");
+        Assert.Equal(1, (await Numbers(h)).Stale);
+    }
+
+    private static async Task<BoardCardsHarness> Start(string? pr)
+    {
+        var h = await BoardCardsHarness.Start();
+        await h.Record(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Build", "Test", null, pr), "added");
+        var outcome = new ProofOutcome("Smaller", "Size", "65.8", "9.4", "-86%", "pack.json", ProofOutcomeKind.Objective);
+        await h.Record(EventTypes.BoardCardProofRecorded, new BoardCardProofRecorded(_card, _board, ProofKind.VerificationPack, _head, "digest",
+            ProofVerdict.Fixed, outcome, 2, 1, true, "pack.json", "sindri:test", false, "human:cli", DateTimeOffset.UnixEpoch, "host:sindri"), "proof");
+        return h;
+    }
+
+    private static async Task<BoardProofNumbers> Numbers(BoardCardsHarness h) => (await Fold(h)).Numbers(named: true).Proofs!;
+
+    private static async Task<BoardNumbersFold> Fold(BoardCardsHarness h)
+    {
+        var board = (await h.Boards.Views.Views.Get<BoardRow>(ViewNames.Boards, _board.Value, TestContext.Current.CancellationToken)).Value!;
+        var fold = new BoardNumbersFold(board, "Done", DateTimeOffset.MinValue, h.Boards.Slice.Clock.GetUtcNow(), h.Boards.Slice.Events);
+        foreach (var entry in h.Boards.Slice.Store.Events)
+        {
+            Assert.Null(fold.Apply(entry));
+        }
+
+        return fold;
+    }
+}

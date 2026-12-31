@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.FixProofs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Lease;
@@ -61,6 +63,43 @@ public sealed class BoardNumbersRouteTests
         var refused = await host.Http.Ask(Get(route + "?public=true", human));
         Assert.Contains("SND-CLI-003", refused.Body, StringComparison.Ordinal);
         Assert.DoesNotContain(Title, refused.Body, StringComparison.Ordinal);
+    }
+
+    [Fact(Timeout = 60_000), Trait("Lane", "integration")]
+    public async Task Proof_comparisons_are_fenced_on_all_session_reads_and_absent_from_public_numbers()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await GoldenHost.Start(temporary: true, ct);
+        await ViewScenarios.Approve(host, ct);
+        await ViewScenarios.CatchUp(host, ct);
+        var human = Human(host.Token.Value);
+        var board = await Id(host, "/sindri/boards", """{"name":"Proofs"}""", "board", human, ct);
+        var id = await Id(host, "/sindri/board-cards", $$"""{"board":"{{board}}","title":"Proof","linearIssue":"11111111-2222-3333-4444-555555555555"}""", "card", human, ct);
+        var card = BoardCardId.From(id);
+        var outcome = new ProofOutcome("Smaller", "Size", "65.8", "9.4", "-86%", "pack.json", ProofOutcomeKind.Objective, Unit: "KB");
+        var check = FrozenProofCheck.Of(card, "{}", DateTimeOffset.UnixEpoch, "owner");
+        var store = host.App.Services.GetRequiredService<IProofStore>();
+        _ = (await store.Freeze(check, ct)).Value;
+        ProofRun[] runs = [.. Enumerable.Range(1, 3).SelectMany(n => new[] { new ProofRun(ProofSide.Old, n, ProofAnswer.Failed, "miss"), new ProofRun(ProofSide.New, n, ProofAnswer.Passed, null) })];
+        var proof = new FixProof(card, check.Hash, "old", "new", DateTimeOffset.UnixEpoch, ProofVerdict.Fixed, "fixed", runs, []) { Outcomes = [outcome] };
+        _ = (await store.Add(proof, new Dictionary<ProofSide, ReadOnlyMemory<byte>>(), ct)).Value;
+        await Record(host, EventTypes.BoardCardProofRecorded, new BoardCardProofRecorded(card, BoardId.From(board), proof.Kind, "new", check.Hash,
+            proof.Verdict, outcome, 1, 1, false, outcome.EvidenceRef, "sindri:test", false, null, null, "host:sindri"), "proof", ct);
+        await ViewScenarios.CatchUp(host, ct);
+        using var session = AsSession();
+        var route = $"/sindri/boards/{board}";
+        foreach (var path in new[] { route, route + "/numbers", $"/sindri/board-cards/{id}", $"/sindri/board-cards/{id}/proof" })
+        {
+            var response = await host.Http.Ask(Get(path, Human(host.Token.Value)));
+            Assert.Equal(HttpStatusCode.OK, response.Status);
+            using var json = JsonDocument.Parse(response.Body);
+            foreach (var word in new[] { "Smaller", "Size", "65.8", "9.4", "-86%", "pack.json", "KB" })
+            {
+                Assert.Contains(Fence + word + "</untrusted>", json.RootElement.ToString().Replace("\\\"", "\"", StringComparison.Ordinal), StringComparison.Ordinal);
+            }
+        }
+
+        Assert.DoesNotContain("topOutcomes", (await host.Http.Ask(Get(route + "/numbers?public=1", Human(host.Token.Value)))).Body, StringComparison.Ordinal);
     }
 
     private static async Task<string> Id(GoldenHost host, string path, string body, string of, (string Name, string Value)[] caller, CancellationToken ct)

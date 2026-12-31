@@ -20,7 +20,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
     [
         EventTypes.BoardCardAdded, EventTypes.BoardCardUpdated, EventTypes.BoardCardMoved, EventTypes.BoardCardPrBound, EventTypes.BoardCardFlagsSet, EventTypes.BoardCardRemoved, EventTypes.BoardCardDetailsSet,
         EventTypes.BoardCardArchiveSet, EventTypes.BoardCardLinked, EventTypes.BoardCardLinkConflicted, EventTypes.BoardCardReopened, EventTypes.BoardCardMerged, EventTypes.BoardCardMergeUnanswered, EventTypes.BoardBindingSettled,
-        EventTypes.BoardCardReplied, EventTypes.BoardColumnStarted, EventTypes.BoardColumnReported, EventTypes.BoardPrObserved,
+        EventTypes.BoardCardReplied, EventTypes.BoardColumnStarted, EventTypes.BoardColumnReported, EventTypes.BoardPrObserved, EventTypes.BoardCardProofRecorded,
     ];
 
     public IReadOnlyList<string> Views => [ViewNames.BoardCards, ViewNames.BoardCardHistory, ViewNames.BoardCardReplies];
@@ -73,23 +73,25 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         var at = fold.At;
         return fold.Recorded.Envelope.Type switch
         {
+            EventTypes.BoardCardProofRecorded => Change<BoardCardProofRecorded>(fold, static p => p.Card,
+                (c, p) => (c with { ProofSummary = BoardCardProofSummary.From(p, at), UpdatedAt = at }, fold.Line(c, BoardCardChange.ProofRecorded))),
             EventTypes.BoardCardArchiveSet => Change<BoardCardArchiveSet>(fold, static p => p.Card,
                 (c, p) => (c with { Archived = p.Archived, Removed = p.Archived, HandsOff = c.HandsOff || p.Hold is not null, Version = p.Version, UpdatedAt = at, AutoMove = null },
                     fold.Line(c, p.Archived ? BoardCardChange.Removed : BoardCardChange.Restored) with { Reason = p.Hold })),
             EventTypes.BoardCardUpdated => Change<BoardCardUpdated>(fold, static p => p.Card,
                 (c, p) => (c with { Title = p.Title, IssueKey = p.IssueKey, Version = p.Version, UpdatedAt = at }, fold.Line(c, BoardCardChange.Updated) with { Title = p.Title, IssueKey = p.IssueKey })),
             EventTypes.BoardCardMoved => Change<BoardCardMoved>(fold, static p => p.Card,
-                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = p.Archived, AutoMove = null }, fold.Line(c, BoardCardChange.Moved) with { Column = p.Column, From = p.Run is { } run ? "run:" + run.Value : null })),
+                (c, p) => (c with { Column = p.Column, ProofSummary = c.ProofSummary?.Moved(Done(c.Column), Done(p.Column), c.PrimaryPr is not null), Version = p.Version, UpdatedAt = at, Archived = p.Archived, AutoMove = null }, fold.Line(c, BoardCardChange.Moved) with { Column = p.Column, From = p.Run is { } run ? "run:" + run.Value : null })),
             EventTypes.BoardCardDetailsSet => Change<BoardCardDetailsSet>(fold, static p => p.Card,
                 (c, p) => (c with { Notes = Field(p.Notes, c.Notes), Priority = Field(p.Priority, c.Priority), Due = Field(p.Due, c.Due), Labels = Field(p.Labels, c.Labels), Agent = Field(p.Agent, c.Agent), UpdatedAt = at }, fold.Line(c, BoardCardChange.Updated))),
             EventTypes.BoardCardFlagsSet => Change<BoardCardFlagsSet>(fold, static p => p.Card,
                 (c, p) => (c with { HandsOff = p.HandsOff, Version = p.Version, UpdatedAt = at, AutoMove = null }, fold.Line(c, BoardCardChange.HandsOff) with { HandsOff = p.HandsOff, Reason = p.Reason })),
             EventTypes.BoardCardReopened => Change<BoardCardReopened>(fold, static p => p.Card,
-                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = false, AutoMove = null, Reopened = new BoardCardReopen(p.Reason, p.RevertPr, at) },
+                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = false, AutoMove = null, ProofSummary = c.ProofSummary?.Reopened(), Reopened = new BoardCardReopen(p.Reason, p.RevertPr, at) },
                     fold.Line(c, BoardCardChange.Reopened) with { Column = p.Column, Reason = p.Reason, Target = PrTarget(p.RevertPr) })),
             // why: an 'updated' line, so the history's rows and the view version stay as they are
             EventTypes.BoardCardMerged => Change<BoardCardMerged>(fold, static p => p.Card,
-                (c, p) => (c, fold.Line(c, BoardCardChange.Updated) with { Reason = $"merged {MergedAt(p.Pr, p.Head)}{(p.WithoutReview ? " without a review" : string.Empty)}", Target = PrTarget(p.Pr) })),
+                (c, p) => (c with { ProofSummary = c.ProofSummary?.Merged(p.Head) }, fold.Line(c, BoardCardChange.Updated) with { Reason = $"merged {MergedAt(p.Pr, p.Head)}{(p.WithoutReview ? " without a review" : string.Empty)}", Target = PrTarget(p.Pr) })),
             EventTypes.BoardCardMergeUnanswered => Change<BoardCardMergeUnanswered>(fold, static p => p.Card,
                 (c, p) => (c, fold.Line(c, BoardCardChange.Updated) with { Reason = $"Merge asked for; GitHub gave no answer ({MergedAt(p.Pr, p.Head)}{(p.WithoutReview ? ", without a review" : string.Empty)})", Target = PrTarget(p.Pr) })),
             _ => ValueTask.FromResult<Result<Unit>>(Unit.Value),
@@ -98,6 +100,8 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
 
     // null keeps what the card has, an empty text clears it
     private static string? Field(string? sent, string? kept) => sent is null ? kept : sent.Length == 0 ? null : sent;
+
+    private static bool Done(string column) => string.Equals(column, "Done", StringComparison.OrdinalIgnoreCase);
 
     private static string MergedAt(string pr, string head) => $"{pr} at {head[..Math.Min(7, head.Length)]}";
 
@@ -176,7 +180,8 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         }
 
         var p = payload.Value;
-        if (!string.Equals(p.Kind, "checks", StringComparison.Ordinal) || !string.Equals(p.Outcome, "green", StringComparison.Ordinal))
+        var merged = p is { Kind: "merged", HeadSha: not null };
+        if (!merged && p is not { Kind: "checks", Outcome: "green" })
         {
             return Unit.Value;
         }
@@ -189,7 +194,14 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
 
         foreach (var card in cards.Value)
         {
-            var forgot = await ForgetBaseLine(fold, card).ConfigureAwait(false);
+            if (merged && card.ProofSummary?.Merged(p.HeadSha) == card.ProofSummary)
+            {
+                continue;
+            }
+
+            var forgot = merged
+                ? await fold.Rows.Put(ViewNames.BoardCards, card.Id.Value, card with { ProofSummary = card.ProofSummary?.Merged(p.HeadSha) }, fold.Cancellation).ConfigureAwait(false)
+                : await ForgetBaseLine(fold, card).ConfigureAwait(false);
             if (forgot.IsError)
             {
                 return forgot.Error;

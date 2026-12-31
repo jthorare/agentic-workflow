@@ -14,6 +14,7 @@ Contract for the C# Sindri app (`src/Sindri`, Tier 3 in `deps.yaml`). Link to a 
 | [review-proofs-and-events.md](sindri/review-proofs-and-events.md) | Review readiness, proofs, files, transcripts, banner, events |
 | [views-jobs-and-sessions.md](sindri/views-jobs-and-sessions.md) | Views/projector, jobs, proposals, instructions, digest, collector |
 | [worktrees.md](sindri/worktrees.md) | Worktrees (`IWorktrees`), manager, collision radar |
+| [sindri-board-numbers.md](sindri-board-numbers.md) | Board numbers, proof outcomes and merge rules |
 | [boards-and-scheduler.md](sindri/boards-and-scheduler.md) | Assigned boards, board cards, auto-move, scheduler |
 | [mcp-and-accounts.md](sindri/mcp-and-accounts.md) | MCP tools (API P8) and accounts step |
 | [errors-core.md](sindri/errors-core.md) | RFC 9457 extensions and core `SND-*` codes |
