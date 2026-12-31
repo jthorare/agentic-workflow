@@ -57,12 +57,12 @@ public sealed class RemotePushAddressTests(RemoteHost host) : IClassFixture<Remo
             Assert.Equal(HttpStatusCode.OK, (await host.Remote.Ask(CallerRequests.Put("/app/push", body, RemoteHost.Bearer(credential)))).Status);
         }
 
-        Assert.Equal(new PushCategories(false, false, false), (await store.PushTargets(cancel)).Value.Single(t => t.Device.Id == phone).Address.Categories);
-        _ = await store.SetEnabled(false, "human:cli", cancel);
+        Assert.Equal(new PushCategories(NeedsYou: false, PrReady: false, MateUpdate: false), (await store.PushTargets(cancel)).Value.Single(t => t.Device.Id == phone).Address.Categories);
+        _ = await store.SetEnabled(enabled: false, "human:cli", cancel);
         Assert.Empty((await store.PushTargets(cancel)).Value);
-        Assert.False((await store.SetPushAddress(phone, Address, "sandbox", null, cancel)).Value);
-        _ = await store.SetEnabled(true, "human:cli", cancel);
-        Assert.True((await store.SetPushAddress(phone, Address, "sandbox", null, cancel)).Value);
+        Assert.False((await store.SetPushAddress(phone, Address, "sandbox", categories: null, cancel)).Value);
+        _ = await store.SetEnabled(enabled: true, "human:cli", cancel);
+        Assert.True((await store.SetPushAddress(phone, Address, "sandbox", categories: null, cancel)).Value);
         Assert.Equal(new PushCategories(), Assert.Single((await store.PushTargets(cancel)).Value).Address.Categories);
     }
 

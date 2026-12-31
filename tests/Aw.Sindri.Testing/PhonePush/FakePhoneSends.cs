@@ -6,10 +6,10 @@ namespace Aw.Sindri.Testing.PhonePush;
 public sealed class FakePhoneSends : IPhoneSends
 {
     /// <summary>Records new requests for review.</summary>
-    public List<(string Repo, int Number)> Reviews { get; } = [];
+    public ICollection<(string Repo, int Number)> Reviews { get; } = [];
 
     /// <summary>Records the targets of new Mate questions.</summary>
-    public List<string> Questions { get; } = [];
+    public ICollection<string> Questions { get; } = [];
 
     /// <inheritdoc/>
     public ValueTask TellPrReady(string repo, int number, string title, string summary, CancellationToken cancellationToken)

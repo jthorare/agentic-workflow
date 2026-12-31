@@ -11,7 +11,7 @@ namespace Aw.Sindri.Infrastructure.PhonePush;
 /// <param name="folder">The 'apns' folder.</param>
 internal sealed class ApplePushRefusal(string folder)
 {
-    private string Refused => Path.Combine(folder, "refused");
+    private string Refused { get; } = Path.Combine(folder, "refused");
 
     /// <summary>Gets the reasons, each once.</summary>
     /// <returns>Empty when every phone's last note got through.</returns>

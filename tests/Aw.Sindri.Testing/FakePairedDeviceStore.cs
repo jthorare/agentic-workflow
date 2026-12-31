@@ -201,10 +201,10 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
 
     /// <inheritdoc/>
     public ValueTask<Result<bool>> SetPushAddress(DeviceId id, string token, string environment, PushCategoryChanges? categories, CancellationToken cancellationToken) =>
-        Notifications(id, new PushAddress(token, string.Equals(environment, "sandbox", StringComparison.Ordinal) ? PushEnvironment.Sandbox : PushEnvironment.Production), categories);
+        Done(Notifications(id, new PushAddress(token, string.Equals(environment, "sandbox", StringComparison.Ordinal) ? PushEnvironment.Sandbox : PushEnvironment.Production), categories));
 
     /// <inheritdoc/>
-    public ValueTask<Result<bool>> ForgetPushAddress(DeviceId id, CancellationToken cancellationToken) => Notifications(id, address: null);
+    public ValueTask<Result<bool>> ForgetPushAddress(DeviceId id, CancellationToken cancellationToken) => Done(Notifications(id, address: null));
 
     /// <inheritdoc/>
     public ValueTask<Result<IReadOnlyList<(PairedDevice Device, PushAddress Address)>>> PushTargets(CancellationToken cancellationToken)
@@ -231,18 +231,18 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
         }
     }
 
-    private ValueTask<Result<bool>> Notifications(DeviceId id, PushAddress? address, PushCategoryChanges? changes = null, bool expired = false)
+    private bool Notifications(DeviceId id, PushAddress? address, PushCategoryChanges? changes = null, bool expired = false)
     {
         lock (_gate)
         {
             if (_byHash.FirstOrDefault(p => p.Value.Id == id) is not { Key: { } hash, Value: { RevokedAt: null } device })
             {
-                return Done(false);
+                return false;
             }
 
             if (address is not null && !_state.Enabled)
             {
-                return Done(false);
+                return false;
             }
 
             _byHash[hash] = device with { Notifications = address is not null, PushExpired = expired };
@@ -252,15 +252,17 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
             }
             else
             {
-                var old = _categories.GetValueOrDefault(id) ?? new PushCategories();
-                var next = new PushCategories(changes?.NeedsYou ?? old.NeedsYou, changes?.PrReady ?? old.PrReady, changes?.MateUpdate ?? old.MateUpdate);
+                var next = Merge(_categories.GetValueOrDefault(id) ?? new PushCategories(), changes);
                 _categories[id] = next;
                 _addresses[id] = (address with { Categories = next }, clock.GetUtcNow());
             }
 
-            return Done(true);
+            return true;
         }
     }
+
+    private static PushCategories Merge(PushCategories old, PushCategoryChanges? changes) =>
+        new(changes?.NeedsYou ?? old.NeedsYou, changes?.PrReady ?? old.PrReady, changes?.MateUpdate ?? old.MateUpdate);
 
     private static ValueTask<Result<T>> Done<T>(T value) => ValueTask.FromResult<Result<T>>(value);
 

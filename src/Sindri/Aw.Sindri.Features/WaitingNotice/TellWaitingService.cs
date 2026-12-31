@@ -54,30 +54,44 @@ internal sealed class TellWaitingService(
             return new TellWaitingResponse(0);
         }
 
-        var single = untold.Count == 1 && untold[0].Count() == 1 ? untold[0].First() : null;
-        var row = single?.Row;
-        var highRisk = true;
-        if (row?.Kind == NeedsYouKind.Question)
-        {
-            var triage = await views.Get<InboxTriageRow>(ViewNames.InboxTriage, row.Id.Value, cancellationToken).ConfigureAwait(false);
-            highRisk = triage.IsError || triage.Value is not { Risk: TriageRisk.Low };
-        }
-
-        var batch = Batch(untold, now) with
-        {
-            Total = total,
-            Partial = partial,
-            HighRisk = highRisk,
-            Title = row?.Title,
-            Summary = row?.Reason,
-            Target = single?.Card?.Card.Value,
-        };
+        var batch = await Batch(untold, now, cancellationToken).ConfigureAwait(false);
+        batch = batch with { Total = total, Partial = partial };
         foreach (var teller in tellers)
         {
             await teller.Tell(batch, cancellationToken).ConfigureAwait(false);
         }
 
         return new TellWaitingResponse(untold.Count);
+    }
+
+    private async ValueTask<WaitingBatch> Batch(IReadOnlyList<IGrouping<string, Wait>> groups, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var batch = Banner(groups, now);
+        if (groups.Count != 1 || groups[0].Skip(1).Any())
+        {
+            return batch;
+        }
+
+        var single = groups[0].First();
+        var row = single.Row;
+        return batch with
+        {
+            HighRisk = await HighRisk(row, cancellationToken).ConfigureAwait(false),
+            Title = row?.Title,
+            Summary = row?.Reason,
+            Target = single.Card?.Card.Value,
+        };
+    }
+
+    private async ValueTask<bool> HighRisk(NeedsYouRow? row, CancellationToken cancellationToken)
+    {
+        if (row?.Kind != NeedsYouKind.Question)
+        {
+            return true;
+        }
+
+        var triage = await views.Get<InboxTriageRow>(ViewNames.InboxTriage, row.Id.Value, cancellationToken).ConfigureAwait(false);
+        return triage.IsError || triage.Value is not { Risk: TriageRisk.Low };
     }
 
     private async ValueTask<Result<(IReadOnlyList<Wait> Waits, Error? Unread)>> Waits(DateTimeOffset now, CancellationToken cancellationToken)
@@ -125,7 +139,7 @@ internal sealed class TellWaitingService(
         return untold;
     }
 
-    private static WaitingBatch Batch(IReadOnlyList<IGrouping<string, Wait>> waiting, DateTimeOffset now)
+    private static WaitingBatch Banner(IReadOnlyList<IGrouping<string, Wait>> waiting, DateTimeOffset now)
     {
         var cards = waiting.Select(static g => g.Select(static w => w.Card).FirstOrDefault(static c => c is not null)).ToList();
         var names = new SortedSet<string>(cards.OfType<WaitingCard>().Select(static c => c.Board), StringComparer.Ordinal);

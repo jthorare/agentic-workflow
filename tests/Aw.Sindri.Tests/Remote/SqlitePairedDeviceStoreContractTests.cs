@@ -49,14 +49,14 @@ public sealed class SqlitePairedDeviceStoreContractTests : PairedDeviceStoreCont
         _ = await store.Mint("code-1", RemoteSecrets.CodeLife, "human:cli", cancel);
         var phone = (await store.Pair("code-1", "token-1", "phone", cancel)).Value.Device!.Id;
 
-        _ = await store.SetPushAddress(phone, "a1b2", "sandbox", null, cancel);
+        _ = await store.SetPushAddress(phone, "a1b2", "sandbox", categories: null, cancel);
         Advance(TimeSpan.FromMinutes(1));
         var second = PairedDeviceSql.Stamp(_clock.GetUtcNow());
-        _ = await store.SetPushAddress(phone, "c3d4", "production", null, cancel);
+        _ = await store.SetPushAddress(phone, "c3d4", "production", categories: null, cancel);
         var replaced = Columns();
         _ = await store.ForgetPushAddress(phone, cancel);
         var deleted = Columns();
-        _ = await store.SetPushAddress(phone, "e5f6", "sandbox", new Core.PhonePush.PushCategoryChanges(false, false, false), cancel);
+        _ = await store.SetPushAddress(phone, "e5f6", "sandbox", new Core.PhonePush.PushCategoryChanges(NeedsYou: false, PrReady: false, MateUpdate: false), cancel);
         _ = await store.Revoke(phone, "human:cli", cancel);
 
         Assert.Equal("c3d4|production|" + second, replaced);

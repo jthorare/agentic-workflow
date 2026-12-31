@@ -11,11 +11,11 @@ public abstract partial class PairedDeviceStoreContract
     {
         var store = Create();
         var phone = await PairOne(store, "1");
-        _ = await store.SetPushAddress(phone, "a1b2", "sandbox", null, Token);
-        _ = await store.ForgetGonePushAddress("a1b2", null, Token);
+        _ = await store.SetPushAddress(phone, "a1b2", "sandbox", categories: null, Token);
+        _ = await store.ForgetGonePushAddress("a1b2", goneSince: null, Token);
         Expect.True((await store.Devices(Token)).Value.Single().PushExpired);
         Expect.Equal(0, (await store.PushTargets(Token)).Value.Count);
-        _ = await store.SetPushAddress(phone, "c3d4", "sandbox", null, Token);
+        _ = await store.SetPushAddress(phone, "c3d4", "sandbox", categories: null, Token);
         Expect.True(!(await store.Devices(Token)).Value.Single().PushExpired);
     }
 
@@ -25,7 +25,7 @@ public abstract partial class PairedDeviceStoreContract
         var store = Create();
         var (phone, laptop) = (await PairOne(store, "1"), await PairOne(store, "2"));
 
-        var set = (await store.SetPushAddress(phone, "a1b2", "sandbox", null, Token)).Value;
+        var set = (await store.SetPushAddress(phone, "a1b2", "sandbox", categories: null, Token)).Value;
         var on = await Notified(store);
         var forgot = (await store.ForgetPushAddress(phone, Token)).Value;
 
@@ -40,10 +40,10 @@ public abstract partial class PairedDeviceStoreContract
     {
         var store = Create();
         var phone = await PairOne(store, "1");
-        _ = await store.SetPushAddress(phone, "a1b2", "production", null, Token);
+        _ = await store.SetPushAddress(phone, "a1b2", "production", categories: null, Token);
 
         var revoked = (await store.Revoke(phone, Owner, Token)).Value;
-        var late = (await store.SetPushAddress(phone, "c3d4", "production", null, Token)).Value;
+        var late = (await store.SetPushAddress(phone, "c3d4", "production", categories: null, Token)).Value;
 
         Expect.True(!revoked.Notifications);
         Expect.True(!late);
@@ -55,10 +55,10 @@ public abstract partial class PairedDeviceStoreContract
     {
         var store = Create();
         var (phone, laptop, tablet) = (await PairOne(store, "1"), await PairOne(store, "2"), await PairOne(store, "3"));
-        _ = await store.SetPushAddress(laptop, "c3d4", "production", null, Token);
+        _ = await store.SetPushAddress(laptop, "c3d4", "production", categories: null, Token);
         Advance(TimeSpan.FromMinutes(1));
-        _ = await store.SetPushAddress(phone, "a1b2", "sandbox", null, Token);
-        _ = await store.SetPushAddress(tablet, "e5f6", "sandbox", null, Token);
+        _ = await store.SetPushAddress(phone, "a1b2", "sandbox", categories: null, Token);
+        _ = await store.SetPushAddress(tablet, "e5f6", "sandbox", categories: null, Token);
         _ = await store.Revoke(tablet, Owner, Token);
 
         var targets = (await store.PushTargets(Token)).Value;
@@ -77,8 +77,8 @@ public abstract partial class PairedDeviceStoreContract
     {
         var store = Create();
         var (phone, laptop) = (await PairOne(store, "1"), await PairOne(store, "2"));
-        _ = await store.SetPushAddress(laptop, "c3d4", "production", null, Token);
-        _ = await store.SetPushAddress(phone, "a1b2", "production", null, Token);
+        _ = await store.SetPushAddress(laptop, "c3d4", "production", categories: null, Token);
+        _ = await store.SetPushAddress(phone, "a1b2", "production", categories: null, Token);
         var given = (await store.PushTargets(Token)).Value[0].Device.PairedAt;
 
         var forgot = await store.ForgetGonePushAddress("a1b2", minutes is { } after ? given + TimeSpan.FromMinutes(after) : null, Token);
@@ -93,7 +93,7 @@ public abstract partial class PairedDeviceStoreContract
     {
         var store = Create();
 
-        var set = (await store.SetPushAddress(DeviceId.From("dev_" + new string('9', 32)), "a1b2", "sandbox", null, Token)).Value;
+        var set = (await store.SetPushAddress(DeviceId.From("dev_" + new string('9', 32)), "a1b2", "sandbox", categories: null, Token)).Value;
 
         Expect.True(!set);
     }

@@ -280,8 +280,8 @@ public sealed class RemoteAccessServiceTests
     {
         var phone = await Pair("phone");
         var laptop = await Pair("laptop");
-        _ = await _store.SetPushAddress(phone.DeviceId, "aaaa", "sandbox", null, Cancel);
-        _ = await _store.SetPushAddress(laptop.DeviceId, "bbbb", "sandbox", null, Cancel);
+        _ = await _store.SetPushAddress(phone.DeviceId, "aaaa", "sandbox", categories: null, Cancel);
+        _ = await _store.SetPushAddress(laptop.DeviceId, "bbbb", "sandbox", categories: null, Cancel);
 
         _ = await new RevokeDeviceService(_store, _connections, Owner, Sends).Handle(new RevokeDeviceRequest(phone.DeviceId), Cancel);
 

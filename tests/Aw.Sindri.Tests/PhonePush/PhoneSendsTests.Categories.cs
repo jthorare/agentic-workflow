@@ -64,7 +64,7 @@ public sealed partial class PhoneSendsTests
     public async Task Disabled_alerts_include_both_risk_levels_but_counts_still_refresh()
     {
         var phone = await Phone("aaaa");
-        _ = await _store.SetPushAddress(phone, "aaaa", "sandbox", new PushCategoryChanges(false, false, false), Cancel);
+        _ = await _store.SetPushAddress(phone, "aaaa", "sandbox", new PushCategoryChanges(NeedsYou: false, PrReady: false, MateUpdate: false), Cancel);
         await Tell(1);
         await _sends.Tell(Batch(1) with { HighRisk = false, Target = "crd-1" }, Cancel);
         await _sends.TellPrReady("owner/repo", 1, "Review me", "Requested", Cancel);
@@ -83,16 +83,16 @@ public sealed partial class PhoneSendsTests
         _ = await Phone("bbbb");
         await _sends.Still(0, Cancel);
         await _sends.Settled();
-        Assert.Equal(["aaaa", "bbbb"], _push.Sent.Select(static s => s.Address.DeviceToken));
+        Assert.Equal(["aaaa", "bbbb"], _push.Sent.Select(static s => s.Address.DeviceToken), StringComparer.Ordinal);
 
         _clock.Advance(TimeSpan.FromSeconds(1));
         await _sends.Still(0, Cancel);
         await _sends.Settled();
-        Assert.Equal(["aaaa", "bbbb", "aaaa"], _push.Sent.Select(static s => s.Address.DeviceToken));
+        Assert.Equal(["aaaa", "bbbb", "aaaa"], _push.Sent.Select(static s => s.Address.DeviceToken), StringComparer.Ordinal);
         _clock.Advance(TimeSpan.FromMinutes(1));
         await _sends.Still(0, Cancel);
         await _sends.Settled();
-        Assert.Equal(["aaaa", "bbbb", "aaaa"], _push.Sent.Select(static s => s.Address.DeviceToken));
+        Assert.Equal(["aaaa", "bbbb", "aaaa"], _push.Sent.Select(static s => s.Address.DeviceToken), StringComparer.Ordinal);
         Assert.All(_push.Sent, static s => Assert.Equal(PushCategory.WidgetRefresh, s.Note.Category));
     }
 

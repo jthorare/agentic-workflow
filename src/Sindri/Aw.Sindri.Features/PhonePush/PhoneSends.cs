@@ -59,7 +59,7 @@ internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush pu
     // The general scrubber has a minimum token length. Even a short bearer or an SSH public key must stay off APNs.
     [System.Text.RegularExpressions.GeneratedRegex(@"(?i)\b(?:bearer|ssh-(?:rsa|ed25519)|ecdsa-sha2-\S+)\s+[A-Za-z0-9._~+/=-]+",
         System.Text.RegularExpressions.RegexOptions.CultureInvariant, 100)]
-    private static partial System.Text.RegularExpressions.Regex Credential();
+    private static partial System.Text.RegularExpressions.Regex Credential { get; }
 
     private string? Clean(string? text)
     {
@@ -70,7 +70,7 @@ internal sealed partial class PhoneSends(IPairedDeviceStore store, IPhonePush pu
 
         try
         {
-            return Credential().Replace(scrubber.Scrub(text), "[REDACTED]");
+            return Credential.Replace(scrubber.Scrub(text), "[REDACTED]");
         }
         catch (System.Text.RegularExpressions.RegexMatchTimeoutException)
         {

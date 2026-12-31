@@ -30,7 +30,7 @@ public sealed class PushDoctorChecksTests
         var phone = (await _store.Pair("code", "hash", "phone", Cancel)).Value.Device!;
         if (environment is not null)
         {
-            _ = await _store.SetPushAddress(phone.Id, "a1b2", environment, null, Cancel);
+            _ = await _store.SetPushAddress(phone.Id, "a1b2", environment, categories: null, Cancel);
         }
     }
 
@@ -42,14 +42,14 @@ public sealed class PushDoctorChecksTests
         var first = Assert.Single((await _store.Devices(Cancel)).Value);
         _ = await _store.Mint("code2", TimeSpan.FromMinutes(5), "owner", Cancel);
         var other = (await _store.Pair("code2", "hash2", "another", Cancel)).Value.Device!;
-        _ = await _store.SetPushAddress(other.Id, "c3d4", "production", null, Cancel);
-        _ = await _store.ForgetGonePushAddress("a1b2", null, Cancel);
+        _ = await _store.SetPushAddress(other.Id, "c3d4", "production", categories: null, Cancel);
+        _ = await _store.ForgetGonePushAddress("a1b2", goneSince: null, Cancel);
         var invalid = await Row(folder);
 
         Assert.Equal(CheckState.Warn, invalid.State);
         Assert.Contains("Unregistered", invalid.Detail, StringComparison.Ordinal);
         Assert.DoesNotContain("a1b2", invalid.Detail, StringComparison.Ordinal);
-        _ = await _store.SetPushAddress(first.Id, "1122", "production", null, Cancel);
+        _ = await _store.SetPushAddress(first.Id, "1122", "production", categories: null, Cancel);
         Assert.Equal(CheckState.Ok, (await Row(folder)).State);
     }
 

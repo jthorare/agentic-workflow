@@ -19,7 +19,7 @@ internal sealed class ApplePushKeys(string folder, Func<string, SafeFileHandle>?
 
     private const UnixFileMode OwnerOnlyBits = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
-    internal string KeyPath => Path.Combine(folder, KeyFile);
+    internal string KeyPath { get; } = Path.Combine(folder, KeyFile);
 
     internal ApplePushKeyRead Read()
     {

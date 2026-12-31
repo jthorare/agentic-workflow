@@ -42,7 +42,7 @@ public sealed partial class PhoneSendsTests : IDisposable
 
         await Tell(total: 5);
 
-        Assert.Equal(["aaaa", "bbbb"], _push.Sent.Select(static s => s.Address.DeviceToken).Order(StringComparer.Ordinal));
+        Assert.Equal(["aaaa", "bbbb"], _push.Sent.Select(static s => s.Address.DeviceToken).Order(StringComparer.Ordinal), StringComparer.Ordinal);
         var install = (await _store.InstallKey(Cancel)).Value;
         Assert.All(_push.Sent, s => Assert.Equal(new PushNote(5, install), s.Note));
     }
@@ -223,7 +223,7 @@ public sealed partial class PhoneSendsTests : IDisposable
         var number = (++_paired).ToString(System.Globalization.CultureInfo.InvariantCulture);
         _ = await _store.Mint("code-" + number, RemoteSecrets.CodeLife, "human:cli", Cancel);
         var id = (await _store.Pair("code-" + number, "token-" + number, "phone " + number, Cancel)).Value.Device!.Id;
-        _ = await _store.SetPushAddress(id, token, "sandbox", null, Cancel);
+        _ = await _store.SetPushAddress(id, token, "sandbox", categories: null, Cancel);
         return id;
     }
 

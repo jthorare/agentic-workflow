@@ -22,7 +22,7 @@ public sealed class PhonePushRegistrationTests
         var home = Path.GetDirectoryName(folder.Folder)!;
         var services = new ServiceCollection()
             .AddSingleton<TimeProvider>(new FakeTimeProvider())
-            .AddSindriInfrastructure(name => name is "AW_SINDRI_HOME" or "AW_STATE_DIR" ? home : null);
+            .AddSindriInfrastructure(name => string.Equals(name, "AW_SINDRI_HOME", StringComparison.Ordinal) || string.Equals(name, "AW_STATE_DIR", StringComparison.Ordinal) ? home : null);
         await using var provider = services.BuildServiceProvider();
 
         var outcome = await provider.GetRequiredService<IPhonePush>().Send(new PushAddress("aaaa", PushEnvironment.Production), new PushNote(1, "tap-1"), Cancel);
