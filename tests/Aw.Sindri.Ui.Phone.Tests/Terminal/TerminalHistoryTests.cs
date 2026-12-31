@@ -350,6 +350,28 @@ public sealed class TerminalHistoryTests
         window.Close();
     });
 
+    // why: a ground that ends inside a line leaves the lower half of its letters under the words
+    [Fact]
+    public Task The_ground_under_the_words_over_a_live_picture_ends_where_a_line_ends() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var window = Show(terminal);
+        _ = await Showing(terminal, Screen(20, back: 0, hist: 0, alt: true), link);
+
+        Swipe(window, _start, right: 0, down: 200);
+        Dispatcher.UIThread.RunJobs();
+
+        var words = terminal.View.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.IsEffectivelyVisible && t.Text?.StartsWith("This program", StringComparison.Ordinal) == true);
+        var ground = words.GetVisualAncestors().OfType<Panel>().SelectMany(static p => p.Children.OfType<Border>()).First();
+        var pane = Pane(terminal);
+        var end = ground.TranslatePoint(new Point(0, ground.Bounds.Height), window)!.Value.Y;
+        var lines = (end - pane.TranslatePoint(default, window)!.Value.Y) / pane.CellSize.Height;
+        Assert.InRange(Math.Abs(lines - Math.Round(lines)) * pane.CellSize.Height, 0, 1);
+        Assert.True(end >= words.TranslatePoint(new Point(0, words.Bounds.Height), window)!.Value.Y, "the ground ends over the words");
+        window.Close();
+    });
+
     // why: a wheel would type arrow keys into a program that takes no mouse, and a picture doesn't say whether it does. A Rex block never has older lines
     [Theory]
     [InlineData(true, "This program fills the screen. Scroll it on the computer.")]

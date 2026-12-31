@@ -12,6 +12,9 @@ internal sealed partial class PhoneTerminal
     private const double SmallestText = 11;
     private const double LargestText = 17;
 
+    // what the words over the terminal lie on
+    private readonly Border _ground = new() { IsHitTestVisible = false };
+
     // why: a picture that is no longer live stays under the words that say why, so it gets room above its first line to be scrolled out from under
     // them. The lines in view stay where they are, unless the person looks at the top
     private void Room()
@@ -20,10 +23,12 @@ internal sealed partial class PhoneTerminal
         var more = room - _pane.Margin.Top;
         if (Math.Abs(more) < 0.5)
         {
+            Ground();
             return;
         }
 
         _pane.Margin = new(0, room, 0, UnderLastRow);
+        Ground();
         if (_scroll.Offset.Y > 0)
         {
             var at = _scroll.Offset.Y + more;
@@ -31,14 +36,26 @@ internal sealed partial class PhoneTerminal
         }
     }
 
+    // why: over a live picture the ground ends where a line of it ends, so that no line shows cut in half under the words
+    private void Ground()
+    {
+        var (line, said, more) = (_pane.CellSize.Height, _said.Bounds.Height, 0d);
+        if (Grid.GetRowSpan(_said) > 1 && !_pane.Dimmed && _grid is not null && line > 0 && said > 0)
+        {
+            var first = _pane.Margin.Top - _scroll.Offset.Y;   // where the first line starts
+            more = first + (Math.Ceiling(((said - first) / line) - 0.001) * line) - said;
+        }
+
+        _ground.Margin = new(0, 0, 0, -more);
+    }
+
     // why: what is said, and "Retry", over the terminal's first lines
     private void LaySaid()
     {
         // why: a finger on the words goes through to the terminal under them; only "Retry" takes it
         _status.IsHitTestVisible = false;
-        var ground = new Border { IsHitTestVisible = false };
-        _ = ground.Bind(Border.BackgroundProperty, ground.GetResourceObservable("Brush.Canvas"));
-        _said.Children.Add(ground);
+        _ = _ground.Bind(Border.BackgroundProperty, _ground.GetResourceObservable("Brush.Canvas"));
+        _said.Children.Add(_ground);
         _said.Children.Add(new BesideOrUnder { Margin = new(0, 8, 0, 0), WrappedEnd = 8, Children = { _status, _retry } });
         _said.SizeChanged += (_, _) => Room();
     }
@@ -65,6 +82,7 @@ internal sealed partial class PhoneTerminal
         _pane.TerminalFontSize = TextSize(grid.Width);
         (_pane.Width, _pane.Height) = (grid.Width * _pane.CellSize.Width, grid.Rows * _pane.CellSize.Height);
         Keep(new Vector(_pane.CellSize.Width / cell.Width, _pane.CellSize.Height / cell.Height));
+        Ground();
     }
 
     // The size at which the columns fill the view, not under the size for the phone's text. It changes only what is drawn: nothing here is told to
@@ -103,6 +121,7 @@ internal sealed partial class PhoneTerminal
 
     private void Scrolled(ScrollChangedEventArgs e)
     {
+        Ground();
         if (e.ViewportDelta != default)
         {
             Fit();
