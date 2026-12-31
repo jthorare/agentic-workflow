@@ -86,7 +86,7 @@ public sealed partial class MateKeeperTests
 
         Assert.Equal(_records.SaveFails, (await keeper.Recover(Token)).Error);
         var started = _launch.Current?.Launch;
-        Assert.NotNull(started);
+        _ = Assert.NotNull(started);
         Assert.Equal(_records.SaveFails, (await keeper.Observe(Token)).Error);
         Assert.Equal(started, _launch.Current?.Launch);
 
