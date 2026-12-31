@@ -32,6 +32,8 @@ Calls one tool: a running toolkit's tool, or, with `connection` set, a tool of a
 - `slack` offers `post_message`.
 
 Path arguments fill the URL. For example, `get_pull` reads `/repos/{owner}/{repo}/pulls/{number}` and returns the pull request, including the head and base repositories.
+If the response exceeds the node limit, the action returns only `head.repo.full_name` and `base.repo.full_name`. A deleted repository stays null.
+
 Other arguments go into the query for GET or the JSON body for POST and PATCH.
 Presets can supply defaults such as `{"state":"closed"}` for `close_issue`.
 The adapter signs requests like the pollers do. It sends the token only to the provider's host over HTTPS and refuses redirects.

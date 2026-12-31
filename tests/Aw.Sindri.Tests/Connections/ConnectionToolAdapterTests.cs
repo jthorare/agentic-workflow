@@ -58,11 +58,20 @@ public sealed class ConnectionToolAdapterTests
         Assert.DoesNotContain(RestCredential, called.Value, StringComparison.Ordinal);
     }
 
-    [Fact(Timeout = 60_000)]
-    public async Task Get_pull_reads_the_head_and_base_repositories_from_the_signed_pull_request()
+    [Theory(Timeout = 60_000)]
+    [InlineData("fork/app", 12)]
+    [InlineData("acme/app", 30_000)]
+    [InlineData(null, 30_000)]
+    public async Task Get_pull_preserves_both_repositories_even_when_the_description_exceeds_the_node_limit(string? head, int length)
     {
-        const string pull = """{"head":{"repo":{"full_name":"fork/app"}},"base":{"repo":{"full_name":"acme/app"}}}""";
-        var provider = new Recording(pull);
+        var pull = new JsonObject
+        {
+            ["head"] = new JsonObject { ["repo"] = head is null ? null : new JsonObject { ["full_name"] = head } },
+            ["base"] = new JsonObject { ["repo"] = new JsonObject { ["full_name"] = "acme/app" } },
+            ["number"] = 42,
+            ["body"] = new string('界', length),
+        };
+        var provider = new Recording(pull.ToJsonString());
         using var http = new HttpClient(provider, disposeHandler: false);
         var world = new World(http);
         world.AddRest("github:work", "github", RestCredential);
@@ -75,7 +84,16 @@ public sealed class ConnectionToolAdapterTests
         Assert.Equal(HttpMethod.Get, sent.Method);
         Assert.Equal("https://api.github.com/repos/acme/app/pulls/42", sent.Uri);
         Assert.Equal("Bearer " + RestCredential, sent.Authorization);
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(pull), JsonNode.Parse(called.Value)));
+        var result = JsonNode.Parse(called.Value)!.AsObject();
+        Assert.True(JsonNode.DeepEquals(pull["head"], result["head"]));
+        Assert.True(JsonNode.DeepEquals(pull["base"], result["base"]));
+        if (length == 12)
+        {
+            Assert.True(JsonNode.DeepEquals(pull, result));
+        }
+
+        var output = new JsonObject { ["result"] = result };
+        Assert.True(Encoding.UTF8.GetByteCount(output.ToJsonString()) <= NodeRunLimits.PayloadBytes);
     }
 
     [Fact(Timeout = 60_000)]

@@ -1,5 +1,7 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Aw.Sindri.Core.Graph.Runs;
 
 namespace Aw.Sindri.Infrastructure.Connections;
 
@@ -37,7 +39,8 @@ internal static class RestActions
             new("get_issue", "Read one issue: owner, repo, number.", HttpMethod.Get, "api.github.com", "/repos/{owner}/{repo}/issues/{number}"),
             new("list_issues", "List a repo's issues: owner, repo, optional state.", HttpMethod.Get, "api.github.com", "/repos/{owner}/{repo}/issues"),
             new("close_issue", "Close an issue: owner, repo, number, optional state_reason.", HttpMethod.Patch, "api.github.com", "/repos/{owner}/{repo}/issues/{number}", BodyDefaults: _closedIssueBody),
-            new("get_pull", "Read one pull request: owner, repo, number.", HttpMethod.Get, "api.github.com", "/repos/{owner}/{repo}/pulls/{number}"),
+            new("get_pull", "Read one pull request: owner, repo, number.", HttpMethod.Get, "api.github.com", "/repos/{owner}/{repo}/pulls/{number}",
+                ProjectResponse: ProjectPull),
             new("get_pr_checks", "List check runs for a commit or PR ref: owner, repo, ref, optional check_name, optional status, optional filter, optional per_page.", HttpMethod.Get, "api.github.com", "/repos/{owner}/{repo}/commits/{ref}/check-runs"),
             new("list_runs", "List a repo's workflow runs: owner, repo, optional branch, optional per_page.", HttpMethod.Get, "api.github.com", "/repos/{owner}/{repo}/actions/runs", ProjectResponse: ProjectWorkflowRuns),
             new("add_comment", "Comment on an issue or pull request: owner, repo, number, body.", HttpMethod.Post, "api.github.com", "/repos/{owner}/{repo}/issues/{number}/comments"),
@@ -53,10 +56,29 @@ internal static class RestActions
     /// <returns>The actions; empty when the preset has none.</returns>
     public static IReadOnlyList<RestAction> For(string? preset) => preset is not null && _byPreset.TryGetValue(preset, out var actions) ? actions : [];
 
+    // why: call_tool wraps the response in result. A long PR description can make the entire output unreadable by the fork check.
+    private static string ProjectPull(string body)
+    {
+        var pull = ParseObject(body);
+        var output = new JsonObject { ["result"] = pull };
+        return pull is null || Encoding.UTF8.GetByteCount(output.ToJsonString()) <= NodeRunLimits.PayloadBytes
+            ? body
+            : new JsonObject { ["head"] = PullSide(pull["head"]), ["base"] = PullSide(pull["base"]) }.ToJsonString();
+    }
+
+    private static JsonObject PullSide(JsonNode? side)
+    {
+        var repo = (side as JsonObject)?["repo"] as JsonObject;
+        return new JsonObject
+        {
+            ["repo"] = repo is null ? null : new JsonObject { ["full_name"] = repo["full_name"]?.DeepClone() },
+        };
+    }
+
     // why: raw GitHub actions/runs payloads embed full repository, head_repository, actor and commit blobs (~14 KB per run), exceeding NodeRunLimits.PayloadBytes at per_page >= 5
     private static string ProjectWorkflowRuns(string body)
     {
-        if (TryParseWorkflowRuns(body) is not var (root, runs))
+        if (ParseObject(body) is not { } root || root["workflow_runs"] is not JsonArray runs)
         {
             return body;
         }
@@ -77,7 +99,7 @@ internal static class RestActions
         return projected.ToJsonString();
     }
 
-    private static (JsonObject Root, JsonArray Runs)? TryParseWorkflowRuns(string body)
+    private static JsonObject? ParseObject(string body)
     {
         if (string.IsNullOrWhiteSpace(body))
         {
@@ -86,9 +108,7 @@ internal static class RestActions
 
         try
         {
-            return JsonNode.Parse(body) is JsonObject root && root["workflow_runs"] is JsonArray runs
-                ? (root, runs)
-                : null;
+            return JsonNode.Parse(body) as JsonObject;
         }
         catch (JsonException)
         {
