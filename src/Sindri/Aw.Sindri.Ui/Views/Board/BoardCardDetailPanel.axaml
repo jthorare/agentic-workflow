@@ -136,9 +136,9 @@
 
         <!-- Header Action Bar + Terminal | Details Switcher -->
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-          <WrapPanel Grid.Column="0" Orientation="Horizontal" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" VerticalAlignment="Center">
+          <WrapPanel x:Name="DetailActions" Grid.Column="0" Orientation="Horizontal" ItemSpacing="{StaticResource Space.XXS}" LineSpacing="{StaticResource Space.XXS}" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel" VerticalAlignment="Center">
             <Border Classes="board-qa-group" Classes.paused="{Binding IsQuickActionPaused}" Classes.busy="{Binding IsRunningQuickAction}"
-                    IsVisible="{Binding ShowQuickAction}" Margin="0,0,6,4">
+                    IsVisible="{Binding ShowQuickAction}">
               <StackPanel Orientation="Horizontal">
                 <Button x:Name="DetailQuickActionButton" Classes="board-qa-primary" Click="OnQuickActionPrimary"
                         IsVisible="{Binding ShowPanelPrimary}" IsEnabled="{Binding CanRunPrimaryQuickAction}"
@@ -158,11 +158,11 @@
                         AutomationProperties.Name="{Binding QuickActionMenuName}" />
               </StackPanel>
             </Border>
-            <Button Classes="board-btn-rex" Content="{Binding OpenInRexText}" Click="OnOpenInRex" IsEnabled="{Binding CanOpenInRex}" Margin="0,0,6,4"
+            <Button Classes="board-btn-rex" Content="{Binding OpenInRexText}" Click="OnOpenInRex" IsEnabled="{Binding CanOpenInRex}"
                     ToolTip.Tip="{Binding RexTip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{Binding OpenInRexText}" />
-            <Button x:Name="DetailTryItButton" Classes="board-btn-rex" Content="{x:Static vm:Labels.TryIt}" Click="OnTryIt" IsVisible="{Binding HasWork}" Margin="0,0,6,4"
+            <Button x:Name="DetailTryItButton" Classes="board-btn-rex" Content="{x:Static vm:Labels.TryIt}" Click="OnTryIt" IsVisible="{Binding HasWork}"
                     AutomationProperties.Name="{x:Static vm:Labels.TryItName}" />
-            <Button Classes="board-btn-rex" Click="OnPeek" IsVisible="{Binding CanPeek}" Margin="0,0,6,4"
+            <Button Classes="board-btn-rex" Click="OnPeek" IsVisible="{Binding CanPeek}"
                     AutomationProperties.Name="{Binding PeekName}">
               <TextBlock Text="{Binding PeekText}" />
             </Button>

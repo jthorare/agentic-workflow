@@ -41,16 +41,15 @@ aw-run -- node scripts/scaffold/new-slice.mjs --package <Pkg> --slice <Slice> --
 ```
 
 Pass `--slice-only` when other branches scaffold slices into the same package in parallel. It writes the slice's
-own files and only its lines in `A.cs`, `IdsJsonContext` and `PublicAPI.Unshipped.txt`, then prints the registration,
+own files and only its lines in `A.cs`, `IdsJsonContext` and, in a project with `AwTrackPublicApi=true`, `PublicAPI.Unshipped.txt`, then prints the registration,
 table and JSON context lines to add by hand in the branch, and the endpoint or command file to write by hand. A shared
 edit or new shared file it would need is refused (`NS-SLICE-ONLY`), including a missing `A.cs`, or a missing `IdsJsonContext` when the slice adds an id:
-the phase's contract unit adds those. For `Aw.Sindri.Core` and `Aw.Sindri.Features`, the public API file is
-`PublicAPI.Unshipped.Engine.txt`, not `PublicAPI.Unshipped.txt`.
+the phase's contract unit adds those.
 
 The generator's restore, build and test output runs to thousands of lines, so run it through `aw-run --` (`capabilities.md` "Run a command with long output"). The summary keeps the exit code, the last lines and the run folder. Find a refusal or rule id with `aw-run show <run folder> --grep 'NS-|error'` instead of reading the whole log. A host without `aw-run` redirects the output to a file and reads its last 50 lines.
 
-It takes a slot of the heavy-job lock itself, writes the files, records the public API lines (every `RS0016` symbol the
-build reports for `Core` and `Features`, Vogen's generated id members included), then runs `dotnet build -warnaserror` and the unit lane (exactly one
+It takes a slot of the heavy-job lock itself, writes the files, records the public API lines of a project with `AwTrackPublicApi=true` (every `RS0016` symbol the
+build reports for it, Vogen's generated id members included), then runs `dotnet build -warnaserror` and the unit lane (exactly one
 failure: the new test) on the package's test project and the architecture tests, and `dotnet format --verify-no-changes` limited to the files it wrote. Any other failure reverts every file it wrote.
 
 Refusals (exit 1, nothing written): `NS-PACKAGE`, `NS-NAME`, `NS-EXISTS`, `NS-BEHAVIOR`, `NS-SURFACE`, `NS-COMMAND`,

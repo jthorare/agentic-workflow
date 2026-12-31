@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/scaffold/e2e.sh — the generators' end-to-end test (docs/csharp/scaffolds/new-package.md, "Done criteria"):
-# scaffolds (a) a small CLI package declared in deps.yaml and (b) a full http package that isn't, in one
+# scaffolds (a) a small CLI package declared in deps.yaml and (b) a full http package that isn't (--public-sdk), in one
 # temporary git worktree of HEAD put back to HEAD between them, and lets the generator run its own checks against the real root files
 # (restores, RS0016, build -warnaserror and the unit lane of the package's test project and the architecture tests, format
 # limited to the files it wrote, check-deps; no whole-solution build: the gate already built the solution). Then, by hand:
@@ -102,6 +102,7 @@ step "(a) /new-package: $SMALL, small, cli, tier $SMALL_TIER ($SMALL_KIND)"
 (cd "$A" && gen scripts/scaffold/new-package.mjs --name "$SMALL" --tier "$SMALL_TIER" --error-prefix E2ESMALL ${SMALL_NOTE[@]+"${SMALL_NOTE[@]}"} \
   --shape small --host cli --first-slice CheckThing --behavior reports_nothing_for_an_empty_tree) || fail "(a) new-package"
 (cd "$A" && git status --porcelain --untracked-files=all | grep -q "src/$SMALL/") || fail "(a) wrote no src/$SMALL"
+[ -z "$(find "$A/src/$SMALL" -name 'PublicAPI.*.txt')" ] || fail "(a) wrote PublicAPI files without --public-sdk"
 
 step "(a) make CheckThing green by hand, then /new-slice ListThings with a typed id and a new port"
 green "$A" "src/$SMALL/Aw.$SMALL.App/Features" "tests/Aw.$SMALL.Tests" CheckThing reports_nothing_for_an_empty_tree
@@ -123,9 +124,9 @@ clean_tree
 
 # ---- (b) full http package, not declared ----
 B="$TREE"
-step "(b) /new-package: $HTTP, full, http, tier 1 (not in deps.yaml)"
+step "(b) /new-package: $HTTP, full, http, tier 1, --public-sdk (not in deps.yaml)"
 (cd "$B" && gen scripts/scaffold/new-package.mjs --name "$HTTP" --tier 1 --error-prefix E2EHTTP --note "scaffold e2e probe" \
-  --shape full --host http --first-slice StartItem --behavior starts_an_item --route "POST /items/{itemId}/start" \
+  --shape full --host http --public-sdk --first-slice StartItem --behavior starts_an_item --route "POST /items/{itemId}/start" \
   --ids ItemId:string,OwnerId:Guid) || fail "(b) new-package"
 step "(b) make StartItem green, then /new-slice ListItems with a new Guid id and a new port (Core and Features PublicAPI)"
 green "$B" "src/$HTTP/Aw.$HTTP.Features" "tests/Aw.$HTTP.Tests" StartItem starts_an_item

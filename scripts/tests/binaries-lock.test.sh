@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests for scripts/binaries-lock.sh check: the repo's binaries.lock passes, and each malformed fixture fails with its
-# code. fetch is not run here (it downloads); its platform lookup is covered through a missing-row case.
+# code. fetch runs with a curl stub that copies a local archive.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../scripts/lib/test-grep.sh"
 
@@ -82,6 +82,29 @@ expect "a duplicated platform fails" 1 'BIN-LOCK-004 .*listed twice'
 f="$(four tool 1.2.3 | lock fetch-missing)"
 run fetch other --file "$f" --dest "$TMPROOT/bin"
 expect "fetch of a name with no row is a usage error" 2 'no row for other'
+
+f="$(four tool 1.2.3-beta.4 | sed 's/\.tar\.gz/.tgz/' | lock beta)"
+run check --file "$f"
+expect "a beta version and a .tgz pass" 0
+
+# A program that needs the files beside it: <folder>/./<executable>.
+mkdir -p "$TMPROOT/src/package/lib" "$TMPROOT/stub"
+printf '#!/bin/sh\n' > "$TMPROOT/src/package/tool"; chmod +x "$TMPROOT/src/package/tool"; echo data > "$TMPROOT/src/package/lib/data"
+tar -czf "$TMPROOT/tool.tgz" -C "$TMPROOT/src" package
+printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" != -o ] || cp "%s" "$2"; shift; done\n' "$TMPROOT/tool.tgz" > "$TMPROOT/stub/curl"; chmod +x "$TMPROOT/stub/curl"
+real="$( { shasum -a 256 "$TMPROOT/tool.tgz" 2>/dev/null || sha256sum "$TMPROOT/tool.tgz"; } | awk '{print $1}')"
+folder_lock() { for p in darwin-arm64 darwin-x64 linux-x64 linux-arm64; do row tool 1.2.3 "$p" "$1" "" package/./tool; done; }
+f="$(folder_lock "$SHA" | lock folder-bad-sha)"
+PATH="$TMPROOT/stub:$PATH" run fetch tool --file "$f" --dest "$TMPROOT/kept"
+expect "a folder with the wrong sha256 is refused" 1 'sha256 mismatch'
+[ ! -e "$TMPROOT/kept" ] && ok "and installs nothing" || fail "a refused archive left files"
+f="$(folder_lock "$real" | lock folder)"
+PATH="$TMPROOT/stub:$PATH" run fetch tool --file "$f" --dest "$TMPROOT/kept"
+expect "fetch prints the executable" 0 "^$TMPROOT/kept/tool-1.2.3/tool\$"
+[ "$(cat "$TMPROOT/kept/tool-1.2.3/lib/data" 2>/dev/null)" = data ] && ok "with the files beside it" || fail "the files beside the executable are missing"
+rm -f "$TMPROOT/stub/curl"
+run fetch tool --file "$f" --dest "$TMPROOT/kept"
+expect "a second fetch downloads nothing" 0 "tool-1.2.3/tool"
 
 f="$( { four tool 1.2.3; echo "tool 1.2.3 darwin-arm64"; } | lock fetch-bad)"
 run fetch tool --file "$f" --dest "$TMPROOT/bin"

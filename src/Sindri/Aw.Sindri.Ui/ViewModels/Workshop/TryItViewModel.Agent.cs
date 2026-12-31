@@ -119,7 +119,7 @@ internal sealed partial class TryItViewModel
             return (string.Empty, null, boards.Error.Message);
         }
 
-        var board = (boards.Value.Boards ?? []).FirstOrDefault(b => string.Equals(b.Repo, _repo, StringComparison.Ordinal));
+        var board = PickBoard(boards.Value.Boards ?? []);
         if (board is null || token.IsCancellationRequested)
         {
             return (string.Empty, null, Labels.RecipeNoBoard);
@@ -128,6 +128,10 @@ internal sealed partial class TryItViewModel
         var read = await api.GetBoard(address, board.Id, token).ConfigureAwait(true);
         return read.IsError ? (board.Id, null, read.Error.Message) : (board.Id, read.Value.Board, read.Value.Board is null ? Labels.RecipeNoBoard : string.Empty);
     }
+
+    private BoardRowView? PickBoard(IReadOnlyList<BoardRowView> boards) =>
+        (_target?.BoardId is { Length: > 0 } preferred ? boards.FirstOrDefault(b => string.Equals(b.Id, preferred, StringComparison.Ordinal) && string.Equals(b.Repo, _repo, StringComparison.Ordinal)) : null)
+        ?? boards.FirstOrDefault(b => string.Equals(b.Repo, _repo, StringComparison.Ordinal));
 
     // Says why the agent isn't at work, or nothing when the state says what happened.
     private async Task<string> MakeSetupCard(Uri address, CancellationToken token)

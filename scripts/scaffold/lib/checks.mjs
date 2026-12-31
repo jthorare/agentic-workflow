@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ScaffoldError, run } from "./common.mjs";
+import { TRACK_PUBLIC_API } from "./package-templates.mjs";
 import { ARCH_CSPROJ } from "./repo.mjs";
 
 const tail = (out, n = 40) => out.trimEnd().split("\n").slice(-n).join("\n");
@@ -29,14 +30,8 @@ export function withApiLines(text, lines) {
   return `${[...have, ...add].join("\n")}\n`;
 }
 
-/**
- * The file a project's new public API lines go into. Sindri's Core and Features hold one file per team beside
- * PublicAPI.Unshipped.txt (.agents/rules/csharp.md); the generators write linux's.
- */
-export function unshippedFile(project) {
-  const perTeam = /(^|\/)Aw\.Sindri\.(Core|Features)$/.test(path.dirname(project));
-  return path.join(path.dirname(project), perTeam ? "PublicAPI.Unshipped.Engine.txt" : "PublicAPI.Unshipped.txt");
-}
+/** True when a project opts in to public API tracking, so the build reports RS0016 for it (Directory.Build.targets). */
+export const tracksPublicApi = (journal, project) => journal.read(project).includes(TRACK_PUBLIC_API);
 
 /**
  * The JSON context a new slice's types go into. SindriJsonContext.cs is closed for new rows (ARCH-JSON-CLOSED-001), so
@@ -47,8 +42,8 @@ export function jsonFile(pkg, hostDir) {
 }
 
 /**
- * Declares a library project's new public symbols: builds it and appends every RS0016 symbol the build reports for
- * it to its unshippedFile (journalled, so a revert restores the file). The build's diagnostics are the
+ * Declares a tracked project's new public symbols: builds it and appends every RS0016 symbol the build reports for
+ * it to its PublicAPI.Unshipped.txt (journalled, so a revert restores the file). The build's diagnostics are the
  * source because on .NET 10 the RS0016 code fix (`dotnet format analyzers --diagnostics RS0016`) changes nothing,
  * and it never covered source-generated members such as Vogen's (docs/csharp/typed-ids.md). Build a project only
  * after the projects it references have their lines: their RS0016 errors stop it compiling.
@@ -59,7 +54,7 @@ export async function declarePublicApi(journal, project, log) {
   if (r.code !== 0 && symbols.length === 0) {
     throw new ScaffoldError("SCAFFOLD-PUBLICAPI", `\`dotnet build ${project}\` exited ${r.code} with no RS0016 to declare\n${tail(r.out)}`, "fix the build error it prints; the generator reverted its files");
   }
-  if (symbols.length) journal.edit(unshippedFile(project), (text) => withApiLines(text, symbols));
+  if (symbols.length) journal.edit(path.join(path.dirname(project), "PublicAPI.Unshipped.txt"), (text) => withApiLines(text, symbols));
   return symbols;
 }
 

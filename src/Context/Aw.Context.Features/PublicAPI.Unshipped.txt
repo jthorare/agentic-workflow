@@ -1,3 +1,0 @@
-#nullable enable
-Aw.Context.Features.ContextFeaturesServiceCollectionExtensions
-static Aw.Context.Features.ContextFeaturesServiceCollectionExtensions.AddContextFeatures(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

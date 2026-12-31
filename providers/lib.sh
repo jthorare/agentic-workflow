@@ -610,11 +610,10 @@ aw_set_mcp_catalog() {
   export AW_MCP_SERVERS AW_MCP_RETIRED
 }
 
-# Candidate for each provider's existing stdio installer. The broker identifies
-# the process from its socket peer. Neither provider nor checkout comes from argv.
+# The one-server catalog of the Executor gateway: a stdio entry with no key in it, the same for all four providers.
+# Usage: aw_executor_catalog <aw-executor path>
 aw_executor_catalog() {
-  jq -cn --arg command "$1" --arg socket "$2" \
-    '[{name:"executor", command:$command, args:[$socket]}]'
+  jq -cn --arg command "$1" '[{name:"executor", command:$command, args:["mcp"]}]'
 }
 
 # Remove one plugin directory when it exists (a real directory or a link; a link's target is never followed).

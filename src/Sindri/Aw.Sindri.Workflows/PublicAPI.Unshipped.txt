@@ -1,3 +1,0 @@
-#nullable enable
-Aw.Sindri.Infrastructure.Workflows.SindriWorkflowsServiceCollectionExtensions
-static Aw.Sindri.Infrastructure.Workflows.SindriWorkflowsServiceCollectionExtensions.AddSindriWorkflows(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Func<string!, string?>! environment, System.Func<string!, System.Collections.Generic.IEnumerable<string!>?, System.Collections.Generic.IReadOnlyDictionary<string!, string?>?, System.Diagnostics.ProcessStartInfo!>! childStart) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

@@ -10,13 +10,8 @@ dotnet_diagnostic.CA1707.severity = none
 # covers test methods only, not *.Testing code.
 dotnet_diagnostic.CA2007.severity = none
 # xUnit needs public test classes, and xUnit v3 test projects are Exe, which CA1515 analyzes. (*.Testing
-# libraries aren't analyzed by CA1515; RS0016 is what would hit their public types, turned off below.)
+# libraries aren't analyzed by CA1515.)
 dotnet_diagnostic.CA1515.severity = none
-# Test code has no tracked public API (PublicAPI.*.txt are for library projects).
-dotnet_diagnostic.RS0016.severity = none
-dotnet_diagnostic.RS0017.severity = none
-dotnet_diagnostic.RS0036.severity = none
-dotnet_diagnostic.RS0037.severity = none
 # No XML docs required in tests. GenerateDocumentationFile stays on (Directory.Build.props) so IDE0005 runs.
 dotnet_diagnostic.CS1591.severity = none
 # Forward the CancellationToken — owner: MA0040 (root .editorconfig). xUnit1051 reports the same call with

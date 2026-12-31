@@ -23,7 +23,7 @@
 # hash with the one in the build `current` names; a binary that matches is copied from that build (`install-cs: reusing judge from
 # <stamp>`) in the same order as a publish, so the first file of a name still wins (sindri-ui's libSkiaSharp.so). The stamp still
 # covers everything, so a change to scripts/heavy.sh alone makes a new build dir whose binaries are all copies. --rebuild, a first
-# build, and a `current` build made before this (no inputs/ folder) publish all nine. Each publish still takes its own heavy slot. The newest two
+# build, and a `current` build made before this (no inputs/ folder) publish all eight. Each publish still takes its own heavy slot. The newest two
 # builds are kept, plus the one `current` names, and any build a running control plane executes (the pid in control.json,
 # alive, its command line naming the build dir) or a live `sindri session wrap` runs from (issue 6025: the wrap still loads
 # files of its build): that one is neither pruned nor rebuilt (it says to run `sindri stop`).
@@ -47,7 +47,6 @@
 #   judge        src/Judge/Aw.Judge.Host          NativeAOT, with libe_sqlite3.* beside it
 #   aw-packets   src/Packets/Aw.Packets.App       NativeAOT
 #   bugfix-state src/BugFix/Aw.BugFix.Host        NativeAOT
-#   aw-executor-stdio  src/Executor/Aw.Executor.Host  NativeAOT, providers invoke the stamped binary directly
 #   ui-evidence  src/Evidence/Aw.Evidence.Host    framework-dependent
 #   aw-readiness src/Readiness/Aw.Readiness.App   NativeAOT
 # aw-meta is not here: it stays opt-in through scripts/install-meta.sh.
@@ -145,7 +144,7 @@ if [ -f "$here/lib/install-desktop-app.sh" ]; then
   # shellcheck source=lib/install-desktop-app.sh
   source "$here/lib/install-desktop-app.sh"
 fi
-PATHSPECS=("${SINDRI_BUILD_PATHSPECS[@]}" src/Executor src/Evidence src/BugFix src/Readiness scripts/heavy.sh scripts/meta-gate-reserve.sh scripts/aw-commands.sh config/commands.toolkit.json scripts/aw-run.sh scripts/aw-pr-watch.sh scripts/aw-evolution.py scripts/evolution config/lib/heavy-config.sh scripts/lib/install-desktop-app.sh)
+PATHSPECS=("${SINDRI_BUILD_PATHSPECS[@]}" src/Evidence src/BugFix src/Readiness scripts/heavy.sh scripts/meta-gate-reserve.sh scripts/aw-commands.sh config/commands.toolkit.json scripts/aw-run.sh scripts/aw-pr-watch.sh scripts/aw-evolution.py scripts/evolution config/lib/heavy-config.sh scripts/lib/install-desktop-app.sh)
 sha256() { shasum -a 256 2> /dev/null || sha256sum; }
 # hash_list <list> <header line>...: sha256 (16 hex) of the header lines, the file list and git's hash of each listed file. A git that
 # dies (killed under memory pressure) stops the script with a message; piped into sha256 it ended the script silently (#3218).
@@ -478,7 +477,7 @@ publish_failed() { # publish_failed <binary> <log>
 publish() {
   # 1. The pinned SDK and temporal.
   if [ "$dry" = 1 ]; then
-    say "[dry-run] would ensure the .NET SDK $sdk, fetch the pinned temporal CLI, and publish ${BINARIES[*]} sindri-ui sindri-code-runner aw-executor-stdio into $base/$stamp"
+    say "[dry-run] would ensure the .NET SDK $sdk, fetch the pinned temporal CLI, and publish ${BINARIES[*]} sindri-ui sindri-code-runner into $base/$stamp"
     return 0
   fi
   local dotnet_root_given="${DOTNET_ROOT:-}" sdk_line sdk_dir
@@ -627,7 +626,6 @@ publish() {
   # Keep sindri-ui BEFORE judge: pub() keeps the first file of a name, so the staged libSkiaSharp.so is sindri-ui's (SkiaSharp.NativeAssets.Linux,
   # which links fontconfig, so Avalonia finds system fonts), not judge's NoDependencies build. check_skia_fontconfig fails the install if that flips.
   pub sindri-ui src/Sindri/Aw.Sindri.Ui.Desktop/Aw.Sindri.Ui.Desktop.csproj "${aot[@]}"
-  pub aw-executor-stdio src/Executor/Aw.Executor.Host/Aw.Executor.Host.csproj "${aot[@]}"
   pub judge src/Judge/Aw.Judge.Host/Aw.Judge.Host.csproj "${aot[@]}"
   pub aw-packets src/Packets/Aw.Packets.App/Aw.Packets.App.csproj "${aot[@]}"
   pub bugfix-state src/BugFix/Aw.BugFix.Host/Aw.BugFix.Host.csproj "${aot[@]}"
@@ -696,7 +694,7 @@ check_skia_fontconfig() { # check_skia_fontconfig <dir>
 verify() { # verify <dir> <revision> <heavy source> <meta-gate-reserve source> <aw-pr-watch source, may be missing>
   local d="$1" rev="$2" src="$3" rsrc="$4" wsrc="$5" scratch b out rc
   scratch="$(mktemp -d "$cache/verify.XXXXXX")"
-  for b in "${BINARIES[@]}" sindri-ui sindri-code-runner aw-executor-stdio; do
+  for b in "${BINARIES[@]}" sindri-ui sindri-code-runner; do
     [ -x "$d/$b" ] || { rm -rf "$scratch"; die "install didn't take: $d/$b is missing or not executable"; }
   done
   run() { env -i HOME="$scratch" PATH="/usr/bin:/bin" DOTNET_ROOT="$DOTNET_ROOT" AW_STATE_DIR="$scratch/state" AW_JUDGE_PROVIDERS=rules \

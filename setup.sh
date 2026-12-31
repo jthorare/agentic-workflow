@@ -5,8 +5,8 @@
 #   ./setup.sh [--providers claude,codex,cursor,antigravity] [--dry-run]
 #   ./setup.sh --install-agents [--providers ...] [--dry-run]
 #   ./setup.sh [--providers ...] --with-sindri   # accepted, does nothing (the C# Sindri itself is always installed)
-#   ./setup.sh [--providers ...] --with-executor # turn the Sindri Executor layer on (docs/csharp/executor.md)
-#   ./setup.sh [--providers ...] --no-executor   # turn it off again: remove its MCP registrations and marker
+#   ./setup.sh [--providers ...] --with-executor # turn the Executor gateway on: one MCP server for all your services (docs/csharp/executor.md)
+#   ./setup.sh [--providers ...] --no-executor   # turn it off again: remove its MCP registrations, server and link
 #   ./setup.sh [--providers ...] --no-onyx       # accepted, does nothing (setup no longer runs Onyx)
 #   ./setup.sh [--providers ...] --with-meta     # also install the /meta harness: aw-meta CLI, hooks, launcher and the meta skill (opt-in)
 #   ./setup.sh [--providers ...] --with-scope-gate  # also install the brief-scope gate on Agent dispatches (opt-in: 97.6% of its verdicts were rubber-stamps)
@@ -43,8 +43,6 @@
 #   ~/.agentic-workflow/toolkit    → this repo (skills read _shared via it)
 #   ~/.agentic-workflow/providers  → "<name> <skills-dir>" per installed provider
 set -euo pipefail
-# No setup child should inherit an Executor bearer, including path and package probes.
-unset AW_EXECUTOR_TOKEN
 trap '[ -z "${AW_META_NOTE_FILE:-}" ] || rm -f "$AW_META_NOTE_FILE" 2>/dev/null; exit 130' INT
 trap '[ -z "${AW_META_NOTE_FILE:-}" ] || rm -f "$AW_META_NOTE_FILE" 2>/dev/null; exit 143' TERM
 
@@ -165,7 +163,7 @@ MODE="install"
 PROVIDERS_ARG=""
 AW_DRY_RUN=0
 WITH_SINDRI=0
-WITH_EXECUTOR=""   # empty: leave the Executor layer as it is
+WITH_EXECUTOR=""   # empty: leave the Executor gateway as it is
 WITH_META=0
 WITH_FLEET=1
 WITH_MODS=0
@@ -350,12 +348,15 @@ if [ "$_cs_rc" != 0 ]; then
   echo "FATAL: linking the C# wrappers failed (see above). Re-run ./setup.sh."
   exit 1
 fi
-# The Executor layer (#5510): only on request, after the worker it registers is linked. A plain run changes nothing about it.
+# The Executor gateway (#5510): only on request until the write guard sees through it (docs/csharp/executor.md). A plain run only
+# removes what the gateway before it left (#5783), whose program this build no longer has.
 if [ -n "$WITH_EXECUTOR" ]; then
   _executor_args=(--providers "${PROVIDERS// /,}")
   [ "$WITH_EXECUTOR" = 1 ] || _executor_args+=(--uninstall)
   aw_dry && _executor_args+=(--dry-run)
-  bash "$SCRIPT_DIR/scripts/install-executor.sh" "${_executor_args[@]}" || echo "  WARN: the Executor layer was not changed (see above; non-fatal)"
+  bash "$SCRIPT_DIR/scripts/install-executor.sh" "${_executor_args[@]}" || echo "  WARN: the Executor gateway was not changed completely (see above; non-fatal)"
+else
+  bash "$SCRIPT_DIR/scripts/install-executor.sh" --retire-old $(aw_dry && echo --dry-run) || echo "  WARN: an entry of the older Executor gateway is left (see above; non-fatal)"
 fi
 aw_cutover --post-link
 

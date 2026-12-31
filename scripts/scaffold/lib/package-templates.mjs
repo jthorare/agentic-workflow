@@ -27,6 +27,10 @@ ${groups.join("\n\n")}
 `;
 };
 
+/** The opt-in line of a library whose public surface is a contract (/new-package --public-sdk; Directory.Build.targets). */
+export const TRACK_PUBLIC_API = "<AwTrackPublicApi>true</AwTrackPublicApi>";
+const tracked = (p) => (p.publicSdk ? [TRACK_PUBLIC_API] : []);
+
 const kernel = "../../Aw.Kernel/Aw.Kernel.csproj";
 /** Only the host (full: Host; small: the App exe) references telemetry; it starts it in Compose (spec §4b.4). */
 const kernelTelemetry = "../../Aw.Kernel.Telemetry/Aw.Kernel.Telemetry.csproj";
@@ -45,7 +49,7 @@ export const coreCsproj = (p) =>
   csproj({
     comment: `Aw.${p.name}.Core (scaffolded by /new-package): domain types, typed ids, value objects, pure logic, port
        interfaces and errors. No I/O, clock or random ids (BannedSymbols.txt, spec §4b.1). ${p.note}`,
-    props: [`<RootNamespace>Aw.${p.name}.Core</RootNamespace>`],
+    props: [`<RootNamespace>Aw.${p.name}.Core</RootNamespace>`, ...tracked(p)],
     packages: ["Microsoft.Extensions.DependencyInjection.Abstractions", "Vogen"],
     projects: [kernel],
     visibleTo: [`Aw.${p.name}.Tests`, `Aw.${p.name}.Testing`],
@@ -99,7 +103,7 @@ export const featuresCsproj = (p) =>
   csproj({
     comment: `Aw.${p.name}.Features (scaffolded by /new-package): one folder per use case (slice): request and response
        records, the service and its validator (spec §4b.2). Another package only through its Core.`,
-    props: [`<RootNamespace>Aw.${p.name}.Features</RootNamespace>`],
+    props: [`<RootNamespace>Aw.${p.name}.Features</RootNamespace>`, ...tracked(p)],
     packages: ["Microsoft.Extensions.DependencyInjection.Abstractions"],
     projects: ["../Aw." + p.name + ".Core/Aw." + p.name + ".Core.csproj", kernel, ...dependsCores(p)],
     visibleTo: [`Aw.${p.name}.Tests`, `Aw.${p.name}.Testing`],
@@ -130,7 +134,7 @@ export const infrastructureCsproj = (p) =>
     comment: `Aw.${p.name}.Infrastructure (scaffolded by /new-package): the adapters behind Core's ports (SQL repositories,
        processes, HTTP, files) and this package's settings, read from the environment Composition passes (spec §4b.1,
        .agents/rules/csharp.md Seams). Its row and DTO types stay internal (ARCH-INFRA-001).`,
-    props: [`<RootNamespace>Aw.${p.name}.Infrastructure</RootNamespace>`],
+    props: [`<RootNamespace>Aw.${p.name}.Infrastructure</RootNamespace>`, ...tracked(p)],
     packages: ["Microsoft.Extensions.DependencyInjection.Abstractions"],
     projects: ["../Aw." + p.name + ".Core/Aw." + p.name + ".Core.csproj", kernel],
     visibleTo: [`Aw.${p.name}.Tests`, `Aw.${p.name}.Testing`],

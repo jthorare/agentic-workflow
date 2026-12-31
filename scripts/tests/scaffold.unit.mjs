@@ -10,7 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { jsonFile, unshippedFile } from "../scaffold/lib/checks.mjs";
+import { jsonFile } from "../scaffold/lib/checks.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..", "..");
@@ -60,10 +60,11 @@ const run = (script, dir, args) => {
 };
 const pkg = (dir, extra = {}) => {
   const base = { name: "Readiness", tier: "1", "error-prefix": "READINESS", shape: "small", host: "cli", binary: "aw-readiness", "first-slice": "CheckRepo", behavior: "reports_level_one_for_an_empty_repo", ...extra };
-  const args = Object.entries(base).flatMap(([k, v]) => (v === undefined ? [] : [`--${k}`, v]));
+  const args = Object.entries(base).flatMap(([k, v]) => (v === undefined ? [] : v === true ? [`--${k}`] : [`--${k}`, v]));
   return run(NEW_PACKAGE, dir, args);
 };
 const slice = (d, extra) => run(NEW_SLICE, d, Object.entries(extra).flatMap(([k, v]) => [`--${k}`, v]));
+const publicApiFiles = (dir) => fs.readdirSync(path.join(dir, "src"), { recursive: true }).filter((f) => /^PublicAPI\..*\.txt$/.test(path.basename(f))).sort();
 const read = (dir, rel) => fs.readFileSync(path.join(dir, rel), "utf8");
 const exists = (dir, rel) => fs.existsSync(path.join(dir, rel));
 const refused = (r, rule) => {
@@ -80,13 +81,6 @@ const untouched = (fn) => {
 };
 
 // ---- /new-package refusals: rule id, a fix, nothing written ----
-t("new public API lines of Sindri's Core and Features go into the Engine file, others into the one file", () => {
-  const file = (dir, name) => path.basename(unshippedFile(`src/${dir}/${name}/${name}.csproj`));
-  assert.equal(file("Sindri", "Aw.Sindri.Core"), "PublicAPI.Unshipped.Engine.txt");
-  assert.equal(file("Sindri", "Aw.Sindri.Features"), "PublicAPI.Unshipped.Engine.txt");
-  assert.equal(file("Sindri", "Aw.Sindri.Infrastructure"), "PublicAPI.Unshipped.txt");
-  assert.equal(file("Readiness", "Aw.Readiness.Core"), "PublicAPI.Unshipped.txt");
-});
 t("a Sindri slice's JSON lines go into the Engine context, the first context is closed", () => {
   const source = fs.readFileSync(NEW_SLICE, "utf8");
   assert.equal(jsonFile("Sindri", "src/Sindri/Aw.Sindri.Host"), "src/Sindri/Aw.Sindri.Host/SindriEngineJsonContext.cs");
@@ -112,30 +106,61 @@ t("NP-PREFIX: taken by the kernel", () => untouched((d) => refused(pkg(d, { "err
 t("NP-SMALL-HTTP", () => untouched((d) => refused(pkg(d, { host: "http" }), "NP-SMALL-HTTP")));
 t("NP-DEPENDS: not a lower tier", () => untouched((d) => refused(pkg(d, { depends: "Packets" }), "NP-DEPENDS")));
 t("NP-DEPENDS: unknown package", () => untouched((d) => refused(pkg(d, { depends: "Nope" }), "NP-DEPENDS")));
-t("NP-FANOUT: more than 4 references", () =>
-  untouched((d) => refused(pkg(d, { name: "Fanout", tier: "3", note: "x", "error-prefix": "FANOUT", depends: "Judge,Scorer,Packets" }), "NP-FANOUT")));
-// A small App is its own host, so it also references Aw.Kernel.Telemetry: Core + Kernel + Telemetry + 2 depends = 5.
-t("NP-FANOUT: a small App with 2 depends counts the telemetry reference", () =>
+t("NP-FANOUT: more than 4 non-tier-0 references", () =>
   untouched((d) => {
-    const r = pkg(d, { name: "Fanout", tier: "2", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout", depends: "Readiness,Packets" });
+    const r = pkg(d, { name: "Fanout", tier: "3", note: "x", "error-prefix": "FANOUT", depends: "Judge,Readiness,Packets,Context" });
     refused(r, "NP-FANOUT");
-    assert.match(r.out, /App would hold 5 in-repo references \(Core, Aw\.Kernel, Aw\.Kernel\.Telemetry and 2 depends\)/);
+    assert.match(r.out, /App would hold 5 non-tier-0 in-repo references \(Core and 4 depends\); the limit is 4/);
   }));
-t("NP-FANOUT: a small App with 1 depend, and full Features with 2, stay within 4", () => {
-  const ported = () => {   // a tree where Readiness and Packets are ported (their Core projects exist)
+t("NP-FANOUT: full Features with 4 depends fails non-tier-0 fan-out", () =>
+  untouched((d) => {
+    const r = pkg(d, { name: "Fanout", tier: "3", note: "x", "error-prefix": "FANOUT", shape: "full", depends: "Judge,Readiness,Packets,Context" });
+    refused(r, "NP-FANOUT");
+    assert.match(r.out, /Features would hold 5 non-tier-0 in-repo references \(Core and 4 depends\); the limit is 4/);
+  }));
+// Tier-0 references (Aw.Kernel, Aw.Kernel.Telemetry) count against limits.tier0FanOut (6), not limits.projectFanOut (4).
+t("NP-FANOUT: a small App with 3 depends, and full Features with 3, stay within domain and tier-0 limits", () => {
+  const ported = () => {   // a tree where Readiness, Packets and Judge are ported (their Core projects exist)
     const d = tree();
-    for (const n of ["Readiness", "Packets"]) {
+    for (const n of ["Readiness", "Packets", "Judge"]) {
       const rel = `src/${n}/Aw.${n}.Core/Aw.${n}.Core.csproj`;
       fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true });
       fs.copyFileSync(path.join(REPO, rel), path.join(d, rel));
     }
     return d;
   };
-  const small = pkg(ported(), { name: "Fanout", tier: "2", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout", depends: "Packets" });
+  const small = pkg(ported(), { name: "Fanout", tier: "2", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout", depends: "Readiness,Packets,Judge" });
   assert.equal(small.code, 0, small.out);
-  const full = pkg(ported(), { name: "Fanout", tier: "2", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout", shape: "full", depends: "Readiness,Packets" });
+  const full = pkg(ported(), { name: "Fanout", tier: "2", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout", shape: "full", depends: "Readiness,Packets,Judge" });
   assert.equal(full.code, 0, full.out);
 });
+t("NP-FANOUT: a small App fails when tier-0 references exceed limits.tier0FanOut", () =>
+  untouched((d) => {
+    const depsPath = path.join(d, "deps.yaml");
+    const before = fs.readFileSync(depsPath, "utf8");
+    fs.writeFileSync(depsPath, before.replace("tier0FanOut: 6", "tier0FanOut: 1"));
+    const r = pkg(d, { name: "Fanout", tier: "2", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout" });
+    fs.writeFileSync(depsPath, before);
+    refused(r, "NP-FANOUT");
+    assert.match(r.out, /App would hold 2 tier-0 references \(Aw\.Kernel, Aw\.Kernel\.Telemetry\); the limit is 1/);
+    assert.match(r.out, /^fix: use --shape full \(Host is exempt\), drop a tier-0 reference, or record a dated DEPS-FANOUT-004 exception in deps\.yaml$/m);
+  }));
+t("NP-DEPENDS: tier-0 packages in --depends are refused before NP-FANOUT", () =>
+  untouched((d) => {
+    const r = pkg(d, { name: "Fanout", tier: "1", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout", depends: "Kernel,Redaction,Analyzers,KernelData,KernelTelemetry" });
+    refused(r, "NP-DEPENDS");
+    assert.match(r.out, /Kernel is a tier-0 package/);
+  }));
+t("NP-FANOUT: omitting limits.tier0FanOut in deps.yaml falls back to limits.projectFanOut", () =>
+  untouched((d) => {
+    const depsPath = path.join(d, "deps.yaml");
+    const before = fs.readFileSync(depsPath, "utf8");
+    fs.writeFileSync(depsPath, before.replace("projectFanOut: 4", "projectFanOut: 1").replace(/^  tier0FanOut: 6\n/m, ""));
+    const r = pkg(d, { name: "Fanout", tier: "2", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout" });
+    fs.writeFileSync(depsPath, before);
+    refused(r, "NP-FANOUT");
+    assert.match(r.out, /App would hold 2 tier-0 references \(Aw\.Kernel, Aw\.Kernel\.Telemetry\); the limit is 1/);
+  }));
 t("full cli: the Host starts telemetry (Program, csproj, deps edge)", () => {
   const d = tree();
   const r = pkg(d, { name: "Democli", tier: "1", note: "a scaffold probe", "error-prefix": "DEMOCLI", shape: "full", binary: "aw-democli" });
@@ -203,7 +228,8 @@ t("small cli: the projects, the deps edge, the registry and the red test", () =>
   assert.match(read(d, "tests/Aw.Architecture.Tests/Packages.cs"), /"Aw\.Readiness\.Core",\n {8}"Aw\.Readiness\.App",\n {4}\];/);
   assert.match(read(d, "tests/Aw.Architecture.Tests/Aw.Architecture.Tests.csproj"), /src\/Readiness\/Aw\.Readiness\.App\/Aw\.Readiness\.App\.csproj/);
   assert.match(read(d, "AgenticWorkflow.slnx"), /<Folder Name="\/src\/Readiness\/">/);
-  assert.match(read(d, "src/Readiness/Aw.Readiness.App/PublicAPI.Unshipped.txt"), /^#nullable enable\n$/);
+  assert.deepEqual(publicApiFiles(d), [], "PublicAPI files without --public-sdk");
+  assert.doesNotMatch(read(d, "src/Readiness/Aw.Readiness.Core/Aw.Readiness.Core.csproj"), /AwTrackPublicApi/);
   assert.match(read(d, "tests/Aw.Readiness.Testing/.editorconfig"), /dotnet_diagnostic\.MA0182\.severity = none/);
   assert.doesNotMatch(read(d, "src/Readiness/Aw.Readiness.Core/Aw.Readiness.Core.csproj"), /RS0041/, "no Guid/int id yet");
   const red = read(d, "tests/Aw.Readiness.Tests/CheckRepo/CheckRepoTests.cs");
@@ -232,7 +258,7 @@ t("full http: Host, loopback, endpoint, id, route binding test, undeclared node 
   assert.match(read(d, "deps.yaml"), /- from: Demohttp\n {4}to: Kernel\n {4}kind: project\n {4}status: current/);
   assert.doesNotMatch(read(d, `${host}/Composition.cs`), /using Microsoft\.Extensions\.DependencyInjection;/, "the Web SDK's implicit usings cover it");
   assert.match(read(d, "src/Demohttp/Aw.Demohttp.Core/Ids/ItemId.cs"), /\[JsonConverter\(typeof\(StringIdJsonConverter<ItemId>\)\)\]/);
-  assert.match(read(d, "src/Demohttp/Aw.Demohttp.Core/Aw.Demohttp.Core.csproj"), /<NoWarn>\$\(NoWarn\);RS0041<\/NoWarn>/, "OwnerId is a Guid id");
+  assert.doesNotMatch(read(d, "src/Demohttp/Aw.Demohttp.Core/Aw.Demohttp.Core.csproj"), /RS0041|AwTrackPublicApi/, "OwnerId is a Guid id, but nothing tracks this Core's public API");
   assert.ok(!exists(d, "tests/Aw.Demohttp.Testing/.editorconfig"), "full-shape builders are public");
   assert.match(read(d, `${host}/Program.cs`), /Pipeline\.Configure\(app\)/);
   // telemetry: the binary name defaults to the lowercase package name; ASP.NET's own providers are cleared
@@ -498,9 +524,9 @@ t("--slice-only: a new port gets its interface, fake and contract base past the 
   assert.ok(!exists(d, "src/Demohttp/Aw.Demohttp.Host/Endpoints/ListShelvesEndpoint.cs"), "--slice-only wrote the endpoint");
 });
 
-t("NS-SLICE-ONLY: a new Guid id when Core lacks the RS0041 NoWarn is refused, nothing written", () => {
+t("NS-SLICE-ONLY: a new Guid id when a tracked Core lacks the RS0041 NoWarn is refused, nothing written", () => {
   const d = tree();
-  assert.equal(pkg(d).code, 0);
+  assert.equal(pkg(d, { "public-sdk": true }).code, 0);
   const before = hashTree(d);
   const r = sliceOnly(d, { package: "Readiness", slice: "ListRuns", behavior: "lists_runs", surface: "cli", ids: "RunId:Guid" });
   refused(r, "NS-SLICE-ONLY");
@@ -511,23 +537,54 @@ t("NS-SLICE-ONLY: a new Guid id when Core lacks the RS0041 NoWarn is refused, no
 
 t("--slice-only: a new Guid id is fine when Core already has the RS0041 NoWarn", () => {
   const d = tree();
-  assert.equal(pkg(d, { name: "Demohttp", note: "x", "error-prefix": "DEMOHTTP", shape: "full", host: "http", binary: undefined, "first-slice": "StartItem", behavior: "starts_an_item", route: "POST /items/{itemId}/start", ids: "ItemId:string,OwnerId:Guid" }).code, 0);
+  assert.equal(pkg(d, { "public-sdk": true, name: "Demohttp", note: "x", "error-prefix": "DEMOHTTP", shape: "full", host: "http", binary: undefined, "first-slice": "StartItem", behavior: "starts_an_item", route: "POST /items/{itemId}/start", ids: "ItemId:string,OwnerId:Guid" }).code, 0);
   const csproj = "src/Demohttp/Aw.Demohttp.Core/Aw.Demohttp.Core.csproj";
   const was = read(d, csproj);
   const r = sliceOnly(d, { package: "Demohttp", slice: "GetBatch", behavior: "gets_a_batch", surface: "http", route: "GET /batches/{batchId}", ids: "BatchId:Guid" });
   assert.equal(r.code, 0, r.out);
+  assert.match(was, /<NoWarn>\$\(NoWarn\);RS0041<\/NoWarn>/, "OwnerId is a Guid id");
   assert.equal(read(d, csproj), was);
   assert.ok(exists(d, "src/Demohttp/Aw.Demohttp.Core/Ids/BatchId.cs"));
 });
 
 t("--slice-only: a slice-only refusal leaves a normal second run possible (the guard is per run)", () => {
   const d = tree();
-  assert.equal(pkg(d).code, 0);
+  assert.equal(pkg(d, { "public-sdk": true }).code, 0);
   refused(sliceOnly(d, { package: "Readiness", slice: "ListRuns", behavior: "lists_runs", surface: "cli", ids: "RunId:Guid" }), "NS-SLICE-ONLY");
   const r = slice(d, { package: "Readiness", slice: "ListRuns", behavior: "lists_runs", surface: "cli", ids: "RunId:Guid" });
   assert.equal(r.code, 0, r.out);
   assert.match(read(d, "src/Readiness/Aw.Readiness.Core/Aw.Readiness.Core.csproj"), /RS0041/);
   assert.doesNotMatch(r.out, /Shared lines to add/);
+});
+
+t("--slice-only: a new Guid id is fine in a Core that doesn't track its public API", () => {
+  const d = tree();
+  assert.equal(pkg(d).code, 0);
+  const r = sliceOnly(d, { package: "Readiness", slice: "ListRuns", behavior: "lists_runs", surface: "cli", ids: "RunId:Guid" });
+  refused(r, "NS-SLICE-ONLY");
+  assert.match(r.out, /IdsJsonContext\.cs is missing/, "only the missing shared file stops it");
+  assert.doesNotMatch(r.out, /RS0041/);
+});
+
+t("--public-sdk: every library project of a full package opts in and gets its PublicAPI files, the Host doesn't", () => {
+  const d = tree();
+  const r = pkg(d, { "public-sdk": true, name: "Demosdk", note: "x", "error-prefix": "DEMOSDK", shape: "full", host: "cli", binary: undefined });
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^public API: add each project .*PublicApiTrackingTests\.cs/m);
+  const layers = ["Core", "Features", "Infrastructure"];
+  assert.deepEqual(publicApiFiles(d), layers.flatMap((l) => ["Shipped", "Unshipped"].map((k) => `Demosdk/Aw.Demosdk.${l}/PublicAPI.${k}.txt`)));
+  for (const l of layers) {
+    assert.match(read(d, `src/Demosdk/Aw.Demosdk.${l}/Aw.Demosdk.${l}.csproj`), /<AwTrackPublicApi>true<\/AwTrackPublicApi>/, l);
+    assert.equal(read(d, `src/Demosdk/Aw.Demosdk.${l}/PublicAPI.Unshipped.txt`), "#nullable enable\n");
+  }
+  assert.doesNotMatch(read(d, "src/Demosdk/Aw.Demosdk.Host/Aw.Demosdk.Host.csproj"), /AwTrackPublicApi/);
+});
+
+t("--public-sdk: a small package tracks its Core only (App's types are internal)", () => {
+  const d = tree();
+  assert.equal(pkg(d, { "public-sdk": true }).code, 0);
+  assert.deepEqual(publicApiFiles(d), ["Shipped", "Unshipped"].map((k) => `Readiness/Aw.Readiness.Core/PublicAPI.${k}.txt`));
+  assert.doesNotMatch(read(d, "src/Readiness/Aw.Readiness.App/Aw.Readiness.App.csproj"), /AwTrackPublicApi/);
 });
 
 // Sindri's S1 removed its empty A.cs. The normal mode writes the builder root again; --slice-only creates no shared

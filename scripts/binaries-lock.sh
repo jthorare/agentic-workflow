@@ -9,6 +9,7 @@
 #   fetch  downloads this platform's row of <name>, verifies its sha256 and installs the executable as
 #          <DIR>/<name>-<version>/<basename of path> (DIR default ${AW_STATE_DIR:-~/.agentic-workflow}/cache/bin).
 #          An installed binary is kept when present. Prints the installed path.
+#          A path written <folder>/./<executable> keeps everything in <folder> beside the executable.
 # Exit: 0 ok, 1 a check failed (or the sha256 didn't match), 2 usage or I/O error.
 # Bash 3.2 compatible (macOS /bin/bash).
 set -euo pipefail
@@ -16,7 +17,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PLATFORMS="darwin-arm64 darwin-x64 linux-x64 linux-arm64"
 
-usage() { sed -n '4,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '4,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 cmd="${1:-}"; [ -n "$cmd" ] || usage; shift
 name=""
@@ -42,10 +43,10 @@ check() {
       if (NF != 6) { bad("BIN-LOCK-001", "want 6 fields (name version platform sha256 url path), got " NF); next }
       name = $1; version = $2; platform = $3; sha = $4; url = $5; path = $6
       if (name !~ /^[a-z0-9][a-z0-9-]*$/) bad("BIN-LOCK-002", "name \"" name "\" is not [a-z0-9-]+")
-      if (version !~ /^[0-9]+\.[0-9]+\.[0-9]+$/) bad("BIN-LOCK-002", "version \"" version "\" is not x.y.z")
+      if (version !~ /^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$/) bad("BIN-LOCK-002", "version \"" version "\" is not x.y.z or x.y.z-beta.n")
       if (!(platform in known)) bad("BIN-LOCK-002", "platform \"" platform "\" is not one of " platforms)
       if (sha !~ /^[0-9a-f]+$/ || length(sha) != 64) bad("BIN-LOCK-002", "sha256 is not 64 lowercase hex digits")
-      if (url !~ /^https:\/\/github\.com\/[^ ]+\.tar\.gz$/) bad("BIN-LOCK-002", "url is not an https://github.com/... .tar.gz")
+      if (url !~ /^https:\/\/github\.com\/[^ ]+\.(tar\.gz|tgz)$/) bad("BIN-LOCK-002", "url is not an https://github.com/... .tar.gz or .tgz")
       else if (index(url, version) == 0) bad("BIN-LOCK-002", "url does not carry version " version)
       if (path ~ /^\// || path ~ /(^|\/)\.\.(\/|$)/) bad("BIN-LOCK-002", "path \"" path "\" is not relative inside the archive")
       if ((name in ver) && ver[name] != version) bad("BIN-LOCK-003", name " has two versions: " ver[name] " and " version)
@@ -68,6 +69,22 @@ this_platform() {
   echo "$os-$arch"
 }
 
+# The whole folder of a <folder>/./<executable> path, renamed into place in one step: an interrupted fetch leaves no half of it.
+# Uses fetch's variables.
+keep_folder() {
+  local folder="${path%%/./*}" partial
+  partial="$dest/.$name-$version.partial.$$"
+  tar -xzf "$tmp/archive.tar.gz" -C "$tmp/x" "$folder" || { echo "binaries-lock: $folder not in $url" >&2; exit 2; }
+  [ -x "$tmp/x/$folder/${path#*/./}" ] || { echo "binaries-lock: $path is not an executable in $url" >&2; exit 2; }
+  if [ -e "$dest/$name-$version" ]; then
+    echo "binaries-lock: $dest/$name-$version is there without its executable; remove it and fetch again" >&2; exit 2
+  fi
+  mkdir -p "$dest"
+  mv "$tmp/x/$folder" "$partial"
+  mv "$partial" "$dest/$name-$version"
+  echo "$target"
+}
+
 fetch() {
   check >/dev/null || { echo "binaries-lock: $file fails its check; run scripts/binaries-lock.sh check" >&2; exit 1; }
   local platform row version sha url path target got
@@ -86,6 +103,7 @@ fetch() {
     exit 1
   fi
   mkdir -p "$tmp/x"
+  case "$path" in */./*) keep_folder; return 0 ;; esac
   tar -xzf "$tmp/archive.tar.gz" -C "$tmp/x" "$path" || { echo "binaries-lock: $path not in $url" >&2; exit 2; }
   mkdir -p "$(dirname "$target")"
   # beside the target, then renamed: an interrupted fetch never leaves a partial file the cache-hit check above would reuse

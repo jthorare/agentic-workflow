@@ -134,6 +134,9 @@ property). A compile-time version (converter presence) is a candidate `Aw.Analyz
 
 ## Public ids and PublicAPI files
 
+This section applies only to a project with `<AwTrackPublicApi>true</AwTrackPublicApi>` (`.agents/rules/csharp.md`). No package that
+declares ids sets it today, so a new id in `Aw.Sindri.Core` needs none of these steps.
+
 With the defaults above, a public string id adds 17 lines to the project's public API (`raw/publicapi-probe-trimmed.txt`;
 25 before the trim). Record them from the build: the `RS0016` code fix (`dotnet format analyzers --diagnostics RS0016`)
 skips generated code, and on .NET 10 it adds nothing at all. `/new-package` and `/new-slice` do this step themselves:
@@ -141,7 +144,7 @@ skips generated code, and on .NET 10 it adds nothing at all. `/new-package` and 
 ```bash
 dotnet build src/<Pkg>/Aw.<Pkg>.Core 2>&1 \
   | sed -n "s/.*RS0016: Symbol '\(.*\)' is not part of the declared public API.*/\1/p" | sort -u \
-  >> src/<Pkg>/Aw.<Pkg>.Core/PublicAPI.Unshipped.txt  # for Sindri: PublicAPI.Unshipped.Engine.txt
+  >> src/<Pkg>/Aw.<Pkg>.Core/PublicAPI.Unshipped.txt
 ```
 
 Review the lines it adds; they are the id's public surface.

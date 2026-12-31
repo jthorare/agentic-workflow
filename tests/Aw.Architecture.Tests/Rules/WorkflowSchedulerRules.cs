@@ -4,21 +4,22 @@ using System.Reflection;
 namespace Aw.Architecture.Tests.Rules;
 
 /// <summary>
-/// A type that carries Temporal's [Workflow] attribute runs on the workflow's own deterministic scheduler, so it calls nothing that runs on the thread pool, reads the
-/// wall clock or generates a random value (issue 2432). The types are found by the attribute type, never by folder or namespace. A partial type is one Type, so its
-/// parts without the attribute are checked with it, and so are the types nested in it (closures, state machines, helpers). Read from the IL.
+/// A type that carries Temporal's [Workflow] attribute runs on the workflow's own deterministic scheduler, so neither it nor anything it calls in its assembly runs on the thread pool, reads the
+/// wall clock or generates a random value (issue 2432). The types are found by the attribute type, never by folder or namespace. <see cref="WorkflowWalk"/> follows the calls method by method, so an
+/// activity on the same type as a helper is left alone. A type only a delegate or the Temporal SDK calls carries [WorkflowSchedulerCode]. Read from the IL.
 /// </summary>
 public static class WorkflowSchedulerRules
 {
-    /// <summary>A workflow type calls a scheduler-escaping API.</summary>
+    /// <summary>Workflow code calls a scheduler-escaping API.</summary>
     public const string Id = "ARCH-WF-001";
 
     private const string Sleep = "use await Workflow.DelayAsync(delay)";
     private const string Utc = "use Workflow.UtcNow";
     private const string WorkflowAttribute = "Temporalio.Workflows.WorkflowAttribute";
 
-    private static readonly Entry _configureAwaitFalse = new(typeof(Task), "ConfigureAwait", "ConfigureAwait(false)",
-        "use ConfigureAwait(true) (CA2007 wants an explicit one): false resumes the continuation on the thread pool, outside the workflow scheduler");
+    private const string Marker = "WorkflowSchedulerCodeAttribute";
+    private const string Capture = "use ConfigureAwait(true) or ConfigureAwaitOptions.ContinueOnCapturedContext, as a constant (CA2007 wants an explicit one): anything else may resume the continuation on the thread pool, outside the workflow scheduler";
+
     private static readonly Func<MethodBase, bool> _timeSpanFirst = static m => FirstParameterIs(m, typeof(TimeSpan));
     private static readonly Func<MethodBase, bool> _intFirst = static m => FirstParameterIs(m, typeof(int));
     private static readonly IReadOnlyList<Entry> _banned = Entries();
@@ -32,77 +33,60 @@ public static class WorkflowSchedulerRules
         return types.Where(static t => t.GetCustomAttributesData().Any(static a => string.Equals(a.AttributeType.FullName, WorkflowAttribute, StringComparison.Ordinal)));
     }
 
-    /// <summary>Checks the types.</summary>
+    /// <summary>Checks the workflow types and everything they reach in their assembly.</summary>
     /// <param name="types">Every type of the assemblies in scope.</param>
-    /// <returns>One violation per member and banned call.</returns>
+    /// <returns>One violation per member and banned call, with the shortest path to it.</returns>
     public static IEnumerable<Violation> Check(IEnumerable<Type> types)
     {
-        ArgumentNullException.ThrowIfNull(types);
-        var workflows = WorkflowTypes(types).ToList();
-        return workflows.Where(t => !NestedIn(t, workflows)).SelectMany(Violations);
-    }
-
-    private static bool NestedIn(Type type, IReadOnlyCollection<Type> workflows)
-    {
-        for (var owner = type.DeclaringType; owner is not null; owner = owner.DeclaringType)
-        {
-            if (workflows.Contains(owner))
-            {
-                return true;   // read through its owner
-            }
-        }
-
-        return false;
-    }
-
-    private static IEnumerable<Violation> Violations(Type workflow) =>
-        IlScan.Calls(workflow)
-            .Select(c => (Member: MemberName(c.Caller, workflow), Ban: Find(c)))
+        var walk = Walk(types);
+        return walk.Calls
+            .Select(static c => (c.Caller, Ban: Find(c)))
             .Where(static x => x.Ban is not null)
-            .Distinct()
-            .Select(x => new Violation(Id, $"{x.Member} ({workflow.FullName}) calls {x.Ban!.Api}", x.Ban.Fix));
-
-    private static Entry? Find(IlCall call)
-    {
-        var method = call.Callee;
-        if (string.Equals(method.Name, "ConfigureAwait", StringComparison.Ordinal))
-        {
-            return call.ConstantFalseArgument ? _configureAwaitFalse : null;
-        }
-
-        var declaring = method.DeclaringType;
-        var definition = declaring is { IsGenericType: true } ? declaring.GetGenericTypeDefinition() : declaring;
-        return _banned.FirstOrDefault(e => e.Declaring == definition
-            && (e.Member is null || string.Equals(e.Member, method.Name, StringComparison.Ordinal))
-            && (e.When is null || e.When(method)));
+            .DistinctBy(static x => (MemberNames.Of(x.Caller), x.Ban!.Value.Api))
+            .Select(x => new Violation(Id, $"{walk.PathTo(x.Caller)} -> {x.Ban!.Value.Api}", x.Ban.Value.Fix));
     }
 
-    // The member a person wrote: a state machine or a lambda is named after its method, a nested type keeps its name in front.
-    private static string MemberName(MethodBase caller, Type workflow)
-    {
-        var parts = new List<string>();
-        for (var owner = caller.DeclaringType; owner is not null && owner != workflow; owner = owner.DeclaringType)
-        {
-            if (!owner.Name.StartsWith('<'))
-            {
-                parts.Insert(0, owner.Name);
-            }
-        }
+    /// <summary>The top-level types with a method that runs on a workflow's scheduler.</summary>
+    /// <param name="types">Every type of the assemblies in scope.</param>
+    /// <returns>The types.</returns>
+    public static IReadOnlySet<Type> ReachedTypes(IEnumerable<Type> types) => Walk(types).Reached.Select(static m => Outermost(m.DeclaringType!)).ToHashSet();
 
-        parts.Add(Between(caller.Name) ?? Between(caller.DeclaringType?.Name) ?? caller.Name);
-        return string.Join('.', parts);
+    private static WorkflowWalk Walk(IEnumerable<Type> types)
+    {
+        ArgumentNullException.ThrowIfNull(types);
+        var all = types.ToList();
+        return new WorkflowWalk([.. WorkflowTypes(all)], [.. all.Where(static t => t.GetCustomAttributesData().Any(static a => string.Equals(a.AttributeType.Name, Marker, StringComparison.Ordinal)))]);
     }
 
-    // "<RunAsync>d__3" -> "RunAsync", "<Outer>b__0_0" -> "Outer"; null when the name has no such part.
-    private static string? Between(string? name)
+    private static Type Outermost(Type type) => type.DeclaringType is { } owner ? Outermost(owner) : type;
+
+    private static (string Api, string Fix)? Find(IlCall call)
     {
-        if (name is null || !name.StartsWith('<'))
+        if (call.ConfiguresAwait)
+        {
+            return ConfigureAwait(call) is { } api ? (api, Capture) : null;
+        }
+
+        var entry = _banned.FirstOrDefault(e => e.Declaring == call.DeclaringType
+            && (e.Member is null || string.Equals(e.Member, call.Callee.Name, StringComparison.Ordinal))
+            && (e.When is null || e.When(call.Callee)));
+        return entry is null ? null : (entry.Api, entry.Fix);
+    }
+
+    // What is wrong with a ConfigureAwait, or null when it certainly comes back to the workflow's scheduler.
+    private static string? ConfigureAwait(IlCall call)
+    {
+        if (call.TakesOptions ? call.CapturesContextOption : call.ConstantTrueArgument)
         {
             return null;
         }
 
-        var end = name.IndexOf('>', StringComparison.Ordinal);
-        return end > 1 ? name[1..end] : null;
+        if (call.LastConstant is null)
+        {
+            return "ConfigureAwait(variable)";
+        }
+
+        return call.TakesOptions ? "ConfigureAwait without ContinueOnCapturedContext" : "ConfigureAwait(false)";
     }
 
     private static bool FirstParameterIs(MethodBase method, Type type) =>

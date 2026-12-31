@@ -317,8 +317,14 @@ function checkProjects(root, doc, byId, declared, edges, { fail, info, excepted,
     }
     if (testCode || isHostProject(pj.name) || owner.test) continue;
     const inRepo = [...pj.refs].sort();
-    const m2 = `${pj.name} references ${inRepo.length} in-repo projects (${inRepo.join(", ")})`;
-    if (inRepo.length > doc.limits.projectFanOut) { if (!excepted("DEPS-FANOUT-002", owner.id, m2)) fail("DEPS-FANOUT-002", "project fan-out over the limit", m2, `${doc.limits.projectFanOut} in-repo projects per project (limits.projectFanOut; *.Host and test code exempt, analyzer references not counted)`, `split ${pj.name}, or record a DEPS-FANOUT-002 exception for ${owner.id} with a reason and an expiry`); } else measure("DEPS-FANOUT-002", owner.id, m2);
+    const tier0 = inRepo.filter((r) => ownerOf(r, doc.packages)?.tier === 0);
+    const domain = inRepo.filter((r) => ownerOf(r, doc.packages)?.tier !== 0);
+    const tier0Limit = doc.limits.tier0FanOut ?? doc.limits.projectFanOut;
+    const tier0LimitSrc = doc.limits.tier0FanOut === undefined ? "limits.tier0FanOut, defaulting to limits.projectFanOut" : "limits.tier0FanOut";
+    const m2 = `${pj.name} references ${domain.length} non-tier-0 in-repo projects (${domain.join(", ")})`;
+    if (domain.length > doc.limits.projectFanOut) { if (!excepted("DEPS-FANOUT-002", owner.id, m2)) fail("DEPS-FANOUT-002", "project fan-out over the limit", m2, `${doc.limits.projectFanOut} non-tier-0 in-repo projects per project (limits.projectFanOut; *.Host and test code exempt, tier-0 and analyzer references not counted)`, `split ${pj.name}, or record a DEPS-FANOUT-002 exception for ${owner.id} with a reason and an expiry`); } else measure("DEPS-FANOUT-002", owner.id, m2);
+    const m4 = `${pj.name} references ${tier0.length} tier-0 projects (${tier0.join(", ")})`;
+    if (tier0.length > tier0Limit) { if (!excepted("DEPS-FANOUT-004", owner.id, m4)) fail("DEPS-FANOUT-004", "tier-0 project fan-out over the limit", m4, `${tier0Limit} tier-0 projects per project (${tier0LimitSrc}; *.Host and test code exempt, analyzer references not counted)`, `drop unused tier-0 refs from ${pj.name}, or record a dated DEPS-FANOUT-004 exception for ${owner.id} in deps.yaml`); } else measure("DEPS-FANOUT-004", owner.id, m4);
     const m3 = `${pj.name} references ${pj.packages.length} third-party packages (${pj.packages.join(", ")})`;
     if (pj.packages.length > doc.limits.thirdPartyFanOut) { if (!excepted("DEPS-FANOUT-003", owner.id, m3)) fail("DEPS-FANOUT-003", "third-party fan-out over the limit", m3, `${doc.limits.thirdPartyFanOut} third-party packages per project, analyzers (PrivateAssets=all) excluded (limits.thirdPartyFanOut; *.Host and test code exempt)`, `drop a package from ${pj.name} or split it, or record a DEPS-FANOUT-003 exception for ${owner.id}`); } else measure("DEPS-FANOUT-003", owner.id, m3);
   }

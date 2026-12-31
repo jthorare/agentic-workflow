@@ -95,7 +95,7 @@ internal sealed class ConnectionToolAdapter(IConnectionStore store, IConnectionS
         }
 
         return answer.Value.Body is { } body
-            ? body
+            ? action.ProjectResponse is { } project ? project(body) : body
             : SindriErrors.ConnectionRefreshFailed.With(answer.Value.Reason ?? "the provider did not answer");
     }
 

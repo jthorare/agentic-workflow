@@ -30,7 +30,7 @@ A skill lists required MCP servers under `mcp:` in its `requires.yaml`. Optional
 
 `headroom` is a loopback proxy, not an MCP server. `aw_set_mcp_catalog` keeps `headroom` in `AW_MCP_RETIRED` so setup removes stale `headroom mcp serve` entries. Launch it through `aw-headroom claude|codex` (`scripts/install-headroom.sh`).
 
-`./setup.sh --with-executor` registers the stdio server `executor` (`search`, `describe`, and `call` over Sindri tools for the current repo) on all four providers. `--no-executor` removes it, and a plain setup run leaves it alone. See `docs/csharp/executor.md`.
+`./setup.sh --with-executor` installs the pinned [Executor](https://executor.sh) program and registers the stdio server `executor` (`aw-executor mcp`) with all four providers. It has six tools (`search`, `describe`, `call`, `execute`, `resume`, `skills`) over every service you connect to it. No provider config holds a key. `--no-executor` removes it. A plain setup run does not turn it on or off. See `docs/csharp/executor.md`.
 
 ## Per-repo Sindri MCP server
 

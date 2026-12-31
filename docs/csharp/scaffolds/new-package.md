@@ -22,8 +22,9 @@ first move is the TDD step.
 | `errorPrefix` | e.g. `READINESS` | `^[A-Z0-9]{2,16}$`; codes are `AW-<errorPrefix>-NNN` (the form `ErrorCatalogue.Validate` accepts: `^(AW\|SND)-[A-Z0-9]+-[0-9]{3}$`; `SND-` is reserved for Sindri). Unique: no `"AW-<errorPrefix>-` in `src/**/*Errors.cs`; never derived or guessed |
 | `note` | one line: what the package is for | Used for the `deps.yaml` node when the package isn't declared yet |
 | `shape` | `small` (Core + App) or `full` (Core, Features, Infrastructure, Host) | `small` unless the package is expected over ~1,500 lines |
-| `host` | `cli`, `http` or `none` | `cli` → NativeAOT console app; `http` → minimal API with `CreateSlimBuilder`; `none` → library. `http` and `none` need `shape: full`: `shape: small` with `host: http` is refused with `NP-SMALL-HTTP` (the Web SDK's generated public `Program` would land in `App`, a library with `RS0016` on), and with `host: none` with `NP-SMALL-NONE` (nothing could call `App`'s internal `Add…()` methods) |
-| `depends` | list of package names | Each must be in a lower tier (checked against `deps.yaml`). Project edges from this package's `Features` (`App` in the small shape) to their `Core`. Refused with `NP-FANOUT` if that project would hold more than 4 in-repo references: `Features` holds Core, Aw.Kernel and the depends; the small shape's `App` is also the host, so it holds Aw.Kernel.Telemetry too (at most 1 depends) |
+| `host` | `cli`, `http` or `none` | `cli` → NativeAOT console app; `http` → minimal API with `CreateSlimBuilder`; `none` → library. `http` and `none` need `shape: full`: `shape: small` with `host: http` is refused with `NP-SMALL-HTTP` (the http host files are scaffolded only in a full package's `Host`), and with `host: none` with `NP-SMALL-NONE` (nothing could call `App`'s internal `Add…()` methods) |
+| `depends` | list of package names | Each must be in a lower tier (checked against `deps.yaml`). Project edges from this package's `Features` (`App` in the small shape) to their `Core`. Refused with `NP-FANOUT` if that project would exceed `limits.projectFanOut` non-tier-0 references (`Core` + `depends`; default 4, so at most 3 `depends`) or `limits.tier0FanOut` tier-0 references (`Aw.Kernel`, plus `Aw.Kernel.Telemetry` for a small `App`; default 6) |
+| `publicSdk` | flag, `--public-sdk`; off by default | For a package that code outside this repo compiles against. Its library projects (`Core`, `Features`, `Infrastructure`; only `Core` in the small shape) set `<AwTrackPublicApi>true</AwTrackPublicApi>` and get `PublicAPI.*.txt` files. Add each one to the list in `PublicApiTrackingTests` in the same commit |
 | `binary` | the executable name, e.g. `aw-readiness` | `^[a-z][a-z0-9-]{1,40}$`; default `<name lowercase>`. The `AssemblyName` of the Host (or the small shape's `App`) |
 | `firstSlice` | PascalCase use-case name, e.g. `CheckRepo`, plus its `behavior` | Passed to `/new-slice` to generate the first red test, with the slice's `command` or `route`, `ids` and `ports` (`new-slice.md`) |
 
@@ -60,10 +61,10 @@ The scaffold itself never edits `Directory.Packages.props`, so its whole-solutio
 src/<Name>/
 ├── Aw.<Name>.Core/
 │   ├── Aw.<Name>.Core.csproj          # refs Aw.Kernel + DI.Abstractions + Vogen (R9); InternalsVisibleTo Aw.<Name>.Tests, Aw.<Name>.Testing;
-│   │                                  # /new-slice adds NoWarn RS0041 with the first Guid or int id (below)
+│   │                                  # --public-sdk: AwTrackPublicApi=true, and /new-slice adds NoWarn RS0041 with the first Guid or int id (below)
 │   ├── packages.lock.json             # written by the first restore
-│   ├── PublicAPI.Shipped.txt          # "#nullable enable" only
-│   ├── PublicAPI.Unshipped.txt        # "#nullable enable", then every public symbol, annotated (below)
+│   ├── PublicAPI.Shipped.txt          # --public-sdk only: "#nullable enable"
+│   ├── PublicAPI.Unshipped.txt        # --public-sdk only: "#nullable enable", then every public symbol, annotated (below)
 │   ├── VogenDefaults.cs               # the six-argument VogenDefaults block, verbatim (template below, R9)
 │   ├── <Name>Errors.cs                # KernelErrors shape: public static readonly ErrorDefinition fields + All (below)
 │   └── <Name>CoreServiceCollectionExtensions.cs   # public static Add<Name>Core(this IServiceCollection)
@@ -71,14 +72,14 @@ src/<Name>/
 │   ├── Aw.<Name>.Features.csproj      # refs Core, Aw.Kernel, DI.Abstractions, each `depends` Core;
 │   │                                  # InternalsVisibleTo Aw.<Name>.Tests, Aw.<Name>.Testing
 │   ├── packages.lock.json
-│   ├── PublicAPI.Shipped.txt · PublicAPI.Unshipped.txt
+│   ├── PublicAPI.Shipped.txt · PublicAPI.Unshipped.txt   # --public-sdk only
 │   └── <Name>FeaturesServiceCollectionExtensions.cs   # public static Add<Name>Features(this IServiceCollection): a block body
 │                                      # ending in `return services;`, which /new-slice inserts its registrations before
 ├── Aw.<Name>.Infrastructure/
 │   ├── Aw.<Name>.Infrastructure.csproj   # InternalsVisibleTo Aw.<Name>.Tests, Aw.<Name>.Testing
 │   ├── .editorconfig                  # root = false; [*.cs] dotnet_diagnostic.CA1031.severity = none  (boundary adapters)
 │   ├── packages.lock.json
-│   ├── PublicAPI.Shipped.txt · PublicAPI.Unshipped.txt
+│   ├── PublicAPI.Shipped.txt · PublicAPI.Unshipped.txt   # --public-sdk only
 │   ├── <Name>Settings.cs              # internal sealed record <Name>Settings(string StateDirectory)
 │   ├── SettingsFromEnvironment.cs     # internal static: reads <Name>Settings from the environment Composition passes (template below)
 │   └── <Name>InfrastructureServiceCollectionExtensions.cs   # public static Add<Name>Infrastructure(this IServiceCollection, Func<string, string?> environment)
@@ -112,7 +113,7 @@ tests/
 **Analyzer obligations the templates meet** (root settings from #89):
 
 - Every public type and member has a `///` summary (`CS1591` is an error in non-test projects).
-- Public API files, **library projects only** (`Core`, `Features`, `Infrastructure`, `App`; `Directory.Build.targets` turns these analyzers off for `*.Host`) (`RS0016`/`RS0017`/`RS0036`/`RS0037`): both files start with `#nullable enable`; `App`'s files hold only that line (its types are `internal`, below); Shipped has nothing
+- Public API files, **only with `--public-sdk`** (`RS0016`/`RS0017`/`RS0036`/`RS0037`; `Directory.Build.targets` loads the analyzer only for a project with `AwTrackPublicApi=true`): both files start with `#nullable enable`; Shipped has nothing
   else; Unshipped lists every public symbol with nullability annotations, e.g.
   `static Aw.<Name>.Core.<Name>CoreServiceCollectionExtensions.Add<Name>Core(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!`.
   Records also list their compiler-generated members (about 12 lines each), and a typed id its Vogen-generated
@@ -125,8 +126,8 @@ tests/
   templates do the same.
 - Usings: the generator emits exactly the namespaces each file uses (`IDE0005` and `IDE0161` are errors); the
   templates below show them.
-- Test projects follow the test policy set by #89 in `tests/.editorconfig` (`root = false`): `CA1707`, `RS0016`,
-  `RS0017`, `RS0036`, `RS0037`, `CA2007` and `CA1515` off; `GenerateDocumentationFile=true` with `CS1591` off. A small
+- Test projects follow the test policy set by #89 in `tests/.editorconfig` (`root = false`): `CA1707`,
+  `CA2007` and `CA1515` off; `GenerateDocumentationFile=true` with `CS1591` off. A small
   package's `Aw.<Name>.Testing` also gets its own `.editorconfig` (`root = false`) turning `MA0182` ("internal type is
   never used") off: its builders and `A` are internal (App's records are) and only `Aw.<Name>.Tests` uses them, through
   `InternalsVisibleTo`. Full-shape builders are public, so they don't need it.
@@ -134,17 +135,17 @@ tests/
   arguments are named (`MA0003`); string comparisons say their `StringComparison` (`MA0127`, `CA1309`).
 - Vogen 8.0.7 wraps a `Guid` or `int` id's generated `ToString(string, IFormatProvider)` in `#nullable disable`, which
   `RS0041` (oblivious types in the public API) rejects with nothing to fix in user code, and `.editorconfig` sections
-  don't reach source-generated files. So `/new-slice` adds `<NoWarn>$(NoWarn);RS0041</NoWarn>`, with that reason, to
+  don't reach source-generated files. So, in a `Core` with `AwTrackPublicApi=true`, `/new-slice` adds `<NoWarn>$(NoWarn);RS0041</NoWarn>`, with that reason, to
   `Core`'s csproj when it writes the package's first `Guid` or `int` id (a package with only string ids, or none, keeps
   RS0041 on); `RS0016` still tracks the member (declared with the `~` marker the build reports).
 
 **`shape: small`** replaces `Features`, `Infrastructure` and `Host` with one `Aw.<Name>.App` project: same files under
 `Features/`, `Infrastructure/`, `Commands/`, same `Add…()` methods, `OutputType=Exe` when `host`
-is `cli` (then `AwAotEntryPoint=true` and `PublishAot` under a RuntimeIdentifier too, see csharp.md "AOT scope"; `http` is refused for `small`, see Inputs). As the host, `App` references `Aw.Kernel.Telemetry` beside the package's `Core` and `Aw.Kernel`, and `App` isn't exempt from fan-out the way a `Host` is (`NP-FANOUT` counts it). `App` is a library under `Directory.Build.props`' project roles, so it gets
+is `cli` (then `AwAotEntryPoint=true` and `PublishAot` under a RuntimeIdentifier too, see csharp.md "AOT scope"; `http` is refused for `small`, see Inputs). As the host, `App` references `Aw.Kernel.Telemetry` beside the package's `Core` and `Aw.Kernel`, and `App` isn't exempt from fan-out the way a `Host` is (`NP-FANOUT` checks its non-tier-0 references against `limits.projectFanOut` and its tier-0 references against `limits.tier0FanOut`). `App` is a library under `Directory.Build.props`' project roles, so it gets
 `IsAotCompatible=true` from the root. Nothing outside the package references `App`, and with `host: cli` it is an Exe,
 where `CA1515` (an error under the root `.editorconfig`) rejects public types. So `App`'s types, its `Add…()` methods
 and its slice request and response records are `internal`; `App` declares `InternalsVisibleTo Aw.<Name>.Tests,
-Aw.<Name>.Testing`, and its PublicAPI files stay at `#nullable enable` only. `Aw.<Name>.Testing` declares
+Aw.<Name>.Testing`, and `--public-sdk` doesn't track it. `Aw.<Name>.Testing` declares
 `InternalsVisibleTo Aw.<Name>.Tests`, because its builders over those internal records are internal too. Its `.editorconfig` lowers `CA1031` only
 for the boundary folders:
 
@@ -485,7 +486,7 @@ with the `NotSupportedException` thrown by the parameterless service stub. The s
 ```bash
 for p in src/<Name>/*/*.csproj tests/Aw.<Name>.*/*.csproj tests/Aw.Architecture.Tests/Aw.Architecture.Tests.csproj; do dotnet restore "$p" --force; done   # the new projects, plus the architecture tests that now reference them: writes their packages.lock.json (--force: a no-op cache from an earlier, reverted run would skip the lock file)
 dotnet restore --locked-mode                            # whole solution; must pass — no other lock file changes here
-dotnet build <each new library project>                # in order Core, Features, Infrastructure (not hosts or App): its RS0016 symbols go into PublicAPI.Unshipped.txt (new-slice.md)
+dotnet build <each new library project>                # with --public-sdk only, in order Core, Features, Infrastructure (not hosts or App): its RS0016 symbols go into PublicAPI.Unshipped.txt (new-slice.md)
 for p in tests/Aw.<Name>.Tests/Aw.<Name>.Tests.csproj tests/Aw.Architecture.Tests/Aw.Architecture.Tests.csproj; do dotnet build "$p" -warnaserror; done   # 0 warnings, 0 errors; the test project references the new src projects. The whole solution is not built per call (e2e.sh does not build it either: the gate already did)
 for p in <the same two projects>; do dotnet test --project "$p" --filter-trait "Lane=unit" --ignore-exit-code 8; done   # HostTests pass; the slice test fails (expected); exit 8 = empty lane
 dotnet format <each project holding a written .cs file> --verify-no-changes --include <the .cs files written or edited>   # one run per project, only the generator's own files
@@ -507,7 +508,7 @@ new project is refused by design, so `scripts/scaffold/e2e.sh` runs the generato
    assertion, add the ports the service needs, then implement it in `Features/<FirstSlice>/` (see `/new-slice`)."
 
 The generator's own test suite, `scripts/scaffold/e2e.sh`, scaffolds two packages — the first package `deps.yaml`
-declares that has no `src/` yet, as `small`/`cli`, and an undeclared one as `full`/`http` — each in a throwaway worktree,
+declares that has no `src/` yet, as `small`/`cli`, and an undeclared one as `full`/`http` with `--public-sdk` — each in a throwaway worktree,
 builds each against the real root files (`Directory.Build.props`, `.editorconfig`, `tests/.editorconfig`,
 `Directory.Packages.props`) and asserts criterion 1, then adds a second slice to the first (after making its first
 slice green) and runs the second's integration lane, so template drift from the root settings fails the generator's CI,

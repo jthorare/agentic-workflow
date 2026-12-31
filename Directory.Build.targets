@@ -11,12 +11,21 @@
 
   <!-- Hosts (spec §4b.6): minimal-API endpoints bind through the request-delegate source generator in every build, so
        JIT endpoint tests run the same generated binding as the AOT binary. -->
-  <!-- Hosts have no tracked public API: CA1515 (Exe output) keeps their types internal. The web SDK also generates
-       a public `partial class Program` for WebApplicationFactory, which RS0016 would otherwise reject. -->
   <PropertyGroup Condition="'$(AwIsHostProject)' == 'true'">
     <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
-    <NoWarn>$(NoWarn);RS0016;RS0017;RS0036;RS0037</NoWarn>
   </PropertyGroup>
+
+  <!-- Public API tracking (spec §4b.3) is opt-in: a project whose public surface is a contract sets
+       AwTrackPublicApi=true in its .csproj and keeps PublicAPI.Shipped.txt and PublicAPI.Unshipped.txt beside it. This
+       file is evaluated after the project body, so the property is seen here; in Directory.Build.props it would not be.
+       The analyzer reports RS0016 for every public symbol of a tracked project that has no such files, so it can't pass by
+       forgetting them (do not set dotnet_public_api_analyzer.require_api_files = true: that silences it when they are
+       missing). PublicApiTrackingTests holds the list of tracked projects. -->
+  <ItemGroup Condition="'$(AwTrackPublicApi)' == 'true'">
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
+    <AdditionalFiles Include="PublicAPI.Shipped.txt" Condition="Exists('PublicAPI.Shipped.txt')" />
+    <AdditionalFiles Include="PublicAPI.Unshipped*.txt" />
+  </ItemGroup>
 
   <!-- NativeAOT entry points (spec §4b.6): no ICU dependency in the single-file binary. An entry point sets
        AwAotEntryPoint=true and PublishAot only under a RuntimeIdentifier (so its packages.lock.json stays RID-free);
@@ -46,7 +55,7 @@
 
   <!-- Placement (AW0002): the test-project policy is tests/.editorconfig, so *.Tests and *.Testing projects
        (including Aw.Kernel.Testing) must live under tests/, and nothing else may: a library under tests/ would
-       silently lose RS0016, CS1591 and CA2007. -->
+       silently lose CS1591 and CA2007. -->
   <PropertyGroup>
     <_AwRelDir>$([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)').Replace('\','/'))</_AwRelDir>
     <_AwUnderTests Condition="$(_AwRelDir.StartsWith('tests/'))">true</_AwUnderTests>
@@ -57,7 +66,7 @@
     <Error Condition="'$(AwIsTestProject)' == 'true'" Code="AW0002"
            Text="$(MSBuildProjectName) is a test project (*.Tests or *.Testing) but sits at $(_AwRelDir). Move it under tests/, where tests/.editorconfig applies the test-project policy." />
     <Error Condition="'$(AwIsTestProject)' != 'true'" Code="AW0002"
-           Text="$(MSBuildProjectName) sits at $(_AwRelDir) but is not a *.Tests or *.Testing project. Move it out of tests/, or rename it if it is test code: tests/.editorconfig would drop library rules (RS0016, CS1591, CA2007) for it." />
+           Text="$(MSBuildProjectName) sits at $(_AwRelDir) but is not a *.Tests or *.Testing project. Move it out of tests/, or rename it if it is test code: tests/.editorconfig would drop library rules (CS1591, CA2007) for it." />
   </Target>
 
   <!-- A build that is not a publish copies only the native libraries this computer can load (#6304): packages ship them

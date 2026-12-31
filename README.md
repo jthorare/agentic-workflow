@@ -288,7 +288,7 @@ bash config/hooks/tests/probe-log.test.sh
 scripts/sync-rules.sh --check
 ```
 
-The full list is under Commands in [`AGENTS.md`](AGENTS.md).
+The full list is in [`docs/reference/commands.md`](docs/reference/commands.md). `aw-commands search <words>` finds one.
 
 ## Repository Layout
 

@@ -41,7 +41,7 @@ classify_changes() {
       global.json|docs/devcontainer.md) bash=true ;;
     esac
     case "$file" in
-      config/*|scripts/*|providers/*|setup.sh|skills/*|.agents/*|AGENTS.md|CLAUDE.md|.claude/*|.cursor/*|.devcontainer/*|.serena/*|Dockerfile.serena*|.env.example|.vale.ini|.vale/*)
+      config/*|scripts/*|providers/*|setup.sh|skills/*|.agents/*|AGENTS.md|CLAUDE.md|.claude/*|.cursor/*|.devcontainer/*|.serena/*|Dockerfile.serena*|.env.example|docs/csharp/*|docs/reference/env-vars/*|.vale.ini|.vale/*)
         bash=true ;;
       src/*|tests/*|schemas/packets/*|*.cs|*.csproj|*.props|*.targets|*.slnx|global.json|nuget.config|.editorconfig|BannedSymbols*.txt|packages.lock.json|.config/dotnet-tools.json)
         dotnet=true ;;
@@ -63,19 +63,18 @@ classify_changes() {
       schemas/packets/*) ;;  # the packet schemas belong to Aw.Packets (its golden test, the dotnet area above)
       # Aw.Evidence's lock interop tests source it: the C# lock adapter and the shell tools share one lock format
       config/lib/locks.sh|config/lib/heavy-config.sh) dotnet=true ;;
+      .agentic-workflow/commands.json) bash=true ;;  # commands-json.test.sh and aw-commands.test.sh read this repo's catalog
       schemas/*|rules/*) bash=true ;;  # check-deps and check-rules (and their suites) read these
       # scripts/tests/ci-lane-budgets.test.sh checks lane-budgets.mjs against these numbers
       tests/Aw.Kernel.Testing/Lanes.cs) bash=true ;;
-      # the launcher checks (check-launcher.mjs, check-profile-doc.mjs) read these; they sit under src/ and tests/ (dotnet) or docs/ (neither)
+      # the launcher checks (check-launcher.mjs, check-profile-doc.mjs) read these; docs/csharp/* already sets bash=true above
       src/Sindri/Aw.Sindri.Core/Profile/*) dotnet=true; bash=true ;;
       tests/fixtures/launcher/*|config/launcher/*|schemas/launcher.schema.json) bash=true ;;
       # scripts/tests/code-index-fixture.test.sh runs the code-index fixture checks (dotnet comes from tests/*)
       tests/fixtures/code-index/*) bash=true ;;
-      docs/csharp/sindri-profile.md|docs/csharp/sindri-launcher.md) bash=true ;;
       # check-fleet.mjs (and its suite) validate the fleet state schema's fixtures and the /proc-shaped sessions tree; both sit under tests/ (dotnet) too
       # config/hooks/tests/fleet-state.test.sh feeds the hook the real payloads under tests/fixtures/fleet-input/
       tests/fixtures/fleet/*|tests/fixtures/fleet-input/*|tests/fixtures/sessions/*) bash=true ;;
-      docs/csharp/sindri-sessions.md) bash=true ;;
     esac
   done
   printf 'bash=%s\ndotnet=%s\ntla=%s' "$bash" "$dotnet" "$tla"

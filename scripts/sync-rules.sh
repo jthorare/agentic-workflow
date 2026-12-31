@@ -22,6 +22,8 @@
 #   AGENTS.md rules index      Codex has no glob-scoped rules; the table is its routing layer.
 #
 # --check  write nothing; exit 1 if a link is missing, the index is stale, or globs != paths.
+#          In the toolkit's own repo (AgenticWorkflow.slnx at the root) also exit 1 when AGENTS.md is over
+#          12288 bytes: past that a host may cut it off. Any other repo has no size limit here.
 # --force  replace an existing real .claude/rules dir or hand-written .cursor/rules/<name>.mdc.
 
 set -euo pipefail
@@ -36,7 +38,7 @@ for arg in "$@"; do
   case "$arg" in
     --check) CHECK=true ;;
     --force) FORCE=true ;;
-    -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "sync-rules: unknown flag $arg" >&2; exit 2 ;;
     *) REPO="$arg" ;;
   esac
@@ -59,6 +61,8 @@ trap 'rm -rf "$TMP"' EXIT
 
 CHANGED=0
 FAILED=0
+TOO_BIG=0
+AGENTS_MD_MAX_BYTES=12288
 
 # report MSG — record a needed change (printed in --check mode, applied otherwise).
 report() { CHANGED=1; echo "$1"; }
@@ -194,9 +198,19 @@ else
   FAILED=1
 fi
 
+# --- AGENTS.md size, only in the toolkit's own repo: /bootstrap runs this script in repos whose file is not ours to limit.
+if [ "$CHECK" = true ] && [ -f "$AGENTS_MD" ] && [ -f "$REPO/AgenticWorkflow.slnx" ]; then
+  bytes="$(wc -c < "$AGENTS_MD" | tr -d ' ')"
+  if [ "$bytes" -gt "$AGENTS_MD_MAX_BYTES" ]; then
+    echo "FAIL: AGENTS.md measured: $bytes bytes, limit: $AGENTS_MD_MAX_BYTES bytes, fix: move detail to docs/reference/ or a rule in .agents/rules/ and link it" >&2
+    TOO_BIG=1
+  fi
+fi
+
 if [ "$CHECK" = true ] && { [ "$CHANGED" = 1 ] || [ "$FAILED" = 1 ]; }; then
   echo "sync-rules: out of date — run scripts/sync-rules.sh" >&2
   exit 1
 fi
+[ "$TOO_BIG" = 0 ] || exit 1
 [ "$CHANGED" = 0 ] && [ "$FAILED" = 0 ] && echo "sync-rules: up to date"
 exit "$FAILED"

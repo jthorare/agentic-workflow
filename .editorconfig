@@ -150,7 +150,7 @@ dotnet_diagnostic.CA1062.severity = none
 #### Rules raised from off-by-default ####
 dotnet_diagnostic.IDE0005.severity = error   # unused usings
 dotnet_diagnostic.IDE0161.severity = error   # file-scoped namespaces
-dotnet_diagnostic.CA1515.severity = error    # internal by default in executables (Hosts); CA1515 analyzes only Exe output. In libraries, RS0016 enforces it: every public symbol must be declared in PublicAPI.*.txt (spec §4b.3)
+dotnet_diagnostic.CA1515.severity = error    # internal by default in executables (Hosts); CA1515 analyzes only Exe output. RS0016 applies only to the packages that set AwTrackPublicApi=true (Directory.Build.targets); ARCH-INFRA-001 covers Infrastructure assemblies
 dotnet_diagnostic.MA0048.severity = error    # file name matches the type name
 dotnet_diagnostic.MA0026.severity = error    # no TODO comments: finish the work or open an item
 
