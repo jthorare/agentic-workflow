@@ -66,6 +66,10 @@ public sealed record SindriProfile(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public NotificationSettings? Notifications { get; init; }
 
+    /// <summary>Optional automatic failover policy for graph agents.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public QuotaSettings? Quota { get; init; }
+
     /// <summary>The tenant key until team mode.</summary>
     public const string DefaultTenant = "local";
 

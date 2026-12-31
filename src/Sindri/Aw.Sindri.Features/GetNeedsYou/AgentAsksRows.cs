@@ -69,7 +69,7 @@ internal static class AgentAsksRows
 
         var item = rest is [var text] && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var at) ? at : 0;
         var address = NodeRunAddress.Of(run, step, item);
-        return asking.Contains(address.Launch()) || asking.Contains(address.PivotLaunch());
+        return address.Launches().Any(asking.Contains);
     }
 
     private static string What(AskingCard asks) => asks switch

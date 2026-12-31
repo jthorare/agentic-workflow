@@ -125,6 +125,7 @@ internal sealed partial class LlmProxyService(
         var credential = await secretReader(launchId, provider, context.RequestAborted).ConfigureAwait(false);
         if (string.IsNullOrEmpty(credential))
         {
+            launchFiles.MarkQuotaRefused(LaunchId.From(launchId));
             await WriteErrorAsync(context, StatusCodes.Status503ServiceUnavailable, SindriErrors.QuotaUnknown.Code, "Upstream credential unavailable").ConfigureAwait(false);
             return;
         }
@@ -142,6 +143,11 @@ internal sealed partial class LlmProxyService(
         if (result.IsError)
         {
             var status = result.Error.Code == SindriErrors.QuotaUnknown.Code ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status429TooManyRequests;
+            if (status == StatusCodes.Status503ServiceUnavailable)
+            {
+                launchFiles.MarkQuotaRefused(LaunchId.From(launchId));
+            }
+
             await WriteErrorAsync(context, status, result.Error.Code, "Quota reservation refused").ConfigureAwait(false);
             return;
         }

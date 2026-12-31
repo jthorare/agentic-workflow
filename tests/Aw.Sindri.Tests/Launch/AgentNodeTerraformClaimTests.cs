@@ -74,7 +74,8 @@ public sealed class AgentNodeTerraformClaimTests
         Assert.Equal(before.Node, after.Node);
         Assert.Equal("codex", after.Agent.Value);
         Assert.Null(after.Step!.Model);
-        Assert.Contains("usage limit or a switch", after.Task!.Brief, StringComparison.Ordinal);
+        Assert.Contains("workflow:handoff", after.Task!.Brief, StringComparison.Ordinal);
+        Assert.Contains("usage limit or a switch", after.Task.Brief, StringComparison.Ordinal);
         Assert.EndsWith(before.Task!.Brief, after.Task.Brief, StringComparison.Ordinal);
     }
 

@@ -69,11 +69,15 @@ internal sealed partial class GraphWorkflow
         var skipped = 0;
         for (var first = 1; first <= count; first += batch)
         {
-            var input = new GraphIterationInput(_run, forEach.Id, first, Math.Min(batch, count - first + 1), _agentLaunchAttempts, _budget, _tokens);
+            var input = new GraphIterationInput(_run, forEach.Id, first, Math.Min(batch, count - first + 1), _agentLaunchAttempts, _budget, _tokens)
+            {
+                Pivots = Agents.PivotCount,
+            };
             var options = new ChildWorkflowOptions { Id = $"{_run.Value}/{forEach.Id.Value}/{first.ToString(System.Globalization.CultureInfo.InvariantCulture)}" };
             try
             {
                 var result = await Workflow.ExecuteChildWorkflowAsync((GraphIterationWorkflow w) => w.RunAsync(input), options).ConfigureAwait(true);
+                Agents.PivotCount = Math.Max(Agents.PivotCount, result.Pivots);
                 _tokens += NodeRunUsage.Counted(result.Tokens);
                 if (result.Failure is { } failure)
                 {

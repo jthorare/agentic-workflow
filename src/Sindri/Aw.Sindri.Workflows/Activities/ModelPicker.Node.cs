@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Judge;
@@ -8,7 +9,7 @@ namespace Aw.Sindri.Infrastructure.Workflows.Activities;
 
 internal sealed partial class ModelPicker
 {
-    /// <summary>Picks the model for a graph node launch ('run_agent' or 'run_skill') when 'workflow.agent.pick' is on; a model the launch names is checked against the same floor, cap and pin and never replaced.</summary>
+    /// <summary>Applies graph model constraints and quota policy before a named choice or judge pick.</summary>
     /// <param name="request">The node launch request.</param>
     /// <param name="cancellationToken">Cancels the pick.</param>
     /// <returns>The picked model (null to keep the agent's default), or the refusal when no model is allowed.</returns>
@@ -23,7 +24,28 @@ internal sealed partial class ModelPicker
         var state = request.Skill?.Skill ?? node.Node.Value;
         var config = await NodeSettings(request.Agent, state, cancellationToken).ConfigureAwait(false);
         var context = NodeContext(request, node, step, state);
-        var floor = RiskFloors.FloorOf(context.Brief);   // why: a risky brief holds its floor even when 'workflow.agent.pick' is off
+        var floor = request.OriginalFloor == ModelTier.Strong ? ModelTier.Strong : RiskFloors.FloorOf(context.Brief);
+        if (request.Skill is null && quota?.Read(request.Agent) is { } limit)
+        {
+            var usage = await quota.Sample(request, limit, cancellationToken).ConfigureAwait(false);
+            var models = config.Models ?? await catalog.ModelsOf(context.Agent, cancellationToken).ConfigureAwait(false);
+            var allowed = ModelCandidates.For(ModelBands.Rank(models), new ModelConstraints(floor, config.Cap, config.Pin));
+            var pick = usage.Choose(allowed.Candidates, floor, step.Model);
+            if (pick.IsError)
+            {
+                return new ModelPickOutcome(Model: null, pick.Error);
+            }
+
+            if (pick.Value is { } constrained && !string.Equals(constrained, step.Model, StringComparison.Ordinal))
+            {
+                var reason = string.Equals(constrained, usage.Current, StringComparison.Ordinal) ? "prompt-cache" : "quota-stage";
+                var choice = Picked(context, constrained, ModelPickedBy.Constraint, [constrained], reason);
+                return await Record(context, choice, cancellationToken).ConfigureAwait(false);
+            }
+
+            config = config with { Models = models };
+        }
+
         if (step.Model is { } named)
         {
             return await PickNamed(context, config, floor, named, cancellationToken).ConfigureAwait(false);
@@ -46,8 +68,11 @@ internal sealed partial class ModelPicker
             return await Record(context, Picked(context, cheapest.Model.Slug, ModelPickedBy.Constraint, [cheapest.Model.Slug], "risk-floor"), cancellationToken).ConfigureAwait(false);
         }
 
-        return await Record(context, Picked(context, model: null, ModelPickedBy.Default, [], "pick-off"), cancellationToken).ConfigureAwait(false);   // the agent reports no models: its own default
+        return UnknownFloor();
     }
+
+    private static ModelPickOutcome UnknownFloor() =>
+        new(Model: null, SindriErrors.ModelNoneAllowed.With("This step needs a strong model, but the agent lists none. Check the profile before retrying."));
 
     private async Task<ModelPickSettings> NodeSettings(AgentId agent, string state, CancellationToken cancellationToken) =>
         await settings.PickEnabled(cancellationToken).ConfigureAwait(false)
@@ -60,7 +85,9 @@ internal sealed partial class ModelPicker
         var ladder = ModelBands.Rank(models);
         if (ladder.Count == 0)
         {
-            return await Record(context, Picked(context, model: null, ModelPickedBy.Default, []), cancellationToken).ConfigureAwait(false);
+            return floor == ModelTier.None
+                ? await Record(context, Picked(context, model: null, ModelPickedBy.Default, []), cancellationToken).ConfigureAwait(false)
+                : UnknownFloor();
         }
 
         var selection = ModelCandidates.For(ladder, new ModelConstraints(floor, config.Cap, config.Pin));

@@ -150,7 +150,7 @@ internal sealed class ArmWorkflowTimerService(IWorkflowRunStore runs, IWorkflowS
             for (var item = 0; item <= MaxItems; item++)
             {
                 var address = NodeRunAddress.Of(run, node, item);
-                if (address.Launch() == caller || address.PivotLaunch() == caller || armed.Any(t => t.Node == node && t.ItemIndex == item && address.FollowUp(t.Id) == caller))
+                if (address.Launches().Contains(caller) || armed.Any(t => t.Node == node && t.ItemIndex == item && address.FollowUp(t.Id) == caller))
                 {
                     return address;
                 }

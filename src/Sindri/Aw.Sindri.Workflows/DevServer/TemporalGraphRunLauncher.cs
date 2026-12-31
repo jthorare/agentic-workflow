@@ -14,6 +14,8 @@ namespace Aw.Sindri.Infrastructure.Workflows.DevServer;
 /// <param name="agentLaunchAttempts">How many times a failing 'run_agent' launch is tried; 0 for the workflow's own default.</param>
 internal sealed class TemporalGraphRunLauncher(Func<CancellationToken, ValueTask<Result<ITemporalClient>>> connect, string taskQueue, int agentLaunchAttempts = 0) : IGraphRunLauncher
 {
+    internal int HistoryLimit { get; init; } = 40_000;
+
     /// <summary>A launcher that connects to the dev server 'sindri serve' started, once per launch.</summary>
     /// <param name="frontend">Finds and connects to it.</param>
     /// <param name="settings">The task queue.</param>
@@ -39,7 +41,8 @@ internal sealed class TemporalGraphRunLauncher(Func<CancellationToken, ValueTask
         };
         try
         {
-            _ = await client.Value.StartWorkflowAsync((GraphWorkflow w) => w.RunAsync(new GraphWorkflowInput(run.Id, agentLaunchAttempts)), options).ConfigureAwait(false);
+            var input = new GraphWorkflowInput(run.Id, agentLaunchAttempts) { HistoryLimit = HistoryLimit };
+            _ = await client.Value.StartWorkflowAsync((GraphWorkflow w) => w.RunAsync(input), options).ConfigureAwait(false);
             return true;
         }
         catch (WorkflowAlreadyStartedException)   // boundary: Temporal already has this run id, so an earlier start of ours got through

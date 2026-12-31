@@ -62,6 +62,8 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     public TimeSpan Timeout { get; init; } = TimeSpan.FromMinutes(10);
 
     /// <summary>How many launch calls answer "the session cap is full, ask again" before one starts (#3151).</summary>
+    public int HistoryLimit { get; init; } = 40_000;
+
     public int SlotWaits { get; init; }
 
     /// <summary>How often an ask call reads the ask; short, so a test does not wait 2 s (#3151).</summary>
@@ -208,7 +210,8 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
         {
             var continued = ContinuationFailure is { } refused
                 ? new AgentLaunched(Worktree: null, StartHead: null, refused)
-                : new AgentLaunched("/work/web/.claude/worktrees/wf-test", "4567abc", Failure: null, Agent: "codex", RunDirectory: "/home/nodes/next");
+                : new AgentLaunched("/work/web/.claude/worktrees/wf-test", "4567abc", Failure: null,
+                    Agent: AgentNodeLaunching.PivotAgent(node.From), RunDirectory: "/home/nodes/next");
             return new AgentNodeLaunched(continued, Input, Timeout, AskEvery, AskCap);
         }
 
@@ -220,7 +223,7 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
 
     public async Task<AgentSessionState> Watch(LaunchId launch, Action heartbeat, CancellationToken cancellationToken)
     {
-        var continuation = _launches.Any(n => n.Pivot && NodeRunAddress.Of(n.Run, n.Node, n.ItemIndex).PivotLaunch() == launch);
+        var continuation = _launches.Any(n => n.Pivot && NodeRunAddress.Of(n.Run, n.Node, n.ItemIndex).PivotLaunch(n.PivotNumber) == launch);
         var ended = continuation ? _continuationEnded : _ended;
         _ = (continuation ? _continuationWatching : _watching).TrySetResult();
         while (!ended.Task.IsCompleted)

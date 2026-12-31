@@ -41,6 +41,7 @@ internal sealed partial class AgentNodeLaunching : IStepResumes
         var (request, placed) = again.Value;
         request = request with
         {
+            OriginalFloor = RiskFloors.FloorOf(request.Task?.Brief ?? request.Step?.Brief),
             Step = request.Step is { } step ? step with { Brief = line } : null,
             Task = request.Task is { } task ? task with { Brief = line } : null,
         };

@@ -116,7 +116,7 @@ internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchR
 
     private async Task<(LaunchRequest Request, AgentLaunched? Failure)> PickModel(LaunchRequest request, CancellationToken cancellationToken)
     {
-        if (picker is null || request.Node is null || request.Mode == LaunchMode.Resume || request.Step is not { } step)
+        if (picker is null || request.Node is null || request.Step is not { } step)
         {
             return (request, null);
         }
@@ -124,7 +124,10 @@ internal sealed class AgentLaunchStart(AgentLaunchWaiting launcher, AgentLaunchR
         var chosen = await picker.PickForNode(request, cancellationToken).ConfigureAwait(false);
         if (chosen.Refusal is { } refusal)
         {
-            await recorder.Failed(request, new FailedLaunch(refusal, LaunchStage.Host), cancellationToken).ConfigureAwait(false);
+            if (!string.Equals(refusal.Code, Core.SindriErrors.QuotaCapReached.Code, StringComparison.Ordinal))
+            {
+                await recorder.Failed(request, new FailedLaunch(refusal, LaunchStage.Host), cancellationToken).ConfigureAwait(false);
+            }
             return (request, new AgentLaunched(Worktree: null, StartHead: null, new AgentLaunchFailure(AgentLaunchFailureKind.Park, refusal.Code, refusal.Message)));
         }
 

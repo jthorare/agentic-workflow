@@ -23,4 +23,10 @@ public enum AgentSessionEnd
 
     /// <summary>A person or an agent asked for a 'run_agent' or 'run_skill' node to continue on another agent. The session is still open.</summary>
     SwitchRequested = 7,
+
+    /// <summary>The proxy refused the stream because its quota could not be verified. No automatic retry.</summary>
+    QuotaUnknown = 8,
+
+    /// <summary>The idle sweep ended this session and the live profile permits a continuation.</summary>
+    Stalled = 9,
 }

@@ -39,13 +39,22 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
     /// <returns>The node's outcome.</returns>
     public async Task<GraphBlockOutcome> Run(GraphNode node, int itemIndex)
     {
-        var reference = new AgentNodeRef(_run, node.Id, itemIndex);
+        var resume = PendingTurn;
+        PendingTurn = null;
+        var reference = resume?.PendingSwitch ?? new AgentNodeRef(_run, node.Id, itemIndex);
         var address = NodeRunAddress.Of(_run, node.Id, itemIndex);
-        var launch = new LaunchBox(address.Launch().Value);   // why: a continuation on another agent replaces it, and a cancel must stop the one that runs
+        var first = reference.Pivot ? address.PivotLaunch(reference.PivotNumber) : address.Launch();
+        var launch = new LaunchBox(first.Value);   // why: a continuation on another agent replaces it, and a cancel must stop the one that runs
         var events = CreateRecorder(node, itemIndex);
-        events.Launched(address.Launch(), address.WorkBranch);
+        events.Sequence = resume?.Sequence ?? 0;
+        events.Launched(first, address.WorkBranch);
         try
         {
+            if (resume is not null)
+            {
+                return await Supervise(launch, resume.Previous, address, reference, events, resume).ConfigureAwait(true);
+            }
+
             AgentNodeLaunched started;
             try
             {
@@ -159,42 +168,52 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
         }
     }
 
-    private async Task<GraphBlockOutcome> Supervise(LaunchBox launch, AgentNodeLaunched started, NodeRunAddress address, AgentNodeRef reference, NodeAgentRecorder events)
+    private async Task<GraphBlockOutcome> Supervise(LaunchBox launch, AgentNodeLaunched started, NodeRunAddress address,
+        AgentNodeRef reference, NodeAgentRecorder events, TurnCheckpoint? resume = null)
     {
-        var wait = new AgentWait(reference.Node, reference.ItemIndex, launch);
-        var startHead = started.Launched.StartHead;
-        var (ending, closed) = await WatchSession(wait, started, reference, events).ConfigureAwait(true);
-        var spent = 0;
-
-        // why: one continuation per node run. Patched is read only for an ending an older history can't hold.
-        // @removeAfter 2027-03-31: Older agents stop after the first sub-turn.
-        if (MayContinue(wait, ending, reference) && Workflow.Patched("multi-sub-turn-1"))
+        var startHead = resume is null ? started.Launched.StartHead : resume.StartHead;
+        var spent = resume?.Spent ?? 0;
+        while (true)
         {
-            spent = closed.Tokens;
-            await Announce(wait: null).ConfigureAwait(true);   // a report has no session to come from until the next one is up
-            reference = reference with { Pivot = true, From = started.Launched.Agent, After = wait.Launch };
-            launch.Value = address.PivotLaunch().Value;
-            events.Launched(address.PivotLaunch(), address.WorkBranch);
-            var (stopped, next) = await Continue(reference, started, ending.Failure, events).ConfigureAwait(true);
-            if (stopped is not null)
+            if (reference.Pivot)
             {
-                return stopped with { Tokens = spent };
+                var (stopped, next) = await Continue(reference, started, resume?.Reason, events).ConfigureAwait(true);
+                if (stopped is not null)
+                {
+                    return stopped with { Tokens = spent };
+                }
+
+                started = next with { Timeout = resume?.Left ?? next.Timeout };
             }
 
-            started = next;
-            wait = new AgentWait(reference.Node, reference.ItemIndex, launch);
-            started = started with { Timeout = ending.Left };   // why: the switch does not restart the node's clock
-            (ending, closed) = await WatchSession(wait, started, reference, events, startHead).ConfigureAwait(true);
-        }
+            var wait = new AgentWait(reference.Node, reference.ItemIndex, launch);
+            var (ending, closed) = await WatchSession(wait, started, reference, events, startHead).ConfigureAwait(true);
+            spent += closed.Tokens;
+            if (!CanPivot(wait, ending, reference))
+            {
+                await events.Record(NodeAgentRecorder.EndState(ending.Failure)).ConfigureAwait(true);
+                return ending.Failure is { } reason
+                    ? Failed(started.Input, reason, ending.FailureOutput) with { Tokens = spent, Raw = TerminalText(ending.Terminal) }
+                    : Succeeded(started.Input, ending.Outputs, started.Branch ?? address.WorkBranch, closed with { Tokens = spent });
+            }
 
-        await events.Record(NodeAgentRecorder.EndState(ending.Failure)).ConfigureAwait(true);
-        var tokens = spent + closed.Tokens;
-        if (ending.Failure is { } reason)
-        {
-            return Failed(started.Input, reason, ending.FailureOutput) with { Tokens = tokens, Raw = TerminalText(ending.Terminal) };   // why: a failed session spent its tokens too (#3805)
+            await Announce(wait: null).ConfigureAwait(true);
+            var left = ending.Left;
+            PivotCount++;
+            reference = reference with
+            {
+                Pivot = true,
+                From = started.Launched.Agent,
+                After = wait.Launch,
+                TurnIndex = reference.TurnIndex + 1,
+                Brief = AgentNodeLaunching.Handoff(reference),
+            };
+            var id = address.PivotLaunch(reference.PivotNumber);
+            launch.Value = id.Value;
+            events.Launched(id, address.WorkBranch);
+            resume = new TurnCheckpoint(reference, started, ending.Failure, left, startHead, spent, events.Sequence);
+            CheckHistory(resume);
         }
-
-        return Succeeded(started.Input, ending.Outputs, started.Branch ?? address.WorkBranch, closed) with { Tokens = tokens };
     }
 
     // Launches the continuation. A node that can't start it fails with 'why' the first agent stopped too, and 'Started' then stays the earlier launch.

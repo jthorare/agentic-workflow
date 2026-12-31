@@ -112,7 +112,7 @@ internal sealed class WaitingLines(ILaunchViews launches, IWorkflowRunStore runs
         Enumerable.Range(0, ForEachLimits.MaxItemsCeiling + 1).FirstOrDefault(i =>
         {
             var address = NodeRunAddress.Of(run, node, i);
-            return address.Launch() == launch || address.PivotLaunch() == launch;
+            return address.Launches().Contains(launch);
         });
 
     // Whether the line still has something to say: its run goes on, and nobody else is already looking or due to wake the session.

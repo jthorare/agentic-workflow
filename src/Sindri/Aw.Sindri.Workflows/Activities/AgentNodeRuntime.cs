@@ -42,7 +42,7 @@ internal sealed class AgentNodeRuntime(AgentNodeLaunching launching, AgentSessio
 
         // why: a session a timer resumed, and a continuation on another agent, have launches of their own
         var address = NodeRunAddress.Of(recover.Node.Run, recover.Node.Node, recover.Node.ItemIndex);
-        var launch = recover.Launch is { } given ? LaunchId.From(given) : recover.Node.Pivot ? address.PivotLaunch() : address.Launch();
+        var launch = recover.Launch is { } given ? LaunchId.From(given) : recover.Node.Pivot ? address.PivotLaunch(recover.Node.PivotNumber) : address.Launch();
         return recovered with { Denials = DenialSummary.Line(await files.Denials.List(launch, cancellationToken).ConfigureAwait(false)) };
     }
 

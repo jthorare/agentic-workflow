@@ -129,14 +129,14 @@ internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, Graph
         return SindriErrors.WorktreeTerraformRootClaimed.With($"{root} is a Terraform root that {string.Join(", ", claim.Holders)} already changes (fix: wait for that worktree to merge or be released)");
     }
 
-    private static LaunchRequest BuildRequest(AgentNodeRead read, AgentNodeRef node, NodeRunAddress address, RunAgentConfig parsed, Placed placed)
+    private LaunchRequest BuildRequest(AgentNodeRead read, AgentNodeRef node, NodeRunAddress address, RunAgentConfig parsed, Placed placed)
     {
         var task = read.Prompt is { } fenced ? parsed with { Prompt = fenced } : parsed;
         var token = RunAgentWire.TokenOf(read.Spec, node.Node, node.ItemIndex) ?? throw new ApplicationFailureException($"the spec has no node '{node.Node.Value}'", nonRetryable: true);
         var brief = RunAgentBrief.Render(address, token, task);
         if (node.Pivot)
         {
-            brief = Handoff(node).Render() + "\n\n" + brief;
+            brief = reading.FencedHandoff(node.Brief ?? Handoff(node)) + "\n\n" + brief;
         }
 
         var pushApproved = parsed.AllowPush && placed.RepoAllowsPush && !string.Equals(read.Run.Mode, WorkflowRunMode.Test, StringComparison.Ordinal);
@@ -144,7 +144,7 @@ internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, Graph
         var request = RunAgentLaunches.RequestFor(address, placed.Target, parsed, brief, groups);
         if (node.Pivot)
         {
-            request = request with { Launch = address.PivotLaunch() };
+            request = request with { Launch = address.PivotLaunch(node.PivotNumber) };
         }
 
         return RunAgentLaunches.WithPush(RunAgentLaunches.ReadingOnly(request, placed.ReadOnlyPaths), pushApproved);
@@ -153,7 +153,7 @@ internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, Graph
     // The five lines a session needs to pick the work up cold. The work itself is in the worktree both sessions use, so the lines point there instead of copying it.
     internal static ColdSwitchBrief Handoff(AgentNodeRef node) => new(
         $"Finish the task of node '{node.Node.Value}' below. Another agent started it.",
-        "The first agent was stopped mid-task (usage limit or a switch). Its commits and uncommitted edits are in this worktree.",
+        "The previous agent stopped mid-task (usage limit or a switch after a stall or request). Its commits and uncommitted edits are in this worktree.",
         "Run 'git status' and 'git diff' here first. Check which pushes, PRs and comments already exist.",
         "Continue from what is there. Do not redo, revert or discard it.",
         "none");

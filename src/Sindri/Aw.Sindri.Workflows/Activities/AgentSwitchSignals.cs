@@ -24,7 +24,14 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
             return null;
         }
 
-        if (files.SwitchRequested(launch))
+        if (files.QuotaRefused(launch))
+        {
+            return AgentSessionEnd.QuotaUnknown;
+        }
+
+        // The marker survives polls and worker restarts. Only a finished turn can yield the worktree.
+        if (files.SwitchRequested(launch) && !files.ToolRunning(launch) && !files.BackgroundRunning(launch)
+            && (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch) ?? files.TurnLimitAt(launch)) is not null)
         {
             return AgentSessionEnd.SwitchRequested;
         }
@@ -49,9 +56,10 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
         codex is not null && files.SessionNote(launch) is { } note && string.Equals(note.Agent, "codex", StringComparison.Ordinal) && codex.Stopped(note.Worktree, note.Since);
 
     // why: a profile that can't be read may be the one that turned the switch off
-    private async ValueTask<bool> MaySwitch(CancellationToken cancellationToken)
+    internal async ValueTask<bool> MaySwitch(CancellationToken cancellationToken)
     {
         var latest = await approved.Latest(cancellationToken).ConfigureAwait(false);
-        return latest.IsSuccess && !string.Equals(latest.Value?.Profile.Workflow?.Agent?.SwitchOnLimit, WorkflowAgentSettings.Off, StringComparison.Ordinal);
+        return latest.IsSuccess && latest.Value?.Profile.Quota?.AutoPivotEnabled != false
+            && !string.Equals(latest.Value?.Profile.Workflow?.Agent?.SwitchOnLimit, WorkflowAgentSettings.Off, StringComparison.Ordinal);
     }
 }

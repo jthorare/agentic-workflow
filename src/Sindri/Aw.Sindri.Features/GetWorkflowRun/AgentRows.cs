@@ -37,6 +37,6 @@ internal sealed record AgentRows(WorkflowRunId Run, HashSet<NodeId> Agents, ILau
     private string FromMarker(NodeId node)
     {
         var address = NodeRunAddress.Of(Run, node);
-        return Files?.TakenOver(address.Launch()) == true || Files?.TakenOver(address.PivotLaunch()) == true ? "taken_over" : "waiting";
+        return address.Launches().Any(id => Files?.TakenOver(id) == true) ? "taken_over" : "waiting";
     }
 }

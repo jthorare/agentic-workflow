@@ -19,7 +19,7 @@ internal sealed partial class GraphAgentLoop
         {
             AgentSessionEnd.Lost => "lost: the session stopped heartbeating",
             AgentSessionEnd.Interrupted => "interrupted: Sindri stopped while the session was working",
-            AgentSessionEnd.Idle => "idle: the agent sat idle at its prompt with no report",
+            AgentSessionEnd.Idle or AgentSessionEnd.Stalled => "idle: the agent sat idle at its prompt with no report",
             AgentSessionEnd.UsageLimit => "usage limit: the agent stopped on its usage limit with no report",
             AgentSessionEnd.SwitchRequested => "switch: the session was closed for a switch with no report",
             AgentSessionEnd.Exit or AgentSessionEnd.Limit or null or _ => $"exit: the agent exited (code {state.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "unknown"}) without reporting",
@@ -33,7 +33,8 @@ internal sealed partial class GraphAgentLoop
 
     // Why a session that ended can't have finished the node: a report the engine refused it for, or a sandbox limit. Null when its output folder may still prove it did.
     private static string? Unrecoverable(AgentSessionState state) =>
-        state.Refused ? $"exit: {state.Detail}"
+        state.EndedAs == AgentSessionEnd.QuotaUnknown ? $"{Core.SindriErrors.QuotaUnknown.Code}: quota could not be verified, so no other agent was started"
+        : state.Refused ? $"exit: {state.Detail}"
         : state.EndedAs == AgentSessionEnd.Limit ? $"limit: the sandbox killed the session ({state.Limit?.Detail})"
         : null;
 
