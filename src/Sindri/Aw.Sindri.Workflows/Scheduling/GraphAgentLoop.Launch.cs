@@ -10,7 +10,7 @@ namespace Aw.Sindri.Infrastructure.Workflows.Scheduling;
 /// <summary>The launch of <see cref="GraphAgentLoop"/>: asks again while the session cap is full, and retries a launch that throws up to the run's cap.</summary>
 internal sealed partial class GraphAgentLoop
 {
-    private static readonly TimeSpan StallBackoff = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan _stallBackoff = TimeSpan.FromSeconds(2);
 
     internal Func<QuestionAsk, Task<bool>>? AskQuota { get; init; }
 
@@ -73,21 +73,10 @@ internal sealed partial class GraphAgentLoop
                 ? await LaunchOnce(reference).ConfigureAwait(true)
                 : await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.LaunchAsync(reference), _agentLaunch).ConfigureAwait(true);
             Workflow.CancellationToken.ThrowIfCancellationRequested();   // why: the launch is not cancelled with the workflow (_agentLaunch); a cancel that came during it stops here, and the catch closes what it made
-            if (!asked && AskQuota is not null && started.Launched.Failure is { } refusal
-                && string.Equals(refusal.Code, Core.SindriErrors.QuotaCapReached.Code, StringComparison.Ordinal)
-                // @removeAfter 2027-03-31: Older launches fail without asking the owner.
-                && Workflow.Patched("agent-quota-pause-1"))
+            if (!asked && await RetryQuota(reference, started).ConfigureAwait(true))
             {
-                var question = new QuestionAsk(reference.Run, reference.Node, refusal.Message + " Retry after the quota resets?", ["Retry", "Stop"], null, null)
-                {
-                    Item = reference.ItemIndex == 0 ? null : reference.ItemIndex,
-                    BatchWorkflow = reference.ItemIndex == 0 ? null : Workflow.Info.WorkflowId,
-                };
-                if (await AskQuota(question).ConfigureAwait(true))
-                {
-                    asked = true;
-                    continue;
-                }
+                asked = true;
+                continue;
             }
 
             if (!started.Launched.Waiting)
@@ -104,6 +93,24 @@ internal sealed partial class GraphAgentLoop
         }
 
         return started;
+    }
+
+    private async Task<bool> RetryQuota(AgentNodeRef reference, AgentNodeLaunched started)
+    {
+        if (AskQuota is null || started.Launched.Failure is not { } refusal
+            || !string.Equals(refusal.Code, Core.SindriErrors.QuotaCapReached.Code, StringComparison.Ordinal)
+            // @removeAfter 2027-03-31: Older launches fail without asking the owner.
+            || !Workflow.Patched("agent-quota-pause-1"))
+        {
+            return false;
+        }
+
+        var question = new QuestionAsk(reference.Run, reference.Node, refusal.Message + " Retry after the quota resets?", ["Retry", "Stop"], Default: null, TimeoutAt: null)
+        {
+            Item = reference.ItemIndex == 0 ? null : reference.ItemIndex,
+            BatchWorkflow = reference.ItemIndex == 0 ? null : Workflow.Info.WorkflowId,
+        };
+        return await AskQuota(question).ConfigureAwait(true);
     }
 
     // One launch attempt per activity call, retried here: the launch is not cancelled with the workflow (it raced its own completion, #2469), so a launch that keeps throwing

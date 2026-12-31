@@ -32,8 +32,7 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
         }
 
         // The marker survives polls and worker restarts. Only a finished turn can yield the worktree.
-        if (files.SwitchRequested(launch) && !files.ToolRunning(launch) && !files.BackgroundRunning(launch)
-            && (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch) ?? files.TurnLimitAt(launch)) is not null)
+        if (SwitchDue(launch))
         {
             return AgentSessionEnd.SwitchRequested;
         }
@@ -45,6 +44,10 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
 
         return await MaySwitch(cancellationToken).ConfigureAwait(false) ? AgentSessionEnd.UsageLimit : null;
     }
+
+    private bool SwitchDue(LaunchId launch) =>
+        files.SwitchRequested(launch) && !files.ToolRunning(launch) && !files.BackgroundRunning(launch)
+        && (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch) ?? files.TurnLimitAt(launch)) is not null;
 
     private async ValueTask<bool> Limited(LaunchId launch, CancellationToken cancellationToken) =>
         files.TurnLimitAt(launch) is not null || CodexStopped(launch) || await ProxyLimited(launch, cancellationToken).ConfigureAwait(false);

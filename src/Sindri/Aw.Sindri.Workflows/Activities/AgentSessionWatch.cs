@@ -37,21 +37,7 @@ internal sealed class AgentSessionWatch(IAgentSessions sessions, AgentRuntimeOpt
             if (!state.Value.IsLive)
             {
                 var found = first ? state.Value with { FoundEnded = true } : state.Value;
-                if (refusals.Take(id) is { } refusal)
-                {
-                    return found with { Detail = Redactor.Default.Scrub(refusal).Text, Refused = true };
-                }
-
-                // The proxy can refuse the final request just before the CLI exits between polls.
-                if (signals?.QuotaRefused(id) == true)
-                {
-                    return found with { EndedAs = AgentSessionEnd.QuotaUnknown };
-                }
-
-                // The idle sweep already excluded live tools, background work and a human takeover.
-                return found.EndedAs == AgentSessionEnd.Idle && signals is not null && await signals.MaySwitch(cancellationToken).ConfigureAwait(false)
-                    ? found with { EndedAs = AgentSessionEnd.Stalled }
-                    : found;
+                return await Ended(id, found, cancellationToken).ConfigureAwait(false);
             }
 
             if (signals is not null && await signals.Check(id, cancellationToken).ConfigureAwait(false) is { } why)
@@ -62,5 +48,24 @@ internal sealed class AgentSessionWatch(IAgentSessions sessions, AgentRuntimeOpt
             first = false;
             _ = await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private async ValueTask<AgentSessionState> Ended(LaunchId id, AgentSessionState found, CancellationToken cancellationToken)
+    {
+        if (refusals.Take(id) is { } refusal)
+        {
+            return found with { Detail = Redactor.Default.Scrub(refusal).Text, Refused = true };
+        }
+
+        // The proxy can refuse the final request just before the CLI exits between polls.
+        if (signals?.QuotaRefused(id) == true)
+        {
+            return found with { EndedAs = AgentSessionEnd.QuotaUnknown };
+        }
+
+        // The idle sweep already excluded live tools, background work and a human takeover.
+        return found.EndedAs == AgentSessionEnd.Idle && signals is not null && await signals.MaySwitch(cancellationToken).ConfigureAwait(false)
+            ? found with { EndedAs = AgentSessionEnd.Stalled }
+            : found;
     }
 }

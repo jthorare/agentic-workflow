@@ -37,35 +37,7 @@ internal sealed partial class GraphWorkflow
         _agents = new GraphAgentLoop(_run, _agentLaunchAttempts) { AskQuota = AskQuota, HistoryLimit = input.HistoryLimit };
         try
         {
-            Agents.Restart = state =>
-            {
-                var steps = _decided.Select(id => new GraphRestoredNode(id.Value, _taken.GetValueOrDefault(id) ?? [])).ToArray();
-                var next = input with { Checkpoint = new WalkCheckpoint(state, steps, _tokens, _budget, [.. _answers.Values]) };
-                throw Workflow.CreateContinueAsNewException((GraphWorkflow workflow) => workflow.RunAsync(next));
-            };
-            if (input.Checkpoint is { } saved)
-            {
-                Agents.Restore(saved.Agents);
-                _tokens = saved.Tokens;
-                foreach (var answer in saved.Answers)
-                {
-                    _answers[answer.Node] = answer;
-                }
-
-                var revision = await Call((GraphRunActivities a) => a.LoadAsync(_run, keep: false), detached: false).ConfigureAwait(true);
-                Restore(revision, saved.Decided);
-                return await Walk(revision with { Budget = saved.Budget is { } cap ? new Core.Graph.GraphBudget(cap) : null }).ConfigureAwait(true);
-            }
-
-            var spec = await Call((GraphRunActivities a) => a.LoadAsync(_run, keep: true), detached: false).ConfigureAwait(true);
-            await Call((GraphRunActivities a) => a.BeginAsync(_run), detached: false).ConfigureAwait(true);
-            // why: a run replays the activities its history holds; the patch keeps a run started before re-run from a step existed replaying without this call
-            // @removeAfter 2027-03-31: Older starts omit the restore command.
-            var restored = Workflow.Patched("graph-rerun-1")
-                ? await Call((GraphRunActivities a) => a.RestoredAsync(_run), detached: false).ConfigureAwait(true)
-                : [];
-            Restore(spec, restored);
-            return await Walk(spec).ConfigureAwait(true);
+            return await StartWalk(input).ConfigureAwait(true);
         }
         catch (Exception e) when (TemporalException.IsCanceledException(e))
         {
@@ -77,6 +49,39 @@ internal sealed partial class GraphWorkflow
             // why: a write that ran out of retries or an exception in workflow code would otherwise leave the run 'running' for ever (a workflow-task failure is retried without end) and block its workflow's next run (issue 2999)
             return await Failed(e).ConfigureAwait(true);
         }
+    }
+
+    private async Task<GraphWorkflowResult> StartWalk(GraphWorkflowInput input)
+    {
+        Agents.Restart = state =>
+        {
+            var steps = _decided.Select(id => new GraphRestoredNode(id.Value, _taken.GetValueOrDefault(id) ?? [])).ToArray();
+            var next = input with { Checkpoint = new WalkCheckpoint(state, steps, _tokens, _budget, [.. _answers.Values]) };
+            throw Workflow.CreateContinueAsNewException((GraphWorkflow workflow) => workflow.RunAsync(next));
+        };
+        if (input.Checkpoint is { } saved)
+        {
+            Agents.Restore(saved.Agents);
+            _tokens = saved.Tokens;
+            foreach (var answer in saved.Answers)
+            {
+                _answers[answer.Node] = answer;
+            }
+
+            var revision = await Call((GraphRunActivities a) => a.LoadAsync(_run, keep: false), detached: false).ConfigureAwait(true);
+            Restore(revision, saved.Decided);
+            return await Walk(revision with { Budget = saved.Budget is { } cap ? new Core.Graph.GraphBudget(cap) : null }).ConfigureAwait(true);
+        }
+
+        var spec = await Call((GraphRunActivities a) => a.LoadAsync(_run, keep: true), detached: false).ConfigureAwait(true);
+        await Call((GraphRunActivities a) => a.BeginAsync(_run), detached: false).ConfigureAwait(true);
+        // why: a run replays the activities its history holds; the patch keeps a run started before re-run from a step existed replaying without this call
+        // @removeAfter 2027-03-31: Older starts omit the restore command.
+        var restored = Workflow.Patched("graph-rerun-1")
+            ? await Call((GraphRunActivities a) => a.RestoredAsync(_run), detached: false).ConfigureAwait(true)
+            : [];
+        Restore(spec, restored);
+        return await Walk(spec).ConfigureAwait(true);
     }
 
     private async Task<GraphWorkflowResult> Failed(Exception e)

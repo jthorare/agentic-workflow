@@ -25,18 +25,24 @@ internal sealed partial class ModelPicker
         var config = await NodeSettings(request.Agent, state, cancellationToken).ConfigureAwait(false);
         var context = NodeContext(request, node, step, state);
         var floor = request.OriginalFloor == ModelTier.Strong ? ModelTier.Strong : RiskFloors.FloorOf(context.Brief);
+        return await PickNodeModel(request, context, config, floor, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<ModelPickOutcome> PickNodeModel(LaunchRequest request, PickContext context, ModelPickSettings config, ModelTier floor, CancellationToken cancellationToken)
+    {
+        var preference = request.Step?.Model;
         if (request.Skill is null && quota?.Read(request.Agent) is { } limit)
         {
             var usage = await quota.Sample(request, limit, cancellationToken).ConfigureAwait(false);
             var models = config.Models ?? await catalog.ModelsOf(context.Agent, cancellationToken).ConfigureAwait(false);
             var allowed = ModelCandidates.For(ModelBands.Rank(models), new ModelConstraints(floor, config.Cap, config.Pin));
-            var pick = usage.Choose(allowed.Candidates, floor, step.Model);
+            var pick = usage.Choose(allowed.Candidates, floor, preference);
             if (pick.IsError)
             {
                 return new ModelPickOutcome(Model: null, pick.Error);
             }
 
-            if (pick.Value is { } constrained && !string.Equals(constrained, step.Model, StringComparison.Ordinal))
+            if (pick.Value is { } constrained && !string.Equals(constrained, preference, StringComparison.Ordinal))
             {
                 var reason = string.Equals(constrained, usage.Current, StringComparison.Ordinal) ? "prompt-cache" : "quota-stage";
                 var choice = Picked(context, constrained, ModelPickedBy.Constraint, [constrained], reason);
@@ -46,7 +52,12 @@ internal sealed partial class ModelPicker
             config = config with { Models = models };
         }
 
-        if (step.Model is { } named)
+        return await ResolveNode(context, config, floor, preference, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<ModelPickOutcome> ResolveNode(PickContext context, ModelPickSettings config, ModelTier floor, string? preference, CancellationToken cancellationToken)
+    {
+        if (preference is { } named)
         {
             return await PickNamed(context, config, floor, named, cancellationToken).ConfigureAwait(false);
         }
