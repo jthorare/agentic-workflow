@@ -4,7 +4,8 @@ namespace Aw.Sindri.Core.Text;
 public sealed partial record FencePlan
 {
     /// <summary>GET /sindri/boards/{board}/numbers for a fenced caller: the board's name, the rescued cards' titles and the repeated steps' workflow and node names.</summary>
-    public static FencePlan BoardNumbers { get; } = new("sindri:board", [new("board"), new("numbers.rescues.named[].title"), new("numbers.repeats.named[].workflow"), new("numbers.repeats.named[].step")]);
+    public static FencePlan BoardNumbers { get; } = new("sindri:board", [new("board"), new("numbers.rescues.named[].title"),
+        new("numbers.repeats.named[].workflow"), new("numbers.repeats.named[].step")]);
 
     /// <summary>POST /sindri/boards/{board}/bindings, state update and board_binding_* MCP writes for a fenced caller: action name, filter strings and input templates.</summary>
     public static FencePlan BoardBinding { get; } = new("sindri:board",

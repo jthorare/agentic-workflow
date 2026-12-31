@@ -16,7 +16,8 @@ internal sealed class ControlPlaneWrapCalls(ControlPlaneClient client) : IWrapCa
 {
     public async ValueTask<Result<Unit>> Heartbeat(LaunchId launch, LaunchSecret proof, SessionId? session, CancellationToken cancellationToken)
     {
-        var sent = await client.PostProven<SessionHeartbeatBody, SessionHeartbeatResponse>($"/sindri/sessions/{launch.Value}/heartbeat", new SessionHeartbeatBody(Session(session)), proof.Value, cancellationToken).ConfigureAwait(false);
+        var sent = await client.PostProven<SessionHeartbeatBody, SessionHeartbeatResponse>($"/sindri/sessions/{launch.Value}/heartbeat",
+            new SessionHeartbeatBody(Session(session)), proof.Value, cancellationToken).ConfigureAwait(false);
         return sent.IsError ? sent.Error : Unit.Value;
     }
 
@@ -24,7 +25,8 @@ internal sealed class ControlPlaneWrapCalls(ControlPlaneClient client) : IWrapCa
 
     public async ValueTask<Result<Unit>> Exit(LaunchId launch, LaunchSecret proof, WrapExit ended, CancellationToken cancellationToken)
     {
-        var sent = await client.PostProven<SessionExitBody, SessionExitResponse>($"/sindri/sessions/{launch.Value}/exit", new SessionExitBody(ended.ExitCode, Session(ended.Session), Limit(ended.Limit)), proof.Value, cancellationToken).ConfigureAwait(false);
+        var sent = await client.PostProven<SessionExitBody, SessionExitResponse>($"/sindri/sessions/{launch.Value}/exit",
+            new SessionExitBody(ended.ExitCode, Session(ended.Session), Limit(ended.Limit)), proof.Value, cancellationToken).ConfigureAwait(false);
         return sent.IsError ? sent.Error : Unit.Value;
     }
 
@@ -36,7 +38,8 @@ internal sealed class ControlPlaneWrapCalls(ControlPlaneClient client) : IWrapCa
 
     public async ValueTask<Result<Unit>> LimitHit(LaunchId launch, LaunchSecret proof, LimitHitKind kind, long peak, CancellationToken cancellationToken)
     {
-        var sent = await client.PostProven<Resources.LimitHitBody, Resources.RecordLimitHitResponse>($"/sindri/launches/{launch.Value}/limit-hit", new Resources.LimitHitBody((Resources.LimitHitKind)kind, peak), proof.Value, cancellationToken).ConfigureAwait(false);
+        var sent = await client.PostProven<Resources.LimitHitBody, Resources.RecordLimitHitResponse>($"/sindri/launches/{launch.Value}/limit-hit",
+            new Resources.LimitHitBody((Resources.LimitHitKind)kind, peak), proof.Value, cancellationToken).ConfigureAwait(false);
         return sent.IsError ? sent.Error : Unit.Value;
     }
 

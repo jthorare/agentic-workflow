@@ -95,7 +95,8 @@ internal sealed class ItemVerbs(ControlPlaneClient client, Output output, Func<b
             repo = name;
         }
 
-        var created = await client.Post<CreateItemRequest, ItemCreatedResponse>(SindriRoutes.Items, new CreateItemRequest(command.Text, repo), ct).ConfigureAwait(false);
+        var created = await client.Post<CreateItemRequest, ItemCreatedResponse>(SindriRoutes.Items, new CreateItemRequest(command.Text,
+            repo), ct).ConfigureAwait(false);
         return created.IsError
             ? await output.Error(created.Error).ConfigureAwait(false)
             : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{created.Value.Value.ItemId.Value} created (sequence {created.Value.Value.Accepted.Sequence})\n"), 0).ConfigureAwait(false);

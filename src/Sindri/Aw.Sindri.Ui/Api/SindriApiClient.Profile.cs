@@ -8,5 +8,6 @@ namespace Aw.Sindri.Ui.Api;
 internal sealed partial class SindriApiClient
 {
     /// <inheritdoc />
-    public Task<Result<ProfileRead>> ProfileSummary(Uri api, CancellationToken cancellationToken) => Get<ProfileRead>(api, SindriRoutes.Profile, cancellationToken);
+    public Task<Result<ProfileRead>> ProfileSummary(Uri api, CancellationToken cancellationToken) =>
+        Get<ProfileRead>(api, SindriRoutes.Profile, cancellationToken);
 }

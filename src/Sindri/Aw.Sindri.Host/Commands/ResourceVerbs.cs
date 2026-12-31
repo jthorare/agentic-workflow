@@ -42,7 +42,8 @@ internal sealed class ResourceVerbs(ControlPlaneClient client, Output output, Fu
         }
 
         return verb == "list"
-            ? await Show(await client.Get<ListResourcesResponse>(SindriRoutes.ResourceRoot + (operands.Length == 1 ? "?owner=" + Uri.EscapeDataString(operands[0]) : string.Empty), ct).ConfigureAwait(false), json, Lines).ConfigureAwait(false)
+            ? await Show(await client.Get<ListResourcesResponse>(SindriRoutes.ResourceRoot + (operands.Length == 1 ? "?owner="
+                + Uri.EscapeDataString(operands[0]) : string.Empty), ct).ConfigureAwait(false), json, Lines).ConfigureAwait(false)
             : await Show(await client.Post<PurgeResourcesRequest, PurgeResourcesResponse>("/sindri/resources/purge", new PurgeResourcesRequest(operands[0]), ct).ConfigureAwait(false), json,
                 static a => string.Create(CultureInfo.InvariantCulture, $"purged {a.Removed} resources of {a.Owner}\n")).ConfigureAwait(false);
     }

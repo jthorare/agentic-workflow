@@ -36,7 +36,8 @@ public sealed partial record FencePlan(string Source, IReadOnlyList<FenceField> 
     ]);
 
     /// <summary>sindri_job: the summary, each progress line and every string inside the result (a service's result can carry text an agent wrote).</summary>
-    public static FencePlan Job { get; } = new("sindri:job", [new("summary", "startedBy"), new("progress[].line"), new("result", "startedBy", EveryString: true)]);
+    public static FencePlan Job { get; } = new("sindri:job", [new("summary", "startedBy"), new("progress[].line"), new("result",
+        "startedBy", EveryString: true)]);
 
     /// <summary>workflow_list: each workflow's name, by whoever saved its newest revision, and its trigger in words (a cron with no words is shown as written; the shown revision may be the active one, not the newest, so no author).</summary>
     public static FencePlan WorkflowList { get; } = new("sindri:workflow", [new("workflows[].name", "changedBy"), new("workflows[].trigger")]);
@@ -56,7 +57,8 @@ public sealed partial record FencePlan(string Source, IReadOnlyList<FenceField> 
     ]);
 
     /// <summary>workflow_runs: each run's subject (a card's title), failure text, its sentence (which quotes the error) and its one-line result (the error's first line or the outputs, which an agent or a service wrote).</summary>
-    public static FencePlan WorkflowRuns { get; } = new("sindri:workflow-run", [new("runs[].subject"), new("runs[].error"), new("runs[].failureSentence"), new("runs[].result")]);
+    public static FencePlan WorkflowRuns { get; } = new("sindri:workflow-run", [new("runs[].subject"), new("runs[].error"),
+        new("runs[].failureSentence"), new("runs[].result")]);
 
     /// <summary>GET /sindri/workflow-runs/{run}/last-message for a session: the agent's own words and the step's title.</summary>
     public static FencePlan StepMessage { get; } = new("sindri:workflow-run", [new("title"), new("text")]);
@@ -153,13 +155,15 @@ public sealed partial record FencePlan(string Source, IReadOnlyList<FenceField> 
     ]);
 
     /// <summary>GET /sindri/linear/lookups/{team} for a session: the team's name and each state's, member's, label's and cycle's name.</summary>
-    public static FencePlan LinearLookups { get; } = new("sindri:linear", [new("team.name"), new("states[].name"), new("members[].name"), new("labels[].name"), new("cycles[].name")]);
+    public static FencePlan LinearLookups { get; } = new("sindri:linear", [new("team.name"), new("states[].name"), new("members[].name"),
+        new("labels[].name"), new("cycles[].name")]);
 
     /// <summary>GET /sindri/linear/connection for a session: each picked team's name.</summary>
     public static FencePlan LinearConnection { get; } = new("sindri:linear", [new("teams[].name")]);
 
     /// <summary>GET /sindri/linear/since for a session: each item's title, then the names beside it (who, the old and the new state), inside an item the title already marks.</summary>
-    public static FencePlan LinearSince { get; } = new("sindri:linear", [new("items[].title"), new("items[].actor.name", Mark: false), new("items[].from", Mark: false), new("items[].to", Mark: false)]);
+    public static FencePlan LinearSince { get; } = new("sindri:linear", [new("items[].title"), new("items[].actor.name",
+        Mark: false), new("items[].from", Mark: false), new("items[].to", Mark: false)]);
 
     /// <summary>POST /sindri/linear/issues/{key}/change for a session: the re-read issue, fenced as GET serves it.</summary>
     public static FencePlan LinearIssueChanged { get; } = new("sindri:linear", [.. LinearIssue.Fields.Select(static f => f with { Path = "issue." + f.Path })]);
@@ -282,10 +286,12 @@ public sealed partial record FencePlan(string Source, IReadOnlyList<FenceField> 
     ]);
 
     /// <summary>GET /sindri/todos for a fenced caller: each todo's text (by its last writer) and the two texts of an open conflict.</summary>
-    public static FencePlan Todos { get; } = new("sindri:todo", [new("todos[].text", "lastBy"), new("todos[].conflict.sindri.text"), new("todos[].conflict.obsidian.text")]);
+    public static FencePlan Todos { get; } = new("sindri:todo", [new("todos[].text", "lastBy"), new("todos[].conflict.sindri.text"),
+        new("todos[].conflict.obsidian.text")]);
 
     /// <summary>GET /sindri/todos/{id} for a fenced caller: the todo's text and the two texts of an open conflict.</summary>
-    public static FencePlan OneTodo { get; } = new("sindri:todo", [new("todo.text", "lastBy"), new("todo.conflict.sindri.text"), new("todo.conflict.obsidian.text")]);
+    public static FencePlan OneTodo { get; } = new("sindri:todo", [new("todo.text", "lastBy"), new("todo.conflict.sindri.text"),
+        new("todo.conflict.obsidian.text")]);
 
     /// <summary>sindri_todo's answer: the accepted write holds ids, numbers and a date, so this fences the one field an echoed todo would carry (todo spec §4.4).</summary>
     public static FencePlan TodoWrite { get; } = new("sindri:todo", [new("text", "by")]);

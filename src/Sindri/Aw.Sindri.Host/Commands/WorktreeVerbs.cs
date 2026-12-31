@@ -41,7 +41,8 @@ internal sealed class WorktreeVerbs(ControlPlaneClient client, Output output, Fu
         return verb switch
         {
             "create" => await Create(new CreateWorktreeRequest(operands[0], repo, values.GetValueOrDefault("--issue"), values.GetValueOrDefault("--base"), flags.Contains("--reuse-clean")), json, ct).ConfigureAwait(false),
-            "list" => await Show(await client.Get<ListWorktreesResponse>(SindriRoutes.WorktreeRoot + Query(repo, flags.Contains("--stale")), ct).ConfigureAwait(false), json, Lines).ConfigureAwait(false),
+            "list" => await Show(await client.Get<ListWorktreesResponse>(SindriRoutes.WorktreeRoot + Query(repo, flags.Contains("--stale")),
+                ct).ConfigureAwait(false), json, Lines).ConfigureAwait(false),
             "remove" => await Show(await client.Delete<RemovedManagedWorktree>("/sindri/worktrees/" + Uri.EscapeDataString(operands[0]), ct).ConfigureAwait(false), json, static r => $"removed {r.WorktreeId} ({r.Path})\n").ConfigureAwait(false),
             _ => await Show(await client.Post<SweepWorktreesRequest, SweepWorktreesResponse>("/sindri/worktrees/sweep", new SweepWorktreesRequest(repo, flags.Contains("--apply")), ct).ConfigureAwait(false), json, Sweep).ConfigureAwait(false),
         };

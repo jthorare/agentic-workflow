@@ -12,4 +12,13 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="Sequence">Sequence.</param>
 /// <param name="At">At.</param>
 /// <param name="Text">Text.</param>
-public sealed record BoardCardReplyRow(BoardCardId Card, BoardReplyId ReplyId, string Caller, string Launch, string Route, string Target, long Sequence, DateTimeOffset At, string Text);
+public sealed record BoardCardReplyRow(
+    BoardCardId Card,
+    BoardReplyId ReplyId,
+    string Caller,
+    string Launch,
+    string Route,
+    string Target,
+    long Sequence,
+    DateTimeOffset At,
+    string Text);

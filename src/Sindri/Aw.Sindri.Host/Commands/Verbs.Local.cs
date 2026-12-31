@@ -12,7 +12,8 @@ internal sealed partial class Verbs
 {
     internal async Task<int> Validate(bool json, CancellationToken ct)
     {
-        var valid = await scope.GetRequiredService<IService<ValidateProfileRequest, ValidateProfileResponse>>().Handle(new ValidateProfileRequest(), ct).ConfigureAwait(false);
+        var valid = await scope.GetRequiredService<IService<ValidateProfileRequest, ValidateProfileResponse>>().Handle(new ValidateProfileRequest(),
+            ct).ConfigureAwait(false);
         if (valid.IsError)
         {
             return await output.Error(valid.Error).ConfigureAwait(false);
@@ -20,13 +21,17 @@ internal sealed partial class Verbs
 
         return json
             ? await output.Json(valid.Value, 0).ConfigureAwait(false)
-            : await output.Text($"Profile valid: {valid.Value.Source}\nhash {valid.Value.Hash.Value}\n{string.Concat((valid.Value.Matches ?? []).Select(static l => l + "\n"))}{string.Concat((valid.Value.Warnings ?? []).Select(static l => "warning: " + l + "\n"))}", 0).ConfigureAwait(false);
+            : await output.Text(
+                $"Profile valid: {valid.Value.Source}\nhash {valid.Value.Hash.Value}\n"
+                + $"{string.Concat((valid.Value.Matches ?? []).Select(static l => l + "\n"))}"
+                + $"{string.Concat((valid.Value.Warnings ?? []).Select(static l => "warning: " + l + "\n"))}", 0).ConfigureAwait(false);
     }
 
     /// <summary>'profile init [--json]': writes the default profile when none exists and says what comes next; local, like validate. It never replaces a file.</summary>
     internal async Task<int> InitProfile(bool json, CancellationToken ct)
     {
-        var written = await scope.GetRequiredService<IService<InitProfileRequest, InitProfileResponse>>().Handle(new InitProfileRequest(), ct).ConfigureAwait(false);
+        var written = await scope.GetRequiredService<IService<InitProfileRequest, InitProfileResponse>>().Handle(new InitProfileRequest(),
+            ct).ConfigureAwait(false);
         if (written.IsError)
         {
             return await output.Error(written.Error).ConfigureAwait(false);
@@ -43,7 +48,8 @@ internal sealed partial class Verbs
     /// </summary>
     internal async Task<int> SetProfileKey(string key, string value, bool json, CancellationToken ct)
     {
-        var set = await scope.GetRequiredService<IService<SetProfileKeyRequest, SetProfileKeyResponse>>().Handle(new SetProfileKeyRequest(key, value), ct).ConfigureAwait(false);
+        var set = await scope.GetRequiredService<IService<SetProfileKeyRequest, SetProfileKeyResponse>>().Handle(new SetProfileKeyRequest(key,
+            value), ct).ConfigureAwait(false);
         if (set.IsError)
         {
             var code = await output.Error(set.Error).ConfigureAwait(false);
@@ -62,7 +68,8 @@ internal sealed partial class Verbs
     {
         var clock = scope.GetRequiredService<TimeProvider>();
         var running = new RunningChecks(clock);
-        using var screen = !json && (stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected) ? new DoctorScreen(output, running, clock) : null;   // only a person at a terminal reads what is still going (issue 6585)
+        // only a person at a terminal reads what is still going (issue 6585)
+        using var screen = !json && (stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected) ? new DoctorScreen(output, running, clock) : null;
         var request = new RunDoctorRequest
         {
             OnRow = json ? null : screen is null ? Print : screen.Row,   // text: each row prints as its check finishes (#3390)
@@ -91,6 +98,7 @@ internal sealed partial class Verbs
     internal async Task<int> Approve(string? hashText, CancellationToken ct)
     {
         _ = (hashText, ct);
-        return await output.Text("removed: edits apply on save (nothing to approve; `sindri profile set`, `repo add` and the app write the live profile)\n", 0).ConfigureAwait(false);
+        return await output.Text("removed: edits apply on save (nothing to approve; `sindri profile set`, `repo add` and the app write the live profile)\n",
+            0).ConfigureAwait(false);
     }
 }

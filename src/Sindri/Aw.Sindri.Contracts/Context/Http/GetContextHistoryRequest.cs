@@ -6,4 +6,9 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Before">The world as of this instant (inclusive), or null for today.</param>
 /// <param name="Draft">True to read the draft map.</param>
 /// <param name="MapVersion">A retained map version, or null for the current one; not valid with <paramref name="Draft"/>.</param>
-public sealed record GetContextHistoryRequest(IReadOnlyList<string> Anchors, string? Since = null, string? Before = null, bool Draft = false, string? MapVersion = null);
+public sealed record GetContextHistoryRequest(
+    IReadOnlyList<string> Anchors,
+    string? Since = null,
+    string? Before = null,
+    bool Draft = false,
+    string? MapVersion = null);

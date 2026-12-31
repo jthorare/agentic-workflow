@@ -37,7 +37,8 @@ internal static class RemoteEndpoints
         _ = group.MapPost("/remote/devices/{id}/revoke", static async (string id, IService<RevokeDeviceRequest, RevokeDeviceResponse> service, CancellationToken ct) =>
             DeviceId.TryFrom(id, out var device)
                 ? (await service.Handle(new RevokeDeviceRequest(device), ct).ConfigureAwait(false)).ToHttpResult()
-                : ((Result<RevokeDeviceResponse>)SindriErrors.InvalidInput.With("'" + SafeText.Line(SafeText.Escape(id), 80) + "' isn't a device id (dev_…)")).ToHttpResult())
+                : ((Result<RevokeDeviceResponse>)SindriErrors.InvalidInput.With("'" + SafeText.Line(SafeText.Escape(id),
+                    80) + "' isn't a device id (dev_…)")).ToHttpResult())
             .WithContract<Contracts.RemoteRevokedView>();
         return group;
     }

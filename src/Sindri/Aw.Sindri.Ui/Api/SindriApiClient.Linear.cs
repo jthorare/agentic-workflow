@@ -26,15 +26,18 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public async Task<Result<LinearWriteOutcome>> LinearChange(Uri api, string key, JsonObject opened, JsonObject set, CancellationToken cancellationToken) =>
-        LinearWriteOutcomes.Of(await Post<LinearChangeApplied>(api, LinearRoutes.Change(key), Payload.From(new LinearChangeBody(opened, set), Json), cancellationToken).ConfigureAwait(false), Json);
+        LinearWriteOutcomes.Of(await Post<LinearChangeApplied>(api, LinearRoutes.Change(key), Payload.From(new LinearChangeBody(opened,
+            set), Json), cancellationToken).ConfigureAwait(false), Json);
 
     /// <inheritdoc />
     public async Task<Result<LinearWriteOutcome>> LinearComment(Uri api, string key, string clientId, string body, CancellationToken cancellationToken) =>
-        LinearWriteOutcomes.Of(await Post<LinearCommentPosted>(api, LinearRoutes.Comments(key), Payload.From(new LinearCommentBody(clientId, body), Json), cancellationToken).ConfigureAwait(false), Json);
+        LinearWriteOutcomes.Of(await Post<LinearCommentPosted>(api, LinearRoutes.Comments(key), Payload.From(new LinearCommentBody(clientId,
+            body), Json), cancellationToken).ConfigureAwait(false), Json);
 
     /// <inheritdoc />
     public async Task<Result<LinearWriteOutcome>> LinearReply(Uri api, string key, LinearCommentBody reply, CancellationToken cancellationToken) =>
-        LinearWriteOutcomes.Of(await Post<LinearCommentPosted>(api, LinearRoutes.Comments(key), Payload.From(reply, Json), cancellationToken).ConfigureAwait(false), Json);
+        LinearWriteOutcomes.Of(await Post<LinearCommentPosted>(api, LinearRoutes.Comments(key), Payload.From(reply, Json),
+            cancellationToken).ConfigureAwait(false), Json);
 
     /// <inheritdoc />
     public async Task<Result<LinearWriteOutcome>> LinearCreate(Uri api, LinearCreateBody body, CancellationToken cancellationToken) =>

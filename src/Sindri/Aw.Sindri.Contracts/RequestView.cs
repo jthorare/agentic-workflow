@@ -10,4 +10,13 @@ namespace Aw.Sindri.Contracts;
 /// <param name="State">"open", "accepted", "declined" or "voided".</param>
 /// <param name="DecisionId">The decision it opened.</param>
 /// <param name="FiledAt">When.</param>
-public sealed record RequestView(string Id, string Kind, string? Item, string? Repo, string Text, string Actor, string State, string DecisionId, DateTimeOffset FiledAt);
+public sealed record RequestView(
+    string Id,
+    string Kind,
+    string? Item,
+    string? Repo,
+    string Text,
+    string Actor,
+    string State,
+    string DecisionId,
+    DateTimeOffset FiledAt);

@@ -10,4 +10,13 @@ namespace Aw.Sindri.Contracts.Memory;
 /// <param name="Provider">The harness the text was imported from, or null.</param>
 /// <param name="SourcePath">The file the text was imported from, or null.</param>
 /// <param name="ContentHash">The hash of the text, or null.</param>
-public sealed record MemoryProvenance(string? Workflow, string? Run, string? Item, string? Session, string? Scope = null, string? TrustLevel = null, string? Provider = null, string? SourcePath = null, string? ContentHash = null);
+public sealed record MemoryProvenance(
+    string? Workflow,
+    string? Run,
+    string? Item,
+    string? Session,
+    string? Scope = null,
+    string? TrustLevel = null,
+    string? Provider = null,
+    string? SourcePath = null,
+    string? ContentHash = null);

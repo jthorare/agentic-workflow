@@ -12,4 +12,13 @@ namespace Aw.Sindri.Contracts.Workflows.Http;
 /// <param name="Observed">What was seen that led to it, or null.</param>
 /// <param name="Recommended">The choice the asker recommends, or null.</param>
 /// <param name="FreeText">True when a question with choices also takes a typed answer.</param>
-public sealed record WaitedQuestion(WorkflowRunId Run, NodeId Node, int? Item, long Ask, string Question, IReadOnlyList<string> Choices, string? Observed, string? Recommended, bool FreeText);
+public sealed record WaitedQuestion(
+    WorkflowRunId Run,
+    NodeId Node,
+    int? Item,
+    long Ask,
+    string Question,
+    IReadOnlyList<string> Choices,
+    string? Observed,
+    string? Recommended,
+    bool FreeText);

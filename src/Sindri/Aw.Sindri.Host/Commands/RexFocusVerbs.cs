@@ -33,7 +33,8 @@ internal sealed class RexFocusVerbs(ControlPlaneClient client, Output output, Fu
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var sent = await client.Post<FocusRexSessionRequest, FocusRexSessionResponse>(SindriRoutes.BoardRexFocus, new FocusRexSessionRequest(words[0]), ct).ConfigureAwait(false);
+        var sent = await client.Post<FocusRexSessionRequest, FocusRexSessionResponse>(SindriRoutes.BoardRexFocus,
+            new FocusRexSessionRequest(words[0]), ct).ConfigureAwait(false);
         if (sent.IsError)
         {
             return await output.Error(sent.Error).ConfigureAwait(false);

@@ -12,7 +12,16 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="Reason">What it rests on.</param>
 /// <param name="Runs">Every run, the old commit first.</param>
 /// <param name="Pictures">The commits a picture was kept of.</param>
-public sealed record FixProof(BoardCardId Card, string CheckHash, string OldCommit, string NewCommit, DateTimeOffset At, ProofVerdict Verdict, string Reason, IReadOnlyList<ProofRun> Runs, IReadOnlyList<ProofSide> Pictures)
+public sealed record FixProof(
+    BoardCardId Card,
+    string CheckHash,
+    string OldCommit,
+    string NewCommit,
+    DateTimeOffset At,
+    ProofVerdict Verdict,
+    string Reason,
+    IReadOnlyList<ProofRun> Runs,
+    IReadOnlyList<ProofSide> Pictures)
 {
     /// <summary>The check that ran, in plain words: a line per step with what it expects.</summary>
     public IReadOnlyList<string> Steps { get; init; } = [];

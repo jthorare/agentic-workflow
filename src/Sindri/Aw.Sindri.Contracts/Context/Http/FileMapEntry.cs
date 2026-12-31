@@ -8,4 +8,11 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Files">Files under it (1 for a file).</param>
 /// <param name="Features">A file: the features it implements or tests, suggestions included. A directory: the confirmed ones its files implement or test. At most 10.</param>
 /// <param name="Intent">The distinct records and decisions on those features, or null when it has no features.</param>
-public sealed record FileMapEntry(string Name, string Path, FileEntryType Type, FileMapStatus Status, int Files, IReadOnlyList<FileFeature> Features, FileIntent? Intent);
+public sealed record FileMapEntry(
+    string Name,
+    string Path,
+    FileEntryType Type,
+    FileMapStatus Status,
+    int Files,
+    IReadOnlyList<FileFeature> Features,
+    FileIntent? Intent);

@@ -9,4 +9,9 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="Arguments">The claude CLI's arguments.</param>
 /// <param name="Applied">True when it was written.</param>
 /// <param name="Providers">One result per requested provider.</param>
-public sealed record RegisterMcpResponse(RepoName Repo, string Checkout, IReadOnlyList<string> Arguments, bool Applied, IReadOnlyList<ProviderResult> Providers);
+public sealed record RegisterMcpResponse(
+    RepoName Repo,
+    string Checkout,
+    IReadOnlyList<string> Arguments,
+    bool Applied,
+    IReadOnlyList<ProviderResult> Providers);

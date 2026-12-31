@@ -12,7 +12,14 @@ namespace Aw.Sindri.Contracts.Workflows.Http;
 /// <param name="EndedAt">When it ended, or null while it has not.</param>
 /// <param name="Error">Why it failed, or null (all of it; ‘Result’ is the one-line form).</param>
 /// <param name="FailureSentence">A failed run's §6.1 sentence, naming the step by its title ("Check stopped: ..."); left out when the error has none (#3304).</param>
-public sealed record WorkflowRunSummary(WorkflowRunId Id, int Revision, string Status, string Trigger, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, string? Error,
+public sealed record WorkflowRunSummary(
+    WorkflowRunId Id,
+    int Revision,
+    string Status,
+    string Trigger,
+    DateTimeOffset StartedAt,
+    DateTimeOffset? EndedAt,
+    string? Error,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FailureSentence = null)
 {
     /// <summary>How long the run took in seconds (EndedAt - StartedAt); null while it has not ended. Issue 3683.</summary>

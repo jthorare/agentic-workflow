@@ -8,4 +8,8 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="Card">The card as the views will hold it.</param>
 /// <param name="Changed">Whether the write recorded an event; false for a delivery that found its work done.</param>
 /// <param name="Warning">What the person should know although the write was made, or absent.</param>
-public sealed record BoardCardResponse(CommandAccepted Accepted, BoardCardRow Card, bool Changed, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Warning = null);
+public sealed record BoardCardResponse(
+    CommandAccepted Accepted,
+    BoardCardRow Card,
+    bool Changed,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Warning = null);

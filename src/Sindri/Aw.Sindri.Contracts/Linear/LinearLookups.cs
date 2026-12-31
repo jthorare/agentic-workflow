@@ -7,4 +7,10 @@ namespace Aw.Sindri.Contracts.Linear;
 /// <param name="Members">The members.</param>
 /// <param name="Labels">The labels.</param>
 /// <param name="Cycles">The cycles.</param>
-public sealed record LinearLookups(LinearTeam Team, DateTimeOffset? SyncedAt, IReadOnlyList<LinearStateOption> States, IReadOnlyList<LinearMember> Members, IReadOnlyList<LinearLabel> Labels, IReadOnlyList<LinearCycle> Cycles);
+public sealed record LinearLookups(
+    LinearTeam Team,
+    DateTimeOffset? SyncedAt,
+    IReadOnlyList<LinearStateOption> States,
+    IReadOnlyList<LinearMember> Members,
+    IReadOnlyList<LinearLabel> Labels,
+    IReadOnlyList<LinearCycle> Cycles);

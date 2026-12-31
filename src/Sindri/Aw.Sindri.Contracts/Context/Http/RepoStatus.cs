@@ -9,4 +9,10 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="BuiltAt">When it was built, or null.</param>
 /// <param name="Layers">Each layer's status; empty when missing or damaged.</param>
 /// <param name="Counts">Files, symbols and edges from the header, or null.</param>
-public sealed record RepoStatus(RepoName Repo, IndexState State, CommitSha? Commit, DateTimeOffset? BuiltAt, IReadOnlyList<LayerStatus> Layers, IndexCounts? Counts);
+public sealed record RepoStatus(
+    RepoName Repo,
+    IndexState State,
+    CommitSha? Commit,
+    DateTimeOffset? BuiltAt,
+    IReadOnlyList<LayerStatus> Layers,
+    IndexCounts? Counts);

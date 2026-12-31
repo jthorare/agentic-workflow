@@ -26,5 +26,6 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<CommandAcceptedView>> CloseItem(Uri api, string itemId, CloseItemRequest request, CancellationToken cancellationToken) =>
-        Call<CommandAcceptedView>(api, HttpMethod.Post, "/sindri/items/" + Uri.EscapeDataString(itemId) + "/close", cancellationToken, new CallOptions(Content: Payload.From(request, Json)));
+        Call<CommandAcceptedView>(api, HttpMethod.Post, "/sindri/items/" + Uri.EscapeDataString(itemId) + "/close", cancellationToken,
+            new CallOptions(Content: Payload.From(request, Json)));
 }

@@ -16,7 +16,14 @@ namespace Aw.Sindri.Contracts.Setup.Http;
 /// <param name="PausedBy">Who paused it, or null (left out while running).</param>
 /// <param name="PausedAt">When it was paused, or null (left out while running). A pause records no reason, so there is no reason member.</param>
 /// <param name="OverdueSince">The slot the scheduler really missed: its own next slot, when that is more than a minute past and the service is not paused; null (left out) otherwise.</param>
-public sealed record ServiceView(ServiceName Name, string Every, bool Paused, LastRun? LastRun, DateTimeOffset? NextSlot, JobId? Job, IReadOnlyList<string> Actions,
+public sealed record ServiceView(
+    ServiceName Name,
+    string Every,
+    bool Paused,
+    LastRun? LastRun,
+    DateTimeOffset? NextSlot,
+    JobId? Job,
+    IReadOnlyList<string> Actions,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Description = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PausedBy = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? PausedAt = null,

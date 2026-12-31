@@ -40,11 +40,13 @@ internal sealed partial class SindriApiClient(HttpClient http, IHumanTokenSource
 
     public Task<Result<PingView>> Ping(Uri api, CancellationToken cancellationToken) => Get<PingView>(api, SindriRoutes.Ping, cancellationToken);
 
-    public Task<Result<StatusView>> Status(Uri api, CancellationToken cancellationToken) => Get<StatusView>(api, SindriRoutes.Status, cancellationToken, view: true);
+    public Task<Result<StatusView>> Status(Uri api, CancellationToken cancellationToken) => Get<StatusView>(api, SindriRoutes.Status,
+        cancellationToken, view: true);
 
     public Task<Result<CommandList>> Commands(Uri api, CancellationToken cancellationToken) => Get<CommandList>(api, SindriRoutes.Commands, cancellationToken);
 
-    public Task<Result<ServiceList>> Services(Uri api, CancellationToken cancellationToken) => Get<ServiceList>(api, SindriRoutes.Services, cancellationToken, view: true);
+    public Task<Result<ServiceList>> Services(Uri api, CancellationToken cancellationToken) => Get<ServiceList>(api,
+        SindriRoutes.Services, cancellationToken, view: true);
 
     public Task<Result<CommandAcceptedView>> RebuildViews(Uri api, CancellationToken cancellationToken) =>
         Call<CommandAcceptedView>(api, HttpMethod.Post, SindriRoutes.ViewsRebuild, cancellationToken);
@@ -105,7 +107,7 @@ internal sealed partial class SindriApiClient(HttpClient http, IHumanTokenSource
             for (var attempt = 1; ; attempt++)
             {
                 using var request = await Request(HttpMethod.Get, url, after: 0, cancellationToken).ConfigureAwait(false);
-                SetContract<EventView>(request, null);
+                SetContract<EventView>(request, body: null);
                 request.Headers.Accept.ParseAdd(accept);
                 using var timeout = limit is { } most ? new CancellationTokenSource(most, clock) : new CancellationTokenSource();
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);

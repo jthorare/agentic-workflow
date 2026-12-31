@@ -9,7 +9,14 @@ namespace Aw.Sindri.Contracts.Workflows.Http;
 /// <param name="Command">The copyable second line, or null.</param>
 /// <param name="State">'gray' or 'wait' when the card is never red; null otherwise.</param>
 /// <param name="Detail">What the check observed (the failing path or line), omitted from the JSON when there is none.</param>
-public sealed record SandboxBlockerLine(string Code, string Reason, string? Source, string Text, string? Command, string? State, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Detail = null)
+public sealed record SandboxBlockerLine(
+    string Code,
+    string Reason,
+    string? Source,
+    string Text,
+    string? Command,
+    string? State,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Detail = null)
 {
     /// <inheritdoc />
     public override string ToString() => "SandboxBlockerLine(hidden)";

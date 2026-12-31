@@ -10,4 +10,11 @@ namespace Aw.Sindri.Contracts;
 /// <param name="Cursor">The id to send as 'after' for the next page, or null at the end.</param>
 /// <param name="Degraded">What makes the page less than whole; empty when nothing does.</param>
 /// <param name="Sources">Every source Home reads and how its last read went; null from a Sindri older than issue 5250.</param>
-public sealed record HomeView(AsOfView AsOf, HomeCountsView Counts, IReadOnlyList<HomeRowView> NeedsYou, IReadOnlyList<HomeRowView> Moving, string? Cursor, IReadOnlyList<HomeDegradedView> Degraded, IReadOnlyList<HomeSourceHealthView>? Sources = null);
+public sealed record HomeView(
+    AsOfView AsOf,
+    HomeCountsView Counts,
+    IReadOnlyList<HomeRowView> NeedsYou,
+    IReadOnlyList<HomeRowView> Moving,
+    string? Cursor,
+    IReadOnlyList<HomeDegradedView> Degraded,
+    IReadOnlyList<HomeSourceHealthView>? Sources = null);

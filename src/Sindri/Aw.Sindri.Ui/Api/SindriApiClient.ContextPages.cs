@@ -9,5 +9,6 @@ internal sealed partial class SindriApiClient
 {
     /// <inheritdoc />
     public Task<Result<PagesPreview>> ContextPagesPreview(Uri api, string text, string? repo, CancellationToken cancellationToken) =>
-        Call<PagesPreview>(api, HttpMethod.Query, ContextRoutes.PagesPreview, cancellationToken, new CallOptions(Content: Payload.From(new PagesPreviewBody(text, repo), Json)));
+        Call<PagesPreview>(api, HttpMethod.Query, ContextRoutes.PagesPreview, cancellationToken,
+            new CallOptions(Content: Payload.From(new PagesPreviewBody(text, repo), Json)));
 }

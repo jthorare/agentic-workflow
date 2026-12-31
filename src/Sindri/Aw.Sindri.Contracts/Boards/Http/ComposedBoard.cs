@@ -8,7 +8,12 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="PrOnly">The open PRs no card on any board is bound to, as PR-only cards (never stored; not draggable).</param>
 /// <param name="LeftBehind">"PRs left behind (N)": the PRs shown here with a radar bucket, hands-off cards and drafts left out.</param>
 /// <param name="Github">The GitHub source's state, or null when no GitHub source is configured (the board then shows "Connect GitHub for PR Radar").</param>
-public sealed record ComposedBoard(BoardRow Board, IReadOnlyList<BoardCardView> Cards, IReadOnlyList<BoardPrOnlyCard> PrOnly, int LeftBehind, ProjectSourceFreshness? Github)
+public sealed record ComposedBoard(
+    BoardRow Board,
+    IReadOnlyList<BoardCardView> Cards,
+    IReadOnlyList<BoardPrOnlyCard> PrOnly,
+    int LeftBehind,
+    ProjectSourceFreshness? Github)
 {
     /// <summary>An assigned-to-me board's kept cards that aren't current assignments (read only); left out when there are none.</summary>
     public IReadOnlyList<BoardCardRow>? Saved { get; init; }

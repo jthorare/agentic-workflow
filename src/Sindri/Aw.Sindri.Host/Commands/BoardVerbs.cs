@@ -85,7 +85,8 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
     private string Route(Parsed command)
     {
         var fenced = command.Fence ?? !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
-        return SindriRoutes.BoardRoot + (command.Board is null ? string.Empty : "/" + Uri.EscapeDataString(command.Board)) + (fenced ? "?fence=1" : string.Empty);
+        return SindriRoutes.BoardRoot + (command.Board is null ? string.Empty : "/" + Uri.EscapeDataString(command.Board))
+            + (fenced ? "?fence=1" : string.Empty);
     }
 
     private static string Text(Parsed command, GetBoardsResponse read) =>

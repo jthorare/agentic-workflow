@@ -11,4 +11,13 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Coverage">Full for C#, partial for a graphify language, unavailable for an unmeasured one.</param>
 /// <param name="Line">The line in the caller.</param>
 /// <param name="Candidates">How many symbols the name matched.</param>
-public sealed record CodeCallRow(int Level, SymbolHit? Other, string Name, EdgeKind Kind, EdgeBasis Basis, Confidence Confidence, Coverage Coverage, int Line, int Candidates);
+public sealed record CodeCallRow(
+    int Level,
+    SymbolHit? Other,
+    string Name,
+    EdgeKind Kind,
+    EdgeBasis Basis,
+    Confidence Confidence,
+    Coverage Coverage,
+    int Line,
+    int Candidates);

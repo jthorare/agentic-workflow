@@ -15,7 +15,15 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="Snapshot">How many times the members were published.</param>
 /// <param name="SyncedAt">When the members were last published; null before the first completed sync.</param>
 /// <param name="Archived">Whether the board has been archived (hidden from active views and background automation; keeps default repo boards from being recreated).</param>
-public sealed record BoardRow(BoardId Id, string Name, IReadOnlyList<string> Columns, string? Repo, DateTimeOffset CreatedAt, bool AutoMove = false, string? ProjectKey = null, bool Archived = false,
+public sealed record BoardRow(
+    BoardId Id,
+    string Name,
+    IReadOnlyList<string> Columns,
+    string? Repo,
+    DateTimeOffset CreatedAt,
+    bool AutoMove = false,
+    string? ProjectKey = null,
+    bool Archived = false,
     BoardAssignee? Assignee = null, IReadOnlyList<string>? Members = null, int Snapshot = 0, DateTimeOffset? SyncedAt = null)
 {
     /// <summary>How many agents of this board's cards may run at a time, on top of the profile's 'boards.maxConcurrentAgents'; null for no limit of its own.</summary>

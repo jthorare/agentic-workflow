@@ -26,7 +26,8 @@ internal sealed class BoardArchiveVerb(ControlPlaneClient client, Output output,
         }
 
         var route = "/sindri/boards/" + Uri.EscapeDataString(board) + "/archive";
-        var answer = await client.Post<ArchiveBoardBody, ArchiveBoardResponse>(route, new ArchiveBoardBody(Archived: !command.Restore), ct).ConfigureAwait(false);
+        var answer = await client.Post<ArchiveBoardBody, ArchiveBoardResponse>(route, new ArchiveBoardBody(Archived: !command.Restore),
+            ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

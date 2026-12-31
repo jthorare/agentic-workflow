@@ -6,4 +6,9 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="AssignedToMe">True for a board of the connected Linear user's open assigned issues; not with a project.</param>
 /// <param name="ProjectKey">Optional Linear project key ('linear:project/&lt;id&gt;' or an attached project id 'prj_...'): links the board to that Linear project and pulls its issues.</param>
 /// <param name="Columns">Optional column names, left to right: 2 to 12, each 1 to 40 characters on one line, none twice (case ignored). Null gives the default columns.</param>
-public sealed record CreateBoardRequest(string Name, string? Repo = null, string? ProjectKey = null, bool AssignedToMe = false, IReadOnlyList<string>? Columns = null);
+public sealed record CreateBoardRequest(
+    string Name,
+    string? Repo = null,
+    string? ProjectKey = null,
+    bool AssignedToMe = false,
+    IReadOnlyList<string>? Columns = null);

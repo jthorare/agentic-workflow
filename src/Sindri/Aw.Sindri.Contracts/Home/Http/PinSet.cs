@@ -11,4 +11,9 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="Summary">The definition line.</param>
 /// <param name="Aliases">The words people use for it.</param>
 /// <param name="Features">Exact feature keys from the current map ('feature:billing.refunds').</param>
-public sealed record PinSet(string Name, ConceptPinId? Id = null, string? Summary = null, IReadOnlyList<string>? Aliases = null, IReadOnlyList<string>? Features = null);
+public sealed record PinSet(
+    string Name,
+    ConceptPinId? Id = null,
+    string? Summary = null,
+    IReadOnlyList<string>? Aliases = null,
+    IReadOnlyList<string>? Features = null);

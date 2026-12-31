@@ -8,4 +8,11 @@ namespace Aw.Sindri.Contracts.Boards;
 /// <param name="More">Newer messages follow: ask again.</param>
 /// <param name="Before">The place to ask older messages before; only on an answer of older messages that has more before it.</param>
 /// <param name="Continues">Still the transcript of the asked conversation, also after a restart that resumed it: the messages follow the asked place.</param>
-public sealed record MateMessagesView(string? Conversation, string State, IReadOnlyList<MateMessageView> Messages, bool Earlier = false, bool More = false, bool Continues = false, long? Before = null);
+public sealed record MateMessagesView(
+    string? Conversation,
+    string State,
+    IReadOnlyList<MateMessageView> Messages,
+    bool Earlier = false,
+    bool More = false,
+    bool Continues = false,
+    long? Before = null);

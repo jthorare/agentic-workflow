@@ -6,4 +6,9 @@ namespace Aw.Sindri.Contracts.Context;
 /// <param name="Summary">The definition line.</param>
 /// <param name="Aliases">The words people use for it.</param>
 /// <param name="Features">Exact feature keys from the current map.</param>
-public sealed record PinSetBody(string Name, string? Id = null, string? Summary = null, IReadOnlyList<string>? Aliases = null, IReadOnlyList<string>? Features = null);
+public sealed record PinSetBody(
+    string Name,
+    string? Id = null,
+    string? Summary = null,
+    IReadOnlyList<string>? Aliases = null,
+    IReadOnlyList<string>? Features = null);

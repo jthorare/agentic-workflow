@@ -7,7 +7,13 @@ namespace Aw.Sindri.Contracts.Boards;
 /// <param name="LocalKey">Optional stable caller key for idempotent local card creation (e.g. 'pr:owner/name#42').</param>
 /// <param name="PrimaryPr">Optional primary PR ('owner/name#42') to bind on the same call.</param>
 /// <param name="TitleMayNameIssue">True for the add box: a title that is only an issue key or link makes that issue's card.</param>
-public sealed record AddBoardCardBody(string Board, string Title, string? Column = null, string? LocalKey = null, string? PrimaryPr = null, bool TitleMayNameIssue = false)
+public sealed record AddBoardCardBody(
+    string Board,
+    string Title,
+    string? Column = null,
+    string? LocalKey = null,
+    string? PrimaryPr = null,
+    bool TitleMayNameIssue = false)
 {
     /// <inheritdoc />
     public override string ToString() => "AddBoardCardBody(hidden)";

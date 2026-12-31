@@ -12,4 +12,13 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="At">When.</param>
 /// <param name="Undone">True when a later undo cancelled it.</param>
 /// <param name="Undoes">The override this row undoes, or null.</param>
-public sealed record ReviewHistoryEntry(OverrideId Id, OverrideAction Action, NodeKey Target, LinkId? Link, string? Label, string Who, DateTimeOffset At, bool Undone, OverrideId? Undoes);
+public sealed record ReviewHistoryEntry(
+    OverrideId Id,
+    OverrideAction Action,
+    NodeKey Target,
+    LinkId? Link,
+    string? Label,
+    string Who,
+    DateTimeOffset At,
+    bool Undone,
+    OverrideId? Undoes);

@@ -78,7 +78,8 @@ internal sealed class ProjectVerbs(ControlPlaneClient client, Output output, Fun
                 : await output.Text(RenderShow(one), shownCode).ConfigureAwait(false);
         }
 
-        var answer = await client.GetView<ListProjectsResponse>(SindriRoutes.ProjectRoot + UrlQuery.Of([("all", command.All ? "true" : null)]), ct).ConfigureAwait(false);
+        var answer = await client.GetView<ListProjectsResponse>(SindriRoutes.ProjectRoot + UrlQuery.Of([("all", command.All
+            ? "true" : null)]), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

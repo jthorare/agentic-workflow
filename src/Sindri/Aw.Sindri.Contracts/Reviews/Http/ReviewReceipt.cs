@@ -14,4 +14,13 @@ namespace Aw.Sindri.Contracts.Reviews.Http;
 /// <param name="Digest">sha256 of the receipt.</param>
 /// <param name="AuthorsVerified">True only when Sindri proved the reviewer session authored no commit in the diff. Until commits name their
 /// session (owner question q8), every receipt is false and the decision holds.</param>
-public sealed record ReviewReceipt(long RepoId, int Number, string BaseTip, string MergeBase, string Head, string DiffDigest, string ReviewerSession, string Digest, bool AuthorsVerified = false);
+public sealed record ReviewReceipt(
+    long RepoId,
+    int Number,
+    string BaseTip,
+    string MergeBase,
+    string Head,
+    string DiffDigest,
+    string ReviewerSession,
+    string Digest,
+    bool AuthorsVerified = false);

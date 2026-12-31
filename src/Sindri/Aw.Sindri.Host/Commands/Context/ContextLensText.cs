@@ -58,7 +58,10 @@ internal static class ContextLensText
         Code(text, bands.Code);
         foreach (var edge in edges)
         {
-            _ = text.AppendLine(Invariant($"edge {edge.From.Value} {JsonNamingPolicy.KebabCaseLower.ConvertName(edge.Type.ToString())} {edge.To.Value}  {edge.Provenance.ToString().ToLowerInvariant()} {(edge.Confirmed ? "confirmed" : "suggested")} {edge.Confidence:0.00}  {edge.Link.Value}"));
+            var kind = JsonNamingPolicy.KebabCaseLower.ConvertName(edge.Type.ToString());
+            var provenance = edge.Provenance.ToString().ToLowerInvariant();
+            var status = edge.Confirmed ? "confirmed" : "suggested";
+            _ = text.AppendLine(Invariant($"edge {edge.From.Value} {kind} {edge.To.Value}  {provenance} {status} {edge.Confidence:0.00}  {edge.Link.Value}"));
         }
 
         foreach (var conflict in conflicts)

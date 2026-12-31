@@ -9,4 +9,10 @@ namespace Aw.Sindri.Contracts.Sessions.Http;
 /// <param name="Viewer">What the viewer did, or null.</param>
 /// <param name="Late">True when the viewer attached after the window.</param>
 /// <param name="Attach">The attach command, or null.</param>
-public sealed record LaunchLastStarted(AgentId Target, DateTimeOffset At, string? TabTitle, LaunchViewerPublic? Viewer, bool Late, IReadOnlyList<string>? Attach);
+public sealed record LaunchLastStarted(
+    AgentId Target,
+    DateTimeOffset At,
+    string? TabTitle,
+    LaunchViewerPublic? Viewer,
+    bool Late,
+    IReadOnlyList<string>? Attach);

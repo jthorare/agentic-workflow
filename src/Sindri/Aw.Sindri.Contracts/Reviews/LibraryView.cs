@@ -8,4 +8,11 @@ namespace Aw.Sindri.Contracts.Reviews;
 /// <param name="UnreadableRoots">The library folders that could not be read.</param>
 /// <param name="CappedText">Sindri's words when the lists are cut short; null otherwise.</param>
 /// <param name="Roots">Every folder of the library for the owner (aw, vaults, repo roots); empty for an agent session.</param>
-public sealed record LibraryView(int Docs, int WithErrors, IReadOnlyList<LibraryBrokenView> Broken, IReadOnlyList<LibraryNearMissView> NearMisses, IReadOnlyList<LibraryRootView> UnreadableRoots, string? CappedText, IReadOnlyList<LibraryFolderView> Roots);
+public sealed record LibraryView(
+    int Docs,
+    int WithErrors,
+    IReadOnlyList<LibraryBrokenView> Broken,
+    IReadOnlyList<LibraryNearMissView> NearMisses,
+    IReadOnlyList<LibraryRootView> UnreadableRoots,
+    string? CappedText,
+    IReadOnlyList<LibraryFolderView> Roots);

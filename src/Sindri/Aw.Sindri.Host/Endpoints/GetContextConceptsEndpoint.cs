@@ -10,7 +10,8 @@ internal static class GetContextConceptsEndpoint
     internal static RouteGroupBuilder MapGetContextConcepts(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/context/concepts", static async (string? repo, string? cursor, int? limit, string? q, bool? draft, string? mapVersion, IService<GetContextConceptsRequest, ConceptsView> service, CancellationToken ct)
-            => (await service.Handle(new GetContextConceptsRequest(repo, cursor, limit, q, draft ?? false, mapVersion), ct).ConfigureAwait(false)).ToHttpResult())
+            => (await service.Handle(new GetContextConceptsRequest(repo, cursor, limit, q, draft ?? false, mapVersion),
+                ct).ConfigureAwait(false)).ToHttpResult())
             .WithContract<Contracts.Context.ContextConceptsView>();
         return group;
     }

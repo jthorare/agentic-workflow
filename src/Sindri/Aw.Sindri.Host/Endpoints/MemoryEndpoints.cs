@@ -39,8 +39,10 @@ internal static class MemoryEndpoints
             return created.IsError || !Fenced(callers) ? created.ToHttpResult() : fencing.Store(created.Value);
         })
             .WithContract<Contracts.Memory.CreateMemoryBody, Contracts.Memory.MemoryCreated>();
-        _ = group.MapPost("/memories/{name}/facts", static async (string name, Contracts.Memory.Http.WriteMemoryFactBody body, IService<WriteMemoryFactRequest, WriteMemoryFactResponse> service, CancellationToken ct)
-            => (await service.Handle(new WriteMemoryFactRequest(name, body.Text, body.Tags, body.ExpiresAt, Provenance(body.Provenance)), ct).ConfigureAwait(false)).ToHttpResult())
+        _ = group.MapPost("/memories/{name}/facts", static async (string name, Contracts.Memory.Http.WriteMemoryFactBody body,
+            IService<WriteMemoryFactRequest, WriteMemoryFactResponse> service, CancellationToken ct)
+            => (await service.Handle(new WriteMemoryFactRequest(name, body.Text, body.Tags, body.ExpiresAt, Provenance(body.Provenance)),
+                ct).ConfigureAwait(false)).ToHttpResult())
             .WithContract<Contracts.Memory.WriteMemoryFactBody, Contracts.Memory.MemoryFactWritten>();
         _ = group.MapDelete("/memories/{name}/facts", static async (string name, string? fact, string? tag, bool? expired, IService<ForgetMemoryFactRequest, ForgetMemoryFactResponse> service, CancellationToken ct)
             => (await service.Handle(new ForgetMemoryFactRequest(name, fact, tag, expired == true), ct).ConfigureAwait(false)).ToHttpResult())

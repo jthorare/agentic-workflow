@@ -12,4 +12,14 @@ namespace Aw.Sindri.Contracts.Reviews.Http;
 /// <param name="Docs">The design docs the root holds.</param>
 /// <param name="Errors">How many of them carry an error.</param>
 /// <param name="Unreadable">Why the root can't be read; null when it can.</param>
-public sealed record LibraryRootRow(string Name, string Kind, string Path, string? Scope, bool On, IReadOnlyList<string> Deny, DateTimeOffset? ScannedAt, int Docs, int Errors, string? Unreadable);
+public sealed record LibraryRootRow(
+    string Name,
+    string Kind,
+    string Path,
+    string? Scope,
+    bool On,
+    IReadOnlyList<string> Deny,
+    DateTimeOffset? ScannedAt,
+    int Docs,
+    int Errors,
+    string? Unreadable);

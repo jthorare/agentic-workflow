@@ -12,4 +12,13 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Order">Its position in a flow ('step-of'), or null.</param>
 /// <param name="Count">A roll-up edge's count of file pairs (or files), otherwise null.</param>
 /// <param name="Example">A roll-up edge's first cited pair or file as repo-relative paths ('a/b1.ts -> c/o1.ts'), otherwise null.</param>
-public sealed record EdgeFact(NodeKey From, EdgeType Type, NodeKey To, Provenance Provenance, bool Confirmed, Trust Trust, int? Order = null, int? Count = null, string? Example = null);
+public sealed record EdgeFact(
+    NodeKey From,
+    EdgeType Type,
+    NodeKey To,
+    Provenance Provenance,
+    bool Confirmed,
+    Trust Trust,
+    int? Order = null,
+    int? Count = null,
+    string? Example = null);

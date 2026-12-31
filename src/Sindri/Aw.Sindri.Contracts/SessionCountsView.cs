@@ -9,4 +9,10 @@ namespace Aw.Sindri.Contracts;
 /// <param name="Running">The ones working now; absent from an older answer, which the System page then reads as the live count.</param>
 /// <param name="ProblemRows">The problems the count counts, each with its code and sentence (#4012); absent from an older answer.</param>
 /// <param name="Watching">"off" while the owner turned session watching off, "on" otherwise (#4316); absent from an older answer, read as on.</param>
-public sealed record SessionCountsView(int Live, int Asking, int Problems, int? Running = null, IReadOnlyList<SessionProblemView>? ProblemRows = null, string? Watching = null);
+public sealed record SessionCountsView(
+    int Live,
+    int Asking,
+    int Problems,
+    int? Running = null,
+    IReadOnlyList<SessionProblemView>? ProblemRows = null,
+    string? Watching = null);

@@ -31,7 +31,8 @@ internal sealed class SetupApplyVerb(ControlPlaneClient client, Output output, F
             return await output.Error(SindriErrors.InvalidInput.With($"'setup {string.Join(' ', args)}' isn't this command ({Usage})")).ConfigureAwait(false);
         }
 
-        var before = await client.Get<GetSetupResponse>(SindriRoutes.SetupRead, ct).ConfigureAwait(false);   // the cheap look: with serve down it answers SND-API-001 without a call
+        // the cheap look: with serve down it answers SND-API-001 without a call
+        var before = await client.Get<GetSetupResponse>(SindriRoutes.SetupRead, ct).ConfigureAwait(false);
         var serveStarted = before.IsError && string.Equals(before.Error.Code, SindriErrors.NotRunning.Code, StringComparison.Ordinal);
         if (await ensureRunning(true, ct).ConfigureAwait(false) is { } down)
         {

@@ -11,4 +11,12 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="Notes">What a person checks before the write.</param>
 /// <param name="Steps">The drafted steps.</param>
 /// <param name="Routes">Previously verified routes and whether their sources still match.</param>
-public sealed record DraftWorkshopResponse(string Repo, string Worktree, string Hash, bool Exists, IReadOnlyList<string> From, IReadOnlyList<string> Notes, IReadOnlyList<WorkshopStep> Steps, IReadOnlyList<LearnedRouteFact> Routes);
+public sealed record DraftWorkshopResponse(
+    string Repo,
+    string Worktree,
+    string Hash,
+    bool Exists,
+    IReadOnlyList<string> From,
+    IReadOnlyList<string> Notes,
+    IReadOnlyList<WorkshopStep> Steps,
+    IReadOnlyList<LearnedRouteFact> Routes);

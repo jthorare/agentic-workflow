@@ -16,10 +16,12 @@ internal static class AgentNodeControlEndpoints
     internal static RouteGroupBuilder MapAgentNodeControl(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/workflow-runs/{run}/nodes/{node}/takeover", static async (string run, string node, AgentNodeBody? body, IService<TakeOverAgentNodeRequest, AgentNodeControlled> service, CancellationToken ct) =>
-            (await Call(run, node, (r, n) => service.Handle(new TakeOverAgentNodeRequest(r, n, body?.ItemIndex ?? 0), ct)).ConfigureAwait(false)).ToHttpResult())
+            (await Call(run, node, (r, n) => service.Handle(new TakeOverAgentNodeRequest(r, n, body?.ItemIndex ?? 0),
+                ct)).ConfigureAwait(false)).ToHttpResult())
             .WithContract<Contracts.Workflows.AgentNodeBody, Contracts.Workflows.AgentNodeControlled>();
         _ = group.MapPost("/workflow-runs/{run}/nodes/{node}/handback", static async (string run, string node, AgentNodeBody? body, IService<HandBackAgentNodeRequest, AgentNodeControlled> service, CancellationToken ct) =>
-            (await Call(run, node, (r, n) => service.Handle(new HandBackAgentNodeRequest(r, n, body?.ItemIndex ?? 0), ct)).ConfigureAwait(false)).ToHttpResult())
+            (await Call(run, node, (r, n) => service.Handle(new HandBackAgentNodeRequest(r, n, body?.ItemIndex ?? 0),
+                ct)).ConfigureAwait(false)).ToHttpResult())
             .WithContract<Contracts.Workflows.AgentNodeBody, Contracts.Workflows.AgentNodeControlled>();
         return group;
     }

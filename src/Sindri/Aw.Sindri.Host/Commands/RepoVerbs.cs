@@ -30,7 +30,8 @@ internal sealed class RepoVerbs(ControlPlaneClient client, Output output, JobFol
 
         var started = line.Onboard
             ? await client.Post<OnboardRepoRequest, JobStartedResponse>("/sindri/setup/repos/onboard", new OnboardRepoRequest(line.Path), interrupt).ConfigureAwait(false)
-            : await client.Post<AddRepoRequest, JobStartedResponse>(SindriRoutes.SetupRepos, new AddRepoRequest(line.Path, line.Name), interrupt).ConfigureAwait(false);
+            : await client.Post<AddRepoRequest, JobStartedResponse>(SindriRoutes.SetupRepos, new AddRepoRequest(line.Path,
+                line.Name), interrupt).ConfigureAwait(false);
         if (started.IsError)
         {
             return await output.Error(started.Error).ConfigureAwait(false);

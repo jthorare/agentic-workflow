@@ -19,7 +19,8 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<MateMessageResult>> MessageSession(Uri api, SessionKey session, MateMessageBody body, CancellationToken cancellationToken) =>
-        Call<MateMessageResult>(api, HttpMethod.Post, SessionRoutes.Messages(session.Provider, session.Id), cancellationToken, new CallOptions(Content: Payload.From(body, Json)));
+        Call<MateMessageResult>(api, HttpMethod.Post, SessionRoutes.Messages(session.Provider, session.Id), cancellationToken,
+            new CallOptions(Content: Payload.From(body, Json)));
 
     // why: the conversation goes without a place too: a resumed agent has a new name for the same transcript, and only the computer knows that
     private static string Since(long? after, string? conversation)

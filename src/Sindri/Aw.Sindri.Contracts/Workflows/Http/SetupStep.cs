@@ -11,7 +11,15 @@ namespace Aw.Sindri.Contracts.Workflows.Http;
 /// <param name="Error">Why it failed, or null.</param>
 /// <param name="Action">The catalog action that moves it forward, or null when there is none (it runs on its own, or it waits on another step).</param>
 /// <param name="Progress">How far a counted step is, or null.</param>
-public sealed record SetupStep(SetupStepId Id, string Title, SetupState State, string Why, string? Detail, SetupError? Error, string? Action, SetupProgress? Progress)
+public sealed record SetupStep(
+    SetupStepId Id,
+    string Title,
+    SetupState State,
+    string Why,
+    string? Detail,
+    SetupError? Error,
+    string? Action,
+    SetupProgress? Progress)
 {
     /// <summary>One line per repo with its own state, for a step that counts repos; empty otherwise.</summary>
     public IReadOnlyList<SetupItem> Items { get; init; } = [];

@@ -8,4 +8,9 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="FiledBy">Who filed the request behind it.</param>
 /// <param name="Recommended">The option the kind recommends.</param>
 /// <param name="Options">The options, each with its command line.</param>
-public sealed record NeedsYouDecision(DecisionId Id, string Question, string FiledBy, DecisionOption Recommended, IReadOnlyList<NeedsYouDecisionOption> Options);
+public sealed record NeedsYouDecision(
+    DecisionId Id,
+    string Question,
+    string FiledBy,
+    DecisionOption Recommended,
+    IReadOnlyList<NeedsYouDecisionOption> Options);

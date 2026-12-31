@@ -9,4 +9,12 @@ namespace Aw.Sindri.Contracts.Boards;
 /// <param name="AutoMove">True when bound workflows may automatically move cards on success.</param>
 /// <param name="Assignee">The person whose issues an "Assigned to me" board holds; null otherwise.</param>
 /// <param name="SyncedAt">When that board last synced, or null.</param>
-public sealed record BoardRowView(string Id, string Name, IReadOnlyList<string>? Columns, string? Repo = null, string? ProjectKey = null, bool AutoMove = false, BoardAssigneeView? Assignee = null, DateTimeOffset? SyncedAt = null);
+public sealed record BoardRowView(
+    string Id,
+    string Name,
+    IReadOnlyList<string>? Columns,
+    string? Repo = null,
+    string? ProjectKey = null,
+    bool AutoMove = false,
+    BoardAssigneeView? Assignee = null,
+    DateTimeOffset? SyncedAt = null);

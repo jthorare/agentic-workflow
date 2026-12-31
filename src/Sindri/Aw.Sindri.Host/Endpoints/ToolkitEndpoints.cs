@@ -22,7 +22,8 @@ internal static class ToolkitEndpoints
             => (await service.Handle(new ListToolkitsRequest(), ct).ConfigureAwait(false)).ToHttpResult())
             .WithContract<Contracts.Setup.Http.ListToolkitsResponse>();
         _ = group.MapGet("/toolkits/{name}/calls", static async (string name, int? limit, IService<ListToolkitCallsRequest, ListToolkitCallsResponse> service, CancellationToken ct)
-            => (await service.Handle(limit is { } n ? new ListToolkitCallsRequest(name, n) : new ListToolkitCallsRequest(name), ct).ConfigureAwait(false)).ToHttpResult())
+            => (await service.Handle(limit is { } n ? new ListToolkitCallsRequest(name, n) : new ListToolkitCallsRequest(name),
+                ct).ConfigureAwait(false)).ToHttpResult())
             .WithContract<Contracts.Setup.Http.ListToolkitCallsResponse>();
         return group;
     }

@@ -8,7 +8,14 @@ namespace Aw.Sindri.Contracts.Reviews;
 /// <param name="Folded">True when folded by default.</param>
 /// <param name="Paths">File paths in this section.</param>
 /// <param name="Risks">Distinct risk flags.</param>
-public sealed record ReviewGuideSectionView(string Key, string Title, string Priority, string Summary, bool Folded, IReadOnlyList<string> Paths, IReadOnlyList<string> Risks)
+public sealed record ReviewGuideSectionView(
+    string Key,
+    string Title,
+    string Priority,
+    string Summary,
+    bool Folded,
+    IReadOnlyList<string> Paths,
+    IReadOnlyList<string> Risks)
 {
     /// <inheritdoc />
     public override string ToString() => "ReviewGuideSectionView(hidden)";

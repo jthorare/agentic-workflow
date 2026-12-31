@@ -14,7 +14,17 @@ namespace Aw.Sindri.Contracts.Sessions.Http;
 /// <param name="Tunnel">The ssh command for a machine that opens the tunnel by hand (a phone).</param>
 /// <param name="Url">The address to open through that tunnel.</param>
 /// <param name="Devices">Every paired device, revoked ones too.</param>
-public sealed record RemoteStatusResponse(bool Enabled, bool Running, bool Listening, string? ClosedReason, int RemotePort, string InstallId, string Version, string Tunnel, string Url, IReadOnlyList<RemoteDeviceView> Devices)
+public sealed record RemoteStatusResponse(
+    bool Enabled,
+    bool Running,
+    bool Listening,
+    string? ClosedReason,
+    int RemotePort,
+    string InstallId,
+    string Version,
+    string Tunnel,
+    string Url,
+    IReadOnlyList<RemoteDeviceView> Devices)
 {
     /// <summary>Gets the error code of a port that is closed only because it is still opening (SND-REMOTE-024); null (omitted) otherwise.</summary>
     public string? ClosedCode { get; init; }

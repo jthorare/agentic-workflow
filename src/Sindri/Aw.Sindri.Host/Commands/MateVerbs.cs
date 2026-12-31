@@ -47,7 +47,8 @@ internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<b
         }
 
         var answer = restart
-            ? await client.Post<object, MateStatus>(fresh ? "/sindri/mate/restart?fresh=true" : SindriRoutes.BoardMateRestart, body: null, ct).ConfigureAwait(false)
+            ? await client.Post<object, MateStatus>(fresh ? "/sindri/mate/restart?fresh=true" : SindriRoutes.BoardMateRestart,
+                body: null, ct).ConfigureAwait(false)
             : await client.Get<MateStatus>(SindriRoutes.BoardMate, ct).ConfigureAwait(false);
         if (answer.IsError)
         {

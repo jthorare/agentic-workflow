@@ -15,7 +15,21 @@ namespace Aw.Sindri.Contracts.Linear;
 /// <param name="UpdatedAt">When Linear last changed it.</param>
 /// <param name="Link">The Sindri item on it, or null.</param>
 /// <param name="Pr">The linked pull request, or null.</param>
-public sealed record LinearIssueRow(string Key, string Record, string? Url, string Title, LinearTeamRef Team, LinearStateRef State, int Priority, LinearPerson? Assignee, LinearNamedRef? Project, LinearCycleRef? Cycle, IReadOnlyList<LinearLabel> Labels, DateTimeOffset UpdatedAt, LinearItemLink? Link, LinearPrRef? Pr)
+public sealed record LinearIssueRow(
+    string Key,
+    string Record,
+    string? Url,
+    string Title,
+    LinearTeamRef Team,
+    LinearStateRef State,
+    int Priority,
+    LinearPerson? Assignee,
+    LinearNamedRef? Project,
+    LinearCycleRef? Cycle,
+    IReadOnlyList<LinearLabel> Labels,
+    DateTimeOffset UpdatedAt,
+    LinearItemLink? Link,
+    LinearPrRef? Pr)
 {
     /// <inheritdoc />
     public override string ToString() => "LinearIssueRow(hidden)";

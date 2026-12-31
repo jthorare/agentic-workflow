@@ -12,7 +12,15 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="LocalKey">For work with no ticket: the caller's key for it, sent again on a retry. Null makes a new card for this call.</param>
 /// <param name="Column">The column of a new card; null is the board's first. A card that exists keeps its column.</param>
 /// <param name="PrimaryPr">Optional primary PR ('owner/name#42') to bind on the same call; checked for conflicts before the card is written.</param>
-public sealed record UpsertBoardCardRequest(string Board, string Title, string? LinearIssue = null, string? IssueKey = null, string? Workspace = null, string? LocalKey = null, string? Column = null, string? PrimaryPr = null)
+public sealed record UpsertBoardCardRequest(
+    string Board,
+    string Title,
+    string? LinearIssue = null,
+    string? IssueKey = null,
+    string? Workspace = null,
+    string? LocalKey = null,
+    string? Column = null,
+    string? PrimaryPr = null)
 {
     /// <summary>
     /// True when the title is what a person typed into a board's add box: a title that is only an issue key or an issue link then makes the card of that issue, with

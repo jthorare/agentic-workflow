@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Ui.Api.Context;
+namespace Aw.Sindri.Ui.Tests.Api;
 
 /// <summary>
 /// The words the context routes serve, as strings (a new served word never makes the page unreadable) with the ones this

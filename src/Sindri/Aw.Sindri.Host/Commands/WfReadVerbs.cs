@@ -145,7 +145,8 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func
     {
         using var document = JsonDocument.Parse(body);
         var root = document.RootElement;
-        return (root.TryGetProperty("outcome", out var outcome) && outcome.ValueKind == JsonValueKind.Object && outcome.TryGetProperty(JsonFencing.TrustMember, out _))
+        return (root.TryGetProperty("outcome", out var outcome) && outcome.ValueKind == JsonValueKind.Object
+            && outcome.TryGetProperty(JsonFencing.TrustMember, out _))
             || root.GetProperty("nodes").EnumerateArray().Any(static node => node.TryGetProperty(JsonFencing.TrustMember, out _));
     }
 

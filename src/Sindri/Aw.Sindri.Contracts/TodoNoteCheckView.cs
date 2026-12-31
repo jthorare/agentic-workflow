@@ -13,4 +13,13 @@ namespace Aw.Sindri.Contracts;
 /// <param name="Cap">The most open todos Sindri keeps.</param>
 /// <param name="SindriOpen">The open todos Sindri already has; the import adds them after the note's lines.</param>
 /// <param name="CanSwap">False when the disk has no atomic swap: the sync is one way.</param>
-public sealed record TodoNoteCheckView(bool Exists, int Open, int Done, int Other, IReadOnlyList<TodoCantSyncView> CantImport, int WillImport, int Cap, int SindriOpen, bool CanSwap);
+public sealed record TodoNoteCheckView(
+    bool Exists,
+    int Open,
+    int Done,
+    int Other,
+    IReadOnlyList<TodoCantSyncView> CantImport,
+    int WillImport,
+    int Cap,
+    int SindriOpen,
+    bool CanSwap);

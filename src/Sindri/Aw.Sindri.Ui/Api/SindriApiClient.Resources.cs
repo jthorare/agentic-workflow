@@ -13,5 +13,6 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<PurgeResourcesResult>> PurgeResources(Uri api, string owner, CancellationToken cancellationToken) =>
-        Call<PurgeResourcesResult>(api, HttpMethod.Post, ResourceRoutes.Purge, cancellationToken, new CallOptions(Content: Payload.From(new PurgeResourcesBody(owner), Json)));
+        Call<PurgeResourcesResult>(api, HttpMethod.Post, ResourceRoutes.Purge, cancellationToken,
+            new CallOptions(Content: Payload.From(new PurgeResourcesBody(owner), Json)));
 }

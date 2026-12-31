@@ -12,4 +12,13 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="Doubt">Why its commits may come from somebody else, such as a fork, or null. With a doubt a yes counts for this worktree and this commit only.</param>
 /// <param name="Steps">The steps, in order.</param>
 /// <param name="SettingsFiles">The settings files the steps name.</param>
-public sealed record GetWorkshopResponse(string Repo, string Worktree, string Hash, bool Approved, WorkshopApproval? Approval, string? Commit, string? Doubt, IReadOnlyList<WorkshopStep> Steps, IReadOnlyList<WorkshopSettingsView> SettingsFiles);
+public sealed record GetWorkshopResponse(
+    string Repo,
+    string Worktree,
+    string Hash,
+    bool Approved,
+    WorkshopApproval? Approval,
+    string? Commit,
+    string? Doubt,
+    IReadOnlyList<WorkshopStep> Steps,
+    IReadOnlyList<WorkshopSettingsView> SettingsFiles);

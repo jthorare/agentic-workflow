@@ -33,7 +33,8 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<ReviewFindingPosted>> PostReviewFinding(Uri api, string repo, int number, ReviewFindingSend send, CancellationToken cancellationToken) =>
-        Call<ReviewFindingPosted>(api, HttpMethod.Post, ReviewRoutes.Comment(repo, number), cancellationToken, new CallOptions(Content: Payload.From(send, Json)));
+        Call<ReviewFindingPosted>(api, HttpMethod.Post, ReviewRoutes.Comment(repo, number), cancellationToken, new CallOptions(Content: Payload.From(send,
+            Json)));
 
     /// <inheritdoc />
     public async Task<Result<SubmitPullReviewResult>> SubmitPullReview(

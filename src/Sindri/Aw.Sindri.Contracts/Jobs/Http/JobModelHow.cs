@@ -8,4 +8,11 @@ namespace Aw.Sindri.Contracts.Jobs.Http;
 /// <param name="Kept">Candidate groups kept.</param>
 /// <param name="Rejected">Candidate groups rejected.</param>
 /// <param name="Undecided">The part of <paramref name="Kept"/> that Jev did not settle.</param>
-public sealed record JobModelHow(int? Jev = null, int? FirstCandidate = null, int? FileName = null, int? Merged = null, int? Kept = null, int? Rejected = null, int? Undecided = null);
+public sealed record JobModelHow(
+    int? Jev = null,
+    int? FirstCandidate = null,
+    int? FileName = null,
+    int? Merged = null,
+    int? Kept = null,
+    int? Rejected = null,
+    int? Undecided = null);

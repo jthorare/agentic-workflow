@@ -12,4 +12,13 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="State">Where it stands.</param>
 /// <param name="DecisionId">The decision that settles it.</param>
 /// <param name="FiledAt">When it was filed.</param>
-public sealed record RequestView(RequestId Id, RequestKind Kind, ItemId? Item, RepoName? Repo, string Text, string Actor, RequestState State, DecisionId DecisionId, DateTimeOffset FiledAt);
+public sealed record RequestView(
+    RequestId Id,
+    RequestKind Kind,
+    ItemId? Item,
+    RepoName? Repo,
+    string Text,
+    string Actor,
+    RequestState State,
+    DecisionId DecisionId,
+    DateTimeOffset FiledAt);

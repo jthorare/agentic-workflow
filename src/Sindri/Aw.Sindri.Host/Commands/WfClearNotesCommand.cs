@@ -34,7 +34,8 @@ internal static class WfClearNotesCommand
         }
 
         var shown = list.Value.Value.Rows.Where(static r => r.Kind == NeedsYouKind.WorkflowNotify).Select(static r => new ShownNotice(r.Id.Value, r.Since)).ToList();
-        var cleared = await desk.Client.Post<ClearNoticesRequest, ClearNoticesResponse>(SindriRoutes.NeedsYouNoticesClear, new ClearNoticesRequest(shown), ct).ConfigureAwait(false);
+        var cleared = await desk.Client.Post<ClearNoticesRequest, ClearNoticesResponse>(SindriRoutes.NeedsYouNoticesClear,
+            new ClearNoticesRequest(shown), ct).ConfigureAwait(false);
         if (cleared.IsError)
         {
             return await output.Error(cleared.Error).ConfigureAwait(false);

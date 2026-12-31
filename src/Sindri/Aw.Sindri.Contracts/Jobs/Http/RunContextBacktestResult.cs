@@ -12,4 +12,11 @@ namespace Aw.Sindri.Contracts.Jobs.Http;
 /// <param name="PassLine">The overall §9.4 line, or null when no arm ran.</param>
 /// <param name="Report">The full report's path under $AW_SINDRI_HOME/context/eval/backtest/.</param>
 /// <param name="Degraded">Notes on what limited the run, at most 20.</param>
-public sealed record RunContextBacktestResult(int Samples, bool SmallSample, int LeftOut, IReadOnlyList<BacktestArmLine> Arms, string? PassLine, string Report, IReadOnlyList<string> Degraded);
+public sealed record RunContextBacktestResult(
+    int Samples,
+    bool SmallSample,
+    int LeftOut,
+    IReadOnlyList<BacktestArmLine> Arms,
+    string? PassLine,
+    string Report,
+    IReadOnlyList<string> Degraded);

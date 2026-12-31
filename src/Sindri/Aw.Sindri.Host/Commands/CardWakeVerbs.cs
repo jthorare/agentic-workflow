@@ -133,7 +133,8 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
 
     private async Task<int> Cancel(string requestId, BoardCardArgs parsed, CancellationToken ct)
     {
-        var answer = await client.Post<CancelCardWakeRequest, CancelCardWakeResponse>(SindriRoutes.BoardWakeCancel, new CancelCardWakeRequest(requestId), ct).ConfigureAwait(false);
+        var answer = await client.Post<CancelCardWakeRequest, CancelCardWakeResponse>(SindriRoutes.BoardWakeCancel,
+            new CancelCardWakeRequest(requestId), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

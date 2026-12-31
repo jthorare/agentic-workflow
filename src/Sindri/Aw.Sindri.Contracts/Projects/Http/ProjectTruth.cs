@@ -8,4 +8,11 @@ namespace Aw.Sindri.Contracts.Projects.Http;
 /// <param name="RunningAgents">Live agent sessions in the project's repos that are running or asking.</param>
 /// <param name="Health">The derived health, or null when there is nothing to judge.</param>
 /// <param name="BlockedOnYou">At least one of <paramref name="OpenPrs"/> waits on the owner's review (‘ProjectTruthPr.WaitsOnYou’); false when no GitHub login is known (issue 3797).</param>
-public sealed record ProjectTruth(IReadOnlyList<ProjectTruthPr> OpenPrs, int OpenItems, int DoneItems, int TotalItems, int RunningAgents, ProjectTruthHealth? Health, bool BlockedOnYou);
+public sealed record ProjectTruth(
+    IReadOnlyList<ProjectTruthPr> OpenPrs,
+    int OpenItems,
+    int DoneItems,
+    int TotalItems,
+    int RunningAgents,
+    ProjectTruthHealth? Health,
+    bool BlockedOnYou);

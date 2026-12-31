@@ -46,7 +46,8 @@ internal sealed class WfWriteVerbs(WorkflowDesk desk, Output output, IYamlToJson
         }
 
         var body = new CreateWorkflowBody(slug, flags.Value("--template"), spec.Value);
-        return await Send(new Call<CreateWorkflowBody, CreateWorkflowResponse>(HttpMethod.Post, SindriRoutes.WorkflowRoot, body, static r => r.Slug.Value + " created at revision " + r.Revision.ToString(CultureInfo.InvariantCulture) + " (off)\n"), flags.Json, ct).ConfigureAwait(false);
+        return await Send(new Call<CreateWorkflowBody, CreateWorkflowResponse>(HttpMethod.Post, SindriRoutes.WorkflowRoot, body, static r =>
+            r.Slug.Value + " created at revision " + r.Revision.ToString(CultureInfo.InvariantCulture) + " (off)\n"), flags.Json, ct).ConfigureAwait(false);
     }
 
     internal async Task<int> Edit(string[] args, CancellationToken ct)

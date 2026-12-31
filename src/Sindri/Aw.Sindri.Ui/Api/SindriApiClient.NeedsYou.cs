@@ -46,7 +46,8 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<CommandAcceptedView>> Decide(Uri api, string decisionId, DecideRequest request, CancellationToken cancellationToken) =>
-        Call<CommandAcceptedView>(api, HttpMethod.Post, NeedsYouRoutes.Decide(decisionId), cancellationToken, new CallOptions(Content: Payload.From(request, Json)));
+        Call<CommandAcceptedView>(api, HttpMethod.Post, NeedsYouRoutes.Decide(decisionId), cancellationToken, new CallOptions(Content: Payload.From(request,
+            Json)));
 
     /// <inheritdoc />
     public Task<Result<RequestFiledView>> FileRequest(Uri api, FileRequestRequest request, CancellationToken cancellationToken) =>

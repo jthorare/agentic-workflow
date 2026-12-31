@@ -11,4 +11,13 @@ namespace Aw.Sindri.Contracts.Setup.Http;
 /// <param name="Error">The scrubbed error text of a failed call.</param>
 /// <param name="DurationMs">How long the call took.</param>
 /// <param name="At">When the call started.</param>
-public sealed record ToolkitCall(string Toolkit, string Tool, string Caller, string? Input, string? Output, bool Truncated, string? Error, long DurationMs, DateTimeOffset At);
+public sealed record ToolkitCall(
+    string Toolkit,
+    string Tool,
+    string Caller,
+    string? Input,
+    string? Output,
+    bool Truncated,
+    string? Error,
+    long DurationMs,
+    DateTimeOffset At);

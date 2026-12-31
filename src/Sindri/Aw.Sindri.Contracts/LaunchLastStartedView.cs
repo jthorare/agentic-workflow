@@ -7,4 +7,10 @@ namespace Aw.Sindri.Contracts;
 /// <param name="Viewer">What the viewer did, or null.</param>
 /// <param name="Late">True when the viewer attached after the window.</param>
 /// <param name="Attach">The attach command, or null.</param>
-public sealed record LaunchLastStartedView(string Target, DateTimeOffset At, string? TabTitle, LaunchViewerView? Viewer, bool Late, IReadOnlyList<string>? Attach);
+public sealed record LaunchLastStartedView(
+    string Target,
+    DateTimeOffset At,
+    string? TabTitle,
+    LaunchViewerView? Viewer,
+    bool Late,
+    IReadOnlyList<string>? Attach);

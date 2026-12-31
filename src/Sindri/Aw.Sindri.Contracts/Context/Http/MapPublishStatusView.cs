@@ -16,4 +16,14 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="PublishedAt">When the current map was published, or null while held or when no event says.</param>
 /// <param name="WaitingOn">While held, each repo the wait is on with its word, such as "web (building)".</param>
 /// <param name="Lines">The sentences to show, at most two repos' lines and then "and N more".</param>
-public sealed record MapPublishStatusView(string State, string Word, string? Reason, bool Stale, IReadOnlyList<StaleRepo> StaleRepos, int Version, DateTimeOffset? Until, IReadOnlyList<string> Lines, DateTimeOffset? PublishedAt = null, IReadOnlyList<string>? WaitingOn = null);
+public sealed record MapPublishStatusView(
+    string State,
+    string Word,
+    string? Reason,
+    bool Stale,
+    IReadOnlyList<StaleRepo> StaleRepos,
+    int Version,
+    DateTimeOffset? Until,
+    IReadOnlyList<string> Lines,
+    DateTimeOffset? PublishedAt = null,
+    IReadOnlyList<string>? WaitingOn = null);

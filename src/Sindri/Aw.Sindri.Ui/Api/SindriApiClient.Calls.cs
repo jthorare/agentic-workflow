@@ -193,7 +193,8 @@ internal sealed partial class SindriApiClient
     }
 
     // One call: the request with the token as it is now, and the answer's status and body.
-    private async Task<(HttpStatusCode Code, byte[] Body)> Send<T>(HttpMethod method, Uri url, long after, CallOptions options, CancellationToken cancellationToken)
+    private async Task<(HttpStatusCode Code, byte[] Body)> Send<T>(HttpMethod method, Uri url, long after, CallOptions options,
+        CancellationToken cancellationToken)
     {
         var (_, content, tagged) = options;
         using var request = await Request(method, url, after, cancellationToken).ConfigureAwait(false);

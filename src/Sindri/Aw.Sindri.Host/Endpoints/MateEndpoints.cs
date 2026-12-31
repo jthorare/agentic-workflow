@@ -80,7 +80,8 @@ internal static class MateEndpoints
     {
         // 'fresh=true' begins a new conversation; without it the Mate resumes its last one when it can (issue 5966)
         _ = group.MapPost("/mate/restart", static async (bool? onlyIfStopped, bool? fresh, IService<RestartMateRequest, MateStatus> service, CancellationToken ct) =>
-            (await service.Handle(new RestartMateRequest(OnlyIfStopped: onlyIfStopped ?? false, Fresh: fresh ?? false), ct).ConfigureAwait(false)).ToHttpResult())
+            (await service.Handle(new RestartMateRequest(OnlyIfStopped: onlyIfStopped ?? false, Fresh: fresh ?? false),
+                ct).ConfigureAwait(false)).ToHttpResult())
             .WithContract<Contracts.Boards.MateStatusView>();
         // another agent or model goes on as the Mate, at the end of the running answer (issue 5696)
         _ = group.MapPost("/mate/switch", static async (SwitchMateRequest body, IService<SwitchMateRequest, MateStatus> service, CancellationToken ct) =>

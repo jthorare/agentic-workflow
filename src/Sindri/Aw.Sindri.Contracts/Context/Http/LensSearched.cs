@@ -9,4 +9,10 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Hops">The cascade's hop kinds.</param>
 /// <param name="Sources">Each source's state.</param>
 /// <param name="Bands">Which bands came back empty.</param>
-public sealed record LensSearched(IReadOnlyList<string> Anchors, string MapVersion, int Depth, IReadOnlyList<string> Hops, IReadOnlyList<SearchedSource> Sources, SearchedBands Bands);
+public sealed record LensSearched(
+    IReadOnlyList<string> Anchors,
+    string MapVersion,
+    int Depth,
+    IReadOnlyList<string> Hops,
+    IReadOnlyList<SearchedSource> Sources,
+    SearchedBands Bands);

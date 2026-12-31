@@ -12,5 +12,11 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="UnmappedRate">Files changed in the window that implement no node, over files changed in it.</param>
 /// <param name="Window">The window the unmapped rate looked at ('2026-04-30..2026-07-29', 90 days before the mapped commit), or null.</param>
 /// <param name="Bars">The §9.4 verdicts: 'node precision ≥ 0.80: met', 'unmapped rate ≤ 0.20: not measured'.</param>
-public sealed record MapQualityReport(int SchemaVersion, DateTimeOffset CreatedAt, string MapVersion, Ratio NodePrecision, Ratio NodePrecisionDeterministic, Ratio NodePrecisionModel,
+public sealed record MapQualityReport(
+    int SchemaVersion,
+    DateTimeOffset CreatedAt,
+    string MapVersion,
+    Ratio NodePrecision,
+    Ratio NodePrecisionDeterministic,
+    Ratio NodePrecisionModel,
     Ratio LinkPrecision, int Undecided, Ratio UnmappedRate, string? Window, IReadOnlyList<string> Bars);

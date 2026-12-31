@@ -24,7 +24,8 @@ internal static class LinearEditConflict
     /// <returns>Whether Linear's text must be neither printed nor replaced.</returns>
     public static bool Hidden(GetLinearIssueResponse read, IReadOnlyDictionary<string, JsonElement> opened) =>
         read.Title.Contains(read.Record, StringComparison.Ordinal)   // why: a withheld record is stored with its key as the title
-        || opened.Values.Any(static v => v.GetString() is { } text && (text.Contains("[REDACTED:", StringComparison.Ordinal) || text.Contains("[withheld by the scrubber]", StringComparison.Ordinal)));
+        || opened.Values.Any(static v => v.GetString() is { } text && (text.Contains("[REDACTED:", StringComparison.Ordinal)
+            || text.Contains("[withheld by the scrubber]", StringComparison.Ordinal)));
 
     /// <summary>Whether a refusal carries a title or a description of Linear's.</summary>
     /// <param name="error">The route's refusal.</param>

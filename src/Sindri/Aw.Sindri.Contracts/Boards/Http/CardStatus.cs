@@ -12,4 +12,12 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="Stage">The stage of the workflow the card is in, or null.</param>
 /// <param name="Step">The step inside the stage, or null.</param>
 /// <param name="Steps">How many steps the stage has, or null.</param>
-public sealed record CardStatus(CardStatusWord Word, CardStatusTone Tone, string Line, DateTimeOffset? Since, bool NeedsYou, string? Stage = null, int? Step = null, int? Steps = null);
+public sealed record CardStatus(
+    CardStatusWord Word,
+    CardStatusTone Tone,
+    string Line,
+    DateTimeOffset? Since,
+    bool NeedsYou,
+    string? Stage = null,
+    int? Step = null,
+    int? Steps = null);

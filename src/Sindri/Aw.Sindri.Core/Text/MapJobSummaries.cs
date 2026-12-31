@@ -40,7 +40,8 @@ public static class MapJobSummaries
     /// <param name="summary">The summary.</param>
     /// <param name="version">The map's number.</param>
     /// <returns>Whether it names that map.</returns>
-    public static bool Mentions(string? summary, int version) => summary is not null && summary.Contains(string.Create(CultureInfo.InvariantCulture, $"map v{version} "), StringComparison.Ordinal);
+    public static bool Mentions(string? summary, int version) => summary is not null && summary.Contains(string.Create(CultureInfo.InvariantCulture,
+        $"map v{version} "), StringComparison.Ordinal);
 
     /// <summary>True when a publish job's <paramref name="summary"/> says the map was promoted.</summary>
     /// <param name="summary">The summary.</param>

@@ -11,4 +11,5 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="StillRunning">For hands-off on: the runs whose cancel failed. The card is hands-off all the same; repeat the command, or cancel the run by hand.</param>
 /// <param name="Unread">For hands-off on: why the card's runs could not be listed ('code: message'), or null. The card is hands-off all the same; repeat the command.</param>
 public sealed record BoardCardHandsOffResponse(
-    CommandAccepted Accepted, BoardCardRow Card, bool Changed, IReadOnlyList<WorkflowRunId> Cancelled, IReadOnlyList<BoardCardRunLeft> StillRunning, string? Unread = null);
+    CommandAccepted Accepted, BoardCardRow Card, bool Changed, IReadOnlyList<WorkflowRunId> Cancelled, IReadOnlyList<BoardCardRunLeft> StillRunning,
+        string? Unread = null);

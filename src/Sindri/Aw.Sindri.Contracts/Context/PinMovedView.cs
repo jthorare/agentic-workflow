@@ -8,4 +8,11 @@ namespace Aw.Sindri.Contracts.Context;
 /// <param name="To">Where the lost features went.</param>
 /// <param name="RecordsLinked">Net change in records linked to the pin (negative when fewer); null while the relink runs.</param>
 /// <param name="RelinkFailed">True when the relink failed (the wire omits it otherwise).</param>
-public sealed record PinMovedView(string FromVersion, string ToVersion, int Gained, int Lost, IReadOnlyList<PinMovedTo> To, int? RecordsLinked, bool RelinkFailed = false);
+public sealed record PinMovedView(
+    string FromVersion,
+    string ToVersion,
+    int Gained,
+    int Lost,
+    IReadOnlyList<PinMovedTo> To,
+    int? RecordsLinked,
+    bool RelinkFailed = false);

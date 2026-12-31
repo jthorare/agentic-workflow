@@ -19,8 +19,10 @@ internal static class ContextGraphText
         var text = new StringBuilder(Invariant($"node {view.Node.Key.Value} · map {view.MapVersion}\n"));
         _ = text.AppendLine(Invariant($"  {Fenced(view.Node.Label, view.Node.Trust, fence)} · {Kind(view.Node.Key)} · {Facts(view.Node)}"));
         _ = text.AppendLine(view.Aliases.Count == 0 ? "aliases: none" : "aliases: " + string.Join(", ", view.Aliases.Select(a => a.Value)));
-        Edges(text, "out", [.. view.Out.Select(static e => new EdgeFact(e.From, e.Type, e.To, e.Provenance, e.Confirmed, e.Trust, e.Order))], e => Invariant($"{JsonNamingPolicy.KebabCaseLower.ConvertName(e.Type.ToString())} {e.To.Value}"));
-        Edges(text, "in", [.. view.In.Select(static e => new EdgeFact(e.From, e.Type, e.To, e.Provenance, e.Confirmed, e.Trust, e.Order))], e => Invariant($"{e.From.Value} {JsonNamingPolicy.KebabCaseLower.ConvertName(e.Type.ToString())} this"));
+        Edges(text, "out", [.. view.Out.Select(static e => new EdgeFact(e.From, e.Type, e.To, e.Provenance, e.Confirmed, e.Trust, e.Order))], e =>
+            Invariant($"{JsonNamingPolicy.KebabCaseLower.ConvertName(e.Type.ToString())} {e.To.Value}"));
+        Edges(text, "in", [.. view.In.Select(static e => new EdgeFact(e.From, e.Type, e.To, e.Provenance, e.Confirmed, e.Trust, e.Order))], e =>
+            Invariant($"{e.From.Value} {JsonNamingPolicy.KebabCaseLower.ConvertName(e.Type.ToString())} this"));
         return text.ToString();
     }
 

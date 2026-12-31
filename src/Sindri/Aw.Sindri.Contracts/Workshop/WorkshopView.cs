@@ -11,4 +11,14 @@ namespace Aw.Sindri.Contracts.Workshop;
 /// <param name="Steps">The steps, in order.</param>
 /// <param name="SettingsFiles">The settings files the steps name.</param>
 /// <param name="Previous">The steps of the newest approval for this repo, when the current ones are not approved; else null.</param>
-public sealed record WorkshopView(string Repo, string Worktree, string Hash, bool Approved, WorkshopApprovalView? Approval, string? Commit, string? Doubt, IReadOnlyList<WorkshopStepView> Steps, IReadOnlyList<WorkshopSettingsFileView> SettingsFiles, IReadOnlyList<WorkshopStepView>? Previous = null);
+public sealed record WorkshopView(
+    string Repo,
+    string Worktree,
+    string Hash,
+    bool Approved,
+    WorkshopApprovalView? Approval,
+    string? Commit,
+    string? Doubt,
+    IReadOnlyList<WorkshopStepView> Steps,
+    IReadOnlyList<WorkshopSettingsFileView> SettingsFiles,
+    IReadOnlyList<WorkshopStepView>? Previous = null);

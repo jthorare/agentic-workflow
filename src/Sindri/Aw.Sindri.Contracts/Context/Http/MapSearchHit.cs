@@ -12,7 +12,16 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Matched">'title', 'path' or 'text': the first of these that holds a query word.</param>
 /// <param name="Snippet">The matched field around the first query word, cleaned like every answer's text and fenced when untrusted.</param>
 /// <param name="Trust">Whether the node's label and snippet may be read as instructions.</param>
-public sealed record MapSearchHit(NodeKey Key, NodeKind Kind, string Label, string? Repo, string Area, double Score, string Matched, string Snippet, Trust Trust)
+public sealed record MapSearchHit(
+    NodeKey Key,
+    NodeKind Kind,
+    string Label,
+    string? Repo,
+    string Area,
+    double Score,
+    string Matched,
+    string Snippet,
+    Trust Trust)
 {
     /// <inheritdoc />
     public override string ToString() => "MapSearchHit(hidden)";

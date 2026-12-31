@@ -7,4 +7,10 @@ namespace Aw.Sindri.Contracts.CodeIndex;
 /// <param name="BuiltAt">When it was built, or null.</param>
 /// <param name="Layers">Each layer's state.</param>
 /// <param name="Counts">Files, symbols and edges, or null.</param>
-public sealed record CodeIndexRepoView(string Repo, string State, string? Commit, DateTimeOffset? BuiltAt, IReadOnlyList<CodeIndexLayerView> Layers, CodeIndexCountsView? Counts = null);
+public sealed record CodeIndexRepoView(
+    string Repo,
+    string State,
+    string? Commit,
+    DateTimeOffset? BuiltAt,
+    IReadOnlyList<CodeIndexLayerView> Layers,
+    CodeIndexCountsView? Counts = null);

@@ -8,4 +8,9 @@ namespace Aw.Sindri.Contracts.Workflows.Http;
 /// <param name="Source">The run it was started from.</param>
 /// <param name="Restored">The steps whose stored output the new run took from the source, in the graph's node order.</param>
 /// <param name="Rerun">The steps the new run runs again: the chosen step and every step after it.</param>
-public sealed record RerunWorkflowRunResponse(WorkflowRunId Run, string Status, WorkflowRunId Source, IReadOnlyList<string> Restored, IReadOnlyList<string> Rerun);
+public sealed record RerunWorkflowRunResponse(
+    WorkflowRunId Run,
+    string Status,
+    WorkflowRunId Source,
+    IReadOnlyList<string> Restored,
+    IReadOnlyList<string> Rerun);

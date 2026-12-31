@@ -9,4 +9,9 @@ namespace Aw.Sindri.Contracts.Projects.Http;
 /// <param name="Blockers">What the sandbox check found on this box, each in the owner's words (sandbox spec §3.7); null when the check wasn't run.</param>
 /// <param name="Offered">One line per toolchain found in the repo's files, saying the entries offered for it; null when there is none.</param>
 /// <param name="Snippet">The 'sandbox:' YAML to paste into the profile for the offered entries; null when nothing is offered. Onboarding never writes it: the owner approves profiles.</param>
-public sealed record OnboardedRepo(RepoName Repo, string Hooks, IReadOnlyList<SandboxBlockerLine>? Blockers = null, IReadOnlyList<string>? Offered = null, string? Snippet = null);
+public sealed record OnboardedRepo(
+    RepoName Repo,
+    string Hooks,
+    IReadOnlyList<SandboxBlockerLine>? Blockers = null,
+    IReadOnlyList<string>? Offered = null,
+    string? Snippet = null);

@@ -25,8 +25,10 @@ namespace Aw.Sindri.Contracts.Sessions.Http;
 /// <param name="Since">When the current state began.</param>
 /// <param name="Focus">Whether Focus can run.</param>
 public sealed record SessionRow(
-    string Ref, AgentId Provider, string ProviderLabel, SessionId Id, bool IdKnown, SessionState State, SessionAsking? Asking, StateSource StateSource, bool Estimated,
-    RepoName? Repo, string? Worktree, SessionHostRow Host, SessionLane? Lane, LaunchId? LaunchId, DateTimeOffset? StartedAt, DateTimeOffset Since, SessionFocus Focus)
+    string Ref, AgentId Provider, string ProviderLabel, SessionId Id, bool IdKnown, SessionState State, SessionAsking? Asking,
+        StateSource StateSource, bool Estimated,
+    RepoName? Repo, string? Worktree, SessionHostRow Host, SessionLane? Lane, LaunchId? LaunchId, DateTimeOffset? StartedAt,
+        DateTimeOffset Since, SessionFocus Focus)
 {
     /// <summary>The session's title, scrubbed and capped (human callers only).</summary>
     public string? Title { get; init; }

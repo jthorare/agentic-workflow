@@ -9,4 +9,12 @@ namespace Aw.Sindri.Contracts.Boards;
 /// <param name="Stage">The stage, or null.</param>
 /// <param name="Step">The step inside the stage, or null.</param>
 /// <param name="Steps">How many steps the stage has, or null.</param>
-public sealed record CardStatusView(string Word, string Tone, string Line, DateTimeOffset? Since = null, bool NeedsYou = false, string? Stage = null, int? Step = null, int? Steps = null);
+public sealed record CardStatusView(
+    string Word,
+    string Tone,
+    string Line,
+    DateTimeOffset? Since = null,
+    bool NeedsYou = false,
+    string? Stage = null,
+    int? Step = null,
+    int? Steps = null);

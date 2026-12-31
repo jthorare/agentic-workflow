@@ -9,7 +9,13 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Parent">The feature it belongs under, or null.</param>
 /// <param name="Evidence">The records it rests on, or null.</param>
 /// <param name="Quote">The brief's quote that names it, or null.</param>
-public sealed record ProposedSurface(string Name, NodeKey? Key = null, NodeKind? Kind = null, NodeKey? Parent = null, IReadOnlyList<EvidenceRef>? Evidence = null, string? Quote = null)
+public sealed record ProposedSurface(
+    string Name,
+    NodeKey? Key = null,
+    NodeKind? Kind = null,
+    NodeKey? Parent = null,
+    IReadOnlyList<EvidenceRef>? Evidence = null,
+    string? Quote = null)
 {
     /// <inheritdoc />
     public override string ToString() => "ProposedSurface(hidden)";

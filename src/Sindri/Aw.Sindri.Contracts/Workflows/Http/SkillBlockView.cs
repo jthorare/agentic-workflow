@@ -13,4 +13,15 @@ namespace Aw.Sindri.Contracts.Workflows.Http;
 /// <param name="Pushes">Whether the block pushes.</param>
 /// <param name="SkillSha">The SKILL.md sha256.</param>
 /// <param name="Path">The block.yaml it was loaded from.</param>
-public sealed record SkillBlockView(string Id, string Skill, string Descriptor, int Version, string Sentence, IReadOnlyList<SkillInputView> Inputs, IReadOnlyList<string> Outputs, IReadOnlyList<string> Outcomes, bool Pushes, string SkillSha, string Path);
+public sealed record SkillBlockView(
+    string Id,
+    string Skill,
+    string Descriptor,
+    int Version,
+    string Sentence,
+    IReadOnlyList<SkillInputView> Inputs,
+    IReadOnlyList<string> Outputs,
+    IReadOnlyList<string> Outcomes,
+    bool Pushes,
+    string SkillSha,
+    string Path);

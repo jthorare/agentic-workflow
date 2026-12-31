@@ -20,7 +20,8 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verb writes.</param>
 /// <param name="offline">The setup list without the control plane: what 'sindri setup' prints while Sindri isn't running (first-run spec decision 8).</param>
-internal sealed class SetupVerbs(ControlPlaneClient client, Output output, IService<Features.GetSetup.GetSetupOfflineRequest, Features.GetSetup.GetSetupResponse> offline)
+internal sealed class SetupVerbs(ControlPlaneClient client, Output output, IService<Features.GetSetup.GetSetupOfflineRequest,
+    Features.GetSetup.GetSetupResponse> offline)
 {
     internal const string Usage = "setup [--json] | " + SetupApplyVerb.Usage + " | setup scan [--root DIR] [--depth N] [--json] | setup skip accounts|first-workflow [--undo] [--json]";
 

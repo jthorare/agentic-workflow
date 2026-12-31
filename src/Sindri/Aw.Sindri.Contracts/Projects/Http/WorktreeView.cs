@@ -24,7 +24,8 @@ namespace Aw.Sindri.Contracts.Projects.Http;
 /// <param name="Pending">A cached list has not read it yet (issue 6005): NotRead is true too, and a later list will have it.</param>
 /// <param name="NotRead">The list could not read it within its time limit (issue 5497): Dirty is true and Reclaimable false, because nobody knows what it holds. False from a server that predates it.</param>
 public sealed record WorktreeView(
-    WorktreeId? WorktreeId, string Path, string Repo, string Branch, string Strategy, bool Reclaimable, bool Tracked, bool Dirty, bool Merged, bool Missing, string Owner,
+    WorktreeId? WorktreeId, string Path, string Repo, string Branch, string Strategy, bool Reclaimable, bool Tracked, bool Dirty,
+        bool Merged, bool Missing, string Owner,
     string? BaseCommit = null, long? DiskBytes = null, string? PrState = null, string? Session = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool NotRead = false,
     DateTimeOffset? RemovingSince = null,

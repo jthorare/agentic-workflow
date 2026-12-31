@@ -10,17 +10,20 @@ internal static class ReviewRunResultExtensions
     {
         /// <summary>The result of a run; null when the report step left none that can be read, as when the store cut it short.</summary>
         internal static ReviewRunResult? Read(WorkflowRunView run) =>
-            run.Nodes.FirstOrDefault(static n => string.Equals(n.Node, "report", StringComparison.Ordinal))?.Output is { ValueKind: JsonValueKind.Object } output
+            run.Nodes.FirstOrDefault(static n => string.Equals(n.Node, "report",
+                StringComparison.Ordinal))?.Output is { ValueKind: JsonValueKind.Object } output
             && output.TryGetProperty("result", out var result) && result.ValueKind == JsonValueKind.Object
                 ? Of(result)
                 : null;
 
         /// <summary>True for a run that isn't over.</summary>
-        internal static bool IsGoing(string status) => string.Equals(status, "running", StringComparison.Ordinal) || string.Equals(status, "queued", StringComparison.Ordinal) || string.Equals(status, "waiting", StringComparison.Ordinal);
+        internal static bool IsGoing(string status) => string.Equals(status, "running", StringComparison.Ordinal)
+            || string.Equals(status, "queued", StringComparison.Ordinal) || string.Equals(status, "waiting", StringComparison.Ordinal);
 
         /// <summary>The pull request a run was started for; null when its trigger names none.</summary>
         internal static string? PullOf(WorkflowRunView run) =>
-            run.Trigger is { ValueKind: JsonValueKind.Object } trigger && trigger.TryGetProperty("payload", out var payload) && payload.ValueKind == JsonValueKind.Object
+            run.Trigger is { ValueKind: JsonValueKind.Object } trigger && trigger.TryGetProperty("payload", out var payload)
+                && payload.ValueKind == JsonValueKind.Object
                 ? Text(payload, "pull")
                 : null;
     }

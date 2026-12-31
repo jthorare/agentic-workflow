@@ -11,4 +11,14 @@ namespace Aw.Sindri.Contracts.Linear;
 /// <param name="Label">A label id.</param>
 /// <param name="After">The cursor of the page wanted.</param>
 /// <param name="Limit">The page size.</param>
-public sealed record LinearIssueQuery(string Group, string? Team = null, string? Project = null, string? Cycle = null, string? State = null, string? Assignee = null, int? Priority = null, string? Label = null, string? After = null, int? Limit = null);
+public sealed record LinearIssueQuery(
+    string Group,
+    string? Team = null,
+    string? Project = null,
+    string? Cycle = null,
+    string? State = null,
+    string? Assignee = null,
+    int? Priority = null,
+    string? Label = null,
+    string? After = null,
+    int? Limit = null);

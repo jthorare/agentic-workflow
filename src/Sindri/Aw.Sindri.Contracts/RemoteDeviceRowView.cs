@@ -7,4 +7,10 @@ namespace Aw.Sindri.Contracts;
 /// <param name="LastSeenAt">When it last made a request, or null.</param>
 /// <param name="ExpiresAt">When the pairing ends unless used before then.</param>
 /// <param name="RevokedAt">When it was removed, or null.</param>
-public sealed record RemoteDeviceRowView(string Id, string Name, DateTimeOffset PairedAt, DateTimeOffset? LastSeenAt, DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt);
+public sealed record RemoteDeviceRowView(
+    string Id,
+    string Name,
+    DateTimeOffset PairedAt,
+    DateTimeOffset? LastSeenAt,
+    DateTimeOffset ExpiresAt,
+    DateTimeOffset? RevokedAt);

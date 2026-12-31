@@ -12,4 +12,13 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="Attempts">Gate runs so far.</param>
 /// <param name="HeldReason">Why the gate held it last, naming the layer only; null when it isn't held.</param>
 /// <param name="UpdatedAt">When it last changed.</param>
-public sealed record ProposalSummary(ProposalId Id, ProposalKind Kind, string Target, string Title, ProposalState State, ProposalTier Tier, int Attempts, string? HeldReason, DateTimeOffset UpdatedAt);
+public sealed record ProposalSummary(
+    ProposalId Id,
+    ProposalKind Kind,
+    string Target,
+    string Title,
+    ProposalState State,
+    ProposalTier Tier,
+    int Attempts,
+    string? HeldReason,
+    DateTimeOffset UpdatedAt);

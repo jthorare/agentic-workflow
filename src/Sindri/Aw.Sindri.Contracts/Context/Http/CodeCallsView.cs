@@ -13,4 +13,11 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Edges">The rows.</param>
 /// <param name="UnresolvedCount">Calls of the symbol that resolved to nothing.</param>
 /// <param name="Truncated">True when a level had more than were returned.</param>
-public sealed record CodeCallsView(AnswerStamp Stamp, SymbolRef Subject, Coverage Coverage, string Note, IReadOnlyList<CodeCallRow> Edges, int UnresolvedCount, bool Truncated);
+public sealed record CodeCallsView(
+    AnswerStamp Stamp,
+    SymbolRef Subject,
+    Coverage Coverage,
+    string Note,
+    IReadOnlyList<CodeCallRow> Edges,
+    int UnresolvedCount,
+    bool Truncated);

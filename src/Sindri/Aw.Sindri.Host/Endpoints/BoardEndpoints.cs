@@ -106,7 +106,8 @@ internal static class BoardEndpoints
     private static RouteGroupBuilder MapCardReplies(RouteGroupBuilder group)
     {
         _ = group.MapPost("/boards/cards/{card}/reply", static async (string card, ReplyToCardBody body, IService<ReplyToCardRequest, ReplyToCardResponse> service, CancellationToken ct)
-            => (await service.Handle(new ReplyToCardRequest(card, body.ReplyId, body.Text, body.ExpectedVersion, body.ExpectedTarget, body.Accepts), ct).ConfigureAwait(false)).ToHttpResult())
+            => (await service.Handle(new ReplyToCardRequest(card, body.ReplyId, body.Text, body.ExpectedVersion, body.ExpectedTarget,
+                body.Accepts), ct).ConfigureAwait(false)).ToHttpResult())
             .WithContract<Contracts.Boards.CardReplyBody, Contracts.Boards.CardReplyResult>();
         _ = group.MapPost("/boards/cards/{card}/reply/release", static async (string card, ReleaseCardReplyBody body, IService<ReleaseCardReplyRequest, ReplyToCardResponse> service, CancellationToken ct)
             => (await service.Handle(new ReleaseCardReplyRequest(card, body.ReplyId), ct).ConfigureAwait(false)).ToHttpResult())

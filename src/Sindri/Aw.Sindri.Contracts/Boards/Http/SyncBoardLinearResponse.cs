@@ -11,4 +11,13 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="Source">'project' or 'assignedToMe'.</param>
 /// <param name="Removed">Cards that left an assigned-to-me board; their rows are kept.</param>
 /// <param name="Sequence">Highest ledger sequence written during the sync, or null when nothing changed.</param>
-public sealed record SyncBoardLinearResponse(BoardId BoardId, string? ProjectKey, int Added, int Updated, int Skipped, int Total, long? Sequence = null, string Source = "project", int Removed = 0);
+public sealed record SyncBoardLinearResponse(
+    BoardId BoardId,
+    string? ProjectKey,
+    int Added,
+    int Updated,
+    int Skipped,
+    int Total,
+    long? Sequence = null,
+    string Source = "project",
+    int Removed = 0);

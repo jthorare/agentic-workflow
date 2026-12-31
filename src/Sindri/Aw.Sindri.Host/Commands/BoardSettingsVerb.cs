@@ -28,7 +28,8 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
         }
 
         var route = "/sindri/boards/" + Uri.EscapeDataString(board) + "/settings";
-        var answer = await client.Post<SetBoardSettingsBody, BoardSettingsResponse>(route, new SetBoardSettingsBody(command.AutoMove, command.MaxAgents), ct).ConfigureAwait(false);
+        var answer = await client.Post<SetBoardSettingsBody, BoardSettingsResponse>(route, new SetBoardSettingsBody(command.AutoMove,
+            command.MaxAgents), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

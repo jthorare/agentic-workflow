@@ -10,7 +10,16 @@ namespace Aw.Sindri.Contracts.Workflows.Http;
 /// <param name="Id">A stable id for the finding, '&lt;code&gt;:&lt;node&gt;:&lt;field&gt;' with '-' for a missing part, so the page can keep its place across saves.</param>
 /// <param name="Node">The node the finding belongs to (the first of <paramref name="Nodes"/>), or null for a finding about the whole graph.</param>
 /// <param name="Cause">What is wrong, in one line (the same text as <paramref name="Message"/>).</param>
-public sealed record WorkflowFinding(string Code, string Severity, IReadOnlyList<string> Nodes, string? Field, string Message, string Fix, string Id, string? Node, string Cause)
+public sealed record WorkflowFinding(
+    string Code,
+    string Severity,
+    IReadOnlyList<string> Nodes,
+    string? Field,
+    string Message,
+    string Fix,
+    string Id,
+    string? Node,
+    string Cause)
 {
     /// <inheritdoc />
     public override string ToString() => "WorkflowFinding(hidden)";

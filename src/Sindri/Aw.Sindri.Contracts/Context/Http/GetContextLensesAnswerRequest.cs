@@ -8,4 +8,11 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Hops">A comma list of state, flow, dependency and component for the cascade, or null for the first three (anything else is SND-CONTEXT-140).</param>
 /// <param name="Limit">How many items to keep from each list, or null for the whole answer (anything below 1 is SND-CONTEXT-006).</param>
 /// <param name="Offset">How many items to skip, or null for the start (below 0 is SND-CONTEXT-006). Meaningful with <paramref name="Limit"/>.</param>
-public sealed record GetContextLensesAnswerRequest(IReadOnlyList<string> Anchors, bool Draft = false, int? Depth = null, string? MapVersion = null, string? Hops = null, int? Limit = null, int? Offset = null);
+public sealed record GetContextLensesAnswerRequest(
+    IReadOnlyList<string> Anchors,
+    bool Draft = false,
+    int? Depth = null,
+    string? MapVersion = null,
+    string? Hops = null,
+    int? Limit = null,
+    int? Offset = null);

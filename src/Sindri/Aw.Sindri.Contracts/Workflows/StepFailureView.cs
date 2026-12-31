@@ -9,7 +9,15 @@ namespace Aw.Sindri.Contracts.Workflows;
 /// <param name="SecondaryLabel">A second action's words, or null.</param>
 /// <param name="Detail">The engine's own text, for Details.</param>
 /// <param name="CalledRun">The id of the run the step called, when the step failed because that run did (#4672); null for any other failure.</param>
-public sealed record StepFailureView(string Code, string Step, string Sentence, string? FixLabel, string? FixCommand, string? SecondaryLabel, string Detail, string? CalledRun = null)
+public sealed record StepFailureView(
+    string Code,
+    string Step,
+    string Sentence,
+    string? FixLabel,
+    string? FixCommand,
+    string? SecondaryLabel,
+    string Detail,
+    string? CalledRun = null)
 {
     /// <inheritdoc />
     public override string ToString() => "StepFailureView(hidden)";

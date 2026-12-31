@@ -11,4 +11,14 @@ namespace Aw.Sindri.Contracts.Reviews;
 /// <param name="Docs">The docs read from it.</param>
 /// <param name="Errors">The docs read with an error.</param>
 /// <param name="Unreadable">Why it can't be read; null when it can.</param>
-public sealed record LibraryFolderView(string Name, string Kind, string Path, string? Scope, bool On, IReadOnlyList<string> Deny, DateTimeOffset? ScannedAt, int Docs, int Errors, string? Unreadable);
+public sealed record LibraryFolderView(
+    string Name,
+    string Kind,
+    string Path,
+    string? Scope,
+    bool On,
+    IReadOnlyList<string> Deny,
+    DateTimeOffset? ScannedAt,
+    int Docs,
+    int Errors,
+    string? Unreadable);

@@ -10,4 +10,13 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="Origin">Where it came from.</param>
 /// <param name="CreatedAt">When it was first saved.</param>
 /// <param name="Draft">The local branch and commit that hold its real edit, or null when there is none.</param>
-public sealed record GetProposalResponse(ProposalSummary Proposal, string Rationale, string Change, IReadOnlyList<string> Files, IReadOnlyList<string> Evidence, IReadOnlyList<string> Sessions, string Origin, DateTimeOffset CreatedAt, ProposalDraft? Draft);
+public sealed record GetProposalResponse(
+    ProposalSummary Proposal,
+    string Rationale,
+    string Change,
+    IReadOnlyList<string> Files,
+    IReadOnlyList<string> Evidence,
+    IReadOnlyList<string> Sessions,
+    string Origin,
+    DateTimeOffset CreatedAt,
+    ProposalDraft? Draft);

@@ -10,4 +10,11 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Summary">One line of words from keys only.</param>
 /// <param name="Intent">Citation markers on the intent side (empty in S-4).</param>
 /// <param name="Behavior">Citation markers on the behavior side (empty in S-4).</param>
-public sealed record LensConflict(ConflictKind Kind, NodeKey Node, NodeKey Decision, string Other, string Summary, IReadOnlyList<string> Intent, IReadOnlyList<string> Behavior);
+public sealed record LensConflict(
+    ConflictKind Kind,
+    NodeKey Node,
+    NodeKey Decision,
+    string Other,
+    string Summary,
+    IReadOnlyList<string> Intent,
+    IReadOnlyList<string> Behavior);

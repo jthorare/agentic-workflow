@@ -6,4 +6,9 @@ namespace Aw.Sindri.Contracts.Context;
 /// <param name="Search">The text to find in the features' labels and keys; "" lists every feature; null when not searching.</param>
 /// <param name="Limit">The most features a search answers; null for the server's 50.</param>
 /// <param name="Lines">The pasted list to match to concepts, or null. The client sends it 25 lines at a time.</param>
-public sealed record PinSuggestQuery(string Repo, string? Concept = null, string? Search = null, int? Limit = null, IReadOnlyList<PinSuggestLine>? Lines = null);
+public sealed record PinSuggestQuery(
+    string Repo,
+    string? Concept = null,
+    string? Search = null,
+    int? Limit = null,
+    IReadOnlyList<PinSuggestLine>? Lines = null);

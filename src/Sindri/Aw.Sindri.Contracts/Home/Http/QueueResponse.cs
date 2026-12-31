@@ -9,4 +9,10 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="Counts">The open items per group, set when the request has a limit (#2788).</param>
 /// <param name="Tag">The answer's entity tag: a hash of the open rows' ids and sequences, the projector's state word, whether the views are behind, and the paging request (limit, group, cursor). Never the as-of time; the queue is not filtered by caller, so no scope.</param>
 /// <param name="NotModified">True when the request's IfNoneMatch equals <paramref name="Tag"/>: the answer has no body.</param>
-public sealed record QueueResponse(IReadOnlyList<QueueGroupView> Groups, string? Empty, AsOf AsOf, QueueGroupCounts? Counts = null, string? Tag = null, [property: JsonIgnore] bool NotModified = false);
+public sealed record QueueResponse(
+    IReadOnlyList<QueueGroupView> Groups,
+    string? Empty,
+    AsOf AsOf,
+    QueueGroupCounts? Counts = null,
+    string? Tag = null,
+    [property: JsonIgnore] bool NotModified = false);

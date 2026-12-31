@@ -1,4 +1,5 @@
 using Aw.Sindri.Contracts.Boards;
+using Aw.Sindri.Ui.Api;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 

@@ -25,5 +25,6 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<DecisionActedView>> ActOnDecision(Uri api, string id, DecisionActBody body, CancellationToken cancellationToken) =>
-        Call<DecisionActedView>(api, HttpMethod.Post, HomePath + "/rows/" + Uri.EscapeDataString(id) + "/act", cancellationToken, new CallOptions(Content: Payload.From(body, Json)));
+        Call<DecisionActedView>(api, HttpMethod.Post, HomePath + "/rows/" + Uri.EscapeDataString(id) + "/act", cancellationToken,
+            new CallOptions(Content: Payload.From(body, Json)));
 }

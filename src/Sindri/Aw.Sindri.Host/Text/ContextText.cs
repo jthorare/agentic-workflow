@@ -86,7 +86,8 @@ internal static class ContextText
         RenderSources(view.SessionsEnabled, view.Sources.Select(static row =>
             (row.Source.Value, row.Repo?.Value, row.State, row.Detail, row.LastSync)));
 
-    private static string RenderSources(bool sessionsEnabled, IEnumerable<(string Source, string? Repo, SourceState State, string Detail, DateTimeOffset? LastSync)> sources)
+    private static string RenderSources(bool sessionsEnabled, IEnumerable<(string Source, string? Repo, SourceState State,
+        string Detail, DateTimeOffset? LastSync)> sources)
     {
         var text = new StringBuilder(Invariant($"sessions: {(sessionsEnabled ? "on" : "off")} (context.sessions.enabled)\n"));
         var any = false;

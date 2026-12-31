@@ -57,7 +57,8 @@ public static class UntrustedFence
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(text);
-        return text.Contains(Wrap(source, author: null, string.Empty)[..^(Close.Length + 1)], StringComparison.Ordinal) || text.TrimEnd().EndsWith(Close, StringComparison.Ordinal);
+        return text.Contains(Wrap(source, author: null, string.Empty)[..^(Close.Length + 1)], StringComparison.Ordinal)
+            || text.TrimEnd().EndsWith(Close, StringComparison.Ordinal);
     }
 
     /// <summary>The longest title an item carries (spec §7: titles are collapsed to one line; this also bounds them).</summary>

@@ -8,4 +8,9 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="AsOf">How fresh the answer is.</param>
 /// <param name="Tag">The answer's entity tag: a hash of the served rows (decisions joined), the empty sentence, the projector's state word and whether the views are behind. Never the as-of time (#2789).</param>
 /// <param name="NotModified">True when the request's IfNoneMatch equals <paramref name="Tag"/>: the answer has no body.</param>
-public sealed record GetNeedsYouResponse(IReadOnlyList<NeedsYouRow> Rows, string? Empty, AsOf AsOf, string? Tag = null, [property: JsonIgnore] bool NotModified = false);
+public sealed record GetNeedsYouResponse(
+    IReadOnlyList<NeedsYouRow> Rows,
+    string? Empty,
+    AsOf AsOf,
+    string? Tag = null,
+    [property: JsonIgnore] bool NotModified = false);

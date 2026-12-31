@@ -8,4 +8,11 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="HandsOff">Cards a person turned hands-off on for.</param>
 /// <param name="TakenOver">Cards with a step a person took over.</param>
 /// <param name="Named">The rescued cards by title; empty in the public form.</param>
-public sealed record BoardRescues(int Cards, int StartedAgain, int Cancelled, int MovedBack, int HandsOff, int TakenOver, IReadOnlyList<BoardRescuedCard> Named);
+public sealed record BoardRescues(
+    int Cards,
+    int StartedAgain,
+    int Cancelled,
+    int MovedBack,
+    int HandsOff,
+    int TakenOver,
+    IReadOnlyList<BoardRescuedCard> Named);

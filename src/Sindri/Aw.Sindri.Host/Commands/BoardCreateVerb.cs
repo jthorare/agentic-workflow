@@ -28,7 +28,8 @@ internal sealed class BoardCreateVerb(ControlPlaneClient client, Output output, 
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var answer = await client.Post<CreateBoardRequest, CreateBoardResponse>(SindriRoutes.BoardRoot, new CreateBoardRequest(name, command.Repo, command.Project, command.Mine, command.Columns), ct).ConfigureAwait(false);
+        var answer = await client.Post<CreateBoardRequest, CreateBoardResponse>(SindriRoutes.BoardRoot, new CreateBoardRequest(name,
+            command.Repo, command.Project, command.Mine, command.Columns), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

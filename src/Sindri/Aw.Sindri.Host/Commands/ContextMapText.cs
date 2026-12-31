@@ -51,7 +51,8 @@ internal static class ContextMapText
             _ => throw new ArgumentOutOfRangeException(nameof(view), view.Source, "an unknown map source"),
         };
         var text = new System.Text.StringBuilder().Append(title).Append(" (context.checks.mode: ").Append(view.Mode == ChecksMode.Warn ? "warn" : "refuse").Append(")\n");
-        _ = text.Append(Measure(report.Isolated, "features with no link to another feature or a table")).Append(Measure(report.OverCap, string.Create(CultureInfo.InvariantCulture, $"features over {SizeCap} files")));
+        _ = text.Append(Measure(report.Isolated, "features with no link to another feature or a table")).Append(Measure(report.OverCap,
+            string.Create(CultureInfo.InvariantCulture, $"features over {SizeCap} files")));
         if (report.NoFileEdges)
         {
             _ = text.Append("structure: no file edges (imports and data stores not extracted)\n");
@@ -67,7 +68,9 @@ internal static class ContextMapText
 
     private static string Measure(CheckMeasure m, string what) => m.Skipped is { } why
         ? $"{m.Name}: not measured ({why})\n"
-        : string.Create(CultureInfo.InvariantCulture, $"{m.Name}: {m.Count} of {m.Total} {what} = {Percent(m.Permille)}; degraded above {Percent(m.DegradedPermille)}, refused above {Percent(m.RefusePermille)}: {m.Verdict.ToString().ToLowerInvariant()}\n");
+        : string.Create(CultureInfo.InvariantCulture,
+            $"{m.Name}: {m.Count} of {m.Total} {what} = {Percent(m.Permille)};"
+            + $" degraded above {Percent(m.DegradedPermille)}, refused above {Percent(m.RefusePermille)}: {m.Verdict.ToString().ToLowerInvariant()}\n");
 
     /// <summary>0 all pass, 1 degraded (or a would-be refusal under 'warn'), 3 would be refused.</summary>
     internal static int ChecksExit(MapChecksView view) => view.Report.Verdict switch

@@ -43,7 +43,8 @@ internal sealed class JobVerbs(ControlPlaneClient client, Output output, Func<bo
 
     private async Task<int> List(JobCommandLine command, CancellationToken ct)
     {
-        var answer = await client.GetView<JobList>(SindriRoutes.JobRoot + UrlQuery.Of([("state", command.State), ("kind", command.Kind)]), ct).ConfigureAwait(false);
+        var answer = await client.GetView<JobList>(SindriRoutes.JobRoot + UrlQuery.Of([("state", command.State), ("kind",
+            command.Kind)]), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);
@@ -77,7 +78,8 @@ internal sealed class JobVerbs(ControlPlaneClient client, Output output, Func<bo
             return string.Empty;
         }
 
-        var publishes = await client.GetView<JobList>(SindriRoutes.JobRoot + UrlQuery.Of([("kind", HeldRefreshLinks.PublishJobKind)]), ct).ConfigureAwait(false);
+        var publishes = await client.GetView<JobList>(SindriRoutes.JobRoot + UrlQuery.Of([("kind", HeldRefreshLinks.PublishJobKind)]),
+            ct).ConfigureAwait(false);
         return publishes.IsError ? string.Empty : HeldRefreshLinks.Publish(job, version, publishes.Value.Value.Jobs);
     }
 

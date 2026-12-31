@@ -8,4 +8,11 @@ namespace Aw.Sindri.Contracts;
 /// <param name="Tunnel">The ssh command that opens the tunnel by hand.</param>
 /// <param name="Devices">Every paired device, revoked ones too.</param>
 /// <param name="Sleep">"kept-awake", "switched-off", "on-battery" or "no-tool"; null while the port is closed, off, or from a Sindri that does not say.</param>
-public sealed record RemoteStatusView(bool Enabled, bool Listening, string? ClosedReason, int RemotePort, string Tunnel, IReadOnlyList<RemoteDeviceRowView> Devices, string? Sleep = null);
+public sealed record RemoteStatusView(
+    bool Enabled,
+    bool Listening,
+    string? ClosedReason,
+    int RemotePort,
+    string Tunnel,
+    IReadOnlyList<RemoteDeviceRowView> Devices,
+    string? Sleep = null);

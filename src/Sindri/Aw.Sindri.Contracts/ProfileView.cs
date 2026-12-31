@@ -8,4 +8,11 @@ namespace Aw.Sindri.Contracts;
 /// <param name="LabelPick">Sindri's verdict on the Jev label pick: 'off', 'on' or 'needs-key' (the app never derives it); 'off' from a Sindri that doesn't serve it.</param>
 /// <param name="SurfacePick">Sindri's verdict on the Jev product-surface pick: 'off', 'on' or 'needs-key'; 'off' from a Sindri that doesn't serve it.</param>
 /// <param name="ProblemKind">Why the live file doesn't load: 'missing' (no profile yet), 'unreadable' (file can't be read) or 'invalid' (reads but won't load); null from a Sindri that doesn't serve it, and when the profile loads.</param>
-public sealed record ProfileView(string? Live, string? Problem, string? Source, string ModelPick = "off", string LabelPick = "off", string SurfacePick = "off", string? ProblemKind = null);
+public sealed record ProfileView(
+    string? Live,
+    string? Problem,
+    string? Source,
+    string ModelPick = "off",
+    string LabelPick = "off",
+    string SurfacePick = "off",
+    string? ProblemKind = null);

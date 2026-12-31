@@ -5,4 +5,8 @@ namespace Aw.Sindri.Contracts.Linear;
 /// <param name="Fields">The fields that differ.</param>
 /// <param name="Issue">The live read.</param>
 /// <param name="LeftOut">The fields ('title', 'description') nobody changed, of which the sheet's text left something out; null when Linear changed a field.</param>
-public sealed record LinearChangeConflict(DateTimeOffset ChangedAt, IReadOnlyList<LinearFieldConflict> Fields, LinearIssueOne Issue, string? LeftOut = null) : LinearWriteOutcome;
+public sealed record LinearChangeConflict(
+    DateTimeOffset ChangedAt,
+    IReadOnlyList<LinearFieldConflict> Fields,
+    LinearIssueOne Issue,
+    string? LeftOut = null) : LinearWriteOutcome;

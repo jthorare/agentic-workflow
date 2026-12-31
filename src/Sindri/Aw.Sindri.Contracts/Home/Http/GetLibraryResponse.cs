@@ -11,4 +11,12 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="UnreadableRoots">The folders that couldn't be read.</param>
 /// <param name="CappedText">Sindri's words when a list was cut; null otherwise.</param>
 /// <param name="Roots">Every root with its state and counts (Settings → Library); empty for a session.</param>
-public sealed record GetLibraryResponse(AsOf AsOf, int Docs, int WithErrors, IReadOnlyList<LibraryBrokenDoc> Broken, IReadOnlyList<LibraryNearMiss> NearMisses, IReadOnlyList<ReviewUnreadableRoot> UnreadableRoots, string? CappedText, IReadOnlyList<LibraryRootRow> Roots);
+public sealed record GetLibraryResponse(
+    AsOf AsOf,
+    int Docs,
+    int WithErrors,
+    IReadOnlyList<LibraryBrokenDoc> Broken,
+    IReadOnlyList<LibraryNearMiss> NearMisses,
+    IReadOnlyList<ReviewUnreadableRoot> UnreadableRoots,
+    string? CappedText,
+    IReadOnlyList<LibraryRootRow> Roots);

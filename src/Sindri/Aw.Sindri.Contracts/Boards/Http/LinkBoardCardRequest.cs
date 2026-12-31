@@ -11,4 +11,10 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="Primary">Make the PR the card's primary PR; the PR it replaces stays in the history.</param>
 /// <param name="From">What makes the link, one line, or null.</param>
 /// <param name="Version">The card version the caller saw; a card that moved on is SND-CARD-409. Null skips the check.</param>
-public sealed record LinkBoardCardRequest(string Card, BoardCardLinkKind Kind, string Reference, bool Primary = false, string? From = null, long? Version = null);
+public sealed record LinkBoardCardRequest(
+    string Card,
+    BoardCardLinkKind Kind,
+    string Reference,
+    bool Primary = false,
+    string? From = null,
+    long? Version = null);

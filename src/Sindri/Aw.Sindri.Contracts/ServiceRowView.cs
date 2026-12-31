@@ -12,5 +12,12 @@ namespace Aw.Sindri.Contracts;
 /// <param name="Description">What the service does, in the server's words, or null when it sends none.</param>
 /// <param name="PausedBy">Who paused it (human:..., session:..., service:...), or null; the app turns it into words and never shows it raw.</param>
 /// <param name="PausedAt">When it was paused, or null.</param>
-public sealed record ServiceRowView(string Name, string Every, bool Paused, ServiceRunView? LastRun = null, DateTimeOffset? NextSlot = null, string? Job = null, IReadOnlyList<string>? Actions = null,
+public sealed record ServiceRowView(
+    string Name,
+    string Every,
+    bool Paused,
+    ServiceRunView? LastRun = null,
+    DateTimeOffset? NextSlot = null,
+    string? Job = null,
+    IReadOnlyList<string>? Actions = null,
     DateTimeOffset? OverdueSince = null, string? Description = null, string? PausedBy = null, DateTimeOffset? PausedAt = null);

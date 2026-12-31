@@ -8,4 +8,11 @@ namespace Aw.Sindri.Contracts.Setup.Http;
 /// <param name="BuiltAt">When that build finished; null before one.</param>
 /// <param name="Manifest">The manifest read after that build; null before one.</param>
 /// <param name="CreatedBy">Who made the toolkit: a person or an agent session.</param>
-public sealed record Toolkit(string Name, string Dir, ToolkitState State, string? SourceHash, DateTimeOffset? BuiltAt, ToolkitManifest? Manifest, string CreatedBy);
+public sealed record Toolkit(
+    string Name,
+    string Dir,
+    ToolkitState State,
+    string? SourceHash,
+    DateTimeOffset? BuiltAt,
+    ToolkitManifest? Manifest,
+    string CreatedBy);

@@ -7,4 +7,10 @@ namespace Aw.Sindri.Contracts.Boards;
 /// <param name="Why">Why it can't start, or null.</param>
 /// <param name="Models">Its models, in the order to show them.</param>
 /// <param name="ModelsProblem">Why there are no models, or null.</param>
-public sealed record AgentChoiceView(string Id = "", string Name = "", bool CanStart = false, string? Why = null, IReadOnlyList<AgentChoiceModelView>? Models = null, string? ModelsProblem = null);
+public sealed record AgentChoiceView(
+    string Id = "",
+    string Name = "",
+    bool CanStart = false,
+    string? Why = null,
+    IReadOnlyList<AgentChoiceModelView>? Models = null,
+    string? ModelsProblem = null);

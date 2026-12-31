@@ -9,4 +9,10 @@ namespace Aw.Sindri.Contracts.Workflows.Http;
 /// <param name="Pins">Step outputs to use in place of the step: an object of node id to output, or null.</param>
 /// <param name="WithModel">True to let 'prompt' steps call the model for real.</param>
 /// <param name="WithAgents">True to let 'run_agent' steps start a real agent.</param>
-public sealed record TestWorkflowBody(int? Revision = null, JsonNode? Trigger = null, string? TriggerEvent = null, JsonObject? Pins = null, bool WithModel = false, bool WithAgents = false);
+public sealed record TestWorkflowBody(
+    int? Revision = null,
+    JsonNode? Trigger = null,
+    string? TriggerEvent = null,
+    JsonObject? Pins = null,
+    bool WithModel = false,
+    bool WithAgents = false);

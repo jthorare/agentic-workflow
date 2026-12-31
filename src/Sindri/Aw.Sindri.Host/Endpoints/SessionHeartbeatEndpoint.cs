@@ -21,7 +21,8 @@ internal static class SessionHeartbeatEndpoint
             var launch = LaunchRoute.Launch(launchId);
             return launch.IsError
                 ? launch.ToHttpResult()
-                : (await service.Handle(new SessionHeartbeatRequest(launch.Value, new LaunchSecret(http.Headers[SindriHeaders.LaunchSecret].ToString()), session), ct).ConfigureAwait(false)).ToHttpResult();
+                : (await service.Handle(new SessionHeartbeatRequest(launch.Value, new LaunchSecret(http.Headers[SindriHeaders.LaunchSecret].ToString()),
+                    session), ct).ConfigureAwait(false)).ToHttpResult();
         }).WithMetadata(OwnProofRoute.Instance)
             .WithContract<Contracts.Sessions.Http.SessionHeartbeatBody, Contracts.Sessions.Http.SessionHeartbeatResponse>();
         return group;

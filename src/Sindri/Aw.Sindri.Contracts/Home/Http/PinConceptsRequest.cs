@@ -10,4 +10,8 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="Remove">The ids of the pins to unpin.</param>
 /// <param name="IfHash">The live profile hash the caller read; when given and the file moved, the write is refused with SND-PROFILE-003. Null reads the live file and writes once.</param>
 /// <param name="WithFolderRules">Lets a removal drop a pin that has 'paths', 'dependsOn' or 'owns' (else SND-CONTEXT-175).</param>
-public sealed record PinConceptsRequest(IReadOnlyList<PinSet>? Set = null, IReadOnlyList<ConceptPinId>? Remove = null, ProfileHash? IfHash = null, bool WithFolderRules = false);
+public sealed record PinConceptsRequest(
+    IReadOnlyList<PinSet>? Set = null,
+    IReadOnlyList<ConceptPinId>? Remove = null,
+    ProfileHash? IfHash = null,
+    bool WithFolderRules = false);

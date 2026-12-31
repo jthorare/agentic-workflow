@@ -8,4 +8,11 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="WaitForPerson">How long questions were open.</param>
 /// <param name="WaitForMachine">How long steps waited for a launch slot.</param>
 /// <param name="Repeats">Steps that ran more than once.</param>
-public sealed record BoardNumbers(int Cards, int Finished, BoardRescues Rescues, int? ContinuedBySindri, BoardWait WaitForPerson, BoardWait WaitForMachine, BoardRepeats Repeats);
+public sealed record BoardNumbers(
+    int Cards,
+    int Finished,
+    BoardRescues Rescues,
+    int? ContinuedBySindri,
+    BoardWait WaitForPerson,
+    BoardWait WaitForMachine,
+    BoardRepeats Repeats);

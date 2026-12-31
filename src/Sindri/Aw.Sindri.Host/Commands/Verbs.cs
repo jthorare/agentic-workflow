@@ -43,7 +43,8 @@ internal sealed partial class Verbs(ControlPlaneClient client, Core.Control.ICon
     /// <summary>'sindri stop [--agents]': the agent sessions go on without Sindri (issue 6025); --agents ends them with the stop.</summary>
     internal async Task<int> Stop(bool agents, CancellationToken ct)
     {
-        var stopped = await client.Post<StopProcessRequest, StopProcessResponse>(agents ? "/sindri/stop?agents=true" : SindriRoutes.ServiceStop, body: null, ct).ConfigureAwait(false);
+        var stopped = await client.Post<StopProcessRequest, StopProcessResponse>(agents ? "/sindri/stop?agents=true" : SindriRoutes.ServiceStop,
+            body: null, ct).ConfigureAwait(false);
         if (stopped.IsError)
         {
             return await output.Error(stopped.Error).ConfigureAwait(false);

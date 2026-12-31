@@ -12,7 +12,16 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Provenance">Who produced it.</param>
 /// <param name="Confidence">0 to 1.</param>
 /// <param name="Confirmed">True when a human or the extractor stands behind it.</param>
-public sealed record WholeMapNode(NodeKey Key, string Label, NodeKind Kind, string Area, IReadOnlyList<string> AlsoIn, Trust Trust, Provenance Provenance, double Confidence, bool Confirmed)
+public sealed record WholeMapNode(
+    NodeKey Key,
+    string Label,
+    NodeKind Kind,
+    string Area,
+    IReadOnlyList<string> AlsoIn,
+    Trust Trust,
+    Provenance Provenance,
+    double Confidence,
+    bool Confirmed)
 {
     /// <summary>The repo it belongs to (see ‘NodeRepos’), or null for a node of no single repo, such as a decision that spans repos; left out when null.</summary>
     public string? Repo { get; init; }

@@ -22,11 +22,13 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<FocusRexResult>> FocusRex(Uri api, string block, CancellationToken cancellationToken) =>
-        Call<FocusRexResult>(api, HttpMethod.Post, BoardRoutes.RexFocus, cancellationToken, new CallOptions(Content: Payload.From(new FocusRexBody(Block: block), Json)));
+        Call<FocusRexResult>(api, HttpMethod.Post, BoardRoutes.RexFocus, cancellationToken,
+            new CallOptions(Content: Payload.From(new FocusRexBody(Block: block), Json)));
 
     /// <inheritdoc />
     public Task<Result<FocusRexResult>> FocusRexSession(Uri api, string session, CancellationToken cancellationToken) =>
-        Call<FocusRexResult>(api, HttpMethod.Post, BoardRoutes.RexFocus, cancellationToken, new CallOptions(Content: Payload.From(new FocusRexBody(Session: session), Json)));
+        Call<FocusRexResult>(api, HttpMethod.Post, BoardRoutes.RexFocus, cancellationToken,
+            new CallOptions(Content: Payload.From(new FocusRexBody(Session: session), Json)));
 
     /// <inheritdoc />
     public Task<Result<MateStatusView>> GetMate(Uri api, CancellationToken cancellationToken) =>
@@ -53,7 +55,8 @@ internal sealed partial class SindriApiClient
         Call<RestoreRexWallResult>(api, HttpMethod.Post, BoardRoutes.WallRestore(board), cancellationToken);
 
     public Task<Result<SyncRexWallResult>> SyncRexWall(Uri api, string board, bool rebuild, CancellationToken cancellationToken) =>
-        Call<SyncRexWallResult>(api, HttpMethod.Post, BoardRoutes.Wall(board), cancellationToken, new CallOptions(Content: Payload.From(new SyncRexWallBody(board, rebuild), Json)));
+        Call<SyncRexWallResult>(api, HttpMethod.Post, BoardRoutes.Wall(board), cancellationToken,
+            new CallOptions(Content: Payload.From(new SyncRexWallBody(board, rebuild), Json)));
 
     /// <inheritdoc />
     public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, CreateBoardBody body, CancellationToken cancellationToken) =>
@@ -78,7 +81,8 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<BoardCardChangedResult>> MoveBoardCard(Uri api, string card, string column, long? version, CancellationToken cancellationToken) =>
-        Call<BoardCardChangedResult>(api, HttpMethod.Post, BoardRoutes.CardMove, cancellationToken, new CallOptions(Content: Payload.From(new MoveBoardCardBody(card, column, version), Json)));
+        Call<BoardCardChangedResult>(api, HttpMethod.Post, BoardRoutes.CardMove, cancellationToken,
+            new CallOptions(Content: Payload.From(new MoveBoardCardBody(card, column, version), Json)));
 
     /// <inheritdoc />
     public Task<Result<CardReplyDetailView>> GetCardReplies(Uri api, string card, CancellationToken cancellationToken) =>
@@ -90,7 +94,8 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<CardReplyResult>> ReleaseCardReply(Uri api, string card, CardReplyReleaseBody body, CancellationToken cancellationToken) =>
-        Call<CardReplyResult>(api, HttpMethod.Post, BoardRoutes.CardReply(card) + "/release", cancellationToken, new CallOptions(Content: Payload.From(body, Json)));
+        Call<CardReplyResult>(api, HttpMethod.Post, BoardRoutes.CardReply(card) + "/release", cancellationToken,
+            new CallOptions(Content: Payload.From(body, Json)));
 
     /// <inheritdoc />
     public Task<Result<CardWakeResult>> WakeCardAgent(Uri api, CardWakeBody body, CancellationToken cancellationToken) =>
@@ -106,7 +111,8 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<CardPictureKeptView>> KeepCardPicture(Uri api, string card, byte[] png, CancellationToken cancellationToken) =>
-        Call<CardPictureKeptView>(api, HttpMethod.Post, BoardRoutes.Attachments, cancellationToken, new CallOptions(Content: Payload.From(new KeepCardPictureBody(card, "page.png", png), Json)));
+        Call<CardPictureKeptView>(api, HttpMethod.Post, BoardRoutes.Attachments, cancellationToken,
+            new CallOptions(Content: Payload.From(new KeepCardPictureBody(card, "page.png", png), Json)));
 
     /// <inheritdoc />
     public Task<Result<CardWakeCancelResult>> CancelCardWake(Uri api, CardWakeCancelBody body, CancellationToken cancellationToken) =>
@@ -114,7 +120,8 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<BoardCardChangedResult>> SetBoardCardHandsOff(Uri api, string card, bool on, long? version, CancellationToken cancellationToken) =>
-        Call<BoardCardChangedResult>(api, HttpMethod.Post, BoardRoutes.CardHandsOff, cancellationToken, new CallOptions(Content: Payload.From(new SetBoardCardHandsOffBody(card, on, version), Json)));
+        Call<BoardCardChangedResult>(api, HttpMethod.Post, BoardRoutes.CardHandsOff, cancellationToken,
+            new CallOptions(Content: Payload.From(new SetBoardCardHandsOffBody(card, on, version), Json)));
 
     /// <inheritdoc />
     public Task<Result<BoardCardChangedResult>> SetBoardCardDetails(Uri api, SetBoardCardDetailsBody body, CancellationToken cancellationToken) =>
@@ -126,7 +133,8 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<BoardCardChangedResult>> SetBoardCardArchived(Uri api, string card, bool archived, long? version, CancellationToken cancellationToken) =>
-        Call<BoardCardChangedResult>(api, HttpMethod.Post, BoardRoutes.CardArchive, cancellationToken, new CallOptions(Content: Payload.From(new SetBoardCardArchivedBody(card, archived, version), Json)));
+        Call<BoardCardChangedResult>(api, HttpMethod.Post, BoardRoutes.CardArchive, cancellationToken,
+            new CallOptions(Content: Payload.From(new SetBoardCardArchivedBody(card, archived, version), Json)));
 
     /// <inheritdoc />
     public Task<Result<BoardBindingsListView>> ListBoardBindings(Uri api, string board, CancellationToken cancellationToken) =>
@@ -145,13 +153,16 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<BoardBindingResult>> SetBoardBindingState(Uri api, string board, string binding, SetBoardBindingStateBody body, CancellationToken cancellationToken) =>
-        Call<BoardBindingResult>(api, HttpMethod.Post, BoardRoutes.BindingState(board, binding), cancellationToken, new CallOptions(Content: Payload.From(body, Json)));
+        Call<BoardBindingResult>(api, HttpMethod.Post, BoardRoutes.BindingState(board, binding), cancellationToken,
+            new CallOptions(Content: Payload.From(body, Json)));
 
     /// <inheritdoc />
     public Task<Result<BoardSettingsResult>> SetBoardSettings(Uri api, string board, bool autoMove, CancellationToken cancellationToken) =>
-        Call<BoardSettingsResult>(api, HttpMethod.Post, BoardRoutes.Settings(board), cancellationToken, new CallOptions(Content: Payload.From(new SetBoardSettingsBody(autoMove), Json)));
+        Call<BoardSettingsResult>(api, HttpMethod.Post, BoardRoutes.Settings(board), cancellationToken,
+            new CallOptions(Content: Payload.From(new SetBoardSettingsBody(autoMove), Json)));
 
     /// <inheritdoc />
     public Task<Result<ArchiveBoardResult>> ArchiveBoard(Uri api, string board, bool archived, CancellationToken cancellationToken) =>
-        Call<ArchiveBoardResult>(api, HttpMethod.Post, BoardRoutes.Archive(board), cancellationToken, new CallOptions(Content: Payload.From(new ArchiveBoardBody(archived), Json)));
+        Call<ArchiveBoardResult>(api, HttpMethod.Post, BoardRoutes.Archive(board), cancellationToken,
+            new CallOptions(Content: Payload.From(new ArchiveBoardBody(archived), Json)));
 }

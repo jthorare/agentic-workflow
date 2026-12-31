@@ -11,4 +11,8 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="Remove">The ids of the pages to remove.</param>
 /// <param name="IfHash">The live profile hash the caller read; when given and the file moved, the write is refused with SND-PROFILE-003. Null reads the live file and writes once.</param>
 /// <param name="DryRun">Plans and checks the write and returns it, writing nothing.</param>
-public sealed record SetPagesRequest(IReadOnlyList<PageSettings>? Set = null, IReadOnlyList<PagePinId>? Remove = null, ProfileHash? IfHash = null, bool DryRun = false);
+public sealed record SetPagesRequest(
+    IReadOnlyList<PageSettings>? Set = null,
+    IReadOnlyList<PagePinId>? Remove = null,
+    ProfileHash? IfHash = null,
+    bool DryRun = false);

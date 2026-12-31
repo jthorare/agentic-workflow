@@ -10,7 +10,16 @@ namespace Aw.Sindri.Contracts.Workshop;
 /// <param name="StartedAt">When it started.</param>
 /// <param name="EndedAt">When everything had ended, or null.</param>
 /// <param name="Steps">Its steps, in order.</param>
-public sealed record WorkshopRunView(string Id, string Repo, string Worktree, string State, string? Detail, string? Url, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, IReadOnlyList<WorkshopRunStepView> Steps)
+public sealed record WorkshopRunView(
+    string Id,
+    string Repo,
+    string Worktree,
+    string State,
+    string? Detail,
+    string? Url,
+    DateTimeOffset StartedAt,
+    DateTimeOffset? EndedAt,
+    IReadOnlyList<WorkshopRunStepView> Steps)
 {
     /// <summary>The loopback front-door proxy URL when active, or null.</summary>
     public string? FrontDoorUrl { get; init; }

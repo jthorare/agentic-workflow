@@ -9,7 +9,13 @@ namespace Aw.Sindri.Contracts.Sessions.Http;
 /// <param name="LastSeenAt">When it last made a request, or null.</param>
 /// <param name="ExpiresAt">When the pairing ends unless the device is used before then: 30 days after its last use.</param>
 /// <param name="RevokedAt">When it was revoked, or null.</param>
-public sealed record RemoteDeviceView(DeviceId Id, string Name, DateTimeOffset PairedAt, DateTimeOffset? LastSeenAt, DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt)
+public sealed record RemoteDeviceView(
+    DeviceId Id,
+    string Name,
+    DateTimeOffset PairedAt,
+    DateTimeOffset? LastSeenAt,
+    DateTimeOffset ExpiresAt,
+    DateTimeOffset? RevokedAt)
 {
     /// <summary>Gets the actor that made the pair code this device used: who let it in.</summary>
     public string? PairedBy { get; init; }
