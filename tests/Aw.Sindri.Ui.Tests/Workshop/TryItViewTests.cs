@@ -2,7 +2,9 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Api.Workshop;
 using Aw.Sindri.Ui.Api.Worktrees;
 using Aw.Sindri.Ui.Navigation;
@@ -150,5 +152,35 @@ public sealed class TryItViewTests : FrameHost
 
         Assert.Equal((PageId.Work, TryStage.None), (shell.CurrentPage, shell.Workshop.TryIt.Stage));
         return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Try_it_setup_card_prefers_originating_board_when_multiple_boards_share_a_repo() => OnUi(async () =>
+    {
+        Web = new FakeWebEngine();
+        Server.SeedWorktrees(new WorktreeView("wt_2", Tree, "demo-app", "feat/demo", "git_worktree", Reclaimable: false, Tracked: true, Dirty: false, Merged: false, Missing: false, "human"));
+        var card1 = BoardSamples.Card("crd_1", "To Do", "Main task");
+        var card2 = BoardSamples.Card("crd_2", "In Progress", "Design task") with { Worktrees = ["wt_2"] };
+        var board1 = BoardSamples.Board([card1], [], leftBehind: 0, BoardSamples.Github);
+        Server.SeedBoards(
+            board1 with { Board = board1.Board with { Repo = "demo-app" } },
+            new ComposedBoardView(new BoardRowView("brd_2", "Design", ["Backlog", "In Progress", "Done"], "demo-app"), [card2], [], 0, BoardSamples.Github));
+        Server.Workshop = new Error("SND-WORKSHOP-001", ErrorKind.NotFound, "no file");
+
+        var (window, shell) = await Connected();
+        Assert.True(shell.OpenBoard());
+        await shell.Board.Refresh(new Uri("http://127.0.0.1:7410/"), CancellationToken.None);
+        await shell.Board.Pick("brd_2", CancellationToken.None);
+        Settle(window);
+
+        var card = shell.Board.Columns.SelectMany(static c => c.Cards).Single(static c => string.Equals(c.Id, "crd_2", StringComparison.Ordinal));
+        shell.Board.SelectCard(card);
+        Settle(window);
+        Named<Button>(window, "DetailTryItButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => shell.Workshop.TryIt is { Stage: TryStage.NoFile });
+
+        await Assert.IsType<TryItViewModel>(shell.Workshop.TryIt).AskAgent();
+
+        Assert.Equal("brd_2", Assert.Single(Server.AddedCards).Board);
     });
 }

@@ -60,8 +60,10 @@ internal sealed partial class ShellViewModel
     // "Try it" on a card (issue 7050): the Workshop opens, and the card's app starts there
     private void TryCard(BoardCardViewModel card)
     {
+        var boardId = Board.CurrentBoardId();
+        Workshop.Marking?.PreferBoard(boardId);
         GoTo(PageId.Workshop);
-        _ = Workshop.TryIt?.Open(new TryTarget(card.Id, card.Title, card.WorktreeIds, card.SessionIds, ProfileRepoName(Board.Repo)));
+        _ = Workshop.TryIt?.Open(new TryTarget(card.Id, card.Title, card.WorktreeIds, card.SessionIds, ProfileRepoName(Board.Repo), boardId));
     }
 
     private static string? ProfileRepoName(string? slug)

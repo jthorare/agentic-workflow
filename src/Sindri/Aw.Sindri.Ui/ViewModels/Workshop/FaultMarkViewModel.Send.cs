@@ -12,6 +12,9 @@ internal sealed partial class FaultMarkViewModel
 
     private FaultSender? _sender;
     private string? _sentBoard;
+    private string? _preferredBoard;
+    private string? _chosenBoard;
+    private bool _loadingBoards;
     private bool _tells;
 
     /// <summary>Opens a card of a board in the app; null where the page can't, and then no button for it shows.</summary>
@@ -67,10 +70,26 @@ internal sealed partial class FaultMarkViewModel
                 return;
             }
 
+            if (!_loadingBoards && value is not null)
+            {
+                _chosenBoard = value.Id;
+            }
+
             Set(ref field, value);
             SendChanged();
-            _ = LoadCards(CancellationToken.None);
+            if (!_loadingBoards)
+            {
+                _ = LoadCards(CancellationToken.None);
+            }
         }
+    }
+
+    /// <summary>Sets the default board for the active flow and clears any earlier manual pick.</summary>
+    /// <param name="boardId">The originating board id, or null.</param>
+    internal void PreferBoard(string? boardId)
+    {
+        _preferredBoard = string.IsNullOrWhiteSpace(boardId) ? null : boardId;
+        _chosenBoard = null;
     }
 
     /// <summary>A new card, then the board's open cards.</summary>
@@ -229,17 +248,30 @@ internal sealed partial class FaultMarkViewModel
             return;
         }
 
-        var chosen = Board?.Id;
-        Boards = [.. (read.Value.Boards ?? []).Select(static b => new FaultBoard(b.Id, BoardText.Clean(b.Name), b.Repo))];
-        var board = Boards.FirstOrDefault(b => string.Equals(b.Id, chosen, StringComparison.Ordinal)) ?? (Boards.Count > 0 ? Boards[0] : null);
-        var same = Equals(board, Board);
-        Board = board;
-        Problem = board is null ? Labels.FaultNoBoard : Problem;
-        if (same)
+        FaultBoard? board;
+        _loadingBoards = true;
+        try
         {
-            await LoadCards(cancellationToken).ConfigureAwait(true);
+            Boards = [.. (read.Value.Boards ?? []).Select(static b => new FaultBoard(b.Id, BoardText.Clean(b.Name), b.Repo))];
+            board = ResolveBoard();
+            Board = board;
         }
+        finally
+        {
+            _loadingBoards = false;
+        }
+
+        Problem = board is null ? Labels.FaultNoBoard : Problem;
+        await LoadCards(cancellationToken).ConfigureAwait(true);
     }
+
+    private FaultBoard? ResolveBoard() =>
+        FindBoard(_chosenBoard)
+        ?? FindBoard(_preferredBoard)
+        ?? (Boards.Count > 0 ? Boards[0] : null);
+
+    private FaultBoard? FindBoard(string? id) =>
+        string.IsNullOrEmpty(id) ? null : Boards.FirstOrDefault(b => string.Equals(b.Id, id, StringComparison.Ordinal));
 
     // why: without the cards a new card still works, so a read that fails only leaves the list short
     private async Task LoadCards(CancellationToken cancellationToken)

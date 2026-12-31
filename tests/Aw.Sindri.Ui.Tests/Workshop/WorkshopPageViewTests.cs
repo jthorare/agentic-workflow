@@ -204,7 +204,8 @@ public sealed class WorkshopPageViewTests : FrameHost
         window.MouseUp(at, MouseButton.Left);
         Settle(window);
 
-        var scroll = Named<ScrollViewer>(window, "WorkshopFault");
+        var drawer = Named<Control>(window, "WorkshopFault");
+        var scroll = Named<ScrollViewer>(drawer, "WorkshopFaultScroll");
         Assert.True(scroll.Extent.Height > scroll.Viewport.Height, string.Create(CultureInfo.InvariantCulture, $"expected vertical overflow: extent={scroll.Extent.Height:0.##}, viewport={scroll.Viewport.Height:0.##}"));
         var bar = scroll.GetVisualDescendants().OfType<ScrollBar>().Single(b => b.Orientation == Orientation.Vertical && ReferenceEquals(b.TemplatedParent, scroll));
         var barCenter = bar.TranslatePoint(new Point(bar.Bounds.Width / 2, bar.Bounds.Height / 2), window);
@@ -212,15 +213,20 @@ public sealed class WorkshopPageViewTests : FrameHost
         window.MouseMove(barCenter.Value);
         Settle(window);
         Assert.True(bar.IsEffectivelyVisible && bar.Bounds.Width > 0);
-        Assert.True(scroll.Padding.Right > bar.Bounds.Width, string.Create(CultureInfo.InvariantCulture, $"WorkshopFault right padding {scroll.Padding.Right:0.##} should exceed vertical scrollbar width {bar.Bounds.Width:0.##}"));
+        Assert.True(scroll.Padding.Right > bar.Bounds.Width, string.Create(CultureInfo.InvariantCulture, $"WorkshopFaultScroll right padding {scroll.Padding.Right:0.##} should exceed vertical scrollbar width {bar.Bounds.Width:0.##}"));
         var barOrigin = bar.TranslatePoint(default, scroll);
         Assert.True(barOrigin.HasValue);
-        var form = scroll.GetVisualDescendants().OfType<FaultForm>().Single();
-        AssertClearOfScrollBar(scroll, form, barOrigin.Value.X, bar.Bounds.Width);
+        var form = drawer.GetVisualDescendants().OfType<FaultForm>().Single();
+        AssertClearOfScrollBar(scroll, Assert.IsType<Control>(scroll.Content, exactMatch: false), barOrigin.Value.X, bar.Bounds.Width);
         foreach (var name in _draftControls)
         {
             AssertClearOfScrollBar(scroll, Named<Control>(form, name), barOrigin.Value.X, bar.Bounds.Width);
         }
+
+        Assert.DoesNotContain(scroll, Named<Control>(form, "FaultSend").GetVisualAncestors().OfType<ScrollViewer>());
+        Assert.DoesNotContain(scroll, Named<Control>(form, "FaultAddOnly").GetVisualAncestors().OfType<ScrollViewer>());
+        AssertActionVisibleWithoutScrolling(window, drawer, "FaultSend");
+        AssertActionVisibleWithoutScrolling(window, drawer, "FaultAddOnly");
 
         return Task.CompletedTask;
     }, height: 600);
