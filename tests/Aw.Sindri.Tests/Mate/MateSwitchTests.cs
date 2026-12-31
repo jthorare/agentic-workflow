@@ -29,6 +29,18 @@ public sealed class MateSwitchTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Selecting_the_agy_default_does_not_reuse_the_previous_model()
+    {
+        await _world.Runs("antigravity", MateSwitchWorld.GeminiTalk);
+        _world.Records.Record = _world.Record with { Model = "gemini-4-neon-high", Picked = true };
+
+        var switched = await _world.Switch().Handle(new SwitchMateRequest("antigravity"), Token);
+
+        Assert.Null(switched.Value.Model);
+        Assert.DoesNotContain("--model", _world.LastArgv, StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_different_agent_in_the_mate_folder_cannot_take_over_the_running_agents_model()
     {
         await _world.Runs("antigravity", MateSwitchWorld.GeminiTalk);
