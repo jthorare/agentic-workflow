@@ -54,9 +54,19 @@ What the CLI sends on every API call:
 | token readable | `human` | `1` when stdin is a terminal | `cli` (`prover` under the marker) | `<home>/auth/human.token`, read at each call | the repo, when found |
 | token not readable | `session` | — | `cli` | — | the repo, when found |
 
-The repo (API spec §3.1): the parent of `git rev-parse --path-format=absolute --git-common-dir` from the working
-directory (so a worktree resolves to its main checkout), as a real path, matched against the live profile's
-repo entries (real paths, `~` expanded) by whole path segments; the longest containing entry wins. Outside git or
+The repo (API spec §3.1) is the checkout of the working directory, matched against the live profile's repo entries. Both
+are real paths (`~` expanded), compared by whole path segments, and the longest containing entry wins. `GitRepoLocator`
+finds it so:
+
+- **A main checkout** matches on its own top level.
+- **A linked worktree** matches through the git folder it shares with its main checkout or bare repo. That folder must list the
+  worktree and point back at it. After you move a worktree by hand, run `git worktree repair` in it.
+- **A submodule** counts as the repo around it, unless the profile names the submodule itself. Its worktrees do too.
+- **A clove clone** matches the repo it sits beside: anything below `<repo>.clove/`.
+- **A `.git` file, a `core.worktree` or an `origin` URL alone** names no repo, because anyone can write one in a scratch folder.
+  So a clone elsewhere on disk has no repo until you add it with `sindri repo add <path>`.
+
+`sindri repo status` asks for an exact match, so a clone nested in a profiled repo is not onboarded. Outside git or
 outside every entry the header is omitted. A missing token file makes the CLI a session, with no token.
 
 A command the API refuses with `SND-AUTH-002` (no caller context, a `local` row, or a profile or settings write until the settings PR, #2374) exits 2. The CLI no longer appends a "this CLI ran as a session" note: a session is a caller that may run every verb.
