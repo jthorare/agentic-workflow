@@ -11,7 +11,7 @@ using Aw.Sindri.Core.Setup;
 namespace Aw.Sindri.Features.SetReviewLogin;
 
 /// <summary>
-/// Saves 'review.login' the way 'sindri profile set' does (comments and order kept, the edited text read and checked before the atomic write). Any caller with a context may do it; 'review.login-set' records the caller's actor.
+/// Saves 'review.login' the way 'sindri profile set' does (comments and order kept, the edited text read and checked before the atomic write). Only the owner (at this computer or on a paired device) may do it; 'review.login-set' records the caller's actor.
 /// </summary>
 /// <param name="callers">The caller.</param>
 /// <param name="writer">Plans and writes the edit.</param>
@@ -28,10 +28,12 @@ internal sealed class SetReviewLoginService(ICallerContextAccessor callers, IPro
     public async ValueTask<Result<SetReviewLoginResponse>> Handle(SetReviewLoginRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current is not { } caller)
+        if (OwnerCaller.RefusalUnlessPerson(callers, "saving review.login") is { } refused)
         {
-            return SindriErrors.AuthRefused.With("saving review.login needs a caller");
+            return refused;
         }
+
+        var caller = callers.Current!;   // why: RefusalUnlessPerson guaranteed callers.Current is non-null
 
         if (held.Current is not { } grant)
         {

@@ -25,6 +25,27 @@ public static partial class SindriErrors
     /// <summary>SND-REVIEW-010: a finding wasn't posted on its line.</summary>
     public static readonly ErrorDefinition ReviewCommentNotPosted = new("SND-REVIEW-010", ErrorKind.Conflict, "The comment wasn't posted");
 
+    /// <summary>SND-REVIEW-011: a review submission targeted a commit that is no longer the pull request's head.</summary>
+    public static readonly ErrorDefinition ReviewHeadMoved = new("SND-REVIEW-011", ErrorKind.Conflict, "The pull request has newer commits");
+
+    /// <summary>SND-REVIEW-012: a review submission had an invalid head SHA, verdict, or empty body where one is required.</summary>
+    public static readonly ErrorDefinition ReviewSubmitInvalid = new("SND-REVIEW-012", ErrorKind.Invalid, "The review submission is invalid");
+
+    /// <summary>SND-REVIEW-013: a review submission's body held text that looks like a secret.</summary>
+    public static readonly ErrorDefinition ReviewSecretRefused = new(
+        "SND-REVIEW-013",
+        ErrorKind.Invalid,
+        "The review text holds something that looks like a secret");
+
+    /// <summary>SND-REVIEW-014: the forge rejected the review submission (for example, approving your own pull request).</summary>
+    public static readonly ErrorDefinition ReviewRejected = new("SND-REVIEW-014", ErrorKind.Conflict, "GitHub refused the review");
+
+    /// <summary>SND-REVIEW-015: the forge did not answer the review submission, so it may or may not have landed.</summary>
+    public static readonly ErrorDefinition ReviewSubmitUnavailable = new(
+        "SND-REVIEW-015",
+        ErrorKind.Unavailable,
+        "GitHub did not answer the review submission");
+
     /// <summary>SND-REVIEW-007: a review route before 'review.login' is set.</summary>
     public static readonly ErrorDefinition ReviewNoLogin = new("SND-REVIEW-007", ErrorKind.Conflict, "Set your GitHub login on the Reviews tab first.");
 

@@ -91,6 +91,7 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.Instructions.GetStandingInstructionsResponse))]
 // card agents asking the home Mate (#6109)
 [JsonSerializable(typeof(Features.Mate.MateAskView))]
+[JsonSerializable(typeof(Features.Mate.MateAskView[]))]
 [JsonSerializable(typeof(MateEndpoints.AskMateBody))]
 [JsonSerializable(typeof(MateEndpoints.AnswerMateAskBody))]
 // the proof of a repair (issue 7049)
@@ -110,6 +111,11 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.PostReviewFinding.PostReviewFindingRequest))]
 [JsonSerializable(typeof(Features.PostReviewFinding.PostReviewFindingResponse))]
 [JsonSerializable(typeof(ReviewFindingBody))]
+// native PR review submission (D4)
+[JsonSerializable(typeof(Features.SubmitPullReview.SubmitPullReviewRequest))]
+[JsonSerializable(typeof(Features.SubmitPullReview.SubmitPullReviewResponse))]
+[JsonSerializable(typeof(SubmitPullReviewBody))]
+[JsonSerializable(typeof(ReviewSubmitted))]
 // workshop_* MCP tools (S11)
 [JsonSerializable(typeof(Core.Workshop.WorkshopMapSnapshot))]
 [JsonSerializable(typeof(Core.Workshop.WorkshopEvidenceResult))]

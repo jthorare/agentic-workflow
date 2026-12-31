@@ -38,6 +38,22 @@ internal static class BoardRoutes
     /// <summary>GET and POST /sindri/mate/messages: the owner's chat with the Mate.</summary>
     internal const string MateMessages = "/sindri/mate/messages";
 
+    /// <summary>GET /sindri/mate/asks: open card-agent questions waiting on the Mate.</summary>
+    internal const string MateAsks = "/sindri/mate/asks";
+
+    /// <summary>GET /sindri/mate/asks/{id}: one card-agent question to the Mate.</summary>
+    internal static string MateAsk(string id) => $"{MateAsks}/{Uri.EscapeDataString(id)}";
+
+    /// <summary>POST /sindri/mate/asks/{id}/answer: answers one card-agent question.</summary>
+    internal static string MateAskAnswer(string id) => $"{MateAsk(id)}/answer";
+
+    /// <summary>GET and POST /sindri/instructions: the owner's standing instructions.</summary>
+    internal const string Instructions = "/sindri/instructions";
+
+    /// <summary>GET /sindri/instructions[?board=]: standing instructions for all agents and optionally one board.</summary>
+    internal static string InstructionsOf(string? board) =>
+        string.IsNullOrEmpty(board) ? Instructions : $"{Instructions}?board={Uri.EscapeDataString(board)}";
+
     internal static string CardDetail(string card) => $"{Cards}/{Uri.EscapeDataString(card)}";
 
     internal const string CardMerge = "/sindri/board-cards/merge";

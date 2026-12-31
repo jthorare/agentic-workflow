@@ -1,15 +1,18 @@
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Features.SetReviewLogin;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Reviews;
 
-/// <summary>SetReviewLogin: the save of 'review.login' records 'review.login-set' with the caller's actor, so a launched session's write is told apart from the owner's.</summary>
+/// <summary>SetReviewLogin: only the owner (at this computer or on a paired device) may save 'review.login'; sessions and Mate are refused.</summary>
 [Lane(TestLane.Unit)]
 public sealed class SetReviewLoginTests
 {
@@ -26,16 +29,29 @@ public sealed class SetReviewLoginTests
     }
 
     [Fact]
-    public async Task A_launched_session_saving_the_login_records_an_event_with_the_session_actor()
+    public async Task A_launched_session_saving_the_login_is_refused()
     {
         _ = await _slice.HoldLease();
         using var entered = _slice.Callers.Enter(A.Caller().Launched().Build());
 
         var result = await Service().Handle(new SetReviewLoginRequest("octocat"), Token);
 
+        Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
+        Assert.Empty(_slice.Store.Events);
+    }
+
+    [Fact]
+    public async Task A_paired_device_saving_the_login_records_the_remote_actor()
+    {
+        _ = await _slice.HoldLease();
+        var device = DeviceId.From("dev_" + new string('1', 32));
+        using var entered = _slice.Callers.Enter(CallerContext.Remote(device, _slice.Ids));
+
+        var result = await Service().Handle(new SetReviewLoginRequest("octocat"), Token);
+
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         var recorded = Assert.Single(_slice.Store.Events);
-        Expect.Equal((EventTypes.ReviewLoginSet, "session:launch:LCH-00000000000000000000000000000001"), (recorded.Envelope.Type, recorded.Envelope.Actor));
+        Expect.Equal((EventTypes.ReviewLoginSet, "remote:" + device.Value), (recorded.Envelope.Type, recorded.Envelope.Actor));
         Expect.Equal("octocat", _slice.Events.Payload<ReviewLoginSet>(recorded).Value.Login);
     }
 

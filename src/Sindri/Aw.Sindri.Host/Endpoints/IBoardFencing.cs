@@ -71,4 +71,9 @@ internal interface IBoardFencing
     /// <param name="ask">The ask view.</param>
     /// <returns>The JSON answer with question and answer fenced.</returns>
     public IResult MateAsk(MateAskView ask);
+
+    /// <summary>Open card-agent questions to the home Mate as a fenced caller reads them.</summary>
+    /// <param name="asks">The open ask views.</param>
+    /// <returns>The JSON array with every question and answer fenced.</returns>
+    public IResult MateAsks(MateAskView[] asks);
 }

@@ -50,6 +50,20 @@ internal partial interface ISindriApi
     /// <returns>What the post did, the API's refusal, or SND-UI-002/003.</returns>
     public Task<Result<ReviewFindingPosted>> PostReviewFinding(Uri api, string repo, int number, ReviewFindingSend send, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/reviews/{owner}/{repo}/{number}/submit (D4): submits a pull request review verdict pinned to the expected head SHA.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="repo">owner/name.</param>
+    /// <param name="number">The PR number.</param>
+    /// <param name="send">The head SHA, verdict, body, and optional clientRequestId.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Whether it was newly posted or already delivered, SND-REVIEW-011..015 on refusal/unavailable, or SND-UI-002/003.</returns>
+    public Task<Result<SubmitPullReviewResult>> SubmitPullReview(
+        Uri api,
+        string repo,
+        int number,
+        SubmitPullReviewSend send,
+        CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/reviews/{owner}/{repo}/{number}/fix (review page spec §8.2): sends a finding as a fix task.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="repo">owner/name.</param>
