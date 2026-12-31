@@ -55,7 +55,7 @@
           <DataTemplate x:DataType="w:WallPane">
             <Border Classes="pane" Classes.typed="{Binding IsTyped}">
               <DockPanel>
-                <l:NameAndTools DockPanel.Dock="Top" Margin="12,0,8,0" MinHeight="44">
+                <l:NameAndTools DockPanel.Dock="Top" Margin="12,4,8,0" MinHeight="44">
                   <l:DotNameState>
                     <Ellipse Width="8" Height="8" VerticalAlignment="Center"
                              Classes.ok="{Binding Tone, Converter={x:Static v:PhoneWallView.IsOk}}" Classes.warning="{Binding Tone, Converter={x:Static v:PhoneWallView.IsWarning}}" />

@@ -69,6 +69,22 @@ public sealed class PhoneWallToolWordsTests
         Whole(wall, panes);
     });
 
+    // why: a key that touches the line above its pane reads as part of that line; 2 of this is the line itself
+    [Theory]
+    [InlineData(381)]
+    [InlineData(866)]
+    public Task No_tool_touches_the_line_above_its_pane(int width) => WallScreen.OnUi(1, async () =>
+    {
+        using var wall = await WallScreen.Show(40, width);
+
+        foreach (var button in wall.Buttons("Type").Concat(wall.Buttons("Fit to phone")))
+        {
+            var pane = button.GetVisualAncestors().OfType<Border>().First(static b => b.Classes.Contains("pane"));
+            var room = wall.Area(button).Top - wall.Area(pane).Top;
+            Assert.True(room >= 5.5, string.Create(CultureInfo.InvariantCulture, $"a tool stands {room} under the pane's top"));
+        }
+    });
+
     // why: the title above the wall grows in the same pass, so a pane's row is offered a new height and keeps its own place
     private static void Grow(WallScreen wall) => ((Layoutable)wall.Window.Content!).Margin = new Thickness(0, 71, 0, 0);
 
