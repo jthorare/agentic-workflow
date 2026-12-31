@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel.Testing;
 
 namespace Aw.Analyzers.Tests;
@@ -27,7 +28,7 @@ public sealed class DuplicateTestFakeAnalyzerTests
         var diagnostic = Assert.Single(diagnostics);
         Assert.Equal("AW1012", diagnostic.Id);
         Assert.Equal(9, diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1);
-        Assert.Contains(replacement, diagnostic.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains(replacement, diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
         Assert.EndsWith("/csharp-testing.md", diagnostic.Descriptor.HelpLinkUri, StringComparison.Ordinal);
     }
 

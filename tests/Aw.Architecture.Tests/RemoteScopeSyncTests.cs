@@ -33,18 +33,42 @@ public sealed class RemoteScopeSyncTests
         "RunReviewAction", "SetBoardMergePermission", "SetCardMergePermission", "AddTodo",
     };
 
+    // Some catalog rows mark the owner on a paired device as OwnerOnly too.
+    private static readonly Dictionary<string, string> _person = new(StringComparer.Ordinal)
+    {
+        ["SaveBoardBinding"] = nameof(OwnerCaller.IsPerson),
+        ["MergeCard"] = nameof(OwnerCaller.IsPerson),
+        ["ReleaseCardReply"] = nameof(OwnerCaller.IsPerson),
+        ["CancelCardWake"] = nameof(OwnerCaller.IsPerson),
+        ["SwitchMate"] = nameof(OwnerCaller.IsPerson),
+        ["SetStandingInstructions"] = nameof(OwnerCaller.RefusalUnlessPerson),
+        ["SetReviewLogin"] = nameof(OwnerCaller.RefusalUnlessPerson),
+        ["PostReviewFinding"] = nameof(OwnerCaller.RefusalUnlessAppPerson),
+        ["SubmitPullReview"] = nameof(OwnerCaller.RefusalUnlessAppPerson),
+    };
+
+    private static readonly Dictionary<string, string> _chat = new(StringComparer.Ordinal)
+    {
+        ["MessageSession"] = "SessionChatCaller",
+        ["MessageMate"] = "MateChatCaller",
+    };
+
+    private static readonly Dictionary<string, string> _focus = new(StringComparer.Ordinal)
+    {
+        ["FocusSession"] = "HandleSession",
+        ["FocusRexSession"] = "HandleBlock",
+    };
+
     [Fact]
     public void The_scope_contains_only_catalog_actions_and_never_local_commands()
     {
-        var rows = HostIntrospection.Catalog().Rows;
+        var rows = HostIntrospection.Catalog().Rows.ToLookup(r => r.Action.Value.Split(':')[0], StringComparer.Ordinal);
         var listed = Assert.IsType<HashSet<string>>(typeof(RemoteScope).GetField("_allowed", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null));
         foreach (var name in listed)
         {
-            var matches = rows.Where(r => r.Action.Value.Split(':')[0] == name).ToList();
-            Assert.True(matches.Count > 0, $"{ScopeLine(name)}: {name} needs a catalog row or removal from RemoteScope.");
-            // OwnerOnly also marks actions that accept the owner on a paired device.
-            Assert.True(!_local.Contains(name) && !matches.Any(r => r.OwnerOnly && name is not ("SetReviewLogin" or "PostReviewFinding" or "SubmitPullReview"
-                or "SetStandingInstructions" or "MergeCard" or "SwitchMate" or "MessageSession")),
+            Assert.True(rows.Contains(name), $"{ScopeLine(name)}: {name} needs a catalog row or removal from RemoteScope.");
+            var localOwner = rows[name].Any(r => r.OwnerOnly) && !_person.ContainsKey(name) && !_chat.ContainsKey(name);
+            Assert.False(_local.Contains(name) || localOwner,
                 $"{ScopeLine(name)}: {name} is local. Remove it from RemoteScope and use OwnerCaller.RefusalUnlessOwner in {name}Service.");
         }
     }
@@ -55,51 +79,51 @@ public sealed class RemoteScopeSyncTests
         foreach (var row in HostIntrospection.Catalog().Rows.Where(r => RemoteScope.Allows(r.Action)))
         {
             var name = row.Action.Value.Split(':')[0];
-            if (name is "PairDevice" or "IssueSocketTicket")
+            if (name == "PairDevice" || name == "IssueSocketTicket")
             {
                 continue; // Pairing and socket tickets have their own credential checks.
             }
 
-            var serviceName = name == "FocusSession" ? "FocusRexSessionService" : name + "Service";
+            var serviceName = _focus.ContainsKey(name) ? "FocusRexSessionService" : name + "Service";
             var service = _types.SingleOrDefault(t => t.Name == serviceName);
             Assert.True(service is not null, $"{ScopeLine(name)}: map {name} to its service. Expected {serviceName}.");
-            var calls = IlScan.CalledMethods(service);
-            if (name is "FocusSession" or "FocusRexSession")
+            var calls = Calls(name, service);
+            CheckOwner(name, service, calls);
+            if (_chat.TryGetValue(name, out var wrapper))
             {
-                var method = name == "FocusSession" ? "HandleSession" : "HandleBlock";
-                var handler = service.GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance);
-                var state = handler?.GetCustomAttribute<AsyncStateMachineAttribute>()?.StateMachineType;
-                Assert.True(state is not null, $"{ScopeLine(name)}: check {name} in {serviceName}.{method}.");
-                calls = IlScan.CalledMethods(state);
-            }
-
-            var owner = calls.Where(m => m.DeclaringType == typeof(OwnerCaller)).Select(m => m.Name).ToHashSet(StringComparer.Ordinal);
-            foreach (var local in owner.Where(m => m is nameof(OwnerCaller.Refusal) or nameof(OwnerCaller.RefusalUnlessOwner)))
-            {
-                Assert.Fail(
-                    $"{SourceLine(service, "OwnerCaller." + local + "(")}: {name} in {serviceName} must use OwnerCaller.RefusalUnlessPaired instead of OwnerCaller.{local}.");
-            }
-
-            if (name is "MessageSession" or "MessageMate")
-            {
-                var wrapper = name == "MessageSession" ? "SessionChatCaller" : "MateChatCaller";
                 Assert.True(calls.Any(m => m.DeclaringType?.Name == wrapper && m.Name == "Refusal")
                     && IlScan.CalledMethods(_types.Single(t => t.Name == wrapper)).Any(m => m.DeclaringType == typeof(ChatOwner) && m.Name == nameof(ChatOwner.Refusal)),
                     $"{ScopeLine(name)}: {name} in {serviceName} must use {wrapper}.Refusal and ChatOwner.Refusal.");
-                continue;
             }
+        }
+    }
 
-            if (!_chain.Contains(name))
-            {
-                var expected = name switch
-                {
-                    "SaveBoardBinding" or "MergeCard" or "ReleaseCardReply" or "CancelCardWake" or "SwitchMate" => nameof(OwnerCaller.IsPerson),
-                    "SetStandingInstructions" or "SetReviewLogin" => nameof(OwnerCaller.RefusalUnlessPerson),
-                    "PostReviewFinding" or "SubmitPullReview" => nameof(OwnerCaller.RefusalUnlessAppPerson),
-                    _ => nameof(OwnerCaller.RefusalUnlessPaired),
-                };
-                Assert.True(owner.Contains(expected), $"{ScopeLine(name)}: {name} in {serviceName} must call OwnerCaller.{expected}.");
-            }
+    private static IReadOnlySet<MethodBase> Calls(string name, Type service)
+    {
+        if (!_focus.TryGetValue(name, out var method))
+        {
+            return IlScan.CalledMethods(service);
+        }
+
+        // Checking the whole service would let the block check mask a missing session check.
+        var handler = service.GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance);
+        var state = handler?.GetCustomAttribute<AsyncStateMachineAttribute>()?.StateMachineType;
+        Assert.True(state is not null, $"{ScopeLine(name)}: check {name} in {service.Name}.{method}.");
+        return IlScan.CalledMethods(state);
+    }
+
+    private static void CheckOwner(string name, Type service, IReadOnlySet<MethodBase> calls)
+    {
+        var owner = calls.Where(m => m.DeclaringType == typeof(OwnerCaller)).Select(m => m.Name).ToHashSet(StringComparer.Ordinal);
+        var expected = _person.GetValueOrDefault(name, nameof(OwnerCaller.RefusalUnlessPaired));
+        foreach (var local in owner.Where(m => m == nameof(OwnerCaller.Refusal) || m == nameof(OwnerCaller.RefusalUnlessOwner)))
+        {
+            Assert.Fail($"{SourceLine(service, "OwnerCaller." + local + "(")}: {name} in {service.Name} must use OwnerCaller.{expected} instead of OwnerCaller.{local}.");
+        }
+
+        if (!_chain.Contains(name) && !_chat.ContainsKey(name))
+        {
+            Assert.True(owner.Contains(expected), $"{ScopeLine(name)}: {name} in {service.Name} must call OwnerCaller.{expected}.");
         }
     }
 
@@ -123,7 +147,10 @@ public sealed class RemoteScopeSyncTests
         Assert.True(RemoteScope.Allows(ActionId.From("FocusSession")), "FocusRexSessionService.HandleSession needs FocusSession in RemoteScope.");
     }
 
-    private static string ScopeLine(string name) => SourceLine(typeof(RemoteScope), "\"" + name + "\"");
+    private static readonly string[] _scope = File.ReadAllLines(Path.Combine(Solution.RepoRoot, "src/Sindri/Aw.Sindri.Core/Remote/RemoteScope.cs"));
+
+    private static string ScopeLine(string name) =>
+        $"RemoteScope.cs:{Array.FindIndex(_scope, line => line.Contains("\"" + name + "\"", StringComparison.Ordinal)) + 1}";
 
     private static string SourceLine(Type type, string needle)
     {
