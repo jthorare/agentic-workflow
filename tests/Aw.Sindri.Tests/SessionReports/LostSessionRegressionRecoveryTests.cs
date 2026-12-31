@@ -7,7 +7,8 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Features.WorkflowResume;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
+using Aw.Sindri.Infrastructure.Workflows.Scheduling;
 using Aw.Sindri.Testing.Skills;
 using Aw.Sindri.Tests.WorkflowResume;
 
