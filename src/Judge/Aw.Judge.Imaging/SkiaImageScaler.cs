@@ -3,7 +3,7 @@ using Aw.Judge.Core.Images;
 using Aw.Judge.Core.Ports;
 using SkiaSharp;
 
-namespace Aw.Judge.Infrastructure.Images;
+namespace Aw.Judge.Infrastructure.Imaging;
 
 /// <summary>
 /// IImageScaler over SkiaSharp: Mitchell cubic resampling, PNG in and PNG out, JPEG in and JPEG out at quality 90. The size is worked out

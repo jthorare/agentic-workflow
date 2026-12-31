@@ -1,42 +1,23 @@
-using System.Buffers.Binary;
-using System.Runtime.InteropServices;
+using SharedVectorCodec = Aw.Embeddings.VectorCodec;
 
 namespace Aw.CodeIndex.Infrastructure.Store;
 
-/// <summary>Embedding vectors as little-endian float32 blobs.</summary>
+/// <summary>Embedding vectors as little-endian float32 blobs, delegating wire encoding and decoding to <see cref="SharedVectorCodec"/>.</summary>
 internal static class VectorCodec
 {
-    internal static byte[] Encode(ReadOnlySpan<float> vector)
-    {
-        var bytes = new byte[vector.Length * sizeof(float)];
-        for (var i = 0; i < vector.Length; i++)
-        {
-            BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(i * sizeof(float)), vector[i]);
-        }
-
-        return bytes;
-    }
+    internal static byte[] Encode(ReadOnlySpan<float> vector) => SharedVectorCodec.Encode(vector);
 
     internal static float[] Decode(ReadOnlySpan<byte> bytes)
     {
-        if (bytes.Length % sizeof(float) != 0)
+        if (bytes.Length == 0)
         {
-            throw new InvalidDataException("a stored vector is not a whole number of floats");
+            return [];
         }
 
-        var vector = new float[bytes.Length / sizeof(float)];
-        if (BitConverter.IsLittleEndian)
-        {
-            MemoryMarshal.Cast<byte, float>(bytes).CopyTo(vector);
-            return vector;
-        }
-
-        for (var i = 0; i < vector.Length; i++)
-        {
-            vector[i] = BinaryPrimitives.ReadSingleLittleEndian(bytes[(i * sizeof(float))..]);
-        }
-
-        return vector;
+        var decoded = SharedVectorCodec.Decode(bytes, bytes.Length / sizeof(float));
+        return decoded.IsSuccess
+            ? decoded.Value
+            : throw new InvalidDataException("a stored vector is not a whole number of floats");
     }
 
     internal static double Cosine(ReadOnlySpan<float> a, ReadOnlySpan<float> b)
