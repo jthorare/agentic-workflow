@@ -114,7 +114,7 @@ precious() { # <git dir> [<pathspec> [<number of its scratch file>]]
     fi
     printf '%s\n' "$path"; return 0
   done < "$work/status.$n"
-  # git status and git worktree remove say nothing about a change in a file marked assume-unchanged (a lower-case tag) or
+  # Neither git status nor the removal says anything about a change in a file marked assume-unchanged (a lower-case tag) or
   # skip-worktree (S). A sparse checkout marks the files it leaves out, so only a file on disk counts.
   git -C "$1" -c core.quotePath=false ls-files -v -- "${2:-.}" > "$work/marks.$n" 2> /dev/null || return 1
   while IFS= read -r line; do
@@ -240,7 +240,7 @@ clean_worktree() { # <path> <head> <branch> <line in "candidates">
     block "$path" "merged, but $branch has a stash"; return
   fi
   still_free "$path" || return
-  # The survey can be minutes old, and git worktree remove deletes an ignored file written since without a word.
+  # The survey can be minutes old, and git deletes an ignored file written since without a word.
   if [ "$apply" = 1 ]; then
     found="$(precious "$path")" || { block "$path" "git status failed"; return; }
     [ -z "$found" ] || { block "$path" "merged, but holds $found"; return; }
