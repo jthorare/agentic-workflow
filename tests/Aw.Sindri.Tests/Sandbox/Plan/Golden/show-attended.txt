@@ -1,4 +1,4 @@
-Sandbox fa55c81c60a9 (pass-through) for a session you opened
+Sandbox dffc0e2ff63f (pass-through) for a session you opened
 Launch: LCH-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 Files, bottom to top (a later line wins):
@@ -45,6 +45,7 @@ Files, bottom to top (a later line wins):
   read-only /home/owner/.agentic-workflow/heavy-slots-cap  (heavy reads the box-wide cap)
   read-only /home/owner/.agentic-workflow/heavy-meta-reserve  (heavy reads the meta reserve)
   read-only /home/owner/.agentic-workflow/heavy-light-cap  (heavy --light reads the box-wide light-slot cap (lib/heavy-config.sh))
+  read-only /home/owner/.agentic-workflow/heavy-registry.json  (heavy reads the per-class parallelism registry (lib/heavy-config.sh))
   read-only /home/owner/.agentic-workflow/policy  (dup-script reads the owner's per-box policy switches (lib/policy.sh))
   read-only /home/owner/.agentic-workflow/bin-r1b  (the heavy wrapper)
   read-only /home/owner/.agentic-workflow/hooks  (Codex, Cursor and Antigravity owner-installed hook scripts and adapters)
@@ -83,5 +84,5 @@ Limits:
 
 Credentials: GitHub none, model login owner-copy
 The agent's own policy: asks, 65 rules; its own sandbox: auto
-Hooks kept: block-destructive, block-push-main, block-worktree-add, context-guard, detect-secrets, done-gate, done-gate-annotate, dup-script-gate, evolution-agy, fleet-state, git-context, hook-run, judge-health, meta-board-line, meta-lane-gate, meta-outbox, meta-stop-gate, outbox-flush, probe-log, prompt-sort, retry-gate, retry-record, rtk-rewrite, session-id-report, sindri-nudge, sindri-tasks, subagent-start-map, trait-check, turn-origin, winch
+Hooks kept: block-destructive, block-push-main, block-worktree-add, context-guard, detect-secrets, done-gate, done-gate-annotate, dup-script-gate, evolution-agy, fleet-state, git-context, heavy-nudge, hook-run, judge-health, meta-board-line, meta-lane-gate, meta-outbox, meta-stop-gate, outbox-flush, probe-log, prompt-sort, retry-gate, retry-record, rtk-rewrite, session-id-report, sindri-nudge, sindri-tasks, subagent-start-map, trait-check, turn-origin, winch
 Hooks left out: external-write-guard, record-teammate-name, scope-gate, send-gate

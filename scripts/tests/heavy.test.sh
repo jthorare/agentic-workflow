@@ -239,7 +239,7 @@ check "AW_HEAVY_RUN_MAX=0: no limit, nothing added" "$(AW_HEAVY_RUN_MAX=0 args_o
 check "AW_HEAVY_RUN_MAX=abc: the default 45" "$(AW_HEAVY_RUN_MAX=abc args_of dotnet test x)" "test x --timeout 40m"
 check "the caller's --timeout stays alone" "$(args_of dotnet test --timeout 10m)" "test --timeout 10m"
 check "the caller's --timeout=... stays alone" "$(args_of dotnet test --timeout=10m)" "test --timeout=10m"
-check "dotnet build gets no --timeout" "$(args_of dotnet build x)" "build x"
+check "dotnet build gets no --timeout (and gets -m:2 cap, #7482)" "$(args_of dotnet build x)" "build x -m:2"
 check "a path-qualified dotnet test gets it" "$(args_of "$STUB/dotnet" test x)" "test x --timeout 40m"
 
 # --- the lock timeout (75), on the TIMEOUT=0 copy ---
@@ -575,8 +575,8 @@ out="$(HEAVY_STUB_SCOPE=ok H --light dotnet build x)"; rc=$?
 slog="$(cat "$SCOPE_LOG")"
 has "scope: the job goes through systemd-run --user --scope" "$slog" "--user --scope"
 has "scope: OOMPolicy=continue is set" "$slog" "-p OOMPolicy=continue"
-check "scope: a call ends with the job after --" "$(printf '%s\n' "$slog" | grep -c -- '-- dotnet build x$')" "1"
-has "scope: the job's output still appears" "$out" "dotnet mode=light args=build x"
+check "scope: a call ends with the job after --" "$(printf '%s\n' "$slog" | grep -c -- '-- dotnet build x -m:2$')" "1"
+has "scope: the job's output still appears" "$out" "dotnet mode=light args=build x -m:2"
 check "scope: exit 0" "$rc" "0"
 check "scope: no bind on a non-scope cgroup" "$(grep -c 'BindsTo' "$SCOPE_LOG")" "0"
 
@@ -587,7 +587,7 @@ for row in "bind: a user-manager scope|0::/user.slice/user-1000.slice/user@1000.
   IFS='|' read -r name line want <<< "$row"
   reset; : > "$SCOPE_LOG"; echo "$line" > "$WORK/cgroup.row"
   HEAVY_STUB_SCOPE=ok AW_HEAVY_TEST_CGROUP="$WORK/cgroup.row" H --light dotnet build x > /dev/null 2>&1
-  job="$(grep -- '-- dotnet build x$' "$SCOPE_LOG")"
+  job="$(grep -- '-- dotnet build x -m:2$' "$SCOPE_LOG")"
   check "$name: BindsTo on the job line" "$(printf '%s\n' "$job" | grep -c -- '-p BindsTo=tmux-spawn-abc.scope')" "$want"
   check "$name: After on the job line" "$(printf '%s\n' "$job" | grep -c -- '-p After=tmux-spawn-abc.scope')" "$want"
 done
@@ -624,9 +624,9 @@ check "scope: ...and it ran through systemd-run" "$(grep -c -- '-- bash .*scope-
 
 reset; : > "$SCOPE_LOG"
 out="$(H --light dotnet build x)"; rc=$?
-has "no scope (systemd-run fails): the job still runs" "$out" "dotnet mode=light args=build x"
+has "no scope (systemd-run fails): the job still runs" "$out" "dotnet mode=light args=build x -m:2"
 check "no scope: exit 0" "$rc" "0"
-check "no scope: no systemd-run call ends with the job" "$(grep -c -- '-- dotnet build x$' "$SCOPE_LOG")" "0"
+check "no scope: no systemd-run call ends with the job" "$(grep -c -- '-- dotnet build x -m:2$' "$SCOPE_LOG")" "0"
 reset
 
 # --- #6285: the old and the new heavy.sh side by side, on one lock folder ---

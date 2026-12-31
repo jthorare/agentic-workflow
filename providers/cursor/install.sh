@@ -131,6 +131,8 @@ cursor_install_hooks() {
   AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-retry-guard.sh" --provider cursor
   # The duplicate-script gate (#4221; honors AW_DRY_RUN itself).
   AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-dup-script-guard.sh" --provider cursor
+  # The heavy-nudge hook (#7482; honors AW_DRY_RUN itself).
+  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-heavy-nudge.sh" --provider cursor
 }
 
 cursor_install_agents() {
