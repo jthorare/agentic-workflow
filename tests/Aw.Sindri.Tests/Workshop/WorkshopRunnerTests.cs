@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Workshop;
+using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Tests.Workshop;
 
@@ -176,7 +176,7 @@ public sealed class WorkshopRunnerTests
         await runner.StopAll(TestContext.Current.CancellationToken);
 
         Assert.Empty(rig.Marked(run.Id));
-        Assert.Equal(SindriErrors.WorkshopNotStarted.Code, runner.Start(rig.Approved(RunnerRig.Server())).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopNotStarted.Code, runner.Start(rig.Approved(RunnerRig.Server())).Error.Code);
     }
 
     [Fact]
@@ -187,7 +187,7 @@ public sealed class WorkshopRunnerTests
         var approved = rig.Approved(RunnerRig.Server());
         var first = runner.Start(approved).Value;
 
-        Assert.Equal(SindriErrors.WorkshopAlreadyRuns.Code, runner.Start(approved).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopAlreadyRuns.Code, runner.Start(approved).Error.Code);
 
         _ = (await runner.Stop(first.Id, TestContext.Current.CancellationToken)).Value;
         Assert.True(runner.Start(approved).IsSuccess);
@@ -286,7 +286,7 @@ public sealed class WorkshopRunnerTests
             Assert.Equal((WorkshopRunState.StillRunning, "Sindri couldn't end everything it started", null), (left.State, left.Detail, left.EndedAt));
             Assert.Equal(WorkshopRunState.StillRunning, Assert.Single(runner.List()).State);
             var refused = runner.Start(rig.Approved(RunnerRig.Server())).Error;
-            Assert.Equal(SindriErrors.WorkshopAlreadyRuns.Code, refused.Code);
+            Assert.Equal(WorkshopErrors.WorkshopAlreadyRuns.Code, refused.Code);
             Assert.Contains("still running", refused.Message, StringComparison.Ordinal);
         }
         finally

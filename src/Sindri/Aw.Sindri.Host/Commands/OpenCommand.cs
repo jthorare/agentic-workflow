@@ -1,3 +1,4 @@
+using Aw.Workshop.Core;
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
@@ -101,7 +102,8 @@ internal sealed class OpenCommand(ControlPlaneClient client, Output output, Func
         if (view.State == LaunchState.Failed)
         {
             var code = view.Code ?? SindriErrors.LaunchInterrupted.Code;
-            var kind = SindriErrors.All.FirstOrDefault(d => string.Equals(d.Code, code, StringComparison.Ordinal))?.Kind ?? ErrorKind.Unavailable;
+            var kind = SindriErrors.All.Concat(WorkshopErrors.All)
+                .FirstOrDefault(d => string.Equals(d.Code, code, StringComparison.Ordinal))?.Kind ?? ErrorKind.Unavailable;
             return await output.Error(new Error(code, kind, view.Detail ?? "the launch failed")).ConfigureAwait(false);
         }
 

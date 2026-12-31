@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
-using Aw.Sindri.Core.Workshop.Learn;
-using Aw.Sindri.Infrastructure.Workshop.Learn;
 using Aw.Sindri.Tests.Ledger;
+using Aw.Workshop.Core.Learn;
+using Aw.Workshop.Infrastructure.Learn;
 
 namespace Aw.Sindri.Tests.Workshop;
 

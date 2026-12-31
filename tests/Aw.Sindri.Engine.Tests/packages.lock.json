@@ -686,6 +686,12 @@
           "Microsoft.Data.Sqlite": "[10.0.12, 10.0.12]"
         }
       },
+      "aw.kernel.platform": {
+        "type": "Project",
+        "dependencies": {
+          "YamlDotNet": "[18.1.2, 18.1.2]"
+        }
+      },
       "aw.kernel.telemetry": {
         "type": "Project",
         "dependencies": {
@@ -767,6 +773,7 @@
           "Aw.Context.Core": "[1.0.0, )",
           "Aw.Kernel": "[1.0.0, )",
           "Aw.Sindri.Core": "[1.0.0, )",
+          "Aw.Workshop.Core": "[1.0.0, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.12, 10.0.12]"
         }
@@ -776,6 +783,7 @@
         "dependencies": {
           "Aw.Kernel": "[1.0.0, )",
           "Aw.Kernel.Data": "[1.0.0, )",
+          "Aw.Kernel.Platform": "[1.0.0, )",
           "Aw.Redaction": "[1.0.0, )",
           "Aw.Sindri.Core": "[1.0.0, )",
           "Microsoft.CodeAnalysis.CSharp": "[5.9.0, 5.9.0]",
@@ -822,6 +830,33 @@
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
         }
       },
+      "aw.workshop.core": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
+          "Vogen": "[8.0.7, 8.0.7]"
+        }
+      },
+      "aw.workshop.features": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.Sindri.Contracts": "[1.0.0, )",
+          "Aw.Workshop.Core": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
+        }
+      },
+      "aw.workshop.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.Kernel.Platform": "[1.0.0, )",
+          "Aw.Redaction": "[1.0.0, )",
+          "Aw.Workshop.Core": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
+        }
+      },
       "sindri": {
         "type": "Project",
         "dependencies": {
@@ -852,6 +887,9 @@
           "Aw.Sindri.Workflows": "[1.0.0, )",
           "Aw.Transcripts.Core": "[1.0.0, )",
           "Aw.Transcripts.Infrastructure": "[1.0.0, )",
+          "Aw.Workshop.Core": "[1.0.0, )",
+          "Aw.Workshop.Features": "[1.0.0, )",
+          "Aw.Workshop.Infrastructure": "[1.0.0, )",
           "ModelContextProtocol.AspNetCore": "[2.2.0, 2.2.0]"
         }
       },

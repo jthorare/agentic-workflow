@@ -1,11 +1,11 @@
 using System.Runtime.Versioning;
-using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Infrastructure;
-using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Tests.Ledger;
+using Aw.Workshop.Core;
+using Aw.Workshop.Infrastructure;
 
 namespace Aw.Sindri.Tests.Workshop;
 
@@ -48,7 +48,7 @@ public sealed class WorkshopPathTests : IDisposable
         File.Delete(place);
         _ = File.CreateSymbolicLink(place, _other.Path);
         var refused = (await Read()).Error;
-        Assert.Equal(SindriErrors.WorkshopFileInvalid.Code, refused.Code);
+        Assert.Equal(WorkshopErrors.WorkshopFileInvalid.Code, refused.Code);
         Assert.Contains("leads out of the repo", refused.Message, StringComparison.Ordinal);
     }
 
@@ -59,7 +59,7 @@ public sealed class WorkshopPathTests : IDisposable
         _ = Directory.CreateDirectory(Path.Combine(_repo.Path, ".agentic-workflow"));
         _ = File.CreateSymbolicLink(Path.Combine(_repo.Path, WorkshopPlan.RelativePath), Path.Combine(_other.Path, WorkshopPlan.RelativePath));
 
-        Assert.Equal(SindriErrors.WorkshopFileInvalid.Code, (await Read()).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopFileInvalid.Code, (await Read()).Error.Code);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class WorkshopPathTests : IDisposable
         // why: on a thread of its own, so a read that waits fails the test and doesn't hold it
         var read = await Task.Run(Read, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-        Assert.Equal(SindriErrors.WorkshopFileInvalid.Code, read.Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopFileInvalid.Code, read.Error.Code);
     }
 
     [Fact]

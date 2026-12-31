@@ -1,8 +1,8 @@
-using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core;
+using Aw.Kernel;
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Core;
+using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Features.ApproveWorkshop;
 
@@ -37,7 +37,7 @@ internal sealed class ApproveWorkshopService(ICallerContextAccessor callers, Wor
 
         if (!string.Equals(plan.Value.Hash, request.Hash, StringComparison.Ordinal))
         {
-            return SindriErrors.WorkshopChanged.With("the steps or a settings file are no longer the ones you read (fix: sindri workshop show)");
+            return WorkshopErrors.WorkshopChanged.With("the steps or a settings file are no longer the ones you read (fix: sindri workshop show)");
         }
 
         var yes = new WorkshopApproval(found.Value.Repo, found.Value.Root, plan.Value.Hash, clock.GetUtcNow(), callers.Current?.Actor ?? "human");
@@ -46,7 +46,9 @@ internal sealed class ApproveWorkshopService(ICallerContextAccessor callers, Wor
         {
             if (origin.Commit is null || !string.Equals(origin.Commit, request.Commit, StringComparison.Ordinal))
             {
-                return SindriErrors.WorkshopChanged.With($"a yes here counts for the commit you saw, and that isn't this worktree's commit now: {origin.Doubt} (fix: sindri workshop show)");
+                return WorkshopErrors.WorkshopChanged.With(
+                    "a yes here counts for the commit you saw, and that " +
+                    $"isn't this worktree's commit now: {origin.Doubt} (fix: sindri workshop show)");
             }
 
             yes = yes with { Worktree = found.Value.Worktree, Commit = origin.Commit };

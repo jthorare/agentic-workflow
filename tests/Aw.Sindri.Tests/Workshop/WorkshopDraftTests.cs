@@ -1,11 +1,11 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Remote;
-using Aw.Sindri.Core.Workshop;
-using Aw.Sindri.Infrastructure.Workshop;
+using Aw.Sindri.Core;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
+using Aw.Workshop.Core;
+using Aw.Workshop.Infrastructure;
 
 namespace Aw.Sindri.Tests.Workshop;
 
@@ -101,7 +101,7 @@ public sealed class WorkshopDraftTests : IDisposable
 
         var draft = await _drafts.Draft(Root, Token);
 
-        Assert.Equal(SindriErrors.WorkshopNothingToDraft.Code, draft.Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopNothingToDraft.Code, draft.Error.Code);
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public sealed class WorkshopDraftTests : IDisposable
 
         Assert.False(written.IsError, written.IsError ? written.Error.Message : null);
         Assert.Equal(draft.Plan.Hash, read.Value.Hash);
-        Assert.Equal(SindriErrors.WorkshopFileExists.Code, second.Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopFileExists.Code, second.Error.Code);
         Assert.True((await Draft()).Exists);
     }
 

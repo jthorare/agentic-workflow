@@ -1,14 +1,14 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Core;
 using Aw.Sindri.Features.ListWorkshopRuns;
 using Aw.Sindri.Features.StopWorkshop;
 using Aw.Sindri.Host.Endpoints;
 using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Host.Server;
 using Aw.Sindri.Testing;
+using Aw.Workshop.Core;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -50,7 +50,7 @@ public sealed class WorkshopRunCallersTests
     {
         var runner = new WorkshopStartsTests.SeenRunner();
 
-        Assert.Equal(SindriErrors.WorkshopRunUnknown.Code, (await new StopWorkshopService(new FixedCallerContextAccessor(WorkshopRig.Human()), runner).Handle(new StopWorkshopRequest("web"), TestContext.Current.CancellationToken)).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopRunUnknown.Code, (await new StopWorkshopService(new FixedCallerContextAccessor(WorkshopRig.Human()), runner).Handle(new StopWorkshopRequest("web"), TestContext.Current.CancellationToken)).Error.Code);
         Assert.Empty(runner.Calls);
     }
 

@@ -1,3 +1,8 @@
+using Aw.Sindri.Host.Workshop;
+using Aw.Sindri.Core.FixProofs;
+using Aw.Workshop.Infrastructure;
+using Aw.Workshop.Features;
+using Aw.Workshop.Core;
 using Aw.CodeIndex.Features;
 using Aw.CodeIndex.Infrastructure;
 using Aw.Connectors.Features;
@@ -81,6 +86,11 @@ internal static partial class Composition
             .AddSindriCore()
             .AddSindriFeatures()
             .AddSindriInfrastructure(environment, secrets)
+            .AddSingleton<IWorkshopOrigins, GitWorkshopOrigins>()
+            .AddScoped<IProofApps, WorkshopProofApps>()
+            .AddWorkshopCore()
+            .AddWorkshop()
+            .AddWorkshopInfrastructure(environment, StateHome(environment))
             .AddProfileRecheck()   // wraps the profile writer ports Infrastructure just registered: Sindri's own writes record a profile check at once (#1826)
             .AddSindriPlatformSandbox(environment)   // SB-5a: the one switch (bubblewrap on Linux, UnavailableSandbox elsewhere)
             .AddSindriWorkflows(environment, ChildEnvironment.Start)   // the Temporal dev server serve keeps beside itself (engine spec rev 8 §0), the worker and 'workflow complete'

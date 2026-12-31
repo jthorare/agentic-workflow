@@ -1,7 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Workshop;
+using Aw.Workshop.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
@@ -73,7 +73,7 @@ internal static class WorkshopRunScenarios
 
         public ValueTask<Result<WorkshopRun>> Stop(WorkshopRunId id, CancellationToken cancellationToken) => ValueTask.FromResult<Result<WorkshopRun>>(id == _run.Id
             ? _run with { State = WorkshopRunState.Stopped, Url = null, EndedAt = KnownInstants.Epoch.AddMinutes(1), Steps = [.. _run.Steps.Select(static s => s.Kind == WorkshopStepKind.Server ? s with { State = WorkshopStepState.Stopped } : s)] }
-            : SindriErrors.WorkshopRunUnknown.With("no such run"));
+            : WorkshopErrors.WorkshopRunUnknown.With("no such run"));
 
         public ValueTask StopAll(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 

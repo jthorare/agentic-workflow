@@ -1,12 +1,12 @@
 using System.Diagnostics;
 using Aw.Redaction;
-using Aw.Sindri.Core.Workshop;
-using Aw.Sindri.Core.Workshop.Otel;
-using Aw.Sindri.Core.Workshop.Proxy;
 using Aw.Sindri.Infrastructure.Registration;
 using Aw.Sindri.Infrastructure.Text;
-using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Tests.Ledger;
+using Aw.Workshop.Core.Otel;
+using Aw.Workshop.Core.Proxy;
+using Aw.Workshop.Core;
+using Aw.Workshop.Infrastructure;
 
 namespace Aw.Sindri.Tests.Workshop;
 
@@ -56,7 +56,7 @@ internal sealed class RunnerRig : IAsyncDisposable
     {
         var parent = environment ?? new Dictionary<string, string>(StringComparer.Ordinal) { ["PATH"] = Environment.GetEnvironmentVariable("PATH") ?? "/usr/bin" };
         var limits = new WorkshopLimits(TimeSpan.FromSeconds(30), ready ?? TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(1), giveUp ?? TimeSpan.FromSeconds(10)) { Watch = watch ?? TimeSpan.FromMinutes(10) };   // only a test of the watch wants it between its looks
-        var runner = new WorkshopRunner(new WorkshopRunParts(new WorkshopRunRecords(_home.Path), processes ?? Processes, new WorkshopPortPool(), new RedactingScrubber(Redactor.Default), limits, TimeProvider.System, parent, Routes: null, Proxy: proxy, Otel: otel));
+        var runner = new WorkshopRunner(new WorkshopRunParts(new WorkshopRunRecords(_home.Path), processes ?? Processes, new WorkshopPortPool(), Redactor.Default, limits, TimeProvider.System, parent, Routes: null, Proxy: proxy, Otel: otel));
         _runners.Add(runner);
         return runner;
     }

@@ -101,7 +101,7 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(SessionChatEndpoints.MessageSessionBody))]
 // issue 7039: the rows of the last-start answer
 [JsonSerializable(typeof(Features.GetLastStart.LastStartRepo)), JsonSerializable(typeof(Features.GetLastStart.LastStartAgent))]
-[JsonSerializable(typeof(Core.Workshop.Learn.LearnedRouteFact[]))]
+[JsonSerializable(typeof(Aw.Workshop.Core.Learn.LearnedRouteFact[]))]
 // issue 6114: a drafted workshop file
 [JsonSerializable(typeof(Features.DraftWorkshop.DraftWorkshopResponse))]
 [JsonSerializable(typeof(Features.WriteWorkshopDraft.WriteWorkshopDraftRequest))]
@@ -109,11 +109,11 @@ namespace Aw.Sindri.Host;
 // issue 7047: how a repo's app starts
 [JsonSerializable(typeof(Features.GetWorkshop.GetWorkshopResponse))]
 [JsonSerializable(typeof(Features.ApproveWorkshop.ApproveWorkshopRequest))]
-[JsonSerializable(typeof(Core.Workshop.WorkshopApproval))]
+[JsonSerializable(typeof(Aw.Workshop.Core.WorkshopApproval))]
 [JsonSerializable(typeof(Features.StartWorkshop.StartWorkshopRequest))]
 [JsonSerializable(typeof(Features.ListWorkshopRuns.ListWorkshopRunsResponse))]
-[JsonSerializable(typeof(Core.Workshop.WorkshopRun))]
-[JsonSerializable(typeof(Core.Workshop.Proxy.WorkshopTrafficEntry))]
+[JsonSerializable(typeof(Aw.Workshop.Core.WorkshopRun))]
+[JsonSerializable(typeof(Aw.Workshop.Core.Proxy.WorkshopTrafficEntry))]
 [JsonSerializable(typeof(Features.GetWorkshopXray.GetWorkshopXrayResponse))]
 [JsonSerializable(typeof(Features.GetWorkshopBootstrap.GetWorkshopBootstrapResponse))]
 // issue 6774: a column's skill and the agent's word on it

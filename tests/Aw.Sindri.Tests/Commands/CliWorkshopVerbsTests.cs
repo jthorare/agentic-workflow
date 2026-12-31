@@ -1,8 +1,8 @@
 using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
-using Aw.Sindri.Core.Workshop;
-using Aw.Sindri.Core.Workshop.Learn;
+using Aw.Workshop.Core;
+using Aw.Workshop.Core.Learn;
 using Aw.Sindri.Features.DraftWorkshop;
 using Aw.Sindri.Features.GetWorkshop;
 using Aw.Sindri.Features.WriteWorkshopDraft;

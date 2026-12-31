@@ -1,9 +1,10 @@
 using System.Text;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Workshop.McpClient;
-using Aw.Sindri.Infrastructure.Workshop.McpClient;
 using Aw.Sindri.Tests.Ledger;
+using Aw.Workshop.Core.McpClient;
+using Aw.Workshop.Core;
+using Aw.Workshop.Infrastructure.McpClient;
 
 namespace Aw.Sindri.Tests.Workshop;
 
@@ -48,7 +49,7 @@ public sealed class McpClientSecurityTests
         var result = await OutboundMcpStdioTransport.ReadBoundedLineAsync(stream, "tools/list", TestContext.Current.CancellationToken);
 
         Assert.True(result.IsError);
-        Assert.Equal(SindriErrors.WorkshopMcpCallFailed.Code, result.Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopMcpCallFailed.Code, result.Error.Code);
     }
 
     [Fact, Trait("Lane", "integration")]
@@ -104,7 +105,7 @@ public sealed class McpClientSecurityTests
         var result = await transport.RpcAsync(call, TestContext.Current.CancellationToken);
 
         Assert.True(result.IsError);
-        Assert.Equal(SindriErrors.WorkshopMcpCallFailed.Code, result.Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopMcpCallFailed.Code, result.Error.Code);
     }
 
     [Fact(Timeout = 30_000), Trait("Lane", "integration")]

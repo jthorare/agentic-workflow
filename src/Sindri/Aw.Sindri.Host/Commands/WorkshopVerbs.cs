@@ -3,11 +3,11 @@ using System.Globalization;
 using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Features.ApproveWorkshop;
 using Aw.Sindri.Features.DraftWorkshop;
 using Aw.Sindri.Features.GetWorkshop;
 using Aw.Sindri.Features.WriteWorkshopDraft;
+using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -64,7 +64,9 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
     {
         if (!string.Equals(workshop.Hash, hash, StringComparison.Ordinal))
         {
-            return await output.Error(SindriErrors.WorkshopChanged.With("this isn't the hash of the steps and settings files as they are now (fix: sindri workshop show)")).ConfigureAwait(false);
+            return await output.Error(
+                WorkshopErrors.WorkshopChanged.With("this isn't the hash of the steps and settings files as they are now (fix: sindri workshop show)"))
+                .ConfigureAwait(false);
         }
 
         await prompt.Question.WriteAsync((Steps(workshop) + "Your yes covers these steps and settings files as they are now, not the scripts they start.\nApprove them? Type yes: ").AsMemory(), ct).ConfigureAwait(false);
@@ -93,7 +95,9 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
         var draft = read.Value.Value;
         if (!string.Equals(draft.Hash, hash, StringComparison.Ordinal))
         {
-            return await output.Error(SindriErrors.WorkshopChanged.With("this isn't the hash of the draft (fix: sindri workshop draft)")).ConfigureAwait(false);
+            return await output.Error(
+                WorkshopErrors.WorkshopChanged.With("this isn't the hash of the draft (fix: sindri workshop draft)"))
+                .ConfigureAwait(false);
         }
 
         await prompt.Question.WriteAsync((Drafted(draft) + "Write exactly this file? Type yes: ").AsMemory(), ct).ConfigureAwait(false);

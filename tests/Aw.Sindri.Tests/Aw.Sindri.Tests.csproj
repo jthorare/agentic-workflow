@@ -67,4 +67,10 @@
     <!-- Golden files (Aw.Kernel.Testing Golden) live in this project's source tree (the recipe goldens, and the API goldens of API P1 unit E); AW_GOLDEN_UPDATE=1 rewrites them there. -->
     <AssemblyMetadata Include="AwGoldenSourceRoot" Value="$(MSBuildProjectDirectory)" />
   </ItemGroup>
+  <ItemGroup>
+    <Using Include="Aw.Kernel.Platform" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Aw.Workshop.Testing/Aw.Workshop.Testing.csproj" />
+  </ItemGroup>
 </Project>

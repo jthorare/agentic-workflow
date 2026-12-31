@@ -117,9 +117,9 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(SubmitPullReviewBody))]
 [JsonSerializable(typeof(ReviewSubmitted))]
 // workshop_* MCP tools (S11)
-[JsonSerializable(typeof(Core.Workshop.WorkshopMapSnapshot))]
-[JsonSerializable(typeof(Core.Workshop.WorkshopEvidenceResult))]
-[JsonSerializable(typeof(Core.Workshop.WorkshopCapsuleResult))]
-[JsonSerializable(typeof(Core.Workshop.WorkshopCompareSnapshot))]
-[JsonSerializable(typeof(Core.Workshop.WorkshopRunOperation))]
+[JsonSerializable(typeof(Aw.Workshop.Core.WorkshopMapSnapshot))]
+[JsonSerializable(typeof(Aw.Workshop.Core.WorkshopEvidenceResult))]
+[JsonSerializable(typeof(Aw.Workshop.Core.WorkshopCapsuleResult))]
+[JsonSerializable(typeof(Aw.Workshop.Core.WorkshopCompareSnapshot))]
+[JsonSerializable(typeof(Aw.Workshop.Core.WorkshopRunOperation))]
 internal sealed partial class SindriBoardsJsonContext : JsonSerializerContext;

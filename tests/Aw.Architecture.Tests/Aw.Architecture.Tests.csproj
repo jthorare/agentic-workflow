@@ -22,6 +22,7 @@
   <ItemGroup Label="Registered packages">
     <ProjectReference Include="../../src/Aw.Kernel/Aw.Kernel.csproj" />
     <ProjectReference Include="../../src/Aw.Kernel.Data/Aw.Kernel.Data.csproj" />
+    <ProjectReference Include="../../src/Aw.Kernel.Platform/Aw.Kernel.Platform.csproj" />
     <ProjectReference Include="../../src/Aw.Kernel.Telemetry/Aw.Kernel.Telemetry.csproj" />
     <ProjectReference Include="../../src/UiDriver/Aw.UiDriver.Core/Aw.UiDriver.Core.csproj" />
     <ProjectReference Include="../../src/UiDriver/Aw.UiDriver.Avalonia/Aw.UiDriver.Avalonia.csproj" />
@@ -82,6 +83,9 @@
     <ProjectReference Include="../../src/RemoteLink/Aw.RemoteLink.Core/Aw.RemoteLink.Core.csproj" />
     <ProjectReference Include="../../src/RemoteLink/Aw.RemoteLink.Features/Aw.RemoteLink.Features.csproj" />
     <ProjectReference Include="../../src/RemoteLink/Aw.RemoteLink.Infrastructure/Aw.RemoteLink.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Workshop/Aw.Workshop.Core/Aw.Workshop.Core.csproj" />
+    <ProjectReference Include="../../src/Workshop/Aw.Workshop.Features/Aw.Workshop.Features.csproj" />
+    <ProjectReference Include="../../src/Workshop/Aw.Workshop.Infrastructure/Aw.Workshop.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

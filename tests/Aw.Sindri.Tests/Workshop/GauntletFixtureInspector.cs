@@ -1,4 +1,4 @@
-using Aw.Sindri.Core.Workshop.HttpSurface;
+using Aw.Workshop.Core.HttpSurface;
 
 namespace Aw.Sindri.Tests.Workshop;
 

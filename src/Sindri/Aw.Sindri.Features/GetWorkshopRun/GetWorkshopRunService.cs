@@ -1,8 +1,8 @@
-using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core;
+using Aw.Kernel;
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Core;
+using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Features.GetWorkshopRun;
 
@@ -21,6 +21,6 @@ internal sealed class GetWorkshopRunService(ICallerContextAccessor callers, IWor
 
         return ValueTask.FromResult<Result<WorkshopRun>>(runner.List().FirstOrDefault(r => string.Equals(r.Id.Value, request.Run, StringComparison.Ordinal)) is { } run
             ? run
-            : SindriErrors.WorkshopRunUnknown.With("Sindri knows no such run since it started (sindri workshop status)"));
+            : WorkshopErrors.WorkshopRunUnknown.With("Sindri knows no such run since it started (sindri workshop status)"));
     }
 }

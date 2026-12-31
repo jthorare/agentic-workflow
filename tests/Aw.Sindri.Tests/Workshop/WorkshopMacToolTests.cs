@@ -1,7 +1,7 @@
 using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Infrastructure.Processes;
-using Aw.Sindri.Infrastructure.Workshop;
+using Aw.Workshop.Infrastructure;
 
 namespace Aw.Sindri.Tests.Workshop;
 

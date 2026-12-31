@@ -1,8 +1,8 @@
-using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core;
+using Aw.Kernel;
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Core;
+using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Features.GetWorkshopBootstrap;
 
@@ -24,7 +24,7 @@ internal sealed class GetWorkshopBootstrapService(
         if (run is null)
         {
             return ValueTask.FromResult<Result<GetWorkshopBootstrapResponse>>(
-                SindriErrors.WorkshopRunUnknown.With("Sindri knows no such run since it started (sindri workshop status)"));
+                WorkshopErrors.WorkshopRunUnknown.With("Sindri knows no such run since it started (sindri workshop status)"));
         }
 
         var handoff = frontDoors.ReadFrontDoor(run.Id);

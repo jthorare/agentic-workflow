@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
-using Aw.Sindri.Infrastructure.Workshop;
+using Aw.Workshop.Core;
+using Aw.Workshop.Infrastructure;
 
 namespace Aw.Sindri.Tests.Workshop;
 
@@ -27,7 +28,7 @@ public sealed class WorkshopSettingsTests
     {
         var error = WorkshopSettings.Parse("A=b\n" + line, ".env").Error;
 
-        Assert.Equal(SindriErrors.WorkshopFileInvalid.Code, error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopFileInvalid.Code, error.Code);
         Assert.Contains("line 2 of the settings file .env", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("hidden-value", error.Message, StringComparison.Ordinal);
     }

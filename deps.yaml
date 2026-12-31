@@ -120,6 +120,12 @@ packages:
     projectPrefix: Aw.Analyzers
     src: src/Aw.Analyzers
     note: "repo-specific Roslyn rules (§4b.6); build-time only, wired with OutputItemType=Analyzer, never a runtime reference"
+  - id: KernelPlatform
+    kind: package
+    tier: 0
+    projectPrefix: Aw.Kernel.Platform
+    src: src/Aw.Kernel.Platform
+    note: "Shared Unix process and file operations, child environment policy and restricted YAML reader"
   - id: KernelData
     kind: package
     tier: 0
@@ -319,6 +325,12 @@ packages:
     projectPrefix: Aw.Transcripts
     src: src/Transcripts
     note: "the local agent transcript corpus: Claude Code, Codex and Cursor session files read as one provider-neutral list of sessions and human/assistant turns, with opaque refs and scrubbed text; no model calls (issue 3787)"
+  - id: Workshop
+    kind: package
+    tier: 2
+    projectPrefix: Aw.Workshop
+    src: src/Workshop
+    note: "Approved checkout apps, process supervision, the loopback proxy and telemetry"
   - id: RemoteLink
     kind: package
     tier: 1
@@ -810,6 +822,41 @@ edges:
     kind: project
     status: current
     note: "turn text goes through the scrubber before it leaves the library (Aw.Transcripts.Infrastructure only)"
+  - from: Sindri
+    to: KernelPlatform
+    kind: project
+    status: current
+    note: "Unix adapters shared with Workshop"
+  - from: Workshop
+    to: KernelPlatform
+    kind: project
+    status: current
+    note: "Infrastructure uses the same file, child process and YAML policy as Sindri"
+  - from: Workshop
+    to: Kernel
+    kind: project
+    status: current
+    note: "Results, services and typed ids"
+  - from: Workshop
+    to: Redaction
+    kind: project
+    status: current
+    note: "Redact traffic and process output in Infrastructure"
+  - from: Workshop
+    to: SindriContracts
+    kind: project
+    status: current
+    note: "Shared wire error codes"
+  - from: Sindri
+    to: Workshop
+    kind: project
+    status: current
+    note: "Host and command adapters use Workshop ports and records"
+  - from: Sindri
+    to: Workshop
+    kind: compose
+    status: current
+    note: "The Host registers Workshop features and infrastructure"
   - from: RemoteLink
     to: Kernel
     kind: project

@@ -1,9 +1,9 @@
-using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Workshop;
-using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Tests.Ledger;
+using Aw.Workshop.Core;
+using Aw.Workshop.Infrastructure;
 
 namespace Aw.Sindri.Tests.Workshop;
 
@@ -39,11 +39,11 @@ public sealed class WorkshopFileTests
     [InlineData(Api + """, { "name": "web", "kind": "server", "run": ["serve"], "ready": "/" }""")]
     [InlineData("")]
     public async Task A_file_that_breaks_a_rule_is_refused(string steps) =>
-        Assert.Equal(SindriErrors.WorkshopFileInvalid.Code, (await Read($$"""{ "version": 1, "steps": [ {{steps}} ] }""")).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopFileInvalid.Code, (await Read($$"""{ "version": 1, "steps": [ {{steps}} ] }""")).Error.Code);
 
     [Fact]
     public async Task Another_version_is_refused() =>
-        Assert.Equal(SindriErrors.WorkshopFileInvalid.Code, (await Read($$"""{ "version": 2, "steps": [ {{Api}} ] }""")).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopFileInvalid.Code, (await Read($$"""{ "version": 2, "steps": [ {{Api}} ] }""")).Error.Code);
 
     [Fact]
     public void Every_field_of_a_step_changes_the_hash()

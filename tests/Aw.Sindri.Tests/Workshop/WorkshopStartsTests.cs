@@ -1,7 +1,7 @@
-using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Workshop;
+using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Tests.Workshop;
 
@@ -15,7 +15,7 @@ public sealed class WorkshopStartsTests
         using var rig = await WorkshopRig.Create();
         var runner = new SeenRunner();
 
-        Assert.Equal(SindriErrors.WorkshopNotApproved.Code, (await rig.Start(runner, rig.Repo.Path)).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopNotApproved.Code, (await rig.Start(runner, rig.Repo.Path)).Error.Code);
         Assert.Null(runner.Started);
     }
 
@@ -40,7 +40,7 @@ public sealed class WorkshopStartsTests
         WorkshopRig.Write(rig.Repo.Path, WorkshopRig.File.Replace("web.py", "other.py", StringComparison.Ordinal));
         var runner = new SeenRunner();
 
-        Assert.Equal(SindriErrors.WorkshopNotApproved.Code, (await rig.Start(runner, rig.Repo.Path)).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopNotApproved.Code, (await rig.Start(runner, rig.Repo.Path)).Error.Code);
         Assert.Null(runner.Started);
     }
 
@@ -58,19 +58,19 @@ public sealed class WorkshopStartsTests
         var runner = new SeenRunner();
 
         var asked = (await rig.Start(runner, one)).Error;
-        Assert.Equal(SindriErrors.WorkshopNotApproved.Code, asked.Code);
+        Assert.Equal(WorkshopErrors.WorkshopNotApproved.Code, asked.Code);
         Assert.Contains("may come from a fork", asked.Message, StringComparison.Ordinal);
         Assert.Equal((commit, false), ((await rig.Get(worktree: one)).Value.Commit, (await rig.Get(worktree: one)).Value.Approved));
-        Assert.Equal(SindriErrors.WorkshopChanged.Code, (await rig.Approve(hash, worktree: one)).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopChanged.Code, (await rig.Approve(hash, worktree: one)).Error.Code);
         Assert.Null(runner.Started);
 
         _ = (await rig.Approve(hash, worktree: one, commit: commit)).Value;
 
         Assert.True((await rig.Start(runner, one)).IsSuccess);
-        Assert.Equal(SindriErrors.WorkshopNotApproved.Code, (await rig.Start(runner, two)).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopNotApproved.Code, (await rig.Start(runner, two)).Error.Code);
         Assert.NotEqual(commit, await rig.Foreign(one), StringComparer.Ordinal);
         WorkshopRig.Write(one, WorkshopRig.File);
-        Assert.Equal(SindriErrors.WorkshopNotApproved.Code, (await rig.Start(runner, one)).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopNotApproved.Code, (await rig.Start(runner, one)).Error.Code);
     }
 
     [Theory]
@@ -85,7 +85,7 @@ public sealed class WorkshopStartsTests
         var own = new WorkshopOrigin(new string('a', 40), Doubt: null);
 
         Assert.True(ApprovedWorkshop.Of(target, plan, own, Approval("demo", "/work/demo", plan.Hash)).IsSuccess);
-        Assert.Equal(SindriErrors.WorkshopNotApproved.Code, ApprovedWorkshop.Of(target, plan, own, Approval(repo, root, hash ?? plan.Hash)).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopNotApproved.Code, ApprovedWorkshop.Of(target, plan, own, Approval(repo, root, hash ?? plan.Hash)).Error.Code);
     }
 
     private static WorkshopApproval Approval(string repo, string root, string hash) => new(repo, root, hash, DateTimeOffset.UnixEpoch, "human:cli");
@@ -107,7 +107,7 @@ public sealed class WorkshopStartsTests
         public ValueTask<Result<WorkshopRun>> Stop(WorkshopRunId id, CancellationToken cancellationToken)
         {
             Calls.Add("stop");
-            return ValueTask.FromResult<Result<WorkshopRun>>(SindriErrors.WorkshopRunUnknown.With("no such run"));
+            return ValueTask.FromResult<Result<WorkshopRun>>(WorkshopErrors.WorkshopRunUnknown.With("no such run"));
         }
 
         public ValueTask StopAll(CancellationToken cancellationToken)

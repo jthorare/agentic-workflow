@@ -1,7 +1,7 @@
-using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core.Workshop;
-using Aw.Sindri.Core.Workshop.Learn;
+using Aw.Kernel;
+using Aw.Workshop.Core.Learn;
+using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Features.DraftWorkshop;
 

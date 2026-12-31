@@ -14,7 +14,6 @@ internal static class FixProofServiceCollectionExtensions
     internal static IServiceCollection AddFixProofAdapters(this IServiceCollection services, Func<string, string?> environment)
     {
         return services
-            .AddScoped<IProofApps, WorkshopProofApps>()
             .AddSingleton<IProofStore, FileProofStore>()
             .AddSingleton<IProofCommits>(static _ => new GitProofCommits(new ProcessToolRunner()))
             .AddSingleton<IProofChecks>(sp =>

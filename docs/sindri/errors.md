@@ -544,6 +544,19 @@ The message of each code carries ssh's own last line when ssh said something.
 | `SND-WORKSHOP-019` | Cross-board or out-of-scope Workshop tool access was refused. | Stay within the caller's authorized board and repository scope. |
 | `SND-WORKSHOP-020` | The requested Workshop evidence, capsule, or operation was not found. | Verify the key within your board scope. |
 | `SND-WORKSHOP-021` | The Workshop tool request arguments are invalid. | Check the tool's input schema and required parameters. |
+| `SND-CHAOS-001` | The rule would change a foreign or preview origin. | Use a read-only rule. |
+| `SND-CHAOS-002` | The chaos rule is invalid. | Correct the rule fields named in the error. |
+| `SND-CHAOS-003` | A rule already uses this ID. | Choose another rule ID. |
+| `SND-CHAOS-004` | The rule table is full. | Remove an unused rule. |
+| `SND-MV-001` | Multiverse needs two or three worlds. | Choose two or three branches. |
+| `SND-MV-002` | Two worlds have the same ID. | Give each world a unique ID. |
+| `SND-MV-003` | This world is outside the session. | Select an existing world in this session. |
+| `SND-MV-004` | Replay paused on a missing target. | Resolve the missing target and resume replay. |
+| `SND-MV-005` | The target has no locator. | Supply a test ID, ARIA role and name, app key or CSS selector. |
+| `SND-PERSONA-001` | A persona already uses this ID. | Choose another persona ID. |
+| `SND-PERSONA-002` | Two personas share a storage partition. | Give each persona its own storage key. |
+| `SND-PERSONA-003` | No active persona matches the ID. | Select an active persona. |
+| `SND-PERSONA-004` | Persona fields are invalid or all panes are occupied. | Check the fields or close an unused pane. |
 
 ## SND-WF (the old recipe workflow)
 

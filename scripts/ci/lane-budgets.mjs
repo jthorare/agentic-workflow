@@ -46,6 +46,7 @@ const BUDGETS = { unit: 10, integration: 60 };
 // 129.2 s (run 43164688102) -> 130 s. This leaves no headroom, so the next slow CI box goes over it again.
 const PACKAGE_BUDGETS = {
   SindriUi: { unit: 17, integration: 130 },
+  Workshop: { unit: 5 },
   Sindri: { unit: 37, integration: 195 },
   Context: { unit: 30 },
 };

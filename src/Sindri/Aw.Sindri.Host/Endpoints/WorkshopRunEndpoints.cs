@@ -1,13 +1,13 @@
-using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Kernel;
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Features.GetWorkshopBootstrap;
 using Aw.Sindri.Features.GetWorkshopRun;
 using Aw.Sindri.Features.GetWorkshopXray;
 using Aw.Sindri.Features.ListWorkshopRuns;
 using Aw.Sindri.Features.StartWorkshop;
 using Aw.Sindri.Features.StopWorkshop;
+using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Host.Endpoints;
 

@@ -3,10 +3,10 @@ using System.Runtime.Versioning;
 using System.Text;
 using Aw.Redaction;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Infrastructure.Text;
-using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Tests.Ledger;
+using Aw.Workshop.Core;
+using Aw.Workshop.Infrastructure;
 
 namespace Aw.Sindri.Tests.Workshop;
 
@@ -193,7 +193,7 @@ public sealed class ProcessComposeTests
             "    readiness_probe:", "      http_get: { host: 127.0.0.1, path: /, port: \"${STEP_WEB_PORT:-3000}\" }");
         await File.WriteAllTextAsync(Path.Combine(home.Path, "process-compose.yaml"), outsideYaml, TestContext.Current.CancellationToken);
 
-        Assert.Equal(SindriErrors.WorkshopFileInvalid.Code, (await new FileWorkshopFiles().Read(home.Path, TestContext.Current.CancellationToken)).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopFileInvalid.Code, (await new FileWorkshopFiles().Read(home.Path, TestContext.Current.CancellationToken)).Error.Code);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -313,7 +313,7 @@ public sealed class ProcessComposeTests
         var pool = new WorkshopPortPool(limit: 2);
         var limits = new WorkshopLimits(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         using var runner = new WorkshopRunner(new WorkshopRunParts(
-            new WorkshopRunRecords(home.Path), new NoopProcesses(), pool, new RedactingScrubber(Redactor.Default), limits, TimeProvider.System, new Dictionary<string, string>(StringComparer.Ordinal)));
+            new WorkshopRunRecords(home.Path), new NoopProcesses(), pool, Redactor.Default, limits, TimeProvider.System, new Dictionary<string, string>(StringComparer.Ordinal)));
         var plan = WorkshopPlan.Create(
         [
             new WorkshopStep("db", WorkshopStepKind.Server, ["serve"], Ready: "/"),
@@ -324,7 +324,7 @@ public sealed class ProcessComposeTests
         var result = runner.Start(ApprovePlan("spa-demo", home.Path, plan));
 
         Assert.True(result.IsError);
-        Assert.Equal(SindriErrors.WorkshopNotStarted.Code, result.Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopNotStarted.Code, result.Error.Code);
         Assert.Equal(0, pool.OwnedCount);
         Assert.False(Directory.Exists(recordsDir) && Directory.EnumerateFiles(recordsDir).Any());
         var first = pool.Take();
@@ -412,7 +412,7 @@ public sealed class ProcessComposeTests
         var result = await new FileWorkshopFiles().Read(home.Path, TestContext.Current.CancellationToken);
 
         Assert.True(result.IsError, $"Expected refusal for case '{caseName}'");
-        Assert.Equal(SindriErrors.WorkshopFileInvalid.Code, result.Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopFileInvalid.Code, result.Error.Code);
     }
 
     [Fact, Trait("Lane", "integration"), UnsupportedOSPlatform("windows")]
@@ -427,12 +427,12 @@ public sealed class ProcessComposeTests
             "    readiness_probe:", "      http_get: { host: 127.0.0.1, path: /, port: \"${STEP_WEB_PORT:-3000}\" }");
         await File.WriteAllTextAsync(Path.Combine(repo.Path, "process-compose.yaml"), yaml, TestContext.Current.CancellationToken);
 
-        Assert.Equal(SindriErrors.WorkshopFileInvalid.Code, (await new FileWorkshopFiles().Read(repo.Path, TestContext.Current.CancellationToken)).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopFileInvalid.Code, (await new FileWorkshopFiles().Read(repo.Path, TestContext.Current.CancellationToken)).Error.Code);
 
         File.Delete(Path.Combine(repo.Path, ".env"));
         await File.WriteAllTextAsync(Path.Combine(repo.Path, ".env"), "BIG=" + new string('x', 65 * 1024) + "\n", TestContext.Current.CancellationToken);
 
-        Assert.Equal(SindriErrors.WorkshopFileInvalid.Code, (await new FileWorkshopFiles().Read(repo.Path, TestContext.Current.CancellationToken)).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopFileInvalid.Code, (await new FileWorkshopFiles().Read(repo.Path, TestContext.Current.CancellationToken)).Error.Code);
     }
 
     [Fact, Trait("Lane", "integration")]

@@ -29,4 +29,7 @@
     <!-- The recorded Claude Code terminal session (agents spec §15.8), played by FakeTerminalPaneSource.FromFixture. -->
     <None Include="../fixtures/terminal-ws/claude-session.jsonl" Link="Fixtures/terminal-ws/claude-session.jsonl" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <Using Include="Aw.Kernel.Platform" />
+  </ItemGroup>
 </Project>

@@ -55,6 +55,9 @@
     <ProjectReference Include="../../RemoteLink/Aw.RemoteLink.Core/Aw.RemoteLink.Core.csproj" />
     <ProjectReference Include="../../RemoteLink/Aw.RemoteLink.Features/Aw.RemoteLink.Features.csproj" />
     <ProjectReference Include="../../RemoteLink/Aw.RemoteLink.Infrastructure/Aw.RemoteLink.Infrastructure.csproj" />
+    <ProjectReference Include="../../Workshop/Aw.Workshop.Core/Aw.Workshop.Core.csproj" />
+    <ProjectReference Include="../../Workshop/Aw.Workshop.Features/Aw.Workshop.Features.csproj" />
+    <ProjectReference Include="../../Workshop/Aw.Workshop.Infrastructure/Aw.Workshop.Infrastructure.csproj" />
     <ProjectReference Include="../../Transcripts/Aw.Transcripts.Core/Aw.Transcripts.Core.csproj" />
     <ProjectReference Include="../../Transcripts/Aw.Transcripts.Infrastructure/Aw.Transcripts.Infrastructure.csproj" />
     <ProjectReference Include="../../Aw.Kernel/Aw.Kernel.csproj" />
@@ -77,4 +80,7 @@
     <EmbeddedResource Include="Remote/App/*" LogicalName="remote-app/%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="Aw.Kernel.Platform" />
+  </ItemGroup>
 </Project>

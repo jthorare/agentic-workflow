@@ -1,10 +1,10 @@
 using Aw.Kernel.Testing;
 using Aw.Redaction;
-using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Infrastructure.Registration;
 using Aw.Sindri.Infrastructure.Text;
-using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Tests.Ledger;
+using Aw.Workshop.Core;
+using Aw.Workshop.Infrastructure;
 
 namespace Aw.Sindri.Tests.Workshop;
 
@@ -31,7 +31,7 @@ public sealed class WorkshopLeftoversTests
         records.Write(new WorkshopRunRecord(Run, "boot", "demo", "/work/demo", DateTimeOffset.UnixEpoch, [new WorkshopRunProcess(10, 5)]));
         var processes = new StubbornProcess();
         var limits = new WorkshopLimits(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1), TimeSpan.Zero, TimeSpan.Zero);
-        using var runner = new WorkshopRunner(new WorkshopRunParts(records, processes, new WorkshopPortPool(), new RedactingScrubber(Redactor.Default), limits, TimeProvider.System, new Dictionary<string, string>(StringComparer.Ordinal)));
+        using var runner = new WorkshopRunner(new WorkshopRunParts(records, processes, new WorkshopPortPool(), Redactor.Default, limits, TimeProvider.System, new Dictionary<string, string>(StringComparer.Ordinal)));
 
         Assert.Equal(1, await runner.Recover(TestContext.Current.CancellationToken));
         var left = Assert.Single(runner.List());
@@ -51,7 +51,7 @@ public sealed class WorkshopLeftoversTests
         var folder = Directory.CreateDirectory(Path.Combine(home.Path, "workshop", "runs")).FullName;
         await File.WriteAllTextAsync(Path.Combine(folder, Run + ".json"), "{", TestContext.Current.CancellationToken);
         var limits = new WorkshopLimits(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1), TimeSpan.Zero, TimeSpan.Zero);
-        using var runner = new WorkshopRunner(new WorkshopRunParts(new WorkshopRunRecords(home.Path), new StubbornProcess { Gone = true }, new WorkshopPortPool(), new RedactingScrubber(Redactor.Default), limits, TimeProvider.System, new Dictionary<string, string>(StringComparer.Ordinal)));
+        using var runner = new WorkshopRunner(new WorkshopRunParts(new WorkshopRunRecords(home.Path), new StubbornProcess { Gone = true }, new WorkshopPortPool(), Redactor.Default, limits, TimeProvider.System, new Dictionary<string, string>(StringComparer.Ordinal)));
         _ = await runner.Recover(TestContext.Current.CancellationToken);
 
         Assert.Equal(WorkshopRunState.Crashed, (await runner.Stop(WorkshopRunId.From(Run), TestContext.Current.CancellationToken)).Value.State);
@@ -65,7 +65,7 @@ public sealed class WorkshopLeftoversTests
         records.Write(new WorkshopRunRecord(Run, "boot", "demo", "/work/demo", DateTimeOffset.UnixEpoch, [new WorkshopRunProcess(10, 5)]));
         var processes = new StubbornProcess { Child = true };
         var limits = new WorkshopLimits(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1), TimeSpan.Zero, TimeSpan.FromMilliseconds(150));
-        using var runner = new WorkshopRunner(new WorkshopRunParts(records, processes, new WorkshopPortPool(), new RedactingScrubber(Redactor.Default), limits, TimeProvider.System, new Dictionary<string, string>(StringComparer.Ordinal)));
+        using var runner = new WorkshopRunner(new WorkshopRunParts(records, processes, new WorkshopPortPool(), Redactor.Default, limits, TimeProvider.System, new Dictionary<string, string>(StringComparer.Ordinal)));
 
         _ = await runner.Recover(TestContext.Current.CancellationToken);
 

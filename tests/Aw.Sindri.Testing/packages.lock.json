@@ -124,6 +124,12 @@
           "Microsoft.Data.Sqlite": "[10.0.12, 10.0.12]"
         }
       },
+      "aw.kernel.platform": {
+        "type": "Project",
+        "dependencies": {
+          "YamlDotNet": "[18.1.2, 18.1.2]"
+        }
+      },
       "aw.kernel.testing": {
         "type": "Project",
         "dependencies": {
@@ -149,6 +155,7 @@
           "Aw.Context.Core": "[1.0.0, )",
           "Aw.Kernel": "[1.0.0, )",
           "Aw.Sindri.Core": "[1.0.0, )",
+          "Aw.Workshop.Core": "[1.0.0, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.12, 10.0.12]"
         }
@@ -158,12 +165,21 @@
         "dependencies": {
           "Aw.Kernel": "[1.0.0, )",
           "Aw.Kernel.Data": "[1.0.0, )",
+          "Aw.Kernel.Platform": "[1.0.0, )",
           "Aw.Redaction": "[1.0.0, )",
           "Aw.Sindri.Core": "[1.0.0, )",
           "Microsoft.CodeAnalysis.CSharp": "[5.9.0, 5.9.0]",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
           "ModelContextProtocol.Core": "[2.2.0, 2.2.0]",
           "YamlDotNet": "[18.1.2, 18.1.2]"
+        }
+      },
+      "aw.workshop.core": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
+          "Vogen": "[8.0.7, 8.0.7]"
         }
       },
       "Microsoft.CodeAnalysis.CSharp": {

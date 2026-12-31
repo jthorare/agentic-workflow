@@ -1,13 +1,14 @@
 using System.Globalization;
-using System.Net;
 using System.Net.Sockets;
-using System.Text;
+using System.Net;
 using System.Text.Json;
+using System.Text;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Workshop.McpClient;
-using Aw.Sindri.Infrastructure.Workshop.McpClient;
 using Aw.Sindri.Tests.Ledger;
+using Aw.Workshop.Core.McpClient;
+using Aw.Workshop.Core;
+using Aw.Workshop.Infrastructure.McpClient;
 
 namespace Aw.Sindri.Tests.Workshop;
 
@@ -79,10 +80,10 @@ public sealed class McpClientTests
         var approvalNoPins = new McpServerApproval(server.Name, server.Fingerprint, KnownInstants.Epoch, new Dictionary<string, McpPinnedTool>(StringComparer.Ordinal));
         var approvalPinned = approvalNoPins with { PinnedTools = new Dictionary<string, McpPinnedTool>(StringComparer.Ordinal) { ["find_trace"] = new("find_trace", digest1, KnownInstants.Epoch, "trace.by_id") } };
 
-        Assert.Equal(SindriErrors.WorkshopMcpUnapproved.Code, OutboundMcpPolicy.VerifyServerApproved(server, approval: null).Error.Code);
-        Assert.Equal(SindriErrors.WorkshopMcpToolUnpinned.Code, OutboundMcpPolicy.VerifyToolPinned(toolV1, approvalNoPins).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopMcpUnapproved.Code, OutboundMcpPolicy.VerifyServerApproved(server, approval: null).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopMcpToolUnpinned.Code, OutboundMcpPolicy.VerifyToolPinned(toolV1, approvalNoPins).Error.Code);
         Assert.True(OutboundMcpPolicy.VerifyToolPinned(toolV1, approvalPinned).IsSuccess);
-        Assert.Equal(SindriErrors.WorkshopMcpSchemaDrift.Code, OutboundMcpPolicy.VerifyToolPinned(toolV2, approvalPinned).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopMcpSchemaDrift.Code, OutboundMcpPolicy.VerifyToolPinned(toolV2, approvalPinned).Error.Code);
 
         var reconciled = McpToolReconciler.Reconcile(approvalPinned.PinnedTools, [toolV2]);
         Assert.Equal(["find_trace"], reconciled.DriftedTools, StringComparer.Ordinal);
@@ -169,12 +170,12 @@ public sealed class McpClientTests
         using var store = new McpServerApprovalStore(home.Path);
         using var client = new OutboundMcpClient(store);
 
-        Assert.Equal(SindriErrors.WorkshopMcpUnapproved.Code, (await client.ListTools(server, authHeader: null, ct)).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopMcpUnapproved.Code, (await client.ListTools(server, authHeader: null, ct)).Error.Code);
         Assert.True((await store.ApproveServer(server, KnownInstants.Epoch, ct)).IsSuccess);
         var listed = await client.ListTools(server, authHeader: null, ct);
         Assert.True(listed.IsSuccess);
         var tool = Assert.Single(listed.Value.Tools);
-        Assert.Equal(SindriErrors.WorkshopMcpToolUnpinned.Code, (await client.CallPinnedTool(server, new OutboundMcpCallRequest(tool.Name, """{"trace":"abc"}"""), ct)).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopMcpToolUnpinned.Code, (await client.CallPinnedTool(server, new OutboundMcpCallRequest(tool.Name, """{"trace":"abc"}"""), ct)).Error.Code);
         Assert.True((await store.PinTool(server.Name, tool, KnownInstants.Epoch, "trace.by_id", ct)).IsSuccess);
 
         var ok = await client.CallPinnedTool(server, new OutboundMcpCallRequest(tool.Name, """{"trace":"abc"}"""), ct);
@@ -183,7 +184,7 @@ public sealed class McpClientTests
 
         fakeServer.Drifted = true;
         var driftResult = await client.CallPinnedTool(server, new OutboundMcpCallRequest(tool.Name, """{"trace":"abc"}"""), ct);
-        Assert.Equal(SindriErrors.WorkshopMcpSchemaDrift.Code, driftResult.Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopMcpSchemaDrift.Code, driftResult.Error.Code);
     }
 
     [Fact(Timeout = 30_000), Trait("Lane", "integration")]
@@ -200,7 +201,7 @@ public sealed class McpClientTests
         using var store = new McpServerApprovalStore(home.Path);
         using var client = new OutboundMcpClient(store);
 
-        Assert.Equal(SindriErrors.WorkshopMcpUnapproved.Code, (await client.ListTools(server, authHeader: null, ct)).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopMcpUnapproved.Code, (await client.ListTools(server, authHeader: null, ct)).Error.Code);
         Assert.True((await store.ApproveServer(server, KnownInstants.Epoch, ct)).IsSuccess);
         var listed = await client.ListTools(server, authHeader: null, ct);
         Assert.True(listed.IsSuccess);
@@ -213,7 +214,7 @@ public sealed class McpClientTests
 
         await File.WriteAllTextAsync(driftFlag, "1", ct);
         var driftResult = await client.CallPinnedTool(server, new OutboundMcpCallRequest(tool.Name, """{"q":"t1"}"""), ct);
-        Assert.Equal(SindriErrors.WorkshopMcpSchemaDrift.Code, driftResult.Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopMcpSchemaDrift.Code, driftResult.Error.Code);
     }
 
     private sealed class FakeMcpHttpServer : IAsyncDisposable

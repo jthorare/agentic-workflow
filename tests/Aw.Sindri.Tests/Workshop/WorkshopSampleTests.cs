@@ -1,6 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Workshop;
+using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Tests.Workshop;
 
@@ -21,7 +21,7 @@ public sealed class WorkshopSampleTests
             Copy(Path.Combine(RepoRoot(), "tests", "fixtures", "workshop", "sample"), tree);
         }
 
-        Assert.Equal(SindriErrors.WorkshopNotApproved.Code, (await rig.Start(runner, trees[0])).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopNotApproved.Code, (await rig.Start(runner, trees[0])).Error.Code);
         Assert.Empty(runner.List());
         _ = (await rig.Approve((await rig.Get(worktree: trees[0])).Value.Hash, worktree: trees[0])).Value;
 

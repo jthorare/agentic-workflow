@@ -1,5 +1,4 @@
 using Aw.Kernel.Services;
-using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Features.ApproveWorkshop;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.DraftWorkshop;
@@ -11,6 +10,7 @@ using Aw.Sindri.Features.ListWorkshopRuns;
 using Aw.Sindri.Features.StartWorkshop;
 using Aw.Sindri.Features.StopWorkshop;
 using Aw.Sindri.Features.WriteWorkshopDraft;
+using Aw.Workshop.Core;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Features;
@@ -21,8 +21,8 @@ internal static class WorkshopServiceCollectionExtensions
     /// <summary>Adds the read and the approval of a repo's start steps, and the start, reads and stop of its app.</summary>
     /// <param name="services">The service collection.</param>
     /// <returns>The same collection.</returns>
-    internal static IServiceCollection AddWorkshop(this IServiceCollection services) => services
-        .AddScoped<WorkshopWorktrees>().AddScoped<WorkshopStarts>()
+    internal static IServiceCollection AddWorkshopCommands(this IServiceCollection services) => services
+        .AddScoped<WorkshopWorktrees>()
         .AddScoped<IValidator<GetWorkshopRequest>, AcceptAllValidator<GetWorkshopRequest>>()
         .AddQuery<GetWorkshopRequest, GetWorkshopResponse, GetWorkshopService>()
         .AddScoped<IValidator<ApproveWorkshopRequest>, AcceptAllValidator<ApproveWorkshopRequest>>()

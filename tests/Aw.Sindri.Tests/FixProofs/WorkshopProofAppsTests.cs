@@ -1,9 +1,11 @@
+using Aw.Workshop.Features;
+using Aw.Sindri.Host.Workshop;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Workshop;
+using Aw.Workshop.Core;
 using Aw.Sindri.Infrastructure.FixProofs;
 using Aw.Sindri.Infrastructure.Processes;
-using Aw.Sindri.Infrastructure.Workshop;
+using Aw.Workshop.Infrastructure;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Workflow.Effects;
 using Aw.Sindri.Tests.Workshop;
@@ -34,7 +36,7 @@ public sealed class WorkshopProofAppsTests
         var starts = new WorkshopStarts(files, new GitWorkshopOrigins(), approvals, runner);
         var apps = new WorkshopProofApps(rig.Worktrees(WorkshopRig.Human()), starts, runner, new FakeSindriHome(runs.Outside), TimeProvider.System);
 
-        Assert.Equal(SindriErrors.WorkshopNotApproved.Code, (await apps.Start(folder, before, Token)).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopNotApproved.Code, (await apps.Start(folder, before, Token)).Error.Code);
         var plan = (await files.Read(folder, Token)).Value;
         _ = (await approvals.Keep(new WorkshopApproval("demo", files.Normal(folder), plan.Hash, KnownInstants.Epoch, "human:cli"), Token)).Value;
         using var client = new HttpClient();

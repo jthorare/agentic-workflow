@@ -1,5 +1,5 @@
-using Aw.Sindri.Core.Workshop;
-using Aw.Sindri.Core.Workshop.Learn;
+using Aw.Workshop.Core.Learn;
+using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Features.DraftWorkshop;
 

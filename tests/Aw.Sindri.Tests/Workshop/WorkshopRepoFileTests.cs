@@ -1,7 +1,7 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core.Workshop;
-using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Tests.Library;
+using Aw.Workshop.Core;
+using Aw.Workshop.Infrastructure;
 
 namespace Aw.Sindri.Tests.Workshop;
 

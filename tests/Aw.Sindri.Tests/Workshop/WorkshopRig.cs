@@ -1,20 +1,23 @@
+using Aw.Workshop.Features;
 using System.Globalization;
-using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Kernel;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.ApproveWorkshop;
 using Aw.Sindri.Features.GetWorkshop;
 using Aw.Sindri.Features.StartWorkshop;
 using Aw.Sindri.Features.WriteWorkshopDraft;
-using Aw.Sindri.Infrastructure.Workshop;
+using Aw.Sindri.Features;
+using Aw.Sindri.Host.Workshop;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Workflow.Effects;
+using Aw.Workshop.Core;
+using Aw.Workshop.Infrastructure;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Workshop;

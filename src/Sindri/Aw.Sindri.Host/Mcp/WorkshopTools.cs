@@ -1,8 +1,8 @@
 using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json;
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Core.Workshop;
+using Aw.Workshop.Core;
 using ModelContextProtocol.Protocol;
 
 namespace Aw.Sindri.Host.Mcp;
