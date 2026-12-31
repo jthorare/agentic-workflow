@@ -144,7 +144,7 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 
 When the gate prints `AW_RESULT_SKILL=verify-app`, use `AW_RESULT_FILE` instead of the timestamped file.
 Write the same JSON keys and values as the reply. For a question include `"waiting"` with a non-empty,
-one-line question and the result so far. Never call AskUserQuestion in this mode. Omit `waiting` on completion.
+one-line question and the result so far. Do not ask the user interactively in this mode. Omit `waiting` on completion.
 
 Keys: `skill` (`verify-app`), `artifacts` (absolute paths: the evidence pack directory `$AW_DIR/verification/<run-id>/` (`pack.json`, `report.md`)), `summary` (one line),
 plus `evidence_path` (absolute path of the pack directory, `""` when skipped or stopped before pack); `pack` (absolute path of `pack.json`, `""` when none); `verdict` (`PASS | WARN | FAIL | SKIPPED`); `skip_reason` (the gate's line 1 when skipped, else `""`); `platform` (`web | ios | desktop`, or `""` if unresolved).

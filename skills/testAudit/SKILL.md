@@ -279,7 +279,7 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 
 When the gate prints `AW_RESULT_SKILL=testAudit`, use `AW_RESULT_FILE` instead of the timestamped file.
 Write the same JSON keys and values as the reply. For a question include `"waiting"` with a non-empty,
-one-line question and the result so far. Never call AskUserQuestion in this mode. Omit `waiting` on completion.
+one-line question and the result so far. Do not ask the user interactively in this mode. Omit `waiting` on completion.
 
 Keys: `skill` (`testAudit`), `artifacts` (absolute paths: `$AW_DIR/qa/test-audit/<YYYY-MM-DD>-<scope-slug>.md` and the tests it changed), `summary` (one line),
 plus `scope` (audit scope); `mode` (`gate | audit | sweep`, the mode it ran in).

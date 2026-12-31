@@ -43,8 +43,9 @@ with a 500 ms deadline per sample. Coverage needs a graded prompt of each kind, 
 `fire_rate` (hits/attempts), a numeric behaviour `delta` and a valid `last_run` within 30 calendar days.
 Day 30 counts. Future dates and placeholders fail. A passing self-test never updates a baseline.
 
-The plan splits missing and stale runs across seven days, one skill per invocation. Save the plan once
-at the start of the week. At $8 per skill, 35 skills reserve at most $40 per day. The plan refuses
+The plan schedules results that expire this week by their last valid day, then spreads missing and stale
+runs across seven days. Use one invocation per skill. Save the plan once
+at the start of the week. At $8 per skill, an even split of 35 skills reserves $40 per day. The plan refuses
 a daily reservation of $60 or more. The shared ledger still decides whether each run can start.
 
 Only the owner or lane lead runs the paid commands. Review the fixture diff first. Use a clean trusted

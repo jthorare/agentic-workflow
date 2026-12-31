@@ -21,7 +21,9 @@ Every run ends with the [Result block](#result-block), whatever the outcome: don
 
 The `pr` argument identifies the checked-out PR. Stay in the supplied worktree. Use the merge base
 of the local default branch and HEAD as `--since`. If the PR or base is ambiguous, return `waiting`.
-Replace Step 4 in this mode. Never create a branch or another PR. For unchanged docs return `status: no_change`.
+Replace Step 4 in this mode. Never create a branch or another PR. Before returning `status: no_change` for unchanged docs, check for a pending docs commit from a failed push.
+On a retry, publish that commit to the same confirmed PR branch without creating another commit.
+If publication is uncertain, return `waiting`. Only return `no_change` when no work remains.
 For changed docs in full git mode, commit only those files and push HEAD to the supplied PR branch
 (`AW_SINDRI_PR_BRANCH`). Return `status: done` only after the push succeeds. If the destination is missing,
 the worktree has unrelated edits, or the push fails, return `waiting`. In readonly mode follow Git mode
@@ -217,7 +219,7 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 
 When the gate prints `AW_RESULT_SKILL=syncDocs`, use `AW_RESULT_FILE` instead of the timestamped file.
 Write the same JSON keys and values as the reply. For a question include `"waiting"` with a non-empty,
-one-line question and the result so far. Never call AskUserQuestion in this mode. Omit `waiting` on completion.
+one-line question and the result so far. Do not ask the user interactively in this mode. Omit `waiting` on completion.
 
 Keys: `skill` (`syncDocs`), `artifacts` (absolute paths: the doc files it changed, `$AW_DIR/releases/<release-id>/docs-sync.md` and `$AW_DIR/releases/sync-docs.patch`), `summary` (one line),
 plus `docs_changed` (list of doc paths changed).

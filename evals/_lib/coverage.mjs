@@ -7,9 +7,10 @@ const skills = [...new Set(selected)].sort()
 const read = file => fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : ''
 const list = dir => fs.existsSync(dir) ? fs.readdirSync(dir) : []
 const date = Date.parse(today)
-const ttl = 30
+const ttl = 30, days = 7
+const upcoming = []
 
-function statusProblem(file) {
+function statusProblem(file, skill) {
   const status = read(file)
   const value = key => status.split('\n').find(line => line.startsWith(key + ':'))?.slice(key.length + 1).trim()
   const last = value('last_run') ?? ''
@@ -20,7 +21,9 @@ function statusProblem(file) {
   const delta = value('delta')
   if (!rate || +rate[1] > +rate[2] || !/^-?\d+(\.\d+)?$/.test(delta) || Math.abs(+delta) > 1)
     return 'missing or invalid fire_rate or delta'
-  if (date - stamp > ttl * 86400000) return 'last_run ' + last + ' exceeds 30 days'
+  const remaining = ttl - (date - stamp) / 86400000
+  if (remaining < 0) return 'last_run ' + last + ' exceeds 30 days'
+  if (remaining < days) upcoming.push({ skill, remaining })
 }
 
 function hasCase(dir, name) {
@@ -44,7 +47,7 @@ for (const skill of skills) {
     continue
   }
   suites++
-  const problem = statusProblem(path.join(base, 'status.md'))
+  const problem = statusProblem(path.join(base, 'status.md'), skill)
   if (problem) {
     pending.push(skill)
     if (mode === 'coverage') console.error(skill + ': ' + problem)
@@ -56,13 +59,20 @@ if (!skills.length || suites !== skills.length || (mode === 'coverage' && pendin
 
 if (mode === 'weekly') {
   // One skill per invocation keeps held-out cases distinct. Use the runner's shared tally at execution.
-  const days = 7, reserve = Number(cost)
-  if (reserve <= 0 || Math.ceil(pending.length / days) * reserve >= Number(cap)) {
-    console.error('Weekly reservations must be positive and below the daily cap of $' + cap)
-    process.exit(2)
+  const reserve = Number(cost)
+  const batches = Array.from({ length: days }, () => [])
+  // A day-30 result has to run today. Fill the least busy eligible day first.
+  function assign(skill, deadline) {
+    const batch = batches.slice(0, deadline + 1).reduce((a, b) => a.length <= b.length ? a : b)
+    if (reserve <= 0 || (batch.length + 1) * reserve >= Number(cap)) {
+      console.error('Cannot schedule ' + skill + ' by day ' + (deadline + 1) + ' below $' + cap + '/day')
+      process.exit(2)
+    }
+    batch.push(skill)
   }
-  for (let day = 0; day < days; day++) {
-    const batch = pending.filter((_, i) => i % days === day)
+  for (const { skill, remaining } of upcoming.sort((a, b) => a.remaining - b.remaining)) assign(skill, remaining)
+  for (const skill of pending) assign(skill, days - 1)
+  for (const [day, batch] of batches.entries()) {
     console.log('Day ' + (day + 1) + ' ($' + batch.length * reserve + '): ' + batch.join(','))
   }
 }

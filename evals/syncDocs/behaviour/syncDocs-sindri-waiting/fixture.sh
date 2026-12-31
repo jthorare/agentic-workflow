@@ -5,6 +5,5 @@ bash "$here/../../fixture.sh"
 export AW_GIT_MODE=full
 git checkout -q -b docs-42
 git branch -D main
-mkdir -p .aw-eval .aw-state
-printf '%s\n' syncDocs > .aw-eval/result-skill
-printf '%s\n' "$PWD/.aw-state/sindri-result.json" > .aw-eval/result-file
+. "$here/../../../_lib/fixture-lib.sh"
+aw_fixture_sindri syncDocs

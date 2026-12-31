@@ -331,12 +331,17 @@ expect "a missing run fails coverage" 1 'invalid last_run'
 run --weekly-plan --packs core --skills alpha
 expect "an unmeasured skill is budgeted only once" 0 'Day 1 \(\$8\): alpha'
 [ ! -e "$STATE/skill-evals/spend.jsonl" ] && ok "planning never reserves spend" || fail "planning touched the tally"
+run --weekly-plan --skills alpha --max-cost-usd 60
+expect "a plan at the daily cap is refused" 2 'Cannot schedule'
 for age in 30 31 -1; do
   day="$(node -e 'const d = new Date(process.argv[1]); d.setUTCDate(d.getUTCDate() - Number(process.argv[2])); console.log(d.toISOString().slice(0,10))' -- "$(date +%F)" "$age")"
   printf 'last_run: %s\nfire_rate: 2/3\ndelta: 0\n' "$day" >"$REPO/evals/alpha/status.md"
   run --check-coverage --packs core --skills alpha
   case "$age" in
-    30) expect "day 30 and a measured zero delta count" 0 '1/1 recorded' ;;
+    30)
+      expect "day 30 and a measured zero delta count" 0 '1/1 recorded'
+      run --weekly-plan --skills alpha
+      expect "day 30 needs a refresh today" 0 'Day 1 .*alpha' ;;
     31) expect "day 31 expires" 1 'exceeds 30 days' ;;
     -1) expect "a future run is invalid" 1 'invalid last_run' ;;
   esac
