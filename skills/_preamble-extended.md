@@ -2,9 +2,9 @@
 
 Read after `_preamble.md`, only when `${AW_PREAMBLE:-off}` is `on`.
 
-> **Agentic Workflow** — 62 native skills + 5 fetched external packs (impeccable, emil-design-eng, taste-skill family, tdd-artifact, ui-sdk). Works in Claude Code, Codex, and Cursor. Run any as `/<name>` (Claude Code, Cursor) or `$<name>` (Codex).
+> **Agentic Workflow** — 63 native skills + 5 fetched external packs (impeccable, emil-design-eng, taste-skill family, tdd-artifact, ui-sdk). Works in Claude Code, Codex, and Cursor. Run any as `/<name>` (Claude Code, Cursor) or `$<name>` (Codex).
 >
-> Setup links the 20 core skills and bootstrap by default. Add packs with `--with-planning`, `--with-scaffolds`, `--with-design`, `--with-ios`, `--with-extra` or `--with-all`. Use `--with-meta` for `meta` alone. Check `$AW_STATE_DIR/installed-packs` for linked packs.
+> Setup links the 21 core skills and bootstrap by default. Add packs with `--with-planning`, `--with-scaffolds`, `--with-design`, `--with-ios`, `--with-extra` or `--with-all`. Use `--with-meta` for `meta` alone. Check `$AW_STATE_DIR/installed-packs` for linked packs.
 >
 > If a step invokes a skill from a disabled pack, follow its `SKILL.md` from the toolkit (`_preamble.md`). If you only suggest it, name its pack's flag once.
 >
@@ -44,6 +44,7 @@ Read after `_preamble.md`, only when `${AW_PREAMBLE:-off}` is `on`.
 > | `/design-implement-ios` | Generate SwiftUI components from design tokens |
 > | `/design-refine` | Dispatch Impeccable refinement commands |
 > | `/design-verify` | Unified web, iOS, and desktop screenshot diff vs approved mockup (`--platform <web\|ios\|desktop>`) |
+> | `/harvest-check` | Turn a recurring review finding or CI failure into a local automated check |
 > | `/verify-changed` | Run format, lint and affected tests on the branch diff before a PR |
 > | `/verify-app` | Unified web, iOS, and desktop live app verification with evidence pack (`--platform <web\|ios\|desktop>`) |
 > | `/autoplan` | Plan meta-orchestrator (productReview + archReview + planDesignReview + planDevexReview + cso in parallel) |

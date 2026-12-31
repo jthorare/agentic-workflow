@@ -1,0 +1,3 @@
+```aw-result
+{"skill": "harvest-check", "verdict": "SKIPPED", "summary": "No confirmed failure.", "artifacts": [], "guard_path": "/repo/.aw-state/sindri-result.json", "pruned_rules": "none"}
+```

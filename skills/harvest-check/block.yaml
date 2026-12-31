@@ -1,0 +1,16 @@
+schema: 1
+blocks:
+  - id: harvest-check
+    sentence: Turns a recurring review finding or CI failure into a local automated check.
+    inputs:
+      finding: { type: text, label: Finding summary, required: true }
+    args: ["{finding}"]
+    outputs:
+      guardPath: { type: path, from: guard_path }
+      prunedRules: { type: text, from: pruned_rules }
+    outcomes:
+      from: verdict
+      map: { HARVESTED: harvested, SKIPPED: skipped }
+      success: harvested
+    pushes: false
+    maxDuration: 1h
