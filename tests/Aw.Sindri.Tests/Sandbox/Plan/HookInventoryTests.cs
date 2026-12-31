@@ -6,6 +6,26 @@ namespace Aw.Sindri.Tests.Sandbox.Plan;
 /// <summary>The hook inventory against the hooks that are actually installed (sandbox spec §3.1): a hook that can't run fails open, so a drift here switches a guard off silently.</summary>
 public sealed partial class HookInventoryTests
 {
+    [Fact, Trait("Lane", "unit")]
+    public void Native_dispatch_keeps_guards_drops_all_four_exemptions_and_blocks_on_a_missing_mount()
+    {
+        const string Settings = """{"hooks":{"PreToolUse":[{"hooks":[{"command":"/state/bin/cs/current/aw-hook pre-tool-use --provider claude --only block-destructive,send-gate"}]}]}}""";
+        var filtered = DroppedHooks.WithoutDroppedHooks(Settings);
+        Assert.NotNull(filtered);
+        Assert.Contains("--sandbox --exclude external-write-guard,record-teammate-name,scope-gate,send-gate", filtered, StringComparison.Ordinal);
+        Assert.Contains("exit 2", filtered, StringComparison.Ordinal);
+        Assert.Equal(filtered, DroppedHooks.WithoutDroppedHooks(filtered));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Native_dispatch_checks_the_quoted_executable_in_an_install_path_with_spaces()
+    {
+        const string PathWord = "'/home/a b/bin/cs/current/aw-hook'";
+        var guarded = PersonalHooks.Guard(PathWord + " stop --provider claude", "Stop");
+        Assert.StartsWith("[ -x " + PathWord + " ]", guarded, StringComparison.Ordinal);
+        Assert.Contains(" --sandbox ", guarded, StringComparison.Ordinal);
+    }
+
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

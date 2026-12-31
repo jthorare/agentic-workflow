@@ -80,6 +80,11 @@ internal static partial class SandboxCanaries
             lines.AddRange(_detectSecrets);
         }
 
+        lines.Add("B=\"$S/bin/cs/current/aw-hook\"");
+        lines.Add("if [ -x \"$B\" ]; then");
+        lines.AddRange(_blockDestructive.Select(static line => line.Replace("\"$H/block-destructive.sh\"", "\"$B\" pre-tool-use --provider claude --sandbox", StringComparison.Ordinal)));
+        lines.AddRange(_detectSecrets.Select(static line => line.Replace("\"$H/detect-secrets.sh\"", "\"$B\" pre-tool-use --provider claude --sandbox", StringComparison.Ordinal)));
+        lines.Add("fi");
         lines.AddRange(_judgeAndState);
         if (kept.Contains("meta-outbox", StringComparer.Ordinal))
         {

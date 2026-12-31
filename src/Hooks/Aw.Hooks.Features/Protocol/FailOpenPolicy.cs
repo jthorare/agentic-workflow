@@ -30,7 +30,7 @@ public sealed class FailOpenPolicy(IFailOpenLogWriter failOpen)
         ArgumentNullException.ThrowIfNull(options);
 
         var ordered = handlers
-            .Where(h => !options.IsExcluded(h.Name) && h.Handles(envelope))
+            .Where(h => Included(options, h.Name))
             .OrderBy(static h => (int)h.Stage)
             .ThenBy(static h => h.Name, StringComparer.Ordinal)
             .ToList();
@@ -39,6 +39,11 @@ public sealed class FailOpenPolicy(IFailOpenLogWriter failOpen)
         var contexts = new List<string>();
         foreach (var handler in ordered)
         {
+            if (handler.Stage == HookStage.Rewrite && merged?.Verdict == HookVerdict.Deny)
+            {
+                continue;
+            }
+
             var current = await RunIsolatedAsync(handler, envelope, options, cancellationToken).ConfigureAwait(false);
             if (!string.IsNullOrEmpty(current.AdditionalContext))
             {
@@ -48,14 +53,26 @@ public sealed class FailOpenPolicy(IFailOpenLogWriter failOpen)
             merged = merged is null ? current : MergeDecision(merged, current);
         }
 
-        var final = merged ?? HookDecision.NeutralAllow();
+        return CombineContext(merged ?? HookDecision.NeutralAllow(), contexts);
+    }
+
+    private static HookDecision CombineContext(HookDecision final, List<string> contexts)
+    {
         if (contexts.Count > 0 && final.Verdict != HookVerdict.Deny)
         {
-            final = final with { AdditionalContext = string.Join('\n', contexts) };
+            if (!string.IsNullOrEmpty(final.PlainTextOutput))
+            {
+                contexts.Insert(0, final.PlainTextOutput);
+            }
+
+            final = final with { AdditionalContext = string.Join('\n', contexts), PlainTextOutput = null };
         }
 
         return final;
     }
+
+    private static bool Included(HookExecutionOptions options, string name) =>
+        !options.IsExcluded(name) && (options.Only is null || options.Only.Contains(name));
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Per-handler fault isolation boundary must isolate any handler exception so sibling safety guards still run and the host fails open (REQ-3).")]
     private async Task<HookDecision> RunIsolatedAsync(
@@ -66,6 +83,11 @@ public sealed class FailOpenPolicy(IFailOpenLogWriter failOpen)
     {
         try
         {
+            if (!handler.Handles(envelope))
+            {
+                return HookDecision.NeutralAllow();
+            }
+
             return await handler.ExecuteAsync(envelope, options, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -107,7 +129,7 @@ public sealed class FailOpenPolicy(IFailOpenLogWriter failOpen)
             FailOpenCause = accumulated.IsFailOpen && next.IsFailOpen ? accumulated.FailOpenCause : null,
             UpdatedCommand = next.UpdatedCommand ?? accumulated.UpdatedCommand,
             UpdatedInputJson = next.UpdatedInputJson ?? accumulated.UpdatedInputJson,
-            SystemMessage = next.SystemMessage ?? accumulated.SystemMessage,
+            SystemMessage = MergeText(accumulated.SystemMessage, next.SystemMessage),
             PlainTextOutput = MergeText(accumulated.PlainTextOutput, next.PlainTextOutput),
         };
 

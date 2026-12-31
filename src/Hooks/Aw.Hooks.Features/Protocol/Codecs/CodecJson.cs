@@ -183,7 +183,7 @@ internal static class CodecJson
         {
             if (failed && cause is not null)
             {
-                var adapterHook = $"{ProviderKindNames.ToWireName(options.Provider)}-adapter";
+                var adapterHook = options.Only?.Count == 1 ? options.Only.First() : $"{ProviderKindNames.ToWireName(options.Provider)}-adapter";
                 failOpen.Write(new FailOpenRecord(adapterHook, cause, options.Provider));
             }
 

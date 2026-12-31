@@ -20,6 +20,11 @@ internal sealed class ProcessRunner : IProcessRunner
         ArgumentNullException.ThrowIfNull(request);
         var startInfo = BuildStartInfo(request);
 
+        if (OperatingSystem.IsMacOS() || OperatingSystem.IsLinux())
+        {
+            return await ProcessTreeWatchdog.Run(startInfo, request, cancellationToken).ConfigureAwait(false);
+        }
+
         Process process;
         try
         {
@@ -32,6 +37,7 @@ internal sealed class ProcessRunner : IProcessRunner
 
         using (process)
         {
+            using var job = ChildJob.Attach(process);
             return await RunStartedAsync(process, request, cancellationToken).ConfigureAwait(false);
         }
     }

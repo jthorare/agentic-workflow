@@ -17,7 +17,7 @@ public sealed class FaultIsolationAndOrderTests
     [InlineData("git push origin HEAD:main", 2)]
     public async Task Claude_scans_raw_secrets_and_unquoted_commands(string command, int expected)
     {
-        using var provider = Composition.Compose(new ServiceCollection(), _ => null, new FakeTimeProvider())
+        await using var provider = Composition.Compose(new ServiceCollection(), _ => null, new FakeTimeProvider())
             .BuildServiceProvider();
         using var scope = provider.CreateScope();
         var dispatch = scope.ServiceProvider.GetRequiredService<IService<DispatchHookRequest, EncodedHookOutput>>();

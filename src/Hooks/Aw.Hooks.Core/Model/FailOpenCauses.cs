@@ -56,6 +56,16 @@ public static class FailOpenCauses
         EmptyInput, InputUnparsable, PayloadUnparsable, PayloadTooDeep, ResultUnparsable,
         ArgsInvalid, HookScriptMissing, ScriptOutsideHooksDir, HandlerFault, Timeout,
         BudgetSkip, StdinUnreadable, FieldMissing, Unknown,
+        "id-invalid", "launch-id-invalid", "lane-name-invalid", "write-failed", "state-write",
+        "state-unreadable", "no-catalog", "session-id-missing", "session-state-unreadable",
+        "outbox-broken-line", "outbox-unreadable", "outbox-unwritable", "outbox-lock-timeout",
+        "judge-missing", "jev-unavailable", "judge-output-unparsable", "judge-decision-missing", "judge-decision-unknown",
+    };
+
+    private static readonly HashSet<string> _exitPrefixes = new(StringComparer.Ordinal)
+    {
+        "hook-exit", "judge-exit", "meta-exit", "board-line-exit", "role-set-exit",
+        "lane-reply-exit", "lane-stop-check-exit", "lane-inbox-exit", "judge-brief-exit", "judge-ask-check-exit",
     };
 
     /// <summary>Formats a non-zero non-blocking hook exit cause ('hook-exit-&lt;N&gt;').</summary>
@@ -79,11 +89,12 @@ public static class FailOpenCauses
             return cause;
         }
 
-        if (cause.StartsWith("hook-exit-", StringComparison.Ordinal)
-            && int.TryParse(cause.AsSpan("hook-exit-".Length), NumberStyles.None, CultureInfo.InvariantCulture, out var code)
+        var split = cause.LastIndexOf('-');
+        if (split > 0 && _exitPrefixes.Contains(cause[..split])
+            && int.TryParse(cause.AsSpan(split + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var code)
             && code is >= 0 and <= 255)
         {
-            return HookExit(code);
+            return cause[..split] + "-" + code.ToString(CultureInfo.InvariantCulture);
         }
 
         return Unknown;

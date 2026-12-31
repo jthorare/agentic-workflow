@@ -673,6 +673,11 @@ if [ "$WITH_FLEET" = "1" ]; then
   done
 fi
 
+# Fold the toolkit hooks into one dispatch per event after all selected installers have run.
+case " $PROVIDERS " in
+  *" claude "*) claude_native_hooks ;;
+esac
+
 # --- Claude Code mods (opt-in: ./setup.sh --with-mods): mods/pr-line and mods/my-prs through `claude plugin marketplace add` and
 # `claude plugin install`. Once, not per provider (mods are Claude Code's). Fail-open: a failure warns and setup goes on. ---
 if [ "$WITH_MODS" = "1" ]; then

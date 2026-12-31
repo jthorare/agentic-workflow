@@ -16,71 +16,46 @@
     "command": "~/.claude/statusline.sh"
   },
   "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/.agentic-workflow/bin/cs/current/aw-hook\" pre-tool-use --provider claude --only block-destructive,block-push-main,block-worktree-add,detect-secrets,dup-script-gate,retry-gate,rtk-rewrite,winch # aw:native",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "p=$PPID; for i in 1 2 3 4 5 6 7 8; do o=$(ps -o ppid=,tty= -p $p 2>/dev/null); set -- $o; t=$2; case $t in \"\"|\"??\"|-) p=$1;; *) f=\"$HOME/.claude/shell_pid.d/$t\"; [ -f \"$f\" ] && kill -WINCH \"$(cat \"$f\")\" 2>/dev/null; break;; esac; done; sleep 0.05; true # aw:winch"
+            "command": "\"$HOME/.agentic-workflow/bin/cs/current/aw-hook\" stop --provider claude --only winch # aw:native",
+            "timeout": 30
           }
         ]
       }
     ],
-    "PreToolUse": [
+    "PostToolUse": [
       {
-        "matcher": ".*",
         "hooks": [
           {
             "type": "command",
-            "command": "p=$PPID; for i in 1 2 3 4 5 6 7 8; do o=$(ps -o ppid=,tty= -p $p 2>/dev/null); set -- $o; t=$2; case $t in \"\"|\"??\"|-) p=$1;; *) f=\"$HOME/.claude/shell_pid.d/$t\"; [ -f \"$f\" ] && kill -WINCH \"$(cat \"$f\")\" 2>/dev/null; break;; esac; done; true # aw:winch"
+            "command": "\"$HOME/.agentic-workflow/bin/cs/current/aw-hook\" post-tool-use --provider claude --only retry-record # aw:native",
+            "timeout": 30
           }
         ]
-      },
+      }
+    ],
+    "PostToolUseFailure": [
       {
-        "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/hooks/block-destructive.sh"
-          },
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/block-push-main.sh"
-          },
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/block-worktree-add.sh"
-          },
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/detect-secrets.sh"
-          }
-        ]
-      },
-      {
-        "matcher": "EnterWorktree|Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/block-worktree-add.sh"
-          }
-        ]
-      },
-      {
-        "matcher": ".*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/retry-gate.sh # aw:retry-gate"
-          }
-        ]
-      },
-      {
-        "matcher": "Bash|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/dup-script-gate.sh # aw:dup-script-gate"
+            "command": "\"$HOME/.agentic-workflow/bin/cs/current/aw-hook\" post-tool-use-failure --provider claude --only retry-record # aw:native",
+            "timeout": 30
           }
         ]
       }
@@ -90,29 +65,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/hooks/git-context.sh"
-          }
-        ]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "matcher": ".*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/retry-record.sh # aw:retry-record"
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": ".*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/retry-record.sh # aw:retry-record"
+            "command": "\"$HOME/.agentic-workflow/bin/cs/current/aw-hook\" session-start --provider claude --only git-context,retention # aw:native",
+            "timeout": 30
           }
         ]
       }

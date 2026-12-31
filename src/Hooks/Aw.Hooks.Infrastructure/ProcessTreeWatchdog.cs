@@ -1,0 +1,258 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using Aw.Hooks.Core.Model;
+using Microsoft.Win32.SafeHandles;
+
+namespace Aw.Hooks.Infrastructure;
+
+// The group is created by posix_spawn before exec. Never use a parent-side setpgid.
+internal sealed partial class ProcessTreeWatchdog : IDisposable
+{
+    private readonly List<nint> _allocations = [];
+    private readonly List<SafeFileHandle> _handles = [];
+    private readonly Lock _gate = new();
+    private int _pid;
+    private int _stopped;
+    private nint _actions;
+    private nint _attributes;
+
+    internal static async Task<ProcessRunResult> Run(ProcessStartInfo info, ProcessRunRequest request, CancellationToken ct)
+    {
+        using var tree = new ProcessTreeWatchdog();
+        using var term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, _ => tree.Stop());
+        using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, _ => tree.Stop());
+        using var timeout = new CancellationTokenSource(request.Timeout ?? Timeout.InfiniteTimeSpan);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
+        await using var cancel = linked.Token.Register(tree.Stop).ConfigureAwait(false);
+        return await tree.Execute(info, request.StdinText, ct).ConfigureAwait(false);
+    }
+
+    private async Task<ProcessRunResult> Execute(ProcessStartInfo info, string? text, CancellationToken ct)
+    {
+        var (stdin, stdout, stderr) = Prepare(info);
+        var argv = Strings([info.FileName, .. info.ArgumentList]);
+        var env = Strings(info.Environment.Select(x => x.Key + "=" + x.Value));
+        lock (_gate)
+        {
+            if (_stopped != 0 || Spawn(out _pid, info.FileName, _actions, _attributes, argv, env) != 0)
+            {
+                return new(127, "", "", 0, 0);
+            }
+        }
+        foreach (var fd in _handles.Where(h => h != stdin && h != stdout && h != stderr))
+        {
+            fd.Dispose();
+        }
+
+        var output = Task.Run(() => Drain(stdout), CancellationToken.None);
+        var error = Task.Run(() => Drain(stderr), CancellationToken.None);
+        var input = Task.Run(() => Feed(stdin, text), CancellationToken.None);
+        var status = Wait();
+        await Task.WhenAll(output, error, input).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        var bytes = await output.ConfigureAwait(false);
+        var errors = await error.ConfigureAwait(false);
+        var code = (status & 127) == 0 ? (status >> 8) & 255 : 128 + (status & 127);
+        return new(_stopped == 0 ? code : 124, Encoding.UTF8.GetString(bytes), Encoding.UTF8.GetString(errors), bytes.Length, errors.Length, _stopped != 0);
+    }
+
+    private int Wait()
+    {
+        int status;
+        while (WaitPid(_pid, out status, 0) < 0 && Marshal.GetLastPInvokeError() == 4) { }
+        return status;
+    }
+
+    private static byte[] Drain(SafeFileHandle handle)
+    {
+        using var stream = new FileStream(handle, FileAccess.Read);
+        using var bytes = new MemoryStream();
+        stream.CopyTo(bytes);
+        return bytes.ToArray();
+    }
+
+    private static void Feed(SafeFileHandle handle, string? input)
+    {
+        try
+        {
+            using var stream = new FileStream(handle, FileAccess.Write);
+            if (!string.IsNullOrEmpty(input))
+            {
+                stream.Write(Encoding.UTF8.GetBytes(input));
+            }
+        }
+        catch (IOException) { /* The command exited without reading its stdin. */ }
+    }
+
+    private (SafeFileHandle, SafeFileHandle, SafeFileHandle) Prepare(ProcessStartInfo info)
+    {
+        // Opaque libc structs (pointers on Darwin, inline storage on glibc and musl).
+        _actions = Allocate(1024);
+        _attributes = Allocate(1024);
+        Check(ActionsInit(_actions));
+        Check(AttrInit(_attributes));
+        Check(SetGroup(_attributes, 0));
+        Check(SetFlags(_attributes, 2)); // POSIX_SPAWN_SETPGROUP
+        if (info.WorkingDirectory.Length > 0)
+        {
+            Check(Chdir(_actions, info.WorkingDirectory));
+        }
+
+        return (Redirect(0), Redirect(1), Redirect(2));
+    }
+
+    private unsafe SafeFileHandle Redirect(int target)
+    {
+        var pair = stackalloc int[2];
+        Check(Pipe(pair));
+        var read = new SafeFileHandle(pair[0], ownsHandle: true);
+        var write = new SafeFileHandle(pair[1], ownsHandle: true);
+        _handles.Add(read);
+        _handles.Add(write);
+        Check(Dup(_actions, pair[target == 0 ? 0 : 1], target));
+        Check(Close(_actions, pair[0]));
+        Check(Close(_actions, pair[1]));
+        return target == 0 ? write : read;
+    }
+
+    private static void Check(int rc)
+    {
+        if (rc != 0)
+        {
+            throw new IOException("Unable to initialize hook child.");
+        }
+    }
+
+    internal static bool SafeGroup(int pid, int own) => pid > 1 && pid != own;
+
+    private void Stop()
+    {
+        lock (_gate)
+        {
+            if (Interlocked.Exchange(ref _stopped, 1) != 0 || !SafeGroup(_pid, Group()))
+            {
+                return;
+            }
+
+            _ = Kill(-_pid, OperatingSystem.IsMacOS() ? 17 : 19);
+            Sweep(_pid, 0);
+            _ = Kill(-_pid, 9);
+        }
+    }
+
+    private static void Sweep(int pid, int depth)
+    {
+        if (depth > 64)
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (var child in Ancestors.Children(pid))
+            {
+                if (child <= 1 || child == Environment.ProcessId)
+                {
+                    continue;
+                }
+
+                _ = Kill(child, OperatingSystem.IsMacOS() ? 17 : 19);
+                Sweep(child, depth + 1);
+                _ = Kill(child, 9);
+            }
+        }
+        catch (Exception) { /* Group kill is still required when process inspection fails. */ }
+    }
+
+    private nint Strings(IEnumerable<string> values)
+    {
+        var pointers = values.Select(value =>
+        {
+            if (value.Contains('\0', StringComparison.Ordinal))
+            {
+                throw new ArgumentException("NUL in process argument.");
+            }
+
+            var bytes = Encoding.UTF8.GetBytes(value + "\0");
+            var ptr = Allocate(bytes.Length);
+            Marshal.Copy(bytes, 0, ptr, bytes.Length);
+            return ptr;
+        }).Append((nint)0).ToArray();
+        var array = Allocate(pointers.Length * IntPtr.Size);
+        Marshal.Copy(pointers, 0, array, pointers.Length);
+        return array;
+    }
+
+    private nint Allocate(int size)
+    {
+        var ptr = Marshal.AllocHGlobal(size);
+        _allocations.Add(ptr);
+        return ptr;
+    }
+
+    public void Dispose()
+    {
+        foreach (var handle in _handles)
+        {
+            handle.Dispose();
+        }
+
+        if (_actions != 0)
+        {
+            _ = ActionsDestroy(_actions);
+        }
+
+        if (_attributes != 0)
+        {
+            _ = AttrDestroy(_attributes);
+        }
+
+        foreach (var ptr in _allocations)
+        {
+            Marshal.FreeHGlobal(ptr);
+        }
+    }
+
+    [LibraryImport("libc", EntryPoint = "posix_spawnp", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int Spawn(out int pid, string exe, nint actions, nint attributes, nint args, nint env);
+
+    [LibraryImport("libc", EntryPoint = "posix_spawnattr_init")]
+    private static partial int AttrInit(nint attr);
+
+    [LibraryImport("libc", EntryPoint = "posix_spawnattr_destroy")]
+    private static partial int AttrDestroy(nint attr);
+
+    [LibraryImport("libc", EntryPoint = "posix_spawnattr_setpgroup")]
+    private static partial int SetGroup(nint attr, int group);
+
+    [LibraryImport("libc", EntryPoint = "posix_spawnattr_setflags")]
+    private static partial int SetFlags(nint attr, short flags);
+
+    [LibraryImport("libc", EntryPoint = "posix_spawn_file_actions_init")]
+    private static partial int ActionsInit(nint actions);
+
+    [LibraryImport("libc", EntryPoint = "posix_spawn_file_actions_destroy")]
+    private static partial int ActionsDestroy(nint actions);
+
+    [LibraryImport("libc", EntryPoint = "posix_spawn_file_actions_adddup2")]
+    private static partial int Dup(nint actions, int fd, int target);
+
+    [LibraryImport("libc", EntryPoint = "posix_spawn_file_actions_addclose")]
+    private static partial int Close(nint actions, int fd);
+
+    [LibraryImport("libc", EntryPoint = "posix_spawn_file_actions_addchdir_np", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int Chdir(nint actions, string dir);
+
+    [LibraryImport("libc", EntryPoint = "pipe")]
+    private static unsafe partial int Pipe(int* fds);
+
+    [LibraryImport("libc", EntryPoint = "waitpid", SetLastError = true)]
+    private static partial int WaitPid(int pid, out int status, int options);
+
+    [LibraryImport("libc", EntryPoint = "getpgrp")]
+    private static partial int Group();
+
+    [LibraryImport("libc", EntryPoint = "kill")]
+    private static partial int Kill(int pid, int signal);
+}

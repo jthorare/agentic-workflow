@@ -4,7 +4,7 @@
 #
 # End state (unchanged from the pre-multi-provider setup.sh):
 #   ~/.claude/skills/<name>  → symlinks into this repo (+ bootstrap, + external packs)
-#   ~/.claude/settings.json  (copied if absent; statusLine + WINCH hooks merged)
+#   ~/.claude/settings.json  (copied if absent; statusLine + native hooks merged)
 #   ~/.claude/statusline.sh, ~/.claude/shell-integration.sh (+ rc source line)
 #   ~/.claude/hooks/*        via providers/claude/install-hooks.sh
 #   ~/.claude/agents/*.md    via --install-agents
@@ -44,19 +44,13 @@ claude_install_settings() {
     echo "  settings.json: $settings is not a JSON object; left it alone. Fix it, then run setup again" >&2
     return 1
   fi
-  # Resize hooks are owned, tagged entries ("# aw:winch"): installed no matter what other
-  # Stop/PreToolUse hooks exist, replaced in place on re-run, never touching other hooks.
-  # Migration: the old untagged form read the global $HOME/.claude/shell_pid file, which the
-  # shell integration no longer writes; those commands (and only those) are removed.
-  # Per-window: walks up to this session's own tty and signals only the shell that wrote
-  # ~/.claude/shell_pid.d/<tty>. No pid file is shared between windows.
-  local WINCH_CMD='p=$PPID; for i in 1 2 3 4 5 6 7 8; do o=$(ps -o ppid=,tty= -p $p 2>/dev/null); set -- $o; t=$2; case $t in ""|"??"|-) p=$1;; *) f="$HOME/.claude/shell_pid.d/$t"; [ -f "$f" ] && kill -WINCH "$(cat "$f")" 2>/dev/null; break;; esac; done; '
+  # Remove the old global resize hook. The native dispatcher notifies the current tty.
   local legacy_jq='[.hooks.Stop[]?, .hooks.PreToolUse[]? | .hooks[]? | (.command // "") | select(contains("$HOME/.claude/shell_pid\"") and (contains("# aw:") | not))] | length'
   local legacy_n
   legacy_n=$(jq "$legacy_jq" "$settings" 2>/dev/null || echo 0)
   if aw_dry; then
     echo "  [dry-run] would merge statusLine into $settings if absent"
-    echo "  [dry-run] would migrate $legacy_n legacy global-shell_pid resize hook(s) and set per-tty '# aw:winch' hooks on Stop + PreToolUse"
+    echo "  [dry-run] would migrate $legacy_n legacy global-shell_pid resize hook(s) and install native terminal notifications"
     return 0
   fi
 
@@ -79,12 +73,8 @@ claude_install_settings() {
     rm -f "$settings.tmp"
     echo "  resize hooks: migrated $legacy_n legacy global-shell_pid hook(s)"
   fi
-  local stop_hook ptu_hook
-  stop_hook=$(jq -n --arg c "$WINCH_CMD sleep 0.05; true # aw:winch" '{hooks:[{type:"command",command:$c}]}')
-  ptu_hook=$(jq -n --arg c "$WINCH_CMD true # aw:winch" '{matcher:".*",hooks:[{type:"command",command:$c}]}')
-  merge_hook "$settings" Stop aw:winch "$stop_hook" || return 1
-  merge_hook "$settings" PreToolUse aw:winch "$ptu_hook" || return 1
-  echo "  hooks.Stop / hooks.PreToolUse: per-tty resize hooks set (aw:winch)"
+  # The final merge runs after the optional hooks have been installed.
+  return 0
 }
 
 claude_install_shell_integration() {
@@ -518,4 +508,20 @@ claude_install() {
   echo "=== Security check ==="
   claude_security_check
   claude_install_plugins
+}
+
+# Run last so the enabled hook set includes this installation's opt-in features.
+claude_native_hooks() {
+  local settings="$CLAUDE_DIR/settings.json" bin="${AW_STATE_DIR:-$HOME/.agentic-workflow}/bin/cs/current/aw-hook"
+  local known
+  if aw_dry; then
+    echo "  [dry-run] would merge Claude commands into $bin once per event"
+    return 0
+  fi
+  [ -f "$settings" ] || return 0
+  [ -x "$bin" ] || { echo "Claude hooks: $bin missing" >&2; return 1; }
+  known=$(printf '%s\n' "$TOOLKIT_DIR"/config/hooks/*.sh | jq -Rs 'split("\n") | map(select(length > 0) | split("/")[-1] | split(".")[0])')
+  jq --arg bin "$bin" --arg fleet "${WITH_FLEET:-1}" --argjson known "$known" -f "$TOOLKIT_DIR/providers/claude/native-hooks.jq" "$settings" > "$settings.tmp" &&
+    aw_replace_json "$settings" "$settings.tmp" || { rm -f "$settings.tmp"; return 1; }
+  rm -f "$settings.tmp"
 }

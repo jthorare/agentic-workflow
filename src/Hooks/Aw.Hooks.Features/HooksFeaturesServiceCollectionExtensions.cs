@@ -1,5 +1,6 @@
 using Aw.Hooks.Core.Model;
 using Aw.Hooks.Core.Ports;
+using Aw.Hooks.Features.Pipeline;
 using Aw.Hooks.Features.Protocol;
 using Aw.Hooks.Features.Protocol.Codecs;
 using Aw.Kernel.Services;
@@ -23,6 +24,7 @@ public static class HooksFeaturesServiceCollectionExtensions
         _ = services.AddSingleton<ProtocolCodecRegistry>();
         _ = services.AddSingleton<FailOpenPolicy>();
         _ = services.AddScoped<HookObservability>();
+        HookPipeline.Register(services);
         _ = services.AddScoped<IService<DispatchHookRequest, EncodedHookOutput>>(static sp =>
             new DispatchHookService(
                 sp.GetRequiredService<ProtocolCodecRegistry>(),

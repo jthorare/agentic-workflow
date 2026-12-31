@@ -30,12 +30,12 @@ public static class HookFlagParser
 
     private static Result<ParsedHookCommand> ParseEvent(IReadOnlyList<string> args, ParseState state)
     {
-        if (!HookEventKindNames.TryParseCliSlug(args[0], out var eventKind))
+        if (!HookEventKindNames.TryParseCliSlug(args[0], out var eventKind) && !string.Equals(args[0], "dispatch", StringComparison.Ordinal))
         {
             return HooksErrors.UnknownProviderOrEvent.With($"Unknown hook event '{args[0]}'.");
         }
 
-        state.EventKind = eventKind;
+        state.EventKind = string.Equals(args[0], "dispatch", StringComparison.Ordinal) ? null : eventKind;
         var idx = 1;
         while (idx < args.Count)
         {
@@ -96,6 +96,10 @@ public static class HookFlagParser
                 return ReadProvider(args, ref idx, state);
             case "--event":
                 return ReadEvent(args, ref idx, state);
+            case "--only" when idx + 1 < args.Count:
+                state.Only = new HashSet<string>(args[idx + 1].Split(',', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+                idx += 2;
+                return null;
             case "--exclude":
                 return ReadExclude(args, ref idx, state);
             case "--raw":
@@ -208,6 +212,8 @@ public static class HookFlagParser
 
         public bool Sandbox { get; set; }
 
+        public HashSet<string>? Only { get; set; }
+
         public string? HookTag { get; set; }
 
         public HashSet<string> Excluded { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -221,6 +227,7 @@ public static class HookFlagParser
             SandboxMode = Sandbox,
             ExcludedHandlers = Excluded,
             HookTag = HookTag,
+            Only = Only,
         };
     }
 }
