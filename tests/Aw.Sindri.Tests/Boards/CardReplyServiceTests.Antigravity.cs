@@ -12,6 +12,60 @@ namespace Aw.Sindri.Tests.Boards;
 /// </summary>
 public sealed partial class CardReplyServiceTests
 {
+    [Theory]
+    [InlineData("codex", false)]
+    [InlineData("codex", true)]
+    [InlineData("antigravity", true)]
+    public async Task An_idle_prompt_releases_one_waiting_wake_after_a_missed_stop(string provider, bool registered)
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, waker, asked) = await Ran(w, provider);
+        first.Views.Launches.Add(Running(asked) with { Target = AgentId.From(provider) });
+        if (registered)
+        {
+            _ = w.Files.Reporting.Add(asked.Launch);
+        }
+
+        w.Files.Start(asked.Launch);
+        w.Files.Prompt(asked.Launch, w.Slice.Clock.GetUtcNow());
+        Assert.Equal("queued", (await waker.Handle(Wake(Second, text: Typed), Token)).Value.Outcome);
+        Assert.Equal("queued", (await waker.Handle(Wake(Third, text: Line), Token)).Value.Outcome);
+        Assert.Equal("working", (await first.Seat()).Value.State);
+
+        w.Terminal.IdleProvider = provider;
+        w.Files.SetToolRunning(asked.Launch, running: true);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.Empty(w.Terminal.Sent);
+        w.Files.SetToolRunning(asked.Launch, running: false);
+
+        Assert.Equal("idle", (await first.Seat()).Value.State);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.Equal([Typed], w.Terminal.Sent);
+        Assert.Equal(Third, Assert.Single((await first.Seat()).Value.Waiting).Request);
+
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        w.Files.EndTurn(asked.Launch, w.Slice.Clock.GetUtcNow());
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.Equal([Typed, Line], w.Terminal.Sent);
+        Assert.Empty((await first.Seat()).Value.Waiting);
+    }
+
+    [Fact]
+    public async Task A_codex_stop_counts_even_when_the_hooks_came_from_the_users_settings()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, waker, asked) = await Ran(w, "codex");
+        first.Views.Launches.Add(Running(asked) with { Target = AgentId.From("codex") });
+        w.Files.EndTurn(asked.Launch, w.Slice.Clock.GetUtcNow());
+
+        Assert.Equal("idle", (await first.Seat()).Value.State);
+        Assert.Equal("delivered", (await waker.Handle(Wake(Second, text: Typed), Token)).Value.Outcome);
+        Assert.Equal([Typed], w.Terminal.Sent);
+    }
+
     [Fact]
     public async Task An_antigravity_card_agent_that_reports_turn_ends_flips_to_idle_and_receives_wakes()
     {

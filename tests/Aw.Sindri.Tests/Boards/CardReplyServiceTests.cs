@@ -239,6 +239,11 @@ public sealed partial class CardReplyServiceTests : IDisposable
 
         public bool EmptyBox { get; set; } = true;
 
+        public string? IdleProvider { get; set; }
+
+        public ValueTask<bool> HasIdlePrompt(LaunchId launch, string provider, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(string.Equals(IdleProvider, provider, StringComparison.Ordinal));
+
         public bool Drawn { get; set; } = true;
 
         /// <summary>Whether the typed line still stands in the box.</summary>
