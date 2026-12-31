@@ -247,7 +247,7 @@ echo "running the phone tests"
 masked "$logs/test-restore.log" under "$RESTORE_PROFILE" dotnet restore "$PHONE_TESTS" \
   || failed "the packages of the phone tests did not restore: $(aw_build_errors "$logs/test-restore.log" 3 | tr '\n' ' ')($logs/test-restore.log)"
 results=$SRC/test-results; rm -rf "$results"   # the build could have left a report there
-masked "$logs/test.log" under "$TEST_PROFILE" dotnet test --project "$PHONE_TESTS" --no-restore --report-xunit-ctrf --results-directory "$results" \
+masked "$logs/test.log" under "$TEST_PROFILE" dotnet test --project "$PHONE_TESTS" -m:2 --no-restore --report-xunit-ctrf --results-directory "$results" \
   --filter-not-trait Lane=heavy --ignore-exit-code 8
 rc=$?
 read -r passed skipped red names <<<"$(test_outcome "$results")"

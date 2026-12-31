@@ -1,6 +1,7 @@
 """Verify the actual compiled metadata. Run on either an app bundle or the Swift output directory."""
 import json
 import pathlib
+import plistlib
 import subprocess
 import sys
 
@@ -18,5 +19,9 @@ for shortcut in shortcuts:
     phrase = shortcut["phraseTemplates"][0]["key"].replace("${applicationName}", "Sindri")
     assert f'Row("{phrase}")' in guide, phrase
 if bundle.suffix == ".app":
+    with (bundle / "Info.plist").open("rb") as info:
+        executable = bundle / plistlib.load(info)["CFBundleExecutable"]
+    symbols = subprocess.check_output(["nm", "-gU", str(executable)], text=True)
+    assert " T _sindri_intents_register" in symbols, "The callback registration symbol must be public"
     assert not any(path.is_symlink() for path in bundle.rglob("*")), "Unexpected symlink in app"
 print("8 actions, 6 matching phrases, BoardEntity and ComputerEntity")

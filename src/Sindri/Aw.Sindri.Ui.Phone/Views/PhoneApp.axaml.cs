@@ -1,4 +1,3 @@
-using Aw.Sindri.Ui.Phone.Intents;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -7,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Rendering.Composition;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Aw.Sindri.Ui.Phone.Intents;
 using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Theme;

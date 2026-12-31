@@ -4,11 +4,11 @@ import UIKit
 import OSLog
 #endif
 
-typealias Invoke = @convention(c) (UnsafePointer<UInt8>, Int32, UnsafeMutablePointer<Int32>) -> UnsafeMutablePointer<UInt8>?
-typealias Release = @convention(c) (UnsafeMutablePointer<UInt8>) -> Void
+public typealias Invoke = @convention(c) (UnsafePointer<UInt8>, Int32, UnsafeMutablePointer<Int32>) -> UnsafeMutablePointer<UInt8>?
+public typealias Release = @convention(c) (UnsafeMutablePointer<UInt8>) -> Void
 
 @_cdecl("sindri_intents_register")
-func register(_ invoke: @escaping Invoke, _ release: @escaping Release) {
+public func register(_ invoke: @escaping Invoke, _ release: @escaping Release) {
     SindriBridge.install(invoke, release)
 }
 

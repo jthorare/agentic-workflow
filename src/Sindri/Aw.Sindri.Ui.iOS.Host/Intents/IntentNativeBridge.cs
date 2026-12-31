@@ -7,18 +7,20 @@ using CoreFoundation;
 namespace Aw.Sindri.Ui.iOS.Host.Intents;
 
 /// <summary>Process-lifetime reverse P/Invokes. Swift calls these on its own dispatch queue, never on the main thread.</summary>
-internal static unsafe partial class IntentNativeBridge
+internal static unsafe class IntentNativeBridge
 {
     // Only the main queue creates ports (UIKit) or touches the scene. A headless launch needs neither a window nor Avalonia.
     private static PhoneIntentHost Host => field ??= new PhoneIntentHost(Composition.Ports());
 
     internal static PhoneApp CreateApp() => new(Host.Ports) { Intents = Host };
 
-    internal static void Register() => RegisterCallbacks(&Invoke, &Free);
-
-    [LibraryImport("__Internal", EntryPoint = "sindri_intents_register")]
-    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
-    private static partial void RegisterCallbacks(delegate* unmanaged[Cdecl]<byte*, int, int*, byte*> invoke, delegate* unmanaged[Cdecl]<byte*, void> free);
+    internal static void Register()
+    {
+        // Resolve the public Swift export in the app executable before UIApplication.Main starts.
+        var symbol = NativeLibrary.GetExport(NativeLibrary.GetMainProgramHandle(), "sindri_intents_register");
+        var register = (delegate* unmanaged[Cdecl]<delegate* unmanaged[Cdecl]<byte*, int, int*, byte*>, delegate* unmanaged[Cdecl]<byte*, void>, void>)symbol;
+        register(&Invoke, &Free);
+    }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static byte* Invoke(byte* input, int length, int* outputLength)
