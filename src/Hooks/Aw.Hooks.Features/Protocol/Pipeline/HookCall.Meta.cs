@@ -80,14 +80,9 @@ internal sealed partial class HookCall
         }
 
         if (!Files.OwnAgent()) { Trace("not-own-agent"); return Allow; }
-        if (Files.Read(LaneFile)?.TrimEnd() == Sid)
+        if (Files.Read(LaneFile)?.TrimEnd() != Sid && !Files.Save(LaneFile, Sid + "\n"))
         {
-            Trace("ran");
-            return Allow;
-        }
-        if (!Files.Save(LaneFile, Sid + "\n"))
-        {
-            return Fail("write-failed");
+            _ = Fail("write-failed");
         }
 
         Files.Remove(LaneFile + ".replied");
