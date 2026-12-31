@@ -2,10 +2,10 @@ using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Features.Answers;
+using Aw.RemoteLink.Infrastructure.Http;
 using Aw.RemoteLink.Infrastructure.Ssh;
 using Aw.RemoteLink.Testing;
 using Aw.RemoteLink.Tests.Http;
-using Aw.Sindri.Ui.Phone.Http;
 
 namespace Aw.RemoteLink.Tests.Ssh;
 
@@ -16,7 +16,7 @@ public sealed class LinkOverRealSshTests : IAsyncDisposable
     private const string Id = "0123456789abcdef0123456789abcdef";
     private readonly EnclaveKey _key = new();
     private readonly CannedServer _sindri = new();
-    private readonly ForwardedHttp _http = new(TimeProvider.System);
+    private readonly ForwardedHttp _http = new("sindri-remote", "/app/ready", "/app/pair", "/sindri/ping", TimeProvider.System);
     private readonly RecordingLinkObserver _observer = new(TimeProvider.System);
     private readonly InMemoryLinkSecrets _secrets = new(new FakeStepGate());
 

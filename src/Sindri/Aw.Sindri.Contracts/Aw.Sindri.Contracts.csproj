@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Aw.Sindri.Contracts: what goes over Sindri's wire, and nothing else (docs/csharp/sindri-contracts.md). Records, route and
+       error-code constants and their JSON contexts, shared by the server and its clients. No logic, no I/O, no server reference:
+       ARCH-CONTRACT-001. References Aw.Kernel and Vogen only, and stays NativeAOT-safe for the phone and the command line. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Aw.Sindri.Contracts</RootNamespace>
+    <AwAotCompatible>true</AwAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Vogen" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Aw.Kernel/Aw.Kernel.csproj" />
+  </ItemGroup>
+</Project>

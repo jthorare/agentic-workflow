@@ -13,14 +13,13 @@ Sindri's handlers (factory addendum §17.27.1). `scripts/install-cs.sh` publishe
 | `src/Sindri/Aw.Sindri.Ui` | The views (`SindriApp`, the shell under `Views/Shell`), the view models, the typed client of Sindri's HTTP API, and the ports for platform services |
 | `src/Sindri/Aw.Sindri.Ui.Desktop` | The thin desktop head: `Main`, the composition and one adapter per port. NativeAOT binary `sindri-ui`. No views or view models |
 
-- **No Sindri project reference.** The app reaches Sindri only through its HTTP contract (`docs/csharp/sindri.md`
-  "Command layer and API": `GET /sindri/ping`, `GET /sindri/status` and `GET /sindri/events`) and two files under
-  Sindri's home ("Files"): the endpoint record it finds the API by (`control.json`) and the per-start human token
-  (`auth/human.token`, API spec §6) it sends as `X-Sindri-Token`. `deps.yaml` declares them as the `SindriUi -> Sindri`
-  **http** and **file** edges (one file edge covers both files); `node scripts/check-deps.mjs` finds them in the app's
-  C# projects (a literal starting with Sindri's route prefix `/sindri/`; the literals `"sindri-app"` with
-  `"control.json"`, and with `"auth"` and `"human.token"`) and fails on an undeclared or stale one. The head's path
-  rule (`ControlFilePath.From` and `.TokenFrom`) follows the documented one in `docs/csharp/sindri.md` "Files".
+- **One Sindri project reference: the wire contract** (`docs/csharp/sindri-contracts.md`). It holds no code of the server.
+  The app reaches Sindri through its HTTP API (`docs/csharp/sindri/api-core.md`) and two files under Sindri's home. It
+  finds the API by the endpoint record (`control.json`). It sends the per-start human token (`auth/human.token`, API spec
+  §6) as `X-Sindri-Token`. `deps.yaml` declares both as the `SindriUi -> Sindri` **http** and **file** edges.
+  `node scripts/check-deps.mjs` finds them in the app's C# projects and fails on an undeclared or stale one. It looks for a
+  literal that starts with `/sindri/`, a use of `SindriRoutes`, and the literals of the two paths. The head's path rule
+  (`ControlFilePath.From` and `.TokenFrom`) follows `docs/csharp/sindri/runtime-and-ledger.md`.
 - **Compiled bindings only.** `AvaloniaUseCompiledBindingsByDefault=true`, `x:DataType` on the window and every
   template, no `ReflectionBinding`, so the head publishes under NativeAOT.
 - **View models carry no Avalonia types** (plain C#, `INotifyPropertyChanged`), so they test in the unit lane.
