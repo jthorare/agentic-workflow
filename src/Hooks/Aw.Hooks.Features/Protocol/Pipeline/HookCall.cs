@@ -56,7 +56,11 @@ internal sealed partial class HookCall
     private static HookDecision Block(string text) => HookDecision.Deny(text);
     private HookDecision Fail(string cause)
     {
-        _runtime.Log.Write(new(_name, cause, _event.Provider));
+        if (cause != "field-missing" || Env("AW_FAILOPEN_INPUT_LOGGED") != "1")
+        {
+            _runtime.Log.Write(new(_name, cause, _event.Provider));
+        }
+
         return HookDecision.FailOpen(cause);
     }
 

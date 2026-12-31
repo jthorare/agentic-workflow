@@ -181,6 +181,11 @@ internal sealed partial class HookCall
 
     internal async Task<HookDecision> Push()
     {
+        if (Command.Length == 0)
+        {
+            return Fail("field-missing");
+        }
+
         if (!Command.Contains("push", StringComparison.Ordinal))
         {
             return Allow;

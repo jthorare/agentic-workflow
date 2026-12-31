@@ -143,12 +143,18 @@ internal sealed partial class HookCall
 
     internal async Task<HookDecision> Lane()
     {
-        if (!InLane || !SafeId.TryFrom(LaneName, out _) || !Files.Executable(MetaBin))
+        if (!InLane || !SafeId.TryFrom(LaneName, out _))
         {
             return Allow;
         }
 
+        if (!Files.Executable(MetaBin)) { Trace("aw-meta-missing"); return Allow; }
         if (!Files.OwnAgent()) { Trace("not-own-agent"); return Allow; }
+        if (Files.Exists(Env("AW_META_CONFIG")) && MetaLane == LaneName)
+        {
+            return await TeamInbox().ConfigureAwait(false);
+        }
+
         Trace("ran");
         if (_event.Event is Stop or AfterAgentResponse)
         {
@@ -167,10 +173,28 @@ internal sealed partial class HookCall
         return _event.Event == UserPromptSubmit ? Text(text) : Note(text);
     }
 
+    private async Task<HookDecision> TeamInbox()
+    {
+        Trace("meta-lane");
+        if (_event.Event is not (UserPromptSubmit or SessionStart or PostToolUse))
+        {
+            return Allow;
+        }
+
+        var result = await MetaRun(["inbox", "--once"]).ConfigureAwait(false);
+        if (result.ExitCode != 0)
+        {
+            return Fail(string.Create(CultureInfo.InvariantCulture, $"inbox-exit-{result.ExitCode}"));
+        }
+
+        var text = result.Stdout.TrimEnd();
+        return _event.Event == UserPromptSubmit ? Text(text) : Note(text);
+    }
+
     private async Task<HookDecision> LaneStop()
     {
         var message = _event.LastAssistantMessage ?? "";
-        var marker = Regex.Matches(message, @"(?m)^REPLY TO META:\s*", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)).LastOrDefault();
+        var marker = Regex.Matches(message, @"(?m)^[ \t>*#_`-]*REPLY TO META:(?:\*\*|__|`)?[ \t]*", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)).LastOrDefault();
         var reply = marker == null ? "" : message[(marker.Index + marker.Length)..].Trim();
         var sent = LaneFile + ".replied";
         if (reply.Length > 0 && Files.Read(sent) != Hash(reply))
@@ -182,6 +206,7 @@ internal sealed partial class HookCall
             }
             else
             {
+                Trace("lane-reply-failed");
                 _ = Fail(string.Create(CultureInfo.InvariantCulture, $"lane-reply-exit-{r.ExitCode}"));
             }
         }
@@ -190,7 +215,7 @@ internal sealed partial class HookCall
             return Allow;
         }
 
-        return await CheckLaneStop(sent, marker == null && message.Length > 0).ConfigureAwait(false);
+        return await CheckLaneStop(sent, marker == null && !string.IsNullOrWhiteSpace(message)).ConfigureAwait(false);
     }
 
     private async Task<HookDecision> CheckLaneStop(string sent, bool missingMarker)
@@ -209,7 +234,13 @@ internal sealed partial class HookCall
         }
         if (result.ExitCode == 1 && missingMarker)
         {
+            Trace("reply-unmarked");
             return Block("Your last answer has no line starting REPLY TO META:, so meta did not get it. End the turn with REPLY TO META: <reply>.\n" + result.Stdout + result.Stderr);
+        }
+
+        if (result.ExitCode is not (0 or 1))
+        {
+            Trace("lane-stop-check-failed");
         }
 
         return StopResult(result, "lane-stop-check");

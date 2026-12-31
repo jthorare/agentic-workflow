@@ -36,6 +36,15 @@ Team_session_is_told_its_note_after_a_compaction() {
 # macOS `stat` has no -c; a stand-in that refuses it and answers -f %m.
 The_age_is_read_with_the_macos_stat_too() {
   local state="$TMP/s2" bin="$TMP/bin" out; note "$state" mac; mkdir -p "$bin"
+  if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
+    # The native reader uses filesystem metadata. A failing stat executable must have no effect.
+    touch_ago "$state/teams/mac/handoff.md" '3 days ago'
+    printf '#!/usr/bin/env bash\nexit 1\n' > "$bin/stat"; chmod +x "$bin/stat"
+    out="$(PATH="$bin:$PATH" context "$TEAM_REPO" "$state")" || fail "native mtime read failed"
+    case "$out" in *"teams/mac/handoff.md (changed 3 d ago)"*) ;; *) fail "expected the real mtime, got: $out" ;; esac
+    echo "PASS: The_age_is_read_without_a_stat_process"
+    return 0
+  fi
   printf '#!/usr/bin/env bash\n[ "$1" = -f ] && [ "$2" = %%m ] || exit 1\necho %s\n' "$(($(date +%s) - 3 * 86400 - 60))" > "$bin/stat"; chmod +x "$bin/stat"
   out="$(PATH="$bin:$PATH" context "$TEAM_REPO" "$state")"
   case "$out" in *"(changed 3 d ago)"*) ;; *) fail "expected the age from stat -f %m, got: $out" ;; esac

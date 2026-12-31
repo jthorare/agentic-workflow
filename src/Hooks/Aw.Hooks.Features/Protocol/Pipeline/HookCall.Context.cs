@@ -25,14 +25,8 @@ internal sealed partial class HookCall
             text += $"\n\nCommands: {entries.Count} in .agentic-workflow/commands.json; find one with: aw-commands search <words>";
         }
 
-        if (!Files.Exists(top + "/docs/teams/handoff.md"))
+        foreach (var path in TeamNotes(top))
         {
-            return Text(text);
-        }
-
-        foreach (var team in new[] { "linux", "mac", "work" })
-        {
-            var path = State + "/teams/" + team + "/handoff.md";
             var stamp = Files.Stamp(path);
             if (stamp <= 0)
             {
@@ -44,6 +38,23 @@ internal sealed partial class HookCall
             text += $"\n\nTeam handoff note: {path} (changed {age} ago)\nIf you lead this team, read it first and check it against git and GitHub.";
         }
         return Text(text);
+    }
+
+    private IEnumerable<string> TeamNotes(string top)
+    {
+        if (top.Length == 0 || State.Length == 0 || !Files.Exists(top + "/docs/teams/handoff.md"))
+        {
+            yield break;
+        }
+
+        foreach (var team in new[] { "linux", "mac", "work" })
+        {
+            var path = State + "/teams/" + team + "/handoff.md";
+            if (Files.Exists(path))
+            {
+                yield return path;
+            }
+        }
     }
 
     internal async Task<HookDecision> Nudge()

@@ -14,21 +14,34 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
     private readonly Lock _gate = new();
     private int _pid;
     private int _stopped;
+    private int _forwarded;
     private nint _actions;
     private nint _attributes;
 
     internal static async Task<ProcessRunResult> Run(ProcessStartInfo info, ProcessRunRequest request, CancellationToken ct)
     {
         using var tree = new ProcessTreeWatchdog();
-        using var term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, _ => tree.Stop());
-        using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, _ => tree.Stop());
-        using var timeout = new CancellationTokenSource(request.Timeout ?? Timeout.InfiniteTimeSpan);
+        void OnSignal(PosixSignalContext context)
+        {
+            if (request.ForwardHostSignals)
+            {
+                context.Cancel = true;
+                tree.Forward(context.Signal == PosixSignal.SIGTERM ? 15 : 2);
+                return;
+            }
+
+            tree.Stop();
+        }
+
+        using var term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, OnSignal);
+        using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, OnSignal);
+        using var timeout = new CancellationTokenSource();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
         await using var cancel = linked.Token.Register(tree.Stop).ConfigureAwait(false);
-        return await tree.Execute(info, request.StdinText, ct).ConfigureAwait(false);
+        return await tree.Execute(info, request, timeout, ct).ConfigureAwait(false);
     }
 
-    private async Task<ProcessRunResult> Execute(ProcessStartInfo info, string? text, CancellationToken ct)
+    private async Task<ProcessRunResult> Execute(ProcessStartInfo info, ProcessRunRequest request, CancellationTokenSource timeout, CancellationToken ct)
     {
         var (stdin, stdout, stderr) = Prepare(info);
         var argv = Strings([info.FileName, .. info.ArgumentList]);
@@ -40,6 +53,8 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
                 return new(127, "", "", 0, 0);
             }
         }
+        // Measure the child from successful spawn, matching the Windows runner.
+        timeout.CancelAfter(request.Timeout ?? Timeout.InfiniteTimeSpan);
         foreach (var fd in _handles.Where(h => h != stdin && h != stdout && h != stderr))
         {
             fd.Dispose();
@@ -47,7 +62,7 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
 
         var output = Task.Run(() => Drain(stdout), CancellationToken.None);
         var error = Task.Run(() => Drain(stderr), CancellationToken.None);
-        var input = Task.Run(() => Feed(stdin, text), CancellationToken.None);
+        var input = Task.Run(() => Feed(stdin, request.StdinText), CancellationToken.None);
         var status = Wait();
         // Once the direct child exits, a grandchild holding a pipe cannot change its exit status.
         var timedOut = (status & 127) != 0 && Volatile.Read(ref _stopped) != 0;
@@ -135,6 +150,17 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
     }
 
     internal static bool SafeGroup(int pid, int own) => pid > 1 && pid != own;
+
+    private void Forward(int signal)
+    {
+        lock (_gate)
+        {
+            if (_stopped == 0 && SafeGroup(_pid, Group()) && Interlocked.Exchange(ref _forwarded, 1) == 0)
+            {
+                _ = Kill(-_pid, signal);
+            }
+        }
+    }
 
     private void Stop()
     {

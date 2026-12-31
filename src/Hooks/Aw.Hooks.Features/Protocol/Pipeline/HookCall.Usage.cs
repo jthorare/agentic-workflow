@@ -9,7 +9,7 @@ internal sealed partial class HookCall
 {
     private static JsonNode? Usage(JsonObject? row) => row?["message"]?["usage"] ?? row?["payload"]?["info"]?["last_token_usage"];
 
-    internal HookDecision Context()
+    internal async Task<HookDecision> Context()
     {
         if (Sid.Length == 0 || _event.TranscriptPath is not { Length: > 0 } path || Files.Read(path) is not { } text)
         {
@@ -41,7 +41,26 @@ internal sealed partial class HookCall
 
         var row = new JsonObject { ["ts"] = Timestamp, ["agentId"] = Input["agent_id"]?.DeepClone(), ["sessionId"] = Sid, ["tokens"] = tokens };
         _ = Files.Append(dir + "/fires.jsonl", row.ToJsonString());
-        return Note(string.Create(CultureInfo.InvariantCulture, $"This session's context is now ~{tokens} tokens (past the {limit}-token guard). Consider writing a handoff digest to {Env("AW_DIGEST_DIR", State + "/digests")}/<task-slug>.md."));
+        return await ContextNotice(tokens, limit).ConfigureAwait(false);
+    }
+
+    private async Task<HookDecision> ContextNotice(long tokens, long limit)
+    {
+        var folder = Env("AW_DIGEST_DIR", State + "/digests");
+        var message = string.Create(CultureInfo.InvariantCulture, $"This session's context is now ~{tokens} tokens (past the {limit}-token guard).");
+        if (Field(Input, "agent_id").Length > 0)
+        {
+            return Note(message + $" If your task can be handed off, consider writing a short handoff to {folder}/<task-slug>.md (goal, what's done, what's left, exact file paths) and returning your result now, so the orchestrator can re-dispatch a fresh agent from that digest instead of continuing here.");
+        }
+
+        message += $" Consider writing a handoff digest to {folder}/<task-slug>.md for anything you'd want a fresh session to pick up from, so future work here starts from the digest instead of re-reading everything.";
+        var top = await Git("rev-parse", "--show-toplevel").ConfigureAwait(false);
+        foreach (var path in TeamNotes(top))
+        {
+            message += $" The lead of the team writes its handoff note instead: {path}";
+        }
+
+        return Note(message);
     }
 
 }

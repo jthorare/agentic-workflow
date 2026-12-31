@@ -88,7 +88,7 @@ public sealed class ExecHookService : IService<ExecHookRequest, EncodedHookOutpu
         }
 
         var startTick = _observability.GetTimestamp();
-        var run = await _runner.RunAsync(BuildRunRequest(resolvedPath, request.ScriptArguments, envelope, callTag), ct).ConfigureAwait(false);
+        var run = await _runner.RunAsync(BuildRunRequest(resolvedPath, request, envelope, callTag), ct).ConfigureAwait(false);
         _observability.RecordExecCost(envelope, hookName, callTag, run, startTick);
         if (request.Options.CostWrapper)
         {
@@ -107,7 +107,7 @@ public sealed class ExecHookService : IService<ExecHookRequest, EncodedHookOutpu
 
     private ProcessRunRequest BuildRunRequest(
         string resolvedPath,
-        IReadOnlyList<string> scriptArgs,
+        ExecHookRequest request,
         HookEnvelope envelope,
         string? callTag)
     {
@@ -123,6 +123,7 @@ public sealed class ExecHookService : IService<ExecHookRequest, EncodedHookOutpu
             env["AW_FAILOPEN_INPUT_LOGGED"] = "1";
         }
 
+        var scriptArgs = request.ScriptArguments;
         var args = new List<string>(1 + scriptArgs.Count) { resolvedPath };
         args.AddRange(scriptArgs);
         var cwd = _files.DirectoryExists(envelope.WorkingDirectory) ? envelope.WorkingDirectory : null;
@@ -132,8 +133,9 @@ public sealed class ExecHookService : IService<ExecHookRequest, EncodedHookOutpu
             FileName = "bash",
             Arguments = args,
             WorkingDirectory = cwd,
-            StdinText = envelope.CanonicalJson,
+            StdinText = request.Options.CostWrapper ? request.RawStdin : envelope.CanonicalJson,
             EnvironmentVariables = env,
+            ForwardHostSignals = request.Options.CostWrapper,
         };
     }
 
