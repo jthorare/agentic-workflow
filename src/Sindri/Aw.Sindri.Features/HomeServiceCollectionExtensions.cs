@@ -35,6 +35,7 @@ internal static class HomeServiceCollectionExtensions
             .AddScoped<IValidator<GetHomeRankRequest>, AcceptAllValidator<GetHomeRankRequest>>()
             .AddQuery<GetHomeRankRequest, GetHomeRankResponse, GetHomeRankService>()
             .AddScoped<HomeRowWriter>()
+            .AddScoped<HomeDecisionWriter>()
             .AddScoped<DecisionAsks>().AddScoped<IHomeAskReader>(static sp => sp.GetRequiredService<DecisionAsks>()).AddScoped<DecisionMarks>()
             // a decision settled from Home (issue 5251)
             .AddScoped<MetaQuestionWriteBack>()

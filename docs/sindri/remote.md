@@ -50,7 +50,7 @@ A non-interactive ssh shell may not have `~/.local/bin` on its `PATH`. A client 
 | `version` | The build stamp, or `dev`. |
 | `tunnel`, `url` | An ssh tunnel command and the address behind it. |
 | `wrongCodesRefused` | How many wrong pair codes the port turned away past its limit since Sindri started. The field is left out when there are none. |
-| `devices` | Each paired device: `id`, `name`, `pairedAt`, `lastSeenAt`, `expiresAt`, `revokedAt`, `pairedBy` (who made the code it used). |
+| `devices` | Each paired device: `id`, `name`, `pairedAt`, `lastSeenAt`, `expiresAt`, `revokedAt`, `pairedBy` (who made the code it used), `notifications` (`true` when the device gave an address for notifications). |
 
 Exit 0 means on and listening. Exit 1 means off, closed, or Sindri isn't running. Exit 2 is an error or a refusal. An agent session outside a sandbox may read it. A sandboxed one gets `SND-AUTH-002`.
 
@@ -147,6 +147,27 @@ A device that makes no request for 30 days has to pair again. Its credential the
 
 A revoke stops new starts of an agent only. A start that is already under way still finishes. An agent that the device started keeps running, without permission prompts. End it on the computer, in its terminal.
 
+## Notification address
+
+Only a paired device can register or forget its own Apple Push Notification service (APNs) address on the remote port.
+The request takes no device ID. Sindri uses the authenticated caller's pairing.
+
+| Route | Example body | Answer |
+|---|---|---|
+| `PUT /app/push` | `{"token":"<hex>","environment":"sandbox","categories":{"needsYou":true,"prReady":false,"mateUpdate":true}}` | 200 with `{"canSend":true}` or `{"canSend":false}` |
+| `DELETE /app/push` | none | 204 |
+
+Use `sandbox` for development and `production` for TestFlight. Each switch defaults to true.
+Omitting `categories` or an individual switch preserves the stored value, including when the phone renews its address.
+The `needsYou` switch covers both ordinary and high-risk questions. Silent widget refreshes are independent of the three alert switches.
+DELETE removes the address and stops all sends. Revoking the pairing or running `sindri remote off` also resets the switches.
+
+Sindri stores the address even when `canSend` is false. The flag reports whether the host can read a usable key, without contacting Apple.
+Check `sindri doctor` on the host for details. The ledger stores the address and registration time on `paired_devices`.
+Only the on/off state appears in `sindri remote status`. The address stays out of logs and ledger events.
+
+**A ledger backup keeps the address.** Before an upgrade, Sindri copies the ledger to `ledger.db.bak-vN`. A copy made after a phone gave its address holds it, also after a revoke. It holds it until the copy is removed.
+
 ## A lost or stolen laptop or phone
 
 Revoking ends the device's access. It does not end its ssh access. A device that can still log in to this account over ssh can pair again: it runs `sindri remote pair --json` over ssh and gets a new code. So do all of these, in this order:
@@ -180,6 +201,7 @@ A paired device is the owner on another machine, with a short list of rights. Th
 - Reviews: read the review list and one review, save `review.login`, send a finding as a fix task, post an inline review comment, and submit a native PR review verdict (`POST /sindri/reviews/{owner}/{repo}/{number}/submit`, pinned to the 40-char head SHA and audited as `review.submitted`). Host shell-script review actions (`POST /sindri/reviews/{owner}/{repo}/{number}/action`) stay local-only and are refused with `SND-AUTH-002`. For repositories using native approvals, enable GitHub branch protection's **"Dismiss stale pull request approvals when new commits are pushed"** so approvals only apply to the reviewed commit.
 - Linear: read issues and projects (including live project reads), edit, comment, triage, toggle auto-triage on-call mode, and see whether Linear is connected. Connecting an account happens on the computer.
 - Start an agent: pick a repo of the profile and an agent, and send its first prompt (`POST /sindri/sessions`). The agent runs without permission prompts. The route takes any agent of the catalog. The answer holds no tmux socket or pane, and a start error holds no folder. `GET /sindri/sessions/last-start` names the repos and agents, with no folders.
+- Its own notification address: give it to the computer or take it back (see "Notification address").
 - The app's shell: ping, status, the event stream, the command catalog.
 
 Everything else is refused with `SND-AUTH-002`: remote access itself, pair codes, revoking, the profile, connections, setup, the `/sindri/ledger` route, MCP, restart and stop, workflows, todos and the Messages page (`/sindri/messages`, its conversations and their connection). The event stream is open and not filtered by type, so a device does see ledger events as they happen. Extra-usage grants have no route on main yet, so the list doesn't name them.
@@ -222,6 +244,43 @@ A computer that sleeps can't answer a phone. So Sindri keeps this computer from 
 - To turn it off, run `sindri profile set remote.stayAwake false`.
 - `sindri remote status` has a `sleep:` line while the port is open. `--json` has `sleep`: `kept-awake`, `switched-off`, `on-battery`, `no-tool` or `not-held` (the system refused the request, or Sindri has not asked yet).
 - `sindri doctor` has a `remote:sleep` row when the computer may sleep.
+
+## Notifications to the phone
+
+A question that still blocks work after 20 seconds triggers one alert per batch. Only a single question classified as low risk
+gets the reply-capable `SINDRI_NEEDS_YOU` category. Other waits use `SINDRI_NEEDS_YOU_HIGH_RISK`.
+A new review request or review round uses `SINDRI_PR_READY`. A new question for the Mate uses `SINDRI_MATE_UPDATE`.
+Newer alerts replace older ones for the same computer and category.
+
+Apple receives the actual work title and summary after the host scrubs credentials. Alerts include the opaque install key
+in `open` and, where applicable, a target or a repository and pull request number. Treat this as work data when choosing
+which computers to enable. The phone controls locked-screen previews.
+Count changes trigger at most one silent widget refresh per minute per phone. It contains only `aps.content-available` and `open`.
+The phone reads the current counts from Sindri. A revoked phone or one unused for 30 days receives nothing.
+
+To enable sending on a computer, place both files under `$AW_SINDRI_HOME/apns/` in the host's private Sindri home.
+
+1. Save the APNs authentication key as `key.p8` and run `chmod 600 "$AW_SINDRI_HOME/apns/key.p8"`. Sindri refuses symbolic links.
+   The App Store Connect API key used for TestFlight uploads (`AuthKey.p8`) serves a different purpose. Keep it separate.
+2. Save `key.json` with the ten-character Key ID, Team ID and the iOS app's bundle ID, for example
+   `{"keyId":"KEY1234567","teamId":"TEAM123456","topic":"com.example.sindri"}`.
+
+The mode keeps other users of the computer out. It does not keep out an agent session that runs outside the sandbox: that session runs as you and can read the key.
+
+Without both files, the host sends nothing. Sindri retries transient alert failures for up to ten minutes.
+An APNs rejection for an expired address clears that registration unless the phone registered again after Apple's timestamp.
+The `remote:push` row in `sindri doctor` reports the current state and corrective action.
+
+- off: no key file.
+- a problem with the files: a missing key file, its rights, or an id that Apple can't have given.
+- on hold: remote access is off.
+- no paired phone has given an address.
+- why the last notification did not get through, with the fix.
+- on, with the count of phone addresses for each of Apple's two services (sandbox and production).
+
+Doctor asks Apple nothing. A wrong or revoked key shows only after a notification was tried.
+
+The iPhone app is not signed with the Push Notifications capability yet. Apple gives an app without it no address, so no notification arrives on a real iPhone.
 
 ## Starting serve over ssh
 
