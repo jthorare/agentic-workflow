@@ -85,13 +85,18 @@ cat > scripts/ci/lane-budgets.mjs <<'JS'
 import { existsSync } from "node:fs";
 if (!existsSync("built")) process.exit(2);
 console.log("warning: LANE-PKG-001 Sindri unit lane: 12 s, limit 10 s (spec §4b.5). measure with: /private/test");
-console.log("::warning title=Over the lane budget::LANE-PKG-001 Kernel integration lane: 62 s, limit 60 s");
+console.log("::warning title=Over the lane budget::LANE-PKG-001 (Aw.Architecture.Tests) integration lane: 62 s, limit 60 s");
 console.log("lane budgets: 2 of 10 package lanes over budget (a warning), every test passed");
 process.exitCode = Number(process.env.LANE_STATUS || 0);
 JS
 probe | check '.laneOverBudget == 0'
 [ ! -e built ]
-probe --with-lane-budgets | check '.laneOverBudget == 2 and .regressions == 2 and (.details | tostring | contains("Sindri")) and (tostring | contains("/private") | not)'
+probe --with-lane-budgets | check '
+  .laneOverBudget == 2 and .regressions == 2 and
+  .details.lanes == [
+    "LANE-PKG-001 Sindri unit lane: 12 s, limit 10 s",
+    "LANE-PKG-001 (Aw.Architecture.Tests) integration lane: 62 s, limit 60 s"
+  ] and (tostring | contains("/private") | not)'
 if BUILD_STATUS=1 probe --with-lane-budgets >output 2>err; then exit 1; fi
 [ ! -s output ] && [ -s err ] || exit 1
 if LANE_STATUS=1 probe --with-lane-budgets >output 2>err; then exit 1; fi

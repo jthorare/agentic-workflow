@@ -97,7 +97,7 @@ function laneBudgets() {
   // Both plain and GitHub Actions warnings exit zero. Drop the trailing rerun command.
   const warnings = output.split(/\r?\n/).filter(line => /\bLANE-PKG-001\b/.test(line));
   const lanes = warnings.slice(0, 20).map(line =>
-    line.match(/LANE-PKG-001 [\w.-]+ (?:unit|integration) lane: [\d.]+ s, limit [\d.]+ s/)?.[0] ?? "LANE-PKG-001");
+    line.match(/LANE-PKG-001 [\w.()-]+ (?:unit|integration) lane: [\d.]+ s, limit [\d.]+ s/)?.[0] ?? "LANE-PKG-001");
   return { count: warnings.length, lanes };
 }
 
