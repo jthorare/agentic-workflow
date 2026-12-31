@@ -1,0 +1,143 @@
+version: 1
+name: Weekly papercut to lint
+description: >-
+  Every Monday at 09:00 UTC, count findings in the last 30 days of local reviews.
+  Of the ten most frequent findings with at least three hits, ask /harvest-check to
+  draft a local check for the first one without a recent decision. Only a person can
+  approve pushing a draft PR. Remember drafts and skips for 30 days.
+  Before activation, run "sindri memory create papercut-to-lint". Install harvest-check,
+  replace app with the profile repo name, REPO_PATH with its absolute checkout path,
+  TOOLKIT_DIR with the trusted toolkit path, ROI_LOG_PATH with the expanded path to
+  $AW_DIR/roi/shift-left-mechanical-factory/metrics.jsonl and
+  brd_00000000000000000000000000000000 with your triage board ID.
+concurrency: one-per-workflow
+budget:
+  tokens: 1500000
+nodes:
+  - id: weekly
+    type: schedule
+    title: Monday at 09:00 UTC
+    config:
+      cron: "0 9 * * 1"
+      timezone: UTC
+  - id: mine
+    type: command_gate
+    title: Count recurring review findings
+    config:
+      cwd: REPO_PATH
+      command: ["node", "TOOLKIT_DIR/scripts/mine-review-papercuts.mjs", "--days", "30", "--min-count", "3", "--roi-log", "ROI_LOG_PATH", "--json"]
+      risk: low
+      timeout: "5m"
+  - id: recurring
+    type: invariant_gate
+    title: At least one finding recurs
+    config:
+      format: json
+      input: "{{mine.stdout}}"
+      assertions: ["candidateCount >= 1"]
+  - id: seen
+    type: memory_search
+    title: Recall recent decisions
+    config:
+      memory: papercut-to-lint
+      query: papercut-to-lint
+      level: loose
+      limit: 20
+  - id: parse
+    type: code
+    title: Pick the first finding outside its cooldown
+    config:
+      input: '{"report": {{mine.stdout}}, "facts": {{seen.facts}}}'
+      code: |
+        var data = JsonNode.Parse(input!.GetValue<string>())!;
+        var facts = data["facts"]!.AsArray().Select(f => f!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
+        foreach (var candidate in data["report"]!["candidates"]!.AsArray())
+        {
+            var hash = candidate!["signatureHash"]!.GetValue<string>();
+            if (facts.Contains("papercut-to-lint Drafted " + hash) || facts.Contains("papercut-to-lint Skipped " + hash))
+                continue;
+            return new {
+                found = true, topSignatureHash = hash,
+                topSignature = candidate["sampleSummary"]!.GetValue<string>(),
+                finding = candidate.ToJsonString()
+            };
+        }
+        return new { found = false };
+  - id: fresh
+    type: condition
+    title: A finding needs a decision
+    config:
+      when: "parse.result.found == true"
+  - id: card
+    type: board_card_upsert
+    title: Track the finding
+    config:
+      board: brd_00000000000000000000000000000000
+      localKey: "harvest-{{parse.result.topSignatureHash}}"
+      title: "Harvest check: {{parse.result.topSignature}}"
+  - id: harvest
+    type: run_skill
+    title: Reproduce the finding and draft a local check
+    config:
+      repo: app
+      skill: harvest-check
+      timeout: "1h"
+      inputs:
+        finding: "{{parse.result.finding}}"
+  - id: approve
+    type: ask_owner
+    title: Approve a draft PR
+    config:
+      action: "push"
+      question: "Open a draft PR for the recurring finding '{{parse.result.topSignature}}'?"
+      choices: ["open_draft", "skip"]
+      timeout: "24h"
+      default: "skip"
+  - id: approved_by_human
+    type: condition
+    title: A person chose to open the draft
+    config:
+      when: 'approve.answer == "open_draft" and approve.answeredBy >= "human:" and approve.answeredBy < "human;" and approve.answeredBy != "human:mate"'
+  - id: draft
+    type: open_draft_pr
+    title: Push the approved branch and open a draft
+    config:
+      from: harvest
+      card: "{{card.cardId}}"
+      title: "Harvest check: {{parse.result.topSignature}}"
+  - id: drafted
+    type: memory_write
+    title: Remember the draft
+    config:
+      memory: papercut-to-lint
+      fact: "papercut-to-lint Drafted {{parse.result.topSignatureHash}}"
+      expires: "30d"
+  - id: skipped
+    type: memory_write
+    title: Remember the skip
+    config:
+      memory: papercut-to-lint
+      fact: "papercut-to-lint Skipped {{parse.result.topSignatureHash}}"
+      expires: "30d"
+  - id: notify
+    type: notify
+    title: Share the draft
+    config:
+      title: "Draft check ready"
+      body: "{{draft.link}}"
+edges:
+  - { from: weekly, to: mine }
+  - { from: mine, output: succeeded, to: recurring }
+  - { from: recurring, output: pass, to: seen }
+  - { from: seen, to: parse }
+  - { from: parse, to: fresh }
+  - { from: fresh, output: "true", to: card }
+  - { from: card, to: harvest }
+  - { from: harvest, output: harvested, to: approve }
+  - { from: harvest, output: skipped, to: skipped }
+  - { from: approve, output: answered, to: approved_by_human }
+  - { from: approve, output: timeout, to: skipped }
+  - { from: approved_by_human, output: "false", to: skipped }
+  - { from: approved_by_human, output: "true", to: draft }
+  - { from: draft, to: drafted }
+  - { from: drafted, to: notify }
