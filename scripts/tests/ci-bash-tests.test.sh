@@ -165,7 +165,7 @@ test_every_suite_gets_its_own_fresh_home_and_state_dir_whatever_the_caller_expor
   [ "$rc" -eq 0 ] || fail "a suite saw the caller's HOME or state dir, or a dirty state dir (exit $rc):
 $out"
   [ "$(sort -u "$m/seen" | wc -l | tr -d ' ')" = 2 ] || fail "two suites shared a HOME or state dir: $(cat "$m/seen")"
-  rm -r "$d" "$m"
+  rm -rf "$d" "$m"
   echo "PASS: test_every_suite_gets_its_own_fresh_home_and_state_dir_whatever_the_caller_exported"
 }
 
@@ -188,7 +188,7 @@ test_a_suites_temp_files_and_nuget_cache_stay_in_its_sandbox() {
   rc=0; out="$(MARK="$m" BASH_TESTS_ROOT="$d" BASH_TESTS_JOBS=1 BASH_TESTS_SERIAL="" BASH_TESTS_EXCLUDED="" bash "$RUNNER" 2>&1)" || rc=$?
   [ "$rc" -eq 1 ] || fail "a private NuGet cache must fail the suite (exit $rc): $out"
   printf '%s\n' "$out" | has 'private NuGet cache' || fail "the failure does not say why: $out"
-  rm -r "$d" "$m"
+  rm -rf "$d" "$m"
   echo "PASS: test_a_suites_temp_files_and_nuget_cache_stay_in_its_sandbox"
 }
 
@@ -204,7 +204,7 @@ test_a_suite_that_leaves_a_temp_dir_in_its_tmpdir_fails_with_the_names() {
   printf '%s\n' "$out" | has 'bash-tests: t/a.test.sh left in TMPDIR: leaked-by-a' || fail "the log line does not name the suite and the entry: $out"
   printf '%s\n' "$out" | has 'FAIL  par  t/a.test.sh .*left files in TMPDIR' || fail "the summary does not mark it as a leak: $out"
   printf '%s\n' "$out" | has 'PASS  par  t/b.test.sh' || fail "a suite that cleans up must still pass: $out"
-  rm -r "$d" "$m"
+  rm -rf "$d" "$m"
   echo "PASS: test_a_suite_that_leaves_a_temp_dir_in_its_tmpdir_fails_with_the_names"
 }
 
@@ -229,7 +229,7 @@ test_a_suite_that_writes_into_home_or_the_state_dir_fails_with_the_paths() {
   printf '%s\n' "$out" | has 'PASS  par  t/c.test.sh' || fail "the listed tool folders and empty dirs are no write: $out"
   printf '%s\n' "$out" | has 'bash-tests: t/d.test.sh wrote into HOME or the state dir: home/.local/share/other/f' || fail "only NuGet is listed under .local/share: $out"
   printf '%s\n' "$out" | has 'FAIL  par  t/e.test.sh' || fail "a listed folder counts only at the top of HOME: $out"
-  rm -r "$d" "$m"
+  rm -rf "$d" "$m"
   echo "PASS: test_a_suite_that_writes_into_home_or_the_state_dir_fails_with_the_paths"
 }
 
@@ -248,8 +248,8 @@ test_a_sandbox_that_comes_back_after_its_suite_names_that_suite() {
   if printf '%s\n' "$out" | has 't/b.test.sh left a process'; then fail "a suite that cleaned up was blamed: $out"; fi
   # The runner leaves the sandbox that came back on disk. macOS's mktemp ignores TMPDIR, so there it is not under $m: remove it by its name.
   back="$(sed -n 's/^bash-tests: .* wrote to its sandbox after it ended: \(.*\) (home home\/late)$/\1/p' <<<"$out")"
-  case "$back" in */tmp.*) rm -r "$back/home"; rmdir "$back" ;; *) fail "no sandbox path in: $out" ;; esac
-  rm -r "$d" "$m"
+  case "$back" in */tmp.*) rm -rf "$back/home"; rmdir "$back" ;; *) fail "no sandbox path in: $out" ;; esac
+  rm -rf "$d" "$m"
   echo "PASS: test_a_sandbox_that_comes_back_after_its_suite_names_that_suite"
 }
 
@@ -264,7 +264,7 @@ test_each_suites_start_and_end_go_to_the_leak_checks_file() {
   [ "$rc" -eq 0 ] || fail "the suite saw AW_TMP_LEAK_SUITES (exit $rc): $out"
   IFS=$'\t' read -r start end name < "$m/rows" || fail "no row was written"
   [ "$name" = t/a.test.sh ] && [ "$start" -gt 1700000000 ] && [ "$end" -ge "$start" ] || fail "wrong row: $(cat "$m/rows")"
-  rm -r "$d" "$m"
+  rm -rf "$d" "$m"
   echo "PASS: test_each_suites_start_and_end_go_to_the_leak_checks_file"
 }
 
@@ -278,11 +278,11 @@ test_a_sandbox_that_cannot_be_deleted_is_not_blamed_on_a_process() {
   git -C "$d" add t
   out="$(TMPDIR="$m" BASH_TESTS_ROOT="$d" BASH_TESTS_JOBS=1 BASH_TESTS_SERIAL="" BASH_TESTS_EXCLUDED="" bash "$RUNNER" 2>&1)" || rc=$?
   back="$(sed -n 's/^bash-tests: .*: \([^ ]*\/tmp\.[A-Za-z0-9]*\) (home home\/ro home\/ro\/x).*$/\1/p' <<<"$out")"
-  case "$back" in */tmp.*) chmod 700 "$back/home/ro"; rm -r "$back/home"; rmdir "$back" ;; *) fail "no sandbox path in: $out" ;; esac
+  case "$back" in */tmp.*) chmod 700 "$back/home/ro"; rm -rf "$back/home"; rmdir "$back" ;; *) fail "no sandbox path in: $out" ;; esac
   [ "$rc" -eq 1 ] || fail "a sandbox that stays must fail the run (exit $rc): $out"
   if printf '%s\n' "$out" | has 'left a process'; then fail "a sandbox that could not be deleted was blamed on a process: $out"; fi
   printf '%s\n' "$out" | has -E '^bash-tests: the sandbox of t/a\.test\.sh could not be deleted: .*Permission denied' || fail "the suite and the delete's error are not named: $out"
-  rm -r "$d" "$m"
+  rm -rf "$d" "$m"
   echo "PASS: test_a_sandbox_that_cannot_be_deleted_is_not_blamed_on_a_process"
 }
 
@@ -296,7 +296,7 @@ test_every_suite_prints_when_it_starts() {
   [ "$rc" -eq 0 ] || fail "fixture run exited $rc: $out"
   printf '%s\n' "$out" | has -E '^START +par +t/a\.test\.sh +20[0-9-]+T[0-9:]+Z$' || fail "no start line for the pool suite: $out"
   printf '%s\n' "$out" | has -E '^START +ser +t/s\.test\.sh +20[0-9-]+T[0-9:]+Z$' || fail "no start line for the serial suite: $out"
-  rm -r "$d"
+  rm -rf "$d"
   echo "PASS: test_every_suite_prints_when_it_starts"
 }
 
@@ -308,7 +308,7 @@ test_a_suite_whose_sandbox_cannot_be_made_fails_instead_of_running() {
   out="$(PATH="$o/stub:$PATH" bash "$RUNNER" --run-one par "$o/x.test.sh" "$o" p001 2>&1)"
   [ "$(cat "$o/p001.rc")" = 2 ] || fail "a missing sandbox must fail the suite (rc file: $(cat "$o/p001.rc" 2>/dev/null)): $out"
   printf '%s\n' "$out" | has 'FAIL  par' || fail "the failure is not reported: $out"
-  rm -r "$o"
+  rm -rf "$o"
   echo "PASS: test_a_suite_whose_sandbox_cannot_be_made_fails_instead_of_running"
 }
 
@@ -321,7 +321,7 @@ test_the_sindri_home_and_local_bin_overrides_are_scrubbed_per_suite() {
   out="$(MARK="$m" AW_SINDRI_HOME=/caller/sindri CLAUDE_LOCAL_BIN=/caller/bin BASH_TESTS_ROOT="$d" BASH_TESTS_JOBS=1 BASH_TESTS_SERIAL="" BASH_TESTS_EXCLUDED="" bash "$RUNNER" 2>&1)" || rc=$?
   [ "$rc" -eq 0 ] || fail "fixture run exited $rc: $out"
   [ "$(cat "$m/seen")" = "unset|unset" ] || fail "a suite still saw the caller's AW_SINDRI_HOME or CLAUDE_LOCAL_BIN: $(cat "$m/seen")"
-  rm -r "$d" "$m"
+  rm -rf "$d" "$m"
   echo "PASS: test_the_sindri_home_and_local_bin_overrides_are_scrubbed_per_suite"
 }
 
@@ -338,7 +338,7 @@ test_the_lane_environment_is_stripped_per_suite() {
   [ "$rc" -eq 0 ] || fail "fixture run exited $rc: $out"
   seen="$(cat "$m/seen" 2>/dev/null || true)"
   [ -z "$seen" ] || fail "a suite saw the lane environment: $seen"
-  rm -r "$d" "$m"
+  rm -rf "$d" "$m"
   echo "PASS: test_the_lane_environment_is_stripped_per_suite"
 }
 
@@ -357,6 +357,17 @@ test_bad_configuration_is_a_tool_error() {
   [ "$rc" -eq 2 ] || fail "an unknown flag must exit 2, got $rc"
   rm -rf "$d" "$m"
   echo "PASS: test_bad_configuration_is_a_tool_error"
+}
+
+# CI gives suites /dev/null, so it cannot catch a terminal prompt on a read-only Git object.
+test_no_bare_recursive_rm_in_script_suites() {
+  local rc=0
+  git -C "$ROOT" grep -nE '(^|[^[:alnum:]_])rm[[:space:]]+-[rR][[:space:]]+(--[[:space:]]+)?"[$]' -- 'scripts/tests/*.test.sh' || rc=$?
+  case "$rc" in
+    0) fail "use rm -rf for temporary fixtures so cleanup cannot prompt on a terminal" ;;
+    1) echo "PASS: test_no_bare_recursive_rm_in_script_suites" ;;
+    *) fail "could not scan script suites for interactive cleanup" ;;
+  esac
 }
 
 # #5309: under `set -o pipefail`, `producer | grep -q` fails at random. grep -q exits at the first match, the producer
@@ -601,6 +612,7 @@ $hits"
   echo "PASS: test_no_suite_with_pipefail_pipes_into_grep_q"
 }
 
+test_no_bare_recursive_rm_in_script_suites
 test_lists_every_tracked_suite_except_the_excluded
 test_suites_outside_the_old_globs_are_listed
 test_every_exclusion_is_tracked_and_has_a_reason

@@ -1,12 +1,12 @@
 ---
 name: simplify
-description: "Use when code you changed needs tidying before review: copy-pasted helpers, needless branches, slow loops or a wordy Markdown doc. Reviews the branch diff for reuse, clarity and efficiency, applies behavior-preserving edits and re-runs the tests. `--prose` fixes Vale hits with check-prose.sh. Not for hunting bugs (review) or cutting a branch into PRs (split-to-prs)."
+description: "Tidy a branch diff for reuse, clarity, and efficiency (or --prose for Vale Markdown fixes) and re-run tests. Not for bug hunting (review) or stacking PRs (split-to-prs)."
 argument-hint: "[paths...] [--base <ref>] [--all] [--prose | --mode code|prose] [--strict]"
 allowed-tools: Agent, Read, Edit, Write, Glob, Grep, Bash(git *), Bash(bash *), Bash(SHARED_DIR=*), Bash(source *)
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 # simplify
 

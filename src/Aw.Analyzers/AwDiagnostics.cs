@@ -26,6 +26,9 @@ internal static class AwDiagnostics
     /// <summary>Limit: type parameters per generic type or method.</summary>
     internal const int MaxTypeParameters = 3;
 
+    /// <summary>Limit: characters per line.</summary>
+    internal const int MaxLineLength = 160;
+
     internal static readonly DiagnosticDescriptor RawId = Rule(
         "AW1001",
         "No raw ids in public Core or Features signatures",
@@ -74,6 +77,17 @@ internal static class AwDiagnostics
         "AW1009",
         "A generic type or method has at most 3 type parameters",
         "'{0}' has {1} type parameters; the limit is {2} (spec §4b.3). Group the types into one record or split the abstraction.");
+
+    internal static readonly DiagnosticDescriptor RemoveAfter = Rule(
+        "AW1010",
+        "Temporary code needs a removal date and reason",
+        "Use '@removeAfter YYYY-MM-DD: reason' with a valid calendar date and a reason on the same line.");
+
+    internal static readonly DiagnosticDescriptor LineLength = Rule(
+        "AW1011",
+        "A line has at most 160 characters",
+        "Line is {0} chars (limit {1}). Wrap onto multiple lines; comments, raw strings, and single-token URLs "
+        + "are exempt, or justify a #pragma warning disable AW1011.");
 
     private static DiagnosticDescriptor Rule(string id, string title, string message) =>
         new(id, title, message, Category, DiagnosticSeverity.Error, isEnabledByDefault: true, helpLinkUri: HelpLink);

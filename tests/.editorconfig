@@ -37,3 +37,4 @@ dotnet_diagnostic.AW1006.severity = none
 dotnet_diagnostic.AW1007.severity = none
 dotnet_diagnostic.AW1008.severity = none
 dotnet_diagnostic.AW1009.severity = none
+dotnet_diagnostic.AW1011.severity = none

@@ -30,7 +30,8 @@ public static class WorkflowErrors
     public static readonly ErrorDefinition RecipeEvalsFailing = new("SND-RECIPE-008", ErrorKind.Conflict, "The recipe's evals are missing or failing");
 
     /// <summary>SND-RECIPE-009: a recipe challenge expired, or its subject changed since the preview.</summary>
-    public static readonly ErrorDefinition RecipeChallengeStale = new("SND-RECIPE-009", ErrorKind.Conflict, "The recipe challenge expired or its subject changed");
+    public static readonly ErrorDefinition RecipeChallengeStale = new("SND-RECIPE-009", ErrorKind.Conflict,
+        "The recipe challenge expired or its subject changed");
 
     /// <summary>SND-RECIPE-010: the recipe file can't be read.</summary>
     public static readonly ErrorDefinition RecipeUnreadable = new("SND-RECIPE-010", ErrorKind.NotFound, "The recipe file can't be read");
@@ -54,7 +55,8 @@ public static class WorkflowErrors
     public static readonly ErrorDefinition MalformedReport = new("SND-WF-008", ErrorKind.Invalid, "A malformed desk report");
 
     /// <summary>SND-WF-009: the command's nonce was used, expired or is for another version.</summary>
-    public static readonly ErrorDefinition NonceRefused = new("SND-WF-009", ErrorKind.Conflict, "The command's nonce was used, expired or is for another version");
+    public static readonly ErrorDefinition NonceRefused = new("SND-WF-009", ErrorKind.Conflict,
+        "The command's nonce was used, expired or is for another version");
 
     /// <summary>SND-WF-010: no runtime for a named block or resource in this build.</summary>
     public static readonly ErrorDefinition NoRuntime = new("SND-WF-010", ErrorKind.Unavailable, "No runtime for a named block or resource");
@@ -66,7 +68,8 @@ public static class WorkflowErrors
     public static readonly ErrorDefinition EarlierAttemptLive = new("SND-WF-012", ErrorKind.Conflict, "An earlier attempt of this item is still live");
 
     /// <summary>SND-WF-013: a workflow challenge expired, or its subject changed.</summary>
-    public static readonly ErrorDefinition WorkflowChallengeStale = new("SND-WF-013", ErrorKind.Conflict, "The workflow challenge expired or its subject changed");
+    public static readonly ErrorDefinition WorkflowChallengeStale = new("SND-WF-013", ErrorKind.Conflict,
+        "The workflow challenge expired or its subject changed");
 
     /// <summary>SND-WF-014: '--item' and fact:item's id differ.</summary>
     public static readonly ErrorDefinition ItemMismatch = new("SND-WF-014", ErrorKind.Invalid, "--item and fact:item's id differ");
@@ -97,10 +100,12 @@ public static class WorkflowErrors
     public static readonly ErrorDefinition BlockProfileUnreadable = new("SND-BLOCK-002", ErrorKind.Unavailable, "The profile can't be read for a block Step");
 
     /// <summary>SND-BLOCK-003: the item's repo couldn't be read, so a block Step's per-repo keys can't be resolved; the run ends as step.failed 'repo-unreadable'.</summary>
-    public static readonly ErrorDefinition BlockRepoUnreadable = new("SND-BLOCK-003", ErrorKind.Unavailable, "The item's repo couldn't be read for a block Step");
+    public static readonly ErrorDefinition BlockRepoUnreadable = new("SND-BLOCK-003", ErrorKind.Unavailable,
+        "The item's repo couldn't be read for a block Step");
 
     /// <summary>SND-BLOCK-004: a Step's run area file can't be written or read; the Step fails with the message, and a line is never dropped.</summary>
-    public static readonly ErrorDefinition BlockRunAreaUnavailable = new("SND-BLOCK-004", ErrorKind.Unavailable, "A Step's run area file can't be written or read");
+    public static readonly ErrorDefinition BlockRunAreaUnavailable = new("SND-BLOCK-004", ErrorKind.Unavailable,
+        "A Step's run area file can't be written or read");
 
     /// <summary>SND-BLOCK-005: the phase has no hidden set in the holdout store (nothing was written or sealed for it); the Step fails with the message.</summary>
     public static readonly ErrorDefinition HoldoutSetMissing = new("SND-BLOCK-005", ErrorKind.NotFound, "The phase has no hidden set in the holdout store");
@@ -118,7 +123,8 @@ public static class WorkflowErrors
         RecipeChallengeStale, RecipeUnreadable, RecipeNotShipped,
         InstanceNotFound, TriggerNotAllowed, GateRefused, StaleRunToken, AmbiguousAddress, MalformedReport,
         NonceRefused, NoRuntime, EffectNotAllowed, EarlierAttemptLive, WorkflowChallengeStale, ItemMismatch, EffectFailed,
-        StepInputNoRuntime, InjectionChanged, InputChanged, InjectionInvalid, StepInputTimedOut, BlockFactUnreadable, BlockProfileUnreadable, BlockRepoUnreadable, BlockRunAreaUnavailable,
+        StepInputNoRuntime, InjectionChanged, InputChanged, InjectionInvalid, StepInputTimedOut, BlockFactUnreadable, BlockProfileUnreadable,
+            BlockRepoUnreadable, BlockRunAreaUnavailable,
         HoldoutSetMissing, HoldoutStoreUnavailable,
     ];
 

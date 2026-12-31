@@ -1,1 +1,0 @@
-The icon-only button [ref=e14] in the form is labelled "Close form" and reads correctly.

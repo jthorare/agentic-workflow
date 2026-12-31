@@ -1,6 +1,6 @@
 ---
 name: prChampion
-description: "Use when an open pull request has to reach merge-ready: get CI green on GitHub Actions or Buildkite, clear merge conflicts, wait for review bots on the latest commit, close every open thread, then report merge-ready at the head sha. Never merges. Not for opening the PR (shipRelease), only fixing saved review findings (addressReview), or deploying after the merge (landAndDeploy)."
+description: "Drive an open PR to merge-ready: green CI (GitHub Actions/Buildkite), resolved conflicts, bot reviews and threads closed on head SHA. Never merges. Not for opening PRs (shipRelease)."
 argument-hint: "[pr-number-or-url] [--ready] [--label <csv>] [--skip-initial-review] [--interval <sec>] [--max-hours <n>] [--ci-wait <min>]"
 allowed-tools: Bash(git *), Bash(gh *), Bash(bash *), Bash(aw-pr-watch *), Bash(aw-meta *), Bash(aw-run *), Bash(bk *), Bash(curl *), Bash(jq *), Bash(SHARED_DIR=*), Bash(source *), Bash(mkdir *), Bash(cat *), Bash(test *), Bash(date *), Bash(sleep *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion, Monitor
 ---
@@ -11,7 +11,7 @@ allowed-tools: Bash(git *), Bash(gh *), Bash(bash *), Bash(aw-pr-watch *), Bash(
 Takes one open PR to `merge-ready at <sha>` and stops for the human merge. It fixes red CI, conflicts and review threads on the way.
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 Every run ends with the [Result block](#result-block), whatever the outcome: merge-ready, merged, closed, blocked, timed out or refused. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 

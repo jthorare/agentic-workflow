@@ -133,11 +133,15 @@ records:
     section: "4b.6"
   - id: engineering.csharp.file-length
     section: "4b.6"
+  - id: engineering.csharp.line-length
+    section: "4b.6"
   - id: engineering.csharp.method-length
     section: "4b.6"
   - id: engineering.csharp.cyclomatic-complexity
     section: "4b.6"
   - id: engineering.csharp.parameter-count
+    section: "4b.6"
+  - id: engineering.csharp.remove-after-expiry
     section: "4b.6"
   - id: engineering.csharp.no-todo-comments
     section: "4b.6"

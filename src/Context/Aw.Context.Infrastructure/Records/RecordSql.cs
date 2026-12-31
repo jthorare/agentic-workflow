@@ -9,7 +9,8 @@ internal static class RecordSql
     /// <summary>The page commit's transaction is a write session, so the freed pages of every delete are zeroed (spec §4.5).</summary>
     internal const string SecureDelete = "PRAGMA secure_delete = ON";
 
-    internal const string Existing = "SELECT version, text_hash, ruleset, blocked, removed_at, audience_key, updated_at, pull_facts FROM source_record WHERE key = @key";
+    internal const string Existing =
+        "SELECT version, text_hash, ruleset, blocked, removed_at, audience_key, updated_at, pull_facts FROM source_record WHERE key = @key";
 
     /// <summary>An unchanged record was read again: its sync time moves, nothing else (#4520).</summary>
     internal const string TouchSynced = "UPDATE source_record SET synced_at = @synced WHERE key = @key";
@@ -18,11 +19,16 @@ internal static class RecordSql
     internal const string TouchAsked = "UPDATE source_record SET synced_at = @synced WHERE key = @key AND source = @source AND removed_at IS NULL";
 
     internal const string UpsertRecord =
-        "INSERT INTO source_record (key, source, kind, repo, audience_key, title, url, author, state, state_raw, created_at, updated_at, closed_at, version, text_hash, ruleset, blocked, removed_at, synced_at, health, due_at, description, pull_facts) " +
-        "VALUES (@key, @source, @kind, @repo, @audience, @title, @url, @author, @state, @stateRaw, @created, @updated, @closed, @version, @hash, @ruleset, @blocked, NULL, @synced, @health, @dueAt, @description, @pull) " +
-        "ON CONFLICT (key) DO UPDATE SET source = excluded.source, kind = excluded.kind, repo = excluded.repo, audience_key = excluded.audience_key, title = excluded.title, url = excluded.url, " +
-        "author = excluded.author, state = excluded.state, state_raw = excluded.state_raw, created_at = excluded.created_at, updated_at = excluded.updated_at, closed_at = excluded.closed_at, " +
-        "version = excluded.version, text_hash = excluded.text_hash, ruleset = excluded.ruleset, blocked = excluded.blocked, removed_at = NULL, synced_at = excluded.synced_at, health = excluded.health, due_at = excluded.due_at, description = excluded.description, pull_facts = excluded.pull_facts";
+        "INSERT INTO source_record (key, source, kind, repo, audience_key, title, url, author, state, state_raw, created_at, updated_at, closed_at, version, "
+            + "text_hash, ruleset, blocked, removed_at, synced_at, health, due_at, description, pull_facts) " +
+        "VALUES (@key, @source, @kind, @repo, @audience, @title, @url, @author, @state, @stateRaw, @created, @updated, @closed, @version, @hash, @ruleset, "
+            + "@blocked, NULL, @synced, @health, @dueAt, @description, @pull) " +
+        "ON CONFLICT (key) DO UPDATE SET source = excluded.source, kind = excluded.kind, repo = excluded.repo, audience_key = excluded.audience_key, title = "
+            + "excluded.title, url = excluded.url, " +
+        "author = excluded.author, state = excluded.state, state_raw = excluded.state_raw, created_at = excluded.created_at, updated_at = excluded.updated_at,"
+            + " closed_at = excluded.closed_at, " +
+        "version = excluded.version, text_hash = excluded.text_hash, ruleset = excluded.ruleset, blocked = excluded.blocked, removed_at = NULL, synced_at = "
+            + "excluded.synced_at, health = excluded.health, due_at = excluded.due_at, description = excluded.description, pull_facts = excluded.pull_facts";
 
     internal const string DeleteLinks = "DELETE FROM record_link WHERE from_key = @key";
 
@@ -35,8 +41,10 @@ internal static class RecordSql
 
     /// <summary>A chunk whose text hash is unchanged is left alone, so its vector stays; a changed one is rewritten in place and its vector goes by trigger.</summary>
     internal const string UpsertChunk =
-        "INSERT INTO chunk (key, record, seq, text, tokens, text_hash, line_start, line_end) VALUES (@chunk, @key, @seq, @text, @tokens, @hash, @lineStart, @lineEnd) " +
-        "ON CONFLICT (record, seq) DO UPDATE SET text = excluded.text, tokens = excluded.tokens, text_hash = excluded.text_hash, line_start = excluded.line_start, line_end = excluded.line_end " +
+        "INSERT INTO chunk (key, record, seq, text, tokens, text_hash, line_start, line_end) VALUES (@chunk, @key, @seq, @text, @tokens, @hash, @lineStart, "
+            + "@lineEnd) " +
+        "ON CONFLICT (record, seq) DO UPDATE SET text = excluded.text, tokens = excluded.tokens, text_hash = excluded.text_hash, line_start = "
+            + "excluded.line_start, line_end = excluded.line_end " +
         "WHERE chunk.text_hash <> excluded.text_hash";
 
     internal const string DeleteChunksFrom = "DELETE FROM chunk WHERE record = @key AND seq >= @from";
@@ -45,20 +53,24 @@ internal static class RecordSql
     internal const string UpsertIntentRecord =
         "INSERT INTO intent_record (key, source, version, title, aliases, fetched_at, extracted_version, extraction_state, created_at) " +
         "VALUES (@key, @source, @version, @title, '', @at, NULL, 'queued', @created) " +
-        "ON CONFLICT (key) DO UPDATE SET source = excluded.source, title = excluded.title, fetched_at = excluded.fetched_at, created_at = excluded.created_at, " +
+        "ON CONFLICT (key) DO UPDATE SET source = excluded.source, title = excluded.title, fetched_at = excluded.fetched_at, created_at = excluded.created_at,"
+            + " " +
         "extracted_version = NULL, extraction_state = 'queued', version = excluded.version WHERE intent_record.version <> excluded.version";
 
     /// <summary>A tombstone and a blocked row keep only key, kind, state and times: the title becomes the key and the free text goes.</summary>
     internal const string Tombstone =
-        "UPDATE source_record SET removed_at = @at, title = key, url = NULL, author = NULL, state_raw = NULL, description = NULL, pull_facts = NULL, synced_at = @at WHERE key = @key AND source = @source AND removed_at IS NULL";
+        "UPDATE source_record SET removed_at = @at, title = key, url = NULL, author = NULL, state_raw = NULL, description = NULL, pull_facts = NULL, "
+            + "synced_at = @at WHERE key = @key AND source = @source AND removed_at IS NULL";
 
     internal const string ClearInboundTitles = "UPDATE record_link SET title = NULL WHERE to_key = @key";
 
     internal const string DeleteChunks = "DELETE FROM chunk WHERE record = @key";
 
     internal const string SavePosition =
-        "INSERT INTO source_cursor (source, repo, cursor, last_sync, last_error, phase, backfill_cursor, backfill_before) VALUES (@source, 'records', @cursor, @at, NULL, @phase, @backfill, @before) " +
-        "ON CONFLICT (source, repo) DO UPDATE SET cursor = excluded.cursor, last_sync = excluded.last_sync, last_error = NULL, phase = excluded.phase, backfill_cursor = excluded.backfill_cursor, backfill_before = excluded.backfill_before";
+        "INSERT INTO source_cursor (source, repo, cursor, last_sync, last_error, phase, backfill_cursor, backfill_before) VALUES (@source, 'records', @cursor,"
+            + " @at, NULL, @phase, @backfill, @before) " +
+        "ON CONFLICT (source, repo) DO UPDATE SET cursor = excluded.cursor, last_sync = excluded.last_sync, last_error = NULL, phase = excluded.phase, "
+            + "backfill_cursor = excluded.backfill_cursor, backfill_before = excluded.backfill_before";
 
     // Only last_sync and last_error: the cursor, phase and backfill columns stay as the page commits left them.
     internal const string SaveOutcome =
@@ -67,11 +79,14 @@ internal static class RecordSql
 
     internal const string ReadOutcome = "SELECT last_sync, last_error FROM source_cursor WHERE source = @source AND repo = 'records' AND last_sync IS NOT NULL";
 
-    internal const string ReadBackoff = "SELECT failures, next_try, last_commit, last_error_text FROM source_cursor WHERE source = @source AND repo = 'records'";
+    internal const string ReadBackoff =
+        "SELECT failures, next_try, last_commit, last_error_text FROM source_cursor WHERE source = @source AND repo = 'records'";
 
     internal const string SaveBackoff =
-        "INSERT INTO source_cursor (source, repo, cursor, failures, next_try, last_commit, last_error_text) VALUES (@source, 'records', NULL, @failures, @nextTry, @lastCommit, @errorText) " +
-        "ON CONFLICT (source, repo) DO UPDATE SET failures = excluded.failures, next_try = excluded.next_try, last_commit = excluded.last_commit, last_error_text = excluded.last_error_text";
+        "INSERT INTO source_cursor (source, repo, cursor, failures, next_try, last_commit, last_error_text) VALUES (@source, 'records', NULL, @failures, "
+            + "@nextTry, @lastCommit, @errorText) " +
+        "ON CONFLICT (source, repo) DO UPDATE SET failures = excluded.failures, next_try = excluded.next_try, last_commit = excluded.last_commit, "
+            + "last_error_text = excluded.last_error_text";
 
     internal const string ReadIdentity = "SELECT source, user_ref, name, read_at FROM source_identity WHERE source = @source";
 
@@ -85,7 +100,8 @@ internal static class RecordSql
     internal const string OptimizeFts = "INSERT INTO chunk_fts (chunk_fts) VALUES ('optimize')";
 
     internal const string Columns =
-        "key, source, kind, repo, audience_key, title, url, author, state, state_raw, created_at, updated_at, closed_at, version, text_hash, ruleset, blocked, removed_at, synced_at, health, due_at, description, pull_facts";
+        "key, source, kind, repo, audience_key, title, url, author, state, state_raw, created_at, updated_at, closed_at, version, text_hash, ruleset, blocked,"
+            + " removed_at, synced_at, health, due_at, description, pull_facts";
 
     internal const string Get = "SELECT " + Columns + " FROM source_record WHERE key = @key";
 
@@ -101,13 +117,16 @@ internal static class RecordSql
     /// </summary>
     internal const string DueForReread =
         "SELECT key FROM source_record WHERE source = @source AND kind = @kind AND state = @state AND removed_at IS NULL AND blocked = 0 " +
-        "AND (pull_facts IS NULL OR NOT json_valid(pull_facts) OR json_extract(pull_facts, '$.mergeable') IS NULL OR json_extract(pull_facts, '$.headRef') IS NULL OR synced_at <= @staleBefore) " +
+        "AND (pull_facts IS NULL OR NOT json_valid(pull_facts) OR json_extract(pull_facts, '$.mergeable') IS NULL OR json_extract(pull_facts, '$.headRef') IS "
+            + "NULL OR synced_at <= @staleBefore) " +
         "ORDER BY synced_at, key LIMIT @limit";
 
     /// <summary>The list page: every filter is optional (a NULL parameter matches all), the keys come in ordinal order.</summary>
     internal const string List =
-        "SELECT " + Columns + " FROM source_record WHERE (@source IS NULL OR source = @source) AND (@repo IS NULL OR repo = @repo) AND (@kind IS NULL OR kind = @kind) " +
-        "AND (@states IS NULL OR state IN (SELECT value FROM json_each(@states))) AND (@removed = 1 OR removed_at IS NULL) AND (@after IS NULL OR key > @after) ORDER BY key LIMIT @limit";
+        "SELECT " + Columns
+            + " FROM source_record WHERE (@source IS NULL OR source = @source) AND (@repo IS NULL OR repo = @repo) AND (@kind IS NULL OR kind = @kind) " +
+        "AND (@states IS NULL OR state IN (SELECT value FROM json_each(@states))) AND (@removed = 1 OR removed_at IS NULL) AND (@after IS NULL OR key > "
+            + "@after) ORDER BY key LIMIT @limit";
 
     /// <summary>
     /// A source's projects with their lead and issue counts (projects page spec §6.1): the projects by 'source_record_by_source', each issue count a probe of 'record_link_by_to_key' joined to the issue by its key.
@@ -117,10 +136,13 @@ internal static class RecordSql
         "SELECT p.key, p.title, p.url, p.state_raw, p.health, p.due_at, COALESCE(p.updated_at, p.synced_at), p.closed_at, " +
         "(SELECT l.to_ref FROM record_link l WHERE l.from_key = p.key AND l.kind = 'led-by' ORDER BY l.to_ref LIMIT 1), " +
         "(SELECT l.title FROM record_link l WHERE l.from_key = p.key AND l.kind = 'led-by' ORDER BY l.to_ref LIMIT 1), " +
-        "(SELECT COUNT(*) FROM record_link l JOIN source_record i ON i.key = l.from_key WHERE l.to_key = p.key AND l.kind = 'in-project' AND i.kind = 'issue' AND i.state = 'open' AND i.removed_at IS NULL AND " + VisibleIssue + "), " +
-        "(SELECT MAX(i.updated_at) FROM record_link l JOIN source_record i ON i.key = l.from_key WHERE l.to_key = p.key AND l.kind = 'in-project' AND i.kind = 'issue' AND i.removed_at IS NULL AND " + VisibleIssue + "), " +
+        "(SELECT COUNT(*) FROM record_link l JOIN source_record i ON i.key = l.from_key WHERE l.to_key = p.key AND l.kind = 'in-project' AND i.kind = 'issue' "
+            + "AND i.state = 'open' AND i.removed_at IS NULL AND " + VisibleIssue + "), " +
+        "(SELECT MAX(i.updated_at) FROM record_link l JOIN source_record i ON i.key = l.from_key WHERE l.to_key = p.key AND l.kind = 'in-project' AND i.kind "
+            + "= 'issue' AND i.removed_at IS NULL AND " + VisibleIssue + "), " +
         "p.description " +
-        "FROM source_record p WHERE p.source = @source AND p.kind = 'project' AND p.removed_at IS NULL AND p.blocked = 0 AND " + VisibleProject + " ORDER BY p.title, p.key";
+        "FROM source_record p WHERE p.source = @source AND p.kind = 'project' AND p.removed_at IS NULL AND p.blocked = 0 AND " + VisibleProject
+            + " ORDER BY p.title, p.key";
 
     /// <summary>
     /// The pull requests a source's projects reach (projects page spec §4.5): through each project's visible issues, a 'relates' link from the issue to a stored PR (a GitHub attachment)
@@ -128,18 +150,26 @@ internal static class RecordSql
     /// </summary>
     internal const string ProjectPrs =
         "WITH issue AS (SELECT l.to_key AS project, i.key AS key FROM record_link l JOIN source_record i ON i.key = l.from_key " +
-        "WHERE l.to_key IN (SELECT key FROM source_record WHERE source = @source AND kind = 'project') AND l.kind = 'in-project' AND i.kind = 'issue' AND i.removed_at IS NULL AND " + VisibleIssue + "), " +
+        "WHERE l.to_key IN (SELECT key FROM source_record WHERE source = @source AND kind = 'project') AND l.kind = 'in-project' AND i.kind = 'issue' AND "
+            + "i.removed_at IS NULL AND " + VisibleIssue + "), " +
         "reach AS (SELECT s.project, a.to_key AS pr FROM issue s JOIN record_link a ON a.from_key = s.key AND a.kind = 'relates' WHERE a.to_key IS NOT NULL " +
-        "UNION SELECT s.project, b.from_key FROM issue s JOIN record_link k ON k.from_key = s.key AND k.kind = 'known-as' JOIN record_link b ON b.to_ref = k.to_ref AND b.kind = 'relates') " +
+        "UNION SELECT s.project, b.from_key FROM issue s JOIN record_link k ON k.from_key = s.key AND k.kind = 'known-as' JOIN record_link b ON b.to_ref = "
+            + "k.to_ref AND b.kind = 'relates') " +
         "SELECT r.project, pr.key, pr.state, COALESCE(pr.updated_at, pr.synced_at) FROM reach r JOIN source_record pr ON pr.key = r.pr " +
-        "WHERE pr.kind = 'pr' AND pr.removed_at IS NULL AND pr.blocked = 0 AND (pr.audience_key IN (SELECT value FROM json_each(@audiences)) OR (pr.key IN (SELECT value FROM json_each(@records)) AND coalesce(pr.audience_key, '') NOT LIKE 'owner:%')) " +
+        "WHERE pr.kind = 'pr' AND pr.removed_at IS NULL AND pr.blocked = 0 AND (pr.audience_key IN (SELECT value FROM json_each(@audiences)) OR (pr.key IN "
+            + "(SELECT value FROM json_each(@records)) AND coalesce(pr.audience_key, '') NOT LIKE 'owner:%')) " +
         "ORDER BY r.project, pr.key";
 
-    private const string VisibleProject = "(p.audience_key IN (SELECT value FROM json_each(@audiences)) OR (p.key IN (SELECT value FROM json_each(@records)) AND coalesce(p.audience_key, '') NOT LIKE 'owner:%'))";
+    private const string VisibleProject =
+        "(p.audience_key IN (SELECT value FROM json_each(@audiences)) OR (p.key IN (SELECT value FROM json_each(@records)) AND coalesce(p.audience_key, '') "
+            + "NOT LIKE 'owner:%'))";
 
-    private const string VisibleIssue = "(i.audience_key IN (SELECT value FROM json_each(@audiences)) OR (i.key IN (SELECT value FROM json_each(@records)) AND coalesce(i.audience_key, '') NOT LIKE 'owner:%'))";
+    private const string VisibleIssue =
+        "(i.audience_key IN (SELECT value FROM json_each(@audiences)) OR (i.key IN (SELECT value FROM json_each(@records)) AND coalesce(i.audience_key, '') "
+            + "NOT LIKE 'owner:%'))";
 
-    internal const string ReadPosition = "SELECT cursor, phase, backfill_cursor, backfill_before FROM source_cursor WHERE source = @source AND repo = 'records'";
+    internal const string ReadPosition =
+        "SELECT cursor, phase, backfill_cursor, backfill_before FROM source_cursor WHERE source = @source AND repo = 'records'";
 
     internal const string ReadStamps = "SELECT record_stamp, delete_epoch FROM store_epoch WHERE id = 1";
 
@@ -158,7 +188,8 @@ internal static class RecordSql
         "DELETE FROM embedding WHERE space = 'chunk' AND key = @key AND model = @model AND EXISTS (SELECT 1 FROM chunk WHERE key = @key AND text_hash = @hash)";
 
     internal const string InsertChunkVector =
-        "INSERT INTO embedding (space, key, model, text_hash, dim, vec) SELECT 'chunk', @key, @model, @hash, @dim, @vec WHERE EXISTS (SELECT 1 FROM chunk WHERE key = @key AND text_hash = @hash)";
+        "INSERT INTO embedding (space, key, model, text_hash, dim, vec) SELECT 'chunk', @key, @model, @hash, @dim, @vec WHERE EXISTS (SELECT 1 FROM chunk "
+            + "WHERE key = @key AND text_hash = @hash)";
 
     internal const string ReplaceNodeVector = "DELETE FROM embedding WHERE space = 'node' AND key = @key AND model = @model";
 
@@ -174,7 +205,8 @@ internal static class RecordSql
     /// <summary>The purge's statements, in order; each binds only '@source'. Chunks are deleted explicitly so their triggers (full-text, vectors, epoch) run.</summary>
     internal static readonly string[] Purge =
     [
-        "UPDATE record_link SET to_key = NULL, title = NULL WHERE to_key IN (SELECT key FROM source_record WHERE source = @source) AND from_key NOT IN (SELECT key FROM source_record WHERE source = @source)",
+        "UPDATE record_link SET to_key = NULL, title = NULL WHERE to_key IN (SELECT key FROM source_record WHERE source = @source) AND from_key NOT IN "
+            + "(SELECT key FROM source_record WHERE source = @source)",
         "DELETE FROM chunk WHERE record IN (SELECT key FROM source_record WHERE source = @source)",
         "DELETE FROM intent_conflict WHERE a IN " + DecisionKeys + " OR b IN " + DecisionKeys,
         "DELETE FROM intent_edge WHERE from_key IN " + DecisionKeys + " OR to_key IN " + DecisionKeys,
@@ -190,7 +222,8 @@ internal static class RecordSql
     internal const string CountSource =
         "SELECT (SELECT COUNT(*) FROM source_record WHERE source = @source), " +
         "(SELECT COUNT(*) FROM chunk WHERE record IN (SELECT key FROM source_record WHERE source = @source)), " +
-        "(SELECT COUNT(*) FROM embedding WHERE space = 'chunk' AND key IN (SELECT key FROM chunk WHERE record IN (SELECT key FROM source_record WHERE source = @source)))";
+        "(SELECT COUNT(*) FROM embedding WHERE space = 'chunk' AND key IN (SELECT key FROM chunk WHERE record IN (SELECT key FROM source_record WHERE source "
+            + "= @source)))";
 
     /// <summary>The live records (not removed, not blocked), and those with at least one chunk vector.</summary>
     // why: the nesting keeps the plan on chunk_by_record, then the embedding key; a joined EXISTS was planned embedding-first by space alone (#1951).
@@ -211,7 +244,8 @@ internal static class RecordSql
         "FROM chunk_fts " +
         "JOIN chunk c ON c.id = chunk_fts.rowid " +
         "JOIN source_record r ON r.key = c.record " +
-        "WHERE chunk_fts MATCH @match AND r.removed_at IS NULL AND r.blocked = 0 AND (r.audience_key IN (SELECT value FROM json_each(@audiences)) OR (r.key IN (SELECT value FROM json_each(@records)) AND coalesce(r.audience_key, '') NOT LIKE 'owner:%')) " +
+        "WHERE chunk_fts MATCH @match AND r.removed_at IS NULL AND r.blocked = 0 AND (r.audience_key IN (SELECT value FROM json_each(@audiences)) OR (r.key "
+            + "IN (SELECT value FROM json_each(@records)) AND coalesce(r.audience_key, '') NOT LIKE 'owner:%')) " +
         "ORDER BY bm25(chunk_fts), c.id " +
         "LIMIT @limit";
 

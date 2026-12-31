@@ -19,7 +19,9 @@ public static class WorkflowWriteErrors
     {
         var current = latest.ToString(CultureInfo.InvariantCulture);
         return SindriErrors.GraphStaleRevision
-            .With($"This workflow is at revision {current}, and {what} was made on revision {baseRevision.ToString(CultureInfo.InvariantCulture)}. Read it again (current revision {current}) and retry.")
+            .With(
+                $"This workflow is at revision {current}, and {what} was made on revision {baseRevision.ToString(CultureInfo.InvariantCulture)}. Read it "
+                    + $"again (current revision {current}) and retry.")
             .WithExtension("currentRevision", JsonDocument.Parse(current).RootElement.Clone());
     }
 }

@@ -18,8 +18,11 @@ internal static class WakeCardAgentServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddScoped<ICardMateBrief, DefaultCardMateBrief>();
         return services.AddScoped<WakeRights>()
-            .AddScoped<IValidator<WakeCardAgentRequest>, AcceptAllValidator<WakeCardAgentRequest>>().AddCommand<WakeCardAgentRequest, WakeCardAgentResponse, WakeCardAgentService>()
-            .AddScoped<IValidator<CancelCardWakeRequest>, AcceptAllValidator<CancelCardWakeRequest>>().AddCommand<CancelCardWakeRequest, CancelCardWakeResponse, CancelCardWakeService>()
-            .AddScoped<IValidator<GetCardAgentRequest>, AcceptAllValidator<GetCardAgentRequest>>().AddQuery<GetCardAgentRequest, CardAgentSeat, GetCardAgentService>();
+            .AddScoped<IValidator<WakeCardAgentRequest>, AcceptAllValidator<WakeCardAgentRequest>>()
+            .AddCommand<WakeCardAgentRequest, WakeCardAgentResponse, WakeCardAgentService>()
+            .AddScoped<IValidator<CancelCardWakeRequest>, AcceptAllValidator<CancelCardWakeRequest>>()
+            .AddCommand<CancelCardWakeRequest, CancelCardWakeResponse, CancelCardWakeService>()
+            .AddScoped<IValidator<GetCardAgentRequest>, AcceptAllValidator<GetCardAgentRequest>>()
+            .AddQuery<GetCardAgentRequest, CardAgentSeat, GetCardAgentService>();
     }
 }

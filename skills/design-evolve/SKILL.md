@@ -1,13 +1,13 @@
 ---
 name: design-evolve
-description: Use mid-project, when design-tokens.json already exists and the user wants to bring in changes from a new reference site or an updated Swift theme, keeping the rest. Picks web or iOS and hands off to design-evolve-web or design-evolve-ios. Not for a first extraction (design-analyze).
+description: "Merge a new reference site or Swift theme into existing design-tokens.json by detecting web vs iOS. Not for first extraction (design-analyze)."
 argument-hint: "[<url> (web) | <path/to/Theme.swift or dir> (ios)]"
 allowed-tools: Bash(git *), Bash(ls *), Bash(SHARED_DIR=*), Glob, Read, AskUserQuestion, Skill
 ---
 <!-- MEMORY: SKIP -->
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 <!-- design-preamble -->
 **Design context:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_design-preamble.md` and follow it before continuing.

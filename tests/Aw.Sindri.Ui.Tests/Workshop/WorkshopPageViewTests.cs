@@ -587,4 +587,145 @@ public sealed class WorkshopPageViewTests : FrameHost
         AssertActionVisibleWithoutScrolling(window, drawer, "FaultSend");
         AssertActionVisibleWithoutScrolling(window, drawer, "FaultAddOnly");
     }
+
+    [Fact]
+    public Task Xray_button_opens_beside_the_web_surface_without_overlapping_it() => OnWorkshop(async (window, shell) =>
+    {
+        SeedXrayRun();
+        OpenByKeyboard(window);
+        var surface = Named<WebSurface>(window, "WorkshopSurface");
+        var initialWidth = surface.Bounds.Width;
+        Assert.False(Visible(window, "WorkshopXrayOverlay"));
+
+        Named<Button>(window, "WorkshopXray").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => shell.Workshop.Xray is { IsOpen: true, HasEntries: true });
+        Settle(window);
+
+        var xray = Named<WorkshopXrayOverlay>(window, "WorkshopXrayOverlay");
+        AssertXrayBesideWebSurface(window, surface, xray, initialWidth);
+        AssertNoUnintendedWebSurfaceSiblingOverlay(surface);
+
+        var closeButton = Named<Button>(xray, "XrayClose");
+        Assert.True(closeButton.Focus());
+        closeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        Assert.False(Visible(window, "WorkshopXrayOverlay"));
+        Assert.Equal(initialWidth, surface.Bounds.Width, precision: 1);
+        Assert.True(Named<Button>(window, "WorkshopXray").IsFocused);
+
+        Named<Button>(window, "WorkshopXray").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        Assert.True(Named<Button>(xray, "XrayRefresh").Focus());
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, keySymbol: null);
+        Settle(window);
+
+        Assert.False(Visible(window, "WorkshopXrayOverlay"));
+        Assert.True(Named<Button>(window, "WorkshopXray").IsFocused);
+    });
+
+    [Fact]
+    public Task Holding_Option_opens_Xray_beside_the_web_surface_and_coexists_with_Mark_a_fault() => OnWorkshop(async (window, shell) =>
+    {
+        SeedXrayRun();
+        Server.SeedBoards(BoardSamples.Board([], [], leftBehind: 0, BoardSamples.Github));
+        OpenByKeyboard(window);
+        var surface = Named<WebSurface>(window, "WorkshopSurface");
+        var xray = Named<WorkshopXrayOverlay>(window, "WorkshopXrayOverlay");
+        var initialWidth = surface.Bounds.Width;
+
+        window.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, keySymbol: null);
+        await Until(window, () => shell.Workshop.Xray is { IsHeld: true, HasEntries: true });
+        Settle(window);
+        AssertXrayBesideWebSurface(window, surface, xray, initialWidth);
+
+        window.KeyRelease(Key.LeftAlt, RawInputModifiers.None, PhysicalKey.AltLeft, keySymbol: null);
+        Settle(window);
+        Assert.False(Visible(window, "WorkshopXrayOverlay"));
+        Assert.Equal(initialWidth, surface.Bounds.Width, precision: 1);
+
+        Named<Button>(window, "WorkshopXray").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        var widthWithXray = surface.Bounds.Width;
+        (Page.Answer, Page.Shows) = (PartAnswers.PayButton, PagePictures.Of(ground: 255, others: 900, other: 20));
+        Named<Button>(window, "WorkshopMark").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        var fault = Named<Control>(window, "WorkshopFault");
+        AssertPanelsCoexistBesideWebSurface(window, surface, xray, fault, widthWithXray);
+        Assert.Equal(Page.Surface.Bounds.Size, Named<MarkLayer>(window, "WorkshopMarkLayer").Bounds.Size);
+        AssertNoUnintendedWebSurfaceSiblingOverlay(surface);
+    });
+
+    private void SeedXrayRun()
+    {
+        Server.WorkshopRuns =
+        [
+            new WorkshopRunView("run-1", "demo", "/work/demo", "ready", Detail: null, Home, A.Noon, EndedAt: null, [])
+            {
+                FrontDoorUrl = "http://localhost:4101",
+                OtelEndpoint = "http://127.0.0.1:4102",
+            },
+        ];
+        Server.WorkshopXray = new WorkshopXrayView(
+            "run-1",
+            "http://localhost:4101",
+            "http://127.0.0.1:4102",
+            SpanCount: 2,
+            [new WorkshopXrayEntryView("GET", "/orders", 200, 14, "0af7651916cd43dd8448eb211c80319c", "src/orders.cs", 42, "List", ["SELECT 1"])]);
+    }
+
+    private static void AssertXrayBesideWebSurface(ShellWindow window, WebSurface surface, WorkshopXrayOverlay xray, double initialWidth)
+    {
+        Assert.True(xray.IsEffectivelyVisible);
+        Assert.False(ReferenceEquals(xray.Parent, surface.Parent), "WorkshopXrayOverlay must not share WorkshopSurface's Panel cell (macOS WKWebView covers it).");
+        Assert.True(surface.Bounds.Width > 0 && surface.Bounds.Width < initialWidth,
+            string.Create(CultureInfo.InvariantCulture, $"WorkshopSurface width {surface.Bounds.Width:0.##} should shrink below {initialWidth:0.##} when X-Ray opens"));
+
+        var surfaceRect = WindowBounds(window, surface);
+        var xrayRect = WindowBounds(window, xray);
+        Assert.False(surfaceRect.Intersects(xrayRect),
+            $"WorkshopXrayOverlay {xrayRect} overlaps WorkshopSurface {surfaceRect}");
+        Assert.True(xrayRect.Left >= surfaceRect.Right - 0.5,
+            string.Create(CultureInfo.InvariantCulture, $"WorkshopXrayOverlay left {xrayRect.Left:0.##} should sit beside WorkshopSurface right {surfaceRect.Right:0.##}"));
+        AssertInsideWindow(window, xrayRect, "WorkshopXrayOverlay");
+    }
+
+    private static void AssertPanelsCoexistBesideWebSurface(ShellWindow window, WebSurface surface, WorkshopXrayOverlay xray, Control fault, double widthWithXray)
+    {
+        AssertXrayBesideWebSurface(window, surface, xray, widthWithXray);
+        Assert.True(fault.IsEffectivelyVisible);
+
+        var surfaceRect = WindowBounds(window, surface);
+        var xrayRect = WindowBounds(window, xray);
+        var faultRect = WindowBounds(window, fault);
+        Assert.False(surfaceRect.Intersects(faultRect), $"WorkshopFault {faultRect} overlaps WorkshopSurface {surfaceRect}");
+        Assert.False(xrayRect.Intersects(faultRect), $"WorkshopXrayOverlay {xrayRect} overlaps WorkshopFault {faultRect}");
+        AssertInsideWindow(window, faultRect, "WorkshopFault");
+    }
+
+    private static void AssertNoUnintendedWebSurfaceSiblingOverlay(WebSurface surface)
+    {
+        var panel = Assert.IsType<Panel>(surface.Parent);
+        var offenders = panel.Children
+            .OfType<Control>()
+            .Where(c => !ReferenceEquals(c, surface) && c is not MarkLayer && c.IsEffectivelyVisible)
+            .Select(static c => c.Name ?? c.GetType().Name)
+            .ToArray();
+        Assert.Empty(offenders);
+    }
+
+    private static Rect WindowBounds(ShellWindow window, Control control)
+    {
+        Assert.True(control.Bounds.Width > 0 && control.Bounds.Height > 0, $"{control.Name ?? control.GetType().Name} should have non-zero size");
+        var topLeft = control.TranslatePoint(default, window);
+        Assert.True(topLeft.HasValue, $"{control.Name ?? control.GetType().Name} could not be mapped to ShellWindow");
+        return new Rect(topLeft.Value, control.Bounds.Size);
+    }
+
+    private static void AssertInsideWindow(ShellWindow window, Rect rect, string name)
+    {
+        Assert.True(rect.Left >= 0 && rect.Top >= 0 && rect.Right <= window.Bounds.Width + 0.5 && rect.Bottom <= window.Bounds.Height + 0.5,
+            string.Create(CultureInfo.InvariantCulture, $"{name} {rect} exceeds window bounds {window.Bounds.Width:0.##}x{window.Bounds.Height:0.##}"));
+    }
 }

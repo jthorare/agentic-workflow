@@ -1,12 +1,12 @@
 ---
 name: addressReview
-description: "Use when a PR already has review findings or reviewer comments and you want the code changed to resolve them, blocking ones first, and again as more comments arrive. Reads the PR's open GitHub review threads (humans and review bots) plus any saved review file, fixes in parallel, replies and resolves each thread. Not for running a review (review) or publishing one (postReview)."
+description: "Fix open PR review findings and GitHub review threads (humans and bots) in parallel, blocking ones first, then reply and resolve. Not for running (review) or posting (postReview) reviews."
 argument-hint: "[pr-number-or-url] [--all] [--plan: print the work list and triage, change nothing in the repo, on the PR or in the state file]"
 allowed-tools: Bash(gh *), Bash(git *), Bash(jq *), Bash(bash *), Bash(npm *), Bash(npx *), Bash(aw-run *), Bash(SHARED_DIR=*), Agent, Read, Write, Edit, Skill, AskUserQuestion
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 # Address PR Review
 
@@ -307,7 +307,7 @@ When every implementer returns, check that every result file exists and isn't em
    Step 8's push sends that commit when the remote lacks it. When both checks find nothing, an ordinary item has no commit and stays open. It gets no reply without a commit from these checks.
 2. **Verify in a subagent.** **Spawn a subagent** (tier: default) to run the tests and, for user-facing fixes, the app check. Its brief:
    - Detect the runner per `$SHARED_DIR/test-runner-detection.md` and run `aw-run -- <TEST_CMD>` (`capabilities.md` "Run a command with long output"). It reads failing lines with `aw-run show <run folder> --grep RE`, never the whole log.
-   - For fixes to routes, UI components or styles: **Invoke skill `verify-app`** with `--yes` and a journey over each changed flow. A desktop UI fix goes the same way (it dispatches to `verify-desktop`).
+   - For fixes to routes, UI components or styles: **Invoke skill `verify-app`** with `--yes` and a journey over each changed flow (pass `--platform desktop` for desktop UI).
    - Write the full output to `$AW_DIR/reviews/{N}-verify.md` and answer in the `thin-orchestrator.md` shape: `verdict: pass | fail`, the artifact path, up to 5 lines naming the failing tests or flows.
 
 3. **Decide each gate item.** For each item of Proof gate items that has an entry in a result file's `results[]`, run the close rule. An item in `unresolved[]` has no status to pass: it stays open, and the script is not run for it. It is a script, so the same result gets the same answer on every run:

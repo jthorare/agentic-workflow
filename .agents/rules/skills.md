@@ -98,10 +98,18 @@ The shared preamble lives in one file, `skills/_preamble.md`. Every SKILL.md ref
 
 ```markdown
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (skill index, provider capability map and bootstrap check).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 ```
 
-Design skills add a second reference to `skills/_design-preamble.md` (`<!-- design-preamble -->`). Edit the shared file directly — there is nothing to propagate.
+Design skills add a second reference to `skills/_design-preamble.md` (`<!-- design-preamble -->`). Edit the shared file directly — there is nothing to propagate. `AW_PREAMBLE` defaults to `off` (saving 7.6 KB per invocation); set `AW_PREAMBLE=on` to load `_preamble-extended.md` / `_design-preamble-extended.md`.
+
+## Byte Ratchet & Public Hygiene
+
+`scripts/check-skill-requires.sh` enforces:
+- Every new or edited `SKILL.md` must stay at or under **25 KB** (`25600` bytes); slimmed orchestrators (`skills/review/SKILL.md`, `skills/bugFixOrchestrator/SKILL.md`) stay at or under **18 KB** (`18432` bytes). Move detailed sub-guides, tables, and CLI examples into `references/*.md` loaded on demand.
+- The 7 untouched legacy `>25 KB` skills are locked at strict no-growth caps in `scripts/skill-size-ratchet.txt`; once one shrinks to `<= 25600` bytes, drop it from the ratchet.
+- Every concrete `references/<file>.md` named in a `SKILL.md` must exist on disk.
+- Private internal domains (`vitalizecare`, `vitalize.care`) are forbidden anywhere under `skills/**` and `evals/**`.
 
 The preamble points the agent at `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/capabilities.md` for the capability → tool map, then:
 1. Resolves the repo-slug output directory `$AW_DIR/` (set and created by `skills/_shared/repo-slug.sh`)
@@ -148,6 +156,7 @@ Result: `org-repo` (e.g., `myorg-myrepo`). All output paths use `$AW_DIR/<domain
 | Performance | `/deep-performance` | `deep-performance/<slug>/` (baseline.json, ceiling.md, swarm/, parity.md, report.md) |
 | Workflow harvesting | `/harvest-workflow` | `harvest/` (harvest records and offline draft specs) |
 | Agent instructions | `/intent-layer-lint` | `intent-layer/` (lint reports) |
+| Empirical research | `/empirical-research` | `research/` (verified evolution proposals) |
 
 Skills that output files always write to `$AW_DIR/<domain>/` — never to the project directory.
 
@@ -205,13 +214,21 @@ Every skill name and description a provider loads costs tokens in every session,
 
 | Pack | Flag | Skills |
 |------|------|--------|
-| `core` | always | The daily skills: `simplify`, `split-to-prs`, `attach-diagram-to-pr`, `rootCause`, `bugHunt`, `officeHours`, `withInterview`, `enhancePrompt`, `review`, `postReview`, `addressReview`, `prChampion`, `specToProvenPR`, `shipRelease`, `landAndDeploy`, `canary`, `verify-app`, `ui-evidence`, plus `bootstrap` (18 + `bootstrap`) |
+| `core` | always | The daily skills: `simplify`, `split-to-prs`, `attach-diagram-to-pr`, `rootCause`, `bugHunt`, `officeHours`, `withInterview`, `enhancePrompt`, `review`, `postReview`, `addressReview`, `prChampion`, `specToProvenPR`, `shipRelease`, `landAndDeploy`, `canary`, `verify-changed`, `verify-app`, `ui-evidence`, `empirical-research`, plus `bootstrap` (20 + `bootstrap`) |
 | `planning` | `--with-planning` | Plan reviews and design docs: `autoplan`, `productReview`, `archReview`, `planDesignReview`, `planDevexReview`, `cso`, `system-design`, `system-design-video`, `formal-verify` (9) |
 | `scaffolds` | `--with-scaffolds` | The C# generators: `new-package`, `new-slice`, `new-toolkit` (3) |
-| `design` | `--with-design` (also turns on `external`) | The web and desktop design pipeline: `design-analyze`, `design-language`, `design-mockup`, `design-implement`, `design-refine`, `design-shotgun`, `design-verify` and their web and desktop members, plus `clickable-prototype` and `verify-desktop` (16) |
-| `ios` | `--with-ios` | `design-*-ios` and `verify-ios` (6). The pack also carries the `xcodebuildmcp` MCP server (macOS) and Claude's `swift-lsp` plugin, both on macOS only: off means setup removes that MCP registration from every provider |
-| `extra` | `--with-extra` | Rarely used skills: `bugReport`, `ui-before-after`, `meta`, `judge`, `bugFixOrchestrator`, `testAudit`, `syncDocs`, `weeklyRetro`, `verify-web`, `deep-performance`, `harvest-workflow`, `intent-layer-lint` (12). `--with-meta` links `meta` alone |
+| `design` | `--with-design` (also turns on `external`) | The web and desktop design pipeline: `design-analyze`, `design-language`, `design-mockup`, `design-implement`, `design-refine`, `design-shotgun`, `design-verify` and their web members, plus `clickable-prototype` (13) |
+| `ios` | `--with-ios` | `design-*-ios` (4). The pack also carries the `xcodebuildmcp` MCP server (macOS) and Claude's `swift-lsp` plugin, both on macOS only: off means setup removes that MCP registration from every provider |
+| `extra` | `--with-extra` | Rarely used skills: `bugReport`, `meta`, `judge`, `bugFixOrchestrator`, `testAudit`, `syncDocs`, `weeklyRetro`, `deep-performance`, `harvest-workflow`, `deslop`, `intent-layer-lint` (11). `--with-meta` links `meta` alone |
 | `external` | `--with-external`, `--with-design` | The fetched packs: impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk. Off means they are not fetched either |
+
+### Retired Skills Migration
+
+| Retired skill | Replacement |
+|---|---|
+| `/verify-web`, `/verify-ios`, `/verify-desktop` | `/verify-app --platform <web\|ios\|desktop>` |
+| `/design-verify-web`, `/design-verify-ios`, `/design-verify-desktop` | `/design-verify --platform <web\|ios\|desktop>` |
+| `/ui-before-after` | `/ui-evidence` (or a private repo-local skill) |
 
 `--with-all` turns on every pack: use it for CI and for anything that needs every skill linked. Skill evals stage `skills/` directly and never depend on the packs.
 

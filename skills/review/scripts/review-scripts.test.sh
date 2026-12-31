@@ -1059,7 +1059,9 @@ gone="$(fid map a.sh 10 --from "$A" --to "$B" --repo "$d")"
 awk 'NR == 29 { print "l30 partial fix"; next } { print }' "$d/a.sh" >"$d/a.new" && mv "$d/a.new" "$d/a.sh" && git -C "$d" commit -q -a -m C
 C="$(git -C "$d" rev-parse HEAD)"
 printf '%s\n' '{"reviewers":[{"issues":[{"path":"a.sh","id":"s10","lens_id":"x","line":null,"line_gone":true},{"path":"a.sh","id":"s30","lens_id":"x","line":29},{"path":"a.sh","id":"n0","lens_id":"y","line":null}]}]}' >"$d/state.json"
-q="$(awk 'index($0, "saved=\"$(jq -r --arg p \"<path>\" \x27") { on = 1 } on { print } on && index($0, "\x27 \"$R/") { exit }' "$HERE/../SKILL.md")"
+STEP7_DOC="$HERE/../references/sprawl-and-merge.md"
+STEP8_DOC="$HERE/../references/state-file.md"
+q="$(awk 'index($0, "saved=\"$(jq -r --arg p \"<path>\" \x27") { on = 1 } on { print } on && index($0, "\x27 \"$R/") { exit }' "$STEP7_DOC")"
 q="${q#*\'}" q="${q%%\'*}"
 saved="$(jq -r --arg p a.sh "$q" "$d/state.json")"
 if [ "$run2" = s30 ] && [ -z "$gone" ] && [ "$saved" = "$(printf 's10=x@-\ns30=x@29\nn0=y@')" ]; then ok; else
@@ -1082,33 +1084,33 @@ for p in "29 then 5:$g29:$g5" "5 then 29:$h29:$h5" "5 with 29 unchanged:s30:$k5"
     bad "run 3 after a gone line, $name: 29 got '$i29', 5 got '$i5', want s30 or a new id at 29, a new id at 5, never s10"; fi
 done
 # shellcheck disable=SC2016 # the literal SKILL.md text
-expect_in_file "SKILL.md Step 8 saves a gone line with line_gone" "$HERE/../SKILL.md" '`line: null` and `line_gone: true`'
+expect_in_file "SKILL.md Step 8 saves a gone line with line_gone" "$STEP8_DOC" '`line: null` and `line_gone: true`'
 # A gone finding a new finding takes back by id has a live line again: the merge drops `line_gone` (round 6 of #5142).
 # Kept, Step 7 passes it as `ID=LENS@-` next run, and the same live finding posts again under a new id.
-for f in "$HERE/../SKILL.md" "$HERE/../../_shared/review-file.md"; do
+for f in "$STEP8_DOC" "$HERE/../../_shared/review-file.md"; do
   # shellcheck disable=SC2016 # the literal doc text
   expect_in_file "the merge drops line_gone when a new finding takes the id" "$f" 'and drops `line_gone`'
 done
 # A carried finding no finding paired with in a full run is stale (#5298). Step 7's command passes its id with the
 # addressed ones, Step 8 writes and drops the flag, and the field has its row in the contract.
 # shellcheck disable=SC2016 # the literal SKILL.md text, up to the end of the loop
-expect_in_file "SKILL.md Step 7 passes stale ids in --addressed" "$HERE/../SKILL.md" 'select(.path == $p and (.addressed == true or .stale == true)) | .id // empty'
-expect_in_file "SKILL.md Step 7 runs near-pairs.sh" "$HERE/../SKILL.md" 'bash "$S/near-pairs.sh" "$R/{number}.json" "{head_sha}" "<path>" <id@line ...>'
+expect_in_file "SKILL.md Step 7 passes stale ids in --addressed" "$STEP7_DOC" 'select(.path == $p and (.addressed == true or .stale == true)) | .id // empty'
+expect_in_file "SKILL.md Step 7 runs near-pairs.sh" "$STEP7_DOC" 'bash "$S/near-pairs.sh" "$R/{number}.json" "{head_sha}" "<path>" <id@line ...>'
 # A different problem: one more call for that finding only. The whole path never runs again (round 1 of #5420).
-for f in "$HERE/../SKILL.md" "$HERE/../../_shared/review-file.md" "$HERE/near-pairs.sh" "$HERE/finding-id.sh"; do
+for f in "$STEP7_DOC" "$HERE/../../_shared/review-file.md" "$HERE/near-pairs.sh" "$HERE/finding-id.sh"; do
   expect_in_file "a different problem: one more call for that finding only" "$f" 'once more for that finding only'
 done
 # The call can repeat, and each text says so. An answer that is already in --seen ends it (round 2 of #5420).
-for f in "$HERE/../SKILL.md" "$HERE/../../_shared/review-file.md" "$HERE/near-pairs.sh" "$HERE/finding-id.sh"; do
+for f in "$STEP7_DOC" "$HERE/../../_shared/review-file.md" "$HERE/near-pairs.sh" "$HERE/finding-id.sh"; do
   expect_in_file "a different problem: the call can repeat" "$f" 'a different problem too'
   # shellcheck disable=SC2016 # a backtick, not a command: the .md files write `--seen`
   if grep -qF -- 'already in --seen' <<< "$(tr -d '`' < "$f")"; then ok; else bad "a different problem: an answer in --seen ends it: not in $f"; fi
 done
-if grep -qF -- 'until each pair' "$HERE/../SKILL.md"; then bad "SKILL.md Step 7 still runs the whole path until each pair fits"; else ok; fi
+if grep -qF -- 'until each pair' "$STEP7_DOC"; then bad "SKILL.md Step 7 still runs the whole path until each pair fits"; else ok; fi
 expect_in_file "SKILL.md Step 3 requires near-pairs.sh" "$HERE/../SKILL.md" 'gate-reopen.sh near-pairs.sh || exit 3'
-expect_in_file "SKILL.md Step 8 sets stale" "$HERE/../SKILL.md" 'gets `stale: true`'
+expect_in_file "SKILL.md Step 8 sets stale" "$STEP8_DOC" 'gets `stale: true`'
 expect_in_file "review-file.md has a stale row" "$HERE/../../_shared/review-file.md" '| `stale` | `true`'
-for f in "$HERE/../SKILL.md" "$HERE/../../_shared/review-file.md"; do
+for f in "$STEP8_DOC" "$HERE/../../_shared/review-file.md"; do
   expect_in_file "the merge drops stale when a new finding takes the id" "$f" 'drops `line_gone` and `stale`'
 done
 # A gone entry's id is never printed: not for a no-line finding (with or without --run), not by the nearest-line
@@ -1127,7 +1129,7 @@ got="$(fid id 'app/[id]/page.tsx' x --line 20 s20=x@20 --run x@20 --from "$A" --
 if [ "$got" = "s20 20" ]; then ok; else bad "app/[id]/page.tsx beside an edited app/i/page.tsx: got '$got', want 's20 20'"; fi
 # A finding with no line passes no --line: SKILL.md's template writes it only when set, and the call works.
 # shellcheck disable=SC2016 # the literal template text
-expect_in_file "SKILL.md template skips --line with no line" "$HERE/../SKILL.md" '${line:+--line "$line"}'
+expect_in_file "SKILL.md template skips --line with no line" "$STEP7_DOC" '${line:+--line "$line"}'
 line=""
 got="$(fid id a.sh x ${line:+--line "$line"} s0=x@ --run x@)"
 if [ "$got" = s0 ]; then ok; else bad "no-line call with no --line: got '$got', want s0"; fi
@@ -1156,7 +1158,7 @@ if [ "$got" = x-x ]; then ok; else bad "a doubled id saved by an older run is ke
 got="$(fid id a.ts x --line 4 --seen a-x@3)"
 if [ "$got" = a-x-2 ]; then ok; else bad "--seen on another line gives -2: got '$got'"; fi
 # SKILL.md's saved-id query drops a finding with no id, so the word `null` is never a saved id.
-expect_in_file "SKILL.md saved ids skip a missing id" "$HERE/../SKILL.md" "else .id // empty end'"
+expect_in_file "SKILL.md saved ids skip a missing id" "$STEP7_DOC" "else .id // empty end'"
 printf '%s\n' '{"reviewers":[{"issues":[{"path":"a.ts","id":"a-x"},{"path":"a.ts"},{"path":"a.ts","id":null},{"path":"b.ts","id":"b-y"}]}]}' >"$T/state.json"
 got="$(jq -r --arg p a.ts '.reviewers[].issues[] | select(.path == $p) | .id // empty' "$T/state.json")"
 if [ "$got" = a-x ]; then ok; else bad "saved ids with a missing id: got '$got'"; fi
@@ -1202,7 +1204,7 @@ if [ "$rc" -eq 2 ]; then ok; else bad "gate-slug with no arguments: exit $rc, wa
 # sprawl.* (#5296 review round 1). Step 7.3 of SKILL.md reserves every path-less gate id: it reads them with one
 # command and passes them after --other on every finding-id.sh call. The command is read out of SKILL.md, so the text
 # an agent runs is the text under test.
-SKILL="$HERE/../SKILL.md"
+SKILL="$STEP7_DOC"
 # shellcheck disable=SC2016 # the text of the command, not an expansion
 gate_line="$(grep -F 'gate_ids="$(bash "$S/gate-slug.sh" ids)"' "$SKILL" | sed -n '1s/^ *//p' || true)"
 gate_ids="" S="$HERE"
@@ -1258,7 +1260,7 @@ $AW_DIR in a text block
 MD
 got="$(unset_vars "$D/blocks.md" | tr '\n' ',')"
 if [ "$got" = "1 AW_DIR,1 S,1 R," ]; then ok; else bad "unset_vars on the sample: got '$got', want '1 AW_DIR,1 S,1 R,'"; fi
-for f in "$HERE/../SKILL.md" "$HERE/../../addressReview/SKILL.md"; do
+for f in "$HERE/../SKILL.md" "$STEP7_DOC" "$STEP8_DOC" "$HERE/../../addressReview/SKILL.md"; do
   got="$(unset_vars "$f")"
   if [ -z "$got" ]; then ok; else bad "$f: bash blocks that use a variable they don't set (line, variable): $(printf '%s' "$got" | tr '\n' ',')"; fi
 done

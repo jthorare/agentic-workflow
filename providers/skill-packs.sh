@@ -3,11 +3,11 @@
 #
 # Every skill dir under skills/ belongs to exactly one native pack (providers/tests/skill-packs.test.sh checks it).
 # `core` is always installed; the others are opt-in:
-#   core      the 18 daily skills: debugging, review, PR loop, shipping, verification (+ bootstrap)
+#   core      the 20 daily skills: debugging, review, PR loop, shipping, verification, empirical research (+ bootstrap)
 #   planning  plan reviews and design docs                  ./setup.sh --with-planning
 #   scaffolds the C# generators                             ./setup.sh --with-scaffolds
 #   design    the web and desktop design pipeline           ./setup.sh --with-design (also turns on external)
-#   ios       the iOS design pipeline and verify-ios         ./setup.sh --with-ios
+#   ios       the iOS design pipeline                       ./setup.sh --with-ios
 #             (also, on macOS only, the xcodebuildmcp MCP server and Claude's swift-lsp plugin, #4940)
 #   extra     rarely used skills                             ./setup.sh --with-extra (./setup.sh --with-meta links meta alone)
 #   external  the fetched packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk)
@@ -16,18 +16,20 @@
 #
 # Sourced by setup.sh, providers/install-skills.sh and the tests. Bash 3.2 compatible: no associative arrays.
 
-CORE_SKILLS=(simplify split-to-prs attach-diagram-to-pr rootCause bugHunt officeHours withInterview enhancePrompt review postReview addressReview prChampion specToProvenPR shipRelease landAndDeploy canary verify-app ui-evidence)
+CORE_SKILLS=(simplify split-to-prs attach-diagram-to-pr rootCause bugHunt officeHours withInterview enhancePrompt review postReview addressReview prChampion specToProvenPR shipRelease landAndDeploy canary verify-changed verify-app ui-evidence empirical-research)
 PLANNING_SKILLS=(autoplan productReview archReview planDesignReview planDevexReview cso system-design system-design-video formal-verify)
 SCAFFOLD_SKILLS=(new-package new-slice new-toolkit)
-DESIGN_SKILLS=(design-analyze design-analyze-web design-language design-evolve design-evolve-web design-mockup design-mockup-web design-implement design-implement-web design-refine design-shotgun design-verify design-verify-web design-verify-desktop clickable-prototype verify-desktop)
-IOS_SKILLS=(design-analyze-ios design-evolve-ios design-mockup-ios design-implement-ios design-verify-ios verify-ios)
-EXTRA_SKILLS=(bugReport ui-before-after meta judge bugFixOrchestrator testAudit syncDocs weeklyRetro verify-web deep-performance harvest-workflow intent-layer-lint)
+DESIGN_SKILLS=(design-analyze design-analyze-web design-language design-evolve design-evolve-web design-mockup design-mockup-web design-implement design-implement-web design-refine design-shotgun design-verify clickable-prototype)
+IOS_SKILLS=(design-analyze-ios design-evolve-ios design-mockup-ios design-implement-ios)
+EXTRA_SKILLS=(bugReport meta judge bugFixOrchestrator testAudit syncDocs weeklyRetro deep-performance harvest-workflow deslop intent-layer-lint)
 
-# Retire Prism skills, then stale standalone copies of impeccable skills from an older setup.sh that
-# copied (cp -r) individual skills. Canonical pbakaus/impeccable v3.1.1+ is a
-# single umbrella skill, fetched via the External Skill Packs section of setup.sh.
-# Removed from every provider skills dir on each run (idempotent).
-DEPRECATED_SKILLS=(prismStatus prism-startup reflect correct bolder critique audit polish animate distill colorize typeset arrange quieter harden onboard delight clarify normalize extract adapt optimize overdrive teach-impeccable)
+# Retired skills unlinked from every provider skills dir on each run (idempotent):
+# - Prism skills and stale standalone impeccable copies (canonical pbakaus/impeccable v3.1.1+ is an external umbrella skill)
+# - Consolidated verification skills (WS4 PR 3 / L4-3):
+#     verify-web, verify-ios, verify-desktop               -> verify-app --platform <web|ios|desktop>
+#     design-verify-web, design-verify-ios, design-verify-desktop -> design-verify --platform <web|ios|desktop>
+#     ui-before-after (private web-app specific)           -> ui-evidence (or repo-local skill)
+DEPRECATED_SKILLS=(prismStatus prism-startup reflect correct bolder critique audit polish animate distill colorize typeset arrange quieter harden onboard delight clarify normalize extract adapt optimize overdrive teach-impeccable ui-before-after verify-web verify-ios verify-desktop design-verify-web design-verify-ios design-verify-desktop)
 
 AW_NATIVE_PACKS="core planning scaffolds design ios extra"
 AW_ALL_PACKS="core planning scaffolds design ios extra external"

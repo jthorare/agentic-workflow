@@ -151,4 +151,30 @@ public sealed class TryItViewTests : FrameHost
         Assert.Equal((PageId.Work, TryStage.None), (shell.CurrentPage, shell.Workshop.TryIt.Stage));
         return Task.CompletedTask;
     });
+
+    [Fact]
+    public Task Try_it_with_active_front_door_bootstraps_proxy_and_keeps_token_out_of_address_bar() => OnBoardWithWorktree((window, shell) =>
+    {
+        const string frontDoor = "http://localhost:4101";
+        const string bootstrap = "http://localhost:4101/_sindri/bootstrap?token=secret123";
+        Server.WorkshopRuns = [new WorkshopRunView("r1", "demo-app", Tree, "ready", Detail: null, PageUrl, A.Noon, EndedAt: null, []) { FrontDoorUrl = frontDoor }];
+        Server.WorkshopBootstrap = new WorkshopBootstrapView("r1", frontDoor, bootstrap);
+
+        var card = shell.Board.Columns.SelectMany(static c => c.Cards).Single(static c => string.Equals(c.Id, "crd_wt", StringComparison.Ordinal));
+        shell.Board.SelectCard(card);
+        Settle(window);
+        Named<Button>(window, "DetailTryItButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        Assert.Equal(TryStage.Live, shell.Workshop.TryIt!.Stage);
+        Assert.Equal(["go " + bootstrap], Page.Calls);
+        var address = Named<TextBox>(window, "WorkshopAddress").Text ?? string.Empty;
+        Assert.Equal("localhost:4101", address);
+        Assert.DoesNotContain("secret123", address, StringComparison.Ordinal);
+
+        Page.Load("http://localhost:4101/");
+        Settle(window);
+        Assert.Equal("http://localhost:4101/", shell.Workshop.CurrentAddress);
+        return Task.CompletedTask;
+    });
 }

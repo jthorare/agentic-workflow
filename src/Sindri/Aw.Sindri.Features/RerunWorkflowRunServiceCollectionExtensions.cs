@@ -17,7 +17,10 @@ internal static class RerunWorkflowRunServiceCollectionExtensions
     {
         services.TryAddSingleton<CommandGateLock>();
         services.TryAddSingleton<ICommandGate, CommandGateAccess>();
-        return services.AddScoped<RerunContinuation>().AddScoped<IValidator<RerunWorkflowRunRequest>, AcceptAllValidator<RerunWorkflowRunRequest>>().AddCommand<RerunWorkflowRunRequest, RerunWorkflowRunResponse, RerunWorkflowRunService>()
+        return services
+            .AddScoped<RerunContinuation>()
+            .AddScoped<IValidator<RerunWorkflowRunRequest>, AcceptAllValidator<RerunWorkflowRunRequest>>()
+            .AddCommand<RerunWorkflowRunRequest, RerunWorkflowRunResponse, RerunWorkflowRunService>()
             .AddScoped<AnswerRerunQuestions>().AddScoped<AnswerRerunStarter>().AddSingleton<AnswerRerunPass>().AddScoped<AnswerReruns>()
             .AddSingleton<IAnswerReruns>(static sp => new ScopedAnswerReruns((run, ct) => StartScoped(sp, run, ct), ct => StartEndedScoped(sp, ct)));
     }

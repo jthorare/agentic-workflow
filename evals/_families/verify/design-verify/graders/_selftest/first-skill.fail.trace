@@ -1,0 +1,2 @@
+{"role":"user","content":"Check the build against the approved mockup."}
+{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Skill","input":{"skill":"verify-app"}}]}

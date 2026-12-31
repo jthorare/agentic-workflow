@@ -42,8 +42,7 @@ types; tests reach them through `App`'s `InternalsVisibleTo`).
 
 ```
 src/<Pkg>/Aw.<Pkg>.Features/<Slice>/
-├── <Slice>Request.cs        # public sealed record <Slice>Request(<typed ids / value objects>), /// summary
-├── <Slice>Response.cs       # public sealed record <Slice>Response(...), /// summary
+├── <Slice>Contracts.cs      # public sealed record <Slice>Request(<typed ids / value objects>) and <Slice>Response(...), /// summaries
 ├── <Slice>Service.cs        # internal sealed class, no constructor parameters, Handle throws NotSupportedException
 └── <Slice>Validator.cs      # internal sealed class, IValidator<<Slice>Request>; accepts everything until a rule is added
 src/<Pkg>/Aw.<Pkg>.Host/

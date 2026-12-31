@@ -1,6 +1,6 @@
 # Design Artifact Paths (shared)
 
-Single source of truth for every file under `$AW_DIR/design/`: owner skill, consumer skills, and the comparison-report schema. Referenced by all design-* skills, verify-web, shipRelease, specToProvenPR, and `.agents/rules/design.md`.
+Single source of truth for every file under `$AW_DIR/design/`: owner skill, consumer skills, and the comparison-report schema. Referenced by all design-* skills, verify-app, shipRelease, specToProvenPR, and `.agents/rules/design.md`.
 Referenced via: SHARED_DIR pattern (CD2).
 
 ## Artifact table
@@ -9,8 +9,8 @@ Referenced via: SHARED_DIR pattern (CD2).
 |---|---|---|
 | `design-tokens.json` | design-analyze-web/-ios, design-evolve-* | design-language, design-mockup-*, design-implement-*, design-refine |
 | `.impeccable.md` | design-language (evolve appends `## Sources`) | design-mockup-*, design-implement-*, design-refine |
-| `screens.json` (CD4 schema below) | design-mockup-web/-ios | design-verify-web/-ios, verify-web (`--visual`), design-implement gate, shipRelease/specToProvenPR baseline check |
-| Baselines (CD3): `mockup-web-<screen>-<viewport>.png` (viewports `mobile` 375×812, `tablet` 768×1024, `desktop` 1440×900); `mockup-ios-<screen>.png`, optional `mockup-ios-<screen>-dark.png` | design-mockup-web/-ios | design-verify-web/-ios, verify-web visual lens |
+| `screens.json` (CD4 schema below) | design-mockup-web/-ios | design-verify, verify-app (`--visual`), design-implement gate, shipRelease/specToProvenPR baseline check |
+| Baselines (CD3): `mockup-web-<screen>-<viewport>.png` (viewports `mobile` 375×812, `tablet` 768×1024, `desktop` 1440×900); `mockup-ios-<screen>.png`, optional `mockup-ios-<screen>-dark.png` | design-mockup-web/-ios | design-verify, verify-app visual lens |
 | `mockup-<screen>.html` | design-mockup-web | design-implement-web |
 | `Mockup-<screen>.swift` (persisted, not deleted) | design-mockup-ios | design-implement-ios |
 | `raw/<host>.json` (pinned dembrandt output) | design-analyze-web, design-evolve-web | token-merge diff |
@@ -18,7 +18,7 @@ Referenced via: SHARED_DIR pattern (CD2).
 | `shotgun/variant-N.html`, `shotgun/contact-sheet.html`, `shotgun/picked.json` | design-shotgun | design-mockup-web Step 0 |
 | `refine-log.md` | design-refine | design-refine (Step 0 resume) |
 | `implement-report.json` | design-implement-web | design-verify, review |
-| `verify/<run-id>/<screen>-<viewport>-diff.png`, `verify/<run-id>/comparison-report.json` | design-verify-web/-ios | design-verify dispatcher, review, shipRelease |
+| `verify/<run-id>/<screen>-<viewport>-diff.png`, `verify/<run-id>/comparison-report.json` | design-verify | review, shipRelease |
 
 Legacy baselines `mockup-<screen>.png` / `mockup-ios.png` are still globbed by verify skills with a "legacy baseline — re-run /design-mockup to upgrade" warning.
 

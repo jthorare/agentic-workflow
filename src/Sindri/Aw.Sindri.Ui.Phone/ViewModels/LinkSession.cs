@@ -63,11 +63,13 @@ internal sealed partial class LinkSession
     /// <param name="computer">Which computer.</param>
     internal void Pick(Computer computer)
     {
-        LetGo(Current, computer);
-        LetGo(_up, computer);
+        var previous = Current;
+        var previousUp = _up;
         (Current, StartedWithPassword, IsSigningInWithPassword) = (computer, false, false);
         _wanted = null;
         WasConnected = IsUp(StateOf(computer.Id));
+        LetGo(previous, computer);
+        LetGo(previousUp, computer);
     }
 
     /// <summary>Connects the current computer with this phone's key; one that is up already stays as it is.</summary>
@@ -137,7 +139,21 @@ internal sealed partial class LinkSession
             removal.Stopped = true;
         }
 
-        await _links.DisconnectAll().ConfigureAwait(true);
+        var drain = BeginDrainAll();
+        try
+        {
+            await drain.ConfigureAwait(true);
+            foreach (var removal in _removals)
+            {
+                removal.Stopped = true;
+            }
+
+            await _links.DisconnectAll().ConfigureAwait(true);
+        }
+        finally
+        {
+            EndDrainAll();
+        }
     }
 
     /// <summary>Finds a computer's link, for a test.</summary>
@@ -157,20 +173,7 @@ internal sealed partial class LinkSession
     /// <summary>Closes a computer's link, whatever it does.</summary>
     /// <param name="computer">Which computer.</param>
     /// <returns>Ends when the link is idle.</returns>
-    internal async Task Disconnect(ComputerId computer)
-    {
-        if (_up?.Id == computer)
-        {
-            _up = null;
-        }
-
-        if (_wanted?.Id == computer)
-        {
-            _wanted = null;
-        }
-
-        await Close(computer).ConfigureAwait(true);
-    }
+    internal Task Disconnect(ComputerId computer) => DisconnectCore(computer, except: null);
 
     private static bool IsUp(LinkState state) => state.Phase is LinkPhase.Connected or LinkPhase.CheckingLink or LinkPhase.Reconnecting;
 

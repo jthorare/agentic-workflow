@@ -1,0 +1,21 @@
+schema: 1
+blocks:
+  - id: empirical-research
+    sentence: Turns one ranked empirical friction cluster into an evidence-backed evolution proposal without pushing code.
+    inputs:
+      cluster: { type: text, label: "Friction cluster JSON", required: false }
+    args:
+      - "{cluster}"
+    outputs:
+      proposalPath: { type: path, from: proposal_path }
+      clusterId: { type: text, from: cluster_id }
+      actionKind: { type: text, from: action_kind }
+    outcomes:
+      from: verdict
+      map:
+        PROPOSED: proposed
+        DUPLICATE: duplicate
+        CLEAN: clean
+      success: proposed
+    pushes: false
+    maxDuration: 45m

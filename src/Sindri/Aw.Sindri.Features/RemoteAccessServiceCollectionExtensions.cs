@@ -16,14 +16,26 @@ internal static class RemoteAccessServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         return services
             .AddSingleton<RemoteSwitch>().AddScoped<RemoteStatusReader>()
-            .AddScoped<IValidator<GetRemoteStatusRequest>, AcceptAllValidator<GetRemoteStatusRequest>>().AddQuery<GetRemoteStatusRequest, RemoteStatusResponse, GetRemoteStatusService>()
-            .AddScoped<IValidator<GetRemoteSessionRequest>, AcceptAllValidator<GetRemoteSessionRequest>>().AddQuery<GetRemoteSessionRequest, RemoteSessionResponse, GetRemoteSessionService>()
-            .AddScoped<IValidator<GetRemoteAppAssetRequest>, AcceptAllValidator<GetRemoteAppAssetRequest>>().AddQuery<GetRemoteAppAssetRequest, Core.Remote.RemoteAppAsset, GetRemoteAppAssetService>()
-            .AddScoped<IValidator<TurnRemoteOnRequest>, AcceptAllValidator<TurnRemoteOnRequest>>().AddCommand<TurnRemoteOnRequest, RemoteStatusResponse, TurnRemoteOnService>()
-            .AddScoped<IValidator<TurnRemoteOffRequest>, AcceptAllValidator<TurnRemoteOffRequest>>().AddUngatedCommand<TurnRemoteOffRequest, RemoteStatusResponse, TurnRemoteOffService>()   // a command that holds the gate (one waiting for a locked ledger, say) must not keep the port open; RemoteSwitch keeps an off and an on apart
-            .AddScoped<IValidator<MintPairCodeRequest>, AcceptAllValidator<MintPairCodeRequest>>().AddCommand<MintPairCodeRequest, MintPairCodeResponse, MintPairCodeService>()
-            .AddScoped<IValidator<RevokeDeviceRequest>, AcceptAllValidator<RevokeDeviceRequest>>().AddUngatedCommand<RevokeDeviceRequest, RevokeDeviceResponse, RevokeDeviceService>()   // a lost phone's own long command holds the gate; its write is one ledger transaction, as a pairing's is
-            .AddScoped<PairedNotice>().AddScoped<IValidator<PairDeviceRequest>, AcceptAllValidator<PairDeviceRequest>>().AddIssue<PairDeviceRequest, PairDeviceResponse, PairDeviceService>()
-            .AddScoped<IValidator<IssueSocketTicketRequest>, AcceptAllValidator<IssueSocketTicketRequest>>().AddIssue<IssueSocketTicketRequest, IssueSocketTicketResponse, IssueSocketTicketService>();
+            .AddScoped<IValidator<GetRemoteStatusRequest>, AcceptAllValidator<GetRemoteStatusRequest>>()
+            .AddQuery<GetRemoteStatusRequest, RemoteStatusResponse, GetRemoteStatusService>()
+            .AddScoped<IValidator<GetRemoteSessionRequest>, AcceptAllValidator<GetRemoteSessionRequest>>()
+            .AddQuery<GetRemoteSessionRequest, RemoteSessionResponse, GetRemoteSessionService>()
+            .AddScoped<IValidator<GetRemoteAppAssetRequest>, AcceptAllValidator<GetRemoteAppAssetRequest>>()
+            .AddQuery<GetRemoteAppAssetRequest, Core.Remote.RemoteAppAsset, GetRemoteAppAssetService>()
+            .AddScoped<IValidator<TurnRemoteOnRequest>, AcceptAllValidator<TurnRemoteOnRequest>>()
+            .AddCommand<TurnRemoteOnRequest, RemoteStatusResponse, TurnRemoteOnService>()
+            // a command that holds the gate (one waiting for a locked ledger, say) must not keep the port open; RemoteSwitch keeps an off and an on apart
+            .AddScoped<IValidator<TurnRemoteOffRequest>, AcceptAllValidator<TurnRemoteOffRequest>>()
+            .AddUngatedCommand<TurnRemoteOffRequest, RemoteStatusResponse, TurnRemoteOffService>()
+            .AddScoped<IValidator<MintPairCodeRequest>, AcceptAllValidator<MintPairCodeRequest>>()
+            .AddCommand<MintPairCodeRequest, MintPairCodeResponse, MintPairCodeService>()
+            // a lost phone's own long command holds the gate; its write is one ledger transaction, as a pairing's is
+            .AddScoped<IValidator<RevokeDeviceRequest>, AcceptAllValidator<RevokeDeviceRequest>>()
+            .AddUngatedCommand<RevokeDeviceRequest, RevokeDeviceResponse, RevokeDeviceService>()
+            .AddScoped<PairedNotice>()
+            .AddScoped<IValidator<PairDeviceRequest>, AcceptAllValidator<PairDeviceRequest>>()
+            .AddIssue<PairDeviceRequest, PairDeviceResponse, PairDeviceService>()
+            .AddScoped<IValidator<IssueSocketTicketRequest>, AcceptAllValidator<IssueSocketTicketRequest>>()
+            .AddIssue<IssueSocketTicketRequest, IssueSocketTicketResponse, IssueSocketTicketService>();
     }
 }

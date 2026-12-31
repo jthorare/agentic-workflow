@@ -1,6 +1,6 @@
 ---
 name: bootstrap
-description: "Use when a repo has little or no documentation and you want the planning docs (architecture, ERD, API contract, testing, CI/CD), an AGENTS.md with per-provider rules, or a Serena config written from the code, or just an audit of which docs are missing. Existing docs are kept. Not for refreshing README or changelog after a ship (syncDocs)."
+description: "Generate planning docs, AGENTS.md with per-provider rules, and Serena config for an undocumented repo (or audit missing docs). Existing docs stay. Not for post-ship refreshes (syncDocs)."
 argument-hint: "[--force] [--product-docs <url-or-path>]..."
 allowed-tools: Bash(git *), Bash(ls *), Bash(find *), Bash(curl *), Bash(docker *), Bash(cat *), Bash(mkdir *), Bash(kill *), Bash(sleep *), Bash(REPO_PATH=*), Bash(REPO_NAME=*), Bash(RULES_OK=*), Bash(bash *), Bash(*/sync-rules.sh*), Agent, Read, Write, Glob, Grep, Skill, AskUserQuestion, mcp__serena__check_onboarding_performed
 ---

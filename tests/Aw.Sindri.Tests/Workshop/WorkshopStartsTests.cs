@@ -68,7 +68,7 @@ public sealed class WorkshopStartsTests
 
         Assert.True((await rig.Start(runner, one)).IsSuccess);
         Assert.Equal(SindriErrors.WorkshopNotApproved.Code, (await rig.Start(runner, two)).Error.Code);
-        _ = await rig.Foreign(one);
+        Assert.NotEqual(commit, await rig.Foreign(one), StringComparer.Ordinal);
         WorkshopRig.Write(one, WorkshopRig.File);
         Assert.Equal(SindriErrors.WorkshopNotApproved.Code, (await rig.Start(runner, one)).Error.Code);
     }

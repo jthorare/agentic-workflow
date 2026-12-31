@@ -60,7 +60,7 @@ internal sealed class PhoneRig
     /// <summary>Gets or sets a value indicating whether the app's link has no limit of tries, as on a phone; set it before the app is first asked for.</summary>
     internal bool KeepTrying { get; set; } = true;
 
-    private PhonePorts Ports() => new(_link.Ports, "joi-phone", Store, Lock, System, Clipboard, new SequentialIdGenerator(), Clock)
+    internal PhonePorts Ports() => new(_link.Ports, "joi-phone", Store, Lock, System, Clipboard, new SequentialIdGenerator(), Clock)
     {
         Sindri = Sindri,
         KeepTrying = KeepTrying,

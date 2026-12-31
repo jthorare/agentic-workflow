@@ -1,12 +1,12 @@
 ---
 name: clickable-prototype
-description: "Use when a designer or PM wants to click through 2-3 options of a screen inside the real running app, built from its real components and seeded data, switchable from a small dev-only pill. Local only: the prototype branch is never pushed. Not for HTML drafts outside the app (design-mockup-web), proof that a real change works (verify-web, ui-evidence), or code that will merge."
+description: "Build 2-3 clickable screen options inside the real running app on seeded data behind a local dev switcher. Never pushed. Not for HTML mockups (design-mockup-web) or verification (verify-app, ui-evidence)."
 argument-hint: "<feature-slug> [--route <path>]"
 allowed-tools: Bash(git *), Bash(bash /*/prototypes/*/preflight.sh), Bash(bash /*/prototypes/*/teardown.sh *), Bash(node /*/prototypes/*/probe.mjs *), Bash(cd *), Bash(ls *), Bash(mkdir *), Bash(date *), Bash(echo *), Bash(printf *), Bash(chmod *), Bash(dirname *), Bash(basename *), Bash([ *), Bash(source *), Bash(SHARED_DIR=*), Bash(MAIN=*), Bash(SLUG=*), Bash(WT=*), Bash(BASE=*), Bash(HOOKS=*), Read, Write, Edit, Glob, Grep, AskUserQuestion
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 ---
 
@@ -76,7 +76,7 @@ Write `$AW_DIR/prototypes/<slug>/brief.md`:
 Find how this project runs locally with seeded data, in this order:
 
 1. The project's own run/dev skill, if it has one (check the skill list, `.agents/skills/`, `.claude/skills/`).
-2. `AGENTS.md`, `CLAUDE.md`, `README`, `package.json` scripts, `docs/` (the same places `verify-web` looks for the app URL and port).
+2. `AGENTS.md`, `CLAUDE.md`, `README`, `package.json` scripts, `docs/` (the same places `verify-app` looks for the app URL and port).
 3. If neither gives a local stack with seeded data and a login, **Ask the user** for: the start command, the seed command, the login, the route.
 
 Record what you found in `brief.md` under **Stack**: start command, seed command, URL, login, where credentials live, the ports it binds, and what it needs installed or logged in. Never invent a login or a port.
@@ -179,7 +179,7 @@ Give the user, in this order:
 
 - `design-mockup-web`: HTML drafts outside the app, approved and saved as baselines. Use it when the idea does not need the real app yet.
 - `design-shotgun`: 4-6 look variants as mockups on one contact sheet.
-- `verify-web`: prove a real change works in a live browser. Not for prototypes.
+- `verify-app`: prove a real change works in a live browser. Not for prototypes.
 - `ui-evidence`: screenshots and checks for a PR. A prototype is never a PR.
 
 ## Rules
@@ -193,7 +193,7 @@ Give the user, in this order:
 
 - `/design-mockup-web <screen>`: turn the picked option into an approved HTML mockup and baselines
 - `/design-implement <screen>`: build the picked option as real code on a normal branch, after the user picks
-- `/verify-web`: prove the real change once it exists
+- `/verify-app`: prove the real change once it exists
 
 ## Result block
 
