@@ -78,7 +78,7 @@ internal sealed partial class OutboxLease(string path) : IDisposable
     private static bool DeadClaim(string path)
     {
         var parts = Path.GetFileName(path).Split('.');
-        return parts.Length == 3 && parts[0] is "owner" or "pid" && parts[1] == "reclaim"
+        return parts.Length == 3 && (parts[0] == "owner" || parts[0] == "pid") && parts[1] == "reclaim"
             && Dead(parts[2]) && SafeRegularFile.IsRegularExistingFile(path);
     }
 
