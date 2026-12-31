@@ -52,6 +52,7 @@ internal sealed class LinkScreens
     /// <param name="covered">True while another page is up.</param>
     internal void Cover(bool covered)
     {
+        _home?.IsCovered = covered;
         if (!covered)
         {
             _wait?.Cancel();
@@ -177,6 +178,7 @@ internal sealed class LinkScreens
         {
             Screen = _home;
             shown?.Invoke();
+            _home.IsCovered = false;   // before the state: the tabs are up again, and measured
         }
 
         _home.Follow(state);

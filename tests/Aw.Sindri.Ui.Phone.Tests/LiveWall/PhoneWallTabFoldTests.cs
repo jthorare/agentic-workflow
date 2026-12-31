@@ -164,9 +164,39 @@ public sealed class PhoneWallTabFoldTests
             rig.Machine.Reachable = true;
             var tap = rig.Tap();
             Dispatcher.UIThread.RunJobs();
-            Assert.True(home.IsLive || dials.Count == before, "a terminal was dialled before the link was live");
             await tap;
             await rig.Until(() => home.IsLive, clock: true);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Same(home, rig.App.Screen);
+            Assert.Equal((1, 0, 1), Since(dials, before, wall));
+            window.Close();
+            return true;
+        },
+        TestContext.Current.CancellationToken);
+
+    // why: the link came back by itself under the computers list, where no view says how wide the phone is now
+    [Fact]
+    public Task A_link_that_comes_back_under_the_computers_list_dials_after_the_fold() => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneWallTabFoldTests).Assembly).Dispatch(
+        async () =>
+        {
+            var dials = new List<SilentTerminal>();
+            using var wall = Wall(dials);
+            var (rig, window, home) = await Connected(wall);
+            rig.Machine.Reachable = false;
+            rig.Transport.Drop();
+            await rig.Until(() => !home.IsLive, clock: true);
+            await home.OpenComputers.Run();
+            Dispatcher.UIThread.RunJobs();
+            window.Width = Closed;
+            Dispatcher.UIThread.RunJobs();
+            var before = dials.Count;
+
+            rig.Machine.Reachable = true;
+            await rig.Until(() => home.IsLive, clock: true);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(before, dials.Count);
+            await rig.Tap();
             Dispatcher.UIThread.RunJobs();
 
             Assert.Same(home, rig.App.Screen);
