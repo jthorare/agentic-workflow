@@ -106,30 +106,61 @@ t("NP-PREFIX: taken by the kernel", () => untouched((d) => refused(pkg(d, { "err
 t("NP-SMALL-HTTP", () => untouched((d) => refused(pkg(d, { host: "http" }), "NP-SMALL-HTTP")));
 t("NP-DEPENDS: not a lower tier", () => untouched((d) => refused(pkg(d, { depends: "Packets" }), "NP-DEPENDS")));
 t("NP-DEPENDS: unknown package", () => untouched((d) => refused(pkg(d, { depends: "Nope" }), "NP-DEPENDS")));
-t("NP-FANOUT: more than 4 references", () =>
-  untouched((d) => refused(pkg(d, { name: "Fanout", tier: "3", note: "x", "error-prefix": "FANOUT", depends: "Judge,Scorer,Packets" }), "NP-FANOUT")));
-// A small App is its own host, so it also references Aw.Kernel.Telemetry: Core + Kernel + Telemetry + 2 depends = 5.
-t("NP-FANOUT: a small App with 2 depends counts the telemetry reference", () =>
+t("NP-FANOUT: more than 4 non-tier-0 references", () =>
   untouched((d) => {
-    const r = pkg(d, { name: "Fanout", tier: "2", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout", depends: "Readiness,Packets" });
+    const r = pkg(d, { name: "Fanout", tier: "3", note: "x", "error-prefix": "FANOUT", depends: "Judge,Readiness,Packets,Context" });
     refused(r, "NP-FANOUT");
-    assert.match(r.out, /App would hold 5 in-repo references \(Core, Aw\.Kernel, Aw\.Kernel\.Telemetry and 2 depends\)/);
+    assert.match(r.out, /App would hold 5 non-tier-0 in-repo references \(Core and 4 depends\); the limit is 4/);
   }));
-t("NP-FANOUT: a small App with 1 depend, and full Features with 2, stay within 4", () => {
-  const ported = () => {   // a tree where Readiness and Packets are ported (their Core projects exist)
+t("NP-FANOUT: full Features with 4 depends fails non-tier-0 fan-out", () =>
+  untouched((d) => {
+    const r = pkg(d, { name: "Fanout", tier: "3", note: "x", "error-prefix": "FANOUT", shape: "full", depends: "Judge,Readiness,Packets,Context" });
+    refused(r, "NP-FANOUT");
+    assert.match(r.out, /Features would hold 5 non-tier-0 in-repo references \(Core and 4 depends\); the limit is 4/);
+  }));
+// Tier-0 references (Aw.Kernel, Aw.Kernel.Telemetry) count against limits.tier0FanOut (6), not limits.projectFanOut (4).
+t("NP-FANOUT: a small App with 3 depends, and full Features with 3, stay within domain and tier-0 limits", () => {
+  const ported = () => {   // a tree where Readiness, Packets and Judge are ported (their Core projects exist)
     const d = tree();
-    for (const n of ["Readiness", "Packets"]) {
+    for (const n of ["Readiness", "Packets", "Judge"]) {
       const rel = `src/${n}/Aw.${n}.Core/Aw.${n}.Core.csproj`;
       fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true });
       fs.copyFileSync(path.join(REPO, rel), path.join(d, rel));
     }
     return d;
   };
-  const small = pkg(ported(), { name: "Fanout", tier: "2", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout", depends: "Packets" });
+  const small = pkg(ported(), { name: "Fanout", tier: "2", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout", depends: "Readiness,Packets,Judge" });
   assert.equal(small.code, 0, small.out);
-  const full = pkg(ported(), { name: "Fanout", tier: "2", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout", shape: "full", depends: "Readiness,Packets" });
+  const full = pkg(ported(), { name: "Fanout", tier: "2", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout", shape: "full", depends: "Readiness,Packets,Judge" });
   assert.equal(full.code, 0, full.out);
 });
+t("NP-FANOUT: a small App fails when tier-0 references exceed limits.tier0FanOut", () =>
+  untouched((d) => {
+    const depsPath = path.join(d, "deps.yaml");
+    const before = fs.readFileSync(depsPath, "utf8");
+    fs.writeFileSync(depsPath, before.replace("tier0FanOut: 6", "tier0FanOut: 1"));
+    const r = pkg(d, { name: "Fanout", tier: "2", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout" });
+    fs.writeFileSync(depsPath, before);
+    refused(r, "NP-FANOUT");
+    assert.match(r.out, /App would hold 2 tier-0 references \(Aw\.Kernel, Aw\.Kernel\.Telemetry\); the limit is 1/);
+    assert.match(r.out, /^fix: use --shape full \(Host is exempt\), drop a tier-0 reference, or record a dated DEPS-FANOUT-004 exception in deps\.yaml$/m);
+  }));
+t("NP-DEPENDS: tier-0 packages in --depends are refused before NP-FANOUT", () =>
+  untouched((d) => {
+    const r = pkg(d, { name: "Fanout", tier: "1", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout", depends: "Kernel,Redaction,Analyzers,KernelData,KernelTelemetry" });
+    refused(r, "NP-DEPENDS");
+    assert.match(r.out, /Kernel is a tier-0 package/);
+  }));
+t("NP-FANOUT: omitting limits.tier0FanOut in deps.yaml falls back to limits.projectFanOut", () =>
+  untouched((d) => {
+    const depsPath = path.join(d, "deps.yaml");
+    const before = fs.readFileSync(depsPath, "utf8");
+    fs.writeFileSync(depsPath, before.replace("projectFanOut: 4", "projectFanOut: 1").replace(/^  tier0FanOut: 6\n/m, ""));
+    const r = pkg(d, { name: "Fanout", tier: "2", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout" });
+    fs.writeFileSync(depsPath, before);
+    refused(r, "NP-FANOUT");
+    assert.match(r.out, /App would hold 2 tier-0 references \(Aw\.Kernel, Aw\.Kernel\.Telemetry\); the limit is 1/);
+  }));
 t("full cli: the Host starts telemetry (Program, csproj, deps edge)", () => {
   const d = tree();
   const r = pkg(d, { name: "Democli", tier: "1", note: "a scaffold probe", "error-prefix": "DEMOCLI", shape: "full", binary: "aw-democli" });

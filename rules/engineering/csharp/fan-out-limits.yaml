@@ -2,8 +2,8 @@ schemaVersion: 1
 id: engineering.csharp.fan-out-limits
 kind: engineering
 section: "4b.1a"
-text: "A project references at most 4 in-repo projects and 6 third-party packages; over the limit needs a dated exception with a reason."
-why: "Wide fan-out is the spider web the graph rules exist to prevent. The per-package cap (DEPS-FANOUT-001) was removed by the owner, 2026-10-12."
+text: "A project references at most 4 non-tier-0 in-repo projects, 6 tier-0 projects, and 6 third-party packages; over any limit needs a dated exception with a reason."
+why: "Wide fan-out is the spider web the graph rules exist to prevent; tier-0 building blocks get their own cap so Infrastructure projects aren't forced to push adapters into Host. The per-package cap (DEPS-FANOUT-001) was removed by the owner, 2026-10-12."
 select:
   languages: [csharp]
   paths: ["deps.yaml", "src/**"]
@@ -13,6 +13,9 @@ checks:
     status: active
   - type: check-deps
     id: "DEPS-FANOUT-003"
+    status: active
+  - type: check-deps
+    id: "DEPS-FANOUT-004"
     status: active
   - type: check-deps
     id: "DEPS-EXC-001"
@@ -25,6 +28,9 @@ checks:
     status: active
   - type: build-setting
     id: "projectFanOut: 4"
+    status: active
+  - type: build-setting
+    id: "tier0FanOut: 6"
     status: active
   - type: build-setting
     id: "thirdPartyFanOut: 6"
