@@ -12,7 +12,7 @@ internal sealed partial class TryItViewModel
         _run = run.Id;
         await Apply(address, run, token).ConfigureAwait(true);
         var state = run.State;
-        while (Goes(state))
+        while (Goes(state) && Stage is not (TryStage.Stopped or TryStage.Crashed or TryStage.Failed or TryStage.Error or TryStage.None))
         {
             try
             {
@@ -68,9 +68,9 @@ internal sealed partial class TryItViewModel
     }
 
     private static string? ReadyTarget(WorkshopRunView run) =>
-        !string.IsNullOrWhiteSpace(run.FrontDoorUrl) ? run.FrontDoorUrl
-        : !string.IsNullOrWhiteSpace(run.Url) ? run.Url
-        : null;
+        string.IsNullOrWhiteSpace(run.Url) ? null
+        : !string.IsNullOrWhiteSpace(run.FrontDoorUrl) ? run.FrontDoorUrl
+        : run.Url;
 
     private static (TryStage Stage, string Heading)? Over(string state) => state switch
     {
@@ -89,6 +89,11 @@ internal sealed partial class TryItViewModel
         }
 
         if (await ResolvePageTarget(address, run, page, token).ConfigureAwait(true) is not { } target)
+        {
+            return;
+        }
+
+        if (Stage is not (TryStage.Reading or TryStage.Starting))
         {
             return;
         }
@@ -117,13 +122,7 @@ internal sealed partial class TryItViewModel
     {
         if (answer.IsError)
         {
-            if (answer.Error.IsNotFound() && !string.IsNullOrWhiteSpace(run.Url))
-            {
-                return new WorkshopPageTarget(run.Url);
-            }
-
-            SetNote(Labels.TryLost(answer.Error.Message));
-            return null;
+            return ResolveBootstrapError(run, answer.Error);
         }
 
         var frontDoor = answer.Value.FrontDoorUrl ?? run.FrontDoorUrl;
@@ -133,6 +132,25 @@ internal sealed partial class TryItViewModel
         }
 
         return !string.IsNullOrWhiteSpace(run.Url) ? new WorkshopPageTarget(run.Url) : null;
+    }
+
+    private WorkshopPageTarget? ResolveBootstrapError(WorkshopRunView run, Error error)
+    {
+        if (error.IsNotFound() && !string.IsNullOrWhiteSpace(run.Url))
+        {
+            return new WorkshopPageTarget(run.Url);
+        }
+
+        if (error.Kind == ErrorKind.Unavailable)
+        {
+            SetNote(Labels.TryLost(error.Message));
+        }
+        else
+        {
+            Fail(error.Message);
+        }
+
+        return null;
     }
 
     private void Starting(WorkshopRunView run)

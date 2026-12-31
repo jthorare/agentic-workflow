@@ -395,4 +395,24 @@ public sealed class WorkshopPageViewModelTests
         Assert.Equal(["go http://localhost:4101/"], _engine.Last.Calls);
         Assert.Equal("localhost:4101", page.AddressText);
     }
+
+    [Fact]
+    public void ShowApp_re_bootstraps_after_null_address_failure_or_refusal()
+    {
+        const string frontDoor = "http://localhost:4101";
+        const string bootstrap = "http://localhost:4101/_sindri/bootstrap?token=secret123";
+        var page = Shown();
+
+        page.ShowApp(new WorkshopPageTarget(frontDoor, bootstrap));
+        _engine.Last.Say(WebPageStep.Failed, address: null, reason: "Connection refused");
+        page.Reload();
+
+        Assert.Equal(["go " + bootstrap, "go " + bootstrap], _engine.Last.Calls);
+
+        _engine.Last.Say(WebPageStep.Refused, address: null);
+        _engine.Last.Say(WebPageStep.Failed, address: null, reason: "aborted");
+        page.Reload();
+
+        Assert.Equal(["go " + bootstrap, "go " + bootstrap, "go " + bootstrap], _engine.Last.Calls);
+    }
 }

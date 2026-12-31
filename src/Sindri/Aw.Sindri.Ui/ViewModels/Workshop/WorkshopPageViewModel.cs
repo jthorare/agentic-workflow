@@ -276,7 +276,7 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
     private void TakeOut()
     {
         StopWaiting();
-        _bootstrapped = false;
+        ResetBootstrapped();
         (IsLoading, CanGoBack, CanGoForward) = (false, false, false);
         (Line, FailedTitle, FailedReason) = (string.Empty, string.Empty, string.Empty);
         if (Page is not { } page)

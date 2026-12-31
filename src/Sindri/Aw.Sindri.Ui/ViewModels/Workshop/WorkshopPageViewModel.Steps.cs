@@ -19,6 +19,11 @@ internal sealed partial class WorkshopPageViewModel
     {
         if (e.Step is WebPageStep.Refused or WebPageStep.BoxRefused)
         {
+            if (e.Step == WebPageStep.Refused)
+            {
+                ResetBootstrapIfPending(e.Address);
+            }
+
             Say(e.Step == WebPageStep.BoxRefused ? Labels.WorkshopBox : Refusal(SanitizeAddress(e.Address)));
             return;
         }
@@ -59,11 +64,7 @@ internal sealed partial class WorkshopPageViewModel
     {
         if (e.Step == WebPageStep.Failed)
         {
-            if (IsBootstrapAddress(e.Address))
-            {
-                _bootstrapped = false;
-            }
-
+            ResetBootstrapIfPending(e.Address);
             Fail(Labels.WorkshopFailedTitle(Words(SanitizeAddress(e.Address) ?? _address)), Labels.WorkshopFailedText(e.Reason));
         }
         else if (e.Step == WebPageStep.Crashed)
@@ -82,6 +83,11 @@ internal sealed partial class WorkshopPageViewModel
     private void Arrived(WebPageEventArgs e)
     {
         StopLoading();
+        if (!IsBootstrapAddress(e.Address))
+        {
+            _bootstrapPending = false;
+        }
+
         (CanGoBack, CanGoForward) = (e.CanGoBack, e.CanGoForward);
         if (SanitizeAddress(e.Address) is not { } address || !LocalAddress.IsLocal(address))
         {

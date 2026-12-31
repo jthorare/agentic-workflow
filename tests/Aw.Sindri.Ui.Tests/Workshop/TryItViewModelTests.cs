@@ -359,4 +359,58 @@ public sealed class TryItViewModelTests
         trying.Leave();
         await going;
     }
+
+    [Fact]
+    public async Task Stop_during_in_flight_bootstrap_does_not_revert_stopped_run_to_live()
+    {
+        const string frontDoor = "http://localhost:4101";
+        const string bootstrap = "http://localhost:4101/_sindri/bootstrap?token=secret123";
+        var trying = Trying();
+        Workshop(approved: true);
+        _api.WorkshopRun = Run("starting");
+        var going = trying.Open(Card());
+
+        _api.BootstrapWorkshopGate = new TaskCompletionSource();
+        _api.WorkshopBootstrap = new WorkshopBootstrapView("r1", frontDoor, bootstrap);
+        _api.WorkshopRun = Run("ready", Page) with { FrontDoorUrl = frontDoor };
+        _clock.Advance(TimeSpan.FromMilliseconds(500));
+
+        _api.WorkshopRun = Run("stopped");
+        await trying.Stop();
+        Assert.Equal(TryStage.Stopped, trying.Stage);
+
+        _api.BootstrapWorkshopGate.SetResult();
+        await going;
+
+        Assert.Equal(TryStage.Stopped, trying.Stage);
+        Assert.Empty(_targets);
+    }
+
+    [Fact]
+    public async Task Ready_run_without_open_url_does_not_open_front_door()
+    {
+        var trying = Trying();
+        _api.WorkshopRuns = [Run("ready", url: null) with { FrontDoorUrl = "http://localhost:4101" }];
+
+        var going = trying.Open(Card());
+
+        Assert.Equal(TryStage.Starting, trying.Stage);
+        Assert.Empty(_targets);
+        Assert.DoesNotContain(_api.WorkshopCallLog, static c => c.StartsWith("bootstrap", StringComparison.Ordinal));
+        trying.Leave();
+        await going;
+    }
+
+    [Fact]
+    public async Task Ready_run_with_permanent_bootstrap_error_transitions_to_error()
+    {
+        var trying = Trying();
+        _api.WorkshopRuns = [Run("ready", Page) with { FrontDoorUrl = "http://localhost:4101" }];
+        _api.WorkshopBootstrap = new Error("SND-AUTH-002", ErrorKind.Forbidden, "Only the owner may do this");
+
+        await trying.Open(Card());
+
+        Assert.Equal((TryStage.Error, "Only the owner may do this"), (trying.Stage, trying.Text));
+        Assert.Empty(_targets);
+    }
 }

@@ -22,6 +22,7 @@ internal sealed partial class WorkshopPageViewModel
 
     private Uri? _bootstrap;
     private bool _bootstrapped;
+    private bool _bootstrapPending;
 
     /// <summary>Shows the page of an app that "Try it" started; while the Workshop is hidden it opens when it shows again.</summary>
     /// <param name="target">The app's visible URL and optional proxy bootstrap URL.</param>
@@ -36,7 +37,7 @@ internal sealed partial class WorkshopPageViewModel
         if (!Equals(_bootstrap, bootstrap))
         {
             _bootstrap = bootstrap;
-            _bootstrapped = false;
+            ResetBootstrapped();
         }
 
         _address = address;
@@ -61,7 +62,21 @@ internal sealed partial class WorkshopPageViewModel
     private void ForgetBootstrap()
     {
         _bootstrap = null;
+        ResetBootstrapped();
+    }
+
+    private void ResetBootstrapped()
+    {
         _bootstrapped = false;
+        _bootstrapPending = false;
+    }
+
+    private void ResetBootstrapIfPending(Uri? address)
+    {
+        if (_bootstrapPending || IsBootstrapAddress(address))
+        {
+            ResetBootstrapped();
+        }
     }
 
     private Uri NavigationAddress(Uri address)
@@ -69,6 +84,7 @@ internal sealed partial class WorkshopPageViewModel
         if (_bootstrap is { } bootstrap && !_bootstrapped && SameOrigin(address, bootstrap))
         {
             _bootstrapped = true;
+            _bootstrapPending = true;
             return bootstrap;
         }
 
