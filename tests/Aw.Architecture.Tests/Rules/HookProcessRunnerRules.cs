@@ -34,7 +34,7 @@ public static class HookProcessRunnerRules
             return;
         }
 
-        var calls = IlScan.Calls(type);
+        var calls = IlScan.Bodies(type).SelectMany(IlScan.Calls).ToList();
         if (UsesConcatenatedArguments(calls))
         {
             violations.Add(new Violation(
@@ -75,5 +75,5 @@ public static class HookProcessRunnerRules
         calls.Any(static c =>
             c.Callee.DeclaringType == typeof(ProcessStartInfo)
             && c.Callee.Name == "set_UseShellExecute"
-            && c.ConstantFalseArgument);
+            && c.LastConstant == 0);
 }

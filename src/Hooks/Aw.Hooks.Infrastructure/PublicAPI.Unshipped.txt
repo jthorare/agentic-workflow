@@ -1,3 +1,0 @@
-#nullable enable
-Aw.Hooks.Infrastructure.HooksInfrastructureServiceCollectionExtensions
-static Aw.Hooks.Infrastructure.HooksInfrastructureServiceCollectionExtensions.AddHooksInfrastructure(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Func<string!, string?>! environment) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
