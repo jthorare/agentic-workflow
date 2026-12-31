@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Guards;
@@ -68,24 +69,7 @@ public static class LaunchNames
             return row;
         }
 
-        var reference = row.LaunchId is { } launch ? LaunchSessionName.Ref(row.Provider, launch) : row.Ref;
-        var id = await Linked(views, reference, cancellationToken).ConfigureAwait(false);
-        if (id is null && !string.Equals(reference, row.Ref, StringComparison.Ordinal))
-        {
-            id = await Linked(views, row.Ref, cancellationToken).ConfigureAwait(false);
-        }
-
-        string? pr = null;
-        if (id is null)
-        {
-            var bound = await views.Get<SessionLinkRow>(ViewNames.SessionLinks, row.Id.Value, cancellationToken).ConfigureAwait(false);
-            if (bound.IsSuccess && bound.Value is { } link)
-            {
-                id = link.Card;
-                pr = link.PrimaryPr;
-            }
-        }
-
+        var (id, pr) = await Binding(views, row, cancellationToken).ConfigureAwait(false);
         if (id is { } cardId)
         {
             var found = await views.Get<BoardCardRow>(ViewNames.BoardCards, cardId.Value, cancellationToken).ConfigureAwait(false);
@@ -96,8 +80,26 @@ public static class LaunchNames
         }
 
         return BoardPr.TryParse(pr, out _, out var number)
-            ? row with { Title = FormattableString.Invariant($"PR #{number}") }
+            ? row with { Title = string.Create(CultureInfo.InvariantCulture, $"PR #{number}") }
             : row;
+    }
+
+    private static async ValueTask<(BoardCardId? Card, string? Pr)> Binding(IViewReader views, SessionRow row, CancellationToken cancellationToken)
+    {
+        var reference = row.LaunchId is { } launch ? LaunchSessionName.Ref(row.Provider, launch) : row.Ref;
+        var id = await Linked(views, reference, cancellationToken).ConfigureAwait(false);
+        if (id is null && !string.Equals(reference, row.Ref, StringComparison.Ordinal))
+        {
+            id = await Linked(views, row.Ref, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (id is not null)
+        {
+            return (id, null);
+        }
+
+        var bound = await views.Get<SessionLinkRow>(ViewNames.SessionLinks, row.Id.Value, cancellationToken).ConfigureAwait(false);
+        return bound.IsSuccess && bound.Value is { } link ? (link.Card, link.PrimaryPr) : default;
     }
 
     private static async ValueTask<BoardCardId?> Linked(IViewReader views, string reference, CancellationToken cancellationToken)
@@ -113,7 +115,7 @@ public static class LaunchNames
 
     private static string CardTitle(BoardCardRow card) =>
         BoardPr.TryParse(card.PrimaryPr, out _, out var number)
-            ? FormattableString.Invariant($"PR #{number} {card.Title}")
+            ? string.Create(CultureInfo.InvariantCulture, $"PR #{number} {card.Title}")
             : BoardCardNames.Numbered(card.IssueKey, card.Title);
 
     // The card the run's trigger names, as "#42 Title"; null for a run on no card.

@@ -67,6 +67,8 @@ internal sealed class GetProjectFactsService(IRecordStore store, ISourceIdentity
         return await updates.ForProject(id, UpdatesLimit, cancellationToken).ConfigureAwait(false);
     }
 
+    private static bool IsOwner(UserRef? lead, UserRef? owner) => lead is { } l && owner is { } o && l.Id.Equals(o.Id);
+
     private static ProjectFact Fact(ProjectRow row, UserRef? owner, bool counting, bool prs)
     {
         var lead = row.LeadRef is { } reference ? new UserRef(LinearSourceIds.UserId(reference), row.LeadName) : (UserRef?)null;
@@ -74,7 +76,7 @@ internal sealed class GetProjectFactsService(IRecordStore store, ISourceIdentity
         var activity = changes.Max() ?? row.UpdatedAt;
         return new ProjectFact(
             row.Key, row.Title, row.Description, row.Url, row.StateRaw, row.Health, row.DueAt is { } due ? new DateTimeOffset(due.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : null,
-            lead, LeadIsOwner: lead is { } l && owner is { } o && l.Id.Equals(o.Id), row.UpdatedAt, row.ClosedAt,
+            lead, LeadIsOwner: IsOwner(lead, owner), row.UpdatedAt, row.ClosedAt,
             row.OpenIssues, prs ? row.OpenPrs : null, activity, prs ? row.PrRepos ?? [] : null, counting)
         {
             OpenPrKeys = prs ? row.OpenPrKeys : [],
