@@ -67,12 +67,15 @@ class HookStateTests(unittest.TestCase):
         child = subprocess.Popen(["true"])
         child.wait()
         lock = Path(str(self.queue) + ".lock")
+        owner = subprocess.Popen(["true"])
+        owner.wait()
+        self.assertNotEqual(owner.pid, child.pid)
         for name in (None, f"pid.reclaim.{child.pid}", f"owner.reclaim.{child.pid}"):
             with self.subTest(marker=name):
                 self.queue.write_text(self.lead)
                 lock.mkdir()
                 if name:
-                    (lock / name).write_text(f"{child.pid}\n")
+                    (lock / name).write_text(f"{owner.pid}\n")
                 else:
                     old = time.time() - 900
                     os.utime(lock, (old, old))
@@ -102,6 +105,21 @@ class HookStateTests(unittest.TestCase):
                 self.assertEqual({p.name: p.read_bytes() for p in lock.iterdir()}, before)
                 if name:
                     (lock / name).unlink()
+
+    def test_dead_reclaimer_moved_live_owner(self):
+        child = subprocess.Popen(["true"])
+        child.wait()
+        self.queue.write_text(self.lead)
+        lock = Path(str(self.queue) + ".lock")
+        lock.mkdir()
+        marker = lock / f"pid.reclaim.{child.pid}"
+        owner = f"{os.getpid()}\n"
+        marker.write_text(owner)
+        result = self.invoke()
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""), result)
+        self.assertEqual(self.queue.read_text(), self.lead)
+        self.assertEqual(list(lock.iterdir()), [marker])
+        self.assertEqual(marker.read_text(), owner)
 
     def test_expiry(self):
         session = self.root / "judge/sessions/s1.json"

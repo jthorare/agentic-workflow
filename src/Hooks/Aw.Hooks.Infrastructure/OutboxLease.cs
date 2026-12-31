@@ -53,7 +53,6 @@ internal sealed partial class OutboxLease(string path) : IDisposable
             {
                 // Bash writes pid after mkdir. A fresh empty directory may still belong to a live writer.
                 0 => Directory.GetLastWriteTimeUtc(directory) <= now.UtcDateTime.AddMinutes(-2),
-                1 when entries[0] == holder => ClaimDeadOwner(holder),
                 _ => ClearDeadClaims(entries, holder),
             };
             if (!cleared)
@@ -84,15 +83,18 @@ internal sealed partial class OutboxLease(string path) : IDisposable
 
     private static bool ClearDeadClaims(string[] entries, string holder)
     {
-        if (!entries.All(DeadClaim))
+        if (!entries.All(entry => entry == holder || DeadClaim(entry)))
         {
             return false;
         }
 
         foreach (var entry in entries)
         {
-            // Only one waiter may win the move. If it dies, its marker can itself be recovered.
-            File.Delete(Claim(entry, holder));
+            // A dead reclaimer may have moved a live writer's pid just before it crashed.
+            if (!ClaimDeadOwner(entry, holder))
+            {
+                return false;
+            }
         }
         return true;
     }
@@ -100,20 +102,26 @@ internal sealed partial class OutboxLease(string path) : IDisposable
     private static string Claim(string entry, string holder)
     {
         var claim = string.Create(CultureInfo.InvariantCulture, $"{holder}.reclaim.{Environment.ProcessId}");
-        File.Move(entry, claim);
+        // Only this process publishes this name. Refuse leftovers from a reused PID.
+        // Use rename rather than a link/unlink pair that can unlink a newer owner's pid.
+        if (File.Exists(claim) || SafeRegularFile.IsSymlink(claim))
+        {
+            throw new IOException("Outbox claim already exists.");
+        }
+        File.Move(entry, claim, overwrite: true);
         return claim;
     }
 
-    private static bool ClaimDeadOwner(string holder)
+    private static bool ClaimDeadOwner(string entry, string holder)
     {
-        var line = SafeRegularFile.ReadText(holder);
+        var line = SafeRegularFile.ReadText(entry);
         if (!Dead(line?.TrimEnd()))
         {
             return false;
         }
 
         // As in locks.sh, restore the marker if the directory changed owners during our liveness check.
-        var claim = Claim(holder, holder);
+        var claim = Claim(entry, holder);
         if (!string.Equals(SafeRegularFile.ReadText(claim), line, StringComparison.Ordinal))
         {
             File.Move(claim, holder);
