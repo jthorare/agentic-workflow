@@ -192,7 +192,6 @@ public sealed partial class GoldenContractTests
         [("memories-id-facts", "forgot-tag")] = As<MemoryForgotten>,
         [("workflows", "created")] = As<WorkflowCreated>,   // POST /workflows: { id, slug, revision, specHash }; not a WorkflowList
         [("workflows-slug", "replaced")] = AsJsonObject,   // PUT /workflows/{slug}: { slug, revision, specHash }, the CLI's and the MCP tools' answer; not a WorkflowView
-        [("workflows-slug", "archived")] = AsJsonObject,   // DELETE /workflows/{slug}: { slug, archivedAt }, the CLI's and the MCP tools' answer; not a WorkflowView
     };
 
     // Routes the app never calls yet: stop is Health's (U4), and the
@@ -210,7 +209,6 @@ public sealed partial class GoldenContractTests
         "todos-keep", "todos-keep-undo", "todos-hold-apply", "todos-hold-undo",   // the picks (todo Ph3b): the conflict and hold rows that call them are ui's Ph4
         "workflow-instances", "workflow-instance", "workflow-instance-fact", "workflow-status", "workflow-recipe", "workflow-recipes", "workflow-recipes-id-stats", "workflow-instances-start", "workflow-recipes-approve-all",   // the app has no Recipes or workflow-instance pages (the Workflows page reads only workflows, workflows-slug, workflows-slug-runs and workflow-runs-run); these routes stay served until the backend PR removes them
         "workflow-challenges-app",   // q93: the app asks for no challenge any more; the route stays served until api removes it
-        "setup-repos",   // POST /setup/repos (Add repo): the app's call and the job's progress are U3's (SO-U3)
         "setup-accounts",   // POST and DELETE /setup/accounts/github (first-run P5, #3321): the question 1 screen (first-run P11) reads the answer; its shape is docs/csharp/sindri.md "Accounts step"
         "context-concepts-id-members",   // GET /sindri/context/concepts/{id}/members: the band reads sizes from the concepts answer, never a concept's member list
         "context-eval", "context-map-proposals", "context-query", "context-history", "context-subgraph", "context-search",   // not U9's: eval, proposals (U13) and the query routes are read by the phases that call them
@@ -223,7 +221,6 @@ public sealed partial class GoldenContractTests
         "workflow-instance-scoping",   // API2 (SC-K2): the scoping stop view; the app reads it in SC-U (U2)
         "workflow-instance-line",   // LN-API1 (LN-L): the line board of a workflow.line instance; the app reads it in LN-U (LN-UI1)
         "workflow-instance-design-stop",   // LN-API2 (LN-K): stop 2's view of a workflow.plan instance; the app reads it in LN-U (LN-UI2)
-        "sandbox-status", "sandbox-check", "sandbox-denials", "sandbox-allow",   // SB-6a serves them; the app reads them in SB-6b (Health, Settings, the park card and the item sheet)
         "code-index-symbols", "code-index-callers", "code-index-callees",   // the code-index reads (CI-10a) are the CLI's; status is read below for the Health card (CI-10b)
         "events-catalog",   // API P5 (E-15): the app reads each type's invalidates once it switches from re-querying every view on each event (UI lane)
         "todos-note-import",   // POST /todos/note/import (todo Ph3b): dry-run, imported and the stale 409; the app's Import and start syncing reads it with its own view once the card's golden contract lists it
@@ -257,7 +254,7 @@ public sealed partial class GoldenContractTests
                 continue;
             }
 
-            if (_notRead.Contains(slug) && !(slug == "items" && scenario.StartsWith("created", StringComparison.Ordinal)))
+            if (Skipped(slug, scenario))
             {
                 continue;
             }
@@ -268,6 +265,41 @@ public sealed partial class GoldenContractTests
             Assert.True(value.IsSuccess, $"{kind}/{slug}/{scenario}: {(value.IsError ? value.Error.Message : string.Empty)}");
         }
     }
+
+    [Fact]
+    public void GoldenContract_ReadAndNotReadAreDisjoint()
+    {
+        // why: only 'items' is in both on purpose (its GET is not read, its POST goldens are); any other slug in both would be skipped without a word
+        Assert.Equal(["items"], _read.Keys.Intersect(_notRead, StringComparer.Ordinal), StringComparer.Ordinal);
+        var scenarios = _readByScenario.Keys.Where(k => _notRead.Contains(k.Slug)).Select(k => $"{k.Slug}/{k.Scenario}");
+        Assert.Empty(scenarios);
+    }
+
+    [Theory]
+    [InlineData("setup-repos")]
+    [InlineData("sandbox-status")]
+    [InlineData("sandbox-check")]
+    [InlineData("sandbox-denials")]
+    [InlineData("sandbox-allow")]
+    public void GoldenContract_SandboxAndSetupRepos_DeserializeCleanly(string slug)
+    {
+        Assert.False(Skipped(slug, "any"), $"{slug} is listed as not read, so no golden of it is checked");
+        var bodies = GoldenFiles.All().Where(g => string.Equals(g.Slug, slug, StringComparison.Ordinal))
+            .Select(g => (Name: $"{g.Kind}/{g.Scenario}", Bytes: Encoding.UTF8.GetBytes(g.Body))).Where(g => Problem(g.Bytes) is null).ToList();
+        Assert.NotEmpty(bodies);
+        Assert.All(bodies, g => Assert.True(_read[slug](g.Bytes).IsSuccess, g.Name));
+    }
+
+    [Fact]
+    public void GoldenContract_WorkflowsSlugArchived_UsesTypedView()
+    {
+        var read = _readByScenario[("workflows-slug", "archived")](Encoding.UTF8.GetBytes(GoldenFiles.Api("workflows-slug", "archived")));
+        var archived = Assert.IsType<WorkflowArchived>(read.Value);
+        Assert.Equal((string)GoldenFiles.Node("workflows-slug", "archived")["slug"]!, archived.Slug);
+    }
+
+    private static bool Skipped(string slug, string scenario) =>
+        _notRead.Contains(slug) && !(slug == "items" && scenario.StartsWith("created", StringComparison.Ordinal));
 
     [Fact]
     public void Requests_slug_reads_list_scenarios_as_RequestList_and_others_as_RequestFiled()

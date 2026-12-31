@@ -7,6 +7,7 @@ namespace Aw.Sindri.Infrastructure.Workflows;
 /// It sits on the worker, so a new record in a workflow has it too. Every other activity passes as it is.
 /// </summary>
 /// <param name="next">The next interceptor.</param>
+[WorkflowSchedulerCode]
 internal sealed class AskAgainInterceptor(WorkflowInboundInterceptor next) : WorkflowInboundInterceptor(next)
 {
     /// <inheritdoc/>

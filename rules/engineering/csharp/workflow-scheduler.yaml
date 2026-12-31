@@ -2,7 +2,7 @@ schemaVersion: 1
 id: engineering.csharp.workflow-scheduler
 kind: engineering
 section: "4b.3"
-text: "A type with Temporal's [Workflow] attribute (its partial parts and nested types included) calls only the Workflow.* forms: no CancellationTokenSource.CancelAsync, CancelAfter or timed constructor, no Task.Run, Delay, WhenAny, WhenAll, Yield, Factory.StartNew or WaitAsync(TimeSpan), no ConfigureAwait(false), no wall clock, Guid.NewGuid, Random, Thread.Sleep, Stopwatch, TimeProvider.System, Environment.TickCount, Parallel.* or System.Threading.Timer."
+text: "Code that runs on a Temporal workflow's scheduler calls only the Workflow.* forms. That is every type with [Workflow] (its partial parts and nested types included), every method those types reach in their assembly, through helpers, lambdas, state machines, interfaces and overrides, and every type marked [WorkflowSchedulerCode]: no CancellationTokenSource.CancelAsync, CancelAfter or timed constructor, no Task.Run, Delay, WhenAny, WhenAll, Yield, Factory.StartNew or WaitAsync(TimeSpan), no ConfigureAwait other than the constant true or a constant ConfigureAwaitOptions with ContinueOnCapturedContext, no wall clock, Guid.NewGuid, Random, Thread.Sleep, Stopwatch, TimeProvider.System, Environment.TickCount, Parallel.* or System.Threading.Timer."
 why: "Those calls run on the thread pool or read a non-deterministic value, outside the workflow's scheduler: a CancelAsync in GraphWorkflow meant a workflow cancel never reached its watch activity (issue 2432)."
 select:
   languages: [csharp]
@@ -19,7 +19,7 @@ checks:
     status: active
 relatedIds: ["MA0042"]
 gap: partial
-gapNote: "ConfigureAwait(false) is caught only when the constant false is pushed right before the call; ConfigureAwait(someBool) with a variable is left to review. ARCH-WF-001 does not follow a call into a helper outside the workflow type. RS0030 closes that for Aw.Sindri.Workflows, for the calls no file of the project has a use for; Task.Delay, CancelAfter, Task.WaitAsync, Stopwatch, TimeProvider.System and ConfigureAwait(false) are used by its activities and clients, so in a helper they are left to review."
+gapNote: "ARCH-WF-001 stays in the workflow's assembly: a call into another one (Aw.Sindri.Core, a package) is not followed, and neither is an override of a type from another assembly unless its type is marked [WorkflowSchedulerCode]. It reads the last argument of ConfigureAwait only when that is one constant pushed right before the call, so a constant kept in a local is refused too. Every type of Aw.Sindri.Workflows is reached, marked, or listed in tests/Aw.Architecture.Tests/NonSchedulerTypes.txt; that list is kept by review."
 source:
   type: import
   ref: ".agents/rules/csharp.md"
