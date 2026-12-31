@@ -105,7 +105,8 @@ internal sealed partial class GraphAgentLoop
             return false;
         }
 
-        var question = new QuestionAsk(reference.Run, reference.Node, refusal.Message + " Retry after the quota resets?", ["Retry", "Stop"], Default: null, TimeoutAt: null)
+        var question = new QuestionAsk(reference.Run, reference.Node, refusal.Message + " Retry after the quota resets?",
+            ["Retry", "Stop"], Default: null, TimeoutAt: null)
         {
             Item = reference.ItemIndex == 0 ? null : reference.ItemIndex,
             BatchWorkflow = reference.ItemIndex == 0 ? null : Workflow.Info.WorkflowId,

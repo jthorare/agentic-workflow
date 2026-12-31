@@ -80,7 +80,8 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
         catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
         {
             await events.Record(NodeAgentStates.EndedFailed).ConfigureAwait(true);
-            return Failed(input: null, e.InnerException?.Message ?? e.Message);   // why: the last attempt's error, as a node whose block threw ends (RunBlock); the node's on_failure then applies as for any failed node (#2578)
+            // Apply the node's on_failure to the last attempt's error (#2578).
+            return Failed(input: null, e.InnerException?.Message ?? e.Message);
         }
 
         if (started.Launched.Failure is { } failure)
@@ -89,9 +90,13 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
             return Failed(started.Input, failure.Text);
         }
 
-        return started.TestOutput is { } stand
-            ? new GraphBlockOutcome(NodeRunStatus.Succeeded, started.Input, stand, ["out"], Error: null)
-            : await Supervise(launch, address, events, new TurnCheckpoint(reference, started, Reason: null, started.Timeout, started.Launched.StartHead, Spent: 0, events.Sequence)).ConfigureAwait(true);
+        if (started.TestOutput is { } stand)
+        {
+            return new GraphBlockOutcome(NodeRunStatus.Succeeded, started.Input, stand, ["out"], Error: null);
+        }
+
+        var turn = new TurnCheckpoint(reference, started, Reason: null, started.Timeout, started.Launched.StartHead, Spent: 0, events.Sequence);
+        return await Supervise(launch, address, events, turn).ConfigureAwait(true);
     }
 
     private NodeAgentRecorder CreateRecorder(GraphNode node, int itemIndex)

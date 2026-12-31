@@ -28,7 +28,8 @@ internal sealed partial class ModelPicker
         return await PickNodeModel(request, context, config, floor, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<ModelPickOutcome> PickNodeModel(LaunchRequest request, PickContext context, ModelPickSettings config, ModelTier floor, CancellationToken cancellationToken)
+    private async Task<ModelPickOutcome> PickNodeModel(LaunchRequest request, PickContext context, ModelPickSettings config,
+        ModelTier floor, CancellationToken cancellationToken)
     {
         var preference = request.Step?.Model;
         if (request.Skill is null && quota?.Read(request.Agent) is { } limit)
@@ -55,7 +56,8 @@ internal sealed partial class ModelPicker
         return await ResolveNode(context, config, floor, preference, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<ModelPickOutcome> ResolveNode(PickContext context, ModelPickSettings config, ModelTier floor, string? preference, CancellationToken cancellationToken)
+    private async Task<ModelPickOutcome> ResolveNode(PickContext context, ModelPickSettings config, ModelTier floor,
+        string? preference, CancellationToken cancellationToken)
     {
         if (preference is { } named)
         {
