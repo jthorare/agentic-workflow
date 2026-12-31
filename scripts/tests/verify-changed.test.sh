@@ -465,6 +465,27 @@ else
   fail "JSON excerpt length out of bounds: ${excerpt_len}"
 fi
 
+# The workflow must distinguish completed red checks from a broken verifier.
+metrics="$TMPROOT/roi logs/metrics.jsonl"
+report_args=(--root "$SCRATCH_REPO" --no-fetch --json --report-only --roi-log "$metrics")
+rc=0
+STUB_PROSE_FAIL=1 PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" "${report_args[@]}" >"$TMPROOT/red.json" || rc=$?
+assert_eq "report-only returns a completed red check" "0" "$rc"
+assert_eq "the gate sees passed=false" "false" "$(jq -r '.passed' "$TMPROOT/red.json")"
+assert_eq "the gate gets the bounded excerpt" "$excerpt" "$(jq -r '.checks[0].errorTail' "$TMPROOT/red.json")"
+log_path="$(jq -r '.checks[0].logPath' "$TMPROOT/red.json")"
+assert_contains "the failure log survives cleanup" "$(cat "$log_path")" "error Aw.Slop"
+rc=0
+PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" "${report_args[@]}" >"$TMPROOT/green.json" || rc=$?
+assert_eq "report-only returns a completed green check" "0" "$rc"
+assert_eq "the gate sees passed=true" "true" "$(jq -r '.passed' "$TMPROOT/green.json")"
+rc=0
+PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" "${report_args[@]}" --base ..bad >"$TMPROOT/bad.json" 2>/dev/null || rc=$?
+assert_eq "report-only keeps preflight errors separate" "2" "$rc"
+assert_eq "preflight errors emit no check report" "" "$(cat "$TMPROOT/bad.json")"
+assert_eq "one metric per completed run" "[false,true]" "$(jq -sc 'map(.passed)' "$metrics")"
+assert_not_contains "metrics omit tool output" "$(cat "$metrics")" "Aw.Slop"
+
 echo "6. guards, regressions, delegation, precedence, interrupts, and FD=3"
 
 # Guard 1: validate_repo_path refuses unsafe changed path (literal tab character) with exit 2.
