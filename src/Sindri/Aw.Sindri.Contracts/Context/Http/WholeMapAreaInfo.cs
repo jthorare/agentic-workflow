@@ -6,7 +6,9 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Counts">The area's full counts.</param>
 public sealed record WholeMapAreaInfo(string Key, bool Truncated, WholeMapCounts Counts)
 {
+    /// <summary>The page this answer holds (1-based).</summary>
     public int Page { get; init; } = 1;
+    /// <summary>How many pages the area has.</summary>
     public int Pages { get; init; } = 1;
 
     /// <inheritdoc />

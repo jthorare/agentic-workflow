@@ -26,6 +26,7 @@ public sealed record BoardSessionOnlyCard(
     bool TmuxBacked = false,
     string? Worktree = null)
 {
+    /// <summary>The card's status line (seam A); null, and left out, when none was made.</summary>
     public CardStatus? Status { get; init; }
 
     /// <inheritdoc />

@@ -8,5 +8,6 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="Link">The tracker record it comes from, or null.</param>
 public sealed record CreateItemRequest(string Title, RepoName? Repo = null, string? Body = null, RecordKey? Link = null)
 {
+    /// <summary>The workflow run the item is made for ('sindri:run/&lt;id&gt;'): the handler links the item to it. Set by the workflow port only, never read from a request body.</summary>
     public RecordKey? RunRecord { get; init; }
 }

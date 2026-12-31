@@ -8,6 +8,7 @@ namespace Aw.Sindri.Contracts.Sessions.Http;
 /// <param name="Code">The error code for a failure, otherwise null.</param>
 public sealed record LaunchViewerPublic(string Kind, string? Label, ViewerOutcomeKind Outcome, string? Code)
 {
+    /// <summary>The reason a viewer was skipped on purpose, otherwise null.</summary>
     public string? Reason { get; init; }
 
     /// <inheritdoc />

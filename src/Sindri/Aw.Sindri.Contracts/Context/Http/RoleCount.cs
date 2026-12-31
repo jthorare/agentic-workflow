@@ -6,5 +6,6 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Files">Indexed files matching one of the role's globs.</param>
 public sealed record RoleCount(string Role, bool Demoted, int Files)
 {
+    /// <summary>For an ignored role, the tracked files its globs dropped when the map was built (the files are gone afterwards, so the build records it, issue 1161); left out for a demoted role and for a map built before the count was recorded.</summary>
     public int? Ignored { get; init; }
 }

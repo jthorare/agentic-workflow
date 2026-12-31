@@ -11,5 +11,6 @@ namespace Aw.Sindri.Contracts.Sessions.Http;
 /// <param name="Title">Optional issue title when auto-creating a board card for a non-Linear issue (e.g. a GitHub issue), or null.</param>
 public sealed record BindAgentRequest(string? Issue = null, string? Pr = null, string? Card = null, string? RexBlock = null, string? Title = null)
 {
+    /// <summary>The ‘rexBlock’ field of BindAgentRequest.</summary>
     public string? RexBlock { get; init; } = string.IsNullOrEmpty(RexBlock) ? null : RexBlock;
 }

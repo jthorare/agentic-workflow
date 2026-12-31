@@ -8,6 +8,8 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Version">The cited version.</param>
 public sealed record CitationRef(SourceId Source, ExternalId Id, SourceVersion Version)
 {
+    /// <summary>The source's current version when the citation is stale, else null.</summary>
     public SourceVersion? Current { get; init; }
+    /// <summary>When the record was fetched. Map-authored: the version's created. Live source hits: when this answer fetched them (the answer's asOf). A synced record: the intent store's 'fetched_at'.</summary>
     public DateTimeOffset? FetchedAt { get; init; }
 }

@@ -236,7 +236,7 @@ internal sealed class ProjectsTriageViewModel(ISindriApi api, TimeProvider clock
         RaiseVisibility();
     }
 
-    private void ApplyQueue(LinearTriageQueue queue)
+    private void ApplyQueue(LinearTriagePage queue)
     {
         Loaded = true;
         Error = string.Empty;

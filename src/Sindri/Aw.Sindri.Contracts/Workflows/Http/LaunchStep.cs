@@ -18,5 +18,6 @@ public sealed record LaunchStep(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Run = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Node = null)
 {
+    /// <summary>Which item of a 'for_each' body the node run is, from 1; 0 otherwise, and then left out of the JSON.</summary>
     public int LoopItem { get; init; }
 }

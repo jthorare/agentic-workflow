@@ -14,6 +14,7 @@ namespace Aw.Sindri.Contracts.Context.Http;
 public sealed record SourceStatusRow(SourceId Source, SourceKind Kind, ContextRepoName? Repo, SourceState State, string Detail, string? Code,
     DateTimeOffset? LastSync, int Records)
 {
+    /// <summary>The last sync of an intent source (null for a source that doesn't sync).</summary>
     public SourceSyncStatus? Sync { get; init; }
 
     /// <inheritdoc />

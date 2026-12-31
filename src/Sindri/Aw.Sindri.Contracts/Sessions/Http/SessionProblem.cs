@@ -6,8 +6,11 @@ namespace Aw.Sindri.Contracts.Sessions.Http;
 /// <param name="Text">The sentence a client shows.</param>
 public sealed record SessionProblem(string Source, string Code, string Text)
 {
+    /// <summary>Why the collector can't run, set on the SND-SESSION-002 problem only; not served (the code and text say it to clients).</summary>
     public UnavailableReason? Reason { get; init; }
+    /// <summary>True on a row for a read that ran past its time: the collector's row for a pass that overran its budget, and a source's row for a read that ran past its share of the pass (#4603). Listed, but no health problem (slow is not broken); not served.</summary>
     public bool IsOverrun { get; init; }
+    /// <summary>True when the pass could still name every session it lists, so this row is no reason to think that one is missing: the late read was about a session known another way. Not served.</summary>
     public bool HidesNoSession { get; init; }
 
     /// <inheritdoc />

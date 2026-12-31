@@ -11,9 +11,13 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Status">Its lifecycle state.</param>
 public sealed record MapVersion(int Number, ContextRepoName Repo, string? Commit, int KeyVersion, DateTimeOffset Created, MapVersionStatus Status)
 {
+    /// <summary>The hash of the map rules it was built under, or null when none was recorded (a version built before issue 1041, or imported).</summary>
     public string? Ruleset { get; init; }
+    /// <summary>The ‘pinHashes’ field of MapVersion.</summary>
     public IReadOnlyDictionary<string, string>? PinHashes { get; init; }
+    /// <summary>The ‘checks’ field of MapVersion.</summary>
     public string? Checks { get; init; }
+    /// <summary>The ‘dropped’ field of MapVersion.</summary>
     public IReadOnlyList<RoleDropped>? Dropped { get; init; }
 
     /// <inheritdoc />

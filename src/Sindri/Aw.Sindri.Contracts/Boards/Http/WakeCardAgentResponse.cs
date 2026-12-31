@@ -28,6 +28,11 @@ public sealed record WakeCardAgentResponse(
     string? Note = null,
     string? Warning = null)
 {
+    /// <summary>
+    /// What became of the text when ‘Outcome’ speaks of the agent alone ('resumed', 'started'): 'queued', 'delivered', 'uncertain' or 'cancelled'. Null for
+    /// every other outcome, which speaks of the text itself, and for a wake without one.
+    /// </summary>
     public string? Text { get; init; }
+    /// <summary>The terminal session of ‘Launch’, as the terminal route takes it ('&lt;provider&gt;/snd-&lt;launch&gt;'), or null without a launch.</summary>
     public string? Session { get; init; }
 }

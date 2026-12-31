@@ -29,5 +29,6 @@ public sealed record HistoryDecision(
     IReadOnlyList<NodeKey> Anchors,
     bool Leaky)
 {
+    /// <summary>The repo it belongs to (see ‘NodeRepos’), or null when it belongs to no single repo; left out when null.</summary>
     public string? Repo { get; init; }
 }

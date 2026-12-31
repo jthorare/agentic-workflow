@@ -8,7 +8,9 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Gaps">Scope nodes missing a lens.</param>
 public sealed record LensCoverage(int Scope, CoverageIntent Intent, CoverageProduct Product, CoverageCode Code, IReadOnlyList<LensGap> Gaps)
 {
+    /// <summary>How well the map covers the files behind the scope; null on 'context map status --anchor' and inside ‘ByAnchor’.</summary>
     public MapCoverage? Map { get; init; }
+    /// <summary>Schema 2 only: each anchor's own coverage, keyed by anchor key (no nested 'byAnchor', no 'map').</summary>
     public IReadOnlyDictionary<string, LensCoverage>? ByAnchor { get; init; }
 
     /// <inheritdoc />

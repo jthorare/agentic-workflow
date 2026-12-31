@@ -18,11 +18,18 @@ namespace Aw.Sindri.Contracts.Workflows.Http;
 public sealed record NodeRunView(NodeId Node, int ItemIndex, string Status, JsonNode? Input, JsonNode? Output, bool Truncated, string? Error, string? Agent = null, string? Raw = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] StepFailure? Failure = null)
 {
+    /// <summary>How long the node ran in seconds; null while it has not ended or when the row has no times. Issue 3683.</summary>
     public double? Seconds { get; init; }
+    /// <summary>When the step began, on a step that has not ended; left out otherwise (issue 6293).</summary>
     public DateTimeOffset? StartedAt { get; init; }
+    /// <summary>How long a step that has not ended has run so far, in seconds; left out otherwise.</summary>
     public double? RunningSeconds { get; init; }
+    /// <summary>What the agent of a running 'run_agent' step is doing; left out when its session says nothing.</summary>
     public AgentActivity? Activity { get; init; }
+    /// <summary>True when a re-run copied this row from its source run instead of running the step again (#4785); left out when false.</summary>
     public bool Restored { get; init; }
+    /// <summary>The question this step waits on the owner for; left out when it asks none (issue 5813).</summary>
     public StepQuestion? Question { get; init; }
+    /// <summary>How Sindri is bringing the step back after it lost its session (teams seam 4); left out when there is no recovery.</summary>
     public StepRecovery? Recovery { get; init; }
 }

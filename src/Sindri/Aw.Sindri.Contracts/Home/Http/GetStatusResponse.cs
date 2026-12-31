@@ -19,9 +19,17 @@ public sealed record GetStatusResponse(
     ProfileStatus Profile,
     IReadOnlyList<ServiceStatus> Services)
 {
+    /// <summary>The API version this process serves (API spec §9); the app compares it with its own on connect.</summary>
     public int ApiVersion { get; init; }
+    /// <summary>The projector's status (API spec §2.2): cursor, head, rebuilding and stall.</summary>
     public ViewsStatus? Views { get; init; }
+    /// <summary>The one-word health and its problems (UI spec E-14).</summary>
     public HealthReport? Health { get; init; }
+    /// <summary>What the session collector sees (collector spec CA-8): additive, for the tray tooltip and the Agents tab count.</summary>
     public SessionStatus? Sessions { get; init; }
+    /// <summary>
+    /// The self-heal drafts under '$AW_STATE_DIR/self-heal/drafts/' (#5152): how many, the newest one's time and the folder. Left out of the
+    /// answer while there is none and the folder can be read, so a box that never needed a draft serves the status it always did.
+    /// </summary>
     public SelfHealDraftsStatus? SelfHeal { get; init; }
 }

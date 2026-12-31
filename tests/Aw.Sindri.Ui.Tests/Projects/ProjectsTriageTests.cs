@@ -268,7 +268,7 @@ public sealed class ProjectsTriageTests
             """{"connected":true,"viewer":{"id":"usr-joi","name":"Joi"},"writeEnabled":false,"feed":{"state":"ok","lastSyncedAt":"2026-12-21T17:00:00Z","code":null,"reread":null},"onCall":{"enabled":false,"configured":false,"assigneeId":"usr-joi","assigneeName":"Joi","bugLabelId":null,"workflowSlug":"bug-to-pr","destinationSummary":"Ask owner (multiple repos)","lastBaselineAt":null},"items":[{"key":"FRN-8991","record":"linear:issue/11111111-2222-4333-8444-555555555555","url":null,"title":"Billing webhook stalls on empty payload","team":{"id":"team-frn","key":"FRN"},"state":{"id":"st-triage","name":"Triage","type":"triage"},"priority":2,"assignee":null,"project":null,"cycle":null,"labels":[{"id":"lbl-1","name":"lbl-1","color":null}],"updatedAt":"2026-12-21T16:45:00Z","link":null,"pr":null}],"snoozedCount":0}""";
 
         var options = AwJson.CreateOptions(SindriUiJsonContext.Resolver);
-        var queue = AwJson.Deserialize<LinearTriageQueue>(Encoding.UTF8.GetBytes(ServerJson), options);
+        var queue = AwJson.Deserialize<LinearTriagePage>(Encoding.UTF8.GetBytes(ServerJson), options);
 
         Assert.True(queue.IsSuccess);
         var item = Assert.Single(queue.Value.Items);

@@ -11,6 +11,7 @@ namespace Aw.Sindri.Contracts.Workflows.Http;
 /// <param name="Detail">The node run's error as the engine wrote it ("SND-CODE-004: InvalidOperationException: ..."), for Details.</param>
 public sealed record StepFailure(string Code, string Step, string Sentence, string? FixLabel, string? FixCommand, string? SecondaryLabel, string Detail)
 {
+    /// <summary>The id of the run the step called ("nightly@1:7") when the step failed because that run failed or was cancelled: "Open that run" goes there (#4672). Null for any other failure.</summary>
     public string? CalledRun { get; init; }
 
     /// <inheritdoc />

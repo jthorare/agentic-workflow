@@ -6,10 +6,15 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Items">The edges (at most 100).</param>
 public sealed record CodeSymbols(SymbolsState State, string? Reason, IReadOnlyList<CallEdgeRow> Items)
 {
+    /// <summary>The commit the edges were read at, or null when none were.</summary>
     public string? Commit { get; init; }
+    /// <summary>The map version's commit when it differs from ‘Commit’ ('from abcdef0, not 1234567'), else null.</summary>
     public string? AsOfCommit { get; init; }
+    /// <summary>True when the index and the map are at different commits.</summary>
     public bool AsOfMismatch { get; init; }
+    /// <summary>The call sites the index could not tie to a symbol.</summary>
     public int Unresolved { get; init; }
+    /// <summary>The SND-CODEIDX or SND-CONTEXT code that explains an unavailable answer, or null.</summary>
     public string? Code { get; init; }
 
     /// <inheritdoc />

@@ -40,11 +40,18 @@ public sealed record BoardBindingRow(
     long Revision,
     DateTimeOffset UpdatedAt)
 {
+    /// <summary>The column's skills. A rule that has them starts no run and pins no workflow.</summary>
     public IReadOnlyList<BoardColumnSkill>? Skills { get; init; }
+    /// <summary>With skills only: the column each outcome sends the card to, by the outcome's word. 'done' advances to the next skill first, then goes to the outcome destination when no route overrides it.</summary>
     public IReadOnlyDictionary<string, string>? OutcomeRoutes { get; init; }
+    /// <summary>How many times a card may enter the column on its own before a person has to move it (1 to 5); null is once.</summary>
     public int? MaxAutoEntries { get; init; }
+    /// <summary>A person's words for the card's agent, on a column's rule only. Only a person writes them (issue 6858).</summary>
     public string? Guidance { get; init; }
+    /// <summary>The workflows the column offers to the card's agent, on a column's rule only.</summary>
     public IReadOnlyList<string>? Workflows { get; init; }
+    /// <summary>Memory names recalled into the column's brief (at most 5), on a column's rule only. Only a person writes them.</summary>
     public IReadOnlyList<string>? MemoryNames { get; init; }
+    /// <summary>Maximum facts recalled into the column's brief (1 to 15; null is 5), on a column's rule only. Only a person writes it.</summary>
     public int? MemoryLimit { get; init; }
 }

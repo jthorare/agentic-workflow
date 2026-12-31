@@ -9,5 +9,6 @@ namespace Aw.Sindri.Contracts.Workflows.Http;
 /// <param name="Seconds">How long it took, or null while it has not ended.</param>
 public sealed record WorkflowRecentRun(WorkflowRunId Run, string Status, DateTimeOffset StartedAt, double? Seconds)
 {
+    /// <summary>'stopped', 'nothing' or 'other' for a succeeded run that says the work was not done, else absent. Never the run's own sentence.</summary>
     public string? Outcome { get; init; }
 }

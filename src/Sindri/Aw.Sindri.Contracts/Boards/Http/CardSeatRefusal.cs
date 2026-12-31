@@ -6,6 +6,7 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="Fix">What to do.</param>
 public sealed record CardSeatRefusal(string Code, string Detail, string Fix)
 {
+    /// <summary>For a last failure, the session of the launch that failed; else null.</summary>
     public string? Session { get; init; }
 
     /// <inheritdoc />

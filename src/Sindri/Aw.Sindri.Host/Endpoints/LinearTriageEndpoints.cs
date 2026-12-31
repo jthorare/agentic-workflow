@@ -23,7 +23,7 @@ internal static class LinearTriageEndpoints
             var queue = await service.Handle(new GetLinearTriageRequest(), ct).ConfigureAwait(false);
             return queue.IsError || callers.Current?.Class != CallerClass.Session ? queue.ToHttpResult() : fencing.Triage(queue.Value);
         })
-            .WithContract<Contracts.Linear.LinearTriageQueue>();
+            .WithContract<Contracts.Linear.LinearTriagePage>();
         return group;
     }
 

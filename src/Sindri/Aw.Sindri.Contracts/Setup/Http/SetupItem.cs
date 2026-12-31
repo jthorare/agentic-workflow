@@ -6,5 +6,6 @@ namespace Aw.Sindri.Contracts.Setup.Http;
 /// <param name="Detail">What is true now, in plain words, or null.</param>
 public sealed record SetupItem(string Repo, SetupState State, string? Detail)
 {
+    /// <summary>Each installed provider's state, for the MCP step; null (and left out of the JSON) for the other steps.</summary>
     public IReadOnlyList<McpProviderState>? Providers { get; init; }
 }

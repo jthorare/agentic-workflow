@@ -28,5 +28,6 @@ public sealed record ReviewEntry(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OverrideId? Override = null,
     Trust Trust = Trust.Trusted)
 {
+    /// <summary>The repo the proposed node belongs to (see ‘NodeRepos’), or null when it belongs to no single repo, such as a decision that spans repos or an orphaned override; left out when null.</summary>
     public string? Repo { get; init; }
 }

@@ -30,9 +30,14 @@ public sealed record ContextResult(
     IReadOnlyDictionary<string, Citation> Cites,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DiffPart? Diff = null)
 {
+    /// <summary>The code units the component hop skipped for the fan-out cap; left out when none.</summary>
     public IReadOnlyList<SkippedComponent>? SkippedComponents { get; init; }
+    /// <summary>Plain sentences about how the answer was made (the pin it is scoped to, a source left out under it, why it is empty, the stale-map note of concept pins spec §3.1); left out when none.</summary>
     public IReadOnlyList<string>? Notes { get; init; }
+    /// <summary>How many demoted files the answer carries, per role ('index.demote'); left out when none.</summary>
     public FilteredCounts? Filtered { get; init; }
+    /// <summary>How many records matched and how many the window read (#3370); left out when the query had no window.</summary>
     public RecordMatches? Matches { get; init; }
+    /// <summary>The ‘SuggestedAnchors’ with each node's label and kind, in the same order (#2809); left out when none.</summary>
     public IReadOnlyList<AnchorChoice>? Suggestions { get; init; }
 }

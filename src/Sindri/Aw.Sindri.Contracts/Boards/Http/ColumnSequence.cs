@@ -8,5 +8,6 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="Reported">What the agent said about the current skill; null while it has said nothing.</param>
 public sealed record ColumnSequence(long Entry, IReadOnlyList<BoardColumnSkill> Skills, int Position = 1, string? Launch = null, ColumnReport? Reported = null)
 {
+    /// <summary>The queue id of the line that sent the current skill; it says which launch the line went to.</summary>
     public string Request { get; init; } = string.Empty;
 }

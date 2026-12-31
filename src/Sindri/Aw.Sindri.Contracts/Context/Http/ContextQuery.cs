@@ -27,8 +27,12 @@ public sealed record ContextQuery(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DiffRange? Diff = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ContextRepoName? Repo = null)
 {
+    /// <summary>Read the graph as of a retained map version ('v3', '3' or 'v3@a41b07d'); null for the current one. Left out of JSON when null; not valid with Draft.</summary>
     public string? MapVersion { get; init; }
+    /// <summary>The cascade hops as a comma list ('state,flow,dependency,component'); null for the default three. Left out of JSON when null.</summary>
     public string? Hops { get; init; }
+    /// <summary>A pin id (or 'concept:&lt;id&gt;') to answer inside: only results the pin holds. Combines with every shape and with Repo; left out of JSON when null.</summary>
     public string? Concept { get; init; }
+    /// <summary>The page of ranked records to read (#3370), or null to read every match (#938). Left out of JSON when null.</summary>
     public QueryWindow? Window { get; init; }
 }

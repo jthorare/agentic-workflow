@@ -9,5 +9,6 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="At">When.</param>
 public sealed record CardWaitingMessage([property: JsonPropertyName("requestId")] string Request, string Text, string Source, DateTimeOffset At)
 {
+    /// <summary>Why it still waits when the card's agent takes messages, or null: it was written for an agent that no longer runs.</summary>
     public string? Note { get; init; }
 }

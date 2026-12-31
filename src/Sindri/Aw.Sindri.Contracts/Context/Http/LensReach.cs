@@ -23,6 +23,8 @@ public sealed record LensReach(
     int Depth,
     IReadOnlyList<string> Path)
 {
+    /// <summary>Schema 2 only: every anchor that reached it, in request order.</summary>
     public IReadOnlyList<string>? Anchors { get; init; }
+    /// <summary>The repo it belongs to (see ‘NodeRepos’), or null when it belongs to no single repo; left out when null.</summary>
     public string? Repo { get; init; }
 }

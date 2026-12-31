@@ -9,5 +9,6 @@ namespace Aw.Sindri.Contracts.Projects.Http;
 /// <param name="Name">What to call it in a sentence: the typed name, else the Linear key, else the id.</param>
 public sealed record ProjectAccepted(CommandAccepted Accepted, string Project, long Version, string Name)
 {
+    /// <summary>Branches that an emptied branch list got back from links in the same change (#4564); null when none.</summary>
     public IReadOnlyList<ProjectBranchFromLink>? BranchesFromLinks { get; init; }
 }

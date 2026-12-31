@@ -29,7 +29,9 @@ public sealed record HistoryRecord(
     DateTimeOffset? FetchedAt,
     bool Leaky)
 {
+    /// <summary>Its kind (always a record).</summary>
     public NodeKind Kind { get; } = NodeKind.Record;
+    /// <summary>The repo it belongs to (see ‘NodeRepos’), or null when it belongs to no single repo; left out when null.</summary>
     public string? Repo { get; init; }
 
     /// <inheritdoc />

@@ -25,7 +25,7 @@ namespace Aw.Sindri.Contracts.Json;
 [JsonSerializable(typeof(Linear.LinearTriageOnCall))]
 [JsonSerializable(typeof(Linear.LinearTriageOnCallBody))]
 [JsonSerializable(typeof(Linear.LinearTriageOnCallResult))]
-[JsonSerializable(typeof(Linear.LinearTriageQueue))]
+[JsonSerializable(typeof(Linear.LinearTriagePage))]
 [JsonSerializable(typeof(Linear.LinearWriteEvent))]
 [JsonSerializable(typeof(Linear.LinearWriteRateLimited))]
 [JsonSerializable(typeof(Linear.LinearWriteUnknown))]

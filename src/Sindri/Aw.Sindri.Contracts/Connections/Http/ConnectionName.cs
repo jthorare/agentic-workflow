@@ -5,6 +5,8 @@ namespace Aw.Sindri.Contracts.Connections.Http;
 /// </summary>
 public readonly record struct ConnectionName
 {
+    /// <summary>Gets the service part ('linear').</summary>
     public string Service { get; init; }
+    /// <summary>Gets the label part ('work').</summary>
     public string Label { get; init; }
 }

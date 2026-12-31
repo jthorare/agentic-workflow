@@ -7,7 +7,9 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Keys">The left-out keys with a reason, in key order.</param>
 public sealed record LeftOut(int NoMerge, int OutsideTeams, int ExtractFailed, IReadOnlyList<string> Keys)
 {
+    /// <summary>Issues whose record the source no longer had when the brief was read (counted when the run reads them).</summary>
     public int NoBrief { get; init; }
+    /// <summary>Issues whose brief could not be read because the source was down (SND-CONTEXT-011).</summary>
     public int SourceDown { get; init; }
 
     /// <inheritdoc />

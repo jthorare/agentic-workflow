@@ -35,6 +35,8 @@ public sealed record SubgraphView(
     IReadOnlyList<string> Degraded,
     IReadOnlyDictionary<string, Citation> Cites)
 {
+    /// <summary>The commit the map was built at (first seven characters), or null for an imported map; 'mapVersion' itself stays 'v&lt;N&gt;'.</summary>
     public string? MapCommit { get; init; }
+    /// <summary>How many demoted files' code nodes depth expansion left out (‘DemotedCode’); null when none was, so the field is absent.</summary>
     public int? Demoted { get; init; }
 }

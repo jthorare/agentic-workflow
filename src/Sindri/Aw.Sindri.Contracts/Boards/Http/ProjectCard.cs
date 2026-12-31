@@ -47,8 +47,11 @@ public sealed record ProjectCard(
     bool Synced,
     long Version)
 {
-    public ProjectTruth Truth { get; init; } = new([], 0, 0, 0, 0, null, false);
+    /// <summary>What Sindri's own PR, item and agent data says about the project (issue 3718); empty until read.</summary>
+    public ProjectTruth Truth { get; init; } = new(OpenPrs: [], OpenItems: 0, DoneItems: 0, TotalItems: 0, RunningAgents: 0, Health: null, BlockedOnYou: false);
+    /// <summary>The typed branch and branch-prefix sources the owner set (#4499); null when none, so a card without them serializes as before.</summary>
     public IReadOnlyList<BranchSource>? Branches { get; init; }
+    /// <summary>The typed work-item id sources the owner set (#4499); null when none.</summary>
     public IReadOnlyList<string>? Items { get; init; }
 
     /// <inheritdoc />

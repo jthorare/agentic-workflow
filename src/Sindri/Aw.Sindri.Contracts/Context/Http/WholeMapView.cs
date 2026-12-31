@@ -25,14 +25,24 @@ public sealed record WholeMapView(
     [property: JsonPropertyOrder(11)] IReadOnlyList<WholeMapAreaEdge> AreaEdges,
     [property: JsonPropertyOrder(16)] bool Truncated)
 {
+    /// <summary>How many pages relate to no concept (all of them, before the 200 cap), for the Context page's link; always there.</summary>
     public int PagesInNoConcept { get; init; }
+    /// <summary>The page keys of a concept open or of the pages in no concept, in the Pages section's order (owner-named first, then suggested by number of actions); left out on any other answer.</summary>
     public IReadOnlyList<string>? Pages { get; init; }
+    /// <summary>Every repo the map holds nodes of with its node count, sorted by name; always there (empty when no node names a repo), so a page can offer a repo picker from any answer.</summary>
     public IReadOnlyList<WholeMapRepo> Repos { get; init; } = [];
+    /// <summary>The commit the map was built at (first seven characters), or null for an imported map; left out when null.</summary>
     public string? MapCommit { get; init; }
+    /// <summary>'over-budget' when areas answer a question that wanted nodes, else null; left out when null.</summary>
     public string? Fallback { get; init; }
+    /// <summary>Every node (detail 'nodes') or the opened area's nodes, else null; left out when null.</summary>
     public IReadOnlyList<WholeMapNode>? Nodes { get; init; }
+    /// <summary>Every edge between the returned nodes, else null; left out when null.</summary>
     public IReadOnlyList<WholeMapEdge>? Edges { get; init; }
+    /// <summary>The page of an opened concept's member list (#3674), or null on any other answer; left out when null.</summary>
     public WholeMapConceptList? ConceptList { get; init; }
+    /// <summary>The opened area, or null; left out when null.</summary>
     public WholeMapAreaInfo? Area { get; init; }
+    /// <summary>The area of each asked-for key, or null when none was asked; left out when null.</summary>
     public IReadOnlyList<WholeMapLocated>? Located { get; init; }
 }

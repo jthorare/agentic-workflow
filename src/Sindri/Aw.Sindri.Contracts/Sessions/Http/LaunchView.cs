@@ -30,8 +30,11 @@ public sealed record LaunchView(LaunchId Id, ItemId Item, LaunchMode Mode, Launc
     DateTimeOffset? OutcomeAt, string? Code, string? Detail, LaunchStage? Stage, SessionId? SessionId, string? TabTitle, LaunchViewer? Viewer, bool Late,
     IReadOnlyList<string>? Attach, CatalogSource? CatalogSource, string? ArgvHash, LaunchEnd? Ended, LaunchStep Step, AsOf AsOf)
 {
+    /// <summary>The failure's sandbox reason (SND-LAUNCH-014 to -021), left out otherwise.</summary>
     public string? Reason { get; init; }
+    /// <summary>The failure's credential source (SND-LAUNCH-017), left out otherwise.</summary>
     public string? Source { get; init; }
+    /// <summary>The sandbox summary 'launch.started' recorded (sandbox spec §8), left out when the launch was not sandboxed.</summary>
     public Aw.Sindri.Contracts.Sandbox.Http.SandboxSummary? Sandbox { get; init; }
 
     /// <inheritdoc />

@@ -13,6 +13,7 @@ namespace Aw.Sindri.Contracts;
 public abstract class WordEnumJsonConverter<T>(IReadOnlyList<(T Value, string Name)> names, T fallback) : JsonConverter<T>
     where T : struct, Enum
 {
+    /// <summary>The ‘read(ref Utf8JsonReader, Type, JsonSerializerOptions)’ field of WordEnumJsonConverter.</summary>
     public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         string? name = null;
@@ -36,6 +37,7 @@ public abstract class WordEnumJsonConverter<T>(IReadOnlyList<(T Value, string Na
         return fallback;
     }
 
+    /// <summary>The ‘write(Utf8JsonWriter, T, JsonSerializerOptions)’ field of WordEnumJsonConverter.</summary>
     public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
     {
         ArgumentNullException.ThrowIfNull(writer);

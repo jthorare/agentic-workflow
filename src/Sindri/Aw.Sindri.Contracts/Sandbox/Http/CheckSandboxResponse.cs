@@ -9,7 +9,10 @@ namespace Aw.Sindri.Contracts.Sandbox.Http;
 /// <param name="Ready">True when nothing blocks a Step.</param>
 public sealed record CheckSandboxResponse(IReadOnlyList<SandboxBlockerLine> Blockers, IReadOnlyList<WorkflowInstanceId> ReadyToResume, bool Ready)
 {
+    /// <summary>When the checks ran; left out when the answer was not recorded.</summary>
     public DateTimeOffset? CheckedAt { get; init; }
+    /// <summary>The Steps a resume would start, as ‘ReadyToResume’ orders and caps them, each with its item and title.</summary>
     public IReadOnlyList<SandboxResumeLine> Resume { get; init; } = [];
+    /// <summary>The checks that were skipped, each as a sentence; always present, empty when every check ran. Informational: it changes neither ‘Ready’ nor ‘Blockers’.</summary>
     public IReadOnlyList<string> NotChecked { get; init; } = [];
 }

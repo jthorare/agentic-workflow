@@ -11,5 +11,6 @@ namespace Aw.Sindri.Contracts.Sessions.Http;
 /// <param name="RevokedAt">When it was revoked, or null.</param>
 public sealed record RemoteDeviceView(DeviceId Id, string Name, DateTimeOffset PairedAt, DateTimeOffset? LastSeenAt, DateTimeOffset ExpiresAt, DateTimeOffset? RevokedAt)
 {
+    /// <summary>Gets the actor that made the pair code this device used: who let it in.</summary>
     public string? PairedBy { get; init; }
 }

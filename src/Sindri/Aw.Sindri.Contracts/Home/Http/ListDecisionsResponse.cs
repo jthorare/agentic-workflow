@@ -8,5 +8,6 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="AsOf">How fresh the answer is.</param>
 public sealed record ListDecisionsResponse(IReadOnlyList<DecisionView> Decisions, string? Empty, AsOf AsOf)
 {
+    /// <summary>The unanswered questions of workflow runs, oldest first; null when there are none or only settled decisions were asked for.</summary>
     public IReadOnlyList<WorkflowQuestionView>? Questions { get; init; }
 }

@@ -27,9 +27,14 @@ public sealed record LensFile(
     NodeKind Kind,
     Trust Trust)
 {
+    /// <summary>Schema 2 only: every anchor that reached it, in request order.</summary>
     public IReadOnlyList<string>? Anchors { get; init; }
+    /// <summary>The repo it belongs to (see ‘NodeRepos’), or null when it belongs to no single repo; left out when null.</summary>
     public string? Repo { get; init; }
+    /// <summary>Schema 2 only: the fewest edges or cascade levels from any anchor that reached it (0 for an anchor's own scope).</summary>
     public int? Depth { get; init; }
+    /// <summary>True when the file's repo demotes it (index.demote): it stays readable and ranks last, but is never a scope surface.</summary>
     public bool Demoted { get; init; }
+    /// <summary>The name of the role that demotes it (‘DemotedCode.Role’: 'test', 'fixture', 'script' or whatever the repo's index.roles call it); left out when it is not demoted.</summary>
     public string? Role { get; init; }
 }

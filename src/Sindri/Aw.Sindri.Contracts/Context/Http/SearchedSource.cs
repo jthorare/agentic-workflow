@@ -9,8 +9,11 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="AsOf">How current what was read is (the map version's creation; an intent source's last sync), or null.</param>
 public sealed record SearchedSource(Aw.Sindri.Contracts.Ids.SourceId Id, SearchedState State, string? Reason, string? Code, DateTimeOffset? AsOf)
 {
+    /// <summary>The sync job that is filling this gap ('not-synced'), or null; the engine reads no jobs, so Sindri sets it from its jobs view.</summary>
     public SearchedSync? Sync { get; init; }
+    /// <summary>Both commits and the pending files when the index trails the map along main (reason 'catching-up'); null otherwise.</summary>
     public SearchedCatchingUp? CatchingUp { get; init; }
+    /// <summary>A sentence about the limit this row records (the deadline that applied and how long the read took), or null; the row stays ok.</summary>
     public string? Note { get; init; }
 
     /// <inheritdoc />

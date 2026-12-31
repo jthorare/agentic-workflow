@@ -12,5 +12,6 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Owns">Names of the data stores it declares it owns, as the data-store extractor names them (a Human 'writes' edge).</param>
 public sealed record ConceptPin(ConceptId? Id, string Name, string? Summary, IReadOnlyList<string> Features, IReadOnlyList<string> Paths, IReadOnlyList<string> DependsOn, IReadOnlyList<string> Owns)
 {
+    /// <summary>Other words the owner uses for it; a question using one anchors on the concept. Not part of the map hash (an alias edit rebuilds nothing).</summary>
     public IReadOnlyList<string> Aliases { get; init; } = [];
 }

@@ -12,6 +12,7 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Confidence">0 to 1.</param>
 public sealed record NodeFact(NodeKey Key, NodeKind Kind, string Label, Provenance Provenance, bool Confirmed, Trust Trust, double Confidence)
 {
+    /// <summary>The repo it belongs to (see ‘NodeRepos’), or null when it belongs to no single repo or the answer doesn't say; left out when null.</summary>
     public string? Repo { get; init; }
 
     /// <inheritdoc />

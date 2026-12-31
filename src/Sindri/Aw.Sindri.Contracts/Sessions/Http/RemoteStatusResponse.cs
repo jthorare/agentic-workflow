@@ -16,8 +16,11 @@ namespace Aw.Sindri.Contracts.Sessions.Http;
 /// <param name="Devices">Every paired device, revoked ones too.</param>
 public sealed record RemoteStatusResponse(bool Enabled, bool Running, bool Listening, string? ClosedReason, int RemotePort, string InstallId, string Version, string Tunnel, string Url, IReadOnlyList<RemoteDeviceView> Devices)
 {
+    /// <summary>Gets the error code of a port that is closed only because it is still opening (SND-REMOTE-024); null (omitted) otherwise.</summary>
     public string? ClosedCode { get; init; }
+    /// <summary>Gets what idle sleep does while the port is open: "kept-awake", "switched-off", "on-battery", "no-tool" or "not-held"; null (omitted) when the port is closed.</summary>
     public string? Sleep { get; init; }
+    /// <summary>Gets how many wrong pair codes the port turned away past its limit of 10 a minute since Sindri started; null (omitted) when none.</summary>
     public int? WrongCodesRefused { get; init; }
 
     /// <inheritdoc />

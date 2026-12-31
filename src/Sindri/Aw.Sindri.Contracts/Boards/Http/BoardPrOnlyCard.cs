@@ -7,7 +7,10 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="Sessions">The sessions linked to the PR.</param>
 public sealed record BoardPrOnlyCard(BoardPrStatus Pr, string Column, IReadOnlyList<string> Worktrees, IReadOnlyList<string> Sessions)
 {
+    /// <summary>The Rex blocks the PR's live linked sessions run in (their aw:fleet REX_BLOCK), distinct and sorted; empty when none runs in Rex.</summary>
     public IReadOnlyList<string> RexBlocks { get; init; } = [];
+    /// <summary>How many of ‘Sessions’ the session collector sees running now; 0 when its data is old or missing.</summary>
     public int WorkingSessions { get; init; }
+    /// <summary>The card's status line (seam A); null, and left out, when none was made.</summary>
     public CardStatus? Status { get; init; }
 }

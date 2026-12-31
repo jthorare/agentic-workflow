@@ -28,10 +28,15 @@ public sealed record SessionRow(
     string Ref, AgentId Provider, string ProviderLabel, SessionId Id, bool IdKnown, SessionState State, SessionAsking? Asking, StateSource StateSource, bool Estimated,
     RepoName? Repo, string? Worktree, SessionHostRow Host, SessionLane? Lane, LaunchId? LaunchId, DateTimeOffset? StartedAt, DateTimeOffset Since, SessionFocus Focus)
 {
+    /// <summary>The session's title, scrubbed and capped (human callers only).</summary>
     public string? Title { get; init; }
+    /// <summary>The workflow instance, Step and attempt of the Sindri launch this session belongs to; null when no launch of Sindri's is known for it.</summary>
     public LaunchStep? Launch { get; init; }
+    /// <summary>The agent's process id (human callers only).</summary>
     public int? Pid { get; init; }
+    /// <summary>What the sandbox says about the session (sandbox spec §8); null, and left out, for a session whose launch was not sandboxed or that has no launch of Sindri's.</summary>
     public Sindri.Contracts.Sessions.Http.SessionSandbox? Sandbox { get; init; }
+    /// <summary>Since when an idle session's own background work runs: it goes on by itself. Null, and left out, when none runs or no hook of a Sindri launch says so.</summary>
     public DateTimeOffset? BackgroundSince { get; init; }
 
     /// <summary>True for an agent working on a board card outside a workflow.</summary>

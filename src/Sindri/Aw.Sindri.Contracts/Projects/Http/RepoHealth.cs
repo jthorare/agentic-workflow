@@ -10,7 +10,10 @@ namespace Aw.Sindri.Contracts.Projects.Http;
 /// <param name="Waiting">What the next build waits for: 'retrying in N min' while the state is waiting, ‘QueuedWords’ while it is queued and needs no look (#3515), else null.</param>
 public sealed record RepoHealth(string Repo, string State, int? EmbeddingsPercent, string? Waiting)
 {
+    /// <summary>True when code-index-main-move is paused and this repo has no build coming (no index, behind main or in backoff): the card says so and names the resume, as doctor does (#3561). Set by ‘Unqueued’.</summary>
     public bool Paused { get; init; }
+    /// <summary>True when doctor has a problem row for the repo (issue #3430): the System card reads this, not the state word, so a new busy state needs no app change.</summary>
     public bool NeedsLook { get; init; }
+    /// <summary>Doctor's words for the problem that set ‘NeedsLook’ ("demo: code index is behind main; code-index-main-move rebuilds it on its next tick"), or null when the repo needs no look (#3515): the app shows these on the repo's line, so it keeps no list of its own.</summary>
     public string? LookWords { get; init; }
 }

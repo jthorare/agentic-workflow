@@ -18,8 +18,12 @@ public sealed record MapStatusView(
     ContextRepoName? ScopedTo,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LensCoverage? Coverage = null)
 {
+    /// <summary>True when the current version records the map rules it was built under and they differ from the ones the scope runs under now (issue 1041); false, and left out of the JSON, otherwise or when none were recorded.</summary>
     public bool RulesOlder { get; init; }
+    /// <summary>The structure reason the build kept with this map (‘MapVersion.Checks’); absent for a map that built clean or before it was recorded.</summary>
     public string? Checks { get; init; }
+    /// <summary>Per repo, the indexed files each configured role matches and the role-like files no glob covers (issue 1105); left out when no repo in scope configures a role or has such a file.</summary>
     public IReadOnlyList<RepoRoles>? Roles { get; init; }
+    /// <summary>Every mapped repo the caller reads with the commit the map was built at, in the build's order (issue 3308: the version's ‘MapVersion.Repo’ is only the first one); left out for a version that recorded no heads (an import with no commit).</summary>
     public IReadOnlyList<MapHead>? Heads { get; init; }
 }

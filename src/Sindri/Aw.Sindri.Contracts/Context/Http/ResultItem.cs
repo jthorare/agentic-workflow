@@ -15,8 +15,11 @@ namespace Aw.Sindri.Contracts.Context.Http;
 public sealed record ResultItem(string Kind, string? Node, string? Title, string? Text, double? Score, IReadOnlyList<string> Why,
     Provenance Provenance, bool Confirmed, Trust Trust, IReadOnlyList<string> Cites)
 {
+    /// <summary>Its cascade depth ('affects' items), or null.</summary>
     public int? Depth { get; init; }
+    /// <summary>Its shortest cascade path ('affects' items), or null.</summary>
     public IReadOnlyList<string>? Path { get; init; }
+    /// <summary>The estimated tokens it takes (UTF-8 characters / 4).</summary>
     public int Tokens { get; init; }
 
     /// <inheritdoc />

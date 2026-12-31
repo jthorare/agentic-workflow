@@ -10,5 +10,6 @@ namespace Aw.Sindri.Contracts.Jobs.Http;
 /// <param name="Score">The arm's numbers (the rows the CLI prints), or null when it did not run.</param>
 public sealed record BacktestArmLine(string Arm, string? NotAvailable, string? Overall, bool Leaky, BacktestArmScore? Score)
 {
+    /// <summary>On a ranker arm: its recall@10 and MRR over only the pin-anchored questions (count 0 when none were); null on any other arm.</summary>
     public PinAnchoredScore? PinAnchored { get; init; }
 }

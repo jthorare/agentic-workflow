@@ -11,5 +11,6 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Held">True when the draft was held for the code index instead of promoted (code index spec 6.4): <paramref name="Version"/> is then the draft.</param>
 public sealed record RefreshContextMapResult(string Repo, int Version, IReadOnlyDictionary<string, string> Heads, int Accepted, int Removed, int Dropped, string Cleanup, bool Held)
 {
+    /// <summary>What each pin gained and lost against the version this refresh replaced (the pins read's 'moved' field); null in a result stored before the field existed, or when the refresh had no earlier version to compare with.</summary>
     public IReadOnlyList<PinMove>? Moves { get; init; }
 }

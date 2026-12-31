@@ -1,7 +1,7 @@
 namespace Aw.Sindri.Contracts.Linear;
 
 /// <summary>Response of GET /sindri/linear/triage (#5249).</summary>
-public sealed record LinearTriageQueue(
+public sealed record LinearTriagePage(
     bool Connected,
     LinearPerson? Viewer,
     bool WriteEnabled,

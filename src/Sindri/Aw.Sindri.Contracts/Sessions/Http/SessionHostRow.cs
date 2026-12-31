@@ -9,8 +9,12 @@ namespace Aw.Sindri.Contracts.Sessions.Http;
 /// <param name="Terminal">The terminal that shows it ('warp', 'kitty', …), or null.</param>
 public sealed record SessionHostRow(string Kind, string Label, string? SocketKind, int? AttachedClients, string? Terminal)
 {
+    /// <summary>The tmux session name (human callers only).</summary>
     public string? Session { get; init; }
+    /// <summary>The tmux pane id (human callers only).</summary>
     public string? Pane { get; init; }
+    /// <summary>The tmux socket path (human callers of the single-session read only).</summary>
     public string? Socket { get; init; }
+    /// <summary>The validated Rex block id when the session runs inside Rex (human callers only).</summary>
     public string? RexBlock { get; init; }
 }

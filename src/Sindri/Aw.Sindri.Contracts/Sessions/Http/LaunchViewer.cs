@@ -9,6 +9,7 @@ namespace Aw.Sindri.Contracts.Sessions.Http;
 /// <param name="Detail">The viewer's redacted stderr for a failure, otherwise null.</param>
 public sealed record LaunchViewer(string Kind, string? Label, ViewerOutcomeKind Outcome, string? Code, string? Detail)
 {
+    /// <summary>The reason a viewer was skipped on purpose, otherwise null.</summary>
     public string? Reason { get; init; }
 
     /// <inheritdoc />

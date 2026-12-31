@@ -31,9 +31,13 @@ public sealed record GetWorkflowRunResponse(
     IReadOnlyList<NodeRunView> Nodes,
     RunTokens Tokens)
 {
+    /// <summary>The trigger kind: 'manual', 'schedule', 'cli' or 'agent' (same words as the run list). Issue 3683.</summary>
     public string TriggerKind { get; init; } = "";
+    /// <summary>The key and title of the card the run is about, or null (issue 6443).</summary>
     public string? Subject { get; init; }
+    /// <summary>'live' or 'test' (‘WorkflowRunMode’): a test run's steps record "would have" rows and nothing real happened (Workflows page spec §3.2).</summary>
     public string Mode { get; init; } = "live";
+    /// <summary>How the run says it ended (its last 'run_outcome' step that ran), or null without one. The status is unchanged by it.</summary>
     public RunOutcome? Outcome { get; init; }
 
     /// <inheritdoc />

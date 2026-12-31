@@ -21,7 +21,15 @@ public sealed record GraphSpec(
     IReadOnlyList<GraphNode> Nodes,
     IReadOnlyList<GraphEdge> Edges)
 {
+    /// <summary>Gets the run's token budget (#3805), or null: a run then takes the profile's 'workflow.budget.tokens', and with neither it has no cap.</summary>
     public GraphBudget? Budget { get; init; }
+    /// <summary>
+    /// Gets how many runs of a 'queue' workflow may work at the same time, a whole number above 0, or null: then one, and a run waiting for a person's answer keeps its place.
+    /// </summary>
     public int? MaxRuns { get; init; }
+    /// <summary>
+    /// Gets the node whose output is the run's result, what 'run_workflow' and 'workflow_result' read (#3807), or null: then the result is what the nodes no edge leaves gave.
+    /// The result is kept up to 64 KB on its own; a larger one is stored as a marker, never as null.
+    /// </summary>
     public NodeId? Result { get; init; }
 }

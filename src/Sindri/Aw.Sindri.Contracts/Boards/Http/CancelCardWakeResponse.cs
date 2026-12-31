@@ -9,5 +9,6 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="Outcome">'cancelled'.</param>
 public sealed record CancelCardWakeResponse([property: JsonPropertyName("requestId")] string Request, BoardCardId Card, string Outcome)
 {
+    /// <summary>The whole message as it was stored (redacted), so that it can be typed again. Untrusted text.</summary>
     public string? Text { get; init; }
 }

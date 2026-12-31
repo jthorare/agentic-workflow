@@ -6,5 +6,6 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Repos">The repos' indexes.</param>
 public sealed record CodeIndexStatusView(IReadOnlyList<RepoStatus> Repos)
 {
+    /// <summary>One entry per repo in ‘Repos’: the Health card's state (stale, building, waiting) and the embeddings percent.</summary>
     public IReadOnlyList<RepoHealth> Health { get; init; } = [];
 }

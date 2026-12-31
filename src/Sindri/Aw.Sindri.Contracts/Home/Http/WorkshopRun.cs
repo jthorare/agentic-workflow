@@ -15,6 +15,8 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="Steps">Its steps, in order.</param>
 public sealed record WorkshopRun(WorkshopRunId Id, string Repo, string Worktree, WorkshopRunState State, string? Detail, string? Url, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, IReadOnlyList<WorkshopRunStep> Steps)
 {
+    /// <summary>The loopback reverse-proxy front-door URL when the proxy is active, or null. Never contains the proxy auth token.</summary>
     public string? FrontDoorUrl { get; init; }
+    /// <summary>The loopback OTLP/HTTP endpoint URL when span capture is active, or null. Never contains the bearer token.</summary>
     public string? OtelEndpoint { get; init; }
 }
