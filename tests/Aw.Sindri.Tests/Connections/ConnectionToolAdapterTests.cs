@@ -59,6 +59,26 @@ public sealed class ConnectionToolAdapterTests
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task Get_pull_reads_the_head_and_base_repositories_from_the_signed_pull_request()
+    {
+        const string pull = """{"head":{"repo":{"full_name":"fork/app"}},"base":{"repo":{"full_name":"acme/app"}}}""";
+        var provider = new Recording(pull);
+        using var http = new HttpClient(provider, disposeHandler: false);
+        var world = new World(http);
+        world.AddRest("github:work", "github", RestCredential);
+
+        var called = await world.Adapter.Call("github:work", "get_pull", """{"owner":"acme","repo":"app","number":42}""",
+            TestContext.Current.CancellationToken);
+
+        Assert.True(called.IsSuccess);
+        var sent = Assert.Single(provider.Requests);
+        Assert.Equal(HttpMethod.Get, sent.Method);
+        Assert.Equal("https://api.github.com/repos/acme/app/pulls/42", sent.Uri);
+        Assert.Equal("Bearer " + RestCredential, sent.Authorization);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(pull), JsonNode.Parse(called.Value)));
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task The_github_list_runs_action_reads_a_branchs_latest_runs_with_a_get_and_the_rest_as_the_query()
     {
         var provider = new Recording("""{"total_count":0,"workflow_runs":[]}""");

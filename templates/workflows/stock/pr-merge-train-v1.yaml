@@ -1,0 +1,196 @@
+version: 1
+name: PR merge train
+description: >-
+  Wait for CI without a model, review passing pull requests and notify the owner. Only the owner merges.
+  In a copy, replace OWNER_LOGIN, set both connection values to the GitHub connection for this repo
+  and change app to the profile repo. Run "sindri wf create pr-merge-train --file <copy>"
+  and "sindri wf activate pr-merge-train". For promoted drafts, activate a second copy under
+  another name with only the event changed to github.pr.ready_for_review. Keep both guards.
+concurrency: queue
+budget:
+  tokens: 2500000
+nodes:
+  - id: opened
+    type: connection_event
+    title: Owner opened a pull request
+    config:
+      connection: "github:default"
+      event: github.pr.opened
+      filter: 'trigger.author == "OWNER_LOGIN" and trigger.draft == false'
+  - id: repo_parts
+    type: code
+    title: Read the repository owner and name
+    config:
+      input: "{{opened.repo}}"
+      code: |
+        var parts = input?.GetValue<string>().Split('/');
+        if (parts is not [string owner, string repo] || owner.Length == 0 || repo.Length == 0)
+            throw new ArgumentException("Expected owner/repo");
+        return new JsonObject { ["owner"] = owner, ["repo"] = repo };
+  - id: pull_meta
+    type: call_tool
+    title: Read the head and base from GitHub
+    config:
+      connection: "github:default"
+      tool: get_pull
+      arguments:
+        owner: "{{repo_parts.result.owner}}"
+        repo: "{{repo_parts.result.repo}}"
+        number: "{{opened.number}}"
+  - id: fork_check
+    type: code
+    title: Compare the full repository names
+    config:
+      input: "{{pull_meta.result}}"
+      code: |
+        var head = input?["head"]?["repo"]?["full_name"]?.GetValue<string>();
+        var target = input?["base"]?["repo"]?["full_name"]?.GetValue<string>();
+        return new JsonObject { ["sameRepo"] = !string.IsNullOrWhiteSpace(head) && head == target };
+  - id: same_repo
+    type: condition
+    title: Does the head belong to the base repository?
+    config:
+      when: "fork_check.result.sameRepo == true"
+  - id: notify_refused
+    type: notify
+    config:
+      title: "Skipped {{opened.repo}}#{{opened.number}}"
+      body: "The head comes from a fork or GitHub did not identify both repositories. {{opened.url}}"
+  - id: wait_ci
+    type: pr_wait
+    title: Wait for checks
+    config:
+      pr: "{{opened.url}}"
+      until: checks_done
+      timeoutSeconds: 7200
+  - id: wait_ci_open
+    type: condition
+    config:
+      when: 'wait_ci.state == "open"'
+  - id: wait_ci_timeout
+    type: condition
+    config:
+      when: "wait_ci.timedOut == true"
+  - id: wait_ci_green
+    type: condition
+    config:
+      when: 'wait_ci.checks == "passing"'
+  - id: notify_timeout
+    type: notify
+    config:
+      title: "CI timed out for {{opened.repo}}#{{opened.number}}"
+      body: "Checks did not finish within two hours at {{wait_ci.headSha}}. {{opened.url}}"
+  - id: failures
+    type: pr_failed_checks
+    title: Save failed check logs in the run
+    onFailure: continue
+    config:
+      pull: "{{opened.url}}"
+  - id: notify_ci_red
+    type: notify
+    config:
+      title: "Checks failed for {{opened.repo}}#{{opened.number}}"
+      body: "{{wait_ci.reason}} at {{wait_ci.headSha}}. {{opened.url}}"
+  - id: wake_ci
+    type: board_card_wake
+    config:
+      pr: "{{opened.repo}}#{{opened.number}}"
+      headSha: "{{wait_ci.headSha}}"
+      event: checks
+  - id: review
+    type: run_skill
+    title: Review the pull request
+    config:
+      skill: review
+      repo: app
+      timeout: "2h"
+      inputs:
+        pr: "{{opened.url}}"
+  - id: fix
+    type: run_skill
+    title: Address review findings
+    config:
+      skill: address-review
+      repo: app
+      timeout: "2h"
+      inputs:
+        pr: "{{opened.url}}"
+  - id: retry_fix
+    type: run_skill
+    title: Try once more if the first attempt made no commit
+    config:
+      skill: address-review
+      repo: app
+      timeout: "2h"
+      inputs:
+        pr: "{{opened.url}}"
+  - id: notify_no_change
+    type: notify
+    config:
+      title: "Review still needs attention for {{opened.repo}}#{{opened.number}}"
+      body: "Neither attempt produced a fix. Check the findings for {{opened.url}}."
+  - id: wait_after_fix
+    type: pr_wait
+    title: Wait for checks on the fix
+    config:
+      pr: "{{opened.url}}"
+      until: checks_done
+      timeoutSeconds: 7200
+  - id: wait_after_fix_open
+    type: condition
+    config:
+      when: 'wait_after_fix.state == "open"'
+  - id: wait_after_fix_timeout
+    type: condition
+    config:
+      when: "wait_after_fix.timedOut == true"
+  - id: wait_after_fix_green
+    type: condition
+    config:
+      when: 'wait_after_fix.checks == "passing"'
+  - id: notify_post_fix_red
+    type: notify
+    config:
+      title: "Checks need attention after fixes for {{opened.repo}}#{{opened.number}}"
+      body: "Checks at {{wait_after_fix.headSha}} are {{wait_after_fix.checks}}. Timed out = {{wait_after_fix.timedOut}}. {{opened.url}}"
+  - id: wake_fix
+    type: board_card_wake
+    config:
+      pr: "{{opened.repo}}#{{opened.number}}"
+      headSha: "{{wait_after_fix.headSha}}"
+      event: checks
+  - id: ready
+    type: notify
+    config:
+      title: "{{opened.repo}}#{{opened.number}} is ready for a merge decision"
+      body: "Checks passed. Confirm the current head and review findings before merging {{opened.url}}."
+edges:
+  - { from: opened, to: repo_parts }
+  - { from: repo_parts, to: pull_meta }
+  - { from: pull_meta, to: fork_check }
+  - { from: fork_check, to: same_repo }
+  - { from: same_repo, output: "false", to: notify_refused }
+  - { from: same_repo, output: "true", to: wait_ci }
+  - { from: wait_ci, to: wait_ci_open }
+  - { from: wait_ci_open, output: "true", to: wait_ci_timeout }
+  - { from: wait_ci_timeout, output: "true", to: notify_timeout }
+  - { from: wait_ci_timeout, output: "true", to: wake_ci }
+  - { from: wait_ci_timeout, output: "false", to: wait_ci_green }
+  - { from: wait_ci_green, output: "false", to: failures }
+  - { from: failures, to: notify_ci_red }
+  - { from: failures, to: wake_ci }
+  - { from: wait_ci_green, output: "true", to: review }
+  - { from: review, output: pass, to: ready }
+  - { from: review, output: needsChanges, to: fix }
+  - { from: fix, output: noChange, to: retry_fix }
+  - { from: retry_fix, output: noChange, to: notify_no_change }
+  - { from: fix, output: done, to: wait_after_fix }
+  - { from: retry_fix, output: done, to: wait_after_fix }
+  - { from: wait_after_fix, to: wait_after_fix_open }
+  - { from: wait_after_fix_open, output: "true", to: wait_after_fix_timeout }
+  - { from: wait_after_fix_timeout, output: "true", to: notify_post_fix_red }
+  - { from: wait_after_fix_timeout, output: "true", to: wake_fix }
+  - { from: wait_after_fix_timeout, output: "false", to: wait_after_fix_green }
+  - { from: wait_after_fix_green, output: "false", to: notify_post_fix_red }
+  - { from: wait_after_fix_green, output: "false", to: wake_fix }
+  - { from: wait_after_fix_green, output: "true", to: ready }

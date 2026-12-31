@@ -37,6 +37,7 @@ internal static class RestActions
             new("get_issue", "Read one issue: owner, repo, number.", HttpMethod.Get, "api.github.com", "/repos/{owner}/{repo}/issues/{number}"),
             new("list_issues", "List a repo's issues: owner, repo, optional state.", HttpMethod.Get, "api.github.com", "/repos/{owner}/{repo}/issues"),
             new("close_issue", "Close an issue: owner, repo, number, optional state_reason.", HttpMethod.Patch, "api.github.com", "/repos/{owner}/{repo}/issues/{number}", BodyDefaults: _closedIssueBody),
+            new("get_pull", "Read one pull request: owner, repo, number.", HttpMethod.Get, "api.github.com", "/repos/{owner}/{repo}/pulls/{number}"),
             new("get_pr_checks", "List check runs for a commit or PR ref: owner, repo, ref, optional check_name, optional status, optional filter, optional per_page.", HttpMethod.Get, "api.github.com", "/repos/{owner}/{repo}/commits/{ref}/check-runs"),
             new("list_runs", "List a repo's workflow runs: owner, repo, optional branch, optional per_page.", HttpMethod.Get, "api.github.com", "/repos/{owner}/{repo}/actions/runs", ProjectResponse: ProjectWorkflowRuns),
             new("add_comment", "Comment on an issue or pull request: owner, repo, number, body.", HttpMethod.Post, "api.github.com", "/repos/{owner}/{repo}/issues/{number}/comments"),
