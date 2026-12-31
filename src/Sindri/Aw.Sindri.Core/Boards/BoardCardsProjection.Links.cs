@@ -53,8 +53,9 @@ internal sealed partial class BoardCardsProjection
 
         var moved = card with
         {
-            Version = Math.Max(card.Version, p.Version), UpdatedAt = fold.At,
-            ProofSummary = card.ProofSummary?.Rebound(card.PrimaryPr, p.PrimaryPr)
+            Version = Math.Max(card.Version, p.Version),
+            UpdatedAt = fold.At,
+            ProofSummary = card.ProofSummary?.Rebound(card.PrimaryPr, p.PrimaryPr),
         };
         var replaced = string.Equals(card.PrimaryPr, p.PrimaryPr, StringComparison.Ordinal) ? null : card.PrimaryPr;
         if (p.PrimaryPr is null)

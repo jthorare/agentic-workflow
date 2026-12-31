@@ -89,8 +89,13 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
             EventTypes.BoardCardReopened => Change<BoardCardReopened>(fold, static p => p.Card,
                 (c, p) => (c with
                 {
-                    Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = false, AutoMove = null,
-                    ProofSummary = c.ProofSummary?.Reopened(), Reopened = new BoardCardReopen(p.Reason, p.RevertPr, at)
+                    Column = p.Column,
+                    Version = p.Version,
+                    UpdatedAt = at,
+                    Archived = false,
+                    AutoMove = null,
+                    ProofSummary = c.ProofSummary?.Reopened(),
+                    Reopened = new BoardCardReopen(p.Reason, p.RevertPr, at),
                 },
                     fold.Line(c, BoardCardChange.Reopened) with { Column = p.Column, Reason = p.Reason, Target = PrTarget(p.RevertPr) })),
             // why: an 'updated' line, so the history's rows and the view version stay as they are
@@ -99,7 +104,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
                     fold.Line(c, BoardCardChange.Updated) with
                     {
                         Reason = $"merged {MergedAt(p.Pr, p.Head)}{(p.WithoutReview ? " without a review" : string.Empty)}",
-                        Target = PrTarget(p.Pr)
+                        Target = PrTarget(p.Pr),
                     })),
             EventTypes.BoardCardMergeUnanswered => Change<BoardCardMergeUnanswered>(fold, static p => p.Card,
                 (c, p) => (c, fold.Line(c, BoardCardChange.Updated) with { Reason = $"Merge asked for; GitHub gave no answer ({MergedAt(p.Pr, p.Head)}{(p.WithoutReview ? ", without a review" : string.Empty)})", Target = PrTarget(p.Pr) })),

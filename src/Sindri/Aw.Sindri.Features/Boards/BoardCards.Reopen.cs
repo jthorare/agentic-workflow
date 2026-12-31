@@ -176,9 +176,12 @@ internal sealed partial class BoardCards
             : new ReopenStep(
                 new BoardCardWritten(card with
                 {
-                    Column = reopened.Column, ProofSummary = card.ProofSummary?.Reopened(),
-                    Version = reopened.Version, UpdatedAt = at, Archived = false,
-                    Reopened = new BoardCardReopen(reopen.Reason, reopen.RevertPr, at)
+                    Column = reopened.Column,
+                    ProofSummary = card.ProofSummary?.Reopened(),
+                    Version = reopened.Version,
+                    UpdatedAt = at,
+                    Archived = false,
+                    Reopened = new BoardCardReopen(reopen.Reason, reopen.RevertPr, at),
                 },
                     appended.Value.Sequence, Changed: true),
                 NeedsLink: reopen.RevertPr is not null);

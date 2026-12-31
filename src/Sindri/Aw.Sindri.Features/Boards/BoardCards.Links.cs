@@ -205,8 +205,10 @@ internal sealed partial class BoardCards
             : appended.Value.AlreadyRecorded ? Results.Success<BoardCardWritten?>(value: null)
             : new BoardCardWritten(card with
             {
-                PrimaryPr = pr, ProofSummary = card.ProofSummary?.Rebound(card.PrimaryPr, pr),
-                Version = bound.Version, UpdatedAt = entry.Envelope.OccurredAt
+                PrimaryPr = pr,
+                ProofSummary = card.ProofSummary?.Rebound(card.PrimaryPr, pr),
+                Version = bound.Version,
+                UpdatedAt = entry.Envelope.OccurredAt,
             },
                 appended.Value.Sequence, Changed: true);
     }

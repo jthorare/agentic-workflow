@@ -192,7 +192,9 @@ internal sealed partial class BoardCards
             {
                 Column = column,
                 ProofSummary = card.ProofSummary?.Moved(card.Column, column, BoardRow.DoneColumn(columns), card.PrimaryPr is not null),
-                Version = moved.Version, UpdatedAt = entry.Envelope.OccurredAt, Archived = move.Archive
+                Version = moved.Version,
+                UpdatedAt = entry.Envelope.OccurredAt,
+                Archived = move.Archive,
             },
                 appended.Value.Sequence, Changed: true);
     }
