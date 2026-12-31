@@ -915,11 +915,78 @@ set +e
 ps_posix_out="$(ps -A -o pgid= -o stat= 2>&1)"; ps_posix_rc=$?
 set -e
 assert_eq "POSIX ps -A -o pgid= -o stat= exits 0" "0" "$ps_posix_rc"
-if printf '%s\n' "$ps_posix_out" | awk '$1 ~ /^[0-9]+$/ && length($2) > 0 { ok=1; exit } END { exit ok ? 0 : 1 }'; then
+if awk '$1 ~ /^[0-9]+$/ && length($2) > 0 { ok=1; exit } END { exit ok ? 0 : 1 }' <<< "$ps_posix_out"; then
   ok "POSIX ps -A -o pgid= -o stat= emits numeric pgid and stat"
 else
   fail "POSIX ps -A -o pgid= -o stat= unexpected output: $(printf '%s' "$ps_posix_out" | head -n 3)"
 fi
+
+# Regression: pgrp_running fail-safe guards (ps -A exit 1, ps -A empty output, awk exit 1) exercised end-to-end
+# through scripts/verify-changed.sh: leader exits on SIGTERM (zombie) while a grandchild ignores SIGTERM briefly.
+# Without the fail-safe guards, verify-changed.sh would return immediately while the grandchild is still alive.
+make_scratch_repo "pgrp-failsafe-guards"
+real_ps="$(command -v ps)"
+real_awk="$(command -v awk)"
+for fs_mode in ps_fail ps_empty awk_fail; do
+  fs_bin="$TMPROOT/fs-bin-$fs_mode"
+  fs_gc_pid_f="$TMPROOT/fs-gc-$fs_mode.pid"
+  fs_gc_done_f="$TMPROOT/fs-gc-$fs_mode.done"
+  mkdir -p "$fs_bin"
+  rm -f "$fs_gc_pid_f" "$fs_gc_done_f"
+  if [ "$fs_mode" = "ps_fail" ] || [ "$fs_mode" = "ps_empty" ]; then
+    cat > "$fs_bin/ps" <<EOF
+#!/usr/bin/env bash
+if [ "\${1:-}" = "-A" ]; then
+  if [ "$fs_mode" = "ps_fail" ]; then exit 1; fi
+  exit 0
+fi
+exec "$real_ps" "\$@"
+EOF
+    chmod +x "$fs_bin/ps"
+  else
+    cat > "$fs_bin/awk" <<EOF
+#!/usr/bin/env bash
+case " \$* " in
+  *" -v g="*) exit 1 ;;
+esac
+exec "$real_awk" "\$@"
+EOF
+    chmod +x "$fs_bin/awk"
+  fi
+  cat > "$SCRATCH_REPO/scripts/check-prose.sh" <<EOF
+#!/usr/bin/env bash
+trap 'exit 0' TERM
+perl -e '\$SIG{TERM} = "IGNORE"; open my \$f, ">", \$ARGV[0] or exit 1; print \$f "\$\$\n"; close \$f; select(undef, undef, undef, 1.5); open my \$d, ">", \$ARGV[1] or exit 1; print \$d "done\n"; close \$d' "$fs_gc_pid_f" "$fs_gc_done_f" &
+sleep 30
+EOF
+  chmod +x "$SCRATCH_REPO/scripts/check-prose.sh"
+  echo "edit $fs_mode" >> "$SCRATCH_REPO/docs/guide.md"
+  PATH="$fs_bin:$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch \
+    >"$TMPROOT/fs-$fs_mode.out" 2>"$TMPROOT/fs-$fs_mode.err" < /dev/null &
+  vc_pid=$!
+  for _i in $(seq 1 100); do
+    [ -s "$fs_gc_pid_f" ] && break
+    sleep 0.05
+  done
+  gc_pid="$(cat "$fs_gc_pid_f" 2>/dev/null || true)"
+  if [ -n "$gc_pid" ]; then
+    ok "pgrp fail-safe ($fs_mode): observed grandchild pid"
+  else
+    fail "pgrp fail-safe ($fs_mode): grandchild did not start"
+  fi
+  kill -TERM "$vc_pid" 2>/dev/null || true
+  set +e
+  wait "$vc_pid"; fs_rc=$?
+  set -e
+  assert_eq "pgrp fail-safe ($fs_mode): exits 143" "143" "$fs_rc"
+  if [ -n "$gc_pid" ] && kill -0 "$gc_pid" 2>/dev/null; then
+    kill -KILL "$gc_pid" 2>/dev/null || true
+    fail "pgrp fail-safe ($fs_mode): returned while grandchild still alive (pid=$gc_pid)"
+  else
+    ok "pgrp fail-safe ($fs_mode): waited until grandchild exited (no orphan)"
+  fi
+  assert_eq "pgrp fail-safe ($fs_mode): grandchild completed before exit" "done" "$(cat "$fs_gc_done_f" 2>/dev/null || true)"
+done
 
 # Regression: SIGINT through real verify-changed.sh -> real format-touched.sh -> real heavy.sh -> TERM-ignoring dotnet stub
 # lets heavy.sh finish end_group() (5s TERM + KILL) and release() with zero orphaned dotnet processes and zero leftover locks.
