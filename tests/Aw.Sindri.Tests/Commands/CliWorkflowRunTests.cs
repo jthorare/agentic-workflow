@@ -34,7 +34,7 @@ public sealed class CliWorkflowRunTests : IDisposable
     {
         var client = new ControlPlaneClient(_up, SliceHarness.Json,
             CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), InMemoryHumanTokenStore.WithToken(), _ => ValueTask.FromResult((Core.Ids.RepoName?)null)), handler: api);
-        return WfRunCommand.Run(args, new RecipeDesk(client, TextReader.Null, _ => Task.FromResult((Error?)null)), new Output(_out, _error, SliceHarness.Json), Token);
+        return WfRunCommand.Run(args, new WorkflowDesk(client, TextReader.Null, _ => Task.FromResult((Error?)null)), new Output(_out, _error, SliceHarness.Json), Token);
     }
 
     [Fact, Trait("Lane", "unit")]

@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="../Aw.Judge.Core/Aw.Judge.Core.csproj" />
     <ProjectReference Include="../Aw.Judge.Features/Aw.Judge.Features.csproj" />
+    <ProjectReference Include="../Aw.Judge.Imaging/Aw.Judge.Imaging.csproj" />
     <ProjectReference Include="../Aw.Judge.Infrastructure/Aw.Judge.Infrastructure.csproj" />
     <ProjectReference Include="../../Aw.Kernel/Aw.Kernel.csproj" />
     <ProjectReference Include="../../Aw.Kernel.Telemetry/Aw.Kernel.Telemetry.csproj" />

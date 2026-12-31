@@ -27,8 +27,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
 {
     /// <summary>
     /// Adds the dev server (the <see cref="ITemporalServer"/> port 'sindri serve' starts and stops), the activities, the
-    /// worker's options, the <see cref="IInstanceRuntime"/> the workflow verbs use, and engine P4's stub
-    /// <see cref="IItems"/> (until API P3), all under the one Sindri home
+    /// worker's options and the <see cref="IInstanceReader"/> that finds no instance, all under the one Sindri home
     /// <see cref="TemporalSettings"/> reads.
     /// </summary>
     /// <param name="services">The service collection.</param>
@@ -47,12 +46,8 @@ public static class SindriWorkflowsServiceCollectionExtensions
             .AddGraphEngine()
             .AddSingleton(provider => SindriWorker.Options(settings, provider.GetRequiredService<WorkerActivities>(), provider.GetRequiredService<HeldLease>()))
             .AddSingleton<TemporalFrontend>()
-            .AddSingleton<ILaunchRequests, LaunchRequestsView>()       // API P10a U9: the item's launch still requested, read from the launches view (UI E-19)
             .AddSingleton<ITemporalWorker, SindriWorkerHost>()
-            .AddSingleton<NoInstances>()                                // no workflow instance exists now: the reads that still ask find none
-            .AddSingleton<IInstanceDirectory>(static sp => sp.GetRequiredService<NoInstances>())
-            .AddSingleton<IInstanceRuntime>(static sp => sp.GetRequiredService<NoInstances>())
-            .AddSingleton<IInstanceReader>(static sp => sp.GetRequiredService<NoInstances>())
+            .AddSingleton<IInstanceReader, NoInstances>()   // no workflow instance exists now: the reads that still ask find none
             .AddSingleton<HomeFactStore>()
             .AddSingleton<IFactStore>(static sp => sp.GetRequiredService<HomeFactStore>())
             .AddSingleton<IFactContents>(static sp => sp.GetRequiredService<HomeFactStore>());   // the agent target resolver reads stored facts

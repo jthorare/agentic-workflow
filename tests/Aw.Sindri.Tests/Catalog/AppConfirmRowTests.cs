@@ -1,5 +1,4 @@
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Features.IssueChallenge;
 using Aw.Sindri.Features.ListCommands;
 using Aw.Sindri.Host.Catalog;
 
@@ -22,15 +21,6 @@ public sealed class AppConfirmRowTests
                 Assert.NotEqual("cli-only:typed-confirmation", r.Ui, StringComparer.Ordinal);
             }
         });
-    }
-
-    [Fact, Trait("Lane", "unit")]
-    public void The_app_challenge_is_a_desk_row_for_a_human()
-    {
-        var row = Assert.Single(Rows, r => r.Action.Value == "IssueAppChallenge");
-
-        Assert.Equal((typeof(IssueAppChallengeRequest), ActionClass.Desk, "POST", "/sindri/workflow/challenges/app", "ready", false, false, null),
-            (row.CommandType, row.Class, row.Method, row.Route, row.Ui, row.NeedsTerminal, row.AppConfirm, row.Confirm));
     }
 
     [Fact, Trait("Lane", "unit")]

@@ -163,11 +163,11 @@ public sealed class CliAgentNodeTests : IDisposable
     private static string Answer(string agent, int item) =>
         Encoding.UTF8.GetString(AwJson.Serialize(new AgentNodeControlled(_run, NodeId.From("agent"), item, agent), SliceHarness.Json));
 
-    private async Task<int> Run(Recorder api, Kernel.Error? ensure, Func<(RecipeDesk Desk, Output Output), Task<int>> call, bool human = true)
+    private async Task<int> Run(Recorder api, Kernel.Error? ensure, Func<(WorkflowDesk Desk, Output Output), Task<int>> call, bool human = true)
     {
         var client = new ControlPlaneClient(_up, SliceHarness.Json,
             CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), human ? InMemoryHumanTokenStore.WithToken() : new InMemoryHumanTokenStore(), _ => ValueTask.FromResult((Core.Ids.RepoName?)null)), handler: api);
-        var desk = new RecipeDesk(client, TextReader.Null, _ => Task.FromResult(ensure));
+        var desk = new WorkflowDesk(client, TextReader.Null, _ => Task.FromResult(ensure));
         return await call((desk, new Output(_out, _error, SliceHarness.Json)));
     }
 
