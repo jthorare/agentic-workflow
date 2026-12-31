@@ -17,7 +17,11 @@ FAIL=0
 TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/verify-changed-test.XXXXXX")"
 trap 'rm -rf "$TMPROOT"' EXIT
 
-# Isolate HOME and AW_STATE_DIR so nothing leaks to the real user environment.
+# Isolate HOME and AW_STATE_DIR and scrub inherited heavy env so nothing leaks from or to the caller environment.
+for _v in $(compgen -e | grep -E '^AW_(HEAVY|SESSION_HEAVY)' || true); do
+  unset "$_v"
+done
+unset _v
 export HOME="$TMPROOT/home"
 export AW_STATE_DIR="$TMPROOT/state"
 mkdir -p "$HOME" "$AW_STATE_DIR"
@@ -734,7 +738,235 @@ set -e
 assert_eq "excluded bash suite is skipped (exit 0)" "0" "$rc"
 assert_eq "excluded bash suite runs 0 checks" "0" "$(printf '%s' "$out" | jq -r '.summary.total')"
 
-echo "7. clean repo (no changes) and real repo dry-run smoke"
+echo "7. run #2 regressions: env scrub, pgrp interrupt + sandbox cleanup, heavy fd3, affected-tests"
+
+# Regression: inherited AW_HEAVY / AW_HEAVY_* / AW_SESSION_HEAVY_* are scrubbed by suite preamble.
+assert_eq "preamble scrubbed inherited AW_HEAVY" "" "${AW_HEAVY:-}"
+assert_eq "preamble scrubbed inherited AW_HEAVY_SLOTS" "" "${AW_HEAVY_SLOTS:-}"
+assert_eq "preamble scrubbed inherited AW_SESSION_HEAVY_SLOTS" "" "${AW_SESSION_HEAVY_SLOTS:-}"
+
+# Regression: --json mode keeps heavy: timeout diagnostics (written only to AW_HEAVY_STATUS_FD, exit 75)
+# in checks[].excerpt while keeping stderr empty (both dotnet-test and real format-touched.sh).
+make_scratch_repo "json-heavy-timeout"
+cp "$REPO/scripts/format-touched.sh" "$SCRATCH_REPO/scripts/format-touched.sh"
+chmod +x "$SCRATCH_REPO/scripts/format-touched.sh"
+to_state="$TMPROOT/to-state"
+mkdir -p "$to_state/bin-r1b"
+cat > "$to_state/bin-r1b/heavy" <<'EOF'
+#!/usr/bin/env bash
+if [ -n "${AW_HEAVY_STATUS_FD:-}" ]; then
+  eval "echo 'heavy: light lock timeout (stub)' >&${AW_HEAVY_STATUS_FD}"
+fi
+exit 75
+EOF
+chmod +x "$to_state/bin-r1b/heavy"
+echo "// edit" >> "$SCRATCH_REPO/src/Alpha/Foo.cs"
+set +e
+AW_STATE_DIR="$to_state" PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --json \
+  >"$TMPROOT/to-json.out" 2>"$TMPROOT/to-json.err"; rc=$?
+set -e
+assert_eq "heavy timeout json mode exits 1" "1" "$rc"
+assert_eq "heavy timeout json mode stderr empty" "" "$(cat "$TMPROOT/to-json.err")"
+assert_eq "heavy timeout dotnet-format exitCode is 1 (format-touched normalizes non-130/143 failures)" "1" "$(jq -r '.checks[] | select(.kind=="dotnet-format") | .exitCode' "$TMPROOT/to-json.out")"
+assert_contains "heavy timeout dotnet-format excerpt preserves fd3 diagnostic" \
+  "$(jq -r '.checks[] | select(.kind=="dotnet-format") | .excerpt' "$TMPROOT/to-json.out")" \
+  "heavy: light lock timeout (stub)"
+assert_eq "heavy timeout dotnet-test exitCode is 75" "75" "$(jq -r '.checks[] | select(.kind=="dotnet-test") | .exitCode' "$TMPROOT/to-json.out")"
+assert_contains "heavy timeout dotnet-test excerpt preserves fd3 diagnostic" \
+  "$(jq -r '.checks[] | select(.kind=="dotnet-test") | .excerpt' "$TMPROOT/to-json.out")" \
+  "heavy: light lock timeout (stub)"
+
+# Regression: text mode surfaces heavy: lock-wait notices live on stderr during dotnet-format
+# through the real scripts/format-touched.sh preserving caller AW_HEAVY_STATUS_FD=3.
+make_scratch_repo "format-live-heavy-wait"
+cp "$REPO/scripts/format-touched.sh" "$SCRATCH_REPO/scripts/format-touched.sh"
+chmod +x "$SCRATCH_REPO/scripts/format-touched.sh"
+fmt_state="$TMPROOT/fmt-state"
+fmt_bin="$TMPROOT/fmt-bin"
+mkdir -p "$fmt_state/bin-r1b" "$fmt_bin"
+cat > "$fmt_bin/dotnet" <<EOF
+#!/usr/bin/env bash
+if [ "\${1:-}" = "format" ]; then
+  echo "Formatted 1 of 1 files"
+  exit 0
+fi
+exec "$SCRATCH_BIN/dotnet" "\$@"
+EOF
+chmod +x "$fmt_bin/dotnet"
+cat > "$fmt_state/bin-r1b/heavy" <<'EOF'
+#!/usr/bin/env bash
+if [ -n "${AW_HEAVY_STATUS_FD:-}" ]; then
+  eval "echo 'heavy: waiting for the light lock (format-real-stub)' >&${AW_HEAVY_STATUS_FD}"
+fi
+if [ "${1:-}" = "--light" ] || [ "${1:-}" = "--expensive" ]; then shift; fi
+exec "$@"
+EOF
+chmod +x "$fmt_state/bin-r1b/heavy"
+echo "// edit" >> "$SCRATCH_REPO/src/Alpha/Foo.cs"
+set +e
+AW_STATE_DIR="$fmt_state" PATH="$fmt_bin:$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch \
+  >"$TMPROOT/fmt-live.out" 2>"$TMPROOT/fmt-live.err"; rc=$?
+set -e
+assert_eq "format live wait notice exits 0" "0" "$rc"
+assert_contains "format live wait notice reaches stderr through real format-touched.sh" \
+  "$(cat "$TMPROOT/fmt-live.err")" "heavy: waiting for the light lock (format-real-stub)"
+
+# Regression: SIGINT and SIGTERM during bash-tests.sh --run-one stop grandchild sleep and remove temp sandbox.
+for sig_spec in "INT:130" "TERM:143"; do
+  sig_name="${sig_spec%%:*}"
+  want_rc="${sig_spec#*:}"
+  make_scratch_repo "bash-interrupt-${sig_name}"
+  suite_pid_f="$TMPROOT/bi-${sig_name}.suite.pid"
+  gc_pid_f="$TMPROOT/bi-${sig_name}.gc.pid"
+  sb_path_f="$TMPROOT/bi-${sig_name}.sandbox"
+  cat > "$SCRATCH_REPO/scripts/tests/foo.test.sh" <<EOF
+#!/usr/bin/env bash
+echo "\$\$" > "$suite_pid_f"
+dirname "\$TMPDIR" > "$sb_path_f"
+sleep 30 &
+echo "\$!" > "$gc_pid_f"
+wait
+EOF
+  chmod +x "$SCRATCH_REPO/scripts/tests/foo.test.sh"
+  echo "# tweak" >> "$SCRATCH_REPO/scripts/foo.sh"
+  perl -e '$SIG{INT}="DEFAULT"; $SIG{TERM}="DEFAULT"; exec @ARGV or exit 127' -- \
+    env PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch \
+    >"$TMPROOT/bi-${sig_name}.out" 2>"$TMPROOT/bi-${sig_name}.err" < /dev/null &
+  vc_pid=$!
+  for _i in $(seq 1 100); do
+    [ -s "$gc_pid_f" ] && [ -s "$sb_path_f" ] && break
+    sleep 0.05
+  done
+  suite_pid="$(cat "$suite_pid_f" 2>/dev/null || true)"
+  gc_pid="$(cat "$gc_pid_f" 2>/dev/null || true)"
+  sb_dir="$(cat "$sb_path_f" 2>/dev/null || true)"
+  if [ -n "$suite_pid" ] && [ -n "$gc_pid" ] && [ -n "$sb_dir" ]; then
+    ok "bash SIG${sig_name} test observed suite, grandchild, and sandbox"
+  else
+    fail "bash SIG${sig_name} test did not start cleanly (suite=$suite_pid gc=$gc_pid sb=$sb_dir)"
+  fi
+  kill "-$sig_name" "$vc_pid" 2>/dev/null || true
+  set +e
+  wait "$vc_pid"; bi_rc=$?
+  set -e
+  assert_eq "bash SIG${sig_name} exits ${want_rc}" "$want_rc" "$bi_rc"
+  if [ -n "$suite_pid" ] && kill -0 "$suite_pid" 2>/dev/null; then
+    kill -KILL "$suite_pid" 2>/dev/null || true
+    fail "bash SIG${sig_name} left suite process alive"
+  else
+    ok "bash SIG${sig_name} stopped suite process"
+  fi
+  if [ -n "$gc_pid" ] && kill -0 "$gc_pid" 2>/dev/null; then
+    kill -KILL "$gc_pid" 2>/dev/null || true
+    fail "bash SIG${sig_name} left grandchild sleep alive"
+  else
+    ok "bash SIG${sig_name} stopped grandchild sleep"
+  fi
+  if [ -n "$sb_dir" ] && [ -e "$sb_dir" ]; then
+    rm -rf "$sb_dir" 2>/dev/null || true
+    fail "bash SIG${sig_name} leaked temp sandbox: $sb_dir"
+  else
+    ok "bash SIG${sig_name} cleaned up temp sandbox"
+  fi
+done
+
+# Regression: SIGINT during dotnet-format (real format-touched.sh -> stub heavy.sh) stops heavy.sh and clears waitfile.
+make_scratch_repo "format-heavy-sigint"
+cp "$REPO/scripts/format-touched.sh" "$SCRATCH_REPO/scripts/format-touched.sh"
+chmod +x "$SCRATCH_REPO/scripts/format-touched.sh"
+fh_state="$TMPROOT/fh-state"
+fh_waitfile="$fh_state/locks/heavy-wait/holder.wait"
+fh_pid_f="$TMPROOT/fh-heavy.pid"
+mkdir -p "$fh_state/bin-r1b" "$fh_state/locks/heavy-wait"
+cat > "$fh_state/bin-r1b/heavy" <<EOF
+#!/usr/bin/env bash
+echo "\$\$" > "$fh_pid_f"
+echo '{"lock":"light"}' > "$fh_waitfile"
+trap 'rm -f "$fh_waitfile"; exit 143' TERM INT
+sleep 30 &
+wait
+EOF
+chmod +x "$fh_state/bin-r1b/heavy"
+echo "// edit" >> "$SCRATCH_REPO/src/Alpha/Foo.cs"
+perl -e '$SIG{INT}="DEFAULT"; $SIG{TERM}="DEFAULT"; exec @ARGV or exit 127' -- \
+  env AW_STATE_DIR="$fh_state" PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch \
+  >"$TMPROOT/fh.out" 2>"$TMPROOT/fh.err" < /dev/null &
+vc_pid=$!
+for _i in $(seq 1 100); do
+  [ -s "$fh_pid_f" ] && [ -f "$fh_waitfile" ] && break
+  sleep 0.05
+done
+fh_pid="$(cat "$fh_pid_f" 2>/dev/null || true)"
+kill -INT "$vc_pid" 2>/dev/null || true
+set +e
+wait "$vc_pid"; fh_rc=$?
+set -e
+assert_eq "format+heavy SIGINT exits 130" "130" "$fh_rc"
+if [ -n "$fh_pid" ] && kill -0 "$fh_pid" 2>/dev/null; then
+  kill -KILL "$fh_pid" 2>/dev/null || true
+  fail "format+heavy SIGINT left heavy.sh alive"
+else
+  ok "format+heavy SIGINT stopped heavy.sh"
+fi
+assert_eq "format+heavy SIGINT let heavy.sh clear waitfile" "absent" "$([ -e "$fh_waitfile" ] && echo present || echo absent)"
+
+# Regression: affected_from_files fails closed on missing path, directory, and unreadable file, and handles nested Import.
+make_scratch_repo "affected-fail-closed"
+# shellcheck source=../ci/affected-tests.sh
+. "$REPO/scripts/ci/affected-tests.sh"
+TREE="$SCRATCH_REPO"
+set +e
+affected_from_files "$TMPROOT/does-not-exist.txt" >/dev/null 2>"$TMPROOT/aff-miss.err"; aff_rc=$?
+set -e
+assert_eq "affected_from_files missing file exits 1" "1" "$aff_rc"
+assert_contains "affected_from_files missing file reports error" "$(cat "$TMPROOT/aff-miss.err")" "cannot read changed-files list"
+
+set +e
+affected_from_files "$SCRATCH_REPO" >/dev/null 2>"$TMPROOT/aff-dir.err"; aff_rc=$?
+set -e
+assert_eq "affected_from_files directory exits 1" "1" "$aff_rc"
+
+unreadable_f="$TMPROOT/unreadable.txt"
+echo "src/Core/Base.cs" > "$unreadable_f"
+chmod 000 "$unreadable_f"
+if [ "$(id -u)" -ne 0 ]; then
+  set +e
+  affected_from_files "$unreadable_f" >/dev/null 2>"$TMPROOT/aff-unr.err"; aff_rc=$?
+  set -e
+  assert_eq "affected_from_files unreadable file exits 1" "1" "$aff_rc"
+fi
+chmod 600 "$unreadable_f"
+
+empty_f="$TMPROOT/empty.txt"
+: > "$empty_f"
+set +e
+aff_out="$(affected_from_files "$empty_f")"; aff_rc=$?
+set -e
+assert_eq "affected_from_files empty file exits 0" "0" "$aff_rc"
+assert_eq "affected_from_files empty file outputs nothing" "" "$aff_out"
+
+mkdir -p "$SCRATCH_REPO/tests/Gamma.Tests" "$SCRATCH_REPO/props/inner"
+cat > "$SCRATCH_REPO/tests/Gamma.Tests/Gamma.Tests.csproj" <<'EOF'
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../props/outer.props" />
+</Project>
+EOF
+cat > "$SCRATCH_REPO/props/outer.props" <<'EOF'
+<Project>
+  <Import Project="inner/inner.props" />
+</Project>
+EOF
+cat > "$SCRATCH_REPO/props/inner/inner.props" <<'EOF'
+<Project>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Core/Core.csproj" />
+  </ItemGroup>
+</Project>
+EOF
+aff_out="$(printf 'src/Core/Base.cs\n' | affected_from_files | tr '\n' ',')"
+assert_eq "nested Import resolves relative to importing props dir" "tests/Alpha.Tests,tests/Gamma.Tests," "$aff_out"
+
+echo "8. clean repo (no changes) and real repo dry-run smoke"
 
 make_scratch_repo "no-changes"
 set +e

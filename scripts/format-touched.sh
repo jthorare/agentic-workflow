@@ -255,7 +255,11 @@ $pairs
 EOF
   mode=(--verify-no-changes)
   [ "$fix" = 1 ] && mode=()
-  AW_HEAVY_STATUS_FD=3 "${runner[@]}" format "$csproj" ${mode[@]+"${mode[@]}"} --include "${inc[@]}" 3>&2 > "$out_file" 2>&1 < /dev/null
+  if [ -n "${AW_HEAVY_STATUS_FD:-}" ]; then
+    AW_HEAVY_STATUS_FD="$AW_HEAVY_STATUS_FD" "${runner[@]}" format "$csproj" ${mode[@]+"${mode[@]}"} --include "${inc[@]}" > "$out_file" 2>&1 < /dev/null
+  else
+    AW_HEAVY_STATUS_FD=3 "${runner[@]}" format "$csproj" ${mode[@]+"${mode[@]}"} --include "${inc[@]}" 3>&2 > "$out_file" 2>&1 < /dev/null
+  fi
   rc=$?
   if [ "$rc" = 130 ] || [ "$rc" = 143 ]; then on_interrupt "$rc"; fi
   cat "$out_file"

@@ -105,9 +105,13 @@ validate_repo_path() {
   return 0
 }
 
+has_perl=0
 has_perl_hires=0
-if command -v perl >/dev/null 2>&1 && perl -MTime::HiRes=time -e 'exit 0' 2>/dev/null; then
-  has_perl_hires=1
+if command -v perl >/dev/null 2>&1; then
+  has_perl=1
+  if perl -MTime::HiRes=time -e 'exit 0' 2>/dev/null; then
+    has_perl_hires=1
+  fi
 fi
 now_ms() {
   if [ "$has_perl_hires" -eq 1 ]; then
@@ -117,37 +121,98 @@ now_ms() {
   fi
 }
 
+# Exec "$@" in its own process group with SIGINT and SIGTERM reset to DEFAULT.
+# Non-interactive bash sets SIGINT=SIG_IGN on backgrounded `&` jobs; perl resets both before exec.
+exec_in_pgrp() {
+  if [ "$has_perl" -eq 1 ]; then
+    exec perl -e '$SIG{INT} = "DEFAULT"; $SIG{TERM} = "DEFAULT"; setpgrp(0, 0); exec @ARGV or exit 127' -- "$@"
+  elif command -v setsid >/dev/null 2>&1; then
+    exec setsid "$@"
+  else
+    exec "$@"
+  fi
+}
+
 tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/verify-changed.XXXXXX")" || {
   echo "verify-changed: cannot create temp directory" >&2; exit 2
 }
+bash_run_out="$tmp_dir/bash_run"
 active_pid=""
 interrupted=""
+
+pid_running() {
+  local p="$1" st=""
+  kill -0 "$p" 2>/dev/null || return 1
+  if command -v ps >/dev/null 2>&1; then
+    st="$(ps -o stat= -p "$p" 2>/dev/null | tr -d ' ' || true)"
+    case "$st" in
+      Z*) return 1 ;;
+    esac
+  fi
+  return 0
+}
+
+pgrp_running() {
+  local g="$1" alive=""
+  kill -0 -- "-$g" 2>/dev/null || return 1
+  if command -v ps >/dev/null 2>&1; then
+    alive="$(ps -axo pgid=,stat= 2>/dev/null | awk -v g="$g" '$1 == g && $2 !~ /^Z/ { print "1"; exit }' || true)"
+    [ -n "$alive" ] && return 0 || return 1
+  fi
+  return 0
+}
+
+stop_active_pgrp() {
+  local p="${active_pid:-}" i=0
+  [ -n "$p" ] || return 0
+  kill -TERM -- "-$p" 2>/dev/null || true
+  kill -TERM "$p" 2>/dev/null || true
+  while [ "$i" -lt 40 ]; do
+    if ! pgrp_running "$p" && ! pid_running "$p"; then
+      break
+    fi
+    sleep 0.05
+    i=$((i + 1))
+  done
+  if pgrp_running "$p" || pid_running "$p"; then
+    kill -KILL -- "-$p" 2>/dev/null || true
+    kill -KILL "$p" 2>/dev/null || true
+  fi
+  wait "$p" 2>/dev/null || true
+  active_pid=""
+}
+
+cleanup_bash_sandboxes() {
+  local sf sb
+  [ -n "${bash_run_out:-}" ] && [ -d "$bash_run_out" ] || return 0
+  for sf in "$bash_run_out"/*.sandbox; do
+    [ -f "$sf" ] || continue
+    sb="$(cat "$sf" 2>/dev/null || true)"
+    if [ -n "$sb" ] && [ "$sb" != "/" ] && [ -d "$sb" ]; then
+      chmod -R u+w "$sb" 2>/dev/null || true
+      rm -rf "$sb" 2>/dev/null || true
+    fi
+  done
+}
+
 cleanup() {
   trap "" INT TERM
+  stop_active_pgrp
+  cleanup_bash_sandboxes
   if [ -n "${tmp_dir:-}" ] && [ -d "$tmp_dir" ]; then
     chmod -R u+w "$tmp_dir" 2>/dev/null || true
     rm -rf "$tmp_dir" 2>/dev/null || true
   fi
 }
 on_interrupt() {
-  local sig_rc="$1" i=0
+  local sig_rc="$1"
   if [ -n "$interrupted" ]; then
     exit "$sig_rc"
   fi
   interrupted="$sig_rc"
   trap "" INT TERM
-  if [ -n "$active_pid" ] && kill -0 "$active_pid" 2>/dev/null; then
-    kill -TERM "$active_pid" 2>/dev/null || true
-    while [ "$i" -lt 200 ] && kill -0 "$active_pid" 2>/dev/null; do
-      sleep 0.05
-      i=$((i + 1))
-    done
-    if kill -0 "$active_pid" 2>/dev/null; then
-      kill -KILL "$active_pid" 2>/dev/null || true
-    fi
-    wait "$active_pid" 2>/dev/null || true
-  fi
-  active_pid=""
+  stop_active_pgrp
+  cleanup_bash_sandboxes
   echo "verify-changed: interrupted" >&2
   exit "$sig_rc"
 }
@@ -576,15 +641,16 @@ record_check() {
   fi
 }
 
-# Run a logged command with AW_HEAVY_STATUS_FD=3 wired live to stderr (or /dev/null under --json),
-# tracking active_pid so SIGINT/SIGTERM stops it cleanly and propagating 130/143 immediately.
+# Run a logged command in its own process group with AW_HEAVY_STATUS_FD=3 wired live to stderr
+# (or into log_file under --json so timeout/watchdog diagnostics appear in excerpt while stderr stays empty),
+# tracking active_pid so SIGINT/SIGTERM stops the whole group cleanly and propagating 130/143 immediately.
 run_logged_cmd() {
   local log_file="$1"; shift
   local rc=0
   if [ "$json_out" -eq 0 ]; then
-    (cd "$root" && export AW_HEAVY_STATUS_FD=3 && exec "$@") 3>&2 >"$log_file" 2>&1 < /dev/null &
+    (cd "$root" && export AW_HEAVY_STATUS_FD=3 && exec_in_pgrp "$@") 3>&2 >"$log_file" 2>&1 < /dev/null &
   else
-    (cd "$root" && export AW_HEAVY_STATUS_FD=3 && exec "$@") 3>/dev/null >"$log_file" 2>&1 < /dev/null &
+    (cd "$root" && export AW_HEAVY_STATUS_FD=3 && exec_in_pgrp "$@") >"$log_file" 2>&1 3>&1 < /dev/null &
   fi
   active_pid=$!
   wait "$active_pid" || rc=$?
@@ -625,7 +691,6 @@ run_single_check() {
 }
 
 # Run one bash test suite via scripts/ci/bash-tests.sh --run-one so sandbox setup and leak checks have one owner.
-bash_run_out="$tmp_dir/bash_run"
 run_bash_suite_check() {
   local suite="$1"
   local id="bash-tests:$suite"
@@ -651,7 +716,7 @@ run_bash_suite_check() {
   local log_file="$bash_run_out/$idx.log"
   local t0 t1 dur runner_rc=0 rc=""
   t0="$(now_ms)"
-  (cd "$root" && exec env -u AW_HEAVY_STATUS_FD bash "$bash_tests_script" --run-one ser "$suite" "$bash_run_out" "$idx") >"$runner_log" 2>&1 < /dev/null &
+  (cd "$root" && exec_in_pgrp env -u AW_HEAVY_STATUS_FD bash "$bash_tests_script" --run-one ser "$suite" "$bash_run_out" "$idx") >"$runner_log" 2>&1 < /dev/null &
   active_pid=$!
   wait "$active_pid" || runner_rc=$?
   active_pid=""
@@ -899,7 +964,7 @@ if [ "$json_out" -eq 1 ]; then
         durationMs: $durationMs
       },
       checks: decode_checks($checksRaw)
-    }'
+    }' || { echo "verify-changed: failed to emit JSON report" >&2; exit 2; }
 else
   if [ "$total_checks" -eq 0 ]; then
     echo "verify-changed: no affected checks"
