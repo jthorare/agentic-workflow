@@ -2,19 +2,22 @@
 // scripts/ci/check-editorconfig-ratchet.mjs — enforces the .editorconfig ratchet baseline and suppression guard
 // (spec §4b.6; rules/engineering/csharp/ratchet-baseline-shrinks.yaml).
 //
-// Always checks structural invariants on root .editorconfig:
-//   - sentinel `# ---- ratchet-baseline: generated entries only below this line ----` appears exactly once
+// Always checks structural invariants on root .editorconfig and nested .editorconfig files:
+//   - sentinel `# ---- ratchet-baseline: generated entries only below this line ----` appears exactly once in root
 //   - no per-file sections appear above the sentinel
 //   - below the sentinel, only per-file sections and `dotnet_diagnostic.<ID>.severity` entries appear
 //   - zero `AW1011` ratchet rows and zero protected security/correctness rule suppressions below the sentinel
+//   - no non-root .editorconfig sets `root = true` (which would cut off root .editorconfig inheritance)
 //
 // When --base <ref> is given, also compares base vs head across every tracked .editorconfig (excluding test fixtures):
-//   - the ratchet baseline below the sentinel may ONLY shrink (never add a new file or diagnostic entry)
+//   - the ratchet baseline below the sentinel may ONLY shrink (never add or weaken a file/diagnostic entry)
+//   - removing an active `error`/`warning` diagnostic rule from root .editorconfig fails
+//   - adding or weakening `dotnet_analyzer_diagnostic(.category-*)?.severity` fails
 //   - any new or weakened suppression of protected security/correctness rules (CA2100, MA0009, AW1001, RS0030, CA5xxx,
 //     SYSLIB1045, CA2000, CA2213, CA2025, RCS1229, MA0040, MA0042) fails everywhere
 //   - any unauthorized new or weakened diagnostic suppression fails (explicitly allowlisting tests/.editorconfig
 //     `AW1011 = none`, root `[**/Features/**/*Contracts.cs]` & `[**/*.Features/**/*Contracts.cs]` `MA0048 = none`,
-//     root `[**/*ServiceCollectionExtensions*.cs]` `MA0051 = none`, and scaffolded Host/Infrastructure CA1031 /
+//     root `[**/*ServiceCollectionExtensions*.cs]` `MA0051 = none`, and scaffolded Host/Infrastructure/App CA1031 /
 //     Testing MA0182 project configs)
 //
 // Usage:
@@ -26,9 +29,10 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { ZERO_SHA, ToolError, requireFlagValue, resolveMergeBase } from "./guard-cli.mjs";
 
 export const SENTINEL = "# ---- ratchet-baseline: generated entries only below this line ----";
-const ZERO_SHA = "0000000000000000000000000000000000000000";
+const SMALL_APP_BOUNDARY_SECTION = "{Infrastructure/**.cs,Commands/**.cs,Program.cs,Composition.cs}";
 
 const PROTECTED_EXACT = new Set([
   "CA2100",
@@ -52,8 +56,6 @@ const SEVERITY_RANK = new Map([
   ["warning", 3],
   ["error", 4],
 ]);
-
-class ToolError extends Error {}
 
 export function isProtectedRule(diagId) {
   const id = diagId.toUpperCase();
@@ -79,9 +81,7 @@ function stripInlineComment(line) {
   return line.trim();
 }
 
-/**
- * Parses an .editorconfig file into structured entries with line numbers and above/below sentinel tracking.
- */
+// Parses an .editorconfig file into structured entries with line numbers and above/below sentinel tracking.
 export function parseEditorConfig(text, { expectSentinel = false } = {}) {
   const lines = text.split("\n").map((l) => (l.endsWith("\r") ? l.slice(0, -1) : l));
   const sentinelLines = [];
@@ -95,6 +95,8 @@ export function parseEditorConfig(text, { expectSentinel = false } = {}) {
   const aboveDiagnostics = [];
   const belowDiagnostics = [];
   const belowNonDiagnostic = [];
+  const bulkSeverities = [];
+  const rootTrueLines = [];
 
   let section = null;
   for (let i = 0; i < lines.length; i++) {
@@ -119,16 +121,37 @@ export function parseEditorConfig(text, { expectSentinel = false } = {}) {
     }
     const key = kv[1].toLowerCase();
     const value = kv[2].trim().toLowerCase();
+    if (key === "root" && value === "true" && section === null) {
+      rootTrueLines.push(lineNo);
+      continue;
+    }
     const diag = key.match(/^dotnet_diagnostic\.([a-z0-9_]+)\.severity$/);
     if (diag) {
       const entry = { section: section ?? "", id: diag[1].toUpperCase(), severity: value, line: lineNo };
       (below ? belowDiagnostics : aboveDiagnostics).push(entry);
-    } else if (below) {
+      continue;
+    }
+    const bulk = key.match(/^dotnet_analyzer_diagnostic(?:\.(category-[a-z0-9_.\-]+))?\.severity$/);
+    if (bulk) {
+      if (below) belowNonDiagnostic.push({ line: lineNo, text: cleaned });
+      else bulkSeverities.push({ section: section ?? "", key, severity: value, line: lineNo });
+      continue;
+    }
+    if (below) {
       belowNonDiagnostic.push({ line: lineNo, text: cleaned });
     }
   }
 
-  return { sentinelLines, aboveSections, belowSections, aboveDiagnostics, belowDiagnostics, belowNonDiagnostic };
+  return {
+    sentinelLines,
+    aboveSections,
+    belowSections,
+    aboveDiagnostics,
+    belowDiagnostics,
+    belowNonDiagnostic,
+    bulkSeverities,
+    rootTrueLines,
+  };
 }
 
 function isAllowlistedSuppression(relPath, section, id, severity) {
@@ -142,8 +165,9 @@ function isAllowlistedSuppression(relPath, section, id, severity) {
   if (norm === ".editorconfig" && section === "**/*ServiceCollectionExtensions*.cs" && upperId === "MA0051" && sev === "none") return true;
 
   // Scaffolded project-level policies (/new-package):
-  if (/^src\/[^/]+\/Aw\.[^/]+\.(Host|Infrastructure|App)\/\.editorconfig$/.test(norm) && section === "*.cs" && upperId === "CA1031") return true;
-  if (/^tests\/Aw\.[^/]+\.Testing\/\.editorconfig$/.test(norm) && section === "*.cs" && upperId === "MA0182") return true;
+  if (/^src\/[^/]+\/Aw\.[^/]+\.(Host|Infrastructure)\/\.editorconfig$/.test(norm) && section === "*.cs" && upperId === "CA1031" && sev === "none") return true;
+  if (/^src\/[^/]+\/Aw\.[^/]+\.App\/\.editorconfig$/.test(norm) && section === SMALL_APP_BOUNDARY_SECTION && upperId === "CA1031" && sev === "none") return true;
+  if (/^tests\/Aw\.[^/]+\.Testing\/\.editorconfig$/.test(norm) && section === "*.cs" && upperId === "MA0182" && sev === "none") return true;
 
   return false;
 }
@@ -160,10 +184,8 @@ function rankOf(severity) {
   return SEVERITY_RANK.get(severity.toLowerCase()) ?? 0;
 }
 
-/**
- * Validates structural invariants on headFiles and, when baseFiles is provided, ensures the ratchet baseline
- * never grows and no unauthorized suppression is added or weakened.
- */
+// Validates structural invariants on headFiles and, when baseFiles is provided, ensures the ratchet baseline
+// never grows and no unauthorized suppression, deletion, or root=true cutoff is added or weakened.
 export function checkRatchet({ headFiles, baseFiles = null }) {
   const failures = [];
   const fail = (rule, file, line, measured, limit, fix) => failures.push({ rule, file, line, measured, limit, fix });
@@ -245,6 +267,22 @@ export function checkRatchet({ headFiles, baseFiles = null }) {
     }
   }
 
+  // Structural check across all non-root .editorconfig files: never allow `root = true`.
+  for (const [relPath, text] of [...headFiles.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+    if (relPath === ".editorconfig" || isIgnoredFixture(relPath)) continue;
+    const parsed = parseEditorConfig(text, { expectSentinel: false });
+    for (const lineNo of parsed.rootTrueLines) {
+      fail(
+        "RATCHET-SEC-001",
+        relPath,
+        lineNo,
+        `nested ${relPath} sets root = true`,
+        "only root .editorconfig may set root = true",
+        `set root = false (or remove root = true) in ${relPath} so root analyzer rules remain inherited`,
+      );
+    }
+  }
+
   if (!baseFiles) return { failures };
 
   // 1. Ratchet block below sentinel may only shrink.
@@ -280,24 +318,33 @@ export function checkRatchet({ headFiles, baseFiles = null }) {
     }
   }
 
-  // 2. Check all .editorconfig files (root above sentinel + nested .editorconfig files) for new/weakened suppressions.
+  // 2. Check all .editorconfig files (root above sentinel + nested .editorconfig files) for:
+  //    - new/weakened diagnostic suppressions
+  //    - deleted error/warning diagnostic rules in root .editorconfig
+  //    - new/weakened bulk or category-level analyzer severities
   for (const [relPath, text] of [...headFiles.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     if (isIgnoredFixture(relPath)) continue;
     const isRoot = relPath === ".editorconfig";
     const headParsed = parseEditorConfig(text, { expectSentinel: isRoot });
     const baseText = baseFiles.get(relPath);
     const baseMap = new Map();
+    const baseBulkMap = new Map();
     if (typeof baseText === "string") {
       const baseParsed = parseEditorConfig(baseText, { expectSentinel: isRoot });
       for (const e of baseParsed.aboveDiagnostics) {
-        baseMap.set(diagKey(e.section, e.id), e.severity);
+        baseMap.set(diagKey(e.section, e.id), e);
+      }
+      for (const b of baseParsed.bulkSeverities) {
+        baseBulkMap.set(diagKey(b.section, b.key), b);
       }
     }
 
+    const headMap = new Map();
     for (const entry of headParsed.aboveDiagnostics) {
+      headMap.set(diagKey(entry.section, entry.id), entry);
       if (rankOf(entry.severity) >= 3) continue; // error or warning is not a suppression
       const k = diagKey(entry.section, entry.id);
-      const prev = baseMap.get(k);
+      const prev = baseMap.get(k)?.severity;
       const isNewOrWeakened = prev === undefined || rankOf(entry.severity) < rankOf(prev);
       if (!isNewOrWeakened) continue;
 
@@ -322,6 +369,41 @@ export function checkRatchet({ headFiles, baseFiles = null }) {
         `unauthorized suppression ${entry.id} = ${entry.severity} in [${entry.section}]`,
         "no new .editorconfig diagnostic suppressions outside the reviewed allowlist",
         `fix ${entry.id} in code or use a justified #pragma warning disable ${entry.id} at the specific line`,
+      );
+    }
+
+    // Deleting an explicit error/warning diagnostic line from root .editorconfig disables off-by-default rules.
+    if (isRoot) {
+      for (const [k, prevEntry] of baseMap.entries()) {
+        if (rankOf(prevEntry.severity) < 3) continue;
+        if (headMap.has(k)) continue;
+        const rule = isProtectedRule(prevEntry.id) ? "RATCHET-SEC-001" : "RATCHET-SUPPRESS-001";
+        fail(
+          rule,
+          relPath,
+          prevEntry.line,
+          `removed active rule ${prevEntry.id} = ${prevEntry.severity} from [${prevEntry.section}]`,
+          "active error/warning rules in root .editorconfig may not be deleted",
+          `restore dotnet_diagnostic.${prevEntry.id}.severity = ${prevEntry.severity} in ${relPath}`,
+        );
+      }
+    }
+
+    // Bulk or category-level analyzer severity suppressions (dotnet_analyzer_diagnostic*.severity).
+    for (const entry of headParsed.bulkSeverities) {
+      const k = diagKey(entry.section, entry.key);
+      const prev = baseBulkMap.get(k)?.severity;
+      const isNewOrWeakened = prev === undefined
+        ? rankOf(entry.severity) < 3
+        : rankOf(entry.severity) < rankOf(prev);
+      if (!isNewOrWeakened) continue;
+      fail(
+        "RATCHET-SEC-001",
+        relPath,
+        entry.line,
+        `bulk/category suppression ${entry.key} = ${entry.severity} in [${entry.section}]`,
+        "no new or weakened bulk/category analyzer suppressions",
+        `remove ${entry.key} = ${entry.severity} from ${relPath}`,
       );
     }
   }
@@ -357,21 +439,13 @@ function readGitRefFiles(root, ref) {
   return files;
 }
 
-function resolveMergeBase(root, base, head) {
-  try {
-    return execFileSync("git", ["merge-base", base, head ?? "HEAD"], { cwd: root, encoding: "utf8" }).trim();
-  } catch {
-    return base;
-  }
-}
-
 function parseArgs(argv) {
   const opts = { base: null, head: null, root: process.cwd(), json: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--base") opts.base = argv[++i] ?? "";
-    else if (a === "--head") opts.head = argv[++i] ?? "";
-    else if (a === "--root") opts.root = path.resolve(argv[++i] ?? "");
+    if (a === "--base") { opts.base = requireFlagValue(argv, i, a); i++; }
+    else if (a === "--head") { opts.head = requireFlagValue(argv, i, a); i++; }
+    else if (a === "--root") { opts.root = path.resolve(requireFlagValue(argv, i, a)); i++; }
     else if (a === "--json") opts.json = true;
     else if (a === "-h" || a === "--help") {
       console.log("usage: node scripts/ci/check-editorconfig-ratchet.mjs [--base <ref>] [--head <ref>] [--root <dir>] [--json]");

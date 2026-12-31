@@ -57,4 +57,53 @@ public sealed class ContractsFileTests
     [InlineData("src/Demo/Aw.Demo.Features/Sample/SampleService.cs", false)]
     public void Contracts_file_path_matcher_covers_full_and_small_shapes(string path, bool expected) =>
         Assert.Equal(expected, ContractsFileRules.IsContractsFile(path));
+
+    [Fact]
+    public void Escaped_quotes_inside_interpolated_strings_cannot_hide_later_class_declarations()
+    {
+        var source = string.Join(
+            '\n',
+            "namespace Aw.Demo.Features.Sample;",
+            "public sealed record SampleRequest(string? Id) { public string Escaped => $\"{Id ?? \"\\\"\"}\"; }",
+            "internal sealed class HiddenService { }");
+
+        Verify.Exactly(
+            ContractsFileRules.CheckSource("src/Demo/Aw.Demo.Features/Sample/SampleContracts.cs", source),
+            ContractsFileRules.Id,
+            "declares 'class HiddenService'");
+    }
+
+    [Fact]
+    public void CheckDirectory_scans_both_full_and_small_shapes_and_fails_on_missing_dir()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "aw-contracts-dir-" + Path.GetRandomFileName());
+        try
+        {
+            var fullValid = Path.Combine(root, "Demo", "Aw.Demo.Features", "Valid", "ValidContracts.cs");
+            var smallInvalid = Path.Combine(root, "Small", "Aw.Small.App", "Features", "Bad", "BadContracts.cs");
+            var coreIgnored = Path.Combine(root, "Demo", "Aw.Demo.Core", "CoreContracts.cs");
+            _ = Directory.CreateDirectory(Path.GetDirectoryName(fullValid)!);
+            _ = Directory.CreateDirectory(Path.GetDirectoryName(smallInvalid)!);
+            _ = Directory.CreateDirectory(Path.GetDirectoryName(coreIgnored)!);
+
+            File.WriteAllText(fullValid, "namespace Aw.Demo.Features.Valid;\npublic sealed record ValidRequest();\n");
+            File.WriteAllText(smallInvalid, "namespace Aw.Small.App.Features.Bad;\ninternal sealed class BadService { }\n");
+            File.WriteAllText(coreIgnored, "namespace Aw.Demo.Core;\ninternal sealed class IgnoredInCore { }\n");
+
+            Verify.Exactly(
+                ContractsFileRules.CheckDirectory(root),
+                ContractsFileRules.Id,
+                "src/Small/Aw.Small.App/Features/Bad/BadContracts.cs declares 'class BadService'");
+
+            var missing = Path.Combine(root, "does-not-exist");
+            _ = Assert.Throws<DirectoryNotFoundException>(() => ContractsFileRules.CheckDirectory(missing));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
 }

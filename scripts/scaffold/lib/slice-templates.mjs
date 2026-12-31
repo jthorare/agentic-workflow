@@ -35,18 +35,6 @@ ${s.visibility} sealed record ${s.slice}Request(${params(s.requestIds)});
 ${s.visibility} sealed record ${s.slice}Response();
 `;
 
-export const request = (s) => `${s.requestIds.length ? `${usingsBlock([idsNs(s)])}\n\n` : ""}namespace ${s.featuresNs};
-
-/// <summary>The ${s.slice} request.</summary>
-${s.visibility} sealed record ${s.slice}Request(${params(s.requestIds)});
-`;
-
-export const response = (s) => `namespace ${s.featuresNs};
-
-/// <summary>The ${s.slice} response.</summary>
-${s.visibility} sealed record ${s.slice}Response();
-`;
-
 /**
  * --slice-only: nothing in the assembly uses the stub and validator until the branch adds the registration by hand,
  * and MA0182 (an unused internal type) is an error. The suppression goes with that registration.

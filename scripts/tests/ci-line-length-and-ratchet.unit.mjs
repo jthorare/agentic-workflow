@@ -1,11 +1,18 @@
-// Unit tests for scripts/ci/check-line-length-diff.mjs and scripts/ci/check-editorconfig-ratchet.mjs.
+// Unit and CLI integration tests for scripts/ci/check-line-length-diff.mjs and scripts/ci/check-editorconfig-ratchet.mjs.
 // Run via scripts/tests/ci-line-length-and-ratchet.test.sh.
 import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { checkDiff } from "../ci/check-line-length-diff.mjs";
+import { fileURLToPath } from "node:url";
+import { checkDiff, collectExemptFileLines } from "../ci/check-line-length-diff.mjs";
 import { SENTINEL, checkRatchet } from "../ci/check-editorconfig-ratchet.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.resolve(HERE, "..", "..");
+const LINE_LENGTH_CLI = path.join(REPO, "scripts/ci/check-line-length-diff.mjs");
+const RATCHET_CLI = path.join(REPO, "scripts/ci/check-editorconfig-ratchet.mjs");
 
 let passed = 0;
 const failures = [];
@@ -30,7 +37,24 @@ function makeTempRepo(files) {
   return dir;
 }
 
-// ---- check-line-length-diff.mjs ----
+function makeGitRepo(initialFiles) {
+  const dir = makeTempRepo(initialFiles);
+  const git = (args) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+  git(["init", "-q", "-b", "main"]);
+  git(["config", "user.name", "Test"]);
+  git(["config", "user.email", "test@example.com"]);
+  git(["add", "-A"]);
+  git(["commit", "-q", "-m", "base"]);
+  const baseSha = git(["rev-parse", "HEAD"]).trim();
+  return { dir, git, baseSha };
+}
+
+function runCli(script, args) {
+  const res = spawnSync("node", [script, ...args], { encoding: "utf8" });
+  return { status: res.status, stdout: res.stdout, stderr: res.stderr };
+}
+
+// ---- check-line-length-diff.mjs (unit) ----
 
 t("DiffLineLength: flags added >160-char code line in src/**/*.cs with measured/limit/fix", () => {
   const longLine = `    private const string Msg = "${"a".repeat(145)}";`;
@@ -119,17 +143,41 @@ t("DiffLineLength: honors #pragma warning disable AW1011 block", () => {
   assert.deepEqual(res.failures, []);
 });
 
-// ---- check-editorconfig-ratchet.mjs ----
+t("DiffLineLength: triple quotes in block comments or multi-line verbatim strings do not exempt subsequent lines", () => {
+  const longLine = `    private const string TooLong = "${"a".repeat(150)}";`;
+  const srcWithBlock = [
+    "namespace P;",
+    "internal static class A {",
+    '    /* raw string delimiter is """ */',
+    longLine,
+    "}",
+  ].join("\n");
+  assert.equal(collectExemptFileLines(srcWithBlock).has(4), false);
+
+  const srcWithVerbatim = [
+    "namespace P;",
+    "internal static class B {",
+    '    private const string V = @"line1',
+    '"""" + "x";',
+    longLine,
+    "}",
+  ].join("\n");
+  assert.equal(collectExemptFileLines(srcWithVerbatim).has(5), false);
+});
+
+// ---- check-editorconfig-ratchet.mjs (unit) ----
 
 const BASE_ROOT = [
   "root = true",
   "[*.cs]",
+  "dotnet_analyzer_diagnostic.severity = error",
   "dotnet_diagnostic.MA0048.severity = error",
   "dotnet_diagnostic.MA0051.severity = error",
   "dotnet_diagnostic.CA2100.severity = error",
+  "dotnet_diagnostic.RCS1229.severity = error",
   SENTINEL,
   "[src/Old/Legacy.cs]",
-  "dotnet_diagnostic.MA0051.severity = none",
+  "dotnet_diagnostic.MA0051.severity = warning",
 ].join("\n");
 
 const BASE_TESTS = [
@@ -138,13 +186,15 @@ const BASE_TESTS = [
   "dotnet_diagnostic.AW1005.severity = none",
 ].join("\n");
 
-t("RatchetValidator: allows shrinking ratchet block, tests/.editorconfig AW1011 = none, and approved PR 3 globs", () => {
+t("RatchetValidator: allows shrinking ratchet block, tests/.editorconfig AW1011 = none, approved PR 3 globs, and small App boundary glob", () => {
   const headRoot = [
     "root = true",
     "[*.cs]",
+    "dotnet_analyzer_diagnostic.severity = error",
     "dotnet_diagnostic.MA0048.severity = error",
     "dotnet_diagnostic.MA0051.severity = error",
     "dotnet_diagnostic.CA2100.severity = error",
+    "dotnet_diagnostic.RCS1229.severity = error",
     "dotnet_diagnostic.AW1011.severity = error",
     "[**/Features/**/*Contracts.cs]",
     "dotnet_diagnostic.MA0048.severity = none",
@@ -155,12 +205,74 @@ t("RatchetValidator: allows shrinking ratchet block, tests/.editorconfig AW1011 
     SENTINEL,
   ].join("\n");
   const headTests = `${BASE_TESTS}\ndotnet_diagnostic.AW1011.severity = none\n`;
+  const smallApp = "root = false\n[{Infrastructure/**.cs,Commands/**.cs,Program.cs,Composition.cs}]\ndotnet_diagnostic.CA1031.severity = none\n";
 
   const res = checkRatchet({
     baseFiles: new Map([[".editorconfig", BASE_ROOT], ["tests/.editorconfig", BASE_TESTS]]),
-    headFiles: new Map([[".editorconfig", headRoot], ["tests/.editorconfig", headTests]]),
+    headFiles: new Map([
+      [".editorconfig", headRoot],
+      ["tests/.editorconfig", headTests],
+      ["src/Demo/Aw.Demo.App/.editorconfig", smallApp],
+    ]),
   });
   assert.deepEqual(res.failures, []);
+});
+
+t("RatchetValidator: rejects [*.cs] CA1031 suppression in small-shape App/.editorconfig", () => {
+  const badSmallApp = "root = false\n[*.cs]\ndotnet_diagnostic.CA1031.severity = none\n";
+  const res = checkRatchet({
+    baseFiles: new Map([[".editorconfig", BASE_ROOT]]),
+    headFiles: new Map([
+      [".editorconfig", BASE_ROOT],
+      ["src/Demo/Aw.Demo.App/.editorconfig", badSmallApp],
+    ]),
+  });
+  assert.ok(res.failures.some((f) => f.rule === "RATCHET-SUPPRESS-001"));
+});
+
+t("RatchetValidator: rejects missing sentinel, wildcard below sentinel, protected rule below sentinel, and ratchet weakening", () => {
+  const noSentinel = "root = true\n[*.cs]\ndotnet_diagnostic.MA0048.severity = error\n";
+  assert.ok(checkRatchet({ headFiles: new Map([[".editorconfig", noSentinel]]) }).failures.some((f) => f.rule === "RATCHET-SENTINEL-001"));
+
+  const wildcardBelow = `${BASE_ROOT}\n[src/**/*.cs]\ndotnet_diagnostic.MA0051.severity = none\n`;
+  assert.ok(checkRatchet({ headFiles: new Map([[".editorconfig", wildcardBelow]]) }).failures.some((f) => f.rule === "RATCHET-ENTRY-001"));
+
+  const protectedBelow = `${BASE_ROOT}\n[src/Old/Sql.cs]\ndotnet_diagnostic.CA2100.severity = none\n`;
+  assert.ok(checkRatchet({ headFiles: new Map([[".editorconfig", protectedBelow]]) }).failures.some((f) => f.rule === "RATCHET-SEC-001"));
+
+  const weakenedRatchet = BASE_ROOT.replace("dotnet_diagnostic.MA0051.severity = warning", "dotnet_diagnostic.MA0051.severity = none");
+  assert.ok(
+    checkRatchet({
+      baseFiles: new Map([[".editorconfig", BASE_ROOT]]),
+      headFiles: new Map([[".editorconfig", weakenedRatchet]]),
+    }).failures.some((f) => f.rule === "RATCHET-GROW-001"),
+  );
+});
+
+t("RatchetValidator: rejects deleted root error rule, bulk category suppression, and nested root = true", () => {
+  const deletedCa2100 = BASE_ROOT.replace("dotnet_diagnostic.CA2100.severity = error\n", "");
+  assert.ok(
+    checkRatchet({
+      baseFiles: new Map([[".editorconfig", BASE_ROOT]]),
+      headFiles: new Map([[".editorconfig", deletedCa2100]]),
+    }).failures.some((f) => f.rule === "RATCHET-SEC-001"),
+  );
+
+  const bulkSuppress = BASE_ROOT.replace(SENTINEL, "dotnet_analyzer_diagnostic.category-security.severity = none\n" + SENTINEL);
+  assert.ok(
+    checkRatchet({
+      baseFiles: new Map([[".editorconfig", BASE_ROOT]]),
+      headFiles: new Map([[".editorconfig", bulkSuppress]]),
+    }).failures.some((f) => f.rule === "RATCHET-SEC-001"),
+  );
+
+  const nestedRootTrue = "root = true\n[*.cs]\n";
+  assert.ok(
+    checkRatchet({
+      baseFiles: new Map([[".editorconfig", BASE_ROOT]]),
+      headFiles: new Map([[".editorconfig", BASE_ROOT], ["src/Sindri/Aw.Sindri.Core/.editorconfig", nestedRootTrue]]),
+    }).failures.some((f) => f.rule === "RATCHET-SEC-001"),
+  );
 });
 
 t("RatchetValidator: rejects new ratchet entries below sentinel (RATCHET-GROW-001)", () => {
@@ -183,13 +295,7 @@ t("RatchetValidator: rejects AW1011 ratchet entry below sentinel (RATCHET-AW1011
 
 t("RatchetValidator: rejects new security/correctness rule suppressions (CA2100, MA0009, AW1001, RS0030, CA5350)", () => {
   for (const id of ["CA2100", "MA0009", "AW1001", "RS0030", "CA5350"]) {
-    const headRoot = [
-      "root = true",
-      "[*.cs]",
-      "dotnet_diagnostic.MA0048.severity = error",
-      `dotnet_diagnostic.${id}.severity = none`,
-      SENTINEL,
-    ].join("\n");
+    const headRoot = `${BASE_ROOT.replace(SENTINEL, `dotnet_diagnostic.${id}.severity = none\n${SENTINEL}`)}`;
     const res = checkRatchet({
       baseFiles: new Map([[".editorconfig", BASE_ROOT]]),
       headFiles: new Map([[".editorconfig", headRoot]]),
@@ -212,6 +318,12 @@ t("RatchetValidator: rejects unauthorized suppression in nested .editorconfig", 
 t("RatchetValidator: rejects per-file section above sentinel and non-diagnostic key below sentinel", () => {
   const headRoot = [
     "root = true",
+    "[*.cs]",
+    "dotnet_analyzer_diagnostic.severity = error",
+    "dotnet_diagnostic.MA0048.severity = error",
+    "dotnet_diagnostic.MA0051.severity = error",
+    "dotnet_diagnostic.CA2100.severity = error",
+    "dotnet_diagnostic.RCS1229.severity = error",
     "[src/Sneaky/File.cs]",
     "dotnet_diagnostic.MA0051.severity = none",
     SENTINEL,
@@ -223,6 +335,65 @@ t("RatchetValidator: rejects per-file section above sentinel and non-diagnostic 
   });
   assert.ok(res.failures.some((f) => f.rule === "RATCHET-SECTION-001"));
   assert.ok(res.failures.some((f) => f.rule === "RATCHET-ENTRY-001"));
+});
+
+// ---- End-to-end CLI tests via shipped entry points ----
+
+t("CLI check-editorconfig-ratchet.mjs: passes clean git diff (0), rejects violation (1), rejects missing flag value (2)", () => {
+  const { dir, git, baseSha } = makeGitRepo({
+    ".editorconfig": `${BASE_ROOT}\n`,
+    "tests/.editorconfig": `${BASE_TESTS}\n`,
+  });
+
+  // Clean diff with allowlisted tests/.editorconfig AW1011 = none
+  fs.writeFileSync(path.join(dir, "tests/.editorconfig"), `${BASE_TESTS}\ndotnet_diagnostic.AW1011.severity = none\n`);
+  const okRes = runCli(RATCHET_CLI, ["--root", dir, "--base", baseSha]);
+  assert.equal(okRes.status, 0, okRes.stdout + okRes.stderr);
+
+  // Violation: add unauthorized suppression to nested .editorconfig
+  fs.mkdirSync(path.join(dir, "src/Pkg"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "src/Pkg/.editorconfig"), "[*.cs]\ndotnet_diagnostic.CA2100.severity = none\n");
+  const badRes = runCli(RATCHET_CLI, ["--root", dir, "--base", baseSha]);
+  assert.equal(badRes.status, 1, badRes.stdout + badRes.stderr);
+  assert.match(badRes.stdout, /RATCHET-SEC-001/);
+
+  // Usage error: missing --base value must exit 2 (never silently exit 0)
+  const usageRes = runCli(RATCHET_CLI, ["--root", dir, "--base"]);
+  assert.equal(usageRes.status, 2, usageRes.stdout + usageRes.stderr);
+});
+
+t("CLI check-line-length-diff.mjs: passes clean diff (0), flags >160-char line (1), reads --head from git (not working tree), rejects missing flag (2)", () => {
+  const { dir, git, baseSha } = makeGitRepo({
+    "src/Demo/Sample.cs": "namespace Demo;\ninternal static class Sample { }\n",
+  });
+
+  // Clean short edit -> exit 0
+  fs.writeFileSync(path.join(dir, "src/Demo/Sample.cs"), "namespace Demo;\ninternal static class Sample { public const string S = \"ok\"; }\n");
+  const okRes = runCli(LINE_LENGTH_CLI, ["--root", dir, "--base", baseSha]);
+  assert.equal(okRes.status, 0, okRes.stdout + okRes.stderr);
+
+  // Commit a >160-char line inside a #pragma warning disable AW1011 block, then delete file in working tree
+  const longLine = `    public const string Long = "${"x".repeat(150)}";`;
+  fs.writeFileSync(
+    path.join(dir, "src/Demo/Sample.cs"),
+    `namespace Demo;\ninternal static class Sample\n{\n#pragma warning disable AW1011 // test\n${longLine}\n#pragma warning restore AW1011\n}\n`,
+  );
+  git(["add", "-A"]);
+  git(["commit", "-q", "-m", "pragma-ok"]);
+  const pragmaHead = git(["rev-parse", "HEAD"]).trim();
+  fs.rmSync(path.join(dir, "src/Demo/Sample.cs"));
+  const headOkRes = runCli(LINE_LENGTH_CLI, ["--root", dir, "--base", baseSha, "--head", pragmaHead]);
+  assert.equal(headOkRes.status, 0, headOkRes.stdout + headOkRes.stderr);
+
+  // Unprotected >160-char line in working tree -> exit 1
+  fs.writeFileSync(path.join(dir, "src/Demo/Sample.cs"), `namespace Demo;\ninternal static class Sample\n{\n${longLine}\n}\n`);
+  const badRes = runCli(LINE_LENGTH_CLI, ["--root", dir, "--base", baseSha]);
+  assert.equal(badRes.status, 1, badRes.stdout + badRes.stderr);
+  assert.match(badRes.stdout, /FAIL AW1011 src\/Demo\/Sample\.cs:4/);
+
+  // Usage error: missing --base or --head value must exit 2
+  assert.equal(runCli(LINE_LENGTH_CLI, ["--root", dir, "--base"]).status, 2);
+  assert.equal(runCli(LINE_LENGTH_CLI, ["--root", dir, "--base", baseSha, "--head"]).status, 2);
 });
 
 for (const d of tempDirs) fs.rmSync(d, { recursive: true, force: true });

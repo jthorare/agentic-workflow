@@ -62,7 +62,7 @@ public static class ContractsFileRules
     {
         if (!Directory.Exists(srcRoot))
         {
-            return [];
+            throw new DirectoryNotFoundException($"Source directory not found: {srcRoot}");
         }
 
         return [.. Directory.EnumerateFiles(srcRoot, "*Contracts.cs", SearchOption.AllDirectories)
@@ -280,30 +280,32 @@ public static class ContractsFileRules
         }
 
         var prefixStart = i;
-        var verbatim = ScanStringPrefix(source, ref i);
+        var (verbatim, interpolated) = ScanStringPrefix(source, ref i);
         if (i >= source.Length || source[i] != '"')
         {
             i = prefixStart;
             return false;
         }
 
-        i = SkipStringBody(source, i, verbatim);
+        i = SkipStringBody(source, i, verbatim, interpolated);
         return true;
     }
 
-    private static bool ScanStringPrefix(string source, ref int i)
+    private static (bool Verbatim, bool Interpolated) ScanStringPrefix(string source, ref int i)
     {
         var verbatim = false;
+        var interpolated = false;
         while (i < source.Length && source[i] is '$' or '@')
         {
             verbatim |= source[i] == '@';
+            interpolated |= source[i] == '$';
             i++;
         }
 
-        return verbatim;
+        return (verbatim, interpolated);
     }
 
-    private static int SkipStringBody(string source, int i, bool verbatim)
+    private static int SkipStringBody(string source, int i, bool verbatim, bool interpolated)
     {
         var quotes = 0;
         while (i + quotes < source.Length && source[i + quotes] == '"')
@@ -323,7 +325,74 @@ public static class ContractsFileRules
             return i + 2;
         }
 
+        if (interpolated)
+        {
+            return SkipInterpolated(source, i + 1, verbatim);
+        }
+
         return verbatim ? SkipVerbatim(source, i + 1) : SkipQuoted(source, i + 1, '"');
+    }
+
+    private static int SkipInterpolated(string source, int i, bool verbatim)
+    {
+        while (i < source.Length)
+        {
+            var ch = source[i];
+            if (!verbatim && ch == '\\')
+            {
+                i += 2;
+                continue;
+            }
+
+            if (ch == '"')
+            {
+                if (!verbatim || !HasNextChar(source, i, '"'))
+                {
+                    return i + 1;
+                }
+
+                i += 2;
+                continue;
+            }
+
+            if (ch == '{')
+            {
+                i = HasNextChar(source, i, '{') ? i + 2 : SkipInterpolationHole(source, i + 1);
+                continue;
+            }
+
+            i++;
+        }
+
+        return source.Length;
+    }
+
+    private static bool HasNextChar(string source, int i, char expected) =>
+        i + 1 < source.Length && source[i + 1] == expected;
+
+    private static int SkipInterpolationHole(string source, int i)
+    {
+        var depth = 1;
+        while (i < source.Length && depth > 0)
+        {
+            if (TrySkipTrivia(source, ref i) || TrySkipStringOrChar(source, ref i))
+            {
+                continue;
+            }
+
+            if (source[i] == '{')
+            {
+                depth++;
+            }
+            else if (source[i] == '}')
+            {
+                depth--;
+            }
+
+            i++;
+        }
+
+        return i;
     }
 
     private static int SkipQuoted(string source, int i, char quote)

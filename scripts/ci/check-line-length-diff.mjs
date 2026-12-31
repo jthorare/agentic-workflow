@@ -14,11 +14,9 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { ZERO_SHA, ToolError, requireFlagValue, resolveMergeBase } from "./guard-cli.mjs";
 
 export const DEFAULT_MAX_LINE_LENGTH = 160;
-const ZERO_SHA = "0000000000000000000000000000000000000000";
-
-class ToolError extends Error {}
 
 function isGeneratedPath(relPath) {
   const norm = relPath.replace(/\\/g, "/");
@@ -32,7 +30,7 @@ function isSrcCSharp(relPath) {
   return norm.startsWith("src/") && norm.endsWith(".cs") && !isGeneratedPath(norm);
 }
 
-/** Linear O(n) check for a single-token URL line (bare or string literal token, no whitespace). */
+// Linear O(n) check for a single-token URL line (bare or string literal token, no whitespace).
 export function isSingleTokenUrl(line) {
   let first = 0;
   while (first < line.length && (line[first] === " " || line[first] === "\t")) first++;
@@ -53,32 +51,31 @@ export function isSingleTokenUrl(line) {
   return true;
 }
 
-/** Linear O(n) check for // and /// comment lines. */
+// Linear O(n) check for // and /// comment lines.
 export function isCommentLine(line) {
   let i = 0;
   while (i < line.length && (line[i] === " " || line[i] === "\t")) i++;
   return i + 1 < line.length && line[i] === "/" && line[i + 1] === "/";
 }
 
-/**
- * Counts a contiguous run of '"' starting at index i.
- */
 function countQuotes(line, i) {
   let q = 0;
   while (i + q < line.length && line[i + q] === '"') q++;
   return q;
 }
 
-/**
- * Linear O(n) pass over a C# source file returning 1-based line numbers that are exempt due to:
- * - multi-line or single-line raw string literals ("""...""")
- * - `#pragma warning disable AW1011` ... `#pragma warning restore AW1011`
- */
+// Linear O(n) pass over a C# source file returning 1-based line numbers that are exempt due to:
+// - multi-line or single-line raw string literals ("""...""")
+// - `#pragma warning disable AW1011` ... `#pragma warning restore AW1011`
+// Tracks multi-line block comments (/* ... */) and multi-line verbatim strings (@"...") across lines
+// so triple quotes inside them never falsely open rawQuotes.
 export function collectExemptFileLines(sourceText) {
   const exempt = new Set();
   const lines = sourceText.split("\n");
   let rawQuotes = 0;
   let pragmaDisabled = false;
+  let inVerbatim = false;
+  let inBlockComment = false;
 
   for (let idx = 0; idx < lines.length; idx++) {
     const lineNo = idx + 1;
@@ -95,28 +92,30 @@ export function collectExemptFileLines(sourceText) {
       continue;
     }
 
-    const trimmed = rawLine.trim();
-    if (trimmed.startsWith("#pragma")) {
-      if (trimmed.includes("warning disable") && /\bAW1011\b/.test(trimmed)) pragmaDisabled = true;
-      else if (trimmed.includes("warning restore") && /\bAW1011\b/.test(trimmed)) pragmaDisabled = false;
-      continue;
-    }
-    if (pragmaDisabled) {
+    if (!inVerbatim && !inBlockComment) {
+      const trimmed = rawLine.trim();
+      if (trimmed.startsWith("#pragma")) {
+        if (trimmed.includes("warning disable") && /\bAW1011\b/.test(trimmed)) pragmaDisabled = true;
+        else if (trimmed.includes("warning restore") && /\bAW1011\b/.test(trimmed)) pragmaDisabled = false;
+        continue;
+      }
+      if (pragmaDisabled) {
+        exempt.add(lineNo);
+        continue;
+      }
+      if (isCommentLine(rawLine)) continue;
+    } else if (pragmaDisabled) {
       exempt.add(lineNo);
-      continue;
     }
-    if (isCommentLine(rawLine)) continue;
 
-    // Scan line linearly for raw string openers outside normal strings/comments.
+    // Scan line linearly for raw string openers outside normal/verbatim strings and block/line comments.
     let inString = false;
-    let inVerbatim = false;
     let inChar = false;
     for (let i = 0; i < rawLine.length; i++) {
       const ch = rawLine[i];
       const next = rawLine[i + 1];
-      if (inChar) {
-        if (ch === "\\") i++;
-        else if (ch === "'") inChar = false;
+      if (inBlockComment) {
+        if (ch === "*" && next === "/") { inBlockComment = false; i++; }
         continue;
       }
       if (inVerbatim) {
@@ -126,12 +125,18 @@ export function collectExemptFileLines(sourceText) {
         }
         continue;
       }
+      if (inChar) {
+        if (ch === "\\") i++;
+        else if (ch === "'") inChar = false;
+        continue;
+      }
       if (inString) {
         if (ch === "\\") i++;
         else if (ch === '"') inString = false;
         continue;
       }
       if (ch === "/" && next === "/") break;
+      if (ch === "/" && next === "*") { inBlockComment = true; i++; continue; }
       if (ch === "'") { inChar = true; continue; }
       if (ch === "@" && next === '"') { inVerbatim = true; i++; continue; }
       if (ch === "$" && next === "@" && rawLine[i + 2] === '"') { inVerbatim = true; i += 2; continue; }
@@ -196,26 +201,29 @@ export function parseAddedCSharpLines(diffText) {
   return added;
 }
 
-/**
- * Validates added lines in a diff against the line-length limit.
- */
-export function checkDiff({ diffText, root = null, max = DEFAULT_MAX_LINE_LENGTH }) {
+// Validates added lines in a diff against the line-length limit.
+// When readFile is provided (or root is set), reads the full file at the diff's head revision to resolve multi-line
+// raw strings and #pragma warning disable AW1011 ranges accurately.
+export function checkDiff({ diffText, root = null, readFile = null, max = DEFAULT_MAX_LINE_LENGTH }) {
   const added = parseAddedCSharpLines(diffText);
   const fileExemptCache = new Map();
   const failures = [];
+
+  const loader = readFile ?? (root
+    ? (rel) => {
+        const fullPath = path.join(root, rel);
+        if (!fs.existsSync(fullPath)) throw new ToolError(`cannot read changed file at working tree: ${rel}`);
+        return fs.readFileSync(fullPath, "utf8");
+      }
+    : null);
 
   for (const entry of added) {
     if (entry.text.length <= max) continue;
     if (isCommentLine(entry.text) || isSingleTokenUrl(entry.text)) continue;
 
-    if (root) {
+    if (loader) {
       if (!fileExemptCache.has(entry.file)) {
-        const fullPath = path.join(root, entry.file);
-        if (fs.existsSync(fullPath)) {
-          fileExemptCache.set(entry.file, collectExemptFileLines(fs.readFileSync(fullPath, "utf8")));
-        } else {
-          fileExemptCache.set(entry.file, new Set());
-        }
+        fileExemptCache.set(entry.file, collectExemptFileLines(loader(entry.file)));
       }
       if (fileExemptCache.get(entry.file).has(entry.line)) continue;
     } else if (entry.text.includes('"""')) {
@@ -236,31 +244,27 @@ export function checkDiff({ diffText, root = null, max = DEFAULT_MAX_LINE_LENGTH
 }
 
 function resolveDiff(root, base, head) {
-  const git = (args) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-  let mergeBase = base;
-  try {
-    mergeBase = git(["merge-base", base, head ?? "HEAD"]).trim();
-  } catch {
-    mergeBase = base;
-  }
+  const mergeBase = resolveMergeBase(root, base, head);
   const diffArgs = head
     ? ["diff", "--unified=0", "--no-color", mergeBase, head, "--", "src/**/*.cs"]
     : ["diff", "--unified=0", "--no-color", mergeBase, "--", "src/**/*.cs"];
-  return git(diffArgs);
+  return execFileSync("git", diffArgs, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 }
 
 function parseArgs(argv) {
   const opts = { base: null, head: null, root: process.cwd(), max: DEFAULT_MAX_LINE_LENGTH, diffFile: null, json: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--base") opts.base = argv[++i] ?? "";
-    else if (a === "--head") opts.head = argv[++i] ?? "";
-    else if (a === "--root") opts.root = path.resolve(argv[++i] ?? "");
+    if (a === "--base") { opts.base = requireFlagValue(argv, i, a); i++; }
+    else if (a === "--head") { opts.head = requireFlagValue(argv, i, a); i++; }
+    else if (a === "--root") { opts.root = path.resolve(requireFlagValue(argv, i, a)); i++; }
     else if (a === "--max") {
-      const n = Number.parseInt(argv[++i] ?? "", 10);
+      const raw = requireFlagValue(argv, i, a);
+      i++;
+      const n = Number.parseInt(raw, 10);
       if (!Number.isInteger(n) || n < 1) throw new ToolError("--max must be a positive integer");
       opts.max = n;
-    } else if (a === "--diff-file") opts.diffFile = argv[++i] ?? "";
+    } else if (a === "--diff-file") { opts.diffFile = requireFlagValue(argv, i, a); i++; }
     else if (a === "--json") opts.json = true;
     else if (a === "-h" || a === "--help") {
       console.log("usage: node scripts/ci/check-line-length-diff.mjs --base <ref> [--head <ref>] [--root <dir>] [--max <n>] [--json]");
@@ -284,7 +288,24 @@ function main(argv) {
     ? fs.readFileSync(opts.diffFile, "utf8")
     : resolveDiff(opts.root, opts.base, opts.head);
 
-  const result = checkDiff({ diffText, root: opts.diffFile ? null : opts.root, max: opts.max });
+  const readFile = opts.diffFile
+    ? null
+    : opts.head
+      ? (rel) => {
+          try {
+            return execFileSync("git", ["show", `${opts.head}:${rel}`], { cwd: opts.root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+          } catch (e) {
+            throw new ToolError(`cannot read ${rel} at ref ${opts.head}: ${e.message}`);
+          }
+        }
+      : null;
+
+  const result = checkDiff({
+    diffText,
+    root: opts.diffFile || opts.head ? null : opts.root,
+    readFile,
+    max: opts.max,
+  });
   if (opts.json) {
     console.log(JSON.stringify({ schemaVersion: 1, ...result }, null, 2));
     return result.failures.length ? 1 : 0;
