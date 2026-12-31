@@ -49,7 +49,7 @@ public sealed partial class PhoneWallTests
         await wall.Refresh(Cancel);
 
         Assert.Equal(ManyPills - 1, Same(before, wall.Pills));
-        Assert.Equal(_sessions.Select(static s => s.Title!), wall.Pills.Select(static p => p.Name), StringComparer.Ordinal);
+        Assert.Equal(_sessions.Select(static s => s.Title), wall.Pills.Select(static p => p.Name), StringComparer.Ordinal);
     }
 
     [Fact]

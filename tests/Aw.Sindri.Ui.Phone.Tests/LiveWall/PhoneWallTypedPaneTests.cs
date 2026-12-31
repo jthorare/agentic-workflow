@@ -16,7 +16,7 @@ public sealed class PhoneWallTypedPaneTests
     {
         using var wall = await WallScreen.Show(40, 866);
         Tap(wall, wall.Buttons("Type")[1]);
-        var box = wall.Window.FocusManager!.GetFocusedElement();
+        var box = wall.Window.FocusManager.GetFocusedElement();
         _ = Assert.IsType<TextBox>(box, exactMatch: false);
 
         foreach (var width in (int[])[381, 866])
