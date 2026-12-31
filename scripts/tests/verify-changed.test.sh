@@ -341,6 +341,10 @@ assert_eq "broken fetch falls back to local origin/main and exits 0" "0" "$rc"
 assert_eq "offline fetch.ok is false" "false" "$(printf '%s' "$out" | jq -r '.fetch.ok')"
 assert_eq "offline stderr stays empty in --json mode" "" "$(cat "$TMPROOT/offline.err")"
 assert_contains "offline fetch.warning recorded in JSON" "$(printf '%s' "$out" | jq -r '.fetch.warning')" "nonexistent"
+rc=0
+/bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --report-only >"$TMPROOT/offline.json" 2>/dev/null || rc=$?
+assert_eq "report-only refuses a stale base after a failed fetch" "2" "$rc"
+assert_eq "a stale base produces no gate input" "" "$(cat "$TMPROOT/offline.json")"
 
 echo "3. selective routing: skills, tool-examples, deps, and affected bash-tests"
 
@@ -483,6 +487,37 @@ rc=0
 PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" "${report_args[@]}" --base ..bad >"$TMPROOT/bad.json" 2>/dev/null || rc=$?
 assert_eq "report-only keeps preflight errors separate" "2" "$rc"
 assert_eq "preflight errors emit no check report" "" "$(cat "$TMPROOT/bad.json")"
+rc=0
+/bin/bash "$SCRIPT" "${report_args[@]}" --dry-run >"$TMPROOT/plan.json" 2>/dev/null || rc=$?
+assert_eq "a dry run cannot certify checks" "2" "$rc"
+assert_eq "a dry run produces no gate input" "" "$(cat "$TMPROOT/plan.json")"
+
+# The stock command pins cwd and invokes the toolkit by absolute path.
+mkdir "$TMPROOT/broken-checkout"
+cp "$SCRIPT" "$SCRATCH_REPO/scripts/verify-changed.sh"
+rc=0
+(cd "$TMPROOT/broken-checkout" && /bin/bash "$SCRATCH_REPO/scripts/verify-changed.sh" --base HEAD --json --report-only --roi-log "$metrics") \
+  >"$TMPROOT/broken.json" 2>"$TMPROOT/broken.err" || rc=$?
+assert_eq "report-only never substitutes the toolkit for a missing checkout" "2" "$rc"
+assert_contains "the checkout error identifies the problem" "$(cat "$TMPROOT/broken.err")" "git repo"
+assert_eq "a broken checkout produces no gate input" "" "$(cat "$TMPROOT/broken.json")"
+
+rc=0
+/bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --report-only --roi-log "$TMPROOT" \
+  >"$TMPROOT/append.json" 2>"$TMPROOT/append.err" || rc=$?
+assert_eq "a metrics append to a directory is a tool failure" "2" "$rc"
+assert_eq "a failed metrics append produces no gate input" "" "$(cat "$TMPROOT/append.json")"
+
+printf '%s\n' 'echo "Vale is missing" >&2' 'exit 2' > "$SCRATCH_REPO/scripts/check-prose.sh"
+rc=0
+/bin/bash "$SCRIPT" "${report_args[@]}" >"$TMPROOT/setup.json" 2>"$TMPROOT/setup.err" || rc=$?
+assert_eq "checker setup errors take the command failure branch" "2" "$rc"
+assert_contains "the tool notification includes the checker error" "$(cat "$TMPROOT/setup.err")" "Vale is missing"
+assert_eq "checker setup errors produce no gate input" "" "$(cat "$TMPROOT/setup.json")"
+rc=0
+/bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --json >"$TMPROOT/ordinary.json" || rc=$?
+assert_eq "ordinary JSON retains its failed check exit" "1" "$rc"
+assert_eq "ordinary JSON retains the checker exit code" "2" "$(jq -r '.checks[0].exitCode' "$TMPROOT/ordinary.json")"
 assert_eq "one metric per completed run" "[false,true]" "$(jq -sc 'map(.passed)' "$metrics")"
 assert_not_contains "metrics omit tool output" "$(cat "$metrics")" "Aw.Slop"
 
