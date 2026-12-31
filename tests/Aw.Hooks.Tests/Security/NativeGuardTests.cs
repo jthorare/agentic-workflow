@@ -33,6 +33,72 @@ public sealed class NativeGuardTests
     public void Winch_requires_one_tty_name_and_a_same_user_pid(string tty, int pid, uint owner, bool expected)
         => Assert.Equal(expected, WinchNotifier.Valid(tty, pid, 7, owner));
 
+    [Theory, Trait("Lane", "integration")]
+    [InlineData(42, true)]
+    [InlineData(1, true)]
+    [InlineData(43, true)]
+    [InlineData(42, false)]
+    [InlineData(1, false)]
+    [InlineData(43, false)]
+    public async Task Teardown_signals_only_an_isolated_group(int target, bool timeout)
+    {
+        if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+
+        var signals = new List<(int Pid, int Signal)>();
+        var runner = new ProcessRunner
+        {
+            Signals = new(_ => (target, 42), (pid, signal) => signals.Add((pid, signal))),
+        };
+        var request = new ProcessRunRequest
+        {
+            FileName = "/bin/sleep",
+            Arguments = ["0.2"],
+            Timeout = timeout ? TimeSpan.FromMilliseconds(20) : null,
+        };
+        var result = await runner.RunAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal(0, result.ExitCode); // The recording sender lets sleep finish.
+        if (target == 43)
+        {
+            Assert.Equal([(-43, OperatingSystem.IsMacOS() ? 17 : 19), (-43, 9)], signals);
+        }
+        else
+        {
+            Assert.Empty(signals);
+        }
+    }
+
+    [Theory, Trait("Lane", "integration")]
+    [InlineData(1, 7, false)]
+    [InlineData(23, 8, false)]
+    [InlineData(23, 7, true)]
+    public void Notify_sends_winch_only_to_a_same_user_process(int pid, uint owner, bool expected)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var dir = root.CreateSubdirectory(".claude/shell_pid.d");
+            File.WriteAllText(Path.Combine(dir.FullName, "ttys004"), pid.ToString(CultureInfo.InvariantCulture));
+            var signals = new List<(int Pid, int Signal)>();
+            WinchNotifier.Notify(new HooksSettings(_ => root.FullName), static () => "ttys004", 7,
+                id => new Ancestors.Row(id, 2, "sh", "", 0, owner, "ttys004"), (id, signal) => signals.Add((id, signal)));
+            if (expected)
+            {
+                Assert.Equal((pid, 28), Assert.Single(signals));
+            }
+            else
+            {
+                Assert.Empty(signals);
+            }
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
     [Fact, Trait("Lane", "integration")]
     public void Image_budget_counts_physical_files_and_refuses_an_escaping_parent_link()
     {

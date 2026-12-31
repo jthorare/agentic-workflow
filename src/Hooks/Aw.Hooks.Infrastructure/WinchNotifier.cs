@@ -10,13 +10,23 @@ internal static partial class WinchNotifier
 
     internal static void Notify(HooksSettings settings)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            Notify(settings,
+                static () => Ancestors.Walk().Take(8).Select(p => p.Tty).FirstOrDefault(t => t.Length > 0), Uid(),
+                Ancestors.Inspect, (pid, signal) => _ = Kill(pid, signal));
+        }
+    }
+
+    internal static void Notify(HooksSettings settings, Func<string?> findTty, uint uid, Func<int, Ancestors.Row?> inspect, Action<int, int> send)
+    {
         var dir = settings.Get("HOME") + "/.claude/shell_pid.d";
         if (!Directory.Exists(dir) || SafeRegularFile.IsSymlink(dir))
         {
             return;
         }
 
-        var tty = Ancestors.Walk().Take(8).Select(p => p.Tty).FirstOrDefault(t => t.Length > 0);
+        var tty = findTty();
         if (tty is null || !Valid(tty, 2, 0, 0))
         {
             return;
@@ -24,9 +34,9 @@ internal static partial class WinchNotifier
 
         var value = SafeRegularFile.ReadFirstLineIfRegular(Path.Combine(dir, tty));
         if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var pid) && pid > 1
-            && Ancestors.Inspect(pid) is { } row && Valid(tty, pid, row.Uid, Uid()))
+            && inspect(pid) is { } row && Valid(tty, pid, row.Uid, uid))
         {
-            _ = Kill(pid, 28);
+            send(pid, 28);
         }
     }
 

@@ -7,8 +7,10 @@ using Microsoft.Win32.SafeHandles;
 namespace Aw.Hooks.Infrastructure;
 
 // The group is created by posix_spawn before exec. Never use a parent-side setpgid.
-internal sealed partial class ProcessTreeWatchdog : IDisposable
+internal sealed partial class ProcessTreeWatchdog(ProcessTreeWatchdog.GroupSignals signals) : IDisposable
 {
+    internal sealed record GroupSignals(Func<int, (int Target, int Own)> Groups, Action<int, int> Send);
+
     private readonly List<nint> _allocations = [];
     private readonly List<SafeFileHandle> _handles = [];
     private readonly Lock _gate = new();
@@ -18,9 +20,9 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
     private nint _actions;
     private nint _attributes;
 
-    internal static async Task<ProcessRunResult> Run(ProcessStartInfo info, ProcessRunRequest request, CancellationToken ct)
+    internal static async Task<ProcessRunResult> Run(ProcessStartInfo info, ProcessRunRequest request, GroupSignals? sender, CancellationToken ct)
     {
-        using var tree = new ProcessTreeWatchdog();
+        using var tree = new ProcessTreeWatchdog(sender ?? new(pid => (pid, Group()), (pid, signal) => _ = Kill(pid, signal)));
         var hostTerminated = false;
         void OnSignal(PosixSignalContext context)
         {
@@ -51,10 +53,11 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
         var env = Strings(info.Environment.Select(x => x.Key + "=" + x.Value));
         lock (_gate)
         {
-            if (_stopped != 0 || Spawn(out _pid, info.FileName, _actions, _attributes, argv, env) != 0)
+            if (_stopped != 0 || Spawn(out var child, info.FileName, _actions, _attributes, argv, env) != 0)
             {
                 return new(127, "", "", 0, 0);
             }
+            _pid = child;
         }
         timeout.CancelAfter(request.Timeout ?? Timeout.InfiniteTimeSpan);
         foreach (var fd in _handles.Where(h => h != stdin && h != stdout && h != stderr))
@@ -62,41 +65,39 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
             fd.Dispose();
         }
 
-        var output = Task.Run(() => Drain(stdout), CancellationToken.None);
-        var error = Task.Run(() => Drain(stderr), CancellationToken.None);
+        using var drain = new CancellationTokenSource();
+        using var outputStream = new FileStream(stdout, FileAccess.Read);
+        using var errorStream = new FileStream(stderr, FileAccess.Read);
+        var output = ProcessRunner.DrainStreamAsync(outputStream, drain.Token);
+        var error = ProcessRunner.DrainStreamAsync(errorStream, drain.Token);
         var input = Task.Run(() => Feed(stdin, request.StdinText), CancellationToken.None);
         var status = Wait();
         // Once the direct child exits, a grandchild holding a pipe cannot change its exit status.
         var timedOut = (status & 127) != 0 && timeout.IsCancellationRequested;
-        using var drain = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-        await using var stopDrain = drain.Token.Register(Stop).ConfigureAwait(false);
-        await Task.WhenAll(output, error, input).ConfigureAwait(false);
+        await ProcessRunner.StopAndDrainPumpsAsync(drain, Task.WhenAll(output, error, input), TimeSpan.FromSeconds(2), ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
-        var bytes = await output.ConfigureAwait(false);
-        var errors = await error.ConfigureAwait(false);
+        var bytes = output.IsCompletedSuccessfully ? await output.ConfigureAwait(false) : [];
+        var errors = error.IsCompletedSuccessfully ? await error.ConfigureAwait(false) : [];
         var code = (status & 127) == 0 ? (status >> 8) & 255 : 128 + (status & 127);
         return new(timedOut ? 124 : code, Encoding.UTF8.GetString(bytes), Encoding.UTF8.GetString(errors), bytes.Length, errors.Length, timedOut);
     }
 
     private int Wait()
     {
+        // P_PID, WEXITED | WNOWAIT: keep the leader's PID reserved until Stop has finished.
+        var options = 4 | (OperatingSystem.IsMacOS() ? 0x20 : 0x01000000);
+        var info = Allocate(256);
+        while (WaitId(1, _pid, info, options) < 0)
+        {
+            if (Marshal.GetLastPInvokeError() != 4) { throw new IOException("Cannot observe hook child exit."); }
+        }
+        Stop(leaderExited: true);
         int status;
         while (WaitPid(_pid, out status, 0) < 0)
         {
-            if (Marshal.GetLastPInvokeError() != 4)
-            {
-                throw new IOException("Cannot wait for hook child.");
-            }
+            if (Marshal.GetLastPInvokeError() != 4) { throw new IOException("Cannot wait for hook child."); }
         }
         return status;
-    }
-
-    private static byte[] Drain(SafeFileHandle handle)
-    {
-        using var stream = new FileStream(handle, FileAccess.Read);
-        using var bytes = new MemoryStream();
-        stream.CopyTo(bytes);
-        return bytes.ToArray();
     }
 
     private static void Feed(SafeFileHandle handle, string? input)
@@ -157,29 +158,35 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
     {
         lock (_gate)
         {
-            if (_stopped == 0 && SafeGroup(_pid, Group()) && Interlocked.Exchange(ref _forwarded, 1) == 0)
+            var (target, own) = signals.Groups(_pid);
+            if (_stopped == 0 && SafeGroup(target, own) && Interlocked.Exchange(ref _forwarded, 1) == 0)
             {
-                _ = Kill(-_pid, signal);
+                signals.Send(-target, signal);
             }
         }
     }
 
-    private void Stop()
+    private void Stop() => Stop(leaderExited: false);
+
+    private void Stop(bool leaderExited)
     {
         lock (_gate)
         {
-            if (Interlocked.Exchange(ref _stopped, 1) != 0 || !SafeGroup(_pid, Group()))
+            var (target, own) = signals.Groups(_pid);
+            if (Interlocked.Exchange(ref _stopped, 1) != 0 || !SafeGroup(target, own))
             {
                 return;
             }
 
-            _ = Kill(-_pid, OperatingSystem.IsMacOS() ? 17 : 19);
-            Sweep(_pid, 0);
-            _ = Kill(-_pid, 9);
+            signals.Send(-target, OperatingSystem.IsMacOS() ? 17 : 19);
+            // Once the leader exits, its children have already been reparented.
+            if (!leaderExited) { Sweep(_pid, 0); }
+
+            signals.Send(-target, 9);
         }
     }
 
-    private static void Sweep(int pid, int depth)
+    private void Sweep(int pid, int depth)
     {
         if (depth > 64)
         {
@@ -195,9 +202,9 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
                     continue;
                 }
 
-                _ = Kill(child, OperatingSystem.IsMacOS() ? 17 : 19);
+                signals.Send(child, OperatingSystem.IsMacOS() ? 17 : 19);
                 Sweep(child, depth + 1);
-                _ = Kill(child, 9);
+                signals.Send(child, 9);
             }
         }
         catch (Exception)
@@ -258,43 +265,32 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
 
     [LibraryImport("libc", EntryPoint = "posix_spawnp", StringMarshalling = StringMarshalling.Utf8)]
     private static partial int Spawn(out int pid, string exe, nint actions, nint attributes, nint args, nint env);
-
     [LibraryImport("libc", EntryPoint = "posix_spawnattr_init")]
     private static partial int AttrInit(nint attr);
-
     [LibraryImport("libc", EntryPoint = "posix_spawnattr_destroy")]
     private static partial int AttrDestroy(nint attr);
-
     [LibraryImport("libc", EntryPoint = "posix_spawnattr_setpgroup")]
     private static partial int SetGroup(nint attr, int group);
-
     [LibraryImport("libc", EntryPoint = "posix_spawnattr_setflags")]
     private static partial int SetFlags(nint attr, short flags);
-
     [LibraryImport("libc", EntryPoint = "posix_spawn_file_actions_init")]
     private static partial int ActionsInit(nint actions);
-
     [LibraryImport("libc", EntryPoint = "posix_spawn_file_actions_destroy")]
     private static partial int ActionsDestroy(nint actions);
-
     [LibraryImport("libc", EntryPoint = "posix_spawn_file_actions_adddup2")]
     private static partial int Dup(nint actions, int fd, int target);
-
     [LibraryImport("libc", EntryPoint = "posix_spawn_file_actions_addclose")]
     private static partial int Close(nint actions, int fd);
-
     [LibraryImport("libc", EntryPoint = "posix_spawn_file_actions_addchdir_np", StringMarshalling = StringMarshalling.Utf8)]
     private static partial int Chdir(nint actions, string dir);
-
     [LibraryImport("libc", EntryPoint = "pipe")]
     private static unsafe partial int Pipe(int* fds);
-
+    [LibraryImport("libc", EntryPoint = "waitid", SetLastError = true)]
+    private static partial int WaitId(int type, int pid, nint info, int options);
     [LibraryImport("libc", EntryPoint = "waitpid", SetLastError = true)]
     private static partial int WaitPid(int pid, out int status, int options);
-
     [LibraryImport("libc", EntryPoint = "getpgrp")]
     private static partial int Group();
-
     [LibraryImport("libc", EntryPoint = "kill")]
     private static partial int Kill(int pid, int signal);
 }
