@@ -13,8 +13,11 @@ internal static class ShellWait
     /// <param name="condition">What to wait for; read on the shell's thread.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>A task that completes when the condition holds.</returns>
-    internal static Task Until(ShellViewModel shell, Func<bool> condition, CancellationToken cancellationToken) =>
-        Wait(shell, run: null, condition, cancellationToken);
+    internal static Task Until(ShellViewModel shell, Func<bool> condition, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        return Wait(Sources(shell), run: null, condition, cancellationToken);
+    }
 
     /// <summary>
     /// Completes when <paramref name="condition"/> holds; fails with the run's own exception should the shell's run end first
@@ -27,13 +30,35 @@ internal static class ShellWait
     /// <returns>A task that completes when the condition holds.</returns>
     internal static Task Until(ShellViewModel shell, Task run, Func<bool> condition, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(shell);
         ArgumentNullException.ThrowIfNull(run);
-        return Wait(shell, run, condition, cancellationToken);
+        return Wait(Sources(shell), run, condition, cancellationToken);
     }
 
-    private static async Task Wait(ShellViewModel shell, Task? run, Func<bool> condition, CancellationToken cancellationToken)
+    /// <summary>Completes when <paramref name="condition"/> holds as <paramref name="source"/> reports changes; fails after 20 s without it.</summary>
+    /// <param name="source">The view model that raises property changes.</param>
+    /// <param name="condition">What to wait for; read on the view model's thread.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>A task that completes when the condition holds.</returns>
+    internal static Task Until(INotifyPropertyChanged source, Func<bool> condition, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(shell);
+        ArgumentNullException.ThrowIfNull(source);
+        return Wait([source], run: null, condition, cancellationToken);
+    }
+
+    /// <summary>Completes when <paramref name="condition"/> holds as any of <paramref name="sources"/> reports changes; fails after 20 s without it.</summary>
+    /// <param name="sources">The view models that raise property changes.</param>
+    /// <param name="condition">What to wait for; read on the view models' thread.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>A task that completes when the condition holds.</returns>
+    internal static Task Until(IReadOnlyList<INotifyPropertyChanged> sources, Func<bool> condition, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        return Wait(sources, run: null, condition, cancellationToken);
+    }
+
+    private static async Task Wait(IReadOnlyList<INotifyPropertyChanged> sources, Task? run, Func<bool> condition, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(condition);
         if (condition())
         {
@@ -41,7 +66,6 @@ internal static class ShellWait
         }
 
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var sources = Sources(shell);
         void check(object? sender, PropertyChangedEventArgs e)
         {
             if (condition())
@@ -50,7 +74,7 @@ internal static class ShellWait
             }
         }
 
-        sources.ForEach(source => source.PropertyChanged += check);
+        Bind(sources, check, subscribe: true);
         try
         {
             if (!condition())
@@ -61,12 +85,27 @@ internal static class ShellWait
         }
         finally
         {
-            sources.ForEach(source => source.PropertyChanged -= check);
+            Bind(sources, check, subscribe: false);
         }
 
         if (!condition())
         {
             await Fail(run).ConfigureAwait(true);
+        }
+    }
+
+    private static void Bind(IReadOnlyList<INotifyPropertyChanged> sources, PropertyChangedEventHandler handler, bool subscribe)
+    {
+        foreach (var source in sources)
+        {
+            if (subscribe)
+            {
+                source.PropertyChanged += handler;
+            }
+            else
+            {
+                source.PropertyChanged -= handler;
+            }
         }
     }
 
