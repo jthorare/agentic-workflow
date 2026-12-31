@@ -73,7 +73,7 @@ public sealed class MetaGateRunBridgeTests : MetaGatePortContract
         Assert.Equal("aw-meta", tool.Calls[0].FileName);
         Assert.Equal(["team-list", "--json"], tool.Calls[0].Arguments, StringComparer.Ordinal);
         Assert.Equal(["gate-run", "42", "--json", "--team", "aw-dec16"], tool.Calls[1].Arguments, StringComparer.Ordinal);
-        Assert.Equal(Aw.Kernel.Platform.RealPath.Of(Web) ?? Web, tool.WorkingDirectories[1]);
+        Assert.Equal(RealPath.Of(Web) ?? Web, tool.WorkingDirectories[1]);
         var environment = tool.Calls[1].Environment!;
         Assert.True(environment.ContainsKey("AW_META_TEAM") && environment["AW_META_TEAM"] is null);
         Assert.True(environment.ContainsKey("AW_META_LANE") && environment["AW_META_LANE"] is null);
