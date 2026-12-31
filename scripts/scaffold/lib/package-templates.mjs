@@ -133,7 +133,7 @@ export const infrastructureCsproj = (p) =>
   csproj({
     comment: `Aw.${p.name}.Infrastructure (scaffolded by /new-package): the adapters behind Core's ports (SQL repositories,
        processes, HTTP, files) and this package's settings, read from the environment Composition passes (spec §4b.1,
-       .agents/rules/csharp.md Seams). Its row and DTO types stay internal (ARCH-INFRA-001).`,
+       .agents/rules/csharp-aot-di.md Seams). Its row and DTO types stay internal (ARCH-INFRA-001).`,
     props: [`<RootNamespace>Aw.${p.name}.Infrastructure</RootNamespace>`, ...tracked(p)],
     packages: ["Microsoft.Extensions.DependencyInjection.Abstractions"],
     projects: ["../Aw." + p.name + ".Core/Aw." + p.name + ".Core.csproj", kernel],
@@ -142,7 +142,7 @@ export const infrastructureCsproj = (p) =>
 
 export const boundaryEditorconfig = (what) => `root = false
 
-# ${what}: catching every exception is allowed here (CA1031, .agents/rules/csharp.md "Types and errors").
+# ${what}: catching every exception is allowed here (CA1031, .agents/rules/csharp-aot-di.md "Types and errors").
 [*.cs]
 dotnet_diagnostic.CA1031.severity = none
 `;
@@ -150,7 +150,7 @@ dotnet_diagnostic.CA1031.severity = none
 export const smallEditorconfig = () => `root = false
 
 # The boundary folders of a small package's App: catching every exception is allowed only here (CA1031,
-# .agents/rules/csharp.md "Types and errors").
+# .agents/rules/csharp-aot-di.md "Types and errors").
 [{Infrastructure/**.cs,Commands/**.cs,Program.cs,Composition.cs}]
 dotnet_diagnostic.CA1031.severity = none
 `;

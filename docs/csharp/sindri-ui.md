@@ -1,6 +1,6 @@
 # Sindri UI (C#): the app shell
 
-The Sindri app is an [Avalonia UI](https://avaloniaui.net/) desktop app (readiness spec §4a "UI", `.agents/rules/csharp.md`
+The Sindri app is an [Avalonia UI](https://avaloniaui.net/) desktop app (readiness spec §4a "UI", `.agents/rules/csharp-architecture.md`
 "The UI package"). Stage S1b ships its shell: one window that shows the control plane's status, the same status
 `sindri status` prints, kept live from the event stream, and that says "Not running" with the fix when the control plane
 is down. It is its own package, `SindriUi` (tier 4 in `deps.yaml`), and it holds no logic: every verdict comes from
@@ -672,7 +672,7 @@ prints no `ui` line. A relative `AW_SINDRI_UI` is resolved against the working d
 without an execute bit reads `not executable at <path>` with the fix. Opening the app never changes `sindri`'s exit
 code. A second `sindri-ui` hands over to the running one (`focus`) and exits, so a bare `sindri` while the app runs brings its window forward.
 
-**`sindri` goes framework-dependent; `sindri-ui` stays NativeAOT** (csharp.md "AOT scope", README X54, engine spec
+**`sindri` goes framework-dependent; `sindri-ui` stays NativeAOT** (csharp-aot-di.md "AOT scope", README X54, engine spec
 rev 8). The Temporal .NET SDK can't be trimmed, so the Sindri host publishes framework-dependent once its Temporal
 adapter lands (the host project still sets `PublishAot` until then, and `src/Sindri/aot-smoke/run.sh` still runs).
 Either way `sindri` is the binary in a publish directory (framework-dependent: an apphost beside its assemblies), and

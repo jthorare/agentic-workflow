@@ -1,15 +1,9 @@
 ---
-description: C# tests — TDD order, lanes and time budgets, fakes with contract tests, builders, golden files, architecture tests
+description: C# tests — TDD order, lanes and budgets, fakes, golden files, architecture tests
 globs:
   - "tests/**"
-  - "**/*Tests.cs"
-  - "**/*.Tests.csproj"
-  - "**/*.Testing.csproj"
 paths:
   - "tests/**"
-  - "**/*Tests.cs"
-  - "**/*.Tests.csproj"
-  - "**/*.Testing.csproj"
 alwaysApply: false
 ---
 

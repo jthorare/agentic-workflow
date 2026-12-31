@@ -1,9 +1,9 @@
 namespace Aw.Architecture.Tests;
 
-/// <summary>The check behind <see cref="CoreJsonContextRuleTests"/>: which of Core's JSON contexts break .agents/rules/csharp.md (#2496, #2563, #2576).</summary>
+/// <summary>The check behind <see cref="CoreJsonContextRuleTests"/>: which of Core's JSON contexts break .agents/rules/csharp-types-errors.md (#2496, #2563, #2576).</summary>
 internal static class CoreJsonContextRule
 {
-    // The reviewed list: Core's contexts, each named in csharp.md's second exception. A new one is an edit here and there.
+    // The reviewed list: Core's contexts, each named in csharp-types-errors.md's second exception. A new one is an edit here and there.
     private static readonly string[] _allowed = ["BoardDefinitionJsonContext", "GraphJsonContext", "GraphOpJsonContext"];
 
     /// <summary>

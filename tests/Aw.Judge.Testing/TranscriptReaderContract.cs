@@ -9,7 +9,7 @@ namespace Aw.Judge.Testing;
 
 /// <summary>
 /// The ITranscriptReader contract: the same tests run against the in-memory fake and the Claude adapter
-/// (.agents/rules/csharp.md, Seams). A derived class supplies a reader that holds the standard transcript
+/// (.agents/rules/csharp-aot-di.md, Seams). A derived class supplies a reader that holds the standard transcript
 /// (tests/fixtures/judge-transcripts/standard.jsonl) and an empty one.
 /// </summary>
 public abstract class TranscriptReaderContract

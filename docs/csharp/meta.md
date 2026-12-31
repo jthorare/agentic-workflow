@@ -959,7 +959,7 @@ Between turns nothing prompts it. It runs `aw-meta watch --until-mail --for <N>m
 
 `aw-meta` guards against an honest orchestrator forgetting, not against a deliberately hostile one: the session can
 always dismiss an obligation, and the loop guard lets a stuck stop through. The hooks fail open (`HOOK-FAILOPEN`,
-`.agents/rules/hooks.md`): a missing or broken `aw-meta` never blocks a session. Inbound message bodies are lane text,
+`.agents/rules/hooks-protocol.md`): a missing or broken `aw-meta` never blocks a session. Inbound message bodies are lane text,
 stored and printed but never executed. `health --kill-orphans` kills by pid only after the full rule matches; it never
 matches a pattern against every process.
 

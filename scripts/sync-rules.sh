@@ -18,12 +18,14 @@
 #   .claude/rules              -> ../.agents/rules            Claude Code
 #   .cursor/rules/<name>.mdc   -> ../../.agents/rules/<name>.md   Cursor (needs the .mdc extension)
 #   CLAUDE.md                  -> AGENTS.md                   Claude Code (created if absent)
+# Links in the toolkit's own repo only (AgenticWorkflow.slnx at the root; other repos have no size limits here either):
+#   <dir>/CLAUDE.md            -> AGENTS.md                   beside every <dir>/AGENTS.md that git doesn't ignore
 # Generates:
 #   AGENTS.md rules index      Codex has no glob-scoped rules; the table is its routing layer.
 #
 # --check  write nothing; exit 1 if a link is missing, the index is stale, or globs != paths.
-#          In the toolkit's own repo (AgenticWorkflow.slnx at the root) also exit 1 when AGENTS.md is over
-#          12288 bytes: past that a host may cut it off. Any other repo has no size limit here.
+#          In the toolkit's own repo also exit 1 when a file is over its limit, because a host may cut it off:
+#          AGENTS.md 12288 bytes, each .agents/rules/*.md 20480, each AGENTS.md in a subfolder 3072.
 # --force  replace an existing real .claude/rules dir or hand-written .cursor/rules/<name>.mdc.
 
 set -euo pipefail
@@ -38,7 +40,7 @@ for arg in "$@"; do
   case "$arg" in
     --check) CHECK=true ;;
     --force) FORCE=true ;;
-    -h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "sync-rules: unknown flag $arg" >&2; exit 2 ;;
     *) REPO="$arg" ;;
   esac
@@ -63,6 +65,12 @@ CHANGED=0
 FAILED=0
 TOO_BIG=0
 AGENTS_MD_MAX_BYTES=12288
+RULE_MAX_BYTES=20480
+SUBTREE_MAX_BYTES=3072
+
+# /bootstrap runs this script in repos whose files are not ours to limit, and whose subfolders are not ours to link.
+OWN_REPO=false
+[ -f "$REPO/AgenticWorkflow.slnx" ] && OWN_REPO=true
 
 # report MSG — record a needed change (printed in --check mode, applied otherwise).
 report() { CHANGED=1; echo "$1"; }
@@ -198,12 +206,47 @@ else
   FAILED=1
 fi
 
-# --- AGENTS.md size, only in the toolkit's own repo: /bootstrap runs this script in repos whose file is not ours to limit.
-if [ "$CHECK" = true ] && [ -f "$AGENTS_MD" ] && [ -f "$REPO/AgenticWorkflow.slnx" ]; then
-  bytes="$(wc -c < "$AGENTS_MD" | tr -d ' ')"
-  if [ "$bytes" -gt "$AGENTS_MD_MAX_BYTES" ]; then
-    echo "FAIL: AGENTS.md measured: $bytes bytes, limit: $AGENTS_MD_MAX_BYTES bytes, fix: move detail to docs/reference/ or a rule in .agents/rules/ and link it" >&2
-    TOO_BIG=1
+# cap REL LIMIT FIX — fail when REL is over LIMIT bytes.
+cap() {
+  local bytes
+  bytes="$(wc -c < "$REPO/$1" | tr -d ' ')"
+  [ "$bytes" -le "$2" ] && return 0
+  echo "FAIL: $1 measured: $bytes bytes, limit: $2 bytes, fix: $3" >&2
+  TOO_BIG=1
+}
+
+# subtree_files NAME — NUL-separated paths of every NAME below the root that git tracks or would add. git doesn't follow
+# symlinked folders, so .claude/rules and a linked skill are never read twice. A file below a fixtures/ folder is test data.
+subtree_files() { git -C "$REPO" ls-files -z --cached --others --exclude-standard -- "*/$1" ":(exclude,glob)**/fixtures/**"; }
+
+if [ "$OWN_REPO" = true ]; then
+  # --- AGENTS.md in a subfolder: Claude Code reads only CLAUDE.md, so each one gets a link beside it.
+  if ! subtree_files AGENTS.md > "$TMP/subtree-agents" || ! subtree_files CLAUDE.md > "$TMP/subtree-claude"; then
+    echo "sync-rules: ERROR git can't list the AGENTS.md files below $REPO" >&2
+    exit 1
+  fi
+  while IFS= read -r -d '' rel; do
+    [ -f "$REPO/$rel" ] && [ ! -L "$REPO/$rel" ] || continue
+    link "AGENTS.md" "$REPO/$(dirname "$rel")/CLAUDE.md"
+    if [ "$CHECK" = true ]; then
+      cap "$rel" "$SUBTREE_MAX_BYTES" "keep a short map of the folder and move detail to docs/ or a rule in .agents/rules/"
+    fi
+  done < "$TMP/subtree-agents"
+  while IFS= read -r -d '' rel; do
+    dest="$REPO/$rel"
+    [ -L "$dest" ] && [ "$(readlink "$dest")" = AGENTS.md ] && [ ! -e "$dest" ] || continue
+    if [ "$CHECK" = true ]; then report "stale: $rel"; else rm -f "$dest"; report "removed: $rel"; fi
+  done < "$TMP/subtree-claude"
+
+  # --- Sizes.
+  if [ "$CHECK" = true ]; then
+    if [ -f "$AGENTS_MD" ]; then
+      cap AGENTS.md "$AGENTS_MD_MAX_BYTES" "move detail to docs/reference/ or a rule in .agents/rules/ and link it"
+    fi
+    for src in "$SRC"/*.md; do
+      [ -f "$src" ] || continue
+      cap ".agents/rules/$(basename "$src")" "$RULE_MAX_BYTES" "split it into two rules with narrower globs, or move reference detail to docs/ and link it"
+    done
   fi
 fi
 

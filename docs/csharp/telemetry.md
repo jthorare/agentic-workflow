@@ -5,12 +5,12 @@ Logging, spans and metrics for every C# host, with `Aw.Redaction`'s scrubber on 
 external dependency is `OpenTelemetry`. Its closure (see `src/Aw.Kernel.Telemetry/packages.lock.json`) also brings
 `Microsoft.Extensions.Logging`, `.Logging.Configuration`, `.Configuration` (with `.Binder` and the
 `.EnvironmentVariables` provider), `.Options` and `.DependencyInjection` into every host: nothing in this repo may use
-`IConfiguration` (csharp.md DI rules), and no exporter, OTLP, gRPC or HTTP package is in it.
+`IConfiguration` (csharp-aot-di.md DI rules), and no exporter, OTLP, gRPC or HTTP package is in it.
 
 ## Start it in the Host
 
 ```csharp
-// Composition.Compose(services, environment, clock) — the signature every Host has (csharp.md DI rules):
+// Composition.Compose(services, environment, clock) — the signature every Host has (csharp-aot-di.md DI rules):
 services.AddKernelTelemetry(TelemetryOptions.FromEnvironment("aw-readiness", environment, clock));
 // A host that exports picks the adapter here too: … with { TraceExporter = <adapter from Infrastructure> }.
 

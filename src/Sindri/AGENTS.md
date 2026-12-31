@@ -1,0 +1,36 @@
+# Sindri
+
+The control plane: the CLI and HTTP host, the ledger, the workflow engine's adapter and the app. The root `AGENTS.md` still applies.
+
+| Project | Holds |
+|---|---|
+| `Aw.Sindri.Core` | Domain types, ports, errors, the graph spec |
+| `Aw.Sindri.Features` | One folder per use case |
+| `Aw.Sindri.Infrastructure` | SQLite, git, agent launch, sandbox adapters |
+| `Aw.Sindri.Workflows` | The Temporal worker, the only project that uses `Temporalio` |
+| `Aw.Sindri.Host` | Composition, endpoints, CLI commands, the MCP server |
+| `Aw.Sindri.CodeRunner` | The process a Code node runs in |
+| `Aw.Sindri.Ui*` | The app: see `Aw.Sindri.Ui/AGENTS.md` |
+
+## Before you edit
+
+- Read `docs/csharp/sindri.md` for the app shell and API, `docs/csharp/sindri-graph.md` for workflows and `docs/csharp/sindri-launcher.md` for agent launches. Search them by heading: they are long.
+- Workflow code follows the Temporal rules in `.agents/rules/csharp-types-errors.md`. `ARCH-WF-001` checks them.
+- Sindri reaches other packages through their `Core`. A new edge is a reviewed change to `deps.yaml`.
+
+## When you change
+
+- **An error code**: add its row to `docs/sindri/errors.md` (`scripts/check-error-codes.sh`).
+- **A public type in Core or Features**: add its line to your team's `PublicAPI.Unshipped.<Team>.txt`.
+- **`ViewSchema.Version`**: raise it above the number on main (`scripts/check-view-version.sh`).
+- **An environment variable**: add it to `.env.example` (`scripts/check-env-example.sh`).
+- **An API answer**: write the golden files with `AW_GOLDEN_UPDATE=1` (`.agents/rules/csharp-testing.md`).
+
+## Tests
+
+```bash
+heavy --light dotnet test --project tests/Aw.Sindri.Tests --filter-class <Class>
+heavy --light dotnet test --project tests/Aw.Sindri.Engine.Tests   # real Temporal servers
+```
+
+Never test against your own Sindri: use a scratch `AW_SINDRI_HOME` and a free `AW_SINDRI_PORT`.

@@ -26,7 +26,7 @@ failopen() {
   ) > /dev/null 2>&1 || true
 }
 # No EXIT trap: on bash 3.2 a trap turns a set -u abort under set -e into exit 0. A crash keeps its exit code and
-# is not counted under Claude Code (see "Fail-open logging" in .agents/rules/hooks.md); under Codex/Cursor the
+# is not counted under Claude Code (see "Fail-open logging" in .agents/rules/hooks-protocol.md); under Codex/Cursor the
 # adapter counts it. The one trap is on TERM: Claude Code's host timeout sends TERM to the whole process group, so a
 # slow foreground command dies at once and the hook logs `host-term`, then re-raises TERM (exit 143, as without it).
 # A TERM sent to this pid alone would wait for the foreground command; the host doesn't send that.
@@ -81,7 +81,7 @@ is_matched_external_write || { [ -n "$TOOL_NAME" ] || failopen input "$INPUT"; a
 # unattended by design and never has a human turn to reset auto_continued_at, so it is never denied. Interactive sessions keep the block.
 [ -n "${AW_META_TEAM:-}" ] && [ -n "${AW_META_LANE:-}" ] && allow
 
-# --- A repo's own exception: externalWriteGuard in .agentic-workflow/hooks.json (.agents/rules/hooks.md) ---
+# --- A repo's own exception: externalWriteGuard in .agentic-workflow/hooks.json (docs/hooks/external-write-guard.md) ---
 # Runs only for a gh command that is about to be refused, so an ordinary call pays nothing. Everything it can't read is a refusal.
 
 # parse_gh_calls: the Bash command on stdin. Prints one line per gated gh command, `<merge|comment|review> <owner/name>`, and
