@@ -11,7 +11,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Hooks.Tests;
 
-public sealed class HookLifecycleGuardsTests
+public sealed partial class HookLifecycleGuardsTests
 {
     private static readonly DateTimeOffset _now = new(2026, 12, 30, 12, 0, 0, TimeSpan.Zero);
 
