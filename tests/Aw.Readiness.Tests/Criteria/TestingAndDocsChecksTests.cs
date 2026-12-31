@@ -69,6 +69,8 @@ public sealed class TestingAndDocsChecksTests
     [InlineData("steps:\n  -\n    name: Docs\n    run: scripts/sync-rules.sh --check", true)]
     [InlineData("steps:\n  -\n    run: scripts/sync-rules.sh --check", true)]
     [InlineData("strategy:\n  matrix:\n    include:\n      - run: scripts/sync-rules.sh --check\nsteps:\n  - run: echo hello", false)]
+    [InlineData("steps:\n  - name: Docs\n    env:\n      steps: '3'\n    run: scripts/sync-rules.sh --check", true)]
+    [InlineData("steps:\n  - uses: org/action@v1\n    with:\n      steps: '3'\n  - run: scripts/sync-rules.sh --check", true)]
     public void Doc3_distinguishes_steps_from_environment_and_folded_text(string workflow, bool passes)
     {
         var tree = new InMemoryRepoTree().With("scripts/sync-rules.sh").With(TemplateTree.Workflow, workflow);
