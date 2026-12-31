@@ -74,7 +74,9 @@ public sealed class ExecHookService : IService<ExecHookRequest, EncodedHookOutpu
     {
         var hookName = ResolveHookName(request.Options.HookTag, resolvedPath);
         var scriptBase = ExtractFileName(resolvedPath);
-        var callTag = _observability.CreateCallTag(envelope.SessionId);
+        // During migration a script installation without the cost library runs unmetered.
+        var record = !request.Options.CostWrapper || _files.ResolveHookScript("lib/hook-cost.sh").Allowed;
+        var callTag = record ? _observability.CreateCallTag(envelope.SessionId) : null;
         var budgetCheck = new HookBudgetCheck(
             hookName,
             HookEventKindNames.ToCanonicalName(envelope.Event),
@@ -82,14 +84,18 @@ public sealed class ExecHookService : IService<ExecHookRequest, EncodedHookOutpu
             envelope.Provider,
             callTag);
 
-        if (_observability.ShouldSkipBudget(budgetCheck))
+        if (record && _observability.ShouldSkipBudget(budgetCheck))
         {
             return codec.Encode(envelope, HookDecision.NeutralAllow(), scriptBase);
         }
 
         var startTick = _observability.GetTimestamp();
         var run = await _runner.RunAsync(BuildRunRequest(resolvedPath, request, envelope, callTag), ct).ConfigureAwait(false);
-        _observability.RecordExecCost(envelope, hookName, callTag, run, startTick);
+        if (record)
+        {
+            _observability.RecordExecCost(envelope, hookName, callTag, run, startTick);
+        }
+
         if (request.Options.CostWrapper)
         {
             return new EncodedHookOutput(run.ExitCode, run.Stdout, run.Stderr);

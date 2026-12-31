@@ -23,9 +23,9 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
         using var tree = new ProcessTreeWatchdog();
         void OnSignal(PosixSignalContext context)
         {
+            context.Cancel = true;
             if (request.ForwardHostSignals)
             {
-                context.Cancel = true;
                 tree.Forward(context.Signal == PosixSignal.SIGTERM ? 15 : 2);
                 return;
             }
@@ -65,7 +65,7 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
         var input = Task.Run(() => Feed(stdin, request.StdinText), CancellationToken.None);
         var status = Wait();
         // Once the direct child exits, a grandchild holding a pipe cannot change its exit status.
-        var timedOut = (status & 127) != 0 && Volatile.Read(ref _stopped) != 0;
+        var timedOut = (status & 127) != 0 && timeout.IsCancellationRequested;
         using var drain = new CancellationTokenSource(TimeSpan.FromSeconds(2));
         await using var stopDrain = drain.Token.Register(Stop).ConfigureAwait(false);
         await Task.WhenAll(output, error, input).ConfigureAwait(false);
