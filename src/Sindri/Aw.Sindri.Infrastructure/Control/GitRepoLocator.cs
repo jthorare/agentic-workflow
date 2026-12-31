@@ -30,10 +30,7 @@ internal sealed class GitRepoLocator : IRepoLocator
             return found;
         }
 
-        // a submodule of a linked worktree: its repository is the one of the worktree around it
-        return !checkout.IsGitFolder && await Run(directory, ["rev-parse", "--show-superproject-working-tree"], cancellationToken).ConfigureAwait(false) is { } around
-            ? await Locate(around, repos, cancellationToken).ConfigureAwait(false)
-            : null;
+        return await Around(directory, checkout, cancellationToken).ConfigureAwait(false) is { } around ? await Locate(around, repos, cancellationToken).ConfigureAwait(false) : null;
     }
 
     public async ValueTask<RepoPlacement?> Place(string directory, IReadOnlyList<RepoEntry> repos, CancellationToken cancellationToken)
@@ -44,40 +41,45 @@ internal sealed class GitRepoLocator : IRepoLocator
         }
 
         var real = RealEntries(repos);
-        return new RepoPlacement(top, Named(real, r => Same(r.Path, top)) ?? Owner(checkout, real));
+        if ((Named(real, r => Same(r.Path, top)) ?? Owner(checkout, real)) is { } name)
+        {
+            return new RepoPlacement(top, name);
+        }
+
+        var around = await Around(directory, checkout, cancellationToken).ConfigureAwait(false);
+        return new RepoPlacement(top, around is null ? null : (await Place(around, repos, cancellationToken).ConfigureAwait(false))?.Repo);
     }
 
     public string Real(string path) => RealPath.Of(path) ?? path;
 
     // The entry this checkout is a checkout of, never one that only contains it: a clone nested in a profiled repo has no owner.
     private static RepoName? Owner(GitCheckout checkout, List<RepoEntry> real) =>
-        Named(real, r => Same(r.Path, checkout.Home) || (checkout.IsGitFolder && GitCheckout.GitFolderOf(r.Path) is { } git && Same(git, checkout.Home)))
-        ?? RepoScope.Longest(checkout.Home, [.. real.Select(static r => r with { Path = GitCheckout.Real(r.Path + ClovesSuffix) })]);
+        Named(real, r => Same(r.Path, checkout.Home) || checkout.SharesGitFolderOf(r.Path))
+        ?? RepoScope.Longest(checkout.Home, [.. real.Select(static r => r with { Path = RealPath.Normal(r.Path + ClovesSuffix) })]);
 
     private static RepoName? Named(List<RepoEntry> real, Func<RepoEntry, bool> matches) =>
         real.Where(r => matches(r) && RepoName.TryFrom(r.Name, out _)).Select(static r => (RepoName?)RepoName.From(r.Name)).FirstOrDefault();
 
-    private static List<RepoEntry> RealEntries(IReadOnlyList<RepoEntry> repos) => [.. repos.Select(static r => r with { Path = Path.TrimEndingDirectorySeparator(RealPath.Of(r.Path) ?? r.Path) })];   // a link loop: kept as written
+    private static List<RepoEntry> RealEntries(IReadOnlyList<RepoEntry> repos) => [.. repos.Select(static r => r with { Path = RealPath.Normal(r.Path) })];
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.Ordinal);
 
-    private static async Task<GitCheckout?> Checkout(string directory, CancellationToken cancellationToken)
-    {
-        if (await Git(directory, ["--git-dir", "--git-common-dir"], cancellationToken).ConfigureAwait(false) is not { } answer || answer.Split('\n') is not [var gitDir, var common])
-        {
-            return null;
-        }
+    // The checkout a submodule sits in, as the files around it say, or null when this is no submodule.
+    private static async Task<string?> Around(string directory, GitCheckout checkout, CancellationToken cancellationToken) =>
+        checkout is { Top: not null, IsGitFolder: false } ? await Git(directory, ["--show-superproject-working-tree"], cancellationToken).ConfigureAwait(false) : null;
 
-        var top = await Git(directory, ["--show-toplevel"], cancellationToken).ConfigureAwait(false);   // null in a bare repo and inside a git folder
-        return GitCheckout.From(directory, gitDir, common, top);
-    }
+    // One call answers all three. The top level goes last: git names none in a bare repo or inside a git folder, and fails there after it has printed the other two.
+    private static async Task<GitCheckout?> Checkout(string directory, CancellationToken cancellationToken) =>
+        await Git(directory, ["--git-dir", "--git-common-dir", "--show-toplevel"], cancellationToken).ConfigureAwait(false) is { } answer
+        && answer.Split('\n') is [var gitDir, var common, .. var top] && top.Length <= 1
+            ? GitCheckout.From(directory, gitDir, common, top.FirstOrDefault())
+            : null;
 
     private static Task<string?> Git(string directory, string[] queries, CancellationToken cancellationToken) =>
-        Run(directory, ["rev-parse", "--path-format=absolute", .. queries], cancellationToken);
+        Run(ChildEnvironment.Start("git", ["-C", directory, "rev-parse", "--path-format=absolute", .. queries]), cancellationToken);
 
-    private static async Task<string?> Run(string directory, string[] args, CancellationToken cancellationToken)
+    private static async Task<string?> Run(ProcessStartInfo start, CancellationToken cancellationToken)
     {
-        var start = ChildEnvironment.Start("git", ["-C", directory, .. args]);
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
         Process? git;
@@ -107,7 +109,7 @@ internal sealed class GitRepoLocator : IRepoLocator
             await git.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
             var text = (await output.ConfigureAwait(false)).Trim();
             _ = await error.ConfigureAwait(false);   // 'not a git repository' and the like: no repo
-            return git.ExitCode == 0 && text.Length > 0 ? text : null;
+            return text.Length > 0 ? text : null;   // a failed rev-parse still printed what it knew
         }
         catch (OperationCanceledException)
         {

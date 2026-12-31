@@ -14,7 +14,7 @@ internal static class WorktreeMarks
     {
         try
         {
-            if (GitFolder(path) is not { } git)
+            if (DotGit.Folder(path) is not { } git)
             {
                 return null;
             }
@@ -28,21 +28,6 @@ internal static class WorktreeMarks
         {
             return null;
         }
-    }
-
-    /// <summary>The tree's own git folder: '.git' of a main checkout, or the folder the '.git' file of a linked one names.</summary>
-    private static string? GitFolder(string path)
-    {
-        const string Pointer = "gitdir: ";
-        var git = Path.Combine(path, ".git");
-        if (Directory.Exists(git))
-        {
-            return git;
-        }
-
-        return File.Exists(git) && File.ReadAllText(git).Trim() is { } text && text.StartsWith(Pointer, StringComparison.Ordinal)
-            ? Path.GetFullPath(Path.Combine(path, text[Pointer.Length..]))
-            : null;
     }
 
     /// <summary>What HEAD's branch points at: the commit in its loose ref file, or the state of packed-refs when it has none. A detached HEAD names its commit itself.</summary>

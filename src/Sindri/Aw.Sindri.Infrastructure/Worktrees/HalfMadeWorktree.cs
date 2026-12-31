@@ -9,7 +9,6 @@ internal static class HalfMadeWorktree
     /// <summary>How the lock reason of a tree that Sindri kept starts; what follows says why.</summary>
     internal const string Kept = "sindri kept this tree: ";
 
-    private const string Pointer = "gitdir: ";
     private const string Initializing = "initializing";
 
     /// <summary>Why the tree must not be handed out, or null when it may be (or it is not a linked worktree).</summary>
@@ -40,12 +39,7 @@ internal static class HalfMadeWorktree
         Admin(worktree) is { } admin && string.Equals(Reason(Path.Combine(admin, "locked")), Initializing, StringComparison.Ordinal);
 
     // the tree's folder under the common git folder's 'worktrees'; null when it is not a linked worktree
-    private static string? Admin(string worktree)
-    {
-        var file = Path.Combine(worktree, ".git");
-        var text = File.Exists(file) ? File.ReadAllText(file).Trim() : string.Empty;
-        return text.StartsWith(Pointer, StringComparison.Ordinal) ? Path.GetFullPath(text[Pointer.Length..], worktree) : null;
-    }
+    private static string? Admin(string worktree) => DotGit.Named(worktree);
 
     /// <summary>What to do about a locked entry whose folder is gone.</summary>
     /// <param name="repoRoot">The repo that lists it.</param>
