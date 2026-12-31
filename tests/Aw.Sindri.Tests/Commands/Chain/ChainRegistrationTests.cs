@@ -120,7 +120,7 @@ public sealed class ChainRegistrationTests : IDisposable
     // The Linear project sync pulls Linear issues over HTTPS and moves cards under the same per-card gate, so it is ungated too (issue 5524). Board hands-off, move, link and reopen wait on per-card ICardAutomationGate.Owner (which LinearStateMover and BoardSettler hold across Linear HTTPS / git worktree writes); holding the 5 s process-wide CommandGateLock while waiting would fail unrelated commands with SND-API-009.
     [Fact, Trait("Lane", "unit")]
     public void The_board_card_gate_writes_are_audited_and_authorized_but_do_not_hold_the_command_gate_while_waiting_on_a_card() =>
-        AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 10);
+        AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 11);
 
     // Whoever types 'sindri remote off' or 'revoke' may have just lost a phone: neither waits behind another command, the one that phone started included (issue 5561).
     [Fact, Trait("Lane", "unit")]
@@ -183,16 +183,22 @@ public sealed class ChainRegistrationTests : IDisposable
         }
     }
 
-    private static bool IsBoardCardGateCommand(Type service) => service.GenericTypeArguments[0] == typeof(Features.Boards.SetBoardCardHandsOffRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.SetBoardCardDetailsRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.MoveBoardCardRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.LinkBoardCardRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.ReopenBoardCardRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.ArchiveBoardCardRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.ReplyToCardRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.ReleaseCardReplyRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.SyncBoardLinearRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.UpsertBoardCardRequest);
+    private static readonly HashSet<Type> _boardCardGateCommands =
+    [
+        typeof(Features.Boards.SetBoardCardHandsOffRequest),
+        typeof(Features.Boards.SetBoardCardDetailsRequest),
+        typeof(Features.Boards.MoveBoardCardRequest),
+        typeof(Features.Boards.FinishColumnSkillRequest),   // why: it moves the card and sends its agent the next column's skill, like a move (#7006)
+        typeof(Features.Boards.LinkBoardCardRequest),
+        typeof(Features.Boards.ReopenBoardCardRequest),
+        typeof(Features.Boards.ArchiveBoardCardRequest),
+        typeof(Features.Boards.ReplyToCardRequest),
+        typeof(Features.Boards.ReleaseCardReplyRequest),
+        typeof(Features.Boards.SyncBoardLinearRequest),
+        typeof(Features.Boards.UpsertBoardCardRequest),
+    ];
+
+    private static bool IsBoardCardGateCommand(Type service) => _boardCardGateCommands.Contains(service.GenericTypeArguments[0]);
 
     private static bool IsRemoteOff(Type service) => service.GenericTypeArguments[0] == typeof(Features.RemoteAccess.TurnRemoteOffRequest)
         || service.GenericTypeArguments[0] == typeof(Features.RemoteAccess.RevokeDeviceRequest);
