@@ -196,10 +196,19 @@
       "run": {
         "argv": [
           "node",
-          "scripts/check-deps.mjs"
+          "scripts/check-deps.mjs",
+          "--root",
+          "{head}"
         ],
         "cwd": "repo"
       },
+      "params": [
+        {
+          "name": "head",
+          "required": true,
+          "description": "Folder to check: . for this checkout, or another checkout of the repo"
+        }
+      ],
       "prerequisites": [
         "node"
       ],
