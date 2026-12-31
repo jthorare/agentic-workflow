@@ -55,7 +55,7 @@ internal static class CardMateWords
 
     /// <summary>Why a text wasn't sent, when that is certain: Sindri never took it.</summary>
     /// <param name="code">The refusal's code.</param>
-    /// <param name="detail">Sindri's words, cleaned: only for a code this app doesn't know.</param>
+    /// <param name="detail">Sindri's words, cleaned: only for "not built", whose reason differs from case to case, and for a code this app doesn't know.</param>
     /// <returns>A sentence.</returns>
     internal static string NotSent(string code, string detail) => string.Equals(code, "SND-WAKE-005", StringComparison.Ordinal) ? CardLabels.TakenId : "Nothing was sent" + Reason(code, detail);
 
@@ -86,7 +86,6 @@ internal static class CardMateWords
         "SND-WAKE-010" => ", because the card's agent is out of usage.",
         "SND-WAKE-011" => ", because three tries on this card failed. Look at the card on the computer.",
         "SND-WAKE-012" => ", because Sindri doesn't take this phone as the owner's. Pair it again.",
-        NotBuilt => ", because the Sindri on this computer can't wake a card's agent yet.",
         NoRoom => ", because the computer is short of memory or disk space.",
         "SND-BOARD-003" => ", because the card is hands-off or was removed.",
         "SND-WAKE-017" => ", " + NoRepository,

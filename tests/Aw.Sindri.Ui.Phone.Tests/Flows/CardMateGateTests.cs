@@ -101,22 +101,21 @@ public sealed class CardMateGateTests : IDisposable
         Assert.Equal(live ? CardLabels.Delivered : null, _talk.Note);
     }
 
-    // why: a Sindri could serve the seat before its wake call works. One refused send is the proof, and after it nothing on the page promises.
+    // why: with no reply to fall back to, one refusal must not turn Send off: what Sindri has not built for this text it may take a moment later
     [Fact]
-    public async Task A_seat_whose_wake_call_is_not_built_goes_back_to_the_page_as_before()
+    public async Task A_not_built_answer_with_no_reply_to_fall_back_to_says_why_and_leaves_send_on()
     {
         _sindri.On(SeatJson.Detail, SeatJson.Card(SeatJson.NoAgent, SeatJson.Seat()));
         await _talk.Read();
         _talk.Draft = "go on";
         await Send();
-        Assert.Equal(("go on", "Nothing was sent, because the Sindri on this computer can't wake a card's agent yet.", Reason), (_talk.Draft, _talk.Note, _talk.Status));
+        Assert.Equal(("go on", "Nothing was sent: " + NotBuilt, true), (_talk.Draft, _talk.Note, _talk.CanSend));
 
+        _sindri.On(SeatJson.Wake, SeatJson.Woke("started"));
         await Send();
-        _talk.Draft = string.Empty;
-        await _talk.Read();
 
-        Assert.Equal((false, false, Reason), (_talk.ShowsBox, _talk.CanSend, _talk.Status));
-        _ = Assert.Single(_sindri.Calls, static c => string.Equals(c, SeatJson.Wake, StringComparison.Ordinal));
+        Assert.Equal(string.Empty, _talk.Draft);
+        Assert.Equal(2, _sindri.Calls.Count(static c => string.Equals(c, SeatJson.Wake, StringComparison.Ordinal)));
     }
 
     [Fact]

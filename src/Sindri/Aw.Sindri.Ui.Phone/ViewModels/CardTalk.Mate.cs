@@ -12,7 +12,7 @@ internal sealed partial class CardTalk
     // Under this word a text keeps its id, whatever the seat's number is by then.
     private const string ToMate = "wake";
 
-    // why: Sindri answered "not built" to a wake, so its seat promised too much. Until the app starts again this page is as it was before the seat.
+    // why: Sindri answered "not built" to a wake, so its seat promised too much for this text
     private bool _wakeOff;
 
     private static readonly string[] _liveStates = ["starting", "working", "asking", "idle"];
@@ -20,7 +20,11 @@ internal sealed partial class CardTalk
     /// <summary>Gets the session of the agent that sits on the card now, as the seat names it, or null.</summary>
     internal string? SeatSession => _read?.Agent is { } agent && _liveStates.Contains(agent.State, StringComparer.Ordinal) ? agent.Session : null;
 
-    private CardSeat Seat => new(_wakeOff ? null : _read?.Agent);
+    // why: a "not built" answer moves the text to the reply call only while that call can take it. Where it can't, the seat stays, so Send is never
+    // turned off by one refusal: the next tap asks Sindri again.
+    private CardSeat Seat => SeatOf(_read);
+
+    private CardSeat SeatOf(CardReplyDetailView? read) => new(_wakeOff && new CardReplyPlace(read?.Reply).TakesText ? null : read?.Agent);
 
     private bool TakesText => Seat.Wakes || (!Seat.Blocks && Place.TakesText);
 
@@ -35,7 +39,7 @@ internal sealed partial class CardTalk
     {
         var reply = read.Reply ?? new();
         var listed = (reply.Waiting ?? []).Select(static w => w.ReplyId).ToHashSet(StringComparer.Ordinal);
-        CardSeatWaitingView[] more = [.. new CardSeat(_wakeOff ? null : read.Agent).Waiting.Where(w => !listed.Contains(w.RequestId))];
+        CardSeatWaitingView[] more = [.. SeatOf(read).Waiting.Where(w => !listed.Contains(w.RequestId))];
         return more.Length == 0 ? read : read with { Reply = reply with { Waiting = [.. reply.Waiting ?? [], .. more.Select(static w => new CardReplyWaitingView(w.RequestId, string.Empty, FirstPart(w.Text), w.Source))] } };
     }
 

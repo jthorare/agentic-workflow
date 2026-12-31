@@ -10,7 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 
-/// <summary>The card page against Sindri as it is on main: the seat with every field of its record (`CardAgentSeat`, which this project may not reference), and the wake call that refuses `expectSeat` as not built.</summary>
+/// <summary>The card page against Sindri as it is on main: the seat with every field of its record (`CardAgentSeat`, which this project may not reference), and a wake call that refuses as not built (an older Sindri refused every `expectSeat` so).</summary>
 [Trait("Lane", "unit")]
 public sealed class CardMateServerTests : IDisposable
 {
@@ -31,7 +31,7 @@ public sealed class CardMateServerTests : IDisposable
 
     public void Dispose() => _http.Dispose();
 
-    // why: main refuses a wake with `expectSeat` before it looks the id up, so that refusal has no `kept`
+    // why: an older Sindri refuses a wake with `expectSeat` before it looks the id up, so that refusal has no `kept`
     [Fact]
     public async Task A_wake_refused_as_not_built_leaves_the_text_to_go_out_once_by_the_reply_call_under_a_new_id()
     {
@@ -41,7 +41,7 @@ public sealed class CardMateServerTests : IDisposable
         _talk.Draft = Typed;
 
         await Send();
-        Assert.Equal((Typed, "Nothing was sent, because the Sindri on this computer can't wake a card's agent yet."), (_talk.Draft, _talk.Note));
+        Assert.Equal((Typed, "Nothing was sent: made-up detail (fix: made-up fix)"), (_talk.Draft, _talk.Note));
         await Send();
         await Send();
         await Send();
