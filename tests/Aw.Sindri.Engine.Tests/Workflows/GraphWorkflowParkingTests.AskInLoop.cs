@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.Graphs;
 
 namespace Aw.Sindri.Tests.Workflows;
 

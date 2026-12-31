@@ -10,7 +10,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.CancelWorkflowRun;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
 using Aw.Sindri.Testing.Workflow;
 using Microsoft.Extensions.Logging.Abstractions;
 

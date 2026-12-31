@@ -127,5 +127,4 @@ TemporalSettings
 UsageFlush
 ViewsCatchUp
 WorkerActivities
-WorkflowSchedulerCodeAttribute
 WorkflowsHome
