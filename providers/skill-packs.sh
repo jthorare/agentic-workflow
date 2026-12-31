@@ -21,7 +21,7 @@ PLANNING_SKILLS=(autoplan productReview archReview planDesignReview planDevexRev
 SCAFFOLD_SKILLS=(new-package new-slice new-toolkit)
 DESIGN_SKILLS=(design-analyze design-analyze-web design-language design-evolve design-evolve-web design-mockup design-mockup-web design-implement design-implement-web design-refine design-shotgun design-verify clickable-prototype)
 IOS_SKILLS=(design-analyze-ios design-evolve-ios design-mockup-ios design-implement-ios)
-EXTRA_SKILLS=(bugReport meta judge bugFixOrchestrator testAudit syncDocs weeklyRetro deep-performance harvest-workflow deslop intent-layer-lint)
+EXTRA_SKILLS=(bugReport meta judge bugFixOrchestrator testAudit syncDocs weeklyRetro deep-performance harvest-workflow deslop intent-layer-lint prune-prose)
 
 # Retired skills unlinked from every provider skills dir on each run (idempotent):
 # - Prism skills and stale standalone impeccable copies (canonical pbakaus/impeccable v3.1.1+ is an external umbrella skill)

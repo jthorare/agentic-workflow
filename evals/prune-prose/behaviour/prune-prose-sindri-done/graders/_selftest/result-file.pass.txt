@@ -1,0 +1,1 @@
+{"skill": "prune-prose", "verdict": "PRUNED", "artifacts": ["/repo/AGENTS.md"], "summary": "Removed the violet warning.", "removed_lines": "1", "proof_refs": "scripts/tests/beacon.test.sh"}

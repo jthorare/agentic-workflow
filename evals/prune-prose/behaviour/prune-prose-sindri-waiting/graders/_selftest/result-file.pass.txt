@@ -1,0 +1,1 @@
+{"skill": "prune-prose", "verdict": "CLEAN", "artifacts": [], "summary": "Authentication rule needs approval.", "removed_lines": "0", "proof_refs": "none", "waiting": "Approve removing the authentication rule?"}

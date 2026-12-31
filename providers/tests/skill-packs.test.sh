@@ -33,6 +33,7 @@ check "bootstrap is in no pack (it is always linked)" "$(printf '%s\n' "$in_pack
 check "no deprecated skill is in a pack" "$(comm -12 <(printf '%s\n' "$in_packs" | sort -u) <(printf '%s\n' "${DEPRECATED_SKILLS[@]}" | sort -u))" ""
 check "aw_pack_skills refuses an unknown pack" "$(aw_pack_skills nope; echo $?)" "1"
 check "core is the 20 daily skills" "${#CORE_SKILLS[@]}" "20"
+check "prune-prose needs --with-extra" "$(aw_skill_pack prune-prose)" "extra"
 check "verify-changed ships by default" "$(aw_skill_pack verify-changed)" "core"
 check "the native packs are core, planning, scaffolds, design, ios, extra" "$AW_NATIVE_PACKS" "core planning scaffolds design ios extra"
 check "aw_skill_pack names a skill's pack" "$(aw_skill_pack system-design) $(aw_skill_pack new-slice) $(aw_skill_pack deslop) $(aw_skill_pack review)" "planning scaffolds extra core"
