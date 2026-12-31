@@ -10,7 +10,6 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// </summary>
 internal sealed class GitWorktreeBranchReader : IWorktreeBranchReader
 {
-    private const string GitDirPrefix = "gitdir:";
     private const string RefHeadsPrefix = "ref: refs/heads/";
 
     /// <inheritdoc />
@@ -22,7 +21,7 @@ internal sealed class GitWorktreeBranchReader : IWorktreeBranchReader
             return (string?)null;
         }
 
-        var headPath = await ResolveHeadPath(worktree.Path, cancellationToken).ConfigureAwait(false);
+        var headPath = ResolveHeadPath(worktree.Path);
         if (headPath is null || !File.Exists(headPath))
         {
             return (string?)null;
@@ -41,35 +40,11 @@ internal sealed class GitWorktreeBranchReader : IWorktreeBranchReader
         }
     }
 
-    private static async ValueTask<string?> ResolveHeadPath(string worktreePath, CancellationToken cancellationToken)
+    private static string? ResolveHeadPath(string worktreePath)
     {
         try
         {
-            var dotGit = Path.Combine(worktreePath, ".git");
-            if (Directory.Exists(dotGit))
-            {
-                return Path.Combine(dotGit, "HEAD");
-            }
-
-            if (!File.Exists(dotGit))
-            {
-                return null;
-            }
-
-            var line = (await File.ReadAllTextAsync(dotGit, cancellationToken).ConfigureAwait(false)).Trim();
-            if (!line.StartsWith(GitDirPrefix, StringComparison.Ordinal))
-            {
-                return null;
-            }
-
-            var target = line[GitDirPrefix.Length..].Trim();
-            if (string.IsNullOrEmpty(target))
-            {
-                return null;
-            }
-
-            var resolved = Path.IsPathRooted(target) ? target : Path.GetFullPath(Path.Combine(worktreePath, target));
-            return Path.Combine(resolved, "HEAD");
+            return DotGit.Folder(worktreePath) is { } git ? Path.Combine(git, "HEAD") : null;
         }
         catch (Exception ex) when (IsPathOrIoError(ex))   // boundary: malformed gitdir or unreadable .git fails closed
         {
