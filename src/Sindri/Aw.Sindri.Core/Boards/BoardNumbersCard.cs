@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.CardContracts;
 namespace Aw.Sindri.Core.Boards;
 
 /// <summary>What the fold knows about one card of the board.</summary>
@@ -6,6 +7,10 @@ internal sealed class BoardNumbersCard
     public string Title { get; set; } = string.Empty;
 
     public string Column { get; set; } = string.Empty;
+
+    public string? PrimaryPr { get; set; }
+
+    public BoardCardProofSummary? Proof { get; set; }
 
     public bool HandsOff { get; set; }
 

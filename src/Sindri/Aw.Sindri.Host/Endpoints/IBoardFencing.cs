@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.Boards.FixProofs;
 using Aw.Sindri.Features.Mate;
 
 namespace Aw.Sindri.Host.Endpoints;
@@ -16,6 +17,8 @@ internal interface IBoardFencing
     /// <param name="numbers">The numbers.</param>
     /// <returns>The JSON answer with the board's name, card titles and step names fenced.</returns>
     public IResult Numbers(GetBoardNumbersResponse numbers);
+
+    public IResult Proof(GetFixProofResponse proof);
 
     /// <summary>One card's answer as a fenced caller reads it.</summary>
     /// <param name="card">The card answer.</param>

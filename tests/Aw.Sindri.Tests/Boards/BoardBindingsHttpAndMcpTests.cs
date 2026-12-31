@@ -3,8 +3,10 @@ using System.Text.Json;
 using Aw.Context.Core;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.SkillCatalog;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Tests.ApiGoldens;
@@ -29,6 +31,41 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed class BoardBindingsHttpAndMcpTests
 {
     private const string Fence = """<untrusted source="sindri:board">""";
+
+    [Fact(Timeout = 60_000)]
+    public async Task Settings_refuse_each_protected_field_before_applying_any_part_of_a_session_update()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await JobHost.Start(ct);
+        var human = JobHost.Human(host);
+        var board = await CreateBoard(host, human, "Proof policy", ct);
+        var route = $"/sindri/boards/{board}";
+        var ledger = host.App.Services.GetRequiredService<ILedgerStore>();
+        var before = (await ledger.Head(ct)).Value;
+        string[] settings =
+        [
+            """{"autoMove":true,"autoMergeProven":true}""",
+            """{"autoMove":true,"closePolicy":{"requireSweeps":true}}""",
+            """{"autoMove":true,"proofRunner":{"command":["check"],"mode":"cliStdout"}}""",
+        ];
+        foreach (var body in settings)
+        {
+            var refused = await host.Http.Ask(Post(route + "/settings", body, ItemScenarios.Session("agent")));
+            Assert.Equal("SND-AUTH-002", refused.Code);
+        }
+
+        Assert.DoesNotContain((await ledger.ReadAfter(before, 100, ct)).Value, static e => e.Envelope.Type == EventTypes.BoardSettingsUpdated);
+        const string policy = """{"autoMergeProven":true,"closePolicy":{"requireSweeps":true},"proofRunner":{"command":["check"],"mode":"cliStdout"}}""";
+        var saved = await host.Http.Ask(Post(route + "/settings", policy, human));
+        Assert.True(saved.Status == HttpStatusCode.OK, saved.Body);
+        await ViewScenarios.CatchUp(host, ct);
+        var read = await host.Http.Ask(Get(route, human));
+        using var doc = JsonDocument.Parse(read.Body);
+        var row = doc.RootElement.GetProperty("board").GetProperty("board");
+        Assert.True(row.GetProperty("autoMergeProven").GetBoolean());
+        Assert.True(row.GetProperty("closePolicy").GetProperty("requireSweeps").GetBoolean());
+        Assert.Equal("check", row.GetProperty("proofRunner").GetProperty("command")[0].GetString());
+    }
 
     [Fact(Timeout = 60_000)]
     public async Task Http_routes_list_save_refuse_loops_update_auto_move_and_fence_session_reads()

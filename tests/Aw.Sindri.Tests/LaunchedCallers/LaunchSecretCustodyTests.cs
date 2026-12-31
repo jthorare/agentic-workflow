@@ -32,12 +32,7 @@ public sealed class LaunchSecretCustodyTests(LaunchedCallerHost host) : IClassFi
         Assert.False(context.Matches(launch, "wrong"));
         var hash = LaunchSecrets.PathFor(directory, launch);
         var staged = LaunchSecrets.SecretPathFor(directory, launch);
-        if (!OperatingSystem.IsWindows())
-        {
-            const UnixFileMode owner = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-            Assert.Equal(owner, File.GetUnixFileMode(hash));
-            Assert.Equal(owner, File.GetUnixFileMode(staged));
-        }
+        AssertOwnerOnly(hash, staged);
 
         var answer = await host.Http.Ask(Get("/test/launched-caller", [.. Human(host.Token.Value), (SindriHeaders.LaunchSecret, "wrong")]));
         Assert.Equal((HttpStatusCode.OK, "Session"), (answer.Status, answer.Body));
@@ -56,5 +51,15 @@ public sealed class LaunchSecretCustodyTests(LaunchedCallerHost host) : IClassFi
         Assert.Empty(services.GetRequiredService<ILaunchSecrets>().For(launch));
         Assert.False(File.Exists(hash));
         Assert.False(File.Exists(staged));
+    }
+
+    private static void AssertOwnerOnly(string hash, string staged)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            const UnixFileMode owner = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            Assert.Equal(owner, File.GetUnixFileMode(hash));
+            Assert.Equal(owner, File.GetUnixFileMode(staged));
+        }
     }
 }

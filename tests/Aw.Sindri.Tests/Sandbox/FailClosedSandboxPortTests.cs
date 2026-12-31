@@ -1,7 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Host.Sandbox;
-using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Server;
 
 namespace Aw.Sindri.Tests.Sandbox;
@@ -17,7 +16,7 @@ public sealed class FailClosedSandboxPortTests
         var slice = new SliceHarness();
         var ct = TestContext.Current.CancellationToken;
         var grant = await slice.HoldLease();
-        var malformed = slice.Events.Entry(EventTypes.ItemCreated, new SandboxLearnEnded(slice.Clock.GetUtcNow(), null), "bad-item");
+        var malformed = slice.Events.Entry(EventTypes.ItemCreated, new SandboxLearnEnded(slice.Clock.GetUtcNow()), "bad-item");
         Assert.True((await slice.Store.Append(malformed, grant, ct)).IsSuccess);
         var ledger = new SwitchableLedgerReader(slice.Store) { Failing = failedScan };
 

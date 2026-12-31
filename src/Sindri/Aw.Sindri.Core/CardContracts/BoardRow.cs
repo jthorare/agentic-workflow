@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Aw.Sindri.Core.CardContracts.Settings;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 
@@ -20,9 +21,44 @@ namespace Aw.Sindri.Core.CardContracts;
 public sealed record BoardRow(BoardId Id, string Name, IReadOnlyList<string> Columns, string? Repo, DateTimeOffset CreatedAt, bool AutoMove = false, string? ProjectKey = null, bool Archived = false,
     BoardAssignee? Assignee = null, IReadOnlyList<string>? Members = null, int Snapshot = 0, DateTimeOffset? SyncedAt = null)
 {
+    /// <summary>Whether an eligible proven head may merge automatically.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AutoMergeProven { get; init; }
+
+    /// <summary>Evidence required for closing this board.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BoardClosePolicy? ClosePolicy { get; init; }
+
+    /// <summary>The command pinned by the owner.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProofRunnerConfig? ProofRunner { get; init; }
+
     /// <summary>How many agents of this board's cards may run at a time, on top of the profile's 'boards.maxConcurrentAgents'; null for no limit of its own.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? MaxConcurrentAgents { get; init; }
+
+    /// <summary>Finds the Done column or the final column on a custom board.</summary>
+    /// <param name="columns">The board's columns in order.</param>
+    /// <returns>The completion column, or null on an empty board.</returns>
+    public static string? DoneColumn(IReadOnlyList<string> columns) =>
+        columns.FirstOrDefault(static c => string.Equals(c, "Done", StringComparison.OrdinalIgnoreCase))
+        ?? (columns.Count > 0 ? columns[^1] : null);
+
+    /// <summary>Applies only the settings supplied by this caller.</summary>
+    /// <param name="settings">The recorded board settings.</param>
+    /// <returns>The updated board.</returns>
+    public BoardRow Apply(BoardSettingsUpdated settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return this with
+        {
+            AutoMove = settings.AutoMove ?? AutoMove,
+            MaxConcurrentAgents = settings.LimitAfter(MaxConcurrentAgents),
+            AutoMergeProven = settings.AutoMergeProven ?? AutoMergeProven,
+            ClosePolicy = settings.ClosePolicy ?? ClosePolicy,
+            ProofRunner = settings.ProofRunner ?? ProofRunner,
+        };
+    }
 
     /// <summary>Whether <paramref name="card"/> shows on this board: on an assigned-to-me board, once a sync has completed, only the cards of the last completed one do.</summary>
     /// <param name="card">A card of this board.</param>

@@ -63,6 +63,7 @@ namespace Aw.Sindri.Host;
 // a board's and Reviews' offer to read a repo's pull requests
 [JsonSerializable(typeof(Features.ReadPullRequests.ReadPullRequestsRequest)), JsonSerializable(typeof(Features.ReadPullRequests.ReadPullRequestsResponse))]
 [JsonSerializable(typeof(Features.Boards.GetCardMergeResponse))]
+[JsonSerializable(typeof(BoardCardProofRecorded)), JsonSerializable(typeof(Core.Boards.BoardNumberCommand))]
 [JsonSerializable(typeof(BoardCardMerged)), JsonSerializable(typeof(BoardCardMergeUnanswered))]   // a merge from a card, kept (issue 6029)
 // work seam B: the merge permission and step
 [JsonSerializable(typeof(Features.Boards.SetBoardMergePermissionRequest))]

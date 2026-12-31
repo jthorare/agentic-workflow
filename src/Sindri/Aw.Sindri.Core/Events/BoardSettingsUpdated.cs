@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Aw.Sindri.Core.CardContracts.Settings;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Events;
@@ -6,7 +7,11 @@ namespace Aw.Sindri.Core.Events;
 /// <summary>Payload of 'board.settings.updated' (issue 5248): updates board-level automation settings such as AutoMove.</summary>
 /// <param name="Board">The board id.</param>
 /// <param name="AutoMove">Whether bound workflows may automatically move cards to their outcome destination.</param>
-public sealed record BoardSettingsUpdated(BoardId Board, bool AutoMove)
+/// <param name="AutoMergeProven">Whether proven heads may merge.</param>
+/// <param name="ClosePolicy">The owner's closing requirements.</param>
+/// <param name="ProofRunner">The owner's command.</param>
+public sealed record BoardSettingsUpdated(BoardId Board, bool? AutoMove = null, bool? AutoMergeProven = null,
+    BoardClosePolicy? ClosePolicy = null, ProofRunnerConfig? ProofRunner = null)
 {
     /// <summary>How many agents of the board's cards may run at a time: 0 takes the limit away, null leaves it as it is.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

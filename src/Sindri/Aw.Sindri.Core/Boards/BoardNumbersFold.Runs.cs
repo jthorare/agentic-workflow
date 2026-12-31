@@ -31,7 +31,7 @@ public sealed partial class BoardNumbersFold
         folds[EventTypes.WorkflowRunStarted] = static (f, e) => f.Read<WorkflowRunStartedPayload>(e, p => f.Started(p, e));
         folds[EventTypes.WorkflowRunFinished] = static (f, e) => f.Read<WorkflowRunFinishedPayload>(e, p => f.CloseRun(p.RunId, e.Envelope.OccurredAt));
         folds[EventTypes.WorkflowRunCancelled] = static (f, e) => f.Read<WorkflowRunCancelledPayload>(e, p => f.Cancelled(p, e));
-        folds[EventTypes.CommandHandled] = static (f, e) => f.Read<CommandHandled>(e, p => f.Commanded(p, e));
+        folds[EventTypes.CommandHandled] = static (f, e) => f.Read<BoardNumberCommand>(e, p => f.Commanded(p, e));
         folds[BoardRunContinued.Type] = static (f, e) => f.Read<BoardRunContinued>(e, p => f.Continued(p, e));
     }
 
@@ -107,7 +107,7 @@ public sealed partial class BoardNumbersFold
         }
     }
 
-    private void Commanded(CommandHandled handled, LedgerEvent recorded)
+    private void Commanded(BoardNumberCommand handled, LedgerEvent recorded)
     {
         if (string.Equals(handled.Command.Value, CancelCommand, StringComparison.Ordinal) && handled.Outcome == Commands.CommandOutcome.Accepted && ByPerson(handled.Caller))
         {
