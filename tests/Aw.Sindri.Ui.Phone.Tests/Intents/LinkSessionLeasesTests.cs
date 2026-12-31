@@ -108,6 +108,27 @@ public sealed class LinkSessionLeasesTests
     });
 
     [Fact]
+    public void LinkSession_newer_RemoveKey_succeeds_when_overlapping_earlier_RemoveKey_on_active_lease() => UiPump.Run(async () =>
+    {
+        var rig = await PairedRigAsync(PhoneRig.Studio);
+        var session = new LinkSession(rig.Ports());
+        session.Pick(PhoneRig.Studio);
+        await session.Connect();
+
+        var lease = session.TryAcquireIntentLease(PhoneRig.Studio.Id);
+        Assert.NotNull(lease);
+        var first = session.RemoveKey(PhoneRig.Studio);
+        await Task.Yield();
+        var second = session.RemoveKey(PhoneRig.Studio);
+        await Task.Yield();
+
+        lease.Dispose();
+        Assert.NotNull(await first);
+        Assert.Null(await second);
+        Assert.DoesNotContain("sindri-phone:studio", rig.Machine.AuthorizedKeys, StringComparison.Ordinal);
+    });
+
+    [Fact]
     public void LinkSession_draining_StopAll_marks_later_RemoveKey_as_stopped_instead_of_reporting_gone() => UiPump.Run(async () =>
     {
         var rig = await PairedRigAsync(PhoneRig.Studio);

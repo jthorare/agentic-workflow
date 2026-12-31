@@ -114,6 +114,40 @@ public sealed class PhoneIntentDispatcherEdgeTests
     }
 
     [Fact]
+    public async Task AddBoardCard_cancelled_hands_off_archives_cleanly_or_times_out_after_2s_grace()
+    {
+        var (rig, runner, _, dispatcher) = await SetupDispatcherAsync();
+        using var ownedRunner = runner;
+        var ct = TestContext.Current.CancellationToken;
+        rig.Sindri.On("GET /sindri/boards", """{"boards":[{"id":"brd_auto","name":"Ship","columns":["Backlog"],"autoMove":true}]}""");
+        rig.Sindri.On("GET /sindri/boards/brd_auto/bindings", """{"board":"brd_auto","autoMove":true,"bindings":[]}""");
+        rig.Sindri.On("POST /sindri/board-cards", """{"card":{"id":"crd_78","column":"Backlog","title":"Slow","handsOff":false,"version":1},"changed":true}""");
+        rig.Sindri.On("POST /sindri/board-cards/hands-off", """{"card":{"id":"crd_78","column":"Backlog","title":"Slow","handsOff":true,"version":2},"changed":true}""");
+        rig.Sindri.On("POST /sindri/board-cards/archive", """{"card":{"id":"crd_78","column":"Backlog","title":"Slow","handsOff":false,"version":2},"changed":true}""");
+
+        _ = rig.Sindri.Hold("POST /sindri/board-cards/hands-off");
+        var rolledBackCall = dispatcher.DispatchAsync(new IntentRequest("AddBoardCard") { Board = "Ship", Title = "Slow" }, ct);
+        await rig.Until(() => rig.Sindri.Calls.Contains("POST /sindri/board-cards/hands-off", StringComparer.Ordinal));
+        rig.Clock.Advance(TimeSpan.FromSeconds(16));
+        var rolledBack = await rolledBackCall;
+        Assert.False(rolledBack.Ok);
+        Assert.Equal("AW-INTENT-007", rolledBack.ErrorCode);
+
+        rig.Sindri.Calls.Clear();
+        _ = rig.Sindri.Hold("POST /sindri/board-cards/hands-off");
+        _ = rig.Sindri.Hold("POST /sindri/board-cards/archive");
+        var hungArchiveCall = dispatcher.DispatchAsync(new IntentRequest("AddBoardCard") { Board = "Ship", Title = "Slow" }, ct);
+        await rig.Until(() => rig.Sindri.Calls.Contains("POST /sindri/board-cards/hands-off", StringComparer.Ordinal));
+        rig.Clock.Advance(TimeSpan.FromSeconds(16));
+        await rig.Until(() => rig.Sindri.Calls.Contains("POST /sindri/board-cards/archive", StringComparer.Ordinal));
+        rig.Clock.Advance(TimeSpan.FromSeconds(3));
+        var timedOutArchive = await hungArchiveCall;
+        Assert.True(timedOutArchive.Ok && timedOutArchive.RequiresForeground);
+        Assert.Equal("hands_off_failed", timedOutArchive.ForegroundReason);
+        Assert.Equal("crd_78", timedOutArchive.TargetId);
+    }
+
+    [Fact]
     public async Task CheckReviews_prompts_foreground_when_GitHub_is_disconnected_and_formats_waiting_PRs()
     {
         var (rig, runner, _, dispatcher) = await SetupDispatcherAsync();

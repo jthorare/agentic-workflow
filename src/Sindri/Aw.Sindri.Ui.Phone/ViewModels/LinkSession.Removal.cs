@@ -86,7 +86,7 @@ internal sealed partial class LinkSession
         try
         {
             await drain.ConfigureAwait(true);
-            if (onlyIfInactive && (Current?.Id == computer || _up?.Id == computer))
+            if (except?.Stopped == true || (onlyIfInactive && (Current?.Id == computer || _up?.Id == computer)))
             {
                 return;
             }
