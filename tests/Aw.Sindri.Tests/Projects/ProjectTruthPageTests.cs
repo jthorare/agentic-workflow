@@ -28,10 +28,24 @@ public sealed class ProjectTruthPageTests
         public ValueTask<Result<ProjectTruthFacts>> Read(ProjectSources union, CancellationToken cancellationToken)
         {
             Asked.Add(union);
-            ReviewPull pull = new("acme/api", 1, "PR 1", "sam", Draft: false, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, "abc", [], [], ReviewersRead: true, [], "https://github.com/acme/api/pull/1");
+            ReviewPull pull = new("acme/api", 1, "PR 1", "sam", Draft: false, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, "abc", [], [], ReviewersRead: true, [], "https://github.com/acme/api/pull/1", Mergeable: false);
             Result<ProjectTruthFacts> facts = new ProjectTruthFacts([pull], new Dictionary<string, ReviewSummary>(StringComparer.Ordinal), [], [], Owner: null);
             return ValueTask.FromResult(facts);
         }
+    }
+
+    [Fact]
+    public async Task Linear_projects_sharing_a_repo_do_not_inherit_each_others_blocked_pulls()
+    {
+        var first = Card("linear:project/a", "https://github.com/acme/api/pull/1") with { Origin = ProjectOrigin.Led, Repos = ["acme/api"] };
+        var second = Card("prj_b") with { Origin = ProjectOrigin.Attached, Repos = ["acme/api"], OpenPrs = 0 };
+        var page = new ProjectsPage(null, null, [], [first, second], [], []);
+
+        var result = await ProjectTruthPage.Attach(page, new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal), new CountingFacts(), Token);
+
+        Assert.Equal(1, result.Projects[0].Truth.Health?.Blocked);
+        Assert.Empty(result.Projects[1].Truth.OpenPrs);
+        Assert.Null(result.Projects[1].Truth.Health);
     }
 
     [Fact]
