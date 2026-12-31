@@ -48,7 +48,7 @@ Files, bottom to top (a later line wins):
   read-only /home/owner/.agentic-workflow/policy  (dup-script reads the owner's per-box policy switches (lib/policy.sh))
   read-only /home/owner/.agentic-workflow/bin-r1b  (the heavy wrapper)
   read-only /home/owner/.agentic-workflow/hooks  (Codex, Cursor and Antigravity owner-installed hook scripts and adapters)
-  read-only /home/owner/.agentic-workflow/bin/cs/20261025T101500-ab12cd3  (the installed C# sindri and judge)
+  read-only /home/owner/.agentic-workflow/bin/cs/20261025T101500-ab12cd3  (the installed C# sindri, judge and aw-hook)
   read-only /home/owner/.agentic-workflow/bin/cs/current  (the wrappers exec into 'current': resolved to the stamp at plan time)
   read-only /home/owner/.agentic-workflow/cache/bin  (pinned host binaries (temporal, tla2tools, vale))
   empty     /home/owner/.agentic-workflow/sindri-app  (Sindri's real home is empty here: only the entries below exist)
