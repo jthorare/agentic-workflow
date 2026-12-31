@@ -46,6 +46,10 @@ expect "a devcontainer or .env.example change runs the bash tests (their checks 
   "$(printf '.devcontainer/Dockerfile\n.env.example\n')" \
   "$(printf 'bash=true\ndotnet=false\ntla=false')"
 
+expect "a sharded C# doc or dotenv catalog change runs the bash tests (check-doc-budgets and check-env-example)" \
+  "$(printf 'docs/csharp/sindri/cli-core.md\ndocs/reference/env-vars/sindri.env\n')" \
+  "$(printf 'bash=true\ndotnet=false\ntla=false')"
+
 expect "a Serena config or Dockerfile.serena change runs the bash tests" \
   "$(printf '.serena/project.yml\nDockerfile.serena-csharp\n')" \
   "$(printf 'bash=true\ndotnet=false\ntla=false')"

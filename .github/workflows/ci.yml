@@ -132,6 +132,8 @@ jobs:
       - name: Every env var the code reads is in .env.example
         # A C# change runs only the .NET job, so the env scan runs here, where every PR passes.
         run: scripts/check-env-example.sh
+      - name: Doc size budgets, legacy ratchets, and shard links
+        run: scripts/check-doc-budgets.sh --base origin/main
       - name: C# using blocks are in dotnet format's order
         # Seconds, on every PR: the format job says the same only after the build (issue 6904).
         run: scripts/check-cs-imports.sh
