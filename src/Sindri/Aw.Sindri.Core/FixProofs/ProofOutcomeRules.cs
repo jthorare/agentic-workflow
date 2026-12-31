@@ -14,7 +14,7 @@ public static class ProofOutcomeRules
         && Details(value);
 
     private static bool Details(ProofOutcome value) =>
-        ((value.Shape == ProofOutcomeShape.Invariant && value.Delta.Length == 0) || Line(value.Delta, 32))
+        ((value.Shape == ProofOutcomeShape.Invariant && value.Delta is { Length: 0 }) || Line(value.Delta, 32))
         && (value.Unit is null || Line(value.Unit, 16)) && Reference(value.EvidenceRef);
 
     private static bool Line(string? text, int cap) => !string.IsNullOrWhiteSpace(text) && text.Length <= cap
