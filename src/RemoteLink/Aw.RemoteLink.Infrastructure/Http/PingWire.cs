@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Ui.Phone.Http;
+namespace Aw.RemoteLink.Infrastructure.Http;
 
 /// <summary>The answer of 'GET /sindri/ping'.</summary>
 /// <param name="Pid">The Sindri's process id.</param>

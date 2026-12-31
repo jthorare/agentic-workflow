@@ -116,7 +116,7 @@ SSH.NET has some habits that `Aw.RemoteLink.Infrastructure/Ssh` works around:
 
 A password goes out as `password`, and as the answer to a `keyboard-interactive` question that hides what is typed. A question that shows what is typed gets an empty answer.
 
-The phone app's adapter (`src/Sindri/Aw.Sindri.Ui.Phone/Http/ForwardedHttp`) calls only `127.0.0.1`, with no proxy, no redirect and no cookie. It reads at most 64 KB and waits at most 10 seconds. A status of 500 or more on `/app/ready` counts as no answer.
+The calls through the forward (`src/RemoteLink/Aw.RemoteLink.Infrastructure/Http/ForwardedHttp`) are one adapter for the phone app and for `sindri remote connect`. Each app adds it with `AddRemoteLinkForwardedHttp` and passes in the other end's routes (`SindriRoutes`, `docs/csharp/sindri-contracts.md`), so the link library names no route of Sindri. The adapter calls only `127.0.0.1`, with no proxy, no redirect and no cookie. It reads at most 64 KB and waits at most 10 seconds. A status of 500 or more on `/app/ready` counts as no answer.
 
 ## The ssh program
 
