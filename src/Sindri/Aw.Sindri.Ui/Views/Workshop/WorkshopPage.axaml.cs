@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -28,11 +29,20 @@ internal sealed partial class WorkshopPage : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        _followed?.Shown -= OnShown;
-        _followed?.Marking?.Stopped -= OnMarkingStopped;
+        if (_followed is { } previous)
+        {
+            previous.Shown -= OnShown;
+            previous.Marking?.Stopped -= OnMarkingStopped;
+            previous.Xray?.PropertyChanged -= OnXrayChanged;
+        }
+
         _followed = Page;
-        _followed?.Shown += OnShown;
-        _followed?.Marking?.Stopped += OnMarkingStopped;
+        if (_followed is { } current)
+        {
+            current.Shown += OnShown;
+            current.Marking?.Stopped += OnMarkingStopped;
+            current.Xray?.PropertyChanged += OnXrayChanged;
+        }
     }
 
     /// <inheritdoc />
@@ -67,6 +77,26 @@ internal sealed partial class WorkshopPage : UserControl
             _ = WorkshopMark.Focus();
         }
     }, DispatcherPriority.Loaded);
+
+    // When X-Ray closes while focus was inside its panel, return focus to the toolbar toggle.
+    private void OnXrayChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(WorkshopXrayViewModel.IsOpen), StringComparison.Ordinal)
+            && Page?.Xray is { IsOpen: false })
+        {
+            Dispatcher.UIThread.Post(RestoreXrayFocusIfLost, DispatcherPriority.Loaded);
+        }
+    }
+
+    private void RestoreXrayFocusIfLost()
+    {
+        if (IsEffectivelyVisible
+            && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is null
+            && WorkshopXray is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true })
+        {
+            _ = WorkshopXray.Focus();
+        }
+    }
 
     /// <inheritdoc />
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

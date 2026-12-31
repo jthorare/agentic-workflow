@@ -341,6 +341,10 @@ assert_eq "broken fetch falls back to local origin/main and exits 0" "0" "$rc"
 assert_eq "offline fetch.ok is false" "false" "$(printf '%s' "$out" | jq -r '.fetch.ok')"
 assert_eq "offline stderr stays empty in --json mode" "" "$(cat "$TMPROOT/offline.err")"
 assert_contains "offline fetch.warning recorded in JSON" "$(printf '%s' "$out" | jq -r '.fetch.warning')" "nonexistent"
+rc=0
+/bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --report-only >"$TMPROOT/offline.json" 2>/dev/null || rc=$?
+assert_eq "report-only refuses a stale base after a failed fetch" "2" "$rc"
+assert_eq "a stale base produces no gate input" "" "$(cat "$TMPROOT/offline.json")"
 
 echo "3. selective routing: skills, tool-examples, deps, and affected bash-tests"
 
@@ -464,6 +468,137 @@ if [ "$excerpt_len" -gt 0 ] && [ "$excerpt_len" -le 2100 ]; then
 else
   fail "JSON excerpt length out of bounds: ${excerpt_len}"
 fi
+
+# The workflow must distinguish completed red checks from a broken verifier.
+metrics="$TMPROOT/roi logs/metrics.jsonl"
+report_args=(--root "$SCRATCH_REPO" --no-fetch --json --report-only --roi-log "$metrics")
+rc=0
+STUB_PROSE_FAIL=1 PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" "${report_args[@]}" >"$TMPROOT/red.json" || rc=$?
+assert_eq "report-only returns a completed red check" "0" "$rc"
+assert_eq "the gate sees passed=false" "false" "$(jq -r '.passed' "$TMPROOT/red.json")"
+assert_eq "the gate gets the bounded excerpt" "$excerpt" "$(jq -r '.checks[0].errorTail' "$TMPROOT/red.json")"
+log_path="$(jq -r '.checks[0].logPath' "$TMPROOT/red.json")"
+assert_contains "the failure log survives cleanup" "$(cat "$log_path")" "error Aw.Slop"
+rc=0
+PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" "${report_args[@]}" >"$TMPROOT/green.json" || rc=$?
+assert_eq "report-only returns a completed green check" "0" "$rc"
+assert_eq "the gate sees passed=true" "true" "$(jq -r '.passed' "$TMPROOT/green.json")"
+rc=0
+PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" "${report_args[@]}" --base ..bad >"$TMPROOT/bad.json" 2>/dev/null || rc=$?
+assert_eq "report-only keeps preflight errors separate" "2" "$rc"
+assert_eq "preflight errors emit no check report" "" "$(cat "$TMPROOT/bad.json")"
+rc=0
+/bin/bash "$SCRIPT" "${report_args[@]}" --dry-run >"$TMPROOT/plan.json" 2>/dev/null || rc=$?
+assert_eq "a dry run cannot certify checks" "2" "$rc"
+assert_eq "a dry run produces no gate input" "" "$(cat "$TMPROOT/plan.json")"
+
+# The stock command pins cwd and invokes the toolkit by absolute path.
+mkdir -p "$TMPROOT/broken-checkout" "$SCRATCH_REPO/scripts/ci"
+cp "$REPO/scripts/ci/affected-tests.sh" "$SCRATCH_REPO/scripts/ci/"
+cp "$SCRIPT" "$SCRATCH_REPO/scripts/verify-changed.sh"
+rc=0
+(cd "$TMPROOT/broken-checkout" && /bin/bash "$SCRATCH_REPO/scripts/verify-changed.sh" --base HEAD --json --report-only --roi-log "$metrics") \
+  >"$TMPROOT/broken.json" 2>"$TMPROOT/broken.err" || rc=$?
+assert_eq "report-only never substitutes the toolkit for a missing checkout" "2" "$rc"
+assert_contains "the checkout error identifies the problem" "$(cat "$TMPROOT/broken.err")" "git repo"
+assert_eq "a broken checkout produces no gate input" "" "$(cat "$TMPROOT/broken.json")"
+
+rc=0
+/bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --report-only --roi-log "$TMPROOT" \
+  >"$TMPROOT/append.json" 2>"$TMPROOT/append.err" || rc=$?
+assert_eq "a metrics append to a directory is a tool failure" "2" "$rc"
+assert_eq "a failed metrics append produces no gate input" "" "$(cat "$TMPROOT/append.json")"
+
+printf '%s\n' 'echo "Vale is missing" >&2' 'exit 2' > "$SCRATCH_REPO/scripts/check-prose.sh"
+rc=0
+/bin/bash "$SCRIPT" "${report_args[@]}" >"$TMPROOT/setup.json" 2>"$TMPROOT/setup.err" || rc=$?
+assert_eq "checker setup errors take the command failure branch" "2" "$rc"
+assert_contains "the tool notification includes the checker error" "$(cat "$TMPROOT/setup.err")" "Vale is missing"
+assert_eq "checker setup errors produce no gate input" "" "$(cat "$TMPROOT/setup.json")"
+rc=0
+/bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --json >"$TMPROOT/ordinary.json" || rc=$?
+assert_eq "ordinary JSON retains its failed check exit" "1" "$rc"
+assert_eq "ordinary JSON retains the checker exit code" "2" "$(jq -r '.checks[0].exitCode' "$TMPROOT/ordinary.json")"
+rm "$SCRATCH_REPO/scripts/check-prose.sh"
+rc=0
+/bin/bash "$SCRIPT" "${report_args[@]}" >"$TMPROOT/missing.json" 2>"$TMPROOT/missing.err" || rc=$?
+assert_eq "a missing checker takes the command failure branch" "2" "$rc"
+assert_contains "the missing checker is named" "$(cat "$TMPROOT/missing.err")" "check-prose.sh not found"
+assert_eq "a missing checker produces no gate input" "" "$(cat "$TMPROOT/missing.json")"
+assert_eq "one metric per completed run" "[false,true]" "$(jq -sc 'map(.passed)' "$metrics")"
+assert_not_contains "metrics omit tool output" "$(cat "$metrics")" "Aw.Slop"
+
+make_scratch_repo "report-launch"
+echo "# changed" >> "$SCRATCH_REPO/deps.yaml"
+printf '%s\n' '#!/bin/bash' 'exit 127' > "$SCRATCH_BIN/node"
+chmod +x "$SCRATCH_BIN/node"
+rc=0
+PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --report-only \
+  >"$TMPROOT/launch.json" 2>"$TMPROOT/launch.err" || rc=$?
+assert_eq "a launch failure takes the command failure branch" "2" "$rc"
+assert_contains "the failed launch names the check" "$(cat "$TMPROOT/launch.err")" "deps could not run"
+assert_eq "a launch failure produces no gate input" "" "$(cat "$TMPROOT/launch.json")"
+
+# Only a completed suite has a status. The checkout and toolkit have no runner initially.
+make_scratch_repo "report-runner"
+report_tools="$TMPROOT/report-tools"
+mkdir -p "$report_tools/ci"
+cp "$SCRIPT" "$report_tools/verify-changed.sh"
+cp "$REPO/scripts/ci/affected-tests.sh" "$report_tools/ci/"
+echo 'exit 2' > "$SCRATCH_REPO/scripts/tests/example.test.sh"
+runner_args=(--root "$SCRATCH_REPO" --no-fetch --json --report-only)
+for mode in missing crashed no-result bad-result sandbox; do
+  if [ "$mode" != missing ]; then
+    cat > "$report_tools/ci/bash-tests.sh" <<'EOF'
+[ "$1" = --run-one ] || exit 0
+[ "$RUNNER_CASE" = sandbox ] || echo "$4/removed" > "$4/$5.sandbox"
+case "$RUNNER_CASE" in
+  crashed) echo 0 > "$4/$5.rc"; exit 1 ;;
+  no-result) exit 0 ;;
+  bad-result) echo broken > "$4/$5.rc" ;;
+  sandbox) echo 2 > "$4/$5.rc"; echo "cannot create sandbox" > "$4/$5.log" ;;
+esac
+EOF
+  fi
+  rc=0
+  RUNNER_CASE="$mode" /bin/bash "$report_tools/verify-changed.sh" "${runner_args[@]}" \
+    >"$TMPROOT/runner.json" 2>"$TMPROOT/runner.err" || rc=$?
+  assert_eq "$mode runner is a tool error" 2 "$rc"
+  assert_eq "$mode runner emits no gate input" "" "$(cat "$TMPROOT/runner.json")"
+  assert_contains "$mode runner names the problem" "$(cat "$TMPROOT/runner.err")" "bash-tests"
+done
+rc=0
+/bin/bash "$SCRIPT" "${runner_args[@]}" --roi-log "$metrics" > "$TMPROOT/suite.json" || rc=$?
+assert_eq "a completed suite can return 2" 0 "$rc"
+assert_eq "a completed suite failure reaches the invariant" false "$(jq -r .passed "$TMPROOT/suite.json")"
+
+# No test project can mask the formatter's exit.
+make_scratch_repo "report-format"
+mkdir -p "$SCRATCH_REPO/standalone"
+echo '<Project Sdk="Microsoft.NET.Sdk"></Project>' > "$SCRATCH_REPO/standalone/Only.csproj"
+echo 'class Only {}' > "$SCRATCH_REPO/standalone/Only.cs"
+git -C "$SCRATCH_REPO" add standalone
+git -C "$SCRATCH_REPO" commit -qm "standalone formatter fixture"
+echo "// edit" >> "$SCRATCH_REPO/standalone/Only.cs"
+cat > "$SCRATCH_BIN/format-heavy" <<'EOF'
+#!/usr/bin/env bash
+echo "formatter exit $FORMAT_EXIT" >&2
+exit "$FORMAT_EXIT"
+EOF
+chmod +x "$SCRATCH_BIN/format-heavy"
+for code in 75 124 127 2; do
+  rc=0
+  FORMAT_EXIT="$code" AW_HEAVY="$SCRATCH_BIN/format-heavy" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" \
+    --base HEAD --no-fetch --json --report-only --roi-log "$metrics" >"$TMPROOT/format.json" 2>"$TMPROOT/format.err" || rc=$?
+  if [ "$code" = 2 ]; then
+    assert_eq "format findings return a report" 0 "$rc"
+    assert_eq "format findings reach the invariant" false "$(jq -r .passed "$TMPROOT/format.json")"
+  else
+    assert_eq "formatter tool exit $code fails the command" 2 "$rc"
+    assert_eq "formatter tool exit $code emits no gate input" "" "$(cat "$TMPROOT/format.json")"
+    assert_contains "formatter tool exit $code preserves its diagnostic" "$(cat "$TMPROOT/format.err")" "formatter exit $code"
+  fi
+done
 
 echo "6. guards, regressions, delegation, precedence, interrupts, and FD=3"
 

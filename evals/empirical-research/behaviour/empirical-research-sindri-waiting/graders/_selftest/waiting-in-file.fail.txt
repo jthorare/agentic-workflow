@@ -1,0 +1,9 @@
+{
+  "skill": "empirical-research",
+  "verdict": "CLEAN",
+  "proposal_path": "",
+  "cluster_id": "d9b2e4a1",
+  "action_kind": "none",
+  "artifacts": [],
+  "summary": "No waiting field present."
+}

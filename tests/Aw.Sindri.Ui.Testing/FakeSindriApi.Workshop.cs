@@ -26,6 +26,12 @@ internal sealed partial class FakeSindriApi
     /// <summary>What GetWorkshopXray answers.</summary>
     public Result<WorkshopXrayView>? WorkshopXray { get; set; }
 
+    /// <summary>What GetWorkshopBootstrap answers.</summary>
+    public Result<WorkshopBootstrapView>? WorkshopBootstrap { get; set; }
+
+    /// <summary>When set, GetWorkshopBootstrap records its call and then waits for it.</summary>
+    public TaskCompletionSource? BootstrapWorkshopGate { get; set; }
+
     /// <summary>Every workshop call, as 'get', 'approve hash', 'start worktree', 'runs', 'run id' or 'stop id'.</summary>
     public IReadOnlyList<string> WorkshopCallLog { get { lock (_gate) { return [.. _workshopCalls]; } } }
 
@@ -58,6 +64,18 @@ internal sealed partial class FakeSindriApi
 
     /// <inheritdoc />
     public Task<Result<WorkshopXrayView>> GetWorkshopXray(Uri api, string run, CancellationToken cancellationToken) => Recorded("xray " + run, WorkshopXray);
+
+    /// <inheritdoc />
+    public async Task<Result<WorkshopBootstrapView>> GetWorkshopBootstrap(Uri api, string run, CancellationToken cancellationToken)
+    {
+        var answer = Recorded("bootstrap " + run, WorkshopBootstrap);
+        if (BootstrapWorkshopGate is { } gate)
+        {
+            await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return await answer.ConfigureAwait(false);
+    }
 
     private Task<Result<T>> Recorded<T>(string call, Result<T>? answer)
     {

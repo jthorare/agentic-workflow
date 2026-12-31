@@ -17,7 +17,8 @@ internal static class CardLabels
 
     internal const string Uncertain = "Sindri can't tell whether the last reply reached the agent. Look at the agent's terminal before you send another one.";
 
-    internal const string NoAnswer = "The computer didn't answer, so your reply may have arrived. Your text is still here. Sending the same text again never delivers it twice.";
+    internal const string NoAnswer =
+        "The computer didn't answer, so your reply may have arrived. Your text is still here. Sending the same text again never delivers it twice.";
 
     internal const string Delivered = "Your reply arrived.";
 
@@ -25,7 +26,9 @@ internal static class CardLabels
 
     internal const string Released = "Released. Sindri has no proof that your last reply arrived. If the agent didn't get it, send it again.";
 
-    internal const string Unlisted = "Sindri no longer lists your last reply, so it was released here or on the computer. Sindri has no proof that it arrived. Look at the agent's terminal before you send it again.";
+    internal const string Unlisted =
+        "Sindri no longer lists your last reply, so it was released here or on the computer. Sindri has no proof that it arrived. Look at the agent's "
+            + "terminal before you send it again.";
 
     internal const string ReleaseNoAnswer = "The computer didn't answer, so this phone can't tell whether the reply was released.";
 
@@ -35,7 +38,8 @@ internal static class CardLabels
 
     internal const string TakenBack = "Taken back. Tap Send again.";
 
-    internal const string Unknown = "Sindri answered something this app doesn't know, so your text is still here. Look at the agent's terminal before you send it again.";
+    internal const string Unknown =
+        "Sindri answered something this app doesn't know, so your text is still here. Look at the agent's terminal before you send it again.";
 
     internal const string Copy = "Copy it";
 

@@ -1,5 +1,7 @@
+using System.Net;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Workshop;
 using Aw.Sindri.Ui.Api.Worktrees;
 using Aw.Sindri.Ui.Testing;
@@ -18,6 +20,7 @@ public sealed class TryItViewModelTests
     private readonly FakeSindriApi _api = new();
     private readonly FakeTimeProvider _clock = new(A.Noon);
     private readonly List<string> _shown = [];
+    private readonly List<WorkshopPageTarget> _targets = [];
     private int _closed;
     private int _back;
 
@@ -34,7 +37,11 @@ public sealed class TryItViewModelTests
         _api.SeedWorktrees(new WorktreeView("wt_1", Tree, "demo-app", "b", "git_worktree", Reclaimable: false, Tracked: true, Dirty: false, Merged: false, Missing: false, "human"));
         return new TryItViewModel(_api, static () => new Uri("http://127.0.0.1:7410/"), _clock)
         {
-            ShowPage = _shown.Add,
+            ShowPage = target =>
+            {
+                _targets.Add(target);
+                _shown.Add(target.Url);
+            },
             ClosePage = () => _closed++,
             BackToCard = () => _back++,
         };
@@ -291,5 +298,119 @@ public sealed class TryItViewModelTests
 
         Assert.Equal((TryStage.None, 1), (trying.Stage, _back));
         Assert.DoesNotContain(_api.WorkshopCallLog, static c => string.Equals(c, "stop r1", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Ready_run_with_front_door_bootstraps_and_opens_front_door_instead_of_direct_url()
+    {
+        const string frontDoor = "http://localhost:4101";
+        const string bootstrap = "http://localhost:4101/_sindri/bootstrap?token=secret123";
+        var trying = Trying();
+        _api.WorkshopRuns = [Run("ready", Page) with { FrontDoorUrl = frontDoor }];
+        _api.WorkshopBootstrap = new WorkshopBootstrapView("r1", frontDoor, bootstrap);
+
+        var going = trying.Open(Card());
+
+        Assert.Equal(TryStage.Live, trying.Stage);
+        Assert.Contains("bootstrap r1", _api.WorkshopCallLog, StringComparer.Ordinal);
+        Assert.Equal(new WorkshopPageTarget(frontDoor, bootstrap), Assert.Single(_targets));
+        trying.Leave();
+        await going;
+    }
+
+    [Fact]
+    public async Task Ready_run_with_front_door_falls_back_to_direct_url_when_older_sindri_lacks_bootstrap_route()
+    {
+        const string frontDoor = "http://localhost:4101";
+        var trying = Trying();
+        _api.WorkshopRuns = [Run("ready", Page) with { FrontDoorUrl = frontDoor }];
+        _api.WorkshopBootstrap = SindriUiErrors.BadStatus.With(SindriErrorReading.BadStatusMessage("/sindri/workshop/runs/r1/bootstrap", HttpStatusCode.NotFound));
+
+        var going = trying.Open(Card());
+
+        Assert.Equal(TryStage.Live, trying.Stage);
+        Assert.Equal(new WorkshopPageTarget(Page), Assert.Single(_targets));
+        trying.Leave();
+        await going;
+    }
+
+    [Fact]
+    public async Task Ready_run_with_front_door_retries_on_transient_bootstrap_error_instead_of_bypassing_proxy()
+    {
+        const string frontDoor = "http://localhost:4101";
+        const string bootstrap = "http://localhost:4101/_sindri/bootstrap?token=secret123";
+        var trying = Trying();
+        var ready = Run("ready", Page) with { FrontDoorUrl = frontDoor };
+        _api.WorkshopRuns = [ready];
+        _api.WorkshopRun = ready;
+        _api.WorkshopBootstrap = SindriUiErrors.Unreachable.With("temporarily busy");
+
+        var going = trying.Open(Card());
+
+        Assert.NotEqual(TryStage.Live, trying.Stage);
+        Assert.Empty(_targets);
+        Assert.Contains("temporarily busy", trying.Note, StringComparison.Ordinal);
+
+        _api.WorkshopBootstrap = new WorkshopBootstrapView("r1", frontDoor, bootstrap);
+        _clock.Advance(TimeSpan.FromSeconds(2));
+
+        Assert.Equal(TryStage.Live, trying.Stage);
+        Assert.Equal(new WorkshopPageTarget(frontDoor, bootstrap), Assert.Single(_targets));
+        trying.Leave();
+        await going;
+    }
+
+    [Fact]
+    public async Task Stop_during_in_flight_bootstrap_does_not_revert_stopped_run_to_live()
+    {
+        const string frontDoor = "http://localhost:4101";
+        const string bootstrap = "http://localhost:4101/_sindri/bootstrap?token=secret123";
+        var trying = Trying();
+        Workshop(approved: true);
+        _api.WorkshopRun = Run("starting");
+        var going = trying.Open(Card());
+
+        _api.BootstrapWorkshopGate = new TaskCompletionSource();
+        _api.WorkshopBootstrap = new WorkshopBootstrapView("r1", frontDoor, bootstrap);
+        _api.WorkshopRun = Run("ready", Page) with { FrontDoorUrl = frontDoor };
+        _clock.Advance(TimeSpan.FromMilliseconds(500));
+
+        _api.WorkshopRun = Run("stopped");
+        await trying.Stop();
+        Assert.Equal(TryStage.Stopped, trying.Stage);
+
+        _api.BootstrapWorkshopGate.SetResult();
+        await going;
+
+        Assert.Equal(TryStage.Stopped, trying.Stage);
+        Assert.Empty(_targets);
+    }
+
+    [Fact]
+    public async Task Ready_run_without_open_url_does_not_open_front_door()
+    {
+        var trying = Trying();
+        _api.WorkshopRuns = [Run("ready", url: null) with { FrontDoorUrl = "http://localhost:4101" }];
+
+        var going = trying.Open(Card());
+
+        Assert.Equal(TryStage.Starting, trying.Stage);
+        Assert.Empty(_targets);
+        Assert.DoesNotContain(_api.WorkshopCallLog, static c => c.StartsWith("bootstrap", StringComparison.Ordinal));
+        trying.Leave();
+        await going;
+    }
+
+    [Fact]
+    public async Task Ready_run_with_permanent_bootstrap_error_transitions_to_error()
+    {
+        var trying = Trying();
+        _api.WorkshopRuns = [Run("ready", Page) with { FrontDoorUrl = "http://localhost:4101" }];
+        _api.WorkshopBootstrap = new Error("SND-AUTH-002", ErrorKind.Forbidden, "Only the owner may do this");
+
+        await trying.Open(Card());
+
+        Assert.Equal((TryStage.Error, "Only the owner may do this"), (trying.Stage, trying.Text));
+        Assert.Empty(_targets);
     }
 }

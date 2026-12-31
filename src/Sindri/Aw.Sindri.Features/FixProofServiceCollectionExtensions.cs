@@ -20,9 +20,12 @@ internal static class FixProofServiceCollectionExtensions
             .AddScoped<ProofRunner>()
             .AddScoped<ProofPulls>()
             .AddScoped<ProofCommitPairs>()
-            .AddScoped<IValidator<FreezeProofCheckRequest>, AcceptAllValidator<FreezeProofCheckRequest>>().AddCommand<FreezeProofCheckRequest, FreezeProofCheckResponse, FreezeProofCheckService>()
-            .AddScoped<IValidator<GetFixProofRequest>, AcceptAllValidator<GetFixProofRequest>>().AddQuery<GetFixProofRequest, GetFixProofResponse, GetFixProofService>()
-            .AddScoped<IValidator<GetProofPictureRequest>, AcceptAllValidator<GetProofPictureRequest>>().AddQuery<GetProofPictureRequest, GetProofPictureResponse, GetProofPictureService>()
+            .AddScoped<IValidator<FreezeProofCheckRequest>, AcceptAllValidator<FreezeProofCheckRequest>>()
+            .AddCommand<FreezeProofCheckRequest, FreezeProofCheckResponse, FreezeProofCheckService>()
+            .AddScoped<IValidator<GetFixProofRequest>, AcceptAllValidator<GetFixProofRequest>>()
+            .AddQuery<GetFixProofRequest, GetFixProofResponse, GetFixProofService>()
+            .AddScoped<IValidator<GetProofPictureRequest>, AcceptAllValidator<GetProofPictureRequest>>()
+            .AddQuery<GetProofPictureRequest, GetProofPictureResponse, GetProofPictureService>()
             .AddJob<ProveFixRequest, ProveFixResult, ProveFixService>(static r => KeyOf(r.Card), static r => r.Proof.Reason);
     }
 

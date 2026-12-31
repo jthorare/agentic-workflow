@@ -14,6 +14,8 @@ internal static class AttachArtifactServiceCollectionExtensions
     internal static IServiceCollection AddAttachArtifact(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return services.AddScoped<IValidator<AttachArtifactRequest>, AcceptAllValidator<AttachArtifactRequest>>().AddCommand<AttachArtifactRequest, AttachArtifactResponse, AttachArtifactService>();
+        return services
+            .AddScoped<IValidator<AttachArtifactRequest>, AcceptAllValidator<AttachArtifactRequest>>()
+            .AddCommand<AttachArtifactRequest, AttachArtifactResponse, AttachArtifactService>();
     }
 }

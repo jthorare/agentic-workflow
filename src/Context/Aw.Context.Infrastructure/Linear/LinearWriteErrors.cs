@@ -11,7 +11,8 @@ internal sealed class LinearWriteErrors : LinearErrorSet
     private const int MaxShown = 200;
 
     /// <inheritdoc />
-    public override Error KeyRefused(string address, string fix) => LinearHubErrors.WriteKeyRefused.With($"Linear at {address} refused the write key: it is missing, wrong, revoked or read-only. {fix}");
+    public override Error KeyRefused(string address, string fix) =>
+        LinearHubErrors.WriteKeyRefused.With($"Linear at {address} refused the write key: it is missing, wrong, revoked or read-only. {fix}");
 
     /// <inheritdoc />
     public override Error RateLimited(string address, string? resetHeader)
@@ -25,10 +26,12 @@ internal sealed class LinearWriteErrors : LinearErrorSet
 
     /// <inheritdoc />
     public override Error ServerFailed(string address, string operation, int status) =>
-        LinearHubErrors.NoAnswer.With(string.Create(CultureInfo.InvariantCulture, $"Linear at {address} didn't confirm {operation}: it answered HTTP {status}."));
+        LinearHubErrors.NoAnswer.With(string.Create(CultureInfo.InvariantCulture,
+            $"Linear at {address} didn't confirm {operation}: it answered HTTP {status}."));
 
     /// <inheritdoc />
-    public override Error NotFound(string address) => LinearHubErrors.IssueNotFound.With($"Linear at {address} has no such issue, comment or project (deleted, moved out of your teams, or not synced yet).");
+    public override Error NotFound(string address) =>
+        LinearHubErrors.IssueNotFound.With($"Linear at {address} has no such issue, comment or project (deleted, moved out of your teams, or not synced yet).");
 
     /// <inheritdoc />
     public override Error Other(string address, IReadOnlyList<LinearGraphQlError> errors)

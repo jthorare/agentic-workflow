@@ -193,7 +193,8 @@ public static class MetaFeaturesServiceCollectionExtensions
         .AddScoped<MergeRunService>()
         .AddScoped<IValidator<MergeRunRequest>, MergeRunValidator>()
         .AddScoped<IService<MergeRunRequest, MergeRunResponse>>(static sp => new ValidatingService<MergeRunRequest, MergeRunResponse>(
-            new SweepAfterMergeService(sp.GetRequiredService<MergeRunService>(), sp.GetRequiredService<IMetaConfig>(), sp.GetRequiredService<WorktreeSweeper>()),
+            new SweepAfterMergeService(sp.GetRequiredService<MergeRunService>(), sp.GetRequiredService<IMetaConfig>(),
+                sp.GetRequiredService<WorktreeSweeper>()),
             sp.GetRequiredService<IValidator<MergeRunRequest>>()));
 
     private static IServiceCollection AddHostSlices(this IServiceCollection services) => services

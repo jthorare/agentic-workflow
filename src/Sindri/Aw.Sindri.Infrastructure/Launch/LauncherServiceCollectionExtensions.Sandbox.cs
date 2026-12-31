@@ -44,6 +44,7 @@ internal static partial class LauncherServiceCollectionExtensions
     {
         var latest = await sp.GetRequiredService<IApprovedProfile>().Latest(ct).ConfigureAwait(false);
         var text = (latest.IsError ? null : latest.Value?.Profile.Workflow?.Agent)?.MinFreeMemory;
-        return string.Equals(text, "0", StringComparison.Ordinal) ? 0 : SandboxUnits.TryParseSize(text, out var bytes) ? bytes : 2L * 1024 * 1024 * 1024;   // 2 GiB, low on purpose: a higher number would be a limit on agents again
+        // 2 GiB, low on purpose: a higher number would be a limit on agents again
+        return string.Equals(text, "0", StringComparison.Ordinal) ? 0 : SandboxUnits.TryParseSize(text, out var bytes) ? bytes : 2L * 1024 * 1024 * 1024;
     };
 }

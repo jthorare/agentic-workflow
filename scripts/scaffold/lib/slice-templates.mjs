@@ -26,13 +26,10 @@ const portsNs = (s) => `Aw.${s.pkg}.Core.Ports`;
 
 // ---------------------------------------------------------------- Features
 
-export const request = (s) => `${s.requestIds.length ? `${usingsBlock([idsNs(s)])}\n\n` : ""}namespace ${s.featuresNs};
+export const contracts = (s) => `${s.requestIds.length ? `${usingsBlock([idsNs(s)])}\n\n` : ""}namespace ${s.featuresNs};
 
 /// <summary>The ${s.slice} request.</summary>
 ${s.visibility} sealed record ${s.slice}Request(${params(s.requestIds)});
-`;
-
-export const response = (s) => `namespace ${s.featuresNs};
 
 /// <summary>The ${s.slice} response.</summary>
 ${s.visibility} sealed record ${s.slice}Response();

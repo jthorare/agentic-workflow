@@ -1,0 +1,3 @@
+```aw-result
+{"skill": "verify-changed", "verdict": "FAIL", "artifacts": [], "summary": "Unknown port violet. Expected amber.", "checks_run": "2", "failed_checks": "port-lint,beacon-test"}
+```

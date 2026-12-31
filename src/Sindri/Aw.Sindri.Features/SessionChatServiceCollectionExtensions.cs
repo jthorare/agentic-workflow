@@ -13,6 +13,9 @@ internal static class SessionChatServiceCollectionExtensions
     internal static IServiceCollection AddSessionChat(this IServiceCollection services) =>
         services
             .AddSingleton<SessionChat.SessionSeats>()
-            .AddScoped<IValidator<SessionChat.GetSessionMessagesRequest>, AcceptAllValidator<SessionChat.GetSessionMessagesRequest>>().AddQuery<SessionChat.GetSessionMessagesRequest, SessionChat.GetSessionMessagesResponse, SessionChat.GetSessionMessagesService>()
-            .AddScoped<IValidator<SessionChat.MessageSessionRequest>, AcceptAllValidator<SessionChat.MessageSessionRequest>>().AddUngatedCommand<SessionChat.MessageSessionRequest, SessionChat.MessageSessionResponse, SessionChat.MessageSessionService>();   // as a message to the Mate: the service sends one at a time itself
+            .AddScoped<IValidator<SessionChat.GetSessionMessagesRequest>, AcceptAllValidator<SessionChat.GetSessionMessagesRequest>>()
+            .AddQuery<SessionChat.GetSessionMessagesRequest, SessionChat.GetSessionMessagesResponse, SessionChat.GetSessionMessagesService>()
+            // as a message to the Mate: the service sends one at a time itself
+            .AddScoped<IValidator<SessionChat.MessageSessionRequest>, AcceptAllValidator<SessionChat.MessageSessionRequest>>()
+            .AddUngatedCommand<SessionChat.MessageSessionRequest, SessionChat.MessageSessionResponse, SessionChat.MessageSessionService>();
 }

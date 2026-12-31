@@ -38,4 +38,8 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public Task<Result<WorkshopXrayView>> GetWorkshopXray(Uri api, string run, CancellationToken cancellationToken) =>
         Get<WorkshopXrayView>(api, WorkshopRoutes.Xray(run), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<WorkshopBootstrapView>> GetWorkshopBootstrap(Uri api, string run, CancellationToken cancellationToken) =>
+        Get<WorkshopBootstrapView>(api, WorkshopRoutes.Bootstrap(run), cancellationToken);
 }
