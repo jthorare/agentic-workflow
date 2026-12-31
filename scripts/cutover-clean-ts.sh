@@ -393,11 +393,12 @@ is_ts_wrapper() { [ -f "$1" ] && [ ! -L "$1" ] && grep -qE 'exec .*dist/cli\.js'
 
 # retirable <checkout> <rel>: the directory exists and only ignored build output is left in it (providers/lib.sh aw_remove_retired_dir).
 retirable() {
-  local repo="$1" rel="$2"
-  [ -d "$repo/$rel" ] || return 1
-  git -C "$repo" rev-parse --git-dir > /dev/null 2>&1 || return 1
-  [ -z "$(git -C "$repo" ls-files -- "$rel")" ] || return 1
-  [ -z "$(git -C "$repo" ls-files --others --exclude-standard -- "$rel")" ] || return 1
+  local repo="$1" rel="$2" keep
+  [ -d "$repo/$rel" ] && [ ! -L "$repo/$rel" ] || return 1
+  [ ! -L "$repo/${rel%%/*}" ] && [ ! -L "$repo/${rel%/*}" ] || return 1
+  # An unreadable index cannot prove that only ignored files remain.
+  keep="$(git -C "$repo" --literal-pathspecs ls-files --cached --others --exclude-standard -- "$rel")" || return 1
+  [ -z "$keep" ]
 }
 retire_dir() {
   local repo="$1" rel="$2"
@@ -419,7 +420,6 @@ post_link() {
   for f in sindri scorer audit; do [ -e "$STATE/$f" ] || [ -L "$STATE/$f" ] && work=1; done
   [ -e "$PROFILE" ] || [ -L "$PROFILE" ] && work=1
   for d in "$ROOT"/skills/*/node_modules; do
-    [ -d "$d" ] && [ ! -L "$d" ] && [ ! -L "${d%/*}" ] || continue
     if retirable "$ROOT" "${d#"$ROOT"/}"; then
       skill_deps+=("${d#"$ROOT"/}")
       work=1
