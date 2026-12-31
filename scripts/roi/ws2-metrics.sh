@@ -15,6 +15,7 @@
 #   di_json_commits_60d         commits in 60 days that touch a *ServiceCollectionExtensions*.cs or *JsonContext*.cs under src/
 #   duplicate_wire_skia         CodeIndex's copies of the Ollama wire files, and SkiaSharp packages in Aw.Sindri.Host.csproj
 #
+# The baselines are what these same counts give at 6b2a264c19, the commit the design was written against.
 # Exit: 0 ok, 2 usage, or an input is missing or can't be read (its path is named, and nothing is appended).
 set -uo pipefail
 
@@ -48,7 +49,8 @@ long_registries() {
     | (cd "$ROOT" && xargs -0 perl -CSD -ne '
         chomp; s/\s+$//;
         $long{$ARGV} = 1 if length > 160 && !m{^\s*//} && !m{https?://};
-        END { print scalar(keys %long), "\n" }')
+        BEGIN { $SIG{__WARN__} = sub { print STDERR @_; $bad = 1 } } # perl only warns about a file it can not open
+        END { exit 1 if $bad; print scalar(keys %long), "\n" }')
 }
 
 # Slugs in both _read and _notRead (items is there on purpose), plus keys that _readByScenario sets twice.
@@ -91,7 +93,8 @@ append() {
     lines="$lines$(jq -cn --arg m "$1" --argjson v "$3" --arg at "$at" --arg s "$2" '{metric: $m, value: $v, at: $at, source: $s}')"$'\n'
   }
   add publicapi_churn_30d git-log "$(commits '30 days ago' 'src/**/PublicAPI.Unshipped*.txt')"
-  add registry_files_over_160 file-scan "$(long_registries)"
+  value="$(long_registries)" || die "can't read every registry file under $ROOT/src"
+  add registry_files_over_160 file-scan "$value"
   value="$(golden_skips)" || die "can't read the route tables of $ROOT/$GOLDEN"
   add guardrail_blind_spots file-scan "$((value + $(helpers_not_followed)))"
   add di_json_commits_60d git-log "$(commits '60 days ago' 'src/**/*ServiceCollectionExtensions*.cs' 'src/**/*JsonContext*.cs')"
@@ -106,10 +109,10 @@ report() {
   [ ! -e "$FILE" ] || input="$FILE"
   jq -rRn --arg file "$FILE" '
     def cards: [
-      ["publicapi_churn_30d", "PublicAPI churn (commits, 30 days)", 325, "0"],
+      ["publicapi_churn_30d", "PublicAPI churn (commits, 30 days)", 747, "0"],
       ["registry_files_over_160", "Registry files with lines over 160 characters", 129, "0"],
       ["guardrail_blind_spots", "Silent guardrail blind spots", 20, "0"],
-      ["di_json_commits_60d", "DI and JSON registry commits (60 days)", 214, "over 70% fewer hand-written DI lines in the pilot"],
+      ["di_json_commits_60d", "DI and JSON registry commits (60 days)", 1569, "over 70% fewer hand-written DI lines in the pilot"],
       ["duplicate_wire_skia", "Duplicate wire files and SkiaSharp workarounds", 9, "0"]];
     def day: strptime("%Y-%m-%d") | mktime;
     [inputs | select(test("\\S")) | . as $line

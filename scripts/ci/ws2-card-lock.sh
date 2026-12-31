@@ -17,13 +17,14 @@
 #   - the ttl counts only when the lock names no run or sindri gives no answer.
 #   - a lock with no readable meta.json is busy until it is 9 h old (the longest ttl), since its owner is unknown.
 # Default ttl: 32400 s for the owner build, 300 s for move-merge-gate, 7800 s for the rest.
-# Taking over, releasing and counting run under a second folder, <cardId>.reclaim.lock, which is itself stale after 30 s.
+# Taking over, releasing and counting run under a short mutex, <cardId>.reclaim.lock (config/lib/locks.sh). Its holder is a live
+# shell, so that one does record a pid, and a dead holder's is freed at once.
 # The count is the file $AW_STATE_DIR/ws2-board/attempts/<cardId>.count.
 # Exit: 0 ok, 1 the head differs or the state can't be read or written, 2 usage, 10 busy, 20 the recovery rounds are used up.
 set -uo pipefail
 
 BOARD="${AW_STATE_DIR:-$HOME/.agentic-workflow}/ws2-board"
-PROBE_SECS=5 MUTEX_TTL=30 NO_META_TTL=32400
+PROBE_SECS=5 NO_META_TTL=32400
 TOKEN="$$-$RANDOM$RANDOM" HAVE_MUTEX=0
 
 say() { echo "ws2-card-lock: $*" >&2; }
@@ -33,7 +34,7 @@ args() { [ "$1" -ge "$2" ] && [ "$1" -le "$3" ] || usage "wrong number of argume
 
 use_card() {
   [[ "$1" =~ ^[A-Za-z0-9_-]+$ ]] || usage "not a card id: $1"
-  CARD="$1" LOCK="$BOARD/locks/$1.lock" MUTEX="$BOARD/locks/$1.reclaim.lock" COUNT="$BOARD/attempts/$1.count"
+  CARD="$1" LOCK="$BOARD/locks/$1.lock" MUTEX="$BOARD/locks/$1.reclaim.lock" PROBE="$BOARD/locks/$1.run.$TOKEN" COUNT="$BOARD/attempts/$1.count"
   mkdir -p "$BOARD/locks" "$BOARD/attempts" || fail "can't write $BOARD"
 }
 age_of() { local at; at="$(stat -c %Y "$1" 2> /dev/null || stat -f %m "$1" 2> /dev/null)" || return 1; echo $(($(date +%s) - at)); }
@@ -41,24 +42,16 @@ age_of() { local at; at="$(stat -c %Y "$1" 2> /dev/null || stat -f %m "$1" 2> /d
 discard() { local gone="$1.gone.$TOKEN"; mv "$1" "$gone" 2> /dev/null && rm -rf "$gone"; }
 
 # --- the short mutex around every change of an existing lock ---
-mutex_token() { cat "$MUTEX/token" 2> /dev/null; }
-mutex_mine() { [ "$(mutex_token)" = "$TOKEN" ]; }
-mutex_drop() { [ "$HAVE_MUTEX" = 0 ] || { ! mutex_mine || discard "$MUTEX"; HAVE_MUTEX=0; }; }
+# Its holder is this shell, which lives as long as it holds it, so the repo's own mutex fits: it frees a dead holder's at once.
+# shellcheck source=../../config/lib/locks.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../../config/lib/locks.sh"
+mutex_drop() { [ "$HAVE_MUTEX" = 0 ] || { rm -f "$PROBE"; release_lock "$MUTEX"; HAVE_MUTEX=0; }; }
 trap mutex_drop EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 mutex_take() { # seconds to wait
-  local until=$((SECONDS + $1)) seen age
-  while ! mkdir "$MUTEX" 2> /dev/null; do
-    seen="$(mutex_token)"
-    if age="$(age_of "$MUTEX")" && [ "$age" -ge "$MUTEX_TTL" ] && [ "$(mutex_token)" = "$seen" ]; then
-      discard "$MUTEX"; continue
-    fi
-    [ "$SECONDS" -lt "$until" ] || return 1
-    sleep 0.2
-  done
+  acquire_lock "$MUTEX" "$1" 2> /dev/null || busy "another call is looking at its lock"
   HAVE_MUTEX=1
-  echo "$TOKEN" > "$MUTEX/token" || fail "can't write $MUTEX"
 }
 
 # --- the lock ---
@@ -78,10 +71,9 @@ take_new() { # owner, ttl, run: 1 when somebody else has it
   fail "can't write $LOCK/meta.json"
 }
 run_status() { # run id: its status word, or nothing when sindri gives none within the time
-  local out="$MUTEX/run.json"
   # A file, not a pipe: a child that outlives the alarm would hold a pipe open.
-  perl -e 'alarm shift; exec @ARGV or exit 127' "$PROBE_SECS" sindri wf run-show "$1" --json > "$out" 2> /dev/null < /dev/null || return 0
-  jq -r '.status // empty' "$out" 2> /dev/null
+  perl -e 'alarm shift; exec @ARGV or exit 127' "$PROBE_SECS" sindri wf run-show "$1" --json > "$PROBE" 2> /dev/null < /dev/null || return 0
+  jq -r '.status // empty' "$PROBE" 2> /dev/null
 }
 busy() { say "busy: card $CARD, $1"; exit 10; }
 over_ttl() { # meta
@@ -90,7 +82,7 @@ over_ttl() { # meta
 }
 acquire() { # owner, ttl, run
   take_new "$@" && return 0
-  mutex_take 10 || busy "another call is looking at its lock"
+  mutex_take 10
   take_new "$@" && return 0
   local seen run status age holder
   if seen="$(meta)"; then
@@ -111,7 +103,6 @@ acquire() { # owner, ttl, run
     ! meta > /dev/null || busy "its lock just changed hands"
     say "taking over a lock with no readable meta.json, $age s old"
   fi
-  mutex_mine || busy "another call took over"
   discard "$LOCK"
   take_new "$@" || busy "another call took it first"
 }
@@ -137,20 +128,19 @@ check_rounds() { # most
 release() { # owner, run
   local seen
   [ -d "$LOCK" ] || { say "card $CARD has no lock"; return 0; }
-  mutex_take 35 || busy "another call is looking at its lock"
+  mutex_take 35
   seen="$(meta)" || { say "card $CARD: no readable meta.json, nothing released"; return 0; }
   if ! jq -e --arg owner "$1" --arg run "$2" '.owner == $owner and (.runId // "") == $run' <<< "$seen" > /dev/null; then
     say "card $CARD: another owner or run holds the lock, nothing released: $seen"
     return 0
   fi
-  mutex_mine || busy "another call took over"
   discard "$LOCK" || fail "can't remove $LOCK"
 }
 
 pr_head() { # owner/repo#number: the head's sha
-  [[ "$1" =~ ^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#([1-9][0-9]*)$ ]] || usage "not a pull request (owner/repo#number): $1"
+  [[ "$1" =~ ^(https://github\.com/)?([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)(#|/pull/)([1-9][0-9]*)$ ]] || usage "not a pull request (owner/repo#number or its URL): $1"
   local sha
-  sha="$(gh api "repos/${BASH_REMATCH[1]}/pulls/${BASH_REMATCH[2]}" --jq .head.sha)" || fail "can't read $1"
+  sha="$(gh api "repos/${BASH_REMATCH[2]}/pulls/${BASH_REMATCH[4]}" --jq .head.sha)" || fail "can't read $1"
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || fail "no head sha for $1: $sha"
   echo "$sha"
 }
@@ -171,14 +161,14 @@ case "$verb" in
     check_rounds "$3" || { rc=$?; mutex_drop; release "$2" "${5:-}"; exit "$rc"; } ;;
   record-recovery)
     args $# 1 1; use_card "$1"
-    mutex_take 35 || busy "another call is looking at its lock"
+    mutex_take 35
     n="$(rounds)" || exit 1
     echo $((n + 1)) > "$COUNT.$TOKEN" && mv "$COUNT.$TOKEN" "$COUNT" || fail "can't write $COUNT"
     echo $((n + 1)) ;;
   release) args $# 3 3; use_card "$1"; release "$2" "$3" ;;
   force-release)
     args $# 1 1; use_card "$1"
-    mutex_take 35 || busy "another call is looking at its lock"
+    mutex_take 35
     [ ! -d "$LOCK" ] || { say "removing the lock of card $CARD: $(meta || echo 'no readable meta.json')"; discard "$LOCK" || fail "can't remove $LOCK"; } ;;
   pr-head) args $# 1 1; sha="$(pr_head "$1")" || exit $?; printf '{"sha":"%s"}\n' "$sha" ;;
   assert-head)

@@ -21,12 +21,14 @@ stub() { cat > "$WORK/bin/$1"; chmod +x "$WORK/bin/$1"; }
 card_lock_part() {
 LOCK="$SRC/scripts/ci/ws2-card-lock.sh"
 LOCKS="$AW_STATE_DIR/ws2-board/locks"
-# The run's status is the file $STUB/<run>; no file: no answer. `hang` never answers.
+# The run's status is the file $STUB/<run>; no file: no answer. `hang` never answers. $STUB/<run>.counts names a count file that
+# goes to 2 while sindri answers: another holder's recovery, recorded at that moment.
 stub sindri <<'SH'
 #!/usr/bin/env bash
 [ "$1 $2 $4" = "wf run-show --json" ] || exit 2
 s="$(cat "$STUB/$3" 2> /dev/null)" || exit 1
 [ "$s" != hang ] || exec sleep 60
+[ ! -e "$STUB/$3.counts" ] || echo 2 > "$(cat "$STUB/$3.counts")"
 printf '{"id":"%s","status":"%s"}\n' "$3" "$s"
 SH
 lock() { OUT="$(bash "$LOCK" "$@" 2> "$ERRFILE")"; RC=$?; ERR="$(cat "$ERRFILE")"; }
@@ -95,16 +97,30 @@ done
 wait
 check "eight at once over a dead run: one gets the lock" "$(cat "$WORK"/race.* | sort -n | uniq -c | xargs)" "1 0 7 10"
 
-mkdir "$LOCKS/c5.reclaim.lock"; echo dead > "$LOCKS/c5.reclaim.lock/token"; touch_ago "$LOCKS/c5.reclaim.lock" "1 minute ago"
+mkdir "$LOCKS/c5.reclaim.lock"; bash -c 'echo $$' > "$LOCKS/c5.reclaim.lock/pid"
 bash "$LOCK" acquire c5 build 32400 dead@1:1 > /dev/null; lock acquire c5 build 100 w@1:2
-check "a reclaim folder older than 30 s is taken over" "$RC $(run_of c5)" "0 w@1:2"
-check "no reclaim folder or half removed lock is left" "$(ls "$LOCKS" | grep -E 'reclaim|gone')" ""
+check "the reclaim mutex of a dead shell is taken over" "$RC $(run_of c5)" "0 w@1:2"
+check "no reclaim folder or half removed lock is left" "$(ls "$LOCKS" | grep -E 'reclaim|gone|\.run\.')" ""
+
+two=0
+for n in 1 2 3 4 5; do
+  bash "$LOCK" acquire "t$n" build 32400 dead@1:1 > /dev/null; mkdir "$LOCKS/t$n.reclaim.lock"
+  bash -c 'echo $$' > "$LOCKS/t$n.reclaim.lock/pid"
+  for i in 1 2 3; do (bash "$LOCK" acquire "t$n" build 100 "r@1:$i" > /dev/null 2>&1; echo $? > "$WORK/two.$i") & done
+  wait
+  [ "$(cat "$WORK"/two.* | grep -cx 0)" = 1 ] || two=$((two + 1))
+done
+check "three at once over a dead run and a dead mutex: always one gets the lock" "$two" 0
 
 lock acquire-recovery c6 ci_failed 2 7800 w@1:2; check "round 1 may start" "$RC" 0
 lock record-recovery c6; check "round 1 is counted" "$RC $OUT" "0 1"
 lock release c6 ci_failed w@1:2; lock acquire-recovery c6 merge_conflict 2 7800 w@1:2; check "round 2 may start, for any owner" "$RC" 0
 lock record-recovery c6; lock release c6 merge_conflict w@1:2; lock acquire-recovery c6 ci_failed 2 7800 w@1:2
 check "round 3 is refused and holds no lock" "$RC $(held c6)" "20 "
+echo failed > "$STUB/dead@1:2"; echo 1 > "$AW_STATE_DIR/ws2-board/attempts/c7.count"
+echo "$AW_STATE_DIR/ws2-board/attempts/c7.count" > "$STUB/dead@1:2.counts"
+bash "$LOCK" acquire c7 ci_failed 7800 dead@1:2 > /dev/null; lock acquire-recovery c7 ci_failed 2 7800 w@1:2
+check "a round counted while the lock was taken over stops the third one" "$RC $(held c7)" "20 "
 echo x > "$AW_STATE_DIR/ws2-board/attempts/c6.count"; lock acquire-recovery c6 ci_failed 2 7800 w@1:2
 check "a count that can't be read is refused" "$RC $(held c6)" "1 "
 
@@ -115,6 +131,7 @@ stub gh <<'SH'
 SH
 echo "$A" > "$STUB/head"
 lock pr-head acme/widgets#7; check "pr-head prints the sha as JSON" "$RC $OUT" "0 {\"sha\":\"$A\"}"
+lock pr-head https://github.com/acme/widgets/pull/7; check "pr-head takes a URL" "$RC $OUT" "0 {\"sha\":\"$A\"}"
 lock assert-head acme/widgets#7 "$A"; check "assert-head passes on the same head" "$RC" 0
 lock assert-head acme/widgets#7 "$B"; check "assert-head fails on another head" "$RC" 1
 echo null > "$STUB/head"; lock pr-head acme/widgets#7; check "a head that is no sha is refused" "$RC $OUT" "1 "
@@ -141,13 +158,14 @@ if [ -s "$STUB/fail" ]; then case "\$call" in *"\$(cat "$STUB/fail")"*) exit 1 ;
 exit 0
 SH
 chmod +x "$WORK/tool"
-cp "$WORK/tool" "$WORK/bin/dotnet"; cp "$WORK/tool" "$WORK/bin/node"
+cp "$WORK/tool" "$WORK/bin/dotnet"; cp "$WORK/tool" "$WORK/bin/node"; cp "$WORK/tool" "$WORK/bin/npm"
 R="$WORK/repo" ORIGIN="$WORK/remotes/acme/widgets.git"
 mkdir -p "$WORK/remotes/acme" "$R"/{scripts/ci,scripts/tests,src/Judge/aot-smoke}
 g init -q --bare "$ORIGIN"; g -C "$R" init -q; g -C "$R" remote add origin "$ORIGIN"
 cp "$SRC/scripts/ci/ws2-verify.sh" "$R/scripts/ci/"
+echo '{"parts":[{"name":"gate-checks","run":"bash scripts/sync-rules.sh --check && node scripts/check-rules.mjs && ./setup.sh --dry-run"}]}' > "$R/scripts/ci/full-run.json"
 printf '#!/usr/bin/env bash\ncase "$1" in --*) shift ;; esac\nexec "$@"\n' > "$R/scripts/heavy.sh"
-for s in scripts/dotnet-verify-packages.sh scripts/sync-rules.sh scripts/tests/check-deps.test.sh src/Judge/aot-smoke/run.sh; do cp "$WORK/tool" "$R/$s"; done
+for s in scripts/dotnet-verify-packages.sh scripts/sync-rules.sh scripts/tests/check-deps.test.sh src/Judge/aot-smoke/run.sh setup.sh; do cp "$WORK/tool" "$R/$s"; done
 g -C "$R" add -A; g -C "$R" commit -qm main; g -C "$R" push -q origin HEAD:main
 pull() { # number, file: a pull request that adds the file
   g -C "$R" checkout -q --detach main; mkdir -p "$R/$(dirname "$2")"; echo x > "$R/$2"
@@ -155,7 +173,7 @@ pull() { # number, file: a pull request that adds the file
   g -C "$R" rev-parse HEAD; g -C "$R" checkout -q main
 }
 SHA7="$(pull 7 docs/a.md)" SHA8="$(pull 8 src/Judge/b.cs)" SHA9="$(pull 9 tests/Aw.Generators.Tests/c.cs)"
-verify() { : > "$STUB/calls"; OUT="$(bash "$R/scripts/ci/ws2-verify.sh" --pr "$1" 2> "$ERRFILE")"; RC=$?; ERR="$(cat "$ERRFILE")"; }
+verify() { : > "$STUB/calls"; OUT="$(bash "$R/scripts/ci/ws2-verify.sh" --pr "$@" 2> "$ERRFILE")"; RC=$?; ERR="$(cat "$ERRFILE")"; }
 trees() { ls -d "$AW_STATE_DIR"/ws2-board/verify-* 2> /dev/null; }
 snapshot() { g -C "$R" status --porcelain; g -C "$R" rev-parse HEAD; g -C "$R" for-each-ref; g -C "$R" worktree list; }
 
@@ -172,9 +190,10 @@ check "every step ran in a worktree of the state folder" "$(cut -d'|' -f1 "$STUB
 check "the steps, in order" "$(cut -d'|' -f2 "$STUB/calls" | sed 's/ $//')" "dotnet build AgenticWorkflow.slnx -warnaserror -p:RestoreLockedMode=true
 dotnet format AgenticWorkflow.slnx --verify-no-changes --no-restore
 dotnet-verify-packages.sh
-node scripts/check-deps.mjs
-node scripts/check-rules.mjs
+npm ci --prefix scripts --ignore-scripts --no-audit --no-fund
 sync-rules.sh --check
+node scripts/check-rules.mjs
+setup.sh --dry-run
 dotnet test --no-build --project tests/Aw.Architecture.Tests --filter-not-trait Lane=heavy
 dotnet test --no-build --project tests/Aw.Sindri.Ui.Tests --filter-class *.GoldenContractTests
 dotnet test --no-build --project tests/Aw.CodeIndex.Tests --filter-not-trait Lane=heavy
@@ -187,7 +206,7 @@ check "a change under src/Judge adds the judge smoke test" "$RC $(jq -r .sha <<<
 verify acme/widgets#9
 check "the generators suite runs when it exists" "$RC $(jq -r .sha <<< "$OUT") $(grep -c 'tests/Aw.Generators.Tests' "$STUB/calls")" "0 $SHA9 1"
 
-for f in "dotnet build|build|1" "check-rules.mjs|check-rules|5" "Aw.Judge.Tests|judge-tests|10"; do
+for f in "dotnet build|build|1" "check-rules.mjs|check-rules|6" "setup.sh|setup|7" "Aw.Judge.Tests|judge-tests|11"; do
   IFS='|' read -r text name calls <<< "$f"
   echo "$text" > "$STUB/fail"; verify acme/widgets#7
   check "a failing $name ends the run" "$RC $(jq -c '[.sha, .passed, .failedStep]' <<< "$OUT") $(wc -l < "$STUB/calls" | tr -d ' ')" "1 [\"$SHA7\",false,\"$name\"] $calls"
@@ -198,6 +217,9 @@ verify acme/widgets#99
 check "a pull request that can't be fetched" "$RC $(jq -c '[.sha, .passed, .failedStep]' <<< "$OUT") $(cat "$STUB/calls")" '2 [null,false,"fetch"] '
 verify acme/other#7
 check "a pull request of another repo" "$RC $(jq -c '[.sha, .passed, .failedStep]' <<< "$OUT")" '2 [null,false,"fetch"]'
+verify https://github.com/acme/widgets/pull/7
+check "a URL names the same pull request" "$RC $(jq -r .sha <<< "$OUT")" "0 $SHA7"
+verify acme/widgets#7 --time-limit 0; check "usage: a time limit of 0" "$RC $OUT" "2 "
 verify "acme/widgets#7;x"; check "usage: not a pull request" "$RC $OUT" "2 "
 
 : > "$STUB/slow"
@@ -206,10 +228,17 @@ pid=$!
 for _ in $(seq 100); do [ ! -e "$STUB/started" ] || break; sleep 0.1; done
 kill -TERM "$pid"; wait "$pid"; RC=$?
 check "TERM ends the step, removes the worktree and prints no receipt" "$RC $(trees)$(cat "$WORK/out")" "143 "
+verify acme/widgets#7 --time-limit 3
+check "at the time limit the receipt names the step" "$RC $(jq -c '[.sha, .passed, .failedStep]' <<< "$OUT") $(trees)" "1 [\"$SHA7\",false,\"build (time limit)\"] "
 rm "$STUB/slow"
+check "no timer outlives its run" "$(pgrep -f 'USR1 => shift 3 [0-9]')" ""
 dead="$(bash -c 'echo $$')"; g -C "$R" worktree add -q --detach "$AW_STATE_DIR/ws2-board/verify-5-$dead" main
+g -C "$R" update-ref "refs/ws2-verify/5-$dead/head" main
 verify acme/widgets#7
-check "the worktree of a killed run is removed by the next run" "$RC $(trees)" "0 "
+check "the worktree and refs of a killed run are removed by the next run" "$RC $(trees)$(g -C "$R" for-each-ref refs/ws2-verify)" "0 "
+check "the real full-run.json has the gate checks that CI runs" \
+  "$(jq -r '.parts[] | select(.name == "gate-checks").run' "$SRC/scripts/ci/full-run.json" | grep -oE 'check-(env-example|deps|rules|tool-examples)|sync-rules' | sort | xargs)" \
+  "check-deps check-env-example check-rules check-tool-examples sync-rules"
 }
 
 # ---------------------------------------------------------------- ws2-metrics.sh
@@ -263,6 +292,8 @@ check "two weeks: no collecting line" "$(grep -c collecting <<< "$OUT")" 0
 echo junk >> "$F"; metrics --report "$F"; check "a broken line is an error" "$RC" 2; has "it names the file" "$ERR" "$F"
 AW_DIR="$WORK/aw" metrics --append
 check "the default file is under AW_DIR" "$RC $(wc -l < "$WORK/aw/roi/af-ws2-guardrails-build/metrics.jsonl" | tr -d ' ')" "0 5"
+mv "$M/src/A/BErrors.cs" "$WORK/b"; metrics --append "$WORK/none.jsonl"
+check "a tracked file that can't be read: exit 2 and nothing written" "$RC $(ls "$WORK/none.jsonl" 2> /dev/null)" "2 "; mv "$WORK/b" "$M/src/A/BErrors.cs"
 rm "$M/$HOST/packages.lock.json"; metrics --append "$WORK/none.jsonl"
 check "a missing lock file: exit 2 and nothing written" "$RC $(ls "$WORK/none.jsonl" 2> /dev/null)" "2 "
 has "the missing path is named" "$ERR" "$M/$HOST/packages.lock.json"
