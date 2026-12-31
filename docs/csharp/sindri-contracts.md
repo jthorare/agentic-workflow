@@ -10,9 +10,15 @@
 
 The app and command line read the same HTTP routes. Some command responses include fields the app never displays, such as the session links in a board list. Domain folders hold the app projections and `Http/` holds the full command payloads. Keep UI helpers in the client, service validation in Features, and model IDs in Core. The contract IDs carry the spelling on the wire.
 
-Use `SindriContractsJson.App` for the app and `SindriContractsJson.Resolver` for the Host. A consumer that only decodes refusals, such as the phone terminal, can use `ErrorsJsonContext.Default` by itself. The app combines its resolver with the two records stored on disk.
+Use `SindriContractsJson.App` for the app and `SindriContractsJson.Resolver` for the Host. A consumer that only decodes refusals, such as the phone terminal, can use `ErrorsJsonContext.Default` by itself.
 
 For a new route, attach `WithContract<TRequest, TResponse>()` to the Host route builder. Omit the first type for a bodyless request. The app keeps the types of the serialized body and decoded answer in local HTTP request options. The architecture test reads them through its fake message handler and compares them with the endpoint metadata. No extra header or field goes over the network.
+
+## HTTP records
+
+Use the records in `Aw.Sindri.Contracts` directly in the desktop and phone clients. Add a payload to its domain's generated JSON context there. The app combines `SindriContractsJson.App` with `SindriUiJsonContext`, which holds only the two records stored on disk, `PreferencesFile` and `ControlRecord`. Keep display logic in the UI. A new copy of a wire record in `Api/` fails the ownership test.
+
+`GoldenContractTests` reads the Host fixtures in `Golden/Api` and client examples in `Golden/UiScenarios`. Reuse the Host file when the same example already exists. A UI example with a different body can share a name with a Host file.
 
 ## Add a record
 
