@@ -79,11 +79,14 @@ for p in $(grep -rlF 'InternalsVisibleTo Include="Aw.Sindri.Ui.Phone.Tests"' src
 done
 ok "Swift bridge is statically linked with bundled metadata" yes "$(python3 - "$PROJ" <<'PY'
 import sys, xml.etree.ElementTree as t
-target = t.parse(sys.argv[1]).find("./Target[@Name='BuildSwiftIntents']")
+project = t.parse(sys.argv[1])
+symbol = project.find("./ItemGroup/ReferenceNativeSymbol[@Include='sindri_intents_register']")
+target = project.find("./Target[@Name='BuildSwiftIntents']")
 if target is not None:
     native = target.find("./ItemGroup/NativeReference")
     metadata = target.find("./ItemGroup/BundleResource")
-    if (native is not None and native.get("Include", "").endswith("libSindriIntents.a")
+    if (symbol is not None and symbol.get("SymbolType") == "Function" and symbol.get("SymbolMode") is None
+            and native is not None and native.get("Include", "").endswith("libSindriIntents.a")
             and native.get("ForceLoad") == "true" and "-framework AppIntents" in native.get("LinkerFlags", "")
             and metadata is not None and "Metadata.appintents/" in metadata.get("LogicalName", "")):
         print("yes")
