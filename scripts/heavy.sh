@@ -133,9 +133,209 @@ status_say() {
 }
 close_status_fd() { [ "$STATUS_FD" -gt 2 ] && eval "exec ${STATUS_FD}>&-"; return 0; }
 
+usage_err() {
+  echo "usage: heavy [--expensive|--light] <cmd...>" >&2
+  echo "       heavy [--expensive|--light] --type <class> <cmd...>" >&2
+  echo "       heavy status [--json]" >&2
+  exit 2
+}
+
+# pid_start <pid>: set START to the process start token of <pid>, empty when it can't be read. Linux: field 22 of
+# /proc/<pid>/stat (clock ticks since boot), read with builtins after the last ")" because the command name may hold spaces or
+# brackets. Without /proc (macOS): `ps -o lstart=`, its words joined by _. A pid that a new process took has another token.
+# A pid that dies between kill -0 and ps gives no words; "${f[*]-}" keeps that an empty START on bash before 4.4 (macOS
+# /bin/bash 3.2), where "${f[*]}" of an empty array is an unbound-variable exit under set -u. AW_HEAVY_TEST_PS_START=1 takes the
+# ps branch on a box with /proc too, so the suite runs it on Linux (#3859).
+PS_START="${AW_HEAVY_TEST_PS_START:-}"
+pid_start() {
+  local l f; START=""
+  if [ -r /proc/self/stat ] && [ "$PS_START" != 1 ]; then
+    { IFS= read -r l < "/proc/$1/stat"; } 2>/dev/null || return 0
+    read -r -a f <<< "${l##*) }"; START="${f[19]:-}"
+  else
+    l="$(ps -o lstart= -p "$1" 2>/dev/null)"; read -r -a f <<< "$l"; local IFS=_; START="${f[*]-}"
+  fi
+  return 0
+}
+json_str() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; s="${s//$'\r'/\\r}"; s="${s//$'\t'/\\t}"; printf '"%s"' "$s"; }
+
+# job_holds <dir>: the slot's job still runs (#6285). A holder killed with KILL leaves its job running, and the slot stays
+# taken for as long as the job's process group does. The record is <dir>.job, beside the folder, so a reader that does not know
+# it can still remove the folder. An older heavy.sh writes <dir>/job instead, and both versions run on one computer: read both.
+job_holds() { record_lives "$1.job" || record_lives "$1/job"; }
+# record_lives <file>: "<group> [<start token of its leader>]". A live process of that number with another token took over a
+# reused number. Past 6 h the number is taken for reused too (no job runs that long).
+record_lives() {
+  local n="" want=""
+  [ -f "$1" ] || return 1
+  { read -r n want < "$1"; } 2>/dev/null || return 1
+  case $n in ""|*[!0-9]*) return 1 ;; esac
+  kill -0 -- "-$n" 2>/dev/null || return 1
+  [ -z "$(find "$1" -mmin +360 2>/dev/null)" ] || return 1
+  pid_start "$n"
+  [ -z "$want" ] || [ -z "$START" ] || [ "$START" = "$want" ]
+}
+
+# _status_scan_pool <label> <base>: populates STATUS_IN_USE, STATUS_WAITING, STATUS_HOLDERS_JSON, STATUS_WAITERS_JSON.
+_status_scan_pool() {
+  local label="$1" base="$2" d k hf line pid alive hfirst=1 wfirst=1 f wpid wline want since argv
+  STATUS_IN_USE=0; STATUS_WAITING=0; STATUS_HOLDERS_JSON=""; STATUS_WAITERS_JSON=""
+  # Inspect slot 1 ($base) and slot k ($base.<k>).
+  for d in "$base" "$base".*; do
+    [ -d "$d" ] || continue
+    if [ "$d" = "$base" ]; then
+      k=1
+    else
+      k="${d#"$base."}"
+      case "$k" in ""|*[!0-9]*|0) continue ;; esac
+    fi
+    hf="$d/owner"; [ -f "$hf" ] || hf="$d/pid"
+    line=""; [ -f "$hf" ] && { IFS= read -r line < "$hf" 2>/dev/null || true; }
+    pid="${line%% *}"
+    case "$pid" in ""|*[!0-9]*) pid=0 ;; esac
+    alive=false
+    if { [ "$pid" -gt 0 ] && kill -0 "$pid" 2>/dev/null; } || job_holds "$d"; then
+      alive=true
+      STATUS_IN_USE=$((STATUS_IN_USE + 1))
+    fi
+    if [ "$hfirst" = 1 ]; then hfirst=0; else STATUS_HOLDERS_JSON="$STATUS_HOLDERS_JSON,"; fi
+    STATUS_HOLDERS_JSON="$STATUS_HOLDERS_JSON{\"slot\":$k,\"pid\":$pid,\"alive\":$alive,\"owner\":$(json_str "$line")}"
+  done
+  # Inspect live waiters for <label>.
+  if [ -d "$LOCKS/heavy-wait" ]; then
+    for f in "$LOCKS/heavy-wait/"*; do
+      wpid="${f##*/}"
+      case "$wpid" in ""|*[!0-9]*) continue ;; esac
+      [ -f "$f" ] || continue
+      wline=""; { IFS= read -r wline || [ -n "$wline" ]; } 2>/dev/null < "$f" || continue
+      case "$wline" in *"\"lock\":\"$label\""*) ;; *) continue ;; esac
+      kill -0 "$wpid" 2>/dev/null || continue
+      case "$wline" in
+        *'"start":"'*)
+          want="${wline#*\"start\":\"}" ; want="${want%%\"*}"
+          pid_start "$wpid"
+          [ -n "$want" ] && [ "$START" = "$want" ] || continue ;;
+      esac
+      STATUS_WAITING=$((STATUS_WAITING + 1))
+      since=""; case "$wline" in *'"since":"'*) since="${wline#*\"since\":\"}" ; since="${since%%\"*}" ;; esac
+      argv=""; case "$wline" in *'"argv":['*) argv="${wline#*\"argv\":[}" ; argv="${argv%%],\"cwd\":*}" ;; esac
+      if [ "$wfirst" = 1 ]; then wfirst=0; else STATUS_WAITERS_JSON="$STATUS_WAITERS_JSON,"; fi
+      STATUS_WAITERS_JSON="$STATUS_WAITERS_JSON{\"pid\":$wpid,\"since\":$(json_str "$since"),\"argv\":[$argv]}"
+    done
+  fi
+}
+
+# heavy_status [--json]: print box-wide, light, and per-class lock usage and queue depth without taking any locks.
+heavy_status() {
+  local want_json=0 state_dir reg_path reg_loaded=false box_cap box_res light_cap cls ccap ccpus cmsb cbase
+  local seen=" " all_classes="" d cname cfirst=1
+  [ "${1:-}" = "--json" ] && want_json=1
+  state_dir="${AW_STATE_DIR:-$HOME/.agentic-workflow}"
+  reg_path="$(heavy_registry_file)"
+  if _heavy_registry_query valid 2>/dev/null; then reg_loaded=true; fi
+  box_cap="$(heavy_cap "$GIVEN_SLOTS")"
+  box_res="$(heavy_reserve "$box_cap")"
+  light_cap="$(heavy_light_cap "$LIGHT_GIVEN")"
+
+  while IFS= read -r cls; do
+    [ -n "$cls" ] || continue
+    case "$seen" in *" $cls "*) continue ;; esac
+    seen="$seen$cls "; all_classes="$all_classes$cls"$'\n'
+  done <<< "$(heavy_registry_classes)"
+  if [ -d "$LOCKS" ]; then
+    for d in "$LOCKS"/heavy-class-*.lock "$LOCKS"/heavy-class-*.lock.*; do
+      [ -d "$d" ] || continue
+      cname="${d##*/heavy-class-}"
+      cname="${cname%%.lock*}"
+      case "$cname" in ""|*[!A-Za-z0-9_.-]*) continue ;; esac
+      case "$seen" in *" $cname "*) continue ;; esac
+      seen="$seen$cname "; all_classes="$all_classes$cname"$'\n'
+    done
+  fi
+
+  if [ "$want_json" = 1 ]; then
+    printf '{"stateDir":%s,"locksDir":%s,"registry":{"path":%s,"loaded":%s},"pools":{' \
+      "$(json_str "$state_dir")" "$(json_str "$LOCKS")" "$(json_str "$reg_path")" "$reg_loaded"
+    _status_scan_pool box-wide "$LOCK"
+    printf '"boxWide":{"cap":%s,"reserve":%s,"inUse":%s,"waiting":%s,"lock":%s,"holders":[%s],"waiters":[%s]},' \
+      "$box_cap" "$box_res" "$STATUS_IN_USE" "$STATUS_WAITING" "$(json_str "$LOCK")" "$STATUS_HOLDERS_JSON" "$STATUS_WAITERS_JSON"
+    _status_scan_pool light "$LIGHT_LOCK"
+    printf '"light":{"cap":%s,"inUse":%s,"waiting":%s,"lock":%s,"holders":[%s],"waiters":[%s]}},"classes":{' \
+      "$light_cap" "$STATUS_IN_USE" "$STATUS_WAITING" "$(json_str "$LIGHT_LOCK")" "$STATUS_HOLDERS_JSON" "$STATUS_WAITERS_JSON"
+    while IFS= read -r cls; do
+      [ -n "$cls" ] || continue
+      ccap="$(heavy_class_cap "$cls" "$GIVEN_SLOTS")"
+      ccpus="$(heavy_class_cpus "$cls")"
+      cmsb="$(heavy_class_msbuild_m "$cls")"
+      if [ "$cls" = default ]; then
+        cbase="$LOCK"
+        _status_scan_pool box-wide "$LOCK"
+      else
+        cbase="$LOCKS/heavy-class-$cls.lock"
+        _status_scan_pool "class:$cls" "$cbase"
+      fi
+      if [ "$cfirst" = 1 ]; then cfirst=0; else printf ','; fi
+      printf '%s:{"cap":%s,"inUse":%s,"waiting":%s,"cpus":%s,"msbuildM":%s,"lock":%s,"holders":[%s],"waiters":[%s]}' \
+        "$(json_str "$cls")" "$ccap" "$STATUS_IN_USE" "$STATUS_WAITING" "$ccpus" "$cmsb" "$(json_str "$cbase")" "$STATUS_HOLDERS_JSON" "$STATUS_WAITERS_JSON"
+    done <<< "$all_classes"
+    printf '}}\n'
+  else
+    printf 'heavy status (registry: %s, loaded=%s)\n' "$reg_path" "$reg_loaded"
+    printf '%-16s %8s %8s %5s %9s\n' "POOL/CLASS" "USED/CAP" "WAITING" "CPUS" "MSBUILD_M"
+    _status_scan_pool box-wide "$LOCK"
+    printf '%-16s %8s %8s %5s %9s\n' "box-wide" "${STATUS_IN_USE}/${box_cap}" "$STATUS_WAITING" "-" "-"
+    _status_scan_pool light "$LIGHT_LOCK"
+    printf '%-16s %8s %8s %5s %9s\n' "light" "${STATUS_IN_USE}/${light_cap}" "$STATUS_WAITING" "-" "-"
+    while IFS= read -r cls; do
+      [ -n "$cls" ] || continue
+      ccap="$(heavy_class_cap "$cls" "$GIVEN_SLOTS")"
+      ccpus="$(heavy_class_cpus "$cls")"
+      cmsb="$(heavy_class_msbuild_m "$cls")"
+      if [ "$cls" = default ]; then
+        _status_scan_pool box-wide "$LOCK"
+      else
+        _status_scan_pool "class:$cls" "$LOCKS/heavy-class-$cls.lock"
+      fi
+      printf '%-16s %8s %8s %5s %9s\n' "$cls" "${STATUS_IN_USE}/${ccap}" "$STATUS_WAITING" "$ccpus" "$cmsb"
+    done <<< "$all_classes"
+  fi
+  return 0
+}
+
+if [ "${1:-}" = status ] && [ "$#" -le 2 ] && { [ "$#" -eq 1 ] || [ "${2:-}" = "--json" ]; }; then
+  heavy_status "${2:-}"
+  exit $?
+fi
+
 mode=auto
-case "${1:-}" in --expensive) mode=expensive; shift ;; --light) mode=light; shift ;; esac
-[ "$#" -ge 1 ] || { echo "usage: heavy [--expensive|--light] <cmd...>" >&2; exit 2; }
+explicit_mode=""
+req_type=""
+while [ "$#" -gt 0 ]; do
+  case "${1:-}" in
+    --expensive)
+      [ -n "$explicit_mode" ] && break
+      mode=expensive; explicit_mode=expensive; shift ;;
+    --light)
+      [ -n "$explicit_mode" ] && break
+      mode=light; explicit_mode=light; shift ;;
+    --type)
+      [ -n "$req_type" ] && break
+      [ "$#" -ge 2 ] && [ -n "${2:-}" ] || { echo "heavy: --type requires a class name" >&2; usage_err; }
+      req_type="$2"; shift 2 ;;
+    --type=*)
+      [ -n "$req_type" ] && break
+      req_type="${1#--type=}"
+      [ -n "$req_type" ] || { echo "heavy: --type requires a class name" >&2; usage_err; }
+      shift ;;
+    *) break ;;
+  esac
+done
+if [ -n "$req_type" ]; then
+  case "$req_type" in
+    *[!A-Za-z0-9_.-]*) echo "heavy: invalid --type class '$req_type'" >&2; usage_err ;;
+  esac
+fi
+[ "$#" -ge 1 ] || usage_err
 # Nested call (a heavy job running heavy again): the outer job already holds this session's slot, so waiting on it
 # again would deadlock. Run straight through (closing any extra status FD so it cannot leak into the child).
 if [ "${AW_HEAVY_LOCK_HELD:-}" = 1 ]; then close_status_fd; exec "$@"; fi
@@ -166,6 +366,34 @@ if [ "$mode" = auto ]; then
   fi
 fi
 
+# Auto-classify the job type from argv unless --type was explicitly given (#7482).
+# Legacy callers that pass --expensive or --light explicitly without --type keep using the flat box-wide/light pools
+# (preserving full backward compatibility with heavy-slots-cap, heavy-light-cap, and existing heavy*.test.sh suites).
+# Callers using --type <class> (other than default) or auto mode for a non-default class use per-class lock pools.
+if [ -n "$req_type" ]; then
+  job_type="$req_type"
+else
+  job_type="$(heavy_classify_cmd "$@")"
+fi
+use_class_pool=0
+if [ -n "$req_type" ]; then
+  [ "$job_type" = default ] || use_class_pool=1
+elif [ -z "$explicit_mode" ] && [ "$job_type" != default ]; then
+  case "$job_type" in
+    dotnet-build|dotnet-test)
+      # Preserve legacy box-wide lock semantics (install-meta.sh, install-cs.sh) unless the class is explicitly configured
+      # in the box's heavy-registry.json or requested via --type; CPU and MSBuild -m caps still apply either way.
+      if [ -n "$(_heavy_registry_query field "$job_type" slots 2>/dev/null || true)" ]; then
+        use_class_pool=1
+      fi ;;
+    *) use_class_pool=1 ;;
+  esac
+fi
+CLASS_GIVEN=1
+if [ "$use_class_pool" = 1 ]; then
+  CLASS_GIVEN="$(heavy_class_cap "$job_type" "$GIVEN_SLOTS")"
+fi
+
 # The session: nearest ancestor whose command is `claude`; fall back to the parent shell's pid.
 session=""; p=$PPID
 for _ in $(seq 1 20); do
@@ -193,24 +421,6 @@ mkdir -p "$LOCKS/heavy-session" "$LOCKS/heavy-wait" "$(dirname "$LOCK")"
 # rewritten when the wait moves from the session lock to the box-wide or light one, removed once a slot is taken, on the lock
 # timeout and in both traps. A job that gets its slots at once writes none. A write failure never delays the job.
 WAITFILE="$LOCKS/heavy-wait/$$"; WAIT_SINCE=""; WAIT_EPOCH=""; MY_START=""
-# pid_start <pid>: set START to the process start token of <pid>, empty when it can't be read. Linux: field 22 of
-# /proc/<pid>/stat (clock ticks since boot), read with builtins after the last ")" because the command name may hold spaces or
-# brackets. Without /proc (macOS): `ps -o lstart=`, its words joined by _. A pid that a new process took has another token.
-# A pid that dies between kill -0 and ps gives no words; "${f[*]-}" keeps that an empty START on bash before 4.4 (macOS
-# /bin/bash 3.2), where "${f[*]}" of an empty array is an unbound-variable exit under set -u. AW_HEAVY_TEST_PS_START=1 takes the
-# ps branch on a box with /proc too, so the suite runs it on Linux (#3859).
-PS_START="${AW_HEAVY_TEST_PS_START:-}"
-pid_start() {
-  local l f; START=""
-  if [ -r /proc/self/stat ] && [ "$PS_START" != 1 ]; then
-    { IFS= read -r l < "/proc/$1/stat"; } 2>/dev/null || return 0
-    read -r -a f <<< "${l##*) }"; START="${f[19]:-}"
-  else
-    l="$(ps -o lstart= -p "$1" 2>/dev/null)"; read -r -a f <<< "$l"; local IFS=_; START="${f[*]-}"
-  fi
-  return 0
-}
-json_str() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; s="${s//$'\r'/\\r}"; s="${s//$'\t'/\\t}"; printf '"%s"' "$s"; }
 rm_wait() { rm -f "$WAITFILE" 2>/dev/null; return 0; }
 # A wait that ended goes to <locks>/heavy-waited.log as "<since> <until> <cwd>" (epoch seconds): Sindri gives a step's time
 # limit that time back (#6323). Lines older than two days, and lines that are not that, are dropped on each write.
@@ -228,7 +438,7 @@ write_wait() {
   [ -n "$WAIT_EPOCH" ] || WAIT_EPOCH="$(date +%s)"
   [ -n "$MY_START" ] || { pid_start "$$"; MY_START="$START"; }
   [ "$PRIORITY" = meta ] && meta=',"meta":1'
-  case $label in session) own=$SESSION_SLOTS ;; light) own=$LIGHT_GIVEN ;; *) own=$GIVEN_SLOTS ;; esac
+  case $label in session) own=$SESSION_SLOTS ;; light) own=$LIGHT_GIVEN ;; class:*) own=$CLASS_GIVEN ;; *) own=$GIVEN_SLOTS ;; esac
   for a in "$@"; do if [ "$first" = 1 ]; then first=0; else argv="$argv,"; fi; argv="$argv$(json_str "$a")"; done
   { printf '{"pid":%s,"session":%s,"lock":"%s","since":"%s","start":"%s","slots":%s,"argv":[%s],"cwd":%s,"fifo":1%s}\n' \
       "$$" "$session" "$label" "$WAIT_SINCE" "$MY_START" "$((10#$own))" "$argv" "$(json_str "$PWD")" "$meta" > "$WAITFILE.tmp.$$" && mv -f "$WAITFILE.tmp.$$" "$WAITFILE"; } 2>/dev/null || true
@@ -293,23 +503,6 @@ stop_job() {
 }
 trap 'trap "" INT TERM; stop_job; release; exit 130' INT TERM
 
-# job_holds <dir>: the slot's job still runs (#6285). A holder killed with KILL leaves its job running, and the slot stays
-# taken for as long as the job's process group does. The record is <dir>.job, beside the folder, so a reader that does not know
-# it can still remove the folder. An older heavy.sh writes <dir>/job instead, and both versions run on one computer: read both.
-job_holds() { record_lives "$1.job" || record_lives "$1/job"; }
-# record_lives <file>: "<group> [<start token of its leader>]". A live process of that number with another token took over a
-# reused number. Past 6 h the number is taken for reused too (no job runs that long).
-record_lives() {
-  local n="" want=""
-  [ -f "$1" ] || return 1
-  { read -r n want < "$1"; } 2>/dev/null || return 1
-  case $n in ""|*[!0-9]*) return 1 ;; esac
-  kill -0 -- "-$n" 2>/dev/null || return 1
-  [ -z "$(find "$1" -mmin +360 2>/dev/null)" ] || return 1
-  pid_start "$n"
-  [ -z "$want" ] || [ -z "$START" ] || [ "$START" = "$want" ]
-}
-
 # stuck_note <dir>: no holder is alive and rmdir still fails: say which files are in the way, once per folder.
 STUCK_TOLD=" "
 stuck_note() {
@@ -362,10 +555,13 @@ reclaim_slot() {
 }
 
 # slot_still_allowed <k>: box-wide slot k is within the cap and, for a non-meta job, outside the reserve, as read now.
-# Light slot k: within the light cap.
+# Light slot k: within the light cap. Per-class slot k: within the class cap (#7482).
 slot_still_allowed() {
   local k="$1" cap res
   if [ "$label" = light ]; then [ "$k" -le "$(heavy_light_cap "$LIGHT_GIVEN")" ]; return; fi
+  case "$label" in
+    class:*) [ "$k" -le "$(heavy_class_cap "${label#class:}" "$CLASS_GIVEN")" ]; return ;;
+  esac
   cap="$(heavy_cap "$GIVEN_SLOTS")"; [ "$k" -le "$cap" ] || return 1
   [ "$PRIORITY" = meta ] && return 0
   res="$(heavy_reserve "$cap")"
@@ -419,7 +615,7 @@ older_peer() {
   case $line in *'"slots":'[1-9]*) PEER_SLOTS="${line#*\"slots\":}"; PEER_SLOTS="${PEER_SLOTS%%[!0-9]*}" ;; *) return 0 ;; esac
   [ "$k" -gt "$PEER_SLOTS" ] || return 0
   # A cap file wins over that waiter's own count, as it does over ours; read only for a slot above the count.
-  case $label in box-wide) PEER_SLOTS="$(heavy_cap "$PEER_SLOTS")" ;; light) PEER_SLOTS="$(heavy_light_cap "$PEER_SLOTS")" ;; esac
+  case $label in box-wide) PEER_SLOTS="$(heavy_cap "$PEER_SLOTS")" ;; light) PEER_SLOTS="$(heavy_light_cap "$PEER_SLOTS")" ;; class:*) PEER_SLOTS="$(heavy_class_cap "${label#class:}" "$PEER_SLOTS")" ;; esac
   [ "$k" -le "$PEER_SLOTS" ]
 }
 
@@ -493,6 +689,9 @@ acquire() {
       # clamp: the reserve is a slot count (#3885), and each slot's floor below decides only whether a job may start there.
       slots="$(heavy_cap "$GIVEN_SLOTS")"; RESERVE="$(heavy_reserve "$slots")"
     fi
+    case "$label" in
+      class:*) slots="$(heavy_class_cap "${label#class:}" "$CLASS_GIVEN")" ;;
+    esac
     # The light pool: its cap, read now, and the hold for a box-wide waiter short of memory (rule 3; a meta job skips the hold).
     if [ "$label" = light ]; then
       slots="$(heavy_light_cap "$LIGHT_GIVEN")"
@@ -563,17 +762,84 @@ acquire() {
   HELD+=("$got")
 }
 
-# Order: the session slot first, then the box-wide one, so a session never holds a box-wide slot while queued behind itself.
+# Order: the session slot first, then the per-class or box-wide/light one, so a session never holds a shared slot while queued behind itself.
 acquire session "$LOCKS/heavy-session/$session.lock" "$SESSION_SLOTS" "$@"
-if [ "$mode" = expensive ]; then acquire box-wide "$LOCK" "$SLOTS" "$@"; export AW_HEAVY_SLOT="${HELD[1]}"
-elif [ -n "$compiles" ]; then acquire light "$LIGHT_LOCK" "$(heavy_light_cap "$LIGHT_GIVEN")" "$@"; fi
-export AW_HEAVY_LOCK_HELD=1 AW_HEAVY_MODE="$mode"
+if [ "$use_class_pool" = 1 ]; then
+  acquire "class:$job_type" "$LOCKS/heavy-class-$job_type.lock" "$CLASS_GIVEN" "$@"
+  export AW_HEAVY_SLOT="${HELD[1]}"
+elif [ "$mode" = expensive ]; then
+  acquire box-wide "$LOCK" "$SLOTS" "$@"
+  export AW_HEAVY_SLOT="${HELD[1]}"
+elif [ -n "$compiles" ]; then
+  acquire light "$LIGHT_LOCK" "$(heavy_light_cap "$LIGHT_GIVEN")" "$@"
+fi
+export AW_HEAVY_LOCK_HELD=1 AW_HEAVY_MODE="$mode" AW_HEAVY_TYPE="$job_type"
 # Keep one job from taking the whole box: fewer cores per .NET process (MSBuild -m, test parallelism), no MSBuild
 # worker reuse (nodes exit with the build instead of staying resident between builds).
-export DOTNET_PROCESSOR_COUNT="${AW_HEAVY_CPUS:-4}" MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0
+# Class-level defaults from heavy-config.sh apply unless the caller set AW_HEAVY_CPUS or the env var explicitly (#7482).
+class_cpus="$(heavy_class_cpus "$job_type")"
+export DOTNET_PROCESSOR_COUNT="${AW_HEAVY_CPUS:-$class_cpus}"
+export MSBUILDDISABLENODEREUSE="${MSBUILDDISABLENODEREUSE:-1}"
+export DOTNET_CLI_USE_MSBUILD_SERVER="${DOTNET_CLI_USE_MSBUILD_SERVER:-0}"
+# Export any extra per-class env entries from the registry when not already set by the caller.
+class_env_lines="$(heavy_class_env "$job_type")"
+if [ -n "$class_env_lines" ]; then
+  while IFS= read -r _kv; do
+    [ -n "$_kv" ] || continue
+    _ek="${_kv%%=*}"; _ev="${_kv#*=}"
+    case "$_ek" in ''|[0-9]*|*[!A-Za-z0-9_]*) continue ;; esac
+    if eval "[ -z \"\${${_ek}+set}\" ]"; then
+      export "${_ek}=${_ev}"
+    fi
+  done <<< "$class_env_lines"
+fi
+unset class_env_lines _kv _ek _ev
 # why: one shared Roslyn server (VBCSCompiler) grew to 10 GB in one build and caused MEMORY LOW events (#3178). MSBuild reads
 # the variable as a property, so every wrapped job, light or expensive, compiles in process. A caller's own value wins.
 export UseSharedCompilation="${UseSharedCompilation:-false}"
+# MSBuild -m CPU cap injection (#7482): for direct dotnet MSBuild subcommands (build, msbuild, publish, pack, restore),
+# inject -m:<N> (default 2 for dotnet-build; overridable via AW_HEAVY_MSBUILD_M or heavy-registry.json; 0 disables)
+# unless the caller already passed an explicit -m / -maxcpucount / /m flag or a help/version flag.
+is_dotnet_msbuild=""
+if [ "${1##*/}" = dotnet ]; then
+  case "${2:-}" in build|msbuild|publish|pack|restore) is_dotnet_msbuild=1 ;; esac
+fi
+if [ -n "$is_dotnet_msbuild" ]; then
+  msbuild_m="$(heavy_class_msbuild_m "$job_type")"
+  if [ "$msbuild_m" -gt 0 ]; then
+    has_m=""; skip_m=""; explicit_m_arg=""; explicit_m_val=""
+    for _a in "${@:3}"; do
+      case "$_a" in
+        --) break ;;
+        -h|--help|-\?|-version|--version|-ver) skip_m=1; break ;;
+        -[mM]|/[mM]|-[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]|--[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]|/[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT])
+          has_m=1; explicit_m_arg="$_a" ;;
+        -[mM]:*|/[mM]:*|-[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]:*|--[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]:*|/[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]:*|-[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]=*|--[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]=*)
+          has_m=1; explicit_m_arg="$_a"
+          _v="${_a#*:}"; [ "$_v" = "$_a" ] && _v="${_a#*=}"
+          case "$_v" in ""|*[!0-9]*) ;; *) explicit_m_val="$((10#$_v))" ;; esac ;;
+      esac
+    done
+    if [ -z "$skip_m" ]; then
+      if [ -z "$has_m" ]; then
+        _new_args=(); _inserted=0
+        for _a in "$@"; do
+          if [ "$_inserted" = 0 ] && [ "$_a" = "--" ]; then
+            _new_args+=("-m:$msbuild_m")
+            _inserted=1
+          fi
+          _new_args+=("$_a")
+        done
+        [ "$_inserted" = 1 ] || _new_args+=("-m:$msbuild_m")
+        set -- "${_new_args[@]}"
+        unset _new_args _inserted
+      elif [ -n "$explicit_m_val" ] && [ "$explicit_m_val" -gt "$msbuild_m" ]; then
+        status_say "heavy: notice: explicit $explicit_m_arg exceeds $job_type cap (-m:$msbuild_m); keeping caller flag (set AW_HEAVY_MSBUILD_M=0 to silence)"
+      fi
+    fi
+    unset _a _v has_m skip_m explicit_m_arg explicit_m_val
+  fi
+fi
 # Hang limit (owner, 2026-10-22, after an orphaned test run held a slot for 2.5 h). AW_HEAVY_RUN_MAX is minutes:
 # 45 for `dotnet test`, 120 otherwise, 0 = no limit. The clock starts here, after the slots are held. The job runs in
 # its own process group, so test hosts started under `dotnet test` go with it: TERM to the group, KILL 30 s later,
