@@ -605,11 +605,23 @@ public sealed class WorkshopPageViewTests : FrameHost
         AssertXrayBesideWebSurface(window, surface, xray, initialWidth);
         AssertNoUnintendedWebSurfaceSiblingOverlay(surface);
 
-        Named<Button>(xray, "XrayClose").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var closeButton = Named<Button>(xray, "XrayClose");
+        Assert.True(closeButton.Focus());
+        closeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Settle(window);
 
         Assert.False(Visible(window, "WorkshopXrayOverlay"));
         Assert.Equal(initialWidth, surface.Bounds.Width, precision: 1);
+        Assert.True(Named<Button>(window, "WorkshopXray").IsFocused);
+
+        Named<Button>(window, "WorkshopXray").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        Assert.True(Named<Button>(xray, "XrayRefresh").Focus());
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, keySymbol: null);
+        Settle(window);
+
+        Assert.False(Visible(window, "WorkshopXrayOverlay"));
+        Assert.True(Named<Button>(window, "WorkshopXray").IsFocused);
     });
 
     [Fact]
@@ -681,17 +693,14 @@ public sealed class WorkshopPageViewTests : FrameHost
 
     private static void AssertPanelsCoexistBesideWebSurface(ShellWindow window, WebSurface surface, WorkshopXrayOverlay xray, Control fault, double widthWithXray)
     {
-        Assert.True(xray.IsEffectivelyVisible && fault.IsEffectivelyVisible);
-        Assert.True(surface.Bounds.Width > 0 && surface.Bounds.Width < widthWithXray,
-            string.Create(CultureInfo.InvariantCulture, $"WorkshopSurface width {surface.Bounds.Width:0.##} should shrink below {widthWithXray:0.##} when Fault also opens"));
+        AssertXrayBesideWebSurface(window, surface, xray, widthWithXray);
+        Assert.True(fault.IsEffectivelyVisible);
 
         var surfaceRect = WindowBounds(window, surface);
         var xrayRect = WindowBounds(window, xray);
         var faultRect = WindowBounds(window, fault);
-        Assert.False(surfaceRect.Intersects(xrayRect), $"WorkshopXrayOverlay {xrayRect} overlaps WorkshopSurface {surfaceRect}");
         Assert.False(surfaceRect.Intersects(faultRect), $"WorkshopFault {faultRect} overlaps WorkshopSurface {surfaceRect}");
         Assert.False(xrayRect.Intersects(faultRect), $"WorkshopXrayOverlay {xrayRect} overlaps WorkshopFault {faultRect}");
-        AssertInsideWindow(window, xrayRect, "WorkshopXrayOverlay");
         AssertInsideWindow(window, faultRect, "WorkshopFault");
     }
 

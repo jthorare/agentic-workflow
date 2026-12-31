@@ -22,7 +22,8 @@
       <TextBlock x:Name="XrayStatus" Grid.Row="1" Classes="caption muted" Text="{Binding StatusText}" TextWrapping="Wrap"
                  AutomationProperties.Name="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
 
-      <ScrollViewer Grid.Row="2" IsVisible="{Binding HasEntries}" HorizontalScrollBarVisibility="Disabled">
+      <!-- Right padding reserves the vertical overlay scrollbar gutter so it never covers trace cards. -->
+      <ScrollViewer Grid.Row="2" Padding="0,0,20,0" IsVisible="{Binding HasEntries}" HorizontalScrollBarVisibility="Disabled">
         <ItemsControl x:Name="XrayEntries" ItemsSource="{Binding Entries}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="ws:WorkshopXrayRow">
