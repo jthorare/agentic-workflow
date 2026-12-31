@@ -3,7 +3,6 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.OpenTargets;
 using Aw.Sindri.Core.Text;
-using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Core.NeedsYou;
 
