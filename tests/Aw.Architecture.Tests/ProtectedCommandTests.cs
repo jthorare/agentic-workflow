@@ -25,7 +25,7 @@ public sealed class ProtectedCommandTests
         var found = clients.SelectMany(a => Strings(a).Where(s => s.Contains(route, StringComparison.Ordinal)).Select(s => $"{a.GetName().Name} holds '{s}'")).ToList();
 
         Assert.Equal("/sindri/workflow/challenges", terminal);
-        Assert.NotEmpty(clients);
+        Assert.Contains(clients.SelectMany(Strings), static s => s.Contains("/workflows", StringComparison.Ordinal));   // the scan does read the routes the app calls
         Assert.True(found.Count == 0, string.Join(Environment.NewLine, found) + ". Fix: a challenge is a terminal's, so no client asks for one (engine spec §4.2)");
     }
 
@@ -37,6 +37,7 @@ public sealed class ProtectedCommandTests
 
         var found = types.SelectMany(t => t.Dependencies.Where(d => d.Target.FullName == request).Select(d => $"{t.FullName} uses {d.Target.FullName}")).ToList();
 
+        Assert.Contains(Production.Architecture.Types, t => t.Dependencies.Exists(d => d.Target.FullName == request));   // the host's endpoint does: the lookup finds a use
         Assert.Contains(types, t => InMcp(t.Namespace.FullName));
         Assert.Contains(types, t => !InMcp(t.Namespace.FullName));
         Assert.True(found.Count == 0, string.Join(Environment.NewLine, found) + ". Fix: the MCP endpoint stamps a session and the app has no terminal, so neither asks for a challenge (engine spec §4.2)");

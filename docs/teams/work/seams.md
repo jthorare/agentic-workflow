@@ -106,7 +106,7 @@ It prints the file, the line and the rule. It never prints the text it found.
 
 ## F. A mission and its stages
 
-No route here is served now. The stubs that refused every call are gone, and `GET /sindri/missions` answers 404. The shape below stays the contract for the routes when they are built. The owner decides that with the mission import.
+No route here is served now. The stubs that refused every call are gone, and `GET /sindri/missions` answers 404. The shape below stays the contract for the routes when they are built, with the owner-only check and its code `SND-MISSION-013`. The owner decides that with the mission import.
 
 `GET /sindri/missions` gives `missions[]`, the newest first. `GET /sindri/missions/{id}` and every write on a mission give `mission` and `stages[]`, by wave and then by id. A field marked "may be absent" is left out when it has no value.
 

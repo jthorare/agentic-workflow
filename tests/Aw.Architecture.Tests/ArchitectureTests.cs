@@ -91,8 +91,11 @@ public sealed class ArchitectureTests
         // The mission stubs answered nothing but 'not built yet', and the CLI's desk serves workflows.
         string[] deleted = ["UnbuiltMissionService", "UnbuiltOwnerMissionService", "MissionEndpoints", "IssueAppChallengeEndpoint", "RecipeDesk"];
 
+        Assert.Contains(Production.Architecture.Types, static type => SimpleName(type.Name) == "WorkflowDesk");   // the same lookup finds a type that exists
         Verify.None(Production.Architecture.Types
-            .Where(type => deleted.Contains(type.Name.Split('`')[0], StringComparer.Ordinal))
+            .Where(type => deleted.Contains(SimpleName(type.Name), StringComparer.Ordinal))
             .Select(type => new Violation("ARCH-RECIPES-GONE", $"{TypeNames.Qualified(type)} is back", "map a route when its service is built; the CLI's desk is WorkflowDesk")));
     }
+
+    private static string SimpleName(string name) => name.Split('`')[0];
 }
