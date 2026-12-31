@@ -56,9 +56,9 @@ internal sealed class FailOpenLogWriter(HooksSettings settings, TimeProvider clo
             return;
         }
 
-        var lockDir = logPath + ".rotating";
-        ReclaimStaleLock(lockDir);
-        if (!TryAcquireLockDir(lockDir))
+        var lockFile = logPath + ".rotating.lock";
+        ReclaimStaleLock(lockFile);
+        if (!TryAcquireLockFile(lockFile))
         {
             return;
         }
@@ -74,12 +74,19 @@ internal sealed class FailOpenLogWriter(HooksSettings settings, TimeProvider clo
 
             if (targetSafe && SafeRegularFile.TryGetRegularFileSize(logPath, out var recheck) && recheck > maxBytes)
             {
-                File.Move(logPath, rotated, overwrite: true);
+                try
+                {
+                    File.Move(logPath, rotated, overwrite: true);
+                }
+                catch (FileNotFoundException)
+                {
+                    // Another process rotated the file first; caller still appends the new line.
+                }
             }
         }
         finally
         {
-            TryRemoveLockDir(lockDir);
+            TryRemoveLockFile(lockFile);
         }
     }
 
@@ -118,20 +125,20 @@ internal sealed class FailOpenLogWriter(HooksSettings settings, TimeProvider clo
         _ = SafeRegularFile.TryCreateEmpty(Path.Combine(wdDir, effectiveCall));
     }
 
-    private void ReclaimStaleLock(string lockDir)
+    private void ReclaimStaleLock(string lockFile)
     {
-        if (!Directory.Exists(lockDir) || SafeRegularFile.IsSymlink(lockDir))
+        if (!File.Exists(lockFile) || SafeRegularFile.IsSymlink(lockFile))
         {
             return;
         }
 
         try
         {
-            var modifiedUtc = new DateTimeOffset(Directory.GetLastWriteTimeUtc(lockDir), TimeSpan.Zero);
+            var modifiedUtc = new DateTimeOffset(File.GetLastWriteTimeUtc(lockFile), TimeSpan.Zero);
             var age = _clock.GetUtcNow() - modifiedUtc;
             if (age > TimeSpan.FromMinutes(1))
             {
-                Directory.Delete(lockDir, recursive: false);
+                File.Delete(lockFile);
             }
         }
         catch (Exception)
@@ -140,17 +147,16 @@ internal sealed class FailOpenLogWriter(HooksSettings settings, TimeProvider clo
         }
     }
 
-    private static bool TryAcquireLockDir(string lockDir)
+    private static bool TryAcquireLockFile(string lockFile)
     {
-        if (Directory.Exists(lockDir) || File.Exists(lockDir))
-        {
-            return false;
-        }
-
         try
         {
-            _ = Directory.CreateDirectory(lockDir);
+            using var stream = SafeRegularFile.CreateNewOwnerOnly(lockFile, FileShare.None);
             return true;
+        }
+        catch (IOException)
+        {
+            return false;
         }
         catch (Exception)
         {
@@ -158,11 +164,11 @@ internal sealed class FailOpenLogWriter(HooksSettings settings, TimeProvider clo
         }
     }
 
-    private static void TryRemoveLockDir(string lockDir)
+    private static void TryRemoveLockFile(string lockFile)
     {
         try
         {
-            Directory.Delete(lockDir, recursive: false);
+            File.Delete(lockFile);
         }
         catch (Exception)
         {

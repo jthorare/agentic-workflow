@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
@@ -197,34 +196,6 @@ internal static partial class SafeRegularFile
         }
     }
 
-    private static bool TryAppendExistingUnix(string path, byte[] bytes)
-    {
-        var fd = PosixOpen(path, WriteAppendNoFollowFlags());
-        if (fd < 0)
-        {
-            return false;
-        }
-
-        if (PosixLseek(fd, 0, SeekCur) < 0)
-        {
-            _ = PosixClose(fd);
-            return false;
-        }
-
-        try
-        {
-            using var handle = new SafeFileHandle(fd, ownsHandle: true);
-            using var fs = new FileStream(handle, FileAccess.Write);
-            fs.Write(bytes);
-            fs.Flush();
-            return true;
-        }
-        catch (Exception)
-        {
-            return false;
-        }
-    }
-
     private static bool AppendBytesWindows(string path, byte[] bytes)
     {
         if (IsSymlink(path) || Directory.Exists(path))
@@ -245,13 +216,13 @@ internal static partial class SafeRegularFile
         }
     }
 
-    private static FileStream CreateNewOwnerOnly(string path)
+    internal static FileStream CreateNewOwnerOnly(string path, FileShare share = FileShare.ReadWrite)
     {
         var opts = new FileStreamOptions
         {
             Mode = FileMode.CreateNew,
             Access = FileAccess.Write,
-            Share = FileShare.ReadWrite,
+            Share = share,
         };
         if (!OperatingSystem.IsWindows())
         {
@@ -260,35 +231,4 @@ internal static partial class SafeRegularFile
 
         return new FileStream(path, opts);
     }
-
-    private static int WriteAppendNoFollowFlags()
-    {
-        if (OperatingSystem.IsMacOS())
-        {
-            return 0x0001 | 0x0004 | 0x0008 | 0x0100;
-        }
-
-        var noFollow = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? 0x10000 : 0x20000;
-        return 0x0001 | 0x0400 | 0x0800 | noFollow;
-    }
-
-    private static int ReadOnlyNoFollowFlags()
-    {
-        if (OperatingSystem.IsMacOS())
-        {
-            return 0x0004 | 0x0100;
-        }
-
-        var noFollow = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? 0x10000 : 0x20000;
-        return 0x0800 | noFollow;
-    }
-
-    [LibraryImport("libc", EntryPoint = "open", StringMarshalling = StringMarshalling.Utf8)]
-    private static partial int PosixOpen(string path, int flags);
-
-    [LibraryImport("libc", EntryPoint = "lseek")]
-    private static partial long PosixLseek(int fd, long offset, int whence);
-
-    [LibraryImport("libc", EntryPoint = "close")]
-    private static partial int PosixClose(int fd);
 }

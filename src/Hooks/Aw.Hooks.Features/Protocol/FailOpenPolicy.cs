@@ -102,6 +102,8 @@ public sealed class FailOpenPolicy(IFailOpenLogWriter failOpen)
     private static HookDecision MergeAllowFields(HookDecision accumulated, HookDecision next) =>
         accumulated with
         {
+            IsFailOpen = accumulated.IsFailOpen && next.IsFailOpen,
+            FailOpenCause = accumulated.IsFailOpen && next.IsFailOpen ? accumulated.FailOpenCause : null,
             UpdatedCommand = next.UpdatedCommand ?? accumulated.UpdatedCommand,
             UpdatedInputJson = next.UpdatedInputJson ?? accumulated.UpdatedInputJson,
             SystemMessage = next.SystemMessage ?? accumulated.SystemMessage,

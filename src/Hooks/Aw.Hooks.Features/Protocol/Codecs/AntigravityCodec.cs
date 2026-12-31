@@ -17,20 +17,8 @@ public sealed class AntigravityCodec(IHookJsonEngine json, IFailOpenLogWriter fa
     public ProviderKind Provider => ProviderKind.Antigravity;
 
     /// <inheritdoc />
-    public HookEnvelope Decode(string rawInput, HookExecutionOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-        var (doc, failed, cause) = CodecJson.ParseHostPayload(rawInput, json);
-        using (doc)
-        {
-            if (failed && cause is not null)
-            {
-                failOpen.Write(new FailOpenRecord("antigravity-adapter", cause, ProviderKind.Antigravity));
-            }
-
-            return BuildEnvelope(doc.RootElement, rawInput, options, failed);
-        }
-    }
+    public HookEnvelope Decode(string rawInput, HookExecutionOptions options) =>
+        CodecJson.DecodePayload(rawInput, options, json, failOpen, BuildEnvelope);
 
     /// <inheritdoc />
     public EncodedHookOutput Encode(HookEnvelope envelope, HookDecision decision, string? hookLabel)
@@ -56,15 +44,13 @@ public sealed class AntigravityCodec(IHookJsonEngine json, IFailOpenLogWriter fa
     /// <inheritdoc />
     public EncodedHookOutput EncodeFailOpen(HookEventKind? eventKind, string? rawEventName)
     {
-        var ev = !string.IsNullOrEmpty(rawEventName)
-            ? rawEventName
-            : eventKind is { } kind ? HookEventKindNames.ToProviderEventName(ProviderKind.Antigravity, kind) : string.Empty;
+        var ev = CodecJson.ResolveFailOpenEventName(ProviderKind.Antigravity, eventKind, rawEventName);
         return new EncodedHookOutput(0, DefaultOutput(ev), string.Empty);
     }
 
     private static HookEnvelope BuildEnvelope(JsonElement root, string rawInput, HookExecutionOptions options, bool failed)
     {
-        var rawEvent = ResolveEventName(root, options);
+        var rawEvent = CodecJson.ResolveEventName(root, options, ProviderKind.Antigravity, checkCamelCase: true);
         var state = ExtractState(root, rawEvent);
         var shortCircuit = !options.RawMode && string.Equals(rawEvent, "PreInvocation", StringComparison.Ordinal) && CodecJson.GetInt(root, "invocationNum") != 0;
         var canonicalJson = options.RawMode ? (failed ? "{}" : rawInput) : AntigravityCanonicalWriter.WriteCanonical(root, state);
@@ -72,7 +58,7 @@ public sealed class AntigravityCodec(IHookJsonEngine json, IFailOpenLogWriter fa
         return new HookEnvelope
         {
             Provider = ProviderKind.Antigravity,
-            Event = ResolveEventKind(rawEvent, options),
+            Event = CodecJson.ResolveEventKind(rawEvent, options),
             RawEventName = rawEvent,
             CanonicalJson = canonicalJson,
             SessionId = CodecJson.ParseSafeId(state.SessionId),
@@ -185,21 +171,6 @@ public sealed class AntigravityCodec(IHookJsonEngine json, IFailOpenLogWriter fa
             w.WriteEndObject();
         });
     }
-
-    private static string ResolveEventName(JsonElement root, HookExecutionOptions options)
-    {
-        if (!string.IsNullOrEmpty(options.ExplicitEventName))
-        {
-            return options.ExplicitEventName;
-        }
-
-        return CodecJson.GetString(root, "hookEventName")
-            ?? CodecJson.GetString(root, "hook_event_name")
-            ?? (options.Event is { } ev ? HookEventKindNames.ToProviderEventName(ProviderKind.Antigravity, ev) : string.Empty);
-    }
-
-    private static HookEventKind ResolveEventKind(string rawEvent, HookExecutionOptions options) =>
-        options.Event ?? (HookEventKindNames.TryParseAny(rawEvent, out var kind) ? kind : HookEventKind.PreToolUse);
 
     private static string DefaultOutput(string rawEvent) =>
         string.Equals(rawEvent, "PreToolUse", StringComparison.Ordinal) ? "{\"decision\":\"allow\"}" : "{}";

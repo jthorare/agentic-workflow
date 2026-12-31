@@ -24,45 +24,37 @@ public sealed class CursorCodec(IHookJsonEngine json, IFailOpenLogWriter failOpe
     public ProviderKind Provider => ProviderKind.Cursor;
 
     /// <inheritdoc />
-    public HookEnvelope Decode(string rawInput, HookExecutionOptions options)
+    public HookEnvelope Decode(string rawInput, HookExecutionOptions options) =>
+        CodecJson.DecodePayload(rawInput, options, _json, _failOpen, BuildEnvelope);
+
+    private HookEnvelope BuildEnvelope(JsonElement root, string rawInput, HookExecutionOptions options, bool failed)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        var (doc, failed, cause) = CodecJson.ParseHostPayload(rawInput, _json);
-        using (doc)
+        var rawEvent = CodecJson.ResolveEventName(root, options, ProviderKind.Cursor);
+        var ctx = BuildBaseContext(root, rawEvent, options.RawMode);
+        var state = CursorCanonicalWriter.MapEvent(root, ctx);
+        var canonicalJson = options.RawMode ? (failed ? "{}" : rawInput) : CursorCanonicalWriter.WriteCanonical(root, state, _json);
+
+        return new HookEnvelope
         {
-            if (failed && cause is not null)
-            {
-                _failOpen.Write(new FailOpenRecord("cursor-adapter", cause, ProviderKind.Cursor));
-            }
-
-            var root = doc.RootElement;
-            var rawEvent = ResolveEventName(root, options);
-            var ctx = BuildBaseContext(root, rawEvent, options.RawMode);
-            var state = CursorCanonicalWriter.MapEvent(root, ctx);
-            var canonicalJson = options.RawMode ? (failed ? "{}" : rawInput) : CursorCanonicalWriter.WriteCanonical(root, state, _json);
-
-            return new HookEnvelope
-            {
-                Provider = ProviderKind.Cursor,
-                Event = state.EventKind,
-                RawEventName = rawEvent,
-                CanonicalJson = canonicalJson,
-                SessionId = CodecJson.ParseSafeId(state.SessionId),
-                WorkingDirectory = state.Cwd,
-                ToolName = state.ToolName,
-                OriginalToolName = CodecJson.GetString(root, "tool_name"),
-                Command = state.Command,
-                RawOriginalToolInputJson = ExtractRawObjectToolInput(root),
-                ErrorMessage = state.ErrorMessage,
-                IsInterrupt = state.IsInterrupt,
-                Prompt = CodecJson.GetString(root, "prompt"),
-                LastAssistantMessage = state.LastAssistantMessage,
-                StopHookActive = state.StopHookActive,
-                TranscriptPath = state.CanonicalTranscriptPath,
-                RewriteAllowed = rawEvent == "preToolUse",
-                InputFailOpenLogged = failed,
-            };
-        }
+            Provider = ProviderKind.Cursor,
+            Event = state.EventKind,
+            RawEventName = rawEvent,
+            CanonicalJson = canonicalJson,
+            SessionId = CodecJson.ParseSafeId(state.SessionId),
+            WorkingDirectory = state.Cwd,
+            ToolName = state.ToolName,
+            OriginalToolName = CodecJson.GetString(root, "tool_name"),
+            Command = state.Command,
+            RawOriginalToolInputJson = ExtractRawObjectToolInput(root),
+            ErrorMessage = state.ErrorMessage,
+            IsInterrupt = state.IsInterrupt,
+            Prompt = CodecJson.GetString(root, "prompt"),
+            LastAssistantMessage = state.LastAssistantMessage,
+            StopHookActive = state.StopHookActive,
+            TranscriptPath = state.CanonicalTranscriptPath,
+            RewriteAllowed = rawEvent == "preToolUse",
+            InputFailOpenLogged = failed,
+        };
     }
 
     /// <inheritdoc />
@@ -84,9 +76,7 @@ public sealed class CursorCodec(IHookJsonEngine json, IFailOpenLogWriter failOpe
     /// <inheritdoc />
     public EncodedHookOutput EncodeFailOpen(HookEventKind? eventKind, string? rawEventName)
     {
-        var ev = !string.IsNullOrEmpty(rawEventName)
-            ? rawEventName
-            : eventKind is { } kind ? HookEventKindNames.ToProviderEventName(ProviderKind.Cursor, kind) : string.Empty;
+        var ev = CodecJson.ResolveFailOpenEventName(ProviderKind.Cursor, eventKind, rawEventName);
         return new EncodedHookOutput(0, CursorOutputEncoder.DefaultOutput(ev), string.Empty);
     }
 
@@ -103,18 +93,6 @@ public sealed class CursorCodec(IHookJsonEngine json, IFailOpenLogWriter failOpe
             ? CodecJson.NullIfEmpty(_files.ReadLastCursorAssistantText(transcript))
             : null;
         return new CursorBaseContext(rawEvent, sid, promptId, cwd, transcript, lastText);
-    }
-
-    private static string ResolveEventName(JsonElement root, HookExecutionOptions options)
-    {
-        if (!string.IsNullOrEmpty(options.ExplicitEventName))
-        {
-            return options.ExplicitEventName;
-        }
-
-        return CodecJson.GetString(root, "hook_event_name") is { Length: > 0 } fromJson
-            ? fromJson
-            : (options.Event is { } ev ? HookEventKindNames.ToProviderEventName(ProviderKind.Cursor, ev) : string.Empty);
     }
 
     private static string? ExtractRawObjectToolInput(JsonElement root) =>

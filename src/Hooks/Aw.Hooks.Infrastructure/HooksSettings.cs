@@ -29,17 +29,7 @@ internal sealed class HooksSettings
         return !string.IsNullOrEmpty(home) ? Path.Combine(home, ".agentic-workflow") : null;
     }
 
-    internal string? LogDirectory()
-    {
-        var logDir = _env("AW_LOG_DIR");
-        if (!string.IsNullOrEmpty(logDir))
-        {
-            return logDir;
-        }
-
-        var stateRoot = StateRoot();
-        return stateRoot is not null ? Path.Combine(stateRoot, "logs") : null;
-    }
+    internal string? LogDirectory() => ResolveEnvOrStateSubdir("AW_LOG_DIR", "logs");
 
     internal string? HookCostsDirectory()
     {
@@ -53,16 +43,18 @@ internal sealed class HooksSettings
         return stateRoot is not null ? Path.Combine(stateRoot, "meta", "hook-costs", "over") : null;
     }
 
-    internal string? InstalledHooksDirectory()
+    internal string? InstalledHooksDirectory() => ResolveEnvOrStateSubdir("AW_HOOKS_DIR", "hooks");
+
+    private string? ResolveEnvOrStateSubdir(string envVar, string subDir)
     {
-        var explicitDir = _env("AW_HOOKS_DIR");
+        var explicitDir = _env(envVar);
         if (!string.IsNullOrEmpty(explicitDir))
         {
             return explicitDir;
         }
 
         var stateRoot = StateRoot();
-        return stateRoot is not null ? Path.Combine(stateRoot, "hooks") : null;
+        return stateRoot is not null ? Path.Combine(stateRoot, subDir) : null;
     }
 
     internal string? CaptureDirectory() => _env("AW_HOOK_CAPTURE_DIR");

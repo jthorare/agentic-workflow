@@ -99,7 +99,18 @@ internal sealed class ProcessRunner : IProcessRunner
         var errPump = DrainStreamAsync(process.StandardError.BaseStream);
         var stdinPump = WriteStdinAsync(process, request.StdinText);
 
-        var timedOut = await WaitForCompletionAsync(process, request.Timeout, cancellationToken).ConfigureAwait(false);
+        bool timedOut;
+        try
+        {
+            timedOut = await WaitForCompletionAsync(process, request.Timeout, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            KillTree(process);
+            await ObservePumpsOnCancelAsync(outPump, errPump, stdinPump).ConfigureAwait(false);
+            throw;
+        }
+
         await Task.WhenAll(outPump, errPump, stdinPump).ConfigureAwait(false);
 
         var outBytes = await outPump.ConfigureAwait(false);
@@ -112,6 +123,18 @@ internal sealed class ProcessRunner : IProcessRunner
             outBytes.LongLength,
             errBytes.LongLength,
             timedOut);
+    }
+
+    private static async Task ObservePumpsOnCancelAsync(Task<byte[]> outPump, Task<byte[]> errPump, Task stdinPump)
+    {
+        try
+        {
+            await Task.WhenAll(outPump, errPump, stdinPump).WaitAsync(TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            return;
+        }
     }
 
     private static async Task<byte[]> DrainStreamAsync(Stream source)
@@ -175,6 +198,10 @@ internal sealed class ProcessRunner : IProcessRunner
         catch (InvalidOperationException)
         {
             // Already exited.
+        }
+        catch (Win32Exception)
+        {
+            // Permission denied or child already exiting.
         }
     }
 }

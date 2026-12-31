@@ -84,8 +84,6 @@ public sealed class ExecHookService : IService<ExecHookRequest, EncodedHookOutpu
 
         var startTick = _observability.GetTimestamp();
         var run = await _runner.RunAsync(BuildRunRequest(resolvedPath, request.ScriptArguments, envelope, callTag), ct).ConfigureAwait(false);
-        _observability.RecordExecCost(envelope, hookName, callTag, run, startTick);
-
         var decision = ScriptDecisionParser.Parse(run, _json);
         if (decision.IsFailOpen && decision.FailOpenCause is not null)
         {
@@ -93,6 +91,7 @@ public sealed class ExecHookService : IService<ExecHookRequest, EncodedHookOutpu
             _observability.WriteFailOpen(new FailOpenRecord(adapterHook, decision.FailOpenCause, envelope.Provider, callTag));
         }
 
+        _observability.RecordExecCost(envelope, hookName, callTag, run, startTick);
         return codec.Encode(envelope, decision, scriptBase);
     }
 

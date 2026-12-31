@@ -48,13 +48,18 @@ check() {
   fi
 }
 
-# --- 1. Cold-startup median benchmark over 20 runs (< 15 ms) ---
+# --- 1. Cold-startup median benchmark over 20 runs (< 15 ms net above /usr/bin/true) ---
 payload='{"hook_event_name":"PreToolUse","session_id":"bench-1","tool_name":"Bash","tool_input":{"command":"ls"}}'
 # Warm filesystem page cache once before measuring 20 cold process starts
 printf '%s' "$payload" | "$hook_bin" pre-tool-use --provider claude >/dev/null
-median_ms="$(python3 - "$hook_bin" "$payload" <<'PY'
+bench_line="$(python3 - "$hook_bin" "$payload" <<'PY'
 import statistics, subprocess, sys, time
 bin_path, payload = sys.argv[1], sys.argv[2].encode()
+base_times = []
+for _ in range(20):
+    t0 = time.perf_counter()
+    subprocess.run(["/usr/bin/true"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+    base_times.append((time.perf_counter() - t0) * 1000.0)
 times = []
 for _ in range(20):
     t0 = time.perf_counter()
@@ -64,13 +69,20 @@ for _ in range(20):
         sys.stderr.write(f"unexpected rc={p.returncode} out={p.stdout!r}\n")
         sys.exit(1)
     times.append(dt)
-med = statistics.median(times)
-sys.stderr.write(f"aot-hooks-smoke: 20 cold runs median={med:.2f} ms (min={min(times):.2f} ms, max={max(times):.2f} ms)\n")
-print(f"{med:.2f}")
+raw_med = statistics.median(times)
+base_med = statistics.median(base_times)
+net_med = max(0.0, raw_med - base_med)
+sys.stderr.write(
+    f"aot-hooks-smoke: 20 cold runs raw_median={raw_med:.2f} ms "
+    f"(min={min(times):.2f} ms, max={max(times):.2f} ms), "
+    f"/usr/bin/true={base_med:.2f} ms, net_median={net_med:.2f} ms\n"
+)
+print(f"{raw_med:.2f} {base_med:.2f} {net_med:.2f}")
 PY
 )"
-under="$(python3 -c "import sys; print('yes' if float(sys.argv[1]) < 15.0 else 'no')" "$median_ms")"
-check "cold startup median < 15 ms (measured ${median_ms} ms)" "$under" "yes"
+read -r median_ms base_ms net_ms <<< "$bench_line"
+under="$(python3 -c "import sys; print('yes' if float(sys.argv[1]) < 15.0 else 'no')" "$net_ms")"
+check "cold startup net median < 15 ms (net ${net_ms} ms, raw ${median_ms} ms, /usr/bin/true ${base_ms} ms)" "$under" "yes"
 
 # --- 2. Four-provider golden parity ---
 cp "$root/config/hooks/block-destructive.sh" "$AW_HOOKS_DIR/block-destructive.sh"

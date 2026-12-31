@@ -16,20 +16,8 @@ public sealed class ClaudeCodec(IHookJsonEngine json, IFailOpenLogWriter failOpe
     public ProviderKind Provider => ProviderKind.Claude;
 
     /// <inheritdoc />
-    public HookEnvelope Decode(string rawInput, HookExecutionOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-        var (doc, failed, cause) = CodecJson.ParseHostPayload(rawInput, json);
-        using (doc)
-        {
-            if (failed && cause is not null)
-            {
-                failOpen.Write(new FailOpenRecord("claude-adapter", cause, ProviderKind.Claude));
-            }
-
-            return BuildEnvelope(doc.RootElement, rawInput, options, failed);
-        }
-    }
+    public HookEnvelope Decode(string rawInput, HookExecutionOptions options) =>
+        CodecJson.DecodePayload(rawInput, options, json, failOpen, BuildEnvelope);
 
     /// <inheritdoc />
     public EncodedHookOutput Encode(HookEnvelope envelope, HookDecision decision, string? hookLabel)
@@ -44,7 +32,7 @@ public sealed class ClaudeCodec(IHookJsonEngine json, IFailOpenLogWriter failOpe
 
         if (decision.ExitedTwo || (decision.Verdict == HookVerdict.Deny && decision.RawJsonOutput is null))
         {
-            var reason = FormatDenyReason(envelope.Event, decision.Reason, hookLabel);
+            var reason = CodecJson.FormatDenyReason(envelope.Event, decision.Reason, hookLabel);
             return new EncodedHookOutput(2, string.Empty, reason);
         }
 
@@ -62,14 +50,14 @@ public sealed class ClaudeCodec(IHookJsonEngine json, IFailOpenLogWriter failOpe
 
     private static HookEnvelope BuildEnvelope(JsonElement root, string rawInput, HookExecutionOptions options, bool failed)
     {
-        var rawEvent = ResolveEventName(root, options);
+        var rawEvent = CodecJson.ResolveEventName(root, options, ProviderKind.Claude);
         var rawSid = CodecJson.GetString(root, "session_id");
         var canonicalJson = options.RawMode ? (failed ? "{}" : rawInput) : BuildCanonicalJson(root, rawSid, rawEvent);
 
         return new HookEnvelope
         {
             Provider = ProviderKind.Claude,
-            Event = ResolveEventKind(rawEvent, options),
+            Event = CodecJson.ResolveEventKind(rawEvent, options),
             RawEventName = rawEvent,
             CanonicalJson = canonicalJson,
             SessionId = CodecJson.ParseSafeId(rawSid),
@@ -238,35 +226,8 @@ public sealed class ClaudeCodec(IHookJsonEngine json, IFailOpenLogWriter failOpe
             writer.WriteEndObject();
         });
 
-    private static string ResolveEventName(JsonElement root, HookExecutionOptions options)
-    {
-        if (!string.IsNullOrEmpty(options.ExplicitEventName))
-        {
-            return options.ExplicitEventName;
-        }
-
-        return CodecJson.GetString(root, "hook_event_name") is { Length: > 0 } fromJson
-            ? fromJson
-            : (options.Event is { } ev ? HookEventKindNames.ToCanonicalName(ev) : string.Empty);
-    }
-
-    private static HookEventKind ResolveEventKind(string rawEvent, HookExecutionOptions options) =>
-        options.Event ?? (HookEventKindNames.TryParseAny(rawEvent, out var parsed) ? parsed : HookEventKind.PreToolUse);
-
     private static string? ExtractCommand(JsonElement root) =>
         root.TryGetProperty("tool_input", out var input) && input.ValueKind == JsonValueKind.Object
             ? CodecJson.GetString(input, "command")
             : null;
-
-    private static string FormatDenyReason(HookEventKind ev, string? reason, string? hookLabel)
-    {
-        if (!string.IsNullOrEmpty(reason))
-        {
-            return reason;
-        }
-
-        return ev is HookEventKind.Stop or HookEventKind.SubagentStop
-            ? "Continue working on the task."
-            : $"Blocked by {hookLabel ?? "aw-hook"}.";
-    }
 }

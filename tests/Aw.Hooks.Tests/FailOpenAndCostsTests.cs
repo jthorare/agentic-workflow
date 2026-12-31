@@ -1,7 +1,10 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Aw.Hooks.Core.Ids;
 using Aw.Hooks.Core.Model;
+using Aw.Hooks.Core.Ports;
+using Aw.Hooks.Features.Protocol;
 using Aw.Hooks.Infrastructure;
 using Microsoft.Extensions.Time.Testing;
 
@@ -171,6 +174,58 @@ public sealed class FailOpenAndCostsTests
         {
             Directory.Delete(work, recursive: true);
         }
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void SafeRegularFile_Linux_Arm64_uses_O_NOFOLLOW_not_O_DIRECT()
+    {
+        Assert.Equal(0x0800 | 0x8000, SafeRegularFile.NonBlockNoFollowFlags(isMacOs: false, Architecture.Arm64));
+        Assert.Equal(0x0800 | 0x20000, SafeRegularFile.NonBlockNoFollowFlags(isMacOs: false, Architecture.X64));
+        Assert.Equal(0x0004 | 0x0100, SafeRegularFile.NonBlockNoFollowFlags(isMacOs: true, Architecture.Arm64));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task FailOpenPolicy_healthy_later_handler_clears_earlier_IsFailOpen()
+    {
+        var recorded = new List<FailOpenRecord>();
+        var policy = new FailOpenPolicy(new CallbackFailOpenWriter(recorded.Add));
+        var envelope = new HookEnvelope
+        {
+            Provider = ProviderKind.Claude,
+            Event = HookEventKind.PreToolUse,
+            RawEventName = "PreToolUse",
+            CanonicalJson = "{}",
+        };
+
+        var handlers = new IHookHandler[]
+        {
+            new InlineTestHandler("broken-side-effect", HookStage.SideEffect, static () => throw new InvalidOperationException("boom")),
+            new InlineTestHandler("healthy-advisory", HookStage.Advisory, static () => HookDecision.NeutralAllow() with { AdditionalContext = "kept-context" }),
+        };
+
+        var decision = await policy.ExecutePipelineAsync(
+            handlers,
+            envelope,
+            new HookExecutionOptions { Provider = ProviderKind.Claude, Event = HookEventKind.PreToolUse },
+            TestContext.Current.CancellationToken);
+
+        _ = Assert.Single(recorded);
+        Assert.False(decision.IsFailOpen);
+        Assert.Equal("kept-context", decision.AdditionalContext);
+    }
+
+    private sealed class CallbackFailOpenWriter(Action<FailOpenRecord> onWrite) : IFailOpenLogWriter
+    {
+        public void Write(FailOpenRecord record) => onWrite(record);
+    }
+
+    private sealed class InlineTestHandler(string name, HookStage stage, Func<HookDecision> run) : IHookHandler
+    {
+        public string Name => name;
+        public HookStage Stage => stage;
+        public bool Handles(HookEnvelope envelope) => true;
+        public Task<HookDecision> ExecuteAsync(HookEnvelope envelope, HookExecutionOptions options, CancellationToken cancellationToken) =>
+            Task.FromResult(run());
     }
 
     private static (FailOpenLogWriter FailOpen, HookCostRecorder Costs, HookBudgetGate Gate) CreateCostHarness(string work)

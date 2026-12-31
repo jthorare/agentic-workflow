@@ -183,6 +183,71 @@ internal static class CodecJson
         return (JsonDocument.Parse("{}"), true, cause);
     }
 
+    internal static HookEnvelope DecodePayload(
+        string rawInput,
+        HookExecutionOptions options,
+        IHookJsonEngine jsonEngine,
+        IFailOpenLogWriter failOpen,
+        Func<JsonElement, string, HookExecutionOptions, bool, HookEnvelope> buildEnvelope)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var (doc, failed, cause) = ParseHostPayload(rawInput, jsonEngine);
+        using (doc)
+        {
+            if (failed && cause is not null)
+            {
+                var adapterHook = $"{ProviderKindNames.ToWireName(options.Provider)}-adapter";
+                failOpen.Write(new FailOpenRecord(adapterHook, cause, options.Provider));
+            }
+
+            return buildEnvelope(doc.RootElement, rawInput, options, failed);
+        }
+    }
+
+    internal static string ResolveEventName(
+        JsonElement root,
+        HookExecutionOptions options,
+        ProviderKind provider,
+        bool checkCamelCase = false)
+    {
+        if (!string.IsNullOrEmpty(options.ExplicitEventName))
+        {
+            return options.ExplicitEventName;
+        }
+
+        if (checkCamelCase && GetString(root, "hookEventName") is { Length: > 0 } camelEvent)
+        {
+            return camelEvent;
+        }
+
+        if (GetString(root, "hook_event_name") is { Length: > 0 } snakeEvent)
+        {
+            return snakeEvent;
+        }
+
+        return options.Event is { } ev ? HookEventKindNames.ToProviderEventName(provider, ev) : string.Empty;
+    }
+
+    internal static HookEventKind ResolveEventKind(string rawEvent, HookExecutionOptions options) =>
+        options.Event ?? (HookEventKindNames.TryParseAny(rawEvent, out var kind) ? kind : HookEventKind.PreToolUse);
+
+    internal static string ResolveFailOpenEventName(ProviderKind provider, HookEventKind? eventKind, string? rawEventName) =>
+        !string.IsNullOrEmpty(rawEventName)
+            ? rawEventName
+            : eventKind is { } kind ? HookEventKindNames.ToProviderEventName(provider, kind) : string.Empty;
+
+    internal static string FormatDenyReason(HookEventKind ev, string? reason, string? hookLabel)
+    {
+        if (!string.IsNullOrEmpty(reason))
+        {
+            return reason;
+        }
+
+        return ev is HookEventKind.Stop or HookEventKind.SubagentStop
+            ? "Continue working on the task."
+            : $"Blocked by {hookLabel ?? "aw-hook"}.";
+    }
+
     internal static void WriteMergedObject(Utf8JsonWriter writer, JsonElement baseObj, JsonElement overlayObj)
     {
         var overlayKeys = new HashSet<string>(StringComparer.Ordinal);

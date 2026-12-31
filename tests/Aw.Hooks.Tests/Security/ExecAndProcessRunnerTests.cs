@@ -98,6 +98,100 @@ public sealed class ExecAndProcessRunnerTests
         }
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task CommandTable_exec_skips_only_advisory_hooks_when_budget_over_flag_is_enforce_skip()
+    {
+        var work = CreateTempDir();
+        try
+        {
+            var (hooksDir, marker) = await PrepareBudgetSkipFixtureAsync(work);
+            await using var provider = BuildProvider(work, hooksDir);
+            const string payload = """{"hook_event_name":"PreToolUse","session_id":"s-budget","tool_name":"Bash","tool_input":{"command":"rm -rf /"}}""";
+
+            var (rcAdv, outAdv) = await RunCliAsync(provider, ["exec", "--provider", "claude", "sindri-tasks.sh"], payload);
+            Assert.Equal(0, rcAdv);
+            Assert.Equal(string.Empty, outAdv);
+            Assert.False(File.Exists(marker));
+
+            var (rcMand, _) = await RunCliAsync(provider, ["exec", "--provider", "claude", "block-destructive.sh"], payload);
+            Assert.Equal(2, rcMand);
+
+            var failOpenLog = await File.ReadAllTextAsync(Path.Combine(work, "logs", "failopen.log"), TestContext.Current.CancellationToken);
+            Assert.Contains("\"cause\":\"budget-skip\"", failOpenLog, StringComparison.Ordinal);
+
+            var costLines = await File.ReadAllLinesAsync(Path.Combine(work, "hook-costs", "s-budget.jsonl"), TestContext.Current.CancellationToken);
+            Assert.Contains(costLines, line => line.Contains("\"hook\":\"sindri-tasks\"", StringComparison.Ordinal) && line.Contains("\"skip\":1", StringComparison.Ordinal));
+            Assert.Contains(costLines, line => line.Contains("\"hook\":\"block-destructive\"", StringComparison.Ordinal) && line.Contains("\"rc\":2", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    private static async Task<(string HooksDir, string Marker)> PrepareBudgetSkipFixtureAsync(string work)
+    {
+        var hooksDir = Path.Combine(work, "hooks");
+        _ = Directory.CreateDirectory(hooksDir);
+        var marker = Path.Combine(work, "advisory-ran.marker");
+        var ct = TestContext.Current.CancellationToken;
+        await File.WriteAllTextAsync(Path.Combine(hooksDir, "sindri-tasks.sh"), $"#!/usr/bin/env bash\ntouch '{marker}'\necho 'context'\n", ct);
+        await File.WriteAllTextAsync(Path.Combine(hooksDir, "block-destructive.sh"), "#!/usr/bin/env bash\necho 'BLOCKED mandatory' >&2\nexit 2\n", ct);
+        var overDir = Path.Combine(work, "meta", "hook-costs", "over");
+        _ = Directory.CreateDirectory(overDir);
+        await File.WriteAllTextAsync(Path.Combine(overDir, "s-budget.sindri-tasks"), "enforce skip\n", ct);
+        await File.WriteAllTextAsync(Path.Combine(overDir, "s-budget.block-destructive"), "enforce skip\n", ct);
+        return (hooksDir, marker);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task CommandTable_fails_open_with_payload_too_deep_past_MaxDepth_128()
+    {
+        var work = CreateTempDir();
+        try
+        {
+            var hooksDir = Path.Combine(work, "hooks");
+            _ = Directory.CreateDirectory(hooksDir);
+            await using var provider = BuildProvider(work, hooksDir);
+            var deepJson = "{\"a\":" + new string('[', 130) + "1" + new string(']', 130) + "}";
+
+            var (rcClaude, outClaude) = await RunCliAsync(provider, ["pre-tool-use", "--provider", "claude"], deepJson);
+            Assert.Equal(0, rcClaude);
+            Assert.Equal(string.Empty, outClaude);
+
+            var (rcCursor, outCursor) = await RunCliAsync(provider, ["pre-tool-use", "--provider", "cursor"], deepJson);
+            Assert.Equal(0, rcCursor);
+            Assert.Equal("""{"permission":"allow"}""", outCursor.Trim());
+
+            var (rcAgy, outAgy) = await RunCliAsync(provider, ["pre-tool-use", "--provider", "antigravity"], deepJson);
+            Assert.Equal(0, rcAgy);
+            Assert.Equal("""{"decision":"allow"}""", outAgy.Trim());
+
+            var failOpenLog = await File.ReadAllTextAsync(Path.Combine(work, "logs", "failopen.log"), TestContext.Current.CancellationToken);
+            Assert.Contains("\"cause\":\"payload-too-deep\"", failOpenLog, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task ProcessRunner_cancellation_kills_child_process_tree()
+    {
+        var runner = new ProcessRunner();
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(150));
+        var req = new ProcessRunRequest
+        {
+            FileName = "bash",
+            Arguments = ["-c", "sleep 30"],
+        };
+
+        var started = Environment.TickCount64;
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runner.RunAsync(req, cts.Token));
+        Assert.True(Environment.TickCount64 - started < 5_000, "Cancellation should kill the child tree promptly.");
+    }
+
     private static async Task<(string HooksDir, string OutsideScript, string Marker)> PrepareOutsideScriptAsync(string work)
     {
         var hooksDir = Path.Combine(work, "hooks");

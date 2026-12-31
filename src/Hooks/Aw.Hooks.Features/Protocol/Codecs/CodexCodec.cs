@@ -17,20 +17,8 @@ public sealed class CodexCodec(IHookJsonEngine json, IFailOpenLogWriter failOpen
     public ProviderKind Provider => ProviderKind.Codex;
 
     /// <inheritdoc />
-    public HookEnvelope Decode(string rawInput, HookExecutionOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-        var (doc, failed, cause) = CodecJson.ParseHostPayload(rawInput, json);
-        using (doc)
-        {
-            if (failed && cause is not null)
-            {
-                failOpen.Write(new FailOpenRecord("codex-adapter", cause, ProviderKind.Codex));
-            }
-
-            return BuildEnvelope(doc.RootElement, rawInput, options, failed);
-        }
-    }
+    public HookEnvelope Decode(string rawInput, HookExecutionOptions options) =>
+        CodecJson.DecodePayload(rawInput, options, json, failOpen, BuildEnvelope);
 
     /// <inheritdoc />
     public EncodedHookOutput Encode(HookEnvelope envelope, HookDecision decision, string? hookLabel)
@@ -45,7 +33,7 @@ public sealed class CodexCodec(IHookJsonEngine json, IFailOpenLogWriter failOpen
 
         if (decision.ExitedTwo || (decision.Verdict == HookVerdict.Deny && decision.RawJsonOutput is null))
         {
-            return new EncodedHookOutput(2, string.Empty, FormatDenyReason(envelope.Event, decision.Reason, hookLabel));
+            return new EncodedHookOutput(2, string.Empty, CodecJson.FormatDenyReason(envelope.Event, decision.Reason, hookLabel));
         }
 
         if (decision.RawJsonOutput is not null)
@@ -62,7 +50,7 @@ public sealed class CodexCodec(IHookJsonEngine json, IFailOpenLogWriter failOpen
 
     private static HookEnvelope BuildEnvelope(JsonElement root, string rawInput, HookExecutionOptions options, bool failed)
     {
-        var rawEvent = ResolveEventName(root, options);
+        var rawEvent = CodecJson.ResolveEventName(root, options, ProviderKind.Codex);
         var origTool = CodecJson.GetString(root, "tool_name") ?? string.Empty;
         var isShell = CodexCanonicalWriter.IsShellTool(origTool);
         var isAgent = CodexCanonicalWriter.IsAgentTool(origTool);
@@ -77,7 +65,7 @@ public sealed class CodexCodec(IHookJsonEngine json, IFailOpenLogWriter failOpen
         return new HookEnvelope
         {
             Provider = ProviderKind.Codex,
-            Event = ResolveEventKind(rawEvent, options),
+            Event = CodecJson.ResolveEventKind(rawEvent, options),
             RawEventName = rawEvent,
             CanonicalJson = canonicalJson,
             SessionId = CodecJson.ParseSafeId(CodecJson.GetString(root, "session_id")),
@@ -99,16 +87,17 @@ public sealed class CodexCodec(IHookJsonEngine json, IFailOpenLogWriter failOpen
     private static EncodedHookOutput EncodeNonRaw(HookEnvelope envelope, HookDecision decision)
     {
         var stderr = decision.StderrText ?? string.Empty;
-        if (!string.IsNullOrEmpty(decision.PlainTextOutput))
+        var hasRewrite = HasAllowedRewrite(envelope, decision);
+        var hasContext = !string.IsNullOrEmpty(decision.AdditionalContext);
+        if (decision.Verdict == HookVerdict.Allow && !hasRewrite && !hasContext)
         {
+            if (string.IsNullOrEmpty(decision.PlainTextOutput))
+            {
+                return new EncodedHookOutput(0, string.Empty, stderr);
+            }
+
             var keep = envelope.Event is HookEventKind.SessionStart or HookEventKind.UserPromptSubmit or HookEventKind.SubagentStart;
             return new EncodedHookOutput(0, keep ? decision.PlainTextOutput : string.Empty, stderr);
-        }
-
-        var hasRewrite = HasAllowedRewrite(envelope, decision);
-        if (decision.Verdict == HookVerdict.Allow && !hasRewrite && string.IsNullOrEmpty(decision.AdditionalContext))
-        {
-            return new EncodedHookOutput(0, string.Empty, stderr);
         }
 
         var outputJson = CodecJson.WriteJson(writer => WriteSynthesizedJson(writer, envelope, decision, hasRewrite));
@@ -239,31 +228,4 @@ public sealed class CodexCodec(IHookJsonEngine json, IFailOpenLogWriter failOpen
         (!rewriteAllowed && string.Equals(name, "updatedInput", StringComparison.Ordinal))
         || (stripAllow && (string.Equals(name, "permissionDecision", StringComparison.Ordinal)
             || string.Equals(name, "permissionDecisionReason", StringComparison.Ordinal)));
-
-    private static string ResolveEventName(JsonElement root, HookExecutionOptions options)
-    {
-        if (!string.IsNullOrEmpty(options.ExplicitEventName))
-        {
-            return options.ExplicitEventName;
-        }
-
-        return CodecJson.GetString(root, "hook_event_name") is { Length: > 0 } fromJson
-            ? fromJson
-            : (options.Event is { } ev ? HookEventKindNames.ToCanonicalName(ev) : string.Empty);
-    }
-
-    private static HookEventKind ResolveEventKind(string rawEvent, HookExecutionOptions options) =>
-        options.Event ?? (HookEventKindNames.TryParseAny(rawEvent, out var kind) ? kind : HookEventKind.PreToolUse);
-
-    private static string FormatDenyReason(HookEventKind ev, string? reason, string? hookLabel)
-    {
-        if (!string.IsNullOrEmpty(reason))
-        {
-            return reason;
-        }
-
-        return ev is HookEventKind.Stop or HookEventKind.SubagentStop
-            ? "Continue working on the task."
-            : $"Blocked by {hookLabel ?? "aw-hook"}.";
-    }
 }
