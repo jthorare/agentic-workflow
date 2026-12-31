@@ -19,6 +19,7 @@ mkdir -p "${program%/*}"
 cat > "$program" <<STUB
 #!/bin/sh
 echo "\$* analytics-off=\$EXECUTOR_DISABLE_ANALYTICS updates-off=\$EXECUTOR_NO_UPDATE_CHECK" >> "$work/executor.log"
+[ "\$*" != "service start" ] || [ "\$(grep -c '^service start' "$work/executor.log")" -gt "\${FAIL_START:-0}" ] || [ -z "\${SILENT:-}" ] || { echo "Starting background Executor..." >&2; exit 1; }
 [ "\$*" != "service start" ] || [ "\$(grep -c '^service start' "$work/executor.log")" -gt "\${FAIL_START:-0}" ] || { printf '%s\n' "Starting background Executor..." "The background Executor could not start." "Port 4312 is already in use by another program." >&2; exit 1; }
 [ "\$*" != "service stop" ] || [ -z "\${FAIL_STOP:-}" ] || exit 1
 [ "\$*" != "service start" ] || echo http://127.0.0.1:4312
@@ -115,12 +116,33 @@ out="$(FAIL_START=99 run --providers cursor)"
 case "$out" in *"did not start yet"*) ;; *) echo "FAIL: no word about the start: $out"; exit 1 ;; esac
 case "$out" in *"    Port 4312 is already in use"*) ;; *) echo "FAIL: the cause is not named: $out"; exit 1 ;; esac
 [ -f "$marker" ] && [ "$(command_in "$CURSOR_DIR/mcp.json")" = "$link" ] || fail "$LINENO"
+# The same when the program gives no reason at all.
+: > "$work/executor.log"
+out="$(FAIL_START=99 SILENT=1 run --providers cursor)"
+case "$out" in *"did not start yet"*"Executor gateway on"*) ;; *) echo "FAIL: a start without a reason ended the run: $out"; exit 1 ;; esac
 
 # A server that does not stop keeps aw-executor and the marker, so the next run stops it.
 rc=0
 FAIL_STOP=1 run --uninstall || rc=$?
 [ "$rc" = 1 ] && [ -f "$marker" ] && [ -x "$link" ] || fail "$LINENO"
 run --uninstall
+[ ! -e "$marker" ] && [ ! -e "$link" ] || fail "$LINENO"
+
+# A config that can't be parsed may still hold our entry: nothing is removed until it can be read.
+run --providers cursor
+cp "$CURSOR_DIR/mcp.json" "$work/good.json"
+# A comma inside, where jq prints nothing, and one after the end, where it prints the entry first and then fails.
+for bad in '{"mcpServers":{"executor":{"command":"'"$link"'"},}}' "$(cat "$work/good.json"),"; do
+  printf '%s\n' "$bad" > "$CURSOR_DIR/mcp.json"
+  rc=0
+  run --uninstall || rc=$?
+  [ "$rc" = 1 ] && [ -f "$marker" ] && [ -x "$link" ] || fail "$LINENO"
+done
+cp "$work/good.json" "$CURSOR_DIR/mcp.json"
+# A program that is gone can't stop its server, and doesn't keep the gateway on for ever.
+mv "$program" "$program.away"
+run --uninstall
+mv "$program.away" "$program"
 [ ! -e "$marker" ] && [ ! -e "$link" ] || fail "$LINENO"
 
 # A failed run takes its link back only when no provider uses it (cursor does, from a run that ended before the marker).
@@ -157,4 +179,11 @@ older
 run --providers cursor
 [ "$(command_in "$CURSOR_DIR/mcp.json")" = "$link" ] && [ ! -e "$CODEX_HOME/executor" ] || fail "$LINENO"
 [ -z "$(run --retire-old)" ] && [ -s "$marker" ] || fail "$LINENO"
+run --uninstall
+# An old entry that could not be removed then goes at the next plain setup, and the new gateway stays on.
+older
+BROKEN_CODEX=1 run --providers cursor
+[ -f "$CODEX_HOME/executor" ] && [ -s "$marker" ] || fail "$LINENO"
+run --retire-old
+[ ! -e "$CODEX_HOME/executor" ] && [ -s "$marker" ] && [ -x "$link" ] && [ -z "$(run --retire-old)" ] || fail "$LINENO"
 echo "PASS: executor on, off, old entry replaced, usage data off, user entry kept, rollback, unreadable entry and bad config left alone"
