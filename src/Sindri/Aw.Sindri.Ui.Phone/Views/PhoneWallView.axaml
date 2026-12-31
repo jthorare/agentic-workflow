@@ -121,7 +121,7 @@
     <!-- While the keyboard is up, these gaps go to the terminal: at the largest text it has few lines. -->
     <Style Selector="v|PhoneView.typing ItemsControl#WallPills"><Setter Property="Margin" Value="16,0" /></Style>
     <Style Selector="v|PhoneView.typing l|NameAndTools"><Setter Property="Margin" Value="12,0,8,0" /></Style>
-    <Style Selector="Border.pane:focus-within Panel.asks-row"><Setter Property="IsVisible" Value="False" /></Style>
+    <Style Selector="v|PhoneView.typing Border.pane:focus-within Panel.asks-row"><Setter Property="IsVisible" Value="False" /></Style>
     <Style Selector="TextBlock.state"><Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" /></Style>
   </UserControl.Styles>
 </UserControl>
