@@ -10,14 +10,14 @@ iOS has no ssh program, so the phone runs an ssh client inside the app: SSH.NET,
 |------|-------|
 | `Aw.RemoteLink.Core` | Pure rules, the ports, and the link state machine (`ComputerLink`, `ComputerLinks`, `LinkDialer`, `LinkKeeper`). No I/O. |
 | `Aw.RemoteLink.Features` | One slice per call a view model makes. Each slice is a thin wrapper over `ComputerLinks`. Also the parser for the two JSON answers. |
-| `Aw.RemoteLink.Infrastructure` | The phone's ssh client (`Ssh/SshNetTransport`, on SSH.NET 2026.0.1) and the computer's (`OpenSsh/OpenSshTransport`, the `ssh` program). The HTTP calls through the forward are a port (`ILinkHttp`) that the app fills. |
+| `Aw.RemoteLink.Infrastructure` | The phone's ssh client (`Ssh/SshNetTransport`, on SSH.NET 2026.0.1) and the computer's (`OpenSsh/OpenSshTransport`, the `ssh` program). The HTTP calls through the forward (`Http/ForwardedHttp`), with the routes that the app passes in. |
 | `Aw.RemoteLink.Testing` | Fakes (`FakeSshTransport`, `FakeLinkHttp`, `InMemoryLinkSecrets`, `FakeLinkKeys`), `LinkRig`, and the abstract `SshTransportContract`. |
 
 ## The port for the head
 
-The head calls `AddRemoteLinkInfrastructure()` and `AddRemoteLinkFeatures()`. It registers `ILinkSecrets`, `ILinkKeys` and a `LinkEnvironment` itself. `AddRemoteLinkInfrastructure()` gives `ISshTransport` and `ILinkHttp`.
+The head calls `AddRemoteLinkInfrastructure()`, `AddRemoteLinkForwardedHttp(...)` and `AddRemoteLinkFeatures()`. It registers `ILinkSecrets`, `ILinkKeys`, a `LinkEnvironment` and a `TimeProvider` itself. `AddRemoteLinkInfrastructure()` gives `ISshTransport`. `AddRemoteLinkForwardedHttp(...)` gives `ILinkHttp`.
 
-A computer calls `AddRemoteLinkOpenSshInfrastructure(configFile)` in its place. That gives `ISshTransport` over the ssh program, `ILinkHttp` and an `ILinkKeys` with no key, because ssh signs in with the person's own. With no key to write, `InstallKey` and `RemoveKeyFromComputer` fail before anything runs on the other computer. `sindri` keeps one `ComputerLink` itself and needs only `AddRemoteLinkAnswers()` of the features.
+A computer calls `AddRemoteLinkOpenSshInfrastructure(configFile)` in its place. It calls `AddRemoteLinkForwardedHttp(...)` too. The first gives `ISshTransport` over the ssh program and an `ILinkKeys` with no key, because ssh signs in with the person's own. With no key to write, `InstallKey` and `RemoveKeyFromComputer` fail before anything runs on the other computer. `sindri` keeps one `ComputerLink` itself and needs only `AddRemoteLinkAnswers()` of the features.
 
 | Port | Job |
 |------|-----|
