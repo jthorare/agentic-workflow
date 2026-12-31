@@ -539,6 +539,17 @@
           "Microsoft.Extensions.DependencyInjection": "[10.0.12, 10.0.12]"
         }
       },
+      "aw-hook": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Hooks.Core": "[1.0.0, )",
+          "Aw.Hooks.Features": "[1.0.0, )",
+          "Aw.Hooks.Infrastructure": "[1.0.0, )",
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.Kernel.Telemetry": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection": "[10.0.12, 10.0.12]"
+        }
+      },
       "aw-meta": {
         "type": "Project",
         "dependencies": {
@@ -726,6 +737,31 @@
         "type": "Project",
         "dependencies": {
           "Aw.Forge.Core": "[1.0.0, )",
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.Redaction": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
+        }
+      },
+      "aw.hooks.core": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
+          "Vogen": "[8.0.7, 8.0.7]"
+        }
+      },
+      "aw.hooks.features": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Hooks.Core": "[1.0.0, )",
+          "Aw.Kernel": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
+        }
+      },
+      "aw.hooks.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Hooks.Core": "[1.0.0, )",
           "Aw.Kernel": "[1.0.0, )",
           "Aw.Redaction": "[1.0.0, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"

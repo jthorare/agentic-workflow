@@ -77,6 +77,12 @@
     <Project Path="src/BugFix/Aw.BugFix.Infrastructure/Aw.BugFix.Infrastructure.csproj" />
     <Project Path="src/BugFix/Aw.BugFix.Host/Aw.BugFix.Host.csproj" />
   </Folder>
+  <Folder Name="/src/Hooks/">
+    <Project Path="src/Hooks/Aw.Hooks.Core/Aw.Hooks.Core.csproj" />
+    <Project Path="src/Hooks/Aw.Hooks.Features/Aw.Hooks.Features.csproj" />
+    <Project Path="src/Hooks/Aw.Hooks.Infrastructure/Aw.Hooks.Infrastructure.csproj" />
+    <Project Path="src/Hooks/Aw.Hooks.Host/Aw.Hooks.Host.csproj" />
+  </Folder>
   <Folder Name="/src/UiDriver/">
     <Project Path="src/UiDriver/Aw.UiDriver.Core/Aw.UiDriver.Core.csproj" />
     <Project Path="src/UiDriver/Aw.UiDriver.Avalonia/Aw.UiDriver.Avalonia.csproj" />
@@ -113,6 +119,7 @@
     <Project Path="tests/Aw.Evidence.Testing/Aw.Evidence.Testing.csproj" />
     <Project Path="tests/Aw.BugFix.Tests/Aw.BugFix.Tests.csproj" />
     <Project Path="tests/Aw.BugFix.Testing/Aw.BugFix.Testing.csproj" />
+    <Project Path="tests/Aw.Hooks.Tests/Aw.Hooks.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Tests/Aw.Sindri.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Engine.Tests/Aw.Sindri.Engine.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Testing/Aw.Sindri.Testing.csproj" />

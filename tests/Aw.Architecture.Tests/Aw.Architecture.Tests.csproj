@@ -43,6 +43,10 @@
     <ProjectReference Include="../../src/BugFix/Aw.BugFix.Features/Aw.BugFix.Features.csproj" />
     <ProjectReference Include="../../src/BugFix/Aw.BugFix.Infrastructure/Aw.BugFix.Infrastructure.csproj" />
     <ProjectReference Include="../../src/BugFix/Aw.BugFix.Host/Aw.BugFix.Host.csproj" />
+    <ProjectReference Include="../../src/Hooks/Aw.Hooks.Core/Aw.Hooks.Core.csproj" />
+    <ProjectReference Include="../../src/Hooks/Aw.Hooks.Features/Aw.Hooks.Features.csproj" />
+    <ProjectReference Include="../../src/Hooks/Aw.Hooks.Infrastructure/Aw.Hooks.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Hooks/Aw.Hooks.Host/Aw.Hooks.Host.csproj" />
     <ProjectReference Include="../../src/Sindri/Aw.Sindri.Core/Aw.Sindri.Core.csproj" />
     <ProjectReference Include="../../src/Sindri/Aw.Sindri.Features/Aw.Sindri.Features.csproj" />
     <ProjectReference Include="../../src/Sindri/Aw.Sindri.Infrastructure/Aw.Sindri.Infrastructure.csproj" />

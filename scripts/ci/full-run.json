@@ -14,6 +14,7 @@
     {"name": "Aw.Embeddings.Tests", "project": "tests/Aw.Embeddings.Tests", "seconds": 1, "needs_linux": false},
     {"name": "Aw.Evidence.Tests", "project": "tests/Aw.Evidence.Tests", "seconds": 8, "needs_linux": true},
     {"name": "Aw.Forge.Tests", "project": "tests/Aw.Forge.Tests", "seconds": 2, "needs_linux": false},
+    {"name": "Aw.Hooks.Tests", "project": "tests/Aw.Hooks.Tests", "seconds": 2, "needs_linux": false},
     {"name": "Aw.Judge.Tests", "project": "tests/Aw.Judge.Tests", "seconds": 8, "needs_linux": false},
     {"name": "Aw.Kernel.Data.Tests", "project": "tests/Aw.Kernel.Data.Tests", "seconds": 3, "needs_linux": false},
     {"name": "Aw.Kernel.Telemetry.Tests", "project": "tests/Aw.Kernel.Telemetry.Tests", "seconds": 1, "needs_linux": false},

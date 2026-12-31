@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Aw.Hooks.Tests: unit and integration tests for aw-hook codecs, failopen, costs, security, and composition. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Aw.Hooks.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Hooks/Aw.Hooks.Core/Aw.Hooks.Core.csproj" />
+    <ProjectReference Include="../../src/Hooks/Aw.Hooks.Features/Aw.Hooks.Features.csproj" />
+    <ProjectReference Include="../../src/Hooks/Aw.Hooks.Infrastructure/Aw.Hooks.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Hooks/Aw.Hooks.Host/Aw.Hooks.Host.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>
