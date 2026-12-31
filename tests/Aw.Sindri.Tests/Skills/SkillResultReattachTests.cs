@@ -8,7 +8,7 @@ using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Infrastructure.Sandbox.Launch;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Launch;
 using Aw.Sindri.Tests.Sandbox.Launch;

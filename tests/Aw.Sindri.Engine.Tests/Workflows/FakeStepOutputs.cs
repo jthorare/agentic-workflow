@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
 
 namespace Aw.Sindri.Tests.Workflows;
 

@@ -7,6 +7,7 @@ Agent-readiness measurements for this repo (spec: `docs/superpowers/specs/2026-1
 |---|---|
 | `readiness.yaml` (repo root) | The repo's name, ring, scope and each ring's target level |
 | `src/Readiness/` | `Aw.Readiness`: the `aw-readiness` NativeAOT CLI (`Aw.Readiness.Core` + `Aw.Readiness.App`) |
+| [Product signals](product-signals.md) | Sindri completion cohorts and judge shadow experiments |
 | `baseline-2026-10.md` | The R0 baseline of the TS apps (historical: they are gone), from the throwaway `scripts/readiness-baseline.mjs` |
 | `aot-spike.md` | The R1a AOT spike (R7, R8, R9) |
 | `r2-estimate.md` | The R2 estimate fixed at the R1b exit: per-packet hours from the template packages' measured throughput, and the §10 stop-rule thresholds |
@@ -14,8 +15,8 @@ Agent-readiness measurements for this repo (spec: `docs/superpowers/specs/2026-1
 ## aw-readiness check
 
 ```bash
-dotnet run --project src/Readiness/Aw.Readiness.App -- check            # JIT, from the repo root
-bash src/Readiness/aot-smoke/run.sh                                     # publish NativeAOT → artifacts/aot-readiness/bin/aw-readiness
+bash scripts/heavy.sh --light dotnet run --project src/Readiness/Aw.Readiness.App -- check --no-remote
+bash scripts/heavy.sh --light bash src/Readiness/aot-smoke/run.sh
 artifacts/aot-readiness/bin/aw-readiness check [--json] [--root DIR] [--no-remote]
 ```
 
@@ -52,7 +53,7 @@ artifacts/aot-readiness/bin/aw-readiness check [--json] [--root DIR] [--no-remot
 required_status_checks, non_fast_forward, required_linear_history, deletion, update); a plain 404 (what a non-admin
 gets) is unread. A repo admin seeing no `security_and_analysis` is a known fail for SEC-2.
 - **Files** are read and listed only inside the root: a path with a symbolic link (file or directory) or `..` in any
-  segment reads as missing, and a file over 1 MiB reads as missing.
+  segment reads as missing, and a file over 1 MiB reads as missing. DOC-1 measures byte lengths from file metadata even above that limit.
 - **Output:** text by default — every state is a word, so colour never carries meaning and `NO_COLOR` has nothing to
   strip. `--json` writes the report object, `schemaVersion: 1` (recorded in
   `tests/Aw.Readiness.Tests/Golden/report.json`): `repo`, `scope`, `recordedAt`, `target {ring, level}`, `level`,
@@ -68,6 +69,39 @@ R0 baseline's 34 criteria, with the same ids and levels. Two read narrower than 
 only (no run or its time), and TD-2 needs both the scheme file (`.github/labels.yml`, the type:, area:, size: and
 ring: families) and labels of each family on the repo (R0 read only the repo's labels). The TS apps are not scored: they were removed at the switch. The criteria live in `src/Readiness/Aw.Readiness.Core/Criteria/` (one file per pair of pillars); a change
 to a criterion is a reviewed change to its check and its test in `tests/Aw.Readiness.Tests/Criteria/`.
+
+### Offline checks
+
+The ring 0 target is Level 4. Run `aw-readiness check --no-remote` to measure the checkout.
+The four host checks stay unread. The scoring thresholds are the same offline and online.
+
+| Check | What the CLI looks for |
+|---|---|
+| DOC-1 | Root `AGENTS.md` mentions `dotnet` and fits in 12,288 bytes. Each Markdown rule under `.agents/rules/` fits in 20,480 bytes. |
+| DOC-3 | For each installed script, a workflow runs `scripts/sync-rules.sh --check`, `scripts/check-serena-config.sh` or `scripts/check-doc-budgets.sh`. The check recognizes simple inline and multiline `run` steps. |
+| DE-3 | `setup.sh` exists. If `.serena/project.yml` exists, its top-level `language_servers` list contains a separate `- csharp` line. |
+| SEC-3 | A CODEOWNERS file exists. This repo lists protected paths in [CODEOWNERS](../../.github/CODEOWNERS). GitHub enforces any required reviews separately. |
+| SV-4 | A tracked hook configuration exists. For `.githooks/`, the file must be `pre-commit`. |
+| PE-1 and PE-2 | [Product signals](product-signals.md) documents how to measure outcomes and compare experiments. The CLI checks for the file. |
+
+External C# templates can omit Serena, the rules directory and the toolkit scripts.
+
+### Opt in to the pre-commit check
+
+The [tracked hook](../../.githooks/pre-commit) runs `sindri scrub --staged` on every commit.
+A missing or failing scrubber blocks the commit. With no staged C# files it skips .NET.
+Otherwise it verifies formatting under `scripts/heavy.sh` and leaves the index untouched.
+Stage or stash any remaining edits to those files first.
+
+1. Review the hook and `scripts/heavy.sh` in a trusted checkout. Inspect `git config --get core.hooksPath` and `git rev-parse --git-path hooks/pre-commit`.
+2. Copy the reviewed hook to a local file named `aw-pre-commit` beside the existing pre-commit hook. Make the copy executable.
+3. Chain the copy from a locally maintained executable `.git/hooks/pre-commit` with `"${0%/*}/aw-pre-commit" || exit 1` before its final exit.
+   Preserve unrelated checks. If the existing hook only runs `sindri scrub --staged`, use the reviewed copy in its place so the scan runs once.
+   Keep the trusted Sindri binary on PATH and recheck the chain after reinstalling.
+4. Review and refresh the local copy when the template changes. Use the chain only in trusted worktrees because formatting uses the checkout's build files.
+
+Setup leaves `core.hooksPath` alone. Pointing it at the checkout would let a branch replace executable hooks
+and could bypass the existing pre-push guard. CI permits only the executable `pre-commit` file under `.githooks/`.
 
 ## readiness.yaml
 

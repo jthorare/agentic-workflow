@@ -89,7 +89,8 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
         await terminal.Input(launch, cancellationToken).ConfigureAwait(false) == TerminalInput.Ended;
 
     /// <summary><see cref="CardAgents.OnlyInTerminal"/> for a launch.</summary>
-    internal async ValueTask<Result<bool>> TerminalOnly(LaunchId launch, CancellationToken cancellationToken, bool sending = false)
+    internal async ValueTask<Result<bool>> TerminalOnly(
+        LaunchId launch, CancellationToken cancellationToken, bool sending = false, bool columnSkill = false)
     {
         var row = await views.Get<LaunchRow>(ViewNames.Launches, launch.Value, cancellationToken).ConfigureAwait(false);
         if (row.IsError)
@@ -98,15 +99,16 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
         }
 
         var provider = row.Value?.Target.Value;
+        var inspectSkill = columnSkill && CardAgents.CanInspectForSkill(row.Value);
         // A direct reply can skip the queue. Never type into a Codex with only user-installed hooks
         // without checking its prompt, even if an earlier turn left a stop marker.
         if (sending && string.Equals(provider, CardAgents.Codex, StringComparison.Ordinal) && !files.ReportsTurnEnds(launch))
         {
-            return !CardAgents.ReportsTurns(files, launch, provider)
+            return (!inspectSkill && !CardAgents.ReportsTurns(files, launch, provider))
                 || await IdleTurn(launch, row.Value, cancellationToken).ConfigureAwait(false) is null;
         }
 
-        return CardAgents.OnlyInTerminal(CardAgents.ReportsTurns(files, launch, provider), provider);
+        return !inspectSkill && CardAgents.OnlyInTerminal(CardAgents.ReportsTurns(files, launch, provider), provider);
     }
 
     // The prompt hook can run without the matching Stop. Use a stable key for that turn so successive

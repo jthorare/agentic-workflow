@@ -30,7 +30,7 @@ using Aw.Sindri.Host.Workshop;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Registration;
 using Aw.Sindri.Infrastructure.Sandbox.Launch;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.DevServer;
 using Aw.Transcripts.Infrastructure;
 using Aw.Workshop.Core;
 using Aw.Workshop.Core.Registration;
