@@ -17,6 +17,18 @@ Refreshes project documentation to reflect recent changes. Updates only the sect
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
+## Under Sindri (`AW_RESULT_SKILL=syncDocs`)
+
+The `pr` argument identifies the checked-out PR. Stay in the supplied worktree. Use the merge base
+of the local default branch and HEAD as `--since`. If the PR or base is ambiguous, return `waiting`.
+Replace Step 4 in this mode. Never create a branch or another PR. For unchanged docs return `status: no_change`.
+For changed docs in full git mode, commit only those files and push HEAD to the supplied PR branch
+(`AW_SINDRI_PR_BRANCH`). Return `status: done` only after the push succeeds. If the destination is missing,
+the worktree has unrelated edits, or the push fails, return `waiting`. In readonly mode follow Git mode
+below and return `waiting` if publication is needed. Never push to the default branch.
+
+For any question, use the [Result block](#result-block) `waiting` field and stop. Skip interactive prompts.
+
 ## Step 1: Parse Arguments
 
 - **Release-id** (positional, optional) — canonical CD7 form `<ISO-date>-<short-sha>`. Passed by `/canary` on HEALTHY. The report in Step 5 is written **inside** `releases/<release-id>/` so the whole release stays in one folder.
@@ -195,13 +207,35 @@ Docs synced.
 
 ```bash
 [ "${AW_RESULT:-0}" = 1 ] && echo "AW_RESULT=1" || echo "AW_RESULT=0"
+echo "AW_RESULT_SKILL=${AW_RESULT_SKILL:-}"
+echo "AW_RESULT_FILE=${AW_RESULT_FILE:-}"
 f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f" 2>/dev/null; echo "AW_DIR=${AW_DIR:-}"
 [ "${AW_RESULT:-0}" = 1 ] && [ -z "${AW_DIR:-}" ] && echo "AW_DIR is empty: source skills/_shared/repo-slug.sh, then write the result file; never skip it" || true
 ```
 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write `$AW_DIR/results/syncDocs-<timestamp>.json` with the Write tool (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front) first, along with every other file the run writes; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`.
 
+When the gate prints `AW_RESULT_SKILL=syncDocs`, use `AW_RESULT_FILE` instead of the timestamped file.
+Write the same JSON keys and values as the reply. For a question include `"waiting"` with a non-empty,
+one-line question and the result so far. Never call AskUserQuestion in this mode. Omit `waiting` on completion.
+
 Keys: `skill` (`syncDocs`), `artifacts` (absolute paths: the doc files it changed, `$AW_DIR/releases/<release-id>/docs-sync.md` and `$AW_DIR/releases/sync-docs.patch`), `summary` (one line),
 plus `docs_changed` (list of doc paths changed).
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.
+
+```aw-result
+{
+  "skill": "syncDocs",
+  "status": "done",
+  "docs_changed": [
+    "README.md"
+  ],
+  "artifacts": [
+    "/abs/repo/README.md",
+    "/abs/releases/42/docs-sync.md",
+    "/abs/releases/sync-docs.patch"
+  ],
+  "summary": "Documented the CSV export command."
+}
+```

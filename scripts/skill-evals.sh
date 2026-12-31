@@ -7,6 +7,8 @@
 #                          [--threshold T] [--max-cost-usd N] [--jobs N] [--gate warn|block]
 #                          [--family a,b] [--family-max-cost-usd N] [--preamble on|off] [--lane NAME] [--keep-temp] [--root DIR]
 #                          [--dry-run | --selftest | --lint-descriptions | --status]
+#   scripts/skill-evals.sh --check-coverage [--packs core,planning] [--skills a,b]
+#   scripts/skill-evals.sh --weekly-plan [--packs core,planning] [--skills a,b]   # print only, no spend
 #   scripts/skill-evals.sh --matrix-plan PLAN | --matrix-check PLAN LEDGER
 #
 # Lane leads and the owner run the real thing; builders run --selftest, --dry-run and --lint-descriptions only (they call no
@@ -14,7 +16,7 @@
 #
 # What a run does (spec §5.2):
 #   1 resolve the skill set (--changed = skills whose skills/<x>/ or evals/<x>/ differ from the merge base with origin/main,
-#     plus every skill with evals when skills/_shared/**, skills/_preamble*.md or skills/_design-preamble*.md changed);
+#     plus every skill with evals on a preamble change. Shared fragments get full free selftests and weekly paid coverage);
 #   2 stage, per kind, into a fresh directory under $EVAL_HOME/cache/ outside any git repo (rsync -L; a link that resolves
 #     outside this repo, a hooks/ dir or an .mcp.json other than evals/plugin/.mcp.json refuses the stage, exit 3): evals/plugin,
 #     every skill's SKILL.md, the chosen skills' full directories, skills/_shared/, both preambles, config/voice/, the
@@ -89,6 +91,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CAP_USD=60
 RESERVE_TTL=10800
 
+PACKS_ARG="" COVERAGE=""
 SKILLS_ARG="" SELECT="" KIND=both RUNS="" ABLATION="" MODEL=claude-sonnet-5-5 JUDGE=sonnet THRESHOLD=0.8 MAX_COST=8 JOBS="" GATE=warn
 FAMILY_ARG="" FAMILY_MAX=12 PREAMBLE=off
 ACTION=run KEEP=0 LANE="" STAGE_LIST=""
@@ -102,6 +105,9 @@ note() { echo "skill-evals: $*" >&2; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
+    --check-coverage) COVERAGE=coverage; shift ;;
+    --weekly-plan) COVERAGE=weekly; shift ;;
+    --packs) PACKS_ARG="${2:?--packs needs a list}"; shift 2 ;;
     --skills) SKILLS_ARG="${2:?--skills needs a list}"; SELECT=skills; shift 2 ;;
     --changed) SELECT=changed; shift ;;
     --all) SELECT=all; shift ;;
@@ -132,6 +138,12 @@ while [ $# -gt 0 ]; do
     *) echo "skill-evals: unknown argument: $1" >&2; usage; exit 64 ;;
   esac
 done
+if [ -n "$COVERAGE" ]; then
+  [ "$ACTION" = run ] && { [ -z "$SELECT" ] || [ "$SELECT" = skills ]; } || die 64 "coverage accepts --packs and --skills only"
+  ACTION=coverage
+elif [ -n "$PACKS_ARG" ]; then
+  die 64 "--packs needs a coverage action"
+fi
 case "$KIND" in routing|behaviour|both) ;; *) die 64 "--kind must be routing, behaviour or both" ;; esac
 case "$GATE" in warn|block) ;; *) die 64 "--gate must be warn or block" ;; esac
 case "$PREAMBLE" in on|off) ;; *) die 64 "--preamble must be on or off" ;; esac
@@ -225,7 +237,10 @@ resolve_skills() { # prints one skill per line
       files="$( { git -C "$ROOT" diff --name-only "$mb" -- skills evals config/voice bootstrap; git -C "$ROOT" ls-files --others --exclude-standard -- skills evals config/voice bootstrap; } | sort -u)"
       while IFS= read -r f; do
         case "$f" in
-          skills/_shared/*|skills/_preamble*.md|skills/_design-preamble*.md) all=1 ;;
+          skills/_shared/*)
+            if [ "$ACTION" = selftest ]; then all=1
+            else note "shared changes covered by --selftest --all and weekly sweeps"; fi ;;
+          skills/_preamble*.md|skills/_design-preamble*.md) all=1 ;;
         esac
       done <<EOF
 $files
@@ -313,7 +328,7 @@ regex_error() {
   out="$(node -e '
     const [p, f] = process.argv.slice(1);
     if (!/^[dgimsuvy]*$/.test(f)) { console.log("flags \"" + f + "\" are not JavaScript RegExp flags (dgimsuvy)"); process.exit(0) }
-    try { new RegExp(p, f) } catch (e) { console.log("pattern does not compile in JavaScript: " + e.message) }' -- "$1" "$2")" && rc=0 || rc=$?
+    try { require("node:vm").runInNewContext("new RegExp(p, f)", {p, f}, {timeout: 500}) } catch (e) { console.log("pattern does not compile in JavaScript: " + e.message) }' -- "$1" "$2")" && rc=0 || rc=$?
   [ -z "$out" ] || printf '%s\n' "$out"
   [ "$rc" -eq 0 ] || printf 'node failed (exit %s) checking the pattern\n' "$rc"
   return 0
@@ -322,10 +337,17 @@ regex_error() {
 regex_count() {
   local out rc
   out="$(node -e '
-    const [p, f] = process.argv.slice(1);
-    const t = require("fs").readFileSync(0, "utf8");
-    let re; try { re = new RegExp(p, f.includes("g") ? f : f + "g") } catch (e) { console.log("bad"); process.exit(2) }
-    console.log((t.match(re) || []).length)' -- "$1" "$2")" && rc=0 || rc=$?
+    const [p, f, tool] = process.argv.slice(1);
+    const text = require("fs").readFileSync(0, "utf8");
+    // Pass patterns and samples as data. Bound the whole sample, including every tool input.
+    const count = require("node:vm").runInNewContext(`
+      const re = new RegExp(p, tool || f.includes("g") ? f : f + "g");
+      tool ? text.split("\\n").filter(line => {
+        const [name, ...input] = line.split("\\t");
+        return name === tool && re.test(input.join("\\t"));
+      }).length : (text.match(re) || []).length
+    `, {p, f, tool, text}, {timeout: 500});
+    console.log(count)' -- "$1" "$2" "${3:-}")" && rc=0 || rc=$?
   [ -z "$out" ] || printf '%s\n' "$out"
   [ "$rc" -eq 0 ] || return 2
 }
@@ -336,7 +358,7 @@ grader_pattern() {
   printf '%s' "$pat"
 }
 # grader_input_matches GRADER_MD: every input_match value in the frontmatter, top level or nested (tool_order's before:/after:),
-# one per line, quotes stripped. The runner compiles them as JavaScript; the selftest's tool_used check uses perl, which accepts more.
+# one per line, quotes stripped. The runner compiles them as JavaScript; as does the selftest.
 # Reads plain and single-quoted values exactly (every input_match in evals/ is single-quoted, none with ''); a double-quoted
 # value's escapes are not decoded, and a block scalar (| or >) is not read at all.
 grader_input_matches() {
@@ -382,7 +404,7 @@ grader_passes() {
       f="$base.tools"; [ -f "$f" ] || return 3
       tool="$(fm_get "$g" tool)"; [ -n "$tool" ] || return 2
       im="$(fm_get "$g" input_match)"; min="$(fm_get "$g" min)"; max="$(fm_get "$g" max)"; [ -n "$min" ] || min=1
-      n="$(perl -F'\t' -lane 'BEGIN { ($t, $im) = splice(@ARGV, 0, 2) } $c++ if $F[0] eq $t && ($im eq "" || (join("\t", @F[1..$#F]) =~ /$im/)); END { print $c + 0 }' "$tool" "$im" "$f")" || return 2
+      n="$(regex_count "$im" "" "$tool" <"$f")" || return 2
       [ "$n" -ge "$min" ] && { [ -z "$max" ] || [ "$n" -le "$max" ]; } ;;
     *) return 2 ;;
   esac
@@ -405,6 +427,7 @@ lint_case() { # case dir -> prints problems, returns the count via the exit stat
     [ -f "$c/$to" ] || { echo "SELFTEST-CASE: $rel/case.yaml: scaffold_script $to is not in the case directory"; bad=1; }
     case "$to" in *..*|/*) echo "SELFTEST-CASE: $rel/case.yaml: scaffold_script must sit inside the case directory"; bad=1 ;; esac
   fi
+  if [ -f "$c/fixture.sh" ]; then lint_fixture "$c/fixture.sh" || bad=1; fi
   for g in "$c"/graders/*.md; do
     [ -f "$g" ] || continue
     gcount=$((gcount + 1)); name="$(basename "$g" .md)"
@@ -472,6 +495,8 @@ lint_case() { # case dir -> prints problems, returns the count via the exit stat
 lint_fixture() { # fixture.sh -> problems on stdout; 0 clean
   local f="$1" rel bad=0 hit
   rel="${f#"$ROOT"/}"
+  # Parse only. A fixture runs with the operator's privileges and belongs in a real staged eval.
+  if ! env -i PATH="$PATH" bash -n "$f"; then echo "SELFTEST-FIXTURE: $rel: invalid syntax"; bad=1; fi
   hit="$(grep -nE '(^|[;&|[:space:]])(rm|mv|cp|rmdir|chmod|chown)[[:space:]]+(-[A-Za-z]+[[:space:]]+)*(/|~|\$HOME|\.\.)|\bsudo\b|(^|[[:space:]])cd[[:space:]]+(/|~|\.\.)|>>?[[:space:]]*(/[a-z]|~|\$HOME)|git[[:space:]]+(push|remote[[:space:]]+add)' "$f" | grep -vE '>>?[[:space:]]*/dev/null' | grep -vE '^[0-9]+:[[:space:]]*#' || true)"
   if [ -n "$hit" ]; then
     while IFS= read -r l; do echo "SELFTEST-FIXTURE: $rel:${l%%:*}: deletes or writes outside \$PWD: ${l#*:}"; done <<EOF
@@ -480,17 +505,6 @@ EOF
     bad=1
   fi
   return "$bad"
-}
-
-run_fixture() { # fixture.sh -> runs it in a scrubbed temp dir; 0 ok
-  local f="$1" t rc
-  t="$(mktemp -d "${TMPDIR:-/tmp}/skill-evals-fixture.XXXXXX")" || return 1
-  mkdir -p "$t/home" "$t/ws"
-  (cd "$t/ws" && env -i PATH="$PATH" HOME="$t/home" TERM="${TERM:-dumb}" LANG="${LANG:-C.UTF-8}" bash "$f" >"$t/out" 2>&1)
-  rc=$?
-  [ "$rc" -eq 0 ] || { echo "SELFTEST-FIXTURE: ${f#"$ROOT"/}: exit $rc"; sed 's/^/    | /' "$t/out" | head -10; }
-  find "$t" -delete 2>/dev/null
-  return "$rc"
 }
 
 # lint_descriptions: lints $lint_skills (default: every skill). lint_len_warn=1 (--selftest) makes an over-400 description a warning on
@@ -546,6 +560,29 @@ EOF
   return "$bad"
 }
 
+do_coverage() {
+  local pack s members targets=""
+  need node
+  set -f  # No glob expansion in comma-separated names.
+  if [ -n "$PACKS_ARG" ]; then
+    . "$ROOT/providers/skill-packs.sh" || die 3 "cannot read skill packs"
+    for pack in $(printf '%s' "$PACKS_ARG" | tr ',' ' '); do
+      members="$(aw_pack_skills "$pack")" || die 64 "unknown pack: $pack"
+      [ -n "$members" ] || die 64 "no native skills in pack: $pack"
+      targets="$targets $members"
+    done
+  fi
+  targets="$targets $(printf '%s' "$SKILLS_ARG" | tr ',' ' ')"
+  set --
+  for s in $targets; do
+    case "$s" in *[!a-zA-Z0-9_-]*) die 64 "invalid skill: $s" ;; esac
+    skill_dir "$s" >/dev/null || die 64 "unknown skill: $s"
+    set -- "$@" "$s"
+  done
+  [ "$#" -gt 0 ] || die 64 "coverage needs --packs or --skills"
+  node "$ROOT/evals/_lib/coverage.mjs" "$ROOT" "$COVERAGE" "$DAY" "$CAP_USD" "$MAX_COST" "$@"
+}
+
 do_selftest() {
   local skills s k c f errs=0 cases=0 out
   skills="$(resolve_skills)" || exit $?
@@ -558,7 +595,6 @@ do_selftest() {
     f="$ROOT/evals/$s/fixture.sh"
     if [ -f "$f" ]; then
       out="$(lint_fixture "$f")" || { echo "$out"; errs=$((errs + 1)); }
-      run_fixture "$f" || errs=$((errs + 1))
     fi
     for k in $(kinds_for); do
       for c in $(case_dirs "$s" "$k"); do
@@ -594,7 +630,7 @@ day_epoch() { perl -MTime::Local=timegm -e '($y, $m, $d) = split /-/, $ARGV[0]; 
 do_status() {
   local s f lr fire delta pr age stale now
   need perl
-  now="$(date +%s)"
+  now="$(day_epoch "$DAY")"
   echo "| Skill | Fire rate | Behaviour Δ | Last run | PR | |"
   echo "|---|---|---|---|---|---|"
   for s in $(all_skills); do
@@ -607,7 +643,7 @@ do_status() {
     stale=stale
     if grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' <<<"$lr"; then
       age="$(day_epoch "$lr")"
-      if [ -n "$age" ] && [ $(( (now - age) / 86400 )) -le 7 ]; then stale=""; fi
+      if [ -n "$age" ] && [ "$age" -le "$now" ] && [ $(( (now - age) / 86400 )) -le 30 ]; then stale=""; fi
     fi
     echo "| $s | ${fire:--} | ${delta:--} | ${lr:-never} | ${pr:--} | $stale |"
   done
@@ -1361,6 +1397,7 @@ matrix_check() {
 case "$ACTION" in
   matrix-plan) matrix_plan; exit $? ;;
   matrix-check) matrix_check; exit $? ;;
+  coverage) do_coverage; exit $? ;;
   selftest) do_selftest; exit $? ;;
   lint) do_lint; exit $? ;;
   status) do_status; exit $? ;;

@@ -60,6 +60,19 @@ try {
   const facts = new Map(); // fact key -> where
   const dirs = fs.existsSync(skillsDir) ? fs.readdirSync(skillsDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
 
+  // Require both handoffs for the five workflow skills, including the manifest itself.
+  for (const skill of ["verify-app", "syncDocs", "testAudit", "deslop", "intent-layer-lint"]) {
+    if (!dirs.includes(skill)) continue;
+    const manifest = `skills/${skill}/block.yaml`;
+    if (!fs.existsSync(path.join(ROOT, manifest))) fail(manifest, "missing workflow block");
+    for (const end of ["done", "waiting"]) {
+      const dir = `evals/${skill}/behaviour/${skill}-sindri-${end}`;
+      const graders = path.join(ROOT, dir, "graders");
+      if (!fs.existsSync(path.join(ROOT, dir, "prompt.md")) || !fs.existsSync(graders) ||
+          !fs.readdirSync(graders).some(g => g.endsWith(".md"))) fail(dir, "missing graded Sindri case");
+    }
+  }
+
   for (const dir of dirs) {
     const file = path.join(skillsDir, dir, "block.yaml");
     if (!fs.existsSync(file)) continue;

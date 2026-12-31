@@ -75,6 +75,11 @@ run "$T"; expect_rc "a valid manifest passes" 0
 T="$(tree none)"; run "$T"; expect_rc "no manifests at all passes" 0
 
 echo "refusals"
+T="$(tree handoff)"; skill "$T" testAudit; valid "$T" testAudit test-audit
+run "$T"; expect_rc "workflow blocks need handoff cases" 1
+expect_out "names the missing completed case" "testAudit-sindri-done"
+expect_out "names the missing question case" "testAudit-sindri-waiting"
+
 T="$(tree badyaml)"; skill "$T" alpha; printf 'schema: 1\nblocks: [oops\n' > "$T/skills/alpha/block.yaml"
 run "$T"; expect_rc "YAML that does not parse fails" 1; expect_out "names the file" "skills/alpha/block.yaml: not valid YAML"
 

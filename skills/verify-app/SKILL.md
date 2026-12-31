@@ -19,6 +19,8 @@ Every run ends with the [Done checklist](#done-checklist), whatever the outcome:
 
 ```bash
 [ "${AW_RESULT:-0}" = 1 ] && echo "AW_RESULT=1" || echo "AW_RESULT=0"
+echo "AW_RESULT_SKILL=${AW_RESULT_SKILL:-}"
+echo "AW_RESULT_FILE=${AW_RESULT_FILE:-}"
 f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f" 2>/dev/null; echo "AW_DIR=${AW_DIR:-}"
 [ "${AW_RESULT:-0}" = 1 ] && [ -z "${AW_DIR:-}" ] && echo "AW_DIR is empty: source skills/_shared/repo-slug.sh, then write the result file; never skip it" || true
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
@@ -26,6 +28,15 @@ ls "$SHARED_DIR/platform-detection.md" "$SHARED_DIR/evidence-pack.md" "$SHARED_D
 ```
 
 If resolution or `ls` fails, stop and report through the [Done checklist](#done-checklist) (verdict FAIL) — never guess the platform or improvise lens rules.
+
+## Under Sindri (`AW_RESULT_SKILL=verify-app`)
+
+Use `target` as the criteria and `url` as the optional web base URL. Never push.
+Report the absolute `report.md` path in `report`. Use `""` if no report exists.
+A skipped check retains `SKIPPED` and its reason. Sindri maps it to `warn`, never to `pass`.
+When platform detection needs a choice, return `waiting` before launching anything.
+
+For any question, use the [Result block](#result-block) `waiting` field and stop. Skip interactive prompts.
 
 ## Step 1: Parse Arguments & UI-Surface Gate
 
@@ -117,19 +128,41 @@ Do every item before sending the final reply, even on `FAIL`, `SKIPPED`, or an e
 
 1. Platform was resolved explicitly (single match, `--platform`, named in request, or user answer on 0/2+ platforms).
 2. Non-SKIPPED runs: `pack.json` and `report.md` exist under `$AW_DIR/verification/<run-id>/`, and any lock (`browser` or `ios-sim`) is released. SKIPPED runs print `verdict: SKIPPED` and the gate's line 1.
-3. Under `AW_RESULT=1`, `$AW_DIR/results/verify-app-<timestamp>.json` is written (Write tool) with the pack's verdict (or `FAIL`/`SKIPPED`), and your final reply (after the last tool call) opens with the `aw-result` block before any prose or `## Next steps`.
+3. Under `AW_RESULT=1`, write the file chosen by the Result block with the pack's verdict (or `FAIL`/`SKIPPED`), and your final reply (after the last tool call) opens with the `aw-result` block before any prose or `## Next steps`.
 
 ## Result block
 
 ```bash
 [ "${AW_RESULT:-0}" = 1 ] && echo "AW_RESULT=1" || echo "AW_RESULT=0"
+echo "AW_RESULT_SKILL=${AW_RESULT_SKILL:-}"
+echo "AW_RESULT_FILE=${AW_RESULT_FILE:-}"
 f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f" 2>/dev/null; echo "AW_DIR=${AW_DIR:-}"
 [ "${AW_RESULT:-0}" = 1 ] && [ -z "${AW_DIR:-}" ] && echo "AW_DIR is empty: source skills/_shared/repo-slug.sh, then write the result file; never skip it" || true
 ```
 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write `$AW_DIR/results/verify-app-<timestamp>.json` with the Write tool (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front) first, along with every other file the run writes; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`.
 
+When the gate prints `AW_RESULT_SKILL=verify-app`, use `AW_RESULT_FILE` instead of the timestamped file.
+Write the same JSON keys and values as the reply. For a question include `"waiting"` with a non-empty,
+one-line question and the result so far. Never call AskUserQuestion in this mode. Omit `waiting` on completion.
+
 Keys: `skill` (`verify-app`), `artifacts` (absolute paths: the evidence pack directory `$AW_DIR/verification/<run-id>/` (`pack.json`, `report.md`)), `summary` (one line),
 plus `evidence_path` (absolute path of the pack directory, `""` when skipped or stopped before pack); `pack` (absolute path of `pack.json`, `""` when none); `verdict` (`PASS | WARN | FAIL | SKIPPED`); `skip_reason` (the gate's line 1 when skipped, else `""`); `platform` (`web | ios | desktop`, or `""` if unresolved).
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.
+
+```aw-result
+{
+  "skill": "verify-app",
+  "verdict": "PASS",
+  "platform": "web",
+  "report": "/abs/verification/run/report.md",
+  "pack": "/abs/verification/run/pack.json",
+  "evidence_path": "/abs/verification/run/",
+  "skip_reason": "",
+  "artifacts": [
+    "/abs/verification/run/"
+  ],
+  "summary": "The book appears in the reading list."
+}
+```

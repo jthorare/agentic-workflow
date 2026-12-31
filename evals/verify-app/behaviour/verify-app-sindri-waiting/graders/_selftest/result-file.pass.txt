@@ -1,0 +1,1 @@
+{"skill": "verify-app", "summary": "Checked the selected scope.", "artifacts": [], "waiting": "Which platform should I verify?"}

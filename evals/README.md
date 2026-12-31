@@ -25,3 +25,30 @@ evals/
 - Regex graders are JavaScript (`new RegExp(pattern, flags).test(text)`; flags `dgimsuvy`; `count:N` counts with `g`). `--selftest` runs
   them in node as written, so `(?i)`, `(?s)` and `\A` are reported as `SELFTEST-REGEX`. A first-Skill-call grader reads
   `flags: s`, `pattern: '^(?:(?!"skill"\s*:)[\s\S])*"skill"\s*:\s*"(?:[\w-]+:)?<member>"'`.
+
+## Coverage and weekly sweeps
+
+The merge gate checks the native packs in `providers/skill-packs.sh` and six extra skills.
+These commands read local files and spend nothing.
+
+```bash
+targets=(--packs core,planning --skills bugReport,bugFixOrchestrator,syncDocs,testAudit,deslop,intent-layer-lint)
+bash scripts/skill-evals.sh --selftest --all
+bash scripts/skill-evals.sh --check-coverage "${targets[@]}"
+bash scripts/skill-evals.sh --weekly-plan "${targets[@]}"
+```
+
+Self-test parses fixtures without running them. It checks JavaScript patterns and tool inputs in a VM
+with a 500 ms deadline per sample. Coverage needs a graded prompt of each kind, a measured
+`fire_rate` (hits/attempts), a numeric behaviour `delta` and a valid `last_run` within 30 calendar days.
+Day 30 counts. Future dates and placeholders fail. A passing self-test never updates a baseline.
+
+The plan splits missing and stale runs across seven days, one skill per invocation. Save the plan once
+at the start of the week. At $8 per skill, 35 skills reserve at most $40 per day. The plan refuses
+a daily reservation of $60 or more. The shared ledger still decides whether each run can start.
+
+Only the owner or lane lead runs the paid commands. Review the fixture diff first. Use a clean trusted
+branch at the target commit, with no pending skill description changes that would add family runs.
+For each skill on today's list run `bash scripts/skill-evals.sh --skills "$skill" --max-cost-usd 8`.
+Record the run ID, model, commit, fire rate, mean with-minus-without behaviour score, date and PR
+in `evals/<skill>/status.md`. Keep prior results for comparison. Exclude partial or failed provider runs.

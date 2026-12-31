@@ -1,0 +1,17 @@
+schema: 1
+blocks:
+  - id: test-audit
+    sentence: Audits tests in a scope and reports low-value or missing checks.
+    inputs:
+      scope: { type: text, label: Test path or subsystem, required: true }
+    args:
+      - "--audit"
+      - "{scope}"
+    outputs:
+      report: { type: path, from: report }
+    outcomes:
+      from: verdict
+      map: { pass: pass, needsChanges: needsChanges }
+      success: pass
+    pushes: false
+    maxDuration: 1h

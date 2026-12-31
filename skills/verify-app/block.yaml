@@ -1,0 +1,18 @@
+schema: 1
+blocks:
+  - id: verify-app
+    sentence: Verifies the requested UI journey and writes an evidence report.
+    inputs:
+      target: { type: text, label: Verification criteria or auto, required: true }
+      url: { type: text, label: Web base URL, required: false }
+    args:
+      - "{target}"
+      - { flag: "--base-url", input: url }
+    outputs:
+      report: { type: path, from: report }
+    outcomes:
+      from: verdict
+      map: { PASS: pass, WARN: warn, FAIL: fail, SKIPPED: warn }
+      success: pass
+    pushes: false
+    maxDuration: 1h
