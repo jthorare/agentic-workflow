@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// The agents of board cards that take a slot: a card's own agent and the agent of a workflow step on it. An agent whose turn has ended, with no work of its own
-/// left and no message on its way, is idle and takes none, and neither does the agent of a card in a finished column. An agent that never reports the end of a turn takes its slot until it ends.
+/// left and no message on its way, is idle and takes none, and neither does an agent that was asked for before its card came into a finished column. An agent that never reports the end of a turn takes its slot until it ends.
 /// </summary>
 internal sealed class RunningCardAgents(IViewReader views, CardAgentIndex index, ILaunchFiles files, ICardWakes wakes, TimeProvider clock) : IRunningCardAgents
 {
@@ -30,24 +30,24 @@ internal sealed class RunningCardAgents(IViewReader views, CardAgentIndex index,
             return Results.Success<IReadOnlyList<RunningCardAgent>>([]);
         }
 
-        var linked = await index.Sessions(views, cancellationToken).ConfigureAwait(false);
-        var places = linked.IsError ? linked.Error : await index.Places(views, cancellationToken).ConfigureAwait(false);
+        var history = await index.History(views, cancellationToken).ConfigureAwait(false);
+        var places = history.IsError ? history.Error : await index.Places(views, cancellationToken).ConfigureAwait(false);
         if (places.IsError)
         {
             return places.Error;
         }
 
-        return await Of(recent, (listed.Value, linked.Value, places.Value), now, cancellationToken).ConfigureAwait(false);
+        return await Of(recent, (listed.Value, history.Value, places.Value), now, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<IReadOnlyList<RunningCardAgent>>> Of(
-        List<LaunchRow> recent, (FrozenDictionary<LaunchId, LaunchRow> Launches, FrozenDictionary<string, BoardCardId> Linked, FrozenDictionary<BoardCardId, (BoardId Board, bool Finished)> Places) from,
+        List<LaunchRow> recent, (FrozenDictionary<LaunchId, LaunchRow> Launches, CardAgentHistory History, FrozenDictionary<BoardCardId, CardAgentPlace> Places) from,
         DateTimeOffset now, CancellationToken cancellationToken)
     {
         List<RunningCardAgent> agents = [];
         foreach (var launch in recent)
         {
-            var card = await CardOf(launch, from.Launches, from.Linked, cancellationToken).ConfigureAwait(false);
+            var card = await CardOf(launch, from.Launches, from.History.Sessions, cancellationToken).ConfigureAwait(false);
             if (card.IsError)
             {
                 return card.Error;
@@ -58,7 +58,7 @@ internal sealed class RunningCardAgents(IViewReader views, CardAgentIndex index,
                 continue;
             }
 
-            var works = Runs(launch, now) && !place.Finished ? await Works(launch.Id, cancellationToken).ConfigureAwait(false) : false;
+            var works = Runs(launch, now) && !from.History.Freed(id, place, launch.RequestedAt) ? await Works(launch.Id, cancellationToken).ConfigureAwait(false) : false;
             if (works.IsError)
             {
                 return works.Error;

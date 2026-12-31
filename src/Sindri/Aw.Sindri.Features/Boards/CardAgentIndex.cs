@@ -20,8 +20,8 @@ internal sealed class CardAgentIndex
     private const string SessionTarget = nameof(BoardCardLinkKind.Session) + ":";
 
     private readonly KeptViewRead<FrozenDictionary<LaunchId, LaunchRow>> _launches = new(ViewNames.Launches, FreshLaunches);
-    private readonly KeptViewRead<FrozenDictionary<string, BoardCardId>> _sessions = new(ViewNames.BoardCardHistory, FreshSessions);
-    private readonly KeptViewRead<FrozenDictionary<BoardCardId, (BoardId Board, bool Finished)>> _places = new(ViewNames.BoardCards, FreshPlaces);
+    private readonly KeptViewRead<CardAgentHistory> _history = new(ViewNames.BoardCardHistory, FreshHistory);
+    private readonly KeptViewRead<FrozenDictionary<BoardCardId, CardAgentPlace>> _places = new(ViewNames.BoardCards, FreshPlaces);
 
     // why: a run's trigger is written once, so its card never changes; a run the view does not show yet is asked for again
     private readonly ConcurrentDictionary<string, BoardCardId?> _runs = new(StringComparer.Ordinal);
@@ -48,11 +48,11 @@ internal sealed class CardAgentIndex
     /// <summary>The launches by id.</summary>
     internal ValueTask<Result<FrozenDictionary<LaunchId, LaunchRow>>> Launches(IViewReader views, CancellationToken cancellationToken) => _launches.Read(views, cancellationToken);
 
-    /// <summary>The card of each linked session's id.</summary>
-    internal ValueTask<Result<FrozenDictionary<string, BoardCardId>>> Sessions(IViewReader views, CancellationToken cancellationToken) => _sessions.Read(views, cancellationToken);
+    /// <summary>The card of each linked session's id, and when each card came into its column.</summary>
+    internal ValueTask<Result<CardAgentHistory>> History(IViewReader views, CancellationToken cancellationToken) => _history.Read(views, cancellationToken);
 
-    /// <summary>The board of each card, and whether the card is finished.</summary>
-    internal ValueTask<Result<FrozenDictionary<BoardCardId, (BoardId Board, bool Finished)>>> Places(IViewReader views, CancellationToken cancellationToken) => _places.Read(views, cancellationToken);
+    /// <summary>Where each card is.</summary>
+    internal ValueTask<Result<FrozenDictionary<BoardCardId, CardAgentPlace>>> Places(IViewReader views, CancellationToken cancellationToken) => _places.Read(views, cancellationToken);
 
     private static async ValueTask<Result<FrozenDictionary<LaunchId, LaunchRow>>> FreshLaunches(IViewReader views, CancellationToken cancellationToken)
     {
@@ -61,13 +61,13 @@ internal sealed class CardAgentIndex
     }
 
     // why: by the column's name alone. The last column of a board without 'Done', such as 'Review', can have a skill of its own, and its agents work
-    private static async ValueTask<Result<FrozenDictionary<BoardCardId, (BoardId Board, bool Finished)>>> FreshPlaces(IViewReader views, CancellationToken cancellationToken)
+    private static async ValueTask<Result<FrozenDictionary<BoardCardId, CardAgentPlace>>> FreshPlaces(IViewReader views, CancellationToken cancellationToken)
     {
         var cards = await views.List<BoardCardRow>(ViewNames.BoardCards, cancellationToken).ConfigureAwait(false);
-        return cards.IsError ? cards.Error : cards.Value.ToFrozenDictionary(static c => c.Id, static c => (c.Board, c.Archived || BoardDoneColumn.Is(c.Column)));
+        return cards.IsError ? cards.Error : cards.Value.ToFrozenDictionary(static c => c.Id, static c => new CardAgentPlace(c.Board, c.Archived, BoardDoneColumn.Is(c.Column)));
     }
 
-    private static async ValueTask<Result<FrozenDictionary<string, BoardCardId>>> FreshSessions(IViewReader views, CancellationToken cancellationToken)
+    private static async ValueTask<Result<CardAgentHistory>> FreshHistory(IViewReader views, CancellationToken cancellationToken)
     {
         var history = await views.List<BoardCardHistoryRow>(ViewNames.BoardCardHistory, cancellationToken).ConfigureAwait(false);
         if (history.IsError)
@@ -76,11 +76,20 @@ internal sealed class CardAgentIndex
         }
 
         var cards = new Dictionary<string, BoardCardId>(StringComparer.Ordinal);
-        foreach (var line in history.Value.Where(static l => l.IsHold() && l.Target?.StartsWith(SessionTarget, StringComparison.OrdinalIgnoreCase) == true).OrderBy(static l => l.Sequence))
+        var entered = new Dictionary<BoardCardId, DateTimeOffset>();
+        foreach (var line in history.Value.OrderBy(static l => l.Sequence))
         {
-            cards[LaunchReference.Session(line.Target!)] = line.Card;   // why: the filter above
+            if (line.Column is not null)
+            {
+                entered[line.Card] = line.At;
+            }
+
+            if (line.IsHold() && line.Target is { } target && target.StartsWith(SessionTarget, StringComparison.OrdinalIgnoreCase))
+            {
+                cards[LaunchReference.Session(target)] = line.Card;
+            }
         }
 
-        return cards.ToFrozenDictionary(StringComparer.Ordinal);
+        return new CardAgentHistory(cards.ToFrozenDictionary(StringComparer.Ordinal), entered.ToFrozenDictionary());
     }
 }

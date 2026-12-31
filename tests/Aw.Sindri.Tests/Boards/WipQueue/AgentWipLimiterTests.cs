@@ -197,6 +197,27 @@ public sealed class AgentWipLimiterTests : IDisposable
         Assert.True(await Enter(2));
     }
 
+    // why: a finished column can have a skill of its own, such as harvest-workflow on Done
+    [Fact]
+    public async Task An_agent_that_a_finished_columns_skill_asked_for_takes_a_slot()
+    {
+        await Start(limit: 1, cards: 3);
+        for (var i = 1; i <= 3; i++)
+        {
+            await _views.Fold(EventTypes.BoardCardMoved, new BoardCardMoved(Id(i), "Done", Version: 2));
+        }
+
+        Assert.True(await Enter(1));
+        await Run(1);
+        Later(1);
+
+        Assert.False(await Enter(2));
+        Assert.False(await Enter(3));
+
+        _files.EndTurn(Launch(1), _views.Slice.Clock.GetUtcNow());
+        Assert.True(await Enter(2));
+    }
+
     // why: the last column of a board without 'Done' can have a skill of its own
     [Fact]
     public async Task An_agent_in_the_last_column_of_a_board_takes_a_slot_unless_the_column_is_named_as_finished()
