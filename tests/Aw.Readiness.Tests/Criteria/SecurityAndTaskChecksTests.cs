@@ -10,10 +10,12 @@ public sealed class SecurityAndTaskChecksTests
 {
     private static readonly string[] _criteria = ["SEC-3", "PE-1", "PE-2", "SV-4"];
 
-    [Fact, Trait("Lane", "unit")]
-    public void An_unrelated_git_hook_does_not_pass_pre_commit()
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(".githooks/pre-push")]
+    [InlineData(".githooks/pre-commit/README.md")]
+    public void A_directory_or_unrelated_hook_does_not_pass_pre_commit(string path)
     {
-        var tree = A.ReadyTemplate().Without(".pre-commit-config.yaml").With(".githooks/pre-push");
+        var tree = A.ReadyTemplate().Without(".pre-commit-config.yaml").With(path);
         var findings = TemplateReadiness.Evaluate(tree, HostFacts.Unknown("--no-remote"), RepoHostContract.Now);
         Assert.Equal(CriterionState.Fail, findings.Single(f => f.Criterion.Id.Value == "SV-4").State);
     }

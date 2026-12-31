@@ -60,6 +60,17 @@ public sealed class TestingAndDocsChecksTests
         Assert.Equal(CriterionState.Pass, Check(tree, "DOC-3").State);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("env:\n  run: scripts/sync-rules.sh --check\nsteps:\n  - run: echo hello", false)]
+    [InlineData("- name: Docs\n  env:\n    run: scripts/sync-rules.sh --check\n  run: echo hello", false)]
+    [InlineData("- run: >\n    echo\n    scripts/sync-rules.sh --check", false)]
+    [InlineData("- name: Docs\n  run: >-\n    scripts/sync-rules.sh\n    --check", true)]
+    public void Doc3_distinguishes_steps_from_environment_and_folded_text(string workflow, bool passes)
+    {
+        var tree = new InMemoryRepoTree().With("scripts/sync-rules.sh").With(TemplateTree.Workflow, workflow);
+        Assert.Equal(passes ? CriterionState.Pass : CriterionState.Fail, Check(tree, "DOC-3").State);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void External_templates_need_no_toolkit_rules_or_scripts()
     {

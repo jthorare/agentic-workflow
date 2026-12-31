@@ -333,7 +333,18 @@ git -C "$D4/root" add -f skills/kept/node_modules/tracked
 out="$(run "$D4" --post-link --dry-run)"
 has "dry run lists skill dependencies" "$out" "skills/old/node_modules"
 [ -f "$D4/root/skills/old/node_modules/dependency" ] || bad "dry run removed dependencies"
-out="$(run "$D4" --post-link)"
+cat > "$D4/stubs/rm" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in *skills/old/node_modules*) exit 1 ;; esac
+exec /bin/rm "$@"
+EOF
+chmod +x "$D4/stubs/rm"
+out="$(run "$D4" --post-link)"; rc=$?
+check "failed skill cleanup stops the cutover" "$rc" 3
+has "failed skill cleanup names the directory" "$out" "skills/old/node_modules"
+chmod -x "$D4/stubs/rm"
+out="$(run "$D4" --post-link)"; rc=$?
+check "skill cleanup succeeds on retry" "$rc" 0
 [ ! -d "$D4/root/skills/old/node_modules" ] || bad "ignored skill dependencies left behind"
 [ -f "$D4/root/skills/local/node_modules/notes" ] || bad "local skill work deleted"
 

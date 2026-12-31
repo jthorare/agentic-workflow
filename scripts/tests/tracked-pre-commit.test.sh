@@ -27,7 +27,7 @@ grep -q '^PASS:' log
 [ "$(cat scrubs)" = 'scrub --staged' ] && [ ! -f format ] || exit 1
 if SCRUB_EXIT=2 "$hook" >log 2>&1; then exit 1; fi
 grep -q '^FAIL:' log
-touch 'two words.cs' '-option.cs' other.cs
+touch 'two words.cs' './-option.cs' other.cs
 git add -- 'two words.cs' '-option.cs'
 "$hook"
 printf '%s\n' --light dotnet format --verify-no-changes --include ./-option.cs './two words.cs' >expected
