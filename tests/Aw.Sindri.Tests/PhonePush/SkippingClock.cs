@@ -25,6 +25,11 @@ internal sealed class SkippingClock : FakeTimeProvider
 
     public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Skew;
 
+    // FakeTimeProvider derives timestamps from GetUtcNow. Only the wall clock should jump.
+    public override long GetTimestamp() => base.GetUtcNow().Ticks;
+
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         var timer = base.CreateTimer(callback, state, dueTime, period);
