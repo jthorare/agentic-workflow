@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Reviews;
@@ -26,7 +27,7 @@ public sealed class ReviewChatTests
 
     private ReviewChatViewModel Chat()
     {
-        var chat = new ReviewChatViewModel(_fake, _prefs, _terminal, () => "act0123456789abc");
+        var chat = new ReviewChatViewModel(_fake, _prefs, _terminal, () => "act0123456789abc", new Microsoft.Extensions.Time.Testing.FakeTimeProvider());
         chat.Bind(_api, "acme/demo", 7, "https://github.com/acme/demo/pull/7", "Add retry budget");
         return chat;
     }
@@ -171,20 +172,28 @@ public sealed class ReviewChatTests
             [new BoardCardView(new BoardCardRowView("crd-1", "Doing", "Retry budget"), Sessions: ["claude-code/sess-77"]), new BoardCardView(new BoardCardRowView("crd-2", "Todo", "No agent yet"))],
             PrOnly: [],
             LeftBehind: 0));
-        var chat = Chat();
+
+        // Hold ready until both the paste and Enter are queued. Runner load must not age out either key.
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _terminal.Script = ["""{"t":"ping"}""", """{"t":"ready","v":1,"host":{"socket":"s","session":"x","pane":"%0"}}"""];
+        _terminal.AfterMessage = _ => release.Task.WaitAsync(Token);
+        using var chat = Chat();
 
         await chat.ToggleAsk(Token);
 
         var target = Assert.Single(chat.AskTargets);
         Assert.Equal(("claude-code", "sess-77", "Payments / Retry budget"), (target.Provider, target.Id, target.Name));
         chat.SelectedAsk = target;
-        chat.AskText = "Does the retry budget cap at 5?";
+        const string question = "Does the retry budget cap at 5?";
+        chat.AskText = question;
         Assert.True(chat.CanAsk);
 
         await chat.Ask(Token);
 
-        await Eventually(() => _terminal.Connected.Contains("claude-code/sess-77", StringComparer.Ordinal));
-        await Eventually(() => _terminal.Sent.Any(static m => m.Contains("retry budget cap", StringComparison.Ordinal)));
+        Assert.Equal("claude-code/sess-77", Assert.Single(_terminal.Connected));
+        release.SetResult();
+        await Eventually(() => _terminal.Sent.Count >= 3);
+        Assert.Equal([TerminalSocketMessages.Pong(), TerminalSocketMessages.Paste(question), TerminalSocketMessages.Key("Enter")], _terminal.Sent);
         Assert.Equal(string.Empty, chat.AskText);
         Assert.Contains("Payments / Retry budget", chat.AskStatus, StringComparison.Ordinal);
     }

@@ -1,4 +1,5 @@
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Boards.Settings;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Features.Boards;
@@ -122,7 +123,8 @@ internal static class BoardEndpoints
         });
         _ = group.MapPost("/boards/{board}/settings", static async Task<IResult> (string board, SetBoardSettingsBody body, string? fence, IService<SetBoardSettingsRequest, BoardSettingsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
-            var written = await service.Handle(new SetBoardSettingsRequest(board, body.AutoMove, body.MaxConcurrentAgents), ct).ConfigureAwait(false);
+            var written = await service.Handle(new SetBoardSettingsRequest(board, body.AutoMove, body.MaxConcurrentAgents,
+                body.AutoMergeProven, body.ClosePolicy, body.ProofRunner), ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.BoardSettings(written.Value) : written.ToHttpResult();
         });
         return MapBoardArchiveWrites(group);
@@ -204,7 +206,8 @@ internal static class BoardEndpoints
 
     internal sealed record SetBoardBindingStateBody(bool Paused = false, bool Disabled = false);
 
-    internal sealed record SetBoardSettingsBody(bool? AutoMove = null, int? MaxConcurrentAgents = null);
+    internal sealed record SetBoardSettingsBody(bool? AutoMove = null, int? MaxConcurrentAgents = null,
+        bool? AutoMergeProven = null, BoardClosePolicy? ClosePolicy = null, ProofRunnerConfig? ProofRunner = null);
 
     internal sealed record ArchiveBoardBody(bool Archived = true);
 

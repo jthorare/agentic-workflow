@@ -254,6 +254,10 @@
                 <!-- System hosts the control plane's health until U12 builds the rest (screens spec §4.6). -->
                 <Panel IsVisible="{Binding IsSystem}">
                   <StackPanel Spacing="{StaticResource Size.PanelGap}">
+                    <!-- Keep Workshop above the variable-length health report. -->
+                    <Button x:Name="WorkshopLink" Classes="row-title" Click="OnWorkshopLink" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text.WorkshopLinkName}">
+                      <TextBlock Classes="body" Text="{Binding Text.WorkshopLink}" AutomationProperties.AccessibilityView="Raw" />
+                    </Button>
                     <controls:Deferred DataContext="{Binding Health}">
                       <controls:Deferred.Template>
                         <DataTemplate><views:HealthPage x:Name="HealthPage" /></DataTemplate>
@@ -274,10 +278,6 @@
                     <!-- Worktrees is not a tab either: System leads to it (the palette too). -->
                     <Button x:Name="WorktreesLink" Classes="row-title" Click="OnWorktreesLink" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text.WorktreesLinkName}">
                       <TextBlock Classes="body" Text="{Binding Text.WorktreesLink}" AutomationProperties.AccessibilityView="Raw" />
-                    </Button>
-                    <!-- The Workshop is not a tab either: System leads to it (the palette too). -->
-                    <Button x:Name="WorkshopLink" Classes="row-title" Click="OnWorkshopLink" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Text.WorkshopLinkName}">
-                      <TextBlock Classes="body" Text="{Binding Text.WorkshopLink}" AutomationProperties.AccessibilityView="Raw" />
                     </Button>
                   </StackPanel>
                 </Panel>
