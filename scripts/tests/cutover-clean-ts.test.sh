@@ -137,6 +137,7 @@ EOF
 
 # env <dir>: point the script at a seeded box (everything under the temp dir; the real HOME is never read).
 use() {
+  export AW_SINDRI_HOME="$1/state/sindri-app"
   export AW_STATE_DIR="$1/state" CLAUDE_LOCAL_BIN="$1/bin" AW_LAUNCH_AGENTS_DIR="$1/la" GIT_CONFIG_GLOBAL="$1/gitconfig" HOME="$1/home"
   export PATH="$1/bin:$1/stubs:$ORIG_PATH"
   unset AW_PROFILE_DIR
@@ -304,17 +305,6 @@ lacks "log has no api key" "$logtxt" "hunter2supersecret"
 has "log shows redaction" "$logtxt" "[redacted]"
 
 # ---------------------------------------------------------------------------------------------------------------------
-echo "# even when only skill dependencies remain, clean ignored output and preserve local work"
-mkdir -p "$D4/root/skills/old/node_modules" "$D4/root/skills/local/node_modules"
-echo '/skills/old/node_modules/' >> "$D4/root/.gitignore"
-touch "$D4/root/skills/old/node_modules/dependency" "$D4/root/skills/local/node_modules/notes"
-out="$(run "$D4" --post-link --dry-run)"
-has "dry run lists skill dependencies" "$out" "skills/old/node_modules"
-[ -f "$D4/root/skills/old/node_modules/dependency" ] || bad "dry run removed dependencies"
-out="$(run "$D4" --post-link)"
-[ ! -d "$D4/root/skills/old/node_modules" ] || bad "ignored skill dependencies left behind"
-[ -f "$D4/root/skills/local/node_modules/notes" ] || bad "local skill work deleted"
-
 echo "# a second run changes nothing"
 before="$(snap "$D4")"
 out="$(run "$D4" --pre-link)"; rc=$?; check "second pre-link exits 0" "$rc" 0; has "second pre-link: nothing to remove" "$out" "nothing to remove"
@@ -332,6 +322,17 @@ check "no-flag run leaves the same box as the split run" "$(names "$D5" | sed "s
 [ "$(sed -n 1p "$D5/bin/sindri")" = '#!/usr/bin/env bash' ] && grep -q 'bin/cs/current/sindri' "$D5/bin/sindri" && ok "the link step replaced the TS sindri wrapper" || bad "sindri wrapper is not the C# one"
 
 # ---------------------------------------------------------------------------------------------------------------------
+echo "# even when only skill dependencies remain, clean ignored output and preserve local work"
+mkdir -p "$D4/root/skills/old/node_modules" "$D4/root/skills/local/node_modules"
+echo '/skills/old/node_modules/' >> "$D4/root/.gitignore"
+touch "$D4/root/skills/old/node_modules/dependency" "$D4/root/skills/local/node_modules/notes"
+out="$(run "$D4" --post-link --dry-run)"
+has "dry run lists skill dependencies" "$out" "skills/old/node_modules"
+[ -f "$D4/root/skills/old/node_modules/dependency" ] || bad "dry run removed dependencies"
+out="$(run "$D4" --post-link)"
+[ ! -d "$D4/root/skills/old/node_modules" ] || bad "ignored skill dependencies left behind"
+[ -f "$D4/root/skills/local/node_modules/notes" ] || bad "local skill work deleted"
+
 echo "# a flipped box with live C# judge state keeps it"
 D6="$WORK/flipped"; seed "$D6" "c#"; use "$D6"
 before="$(snap "$D6")"

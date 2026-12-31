@@ -22,7 +22,8 @@ STUB
 hook="$root/.githooks/pre-commit"
 echo text >README.md
 git add README.md
-"$hook" | grep -q '^PASS:'
+"$hook" >log
+grep -q '^PASS:' log
 [ "$(cat scrubs)" = 'scrub --staged' ] && [ ! -f format ] || exit 1
 if SCRUB_EXIT=2 "$hook" >log 2>&1; then exit 1; fi
 grep -q '^FAIL:' log

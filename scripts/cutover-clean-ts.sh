@@ -408,6 +408,7 @@ retire_dir() {
 
 post_link() {
   local inc work=0 f d out rc skip left
+  local skill_deps=()
   inc="$(incomplete_log)"
   [ "$dry" = 1 ] && inc=""
   # what is there to do
@@ -417,6 +418,13 @@ post_link() {
   [ -d "$STATE/bin/sindri-app" ] && work=1
   for f in sindri scorer audit; do [ -e "$STATE/$f" ] || [ -L "$STATE/$f" ] && work=1; done
   [ -e "$PROFILE" ] || [ -L "$PROFILE" ] && work=1
+  for d in "$ROOT"/skills/*/node_modules; do
+    [ -d "$d" ] && [ ! -L "$d" ] && [ ! -L "${d%/*}" ] || continue
+    if retirable "$ROOT" "${d#"$ROOT"/}"; then
+      skill_deps+=("${d#"$ROOT"/}")
+      work=1
+    fi
+  done
   for f in judge scorer sindri; do for d in dist node_modules; do retirable "$ROOT" "$f/$d" && work=1; done; done
   if command -v claude > /dev/null 2>&1; then
     claude plugin list --json 2> /dev/null | grep -q 'aw-live@agentic-workflow-mods' && work=1
@@ -479,6 +487,8 @@ post_link() {
     fi
   fi
   for f in judge scorer sindri; do for d in dist node_modules; do retire_dir "$ROOT" "$f/$d"; done; done
+
+  for d in ${skill_deps[@]+"${skill_deps[@]}"}; do retire_dir "$ROOT" "$d"; done
 
   # step 10: the report
   [ "$dry" = 1 ] && return 0
