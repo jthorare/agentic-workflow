@@ -6,15 +6,19 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Api.Workshop;
+using Aw.Sindri.Ui.Api.Worktrees;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Board;
 using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.ViewModels.Shell;
+using Aw.Sindri.Ui.ViewModels.Workshop;
 using Aw.Sindri.Ui.Views.Shell;
 using Aw.Sindri.Ui.Views.Workshop;
 
@@ -228,5 +232,100 @@ public sealed class WorkshopPageViewTests : FrameHost
         Assert.True(rightEdge.HasValue, $"{control.Name ?? control.GetType().Name} could not be mapped to WorkshopFault");
         var right = rightEdge.Value.X;
         Assert.True(right < barLeft, string.Create(CultureInfo.InvariantCulture, $"{control.Name ?? control.GetType().Name} right edge {right:0.##} overlaps vertical scrollbar at {barLeft:0.##} (barWidth={barWidth:0.##}, paddingRight={scroll.Padding.Right:0.##})"));
+    }
+
+    [Fact]
+    public Task Fault_send_buttons_stay_visible_without_scrolling_at_920px_window_height() => OnUi(async () =>
+    {
+        Web = new FakeWebEngine();
+        SeedTwoBoardsWithLiveTryRun();
+        var (window, shell) = await Connected(width: 1440, height: 920);
+        await OpenTryItAndMarkFault(window, shell);
+
+        var drawer = Named<Control>(window, "WorkshopFault");
+        Assert.True(drawer.IsEffectivelyVisible);
+        var scrollers = drawer.GetSelfAndVisualDescendants()
+            .OfType<ScrollViewer>()
+            .Where(static s => !s.GetVisualAncestors().OfType<TextBox>().Any())
+            .ToList();
+        Assert.All(scrollers, static s => Assert.Equal(0, s.Offset.Y));
+
+        AssertActionVisibleWithoutScrolling(window, drawer, "FaultSend");
+        AssertActionVisibleWithoutScrolling(window, drawer, "FaultAddOnly");
+    });
+
+    private void SeedTwoBoardsWithLiveTryRun()
+    {
+        const string tree = "/work/wt-1";
+        Server.SeedWorktrees(new WorktreeView("wt_1", tree, "app", "feat/app", "git_worktree", Reclaimable: false, Tracked: true, Dirty: false, Merged: false, Missing: false, "human"));
+        var card = BoardSamples.Card("crd_1", "In Progress", "Checkout") with { Worktrees = ["wt_1"] };
+        Server.SeedBoards(
+            BoardSamples.Board([card], [], leftBehind: 0, BoardSamples.Github),
+            new ComposedBoardView(new BoardRowView("brd_2", "Design", ["Backlog", "Done"], "acme/app"), [], [], 0, BoardSamples.Github));
+        Server.WorkshopRuns = [new WorkshopRunView("r1", "app", tree, "ready", Detail: null, Home, A.Noon, EndedAt: null, [])];
+    }
+
+    private async Task OpenTryItAndMarkFault(ShellWindow window, ShellViewModel shell)
+    {
+        Assert.True(shell.OpenBoard());
+        await shell.Board.Refresh(Assert.IsType<Uri>(shell.Health.ApiUrl()), Token);
+        Settle(window);
+
+        var card = shell.Board.Columns.SelectMany(static c => c.Cards).Single(static c => string.Equals(c.Id, "crd_1", StringComparison.Ordinal));
+        shell.Board.SelectCard(card);
+        Settle(window);
+        Named<Button>(window, "DetailTryItButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => shell.Workshop.TryIt is { Stage: TryStage.Live } && Web is { Pages.Count: > 0 });
+        Page.Load(Home);
+        Settle(window);
+        Assert.True(Visible(window, "WorkshopTryBar"));
+
+        (Page.Answer, Page.Shows) = (PartAnswers.PayButton, PagePictures.Of(ground: 255, others: 900, other: 20));
+        Named<Button>(window, "WorkshopMark").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        var layer = Named<MarkLayer>(window, "WorkshopMarkLayer");
+        var at = layer.TranslatePoint(new Point(50, 50), window) ?? default;
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        await Until(window, () => shell.Workshop.Marking is { HasPart: true, ShowsBoards: true });
+        var picture = Named<Image>(window, "FaultPicture");
+        if (picture.Source is { Size.Height: <= 1 })
+        {
+            // Headless drawing decodes PNG streams as 1x1; supply a real 1280x800 snapshot source so FaultPicture lays out at its desktop height.
+            picture.Source = new DrawingImage(new GeometryDrawing { Brush = Brushes.Gray, Geometry = new RectangleGeometry(new Rect(0, 0, 1280, 800)) });
+        }
+
+        Settle(window);
+    }
+
+    private static void AssertActionVisibleWithoutScrolling(ShellWindow window, Control drawer, string name)
+    {
+        var button = Named<Control>(drawer, name);
+        Assert.True(button.IsEffectivelyVisible, $"{name} should be visible");
+        Assert.True(button.Bounds.Height > 0, $"{name} should have non-zero height");
+
+        var topInDrawer = button.TranslatePoint(default, drawer);
+        var bottomInDrawer = button.TranslatePoint(new Point(0, button.Bounds.Height), drawer);
+        Assert.True(topInDrawer.HasValue && bottomInDrawer.HasValue, $"{name} could not be mapped to WorkshopFault");
+        Assert.True(topInDrawer.Value.Y >= 0, string.Create(CultureInfo.InvariantCulture, $"{name} top {topInDrawer.Value.Y:0.##} is above WorkshopFault"));
+        Assert.True(bottomInDrawer.Value.Y <= drawer.Bounds.Height, string.Create(CultureInfo.InvariantCulture, $"{name} bottom {bottomInDrawer.Value.Y:0.##} exceeds WorkshopFault height {drawer.Bounds.Height:0.##}"));
+
+        var bottomInWindow = button.TranslatePoint(new Point(0, button.Bounds.Height), window);
+        Assert.True(bottomInWindow.HasValue, $"{name} could not be mapped to ShellWindow");
+        Assert.True(bottomInWindow.Value.Y <= window.Bounds.Height, string.Create(CultureInfo.InvariantCulture, $"{name} bottom {bottomInWindow.Value.Y:0.##} exceeds window height {window.Bounds.Height:0.##}"));
+        AssertNotClippedByAncestorScrollers(button, name);
+    }
+
+    private static void AssertNotClippedByAncestorScrollers(Control button, string name)
+    {
+        foreach (var scroller in button.GetVisualAncestors().OfType<ScrollViewer>())
+        {
+            Assert.Equal(0, scroller.Offset.Y);
+            var top = button.TranslatePoint(default, scroller);
+            var bottom = button.TranslatePoint(new Point(0, button.Bounds.Height), scroller);
+            Assert.True(top.HasValue && bottom.HasValue, $"{name} could not be mapped to ancestor ScrollViewer");
+            Assert.True(top.Value.Y >= 0 && bottom.Value.Y <= scroller.Viewport.Height,
+                string.Create(CultureInfo.InvariantCulture, $"{name} [{top.Value.Y:0.##}..{bottom.Value.Y:0.##}] is clipped by {scroller.Name ?? nameof(ScrollViewer)} viewport height {scroller.Viewport.Height:0.##}"));
+        }
     }
 }
