@@ -52,8 +52,11 @@ class Guards(unittest.TestCase):
         self.stub("git", 'touch "$HOME/started"; exec sleep 10')
         result = self.shell("gh pr merge 123 --squash -R owner/name", "external-write-guard")
         self.assertTrue((self.home / "started").exists(), result)
-        self.assertEqual(result.returncode, 2, result)
-        self.assertIn("auto-continued", result.stderr)
+        self.assertEqual(result.returncode, 0, result)
+        decision = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual(decision["permissionDecision"], "deny")
+        self.assertIn("auto-continued", decision["permissionDecisionReason"])
+        self.assertIn("Git timed out", decision["permissionDecisionReason"])
 
     def test_large_transcript(self):
         with self.transcript.open("w") as stream:
