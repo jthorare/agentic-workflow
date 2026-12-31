@@ -163,7 +163,12 @@ nodes:
     type: notify
     config:
       title: "{{opened.repo}}#{{opened.number}} is ready for a merge decision"
-      body: "Checks passed. Confirm the current head and review findings before merging {{opened.url}}."
+      body: "Review passed. CI passed at {{wait_ci.headSha}}. Confirm that commit is still the head before merging {{opened.url}}."
+  - id: ready_after_fix
+    type: notify
+    config:
+      title: "{{opened.repo}}#{{opened.number}} is ready for a merge decision after fixes"
+      body: "CI passed at {{wait_after_fix.headSha}}. Confirm the current head and review the fixes before merging {{opened.url}}."
 edges:
   - { from: opened, to: repo_parts }
   - { from: repo_parts, to: pull_meta }
@@ -193,4 +198,4 @@ edges:
   - { from: wait_after_fix_timeout, output: "false", to: wait_after_fix_green }
   - { from: wait_after_fix_green, output: "false", to: notify_post_fix_red }
   - { from: wait_after_fix_green, output: "false", to: wake_fix }
-  - { from: wait_after_fix_green, output: "true", to: ready }
+  - { from: wait_after_fix_green, output: "true", to: ready_after_fix }

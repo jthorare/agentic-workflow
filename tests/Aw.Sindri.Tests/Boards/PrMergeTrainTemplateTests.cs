@@ -82,7 +82,7 @@ public sealed class PrMergeTrainTemplateTests
             Assert.Equal("{{opened.url}}", skill["inputs"]!["pr"]!.GetValue<string>());
         }
 
-        foreach (var id in new[] { "notify_refused", "notify_timeout", "notify_ci_red", "notify_post_fix_red", "notify_no_change", "ready" })
+        foreach (var id in new[] { "notify_refused", "notify_timeout", "notify_ci_red", "notify_post_fix_red", "notify_no_change", "ready", "ready_after_fix" })
         {
             Config(id, "notify");
             Edges(id);
@@ -90,9 +90,9 @@ public sealed class PrMergeTrainTemplateTests
     }
 
     [Theory, Trait("Lane", "unit")]
-    [InlineData("wait_ci", "wake_ci", "review")]
-    [InlineData("wait_after_fix", "wake_fix", "ready")]
-    public void Only_open_passing_pulls_advance_and_each_failure_uses_the_waited_commit(string wait, string wake, string next)
+    [InlineData("wait_ci", "wake_ci", "ready")]
+    [InlineData("wait_after_fix", "wake_fix", "ready_after_fix")]
+    public void Only_open_passing_pulls_advance_and_each_failure_uses_the_waited_commit(string wait, string wake, string notice)
     {
         var config = Config(wait, "pr_wait");
         Assert.Equal("checks_done", config["until"]!.GetValue<string>());
@@ -103,6 +103,7 @@ public sealed class PrMergeTrainTemplateTests
         Assert.Equal("{{opened.repo}}#{{opened.number}}", card["pr"]!.GetValue<string>());
         Assert.Equal("{{" + wait + ".headSha}}", card["headSha"]!.GetValue<string>());
         Edges(wake);
+        Assert.Contains("{{" + wait + ".headSha}}", Config(notice, "notify")["body"]!.GetValue<string>(), StringComparison.Ordinal);
 
         Edges(wait, wait + "_open");
         Assert.Equal(wait + ".state == \"open\"", Config(wait + "_open", "condition")["when"]!.GetValue<string>());
@@ -113,13 +114,13 @@ public sealed class PrMergeTrainTemplateTests
         Edges(wait + "_timeout", "false:" + wait + "_green", "true:" + wake, "true:" + timeout);
         if (string.Equals(wait, "wait_ci", StringComparison.Ordinal))
         {
-            Edges("wait_ci_green", "true:" + next, "false:failures");
+            Edges("wait_ci_green", "true:review", "false:failures");
             Assert.Equal("{{opened.url}}", Config("failures", "pr_failed_checks")["pull"]!.GetValue<string>());
             Edges("failures", wake, "notify_ci_red");
         }
         else
         {
-            Edges("wait_after_fix_green", "true:" + next, "false:" + wake, "false:notify_post_fix_red");
+            Edges("wait_after_fix_green", "true:" + notice, "false:" + wake, "false:notify_post_fix_red");
         }
     }
 
