@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Views;
+using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
@@ -24,6 +25,17 @@ public sealed class TerminalEdgeTests
         var back = await Shown<Button>(window, static b => string.Equals(AutomationProperties.GetName(b), "Back", StringComparison.Ordinal));
 
         Assert.True(back.TranslatePoint(default, window)!.Value.X >= Edge - 0.5, $"Back stands at {back.TranslatePoint(default, window)}");
+        window.Close();
+    });
+
+    [Fact]
+    public Task The_Mate_s_terminal_keeps_off_the_edge() => OnUi(async () =>
+    {
+        var window = Open("9c-mate-terminal");
+        var pane = await Shown<TerminalPaneControl>(window, static _ => true);
+        var screen = pane.FindAncestorOfType<ScrollViewer>()!;
+
+        Assert.True(screen.TranslatePoint(default, window)!.Value.X >= Edge - 0.5, $"the terminal starts at {screen.TranslatePoint(default, window)}");
         window.Close();
     });
 
