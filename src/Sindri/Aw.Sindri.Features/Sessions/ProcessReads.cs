@@ -37,6 +37,7 @@ internal sealed class ProcessReads(SourcePass pass, IProcessTable processes, Bat
     {
         if (pids.Count == 0)
         {
+            batches.Forget(name);   // nobody waits for it, and a later pass must not take an answer from long ago
             return;
         }
 

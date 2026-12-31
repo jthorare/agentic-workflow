@@ -140,6 +140,21 @@ public sealed class CollectorBatchReadTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_late_answer_that_nobody_waited_for_is_not_used_later()
+    {
+        var c = Collector(agents: 1);
+        await LatePass(c);
+        var hook = new FleetStateFile(AgentId.From("codex"), SessionId.From(Id(501)), HookState.Idle, c.Now) { AgentPid = 501, AgentStartTicks = 100, Cwd = "/w/api", Transcript = "/h/t.jsonl" };
+        _ = c.Fleet.With(hook);
+        _ = await c.Pass(_budget);   // the hook says it all: no read is needed
+
+        _ = c.Fleet.With(hook with { Transcript = null });
+        _ = await c.Pass(_budget);
+
+        Assert.Equal(2, _table.Asked.Count);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_read_without_any_answer_is_listed_and_can_hide_a_conversation()
     {
         var c = Collector(agents: 1);
