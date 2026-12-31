@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
@@ -11,15 +12,18 @@ namespace Aw.Sindri.Infrastructure.Launch.Usage;
 /// </summary>
 /// <param name="root">The owner's sessions directory.</param>
 /// <param name="alsoUnder">The sessions directories of the separate agent homes (a separate-login launch writes there); empty for an owner-copy box.</param>
+/// <param name="cache">Where the read state is kept between runs, or null to keep it in memory only.</param>
 #pragma warning disable CA1001 // the semaphore is never waited on through a handle, so it holds nothing to release; the reader lives as long as the process
-internal sealed class CodexUsage(string root, IReadOnlyList<string> alsoUnder) : IUsageReader
+internal sealed class CodexUsage(string root, IReadOnlyList<string> alsoUnder, UsageReadCache? cache) : IUsageReader
 {
     private const string Counts = "\"token_count\"";
-    private const string Unknown = "unknown";
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, FileState> _files = new(StringComparer.Ordinal);
     private readonly SeenWindow _seen = new();
 
+    public CodexUsage(string root, IReadOnlyList<string> alsoUnder) : this(root, alsoUnder, cache: null)
+    {
+    }
 
     public CodexUsage(string root) : this(root, [])
     {
@@ -39,6 +43,7 @@ internal sealed class CodexUsage(string root, IReadOnlyList<string> alsoUnder) :
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            UsageReadCache.Resume(cache, Name, _files);
             var files = TranscriptFiles.Jsonl([root, .. alsoUnder], _seen.Widen(from, to));
             foreach (var gone in _files.Keys.Except(files, StringComparer.Ordinal).ToList())
             {
@@ -50,9 +55,10 @@ internal sealed class CodexUsage(string root, IReadOnlyList<string> alsoUnder) :
             {
                 var state = _files.TryGetValue(path, out var known) ? known : _files[path] = new FileState();
                 await Refresh(path, state, cancellationToken).ConfigureAwait(false);
-                turns.AddRange(state.Turns.Where(turn => Inside(turn.At, (from, to))).Select(static turn => turn.Tokens));
+                turns.AddRange(state.Messages.Values.Where(turn => Inside(turn.At, (from, to))).Select(static turn => turn.Tokens));
             }
 
+            UsageReadCache.Persist(cache, Name, _files);
             return UsageJson.PerModel(turns);
         }
         finally
@@ -67,7 +73,7 @@ internal sealed class CodexUsage(string root, IReadOnlyList<string> alsoUnder) :
         var turns = new List<ModelTokens>();
         foreach (var file in TranscriptFiles.Jsonl([root, .. alsoUnder], since: null).Where(path => Path.GetFileNameWithoutExtension(path).EndsWith("-" + session.Value, StringComparison.Ordinal)))
         {
-            var rollout = new Rollout();
+            var rollout = new FileState();
             foreach (var line in await TranscriptFiles.Lines(file, "\"", cancellationToken).ConfigureAwait(false))
             {
                 if (Fold(line, rollout) is { } turn)
@@ -86,23 +92,22 @@ internal sealed class CodexUsage(string root, IReadOnlyList<string> alsoUnder) :
         var (lines, offset, restarted) = await TranscriptFiles.LinesFrom(path, state.Offset, "\"", cancellationToken).ConfigureAwait(false);
         if (restarted)
         {
-            state.Rollout = new Rollout();
-            state.Turns.Clear();
+            state.Restart();
         }
 
         foreach (var line in lines)
         {
-            if (Fold(line, state.Rollout) is { } turn)
+            if (Fold(line, state) is { } turn)
             {
-                state.Turns.Add(turn);
+                state.Add(state.Previous.ToString(CultureInfo.InvariantCulture), turn.At, turn.Tokens);   // the id is the running total: it rises with every counted turn, so no two turns of a rollout share it
             }
         }
 
-        state.Offset = offset;
+        state.Advance(offset);
     }
 
     /// <summary>Takes one line of a rollout: a 'turn_context' sets the model, a rising 'token_count' is a turn (with its timestamp; the window is applied when asked).</summary>
-    private static (DateTimeOffset? At, ModelTokens Tokens)? Fold(string line, Rollout rollout)
+    private static (DateTimeOffset? At, ModelTokens Tokens)? Fold(string line, FileState rollout)
     {
         if (!line.Contains(Counts, StringComparison.Ordinal) && !line.Contains("\"turn_context\"", StringComparison.Ordinal))
         {
@@ -125,7 +130,7 @@ internal sealed class CodexUsage(string root, IReadOnlyList<string> alsoUnder) :
     }
 
     /// <summary>The turn a 'token_count' event adds, or null for another event or a total that did not rise.</summary>
-    private static ModelTokens? Turn(JsonElement payload, Rollout rollout)
+    private static ModelTokens? Turn(JsonElement payload, FileState rollout)
     {
         if (!string.Equals(UsageJson.Text(payload, "type"), "token_count", StringComparison.Ordinal) || UsageJson.Object(payload, "info") is not { } info
             || UsageJson.Object(info, "total_token_usage") is not { } total || UsageJson.Object(info, "last_token_usage") is not { } last)
@@ -141,27 +146,9 @@ internal sealed class CodexUsage(string root, IReadOnlyList<string> alsoUnder) :
 
         rollout.Previous = running;
         var cached = UsageJson.Count(last, "cached_input_tokens");
-        return new ModelTokens(Unknown, Math.Max(UsageJson.Count(last, "input_tokens") - cached, 0), cached, CacheWrite: 0, UsageJson.Count(last, "output_tokens"));
+        return new ModelTokens(FileState.UnknownModel, Math.Max(UsageJson.Count(last, "input_tokens") - cached, 0), cached, CacheWrite: 0, UsageJson.Count(last, "output_tokens"));
     }
 
     private static bool Inside(DateTimeOffset? at, (DateTimeOffset From, DateTimeOffset To)? window) =>
         window is not { } span || (at is { } instant && instant >= span.From && instant < span.To);
-
-    /// <summary>What was read of one rollout: the byte just past its last complete line, what the lines so far set (model, running total), and each turn with its timestamp.</summary>
-    private sealed class FileState
-    {
-        public long Offset { get; set; }
-
-        public Rollout Rollout { get; set; } = new();
-
-        public List<(DateTimeOffset? At, ModelTokens Tokens)> Turns { get; } = [];
-    }
-
-    /// <summary>What reading a rollout remembers between its lines.</summary>
-    private sealed class Rollout
-    {
-        public string Model { get; set; } = Unknown;
-
-        public long Previous { get; set; } = -1;
-    }
 }

@@ -20,7 +20,8 @@ internal sealed partial class LlmProxyService(
     HttpMessageInvoker upstreamInvoker,
     Func<string, string, CancellationToken, Task<string?>> secretReader,
     ILogger<LlmProxyService> logger,
-    Func<bool, IProxyUsage> usageFactory)
+    Func<bool, IProxyUsage> usageFactory,
+    TimeProvider time)
 {
     public const long MaxRequestBodyBytes = 10L * 1024 * 1024;
     public const long MaxResponseStreamBytes = 64L * 1024 * 1024;
@@ -137,7 +138,7 @@ internal sealed partial class LlmProxyService(
             return;
         }
 
-        var result = await quotaStore.ReserveAsync(launchId, worst.Value, DateTimeOffset.UtcNow, context.RequestAborted).ConfigureAwait(false);
+        var result = await quotaStore.ReserveAsync(launchId, worst.Value, time.GetUtcNow(), context.RequestAborted).ConfigureAwait(false);
         if (result.IsError)
         {
             var status = result.Error.Code == SindriErrors.QuotaUnknown.Code ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status429TooManyRequests;
@@ -169,7 +170,7 @@ internal sealed partial class LlmProxyService(
         catch (Exception exception) when (exception is IOException or OperationCanceledException or HttpRequestException or InvalidDataException)
         {
             var interrupted = new ProxyCallRecord(Guid.NewGuid().ToString("N"), launchId, target.Provider, "unknown", 0, 0, 0, 0,
-                ProxyCallRecord.ToMicroUsd(reservation.WorstUsd), reservation.Id.Value, "Stream interrupted", DateTimeOffset.UtcNow);
+                ProxyCallRecord.ToMicroUsd(reservation.WorstUsd), reservation.Id.Value, "Stream interrupted", time.GetUtcNow());
             _ = await quotaStore.SettleCallAsync(reservation.Id, interrupted, CancellationToken.None).ConfigureAwait(false);
             context.Abort();
         }
@@ -182,12 +183,12 @@ internal sealed partial class LlmProxyService(
 
     private async Task Renew(QuotaReservation reservation, CancellationTokenSource stream)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), time);
         try
         {
             while (await timer.WaitForNextTickAsync(stream.Token).ConfigureAwait(false))
             {
-                if (!await quotaStore.HeartbeatAsync(reservation.Id, DateTimeOffset.UtcNow, stream.Token).ConfigureAwait(false))
+                if (!await quotaStore.HeartbeatAsync(reservation.Id, time.GetUtcNow(), stream.Token).ConfigureAwait(false))
                 {
                     await stream.CancelAsync().ConfigureAwait(false);
                     return;
@@ -218,13 +219,13 @@ internal sealed partial class LlmProxyService(
         return Measure(requestId ?? Guid.NewGuid().ToString("N"), launchId, target.Provider, reservation, (usage, upstreamResp.IsSuccessStatusCode));
     }
 
-    private static ProxyCallRecord Measure(string requestId, string launchId, string provider, QuotaReservation reservation, (ModelTokens? Usage, bool Success) response)
+    private ProxyCallRecord Measure(string requestId, string launchId, string provider, QuotaReservation reservation, (ModelTokens? Usage, bool Success) response)
     {
         var usage = response.Usage ?? new ModelTokens("unknown", 0, 0, 0, 0);
         var spend = Budgets.Spend([usage]);
         var measured = spend.Basis == SpendBasis.PriceTable;
         var cost = measured ? spend.Usd : response.Success ? reservation.WorstUsd : 0m;
         return new ProxyCallRecord(requestId, launchId, provider, usage.Model, usage.Input, usage.Output, usage.CacheRead, usage.CacheWrite,
-            ProxyCallRecord.ToMicroUsd(cost), reservation.Id.Value, measured ? null : "Usage or price unavailable", DateTimeOffset.UtcNow);
+            ProxyCallRecord.ToMicroUsd(cost), reservation.Id.Value, measured ? null : "Usage or price unavailable", time.GetUtcNow());
     }
 }
