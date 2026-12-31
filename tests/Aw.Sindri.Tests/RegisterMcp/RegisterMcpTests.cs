@@ -351,6 +351,13 @@ public sealed class RegisterMcpTests
     }
 
     [Fact]
+    public void Codex_scope_ignores_a_commented_server_after_an_escaped_quote()
+    {
+        const string text = """mcp_servers = { other = { command = "a\"b" } } # example { sindri = {} }""";
+        Assert.Null(McpScope.Judge(new ProviderFileRead(ProviderFile.Codex, "config.toml", text, Problem: null)));
+    }
+
+    [Fact]
     public async Task Switching_transports_preserves_other_servers_and_setup_recognizes_both()
     {
         await Approve(apiPort: 7444);
