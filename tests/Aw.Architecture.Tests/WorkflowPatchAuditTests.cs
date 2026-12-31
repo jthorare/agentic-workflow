@@ -21,7 +21,7 @@ public sealed class WorkflowPatchAuditTests
                 if ((line.Contains("Workflow.Patched(", StringComparison.Ordinal) || line.Contains("Workflow.DeprecatePatch(", StringComparison.Ordinal))
                     && !HasReviewDate(previous))
                 {
-                    missing.Add($"{Path.GetFileName(file)}:{number}");
+                    missing.Add(string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileName(file)}:{number}"));
                 }
 
                 previous = line.Trim();

@@ -63,7 +63,9 @@ public static class WorkflowSchedulerRules
     {
         const string graphs = EngineBoundaryRules.AllowedNamespace + ".Graphs";
         const string scheduling = EngineBoundaryRules.AllowedNamespace + ".Scheduling";
-        return type.Namespace is graphs or scheduling || type.Namespace?.StartsWith(graphs + ".", StringComparison.Ordinal) == true
+        return string.Equals(type.Namespace, graphs, StringComparison.Ordinal)
+            || string.Equals(type.Namespace, scheduling, StringComparison.Ordinal)
+            || type.Namespace?.StartsWith(graphs + ".", StringComparison.Ordinal) == true
             || type.Namespace?.StartsWith(scheduling + ".", StringComparison.Ordinal) == true;
     }
 
