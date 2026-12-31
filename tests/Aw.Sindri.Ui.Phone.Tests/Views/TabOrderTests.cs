@@ -9,5 +9,5 @@ public sealed class TabOrderTests
 {
     [Fact]
     public void The_tabs_are_in_the_order_of_the_approved_mockups() =>
-        Assert.Equal(["Boards", "Needs You", "Wall", "Mate", "Usage"], PhoneTabs.All.Select(static t => t.Label), StringComparer.Ordinal);
+        Assert.Equal(["Boards", "Projects", "Reviews", "Needs You", "Mate", "Wall", "Usage"], PhoneTabs.All.Select(static t => t.Label), StringComparer.Ordinal);
 }

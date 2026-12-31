@@ -8,6 +8,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -39,37 +40,30 @@ public sealed class ScreenTests
 
     public static TheoryData<string> Names => [.. PhoneFixtures.Names];
 
-    public static MatrixTheoryData<string, string> Screens => new(PhoneFixtures.Names, _poses.Keys);
+    public static MatrixTheoryData<string, string, double, bool> Screens => new(PhoneFixtures.Names, _poses.Keys, [1, 1.5], [false, true]);
 
     [Theory]
     [MemberData(nameof(Screens))]
-    public Task A_screen_fits_the_phone_and_its_controls_are_named_and_big_enough(string name, string pose) => OnUi(() =>
+    public Task A_screen_fits_the_phone_and_its_controls_are_named_and_big_enough(string name, string pose, double scale, bool light) => OnUi(() =>
     {
-        var window = Open(name, pose);
-        Check(window);
-        Settle();
-        FrameFile.Save(window, $"phone-{pose}-{name}");
-        window.Close();
-    });
-
-    [Theory]
-    [MemberData(nameof(Screens))]
-    public Task A_screen_still_fits_with_large_text(string name, string pose) => OnUi(() =>
-    {
-        // why: the session's app is PhoneApp, set by TestAppBuilder
-        var resources = Application.Current!.Resources;
-        PhoneTextScale.Apply(resources, 1.5);
+        var app = Application.Current!;
+        var previous = app.RequestedThemeVariant;
+        Window? window = null;
         try
         {
-            var window = Open(name, pose);
+            app.RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
+            PhoneTextScale.Apply(app.Resources, scale);
+            window = Open(name, pose);
+            Assert.Equal(app.RequestedThemeVariant, window.ActualThemeVariant);
             Check(window);
             Settle();
-            FrameFile.Save(window, $"phone-large-{pose}-{name}");
-            window.Close();
+            FrameFile.Save(window, $"phone-{(light ? "light-" : "")}{(scale > 1 ? "large-" : "")}{pose}-{name}");
         }
         finally
         {
-            PhoneTextScale.Apply(resources, 1);
+            window?.Close();
+            PhoneTextScale.Apply(app.Resources, 1);
+            app.RequestedThemeVariant = previous;
         }
     });
 
@@ -264,7 +258,7 @@ public sealed class ScreenTests
         {
             var at = control.TranslatePoint(default, window) ?? default;
             Assert.True(Swiped(control) || (at.X >= 0 && at.X + control.Bounds.Width <= window.Width + 0.5), $"{control} is cut at the side: {at} {control.Bounds}");
-            Assert.True(control.Bounds.Height >= Finger || control is ToggleSwitch, string.Create(CultureInfo.InvariantCulture, $"{control} is {control.Bounds.Height} tall"));
+            Assert.True(Swiped(control) || (control.Bounds.Width >= Finger && control.Bounds.Height >= Finger), string.Create(CultureInfo.InvariantCulture, $"{control} is {control.Bounds} ({AutomationProperties.GetName(control)})"));
             Assert.False(string.IsNullOrWhiteSpace(ControlAutomationPeer.CreatePeerForElement(control).GetName()), $"{control} has no name");
         }
     }
