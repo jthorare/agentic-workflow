@@ -235,10 +235,10 @@ public sealed class StockWorkflowTemplatesWalkTests
     {
         var spec = PapercutTemplate();
         var edges = spec["edges"]!.AsArray();
-        string[] Incoming(string destination) => edges
+        string[] Incoming(string destination) => [.. edges
             .Where(e => string.Equals(e!["to"]!.GetValue<string>(), destination, StringComparison.Ordinal))
             .Select(static e => $"{e!["from"]}.{e["output"]}")
-            .Order(StringComparer.Ordinal).ToArray();
+            .Order(StringComparer.Ordinal)];
 
         Assert.Equal(["harvest.harvested"], Incoming("approve"));
         Assert.Equal(["approve.answered"], Incoming("approved_by_human"));
