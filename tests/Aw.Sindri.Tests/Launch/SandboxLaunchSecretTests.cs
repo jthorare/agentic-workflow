@@ -82,14 +82,7 @@ public sealed class SandboxLaunchSecretTests : IDisposable
     [Fact]
     public async Task A_sandboxed_Step_gets_its_launch_secret_on_descriptor_3_and_never_in_an_argument()
     {
-        var work = Directory.CreateDirectory(Path.Combine(_dir, "work")).FullName;
-        var host = new FakeSessionHost();
-        var launcher = new Launcher(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => host, new FakeTerminalViewer(), new LauncherOptions(LauncherHome) { SindriHome = SindriHome }, new FakeTimeProvider(KnownInstants.Epoch))
-        {
-            Sandbox = MakeLaunch(hideLaunchDirectory: false),
-            ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
-        });
-        var request = A.LaunchRequest().InDirectory(work).Unattended(new StepArgs(Model: null, Policy: null, Ref: new StepRef("build", "agent"))).Build();
+        var (launcher, host, request) = Step();
 
         var launched = await launcher.Launch(request, TestContext.Current.CancellationToken);
 
@@ -104,6 +97,23 @@ public sealed class SandboxLaunchSecretTests : IDisposable
         var secretsFile = argv[wrapper + 1];
         Assert.Contains($"--setenv\0{SecretVariable}\0{secret}\0", await File.ReadAllTextAsync(secretsFile, TestContext.Current.CancellationToken), StringComparison.Ordinal);
         Assert.DoesNotContain(argv, a => a.Contains(secret, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_staged_secret_that_disagrees_with_the_hash_never_reaches_the_registry()
+    {
+        var launch = MakeLaunch(hideLaunchDirectory: false);
+        var request = A.LaunchRequest().Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "agent"))).Build();
+        var directory = Directory.CreateDirectory(new LauncherOptions(LauncherHome).SecretsDirectory).FullName;
+        LaunchSecrets.Write(directory, request.Launch, LaunchSecrets.Mint());
+        var ct = TestContext.Current.CancellationToken;
+        await File.WriteAllTextAsync(LaunchSecrets.SecretPathFor(directory, request.Launch), "wrong", ct);
+
+        var prepared = await launch.Prepare(request, ["claude"], chosenSession: null, ct);
+
+        Assert.True(prepared.IsError);
+        Assert.Equal("SND-AUTH-003", prepared.Error.Code);
+        Assert.Empty(Registry.For(request.Launch));
     }
 
     [Fact]
@@ -153,9 +163,13 @@ public sealed class SandboxLaunchSecretTests : IDisposable
         _ = await launcher.Launch(request, TestContext.Current.CancellationToken);
         Assert.True(Registry.For(request.Launch).ContainsKey(SecretVariable));
 
+        var directory = new LauncherOptions(LauncherHome).SecretsDirectory;
+        Assert.True(File.Exists(LaunchSecrets.PathFor(directory, request.Launch)));
         _ = await launcher.Stop(request.Launch, TestContext.Current.CancellationToken);
 
         Assert.Empty(Registry.For(request.Launch));
+        Assert.False(File.Exists(LaunchSecrets.PathFor(directory, request.Launch)));
+        Assert.False(File.Exists(LaunchSecrets.SecretPathFor(directory, request.Launch)));
     }
 
     [Fact]

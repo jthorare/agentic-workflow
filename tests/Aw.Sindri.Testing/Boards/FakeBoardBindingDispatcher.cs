@@ -1,6 +1,5 @@
 using System.Globalization;
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;

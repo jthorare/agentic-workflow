@@ -1,6 +1,5 @@
-using Aw.Sindri.Core.Profile;
-
-namespace Aw.Sindri.Core.CardContracts;
+using Aw.Sindri.Core.CardContracts;
+namespace Aw.Sindri.Core.Profile;
 
 /// <summary>
 /// Guardrails for the PR babysitter workflow templates (`pr-babysitter-{checks,reviews,conflicts}.yaml` -> `pr-babysitter-core.yaml`, PR 6):

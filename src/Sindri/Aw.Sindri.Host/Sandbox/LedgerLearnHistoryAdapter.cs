@@ -27,13 +27,18 @@ internal sealed class LedgerLearnHistoryAdapter(ILedgerReader ledger, EventFacto
             return _unreadable;
         }
 
-        var items = created.Value.Where(p => string.Equals(p.Repo?.Value, repo, StringComparison.Ordinal))
+        return History(repo, created.Value, ended.Value, started.Value);
+    }
+
+    private LearnHistory History(string repo, List<ItemCreated> created, List<SandboxLearnEnded> ended, List<LedgerEvent> started)
+    {
+        var items = created.Where(p => string.Equals(p.Repo?.Value, repo, StringComparison.Ordinal))
             .Select(static p => p.Item).ToHashSet();
-        var ends = ended.Value.Where(p => p.Repo is null || string.Equals(p.Repo.Value.Value, repo, StringComparison.Ordinal))
+        var ends = ended.Where(p => p.Repo is null || string.Equals(p.Repo.Value.Value, repo, StringComparison.Ordinal))
             .Select(static p => (DateTimeOffset?)p.At);
         DateTimeOffset? first = null;
         var count = 0;
-        foreach (var row in started.Value)
+        foreach (var row in started)
         {
             var payload = events.Payload<LaunchStarted>(row);
             if (payload.IsError)

@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Core.CardContracts;
+namespace Aw.Sindri.Core.Profile;
 
 /// <summary>Decision returned by <see cref="PrBabysitterGuard.Evaluate"/> (boards spec PR 6).</summary>
 /// <param name="Allowed">True when automation may proceed; false when skipped.</param>

@@ -46,6 +46,11 @@ public sealed class LaunchSecretCustodyTests(LaunchedCallerHost host) : IClassFi
             (SindriHeaders.Caller, "session"), (SindriHeaders.Launch, launch.Value), (SindriHeaders.LaunchSecret, "wrong")));
         Assert.Equal("SND-AUTH-003", refused.Code);
 
+        files.Retire(launch);
+        Assert.False(verifier.IsOpen(launch));
+        Assert.False(context.Matches(launch, secret));
+        Assert.True(files.Restore(launch));
+        Assert.True(verifier.IsOpen(launch));
         files.Forget(launch);
         Assert.False(context.Matches(launch, secret));
         Assert.Empty(services.GetRequiredService<ILaunchSecrets>().For(launch));

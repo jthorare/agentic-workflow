@@ -82,16 +82,7 @@ internal static partial class Composition
             .AddSindriCore()
             .AddSindriFeatures()
             .AddSindriInfrastructure(environment, secrets)
-            .AddSingleton<Core.Sandbox.ILearnHistory, Sandbox.LedgerLearnHistoryAdapter>()
-            .AddSingleton<Core.Sandbox.Denials.ILaunchOwners, Sandbox.LedgerLaunchOwnersAdapter>()
-            .AddSingleton<ILaunchStop>(static sp => sp.GetRequiredService<ILauncher>())
-            .AddSingleton<Core.Launches.ILaunchSignals>(static sp => sp.GetRequiredService<Core.Launches.ILaunchFiles>())
-            .AddSingleton<Core.Launches.ILaunchSecretVerifier>(static sp => sp.GetRequiredService<Core.Launches.ILaunchFiles>())
-            .AddSingleton<Core.Sandbox.ILaunchSandboxContext, Sandbox.LaunchSandboxContext>()
-            .AddSingleton<Core.Views.IViewLookup>(static sp => sp.GetRequiredService<Core.Views.IViewReader>())
-            .AddSingleton<Core.Views.IBoardViewReader>(static sp => sp.GetRequiredService<Core.Views.IViewReader>())
-            .AddSingleton<Core.Ledger.IBoardLedger>(static sp => sp.GetRequiredService<Core.Ledger.ILedgerStore>())
-            .AddSingleton<ICardWakeHistory, Boards.BoardWakeHistoryAdapter>()
+            .AddDomainPorts()
             .AddProfileRecheck()   // wraps the profile writer ports Infrastructure just registered: Sindri's own writes record a profile check at once (#1826)
             .AddSindriPlatformSandbox(environment)   // SB-5a: the one switch (bubblewrap on Linux, UnavailableSandbox elsewhere)
             .AddSindriWorkflows(environment, ChildEnvironment.Start)   // the Temporal dev server serve keeps beside itself (engine spec rev 8 §0), the worker and 'workflow complete'
@@ -123,6 +114,19 @@ internal static partial class Composition
             .AddEvolution(environment, StartChild).AddSindriHost().AddSindriRemote(environment, StateHome(environment), StartChild).AddMateForwarder()
             .AddScoped<IDoctorChecks>(sp => new ExecutorDoctorChecks(   // the 'executor' row (#5510): none unless scripts/install-executor.sh turned the gateway on
                 new ExecutorSettings(sp.GetRequiredService<SindriSettings>().Home, ExecutorSettings.DataDirOf(environment)), ExecutorDoctorChecks.LoopbackClient));
+
+    private static IServiceCollection AddDomainPorts(this IServiceCollection services)
+        => services
+            .AddSingleton<Core.Sandbox.ILearnHistory, Sandbox.LedgerLearnHistoryAdapter>()
+            .AddSingleton<Core.Sandbox.Denials.ILaunchOwners, Sandbox.LedgerLaunchOwnersAdapter>()
+            .AddSingleton<ILaunchStop>(static sp => sp.GetRequiredService<ILauncher>())
+            .AddSingleton<Core.Launches.ILaunchSignals>(static sp => sp.GetRequiredService<Core.Launches.ILaunchFiles>())
+            .AddSingleton<Core.Launches.ILaunchSecretVerifier>(static sp => sp.GetRequiredService<Core.Launches.ILaunchFiles>())
+            .AddSingleton<Core.Sandbox.ILaunchSandboxContext, Sandbox.LaunchSandboxContext>()
+            .AddSingleton<Core.Views.IViewLookup>(static sp => sp.GetRequiredService<Core.Views.IViewReader>())
+            .AddSingleton<Core.Views.IBoardViewReader>(static sp => sp.GetRequiredService<Core.Views.IViewReader>())
+            .AddSingleton<Core.Ledger.IBoardLedger>(static sp => sp.GetRequiredService<Core.Ledger.ILedgerStore>())
+            .AddSingleton<ICardWakeHistory, Boards.BoardWakeHistoryAdapter>();
 
     /// <summary>What 'sindri remote connect' needs (compose edge).</summary>
     private static IServiceCollection AddRemoteConnect(this IServiceCollection services, Func<string, string?> environment)

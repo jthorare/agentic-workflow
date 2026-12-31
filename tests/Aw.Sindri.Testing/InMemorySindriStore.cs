@@ -160,7 +160,7 @@ public sealed class InMemorySindriStore(TimeProvider clock, IProcessProbe probe)
         }
     }
 
-    /// <inheritdoc cref="ILedgerStore.ReadAfter"/>
+    /// <inheritdoc cref="IBoardLedger.ReadAfter"/>
     public ValueTask<Result<IReadOnlyList<LedgerEvent>>> ReadAfter(long sequence, int max, CancellationToken cancellationToken)
     {
         lock (_gate)
@@ -213,7 +213,7 @@ public sealed class InMemorySindriStore(TimeProvider clock, IProcessProbe probe)
         }
     }
 
-    /// <inheritdoc cref="ILedgerStore.Head"/>
+    /// <inheritdoc cref="IBoardLedger.Head"/>
     public ValueTask<Result<long>> Head(CancellationToken cancellationToken)
     {
         lock (_gate)
