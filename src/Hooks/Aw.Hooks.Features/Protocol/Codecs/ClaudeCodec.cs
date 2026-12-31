@@ -60,6 +60,7 @@ public sealed class ClaudeCodec(IHookJsonEngine json, IFailOpenLogWriter failOpe
             Event = CodecJson.ResolveEventKind(rawEvent, options),
             RawEventName = rawEvent,
             CanonicalJson = canonicalJson,
+            OriginalClaudePayload = failed ? null : rawInput,
             SessionId = CodecJson.ParseSafeId(rawSid),
             WorkingDirectory = CodecJson.GetString(root, "cwd"),
             ToolName = CodecJson.GetString(root, "tool_name"),

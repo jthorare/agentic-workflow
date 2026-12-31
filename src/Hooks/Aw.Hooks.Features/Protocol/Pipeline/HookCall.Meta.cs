@@ -80,6 +80,11 @@ internal sealed partial class HookCall
         }
 
         if (!Files.OwnAgent()) { Trace("not-own-agent"); return Allow; }
+        if (Files.Read(LaneFile)?.TrimEnd() == Sid)
+        {
+            Trace("ran");
+            return Allow;
+        }
         if (!Files.Save(LaneFile, Sid + "\n"))
         {
             return Fail("write-failed");
@@ -118,8 +123,14 @@ internal sealed partial class HookCall
         }
         if (_name == "meta-outbox")
         {
-            var record = await MetaRun(["outbox-record"], _event.CanonicalJson).ConfigureAwait(false);
-            return record.ExitCode == 0 ? Allow : Fail(string.Create(CultureInfo.InvariantCulture, $"meta-exit-{record.ExitCode}"));
+            var record = await MetaRun(["outbox-record"], _event.OriginalClaudePayload ?? _event.CanonicalJson).ConfigureAwait(false);
+            if (record.ExitCode != 0)
+            {
+                return Fail(string.Create(CultureInfo.InvariantCulture, $"meta-exit-{record.ExitCode}"));
+            }
+
+            var warning = record.Stdout.Split('\n').FirstOrDefault(line => line.StartsWith("aw-meta: warning: ", StringComparison.Ordinal));
+            return warning == null ? Allow : Note(warning);
         }
         return await MetaStop().ConfigureAwait(false);
     }
@@ -150,9 +161,12 @@ internal sealed partial class HookCall
         {
             0 => Allow with { SystemMessage = output },
             1 => Block(output),
-            _ => Fail(string.Create(CultureInfo.InvariantCulture, $"{verb}-exit-{result.ExitCode}")),
+            _ => Fail(string.Create(CultureInfo.InvariantCulture, $"{verb}-exit-{result.ExitCode}") + MetaCode(output)),
         };
     }
+
+    private static string MetaCode(string output) =>
+        Matches(output, @"^AW-META-[0-9]{3}:") ? "-" + output[..11] : "";
 
     internal async Task<HookDecision> Lane()
     {
@@ -187,7 +201,7 @@ internal sealed partial class HookCall
             Files.Remove(LaneFile + ".owed");
         }
         var board = await MetaRun(["board-line"]).ConfigureAwait(false);
-        var text = (inbox.Stdout.TrimEnd() + "\n" + board.Stdout.TrimEnd()).Trim();
+        var text = (inbox.Stdout.TrimEnd() + "\n" + (board.ExitCode == 0 ? board.Stdout.TrimEnd() : "")).Trim();
         return _event.Event == UserPromptSubmit ? Text(text) : Note(text);
     }
 

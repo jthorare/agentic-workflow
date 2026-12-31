@@ -7,6 +7,13 @@ namespace Aw.Hooks.Tests.Security;
 
 public sealed class NativeGuardTests
 {
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("lane-stop-check-exit-2-AW-META-014", "lane-stop-check-exit-2-AW-META-014")]
+    [InlineData("lane-stop-check-exit-2-AW-META-014: private text", "unknown")]
+    [InlineData("lane-stop-check-exit-2-AW-META-XYZ", "unknown")]
+    public void Meta_failures_keep_only_the_numeric_code(string cause, string expected)
+        => Assert.Equal(expected, FailOpenCauses.Sanitize(cause));
+
     [Fact, Trait("Lane", "unit")]
     public void Watchdog_cannot_signal_its_own_group_or_a_special_pid()
     {

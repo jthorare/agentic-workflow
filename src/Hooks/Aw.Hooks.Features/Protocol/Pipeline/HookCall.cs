@@ -76,17 +76,19 @@ internal sealed partial class HookCall
 
         if (value.Length == 0)
         {
-            var folder = Env("AW_HOOKS_DIR", Home + "/.claude/hooks");
-            var policies = Parse(Files.Read(folder + "/policy/interventions.json"))?["policies"] as JsonObject;
-            var policy = policies?[id] as JsonObject;
-            value = Field(policy, "mode");
-            if (value == "block" && policy?["evidence"] == null)
-            {
-                return "advisory";
-            }
+            value = InstalledMode(id);
         }
 
         return Tokens.OneOf(value, "off", "block") ? value : "advisory";
+    }
+
+    private string InstalledMode(string id)
+    {
+        var folder = Env("AW_HOOKS_DIR", Home + "/.claude/hooks");
+        var policies = Parse(Files.Read(folder + "/policy/interventions.json"))?["policies"] as JsonObject;
+        var policy = policies?[id] as JsonObject;
+        var value = Field(policy, "mode");
+        return value == "block" && policy?["evidence"] == null ? "advisory" : value;
     }
 
     private int Budget(string key, int fallback) => int.TryParse(Env(key), CultureInfo.InvariantCulture, out var value) && value >= 0

@@ -22,6 +22,39 @@ internal static class StateRetentionGc
         }
     }
 
+    internal static void PruneSessions(HooksSettings settings, DateTimeOffset now)
+    {
+        if (settings.StateRoot() is not { } root)
+        {
+            return;
+        }
+
+        var sessions = settings.Get("AW_JUDGE_SESSIONS_DIR") ?? (root + "/judge/sessions");
+        Expire(sessions, "*.json", now.AddDays(-1));
+        Expire(root + "/retry-guard", "*.json", now.AddDays(-1));
+        Expire(root + "/retry-guard", "*.synced", now.AddDays(-7));
+        var feed = root + "/problem-feed";
+        if (Directory.Exists(feed) && !SafeRegularFile.IsSymlink(feed))
+        {
+            foreach (var dir in Directory.EnumerateDirectories(feed).Take(64))
+            {
+                Expire(dir, "*.json", now.AddDays(-1));
+                Expire(dir, "*.json.tmp.*", now.AddDays(-1));
+            }
+        }
+    }
+
+    private static void Expire(string dir, string pattern, DateTimeOffset cutoff)
+    {
+        foreach (var file in Files(dir, pattern))
+        {
+            if (file.LastWriteTimeUtc < cutoff.UtcDateTime)
+            {
+                SafeRegularFile.TryDelete(file.FullName);
+            }
+        }
+    }
+
     internal static void PruneSeen(HooksSettings settings, DateTimeOffset now)
     {
         var home = settings.Get("AW_SINDRI_HOME") ?? (settings.StateRoot() + "/sindri-app");

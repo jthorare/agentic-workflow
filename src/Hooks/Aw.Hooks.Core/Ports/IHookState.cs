@@ -27,6 +27,8 @@ public interface IHookState
     public void Prune();
     /// <summary>Prunes old fix task receipts after a prompt.</summary>
     public void PruneSeen();
+    /// <summary>Removes expired session state and sync markers at turn start.</summary>
+    public void PruneSessions();
     /// <summary>Notifies the current terminal owner.</summary>
     public void Notify();
     /// <summary>Returns whether the current process descends directly from the lane agent.</summary>

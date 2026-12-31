@@ -62,6 +62,7 @@ internal sealed partial class HookCall
 
     internal HookDecision TurnOrigin()
     {
+        Files.PruneSessions();
         if (Sid.Length == 0 || Matches(_event.Prompt ?? "", @"^(<teammate-message|Another Claude session sent a message)"))
         {
             return Allow;

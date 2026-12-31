@@ -126,6 +126,7 @@ internal sealed partial class HookState(HooksSettings settings, TimeProvider clo
         || (File.GetUnixFileMode(path) & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) != UnixFileMode.None);
 
     public void Prune() => StateRetentionGc.Run(settings, clock.GetUtcNow());
+    public void PruneSessions() => StateRetentionGc.PruneSessions(settings, clock.GetUtcNow());
     public void PruneSeen() => StateRetentionGc.PruneSeen(settings, clock.GetUtcNow());
     public void Notify() => WinchNotifier.Notify(settings);
     public bool OwnAgent() => Ancestors.OwnAgent(settings);
