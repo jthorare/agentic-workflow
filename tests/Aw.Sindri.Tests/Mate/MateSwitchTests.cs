@@ -52,11 +52,11 @@ public sealed class MateSwitchTests : IDisposable
         _world.Records.Record = _world.Record with { Model = "gemini-4-neon-high" };
 
         var sight = new MateSight(chat.Snapshot, new Testing.FakeSindriHome("/home"), _world.Starts, chat.Seats());
-        var observed = await sight.Read(_world.Record, Token);
+        var (current, _) = await sight.Read(_world.Record, Token);
 
-        Assert.Equal("antigravity", observed.Record.Agent?.Value);
-        Assert.Null(observed.Record.Model);
-        Assert.Equal(MateChatWorld.Session, observed.Record.Conversation?.Value);
+        Assert.Equal("antigravity", current.Agent?.Value);
+        Assert.Null(current.Model);
+        Assert.Equal(MateChatWorld.Session, current.Conversation?.Value);
     }
 
     [Theory, Trait("Lane", "unit")]

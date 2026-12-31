@@ -22,11 +22,7 @@ internal sealed class MateSight(ISessionSnapshot snapshot, ISindriHome home, Mat
         }
 
         var live = seats is null ? null : await seats.Now(cancellationToken).ConfigureAwait(false);
-        var session = live?.Session ?? pass.Sessions
-            .Where(s => s.IdKnown && (record.Agent is null || s.Ref.Provider == record.Agent)
-                && string.Equals(s.Cwd?.TrimEnd('/'), _folder, StringComparison.Ordinal) && OnTheMatesHost(s))
-            .OrderByDescending(static s => s.StartedAt ?? s.Since)
-            .FirstOrDefault();
+        var session = live?.Session ?? InFolder(pass, record);
         if (session?.Ref is not { } seen)
         {
             return (record, null);
@@ -35,6 +31,12 @@ internal sealed class MateSight(ISessionSnapshot snapshot, ISindriHome home, Mat
         var current = record.Agent == seen.Provider ? record : record with { Agent = seen.Provider, Model = null, Effort = null, Picked = false };
         return (current with { Conversation = seen.Id }, session);
     }
+
+    private ObservedSession? InFolder(SessionSnapshot pass, MateRecord record) => pass.Sessions
+        .Where(s => s.IdKnown && (record.Agent is null || s.Ref.Provider == record.Agent)
+            && string.Equals(s.Cwd?.TrimEnd('/'), _folder, StringComparison.Ordinal) && OnTheMatesHost(s))
+        .OrderByDescending(static s => s.StartedAt ?? s.Since)
+        .FirstOrDefault();
 
     // Another agent opened in the Mate's folder is not the Mate: a session that tmux reports must be the Mate's own. One without tmux facts (Rex) passes.
     private static bool OnTheMatesHost(ObservedSession session) =>

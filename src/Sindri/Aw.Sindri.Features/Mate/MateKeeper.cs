@@ -44,8 +44,8 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
             }
 
             // A live session is replaced, not kept: its MCP config names the old forwarder's port, and its secret is gone.
-            var observed = await sight.Read(record, cancellationToken).ConfigureAwait(false);
-            var started = await runner.Replace(observed.Record, cancellationToken).ConfigureAwait(false);
+            var (current, _) = await sight.Read(record, cancellationToken).ConfigureAwait(false);
+            var started = await runner.Replace(current, cancellationToken).ConfigureAwait(false);
             return started.IsError ? started.Error : Results.Success<MateStatus?>(started.Value);
         }
         finally

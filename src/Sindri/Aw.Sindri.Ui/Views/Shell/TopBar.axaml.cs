@@ -149,7 +149,6 @@ internal sealed partial class TopBar : UserControl
         return padding + Brand.DesiredSize.Width - (BrandWord.IsVisible ? _brandWordWidth + Brand.Spacing : 0);
     }
 
-    // The ⌘K field's column (the fifth).
     private ColumnDefinition SearchColumn => BarGrid.ColumnDefinitions[4];
 
     private void Apply(Fit fit)
@@ -255,8 +254,6 @@ internal sealed partial class TopBar : UserControl
         }
     }
 
-    // The pill opens Health, except while Sindri isn't running: the pill is disabled then (the Not running card is the
-    // health state), and a click that still arrives opens nothing and remembers nothing.
     private void OnHealthPill(object? sender, RoutedEventArgs e)
     {
         if (DataContext is ShellViewModel { IsNavigationEnabled: true } shell)
