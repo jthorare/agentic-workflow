@@ -157,6 +157,28 @@ public sealed class GitRepoLocatorContractTests : RepoLocatorContract, IDisposab
         await IsRepo(Path.Combine(main, "sub"), repos);
         await IsRepo(Path.Combine(linked, "sub"), repos);
         await IsRepo(ofSubmodule, repos);
+
+        var ofLinkedSubmodule = Path.Combine(_temp.Path, "linked-sub-wt");
+        await Git(Path.Combine(linked, "sub"), "worktree", "add", "-q", "--detach", ofLinkedSubmodule);
+        await IsRepo(ofLinkedSubmodule, repos);
+
+        // a submodule with an entry of its own, in either order
+        var (around, own) = (new RepoEntry("outer", main), new RepoEntry("demo", Path.Combine(main, "sub")));
+        await IsRepo(ofSubmodule, [around, own]);
+        await IsRepo(ofSubmodule, [own, around]);
+    }
+
+    [Fact]
+    public async Task An_entry_that_is_itself_a_worktree_of_a_bare_repo_is_located_and_placed()
+    {
+        var (seed, _) = await RepoWithWorktree();
+        var bare = Path.Combine(_temp.Path, "proj", ".bare");
+        await Git(_temp.Path, "clone", "-q", "--bare", seed, bare);
+        var entry = Path.Combine(_temp.Path, "proj", "trunk");
+        await Git(bare, "worktree", "add", "-q", "--detach", entry);
+        var inside = Directory.CreateDirectory(Path.Combine(entry, "src")).FullName;
+
+        await IsRepo(inside, [new RepoEntry("demo", entry)]);
     }
 
     [Fact]
