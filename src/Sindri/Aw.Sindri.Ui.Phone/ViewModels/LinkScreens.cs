@@ -35,7 +35,16 @@ internal sealed class LinkScreens
     internal ObservableObject? Screen { get; private set; }
 
     /// <summary>A call starts: what an earlier one showed is over.</summary>
-    internal void Restart() => (_drawn, Screen, _comparing) = (null, null, false);
+    internal void Restart()
+    {
+        // why: the tabs come back in a new view, which can't take a terminal that the old one still holds as a kept picture
+        foreach (var page in _home?.Pages ?? [])
+        {
+            page.Model.Keep(picture: false);
+        }
+
+        (_drawn, Screen, _comparing) = (null, null, false);
+    }
 
     /// <summary>Stops or restarts the reads behind the tabs.</summary>
     /// <param name="away">True while the app is not on the screen.</param>
