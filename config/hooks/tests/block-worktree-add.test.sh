@@ -62,6 +62,18 @@ run_in "$MANAGED" 'git worktree add ../wt feat/x'
 check "managed cwd: blocks git worktree add (exit 2)" "$RC" "2"
 check "managed cwd: stderr names BLOCKED and clove new" "$(printf '%s' "$ERR" | grep -c 'clove new')" "1"
 
+# A slow clove lookup fails open, but the timeout must be visible to the owner.
+if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
+  mkdir -p "$WORK/slow"
+  printf '#!/bin/sh\nexec sleep 5\n' > "$WORK/slow/clove"
+  chmod +x "$WORK/slow/clove"
+  AW_LOG_DIR="$WORK/slow/logs" PATH="$WORK/slow:$PATH" run_in "$MANAGED" 'git worktree add ../wt feat/x'
+  check "native: clove timeout fails open" "$RC" "0"
+  check "native: clove timeout stays silent" "$ERR" ""
+  got="$(jq -r '.hook + " " + .cause' "$WORK/slow/logs/failopen.log" 2>/dev/null)"
+  check "native: clove timeout records the guard" "$got" "block-worktree-add timeout"
+fi
+
 # 2. Blocks `git -C <managed> worktree add` from outside the repo.
 run_in "$OUTSIDE" "git -C \"$MANAGED\" worktree add -b feat/x ../wt main"
 check "git -C managed from outside: blocks (exit 2)" "$RC" "2"
@@ -358,8 +370,18 @@ BUDGET_MS="$(jq -r '.hooks["block-worktree-add"].durationMs // empty' "$DIR/../.
 worst=0
 for cmd in "cd \"$PROFILED\" && git worktree add ../wt" "git -C \"$MANAGED\" worktree add ../wt" "clove new feat/x --json"; do
   payload="$(jq -nc --arg c "$cmd" '{tool_name:"Bash",tool_input:{command:$c}}')"
-  t0="$(date +%s%N)"; (cd "$OUTSIDE" && printf '%s' "$payload" | bash "$HOOK" >/dev/null 2>&1); t1="$(date +%s%N)"
-  ms=$(( (t1 - t0) / 1000000 )); [ "$ms" -gt "$worst" ] && worst="$ms"
+  if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
+    . "$DIR/time-native.sh"
+    printf '%s' "$payload" > "$WORK/input"
+    expected=2; [ "$cmd" = "clove new feat/x --json" ] && expected=0
+    (cd "$OUTSIDE" && time_native_hook block-worktree-add "$WORK/input" "$WORK/times" 1 pre-tool-use "$expected") || exit 1
+    read -r us < "$WORK/times"
+    ms=$((us / 1000))
+  else
+    t0="$(date +%s%N)"; (cd "$OUTSIDE" && printf '%s' "$payload" | bash "$HOOK" >/dev/null 2>&1); t1="$(date +%s%N)"
+    ms=$(( (t1 - t0) / 1000000 ))
+  fi
+  [ "$ms" -gt "$worst" ] && worst="$ms"
 done
 check "slowest run under the ${BUDGET_MS} ms budget (was ${worst} ms)" "$([ "$worst" -lt "$BUDGET_MS" ] && echo yes || echo no)" "yes"
 

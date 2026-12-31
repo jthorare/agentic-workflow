@@ -159,18 +159,25 @@ internal sealed partial class HookCall
                 return Block(denial);
             }
 
-            if (!add || !Files.Executable("clove"))
-            {
-                continue;
-            }
-
-            var status = await Run("clove", ["-C", Dir, "status", "--json"], ms: 400).ConfigureAwait(false);
-            if (status.ExitCode == 0 && Parse(status.Stdout)?["golden"] is JsonObject)
+            if (add && Files.Executable("clove") && await CloveManaged(Dir).ConfigureAwait(false))
             {
                 return Block("BLOCKED: Use clove new <branch> --json to create a worktree here.");
             }
         }
         return Allow;
+    }
+
+    private async Task<bool> CloveManaged(string directory)
+    {
+        var status = await Run("clove", ["-C", directory, "status", "--json"], ms: 400).ConfigureAwait(false);
+        if (status.TimedOut)
+        {
+            // A later command in the same shell input can still target a profiled repo.
+            _ = Fail(FailOpenCauses.Timeout);
+            return false;
+        }
+
+        return status.ExitCode == 0 && Parse(status.Stdout)?["golden"] is JsonObject;
     }
 
     private bool Profiled(string path)

@@ -333,12 +333,20 @@ budget_ms=100; [ "${CI:-}" = true ] && budget_ms=250
 now_us() { if [ -n "${EPOCHREALTIME:-}" ]; then echo "${EPOCHREALTIME/./}"; else perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000000'; fi; }
 fresh
 slowest=0
+if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then . "$DIR/time-native.sh"; fi
 for f in session-start prompt-submit permission-request notification-permission post-tool-use pre-tool-use stop session-end; do
   best=999999
-  for _ in 1 2 3 4 5; do
-    s="$(now_us)"; bash "$HOOK" < "$FIX/$f.json"; e="$(now_us)"
-    ms=$(( (e - s) / 1000 )); [ "$ms" -lt "$best" ] && best=$ms
-  done
+  if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
+    time_native_hook fleet-state "$FIX/$f.json" "$WORK/times" 5 dispatch || exit 1
+    while read -r us; do
+      ms=$((us / 1000)); [ "$ms" -lt "$best" ] && best=$ms
+    done < "$WORK/times"
+  else
+    for _ in 1 2 3 4 5; do
+      s="$(now_us)"; bash "$HOOK" < "$FIX/$f.json"; e="$(now_us)"
+      ms=$(( (e - s) / 1000 )); [ "$ms" -lt "$best" ] && best=$ms
+    done
+  fi
   [ "$best" -gt "$slowest" ] && slowest=$best
 done
 check "every event runs under ${budget_ms} ms (slowest best-of-5: ${slowest} ms)" "$([ "$slowest" -lt "$budget_ms" ] && echo fast || echo slow)" "fast"
