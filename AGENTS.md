@@ -2,7 +2,7 @@
 
 > Provider-agnostic agent workflow toolkit for Claude Code, Codex, Cursor and Antigravity (`agy`): skills in packs, safety hooks, a repo bootstrapper, and Sindri, a C# control plane with a desktop and a phone app.
 
-This file is a map, kept under 10 KB so every host loads all of it (`scripts/sync-rules.sh --check` fails above 12,288 bytes). Put detail in the linked page, not here. `CLAUDE.md` is a symlink to this file. Domain rules live in `.agents/rules/`, one file per rule, the only copy: `.claude/rules` and `.cursor/rules/*.mdc` link to it. After adding or removing a rule, run `scripts/sync-rules.sh`.
+This file is a map, kept under 10 KB so every host loads all of it. Put detail in the linked page, not here. `CLAUDE.md` is a symlink to this file. Domain rules live in `.agents/rules/`, one file per rule, the only copy: `.claude/rules` and `.cursor/rules/*.mdc` link to it. After adding or removing a rule or a folder map, run `scripts/sync-rules.sh`.
 
 ## Required Context
 
@@ -30,7 +30,9 @@ This file is a map, kept under 10 KB so every host loads all of it (`scripts/syn
 
 The **hook contract** is frozen: the commands, JSON fields, exit codes, stderr prefixes and files that the bash hooks and the statusline read. Details: `docs/reference/repo-map.md`.
 
-Folders: `src/` and `tests/` (C#, each package Core · Features · Infrastructure · Host), `skills/`, `evals/`, `bootstrap/`, `config/` (settings, hooks, voice), `providers/` (installers), `scripts/`, `schemas/`, `rules/` (rule records), `deps.yaml` (declared package graph), `docs/`, `planning/`.
+Folders: `src/` and `tests/` (C#), `skills/`, `evals/`, `bootstrap/`, `config/` (settings, hooks, voice), `providers/` (installers), `scripts/`, `schemas/`, `rules/` (rule records), `deps.yaml` (package graph), `docs/`, `planning/`.
+
+Before you edit in one of these folders, read its map too: `src/Sindri/AGENTS.md`, `src/Sindri/Aw.Sindri.Ui/AGENTS.md`, `src/Context/AGENTS.md`, `skills/AGENTS.md`.
 
 ## Commands
 
@@ -102,12 +104,15 @@ Domain rules live in `.agents/rules/`. Before editing a file, read every rule be
 
 | Rule | Description | Applies to | Path |
 |------|-------------|------------|------|
-| `csharp-testing` | C# tests — TDD order, lanes and time budgets, fakes with contract tests, builders, golden files, architecture tests | `tests/**`, `**/*Tests.cs`, `**/*.Tests.csproj`, `**/*.Testing.csproj` | `.agents/rules/csharp-testing.md` |
-| `csharp` | C# build (in progress) — package shape, dependency rules, types, errors, DI, JSON, AOT scope, analyzers | `src/**`, `**/*.cs`, `**/*.csproj`, `**/*.slnx`, `global.json`, `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`, `nuget.config`, `BannedSymbols*.txt`, `deps.yaml`, `schemas/deps.schema.json`, `**/.editorconfig`, `CodeMetricsConfig.txt`, `**/PublicAPI.*.txt`, `**/packages.lock.json` | `.agents/rules/csharp.md` |
-| `design` | Design pipeline artifacts — tokens, .impeccable.md, DESIGN_SYSTEM.md, design-* skills | `design-tokens.json`, `.impeccable.md`, `planning/DESIGN_SYSTEM.md`, `skills/design-*/**` | `.agents/rules/design.md` |
-| `hooks` | Safety and context hooks — per-provider adapters, protocols, installation | `config/hooks/**`, `config/settings.json` | `.agents/rules/hooks.md` |
-| `iphone-duo` | The phone app is for an iPhone Duo only — its two screens, the status column, list and detail when open, sizes to test, how to prove a change | `src/Sindri/Aw.Sindri.Ui.Phone/**`, `src/Sindri/Aw.Sindri.Ui.iOS.Host/**`, `tests/Aw.Sindri.Ui.Phone.Tests/**`, `scripts/ios-sim.sh`, `scripts/mac/**`, `docs/ios/**` | `.agents/rules/iphone-duo.md` |
-| `mcp-servers` | MCP servers and where each one comes from (setup registers serena with every provider; the rest are a plugin, opt-in or by hand) | always | `.agents/rules/mcp-servers.md` |
-| `skills` | Skill structure, preamble, output directories, pipeline, and installation | `skills/**`, `bootstrap/**` | `.agents/rules/skills.md` |
+| `csharp-aot-di` | C# composition and build — DI, ports, logging, analyzers, packages, AOT | `**/*.cs`, `**/*.csproj`, `global.json`, `Directory.*`, `nuget.config`, `BannedSymbols*.txt`, `**/.editorconfig`, `CodeMetricsConfig.txt`, `**/packages.lock.json` | `.agents/rules/csharp-aot-di.md` |
+| `csharp-architecture` | C# packages — shape, dependency direction, deps.yaml, the UI package, new code | `src/**`, `**/*.slnx`, `deps.yaml`, `schemas/deps.schema.json` | `.agents/rules/csharp-architecture.md` |
+| `csharp-testing` | C# tests — TDD order, lanes and budgets, fakes, golden files, architecture tests | `tests/**` | `.agents/rules/csharp-testing.md` |
+| `csharp-types-errors` | C# code — request flow, SQL, typed ids, errors, public API, JSON, async, Temporal | `**/*.cs`, `**/PublicAPI.*.txt` | `.agents/rules/csharp-types-errors.md` |
+| `design` | Design pipeline files — tokens, DESIGN_SYSTEM.md, design-* skills | `design-tokens.json`, `.impeccable.md`, `planning/DESIGN_SYSTEM.md`, `skills/design-*/**` | `.agents/rules/design.md` |
+| `hooks-adapters` | Hook installation — per-provider adapters, the hook inventory, cost records | `config/hooks/**`, `config/settings.json`, `providers/**/install-hooks.sh`, `scripts/install-*.sh` | `.agents/rules/hooks-adapters.md` |
+| `hooks-protocol` | Hook scripts — protocol, fail-open logging, the send queue, adding a hook | `config/hooks/**/*.sh`, `config/lib/**`, `config/settings.json` | `.agents/rules/hooks-protocol.md` |
+| `iphone-duo` | The phone app (iPhone Duo only) — its two screens, sizes to test, proof | `src/Sindri/Aw.Sindri.Ui.Phone/**`, `src/Sindri/Aw.Sindri.Ui.iOS.Host/**`, `tests/Aw.Sindri.Ui.Phone.Tests/**`, `scripts/ios-sim.sh`, `scripts/mac/**`, `docs/ios/**` | `.agents/rules/iphone-duo.md` |
+| `mcp-servers` | MCP servers, where each one comes from, when to use Serena | always | `.agents/rules/mcp-servers.md` |
+| `skills` | Skill structure, preamble, output folders, packs | `skills/**`, `bootstrap/**` | `.agents/rules/skills.md` |
 | `testing` | Test infrastructure for the bash suites; C# tests have their own rule | `**/tests/*.test.sh` | `.agents/rules/testing.md` |
 <!-- === RULES INDEX END === -->

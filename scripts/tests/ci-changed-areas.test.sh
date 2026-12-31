@@ -26,6 +26,10 @@ expect "docs-only change runs nothing area-specific" \
   "$(printf 'docs/readme.md\nplanning/TESTING.md\n')" \
   "$(printf 'bash=false\ndotnet=false\ntla=false')"
 
+expect "an AGENTS.md map below src/ and its CLAUDE.md link run the bash tests, not dotnet" \
+  "$(printf 'src/Sindri/AGENTS.md\nsrc/Sindri/Aw.Sindri.Ui/CLAUDE.md\n')" \
+  "$(printf 'bash=true\ndotnet=false\ntla=false')"
+
 expect "the command catalog runs the bash tests (commands-json.test.sh checks it)" \
   ".agentic-workflow/commands.json" \
   "$(printf 'bash=true\ndotnet=false\ntla=false')"

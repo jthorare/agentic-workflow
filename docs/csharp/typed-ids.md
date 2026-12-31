@@ -134,7 +134,7 @@ property). A compile-time version (converter presence) is a candidate `Aw.Analyz
 
 ## Public ids and PublicAPI files
 
-This section applies only to a project with `<AwTrackPublicApi>true</AwTrackPublicApi>` (`.agents/rules/csharp.md`). No package that
+This section applies only to a project with `<AwTrackPublicApi>true</AwTrackPublicApi>` (`.agents/rules/csharp-types-errors.md`). No package that
 declares ids sets it today, so a new id in `Aw.Sindri.Core` needs none of these steps.
 
 With the defaults above, a public string id adds 17 lines to the project's public API (`raw/publicapi-probe-trimmed.txt`;

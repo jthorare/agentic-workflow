@@ -22,5 +22,5 @@ gap: partial
 gapNote: "ARCH-WF-001 stays in the workflow's assembly: a call into another one (Aw.Sindri.Core, a package) is not followed, and neither is an override of a type from another assembly unless its type is marked [WorkflowSchedulerCode]. It reads the last argument of ConfigureAwait only when that is one constant pushed right before the call, so a constant kept in a local is refused too. Every type of Aw.Sindri.Workflows is reached, marked, or listed in tests/Aw.Architecture.Tests/NonSchedulerTypes.txt; that list is kept by review."
 source:
   type: import
-  ref: ".agents/rules/csharp.md"
+  ref: ".agents/rules/csharp-types-errors.md"
 status: active

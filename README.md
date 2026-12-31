@@ -1,6 +1,6 @@
 # Agentic Workflow
 
-A portable, provider-agnostic workflow toolkit for AI coding agents. It works the same way in **Claude Code**, **Codex**, and **Cursor**: 64 native skills plus 5 fetched external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk), a repo bootstrapper, safety hooks, a cheap-decision judge, Sindri (the C# control plane and workflow engine), and a token-efficiency tool (the rtk command rewriter).
+A portable, provider-agnostic workflow toolkit for AI coding agents. It works the same way in **Claude Code**, **Codex**, and **Cursor**: 65 native skills plus 5 fetched external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk), a repo bootstrapper, safety hooks, a cheap-decision judge, Sindri (the C# control plane and workflow engine), and a token-efficiency tool (the rtk command rewriter).
 
 There is one canonical core: skills, hook logic, MCP servers, and judge. Each provider gets a thin adapter on top. Skills describe *capabilities* ("ask the user", "spawn a subagent", "call an MCP tool"), and each provider maps those to its own tools. See [Providers](#providers) and [`planning/PROVIDERS.md`](planning/PROVIDERS.md).
 
@@ -100,7 +100,6 @@ The toolkit treats Claude Code, Codex, Cursor and the Antigravity CLI (`agy`) as
 | Safety hooks (`config/hooks/`) | Native | Via adapter (`config/hooks/adapters/codex.sh`); trust with `/hooks` | Via adapter (`config/hooks/adapters/cursor.sh`) | Via adapter (`config/hooks/adapters/antigravity.sh`); base hooks only, no lever hooks yet |
 | MCP servers (serena, …) | `claude mcp add --scope user` | `codex mcp add` | merged into `~/.cursor/mcp.json` (may need `cursor-agent mcp enable <name>`) | merged into `~/.gemini/config/mcp_config.json` |
 | Judge model provider | `claude-cli` | `codex-cli` | `cursor-cli` | — |
-| Scorer transcript source | Yes | Yes | Involvement only (no token/cost data) | — |
 | Statusline + shell integration | Yes | — | — | — |
 | Plugin marketplaces | Yes | — | — | — |
 
@@ -206,7 +205,7 @@ The reference files must match the parent commit. Collection checks that both wo
 
 ### 1. Skills
 
-64 native skills, installed as symlinks into each provider's skills directory. Every skill uses the same text for every provider: steps name a capability, and the running agent uses its host's tool for it (see `skills/_shared/capabilities.md`).
+65 native skills, installed as symlinks into each provider's skills directory. Every skill uses the same text for every provider: steps name a capability, and the running agent uses its host's tool for it (see `skills/_shared/capabilities.md`).
 
 A plain `./setup.sh` links the 18 core skills: `simplify`, `split-to-prs`, `attach-diagram-to-pr`, `rootCause`, `bugHunt`, `officeHours`, `withInterview`, `enhancePrompt`, `review`, `postReview`, `addressReview`, `prChampion`, `specToProvenPR`, `shipRelease`, `landAndDeploy`, `canary`, `verify-app` and `ui-evidence`, plus `bootstrap`. Each other skill comes with its pack's flag: `--with-planning`, `--with-scaffolds`, `--with-design`, `--with-ios` or `--with-extra`, or `--with-all` for every pack. The pack lists are in `providers/skill-packs.sh`.
 
@@ -218,7 +217,7 @@ A plain `./setup.sh` links the 18 core skills: `simplify`, `split-to-prs`, `atta
 | C# scaffolds | `new-package`, `new-slice`, `new-toolkit` |
 | Review | `review`, `postReview`, `addressReview`, `cso` |
 | Debug & QA | `rootCause`, `bugHunt`, `bugReport`, `bugFixOrchestrator`, `testAudit` |
-| Ship & operate | `shipRelease`, `landAndDeploy`, `canary`, `syncDocs`, `weeklyRetro`, `harvest-workflow`, `judge`, `meta` (opt-in: `./setup.sh --with-meta`; Linux and macOS) |
+| Ship & operate | `shipRelease`, `landAndDeploy`, `canary`, `syncDocs`, `weeklyRetro`, `harvest-workflow`, `intent-layer-lint`, `judge`, `meta` (opt-in: `./setup.sh --with-meta`; Linux and macOS) |
 | Repo setup | `bootstrap` |
 
 Skills write their artifacts to `~/.agentic-workflow/<repo-slug>/<domain>/`, and downstream skills discover them from there.
@@ -296,7 +295,7 @@ The full list is in [`docs/reference/commands.md`](docs/reference/commands.md). 
 agentic-workflow/
 ├── AGENTS.md                # Canonical repo instructions (CLAUDE.md is a symlink to it)
 ├── .agents/rules/           # Glob-scoped rules, the only copy (.claude/rules, .cursor/rules/*.mdc are symlinks)
-├── skills/                  # 64 native skills (+ _shared/ fragments, incl. capabilities.md)
+├── skills/                  # 65 native skills (+ _shared/ fragments, incl. capabilities.md)
 ├── bootstrap/               # /bootstrap — repo documentation generator
 ├── providers/<name>/        # Per-provider installers: install.sh, install-hooks.sh (claude, codex, cursor)
 ├── config/                  # Settings, MCP config, statusline, hooks (+ hooks/adapters/ for codex, cursor)

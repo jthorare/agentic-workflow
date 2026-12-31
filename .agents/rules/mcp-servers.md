@@ -1,5 +1,5 @@
 ---
-description: MCP servers and where each one comes from (setup registers serena with every provider; the rest are a plugin, opt-in or by hand)
+description: MCP servers, where each one comes from, when to use Serena
 globs: []
 alwaysApply: true
 ---

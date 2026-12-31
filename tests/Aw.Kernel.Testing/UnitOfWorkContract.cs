@@ -6,7 +6,7 @@ namespace Aw.Kernel.Testing;
 /// <summary>
 /// The contract every <see cref="IUnitOfWorkFactory"/> and its <see cref="IUnitOfWork"/> honour, run against the
 /// in-memory fake (<see cref="InMemoryUnitOfWorkFactory"/>) and each real adapter alike, so a new store is proven by the
-/// same tests (spec §4b.5, csharp.md Seams). A derived test class binds the members below to one implementation and
+/// same tests (spec §4b.5, csharp-aot-di.md Seams). A derived test class binds the members below to one implementation and
 /// carries its lane: '[Lane(TestLane.Unit)]' for the fake, '[Lane(TestLane.Integration)]' for SQL. xUnit makes a new
 /// instance per test, so each test gets a fresh store.
 /// </summary>

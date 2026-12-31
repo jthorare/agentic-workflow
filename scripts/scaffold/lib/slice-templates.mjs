@@ -253,7 +253,7 @@ export const contract = (s, name) => `using ${portsNs(s)};
 namespace Aw.${s.pkg}.Testing;
 
 /// <summary>
-/// The ${name} contract: the same tests run against the in-memory fake and every real adapter (.agents/rules/csharp.md,
+/// The ${name} contract: the same tests run against the in-memory fake and every real adapter (.agents/rules/csharp-aot-di.md,
 /// Seams). Add one abstract test per member as the port grows; derive from a Aw.Kernel.Testing base where one fits.
 /// </summary>
 public abstract class ${name.slice(1)}Contract

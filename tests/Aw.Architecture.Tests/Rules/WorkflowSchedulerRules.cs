@@ -96,7 +96,7 @@ public static class WorkflowSchedulerRules
 
     private static Entry[] Cancellation()
     {
-        const string cancel = "call Cancel() instead: CancelAsync runs the callbacks on the thread pool, outside the workflow scheduler (MA0042 is suppressed for it, see .agents/rules/csharp.md)";
+        const string cancel = "call Cancel() instead: CancelAsync runs the callbacks on the thread pool, outside the workflow scheduler (MA0042 is suppressed for it, see .agents/rules/csharp-types-errors.md)";
         const string timer = "cancel after a Workflow timer: await Workflow.DelayAsync(delay), then call Cancel(); the token source's own timer fires on the thread pool";
         return
         [

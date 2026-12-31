@@ -173,7 +173,7 @@ When an adapter falls back to allow on its own error it logs a `HOOK-FAILOPEN` l
 payload, checked before it is normalized to `{}`), `args-invalid` (no hook script argument),
 `payload-unparsable`, `hook-script-missing`, `hook-exit-<N>` (the
 canonical hook exited with neither 0 nor 2), and `result-unparsable` (Cursor and Antigravity). The log is
-`$AW_STATE_DIR/logs/failopen.log`, not the hooks install dir. The output to the host is unchanged. See "Fail-open logging" in `.agents/rules/hooks.md`.
+`$AW_STATE_DIR/logs/failopen.log`, not the hooks install dir. The output to the host is unchanged. See "Fail-open logging" in `.agents/rules/hooks-protocol.md`.
 
 ## Tests
 

@@ -1,5 +1,5 @@
 ---
-description: Skill structure, preamble, output directories, pipeline, and installation
+description: Skill structure, preamble, output folders, packs
 globs:
   - "skills/**"
   - "bootstrap/**"
@@ -147,6 +147,7 @@ Result: `org-repo` (e.g., `myorg-myrepo`). All output paths use `$AW_DIR/<domain
 | Formal verification | `/formal-verify` | `formal-verify/<slug>/` (<Module>.tla, .cfg, .witness.cfg, properties.md, report.md) |
 | Performance | `/deep-performance` | `deep-performance/<slug>/` (baseline.json, ceiling.md, swarm/, parity.md, report.md) |
 | Workflow harvesting | `/harvest-workflow` | `harvest/` (harvest records and offline draft specs) |
+| Agent instructions | `/intent-layer-lint` | `intent-layer/` (lint reports) |
 
 Skills that output files always write to `$AW_DIR/<domain>/` — never to the project directory.
 
@@ -209,7 +210,7 @@ Every skill name and description a provider loads costs tokens in every session,
 | `scaffolds` | `--with-scaffolds` | The C# generators: `new-package`, `new-slice`, `new-toolkit` (3) |
 | `design` | `--with-design` (also turns on `external`) | The web and desktop design pipeline: `design-analyze`, `design-language`, `design-mockup`, `design-implement`, `design-refine`, `design-shotgun`, `design-verify` and their web and desktop members, plus `clickable-prototype` and `verify-desktop` (16) |
 | `ios` | `--with-ios` | `design-*-ios` and `verify-ios` (6). The pack also carries the `xcodebuildmcp` MCP server (macOS) and Claude's `swift-lsp` plugin, both on macOS only: off means setup removes that MCP registration from every provider |
-| `extra` | `--with-extra` | Rarely used skills: `bugReport`, `ui-before-after`, `meta`, `judge`, `bugFixOrchestrator`, `testAudit`, `syncDocs`, `weeklyRetro`, `verify-web`, `deep-performance`, `harvest-workflow` (11). `--with-meta` links `meta` alone |
+| `extra` | `--with-extra` | Rarely used skills: `bugReport`, `ui-before-after`, `meta`, `judge`, `bugFixOrchestrator`, `testAudit`, `syncDocs`, `weeklyRetro`, `verify-web`, `deep-performance`, `harvest-workflow`, `intent-layer-lint` (12). `--with-meta` links `meta` alone |
 | `external` | `--with-external`, `--with-design` | The fetched packs: impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk. Off means they are not fetched either |
 
 `--with-all` turns on every pack: use it for CI and for anything that needs every skill linked. Skill evals stage `skills/` directly and never depend on the packs.
@@ -236,7 +237,7 @@ $HOME/.agentic-workflow/toolkit → <repo>
 | Provider | Skills dir |
 |----------|-----------|
 | Claude Code | `~/.claude/skills/` |
-| Codex | `~/.agents/skills/` (Codex also reads `~/.codex/skills/`) |
+| Codex | `~/.codex/skills/` (Codex also reads `~/.agents/skills/`) |
 | Cursor | `~/.cursor/skills/` (Cursor also reads `~/.agents/skills/` and `~/.claude/skills/`) |
 
 Always read the registry rather than hard-coding a provider path. `setup.sh` manages symlinks with collision detection and stale-skill cleanup. The `install_skill()` function handles: up-to-date (skip), same-repo refresh, different-repo collision (prompt), real-directory collision (prompt).

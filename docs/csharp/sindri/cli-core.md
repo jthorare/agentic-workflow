@@ -4,7 +4,7 @@ Part of the [Sindri C# contract](../sindri.md).
 
 ## The binary
 
-One binary, `sindri`, is both the control plane and its CLI. It publishes framework-dependent, not NativeAOT: the Temporal .NET SDK its worker runs has no trimming support (temporalio/sdk-dotnet#286; `.agents/rules/csharp.md` "AOT scope").
+One binary, `sindri`, is both the control plane and its CLI. It publishes framework-dependent, not NativeAOT: the Temporal .NET SDK its worker runs has no trimming support (temporalio/sdk-dotnet#286; `.agents/rules/csharp-aot-di.md` "AOT scope").
 
 | Command | What it does | Exit |
 |---|---|---|

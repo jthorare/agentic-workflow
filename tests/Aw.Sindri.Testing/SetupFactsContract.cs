@@ -5,7 +5,7 @@ using Xunit;
 namespace Aw.Sindri.Testing;
 
 /// <summary>
-/// The ISetupFacts contract: the same tests run against the in-memory fake and every real adapter (.agents/rules/csharp.md, Seams).
+/// The ISetupFacts contract: the same tests run against the in-memory fake and every real adapter (.agents/rules/csharp-aot-di.md, Seams).
 /// A source never throws (a failure is an error in the Result), and asking twice with nothing changed answers the same: the reads start nothing.
 /// </summary>
 public abstract class SetupFactsContract
