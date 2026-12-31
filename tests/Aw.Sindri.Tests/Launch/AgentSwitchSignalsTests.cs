@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
@@ -7,6 +8,7 @@ using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Infrastructure.Launch.Usage;
 using Aw.Sindri.Infrastructure.Workflows.Activities;
 using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Launch;
@@ -18,6 +20,20 @@ public sealed class AgentSwitchSignalsTests
     private static readonly LaunchId _launch = LaunchId.From("LCH-" + new string('a', 32));
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_quota_refusal_survives_an_exit_between_polls()
+    {
+        var files = new FakeLaunchFiles();
+        files.MarkQuotaRefused(_launch);
+        var sessions = new FakeAgentSessions();
+        sessions.End(_launch, SessionEndReason.Exit);
+        var watch = new AgentSessionWatch(sessions, AgentRuntimeOptions.Default, new ReportRefusals(), Signals(files));
+
+        var result = await watch.Watch(_launch, static () => { }, Token);
+
+        Assert.Equal(AgentSessionEnd.QuotaUnknown, result.EndedAs);
+    }
 
     [Fact]
     public async Task An_unreadable_reservation_overrides_a_limit_and_a_pending_switch()

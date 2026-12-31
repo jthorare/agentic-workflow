@@ -12,6 +12,8 @@ namespace Aw.Sindri.Infrastructure.Workflows.Activities;
 /// <param name="terminal">Reads the launch's live pane for proxy-level 400 outages; null skips the pane check.</param>
 internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile approved, ICodexLimits? codex = null, ILaunchTerminal? terminal = null)
 {
+    internal bool QuotaRefused(LaunchId launch) => files.QuotaRefused(launch);
+
     /// <summary>Reads the signals once.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="cancellationToken">Cancels the profile read.</param>
@@ -24,7 +26,7 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
             return null;
         }
 
-        if (files.QuotaRefused(launch))
+        if (QuotaRefused(launch))
         {
             return AgentSessionEnd.QuotaUnknown;
         }

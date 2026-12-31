@@ -42,6 +42,12 @@ internal sealed class AgentSessionWatch(IAgentSessions sessions, AgentRuntimeOpt
                     return found with { Detail = Redactor.Default.Scrub(refusal).Text, Refused = true };
                 }
 
+                // The proxy can refuse the final request just before the CLI exits between polls.
+                if (signals?.QuotaRefused(id) == true)
+                {
+                    return found with { EndedAs = AgentSessionEnd.QuotaUnknown };
+                }
+
                 // The idle sweep already excluded live tools, background work and a human takeover.
                 return found.EndedAs == AgentSessionEnd.Idle && signals is not null && await signals.MaySwitch(cancellationToken).ConfigureAwait(false)
                     ? found with { EndedAs = AgentSessionEnd.Stalled }
