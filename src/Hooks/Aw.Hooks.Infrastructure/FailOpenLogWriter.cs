@@ -66,27 +66,49 @@ internal sealed class FailOpenLogWriter(HooksSettings settings, TimeProvider clo
 
         try
         {
-            var rotated = logPath + ".1";
-            var targetSafe = (!File.Exists(rotated) && !Directory.Exists(rotated) && !SafeRegularFile.IsSymlink(rotated))
-                || SafeRegularFile.IsRegularExistingFile(rotated);
-
-            if (targetSafe && SafeRegularFile.TryGetRegularFileSize(logPath, out var recheck) && recheck > maxBytes)
-            {
-                try
-                {
-                    File.Move(logPath, rotated, overwrite: true);
-                }
-                catch (FileNotFoundException)
-                {
-                    // Another process rotated the file first; caller still appends the new line.
-                }
-            }
+            TryMoveRotatedLog(logPath, maxBytes);
         }
         finally
         {
+            ReleaseLockFile(lockStream, lockFile);
+        }
+    }
+
+    private static void TryMoveRotatedLog(string logPath, long maxBytes)
+    {
+        var rotated = logPath + ".1";
+        var targetSafe = (!File.Exists(rotated) && !Directory.Exists(rotated) && !SafeRegularFile.IsSymlink(rotated))
+            || SafeRegularFile.IsRegularExistingFile(rotated);
+        if (!targetSafe || !SafeRegularFile.TryGetRegularFileSize(logPath, out var recheck) || recheck <= maxBytes)
+        {
+            return;
+        }
+
+        try
+        {
+            File.Move(logPath, rotated, overwrite: true);
+        }
+        catch (IOException)
+        {
+            return;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return;
+        }
+    }
+
+    private static void ReleaseLockFile(FileStream lockStream, string lockFile)
+    {
+        if (OperatingSystem.IsWindows())
+        {
             lockStream.Dispose();
             SafeRegularFile.TryDelete(lockFile);
+            return;
         }
+
+        SafeRegularFile.TryDelete(lockFile);
+        lockStream.Dispose();
     }
 
     private void WriteWatchdogMarker(string? callTag)
@@ -133,9 +155,24 @@ internal sealed class FailOpenLogWriter(HooksSettings settings, TimeProvider clo
 
         try
         {
-            var modifiedUtc = new DateTimeOffset(File.GetLastWriteTimeUtc(lockFile), TimeSpan.Zero);
-            var age = _clock.GetUtcNow() - modifiedUtc;
-            if (age > TimeSpan.FromMinutes(1))
+            if (!IsStaleLockFile(lockFile))
+            {
+                return;
+            }
+
+            // Probe exclusive ownership before unlinking so a live holder's lock is never deleted.
+            using var probe = new FileStream(lockFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            if (!IsStaleLockFile(lockFile))
+            {
+                return;
+            }
+
+            if (OperatingSystem.IsWindows())
+            {
+                probe.Dispose();
+                File.Delete(lockFile);
+            }
+            else
             {
                 File.Delete(lockFile);
             }
@@ -144,6 +181,17 @@ internal sealed class FailOpenLogWriter(HooksSettings settings, TimeProvider clo
         {
             return;
         }
+    }
+
+    private bool IsStaleLockFile(string lockFile)
+    {
+        if (!File.Exists(lockFile) || SafeRegularFile.IsSymlink(lockFile))
+        {
+            return false;
+        }
+
+        var modifiedUtc = new DateTimeOffset(File.GetLastWriteTimeUtc(lockFile), TimeSpan.Zero);
+        return _clock.GetUtcNow() - modifiedUtc > TimeSpan.FromMinutes(1);
     }
 
     private static FileStream? TryAcquireLockFile(string lockFile)

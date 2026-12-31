@@ -37,7 +37,8 @@ internal static partial class CodexCanonicalWriter
 
     internal static string ExtractShellCommand(JsonElement root)
     {
-        if (!root.TryGetProperty("tool_input", out var input))
+        if (!root.TryGetProperty("tool_input", out var input)
+            || input.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
         {
             return string.Empty;
         }
@@ -47,7 +48,10 @@ internal static partial class CodexCanonicalWriter
             return ScalarText(input);
         }
 
-        if (!input.TryGetProperty("command", out var cmd) && !input.TryGetProperty("cmd", out cmd))
+        var hasCommand = input.TryGetProperty("command", out var cmd)
+            && cmd.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined);
+        if (!hasCommand
+            && (!input.TryGetProperty("cmd", out cmd) || cmd.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined))
         {
             return string.Empty;
         }
@@ -218,8 +222,17 @@ internal static partial class CodexCanonicalWriter
         return string.Join(' ', parts);
     }
 
-    private static string ScalarText(JsonElement element) =>
-        element.ValueKind == JsonValueKind.String ? element.GetString() ?? string.Empty : element.GetRawText();
+    private static string ScalarText(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.String)
+        {
+            return element.GetString() ?? string.Empty;
+        }
+
+        return element.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined
+            ? string.Empty
+            : element.GetRawText();
+    }
 
     [GeneratedRegex(@"(?:Exit code:|Process exited with code) *(?<n>-?[0-9]+)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, 250)]
     private static partial Regex ExitCodeRegex { get; }

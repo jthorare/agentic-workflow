@@ -214,7 +214,7 @@ packages:
     projectPrefix: Aw.Hooks
     src: src/Hooks
     bins: [aw-hook]
-    note: "Tier-3 NativeAOT hook runtime (aw-hook, WS4 PR 1): unified 4-provider protocol adapter (Claude, Codex, Cursor, Antigravity), fault-isolated handler pipeline, failopen.log, and hook-costs/budget-skip; invokes Judge, Meta, and Sindri via cli edges only, keeping e_sqlite3 and SkiaSharp out of the hot path"
+    note: "Tier-3 NativeAOT hook runtime (aw-hook, WS4 PR 1): unified 4-provider protocol adapter (Claude, Codex, Cursor, Antigravity), fault-isolated handler pipeline, failopen.log, and hook-costs/budget-skip; reaches Judge, Meta, and Sindri via cli and declared file edges only, keeping e_sqlite3 and SkiaSharp out of the hot path"
   - id: Sindri
     kind: package
     tier: 3
@@ -820,6 +820,11 @@ edges:
     kind: cli
     status: planned
     note: "sindri hook handlers call sindri through IProcessRunner (check-deps does not scan C# for cli edges)"
+  - from: AwHooks
+    to: Meta
+    kind: file
+    status: planned
+    note: "HookBudgetGate reads Meta's $AW_STATE_DIR/meta/hook-costs/over/<sid>.<hook> skip flags (status: planned until Meta lists meta/hook-costs/over under files in deps.yaml)"
   - from: AwHooks
     to: Judge
     kind: file

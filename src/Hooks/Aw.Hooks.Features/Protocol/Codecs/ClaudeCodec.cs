@@ -76,7 +76,7 @@ public sealed class ClaudeCodec(IHookJsonEngine json, IFailOpenLogWriter failOpe
         };
     }
 
-    private static EncodedHookOutput EncodeSynthesized(HookEnvelope envelope, HookDecision decision)
+    private EncodedHookOutput EncodeSynthesized(HookEnvelope envelope, HookDecision decision)
     {
         var hasUpdated = !string.IsNullOrEmpty(decision.UpdatedCommand) || !string.IsNullOrEmpty(decision.UpdatedInputJson);
         var hasContext = !string.IsNullOrEmpty(decision.AdditionalContext);
@@ -92,7 +92,7 @@ public sealed class ClaudeCodec(IHookJsonEngine json, IFailOpenLogWriter failOpe
         return new EncodedHookOutput(0, outputJson, decision.StderrText ?? string.Empty);
     }
 
-    private static void WriteHookSpecificJson(Utf8JsonWriter writer, HookEnvelope envelope, HookDecision decision, bool hasUpdated)
+    private void WriteHookSpecificJson(Utf8JsonWriter writer, HookEnvelope envelope, HookDecision decision, bool hasUpdated)
     {
         writer.WriteStartObject();
         if (!string.IsNullOrEmpty(decision.SystemMessage))
@@ -122,28 +122,9 @@ public sealed class ClaudeCodec(IHookJsonEngine json, IFailOpenLogWriter failOpe
             writer.WriteString("additionalContext", decision.AdditionalContext);
         }
 
-        WriteUpdatedInput(writer, decision);
+        CodecJson.WriteUpdatedInput(writer, decision, json);
         writer.WriteEndObject();
         writer.WriteEndObject();
-    }
-
-    private static void WriteUpdatedInput(Utf8JsonWriter writer, HookDecision decision)
-    {
-        if (!string.IsNullOrEmpty(decision.UpdatedInputJson))
-        {
-            using var doc = JsonDocument.Parse(decision.UpdatedInputJson);
-            writer.WritePropertyName("updatedInput");
-            doc.RootElement.WriteTo(writer);
-            return;
-        }
-
-        if (!string.IsNullOrEmpty(decision.UpdatedCommand))
-        {
-            writer.WritePropertyName("updatedInput");
-            writer.WriteStartObject();
-            writer.WriteString("command", decision.UpdatedCommand);
-            writer.WriteEndObject();
-        }
     }
 
     private string StripBareAllow(string rawJson)

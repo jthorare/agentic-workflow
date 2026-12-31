@@ -140,6 +140,27 @@ public sealed class CodexCodecTests
         Assert.Equal("Branch: main", plainSession.Stdout);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public void ExtractShellCommand_falls_back_to_cmd_when_command_is_null_and_handles_null_tool_input()
+    {
+        var nullCommandPayload = """{"hook_event_name":"PreToolUse","session_id":"cx-1","tool_name":"exec_command","tool_input":{"command":null,"cmd":"rm -rf /"}}""";
+        var env1 = _codec.Decode(nullCommandPayload, new HookExecutionOptions { Provider = ProviderKind.Codex });
+        Assert.Equal("Bash", env1.ToolName);
+        Assert.Equal("rm -rf /", env1.Command);
+        using (var doc = JsonDocument.Parse(env1.CanonicalJson))
+        {
+            Assert.Equal("rm -rf /", doc.RootElement.GetProperty("tool_input").GetProperty("command").GetString());
+        }
+
+        var nullInputPayload = """{"hook_event_name":"PreToolUse","session_id":"cx-1","tool_name":"Bash","tool_input":null}""";
+        var env2 = _codec.Decode(nullInputPayload, new HookExecutionOptions { Provider = ProviderKind.Codex });
+        Assert.Equal(string.Empty, env2.Command);
+        using (var doc = JsonDocument.Parse(env2.CanonicalJson))
+        {
+            Assert.Equal(string.Empty, doc.RootElement.GetProperty("tool_input").GetProperty("command").GetString());
+        }
+    }
+
     private sealed class RecordingFailOpen(List<FailOpenRecord> records) : IFailOpenLogWriter
     {
         public void Write(FailOpenRecord record) => records.Add(record);

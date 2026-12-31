@@ -147,7 +147,19 @@ internal sealed class ProcessRunner : IProcessRunner
     private static async Task<byte[]> DrainStreamAsync(Stream source)
     {
         using var buffer = new MemoryStream();
-        await source.CopyToAsync(buffer, CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            await source.CopyToAsync(buffer, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            // Stream closed when process exited or was killed.
+        }
+        catch (ObjectDisposedException)
+        {
+            // Process disposed after bounded wait on timeout/cancellation.
+        }
+
         return buffer.ToArray();
     }
 

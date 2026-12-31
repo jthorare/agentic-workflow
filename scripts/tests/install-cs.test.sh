@@ -715,17 +715,17 @@ check "heavy change: nothing is published" "$(pubs)" ""
 check "heavy change: the new build has all eight binaries" "$(have_all)" "yes"
 check "heavy change: the new build's heavy is the new scripts/heavy.sh" "$(cmp -s "$B/$S2/heavy" "$REPO/scripts/heavy.sh" && echo same || echo differs)" "same"
 
-# (c) a root build file: all eight
+# (c) a root build file: all nine
 echo "<!-- root -->" >> "$REPO/Directory.Build.props"
 run_pl; S3="$NB"
 check "root build file change: the publish exits 0" "$rc" "0"
-check "root build file change: all eight are published" "$(pubs)" "$ALL8"
-check "root build file change: all eight binaries are there" "$(have_all)" "yes"
+check "root build file change: all nine are published" "$(pubs)" "$ALL9"
+check "root build file change: all nine binaries are there" "$(have_all)" "yes"
 
-# (d) --rebuild: all eight, although nothing changed
+# (d) --rebuild: all nine, although nothing changed
 run_pl --rebuild
 check "--rebuild: the publish exits 0" "$rc" "0"
-check "--rebuild: all eight are published" "$(pubs)" "$ALL8"
+check "--rebuild: all nine are published" "$(pubs)" "$ALL9"
 
 # (e) the shared kernel project: every binary whose closure includes it, none of the others
 echo "kernel change" >> "$REPO/src/Aw.Kernel/K.cs"

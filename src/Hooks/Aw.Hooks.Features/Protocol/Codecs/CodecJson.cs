@@ -248,6 +248,29 @@ internal static class CodecJson
             : $"Blocked by {hookLabel ?? "aw-hook"}.";
     }
 
+    internal static void WriteUpdatedInput(Utf8JsonWriter writer, HookDecision decision, IHookJsonEngine jsonEngine)
+    {
+        if (!string.IsNullOrEmpty(decision.UpdatedInputJson))
+        {
+            var parsed = jsonEngine.ParseObject(decision.UpdatedInputJson);
+            if (parsed.IsSuccess)
+            {
+                using var doc = parsed.Value;
+                writer.WritePropertyName("updatedInput");
+                doc.RootElement.WriteTo(writer);
+                return;
+            }
+        }
+
+        if (!string.IsNullOrEmpty(decision.UpdatedCommand))
+        {
+            writer.WritePropertyName("updatedInput");
+            writer.WriteStartObject();
+            writer.WriteString("command", decision.UpdatedCommand);
+            writer.WriteEndObject();
+        }
+    }
+
     internal static void WriteMergedObject(Utf8JsonWriter writer, JsonElement baseObj, JsonElement overlayObj)
     {
         var overlayKeys = new HashSet<string>(StringComparer.Ordinal);
