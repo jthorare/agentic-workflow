@@ -53,6 +53,62 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty((await first.Seat()).Value.Waiting);
     }
 
+    [Fact]
+    public async Task The_first_codex_hook_mid_pass_cannot_release_the_second_wake_first()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, waker, asked) = await Ran(w, "codex");
+        first.Views.Launches.Add(Running(asked) with { Target = AgentId.From("codex") });
+        w.Files.Start(asked.Launch);
+        _ = await waker.Handle(Wake(Second, text: Typed), Token);
+        _ = await waker.Handle(Wake(Third, text: Line), Token);
+        w.Terminal.IdleProvider = "codex";
+        var reads = 0;
+        w.Terminal.DuringInput = () =>
+        {
+            if (++reads == 2)
+            {
+                w.Files.EndTurn(asked.Launch, w.Slice.Clock.GetUtcNow());
+            }
+
+            return TerminalInput.Ready;
+        };
+
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.Empty(w.Terminal.Sent);
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.Equal([Typed], w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task A_tool_starting_during_the_empty_box_recheck_keeps_the_next_wake_waiting()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, waker, asked) = await Ran(w, "antigravity");
+        first.Views.Launches.Add(Running(asked) with { Target = AgentId.From("antigravity") });
+        _ = w.Files.Reporting.Add(asked.Launch);
+        w.Files.Prompt(asked.Launch, w.Slice.Clock.GetUtcNow());
+        _ = await waker.Handle(Wake(Second, text: Typed), Token);
+        _ = await waker.Handle(Wake(Third, text: Line), Token);
+        w.Terminal.IdleProvider = "antigravity";
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.Equal([Typed], w.Terminal.Sent);
+
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
+        var reads = 0;
+        w.Terminal.DuringCapture = () =>
+        {
+            w.Files.SetToolRunning(asked.Launch, running: ++reads == 2);
+            return true;
+        };
+
+        Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
+        Assert.Equal([Typed], w.Terminal.Sent);
+        Assert.Equal(Third, Assert.Single((await first.Seat()).Value.Waiting).Request);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
