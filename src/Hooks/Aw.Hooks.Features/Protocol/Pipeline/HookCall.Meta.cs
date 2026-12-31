@@ -18,12 +18,23 @@ internal sealed partial class HookCall
     private Task<ProcessRunResult> MetaRun(string[] args, string? stdin = null) => Run(MetaBin, args, stdin, 10000,
         new Dictionary<string, string?>(StringComparer.Ordinal) { ["AW_LOG_LEVEL"] = "none", ["AW_META_HOOK"] = Event });
 
+    private bool _traceFailed;
+
     private void Trace(string action)
     {
-        if (SafeId.TryFrom(LaneName, out _) && State.Length > 0)
+        if (_traceFailed || !SafeId.TryFrom(LaneName, out _) || State.Length == 0)
         {
-            _ = Files.Save(LaneFile + ".hook", $"{Timestamp} {_name} {Event} {action}\n");
+            return;
         }
+
+        var path = LaneFile + ".hook";
+        if (action == "not-own-agent" && Files.Stamp(path) > Files.Stamp(LaneFile))
+        {
+            return;
+        }
+
+        _traceFailed = action.EndsWith("-failed", StringComparison.Ordinal);
+        _ = Files.Save(path, $"{Timestamp} {_name} {Event} {action}\n");
     }
 
     private bool CanReportLaunch() => State.Length > 0 || Env("AW_SINDRI_HOME").Length > 0;
