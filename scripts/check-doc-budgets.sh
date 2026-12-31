@@ -56,6 +56,10 @@ if [ -n "$base_ref" ]; then
     echo "ERR: HEAD is not a valid commit in $root" >&2
     exit 2
   fi
+  if ! git -C "$root" merge-base "$base_ref" HEAD >/dev/null 2>&1; then
+    echo "ERR: no merge base between $base_ref and HEAD in $root" >&2
+    exit 2
+  fi
 fi
 
 findings=0
@@ -103,6 +107,8 @@ fi
 # 2. docs/reference/env-vars/*.env byte caps (<= 40,960 B each)
 env_catalog_count=0
 if [ -d "$root/docs/reference/env-vars" ]; then
+  env_catalogs="$(find "$root/docs/reference/env-vars" -maxdepth 1 -type f -name '*.env' -print | LC_ALL=C sort)" \
+    || { echo "ERR: failed to list $root/docs/reference/env-vars" >&2; exit 2; }
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     env_catalog_count=$((env_catalog_count + 1))
@@ -111,7 +117,7 @@ if [ -d "$root/docs/reference/env-vars" ]; then
     if [ "$b" -gt "$DOC_CAP" ]; then
       fail "$rel" "${b} bytes" "${DOC_CAP} bytes" "split ${rel} so every dotenv catalog under docs/reference/env-vars/ stays <= ${DOC_CAP} bytes"
     fi
-  done < <(find "$root/docs/reference/env-vars" -maxdepth 1 -type f -name '*.env' -print | LC_ALL=C sort)
+  done <<< "$env_catalogs"
 fi
 
 # 3. docs/csharp/sindri.md index stub cap (<= 2,048 B)
@@ -131,7 +137,8 @@ shard_dir="$root/docs/csharp/sindri"
 shard_count=0
 linked_shards=""
 if [ -f "$stub" ]; then
-  # Extract markdown link targets pointing under sindri/*.md (e.g. (sindri/foo.md), (./sindri/foo.md#sec), (docs/csharp/sindri/foo.md))
+  # Extract markdown link targets pointing under sindri/*.md (relative to docs/csharp/: sindri/foo.md or ./sindri/foo.md;
+  # reject repo-relative docs/csharp/sindri/... targets since they resolve to docs/csharp/docs/csharp/sindri/...).
   linked_raw="$(awk '
     {
       s = $0
@@ -148,18 +155,26 @@ if [ -f "$stub" ]; then
     [ -n "$target" ] || continue
     norm="$target"
     norm="${norm#./}"
-    norm="${norm#docs/csharp/}"
-    shard_name="${norm#sindri/}"
-    linked_shards="${linked_shards} ${shard_name} "
-    if [ ! -f "$shard_dir/$shard_name" ]; then
-      fail "docs/csharp/sindri.md" "broken shard link (${target})" "existing file in docs/csharp/sindri/" "update or remove the broken link (${target}) in docs/csharp/sindri.md"
-    fi
+    case "$norm" in
+      sindri/*)
+        shard_name="${norm#sindri/}"
+        linked_shards="${linked_shards} ${shard_name} "
+        if [ ! -f "$shard_dir/$shard_name" ]; then
+          fail "docs/csharp/sindri.md" "broken shard link (${target})" "existing file in docs/csharp/sindri/" "update or remove the broken link (${target}) in docs/csharp/sindri.md"
+        fi
+        ;;
+      *)
+        fail "docs/csharp/sindri.md" "broken shard link (${target})" "relative link under sindri/" "use relative link (sindri/<name>.md) instead of (${target}) in docs/csharp/sindri.md"
+        ;;
+    esac
   done <<< "$linked_raw"
 fi
 
 if [ ! -d "$shard_dir" ]; then
   fail "docs/csharp/sindri" "missing directory" "sharded docs under docs/csharp/sindri/*.md" "create docs/csharp/sindri/ shards and link them from docs/csharp/sindri.md"
 else
+  shard_files="$(find "$shard_dir" -maxdepth 1 -type f -name '*.md' -print | LC_ALL=C sort)" \
+    || { echo "ERR: failed to list $shard_dir" >&2; exit 2; }
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     shard_count=$((shard_count + 1))
@@ -175,7 +190,7 @@ else
         *) fail "$rel" "orphaned shard (unlinked in docs/csharp/sindri.md)" "linked in docs/csharp/sindri.md" "add a link to sindri/${name} in docs/csharp/sindri.md" ;;
       esac
     fi
-  done < <(find "$shard_dir" -maxdepth 1 -type f -name '*.md' -print | LC_ALL=C sort)
+  done <<< "$shard_files"
 
   if [ "$shard_count" -eq 0 ]; then
     fail "docs/csharp/sindri" "0 shards" ">= 1 shard" "add domain shards under docs/csharp/sindri/*.md and link them from docs/csharp/sindri.md"
@@ -185,6 +200,8 @@ fi
 # 5. docs/csharp/*.md (excluding sindri.md): 9 legacy high-water-mark ratchets + 40,960 B cap on all others
 csharp_doc_count=0
 if [ -d "$root/docs/csharp" ]; then
+  csharp_docs="$(find "$root/docs/csharp" -maxdepth 1 -type f -name '*.md' -print | LC_ALL=C sort)" \
+    || { echo "ERR: failed to list $root/docs/csharp" >&2; exit 2; }
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     name="$(basename "$f")"
@@ -202,12 +219,12 @@ if [ -d "$root/docs/csharp" ]; then
         fail "$rel" "${b} bytes" "${DOC_CAP} bytes" "split ${rel} so every non-legacy C# doc stays <= ${DOC_CAP} bytes"
       fi
     fi
-  done < <(find "$root/docs/csharp" -maxdepth 1 -type f -name '*.md' -print | LC_ALL=C sort)
+  done <<< "$csharp_docs"
 fi
 
 # 6. Optional --base <ref>: block newly added docs/csharp/sindri.md stub references in git diff <base>...HEAD
 if [ -n "$base_ref" ]; then
-  stub_hits="$(git -C "$root" diff --no-color --src-prefix=a/ --dst-prefix=b/ -U0 "${base_ref}...HEAD" | awk '
+  stub_hits="$(git -C "$root" -c core.quotepath=false diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ -U0 "${base_ref}...HEAD" | awk '
     /^\+\+\+ b\// {
       file = substr($0, 7)
       skip = (file == "scripts/check-doc-budgets.sh" || file == "scripts/tests/check-doc-budgets.test.sh")
@@ -215,23 +232,21 @@ if [ -n "$base_ref" ]; then
     }
     /^\+\+\+ \/dev\/null/ { file = ""; skip = 1; next }
     /^@@ / {
-      s = $0
-      sub(/^.*\+/, "", s)
-      sub(/[^0-9].*$/, "", s)
-      line = s + 0
+      split($3, a, ",")
+      line = substr(a[1], 2) + 0
       next
     }
     /^\+/ {
       if (!skip && file != "") {
         content = substr($0, 2)
-        if (content ~ /docs\/csharp\/sindri\.md([^A-Za-z0-9_.-]|$)/) {
+        if (content ~ /docs\/csharp\/sindri\.md(\.([^A-Za-z0-9_]|$)|[^A-Za-z0-9_.-]|$)/) {
           printf "%s\t%d\n", file, line
         }
       }
       line++
       next
     }
-  ')"
+  ')" || { echo "ERR: git diff failed for ${base_ref}...HEAD in $root" >&2; exit 2; }
   if [ -n "$stub_hits" ]; then
     while IFS=$'\t' read -r hit_file hit_line; do
       [ -n "$hit_file" ] || continue

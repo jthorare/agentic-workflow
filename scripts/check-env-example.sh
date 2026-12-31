@@ -79,9 +79,11 @@ LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k2,2 -k3,3n "$TMP/reads.raw" |
 # Collect .env.example plus optional docs/reference/env-vars/*.env catalogs (preserving --root fixtures without the folder).
 DOC_FILES=(.env.example)
 if [ -d docs/reference/env-vars ]; then
+  env_catalogs="$(find docs/reference/env-vars -maxdepth 1 -type f -name '*.env' -print | LC_ALL=C sort)" \
+    || { echo "ENV-EXAMPLE: failed to list docs/reference/env-vars" >&2; exit 2; }
   while IFS= read -r env_file; do
     [ -n "$env_file" ] && DOC_FILES+=("$env_file")
-  done < <(find docs/reference/env-vars -maxdepth 1 -type f -name '*.env' -print | LC_ALL=C sort)
+  done <<< "$env_catalogs"
 fi
 
 # Dotenv catalogs → "NAME<TAB>indirect(0|1)<TAB>has-value(0|1)<TAB>file" per entry. A block (blank-line separated,
@@ -102,7 +104,7 @@ awk '
   /^#/ { if (index($0, "(indirect") > 0) indirect = 1; next }
   /^[[:space:]]*$/ { flush(); next }
   END { flush() }
-' "${DOC_FILES[@]}" > "$TMP/documented"
+' "${DOC_FILES[@]}" > "$TMP/documented" || { echo "ENV-EXAMPLE: failed to read dotenv catalogs" >&2; exit 2; }
 
 # scripts/env-scan-ignore.txt → "NAME<TAB>has-reason(0|1)".
 if [ -f "$IGNORE_FILE" ]; then
@@ -110,7 +112,7 @@ if [ -f "$IGNORE_FILE" ]; then
     /^[[:space:]]*(#|$)/ { next }
     { name = $1; reason = $0; sub(/^[^#]*#?/, "", reason); gsub(/[[:space:]]/, "", reason)
       printf "%s\t%d\n", name, (index($0, "#") > 0 && reason != "") }
-  ' "$IGNORE_FILE" | LC_ALL=C sort -u > "$TMP/ignored"
+  ' "$IGNORE_FILE" | LC_ALL=C sort -u > "$TMP/ignored" || { echo "ENV-EXAMPLE: failed to read $IGNORE_FILE" >&2; exit 2; }
 else
   : > "$TMP/ignored"
 fi

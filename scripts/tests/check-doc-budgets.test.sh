@@ -8,7 +8,7 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 PASS=0
 FAIL=0
 TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/check-doc-budgets-test.XXXXXX")"
-trap 'rm -rf "$TMPROOT"' EXIT
+trap 'chmod -R u+rwX "$TMPROOT" 2>/dev/null || true; rm -rf "$TMPROOT"' EXIT
 
 ok()   { PASS=$((PASS + 1)); echo "  ok   $1"; }
 fail() { FAIL=$((FAIL + 1)); echo "  FAIL $1"; }
@@ -138,12 +138,18 @@ for entry in "${legacy_entries[@]}"; do
   expect_out "reports $name measured/limit/fix" "^FAIL: docs/csharp/${name} measured: ${over} bytes, limit: ${lim} bytes, fix:"
 done
 
-# 8. Broken shard link in docs/csharp/sindri.md
+# 8. Broken shard link in docs/csharp/sindri.md (missing target and bad repo-relative prefix)
 d="$(fixture broken-link)"
 printf -- '- [missing.md](sindri/missing.md)\n' >> "$d/docs/csharp/sindri.md"
 run --root "$d"
 expect_rc "broken shard link fails" 1
 expect_out "reports broken link" '^FAIL: docs/csharp/sindri\.md measured: broken shard link \(sindri/missing\.md\)'
+
+d="$(fixture bad-prefix-link)"
+printf -- '- [cli-core.md](docs/csharp/sindri/cli-core.md)\n' >> "$d/docs/csharp/sindri.md"
+run --root "$d"
+expect_rc "repo-relative docs/csharp/sindri/ link in stub fails" 1
+expect_out "reports bad prefix link" '^FAIL: docs/csharp/sindri\.md measured: broken shard link \(docs/csharp/sindri/cli-core\.md\)'
 
 # 9. Orphaned shard under docs/csharp/sindri/
 d="$(fixture orphan-shard)"
@@ -172,14 +178,41 @@ expect_rc "commit adding shard ref passes with --base" 0
 
 # Add a commit introducing a new docs/csharp/sindri.md stub ref (should fail with --base, pass without --base)
 printf 'See docs/csharp/sindri.md for details.\n' > "$d/docs/notes/bad.md"
+printf 'See docs/csharp/sindri.md.\n' > "$d/docs/notes/period.md"
+printf 'public static int operator +(int a, int b) {\n    return a + b;\n}\n' > "$d/docs/notes/calc.cs"
+git -C "$d" add -A
+git -C "$d" commit -qm bad-setup
+printf 'public static int operator +(int a, int b) {\n    // docs/csharp/sindri.md\n    return a + b;\n}\n' > "$d/docs/notes/calc.cs"
+printf 'See docs/csharp/sindri.md\n' > "$d/docs/notes/$(printf 'caf\303\251.md')"
+git -C "$d" config core.quotePath true
 git -C "$d" add -A
 git -C "$d" commit -qm bad
 run --root "$d" --base "$base_sha"
 expect_rc "commit adding docs/csharp/sindri.md stub ref fails with --base" 1
 expect_out "reports file:line and fix" '^FAIL: docs/notes/bad\.md:1 measured: added reference to docs/csharp/sindri\.md stub, limit: 0 new stub refs, fix:'
+expect_out "catches sentence-ending period after docs/csharp/sindri.md." '^FAIL: docs/notes/period\.md:1 measured: added reference to docs/csharp/sindri\.md stub'
+expect_out "reports exact line when hunk context contains +" '^FAIL: docs/notes/calc\.cs:2 measured: added reference to docs/csharp/sindri\.md stub'
+expect_out "catches non-ASCII path with core.quotePath=true" '^FAIL: docs/notes/caf.*\.md:1 measured: added reference to docs/csharp/sindri\.md stub'
 
 run --root "$d"
 expect_rc "without --base, diff stub-ref check is skipped cleanly" 0
+
+# Orphan branch with no common merge-base exits 2 with ERR: (not 128)
+git -C "$d" checkout --orphan orphan-branch -q
+git -C "$d" commit -qm orphan
+run --root "$d" --base "$base_sha"
+expect_rc "no merge-base between --base and HEAD exits 2" 2
+expect_out "prints ERR on missing merge-base" '^ERR: no merge base'
+
+# Unreadable catalog dir exits 2 instead of silently passing (skip only if running as root)
+if [ "$(id -u)" -ne 0 ]; then
+  d="$(fixture unreadable-env-dir)"
+  chmod 000 "$d/docs/reference/env-vars"
+  run --root "$d"
+  chmod 755 "$d/docs/reference/env-vars"
+  expect_rc "unreadable docs/reference/env-vars exits 2" 2
+  expect_out "prints ERR on unreadable env-vars dir" '^ERR: failed to list'
+fi
 
 # 11. Invalid arguments and error exits (exit 2)
 run --unknown-flag

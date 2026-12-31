@@ -54,7 +54,7 @@ API P6. A job is work a command starts and does not wait for: the command is acc
 
 ## Proposals
 
-[Evolution](sindri-evolution.md) checks local sessions daily for repeated manual steps and missed helpers. Open Workflows > Evolution to review findings.
+[Evolution](../sindri-evolution.md) checks local sessions daily for repeated manual steps and missed helpers. Open Workflows > Evolution to review findings.
 
 Issue 3787, piece 3. A proposal is a typed request to change the toolkit (a skill edit, a style rule, docs or code), mined from local agent sessions. It lives in the ledger file (migration 24) and nothing here edits a repo.
 
@@ -95,7 +95,7 @@ A text file that can't be read, or that holds more than 4,000 characters, fails 
 
 ## Daily digest
 
-Issue 5255. The digest is one summary a day of what failed, what recovered and what still needs an answer. It is off until the profile sets `digest.enabled: true` ([profile keys](sindri-profile.md#digest)). It stays on this machine.
+Issue 5255. The digest is one summary a day of what failed, what recovered and what still needs an answer. It is off until the profile sets `digest.enabled: true` ([profile keys](../sindri-profile.md#digest)). It stays on this machine.
 
 - **Service.** `digest` is a built-in service that runs each minute. It asks `DigestSchedule.Due` whether a due time passed since the last record. It does nothing while the views rebuild or stall, or inside the quiet hours.
 - **Record.** Each due time ends as one ledger event: `digest.delivered` with the digest, or `digest.marked` when nothing changed. Both use the key `digest:<due time, UTC>`, which the ledger holds once. Appending the event is the delivery, so a restart before it makes the digest again and a restart after it makes nothing.

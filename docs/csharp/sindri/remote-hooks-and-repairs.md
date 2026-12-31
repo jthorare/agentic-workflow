@@ -147,7 +147,7 @@ Mixed results, a failed run environment or an unknown head give `inconclusive`. 
 A card with no proof has a null status.
 
 Sindri checks out each commit in its own temporary local clone. Workshop starts only steps a person approved
-for that repo. Both commits need a [Workshop file](../sindri/workshop.md) and any settings it names.
+for that repo. Both commits need a [Workshop file](../../sindri/workshop.md) and any settings it names.
 Sindri checks that the server still owns its port after each run, then stops the app before removing its checkout.
 
 Ported from Clawban, blood/capsules/runner.blood at 5abd7ff898fedcd195e856a6b92bd5ffcd26a1a0. See NOTICE.md.

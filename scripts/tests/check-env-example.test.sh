@@ -8,7 +8,7 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 PASS=0
 FAIL=0
 TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/check-env-example-test.XXXXXX")"
-trap 'rm -rf "$TMPROOT"' EXIT
+trap 'chmod -R u+rwX "$TMPROOT" 2>/dev/null || true; rm -rf "$TMPROOT"' EXIT
 
 ok()   { PASS=$((PASS + 1)); echo "  ok   $1"; }
 fail() { FAIL=$((FAIL + 1)); echo "  FAIL $1"; }
@@ -215,6 +215,17 @@ expect_out "reports the first read by line number, not text order" 'ENV-EXAMPLE-
 
 d="$(fixture no-env-example)"; unlink "$d/.env.example"; run "$d"
 expect_rc "a missing .env.example is a tool error" 2
+
+if [ "$(id -u)" -ne 0 ]; then
+  d="$(fixture unreadable-catalog)"
+  mkdir -p "$d/docs/reference/env-vars"
+  printf '# Unreadable.\n# AW_T10_UNREAD=\n' > "$d/docs/reference/env-vars/a.env"
+  printf '# Secret after unreadable.\nAW_T10_SECRET_TOKEN=leaked-val\n' > "$d/docs/reference/env-vars/z.env"
+  chmod 000 "$d/docs/reference/env-vars/a.env"
+  run "$d"
+  chmod 644 "$d/docs/reference/env-vars/a.env"
+  expect_rc "an unreadable catalog file exits 2 instead of silently passing" 2
+fi
 
 run "$REPO"
 expect_rc "the real repo passes" 0

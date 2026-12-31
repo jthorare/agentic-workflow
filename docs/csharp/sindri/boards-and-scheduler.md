@@ -162,7 +162,7 @@ The run's finish calls it. `BoardRunOutcomesHost` also does a pass at serve star
 
 The TLA+ model is `specs/tla/BoardAutoMove`.
 
-The counts of a board over a period: [sindri-board-numbers.md](sindri-board-numbers.md).
+The counts of a board over a period: [sindri-board-numbers.md](../sindri-board-numbers.md).
 
 ## Scheduler
 
