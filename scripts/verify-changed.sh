@@ -2,6 +2,11 @@
 # scripts/verify-changed.sh — fast inner-loop shift-left verification gate.
 #
 # Usage: scripts/verify-changed.sh [--base REF] [--no-fetch] [--dry-run] [--json] [--root DIR]
+#                                 [--report-only] [--roi-log PATH]
+#   --report-only  Emit compact JSON for Sindri with the first failure and a private log of all failures.
+#                  Exit 0 for completed checks, including failures. Setup errors still exit 2.
+#   --roi-log PATH Append one JSON line of counts and timing per run. Failure logs go beside it
+#                  in report mode (otherwise in TMPDIR when no path is given).
 #
 # Fetches origin/main (unless --no-fetch, --dry-run, or a non-origin --base is given), inspects
 # changed files since the merge-base with --base (default origin/main) including uncommitted and
@@ -36,6 +41,8 @@ base_explicit=0
 no_fetch=0
 dry_run=0
 json_out=0
+report_only=0
+roi_log=""
 root_arg=""
 
 while [ $# -gt 0 ]; do
@@ -50,6 +57,10 @@ while [ $# -gt 0 ]; do
     --no-fetch) no_fetch=1; shift ;;
     --dry-run) dry_run=1; shift ;;
     --json) json_out=1; shift ;;
+    --report-only) report_only=1; json_out=1; shift ;;
+    --roi-log)
+      [ $# -ge 2 ] && [ -n "$2" ] || { echo "verify-changed: --roi-log requires a path" >&2; exit 2; }
+      roi_log="$2"; shift 2 ;;
     --root)
       [ $# -ge 2 ] && [ -n "$2" ] || { echo "verify-changed: --root requires a directory" >&2; usage; exit 2; }
       root_arg="$2"; shift 2 ;;
@@ -572,6 +583,30 @@ total_checks=0
 passed_checks=0
 failed_checks=0
 planned_checks=0
+failure_log=""
+first_failure=""
+first_excerpt=""
+log_dir="${TMPDIR:-/tmp}"
+if [ -n "$roi_log" ]; then
+  log_dir="$(dirname -- "$roi_log")"
+  mkdir -p -- "$log_dir" || exit 2
+fi
+
+# Keep stdout below command_gate's 40,000-character limit even on a large diff.
+save_failure() {
+  local id="$1" excerpt="$2" log="$3"
+  if [ -z "$failure_log" ]; then
+    failure_log="$(mktemp "$log_dir/verify-changed.XXXXXX")" || exit 2
+    first_failure="$id"
+    first_excerpt="$excerpt"
+  fi
+  printf '\n--- %s ---\n' "$id" >> "$failure_log" || exit 2
+  if [ -f "$log" ]; then
+    cat "$log" >> "$failure_log" || exit 2
+  else
+    printf '%s\n' "$excerpt" >> "$failure_log" || exit 2
+  fi
+}
 
 # Build a concise, ANSI-stripped failure excerpt (capped at 25 lines / 2000 chars).
 make_excerpt() {
@@ -624,7 +659,11 @@ record_check() {
     planned) planned_checks=$((planned_checks + 1)) ;;
   esac
 
-  if [ "$json_out" -eq 1 ]; then
+  if [ "$report_only" -eq 1 ]; then
+    if [ "$status" = failed ]; then
+      save_failure "$id" "$excerpt" "${11:-}"
+    fi
+  elif [ "$json_out" -eq 1 ]; then
     printf '%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0' \
       "$id" "$kind" "$target" "$status" "$exit_code" "$duration_ms" "$cmd_str" "$phase_failed" "$excerpt" "$cmd_count" >> "$checks_rec"
     if [ "$cmd_count" -gt 0 ] && [ -s "$cmd_rec_tmp" ]; then
@@ -696,7 +735,7 @@ run_single_check() {
   else
     local excerpt
     excerpt="$(make_excerpt "$log_file")"
-    record_check "$id" "$kind" "$target" "failed" "$rc" "$dur" "$cmd_str" 1 "" "$excerpt"
+    record_check "$id" "$kind" "$target" "failed" "$rc" "$dur" "$cmd_str" 1 "" "$excerpt" "$log_file"
   fi
 }
 
@@ -766,7 +805,7 @@ run_bash_suite_check() {
       *) rc_num="$rc" ;;
     esac
     excerpt="$(make_excerpt "$log_file")"
-    record_check "$id" "bash-tests" "$suite" "failed" "$rc_num" "$dur" "$cmd_str" 1 "" "$excerpt"
+    record_check "$id" "bash-tests" "$suite" "failed" "$rc_num" "$dur" "$cmd_str" 1 "" "$excerpt" "$log_file"
   fi
 }
 
@@ -799,7 +838,7 @@ run_dotnet_test_check() {
     t1="$(now_ms)"; dur=$((t1 - t0)); [ "$dur" -ge 0 ] || dur=0
     local excerpt
     excerpt="$(make_excerpt "$build_log")"
-    record_check "$id" "dotnet-test" "$proj" "failed" "$rc" "$dur" "$cmd_str" 2 "build" "$excerpt"
+    record_check "$id" "dotnet-test" "$proj" "failed" "$rc" "$dur" "$cmd_str" 2 "build" "$excerpt" "$build_log"
     return 0
   fi
 
@@ -812,7 +851,7 @@ run_dotnet_test_check() {
   else
     local excerpt
     excerpt="$(make_excerpt "$test_log")"
-    record_check "$id" "dotnet-test" "$proj" "failed" "$rc" "$dur" "$cmd_str" 2 "test" "$excerpt"
+    record_check "$id" "dotnet-test" "$proj" "failed" "$rc" "$dur" "$cmd_str" 2 "test" "$excerpt" "$test_log"
   fi
 }
 
@@ -899,6 +938,19 @@ total_dur_ms=$((run_end_ms - run_start_ms))
 
 overall_ok=true
 [ "$failed_checks" -eq 0 ] || overall_ok=false
+
+if [ -n "$roi_log" ]; then
+  jq -cn --argjson passed "$overall_ok" --argjson total "$total_checks" --argjson failed "$failed_checks" \
+    --argjson durationMs "$total_dur_ms" --argjson planned "$planned_checks" \
+    '{at: now | todate, tool: "verify-changed", $passed, $total, $failed, $planned, $durationMs}' >> "$roi_log" || exit 2
+fi
+
+if [ "$report_only" -eq 1 ]; then
+  jq -cn --argjson passed "$overall_ok" --argjson failed "$failed_checks" \
+    --arg id "$first_failure" --arg errorTail "$first_excerpt" --arg logPath "$failure_log" \
+    '{$passed, $failed, checks: (if $passed then [] else [{$id, $errorTail, $logPath}] end)}' || exit 2
+  exit 0
+fi
 
 # Step 6: Emit final report (one jq process for all checks and changedFiles).
 if [ "$json_out" -eq 1 ]; then
