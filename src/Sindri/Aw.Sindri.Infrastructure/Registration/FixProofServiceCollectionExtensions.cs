@@ -15,6 +15,7 @@ internal static class FixProofServiceCollectionExtensions
     {
         return services
             .AddSingleton<IProofStore, FileProofStore>()
+            .AddSingleton<IProofGit, ProofGit>()
             .AddSingleton<IProofCommits>(static _ => new GitProofCommits(new ProcessToolRunner()))
             .AddSingleton<IProofChecks>(sp =>
                 new UiEvidenceProofChecks(sp.GetRequiredService<ISindriHome>(), UiEvidenceBinary.Locate(environment, Environment.ProcessPath),

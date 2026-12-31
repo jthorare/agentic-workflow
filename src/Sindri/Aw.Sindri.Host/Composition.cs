@@ -28,7 +28,6 @@ using Aw.Sindri.Host.Models;
 using Aw.Sindri.Host.Registration;
 using Aw.Sindri.Host.Workshop;
 using Aw.Sindri.Infrastructure;
-using Aw.Sindri.Infrastructure.FixProofs;
 using Aw.Sindri.Infrastructure.Registration;
 using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Aw.Sindri.Infrastructure.Workflows;
@@ -122,7 +121,6 @@ internal static partial class Composition
 
     private static IServiceCollection AddWorkshopServices(this IServiceCollection services, Func<string, string?> environment)
         => services
-            .AddSingleton<IProofGit, ProofGit>()
             .AddSingleton<IWorkshopOrigins, GitWorkshopOrigins>()
             .AddScoped<IProofApps, WorkshopProofApps>()
             .AddWorkshopCore()
