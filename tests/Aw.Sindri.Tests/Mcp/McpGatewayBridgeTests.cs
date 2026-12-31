@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -134,6 +135,87 @@ public sealed class McpGatewayBridgeTests
         input.Complete();
         Assert.Equal(0, await run);
         bridge.Dispose();
+    }
+
+    [Theory]
+    [InlineData("pr_wait", null, 25)]
+    [InlineData("workflow_wait", 300, 25)]
+    [InlineData("pr_wait", 5, 5)]
+    [InlineData("workflow_wait", 601, 601)]
+    [InlineData("another_tool", 60, 60)]
+    public async Task Wait_tools_can_return_timed_out_before_the_gateway_deadline(string tool, int? timeout, int expected)
+    {
+        var server = new FakeSindri { Reply = static _ => Json("""{"jsonrpc":"2.0","id":1,"result":{}}""") };
+        var arguments = new JsonObject();
+        if (timeout.HasValue)
+        {
+            arguments["timeoutSeconds"] = timeout.Value;
+        }
+
+        var request = new JsonObject
+        {
+            ["jsonrpc"] = "2.0",
+            ["id"] = 1,
+            ["method"] = "tools/call",
+            ["params"] = new JsonObject { ["name"] = tool, ["arguments"] = arguments },
+        };
+        _ = await RunOnce(server, request.ToJsonString());
+        Assert.Equal(expected, Assert.Single(server.Requests).TimeoutSeconds);
+    }
+
+    [Fact]
+    public async Task The_first_snapshot_refreshes_a_listing_that_preceded_subscription()
+    {
+        var snapshot = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var server = new FakeSindri
+        {
+            Catalog = snapshot.Task.WaitAsync,
+            Reply = static r => Json(r.Method == "initialize" ? """{"jsonrpc":"2.0","id":1,"result":{"capabilities":{}}}""" : """{"jsonrpc":"2.0","id":2,"result":{"tools":[]}}"""),
+        };
+        using var bridge = Bridge(server, options: _fast with { Clock = new FakeTimeProvider() });
+        await using var session = new GatewaySession(bridge, Token);
+        session.Input.Send("""{"jsonrpc":"2.0","id":1,"method":"initialize"}""");
+        await Eventually(() => Lines(session.Output.ToString()).Length == 1);
+        session.Input.Send("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
+        await Eventually(() => Lines(session.Output.ToString()).Length == 2);
+        snapshot.SetResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("data: {\"revision\":1,\"reason\":\"boot\"}\n\n", Encoding.UTF8, "text/event-stream") });
+        await Eventually(() => session.Output.ToString().Contains("notifications/tools/list_changed", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_full_gateway_rejects_excess_calls_and_still_reads_eof()
+    {
+        var server = new FakeSindri { Delay = Timeout.InfiniteTimeSpan };
+        using var bridge = Bridge(server);
+        await using var session = new GatewaySession(bridge, Token);
+        for (var id = 1; id <= 33; id++)
+        {
+            session.Input.Send(string.Create(CultureInfo.InvariantCulture, $"{{\"jsonrpc\":\"2.0\",\"id\":{id},\"method\":\"tools/call\"}}"));
+        }
+
+        await Eventually(() => server.Requests.Count == 32);
+        session.Input.Complete();
+        Assert.Equal(0, await session.Run.WaitAsync(TimeSpan.FromSeconds(1), _fast.Clock, Token));
+        var busy = JsonNode.Parse(Assert.Single(Lines(session.Output.ToString())))!;
+        Assert.Equal(33, (int)busy["id"]!);
+        Assert.Equal(-32000, (int)busy["error"]!["code"]!);
+        Assert.Equal(32, server.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Polling_an_older_host_announces_recovery_even_if_its_tools_are_unchanged()
+    {
+        var attempts = 0;
+        var server = new FakeSindri
+        {
+            Catalog = _ => Task.FromResult(new HttpResponseMessage(Interlocked.Increment(ref attempts) == 2 ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.NotFound)),
+            Reply = static r => Json(r.Method == "initialize" ? """{"jsonrpc":"2.0","id":1,"result":{"capabilities":{}}}""" : """{"jsonrpc":"2.0","id":"gw-poll","result":{"tools":[]}}"""),
+        };
+        using var bridge = Bridge(server);
+        await using var session = new GatewaySession(bridge, Token);
+        session.Input.Send("""{"jsonrpc":"2.0","id":1,"method":"initialize"}""");
+        await Eventually(() => Volatile.Read(ref attempts) >= 5);
+        _ = Assert.Single(Lines(session.Output.ToString()), static line => line.Contains("notifications/tools/list_changed", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -347,11 +429,13 @@ public sealed class McpGatewayBridgeTests
         }
     }
 
-    private sealed record Seen(string Path, string? Repo, string Method);
+    private sealed record Seen(string Path, string? Repo, string Method, int? TimeoutSeconds);
 
     private sealed class FakeSindri : HttpMessageHandler
     {
         private readonly List<Seen> _requests = [];
+
+        public Func<CancellationToken, Task<HttpResponseMessage>> Catalog { get; init; } = static _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
 
         public TimeSpan Delay { get; init; }
 
@@ -363,11 +447,11 @@ public sealed class McpGatewayBridgeTests
         {
             if (request.Method == HttpMethod.Get)
             {
-                return new HttpResponseMessage(HttpStatusCode.NotFound);
+                return await Catalog(cancellationToken);
             }
 
             var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!;   // why: the bridge always sends a JSON body
-            var seen = new Seen(request.RequestUri!.AbsolutePath, request.Headers.TryGetValues("X-Sindri-Repo", out var repo) ? repo.Single() : null, (string)body["method"]!);
+            var seen = new Seen(request.RequestUri!.AbsolutePath, request.Headers.TryGetValues("X-Sindri-Repo", out var repo) ? repo.Single() : null, (string)body["method"]!, (int?)body["params"]?["arguments"]?["timeoutSeconds"]);
             lock (_requests)
             {
                 _requests.Add(seen);

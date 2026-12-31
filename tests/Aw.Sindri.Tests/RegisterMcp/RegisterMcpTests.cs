@@ -327,6 +327,25 @@ public sealed class RegisterMcpTests
         }
     }
 
+    [Theory]
+    [InlineData("\"command\" = \"sindri\"")]
+    [InlineData("'args' = [\"gateway\", \"stdio\"]")]
+    [InlineData("\"url\" = \"http://localhost:7444/sindri/mcp\"")]
+    [InlineData("'http_headers' = { repo = \"demo\" }")]
+    [InlineData("args = [\n  \"gateway\", \"stdio\"\n]")]
+    [InlineData("command = \"\"\"\nsindri\"\"\"")]
+    [InlineData("url = '''\nhttp://localhost:7444/sindri/mcp'''")]
+    public async Task Codex_leaves_unsupported_transport_settings_intact(string setting)
+    {
+        await Approve(apiPort: 7444);
+        const string path = "/work/demo/.codex/config.toml";
+        var original = "[mcp_servers.sindri]\n" + setting + "\n";
+        _host.Files[path] = original;
+        var result = await Service().Handle(new RegisterMcpRequest("/work/demo", "demo", Apply: true, [ProviderFile.Codex]), Token);
+        Assert.Equal(ProviderOutcome.Failed, result.Value.Providers.Single().Outcome);
+        Assert.Equal(original, _host.Files[path]);
+    }
+
     [Fact]
     public async Task Switching_transports_preserves_other_servers_and_setup_recognizes_both()
     {

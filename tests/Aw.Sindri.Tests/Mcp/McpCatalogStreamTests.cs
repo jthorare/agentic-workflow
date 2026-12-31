@@ -73,6 +73,20 @@ public sealed class McpCatalogStreamTests
         Assert.Equal(revision + 2, await Read(reader, "executor", ct));
     }
 
+    [Fact(Timeout = 30_000)]
+    public async Task A_second_gateway_sees_a_surface_change_when_the_first_monitor_disconnects()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await GoldenHost.Start(temporary: true, ct);
+        using var first = await host.Http.GetAsync(_stream, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var second = await host.Http.GetAsync(_stream, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var reader = new StreamReader(await second.Content.ReadAsStreamAsync(ct));
+        var revision = await Read(reader, "boot", ct);
+        await File.WriteAllTextAsync(Path.Combine(host.Home, "profile", "profile.yaml"), GoldenHost.ProfileYaml + "mcp:\n  surface: compact\n", ct);
+        first.Dispose();
+        Assert.Equal(revision + 1, await Read(reader, "surface", ct));
+    }
+
     private static async Task<long> Read(StreamReader reader, string reason, CancellationToken ct)
     {
         var line = await reader.ReadLineAsync(ct);
