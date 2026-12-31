@@ -12,19 +12,23 @@ namespace Aw.UiDriver.Avalonia;
 
 /// <summary>
 /// The loopback HTTP server: POST /v1/&lt;verb&gt; with a JSON body answers JSON (a screenshot answers image/png), GET /v1/ping answers {"ok":true}. Every call
-/// carries the run's secret in X-Ui-Driver-Token. Calls are served one at a time, so the UI sees one verb after another. Bound directly to 127.0.0.1:0 via
-/// <see cref="TcpListener"/> so macOS never stalls on <see cref="HttpListener"/> DNS resolution or a probe-then-rebind port race.
+/// carries the run's secret in X-Ui-Driver-Token. Verb calls are serialized one at a time, so the UI sees one verb after another, while connections are
+/// accepted concurrently so an idle TCP socket never stalls pings or other callers. Bound directly to 127.0.0.1:0 via <see cref="TcpListener"/>.
 /// </summary>
 internal sealed class DriverServer : IAsyncDisposable
 {
-    private static readonly TimeSpan _readTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan _ioTimeout = TimeSpan.FromSeconds(2);
 
     private readonly TcpListener _listener;
     private readonly DriverHost _host;
     private readonly byte[] _secret;
     private readonly CancellationTokenSource _stop = new();
+    private readonly SemaphoreSlim _verbGate = new(1, 1);
+    private readonly Lock _stateGate = new();
+    private readonly HashSet<TcpClient> _clients = [];
+    private readonly HashSet<Task> _active = [];
     private Task _loop = Task.CompletedTask;
-    private int _disposed;
+    private Task? _disposeTask;
 
     private DriverServer(TcpListener listener, string origin, DriverHost host, string secret)
     {
@@ -61,27 +65,11 @@ internal sealed class DriverServer : IAsyncDisposable
         return server;
     }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref _disposed, value: 1) != 0)
+        lock (_stateGate)
         {
-            return;
-        }
-
-        await _stop.CancelAsync().ConfigureAwait(false);
-        _listener.Stop();
-        try
-        {
-            await _loop.ConfigureAwait(false);
-        }
-        catch (Exception e) when (e is SocketException or ObjectDisposedException or OperationCanceledException)
-        {
-            // Stopping the listener ends the pending accept.
-        }
-        finally
-        {
-            _listener.Dispose();
-            _stop.Dispose();
+            return new ValueTask(_disposeTask ??= ShutdownAsync());
         }
     }
 
@@ -99,6 +87,38 @@ internal sealed class DriverServer : IAsyncDisposable
             "application/json",
             AwJson.Serialize(new DriverFailure(error.Code, error.Message), UiDriverJson.Options));
 
+    private async Task ShutdownAsync()
+    {
+        await _stop.CancelAsync().ConfigureAwait(false);
+        _listener.Stop();
+        TcpClient[] open;
+        lock (_stateGate)
+        {
+            open = [.. _clients];
+        }
+
+        Array.ForEach(open, static c => c.Dispose());
+        try
+        {
+            await _loop.ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is SocketException or ObjectDisposedException or OperationCanceledException)
+        {
+            // Stopping the listener ends the pending accept.
+        }
+
+        Task[] remaining;
+        lock (_stateGate)
+        {
+            remaining = [.. _active];
+        }
+
+        await Task.WhenAll(remaining).ConfigureAwait(false);
+        _listener.Dispose();
+        _verbGate.Dispose();
+        _stop.Dispose();
+    }
+
     private async Task ServeAsync()
     {
         while (!_stop.IsCancellationRequested)
@@ -113,62 +133,115 @@ internal sealed class DriverServer : IAsyncDisposable
                 return;
             }
 
-            try
+            StartConnection(client);
+        }
+    }
+
+    private void StartConnection(TcpClient client)
+    {
+        lock (_stateGate)
+        {
+            if (_disposeTask is not null)
             {
-                await AnswerAsync(client).ConfigureAwait(false);
+                client.Dispose();
+                return;
             }
-#pragma warning disable CA1031 // why: nothing a request does may end the accept loop; a failure is logged and the next call is served
-            catch (Exception e) when (e is not OperationCanceledException)
+
+            _ = _clients.Add(client);
+            var task = Task.Run(() => RunConnectionAsync(client), CancellationToken.None);
+            _ = _active.Add(task);
+            _ = task.ContinueWith(RemoveTask, this, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        }
+    }
+
+    private static void RemoveTask(Task finished, object? state)
+    {
+        var server = (DriverServer)state!; // why: StartConnection always passes `this`
+        lock (server._stateGate)
+        {
+            _ = server._active.Remove(finished);
+        }
+    }
+
+    private async Task RunConnectionAsync(TcpClient client)
+    {
+        try
+        {
+            await AnswerAsync(client).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // why: nothing a request does may crash a background connection task; a failure is logged and other calls continue
+        catch (Exception e) when (e is not OperationCanceledException)
 #pragma warning restore CA1031
+        {
+            Console.Error.WriteLine("aw-ui-driver: a call failed after its answer: " + e.Message.ReplaceLineEndings(" "));
+        }
+        finally
+        {
+            lock (_stateGate)
             {
-                Console.Error.WriteLine("aw-ui-driver: a call failed after its answer: " + e.Message.ReplaceLineEndings(" "));
+                _ = _clients.Remove(client);
             }
+
+            client.Dispose();
         }
     }
 
     private async Task AnswerAsync(TcpClient client)
     {
-        using (client)
+        client.NoDelay = true;
+        var stream = client.GetStream();
+        await using (stream.ConfigureAwait(false))
         {
-            client.NoDelay = true;
-            var stream = client.GetStream();
-            await using (stream.ConfigureAwait(false))
+            try
             {
-                try
+                using var leftover = new MemoryStream();
+                while (!_stop.IsCancellationRequested)
                 {
-                    var request = await ReadRequestWithTimeoutAsync(stream).ConfigureAwait(false);
-                    if (request is null)
+                    leftover.SetLength(0);
+                    var head = await WithIoTimeoutAsync(ct => LoopbackHttp.ReadHeadAsync(stream, leftover, ct)).ConfigureAwait(false);
+                    if (head is null)
                     {
                         return;
                     }
 
-                    var reply = await AnswerOrFailureAsync(request).ConfigureAwait(false);
-                    await LoopbackHttp.WriteResponseAsync(stream, reply, _stop.Token).ConfigureAwait(false);
+                    var (reply, keepAlive) = await DispatchAsync(head, stream, leftover).ConfigureAwait(false);
+                    await WriteResponseWithTimeoutAsync(stream, reply, keepAlive).ConfigureAwait(false);
+                    if (!keepAlive)
+                    {
+                        return;
+                    }
                 }
-                catch (InvalidDataException e)
-                {
-                    await WriteBadRequestQuietlyAsync(stream, e.Message).ConfigureAwait(false);
-                }
-                catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
-                {
-                    // The caller went away mid-request or mid-answer, or the read timed out.
-                }
+            }
+            catch (InvalidDataException e)
+            {
+                await WriteBadRequestQuietlyAsync(stream, e.Message).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
+            {
+                // The caller went away mid-request or mid-answer, or the I/O budget expired.
             }
         }
     }
 
-    private async Task<LoopbackRequest?> ReadRequestWithTimeoutAsync(NetworkStream stream)
+    private async Task<T> WithIoTimeoutAsync<T>(Func<CancellationToken, Task<T>> operation)
     {
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
-        budget.CancelAfter(_readTimeout);
-        return await LoopbackHttp.ReadRequestAsync(stream, budget.Token).ConfigureAwait(false);
+        budget.CancelAfter(_ioTimeout);
+        return await operation(budget.Token).ConfigureAwait(false);
+    }
+
+    private async Task WriteResponseWithTimeoutAsync(NetworkStream stream, Reply reply, bool keepAlive)
+    {
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        budget.CancelAfter(_ioTimeout);
+        await LoopbackHttp.WriteResponseAsync(stream, reply, keepAlive, budget.Token).ConfigureAwait(false);
     }
 
     private async Task WriteBadRequestQuietlyAsync(NetworkStream stream, string message)
     {
         try
         {
-            await LoopbackHttp.WriteResponseAsync(stream, Failure(UiDriverErrors.Invalid.With(message)), _stop.Token).ConfigureAwait(false);
+            await WriteResponseWithTimeoutAsync(stream, Failure(UiDriverErrors.Invalid.With(message)), keepAlive: false).ConfigureAwait(false);
         }
         catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
         {
@@ -176,41 +249,49 @@ internal sealed class DriverServer : IAsyncDisposable
         }
     }
 
-    // A verb that throws (an exception on the UI thread, an answer that won't serialize) is AW-UIDRIVER-007 for that call, never the end of the server.
-    private async Task<Reply> AnswerOrFailureAsync(LoopbackRequest request)
+    private async Task<(Reply Reply, bool KeepAlive)> DispatchAsync(LoopbackRequest head, NetworkStream stream, MemoryStream leftover)
     {
+        if (!SecretOk(head.Headers.GetValueOrDefault(DriverEndpoint.TokenHeader)))
+        {
+            return (Failure(UiDriverErrors.Unauthorized.With("the token is missing or wrong")), false);
+        }
+
+        var canKeepAlive = !head.Headers.TryGetValue("Connection", out var conn) || !conn.Contains("close", StringComparison.OrdinalIgnoreCase);
+        if (head.Method == "GET" && head.Path == "/v1/ping")
+        {
+            var hasBody = head.Headers.ContainsKey("Content-Length") || head.Headers.ContainsKey("Transfer-Encoding");
+            return (new Reply(200, "application/json", "{\"ok\":true}"u8.ToArray()), canKeepAlive && !hasBody);
+        }
+
+        if (head.Method != "POST" || !head.Path.StartsWith("/v1/", StringComparison.Ordinal))
+        {
+            return (Failure(UiDriverErrors.Invalid.With("POST /v1/<verb> with a JSON body")), false);
+        }
+
+        var body = await WithIoTimeoutAsync(ct => LoopbackHttp.ReadBodyAsync(stream, leftover, head.Headers, ct)).ConfigureAwait(false);
+        return (await RunVerbSerializedAsync(head.Path, body).ConfigureAwait(false), canKeepAlive);
+    }
+
+    // A verb that throws (an exception on the UI thread, an answer that won't serialize) is AW-UIDRIVER-007 for that call, never the end of the server.
+    private async Task<Reply> RunVerbSerializedAsync(string path, byte[] body)
+    {
+        await _verbGate.WaitAsync(_stop.Token).ConfigureAwait(false);
         try
         {
-            return await RouteAsync(request).ConfigureAwait(false);
+            return await Verbs.RunAsync(path["/v1/".Length..], body, _host, _stop.Token).ConfigureAwait(false);
         }
 #pragma warning disable CA1031 // why: see above, every failure of one call becomes that call's answer
         catch (Exception e) when (e is not OperationCanceledException)
 #pragma warning restore CA1031
         {
             var message = e.Message.ReplaceLineEndings(" ");
-            Console.Error.WriteLine("aw-ui-driver: " + request.Path + " failed: " + message);
+            Console.Error.WriteLine("aw-ui-driver: " + path + " failed: " + message);
             return Failure(UiDriverErrors.Failed.With(message));
         }
-    }
-
-    private async Task<Reply> RouteAsync(LoopbackRequest request)
-    {
-        if (!SecretOk(request.Headers.GetValueOrDefault(DriverEndpoint.TokenHeader)))
+        finally
         {
-            return Failure(UiDriverErrors.Unauthorized.With("the token is missing or wrong"));
+            _ = _verbGate.Release();
         }
-
-        if (request.Method == "GET" && request.Path == "/v1/ping")
-        {
-            return new Reply(200, "application/json", "{\"ok\":true}"u8.ToArray());
-        }
-
-        if (request.Method != "POST" || !request.Path.StartsWith("/v1/", StringComparison.Ordinal))
-        {
-            return Failure(UiDriverErrors.Invalid.With("POST /v1/<verb> with a JSON body"));
-        }
-
-        return await Verbs.RunAsync(request.Path["/v1/".Length..], request.Body, _host, _stop.Token).ConfigureAwait(false);
     }
 
     private bool SecretOk(string? given) => given is not null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), _secret);

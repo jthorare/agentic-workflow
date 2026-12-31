@@ -20,25 +20,46 @@ internal static class LoopbackHttp
         DriverEndpoint.TokenHeader,
     };
 
-    internal static async Task<LoopbackRequest?> ReadRequestAsync(NetworkStream stream, CancellationToken cancellationToken)
+    internal static async Task<LoopbackRequest?> ReadHeadAsync(NetworkStream stream, MemoryStream leftover, CancellationToken cancellationToken)
     {
-        using var leftover = new MemoryStream();
         var headerBytes = await ReadHeaderBlockAsync(stream, leftover, cancellationToken).ConfigureAwait(false);
-        if (headerBytes is null)
-        {
-            return null;
-        }
-
-        var (method, path, headers) = ParseHead(headerBytes);
-        var body = await ReadBodyAsync(stream, leftover, headers, cancellationToken).ConfigureAwait(false);
-        return new LoopbackRequest(method, path, headers, body);
+        return headerBytes is null ? null : ParseHead(headerBytes);
     }
 
-    internal static async Task WriteResponseAsync(NetworkStream stream, Reply reply, CancellationToken cancellationToken)
+    internal static async Task<byte[]> ReadBodyAsync(
+        NetworkStream stream,
+        MemoryStream leftover,
+        Dictionary<string, string> headers,
+        CancellationToken cancellationToken)
     {
+        var hasChunked = headers.TryGetValue("Transfer-Encoding", out var transferEncoding);
+        var hasLength = headers.TryGetValue("Content-Length", out var rawLength);
+        if (!hasChunked && !hasLength)
+        {
+            return [];
+        }
+
+        var contentLength = ValidateBodyFraming(hasChunked, transferEncoding, rawLength);
+        if ((hasChunked || contentLength > 0) && headers.TryGetValue("Expect", out var expect) && expect.Contains("100-continue", StringComparison.OrdinalIgnoreCase))
+        {
+            await stream.WriteAsync(_continueResponse, cancellationToken).ConfigureAwait(false);
+            await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (hasChunked)
+        {
+            return await ReadChunkedAsync(stream, leftover, cancellationToken).ConfigureAwait(false);
+        }
+
+        return contentLength == 0 ? [] : await ReadExactAsync(stream, leftover, contentLength, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async Task WriteResponseAsync(NetworkStream stream, Reply reply, bool keepAlive, CancellationToken cancellationToken)
+    {
+        var connection = keepAlive ? "keep-alive" : "close";
         var head = string.Create(
             CultureInfo.InvariantCulture,
-            $"HTTP/1.1 {reply.Status} {ReasonPhrase(reply.Status)}\r\nContent-Type: {reply.ContentType}\r\nContent-Length: {reply.Body.Length}\r\nConnection: close\r\n\r\n");
+            $"HTTP/1.1 {reply.Status} {ReasonPhrase(reply.Status)}\r\nContent-Type: {reply.ContentType}\r\nContent-Length: {reply.Body.Length}\r\nConnection: {connection}\r\n\r\n");
         await stream.WriteAsync(Encoding.ASCII.GetBytes(head), cancellationToken).ConfigureAwait(false);
         if (!reply.Body.IsEmpty)
         {
@@ -48,11 +69,25 @@ internal static class LoopbackHttp
         await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    private static int ValidateBodyFraming(bool hasChunked, string? transferEncoding, string? rawLength)
+    {
+        if (hasChunked)
+        {
+            return string.Equals(transferEncoding, "chunked", StringComparison.OrdinalIgnoreCase)
+                ? 0
+                : throw new InvalidDataException("unsupported Transfer-Encoding");
+        }
+
+        return long.TryParse(rawLength, NumberStyles.None, CultureInfo.InvariantCulture, out var length) && length <= MaxBodyBytes
+            ? (int)length
+            : throw new InvalidDataException("invalid or oversized Content-Length");
+    }
+
     private static async Task<byte[]?> ReadHeaderBlockAsync(NetworkStream stream, MemoryStream leftover, CancellationToken cancellationToken)
     {
         var buffer = new byte[4096];
         using var accumulated = new MemoryStream();
-        while (accumulated.Length <= MaxHeaderBytes)
+        while (true)
         {
             var read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
             if (read == 0)
@@ -65,6 +100,11 @@ internal static class LoopbackHttp
             var end = span.IndexOf("\r\n\r\n"u8);
             if (end >= 0)
             {
+                if (end > MaxHeaderBytes)
+                {
+                    throw new InvalidDataException("HTTP headers exceed size limit");
+                }
+
                 var tail = span[(end + 4)..];
                 if (!tail.IsEmpty)
                 {
@@ -74,28 +114,24 @@ internal static class LoopbackHttp
 
                 return span[..end].ToArray();
             }
-        }
 
-        throw new InvalidDataException("HTTP headers exceed size limit");
+            if (accumulated.Length >= MaxHeaderBytes + 4)
+            {
+                throw new InvalidDataException("HTTP headers exceed size limit");
+            }
+        }
     }
 
-    private static (string Method, string Path, Dictionary<string, string> Headers) ParseHead(byte[] headerBytes)
+    private static LoopbackRequest ParseHead(byte[] headerBytes)
     {
         var lines = Encoding.ASCII.GetString(headerBytes).Split("\r\n", StringSplitOptions.None);
-        if (lines.Length == 0)
-        {
-            throw new InvalidDataException("empty HTTP request");
-        }
-
         var parts = lines[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length != 3 || !parts[2].StartsWith("HTTP/1.", StringComparison.Ordinal))
         {
             throw new InvalidDataException("malformed HTTP request line");
         }
 
-        var path = ExtractPath(parts[1]);
-        var headers = ParseHeaders(lines.AsSpan(1));
-        return (parts[0], path, headers);
+        return new LoopbackRequest(parts[0], ExtractPath(parts[1]), ParseHeaders(lines.AsSpan(1)));
     }
 
     private static string ExtractPath(string target)
@@ -141,49 +177,9 @@ internal static class LoopbackHttp
             headers[name] = line[(colon + 1)..].Trim();
         }
 
-        if (headers.ContainsKey("Transfer-Encoding") && headers.ContainsKey("Content-Length"))
-        {
-            throw new InvalidDataException("conflicting Transfer-Encoding and Content-Length headers");
-        }
-
-        return headers;
-    }
-
-    private static async Task<byte[]> ReadBodyAsync(
-        NetworkStream stream,
-        MemoryStream leftover,
-        Dictionary<string, string> headers,
-        CancellationToken cancellationToken)
-    {
-        var hasChunked = headers.TryGetValue("Transfer-Encoding", out var transferEncoding);
-        var hasLength = headers.TryGetValue("Content-Length", out var rawLength);
-        if (!hasChunked && !hasLength)
-        {
-            return [];
-        }
-
-        if (headers.TryGetValue("Expect", out var expect) && expect.Contains("100-continue", StringComparison.OrdinalIgnoreCase))
-        {
-            await stream.WriteAsync(_continueResponse, cancellationToken).ConfigureAwait(false);
-            await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        if (hasChunked)
-        {
-            if (!string.Equals(transferEncoding, "chunked", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidDataException("unsupported Transfer-Encoding");
-            }
-
-            return await ReadChunkedAsync(stream, leftover, cancellationToken).ConfigureAwait(false);
-        }
-
-        if (!long.TryParse(rawLength, NumberStyles.None, CultureInfo.InvariantCulture, out var length) || length > MaxBodyBytes)
-        {
-            throw new InvalidDataException("invalid or oversized Content-Length");
-        }
-
-        return length == 0 ? [] : await ReadExactAsync(stream, leftover, (int)length, cancellationToken).ConfigureAwait(false);
+        return headers.ContainsKey("Transfer-Encoding") && headers.ContainsKey("Content-Length")
+            ? throw new InvalidDataException("conflicting Transfer-Encoding and Content-Length headers")
+            : headers;
     }
 
     private static async Task<byte[]> ReadChunkedAsync(NetworkStream stream, MemoryStream leftover, CancellationToken cancellationToken)
@@ -199,7 +195,10 @@ internal static class LoopbackHttp
 
             if (chunkSize == 0)
             {
-                await ConsumeTrailersAsync(stream, leftover, cancellationToken).ConfigureAwait(false);
+                while ((await ReadAsciiLineAsync(stream, leftover, cancellationToken).ConfigureAwait(false)).Length > 0)
+                {
+                }
+
                 return output.ToArray();
             }
 
@@ -218,18 +217,6 @@ internal static class LoopbackHttp
         }
     }
 
-    private static async Task ConsumeTrailersAsync(NetworkStream stream, MemoryStream leftover, CancellationToken cancellationToken)
-    {
-        while (true)
-        {
-            var trailer = await ReadAsciiLineAsync(stream, leftover, cancellationToken).ConfigureAwait(false);
-            if (trailer.Length == 0)
-            {
-                return;
-            }
-        }
-    }
-
     private static bool TryParseChunkSize(string line, out int chunkSize)
     {
         var semi = line.IndexOf(';', StringComparison.Ordinal);
@@ -240,27 +227,31 @@ internal static class LoopbackHttp
     private static async Task<string> ReadAsciiLineAsync(NetworkStream stream, MemoryStream leftover, CancellationToken cancellationToken)
     {
         using var line = new MemoryStream();
-        var one = new byte[1];
+        var scratch = new byte[1024];
         while (line.Length < 1024)
         {
-            var read = leftover.Read(one);
-            if (read == 0)
+            if (leftover.Position == leftover.Length)
             {
-                read = await stream.ReadAsync(one, cancellationToken).ConfigureAwait(false);
+                var read = await stream.ReadAsync(scratch, cancellationToken).ConfigureAwait(false);
                 if (read == 0)
                 {
                     throw new InvalidDataException("unexpected EOF in chunked body");
                 }
+
+                leftover.SetLength(0);
+                leftover.Write(scratch.AsSpan(0, read));
+                leftover.Position = 0;
             }
 
-            if (one[0] == (byte)'\n')
+            var next = leftover.ReadByte();
+            if (next == '\n')
             {
                 var bytes = line.ToArray();
                 var len = bytes.Length > 0 && bytes[^1] == (byte)'\r' ? bytes.Length - 1 : bytes.Length;
                 return Encoding.ASCII.GetString(bytes, 0, len);
             }
 
-            line.WriteByte(one[0]);
+            line.WriteByte((byte)next);
         }
 
         throw new InvalidDataException("HTTP chunk line exceeds limit");
@@ -291,7 +282,6 @@ internal static class LoopbackHttp
         401 => "Unauthorized",
         404 => "Not Found",
         408 => "Request Timeout",
-        413 => "Payload Too Large",
         _ => "Internal Server Error",
     };
 }
