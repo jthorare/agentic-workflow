@@ -275,11 +275,11 @@ for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
     finding "$skill_md" "SKILL.md is $skill_bytes bytes, over the $skill_cap-byte cap (move details into references/)"
   fi
 
-  # Every concrete references/<file>.md named in SKILL.md must exist on disk
+  # Every concrete references/<file>.md named in SKILL.md (bare or full toolkit path) must exist on disk
   while IFS= read -r ref_rel; do
     [ -n "$ref_rel" ] || continue
     [ -f "$dir/$ref_rel" ] || finding "$skill_md" "references missing file $dir/$ref_rel"
-  done < <(perl -ne 'while (m{(?<![A-Za-z0-9_./-])(references/[A-Za-z0-9][A-Za-z0-9_./-]*\.md)(?![A-Za-z0-9_./-])}g) { print "$1\n" }' "$skill_md" | sort -u)
+  done < <(DIR="$dir" perl -ne 'my $d = quotemeta($ENV{DIR}); while (m{(?:(?<![A-Za-z0-9_./-])|(?:$d/))(references/[A-Za-z0-9][A-Za-z0-9_./-]*\.md)(?![A-Za-z0-9_./-])}g) { print "$1\n" }' "$skill_md" | sort -u)
 
   case "$UNSWEPT" in
     *" $dir "*) ;;

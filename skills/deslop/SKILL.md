@@ -36,7 +36,9 @@ Read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-hygiene
 Resolve the diff range (`--base <ref>`, the PR's base branch via `gh pr view <pr> --json baseRefName`, or `origin/HEAD` / `main`):
 
 ```bash
-BASE="${BASE_REF:-$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's|refs/remotes/||' || echo main)}"
+ORIGIN_HEAD="$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null || true)"
+BASE="${BASE_REF:-${ORIGIN_HEAD:+${ORIGIN_HEAD#refs/remotes/}}}"
+BASE="${BASE:-main}"
 git diff --stat "$BASE...HEAD"
 git diff "$BASE...HEAD" --name-only
 ```

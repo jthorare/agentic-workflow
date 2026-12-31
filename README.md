@@ -1,6 +1,6 @@
 # Agentic Workflow
 
-Agentic Workflow gives AI coding agents the same 67 native skills in **Claude Code**, **Codex**, and **Cursor**. Setup can fetch five external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk). The toolkit includes a repo bootstrapper, safety hooks, a judge for cheap decisions, and the rtk command rewriter to save tokens. Sindri provides the C# control plane and workflow engine.
+Agentic Workflow gives AI coding agents the same 61 native skills in **Claude Code**, **Codex**, and **Cursor**. Setup can fetch five external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk). The toolkit includes a repo bootstrapper, safety hooks, a judge for cheap decisions, and the rtk command rewriter to save tokens. Sindri provides the C# control plane and workflow engine.
 
 There is one canonical core: skills, hook logic, MCP servers, and judge. Each provider gets a thin adapter on top. Skills describe *capabilities* ("ask the user", "spawn a subagent", "call an MCP tool"), and each provider maps those to its own tools. See [Providers](#providers) and [`planning/PROVIDERS.md`](planning/PROVIDERS.md).
 
@@ -205,7 +205,7 @@ The reference files must match the parent commit. Collection checks that both wo
 
 ### 1. Skills
 
-67 native skills, installed as symlinks into each provider's skills directory. Every skill uses the same text for every provider: steps name a capability, and the running agent uses its host's tool for it (see `skills/_shared/capabilities.md`).
+61 native skills, installed as symlinks into each provider's skills directory. Every skill uses the same text for every provider: steps name a capability, and the running agent uses its host's tool for it (see `skills/_shared/capabilities.md`).
 
 A plain `./setup.sh` links the 20 core skills: `simplify`, `split-to-prs`, `attach-diagram-to-pr`, `rootCause`, `bugHunt`, `officeHours`, `withInterview`, `enhancePrompt`, `review`, `postReview`, `addressReview`, `prChampion`, `specToProvenPR`, `shipRelease`, `landAndDeploy`, `canary`, `verify-changed`, `verify-app`, `ui-evidence` and `empirical-research`, plus `bootstrap`. Each other skill comes with its pack's flag: `--with-planning`, `--with-scaffolds`, `--with-design`, `--with-ios` or `--with-extra`, or `--with-all` for every pack. The pack lists are in `providers/skill-packs.sh`.
 
@@ -213,9 +213,9 @@ A plain `./setup.sh` links the 20 core skills: `simplify`, `split-to-prs`, `atta
 |-------|--------|
 | Ideation & planning | `withInterview`, `enhancePrompt`, `officeHours`, `autoplan`, `productReview`, `archReview`, `planDesignReview`, `planDevexReview`, `system-design`, `system-design-video`, `tdd-artifact` (external pack) |
 | Design | `design-analyze`, `design-language`, `design-evolve`, `design-shotgun`, `clickable-prototype`, `design-mockup`, `design-implement`, `design-refine`, `design-verify` (dispatchers auto-detect web/iOS and route to their `-web` / `-ios` sub-skills) |
-| Build & verify | `specToProvenPR`, `verify-changed`, `verify-app` (→ `verify-web`, `verify-ios`, `verify-desktop`), `ui-evidence`, `ui-before-after`, `formal-verify` |
+| Build & verify | `specToProvenPR`, `verify-changed`, `verify-app`, `ui-evidence`, `formal-verify` |
 | C# scaffolds | `new-package`, `new-slice`, `new-toolkit` |
-| Review | `review`, `postReview`, `addressReview`, `cso` |
+| Review | `review`, `postReview`, `addressReview`, `deslop`, `cso` |
 | Debug & QA | `rootCause`, `bugHunt`, `bugReport`, `bugFixOrchestrator`, `testAudit` |
 | Ship & operate | `shipRelease`, `landAndDeploy`, `canary`, `syncDocs`, `weeklyRetro`, `harvest-workflow`, `intent-layer-lint`, `empirical-research`, `judge`, `meta` (opt-in: `./setup.sh --with-meta`; Linux and macOS) |
 | Repo setup | `bootstrap` |
@@ -295,7 +295,7 @@ The full list is in [`docs/reference/commands.md`](docs/reference/commands.md). 
 agentic-workflow/
 ├── AGENTS.md                # Canonical repo instructions (CLAUDE.md is a symlink to it)
 ├── .agents/rules/           # Glob-scoped rules, the only copy (.claude/rules, .cursor/rules/*.mdc are symlinks)
-├── skills/                  # 67 native skills (+ _shared/ fragments, incl. capabilities.md)
+├── skills/                  # 61 native skills (+ _shared/ fragments, incl. capabilities.md)
 ├── bootstrap/               # /bootstrap — repo documentation generator
 ├── providers/<name>/        # Per-provider installers: install.sh, install-hooks.sh (claude, codex, cursor)
 ├── config/                  # Settings, MCP config, statusline, hooks (+ hooks/adapters/ for codex, cursor)

@@ -220,6 +220,11 @@ printf '\nSee `references/missing-guide.md` for details.\n' >> "$T/skills/withre
 run "$T"; expect_rc "missing references/*.md fails" 1
 expect_out "missing ref reason" 'withref/SKILL\.md: references missing file skills/withref/references/missing-guide\.md'
 
+T="$(fixture missing-full-ref)"; skill "$T" withfullref '{}'
+printf '\nRead `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/withfullref/references/missing-full.md`.\n' >> "$T/skills/withfullref/SKILL.md"
+run "$T"; expect_rc "missing full-toolkit-path references/*.md fails" 1
+expect_out "missing full-path ref reason" 'withfullref/SKILL\.md: references missing file skills/withfullref/references/missing-full\.md'
+
 T="$(fixture private-domain-skill)"; skill "$T" leaky '{}'
 printf '\nCheck vitalizecare/web-app before pushing.\n' >> "$T/skills/leaky/SKILL.md"
 run "$T"; expect_rc "private domain in skills/ fails" 1
