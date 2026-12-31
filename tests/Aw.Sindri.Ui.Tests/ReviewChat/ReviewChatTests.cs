@@ -134,6 +134,7 @@ public sealed class ReviewChatTests
         await Eventually(() => chat.Terminal.CardReason.StartsWith("Still no answer after a minute", StringComparison.Ordinal));
     }
 
+    // Run both sends on the UI thread so ready cannot drain the queue halfway through a paste and Enter.
     private Task WatchForEnter()
     {
         _terminal.Script = ["""{"t":"ready","v":1}"""];
@@ -151,7 +152,7 @@ public sealed class ReviewChatTests
     }
 
     [Fact]
-    public async Task Send_pastes_the_text_with_its_citation_then_presses_Enter_and_empties_the_box()
+    public Task Send_pastes_the_text_with_its_citation_then_presses_Enter_and_empties_the_box() => UiThread.Run(async () =>
     {
         var enter = WatchForEnter();
         using var chat = Chat();
@@ -164,7 +165,7 @@ public sealed class ReviewChatTests
         Assert.Equal(string.Empty, chat.Draft);
         await enter.WaitAsync(TimeSpan.FromSeconds(5), Token);
         Assert.Equal([TerminalSocketMessages.Paste("is this safe? [src/Sync.cs:42 new `return x;`]"), TerminalSocketMessages.Key("Enter")], _terminal.Sent);
-    }
+    }, Token);
 
     [Fact]
     public async Task Binding_the_same_pr_again_keeps_the_session_and_another_pr_gets_its_own_chat()
@@ -182,7 +183,7 @@ public sealed class ReviewChatTests
     }
 
     [Fact]
-    public async Task The_ask_lists_the_live_agents_of_every_board_and_pastes_the_question_into_the_picked_one()
+    public Task The_ask_lists_the_live_agents_of_every_board_and_pastes_the_question_into_the_picked_one() => UiThread.Run(async () =>
     {
         _fake.SeedBoards(new ComposedBoardView(
             new BoardRowView("brd-1", "Payments", ["Todo", "Doing"]),
@@ -208,7 +209,7 @@ public sealed class ReviewChatTests
         Assert.Equal([TerminalSocketMessages.Paste(Question), TerminalSocketMessages.Key("Enter")], _terminal.Sent);
         Assert.Equal(string.Empty, chat.AskText);
         Assert.Contains("Payments / Retry budget", chat.AskStatus, StringComparison.Ordinal);
-    }
+    }, Token);
 
     [Fact]
     public async Task The_ask_says_so_when_no_board_has_a_live_agent()
