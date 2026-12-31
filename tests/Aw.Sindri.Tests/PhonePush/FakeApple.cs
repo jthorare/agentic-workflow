@@ -14,7 +14,10 @@ internal sealed class FakeApple : IAsyncDisposable
 {
     private readonly WebApplication _app;
 
-    private FakeApple(WebApplication app) => _app = app;
+    private FakeApple(WebApplication app)
+    {
+        _app = app;
+    }
 
     public ConcurrentQueue<(int Status, string? Body)> Next { get; } = new();
 

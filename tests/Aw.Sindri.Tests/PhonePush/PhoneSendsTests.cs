@@ -26,7 +26,7 @@ public sealed partial class PhoneSendsTests : IDisposable
     public PhoneSendsTests()
     {
         _store = new FakePairedDeviceStore(_clock);
-        _sends = new PhoneSends(_store, _push, _clock, _connections, new Infrastructure.Text.RedactingScrubber(Aw.Redaction.Redactor.Default), NullLogger<PhoneSends>.Instance);
+        _sends = new PhoneSends(_store, _push, _clock, _connections, new Infrastructure.Text.RedactingScrubber(Redaction.Redactor.Default), NullLogger<PhoneSends>.Instance);
     }
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;

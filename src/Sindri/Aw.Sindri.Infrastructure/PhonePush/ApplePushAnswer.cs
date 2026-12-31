@@ -22,7 +22,7 @@ internal sealed record ApplePushAnswer(PushOutcome Outcome, bool Again)
         var said = reason ?? string.Create(CultureInfo.InvariantCulture, $"status-{status}");
         return response.StatusCode == HttpStatusCode.Gone
             ? new ApplePushAnswer(new PushOutcome(PushResult.Gone, said, since), Again: false)
-            : new ApplePushAnswer(new PushOutcome(PushResult.Failed, said), Again: status == 429 || status >= 500);
+            : new ApplePushAnswer(new PushOutcome(PushResult.Failed, said), Again: status is 429 or >= 500);
     }
 
     // why: the reason is shown by doctor, so only a plain word of Apple's is taken over

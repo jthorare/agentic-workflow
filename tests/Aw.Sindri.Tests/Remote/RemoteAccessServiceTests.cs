@@ -46,7 +46,7 @@ public sealed class RemoteAccessServiceTests
 
     private readonly FakePhonePush _push = new();
 
-    private PhoneSends Sends => new(_store, _push, _clock, _connections, new Infrastructure.Text.RedactingScrubber(Aw.Redaction.Redactor.Default), NullLogger<PhoneSends>.Instance);
+    private PhoneSends Sends => new(_store, _push, _clock, _connections, new Infrastructure.Text.RedactingScrubber(Redaction.Redactor.Default), NullLogger<PhoneSends>.Instance);
 
     private RemoteSwitch Switch => new(_store, _listener, _connections, Sends);
 

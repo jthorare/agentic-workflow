@@ -87,7 +87,7 @@ public sealed partial class ApplePushTests : IAsyncLifetime
         var outcome = await Send(Sender());
 
         Assert.Equal(new PushOutcome(PushResult.Gone, "Unregistered", DateTimeOffset.FromUnixTimeMilliseconds(1798459200000)), outcome);
-        Assert.Single(_apple.Requests);
+        _ = Assert.Single(_apple.Requests);
     }
 
     [Fact]
@@ -261,7 +261,7 @@ public sealed partial class ApplePushTests : IAsyncLifetime
         await cancel.CancelAsync();
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sending);
-        Assert.Single(_apple.Requests);
+        _ = Assert.Single(_apple.Requests);
     }
 
     [Fact]

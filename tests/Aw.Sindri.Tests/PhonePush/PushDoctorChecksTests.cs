@@ -17,7 +17,10 @@ public sealed class PushDoctorChecksTests
 
     private readonly FakePairedDeviceStore _store;
 
-    public PushDoctorChecksTests() => _store = new FakePairedDeviceStore(_clock);
+    public PushDoctorChecksTests()
+    {
+        _store = new FakePairedDeviceStore(_clock);
+    }
 
     private async Task<DoctorCheck> Row(PushFolder folder) => Assert.Single(await new PushDoctorChecks(folder.Keys, folder.Refusal, _store, _clock).Run(Cancel));
 
