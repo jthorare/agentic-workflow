@@ -22,9 +22,13 @@ internal static class ProjectTruthPage
         ArgumentNullException.ThrowIfNull(profileRepos);
         ArgumentNullException.ThrowIfNull(facts);
         var cards = page.Projects.Concat(page.Finished).Concat(page.Hidden).ToList();
-        var sources = cards.ToDictionary(static c => c.Key, c => ProjectTruths.SourcesOf([.. c.Links.Select(static l => l.Url), .. c.LinearPullUrls], [], profileRepos.GetValueOrDefault(c.Key) ?? [], c.Branches, c.Items), StringComparer.Ordinal);
+        var sources = cards.ToDictionary(
+            static c => c.Key,
+            c => ProjectTruths.SourcesOf([.. c.Links.Select(static l => l.Url), .. c.LinearPullUrls],
+                c.Repos, profileRepos.GetValueOrDefault(c.Key) ?? [], c.Branches, c.Items),
+            StringComparer.Ordinal);
         var union = Union(sources.Values);
-        if (union.Repos.Count == 0 && union.PullUrls.Count == 0 && (union.Items?.Count ?? 0) == 0)
+        if (union.Repos.Count == 0 && union.LinearRepos.Count == 0 && union.PullUrls.Count == 0 && (union.Items?.Count ?? 0) == 0)
         {
             return page;
         }
@@ -48,6 +52,9 @@ internal static class ProjectTruthPage
             [.. list.SelectMany(static s => s.Repos.Concat((s.Branches ?? []).Select(static b => b.Repo))).Distinct(StringComparer.OrdinalIgnoreCase)],
             [.. list.SelectMany(static s => s.PullUrls).Distinct(StringComparer.OrdinalIgnoreCase)],
             Branches: null,
-            Items: [.. list.SelectMany(static s => s.Items ?? []).Distinct(StringComparer.Ordinal)]);
+            Items: [.. list.SelectMany(static s => s.Items ?? []).Distinct(StringComparer.Ordinal)])
+        {
+            LinearRepos = [.. list.SelectMany(static s => s.LinearRepos).Distinct(StringComparer.OrdinalIgnoreCase)],
+        };
     }
 }

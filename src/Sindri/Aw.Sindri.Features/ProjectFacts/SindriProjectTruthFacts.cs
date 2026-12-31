@@ -34,7 +34,8 @@ internal sealed class SindriProjectTruthFacts(IReviewFacts reviews, IReviewSumma
         }
 
         var urls = union.PullUrls.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var inScope = read.Value.Pulls.Where(p => union.Repos.Contains(p.Repo, StringComparer.OrdinalIgnoreCase) || urls.Contains(ProjectTruths.UrlOf(p))).ToList();
+        var inScope = read.Value.Pulls
+            .Where(p => union.Repos.Contains(p.Repo, StringComparer.OrdinalIgnoreCase) || urls.Contains(ProjectTruths.UrlOf(p))).ToList();
         var found = new Dictionary<string, ReviewSummary>(StringComparer.Ordinal);
         foreach (var pull in inScope)
         {
@@ -102,6 +103,8 @@ internal sealed class SindriProjectTruthFacts(IReviewFacts reviews, IReviewSumma
         sessions.Current is not { } current
             ? []
             : [.. current.Sessions.Select(s => new ProjectTruthAgent(
-                s.Repo is { } repo ? union.Repos.FirstOrDefault(r => string.Equals(r.Split('/')[^1], repo.Value, StringComparison.OrdinalIgnoreCase)) : null,
+                s.Repo is { } repo
+                    ? union.Repos.Concat(union.LinearRepos).FirstOrDefault(r => string.Equals(r.Split('/')[^1], repo.Value, StringComparison.OrdinalIgnoreCase))
+                    : null,
                 s.State is SessionState.Running or SessionState.Asking))];
 }

@@ -74,7 +74,8 @@ internal sealed class GetProjectFactsService(IRecordStore store, ISourceIdentity
         var activity = changes.Max() ?? row.UpdatedAt;
         return new ProjectFact(
             row.Key, row.Title, row.Description, row.Url, row.StateRaw, row.Health, row.DueAt is { } due ? new DateTimeOffset(due.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : null,
-            lead, LeadIsOwner: lead is { } l && owner is { } o && l.Id.Equals(o.Id), row.UpdatedAt, row.ClosedAt, row.OpenIssues, prs ? row.OpenPrs : null, activity, prs ? row.PrRepos ?? [] : null, counting)
+            lead, LeadIsOwner: lead is { } l && owner is { } o && l.Id.Equals(o.Id), row.UpdatedAt, row.ClosedAt,
+            row.OpenIssues, prs ? row.OpenPrs : null, activity, prs ? row.PrRepos ?? [] : null, counting)
         {
             OpenPrKeys = prs ? row.OpenPrKeys : [],
         };

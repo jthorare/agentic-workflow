@@ -48,8 +48,10 @@ public sealed class ListSessionsLaunchNameTests
     public async Task A_direct_card_launch_uses_its_primary_pr_and_title_instead_of_the_worktree()
     {
         var card = BoardCardId.From("crd_0123");
-        await _r.Launches.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(card, BoardId.From("brd-1"), "Todo", "Fix the export", IssueKey: null, PrimaryPr: "acme/api#42"));
-        await _r.Launches.Fold(EventTypes.BoardCardLinked, new BoardCardLinked(card, BoardCardLinkKind.Session, "cursor/snd-" + SessionsRig.Launch, From: null));
+        await _r.Launches.Fold(EventTypes.BoardCardAdded,
+            new BoardCardAdded(card, BoardId.From("brd-1"), "Todo", "Fix the export", IssueKey: null, PrimaryPr: "acme/api#42"));
+        await _r.Launches.Fold(EventTypes.BoardCardLinked,
+            new BoardCardLinked(card, BoardCardLinkKind.Session, "cursor/snd-" + SessionsRig.Launch, From: null));
 
         Assert.Equal("PR #42 Fix the export", await Title(".claude/worktrees/sindri-open-" + SessionsRig.Launch));
         using var human = _r.Human();

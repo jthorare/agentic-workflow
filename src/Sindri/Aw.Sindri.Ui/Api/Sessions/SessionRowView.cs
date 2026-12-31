@@ -44,5 +44,6 @@ internal sealed record SessionRowView(
     string? Title,
     int? Pid,
     SessionLaunchView? Launch = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] Sandbox.SessionSandboxView? Sandbox = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Sandbox.SessionSandboxView? Sandbox = null,
     bool BoardAgent = false);
