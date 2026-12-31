@@ -9,6 +9,7 @@ public sealed class RemoveAfterAnalyzerTests
     [InlineData("// @removeAfter 2000-02-29: old bridge")]
     [InlineData("/* @removeAfter 2099-12-31: keep until migration */")]
     [InlineData("// Sends the remove after the question was asked.")]
+    [InlineData("/// <summary>Sends the remove after the question was asked. The page sends one remove per worktree at a time, so a second call while one is in flight sends nothing.</summary>")]
     [InlineData("/// <summary>Sends the remove after the question was asked. @removeAfter</summary>")]
     [InlineData("/** <summary>TEMP remove after rollout</summary> */")]
     [InlineData("class Probe { const string Text = \"// @removeAfter\"; }")]
@@ -17,6 +18,7 @@ public sealed class RemoveAfterAnalyzerTests
         Assert.Empty(await AnalyzerHarness.Run(new RemoveAfterAnalyzer(), "Aw.Probe", source));
 
     [Theory]
+    [InlineData("// AW1010 is reserved for Lane 1's @removeAfter analyzer.")]
     [InlineData("// @removeAfter")]
     [InlineData("// @removeAfter 2027-02-30: impossible")]
     [InlineData("// @removeAfter 1900-02-29: impossible")]

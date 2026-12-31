@@ -53,3 +53,23 @@ jq -e '.items == []' "$tmp/output"
 scan 1 --expired --fail-on-expired --as-of 2028-02-29
 grep -F 'old.sh:1' "$tmp/output"
 if grep -q $'\033' "$tmp/output"; then exit 1; fi
+
+cat >"$repo/notes.cs" <<'CS'
+class Example
+{
+    string Link = "https://example.org"; // @removeAfter 2028-02-01: see https://example.org/42
+    string Sample = "// @removeAfter 2028-01-02: string";
+    // @removeAfter 2030-01-01: later @removeAfter 2028-02-01: earlier
+    /*
+       @removeAfter 2028-02-01: no star
+    */
+    /** XML
+     * @removeAfter 2028-02-01: doc
+     */
+}
+CS
+printf '// @removeAfter\302\2402028-02-01:\302\240copied whitespace\n' >>"$repo/notes.cs"
+git -C "$repo" add notes.cs
+scan 0 --expired --as-of 2028-02-29 --json
+jq -e '[.items[] | select(.path=="notes.cs") | [.line,.reason]] ==
+  [[3,"see https://example.org/42"],[5,"earlier"],[7,"no star"],[13,"copied whitespace"]]' "$tmp/output"

@@ -46,18 +46,44 @@ files() {
 # Only pass candidate lines to jq. Strip controls before delimiting the path with a tab.
 candidates() {
   files | LC_ALL=C xargs -0 -r awk '
-    /@removeAfter/ {
-      if (FILENAME ~ /\.sh$/) {
-        if (!sub(/^[ \t]*#[ \t]*/, "")) next
-      } else {
-        if (/^[ \t]*\/\/\// || /^[ \t]*\/\*\*/) next
-        if (!sub(/^[^"]*\/\/[ \t]*/, "") && !sub(/^[^"]*\/\*[ \t]*/, "") &&
-            !sub(/^[ \t]*\*[ \t]*/, "")) next
-        sub(/\*\/.*/, "")
-      }
+    function emit(text,   path) {
+      if (!index(text, "@removeAfter")) return
       path = substr(FILENAME, 3)
       gsub(/[[:cntrl:]]/, "", path)
-      printf "%s\t%d\t%s\n", path, FNR, $0
+      printf "%s\t%d\t%s\n", path, FNR, text
+    }
+    FNR == 1 { block = ""; raw = "" }
+    FILENAME ~ /\.sh$/ {
+      if (/^[ \t]*#/) emit($0)
+      next
+    }
+    # Skip quoted strings before a comment. Once inside a comment, preserve URLs and quotes.
+    block || raw || /@removeAfter|\/\*|"""/ {
+      line = $0
+      while (length(line)) {
+        if (raw) {
+          end = index(line, raw)
+          if (!end) next
+          line = substr(line, end + length(raw))
+          raw = ""
+        } else if (block) {
+          end = index(line, "*/")
+          if (block == "comment") emit(end ? substr(line, 1, end - 1) : line)
+          if (!end) next
+          line = substr(line, end + 2)
+          block = ""
+        } else {
+          if (!match(line, /\/\/|\/\*|"""+|"([^"\\]|\\.)*"/)) next
+          token = substr(line, RSTART, RLENGTH)
+          line = substr(line, RSTART + RLENGTH)
+          if (token == "//") {
+            if (line !~ /^\//) emit(line)
+            next
+          }
+          if (token == "/*") block = (line ~ /^\*/ ? "doc" : "comment")
+          if (token ~ /^"""/) raw = token
+        }
+      }
     }'
 }
 
@@ -65,17 +91,20 @@ report=$(candidates | jq -Rn --arg asOf "$as_of" --argjson onlyExpired "$expired
   def clean: gsub("[\u0000-\u001f\u007f-\u009f]"; "");
   def item:
     capture("^(?<path>[^\\t]*)\\t(?<line>[0-9]+)\\t(?<text>.*)") as $row |
-    $row.text | capture("@removeAfter[ \\t]+(?<date>[0-9-]{10}):[ \\t]+(?<reason>.*)") |
+    $row.text | split("@removeAfter")[1:][] | capture("^\\s+(?<date>[0-9-]{10}):\\s+(?<reason>.*)") |
     select(.date | valid_date) |
-    (.reason | clean | sub(" +$"; "") | .[0:200]) as $reason |
+    (.reason | clean | sub("\\s+$"; "") | .[0:200]) as $reason |
     select($reason != "") |
     {path:($row.path | clean), line:($row.line | tonumber), date, expired:(.date <= $asOf), reason:$reason};
   {schemaVersion:1, $asOf, items:[inputs | item | select(.expired or ($onlyExpired | not))]}
 ') || exit 2
 if "$json"; then
-  printf '%s\n' "$report"
+  printf '%s\n' "$report" || exit 2
 else
   jq -r '.items[] | "\(.path):\(.line) \(.date) \(if .expired then "[expired] " else "" end)\(.reason)"' <<<"$report" || exit 2
 fi
-if "$fail" && jq -e 'any(.items[]; .expired)' <<<"$report" >/dev/null; then exit 1; fi
+if "$fail"; then
+  found=$(jq 'any(.items[]; .expired)' <<<"$report") || exit 2
+  if [ "$found" = true ]; then exit 1; fi
+fi
 exit 0
