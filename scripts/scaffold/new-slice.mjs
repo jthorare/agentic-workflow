@@ -11,9 +11,8 @@
 // lock) and reverts every file it wrote if one fails. --files-only writes the files and skips the checks (the
 // generator's own unit tests use it; never use it on a real package).
 // --slice-only is for slices scaffolded into one package in parallel branches: it writes the slice's own files, ids
-// and ports, and edits only its own lines in A.cs, IdsJsonContext and PublicAPI.Unshipped.txt
-// (PublicAPI.Unshipped.Engine.txt for Sindri's Core and Features: unshippedFile in lib/checks.mjs). It leaves out the
-// registration, the command-table arm or endpoint-table call, the JSON context lines and the command or endpoint file,
+// and ports, and edits only its own lines in A.cs, IdsJsonContext and, in a project that sets
+// AwTrackPublicApi=true, PublicAPI.Unshipped.txt. It leaves out the registration, the command-table arm or endpoint-table call, the JSON context lines and the command or endpoint file,
 // and prints them for the implementer to add by hand. Any other shared edit, any new shared file, and a missing A.cs
 // or IdsJsonContext (when it adds an id) are refused (NS-SLICE-ONLY).
 // Exit codes: 0 done (the new test is red, everything else green), 1 refused or a check failed, 2 usage error.
@@ -24,7 +23,7 @@ import { Journal, ScaffoldError, UsageError, trapSignals, camel, kebab, list, pa
 import { builderRoot, byNamespace, usingsBlock } from "./lib/package-templates.mjs";
 import { nodeOf, packageShape, readDeps } from "./lib/repo.mjs";
 import * as T from "./lib/slice-templates.mjs";
-import { build, checkScope, declarePublicApi, expectOnlyRed, formatClean, jsonFile, noStrayChanges, strayChanges } from "./lib/checks.mjs";
+import { build, checkScope, declarePublicApi, expectOnlyRed, formatClean, jsonFile, noStrayChanges, strayChanges, tracksPublicApi } from "./lib/checks.mjs";
 
 const PRIMS = ["string", "Guid", "int"];
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
@@ -163,12 +162,12 @@ const jsonEntries = (s) => ({
   usings: [s.featuresNs, ...(s.surface === "http" && T.hasBody(s) ? [`Aw.${s.pkg}.Host.Endpoints`] : [])],
 });
 
-/** A new Guid or int id needs the RS0041 NoWarn in Core's csproj (see writeSlice). */
-const needsRs0041 = (journal, s) => s.ids.some((i) => i.isNew && i.prim !== "string") && !journal.read(s.dirs.coreProject).includes("RS0041");
+/** In a Core that tracks its public API, a new Guid or int id needs the RS0041 NoWarn in the csproj (see writeSlice). */
+const needsRs0041 = (journal, s) => s.ids.some((i) => i.isNew && i.prim !== "string") && tracksPublicApi(journal, s.dirs.coreProject) && !journal.read(s.dirs.coreProject).includes("RS0041");
 
 /** --slice-only: the shared files the slice may still edit (its own lines only): A.cs, IdsJsonContext, PublicAPI. */
 const sliceOwned = (s, rel) =>
-  rel === `${s.dirs.testing}/A.cs` || rel === `${s.dirs.tests}/Ids/IdsJsonContext.cs` || (rel.startsWith(`src/${s.pkg}/`) && /^PublicAPI\.Unshipped(\.Engine)?\.txt$/.test(path.basename(rel)));
+  rel === `${s.dirs.testing}/A.cs` || rel === `${s.dirs.tests}/Ids/IdsJsonContext.cs` || (rel.startsWith(`src/${s.pkg}/`) && path.basename(rel) === "PublicAPI.Unshipped.txt");
 
 /** --slice-only: the new files that belong to the slice alone; any other new file is a shared one it doesn't create. */
 const sliceCreatable = (s, rel) => {
@@ -260,10 +259,11 @@ export function writeSlice(journal, resolved, { sliceOnly = false } = {}) {
   journal.insert(`${d.testing}/A.cs`, /\{\n\}\n?$|\n\}\n?$/, (end) => (end.startsWith("{") ? `{\n${T.builderFactory(s)}}\n` : `\n\n${T.builderFactory(s)}}\n`), "NS-EDIT", "the builder factory (before A's closing brace)");
 }
 
-/** The public API step (before the build): Core first when it gained an id or a port, then Features' records. */
+/** The public API step (before the build), for tracked projects: Core first when it gained an id or a port, then Features' records. */
 async function sliceApi(journal, s, log) {
-  if (s.ids.some((i) => i.isNew) || s.newPorts.length > 0) await declarePublicApi(journal, s.dirs.coreProject, log);
-  if (s.dirs.featuresProject) await declarePublicApi(journal, s.dirs.featuresProject, log);
+  const coreGrew = s.ids.some((i) => i.isNew) || s.newPorts.length > 0;
+  if (coreGrew && tracksPublicApi(journal, s.dirs.coreProject)) await declarePublicApi(journal, s.dirs.coreProject, log);
+  if (s.dirs.featuresProject && tracksPublicApi(journal, s.dirs.featuresProject)) await declarePublicApi(journal, s.dirs.featuresProject, log);
 }
 
 /** --slice-only: the lines the normal mode would have added at each shared anchor, for the implementer's branch. */

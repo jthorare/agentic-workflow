@@ -22,7 +22,7 @@ The tech stack, how the C# build came about, and what each folder holds. `AGENTS
 | Workflow engine (Sindri) | [Temporal](https://temporal.io) through the `Temporalio` .NET SDK (pinned, nuget.org): a local `temporal server start-dev` on loopback with its own SQLite file under `$AW_SINDRI_HOME`, started by `sindri serve`; one `GraphWorkflow` walks each run of a workflow graph (the recipe `RecipeWorkflow` is being retired, issue 2258); every transition is mirrored into the ledger (engine spec §0, §5; decision Q8, 2026-10-11) |
 | JSON | System.Text.Json, one source-generated context per package |
 | Logging | `Aw.Kernel.Telemetry`: JSON lines on stderr (`AW_LOG_LEVEL`), OpenTelemetry spans and metrics, exporting off by default, scrubbed by `Aw.Redaction` |
-| Analyzers | NetAnalyzers, Meziantou, Roslynator, BannedApiAnalyzers, PublicApiAnalyzers (one owner per rule, `.editorconfig`) |
+| Analyzers | NetAnalyzers, Meziantou, Roslynator, BannedApiAnalyzers, PublicApiAnalyzers (only projects with `AwTrackPublicApi=true`) (one owner per rule, `.editorconfig`) |
 | Test | xUnit v3 on Microsoft.Testing.Platform (decided, R7), lanes `unit` / `integration` / `heavy` |
 | Packages | Central Package Management (`Directory.Packages.props`), locked restore, nuget.org only (`nuget.config`) |
 
