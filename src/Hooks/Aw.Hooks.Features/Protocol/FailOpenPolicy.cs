@@ -1,0 +1,120 @@
+using System.Diagnostics.CodeAnalysis;
+using Aw.Hooks.Core.Model;
+using Aw.Hooks.Core.Ports;
+
+namespace Aw.Hooks.Features.Protocol;
+
+/// <summary>
+/// Executes in-process <see cref="IHookHandler"/> pipelines in deterministic stage order with per-handler fault isolation
+/// and sticky deny semantics (REQ-2, REQ-3).
+/// </summary>
+/// <param name="failOpen">Zero-payload fail-open log writer.</param>
+public sealed class FailOpenPolicy(IFailOpenLogWriter failOpen)
+{
+    private readonly IFailOpenLogWriter _failOpen = failOpen;
+
+    /// <summary>Runs enabled handlers in deterministic stage order, isolating any throwing handler.</summary>
+    /// <param name="handlers">Candidate handlers.</param>
+    /// <param name="envelope">Decoded hook envelope.</param>
+    /// <param name="options">Invocation options.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The merged final hook decision.</returns>
+    public async Task<HookDecision> ExecutePipelineAsync(
+        IEnumerable<IHookHandler> handlers,
+        HookEnvelope envelope,
+        HookExecutionOptions options,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(handlers);
+        ArgumentNullException.ThrowIfNull(envelope);
+        ArgumentNullException.ThrowIfNull(options);
+
+        var ordered = handlers
+            .Where(h => !options.IsExcluded(h.Name) && h.Handles(envelope))
+            .OrderBy(static h => (int)h.Stage)
+            .ThenBy(static h => h.Name, StringComparer.Ordinal)
+            .ToList();
+
+        var merged = HookDecision.NeutralAllow();
+        var contexts = new List<string>();
+        foreach (var handler in ordered)
+        {
+            var current = await RunIsolatedAsync(handler, envelope, options, cancellationToken).ConfigureAwait(false);
+            merged = MergeDecision(merged, current, contexts);
+        }
+
+        if (contexts.Count > 0 && merged.Verdict != HookVerdict.Deny)
+        {
+            merged = merged with { AdditionalContext = string.Join('\n', contexts) };
+        }
+
+        return merged;
+    }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Per-handler fault isolation boundary must isolate any handler exception so sibling safety guards still run and the host fails open (REQ-3).")]
+    private async Task<HookDecision> RunIsolatedAsync(
+        IHookHandler handler,
+        HookEnvelope envelope,
+        HookExecutionOptions options,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await handler.ExecuteAsync(envelope, options, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            _failOpen.Write(new FailOpenRecord(handler.Name, FailOpenCauses.Timeout, envelope.Provider));
+            return HookDecision.FailOpen(FailOpenCauses.Timeout);
+        }
+        catch (Exception)
+        {
+            _failOpen.Write(new FailOpenRecord(handler.Name, FailOpenCauses.HandlerFault, envelope.Provider));
+            return HookDecision.FailOpen(FailOpenCauses.HandlerFault);
+        }
+    }
+
+    private static HookDecision MergeDecision(HookDecision accumulated, HookDecision next, List<string> contexts)
+    {
+        if (!string.IsNullOrEmpty(next.AdditionalContext))
+        {
+            contexts.Add(next.AdditionalContext);
+        }
+
+        if (accumulated.Verdict == HookVerdict.Deny)
+        {
+            return accumulated;
+        }
+
+        if (next.Verdict == HookVerdict.Deny)
+        {
+            return next;
+        }
+
+        if (next.Verdict == HookVerdict.Ask)
+        {
+            return next;
+        }
+
+        return MergeAllowFields(accumulated, next);
+    }
+
+    private static HookDecision MergeAllowFields(HookDecision accumulated, HookDecision next) =>
+        accumulated with
+        {
+            UpdatedCommand = next.UpdatedCommand ?? accumulated.UpdatedCommand,
+            UpdatedInputJson = next.UpdatedInputJson ?? accumulated.UpdatedInputJson,
+            SystemMessage = next.SystemMessage ?? accumulated.SystemMessage,
+            PlainTextOutput = MergeText(accumulated.PlainTextOutput, next.PlainTextOutput),
+        };
+
+    private static string? MergeText(string? first, string? second)
+    {
+        if (string.IsNullOrEmpty(first))
+        {
+            return second;
+        }
+
+        return string.IsNullOrEmpty(second) ? first : $"{first}\n{second}";
+    }
+}

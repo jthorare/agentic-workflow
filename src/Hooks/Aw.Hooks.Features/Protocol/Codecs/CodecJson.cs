@@ -1,0 +1,210 @@
+using System.Buffers;
+using System.Globalization;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using Aw.Hooks.Core.Ids;
+using Aw.Hooks.Core.Model;
+using Aw.Hooks.Core.Ports;
+
+namespace Aw.Hooks.Features.Protocol.Codecs;
+
+/// <summary>Low-allocation JSON reading and writing utilities shared by the four provider codecs.</summary>
+internal static class CodecJson
+{
+    private static readonly JsonWriterOptions _writerOptions = new()
+    {
+        Indented = false,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    internal static string WriteJson(Action<Utf8JsonWriter> write)
+    {
+        var buffer = new ArrayBufferWriter<byte>(256);
+        using (var writer = new Utf8JsonWriter(buffer, _writerOptions))
+        {
+            write(writer);
+        }
+
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    internal static string? GetString(JsonElement obj, string propertyName)
+    {
+        if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(propertyName, out var prop))
+        {
+            return null;
+        }
+
+        return prop.ValueKind == JsonValueKind.String ? prop.GetString() : null;
+    }
+
+    internal static string? GetStringOrScalar(JsonElement obj, string propertyName)
+    {
+        if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(propertyName, out var prop))
+        {
+            return null;
+        }
+
+        return prop.ValueKind switch
+        {
+            JsonValueKind.String => prop.GetString(),
+            JsonValueKind.Null or JsonValueKind.Undefined => null,
+            JsonValueKind.Object or JsonValueKind.Array or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => prop.GetRawText(),
+            _ => prop.GetRawText(),
+        };
+    }
+
+    internal static bool GetBool(JsonElement obj, string propertyName)
+    {
+        if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(propertyName, out var prop))
+        {
+            return false;
+        }
+
+        return prop.ValueKind == JsonValueKind.True;
+    }
+
+    internal static int GetInt(JsonElement obj, string propertyName, int fallback = 0)
+    {
+        if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(propertyName, out var prop))
+        {
+            return fallback;
+        }
+
+        if (prop.ValueKind == JsonValueKind.Number && prop.TryGetInt32(out var val))
+        {
+            return val;
+        }
+
+        if (prop.ValueKind == JsonValueKind.String
+            && int.TryParse(prop.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+        {
+            return parsed;
+        }
+
+        return fallback;
+    }
+
+    internal static string? FirstStringInArray(JsonElement obj, string propertyName)
+    {
+        if (obj.ValueKind != JsonValueKind.Object
+            || !obj.TryGetProperty(propertyName, out var arr)
+            || arr.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        foreach (var item in arr.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } s)
+            {
+                return s;
+            }
+        }
+
+        return null;
+    }
+
+    internal static SafeId? ParseSafeId(string? raw) =>
+        SafeId.TryFrom(raw ?? string.Empty, out var id) ? id : null;
+
+    internal static string? NullIfEmpty(string? value) =>
+        string.IsNullOrEmpty(value) ? null : value;
+
+    internal static void WriteNullableString(Utf8JsonWriter writer, string propertyName, string? value)
+    {
+        if (value is null)
+        {
+            writer.WriteNull(propertyName);
+        }
+        else
+        {
+            writer.WriteString(propertyName, value);
+        }
+    }
+
+    internal static void WriteJsonishProperty(Utf8JsonWriter writer, string propertyName, JsonElement? source, IHookJsonEngine jsonEngine)
+    {
+        writer.WritePropertyName(propertyName);
+        if (source is not { } elem || elem.ValueKind == JsonValueKind.Undefined)
+        {
+            writer.WriteNullValue();
+            return;
+        }
+
+        if (elem.ValueKind == JsonValueKind.String && elem.GetString() is { } text)
+        {
+            using var parsed = jsonEngine.TryParseAny(text);
+            if (parsed is not null)
+            {
+                parsed.RootElement.WriteTo(writer);
+                return;
+            }
+        }
+
+        elem.WriteTo(writer);
+    }
+
+    internal static void CopyOtherProperties(Utf8JsonWriter writer, JsonElement root, IReadOnlySet<string> excluded)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
+
+        foreach (var prop in root.EnumerateObject())
+        {
+            if (!excluded.Contains(prop.Name))
+            {
+                prop.WriteTo(writer);
+            }
+        }
+    }
+
+    internal static (JsonDocument Doc, bool Failed, string? FailOpenCause) ParseHostPayload(
+        string rawInput,
+        IHookJsonEngine jsonEngine)
+    {
+        if (string.IsNullOrEmpty(rawInput))
+        {
+            return (JsonDocument.Parse("{}"), true, FailOpenCauses.EmptyInput);
+        }
+
+        var parsed = jsonEngine.ParseObject(rawInput);
+        if (parsed.IsSuccess)
+        {
+            return (parsed.Value, false, null);
+        }
+
+        var cause = parsed.Error.Message.Contains("depth", StringComparison.OrdinalIgnoreCase)
+            ? FailOpenCauses.PayloadTooDeep
+            : FailOpenCauses.InputUnparsable;
+        return (JsonDocument.Parse("{}"), true, cause);
+    }
+
+    internal static void WriteMergedObject(Utf8JsonWriter writer, JsonElement baseObj, JsonElement overlayObj)
+    {
+        var overlayKeys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var prop in overlayObj.EnumerateObject())
+        {
+            _ = overlayKeys.Add(prop.Name);
+        }
+
+        writer.WriteStartObject();
+        foreach (var prop in baseObj.EnumerateObject())
+        {
+            if (!overlayKeys.Contains(prop.Name))
+            {
+                prop.WriteTo(writer);
+            }
+        }
+
+        foreach (var prop in overlayObj.EnumerateObject())
+        {
+            prop.WriteTo(writer);
+        }
+
+        writer.WriteEndObject();
+    }
+}

@@ -1,0 +1,94 @@
+#nullable enable
+Aw.Hooks.Features.HooksFeaturesServiceCollectionExtensions
+Aw.Hooks.Features.Protocol.Codecs.AntigravityCodec
+Aw.Hooks.Features.Protocol.Codecs.AntigravityCodec.AntigravityCodec(Aw.Hooks.Core.Ports.IHookJsonEngine! json, Aw.Hooks.Core.Ports.IFailOpenLogWriter! failOpen) -> void
+Aw.Hooks.Features.Protocol.Codecs.AntigravityCodec.Decode(string! rawInput, Aw.Hooks.Core.Model.HookExecutionOptions! options) -> Aw.Hooks.Core.Model.HookEnvelope!
+Aw.Hooks.Features.Protocol.Codecs.AntigravityCodec.Encode(Aw.Hooks.Core.Model.HookEnvelope! envelope, Aw.Hooks.Core.Model.HookDecision! decision, string? hookLabel) -> Aw.Hooks.Core.Model.EncodedHookOutput!
+Aw.Hooks.Features.Protocol.Codecs.AntigravityCodec.EncodeFailOpen(Aw.Hooks.Core.Model.HookEventKind? eventKind, string? rawEventName) -> Aw.Hooks.Core.Model.EncodedHookOutput!
+Aw.Hooks.Features.Protocol.Codecs.AntigravityCodec.Provider.get -> Aw.Hooks.Core.Model.ProviderKind
+Aw.Hooks.Features.Protocol.Codecs.ClaudeCodec
+Aw.Hooks.Features.Protocol.Codecs.ClaudeCodec.ClaudeCodec(Aw.Hooks.Core.Ports.IHookJsonEngine! json, Aw.Hooks.Core.Ports.IFailOpenLogWriter! failOpen) -> void
+Aw.Hooks.Features.Protocol.Codecs.ClaudeCodec.Decode(string! rawInput, Aw.Hooks.Core.Model.HookExecutionOptions! options) -> Aw.Hooks.Core.Model.HookEnvelope!
+Aw.Hooks.Features.Protocol.Codecs.ClaudeCodec.Encode(Aw.Hooks.Core.Model.HookEnvelope! envelope, Aw.Hooks.Core.Model.HookDecision! decision, string? hookLabel) -> Aw.Hooks.Core.Model.EncodedHookOutput!
+Aw.Hooks.Features.Protocol.Codecs.ClaudeCodec.EncodeFailOpen(Aw.Hooks.Core.Model.HookEventKind? eventKind, string? rawEventName) -> Aw.Hooks.Core.Model.EncodedHookOutput!
+Aw.Hooks.Features.Protocol.Codecs.ClaudeCodec.Provider.get -> Aw.Hooks.Core.Model.ProviderKind
+Aw.Hooks.Features.Protocol.Codecs.CodexCodec
+Aw.Hooks.Features.Protocol.Codecs.CodexCodec.CodexCodec(Aw.Hooks.Core.Ports.IHookJsonEngine! json, Aw.Hooks.Core.Ports.IFailOpenLogWriter! failOpen) -> void
+Aw.Hooks.Features.Protocol.Codecs.CodexCodec.Decode(string! rawInput, Aw.Hooks.Core.Model.HookExecutionOptions! options) -> Aw.Hooks.Core.Model.HookEnvelope!
+Aw.Hooks.Features.Protocol.Codecs.CodexCodec.Encode(Aw.Hooks.Core.Model.HookEnvelope! envelope, Aw.Hooks.Core.Model.HookDecision! decision, string? hookLabel) -> Aw.Hooks.Core.Model.EncodedHookOutput!
+Aw.Hooks.Features.Protocol.Codecs.CodexCodec.EncodeFailOpen(Aw.Hooks.Core.Model.HookEventKind? eventKind, string? rawEventName) -> Aw.Hooks.Core.Model.EncodedHookOutput!
+Aw.Hooks.Features.Protocol.Codecs.CodexCodec.Provider.get -> Aw.Hooks.Core.Model.ProviderKind
+Aw.Hooks.Features.Protocol.Codecs.CursorCodec
+Aw.Hooks.Features.Protocol.Codecs.CursorCodec.CursorCodec(Aw.Hooks.Core.Ports.IHookJsonEngine! json, Aw.Hooks.Core.Ports.IFailOpenLogWriter! failOpen, Aw.Hooks.Core.Ports.IHookFilesystem! files, Aw.Hooks.Core.Ports.IHookEnvironment! env) -> void
+Aw.Hooks.Features.Protocol.Codecs.CursorCodec.Decode(string! rawInput, Aw.Hooks.Core.Model.HookExecutionOptions! options) -> Aw.Hooks.Core.Model.HookEnvelope!
+Aw.Hooks.Features.Protocol.Codecs.CursorCodec.Encode(Aw.Hooks.Core.Model.HookEnvelope! envelope, Aw.Hooks.Core.Model.HookDecision! decision, string? hookLabel) -> Aw.Hooks.Core.Model.EncodedHookOutput!
+Aw.Hooks.Features.Protocol.Codecs.CursorCodec.EncodeFailOpen(Aw.Hooks.Core.Model.HookEventKind? eventKind, string? rawEventName) -> Aw.Hooks.Core.Model.EncodedHookOutput!
+Aw.Hooks.Features.Protocol.Codecs.CursorCodec.Provider.get -> Aw.Hooks.Core.Model.ProviderKind
+Aw.Hooks.Features.Protocol.Codecs.IHookProtocolCodec
+Aw.Hooks.Features.Protocol.Codecs.IHookProtocolCodec.Decode(string! rawInput, Aw.Hooks.Core.Model.HookExecutionOptions! options) -> Aw.Hooks.Core.Model.HookEnvelope!
+Aw.Hooks.Features.Protocol.Codecs.IHookProtocolCodec.Encode(Aw.Hooks.Core.Model.HookEnvelope! envelope, Aw.Hooks.Core.Model.HookDecision! decision, string? hookLabel) -> Aw.Hooks.Core.Model.EncodedHookOutput!
+Aw.Hooks.Features.Protocol.Codecs.IHookProtocolCodec.EncodeFailOpen(Aw.Hooks.Core.Model.HookEventKind? eventKind, string? rawEventName) -> Aw.Hooks.Core.Model.EncodedHookOutput!
+Aw.Hooks.Features.Protocol.Codecs.IHookProtocolCodec.Provider.get -> Aw.Hooks.Core.Model.ProviderKind
+Aw.Hooks.Features.Protocol.Codecs.ProtocolCodecRegistry
+Aw.Hooks.Features.Protocol.Codecs.ProtocolCodecRegistry.Get(Aw.Hooks.Core.Model.ProviderKind provider) -> Aw.Hooks.Features.Protocol.Codecs.IHookProtocolCodec!
+Aw.Hooks.Features.Protocol.Codecs.ProtocolCodecRegistry.ProtocolCodecRegistry(System.Collections.Generic.IEnumerable<Aw.Hooks.Features.Protocol.Codecs.IHookProtocolCodec!>! codecs) -> void
+Aw.Hooks.Features.Protocol.DispatchHookRequest
+Aw.Hooks.Features.Protocol.DispatchHookRequest.<Clone>$() -> Aw.Hooks.Features.Protocol.DispatchHookRequest!
+Aw.Hooks.Features.Protocol.DispatchHookRequest.Deconstruct(out string! RawStdin, out Aw.Hooks.Core.Model.HookExecutionOptions! Options) -> void
+Aw.Hooks.Features.Protocol.DispatchHookRequest.DispatchHookRequest(string! RawStdin, Aw.Hooks.Core.Model.HookExecutionOptions! Options) -> void
+Aw.Hooks.Features.Protocol.DispatchHookRequest.Equals(Aw.Hooks.Features.Protocol.DispatchHookRequest? other) -> bool
+Aw.Hooks.Features.Protocol.DispatchHookRequest.Options.get -> Aw.Hooks.Core.Model.HookExecutionOptions!
+Aw.Hooks.Features.Protocol.DispatchHookRequest.Options.init -> void
+Aw.Hooks.Features.Protocol.DispatchHookRequest.RawStdin.get -> string!
+Aw.Hooks.Features.Protocol.DispatchHookRequest.RawStdin.init -> void
+Aw.Hooks.Features.Protocol.DispatchHookService
+Aw.Hooks.Features.Protocol.DispatchHookService.Handle(Aw.Hooks.Features.Protocol.DispatchHookRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Hooks.Core.Model.EncodedHookOutput!>!>
+Aw.Hooks.Features.Protocol.ExecHookRequest
+Aw.Hooks.Features.Protocol.ExecHookRequest.<Clone>$() -> Aw.Hooks.Features.Protocol.ExecHookRequest!
+Aw.Hooks.Features.Protocol.ExecHookRequest.Deconstruct(out string! RawStdin, out Aw.Hooks.Core.Model.HookExecutionOptions! Options, out string! ScriptPath, out System.Collections.Generic.IReadOnlyList<string!>! ScriptArguments) -> void
+Aw.Hooks.Features.Protocol.ExecHookRequest.Equals(Aw.Hooks.Features.Protocol.ExecHookRequest? other) -> bool
+Aw.Hooks.Features.Protocol.ExecHookRequest.ExecHookRequest(string! RawStdin, Aw.Hooks.Core.Model.HookExecutionOptions! Options, string! ScriptPath, System.Collections.Generic.IReadOnlyList<string!>! ScriptArguments) -> void
+Aw.Hooks.Features.Protocol.ExecHookRequest.Options.get -> Aw.Hooks.Core.Model.HookExecutionOptions!
+Aw.Hooks.Features.Protocol.ExecHookRequest.Options.init -> void
+Aw.Hooks.Features.Protocol.ExecHookRequest.RawStdin.get -> string!
+Aw.Hooks.Features.Protocol.ExecHookRequest.RawStdin.init -> void
+Aw.Hooks.Features.Protocol.ExecHookRequest.ScriptArguments.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Hooks.Features.Protocol.ExecHookRequest.ScriptArguments.init -> void
+Aw.Hooks.Features.Protocol.ExecHookRequest.ScriptPath.get -> string!
+Aw.Hooks.Features.Protocol.ExecHookRequest.ScriptPath.init -> void
+Aw.Hooks.Features.Protocol.ExecHookService
+Aw.Hooks.Features.Protocol.ExecHookService.Handle(Aw.Hooks.Features.Protocol.ExecHookRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Hooks.Core.Model.EncodedHookOutput!>!>
+Aw.Hooks.Features.Protocol.FailOpenPolicy
+Aw.Hooks.Features.Protocol.FailOpenPolicy.ExecutePipelineAsync(System.Collections.Generic.IEnumerable<Aw.Hooks.Core.Ports.IHookHandler!>! handlers, Aw.Hooks.Core.Model.HookEnvelope! envelope, Aw.Hooks.Core.Model.HookExecutionOptions! options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Aw.Hooks.Core.Model.HookDecision!>!
+Aw.Hooks.Features.Protocol.FailOpenPolicy.FailOpenPolicy(Aw.Hooks.Core.Ports.IFailOpenLogWriter! failOpen) -> void
+Aw.Hooks.Features.Protocol.HookFlagParser
+Aw.Hooks.Features.Protocol.ParsedHookCommand
+Aw.Hooks.Features.Protocol.ParsedHookCommand.<Clone>$() -> Aw.Hooks.Features.Protocol.ParsedHookCommand!
+Aw.Hooks.Features.Protocol.ParsedHookCommand.Deconstruct(out bool IsExec, out Aw.Hooks.Core.Model.HookExecutionOptions! Options, out string? ScriptPath, out System.Collections.Generic.IReadOnlyList<string!>! ScriptArguments) -> void
+Aw.Hooks.Features.Protocol.ParsedHookCommand.Equals(Aw.Hooks.Features.Protocol.ParsedHookCommand? other) -> bool
+Aw.Hooks.Features.Protocol.ParsedHookCommand.IsExec.get -> bool
+Aw.Hooks.Features.Protocol.ParsedHookCommand.IsExec.init -> void
+Aw.Hooks.Features.Protocol.ParsedHookCommand.Options.get -> Aw.Hooks.Core.Model.HookExecutionOptions!
+Aw.Hooks.Features.Protocol.ParsedHookCommand.Options.init -> void
+Aw.Hooks.Features.Protocol.ParsedHookCommand.ParsedHookCommand(bool IsExec, Aw.Hooks.Core.Model.HookExecutionOptions! Options, string? ScriptPath, System.Collections.Generic.IReadOnlyList<string!>! ScriptArguments) -> void
+Aw.Hooks.Features.Protocol.ParsedHookCommand.ScriptArguments.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Hooks.Features.Protocol.ParsedHookCommand.ScriptArguments.init -> void
+Aw.Hooks.Features.Protocol.ParsedHookCommand.ScriptPath.get -> string?
+Aw.Hooks.Features.Protocol.ParsedHookCommand.ScriptPath.init -> void
+override Aw.Hooks.Features.Protocol.DispatchHookRequest.Equals(object? obj) -> bool
+override Aw.Hooks.Features.Protocol.DispatchHookRequest.GetHashCode() -> int
+override Aw.Hooks.Features.Protocol.DispatchHookRequest.ToString() -> string!
+override Aw.Hooks.Features.Protocol.ExecHookRequest.Equals(object? obj) -> bool
+override Aw.Hooks.Features.Protocol.ExecHookRequest.GetHashCode() -> int
+override Aw.Hooks.Features.Protocol.ExecHookRequest.ToString() -> string!
+override Aw.Hooks.Features.Protocol.ParsedHookCommand.Equals(object? obj) -> bool
+override Aw.Hooks.Features.Protocol.ParsedHookCommand.GetHashCode() -> int
+override Aw.Hooks.Features.Protocol.ParsedHookCommand.ToString() -> string!
+static Aw.Hooks.Features.HooksFeaturesServiceCollectionExtensions.AddHooksFeatures(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Aw.Hooks.Features.Protocol.DispatchHookRequest.operator !=(Aw.Hooks.Features.Protocol.DispatchHookRequest? left, Aw.Hooks.Features.Protocol.DispatchHookRequest? right) -> bool
+static Aw.Hooks.Features.Protocol.DispatchHookRequest.operator ==(Aw.Hooks.Features.Protocol.DispatchHookRequest? left, Aw.Hooks.Features.Protocol.DispatchHookRequest? right) -> bool
+static Aw.Hooks.Features.Protocol.ExecHookRequest.operator !=(Aw.Hooks.Features.Protocol.ExecHookRequest? left, Aw.Hooks.Features.Protocol.ExecHookRequest? right) -> bool
+static Aw.Hooks.Features.Protocol.ExecHookRequest.operator ==(Aw.Hooks.Features.Protocol.ExecHookRequest? left, Aw.Hooks.Features.Protocol.ExecHookRequest? right) -> bool
+static Aw.Hooks.Features.Protocol.HookFlagParser.Parse(System.Collections.Generic.IReadOnlyList<string!>! args, string? sandboxEnvValue) -> Aw.Kernel.Result<Aw.Hooks.Features.Protocol.ParsedHookCommand!>!
+static Aw.Hooks.Features.Protocol.ParsedHookCommand.operator !=(Aw.Hooks.Features.Protocol.ParsedHookCommand? left, Aw.Hooks.Features.Protocol.ParsedHookCommand? right) -> bool
+static Aw.Hooks.Features.Protocol.ParsedHookCommand.operator ==(Aw.Hooks.Features.Protocol.ParsedHookCommand? left, Aw.Hooks.Features.Protocol.ParsedHookCommand? right) -> bool

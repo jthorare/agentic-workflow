@@ -1,0 +1,381 @@
+#nullable enable
+Aw.Hooks.Core.Errors.HooksErrors
+Aw.Hooks.Core.HooksCoreServiceCollectionExtensions
+Aw.Hooks.Core.Ids.SafeId
+Aw.Hooks.Core.Ids.SafeId.Equals(Aw.Hooks.Core.Ids.SafeId other) -> bool
+Aw.Hooks.Core.Ids.SafeId.Equals(Aw.Hooks.Core.Ids.SafeId other, System.Collections.Generic.IEqualityComparer<Aw.Hooks.Core.Ids.SafeId>! comparer) -> bool
+Aw.Hooks.Core.Ids.SafeId.GetTypeCode() -> System.TypeCode
+Aw.Hooks.Core.Ids.SafeId.IsInitialized() -> bool
+Aw.Hooks.Core.Ids.SafeId.SafeId() -> void
+Aw.Hooks.Core.Ids.SafeId.ToString(System.IFormatProvider? provider) -> string!
+Aw.Hooks.Core.Ids.SafeId.Value.get -> string!
+Aw.Hooks.Core.Model.EncodedHookOutput
+Aw.Hooks.Core.Model.EncodedHookOutput.<Clone>$() -> Aw.Hooks.Core.Model.EncodedHookOutput!
+Aw.Hooks.Core.Model.EncodedHookOutput.Deconstruct(out int ExitCode, out string! Stdout, out string! Stderr) -> void
+Aw.Hooks.Core.Model.EncodedHookOutput.EncodedHookOutput(int ExitCode, string! Stdout, string! Stderr) -> void
+Aw.Hooks.Core.Model.EncodedHookOutput.Equals(Aw.Hooks.Core.Model.EncodedHookOutput? other) -> bool
+Aw.Hooks.Core.Model.EncodedHookOutput.ExitCode.get -> int
+Aw.Hooks.Core.Model.EncodedHookOutput.ExitCode.init -> void
+Aw.Hooks.Core.Model.EncodedHookOutput.Stderr.get -> string!
+Aw.Hooks.Core.Model.EncodedHookOutput.Stderr.init -> void
+Aw.Hooks.Core.Model.EncodedHookOutput.Stdout.get -> string!
+Aw.Hooks.Core.Model.EncodedHookOutput.Stdout.init -> void
+Aw.Hooks.Core.Model.FailOpenCauses
+Aw.Hooks.Core.Model.FailOpenRecord
+Aw.Hooks.Core.Model.FailOpenRecord.<Clone>$() -> Aw.Hooks.Core.Model.FailOpenRecord!
+Aw.Hooks.Core.Model.FailOpenRecord.CallTag.get -> string?
+Aw.Hooks.Core.Model.FailOpenRecord.CallTag.init -> void
+Aw.Hooks.Core.Model.FailOpenRecord.Cause.get -> string!
+Aw.Hooks.Core.Model.FailOpenRecord.Cause.init -> void
+Aw.Hooks.Core.Model.FailOpenRecord.Deconstruct(out string! Hook, out string! Cause, out Aw.Hooks.Core.Model.ProviderKind Provider, out string? CallTag) -> void
+Aw.Hooks.Core.Model.FailOpenRecord.Equals(Aw.Hooks.Core.Model.FailOpenRecord? other) -> bool
+Aw.Hooks.Core.Model.FailOpenRecord.FailOpenRecord(string! Hook, string! Cause, Aw.Hooks.Core.Model.ProviderKind Provider, string? CallTag = null) -> void
+Aw.Hooks.Core.Model.FailOpenRecord.Hook.get -> string!
+Aw.Hooks.Core.Model.FailOpenRecord.Hook.init -> void
+Aw.Hooks.Core.Model.FailOpenRecord.Provider.get -> Aw.Hooks.Core.Model.ProviderKind
+Aw.Hooks.Core.Model.FailOpenRecord.Provider.init -> void
+Aw.Hooks.Core.Model.HookBudgetCheck
+Aw.Hooks.Core.Model.HookBudgetCheck.<Clone>$() -> Aw.Hooks.Core.Model.HookBudgetCheck!
+Aw.Hooks.Core.Model.HookBudgetCheck.CallTag.get -> string?
+Aw.Hooks.Core.Model.HookBudgetCheck.CallTag.init -> void
+Aw.Hooks.Core.Model.HookBudgetCheck.Deconstruct(out string! Hook, out string? EventName, out Aw.Hooks.Core.Ids.SafeId? SessionId, out Aw.Hooks.Core.Model.ProviderKind Provider, out string? CallTag) -> void
+Aw.Hooks.Core.Model.HookBudgetCheck.Equals(Aw.Hooks.Core.Model.HookBudgetCheck? other) -> bool
+Aw.Hooks.Core.Model.HookBudgetCheck.EventName.get -> string?
+Aw.Hooks.Core.Model.HookBudgetCheck.EventName.init -> void
+Aw.Hooks.Core.Model.HookBudgetCheck.Hook.get -> string!
+Aw.Hooks.Core.Model.HookBudgetCheck.Hook.init -> void
+Aw.Hooks.Core.Model.HookBudgetCheck.HookBudgetCheck(string! Hook, string? EventName, Aw.Hooks.Core.Ids.SafeId? SessionId, Aw.Hooks.Core.Model.ProviderKind Provider, string? CallTag) -> void
+Aw.Hooks.Core.Model.HookBudgetCheck.Provider.get -> Aw.Hooks.Core.Model.ProviderKind
+Aw.Hooks.Core.Model.HookBudgetCheck.Provider.init -> void
+Aw.Hooks.Core.Model.HookBudgetCheck.SessionId.get -> Aw.Hooks.Core.Ids.SafeId?
+Aw.Hooks.Core.Model.HookBudgetCheck.SessionId.init -> void
+Aw.Hooks.Core.Model.HookBudgetPolicy
+Aw.Hooks.Core.Model.HookCostEntry
+Aw.Hooks.Core.Model.HookCostEntry.<Clone>$() -> Aw.Hooks.Core.Model.HookCostEntry!
+Aw.Hooks.Core.Model.HookCostEntry.CallTag.get -> string?
+Aw.Hooks.Core.Model.HookCostEntry.CallTag.init -> void
+Aw.Hooks.Core.Model.HookCostEntry.ElapsedMicroseconds.get -> long?
+Aw.Hooks.Core.Model.HookCostEntry.ElapsedMicroseconds.init -> void
+Aw.Hooks.Core.Model.HookCostEntry.Equals(Aw.Hooks.Core.Model.HookCostEntry? other) -> bool
+Aw.Hooks.Core.Model.HookCostEntry.ErrorBytes.get -> long
+Aw.Hooks.Core.Model.HookCostEntry.ErrorBytes.init -> void
+Aw.Hooks.Core.Model.HookCostEntry.EventName.get -> string?
+Aw.Hooks.Core.Model.HookCostEntry.EventName.init -> void
+Aw.Hooks.Core.Model.HookCostEntry.ExitCode.get -> int
+Aw.Hooks.Core.Model.HookCostEntry.ExitCode.init -> void
+Aw.Hooks.Core.Model.HookCostEntry.Hook.get -> string!
+Aw.Hooks.Core.Model.HookCostEntry.Hook.init -> void
+Aw.Hooks.Core.Model.HookCostEntry.HookCostEntry() -> void
+Aw.Hooks.Core.Model.HookCostEntry.OutputBytes.get -> long
+Aw.Hooks.Core.Model.HookCostEntry.OutputBytes.init -> void
+Aw.Hooks.Core.Model.HookCostEntry.Provider.get -> Aw.Hooks.Core.Model.ProviderKind
+Aw.Hooks.Core.Model.HookCostEntry.Provider.init -> void
+Aw.Hooks.Core.Model.HookCostEntry.SessionId.get -> Aw.Hooks.Core.Ids.SafeId?
+Aw.Hooks.Core.Model.HookCostEntry.SessionId.init -> void
+Aw.Hooks.Core.Model.HookCostEntry.Skipped.get -> bool
+Aw.Hooks.Core.Model.HookCostEntry.Skipped.init -> void
+Aw.Hooks.Core.Model.HookDecision
+Aw.Hooks.Core.Model.HookDecision.<Clone>$() -> Aw.Hooks.Core.Model.HookDecision!
+Aw.Hooks.Core.Model.HookDecision.AdditionalContext.get -> string?
+Aw.Hooks.Core.Model.HookDecision.AdditionalContext.init -> void
+Aw.Hooks.Core.Model.HookDecision.Equals(Aw.Hooks.Core.Model.HookDecision? other) -> bool
+Aw.Hooks.Core.Model.HookDecision.ExitedTwo.get -> bool
+Aw.Hooks.Core.Model.HookDecision.ExitedTwo.init -> void
+Aw.Hooks.Core.Model.HookDecision.FailOpenCause.get -> string?
+Aw.Hooks.Core.Model.HookDecision.FailOpenCause.init -> void
+Aw.Hooks.Core.Model.HookDecision.HookDecision() -> void
+Aw.Hooks.Core.Model.HookDecision.IsFailOpen.get -> bool
+Aw.Hooks.Core.Model.HookDecision.IsFailOpen.init -> void
+Aw.Hooks.Core.Model.HookDecision.PlainTextOutput.get -> string?
+Aw.Hooks.Core.Model.HookDecision.PlainTextOutput.init -> void
+Aw.Hooks.Core.Model.HookDecision.RawJsonOutput.get -> string?
+Aw.Hooks.Core.Model.HookDecision.RawJsonOutput.init -> void
+Aw.Hooks.Core.Model.HookDecision.Reason.get -> string?
+Aw.Hooks.Core.Model.HookDecision.Reason.init -> void
+Aw.Hooks.Core.Model.HookDecision.StderrText.get -> string?
+Aw.Hooks.Core.Model.HookDecision.StderrText.init -> void
+Aw.Hooks.Core.Model.HookDecision.SystemMessage.get -> string?
+Aw.Hooks.Core.Model.HookDecision.SystemMessage.init -> void
+Aw.Hooks.Core.Model.HookDecision.UpdatedCommand.get -> string?
+Aw.Hooks.Core.Model.HookDecision.UpdatedCommand.init -> void
+Aw.Hooks.Core.Model.HookDecision.UpdatedInputJson.get -> string?
+Aw.Hooks.Core.Model.HookDecision.UpdatedInputJson.init -> void
+Aw.Hooks.Core.Model.HookDecision.Verdict.get -> Aw.Hooks.Core.Model.HookVerdict
+Aw.Hooks.Core.Model.HookDecision.Verdict.init -> void
+Aw.Hooks.Core.Model.HookEnvelope
+Aw.Hooks.Core.Model.HookEnvelope.<Clone>$() -> Aw.Hooks.Core.Model.HookEnvelope!
+Aw.Hooks.Core.Model.HookEnvelope.CanonicalJson.get -> string!
+Aw.Hooks.Core.Model.HookEnvelope.CanonicalJson.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.Command.get -> string?
+Aw.Hooks.Core.Model.HookEnvelope.Command.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.Equals(Aw.Hooks.Core.Model.HookEnvelope? other) -> bool
+Aw.Hooks.Core.Model.HookEnvelope.ErrorMessage.get -> string?
+Aw.Hooks.Core.Model.HookEnvelope.ErrorMessage.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.Event.get -> Aw.Hooks.Core.Model.HookEventKind
+Aw.Hooks.Core.Model.HookEnvelope.Event.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.HookEnvelope() -> void
+Aw.Hooks.Core.Model.HookEnvelope.InputFailOpenLogged.get -> bool
+Aw.Hooks.Core.Model.HookEnvelope.InputFailOpenLogged.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.IsInterrupt.get -> bool
+Aw.Hooks.Core.Model.HookEnvelope.IsInterrupt.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.LastAssistantMessage.get -> string?
+Aw.Hooks.Core.Model.HookEnvelope.LastAssistantMessage.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.OriginalToolName.get -> string?
+Aw.Hooks.Core.Model.HookEnvelope.OriginalToolName.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.Prompt.get -> string?
+Aw.Hooks.Core.Model.HookEnvelope.Prompt.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.Provider.get -> Aw.Hooks.Core.Model.ProviderKind
+Aw.Hooks.Core.Model.HookEnvelope.Provider.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.RawEventName.get -> string!
+Aw.Hooks.Core.Model.HookEnvelope.RawEventName.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.RawOriginalToolInputJson.get -> string?
+Aw.Hooks.Core.Model.HookEnvelope.RawOriginalToolInputJson.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.RewriteAllowed.get -> bool
+Aw.Hooks.Core.Model.HookEnvelope.RewriteAllowed.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.SessionId.get -> Aw.Hooks.Core.Ids.SafeId?
+Aw.Hooks.Core.Model.HookEnvelope.SessionId.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.ShortCircuit.get -> bool
+Aw.Hooks.Core.Model.HookEnvelope.ShortCircuit.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.StopHookActive.get -> bool
+Aw.Hooks.Core.Model.HookEnvelope.StopHookActive.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.ToolFailed.get -> bool
+Aw.Hooks.Core.Model.HookEnvelope.ToolFailed.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.ToolName.get -> string?
+Aw.Hooks.Core.Model.HookEnvelope.ToolName.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.TranscriptPath.get -> string?
+Aw.Hooks.Core.Model.HookEnvelope.TranscriptPath.init -> void
+Aw.Hooks.Core.Model.HookEnvelope.WorkingDirectory.get -> string?
+Aw.Hooks.Core.Model.HookEnvelope.WorkingDirectory.init -> void
+Aw.Hooks.Core.Model.HookEventKind
+Aw.Hooks.Core.Model.HookEventKind.AfterAgentResponse = 12 -> Aw.Hooks.Core.Model.HookEventKind
+Aw.Hooks.Core.Model.HookEventKind.BeforeMcpExecution = 13 -> Aw.Hooks.Core.Model.HookEventKind
+Aw.Hooks.Core.Model.HookEventKind.Notification = 10 -> Aw.Hooks.Core.Model.HookEventKind
+Aw.Hooks.Core.Model.HookEventKind.PermissionRequest = 9 -> Aw.Hooks.Core.Model.HookEventKind
+Aw.Hooks.Core.Model.HookEventKind.PostToolUse = 1 -> Aw.Hooks.Core.Model.HookEventKind
+Aw.Hooks.Core.Model.HookEventKind.PostToolUseFailure = 2 -> Aw.Hooks.Core.Model.HookEventKind
+Aw.Hooks.Core.Model.HookEventKind.PreInvocation = 14 -> Aw.Hooks.Core.Model.HookEventKind
+Aw.Hooks.Core.Model.HookEventKind.PreToolUse = 0 -> Aw.Hooks.Core.Model.HookEventKind
+Aw.Hooks.Core.Model.HookEventKind.SessionEnd = 5 -> Aw.Hooks.Core.Model.HookEventKind
+Aw.Hooks.Core.Model.HookEventKind.SessionStart = 4 -> Aw.Hooks.Core.Model.HookEventKind
+Aw.Hooks.Core.Model.HookEventKind.Stop = 3 -> Aw.Hooks.Core.Model.HookEventKind
+Aw.Hooks.Core.Model.HookEventKind.SubagentStart = 7 -> Aw.Hooks.Core.Model.HookEventKind
+Aw.Hooks.Core.Model.HookEventKind.SubagentStop = 8 -> Aw.Hooks.Core.Model.HookEventKind
+Aw.Hooks.Core.Model.HookEventKind.TeammateIdle = 11 -> Aw.Hooks.Core.Model.HookEventKind
+Aw.Hooks.Core.Model.HookEventKind.UserPromptSubmit = 6 -> Aw.Hooks.Core.Model.HookEventKind
+Aw.Hooks.Core.Model.HookEventKindNames
+Aw.Hooks.Core.Model.HookExecutionOptions
+Aw.Hooks.Core.Model.HookExecutionOptions.<Clone>$() -> Aw.Hooks.Core.Model.HookExecutionOptions!
+Aw.Hooks.Core.Model.HookExecutionOptions.Equals(Aw.Hooks.Core.Model.HookExecutionOptions? other) -> bool
+Aw.Hooks.Core.Model.HookExecutionOptions.Event.get -> Aw.Hooks.Core.Model.HookEventKind?
+Aw.Hooks.Core.Model.HookExecutionOptions.Event.init -> void
+Aw.Hooks.Core.Model.HookExecutionOptions.ExcludedHandlers.get -> System.Collections.Generic.IReadOnlySet<string!>!
+Aw.Hooks.Core.Model.HookExecutionOptions.ExcludedHandlers.init -> void
+Aw.Hooks.Core.Model.HookExecutionOptions.ExplicitEventName.get -> string?
+Aw.Hooks.Core.Model.HookExecutionOptions.ExplicitEventName.init -> void
+Aw.Hooks.Core.Model.HookExecutionOptions.HookExecutionOptions() -> void
+Aw.Hooks.Core.Model.HookExecutionOptions.HookTag.get -> string?
+Aw.Hooks.Core.Model.HookExecutionOptions.HookTag.init -> void
+Aw.Hooks.Core.Model.HookExecutionOptions.IsExcluded(string! handlerName) -> bool
+Aw.Hooks.Core.Model.HookExecutionOptions.Provider.get -> Aw.Hooks.Core.Model.ProviderKind
+Aw.Hooks.Core.Model.HookExecutionOptions.Provider.init -> void
+Aw.Hooks.Core.Model.HookExecutionOptions.RawMode.get -> bool
+Aw.Hooks.Core.Model.HookExecutionOptions.RawMode.init -> void
+Aw.Hooks.Core.Model.HookExecutionOptions.SandboxMode.get -> bool
+Aw.Hooks.Core.Model.HookExecutionOptions.SandboxMode.init -> void
+Aw.Hooks.Core.Model.HookStage
+Aw.Hooks.Core.Model.HookStage.Advisory = 2 -> Aw.Hooks.Core.Model.HookStage
+Aw.Hooks.Core.Model.HookStage.Rewrite = 3 -> Aw.Hooks.Core.Model.HookStage
+Aw.Hooks.Core.Model.HookStage.Safety = 1 -> Aw.Hooks.Core.Model.HookStage
+Aw.Hooks.Core.Model.HookStage.SideEffect = 0 -> Aw.Hooks.Core.Model.HookStage
+Aw.Hooks.Core.Model.HookVerdict
+Aw.Hooks.Core.Model.HookVerdict.Allow = 0 -> Aw.Hooks.Core.Model.HookVerdict
+Aw.Hooks.Core.Model.HookVerdict.Ask = 2 -> Aw.Hooks.Core.Model.HookVerdict
+Aw.Hooks.Core.Model.HookVerdict.Deny = 1 -> Aw.Hooks.Core.Model.HookVerdict
+Aw.Hooks.Core.Model.ProcessRunRequest
+Aw.Hooks.Core.Model.ProcessRunRequest.<Clone>$() -> Aw.Hooks.Core.Model.ProcessRunRequest!
+Aw.Hooks.Core.Model.ProcessRunRequest.Arguments.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Hooks.Core.Model.ProcessRunRequest.Arguments.init -> void
+Aw.Hooks.Core.Model.ProcessRunRequest.EnvironmentVariables.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string?>?
+Aw.Hooks.Core.Model.ProcessRunRequest.EnvironmentVariables.init -> void
+Aw.Hooks.Core.Model.ProcessRunRequest.Equals(Aw.Hooks.Core.Model.ProcessRunRequest? other) -> bool
+Aw.Hooks.Core.Model.ProcessRunRequest.FileName.get -> string!
+Aw.Hooks.Core.Model.ProcessRunRequest.FileName.init -> void
+Aw.Hooks.Core.Model.ProcessRunRequest.InsertEndOfOptions.get -> bool
+Aw.Hooks.Core.Model.ProcessRunRequest.InsertEndOfOptions.init -> void
+Aw.Hooks.Core.Model.ProcessRunRequest.PositionalArguments.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Aw.Hooks.Core.Model.ProcessRunRequest.PositionalArguments.init -> void
+Aw.Hooks.Core.Model.ProcessRunRequest.ProcessRunRequest() -> void
+Aw.Hooks.Core.Model.ProcessRunRequest.StdinText.get -> string?
+Aw.Hooks.Core.Model.ProcessRunRequest.StdinText.init -> void
+Aw.Hooks.Core.Model.ProcessRunRequest.Timeout.get -> System.TimeSpan?
+Aw.Hooks.Core.Model.ProcessRunRequest.Timeout.init -> void
+Aw.Hooks.Core.Model.ProcessRunRequest.WorkingDirectory.get -> string?
+Aw.Hooks.Core.Model.ProcessRunRequest.WorkingDirectory.init -> void
+Aw.Hooks.Core.Model.ProcessRunResult
+Aw.Hooks.Core.Model.ProcessRunResult.<Clone>$() -> Aw.Hooks.Core.Model.ProcessRunResult!
+Aw.Hooks.Core.Model.ProcessRunResult.Deconstruct(out int ExitCode, out string! Stdout, out string! Stderr, out long OutputBytes, out long ErrorBytes, out bool TimedOut) -> void
+Aw.Hooks.Core.Model.ProcessRunResult.Equals(Aw.Hooks.Core.Model.ProcessRunResult? other) -> bool
+Aw.Hooks.Core.Model.ProcessRunResult.ErrorBytes.get -> long
+Aw.Hooks.Core.Model.ProcessRunResult.ErrorBytes.init -> void
+Aw.Hooks.Core.Model.ProcessRunResult.ExitCode.get -> int
+Aw.Hooks.Core.Model.ProcessRunResult.ExitCode.init -> void
+Aw.Hooks.Core.Model.ProcessRunResult.OutputBytes.get -> long
+Aw.Hooks.Core.Model.ProcessRunResult.OutputBytes.init -> void
+Aw.Hooks.Core.Model.ProcessRunResult.ProcessRunResult(int ExitCode, string! Stdout, string! Stderr, long OutputBytes, long ErrorBytes, bool TimedOut = false) -> void
+Aw.Hooks.Core.Model.ProcessRunResult.Stderr.get -> string!
+Aw.Hooks.Core.Model.ProcessRunResult.Stderr.init -> void
+Aw.Hooks.Core.Model.ProcessRunResult.Stdout.get -> string!
+Aw.Hooks.Core.Model.ProcessRunResult.Stdout.init -> void
+Aw.Hooks.Core.Model.ProcessRunResult.TimedOut.get -> bool
+Aw.Hooks.Core.Model.ProcessRunResult.TimedOut.init -> void
+Aw.Hooks.Core.Model.ProviderKind
+Aw.Hooks.Core.Model.ProviderKind.Antigravity = 3 -> Aw.Hooks.Core.Model.ProviderKind
+Aw.Hooks.Core.Model.ProviderKind.Claude = 0 -> Aw.Hooks.Core.Model.ProviderKind
+Aw.Hooks.Core.Model.ProviderKind.Codex = 1 -> Aw.Hooks.Core.Model.ProviderKind
+Aw.Hooks.Core.Model.ProviderKind.Cursor = 2 -> Aw.Hooks.Core.Model.ProviderKind
+Aw.Hooks.Core.Model.ProviderKindNames
+Aw.Hooks.Core.Model.ScriptResolution
+Aw.Hooks.Core.Model.ScriptResolution.<Clone>$() -> Aw.Hooks.Core.Model.ScriptResolution!
+Aw.Hooks.Core.Model.ScriptResolution.Allowed.get -> bool
+Aw.Hooks.Core.Model.ScriptResolution.Allowed.init -> void
+Aw.Hooks.Core.Model.ScriptResolution.Deconstruct(out bool Allowed, out string? ResolvedPath, out string? FailOpenCause, out string? ErrorMessage) -> void
+Aw.Hooks.Core.Model.ScriptResolution.Equals(Aw.Hooks.Core.Model.ScriptResolution? other) -> bool
+Aw.Hooks.Core.Model.ScriptResolution.ErrorMessage.get -> string?
+Aw.Hooks.Core.Model.ScriptResolution.ErrorMessage.init -> void
+Aw.Hooks.Core.Model.ScriptResolution.FailOpenCause.get -> string?
+Aw.Hooks.Core.Model.ScriptResolution.FailOpenCause.init -> void
+Aw.Hooks.Core.Model.ScriptResolution.ResolvedPath.get -> string?
+Aw.Hooks.Core.Model.ScriptResolution.ResolvedPath.init -> void
+Aw.Hooks.Core.Model.ScriptResolution.ScriptResolution(bool Allowed, string? ResolvedPath, string? FailOpenCause, string? ErrorMessage) -> void
+Aw.Hooks.Core.Ports.IFailOpenLogWriter
+Aw.Hooks.Core.Ports.IFailOpenLogWriter.Write(Aw.Hooks.Core.Model.FailOpenRecord! record) -> void
+Aw.Hooks.Core.Ports.IHookBudgetGate
+Aw.Hooks.Core.Ports.IHookBudgetGate.ShouldSkip(Aw.Hooks.Core.Model.HookBudgetCheck! check) -> bool
+Aw.Hooks.Core.Ports.IHookCostRecorder
+Aw.Hooks.Core.Ports.IHookCostRecorder.CreateCallTag(Aw.Hooks.Core.Ids.SafeId? sessionId) -> string?
+Aw.Hooks.Core.Ports.IHookCostRecorder.Record(Aw.Hooks.Core.Model.HookCostEntry! entry) -> void
+Aw.Hooks.Core.Ports.IHookEnvironment
+Aw.Hooks.Core.Ports.IHookEnvironment.GetVariable(string! name) -> string?
+Aw.Hooks.Core.Ports.IHookFilesystem
+Aw.Hooks.Core.Ports.IHookFilesystem.CaptureRawPayload(Aw.Hooks.Core.Model.ProviderKind provider, string! rawPayload) -> void
+Aw.Hooks.Core.Ports.IHookFilesystem.DirectoryExists(string? directoryPath) -> bool
+Aw.Hooks.Core.Ports.IHookFilesystem.ReadLastCursorAssistantText(string? transcriptPath) -> string?
+Aw.Hooks.Core.Ports.IHookFilesystem.ResolveHookScript(string! scriptPath) -> Aw.Hooks.Core.Model.ScriptResolution!
+Aw.Hooks.Core.Ports.IHookHandler
+Aw.Hooks.Core.Ports.IHookHandler.ExecuteAsync(Aw.Hooks.Core.Model.HookEnvelope! envelope, Aw.Hooks.Core.Model.HookExecutionOptions! options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Aw.Hooks.Core.Model.HookDecision!>!
+Aw.Hooks.Core.Ports.IHookHandler.Handles(Aw.Hooks.Core.Model.HookEnvelope! envelope) -> bool
+Aw.Hooks.Core.Ports.IHookHandler.Name.get -> string!
+Aw.Hooks.Core.Ports.IHookHandler.Stage.get -> Aw.Hooks.Core.Model.HookStage
+Aw.Hooks.Core.Ports.IHookJsonEngine
+Aw.Hooks.Core.Ports.IHookJsonEngine.ParseObject(string! json) -> Aw.Kernel.Result<System.Text.Json.JsonDocument!>!
+Aw.Hooks.Core.Ports.IHookJsonEngine.TryParseAny(string! text) -> System.Text.Json.JsonDocument?
+Aw.Hooks.Core.Ports.IProcessRunner
+Aw.Hooks.Core.Ports.IProcessRunner.RunAsync(Aw.Hooks.Core.Model.ProcessRunRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Aw.Hooks.Core.Model.ProcessRunResult!>!
+Aw.Hooks.Core.Ports.ITextScrubber
+Aw.Hooks.Core.Ports.ITextScrubber.Scrub(string! text) -> string!
+const Aw.Hooks.Core.Ids.SafeId.MaxLength = 128 -> int
+const Aw.Hooks.Core.Model.FailOpenCauses.ArgsInvalid = "args-invalid" -> string!
+const Aw.Hooks.Core.Model.FailOpenCauses.BudgetSkip = "budget-skip" -> string!
+const Aw.Hooks.Core.Model.FailOpenCauses.EmptyInput = "empty-input" -> string!
+const Aw.Hooks.Core.Model.FailOpenCauses.FieldMissing = "field-missing" -> string!
+const Aw.Hooks.Core.Model.FailOpenCauses.HandlerFault = "handler-fault" -> string!
+const Aw.Hooks.Core.Model.FailOpenCauses.HookScriptMissing = "hook-script-missing" -> string!
+const Aw.Hooks.Core.Model.FailOpenCauses.InputUnparsable = "input-unparsable" -> string!
+const Aw.Hooks.Core.Model.FailOpenCauses.PayloadTooDeep = "payload-too-deep" -> string!
+const Aw.Hooks.Core.Model.FailOpenCauses.PayloadUnparsable = "payload-unparsable" -> string!
+const Aw.Hooks.Core.Model.FailOpenCauses.ResultUnparsable = "result-unparsable" -> string!
+const Aw.Hooks.Core.Model.FailOpenCauses.ScriptOutsideHooksDir = "script-outside-hooks-dir" -> string!
+const Aw.Hooks.Core.Model.FailOpenCauses.StdinUnreadable = "stdin-unreadable" -> string!
+const Aw.Hooks.Core.Model.FailOpenCauses.Timeout = "timeout" -> string!
+const Aw.Hooks.Core.Model.FailOpenCauses.Unknown = "unknown" -> string!
+const Aw.Hooks.Core.Ports.IHookJsonEngine.MaxJsonDepth = 128 -> int
+override Aw.Hooks.Core.Ids.SafeId.Equals(object? obj) -> bool
+override Aw.Hooks.Core.Ids.SafeId.GetHashCode() -> int
+override Aw.Hooks.Core.Ids.SafeId.ToString() -> string!
+override Aw.Hooks.Core.Model.EncodedHookOutput.Equals(object? obj) -> bool
+override Aw.Hooks.Core.Model.EncodedHookOutput.GetHashCode() -> int
+override Aw.Hooks.Core.Model.EncodedHookOutput.ToString() -> string!
+override Aw.Hooks.Core.Model.FailOpenRecord.Equals(object? obj) -> bool
+override Aw.Hooks.Core.Model.FailOpenRecord.GetHashCode() -> int
+override Aw.Hooks.Core.Model.FailOpenRecord.ToString() -> string!
+override Aw.Hooks.Core.Model.HookBudgetCheck.Equals(object? obj) -> bool
+override Aw.Hooks.Core.Model.HookBudgetCheck.GetHashCode() -> int
+override Aw.Hooks.Core.Model.HookBudgetCheck.ToString() -> string!
+override Aw.Hooks.Core.Model.HookCostEntry.Equals(object? obj) -> bool
+override Aw.Hooks.Core.Model.HookCostEntry.GetHashCode() -> int
+override Aw.Hooks.Core.Model.HookCostEntry.ToString() -> string!
+override Aw.Hooks.Core.Model.HookDecision.Equals(object? obj) -> bool
+override Aw.Hooks.Core.Model.HookDecision.GetHashCode() -> int
+override Aw.Hooks.Core.Model.HookDecision.ToString() -> string!
+override Aw.Hooks.Core.Model.HookEnvelope.Equals(object? obj) -> bool
+override Aw.Hooks.Core.Model.HookEnvelope.GetHashCode() -> int
+override Aw.Hooks.Core.Model.HookEnvelope.ToString() -> string!
+override Aw.Hooks.Core.Model.HookExecutionOptions.Equals(object? obj) -> bool
+override Aw.Hooks.Core.Model.HookExecutionOptions.GetHashCode() -> int
+override Aw.Hooks.Core.Model.HookExecutionOptions.ToString() -> string!
+override Aw.Hooks.Core.Model.ProcessRunRequest.Equals(object? obj) -> bool
+override Aw.Hooks.Core.Model.ProcessRunRequest.GetHashCode() -> int
+override Aw.Hooks.Core.Model.ProcessRunRequest.ToString() -> string!
+override Aw.Hooks.Core.Model.ProcessRunResult.Equals(object? obj) -> bool
+override Aw.Hooks.Core.Model.ProcessRunResult.GetHashCode() -> int
+override Aw.Hooks.Core.Model.ProcessRunResult.ToString() -> string!
+override Aw.Hooks.Core.Model.ScriptResolution.Equals(object? obj) -> bool
+override Aw.Hooks.Core.Model.ScriptResolution.GetHashCode() -> int
+override Aw.Hooks.Core.Model.ScriptResolution.ToString() -> string!
+static Aw.Hooks.Core.Errors.HooksErrors.All.get -> System.Collections.Generic.IReadOnlyList<Aw.Kernel.ErrorDefinition!>!
+static Aw.Hooks.Core.HooksCoreServiceCollectionExtensions.AddHooksCore(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Aw.Hooks.Core.Ids.SafeId.From(string! value) -> Aw.Hooks.Core.Ids.SafeId
+static Aw.Hooks.Core.Ids.SafeId.IsValid(string? value) -> bool
+static Aw.Hooks.Core.Ids.SafeId.Parse(string! s, System.IFormatProvider? provider) -> Aw.Hooks.Core.Ids.SafeId
+static Aw.Hooks.Core.Ids.SafeId.TryFrom(string? value, out Aw.Hooks.Core.Ids.SafeId vo) -> bool
+static Aw.Hooks.Core.Ids.SafeId.TryParse(string? s, System.IFormatProvider? provider, out Aw.Hooks.Core.Ids.SafeId result) -> bool
+static Aw.Hooks.Core.Ids.SafeId.operator !=(Aw.Hooks.Core.Ids.SafeId left, Aw.Hooks.Core.Ids.SafeId right) -> bool
+static Aw.Hooks.Core.Ids.SafeId.operator ==(Aw.Hooks.Core.Ids.SafeId left, Aw.Hooks.Core.Ids.SafeId right) -> bool
+static Aw.Hooks.Core.Model.EncodedHookOutput.operator !=(Aw.Hooks.Core.Model.EncodedHookOutput? left, Aw.Hooks.Core.Model.EncodedHookOutput? right) -> bool
+static Aw.Hooks.Core.Model.EncodedHookOutput.operator ==(Aw.Hooks.Core.Model.EncodedHookOutput? left, Aw.Hooks.Core.Model.EncodedHookOutput? right) -> bool
+static Aw.Hooks.Core.Model.FailOpenCauses.HookExit(int exitCode) -> string!
+static Aw.Hooks.Core.Model.FailOpenCauses.Sanitize(string? cause) -> string!
+static Aw.Hooks.Core.Model.FailOpenCauses.SanitizeToken(string? value, int maxLength, string! fallback) -> string!
+static Aw.Hooks.Core.Model.FailOpenRecord.operator !=(Aw.Hooks.Core.Model.FailOpenRecord? left, Aw.Hooks.Core.Model.FailOpenRecord? right) -> bool
+static Aw.Hooks.Core.Model.FailOpenRecord.operator ==(Aw.Hooks.Core.Model.FailOpenRecord? left, Aw.Hooks.Core.Model.FailOpenRecord? right) -> bool
+static Aw.Hooks.Core.Model.HookBudgetCheck.operator !=(Aw.Hooks.Core.Model.HookBudgetCheck? left, Aw.Hooks.Core.Model.HookBudgetCheck? right) -> bool
+static Aw.Hooks.Core.Model.HookBudgetCheck.operator ==(Aw.Hooks.Core.Model.HookBudgetCheck? left, Aw.Hooks.Core.Model.HookBudgetCheck? right) -> bool
+static Aw.Hooks.Core.Model.HookBudgetPolicy.FormatCallTag(string! sessionName, int processId, System.DateTimeOffset utcNow) -> string!
+static Aw.Hooks.Core.Model.HookBudgetPolicy.IsAdvisory(string? hookName) -> bool
+static Aw.Hooks.Core.Model.HookBudgetPolicy.IsValidCallTag(string? callTag) -> bool
+static Aw.Hooks.Core.Model.HookCostEntry.operator !=(Aw.Hooks.Core.Model.HookCostEntry? left, Aw.Hooks.Core.Model.HookCostEntry? right) -> bool
+static Aw.Hooks.Core.Model.HookCostEntry.operator ==(Aw.Hooks.Core.Model.HookCostEntry? left, Aw.Hooks.Core.Model.HookCostEntry? right) -> bool
+static Aw.Hooks.Core.Model.HookDecision.Deny(string! reason) -> Aw.Hooks.Core.Model.HookDecision!
+static Aw.Hooks.Core.Model.HookDecision.FailOpen(string! cause) -> Aw.Hooks.Core.Model.HookDecision!
+static Aw.Hooks.Core.Model.HookDecision.NeutralAllow() -> Aw.Hooks.Core.Model.HookDecision!
+static Aw.Hooks.Core.Model.HookDecision.operator !=(Aw.Hooks.Core.Model.HookDecision? left, Aw.Hooks.Core.Model.HookDecision? right) -> bool
+static Aw.Hooks.Core.Model.HookDecision.operator ==(Aw.Hooks.Core.Model.HookDecision? left, Aw.Hooks.Core.Model.HookDecision? right) -> bool
+static Aw.Hooks.Core.Model.HookEnvelope.operator !=(Aw.Hooks.Core.Model.HookEnvelope? left, Aw.Hooks.Core.Model.HookEnvelope? right) -> bool
+static Aw.Hooks.Core.Model.HookEnvelope.operator ==(Aw.Hooks.Core.Model.HookEnvelope? left, Aw.Hooks.Core.Model.HookEnvelope? right) -> bool
+static Aw.Hooks.Core.Model.HookEventKindNames.ToCanonicalName(Aw.Hooks.Core.Model.HookEventKind kind) -> string!
+static Aw.Hooks.Core.Model.HookEventKindNames.ToProviderEventName(Aw.Hooks.Core.Model.ProviderKind provider, Aw.Hooks.Core.Model.HookEventKind kind) -> string!
+static Aw.Hooks.Core.Model.HookEventKindNames.TryParseAny(string? name, out Aw.Hooks.Core.Model.HookEventKind kind) -> bool
+static Aw.Hooks.Core.Model.HookEventKindNames.TryParseCliSlug(string? slug, out Aw.Hooks.Core.Model.HookEventKind kind) -> bool
+static Aw.Hooks.Core.Model.HookExecutionOptions.SandboxDroppedHandlers.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static Aw.Hooks.Core.Model.HookExecutionOptions.operator !=(Aw.Hooks.Core.Model.HookExecutionOptions? left, Aw.Hooks.Core.Model.HookExecutionOptions? right) -> bool
+static Aw.Hooks.Core.Model.HookExecutionOptions.operator ==(Aw.Hooks.Core.Model.HookExecutionOptions? left, Aw.Hooks.Core.Model.HookExecutionOptions? right) -> bool
+static Aw.Hooks.Core.Model.ProcessRunRequest.operator !=(Aw.Hooks.Core.Model.ProcessRunRequest? left, Aw.Hooks.Core.Model.ProcessRunRequest? right) -> bool
+static Aw.Hooks.Core.Model.ProcessRunRequest.operator ==(Aw.Hooks.Core.Model.ProcessRunRequest? left, Aw.Hooks.Core.Model.ProcessRunRequest? right) -> bool
+static Aw.Hooks.Core.Model.ProcessRunResult.operator !=(Aw.Hooks.Core.Model.ProcessRunResult? left, Aw.Hooks.Core.Model.ProcessRunResult? right) -> bool
+static Aw.Hooks.Core.Model.ProcessRunResult.operator ==(Aw.Hooks.Core.Model.ProcessRunResult? left, Aw.Hooks.Core.Model.ProcessRunResult? right) -> bool
+static Aw.Hooks.Core.Model.ProviderKindNames.ToWireName(Aw.Hooks.Core.Model.ProviderKind provider) -> string!
+static Aw.Hooks.Core.Model.ProviderKindNames.TryParse(string? text, out Aw.Hooks.Core.Model.ProviderKind provider) -> bool
+static Aw.Hooks.Core.Model.ScriptResolution.operator !=(Aw.Hooks.Core.Model.ScriptResolution? left, Aw.Hooks.Core.Model.ScriptResolution? right) -> bool
+static Aw.Hooks.Core.Model.ScriptResolution.operator ==(Aw.Hooks.Core.Model.ScriptResolution? left, Aw.Hooks.Core.Model.ScriptResolution? right) -> bool
+static readonly Aw.Hooks.Core.Errors.HooksErrors.CorruptProviderConfig -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Hooks.Core.Errors.HooksErrors.HandlerFault -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Hooks.Core.Errors.HooksErrors.InvalidArgs -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Hooks.Core.Errors.HooksErrors.InvalidSafeId -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Hooks.Core.Errors.HooksErrors.JsonParseFailed -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Hooks.Core.Errors.HooksErrors.JudgeCircuitOpen -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Hooks.Core.Errors.HooksErrors.LegacyRetired -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Hooks.Core.Errors.HooksErrors.PartialInstallFailure -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Hooks.Core.Errors.HooksErrors.SandboxBinaryMissing -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Hooks.Core.Errors.HooksErrors.UnknownProviderOrEvent -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Hooks.Core.Errors.HooksErrors.UnreadableStdin -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Hooks.Core.Errors.HooksErrors.WatchdogTimeout -> Aw.Kernel.ErrorDefinition!

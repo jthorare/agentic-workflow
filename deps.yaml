@@ -208,6 +208,13 @@ packages:
     note: "bugfix-state CLI for /bugFixOrchestrator; its state lives under the --state directory the skill passes, bugfix/<repo-slug>/<ticket-slug> after the switch (spec §4c)"
 
   # ---- tier 3 ----
+  - id: AwHooks
+    kind: package
+    tier: 3
+    projectPrefix: Aw.Hooks
+    src: src/Hooks
+    bins: [aw-hook]
+    note: "Tier-3 NativeAOT hook runtime (aw-hook, WS4 PR 1): unified 4-provider protocol adapter (Claude, Codex, Cursor, Antigravity), fault-isolated handler pipeline, failopen.log, and hook-costs/budget-skip; invokes Judge, Meta, and Sindri via cli edges only, keeping e_sqlite3 and SkiaSharp out of the hot path"
   - id: Sindri
     kind: package
     tier: 3
@@ -783,6 +790,46 @@ edges:
     kind: project
     status: current
     note: "Result, IService, ports (scaffolded by /new-package)"
+  - from: AwHooks
+    to: Kernel
+    kind: project
+    status: current
+    note: "Result, Error, IService, AwJson, ITypedId"
+  - from: AwHooks
+    to: KernelTelemetry
+    kind: project
+    status: current
+    note: "the aw-hook host starts Kernel telemetry in Compose (§4b.4)"
+  - from: AwHooks
+    to: Redaction
+    kind: project
+    status: current
+    note: "the text scrubber adapter behind ITextScrubber (Aw.Hooks.Infrastructure only)"
+  - from: AwHooks
+    to: Judge
+    kind: cli
+    status: planned
+    note: "hook handlers call judge through IProcessRunner (check-deps does not scan C# for cli edges)"
+  - from: AwHooks
+    to: Meta
+    kind: cli
+    status: planned
+    note: "meta hook handlers call aw-meta through IProcessRunner (check-deps does not scan C# for cli edges)"
+  - from: AwHooks
+    to: Sindri
+    kind: cli
+    status: planned
+    note: "sindri hook handlers call sindri through IProcessRunner (check-deps does not scan C# for cli edges)"
+  - from: AwHooks
+    to: Judge
+    kind: file
+    status: planned
+    note: "PR 2 hook handlers read/write judge/sessions, judge/outbox, and judge/teammate-names.jsonl"
+  - from: AwHooks
+    to: Sindri
+    kind: file
+    status: planned
+    note: "PR 2 fleet-state handler writes session state under $AW_STATE_DIR/fleet"
 
 exceptions:
   - rule: DEPS-CYCLE-001
