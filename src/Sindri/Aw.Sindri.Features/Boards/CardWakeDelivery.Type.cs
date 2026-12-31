@@ -51,7 +51,7 @@ internal sealed partial class CardWakeDelivery
             }
 
             brief = ports.Briefing?.Put(at.Launch, wake.Payload, brief);
-            typed = (await ports.Terminal.Send(at.Launch, wake.Payload, CancellationToken.None).ConfigureAwait(false)).Sent;
+            typed = await ports.Terminal.SendWake(at.Launch, wake, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

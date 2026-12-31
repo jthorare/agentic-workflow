@@ -27,6 +27,11 @@ public sealed class ResultFileTerminal(ICardReplyTerminal inner, ILedgerReader l
     /// <inheritdoc/>
     public ValueTask<bool> Holds(LaunchId launch, string line, CancellationToken cancellationToken) => inner.Holds(launch, line, cancellationToken);
 
+    // A column skill is a command for the card's own agent, never an answer to a workflow step.
+    /// <inheritdoc/>
+    public ValueTask<CardReplySend> SendCodexSkill(LaunchId launch, string line, CancellationToken cancellationToken) =>
+        inner.SendCodexSkill(launch, line, cancellationToken);
+
     /// <inheritdoc/>
     public async ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)
     {

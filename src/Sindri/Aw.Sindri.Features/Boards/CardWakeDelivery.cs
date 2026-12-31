@@ -164,9 +164,9 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return ready.IsError ? ready.Error : false;
         }
 
-        // why: such an agent may sit at a question, and the Enter after a message would answer it (issue 6916)
+        // Column skills have their own checks in CardColumnLines and CardTerminal.SendWake.
         var silent = await targets.TerminalOnly(at.Launch, cancellationToken).ConfigureAwait(false);
-        if (silent.IsError || silent.Value)
+        if (silent.IsError || (silent.Value && !CardColumnLines.Is(wake)))
         {
             return silent.IsError ? silent.Error : false;
         }

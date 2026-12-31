@@ -16,6 +16,13 @@ internal sealed class TmuxCardReplyTerminal(TmuxSessionHost tmux, string home, I
     public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken) =>
         Ended(launch) ? ValueTask.FromResult(CardReplySend.Refused) : tmux.SendReply(Host(launch), line, cancellationToken, idle: () => files.TurnOver(launch));
 
+    public ValueTask<CardReplySend> SendCodexSkill(LaunchId launch, string line, CancellationToken cancellationToken)
+    {
+        ValueTask<bool> MayType() => ValueTask.FromResult(!Ended(launch) && !files.TakenOver(launch));
+
+        return tmux.SendCarefully(Host(launch), line, new CarefulTyping(codex: true), MayType, cancellationToken);
+    }
+
     public async ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken) =>
         !Ended(launch) && await tmux.ShowsEmptyBox(Host(launch), cancellationToken).ConfigureAwait(false);
 

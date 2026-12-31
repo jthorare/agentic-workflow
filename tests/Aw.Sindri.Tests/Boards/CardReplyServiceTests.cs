@@ -261,6 +261,9 @@ public sealed partial class CardReplyServiceTests : IDisposable
 
         public ValueTask<bool> Holds(LaunchId launch, string line, CancellationToken cancellationToken) => ValueTask.FromResult(Holding);
 
+        public ValueTask<CardReplySend> SendCodexSkill(LaunchId launch, string line, CancellationToken cancellationToken) =>
+            Send(launch, line, cancellationToken);
+
         public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)
         {
             Sent.Add(line);

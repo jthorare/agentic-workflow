@@ -129,9 +129,52 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(("codex", "$" + Line42[1..]), (asked.Target.Value, asked.Say));
     }
 
-    // why: no card agent of these two reports its turns today, and Sindri types only to one that does, so a kept line would wait for ever
+    [Fact]
+    public async Task A_live_codex_without_turn_reports_gets_the_column_skill_once_in_its_own_terminal()
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var asked = await AskedFor(w, card, columns, "codex");
+        card.Views.Launches.Add(Running(asked) with { Target = asked.Target });
+        var skill = Champion("column:Doing:1:1:2");
+
+        var sent = await columns.Send(skill, Token);
+        var again = await columns.Send(skill, Token);
+
+        Assert.True(sent.IsSuccess, sent.IsError ? sent.Error.Message : null);
+        Assert.Equal(("delivered", "delivered"), (sent.Value.Outcome, again.Value.Outcome));
+        Assert.Equal([asked.Launch], w.Terminal.SentTo);
+        Assert.Equal(["$" + Line42[1..]], w.Terminal.Sent);
+        Assert.Empty((await w.Wakes.Open(_card, Token)).Value);
+        _ = Assert.Single(await Requests(w));
+    }
+
     [Theory]
-    [InlineData("codex", true, "$prChampion")]
+    [InlineData(CardReplySend.Asking)]
+    [InlineData(CardReplySend.Draft)]
+    [InlineData(CardReplySend.Refused)]
+    public async Task A_codex_skill_waits_for_the_prompt_then_goes_in_once(CardReplySend blocked)
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var asked = await AskedFor(w, card, columns, "codex");
+        card.Views.Launches.Add(Running(asked) with { Target = asked.Target });
+        w.Terminal.Next = blocked;
+        var skill = Champion("column:Doing:1:1:2");
+
+        var waiting = await columns.Send(skill, Token);
+
+        Assert.Equal("queued", waiting.Value.Outcome);
+        Assert.Equal(CardWakeState.Waiting, Assert.Single((await w.Wakes.Open(_card, Token)).Value).State);
+        w.Terminal.Next = CardReplySend.Sent;
+        w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+        Assert.Equal("delivered", (await columns.Send(skill, Token)).Value.Outcome);
+        Assert.Equal([asked.Launch, asked.Launch], w.Terminal.SentTo);
+        _ = Assert.Single(await Requests(w));
+    }
+
+    [Theory]
     [InlineData("codex", false, "$prChampion")]
     [InlineData("antigravity", true, "/prChampion")]
     [InlineData("antigravity", false, "/prChampion")]
@@ -192,7 +235,6 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Theory]
-    [InlineData("codex", LaunchState.Started, true)]
     [InlineData("codex", LaunchState.Started, false)]
     [InlineData("codex", LaunchState.Requested, false)]
     [InlineData("antigravity", LaunchState.Started, true)]

@@ -30,6 +30,14 @@ public interface ICardReplyTerminal
     /// <returns>False also when no box can be read.</returns>
     public ValueTask<bool> Holds(LaunchId launch, string line, CancellationToken cancellationToken);
 
+    /// <summary>Types a column skill only into an empty Codex prompt and verifies the text before Enter.</summary>
+    /// <param name="launch">The card's live Codex launch.</param>
+    /// <param name="line">The validated column skill line.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Refused when the terminal cannot check the prompt.</returns>
+    public ValueTask<CardReplySend> SendCodexSkill(LaunchId launch, string line, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(CardReplySend.Refused);
+
     /// <summary>Types one line and Enter.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="line">One line without control characters.</param>

@@ -64,9 +64,14 @@ internal static class CardAgents
     /// <remarks>Codex names a skill with '$', and '/' is for its own commands. Claude Code and Antigravity run '/name'. A run_skill step uses the same forms.</remarks>
     internal static string Typed(string agent, string skill) => (string.Equals(agent, Codex, StringComparison.Ordinal) ? "$" : "/") + skill;
 
-    /// <summary>Whether <paramref name="last"/> holds the card and gets messages only in its terminal (live, starting or resumable).</summary>
-    internal static bool WaitsInTerminal(LaunchRow? last, string agent, bool reportsTurnEnds) =>
-        last is not null && (last.Live || last.ResumableId is not null || last.State == LaunchState.Requested) && OnlyInTerminal(reportsTurnEnds, agent);
+    /// <summary>A card's own live Codex can take a column skill through its checked terminal prompt without a turn report.</summary>
+    internal static bool LiveCodex(LaunchRow? launch) =>
+        launch is { Live: true, Target.Value: Codex } && string.IsNullOrEmpty(launch.Step.Run);
+
+    /// <summary>Whether the agent holding the card would leave a column skill waiting forever.</summary>
+    internal static bool RefusesColumnSkill(LaunchRow? last, bool reportsTurnEnds) =>
+        last is not null && (last.Live || last.ResumableId is not null || last.State == LaunchState.Requested)
+        && OnlyInTerminal(reportsTurnEnds, last.Target.Value) && !LiveCodex(last);
 
     /// <summary>Whether a kept line of a column has the form of <paramref name="agent"/>.</summary>
     internal static bool Runs(string agent, string line) =>

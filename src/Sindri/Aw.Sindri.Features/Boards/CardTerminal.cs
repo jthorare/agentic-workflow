@@ -17,6 +17,31 @@ internal sealed class CardTerminal(ICardReplyTerminal terminal, CardReplyTargets
     /// <summary>Whether a typed line still stands in the agent's input box.</summary>
     internal ValueTask<bool> Holds(LaunchId launch, string line, CancellationToken cancellationToken) => terminal.Holds(launch, line, cancellationToken);
 
+    /// <summary>Only a column skill can use the checked Codex prompt. Ordinary wakes keep the reply rules.</summary>
+    internal async ValueTask<CardReplySend> SendWake(LaunchId launch, CardWake wake, CancellationToken cancellationToken)
+    {
+        var line = wake.Payload;
+        if (!CardColumnLines.Is(wake))
+        {
+            return (await Send(launch, line, cancellationToken).ConfigureAwait(false)).Sent;
+        }
+
+        var row = await targets.Row(launch, cancellationToken).ConfigureAwait(false);
+        if (row.IsError || row.Value is not { Live: true } agent || !string.IsNullOrEmpty(agent.Step.Run)
+            || !CardAgents.Runs(agent.Target.Value, line))
+        {
+            return CardReplySend.Refused;
+        }
+
+        if (!CardAgents.LiveCodex(agent))
+        {
+            return (await Send(launch, line, cancellationToken).ConfigureAwait(false)).Sent;
+        }
+
+        var typed = await terminal.SendCodexSkill(launch, line, cancellationToken).ConfigureAwait(false);
+        return CardReplyRefusals.Reason(typed) is null ? typed : CardReplySend.Refused;
+    }
+
     /// <summary>Types one line and Enter. An agent that can't report the end of its turn gets nothing typed, and the reason is named.</summary>
     internal async ValueTask<(CardReplySend Sent, Error? Why)> Send(LaunchId launch, string line, CancellationToken cancellationToken)
     {
