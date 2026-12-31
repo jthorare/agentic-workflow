@@ -122,6 +122,8 @@ public static class ChooseQuestion
         PromptWithoutInput = input => Prompt(input, inputCapChars, withFacts: false),
         InputCapChars = inputCapChars,
         InputProblem = InputProblem,
+        RedactsBeforePrompt = true,
+        Fences = true,
     };
 
     private static bool IsName(string name) =>

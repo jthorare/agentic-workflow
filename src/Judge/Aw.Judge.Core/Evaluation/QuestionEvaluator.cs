@@ -202,7 +202,7 @@ public sealed partial class QuestionEvaluator(IDecisionLog log, IInputRedactor r
         QuestionDefinition<TInput> question, TInput input, Lineup lineup, EvaluationRun run, CancellationToken cancellationToken)
         where TInput : class
     {
-        if (TimedOut(() => question.ToRef(input), out var reference))
+        if (TimedOut(() => Reference(question, input, run), out var reference))
         {
             return await RuleTimedOut(question, run, cancellationToken).ConfigureAwait(false);
         }
