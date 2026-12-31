@@ -1,4 +1,5 @@
 using Aw.Redaction;
+using Aw.Sindri.Ui.Phone.Platform;
 
 namespace Aw.Sindri.Ui.Phone.Widgets;
 
@@ -30,8 +31,6 @@ public sealed record WidgetSnapshot(
 
     /// <summary>Display label for the cross-computer aggregate mode.</summary>
     public const string AllComputersName = "All Computers (Urgent)";
-
-    private const string BlockedPlaceholder = "[REDACTED]";
 
     /// <summary>
     /// Builds a sanitized snapshot from per-computer summaries, scrubbing every title, subtitle, and computer name via <paramref name="redactor"/>,
@@ -79,7 +78,7 @@ public sealed record WidgetSnapshot(
 
     private static WidgetComputerSummary CleanComputer(WidgetComputerSummary raw, IRedactor redactor, int maxItems)
     {
-        var name = Scrub(raw.ComputerName, redactor);
+        var name = ScrubbedText.Clean(raw.ComputerName, redactor);
         return new WidgetComputerSummary(
             raw.ComputerId,
             name,
@@ -106,12 +105,12 @@ public sealed record WidgetSnapshot(
 
         return [.. items.Take(maxItems).Select(item => new WidgetItemSummary(
             item.Id,
-            Scrub(item.Title, redactor),
-            item.Subtitle is null ? null : Scrub(item.Subtitle, redactor),
+            ScrubbedText.Clean(item.Title, redactor),
+            item.Subtitle is null ? null : ScrubbedText.Clean(item.Subtitle, redactor),
             item.Urgency,
             item.HighRisk,
             string.IsNullOrWhiteSpace(item.ComputerId) ? computerId : item.ComputerId,
-            string.IsNullOrWhiteSpace(item.ComputerName) ? computerName : Scrub(item.ComputerName, redactor)))];
+            string.IsNullOrWhiteSpace(item.ComputerName) ? computerName : ScrubbedText.Clean(item.ComputerName, redactor)))];
     }
 
     private static WidgetComputerSummary BuildAggregate(IReadOnlyList<WidgetComputerSummary> computers, int maxItems)
@@ -142,16 +141,4 @@ public sealed record WidgetSnapshot(
             Title = i.Title.Length > maxTitleChars ? i.Title[..maxTitleChars] : i.Title,
             Subtitle = dropSubtitles ? null : i.Subtitle,
         })];
-
-    private static string Scrub(string? text, IRedactor redactor)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return string.Empty;
-        }
-
-        var result = redactor.Scrub(text);
-        var safe = result.Outcome == ScrubOutcome.Blocked ? BlockedPlaceholder : result.Text;
-        return string.Join(' ', safe.Split(['\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries)).Trim();
-    }
 }

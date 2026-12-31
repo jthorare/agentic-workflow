@@ -37,9 +37,6 @@ public sealed record IntentRequest(string Intent)
     /// <summary>Gets the optional destination item or card id for 'OpenSindri'.</summary>
     public string? TargetId { get; init; }
 
-    /// <summary>Gets an optional caller-level opt-in for unlocked headless 'TellMate' replies when 'LockOn' is enabled.</summary>
-    public bool? AllowUnlockedMate { get; init; }
-
     /// <summary>Gets an optional idempotency UUIDv7 for 'TellMate'.</summary>
     public string? RequestId { get; init; }
 }

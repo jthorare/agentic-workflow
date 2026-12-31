@@ -69,7 +69,7 @@ internal sealed partial class LinkSession
             _up = null;
         }
 
-        _ = Close(first.Id);   // not waited for: a close only ever ends in idle
+        _ = Close(first.Id, onlyIfInactive: true);   // not waited for: a close only ever ends in idle
     }
 
     private void TakeOver(Computer computer)
@@ -86,8 +86,8 @@ internal sealed partial class LinkSession
 
         if (before is not null && before.Id != computer.Id)
         {
-            // Not waited for: the new computer is up, and closing waits for any leased intent to drain before disconnecting.
-            _ = Close(before.Id);
+            // Not waited for: the new computer is up, and closing waits for any leased intent to drain before disconnecting if still inactive.
+            _ = Close(before.Id, onlyIfInactive: true);
         }
     }
 

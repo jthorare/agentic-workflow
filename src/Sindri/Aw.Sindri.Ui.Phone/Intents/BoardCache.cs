@@ -6,7 +6,7 @@ namespace Aw.Sindri.Ui.Phone.Intents;
 /// In-memory cache of board names per saved computer, resolving spoken board queries via exact id, case-insensitive exact name, or unique prefix match
 /// without extra network round-trips.
 /// </summary>
-public sealed class BoardCache
+internal sealed class BoardCache
 {
     private readonly Lock _lock = new();
     private readonly Dictionary<string, IReadOnlyList<BoardSummary>> _byComputer = new(StringComparer.Ordinal);
@@ -14,7 +14,7 @@ public sealed class BoardCache
     /// <summary>Replaces the cached boards for <paramref name="computerId"/>.</summary>
     /// <param name="computerId">The saved computer id.</param>
     /// <param name="boards">The latest board summaries.</param>
-    public void Update(string computerId, IReadOnlyList<BoardSummary> boards)
+    internal void Update(string computerId, IReadOnlyList<BoardSummary> boards)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(computerId);
         ArgumentNullException.ThrowIfNull(boards);
@@ -34,7 +34,7 @@ public sealed class BoardCache
     /// <param name="computerId">The saved computer id.</param>
     /// <param name="boards">The cached boards when present.</param>
     /// <returns>True when boards are cached for the computer.</returns>
-    public bool TryGet(string computerId, out IReadOnlyList<BoardSummary> boards)
+    internal bool TryGet(string computerId, out IReadOnlyList<BoardSummary> boards)
     {
         lock (_lock)
         {
@@ -51,7 +51,7 @@ public sealed class BoardCache
 
     /// <summary>Clears cached boards for one computer, or all computers when <paramref name="computerId"/> is null.</summary>
     /// <param name="computerId">The computer id to clear, or null to clear all.</param>
-    public void Invalidate(string? computerId = null)
+    internal void Invalidate(string? computerId = null)
     {
         lock (_lock)
         {
@@ -70,7 +70,7 @@ public sealed class BoardCache
     /// <param name="computerId">The saved computer id.</param>
     /// <param name="query">The spoken board name or id.</param>
     /// <returns>The resolution result.</returns>
-    public BoardMatch Resolve(string computerId, string query) =>
+    internal BoardMatch Resolve(string computerId, string query) =>
         TryGet(computerId, out var boards) ? Resolve(boards, query) : new BoardMatch(BoardMatchKind.NotFound);
 
     /// <summary>
@@ -80,7 +80,7 @@ public sealed class BoardCache
     /// <param name="boards">The available boards.</param>
     /// <param name="query">The spoken board name or id.</param>
     /// <returns>The resolution result.</returns>
-    public static BoardMatch Resolve(IReadOnlyList<BoardSummary> boards, string query)
+    internal static BoardMatch Resolve(IReadOnlyList<BoardSummary> boards, string query)
     {
         ArgumentNullException.ThrowIfNull(boards);
         var trimmed = query?.Trim() ?? string.Empty;

@@ -15,21 +15,14 @@ internal sealed class IntentLinkLease : IDisposable
     {
         _session = session;
         ComputerId = computerId;
-        LocalPort = localPort;
         Address = RemoteSindri.Address(localPort);
     }
 
     /// <summary>Gets the computer whose warm tunnel is borrowed.</summary>
     internal ComputerId ComputerId { get; }
 
-    /// <summary>Gets the local loopback port of the borrowed forward.</summary>
-    internal int LocalPort { get; }
-
     /// <summary>Gets the loopback base URI of the borrowed forward.</summary>
     internal Uri Address { get; }
-
-    /// <summary>Gets a value indicating whether this lease has been released.</summary>
-    internal bool IsReleased => Volatile.Read(ref _session) is null;
 
     /// <summary>Releases this borrow once; safe to call multiple times.</summary>
     public void Dispose()

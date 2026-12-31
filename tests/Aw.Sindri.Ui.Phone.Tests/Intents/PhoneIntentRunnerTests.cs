@@ -8,14 +8,14 @@ using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Intents;
 
-/// <summary>Tests for <see cref="PhoneIntentRunner"/> covering warm <see cref="LinkSession"/> leases, StopAll drain safety, read fallback, single-flight one-shot dials, deadlines, and telemetry.</summary>
+/// <summary>Tests for <see cref="PhoneIntentRunner"/> covering warm leases, read fallback, write no-fallback, single-flight dials, deadlines, cancellation, and disposal.</summary>
 [Trait("Lane", "unit")]
 public sealed class PhoneIntentRunnerTests
 {
     [Fact]
-    public async Task PhoneIntentRunner_leases_warm_LinkSession_so_StopAll_cannot_sever_inflight_call()
+    public void PhoneIntentRunner_leases_warm_LinkSession_so_StopAll_cannot_sever_inflight_call() => UiPump.Run(async () =>
     {
-        var (rig, ports, book) = await SetupPairedAsync();
+        var (_, ports, book) = await SetupPairedAsync();
         var session = new LinkSession(ports);
         session.Pick(PhoneRig.Studio);
         await session.Connect();
@@ -31,10 +31,10 @@ public sealed class PhoneIntentRunnerTests
         var recorded = Assert.Single(telemetry.Events);
         Assert.Equal("leased", recorded.Phase);
         Assert.Equal("ok", recorded.Outcome);
-    }
+    });
 
     [Fact]
-    public async Task PhoneIntentRunner_falls_back_once_to_oneshot_for_idempotent_read_when_leased_transport_drops()
+    public void PhoneIntentRunner_falls_back_once_to_oneshot_for_idempotent_read_when_leased_transport_drops() => UiPump.Run(async () =>
     {
         var (_, ports, book) = await SetupPairedAsync();
         var session = new LinkSession(ports);
@@ -68,7 +68,39 @@ public sealed class PhoneIntentRunnerTests
         Assert.Equal(2, attempts);
         Assert.Contains(telemetry.Events, static e => e.Phase == "leased" && e.Outcome == "fallback");
         Assert.Contains(telemetry.Events, static e => e.Phase == "oneshot" && e.Outcome == "ok");
-    }
+    });
+
+    [Fact]
+    public void PhoneIntentRunner_does_not_fallback_to_oneshot_for_non_idempotent_write_on_transient_failure() => UiPump.Run(async () =>
+    {
+        var (_, ports, book) = await SetupPairedAsync();
+        var session = new LinkSession(ports);
+        session.Pick(PhoneRig.Studio);
+        await session.Connect();
+
+        var telemetry = new RecordingIntentTelemetry();
+        using var runner = new PhoneIntentRunner(ports, book, () => session, telemetry);
+        var attempts = 0;
+
+        var result = await runner.ExecuteAsync(
+            "TellMate",
+            PhoneRig.Studio.Id.Value,
+            isIdempotentRead: false,
+            (ctx, _) =>
+            {
+                attempts++;
+                Assert.True(ctx.UsedLease);
+                return Task.FromResult<Result<string>>(new Error("SND-UI-002", ErrorKind.Unavailable, "tunnel dropped mid-write"));
+            },
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsError);
+        Assert.Equal("SND-UI-002", result.Error.Code);
+        Assert.Equal(1, attempts);
+        var recorded = Assert.Single(telemetry.Events);
+        Assert.Equal("leased", recorded.Phase);
+        Assert.Equal("error", recorded.Outcome);
+    });
 
     [Fact]
     public async Task PhoneIntentRunner_serializes_concurrent_oneshot_dials_per_computer_within_15s_deadline()
@@ -80,6 +112,71 @@ public sealed class PhoneIntentRunnerTests
 
         await AssertSingleFlightSerializationAsync(runner, telemetry, ct);
         await AssertFifteenSecondDeadlineAsync(runner, rig, telemetry, ct);
+    }
+
+    [Fact]
+    public async Task PhoneIntentRunner_reports_caller_cancellation_distinctly_from_timeout()
+    {
+        var (rig, ports, book) = await SetupPairedAsync();
+        var telemetry = new RecordingIntentTelemetry();
+        using var runner = new PhoneIntentRunner(ports, book, sessionProvider: null, telemetry);
+        using var callerCts = new CancellationTokenSource();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var running = runner.ExecuteAsync<int>(
+            "CheckNeedsYou",
+            PhoneRig.Studio.Id.Value,
+            isIdempotentRead: true,
+            async (ctx, token) =>
+            {
+                Assert.False(ctx.UsedLease);
+                _ = started.TrySetResult();
+                await Task.Delay(TimeSpan.FromSeconds(60), rig.Clock, token);
+                return 0;
+            },
+            callerCts.Token);
+
+        await started.Task;
+        await callerCts.CancelAsync();
+        var cancelled = await running;
+
+        Assert.True(cancelled.IsError);
+        Assert.Equal("AW-INTENT-008", cancelled.Error.Code);
+        var recorded = Assert.Single(telemetry.Events);
+        Assert.Equal("oneshot", recorded.Phase);
+        Assert.Equal("cancelled", recorded.Outcome);
+    }
+
+    [Fact]
+    public async Task PhoneIntentRunner_dispose_waits_for_inflight_oneshot_and_rejects_new_calls()
+    {
+        var (_, ports, book) = await SetupPairedAsync();
+        var runner = new PhoneIntentRunner(ports, book);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var inflight = runner.ExecuteAsync<int>(
+            "CheckNeedsYou",
+            PhoneRig.Studio.Id.Value,
+            isIdempotentRead: true,
+            async (_, _) =>
+            {
+                _ = entered.TrySetResult();
+                await release.Task;
+                return 7;
+            },
+            TestContext.Current.CancellationToken);
+
+        await entered.Task;
+        runner.Dispose();
+        var rejected = await runner.ExecuteAsync("CheckNeedsYou", PhoneRig.Studio.Id.Value, isIdempotentRead: true, static (_, _) => Task.FromResult<Result<int>>(1), TestContext.Current.CancellationToken);
+        _ = release.TrySetResult();
+        var completed = await inflight;
+
+        Assert.True(rejected.IsError);
+        Assert.Equal("AW-INTENT-019", rejected.Error.Code);
+        Assert.True(completed.IsSuccess);
+        Assert.Equal(7, completed.Value);
     }
 
     private static async Task<(PhoneRig Rig, PhonePorts Ports, PhoneBook Book)> SetupPairedAsync()
@@ -184,7 +281,7 @@ public sealed class PhoneIntentRunnerTests
         var timedOut = await hung;
 
         Assert.True(timedOut.IsError);
-        Assert.Equal("INTENT-TIMEOUT", timedOut.Error.Code);
+        Assert.Equal("AW-INTENT-007", timedOut.Error.Code);
         Assert.Equal(ErrorKind.Timeout, timedOut.Error.Kind);
         Assert.Contains(telemetry.Events, static e => e.Phase == "oneshot" && e.Outcome == "timeout");
     }

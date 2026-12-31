@@ -1,35 +1,28 @@
-using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Intents;
 
 /// <summary>Needs You read and live server-verified HighRisk == false answer handlers.</summary>
-public sealed partial class PhoneIntentDispatcher
+#pragma warning disable MA0182 // why: only the iPhone head uses it, and that project builds on a Mac
+internal sealed partial class PhoneIntentDispatcher
+#pragma warning restore MA0182
 {
-    private async Task<IntentResponse> HandleCheckNeedsYouAsync(IntentRequest request, CancellationToken cancellationToken)
-    {
-        var run = await _runner.ExecuteAsync(
+    private Task<IntentResponse> HandleCheckNeedsYouAsync(IntentRequest request, CancellationToken cancellationToken) =>
+        ExecuteReadAsync(
             "CheckNeedsYou",
             request.ComputerId,
-            isIdempotentRead: true,
-            async (ctx, ct) =>
-            {
-                var list = await ctx.Api.NeedsYou(ctx.Address, ct).ConfigureAwait(false);
-                return list.IsError
-                    ? (Result<IntentResponse>)list.Error
-                    : _formatter.FormatNeedsYou(list.Value.Rows, ctx.Saved.Computer.Id.Value, ctx.Saved.Computer.Name, ctx.MultipleComputers);
-            },
-            cancellationToken).ConfigureAwait(false);
-        return run.IsSuccess ? run.Value : ErrorResponse(run.Error);
-    }
+            static (ctx, ct) => ctx.Api.NeedsYou(ctx.Address, ct),
+            (list, ctx) => _formatter.FormatNeedsYou(list.Rows, ctx.Saved.Computer.Id.Value, ctx.Saved.Computer.Name, ctx.MultipleComputers),
+            cancellationToken);
 
     private async Task<IntentResponse> HandleAnswerNeedsYouAsync(IntentRequest request, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.RowId)
-            || (string.IsNullOrWhiteSpace(request.Choice) && string.IsNullOrWhiteSpace(request.Text)))
+        if (TrimOrNull(request.RowId) is null
+            || (TrimOrNull(request.Choice) is null && TrimOrNull(request.Text) is null))
         {
-            return IntentResponse.Failure("INTENT-INVALID-REQUEST", "Specify which item to answer and what to reply.");
+            return IntentResponse.Failure(PhoneIntentErrors.InvalidRequest.Code, "Specify which item to answer and what to reply.");
         }
 
         var run = await _runner.ExecuteAsync(
@@ -53,7 +46,7 @@ public sealed partial class PhoneIntentDispatcher
         var row = FindNeedsYouRow(live.Value.Rows, request.RowId!); // why: validated non-whitespace in HandleAnswerNeedsYouAsync
         if (row is null)
         {
-            return IntentResponse.Failure("INTENT-ITEM-GONE", IntentSpokenFormatter.TruncateText($"That item is no longer waiting{_formatter.WhereSuffix(mac, ctx.MultipleComputers)}.")) with
+            return IntentResponse.Failure(PhoneIntentErrors.ItemGone.Code, IntentSpokenFormatter.TruncateText($"That item is no longer waiting{_formatter.WhereSuffix(mac, ctx.MultipleComputers)}.")) with
             {
                 ComputerId = ctx.Saved.Computer.Id.Value,
                 ComputerName = mac,
@@ -93,17 +86,20 @@ public sealed partial class PhoneIntentDispatcher
             return decision.Error;
         }
 
-        var optionId = ResolveDecisionOption(decision.Value, request.Choice ?? request.Text ?? string.Empty);
+        var choice = TrimOrNull(request.Choice);
+        var text = TrimOrNull(request.Text);
+        var optionId = ResolveDecisionOption(decision.Value, choice ?? text ?? string.Empty);
         if (optionId is null)
         {
-            return IntentResponse.Failure("INTENT-INVALID-CHOICE", "That choice isn't available for this item.") with
+            return IntentResponse.Failure(PhoneIntentErrors.InvalidChoice.Code, PhoneIntentErrors.InvalidChoice.Title) with
             {
                 ComputerId = ctx.Saved.Computer.Id.Value,
                 ComputerName = mac,
             };
         }
 
-        var decided = await ctx.Api.Decide(ctx.Address, decision.Value.Id, new DecideRequest(optionId, request.Text), ct).ConfigureAwait(false);
+        var note = choice is not null ? text : null;
+        var decided = await ctx.Api.Decide(ctx.Address, decision.Value.Id, new DecideRequest(optionId, note), ct).ConfigureAwait(false);
         if (decided.IsError)
         {
             return decided.Error;
@@ -120,14 +116,17 @@ public sealed partial class PhoneIntentDispatcher
         string mac,
         CancellationToken ct)
     {
-        if (row.Id.Split(':') is not ["question", var at, var occurrence, var node, .. var rest])
+        if (!QuestionRowId.TryParse(row, out var target))
         {
-            return IntentResponse.Failure("INTENT-INVALID-REQUEST", "That question can't be answered headlessly.");
+            return IntentResponse.Failure(PhoneIntentErrors.InvalidRequest.Code, "That question can't be answered headlessly.");
         }
 
-        int? item = rest is [var text] && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
-        var body = new AnswerQuestionBodyView(request.Text, item, request.Choice, request.Ask ?? row.Ask);
-        var answered = await ctx.Api.AnswerQuestion(ctx.Address, $"{at}:{occurrence}", node, body, ct).ConfigureAwait(false);
+        var choice = TrimOrNull(request.Choice);
+        var text = TrimOrNull(request.Text);
+        var body = choice is not null
+            ? new AnswerQuestionBodyView(Text: null, Item: target.Item, Choice: choice, Ask: request.Ask ?? row.Ask)
+            : new AnswerQuestionBodyView(Text: text, Item: target.Item, Choice: null, Ask: request.Ask ?? row.Ask);
+        var answered = await ctx.Api.AnswerQuestion(ctx.Address, target.Run, target.Node, body, ct).ConfigureAwait(false);
         if (answered.IsError)
         {
             return answered.Error;
@@ -147,7 +146,7 @@ public sealed partial class PhoneIntentDispatcher
         var decisionId = row.Subject?.Id ?? (row.Id.StartsWith("decision:", StringComparison.Ordinal) ? row.Id["decision:".Length..] : null);
         if (string.IsNullOrWhiteSpace(decisionId))
         {
-            return new Error("INTENT-DECISION-NOT-FOUND", ErrorKind.NotFound, "That item has no decision to answer.");
+            return PhoneIntentErrors.DecisionNotFound.With(PhoneIntentErrors.DecisionNotFound.Title);
         }
 
         var list = await ctx.Api.Decisions(ctx.Address, pending: true, item: null, ct).ConfigureAwait(false);
@@ -158,7 +157,7 @@ public sealed partial class PhoneIntentDispatcher
 
         var found = list.Value.Decisions.FirstOrDefault(d => string.Equals(d.Id, decisionId, StringComparison.Ordinal));
         return found is null
-            ? new Error("INTENT-ITEM-GONE", ErrorKind.NotFound, "That decision is no longer pending.")
+            ? PhoneIntentErrors.ItemGone.With("That decision is no longer pending.")
             : new NeedsYouDecisionView(found.Id, found.Question, found.FiledBy, found.Recommended, found.Options);
     }
 

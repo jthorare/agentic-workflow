@@ -5,4 +5,4 @@ namespace Aw.Sindri.Ui.Phone.Intents;
 /// <param name="Name">The board's display name.</param>
 /// <param name="AutoMove">Whether bound workflows may automatically move cards on success.</param>
 /// <param name="DefaultColumn">The board's first column name, or null when unknown.</param>
-public sealed record BoardSummary(string Id, string Name, bool AutoMove = false, string? DefaultColumn = null);
+internal sealed record BoardSummary(string Id, string Name, bool AutoMove = false, string? DefaultColumn = null);

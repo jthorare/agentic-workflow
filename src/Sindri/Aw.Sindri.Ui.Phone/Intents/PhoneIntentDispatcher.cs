@@ -8,7 +8,9 @@ namespace Aw.Sindri.Ui.Phone.Intents;
 /// Headless router for Siri App Intents and background quick actions. Enforces live server-side HighRisk == false checks, LockOn gating for
 /// TellMate, board automation guards for AddBoardCard, and <see cref="Redaction.IRedactor"/> scrubbing across all spoken answers.
 /// </summary>
-public sealed partial class PhoneIntentDispatcher
+#pragma warning disable MA0182 // why: only the iPhone head uses it, and that project builds on a Mac
+internal sealed partial class PhoneIntentDispatcher
+#pragma warning restore MA0182
 {
     private readonly PhoneIntentRunner _runner;
     private readonly PhoneBook _book;
@@ -32,20 +34,20 @@ public sealed partial class PhoneIntentDispatcher
     }
 
     /// <summary>Gets or sets a value indicating whether the user explicitly opted into unlocked headless TellMate writes while LockOn is enabled.</summary>
-    public bool AllowUnlockedHeadlessMate { get; set; }
+    internal bool AllowUnlockedHeadlessMate { get; set; }
 
     /// <summary>Decodes a UTF-8 JSON payload, dispatches it, and encodes the response within the 64 KB C ABI boundary.</summary>
     /// <param name="utf8Payload">The raw UTF-8 JSON request payload.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The encoded UTF-8 JSON response bytes.</returns>
-    public Task<byte[]> DispatchUtf8Async(ReadOnlyMemory<byte> utf8Payload, CancellationToken cancellationToken = default) =>
+    internal Task<byte[]> DispatchUtf8Async(ReadOnlyMemory<byte> utf8Payload, CancellationToken cancellationToken = default) =>
         IntentBridgeMarshaling.InvokeAsync(utf8Payload, DispatchAsync, cancellationToken);
 
     /// <summary>Routes one decoded <see cref="IntentRequest"/> to its handler.</summary>
     /// <param name="request">The decoded request.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The spoken and structured response.</returns>
-    public Task<IntentResponse> DispatchAsync(IntentRequest request, CancellationToken cancellationToken = default)
+    internal Task<IntentResponse> DispatchAsync(IntentRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         return request.Intent.Trim() switch
@@ -58,14 +60,14 @@ public sealed partial class PhoneIntentDispatcher
             "CheckReviews" => HandleCheckReviewsAsync(request, cancellationToken),
             "CheckBoardStatus" => HandleCheckBoardStatusAsync(request, cancellationToken),
             "AddBoardCard" => HandleAddBoardCardAsync(request, cancellationToken),
-            _ => Task.FromResult(IntentResponse.Failure("INTENT-UNKNOWN", "That Sindri action isn't supported yet.")),
+            _ => Task.FromResult(IntentResponse.Failure(PhoneIntentErrors.UnknownIntent.Code, PhoneIntentErrors.UnknownIntent.Title)),
         };
     }
 
     private IntentResponse HandleOpenSindri(IntentRequest request)
     {
         var resolved = _runner.ResolveComputer(request.ComputerId);
-        var tab = string.IsNullOrWhiteSpace(request.Tab) ? "boards" : request.Tab.Trim();
+        var tab = TrimOrNull(request.Tab) ?? "boards";
         if (resolved.IsError)
         {
             return IntentResponse.Foreground("open_app", "Opening Sindri.", tab, request.TargetId);
@@ -101,10 +103,10 @@ public sealed partial class PhoneIntentDispatcher
 
     private async Task<IntentResponse> HandleTellMateAsync(IntentRequest request, CancellationToken cancellationToken)
     {
-        var text = request.Text?.Trim() ?? string.Empty;
-        if (text.Length == 0)
+        var text = TrimOrNull(request.Text);
+        if (text is null)
         {
-            return IntentResponse.Failure("INTENT-INVALID-REQUEST", "Tell me what to send to Mate.");
+            return IntentResponse.Failure(PhoneIntentErrors.InvalidRequest.Code, "Tell me what to send to Mate.");
         }
 
         var resolved = _runner.ResolveComputer(request.ComputerId);
@@ -115,8 +117,7 @@ public sealed partial class PhoneIntentDispatcher
 
         var (saved, multi) = resolved.Value;
         var mac = _formatter.Scrub(saved.Computer.Name);
-        var optedIn = AllowUnlockedHeadlessMate || request.AllowUnlockedMate == true;
-        if (_book.Data.LockOn && !optedIn)
+        if (_book.Data.LockOn && !AllowUnlockedHeadlessMate)
         {
             var prompt = IntentSpokenFormatter.TruncateText($"Unlock Sindri to send that to Mate{_formatter.WhereSuffix(mac, multi)}.");
             return IntentResponse.Foreground("lock_on", prompt, "mate") with { ComputerId = saved.Computer.Id.Value, ComputerName = mac };
@@ -146,9 +147,7 @@ public sealed partial class PhoneIntentDispatcher
             return IntentResponse.Foreground("mate_stopped", prompt, "mate") with { ComputerId = ctx.Saved.Computer.Id.Value, ComputerName = mac };
         }
 
-        var messageId = string.IsNullOrWhiteSpace(requestId)
-            ? Guid.CreateVersion7(_clock.GetUtcNow()).ToString("D")
-            : requestId.Trim();
+        var messageId = TrimOrNull(requestId) ?? Guid.CreateVersion7(_clock.GetUtcNow()).ToString("D");
         var sent = await ctx.Api.MessageMate(ctx.Address, new MateMessageBody(messageId, text, chat.Value.Conversation), ct).ConfigureAwait(false);
         if (sent.IsError)
         {
@@ -159,18 +158,29 @@ public sealed partial class PhoneIntentDispatcher
         return new IntentResponse(Ok: true, spoken) { ComputerId = ctx.Saved.Computer.Id.Value, ComputerName = mac };
     }
 
-    private async Task<IntentResponse> HandleCheckReviewsAsync(IntentRequest request, CancellationToken cancellationToken)
-    {
-        var run = await _runner.ExecuteAsync(
+    private Task<IntentResponse> HandleCheckReviewsAsync(IntentRequest request, CancellationToken cancellationToken) =>
+        ExecuteReadAsync(
             "CheckReviews",
             request.ComputerId,
+            static (ctx, ct) => ctx.Api.Reviews(ctx.Address, ct),
+            (reviews, ctx) => _formatter.FormatReviews(reviews, ctx.Saved.Computer.Id.Value, ctx.Saved.Computer.Name, ctx.MultipleComputers),
+            cancellationToken);
+
+    private async Task<IntentResponse> ExecuteReadAsync<TData>(
+        string intentName,
+        string? computerId,
+        Func<IntentRunContext, CancellationToken, Task<Result<TData>>> fetch,
+        Func<TData, IntentRunContext, IntentResponse> format,
+        CancellationToken cancellationToken)
+    {
+        var run = await _runner.ExecuteAsync(
+            intentName,
+            computerId,
             isIdempotentRead: true,
             async (ctx, ct) =>
             {
-                var reviews = await ctx.Api.Reviews(ctx.Address, ct).ConfigureAwait(false);
-                return reviews.IsError
-                    ? (Result<IntentResponse>)reviews.Error
-                    : _formatter.FormatReviews(reviews.Value, ctx.Saved.Computer.Id.Value, ctx.Saved.Computer.Name, ctx.MultipleComputers);
+                var data = await fetch(ctx, ct).ConfigureAwait(false);
+                return data.IsError ? (Result<IntentResponse>)data.Error : format(data.Value, ctx);
             },
             cancellationToken).ConfigureAwait(false);
         return run.IsSuccess ? run.Value : ErrorResponse(run.Error);
@@ -182,4 +192,7 @@ public sealed partial class PhoneIntentDispatcher
             ComputerId = computerId,
             ComputerName = computerName,
         };
+
+    private static string? TrimOrNull(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

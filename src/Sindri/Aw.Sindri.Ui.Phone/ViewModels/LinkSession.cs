@@ -63,11 +63,13 @@ internal sealed partial class LinkSession
     /// <param name="computer">Which computer.</param>
     internal void Pick(Computer computer)
     {
-        LetGo(Current, computer);
-        LetGo(_up, computer);
+        var previous = Current;
+        var previousUp = _up;
         (Current, StartedWithPassword, IsSigningInWithPassword) = (computer, false, false);
         _wanted = null;
         WasConnected = IsUp(StateOf(computer.Id));
+        LetGo(previous, computer);
+        LetGo(previousUp, computer);
     }
 
     /// <summary>Connects the current computer with this phone's key; one that is up already stays as it is.</summary>
@@ -141,6 +143,11 @@ internal sealed partial class LinkSession
         try
         {
             await drain.ConfigureAwait(true);
+            foreach (var removal in _removals)
+            {
+                removal.Stopped = true;
+            }
+
             await _links.DisconnectAll().ConfigureAwait(true);
         }
         finally

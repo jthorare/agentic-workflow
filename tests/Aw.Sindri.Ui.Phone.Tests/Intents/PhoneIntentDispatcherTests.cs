@@ -61,7 +61,8 @@ public sealed class PhoneIntentDispatcherTests
         Assert.Equal("reviews", openApp.TargetTab);
 
         Assert.True(book.Data.LockOn);
-        var lockedMate = await dispatcher.DispatchAsync(new IntentRequest("TellMate") { Text = "Check CI" }, ct);
+        var jsonBypass = Encoding.UTF8.GetBytes("""{"intent":"TellMate","text":"Check CI","allowUnlockedMate":true}""");
+        var lockedMate = IntentBridgeMarshaling.DecodeResponse(await dispatcher.DispatchUtf8Async(jsonBypass, ct)).Value;
         Assert.True(lockedMate.Ok && lockedMate.RequiresForeground);
         Assert.Equal("lock_on", lockedMate.ForegroundReason);
         Assert.DoesNotContain("POST /sindri/mate/messages", rig.Sindri.Calls, StringComparer.Ordinal);

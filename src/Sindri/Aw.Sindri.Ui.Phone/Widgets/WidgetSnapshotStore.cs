@@ -5,15 +5,20 @@ namespace Aw.Sindri.Ui.Phone.Widgets;
 
 /// <summary>
 /// Thread-safe <see cref="IWidgetSnapshotStore"/> implementation over <see cref="IWidgetSnapshotStorage"/> providing <see cref="SemaphoreSlim"/>(1, 1)
-/// serialization, monotonic <see cref="WidgetSnapshot.AsOf"/> ordering, <see cref="IRedactor"/> scrubbing, 64 KB read/write bounds, and partial/full wipes.
+/// serialization, live-storage monotonic <see cref="WidgetSnapshot.AsOf"/> ordering (including across wipes), <see cref="IRedactor"/> scrubbing,
+/// 64 KB read/write bounds, and partial/full wipes.
 /// </summary>
-public sealed class WidgetSnapshotStore : IWidgetSnapshotStore, IDisposable
+#pragma warning disable MA0182 // why: only the iPhone head uses it, and that project builds on a Mac
+internal sealed class WidgetSnapshotStore : IWidgetSnapshotStore, IDisposable
+#pragma warning restore MA0182
 {
     private readonly IWidgetSnapshotStorage _storage;
     private readonly IRedactor _redactor;
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private DateTimeOffset? _lastWrittenAsOf;
-    private int _disposed;
+    private readonly Lock _stateLock = new();
+    private DateTimeOffset? _highWaterAsOf;
+    private int _activeOps;
+    private bool _disposed;
 
     /// <summary>Creates a guarded snapshot store over <paramref name="storage"/>.</summary>
     /// <param name="storage">The underlying atomic byte storage.</param>
@@ -26,84 +31,124 @@ public sealed class WidgetSnapshotStore : IWidgetSnapshotStore, IDisposable
     }
 
     /// <inheritdoc />
-    public async Task<Result<WidgetSnapshot?>> ReadAsync(CancellationToken cancellationToken)
+    public Task<Result<WidgetSnapshot?>> ReadAsync(CancellationToken cancellationToken) =>
+        RunGuardedAsync(ReadUnlockedAsync, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<bool>> WriteAsync(WidgetSnapshot snapshot, CancellationToken cancellationToken)
     {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            return await ReadUnlockedAsync(cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = _gate.Release();
-        }
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return RunGuardedAsync(ct => WriteUnlockedAsync(snapshot, ct), cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<Result<bool>> WriteAsync(WidgetSnapshot snapshot, CancellationToken cancellationToken)
+    public Task<Result<Unit>> WipeAsync(string? computerId = null, CancellationToken cancellationToken = default) =>
+        RunGuardedAsync(
+            ct => string.IsNullOrWhiteSpace(computerId)
+                ? DeleteUnlockedAsync(ct)
+                : WipeComputerUnlockedAsync(computerId.Trim(), ct),
+            cancellationToken);
+
+    /// <inheritdoc />
+    public void Dispose()
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        bool disposeNow;
+        lock (_stateLock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            disposeNow = _activeOps == 0;
+        }
+
+        if (disposeNow)
+        {
+            _gate.Dispose();
+        }
+    }
+
+    private async Task<Result<T>> RunGuardedAsync<T>(Func<CancellationToken, Task<Result<T>>> body, CancellationToken cancellationToken)
+    {
+        if (!TryEnterOp())
+        {
+            return WidgetSnapshotErrors.Disposed.With(WidgetSnapshotErrors.Disposed.Title);
+        }
+
+        var enteredGate = false;
         try
         {
-            var incomingAsOf = snapshot.AsOf.ToUniversalTime();
-            var baseline = await ResolveLatestAsOfAsync(cancellationToken).ConfigureAwait(false);
-            if (baseline is { } current && incomingAsOf <= current)
+            await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            enteredGate = true;
+            return await body(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (enteredGate)
+            {
+                _ = _gate.Release();
+            }
+
+            ExitOp();
+        }
+    }
+
+    private async Task<Result<bool>> WriteUnlockedAsync(WidgetSnapshot snapshot, CancellationToken cancellationToken)
+    {
+        var incomingAsOf = snapshot.AsOf.ToUniversalTime();
+        var live = await ReadLiveAsync(cancellationToken).ConfigureAwait(false);
+        if (live.IsError)
+        {
+            return live.Error;
+        }
+
+        var baseline = MaxTimestamp(_highWaterAsOf, live.Value.Snapshot?.AsOf.ToUniversalTime());
+        if (baseline is { } current)
+        {
+            _highWaterAsOf = current;
+            if (incomingAsOf <= current)
             {
                 return false;
             }
-
-            var encoded = WidgetSnapshotCodec.Serialize(snapshot, _redactor);
-            if (encoded.IsError)
-            {
-                return encoded.Error;
-            }
-
-            var written = await _storage.WriteBytesAsync(encoded.Value, cancellationToken).ConfigureAwait(false);
-            if (written.IsError)
-            {
-                return written.Error;
-            }
-
-            _lastWrittenAsOf = incomingAsOf;
-            return true;
         }
-        finally
+
+        var encoded = WidgetSnapshotCodec.Serialize(snapshot, _redactor);
+        if (encoded.IsError)
         {
-            _ = _gate.Release();
+            return encoded.Error;
         }
-    }
 
-    /// <inheritdoc />
-    public async Task<Result<Unit>> WipeAsync(string? computerId = null, CancellationToken cancellationToken = default)
-    {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+        var written = await _storage.WriteBytesAsync(encoded.Value, cancellationToken).ConfigureAwait(false);
+        if (written.IsError)
         {
-            return string.IsNullOrWhiteSpace(computerId)
-                ? await DeleteUnlockedAsync(cancellationToken).ConfigureAwait(false)
-                : await WipeComputerUnlockedAsync(computerId.Trim(), cancellationToken).ConfigureAwait(false);
+            return written.Error;
         }
-        finally
-        {
-            _ = _gate.Release();
-        }
+
+        _highWaterAsOf = incomingAsOf;
+        return true;
     }
 
     private async Task<Result<Unit>> WipeComputerUnlockedAsync(string computerId, CancellationToken cancellationToken)
     {
-        var current = await ReadUnlockedAsync(cancellationToken).ConfigureAwait(false);
-        if (current.IsError)
+        var live = await ReadLiveAsync(cancellationToken).ConfigureAwait(false);
+        if (live.IsError)
         {
-            // Corrupt or oversized file: wipe cleanly rather than leaving stale data behind.
+            return live.Error;
+        }
+
+        if (live.Value.IsCorrupt)
+        {
             return await DeleteUnlockedAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        if (current.Value is not { } existing)
+        if (live.Value.Snapshot is not { } existing)
         {
             return Unit.Value;
         }
 
+        _highWaterAsOf = MaxTimestamp(_highWaterAsOf, existing.AsOf.ToUniversalTime());
         var remaining = existing.Computers
             .Where(c => !string.Equals(c.ComputerId, computerId, StringComparison.Ordinal))
             .ToList();
@@ -114,44 +159,9 @@ public sealed class WidgetSnapshotStore : IWidgetSnapshotStore, IDisposable
 
         var rebuilt = WidgetSnapshot.Build(existing.AsOf, remaining, _redactor);
         var encoded = WidgetSnapshotCodec.Serialize(rebuilt, _redactor);
-        if (encoded.IsError)
-        {
-            return encoded.Error;
-        }
-
-        var written = await _storage.WriteBytesAsync(encoded.Value, cancellationToken).ConfigureAwait(false);
-        if (written.IsSuccess)
-        {
-            _lastWrittenAsOf = rebuilt.AsOf;
-        }
-
-        return written;
-    }
-
-    /// <inheritdoc />
-    public void Dispose()
-    {
-        if (Interlocked.Exchange(ref _disposed, 1) == 0)
-        {
-            _gate.Dispose();
-        }
-    }
-
-    private async Task<DateTimeOffset?> ResolveLatestAsOfAsync(CancellationToken cancellationToken)
-    {
-        if (_lastWrittenAsOf is { } cached)
-        {
-            return cached;
-        }
-
-        var existing = await ReadUnlockedAsync(cancellationToken).ConfigureAwait(false);
-        if (existing.IsSuccess && existing.Value is { } loaded)
-        {
-            _lastWrittenAsOf = loaded.AsOf.ToUniversalTime();
-            return _lastWrittenAsOf;
-        }
-
-        return null;
+        return encoded.IsError
+            ? encoded.Error
+            : await _storage.WriteBytesAsync(encoded.Value, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<Result<WidgetSnapshot?>> ReadUnlockedAsync(CancellationToken cancellationToken)
@@ -173,18 +183,70 @@ public sealed class WidgetSnapshotStore : IWidgetSnapshotStore, IDisposable
             return parsed.Error;
         }
 
-        _lastWrittenAsOf = parsed.Value.AsOf.ToUniversalTime();
+        _highWaterAsOf = MaxTimestamp(_highWaterAsOf, parsed.Value.AsOf.ToUniversalTime());
         return parsed.Value;
+    }
+
+    private async Task<Result<(WidgetSnapshot? Snapshot, bool IsCorrupt)>> ReadLiveAsync(CancellationToken cancellationToken)
+    {
+        var raw = await _storage.ReadBytesAsync(cancellationToken).ConfigureAwait(false);
+        if (raw.IsError)
+        {
+            return raw.Error;
+        }
+
+        if (raw.Value is null)
+        {
+            return (null, false);
+        }
+
+        var parsed = WidgetSnapshotCodec.Deserialize(raw.Value);
+        return parsed.IsError
+            ? (null, true)
+            : (parsed.Value, false);
     }
 
     private async Task<Result<Unit>> DeleteUnlockedAsync(CancellationToken cancellationToken)
     {
-        var deleted = await _storage.DeleteAsync(cancellationToken).ConfigureAwait(false);
-        if (deleted.IsSuccess)
+        var live = await ReadLiveAsync(cancellationToken).ConfigureAwait(false);
+        if (live.IsSuccess && live.Value.Snapshot is { } existing)
         {
-            _lastWrittenAsOf = null;
+            _highWaterAsOf = MaxTimestamp(_highWaterAsOf, existing.AsOf.ToUniversalTime());
         }
 
-        return deleted;
+        // Preserve _highWaterAsOf across deletes so queued stale writes cannot resurrect wiped or revoked computer data.
+        return await _storage.DeleteAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    private bool TryEnterOp()
+    {
+        lock (_stateLock)
+        {
+            if (_disposed)
+            {
+                return false;
+            }
+
+            _activeOps++;
+            return true;
+        }
+    }
+
+    private void ExitOp()
+    {
+        bool disposeNow;
+        lock (_stateLock)
+        {
+            _activeOps--;
+            disposeNow = _disposed && _activeOps == 0;
+        }
+
+        if (disposeNow)
+        {
+            _gate.Dispose();
+        }
+    }
+
+    private static DateTimeOffset? MaxTimestamp(DateTimeOffset? first, DateTimeOffset? second) =>
+        first is null ? second : second is null ? first : first >= second ? first : second;
 }

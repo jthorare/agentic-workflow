@@ -1,8 +1,6 @@
 using System.Collections.Concurrent;
-using System.Security.Cryptography;
 using Aw.Kernel;
 using Aw.RemoteLink.Core;
-using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -13,7 +11,7 @@ namespace Aw.Sindri.Ui.Phone.Intents;
 /// Runs headless intent calls against a paired Mac by borrowing an active <see cref="LinkSession"/> lease when connected (with one transparent fallback to a
 /// one-shot tunnel for idempotent reads) or serializing one-shot SSH dials per computer via a single-flight semaphore within 12 s connect / 15 s total bounds.
 /// </summary>
-internal sealed class PhoneIntentRunner : IDisposable
+internal sealed partial class PhoneIntentRunner : IDisposable
 {
     private readonly PhonePorts _ports;
     private readonly PhoneBook _book;
@@ -22,7 +20,10 @@ internal sealed class PhoneIntentRunner : IDisposable
     private readonly IntentRunnerOptions _options;
     private readonly HttpClient _http;
     private readonly ConcurrentDictionary<ComputerId, SemaphoreSlim> _dialLocks = new();
-    private int _disposed;
+    private readonly CancellationTokenSource _shutdownCts = new();
+    private readonly Lock _stateLock = new();
+    private int _activeCalls;
+    private bool _disposed;
 
     internal PhoneIntentRunner(
         PhonePorts ports,
@@ -41,16 +42,13 @@ internal sealed class PhoneIntentRunner : IDisposable
         _http = RemoteSindri.Watched(ports.Sindri ?? RemoteSindri.Shared, static () => { });
     }
 
-    /// <summary>Gets or sets an optional factory override for tests that inject a custom <see cref="SindriApiClient"/>.</summary>
-    internal Func<SavedComputer, Uri, SindriApiClient>? ApiFactory { get; set; }
-
     /// <summary>Resolves the target computer by id or case-insensitive name, defaulting to the last-active paired computer.</summary>
     internal Result<(SavedComputer Saved, bool MultipleComputers)> ResolveComputer(string? computerIdOrName)
     {
         var computers = _book.Data.Computers;
         if (computers.Count == 0)
         {
-            return new Error("INTENT-NO-COMPUTER", ErrorKind.NotFound, "No computer is paired with Sindri yet.");
+            return PhoneIntentErrors.NoComputer.With(PhoneIntentErrors.NoComputer.Title);
         }
 
         var multi = computers.Count > 1;
@@ -67,7 +65,7 @@ internal sealed class PhoneIntentRunner : IDisposable
         var match = computers.FirstOrDefault(c => string.Equals(c.Computer.Id.Value, query, StringComparison.Ordinal))
             ?? computers.FirstOrDefault(c => string.Equals(c.Computer.Name.Trim(), query, StringComparison.OrdinalIgnoreCase));
         return match is null
-            ? new Error("INTENT-COMPUTER-NOT-FOUND", ErrorKind.NotFound, $"Couldn't find a paired computer named {query}.")
+            ? PhoneIntentErrors.ComputerNotFound.With($"Couldn't find a paired computer named {query}.")
             : (match, multi);
     }
 
@@ -80,36 +78,54 @@ internal sealed class PhoneIntentRunner : IDisposable
         CancellationToken cancellationToken = default)
     {
         var started = _ports.Clock.GetTimestamp();
-        var resolved = ResolveComputer(computerId);
-        if (resolved.IsError)
+        if (!TryEnterCall())
         {
             Record(intentName, "resolve", "error", started, computerId: null);
-            return resolved.Error;
+            return PhoneIntentErrors.Disposed.With(PhoneIntentErrors.Disposed.Title);
         }
 
-        var plan = new RunPlan(intentName, resolved.Value.Saved, resolved.Value.MultipleComputers, isIdempotentRead, started);
-        using var deadlineTimer = new CancellationTokenSource(_options.TotalDeadline, _ports.Clock);
-        using var deadlineCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadlineTimer.Token);
+        try
+        {
+            var resolved = ResolveComputer(computerId);
+            if (resolved.IsError)
+            {
+                Record(intentName, "resolve", "error", started, computerId: null);
+                return resolved.Error;
+            }
 
-        var leased = await TryRunLeasedAsync(plan, action, deadlineCts.Token).ConfigureAwait(false);
-        return leased ?? await RunOneShotAsync(plan, action, deadlineTimer.IsCancellationRequested, deadlineCts.Token).ConfigureAwait(false);
+            var plan = new RunPlan(intentName, resolved.Value.Saved, resolved.Value.MultipleComputers, isIdempotentRead, started, cancellationToken);
+            using var deadlineTimer = new CancellationTokenSource(_options.TotalDeadline, _ports.Clock);
+            using var deadlineCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token, deadlineTimer.Token);
+
+            var leased = await TryRunLeasedAsync(plan, action, deadlineCts.Token).ConfigureAwait(false);
+            return leased ?? await RunOneShotAsync(plan, action, deadlineCts.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            ExitCall();
+        }
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        bool cleanupNow;
+        lock (_stateLock)
         {
-            return;
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            cleanupNow = _activeCalls == 0;
         }
 
-        _http.Dispose();
-        foreach (var gate in _dialLocks.Values)
+        _shutdownCts.Cancel();
+        if (cleanupNow)
         {
-            gate.Dispose();
+            CleanupResources();
         }
-
-        _dialLocks.Clear();
     }
 
     private async Task<Result<T>?> TryRunLeasedAsync<T>(
@@ -141,20 +157,21 @@ internal sealed class PhoneIntentRunner : IDisposable
     private async Task<Result<T>> RunOneShotAsync<T>(
         RunPlan plan,
         Func<IntentRunContext, CancellationToken, Task<Result<T>>> action,
-        bool alreadyTimedOut,
         CancellationToken deadlineToken)
     {
-        if (alreadyTimedOut || deadlineToken.IsCancellationRequested)
+        if (deadlineToken.IsCancellationRequested)
         {
-            Record(plan.IntentName, "oneshot", "timeout", plan.Started, plan.Saved.Computer.Id.Value);
-            return TimeoutError(plan.Saved.Computer.Name);
+            var early = CancellationError(plan.Saved.Computer.Name, plan.CallerToken);
+            Record(plan.IntentName, "oneshot", OutcomeOf<T>(early), plan.Started, plan.Saved.Computer.Id.Value);
+            return early;
         }
 
         var gate = _dialLocks.GetOrAdd(plan.Saved.Computer.Id, static _ => new SemaphoreSlim(1, 1));
         if (!await TryWaitGateAsync(gate, deadlineToken).ConfigureAwait(false))
         {
-            Record(plan.IntentName, "oneshot", "timeout", plan.Started, plan.Saved.Computer.Id.Value);
-            return TimeoutError(plan.Saved.Computer.Name);
+            var waited = CancellationError(plan.Saved.Computer.Name, plan.CallerToken);
+            Record(plan.IntentName, "oneshot", OutcomeOf<T>(waited), plan.Started, plan.Saved.Computer.Id.Value);
+            return waited;
         }
 
         try
@@ -169,112 +186,44 @@ internal sealed class PhoneIntentRunner : IDisposable
         }
     }
 
-    private async Task<Result<T>> DialAndInvokeAsync<T>(
-        RunPlan plan,
-        Func<IntentRunContext, CancellationToken, Task<Result<T>>> action,
-        CancellationToken deadlineToken)
+    private bool TryEnterCall()
     {
-        var environment = new LinkEnvironment(NoOpLinkObserver.Instance, _ports.Clock, _ports.DeviceName)
+        lock (_stateLock)
         {
-            KeepTrying = false,
-            RandomInt = RandomNumberGenerator.GetInt32,
-        };
-        var link = new ComputerLink(plan.Saved.Computer, _ports.Link, environment);
-        try
-        {
-            using var connectTimer = new CancellationTokenSource(_options.ConnectTimeout, _ports.Clock);
-            using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(deadlineToken, connectTimer.Token);
-            var dialed = await link.ConnectWithoutPairing(connectCts.Token).ConfigureAwait(false);
-            var connected = CheckConnected(plan.Saved.Computer.Name, dialed, connectTimer.IsCancellationRequested || deadlineToken.IsCancellationRequested);
-            return connected.IsError
-                ? connected.Error
-                : await InvokeActionAsync(plan, RemoteSindri.Address(connected.Value), usedLease: false, action, deadlineToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            await link.DisposeAsync().ConfigureAwait(false);
-        }
-    }
+            if (_disposed)
+            {
+                return false;
+            }
 
-    private async Task<Result<T>> InvokeActionAsync<T>(
-        RunPlan plan,
-        Uri address,
-        bool usedLease,
-        Func<IntentRunContext, CancellationToken, Task<Result<T>>> action,
-        CancellationToken deadlineToken)
-    {
-        var api = ApiFactory is { } factory
-            ? factory(plan.Saved, address)
-            : RemoteSindri.Client(_http, _ports.Link.Secrets, plan.Saved.Computer.Id, _ports.Clock, plan.Saved.Computer.Name);
-        try
-        {
-            return await action(new IntentRunContext(plan.Saved, api, address, plan.Multi, usedLease), deadlineToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return TimeoutError(plan.Saved.Computer.Name);
-        }
-    }
-
-    private static async Task<bool> TryWaitGateAsync(SemaphoreSlim gate, CancellationToken token)
-    {
-        try
-        {
-            await gate.WaitAsync(token).ConfigureAwait(false);
+            _activeCalls++;
             return true;
         }
-        catch (OperationCanceledException)
+    }
+
+    private void ExitCall()
+    {
+        bool cleanupNow;
+        lock (_stateLock)
         {
-            return false;
+            _activeCalls--;
+            cleanupNow = _disposed && _activeCalls == 0;
+        }
+
+        if (cleanupNow)
+        {
+            CleanupResources();
         }
     }
 
-    private static Result<int> CheckConnected(string computerName, Result<LinkState> dialed, bool timedOut)
+    private void CleanupResources()
     {
-        if (dialed.IsError)
+        _http.Dispose();
+        _shutdownCts.Dispose();
+        foreach (var gate in _dialLocks.Values)
         {
-            return new Error("INTENT-LINK-FAILED", ErrorKind.Unavailable, dialed.Error.Message);
+            gate.Dispose();
         }
 
-        if (dialed.Value.Phase == LinkPhase.Connected && dialed.Value.LocalPort is { } port)
-        {
-            return port;
-        }
-
-        if (timedOut)
-        {
-            return TimeoutError(computerName);
-        }
-
-        return dialed.Value.Failure == LinkFailure.AccessEnded
-            ? new Error("INTENT-AUTH-REQUIRED", ErrorKind.Forbidden, $"Open Sindri to pair {computerName} again.")
-            : new Error("INTENT-LINK-FAILED", ErrorKind.Unavailable, $"Couldn't connect to {computerName} right now.");
-    }
-
-    private static Error TimeoutError(string computerName) =>
-        new("INTENT-TIMEOUT", ErrorKind.Timeout, $"{computerName} didn't respond in time.");
-
-    private static bool IsTransientTransportError(Error error) =>
-        string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal)
-        || error.Kind is ErrorKind.Unavailable or ErrorKind.Timeout;
-
-    private static string OutcomeOf<T>(Result<T> result) =>
-        result.IsSuccess ? "ok" : result.Error.Kind == ErrorKind.Timeout ? "timeout" : "error";
-
-    private void Record(string intent, string phase, string outcome, long started, string? computerId)
-    {
-        var durationMs = (long)_ports.Clock.GetElapsedTime(started).TotalMilliseconds;
-        _telemetry.Record(new IntentTelemetryEvent(intent, phase, outcome, Math.Max(0, durationMs), computerId));
-    }
-
-    private readonly record struct RunPlan(string IntentName, SavedComputer Saved, bool Multi, bool IsIdempotentRead, long Started);
-
-    private sealed class NoOpLinkObserver : ILinkObserver
-    {
-        internal static NoOpLinkObserver Instance { get; } = new();
-
-        public void Changed(ComputerId computer, LinkState state)
-        {
-        }
+        _dialLocks.Clear();
     }
 }

@@ -1,14 +1,16 @@
 using System.Globalization;
 using System.Reflection;
 using System.Text;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Widgets;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Widgets;
 
 /// <summary>
 /// Tests for canonical <see cref="WidgetSnapshot"/>, <see cref="WidgetSnapshotCodec"/>, and <see cref="WidgetSnapshotStore"/> verifying 64 KB caps,
-/// monotonic AsOf, <see cref="Redaction.IRedactor"/> scrubbing, 'All Computers (Urgent)' aggregation, wipe, zero credential fields, and zero Avalonia types.
+/// monotonic AsOf across instances and wipes, concurrency serialization, storage error propagation, safe disposal, scrubbing, and zero Avalonia types.
 /// </summary>
 [Trait("Lane", "unit")]
 public sealed class WidgetSnapshotStoreTests
@@ -26,6 +28,93 @@ public sealed class WidgetSnapshotStoreTests
         await AssertWipeAsync(storage, store, ct);
         await AssertSizeCapsAsync(storage, store, t1, ct);
         AssertZeroCredentialFields();
+    }
+
+    [Fact]
+    public async Task WidgetSnapshotStore_enforces_write_size_cap_gate_cross_instance_AsOf_and_wipe_high_water()
+    {
+        var storage = new InMemoryWidgetSnapshotStorage();
+        using var store1 = new WidgetSnapshotStore(storage);
+        using var store2 = new WidgetSnapshotStore(storage);
+        var t1 = KnownInstants.Epoch;
+        var ct = TestContext.Current.CancellationToken;
+
+        var untrimmable = Enumerable.Range(0, 500)
+            .Select(i => new WidgetComputerSummary($"mac-{i.ToString(CultureInfo.InvariantCulture)}-{new string('x', 80)}", $"Mac {new string('y', 80)}", 1, 1, 1, [], [], []))
+            .ToList();
+        var tooLarge = await store1.WriteAsync(WidgetSnapshot.Build(t1, untrimmable), ct);
+        Assert.True(tooLarge.IsError);
+        Assert.Equal("AW-WIDGET-002", tooLarge.Error.Code);
+        Assert.Null(storage.SnapshotBytes());
+
+        Assert.True((await store1.WriteAsync(WidgetSnapshot.Build(t1, [new WidgetComputerSummary("a", "A", 1, 0, 0, [], [], [])]), ct)).Value);
+        Assert.True((await store2.WriteAsync(WidgetSnapshot.Build(t1.AddMinutes(5), [new WidgetComputerSummary("b", "B", 2, 0, 0, [], [], [])]), ct)).Value);
+        var staleCrossInstance = await store1.WriteAsync(WidgetSnapshot.Build(t1.AddMinutes(2), [new WidgetComputerSummary("c", "C", 3, 0, 0, [], [], [])]), ct);
+        Assert.True(staleCrossInstance.IsSuccess && !staleCrossInstance.Value);
+
+        Assert.True((await store2.WipeAsync(computerId: null, ct)).IsSuccess);
+        var resurrected = await store2.WriteAsync(WidgetSnapshot.Build(t1.AddMinutes(4), [new WidgetComputerSummary("d", "D", 4, 0, 0, [], [], [])]), ct);
+        Assert.True(resurrected.IsSuccess && !resurrected.Value);
+        Assert.Null(storage.SnapshotBytes());
+    }
+
+    [Fact]
+    public async Task WidgetSnapshotStore_serializes_concurrent_writes_and_propagates_storage_read_errors()
+    {
+        var storage = new InMemoryWidgetSnapshotStorage();
+        using var store = new WidgetSnapshotStore(storage);
+        var t1 = KnownInstants.Epoch;
+        var ct = TestContext.Current.CancellationToken;
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        storage.OnBeforeWrite = token =>
+        {
+            _ = entered.TrySetResult();
+            return release.Task.WaitAsync(token);
+        };
+
+        var write1 = store.WriteAsync(WidgetSnapshot.Build(t1.AddMinutes(2), []), ct);
+        await entered.Task;
+        var write2 = store.WriteAsync(WidgetSnapshot.Build(t1.AddMinutes(1), []), ct);
+        await Task.Yield();
+        Assert.False(write2.IsCompleted);
+
+        storage.OnBeforeWrite = null;
+        _ = release.TrySetResult();
+        Assert.True((await write1).Value);
+        Assert.False((await write2).Value);
+
+        storage.ReadFailure = new Error("AW-TEST-IO", ErrorKind.Unavailable, "disk busy");
+        var failedWrite = await store.WriteAsync(WidgetSnapshot.Build(t1.AddMinutes(3), []), ct);
+        var failedWipe = await store.WipeAsync("studio", ct);
+        Assert.True(failedWrite.IsError && failedWrite.Error.Code == "AW-TEST-IO");
+        Assert.True(failedWipe.IsError && failedWipe.Error.Code == "AW-TEST-IO");
+    }
+
+    [Fact]
+    public async Task WidgetSnapshotStore_dispose_waits_for_inflight_write_and_rejects_new_operations()
+    {
+        var storage = new InMemoryWidgetSnapshotStorage();
+        var store = new WidgetSnapshotStore(storage);
+        var ct = TestContext.Current.CancellationToken;
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        storage.OnBeforeWrite = token =>
+        {
+            _ = entered.TrySetResult();
+            return release.Task.WaitAsync(token);
+        };
+
+        var inflight = store.WriteAsync(WidgetSnapshot.Build(KnownInstants.Epoch, []), ct);
+        await entered.Task;
+        store.Dispose();
+        var afterDispose = await store.ReadAsync(ct);
+        _ = release.TrySetResult();
+
+        Assert.True((await inflight).IsSuccess);
+        Assert.True(afterDispose.IsError && afterDispose.Error.Code == "AW-WIDGET-004");
     }
 
     [Fact]
@@ -136,7 +225,7 @@ public sealed class WidgetSnapshotStoreTests
         storage.SetRawBytes(oversized);
         var oversizedRead = await store.ReadAsync(ct);
         Assert.True(oversizedRead.IsError);
-        Assert.Equal("WIDGET-SNAPSHOT-TOO-LARGE", oversizedRead.Error.Code);
+        Assert.Equal("AW-WIDGET-002", oversizedRead.Error.Code);
 
         var hugeComputers = Enumerable.Range(0, 60)
             .Select(i =>

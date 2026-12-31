@@ -1,10 +1,13 @@
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.Phone.Intents;
 
 /// <summary>Board status and automation-guarded card creation handlers.</summary>
-public sealed partial class PhoneIntentDispatcher
+#pragma warning disable MA0182 // why: only the iPhone head uses it, and that project builds on a Mac
+internal sealed partial class PhoneIntentDispatcher
+#pragma warning restore MA0182
 {
     private async Task<IntentResponse> HandleCheckBoardStatusAsync(IntentRequest request, CancellationToken cancellationToken)
     {
@@ -52,17 +55,17 @@ public sealed partial class PhoneIntentDispatcher
         }
 
         return board.Value.Board is null
-            ? IntentResponse.Failure("INTENT-BOARD-NOT-FOUND", $"Couldn't load that board{_formatter.WhereSuffix(mac, ctx.MultipleComputers)}.")
+            ? IntentResponse.Failure(PhoneIntentErrors.BoardNotFound.Code, $"Couldn't load that board{_formatter.WhereSuffix(mac, ctx.MultipleComputers)}.")
             : _formatter.FormatBoardStatus(board.Value.Board, computerId, ctx.Saved.Computer.Name, ctx.MultipleComputers);
     }
 
     private async Task<IntentResponse> HandleAddBoardCardAsync(IntentRequest request, CancellationToken cancellationToken)
     {
-        var title = request.Title?.Trim() ?? string.Empty;
-        var boardQuery = request.Board?.Trim() ?? string.Empty;
-        if (title.Length == 0 || boardQuery.Length == 0)
+        var title = TrimOrNull(request.Title);
+        var boardQuery = TrimOrNull(request.Board);
+        if (title is null || boardQuery is null)
         {
-            return IntentResponse.Failure("INTENT-INVALID-REQUEST", "Specify both a board and a card title.");
+            return IntentResponse.Failure(PhoneIntentErrors.InvalidRequest.Code, "Specify both a board and a card title.");
         }
 
         var run = await _runner.ExecuteAsync(
@@ -82,7 +85,7 @@ public sealed partial class PhoneIntentDispatcher
     {
         var computerId = ctx.Saved.Computer.Id.Value;
         var mac = _formatter.Scrub(ctx.Saved.Computer.Name);
-        var resolved = await ResolveBoardAsync(ctx, boardQuery, ct).ConfigureAwait(false);
+        var resolved = await ResolveBoardLiveAsync(ctx, boardQuery, ct).ConfigureAwait(false);
         if (resolved.IsError)
         {
             return resolved.Error;
@@ -94,42 +97,46 @@ public sealed partial class PhoneIntentDispatcher
         }
 
         var target = resolved.Value.Board!; // why: Kind == Matched guarantees Board is non-null
-        var (requiresForeground, defaultHandsOff) = await CheckBoardAutomationAsync(ctx, target, request.Column, request.HandsOff, ct).ConfigureAwait(false);
-        if (requiresForeground)
+        var column = TrimOrNull(request.Column) ?? TrimOrNull(target.DefaultColumn);
+        var guard = await CheckBoardAutomationAsync(ctx, target, column, request.HandsOff, ct).ConfigureAwait(false);
+        if (guard.IsError)
+        {
+            return guard.Error;
+        }
+
+        if (guard.Value.RequiresForeground)
         {
             var prompt = IntentSpokenFormatter.TruncateText($"Open Sindri to add that card to {_formatter.Scrub(target.Name)}{_formatter.WhereSuffix(mac, ctx.MultipleComputers)}.");
             return IntentResponse.Foreground("board_automation", prompt, "boards", target.Id) with { ComputerId = computerId, ComputerName = mac };
         }
 
-        return await CreateCardAndApplyHandsOffAsync(ctx, target, request, defaultHandsOff, ct).ConfigureAwait(false);
+        var spec = new CardCreateSpec(target, request.Title!.Trim(), column, guard.Value.DefaultHandsOff); // why: validated in HandleAddBoardCardAsync
+        return await CreateCardAndApplyHandsOffAsync(ctx, spec, ct).ConfigureAwait(false);
     }
 
     private async Task<Result<IntentResponse>> CreateCardAndApplyHandsOffAsync(
         IntentRunContext ctx,
-        BoardSummary target,
-        IntentRequest request,
-        bool setHandsOff,
+        CardCreateSpec spec,
         CancellationToken ct)
     {
-        var title = request.Title!.Trim(); // why: validated non-whitespace in HandleAddBoardCardAsync
         var mac = _formatter.Scrub(ctx.Saved.Computer.Name);
-        var added = await ctx.Api.AddBoardCard(ctx.Address, new AddBoardCardBody(target.Id, title, request.Column), ct).ConfigureAwait(false);
+        var added = await ctx.Api.AddBoardCard(ctx.Address, new AddBoardCardBody(spec.Target.Id, spec.Title, spec.Column), ct).ConfigureAwait(false);
         if (added.IsError)
         {
             return added.Error;
         }
 
-        if (setHandsOff && added.Value.Card is { } created && !created.HandsOff)
+        if (spec.SetHandsOff)
         {
-            var marked = await ctx.Api.SetBoardCardHandsOff(ctx.Address, created.Id, on: true, created.Version, ct).ConfigureAwait(false);
-            if (marked.IsError)
+            var handsOffResult = await EnsureHandsOffAsync(ctx, spec, added.Value.Card, mac, ct).ConfigureAwait(false);
+            if (handsOffResult is not null)
             {
-                return marked.Error;
+                return handsOffResult;
             }
         }
 
-        var suffix = setHandsOff ? " with hands-off on" : string.Empty;
-        var spoken = IntentSpokenFormatter.TruncateText($"Added {_formatter.Scrub(title)} to {_formatter.Scrub(target.Name)}{suffix}{_formatter.WhereSuffix(mac, ctx.MultipleComputers)}.");
+        var suffix = spec.SetHandsOff ? " with hands-off on" : string.Empty;
+        var spoken = IntentSpokenFormatter.TruncateText($"Added {_formatter.Scrub(spec.Title)} to {_formatter.Scrub(spec.Target.Name)}{suffix}{_formatter.WhereSuffix(mac, ctx.MultipleComputers)}.");
         return new IntentResponse(Ok: true, spoken)
         {
             ComputerId = ctx.Saved.Computer.Id.Value,
@@ -139,26 +146,63 @@ public sealed partial class PhoneIntentDispatcher
         };
     }
 
-    private static async Task<(bool RequiresForeground, bool DefaultHandsOff)> CheckBoardAutomationAsync(
+    private async Task<Result<IntentResponse>?> EnsureHandsOffAsync(
+        IntentRunContext ctx,
+        CardCreateSpec spec,
+        BoardCardRowView? created,
+        string mac,
+        CancellationToken ct)
+    {
+        var computerId = ctx.Saved.Computer.Id.Value;
+        var where = _formatter.WhereSuffix(mac, ctx.MultipleComputers);
+        if (created is null)
+        {
+            var prompt = IntentSpokenFormatter.TruncateText($"Added {_formatter.Scrub(spec.Title)}, but open Sindri to confirm hands-off on {_formatter.Scrub(spec.Target.Name)}{where}.");
+            return IntentResponse.Foreground("hands_off_unconfirmed", prompt, "boards", spec.Target.Id) with { ComputerId = computerId, ComputerName = mac };
+        }
+
+        if (created.HandsOff)
+        {
+            return null;
+        }
+
+        var marked = await ctx.Api.SetBoardCardHandsOff(ctx.Address, created.Id, on: true, created.Version, ct).ConfigureAwait(false);
+        if (marked.IsSuccess)
+        {
+            return null;
+        }
+
+        var rolledBack = await ctx.Api.SetBoardCardArchived(ctx.Address, created.Id, archived: true, created.Version, ct).ConfigureAwait(false);
+        if (rolledBack.IsSuccess)
+        {
+            return marked.Error;
+        }
+
+        var failedPrompt = IntentSpokenFormatter.TruncateText($"Added {_formatter.Scrub(spec.Title)}, but couldn't turn on hands-off. Open Sindri to check {_formatter.Scrub(spec.Target.Name)}{where}.");
+        return IntentResponse.Foreground("hands_off_failed", failedPrompt, "boards", created.Id) with { ComputerId = computerId, ComputerName = mac };
+    }
+
+    private async Task<Result<(bool RequiresForeground, bool DefaultHandsOff)>> CheckBoardAutomationAsync(
         IntentRunContext ctx,
         BoardSummary board,
-        string? requestedColumn,
+        string? targetColumn,
         bool? requestedHandsOff,
         CancellationToken ct)
     {
         var bindings = await ctx.Api.ListBoardBindings(ctx.Address, board.Id, ct).ConfigureAwait(false);
         if (bindings.IsError)
         {
-            // Fail closed when bindings cannot be read: never risk triggering an unknown workflow headlessly.
-            return (RequiresForeground: true, DefaultHandsOff: true);
+            if (bindings.Error.Kind == ErrorKind.NotFound || bindings.Error.IsNotFound())
+            {
+                _boards.Invalidate(ctx.Saved.Computer.Id.Value);
+            }
+
+            // Fail closed when bindings cannot be read: propagate the error without creating any card.
+            return bindings.Error;
         }
 
         var activeBindings = ActiveBindings(bindings.Value);
-        var targetColumn = string.IsNullOrWhiteSpace(requestedColumn) ? board.DefaultColumn : requestedColumn.Trim();
-        var columnHasActiveBinding = activeBindings.Exists(b =>
-            string.IsNullOrWhiteSpace(targetColumn)
-            || string.Equals(b.Column.Trim(), targetColumn, StringComparison.OrdinalIgnoreCase));
-        if (columnHasActiveBinding)
+        if (ColumnHasActiveBinding(activeBindings, targetColumn))
         {
             // AddBoardCard has no atomic HandsOff parameter, so adding to a bound column could trigger automation immediately.
             return (RequiresForeground: true, DefaultHandsOff: true);
@@ -173,6 +217,11 @@ public sealed partial class PhoneIntentDispatcher
         return (RequiresForeground: false, DefaultHandsOff: hasAutomation || requestedHandsOff == true);
     }
 
+    private static bool ColumnHasActiveBinding(List<BoardBindingRowView> activeBindings, string? targetColumn) =>
+        activeBindings.Exists(b =>
+            string.IsNullOrWhiteSpace(targetColumn)
+            || string.Equals(b.Column.Trim(), targetColumn, StringComparison.OrdinalIgnoreCase));
+
     private static List<BoardBindingRowView> ActiveBindings(BoardBindingsListView list)
     {
         var all = (list.Bindings ?? []).Concat(list.SkillRules ?? []);
@@ -181,13 +230,15 @@ public sealed partial class PhoneIntentDispatcher
 
     private async Task<Result<BoardMatch>> ResolveBoardAsync(IntentRunContext ctx, string query, CancellationToken ct)
     {
-        var computerId = ctx.Saved.Computer.Id.Value;
-        var cached = _boards.Resolve(computerId, query);
-        if (cached.Kind != BoardMatchKind.NotFound)
-        {
-            return cached;
-        }
+        var cached = _boards.Resolve(ctx.Saved.Computer.Id.Value, query);
+        return cached.Kind != BoardMatchKind.NotFound
+            ? cached
+            : await ResolveBoardLiveAsync(ctx, query, ct).ConfigureAwait(false);
+    }
 
+    private async Task<Result<BoardMatch>> ResolveBoardLiveAsync(IntentRunContext ctx, string query, CancellationToken ct)
+    {
+        var computerId = ctx.Saved.Computer.Id.Value;
         var listed = await ctx.Api.ListBoards(ctx.Address, ct).ConfigureAwait(false);
         if (listed.IsError)
         {
@@ -214,6 +265,8 @@ public sealed partial class PhoneIntentDispatcher
         }
 
         var notFound = IntentSpokenFormatter.TruncateText($"Couldn't find a board named {_formatter.Scrub(query)}{_formatter.WhereSuffix(mac, multi)}.");
-        return IntentResponse.Failure("INTENT-BOARD-NOT-FOUND", notFound) with { ComputerId = computerId, ComputerName = mac };
+        return IntentResponse.Failure(PhoneIntentErrors.BoardNotFound.Code, notFound) with { ComputerId = computerId, ComputerName = mac };
     }
+
+    private readonly record struct CardCreateSpec(BoardSummary Target, string Title, string? Column, bool SetHandsOff);
 }

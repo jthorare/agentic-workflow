@@ -1,7 +1,7 @@
 namespace Aw.Sindri.Ui.Phone.Intents;
 
 /// <summary>Outcome of resolving a spoken board name against <see cref="BoardCache"/>.</summary>
-public enum BoardMatchKind
+internal enum BoardMatchKind
 {
     /// <summary>No board matched the query.</summary>
     NotFound = 0,

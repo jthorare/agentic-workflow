@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.Phone.Intents;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Intents;
 
-/// <summary>Tests for <see cref="IntentBridgeMarshaling"/> covering 64 KB bounds, exception trapping, and UTF-8 round-trips.</summary>
+/// <summary>Tests for <see cref="IntentBridgeMarshaling"/> covering 64 KB bounds, exception trapping, cancellation, and UTF-8 round-trips.</summary>
 [Trait("Lane", "unit")]
 public sealed class IntentBridgeMarshalingTests
 {
@@ -50,13 +50,19 @@ public sealed class IntentBridgeMarshalingTests
             ReadOnlyMemory<byte>.Empty,
             static (_, _) => Task.FromResult(new IntentResponse(Ok: true, "never")),
             ct);
-        Assert.Equal("INTENT-PAYLOAD-EMPTY", IntentBridgeMarshaling.DecodeResponse(emptyBytes).Value.ErrorCode);
+        Assert.Equal("AW-INTENT-001", IntentBridgeMarshaling.DecodeResponse(emptyBytes).Value.ErrorCode);
+
+        var blankIntent = await IntentBridgeMarshaling.InvokeAsync(
+            Encoding.UTF8.GetBytes("""{"intent":"   "}"""),
+            static (_, _) => Task.FromResult(new IntentResponse(Ok: true, "never")),
+            ct);
+        Assert.Equal("AW-INTENT-004", IntentBridgeMarshaling.DecodeResponse(blankIntent).Value.ErrorCode);
 
         var badJsonBytes = await IntentBridgeMarshaling.InvokeAsync(
             Encoding.UTF8.GetBytes("{not-valid-json"),
             static (_, _) => Task.FromResult(new IntentResponse(Ok: true, "never")),
             ct);
-        Assert.Equal("INTENT-INVALID-JSON", IntentBridgeMarshaling.DecodeResponse(badJsonBytes).Value.ErrorCode);
+        Assert.Equal("AW-INTENT-003", IntentBridgeMarshaling.DecodeResponse(badJsonBytes).Value.ErrorCode);
 
         var oversized = new byte[IntentBridgeMarshaling.MaxPayloadBytes + 1];
         Array.Fill(oversized, (byte)'a');
@@ -65,9 +71,10 @@ public sealed class IntentBridgeMarshalingTests
             static (_, _) => throw new InvalidOperationException("must not be invoked"),
             ct);
         var overDecoded = IntentBridgeMarshaling.DecodeResponse(overBytes);
-        Assert.True(overDecoded.IsSuccess);
-        Assert.False(overDecoded.Value.Ok);
-        Assert.Equal("INTENT-PAYLOAD-TOO-LARGE", overDecoded.Value.ErrorCode);
+        Assert.True(overDecoded.IsSuccess && !overDecoded.Value.Ok);
+        Assert.Equal("AW-INTENT-002", overDecoded.Value.ErrorCode);
+        Assert.Equal("AW-INTENT-001", IntentBridgeMarshaling.DecodeResponse([]).Error.Code);
+        Assert.Equal("AW-INTENT-002", IntentBridgeMarshaling.DecodeResponse(oversized).Error.Code);
     }
 
     private static async Task AssertTrappedExceptionsAsync(CancellationToken ct)
@@ -79,18 +86,23 @@ public sealed class IntentBridgeMarshalingTests
             (_, _) => throw new InvalidOperationException($"boom {syntheticToken}"),
             ct);
         var errDecoded = IntentBridgeMarshaling.DecodeResponse(errBytes);
-        Assert.True(errDecoded.IsSuccess);
-        Assert.False(errDecoded.Value.Ok);
-        Assert.Equal("INTENT-INTERNAL-ERROR", errDecoded.Value.ErrorCode);
+        Assert.True(errDecoded.IsSuccess && !errDecoded.Value.Ok);
+        Assert.Equal("AW-INTENT-009", errDecoded.Value.ErrorCode);
         Assert.DoesNotContain("ghp_", errDecoded.Value.Spoken, StringComparison.Ordinal);
         Assert.DoesNotContain("boom", errDecoded.Value.Spoken, StringComparison.Ordinal);
 
-        var cancelBytes = await IntentBridgeMarshaling.InvokeAsync(
+        var timeoutBytes = await IntentBridgeMarshaling.InvokeAsync(
             requestBytes,
             static (_, _) => throw new OperationCanceledException("deadline"),
             ct);
-        var cancelDecoded = IntentBridgeMarshaling.DecodeResponse(cancelBytes);
-        Assert.True(cancelDecoded.IsSuccess);
-        Assert.Equal("INTENT-TIMEOUT", cancelDecoded.Value.ErrorCode);
+        Assert.Equal("AW-INTENT-007", IntentBridgeMarshaling.DecodeResponse(timeoutBytes).Value.ErrorCode);
+
+        using var callerCts = new CancellationTokenSource();
+        await callerCts.CancelAsync();
+        var cancelBytes = await IntentBridgeMarshaling.InvokeAsync(
+            requestBytes,
+            static (_, token) => Task.FromCanceled<IntentResponse>(token),
+            callerCts.Token);
+        Assert.Equal("AW-INTENT-008", IntentBridgeMarshaling.DecodeResponse(cancelBytes).Value.ErrorCode);
     }
 }
