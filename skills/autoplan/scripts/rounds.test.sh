@@ -419,6 +419,82 @@ test_usage_and_missing_inputs_exit_2() {
   rounds start "$T/empty" >/dev/null 2>&1; [ $? = 2 ] || fail "usage: a folder without plan files exits 2"
 }
 
+test_mission_stage_plan_lint_and_surface_tracking() {
+  setup
+  local PKT="$T/mission-pkt"
+  mkdir -p "$PKT/prs" "$PKT/plan"
+  echo '{}' >"$PKT/packet.json"
+  printf '# TDD\n' >"$PKT/doc.md"
+  printf '<html><body><section id="roi"><h2>ROI</h2></section></body></html>\n' >"$PKT/tdd.html"
+  printf '# PR 1\n' >"$PKT/prs/pr-01.md"
+  printf '# PR 2\n' >"$PKT/prs/pr-02.md"
+  cat >"$PKT/plan/mission.json" <<'JSON'
+{"schemaVersion":1,"goal":"Ship stages","cards":{"S1":"prs/pr-01.md","S2":"prs/pr-02.md"},"mergeSuggest":{"S1":"me","S2":"me"}}
+JSON
+  cat >"$PKT/plan/decisions.json" <<'JSON'
+{"schemaVersion":1,"decisions":[{"id":"D1","text":"Wait for CI"}]}
+JSON
+
+  # 1. Missing proofOfCompletion.objective is rejected by rounds.sh start and rounds.sh lint
+  cat >"$PKT/plan/tasks.json" <<'JSON'
+{"schemaVersion":1,"workstreams":[{"id":"W1","title":"Core"}],"tasks":[
+  {"id":"S1","workstream":"W1","title":"One","deps":[],"size":"S","writeScope":["src/a.cs"],"readSeeds":[],"acceptance":[],"budget":{}},
+  {"id":"S2","workstream":"W1","title":"Two","deps":["S1"],"size":"S","writeScope":["src/b.cs"],"readSeeds":[],"acceptance":[],"budget":{"tokens":1000},"proofOfCompletion":{"objective":["dotnet test"]}}
+]}
+JSON
+  local out rc=0
+  out="$(AW_DIR='' bash "$SCRIPT" start "$PKT" 2>&1)" || rc=$?
+  [ "$rc" -eq 1 ] || fail "mission lint: missing objective proof should exit 1, got $rc: $out"
+  echo "$out" | grep -q 'MISSION-PROOF-001' || fail "mission lint: should cite MISSION-PROOF-001, got: $out"
+
+  # 2. Cycle is rejected by rounds.sh start
+  cat >"$PKT/plan/tasks.json" <<'JSON'
+{"schemaVersion":1,"workstreams":[{"id":"W1","title":"Core"}],"tasks":[
+  {"id":"S1","workstream":"W1","title":"One","deps":["S2"],"size":"S","writeScope":["src/a.cs"],"readSeeds":[],"acceptance":[],"budget":{},"proofOfCompletion":{"objective":["dotnet test"]}},
+  {"id":"S2","workstream":"W1","title":"Two","deps":["S1"],"size":"S","writeScope":["src/b.cs"],"readSeeds":[],"acceptance":[],"budget":{},"proofOfCompletion":{"objective":["dotnet test"]}}
+]}
+JSON
+  rc=0; out="$(AW_DIR='' bash "$SCRIPT" start "$PKT" 2>&1)" || rc=$?
+  [ "$rc" -eq 1 ] || fail "mission lint: cycle should exit 1, got $rc"
+  echo "$out" | grep -q 'PKT-GRAPH-002' || fail "mission lint: cycle should cite PKT-GRAPH-002, got: $out"
+
+  # 3. Valid stage plan starts round 1, snapshots plan/tasks.json, and editing plan/tasks.json triggers arch surface in r2
+  cat >"$PKT/plan/tasks.json" <<'JSON'
+{"schemaVersion":1,"workstreams":[{"id":"W1","title":"Core"}],"tasks":[
+  {"id":"S1","workstream":"W1","title":"One","deps":[],"size":"S","writeScope":["src/a.cs"],"readSeeds":[],"acceptance":[],"budget":{},"proofOfCompletion":{"objective":["dotnet test"]}},
+  {"id":"S2","workstream":"W1","title":"Two","deps":["S1"],"size":"S","writeScope":["src/b.cs"],"readSeeds":[],"acceptance":[],"budget":{},"proofOfCompletion":{"objective":["dotnet test"]}}
+]}
+JSON
+  AW_DIR='' bash "$SCRIPT" lint "$PKT" >/dev/null || fail "mission lint: valid packet failed lint"
+  AW_DIR='' bash "$SCRIPT" start "$PKT" >/dev/null || fail "mission lint: valid packet failed start r1"
+  [ -f "$PKT/reviews/r1/plan-snapshot/plan/tasks.json" ] || fail "mission lint: plan/tasks.json not snapshotted"
+  lenses_for "$PKT/reviews/r1" PASS PASS PASS PASS PASS
+  consolidated "$PKT/reviews/r1/consolidated-review.md" PASS ""
+  AW_DIR='' bash "$SCRIPT" finish "$PKT" 1 >/dev/null || fail "mission lint: finish r1 failed"
+
+  cat >"$PKT/plan/tasks.json" <<'JSON'
+{"schemaVersion":1,"workstreams":[{"id":"W1","title":"Core"}],"tasks":[
+  {"id":"S1","workstream":"W1","title":"One","deps":[],"size":"M","writeScope":["src/a.cs"],"readSeeds":[],"acceptance":[],"budget":{},"proofOfCompletion":{"objective":["dotnet test"]}},
+  {"id":"S2","workstream":"W1","title":"Two","deps":["S1"],"size":"S","writeScope":["src/b.cs"],"readSeeds":[],"acceptance":[],"budget":{},"proofOfCompletion":{"objective":["dotnet test"]}}
+]}
+JSON
+  out="$(AW_DIR='' bash "$SCRIPT" start "$PKT")" || fail "mission lint: start r2 failed"
+  echo "$out" | grep -q '^lens archReview run (diff touched arch)' || fail "mission lint: editing plan/tasks.json should trigger archReview, got: $out"
+  echo "$out" | grep -q '^lens planDesignReview carry' || fail "mission lint: design lens should carry on plan/tasks.json edit, got: $out"
+
+  # 4. --shared-file allows concurrent stages sharing a listed append-only file in both lint and start
+  cat >"$PKT/plan/tasks.json" <<'JSON'
+{"schemaVersion":1,"workstreams":[{"id":"W1","title":"Core"}],"tasks":[
+  {"id":"S1","workstream":"W1","title":"One","deps":[],"size":"S","writeScope":["src/Usage.cs"],"readSeeds":[],"acceptance":[],"budget":{},"proofOfCompletion":{"objective":["dotnet test"]}},
+  {"id":"S2","workstream":"W1","title":"Two","deps":[],"size":"S","writeScope":["src/Usage.cs"],"readSeeds":[],"acceptance":[],"budget":{},"proofOfCompletion":{"objective":["dotnet test"]}}
+]}
+JSON
+  rc=0; AW_DIR='' bash "$SCRIPT" lint "$PKT" >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] || fail "mission lint: unlisted shared overlap should fail"
+  AW_DIR='' bash "$SCRIPT" lint "$PKT" --shared-file "src/Usage.cs" >/dev/null || fail "mission lint: --shared-file should pass"
+  AW_DIR='' bash "$SCRIPT" start "$PKT" --fresh --round 3 --shared-file "src/Usage.cs" >/dev/null || fail "mission start: --shared-file should pass"
+}
+
 for t in $(declare -F | awk '{print $3}' | grep '^test_'); do
   "$t"
 done
