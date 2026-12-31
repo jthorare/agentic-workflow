@@ -539,6 +539,17 @@
           "Microsoft.Extensions.DependencyInjection": "[10.0.12, 10.0.12]"
         }
       },
+      "aw-hook": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Hooks.Core": "[1.0.0, )",
+          "Aw.Hooks.Features": "[1.0.0, )",
+          "Aw.Hooks.Infrastructure": "[1.0.0, )",
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.Kernel.Telemetry": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection": "[10.0.12, 10.0.12]"
+        }
+      },
       "aw-meta": {
         "type": "Project",
         "dependencies": {
@@ -619,6 +630,7 @@
         "type": "Project",
         "dependencies": {
           "Aw.CodeIndex.Core": "[1.0.0, )",
+          "Aw.Embeddings": "[1.0.0, )",
           "Aw.Kernel": "[1.0.0, )",
           "Aw.Kernel.Data": "[1.0.0, )",
           "Aw.Redaction": "[1.0.0, )",
@@ -731,6 +743,31 @@
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
         }
       },
+      "aw.hooks.core": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
+          "Vogen": "[8.0.7, 8.0.7]"
+        }
+      },
+      "aw.hooks.features": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Hooks.Core": "[1.0.0, )",
+          "Aw.Kernel": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
+        }
+      },
+      "aw.hooks.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Hooks.Core": "[1.0.0, )",
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.Redaction": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
+        }
+      },
       "aw.judge.core": {
         "type": "Project",
         "dependencies": {
@@ -747,6 +784,15 @@
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
         }
       },
+      "aw.judge.imaging": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Judge.Core": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
+          "SkiaSharp": "[3.119.4, 3.119.4]",
+          "SkiaSharp.NativeAssets.Linux.NoDependencies": "[3.119.4, 3.119.4]"
+        }
+      },
       "aw.judge.infrastructure": {
         "type": "Project",
         "dependencies": {
@@ -755,8 +801,6 @@
           "Aw.Kernel.Data": "[1.0.0, )",
           "Aw.Redaction": "[1.0.0, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
-          "SkiaSharp": "[3.119.4, 3.119.4]",
-          "SkiaSharp.NativeAssets.Linux.NoDependencies": "[3.119.4, 3.119.4]",
           "YamlDotNet": "[18.1.2, 18.1.2]"
         }
       },
@@ -973,6 +1017,7 @@
         "dependencies": {
           "Aw.Judge.Core": "[1.0.0, )",
           "Aw.Judge.Features": "[1.0.0, )",
+          "Aw.Judge.Imaging": "[1.0.0, )",
           "Aw.Judge.Infrastructure": "[1.0.0, )",
           "Aw.Kernel": "[1.0.0, )",
           "Aw.Kernel.Telemetry": "[1.0.0, )",
@@ -1008,10 +1053,7 @@
           "Aw.Sindri.Workflows": "[1.0.0, )",
           "Aw.Transcripts.Core": "[1.0.0, )",
           "Aw.Transcripts.Infrastructure": "[1.0.0, )",
-          "ModelContextProtocol.AspNetCore": "[2.2.0, 2.2.0]",
-          "SkiaSharp.NativeAssets.Linux.NoDependencies": "[3.119.4, 3.119.4]",
-          "SkiaSharp.NativeAssets.Win32": "[3.119.4, 3.119.4]",
-          "SkiaSharp.NativeAssets.macOS": "[3.119.4, 3.119.4]"
+          "ModelContextProtocol.AspNetCore": "[2.2.0, 2.2.0]"
         }
       },
       "sindri-code-runner": {

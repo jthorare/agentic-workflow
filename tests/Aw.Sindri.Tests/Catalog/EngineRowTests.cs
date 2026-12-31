@@ -33,7 +33,6 @@ public sealed class EngineRowTests
     private static readonly (string Action, ActionClass Class, string Ui)[] _expected =
     [
         ("IssueChallenge", ActionClass.Issue, "ready"),
-        ("IssueAppChallenge", ActionClass.Desk, "ready"),
         ("CompleteStep", ActionClass.Desk, "ready"),
         ("CompleteStep:report", ActionClass.StepReport, "ready"),
     ];

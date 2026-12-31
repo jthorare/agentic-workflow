@@ -23,7 +23,7 @@ internal static class CompleteCommand
     private const string Usage =
         "usage: sindri workflow complete <run> --run <token> --outcome <o> [--output <fact>=<file>]... [--nonce <n>] [--json]";
 
-    internal static async Task<int> Run(string[] args, RecipeDesk desk, IServiceProvider services, Output output, CancellationToken ct)
+    internal static async Task<int> Run(string[] args, WorkflowDesk desk, IServiceProvider services, Output output, CancellationToken ct)
     {
         var (request, json, problem) = await Parse(args, ct).ConfigureAwait(false);
         if (request is null)
@@ -52,7 +52,7 @@ internal static class CompleteCommand
     /// Starts the control plane when this CLI may, then posts the report. A launched session (its proof is set) waits out a control plane that is down, see <see cref="ConnectRetry"/>, and keeps the nonce it was
     /// issued across the waits, so a report that did land is never sent as a second command. A human's call is tried once.
     /// </summary>
-    private static Task<Result<ApiAnswer<CompleteStepResponse>>> Attempt(RecipeDesk desk, CompleteStepRequest request, TimeProvider clock, Output output, CancellationToken ct)
+    private static Task<Result<ApiAnswer<CompleteStepResponse>>> Attempt(WorkflowDesk desk, CompleteStepRequest request, TimeProvider clock, Output output, CancellationToken ct)
     {
         var nonce = request.Nonce;
         async Task<Result<ApiAnswer<CompleteStepResponse>>> Once()
@@ -69,7 +69,7 @@ internal static class CompleteCommand
     }
 
     /// <summary>A launched session that could not reach the control plane at the end of the window leaves its output files where they are and says so: Sindri completes the run from the run's output folder when it is back (#1000).</summary>
-    private static async Task Stays(Error error, string[] args, RecipeDesk desk, Output output)
+    private static async Task Stays(Error error, string[] args, WorkflowDesk desk, Output output)
     {
         if (error.Code != SindriErrors.NotRunning.Code || desk.Environment?.Invoke(SecretVariable) is not { Length: > 0 })
         {
@@ -83,7 +83,7 @@ internal static class CompleteCommand
     }
 
     /// <summary>Posts the report; a launched session's carries AW_SINDRI_LAUNCH_SECRET as the X-Sindri-Launch-Secret header (never in the body).</summary>
-    private static Task<Result<ApiAnswer<CompleteStepResponse>>> Send(RecipeDesk desk, CompleteStepRequest request, CancellationToken ct)
+    private static Task<Result<ApiAnswer<CompleteStepResponse>>> Send(WorkflowDesk desk, CompleteStepRequest request, CancellationToken ct)
     {
         var route = $"/sindri/workflow/instances/{Uri.EscapeDataString(request.Instance)}/runs/{Uri.EscapeDataString(request.Run.Value)}/complete";
         var report = request;

@@ -1,0 +1,224 @@
+using System.Text.Json;
+using Aw.Hooks.Core.Model;
+using Aw.Hooks.Core.Ports;
+
+namespace Aw.Hooks.Features.Protocol.Codecs;
+
+/// <summary>
+/// Claude Code protocol codec.
+/// Neutral allow and fail-open always emit empty stdout with exit code 0 (never bare 'permissionDecision: "allow"').
+/// </summary>
+/// <param name="json">Depth-bounded JSON engine.</param>
+/// <param name="failOpen">Fail-open log writer.</param>
+public sealed class ClaudeCodec(IHookJsonEngine json, IFailOpenLogWriter failOpen) : IHookProtocolCodec
+{
+    /// <inheritdoc />
+    public ProviderKind Provider => ProviderKind.Claude;
+
+    /// <inheritdoc />
+    public HookEnvelope Decode(string rawInput, HookExecutionOptions options) =>
+        CodecJson.DecodePayload(rawInput, options, json, failOpen, BuildEnvelope);
+
+    /// <inheritdoc />
+    public EncodedHookOutput Encode(HookEnvelope envelope, HookDecision decision, string? hookLabel)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        ArgumentNullException.ThrowIfNull(decision);
+
+        if (decision.IsFailOpen)
+        {
+            return new EncodedHookOutput(0, string.Empty, decision.StderrText ?? string.Empty);
+        }
+
+        if (decision.ExitedTwo || (decision.Verdict == HookVerdict.Deny && decision.RawJsonOutput is null))
+        {
+            var reason = CodecJson.FormatDenyReason(envelope.Event, decision.Reason, hookLabel);
+            return new EncodedHookOutput(2, string.Empty, reason);
+        }
+
+        if (decision.RawJsonOutput is not null)
+        {
+            return new EncodedHookOutput(0, StripBareAllow(decision.RawJsonOutput), decision.StderrText ?? string.Empty);
+        }
+
+        return EncodeSynthesized(envelope, decision);
+    }
+
+    /// <inheritdoc />
+    public EncodedHookOutput EncodeFailOpen(HookEventKind? eventKind, string? rawEventName) =>
+        new(0, string.Empty, string.Empty);
+
+    private static HookEnvelope BuildEnvelope(JsonElement root, string rawInput, HookExecutionOptions options, bool failed)
+    {
+        var rawEvent = CodecJson.ResolveEventName(root, options, ProviderKind.Claude);
+        var rawSid = CodecJson.GetString(root, "session_id");
+        var canonicalJson = options.RawMode ? (failed ? "{}" : rawInput) : BuildCanonicalJson(root, rawSid, rawEvent);
+
+        return new HookEnvelope
+        {
+            Provider = ProviderKind.Claude,
+            Event = CodecJson.ResolveEventKind(rawEvent, options),
+            RawEventName = rawEvent,
+            CanonicalJson = canonicalJson,
+            SessionId = CodecJson.ParseSafeId(rawSid),
+            WorkingDirectory = CodecJson.GetString(root, "cwd"),
+            ToolName = CodecJson.GetString(root, "tool_name"),
+            OriginalToolName = CodecJson.GetString(root, "tool_name"),
+            Command = ExtractCommand(root),
+            ErrorMessage = CodecJson.GetStringOrScalar(root, "error"),
+            IsInterrupt = CodecJson.GetBool(root, "is_interrupt"),
+            Prompt = CodecJson.GetString(root, "prompt"),
+            LastAssistantMessage = CodecJson.GetString(root, "last_assistant_message"),
+            StopHookActive = CodecJson.GetBool(root, "stop_hook_active"),
+            TranscriptPath = CodecJson.GetString(root, "transcript_path"),
+            RewriteAllowed = true,
+            InputFailOpenLogged = failed,
+        };
+    }
+
+    private EncodedHookOutput EncodeSynthesized(HookEnvelope envelope, HookDecision decision)
+    {
+        var (updatedDoc, updatedCmd) = CodecJson.ResolveUpdatedInput(decision, json);
+        using (updatedDoc)
+        {
+            var hasUpdated = updatedDoc is not null || updatedCmd is not null;
+            var hasContext = !string.IsNullOrEmpty(decision.AdditionalContext);
+            var hasSystem = !string.IsNullOrEmpty(decision.SystemMessage);
+
+            if (decision.Verdict == HookVerdict.Allow && !hasUpdated && !hasContext && !hasSystem)
+            {
+                var plain = string.IsNullOrEmpty(decision.PlainTextOutput) ? string.Empty : decision.PlainTextOutput;
+                return new EncodedHookOutput(0, plain, decision.StderrText ?? string.Empty);
+            }
+
+            var outputJson = CodecJson.WriteJson(writer => WriteHookSpecificJson(writer, envelope, decision, updatedDoc, updatedCmd));
+            return new EncodedHookOutput(0, outputJson, decision.StderrText ?? string.Empty);
+        }
+    }
+
+    private static void WriteHookSpecificJson(
+        Utf8JsonWriter writer,
+        HookEnvelope envelope,
+        HookDecision decision,
+        JsonDocument? updatedDoc,
+        string? updatedCmd)
+    {
+        var hasUpdated = updatedDoc is not null || updatedCmd is not null;
+        writer.WriteStartObject();
+        if (!string.IsNullOrEmpty(decision.SystemMessage))
+        {
+            writer.WriteString("systemMessage", decision.SystemMessage);
+        }
+
+        writer.WritePropertyName("hookSpecificOutput");
+        writer.WriteStartObject();
+        writer.WriteString("hookEventName", HookEventKindNames.ToCanonicalName(envelope.Event));
+        if (decision.Verdict == HookVerdict.Ask)
+        {
+            writer.WriteString("permissionDecision", "ask");
+        }
+        else if (decision.Verdict == HookVerdict.Allow && hasUpdated)
+        {
+            writer.WriteString("permissionDecision", "allow");
+        }
+
+        if (!string.IsNullOrEmpty(decision.Reason))
+        {
+            writer.WriteString("permissionDecisionReason", decision.Reason);
+        }
+
+        if (!string.IsNullOrEmpty(decision.AdditionalContext))
+        {
+            writer.WriteString("additionalContext", decision.AdditionalContext);
+        }
+
+        CodecJson.WriteResolvedUpdatedInput(writer, updatedDoc, updatedCmd);
+        writer.WriteEndObject();
+        writer.WriteEndObject();
+    }
+
+    private string StripBareAllow(string rawJson)
+    {
+        var parsed = json.ParseObject(rawJson);
+        if (!parsed.IsSuccess)
+        {
+            return rawJson;
+        }
+
+        using var doc = parsed.Value;
+        var root = doc.RootElement;
+        if (!IsBareAllow(root))
+        {
+            return rawJson;
+        }
+
+        var rewritten = CodecJson.WriteJson(writer => WriteWithoutBareAllow(writer, root));
+        return string.Equals(rewritten, "{}", StringComparison.Ordinal) ? string.Empty : rewritten;
+    }
+
+    private static bool IsBareAllow(JsonElement root) =>
+        root.TryGetProperty("hookSpecificOutput", out var h)
+        && h.ValueKind == JsonValueKind.Object
+        && string.Equals(CodecJson.GetString(h, "permissionDecision"), "allow", StringComparison.Ordinal)
+        && !h.TryGetProperty("updatedInput", out _);
+
+    private static void WriteWithoutBareAllow(Utf8JsonWriter writer, JsonElement root)
+    {
+        writer.WriteStartObject();
+        foreach (var prop in root.EnumerateObject())
+        {
+            if (string.Equals(prop.Name, "hookSpecificOutput", StringComparison.Ordinal) && prop.Value.ValueKind == JsonValueKind.Object)
+            {
+                WriteFilteredHookSpecific(writer, prop.Value);
+            }
+            else
+            {
+                prop.WriteTo(writer);
+            }
+        }
+
+        writer.WriteEndObject();
+    }
+
+    private static void WriteFilteredHookSpecific(Utf8JsonWriter writer, JsonElement h)
+    {
+        var remaining = new List<JsonProperty>();
+        foreach (var p in h.EnumerateObject())
+        {
+            if (!string.Equals(p.Name, "permissionDecision", StringComparison.Ordinal)
+                && !string.Equals(p.Name, "permissionDecisionReason", StringComparison.Ordinal))
+            {
+                remaining.Add(p);
+            }
+        }
+
+        if (remaining.Count == 0 || (remaining.Count == 1 && string.Equals(remaining[0].Name, "hookEventName", StringComparison.Ordinal)))
+        {
+            return;
+        }
+
+        writer.WritePropertyName("hookSpecificOutput");
+        writer.WriteStartObject();
+        foreach (var p in remaining)
+        {
+            p.WriteTo(writer);
+        }
+
+        writer.WriteEndObject();
+    }
+
+    private static string BuildCanonicalJson(JsonElement root, string? rawSid, string rawEvent) =>
+        CodecJson.WriteJson(writer =>
+        {
+            writer.WriteStartObject();
+            CodecJson.WriteNullableString(writer, "session_id", rawSid);
+            writer.WriteString("hook_event_name", rawEvent);
+            CodecJson.CopyOtherProperties(writer, root, new HashSet<string>(StringComparer.Ordinal) { "session_id", "hook_event_name" });
+            writer.WriteEndObject();
+        });
+
+    private static string? ExtractCommand(JsonElement root) =>
+        root.TryGetProperty("tool_input", out var input) && input.ValueKind == JsonValueKind.Object
+            ? CodecJson.GetString(input, "command")
+            : null;
+}

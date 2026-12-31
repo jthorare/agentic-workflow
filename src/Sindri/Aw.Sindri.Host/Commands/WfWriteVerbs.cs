@@ -21,7 +21,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="desk">The API client, the start rule and the terminal.</param>
 /// <param name="output">Where the verbs write.</param>
 /// <param name="yaml">Optional YAML-to-JSON converter so --file accepts .yaml/.yml workflow templates.</param>
-internal sealed class WfWriteVerbs(RecipeDesk desk, Output output, IYamlToJson? yaml = null)
+internal sealed class WfWriteVerbs(WorkflowDesk desk, Output output, IYamlToJson? yaml = null)
 {
     private static readonly string[] _sources = ["--ops", "--ops-file", "--file"];
 

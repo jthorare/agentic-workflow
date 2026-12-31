@@ -3,13 +3,13 @@ using Microsoft.CodeAnalysis;
 namespace Aw.Analyzers;
 
 /// <summary>
-/// The repo-specific rules (spec §4b.6, .agents/rules/csharp.md). Every message names the rule id, the measured
+/// The repo-specific rules (spec §4b.6, .agents/rules/csharp-*.md). Every message names the rule id, the measured
 /// value, the limit and the fix (spec §8). Severities live in the root .editorconfig.
 /// </summary>
 internal static class AwDiagnostics
 {
     private const string Category = "Aw.Design";
-    private const string HelpLink = "https://github.com/jthorare/agentic-workflow/blob/main/.agents/rules/csharp.md";
+    private const string HelpLink = "https://github.com/jthorare/agentic-workflow/blob/main/.agents/rules/csharp-architecture.md";
 
     /// <summary>Limit: lines per file.</summary>
     internal const int MaxFileLines = 300;

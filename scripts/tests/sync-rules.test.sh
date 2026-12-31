@@ -115,6 +115,7 @@ check "unknown flag exits 2" 'set +e; bash "$SCRIPT" --nope >/dev/null 2>&1; [ $
 
 echo "sync-rules: agents_md_byte_cap_passes_under_12kb_and_fails_over_12kb"
 Z="$(fixture cap)"
+git -C "$Z" init -q
 bash "$SCRIPT" "$Z" >/dev/null
 : > "$Z/AgenticWorkflow.slnx"
 base="$(wc -c < "$Z/AGENTS.md" | tr -d ' ')"
@@ -130,6 +131,74 @@ check "a file that is only too big is not called out of date" '! echo "$out" | h
 check "a run without --check does not fail on size" 'bash "$SCRIPT" "$Z" >/dev/null 2>&1'
 rm "$Z/AgenticWorkflow.slnx"
 check "another repo has no size limit" 'bash "$SCRIPT" --check "$Z" >/dev/null 2>&1'
+
+# own NAME — a fixture that counts as the toolkit's own repo: a git repo with the solution file at its root.
+own() {
+  local d; d="$(fixture "$1")"
+  git -C "$d" init -q
+  : > "$d/AgenticWorkflow.slnx"
+  echo "$d"
+}
+# bytes FILE N — write a file of exactly N bytes that ends in a newline.
+write_sized() { { head -c "$(($2 - 1))" /dev/zero | tr '\0' x; echo; } > "$1"; }
+run_check() { rc=0; out="$(bash "$SCRIPT" --check "$1" 2>&1)" || rc=$?; }
+
+echo "sync-rules: rule_byte_cap_20480"
+B="$(own rulecap)"
+write_sized "$B/.agents/rules/big.md" 20480
+bash "$SCRIPT" "$B" >/dev/null
+run_check "$B"
+check "--check passes a rule of exactly 20480 bytes" '[ "$rc" = 0 ]'
+write_sized "$B/.agents/rules/big.md" 20481
+run_check "$B"
+check "--check exits 1 one byte over" '[ "$rc" = 1 ]'
+check "the failure names measured, limit and fix" 'echo "$out" | has "FAIL: .agents/rules/big.md measured: 20481 bytes, limit: 20480 bytes, fix: "'
+check "a rule that is only too big is not called out of date" '! echo "$out" | has "out of date"'
+check "a run without --check does not fail on size" 'bash "$SCRIPT" "$B" >/dev/null 2>&1'
+rm "$B/AgenticWorkflow.slnx"
+check "another repo has no rule size limit" 'bash "$SCRIPT" --check "$B" >/dev/null 2>&1'
+
+echo "sync-rules: subtree_agents_md_link_and_3072_byte_cap"
+N="$(own subtree)"
+mkdir -p "$N/src/my app"
+write_sized "$N/src/my app/AGENTS.md" 3072
+run_check "$N"
+check "--check fails without the CLAUDE.md beside it, also before git add" '[ "$rc" = 1 ] && echo "$out" | has "not linked: src/my app/CLAUDE.md -> AGENTS.md"'
+check "--check writes no link" '[ ! -L "$N/src/my app/CLAUDE.md" ]'
+bash "$SCRIPT" "$N" >/dev/null
+check "a run links CLAUDE.md with a relative target" '[ "$(readlink "$N/src/my app/CLAUDE.md")" = AGENTS.md ]'
+git -C "$N" add -A
+run_check "$N"
+check "--check passes at exactly 3072 bytes" '[ "$rc" = 0 ]'
+write_sized "$N/src/my app/AGENTS.md" 3073
+run_check "$N"
+check "--check exits 1 one byte over" '[ "$rc" = 1 ] && echo "$out" | has "FAIL: src/my app/AGENTS.md measured: 3073 bytes, limit: 3072 bytes, fix: "'
+write_sized "$N/src/my app/AGENTS.md" 100
+rm "$N/src/my app/CLAUDE.md"; echo hand > "$N/src/my app/CLAUDE.md"
+run_check "$N"
+check "a real CLAUDE.md beside it fails --check and is kept" '[ "$rc" = 1 ] && grep -q hand "$N/src/my app/CLAUDE.md"'
+rm "$N/src/my app/CLAUDE.md"; ln -s ../../AGENTS.md "$N/src/my app/CLAUDE.md"
+run_check "$N"
+check "a link to another file fails --check" '[ "$rc" = 1 ] && echo "$out" | has "not linked: src/my app/CLAUDE.md"'
+bash "$SCRIPT" "$N" >/dev/null
+rm "$N/src/my app/AGENTS.md"
+run_check "$N"
+check "a link whose AGENTS.md is gone fails --check" '[ "$rc" = 1 ] && echo "$out" | has "stale: src/my app/CLAUDE.md"'
+bash "$SCRIPT" "$N" >/dev/null
+check "a run removes it" '[ ! -L "$N/src/my app/CLAUDE.md" ]'
+mkdir -p "$N/real" && write_sized "$N/real/AGENTS.md" 50 && ln -s real "$N/linked"
+printf 'ignored/\n' > "$N/.gitignore"; mkdir -p "$N/ignored" && write_sized "$N/ignored/AGENTS.md" 9000
+mkdir -p "$N/tests/fixtures/repo" && write_sized "$N/tests/fixtures/repo/AGENTS.md" 9000
+linked_out="$(bash "$SCRIPT" "$N")"
+run_check "$N"
+check "a file below fixtures/ is test data" '[ "$rc" = 0 ] && [ ! -e "$N/tests/fixtures/repo/CLAUDE.md" ]'
+check "a symlinked folder and an ignored folder are not scanned" '[ "$rc" = 0 ] && [ ! -e "$N/ignored/CLAUDE.md" ] && ! echo "$linked_out" | has "linked/CLAUDE.md"'
+O="$(fixture other)"; git -C "$O" init -q; mkdir -p "$O/pkg"; write_sized "$O/pkg/AGENTS.md" 9000
+bash "$SCRIPT" "$O" >/dev/null
+check "another repo gets no subfolder link and no limit" '[ ! -e "$O/pkg/CLAUDE.md" ] && bash "$SCRIPT" --check "$O" >/dev/null 2>&1'
+G="$(fixture nogit)"; bash "$SCRIPT" "$G" >/dev/null; : > "$G/AgenticWorkflow.slnx"
+rc=0; GIT_CEILING_DIRECTORIES="$TMPROOT" bash "$SCRIPT" --check "$G" >/dev/null 2>&1 || rc=$?
+check "the scan fails loudly when git can't list files" '[ "$rc" = 1 ]'
 
 echo "sync-rules: this repo's AGENTS.md keeps the rules every session needs"
 OWN="$(dirname "$SCRIPT")/../AGENTS.md"

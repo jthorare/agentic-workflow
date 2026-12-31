@@ -7,7 +7,7 @@ namespace Aw.Sindri.Core.Evolve;
 internal static class ProposalTiers
 {
     // why: the machinery that judges a proposal; a proposal that edits it would grade itself
-    private static readonly string[] _machinery = ["evals/", "tests/", ".agents/rules/", "config/hooks/", "scripts/skill-evals.sh", "AGENTS.md", "CLAUDE.md"];
+    private static readonly string[] _machinery = ["evals/", "tests/", ".agents/rules/", "config/hooks/", "src/Hooks/", "scripts/skill-evals.sh", "AGENTS.md", "CLAUDE.md"];
 
     /// <summary>The tier of one proposal.</summary>
     /// <param name="proposal">The proposal.</param>

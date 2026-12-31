@@ -1,0 +1,1 @@
+catalog/AGENTS.md:1 [error] no CLAUDE.md beside it.

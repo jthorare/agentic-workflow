@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using Aw.Kernel;
 
 namespace Aw.Embeddings;
@@ -14,6 +15,12 @@ public static class VectorCodec
     public static byte[] Encode(ReadOnlySpan<float> vector)
     {
         var blob = new byte[vector.Length * BytesPerFloat];
+        if (BitConverter.IsLittleEndian)
+        {
+            MemoryMarshal.Cast<float, byte>(vector).CopyTo(blob);
+            return blob;
+        }
+
         for (var i = 0; i < vector.Length; i++)
         {
             BinaryPrimitives.WriteSingleLittleEndian(blob.AsSpan(i * BytesPerFloat), vector[i]);
@@ -34,6 +41,12 @@ public static class VectorCodec
         }
 
         var vector = new float[dimension];
+        if (BitConverter.IsLittleEndian)
+        {
+            MemoryMarshal.Cast<byte, float>(blob).CopyTo(vector);
+            return vector;
+        }
+
         for (var i = 0; i < dimension; i++)
         {
             vector[i] = BinaryPrimitives.ReadSingleLittleEndian(blob[(i * BytesPerFloat)..]);

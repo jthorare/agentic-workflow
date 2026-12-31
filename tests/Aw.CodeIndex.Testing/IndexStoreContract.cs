@@ -7,7 +7,7 @@ namespace Aw.CodeIndex.Testing;
 
 /// <summary>
 /// The IIndexStore contract: the same tests run against <see cref="FakeIndexStore"/> and the SQLite store
-/// (.agents/rules/csharp.md, Seams). A derived class supplies a fresh store with nothing built and a way to damage the
+/// (.agents/rules/csharp-aot-di.md, Seams). A derived class supplies a fresh store with nothing built and a way to damage the
 /// live index.
 /// </summary>
 public abstract partial class IndexStoreContract

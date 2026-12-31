@@ -16,5 +16,5 @@ gap: open
 gapNote: "No host exists yet; the /new-package generator (stage T6) writes Compose and HostTests, and review checks hand-written hosts."
 source:
   type: import
-  ref: ".agents/rules/csharp.md"
+  ref: ".agents/rules/csharp-aot-di.md"
 status: active

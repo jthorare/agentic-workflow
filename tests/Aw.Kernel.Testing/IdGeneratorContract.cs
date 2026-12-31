@@ -6,7 +6,7 @@ namespace Aw.Kernel.Testing;
 
 /// <summary>
 /// The contract every <see cref="IIdGenerator"/> honours, run against the fake (<see cref="SequentialIdGenerator"/>) and
-/// each real adapter alike (spec §4b.5, csharp.md Seams). A derived test class binds <see cref="Create"/> to one
+/// each real adapter alike (spec §4b.5, csharp-aot-di.md Seams). A derived test class binds <see cref="Create"/> to one
 /// implementation and carries its lane. Ids are never empty and never repeat across many calls of one instance. A real
 /// adapter's fresh instance doesn't repeat another's sequence either; the fake is deterministic by design (two
 /// generators in one scope issue the same ids, so a test can predict them), so its binding sets

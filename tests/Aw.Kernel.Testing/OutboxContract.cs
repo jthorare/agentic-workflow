@@ -6,7 +6,7 @@ namespace Aw.Kernel.Testing;
 
 /// <summary>
 /// The contract every <see cref="IOutbox"/> honours, run against the in-memory fake (<see cref="InMemoryOutbox"/>) and
-/// each real adapter alike (spec §4b.5, csharp.md Seams). A derived test class binds <see cref="CreateOutbox"/> to one
+/// each real adapter alike (spec §4b.5, csharp-aot-di.md Seams). A derived test class binds <see cref="CreateOutbox"/> to one
 /// implementation and carries its lane: '[Lane(TestLane.Unit)]' for the fake, '[Lane(TestLane.Integration)]' for SQL.
 /// The contract owns the clock: it starts at <see cref="KnownInstants.Epoch"/> and moves only when a test advances it,
 /// and a command is due when its next attempt time is at or before the clock's time. It also checks the outbox is
