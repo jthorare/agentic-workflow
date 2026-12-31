@@ -190,6 +190,46 @@ expect_out "bootstrap findings name the sidecar" 'bootstrap/requires.yaml: missi
 T="$(fixture non-skill-dir)"; mkdir -p "$T/skills/helpers"; echo x > "$T/skills/helpers/notes.md"
 run "$T"; expect_rc "a skills/ directory without SKILL.md is not a skill" 0
 
+echo "byte ratchet, references, and private domain checks"
+T="$(fixture over-25kb)"; skill "$T" bloated '{}'
+perl -e 'print "x" x 26000, "\n"' >> "$T/skills/bloated/SKILL.md"
+run "$T"; expect_rc "SKILL.md over 25 KB fails" 1
+expect_out "over 25 KB names byte cap" 'bloated/SKILL\.md: SKILL\.md is [0-9]+ bytes, over the 25600-byte cap'
+
+T="$(fixture review-over-18kb)"; skill "$T" review '{}'
+perl -e 'print "x" x 19000, "\n"' >> "$T/skills/review/SKILL.md"
+run "$T"; expect_rc "skills/review/SKILL.md over 18 KB fails" 1
+expect_out "review over 18 KB names 18432 cap" 'review/SKILL\.md: SKILL\.md is [0-9]+ bytes, over the 18432-byte cap'
+
+T="$(fixture ratchet-holds)"; skill "$T" legacy '{}'
+perl -e 'print "x" x 27000, "\n"' >> "$T/skills/legacy/SKILL.md"
+sz="$(wc -c < "$T/skills/legacy/SKILL.md" | tr -d ' ')"
+mkdir -p "$T/scripts"; printf 'skills/legacy %s\n' "$sz" > "$T/scripts/skill-size-ratchet.txt"
+run "$T"; expect_rc "ratcheted legacy skill at cap passes" 0
+printf 'a' >> "$T/skills/legacy/SKILL.md"
+run "$T"; expect_rc "ratcheted legacy skill growing by 1 byte fails" 1
+expect_out "legacy growth fails" "legacy/SKILL\\.md: SKILL\\.md is $((sz + 1)) bytes, over the ${sz}-byte cap"
+
+T="$(fixture ratchet-stale)"; skill "$T" small '{}'
+mkdir -p "$T/scripts"; printf 'skills/small 30000\n' > "$T/scripts/skill-size-ratchet.txt"
+run "$T"; expect_rc "legacy ratchet entry already <= 25 KB fails" 1
+expect_out "stale legacy ratchet reason" 'drop its legacy ratchet entry'
+
+T="$(fixture missing-ref)"; skill "$T" withref '{}'
+printf '\nSee `references/missing-guide.md` for details.\n' >> "$T/skills/withref/SKILL.md"
+run "$T"; expect_rc "missing references/*.md fails" 1
+expect_out "missing ref reason" 'withref/SKILL\.md: references missing file skills/withref/references/missing-guide\.md'
+
+T="$(fixture private-domain-skill)"; skill "$T" leaky '{}'
+printf '\nCheck vitalizecare/web-app before pushing.\n' >> "$T/skills/leaky/SKILL.md"
+run "$T"; expect_rc "private domain in skills/ fails" 1
+expect_out "private domain skill reason" 'contains private domain reference'
+
+T="$(fixture private-domain-eval)"; mkdir -p "$T/evals/good"
+printf 'https://dev-api.vitalize.care\n' > "$T/evals/good/fixture.sh"
+run "$T"; expect_rc "private domain in evals/ fails" 1
+expect_out "private domain eval reason" 'evals/good/fixture\.sh:1: contains private domain reference'
+
 echo "usage and setup errors"
 run "$TMPROOT" --bogus; expect_rc "unknown flag exits 2" 2
 run "$TMPROOT/does-not-exist"; expect_rc "bad --root exits 2" 2

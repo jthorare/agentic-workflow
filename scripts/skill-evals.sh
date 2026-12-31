@@ -19,7 +19,7 @@
 #     outside this repo, a hooks/ dir or an .mcp.json other than evals/plugin/.mcp.json refuses the stage, exit 3): evals/plugin,
 #     every skill's SKILL.md, the chosen skills' full directories, skills/_shared/, both preambles, config/voice/, the
 #     config/agents/ files a chosen skill names, the chosen skills' evals/<skill>/<kind>/ and fixture.sh, _lib and mocks, and the stubs at the stage root (stubs/, outside the evals/ tree the agent is denied).
-#     The STAGED copy is rewritten, never the source: the shell default of AW_PREAMBLE goes from on to off (kept on, and the
+#     The STAGED copy is rewritten, never the source: AW_PREAMBLE defaults to off in source (rewritten from off to on, and the
 #     run passes AW_PREAMBLE=on, under --preamble on: the spec §8 5a baseline of the forced cases with the preamble), of AW_GIT_MODE
 #     from full to readonly, of AW_RESULT from 0 to 1, of AW_RESULT_SKILL and AW_RESULT_FILE from empty to what the case's fixture left in .aw-eval/result-skill and result-file (nothing for a case that is not a Sindri block case), and the staged repo-slug.sh state default walks up from $PWD to the dir holding .aw-eval/ (the workspace root) and adds /.aw-state. The stubs get the same default rewrite.
 #     The toolkit copy reaches $HOME/.agentic-workflow/toolkit (the default of AW_TOOLKIT) inside each run's temp HOME
@@ -749,7 +749,11 @@ EOF
 rewrite_stage() { # STAGE: the staged copy only, never the source tree
   local S="$1" n=0 a b
   : >"$S/.stage-rewrites"
-  [ "$PREAMBLE" = on ] || rewrite_default "$S" AW_PREAMBLE on off
+  if [ "$PREAMBLE" = on ]; then
+    rewrite_default "$S" AW_PREAMBLE off on
+  elif grep -rqF -- '${AW_PREAMBLE:-on}' "$S/skills" "$S/config" "$S/stubs" 2>/dev/null; then
+    rewrite_default "$S" AW_PREAMBLE on off
+  fi
   rewrite_default "$S" AW_GIT_MODE full readonly
   rewrite_default "$S" AW_RESULT 0 1
   # Sindri block mode (AW_RESULT_SKILL / AW_RESULT_FILE): the env cannot reach the agent, so the staged gate reads them from the

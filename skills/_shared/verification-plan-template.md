@@ -1,6 +1,6 @@
 # Verification Plan Template (shared)
 
-Literal template for `proof/<stage-slug>/verification-plan.md`, written by specToProvenPR Step 2 and consumed by verify-app/verify-web/verify-ios via `--journey <path>`.
+Literal template for `proof/<stage-slug>/verification-plan.md`, written by specToProvenPR Step 2 and consumed by `verify-app` via `--journey <path>`.
 Referenced via: SHARED_DIR pattern (CD2).
 
 Copy this template verbatim, filling the `<...>` placeholders:

@@ -1,6 +1,6 @@
 ---
 name: deep-performance
-description: "End-to-end performance engineering for step-function (5x to 100x+) throughput, latency, or memory gains across any language, runtime, or datastore. Builds a replay harness, writes a systems-language ceiling prototype with bit-exact parity, runs a 4-lane research swarm, takes architectural swings, and ships a parity-gated rolling-deploy PR stack."
+description: "End-to-end performance engineering for 5x-100x gains: replay harness, ceiling prototype with parity, 4-lane research swarm, and parity-gated PR stack."
 argument-hint: "[--mode full|replay|ceiling|swarm|fix] [--slug <name>] <workload, entry point or SLA target>"
 allowed-tools: Bash, Agent, Read, Write, Edit, Glob, Grep, Skill, WebSearch, WebFetch, AskUserQuestion
 ---
@@ -10,7 +10,7 @@ allowed-tools: Bash, Agent, Read, Write, Edit, Glob, Grep, Skill, WebSearch, Web
 Stack-agnostic performance workflow for step-function (5x to 100x+) throughput, tail-latency, or memory gains across any language, runtime, and datastore. Use it when local micro-tweaks cannot close the gap. Back every architectural swing with production-shaped replays, a native ceiling prototype, a 4-lane research swarm, and bit-exact parity checks.
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 Every run ends with the [Result block](#result-block), whatever the outcome: complete, parity failed, blocked, stopped, or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 

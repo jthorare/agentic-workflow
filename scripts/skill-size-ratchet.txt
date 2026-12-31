@@ -1,0 +1,14 @@
+# Strict SKILL.md byte ratchet (WS4 PR 3 / L4-3).
+# Default cap for every SKILL.md not listed here: 25600 bytes (25 KB).
+# Slimmed orchestrators stay at or under 18432 bytes (18 KB).
+# The 7 untouched legacy >25 KB skills are locked at strict no-growth byte caps;
+# when one shrinks to <= 25600 bytes, drop it from this list so the list only shrinks.
+skills/review 18432
+skills/bugFixOrchestrator 18432
+skills/addressReview 43422
+skills/ui-evidence 37046
+bootstrap 34463
+skills/system-design 30355
+skills/specToProvenPR 29651
+skills/rootCause 29496
+skills/prChampion 29261

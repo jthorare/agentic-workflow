@@ -1,6 +1,6 @@
 ---
 name: landAndDeploy
-description: "Use when a PR is approved or merged and the user wants it live, or asks whether a merge has deployed yet: wait for the merge, run the repo's deploy command or watch its CI deploy pipeline, probe the health URL, run the smoke checks, write a release record, then hand to /canary. Not for opening the PR or running tests (shipRelease), nor watching an already-live release (canary)."
+description: "Wait for an approved/merged PR to land, deploy or watch its CI deploy, probe health/smoke checks, record release, and hand to canary. Not for opening PRs (shipRelease)."
 argument-hint: "[pr#] [--wait|--no-wait] [--setup] [--skip-docs] [--schedule +3h] [--chained-from-ship]"
 allowed-tools: Bash, Read, Write, Skill, Agent, AskUserQuestion
 ---
@@ -10,7 +10,7 @@ allowed-tools: Bash, Read, Write, Skill, Agent, AskUserQuestion
 Bridges `/shipRelease` and `/canary`. Waits for PR merge, runs the user-defined deploy command or watches the CI pipeline that deploys on merge, polls health, runs smoke tests, then auto-chains `/canary`. This skill never merges a PR and never rolls a deploy back on its own: both stay the person's call.
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 

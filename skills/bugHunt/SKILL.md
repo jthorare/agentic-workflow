@@ -14,7 +14,7 @@ Fix-and-verify loop with atomic commits, regression test generation, and tiered 
 **Context.** This skill follows `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/thin-orchestrator.md`: the session keeps the loop state, the fix and the report. A wide code search, a full-suite run and the app check run in subagents or through `aw-run`. Each comes back as a file path and at most 5 lines. Long runs use `capabilities.md` "Run a command with long output": `aw-run -- <command...>`, then `aw-run show <run folder> --grep RE` for the lines you need. A host without `aw-run` redirects the output to a file under `$AW_DIR/qa/` and reads its last 50 lines.
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
@@ -116,7 +116,7 @@ If the fix touches user-facing code (routes, components, views, templates, style
 Browser driving, DOM snapshots and screenshots stay in that subagent (`thin-orchestrator.md`, "Runs in a subagent", item 1). A host with no subagent tool invokes `verify-app` here.
 
 - Recommended at `standard` tier; **mandated** at `exhaustive` tier — do not report `fixed` there without it.
-- For a desktop UI fix this is the desktop evidence pack (`verify-desktop`: the real app on seeded data, screens judged against their mockups).
+- For a desktop UI fix this is the desktop evidence pack (`verify-app --platform desktop`: real app on seeded data, screens judged against their mockups).
 - Record the resulting evidence pack (`skills/_shared/evidence-pack.md`) for the report:
   ```bash
   SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"

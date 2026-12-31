@@ -6,10 +6,10 @@ allowed-tools: Bash(mkdir *), Bash(ls *), Bash(cp *), Bash(git *), Bash(SHARED_D
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 <!-- design-preamble -->
-**Design context:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_design-preamble.md` and follow it before continuing. Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_design-preamble-extended.md` (component inventory, pipeline overview).
+**Design context:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_design-preamble.md` and follow it before continuing. If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_design-preamble-extended.md` (component inventory, pipeline overview).
 
 ---
 
@@ -138,7 +138,7 @@ This step runs on **every** path — success, build failure, or capture failure:
 
 Read the captured baseline PNG and present it. **Ask the user**: **Approve** / **Revise** (Revise = adjust `MockupView`, re-run Steps 5–7; cap 5 rounds — on exceed, stop and report unapproved with no `screens.json` entry). On Approve, record the UTC timestamp as `approved_at`.
 
-Determine the **nav recipe** — how `/design-verify-ios` reaches this screen in the real app: infer from the app's navigation or **Ask the user** (e.g., "Settings tab → Profile row"). Express as `[{"action":"tap","target":"<label or x,y from mcp: xcodebuildmcp/snapshot_ui>"}]`, or `null` for the launch screen.
+Determine the **nav recipe** — how `/design-verify --platform ios` reaches this screen in the real app: infer from the app's navigation or **Ask the user** (e.g., "Settings tab → Profile row"). Express as `[{"action":"tap","target":"<label or x,y from mcp: xcodebuildmcp/snapshot_ui>"}]`, or `null` for the launch screen.
 
 Read → mutate → Write `$AW_DIR/design/screens.json` (never clobber other screens), per the CD4 schema in `_shared/design-artifact-paths.md`:
 
@@ -201,7 +201,7 @@ Entry point:    swap reverted, git diff clean
 ## Next steps
 
 - `/design-implement-ios` — generate production Theme.swift and SwiftUI components from the persisted mockup
-- `/design-verify-ios <screen-name>` — compare the implementation against this baseline
+- `/design-verify --platform ios <screen-name>` — compare the implementation against this baseline
 - `/design-refine` — iterate the SwiftUI mockup before implementation
 
 ## Result block

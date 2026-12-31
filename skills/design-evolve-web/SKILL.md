@@ -1,12 +1,12 @@
 ---
 name: design-evolve-web
-description: Use when a design language already exists and the user points at a new reference URL for inspiration, wanting to decide what to keep, rework or drop. Diffs the site against the current tokens and updates design-tokens.json and .impeccable.md. Not for local Swift sources (design-evolve-ios) or a first extraction (design-analyze-web).
+description: "Diff a new reference URL against existing design tokens and update design-tokens.json and .impeccable.md. Not for iOS (design-evolve-ios) or first extraction (design-analyze-web)."
 argument-hint: <url>
 allowed-tools: Bash(npx dembrandt *), Bash(git *), Bash(SHARED_DIR=*), Bash(mkdir *), Read, Write, Edit, AskUserQuestion
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 <!-- design-preamble -->
 **Design context:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_design-preamble.md` and follow it before continuing.
