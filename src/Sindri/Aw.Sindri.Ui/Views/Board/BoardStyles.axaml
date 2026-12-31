@@ -427,6 +427,12 @@
     <Setter Property="Grid.ColumnSpan" Value="1" />
     <Setter Property="Margin" Value="0" />
   </Style>
+  <!-- Beside a terminal the rail's actions are compact, like the tabs next to them: all four fit on one line, and the terminal keeps its height -->
+  <Style Selector="Border.board-detail-panel.chat-open Button.board-btn-rex">
+    <Setter Property="Padding" Value="6,3" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="FontSize" Value="{DynamicResource Type.Caption.Size}" />
+  </Style>
   <Style Selector="Border.board-detail-section">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
