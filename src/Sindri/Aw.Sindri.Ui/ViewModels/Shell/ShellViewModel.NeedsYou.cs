@@ -1,6 +1,6 @@
+using Aw.Sindri.Contracts.Sessions;
 using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Contracts.Sessions;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
 using Aw.Sindri.Ui.ViewModels.Queue;

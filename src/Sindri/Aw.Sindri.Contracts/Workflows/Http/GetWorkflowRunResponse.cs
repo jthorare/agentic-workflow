@@ -33,7 +33,7 @@ public sealed record GetWorkflowRunResponse(
 {
     public string TriggerKind { get; init; } = "";
     public string? Subject { get; init; }
-    public string Mode { get; init; } = WorkflowRunMode.Live;
+    public string Mode { get; init; } = "live";
     public RunOutcome? Outcome { get; init; }
 
     /// <inheritdoc />

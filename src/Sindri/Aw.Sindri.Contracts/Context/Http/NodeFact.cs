@@ -11,7 +11,7 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Confirmed">True when a human confirmed it.</param>
 /// <param name="Trust">Whether its text can be trusted.</param>
 /// <param name="Confidence">0 to 1.</param>
-public sealed record NodeFact(NodeKey Key, NodeKind Kind, string Label, Provenance Provenance, bool Confirmed, Results.Trust Trust, double Confidence)
+public sealed record NodeFact(NodeKey Key, NodeKind Kind, string Label, Provenance Provenance, bool Confirmed, Trust Trust, double Confidence)
 {
     public string? Repo { get; init; }
 

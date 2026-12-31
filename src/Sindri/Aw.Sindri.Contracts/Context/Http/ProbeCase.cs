@@ -6,5 +6,4 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Id">A stable slug.</param>
 /// <param name="Question">The question.</param>
 /// <param name="Expect">The expected anchors.</param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ProbeCase(ProbeId Id, string Question, ProbeExpect Expect);

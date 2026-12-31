@@ -1,12 +1,5 @@
 # Sindri UI (C#): the app shell
 
-## HTTP records
-
-Use the records in `Aw.Sindri.Contracts` directly in the desktop and phone clients. Add a payload to its domain's generated JSON context there. Keep `SindriUiJsonContext` for `PreferencesFile` and `ControlRecord` only. Keep display logic in the UI. A new copy of a wire record in `Api/` fails the ownership test.
-
-`GoldenContractTests` reads the Host fixtures in `Golden/Api` and client examples in `Golden/UiScenarios`. Reuse the Host file when the same example already exists. A UI example with a different body can share a name with a Host file.
-
-
 The Sindri app is an [Avalonia UI](https://avaloniaui.net/) app (readiness spec §4a "UI", `csharp-architecture.md`
 "The UI package"). Stage S1b ships its shell: one window that shows the control plane's status, the same status
 `sindri status` prints, kept live from the event stream, and that says "Not running" with the fix when the control plane
@@ -426,7 +419,7 @@ scripts/sindri-ui-fixture.sh down
 `Views/CommandPaletteTests` (⌘K, the field's click, arrows, Enter, Esc returning focus, `?` never while typing; frames
 `palette`, `palette-filtered`, `palette-top`, `palette-sending`, `palette-done`, `palette-refused`, `shortcuts`) and `Views/CatalogFramesTests` (frames `u1-banner-stalled`,
 `u1-banner-rebuilding`, `u1-control-sending`, `u1-control-accepted`, `u1-health-controls`). The fake serves P1's and
-P2's goldens (`tests/Aw.Sindri.Tests/Golden/Api/**`) and U1's spec-shaped ones (`tests/Aw.Sindri.Ui.Tests/Golden/UiScenarios/**`, to be replaced by P2's as they land).
+Host examples in `Golden/Api` and additional UI examples in `Golden/UiScenarios`.
 
 **Real-app runs (the Linux proof).** A run of the real app on Linux uses its own Xvfb display (for example `:99`) and a
 private AT-SPI bus with a private `XDG_RUNTIME_DIR`. It never inherits `DISPLAY`, never uses the owner's desktop (`:0`,
@@ -436,11 +429,8 @@ session up, `env.sh` refuses to load unless the session is private, and `privses
 
 ## U2: queue, item detail, timeline, Create and Close item (UI spec §18 U2)
 
-Built against the fake `ISindriApi` because API P3 isn't built: every P3 route is served from a **spec-shaped
-fixture** under `tests/Aw.Sindri.Ui.Tests/Golden/UiScenarios/` (listed below), each to be replaced by P3's golden
-(E-17). The real catalog keeps `CreateItem`, `CloseItem:done` and `CloseItem:cancelled` at `pending:P3`, so against
-today's control plane the Create button and the sheet's Close controls draw disabled with "arrives in P3"; the tests
-use `commands/catalog` (P1's catalog with those three rows `ready`).
+Use [Aw.Sindri.Contracts](sindri-contracts.md) records in the app and fake client. Register API types in their domain contexts.
+Keep only preferences and the control file in `SindriUiJsonContext`. Keep UI-only scenarios under `Golden/UiScenarios`.
 
 **Routes (API P3).** `GET /sindri/queue` (`QueueView`: `groups[]` of `{group, items, empty}` in the API's order,
 every group present, E-18; the view's `empty`; `asOf`), `GET /sindri/items/{id}` (`ItemView`: the summary fields plus

@@ -27,6 +27,6 @@ public sealed record WorkflowRun(
     ItemId? ItemId,
     DateTimeOffset StartedAt,
     DateTimeOffset? EndedAt,
-    string Mode = WorkflowRunMode.Live,
+    string Mode = "live",
     string? TestOptions = null,
     DateTimeOffset? SeenAt = null);

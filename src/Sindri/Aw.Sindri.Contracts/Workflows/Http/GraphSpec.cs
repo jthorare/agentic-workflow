@@ -1,6 +1,6 @@
-using Aw.Sindri.Contracts.Ids;
 using System.Text.Json.Serialization;
 using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Ids;
 
 namespace Aw.Sindri.Contracts.Workflows.Http;
 
@@ -12,7 +12,6 @@ namespace Aw.Sindri.Contracts.Workflows.Http;
 /// <param name="Resources">Its resources, or null.</param>
 /// <param name="Nodes">The nodes, in the order the author wrote them (the order findings and cycle paths follow).</param>
 /// <param name="Edges">The edges, in the order the author wrote them.</param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GraphSpec(
     int Version,
     string Name,

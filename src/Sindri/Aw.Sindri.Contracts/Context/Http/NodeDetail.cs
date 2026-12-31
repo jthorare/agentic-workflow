@@ -17,9 +17,9 @@ public sealed record NodeDetail(
     NodeKey Key,
     NodeKind Kind,
     string Label,
-    Results.Provenance Provenance,
+    Provenance Provenance,
     bool Confirmed,
-    Results.Trust Trust,
+    Trust Trust,
     double Confidence,
     NodeSource? Source = null,
     string? Description = null)

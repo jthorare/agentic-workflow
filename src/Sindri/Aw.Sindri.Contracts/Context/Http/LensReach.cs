@@ -21,7 +21,7 @@ public sealed record LensReach(
     Provenance Provenance,
     double Confidence,
     bool Confirmed,
-    Results.Trust Trust,
+    Trust Trust,
     int Depth,
     IReadOnlyList<string> Path)
 {

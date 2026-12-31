@@ -5,5 +5,4 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Quote">Verbatim text from that record.</param>
 /// <param name="Status">'current' or 'superseded'.</param>
 /// <param name="ConflictsWith">The repo path whose code disagrees with the decision, or null.</param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ProbeDecision(string Record, string Quote, string Status, string? ConflictsWith = null);

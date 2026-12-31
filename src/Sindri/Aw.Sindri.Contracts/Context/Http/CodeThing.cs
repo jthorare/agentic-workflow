@@ -25,7 +25,7 @@ public sealed record CodeThing(
     Provenance Provenance,
     double Confidence,
     bool Confirmed,
-    Results.Trust Trust,
+    Trust Trust,
     IReadOnlyList<NodeKey> Anchors)
 {
     /// <inheritdoc />

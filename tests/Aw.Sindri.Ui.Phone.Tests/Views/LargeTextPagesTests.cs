@@ -1,20 +1,20 @@
 using System.Globalization;
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Aw.Kernel;
+using Avalonia;
 using Aw.Kernel.Testing;
+using Aw.Kernel;
 using Aw.Sindri.Contracts.Boards;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
-using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;

@@ -9,7 +9,6 @@ namespace Aw.Sindri.Contracts.Sandbox.Http;
 /// <param name="Text">The sentence.</param>
 /// <param name="Command">The copyable second line, or null.</param>
 /// <param name="State">'gray' or 'wait' when the card is never red; null otherwise.</param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record StatusSandbox(
     string Code,
     string? Reason,

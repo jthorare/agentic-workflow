@@ -5,4 +5,4 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Record">The record it came from.</param>
 /// <param name="Text">The quote as the caller reads it.</param>
 /// <param name="Trust">Always untrusted.</param>
-public sealed record LensQuote(RecordKey Record, string Text, Results.Trust Trust);
+public sealed record LensQuote(RecordKey Record, string Text, Trust Trust);

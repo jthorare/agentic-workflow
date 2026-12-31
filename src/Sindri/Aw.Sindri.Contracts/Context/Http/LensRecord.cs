@@ -11,7 +11,7 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="State">The citation's state; 'unchecked' until a source is read.</param>
 /// <param name="Cites">The citation markers (empty in S-4).</param>
 /// <param name="Kind">Its kind (always a record).</param>
-public sealed record LensRecord(NodeKey Key, string Label, string Source, IReadOnlyList<NodeKey> Mentions, Results.Trust Trust, CitationState State, IReadOnlyList<string> Cites, NodeKind Kind)
+public sealed record LensRecord(NodeKey Key, string Label, string Source, IReadOnlyList<NodeKey> Mentions, Trust Trust, CitationState State, IReadOnlyList<string> Cites, NodeKind Kind)
 {
     public IReadOnlyList<string>? Anchors { get; init; }
     public DateTimeOffset? At { get; init; }

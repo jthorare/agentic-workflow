@@ -27,7 +27,7 @@ public sealed record ReviewEntry(
     IReadOnlyList<NodeKey> Files,
     NodeKey? Parent,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OverrideId? Override = null,
-    Results.Trust Trust = Results.Trust.Trusted)
+    Trust Trust = Trust.Trusted)
 {
     public string? Repo { get; init; }
 }

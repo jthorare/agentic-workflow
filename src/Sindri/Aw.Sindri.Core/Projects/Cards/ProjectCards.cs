@@ -54,7 +54,6 @@ public static class ProjectCards
         : !inputs.LinearConfigured ? ProjectsEmptyCode.LinearMissing
         : inputs.LinearTokenMissing ? ProjectsEmptyCode.LinearKeyMissing
         : null;
-
     private static int AddLed(ProjectPageInputs inputs, ProjectFactsSnapshot? snapshot, (List<ProjectCard> Open, List<ProjectCard> Finished, List<ProjectCard> Hidden) lists, DateTimeOffset now, bool all)
     {
         if (snapshot is null)
@@ -81,7 +80,6 @@ public static class ProjectCards
 
         return ledCount;
     }
-
     private static void AddAttached(ProjectPageInputs inputs, ProjectFactsSnapshot? snapshot, (List<ProjectCard> Open, List<ProjectCard> Finished) lists, DateTimeOffset now, bool all)
     {
         var factsByKey = snapshot is null
@@ -92,7 +90,6 @@ public static class ProjectCards
             Place(AttachedCard(row, snapshot, factsByKey), lists.Open, lists.Finished, now, all);
         }
     }
-
     private static ProjectCard AttachedCard(ProjectAttachedRow row, ProjectFactsSnapshot? snapshot, Dictionary<string, LinearProjectFact> factsByKey)
     {
         if (row.Linear is null)
@@ -107,7 +104,6 @@ public static class ProjectCards
 
         return factsByKey.TryGetValue(row.Linear, out var fact) ? Merged(row, fact) : Unmatched(row, row.Linear, synced: false);
     }
-
     private static void Place(ProjectCard card, List<ProjectCard> open, List<ProjectCard> finished, DateTimeOffset now, bool all)
     {
         if (card.State is not (ProjectState.Done or ProjectState.Canceled))

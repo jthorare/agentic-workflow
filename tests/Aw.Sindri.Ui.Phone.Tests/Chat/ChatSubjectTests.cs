@@ -5,9 +5,9 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Boards;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Views;
-using Aw.Sindri.Ui.iOS.Host.Fixtures;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Chat;
 

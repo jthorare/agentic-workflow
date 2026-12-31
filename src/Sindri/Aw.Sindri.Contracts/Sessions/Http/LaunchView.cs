@@ -34,7 +34,7 @@ public sealed record LaunchView(LaunchId Id, ItemId Item, LaunchMode Mode, Launc
 {
     public string? Reason { get; init; }
     public string? Source { get; init; }
-    public Core.Sandbox.SandboxSummary? Sandbox { get; init; }
+    public Aw.Sindri.Contracts.Sandbox.Http.SandboxSummary? Sandbox { get; init; }
 
     /// <inheritdoc />
     public override string ToString() => "LaunchView(hidden)";

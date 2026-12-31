@@ -24,7 +24,7 @@ public sealed record HistoryDecision(
     string? Quotes,
     Provenance Provenance,
     bool Confirmed,
-    Results.Trust Trust,
+    Trust Trust,
     DateTimeOffset? At,
     LensQuote? Quote,
     IReadOnlyList<NodeKey> Anchors,

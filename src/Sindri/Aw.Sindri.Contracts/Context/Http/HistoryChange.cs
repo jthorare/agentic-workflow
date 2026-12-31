@@ -26,7 +26,7 @@ public sealed record HistoryChange(
     int? Pr,
     IReadOnlyList<string> Files,
     IReadOnlyList<NodeKey> Anchors,
-    Results.Trust Trust)
+    Trust Trust)
 {
     /// <inheritdoc />
     public override string ToString() => "HistoryChange(hidden)";

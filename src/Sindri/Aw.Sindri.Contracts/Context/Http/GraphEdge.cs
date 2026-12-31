@@ -13,7 +13,6 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Order">The position in its flow, for 'step-of'; otherwise null.</param>
 /// <param name="At">When it was written; an import keeps the file's value.</param>
 /// <param name="Count">Only on a roll-up edge (a feature's 'depends-on', 'reads' or 'writes' summed from its files): the distinct file pairs (depends-on) or files behind it; otherwise null, and then omitted from JSON.</param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GraphEdge(
     NodeKey From,
     NodeKey To,

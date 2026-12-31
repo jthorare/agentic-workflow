@@ -8,4 +8,4 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="Kept">'sindri' or 'obsidian' for a conflict; 'applied' or 'restored' for a hold.</param>
 /// <param name="By">Who picked.</param>
 /// <param name="UndoUntil">When the window closes.</param>
-public sealed record TodoNotePick(string Kind, Core.Ids.TodoId? Id, string Kept, string By, DateTimeOffset UndoUntil);
+public sealed record TodoNotePick(string Kind, Aw.Sindri.Contracts.Ids.TodoId? Id, string Kept, string By, DateTimeOffset UndoUntil);

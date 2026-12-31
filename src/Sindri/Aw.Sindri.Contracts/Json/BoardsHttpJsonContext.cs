@@ -12,7 +12,6 @@ namespace Aw.Sindri.Contracts.Json;
 [JsonSerializable(typeof(Boards.Http.BoardCardHandsOffResponse))]
 [JsonSerializable(typeof(Boards.Http.BoardCardResponse))]
 [JsonSerializable(typeof(Boards.Http.BoardSettingsResponse))]
-[JsonSerializable(typeof(Boards.Http.Caller))]
 [JsonSerializable(typeof(Boards.Http.CancelCardWakeRequest))]
 [JsonSerializable(typeof(Boards.Http.CancelCardWakeResponse))]
 [JsonSerializable(typeof(Boards.Http.CardAgentSeat))]

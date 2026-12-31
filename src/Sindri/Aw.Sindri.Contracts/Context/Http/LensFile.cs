@@ -26,7 +26,7 @@ public sealed record LensFile(
     LinkId? LinkId,
     string Label,
     NodeKind Kind,
-    Results.Trust Trust)
+    Trust Trust)
 {
     public IReadOnlyList<string>? Anchors { get; init; }
     public string? Repo { get; init; }

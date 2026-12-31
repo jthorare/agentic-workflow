@@ -1,7 +1,7 @@
-using ArchiveBoardBody = Aw.Sindri.Contracts.Boards.ArchiveBoardBody;
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Boards.Http;
 using Aw.Sindri.Core;
+using ArchiveBoardBody = Aw.Sindri.Contracts.Boards.ArchiveBoardBody;
 
 namespace Aw.Sindri.Host.Commands;
 

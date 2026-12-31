@@ -8,7 +8,7 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Label">Its label as the caller reads it (cleaned; fenced for a session).</param>
 /// <param name="Kind">Its kind.</param>
 /// <param name="Trust">Whether its label may be read as instructions.</param>
-public sealed record LensAnchor(NodeKey Key, string Label, NodeKind Kind, Results.Trust Trust)
+public sealed record LensAnchor(NodeKey Key, string Label, NodeKind Kind, Trust Trust)
 {
     /// <inheritdoc />
     public override string ToString() => "LensAnchor(hidden)";

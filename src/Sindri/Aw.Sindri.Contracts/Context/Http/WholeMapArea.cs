@@ -7,7 +7,7 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Members">Nodes whose area it is (not those that are only 'also in' it).</param>
 /// <param name="ByKind">Members per kind, kinds with none left out, in kind order.</param>
 /// <param name="Unassigned">True for the group of nodes no feature claims.</param>
-public sealed record WholeMapArea(string Key, string Label, Results.Trust Trust, int Members, IReadOnlyDictionary<string, int> ByKind, bool Unassigned)
+public sealed record WholeMapArea(string Key, string Label, Trust Trust, int Members, IReadOnlyDictionary<string, int> ByKind, bool Unassigned)
 {
     /// <inheritdoc />
     public override string ToString() => "WholeMapArea(hidden)";

@@ -7,7 +7,6 @@ namespace Aw.Sindri.Contracts.Setup.Http;
 /// <param name="Name">What the map shows (required).</param>
 /// <param name="Action">The map action it names ('action:SchedulePage.submit-schedule'); left out, it is an owner action.</param>
 /// <param name="Concepts">Ids of the pins in 'index.concepts', or 'concept:&lt;id&gt;' keys of derived concepts, it relates to.</param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record PageActionSettings(
     PageActionPinId? Id = null,
     string? Name = null,

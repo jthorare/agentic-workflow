@@ -28,7 +28,7 @@ public sealed record CodeFile(
     bool Confirmed,
     bool Suggested,
     LinkId? LinkId,
-    Results.Trust Trust,
+    Trust Trust,
     IReadOnlyList<NodeKey> Anchors,
     IReadOnlyList<string> TestedBy)
 {

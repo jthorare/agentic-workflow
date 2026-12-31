@@ -6,7 +6,6 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Records">Canonical record keys the answer cites.</param>
 /// <param name="Files">Repo-relative paths the answer points at.</param>
 /// <param name="Decisions">Decisions the answer carries (checked once decisions are extracted, S-5B; read and kept now).</param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ProbeExpect(
     IReadOnlyList<string>? Nodes = null,
     IReadOnlyList<string>? AbsentNodes = null,

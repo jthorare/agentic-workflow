@@ -20,7 +20,7 @@ public sealed record HistoryRecord(
     string Label,
     string Source,
     IReadOnlyList<NodeKey> Mentions,
-    Results.Trust Trust,
+    Trust Trust,
     CitationState State,
     IReadOnlyList<string> Cites,
     IReadOnlyList<NodeKey> Anchors,

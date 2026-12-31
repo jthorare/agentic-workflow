@@ -1,20 +1,20 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Avalonia;
 using Aw.Kernel;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Contracts.Sessions;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Start;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Tests.Views;
-using Aw.Sindri.Ui.iOS.Host.Fixtures;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Start;
 

@@ -9,7 +9,7 @@ public sealed record BuildContextMapResult(string Repo, int Draft, int Proposed,
 {
     public string? Checks { get; init; }
     public IReadOnlyList<string> Notes { get; init; } = [];
-    public Context.Core.Map.StructureCounts? Replaced { get; init; }
+    public StructureCounts? Replaced { get; init; }
     public int SecretKeysDropped { get; init; }
 
     /// <inheritdoc />

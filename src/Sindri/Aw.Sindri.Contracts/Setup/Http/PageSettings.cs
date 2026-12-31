@@ -8,7 +8,6 @@ namespace Aw.Sindri.Contracts.Setup.Http;
 /// <param name="Repo">The repo it is in; left out, the surface's repo or the profile's only repo. Under a repo's own 'index.pages' it must be absent or that repo.</param>
 /// <param name="Surface">The map surface it names ('surface:route/GET:/schedule/week'); left out, it is an owner page.</param>
 /// <param name="Actions">Its actions.</param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record PageSettings(
     PagePinId? Id = null,
     string? Name = null,

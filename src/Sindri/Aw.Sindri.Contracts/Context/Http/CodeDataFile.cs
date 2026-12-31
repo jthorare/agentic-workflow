@@ -11,4 +11,4 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Matched">The form of the thing's name that matched.</param>
 /// <param name="Trust">Whether its label may be read as instructions.</param>
 /// <param name="Anchors">The anchors whose own scope touches the thing.</param>
-public sealed record CodeDataFile(string Path, string Label, NodeKind Kind, NodeKey Thing, string Matched, Results.Trust Trust, IReadOnlyList<NodeKey> Anchors);
+public sealed record CodeDataFile(string Path, string Label, NodeKind Kind, NodeKey Thing, string Matched, Trust Trust, IReadOnlyList<NodeKey> Anchors);

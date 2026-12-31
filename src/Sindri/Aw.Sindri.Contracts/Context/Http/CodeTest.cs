@@ -26,7 +26,7 @@ public sealed record CodeTest(
     bool Confirmed,
     bool Suggested,
     LinkId? LinkId,
-    Results.Trust Trust,
+    Trust Trust,
     IReadOnlyList<NodeKey> Anchors)
 {
     public string? Repo { get; init; }
