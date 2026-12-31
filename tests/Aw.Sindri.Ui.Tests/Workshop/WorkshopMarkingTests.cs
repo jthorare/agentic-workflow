@@ -186,6 +186,46 @@ public sealed class WorkshopMarkingTests
         }
     }, Token);
 
+    [Fact]
+    public async Task Missing_preferred_board_falls_back_to_first_board()
+    {
+        _server.SeedBoards(
+            BoardSamples.Board([], [], leftBehind: 0, BoardSamples.Github),
+            new ComposedBoardView(new BoardRowView("brd_2", "Design", ["Backlog", "Done"], "acme/design"), [], [], 0, BoardSamples.Github));
+        _marking.PreferBoard("brd_missing");
+
+        await _marking.Start(Token);
+
+        Assert.Equal("brd_1", _marking.Board?.Id);
+    }
+
+    [Fact]
+    public async Task Preferring_a_board_after_boards_are_loaded_switches_immediately_and_reloads_targets()
+    {
+        var card1 = BoardSamples.Card("crd_1", "In Progress", "App task");
+        var card2 = BoardSamples.Card("crd_2", "In Progress", "Design task");
+        _server.SeedBoards(
+            BoardSamples.Board([card1], [], leftBehind: 0, BoardSamples.Github),
+            new ComposedBoardView(new BoardRowView("brd_2", "Design", ["Backlog", "In Progress", "Done"], "acme/design"), [card2], [], 0, BoardSamples.Github));
+
+        await _marking.Start(Token);
+        Assert.Equal("brd_1", _marking.Board?.Id);
+
+        _marking.PreferBoard("brd_2");
+
+        Assert.Equal("brd_2", _marking.Board?.Id);
+        await WaitUntil(() => _marking.Targets.Any(static t => string.Equals(t.Card, "crd_2", StringComparison.Ordinal)));
+
+        _marking.PreferBoard("brd_1");
+
+        Assert.Equal("brd_1", _marking.Board?.Id);
+        await WaitUntil(() => _marking.Targets.Any(static t => string.Equals(t.Card, "crd_1", StringComparison.Ordinal)));
+
+        _marking.Stop();
+        await _marking.Start(Token);
+        Assert.Equal("brd_1", _marking.Board?.Id);
+    }
+
     private static async Task<(ShellViewModel Shell, FakeWebEngine Engine)> ConnectTwoBoardShell(CancellationToken stopToken)
     {
         var records = new InMemoryEndpointRecords();
