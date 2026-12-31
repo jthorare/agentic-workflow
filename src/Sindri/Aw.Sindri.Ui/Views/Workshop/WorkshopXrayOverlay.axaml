@@ -5,8 +5,8 @@
              x:Class="Aw.Sindri.Ui.Views.Workshop.WorkshopXrayOverlay"
              x:DataType="ws:WorkshopXrayViewModel"
              IsVisible="{Binding IsOpen, FallbackValue=False}">
-  <!-- Compact Option/Alt X-Ray trace overlay (row 122). Displays scrubbed HTTP, handler, and SQL trace data only. -->
-  <Border Classes="card" Padding="{StaticResource Space.SM.Thickness}" MaxWidth="420" MaxHeight="360">
+  <!-- Option/Alt X-Ray trace panel (row 122). Displays scrubbed HTTP, handler, and SQL trace data only. -->
+  <Border Classes="card" Padding="{StaticResource Space.SM.Thickness}">
     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{StaticResource Space.XS}">
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.XS}">
         <StackPanel Spacing="2" VerticalAlignment="Center">
