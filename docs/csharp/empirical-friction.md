@@ -37,7 +37,7 @@ The collector reads four local sources and enforces anchor gating so Wednesday r
 
 Review findings and `heavy.sh` waits never open standalone clusters. The collector skips auxiliary review files (`*-deps.json`, `*-duplicates.json`, `*-dispositions.json`, `*-lens-*.json`, `*-result-*.json`, `*-worklist.json`, `*-triage.json`, `*-verifier.json`, `*-meta.json`, `*.pr.json`, `*.plan.json`, `*.post*.json`, `*.response.json`, `*.address-*.json`, `*.threads-all.json`, `*.architecture.json`), malformed JSON files, and symlinks. Unreadable sources degrade to `"skipped"` so other sources still report.
 
-Only the revision of a workflow's last started run counts, because a newer revision may already hold the fix. Failures of other revisions appear in `evidenceCounts.replacedRevisionFailures` and add nothing to the score. A workflow with no failure on that revision gets no cluster. Each workflow cluster has `lastFailedAt`, so a reader can see when a burst ended.
+Only the revision of a workflow's last started run counts, because a newer revision may already hold the fix. Test runs and reruns decide this only when the workflow has no other run. Failures of other revisions appear in `evidenceCounts.replacedRevisionFailures` and add nothing to the score. A workflow with no failure on that revision gets no cluster. Each workflow cluster has `lastFailedAt`, so a reader can see when a burst ended.
 
 The heavy-wait count covers the whole repo. It is the same number on every cluster and says nothing about one workflow or area.
 

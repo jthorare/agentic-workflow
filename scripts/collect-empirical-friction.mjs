@@ -385,13 +385,16 @@ function workflowSlugOf(row, scrubText) {
 }
 
 // The revision of each workflow's last started run. Not the highest number: a rollback runs an older one again.
+// A test run may use a draft and a rerun repeats an old revision, so they decide only when nothing else ran.
 function currentRevisions(rows, scrubText) {
   const latest = new Map();
   for (const row of rows) {
     const startedMs = Date.parse(row.startedAt) || 0;
+    const decides = row.mode !== "test" && row.triggerKind !== "rerun";
     const slug = workflowSlugOf(row, scrubText);
     const seen = latest.get(slug);
-    if (!seen || startedMs > seen.startedMs) latest.set(slug, { startedMs, revision: row.revision });
+    const newer = !seen || (decides === seen.decides ? startedMs > seen.startedMs : decides);
+    if (newer) latest.set(slug, { startedMs, decides, revision: row.revision });
   }
   return latest;
 }
@@ -442,6 +445,9 @@ function collectWorkflowSignals(sindriHome, days, nowMs, scrubText) {
       "  key,",
       "  json_extract(row_json, '$.workflowId') AS workflowId,",
       "  json_extract(row_json, '$.revision') AS revision,",
+      "  json_extract(row_json, '$.mode') AS mode,",
+      "  CASE WHEN json_valid(json_extract(row_json, '$.trigger'))",
+      "    THEN json_extract(json_extract(row_json, '$.trigger'), '$.kind') END AS triggerKind,",
       "  json_extract(row_json, '$.status') AS status,",
       "  json_extract(row_json, '$.error') AS error,",
       "  json_extract(row_json, '$.startedAt') AS startedAt,",
