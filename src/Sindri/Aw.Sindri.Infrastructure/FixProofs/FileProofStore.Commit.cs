@@ -11,7 +11,8 @@ internal sealed partial class FileProofStore
     private static readonly string[] _files = ["old.png", "new.png", "proofs.jsonl"];
 
     // The marker appears last. Readers and Freeze share the file lock with this writer.
-    private async ValueTask<Result<Unit>> Publish(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, ProofCommit? commit, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> Publish(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures,
+        ProofCommit? commit, CancellationToken cancellationToken)
     {
         var folder = FolderOf(proof.Card);
         if (commit is null)
@@ -21,7 +22,8 @@ internal sealed partial class FileProofStore
                 OwnerOnly.WriteAtomically(PictureOf(folder, side), pictures[side].Span);
             }
 
-            await OwnerOnly.Append(Path.Combine(folder, "proofs.jsonl"), (byte[])[.. AwJson.Serialize(proof, _json), (byte)'\n'], cancellationToken).ConfigureAwait(false);
+            await OwnerOnly.Append(Path.Combine(folder, "proofs.jsonl"),
+                (byte[])[.. AwJson.Serialize(proof, _json), (byte)'\n'], cancellationToken).ConfigureAwait(false);
             return Unit.Value;
         }
 

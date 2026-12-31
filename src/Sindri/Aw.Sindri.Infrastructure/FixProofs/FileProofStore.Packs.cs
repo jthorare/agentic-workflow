@@ -17,7 +17,8 @@ internal sealed partial class FileProofStore
     {
         if (!proof.Outcomes.Any(static o => o.Kind == ProofOutcomeKind.Objective))
         {
-            return SindriErrors.ProofOutcomeMissing.With("Missing objective evidence (fix: emit at least one objective before->after or invariant ProofOutcome)");
+            return SindriErrors.ProofOutcomeMissing.With(
+                "Missing objective evidence (fix: emit at least one objective before->after or invariant ProofOutcome)");
         }
 
         var mismatch = SindriErrors.ProofHeadMismatch.With("Pack, runner or head mismatch (fix: re-run proof on live PR HEAD)");

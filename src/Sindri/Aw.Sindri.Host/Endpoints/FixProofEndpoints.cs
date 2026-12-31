@@ -12,7 +12,9 @@ internal static class FixProofEndpoints
 {
     internal static RouteGroupBuilder MapFixProofReads(this RouteGroupBuilder group)
     {
-        _ = group.MapGet("/board-cards/{card}/proof", static async Task<IResult> (string card, string? fence, IService<GetFixProofRequest, GetFixProofResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        _ = group.MapGet("/board-cards/{card}/proof", static async Task<IResult> (string card,
+            string? fence, IService<GetFixProofRequest, GetFixProofResponse> service, ICallerContextAccessor callers,
+            IBoardFencing fencing, CancellationToken ct) =>
         {
             var read = await service.Handle(new GetFixProofRequest(card), ct).ConfigureAwait(false);
             return read.IsSuccess && BoardEndpoints.Fenced(callers, fence) ? fencing.Proof(read.Value) : read.ToHttpResult();

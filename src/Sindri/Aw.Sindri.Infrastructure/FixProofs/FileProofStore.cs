@@ -67,10 +67,12 @@ internal sealed partial class FileProofStore(ISindriHome home, ILedgerStore? led
     public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, CancellationToken cancellationToken) =>
         Add(proof, pictures, commit: null, cancellationToken);
 
-    public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, ProofCommit? commit, CancellationToken cancellationToken) =>
+    public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures,
+        ProofCommit? commit, CancellationToken cancellationToken) =>
         Try(() => Save(proof, pictures, commit, cancellationToken), cancellationToken);
 
-    private async ValueTask<Result<Unit>> Save(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, ProofCommit? commit, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> Save(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures,
+        ProofCommit? commit, CancellationToken cancellationToken)
     {
         var folder = FolderOf(proof.Card);
         var recovered = await Recover(folder, cancellationToken).ConfigureAwait(false);

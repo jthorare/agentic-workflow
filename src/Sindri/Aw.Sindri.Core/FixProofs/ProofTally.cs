@@ -16,7 +16,8 @@ public sealed record ProofTally(int Times, int Others, int OthersHere, int Witho
         var newest = history.Newest;
         var others = history.Proofs.Where(p => p.Verdict != newest?.Verdict).ToList();
         var times = Math.Max(history.Starts, history.Proofs.Count);
-        return new ProofTally(times, others.Count, others.Count(p => Same(p.OldCommit, newest?.OldCommit) && Same(p.NewCommit, newest?.NewCommit)), Math.Max(0, times - history.Proofs.Count - history.Reused));
+        return new ProofTally(times, others.Count, others.Count(p => Same(p.OldCommit, newest?.OldCommit) && Same(p.NewCommit, newest?.NewCommit)),
+            Math.Max(0, times - history.Proofs.Count - history.Reused));
     }
 
     private static bool Same(string commit, string? other) => string.Equals(commit, other, StringComparison.Ordinal);

@@ -4,7 +4,9 @@ namespace Aw.Sindri.Host.Mcp;
 internal sealed partial record FencePlan
 {
     /// <summary>GET /sindri/boards/{board}/numbers for a fenced caller: the board's name, the rescued cards' titles and the repeated steps' workflow and node names.</summary>
-    internal static FencePlan BoardNumbers { get; } = new("sindri:board", [new("board"), new("numbers.rescues.named[].title"), new("numbers.repeats.named[].workflow"), new("numbers.repeats.named[].step"), .. OutcomeTexts("numbers.proofs.topOutcomes[].")]);
+    internal static FencePlan BoardNumbers { get; } = new("sindri:board",
+        [new("board"), new("numbers.rescues.named[].title"), new("numbers.repeats.named[].workflow"),
+            new("numbers.repeats.named[].step"), .. OutcomeTexts("numbers.proofs.topOutcomes[].")]);
 
     internal static FencePlan FixProof { get; } = new("sindri:board",
         [new("check[]"), new("proof.steps[]"), new("proof.reason"), new("proof.oldNamedBy"), new("proof.runs[].reason"),

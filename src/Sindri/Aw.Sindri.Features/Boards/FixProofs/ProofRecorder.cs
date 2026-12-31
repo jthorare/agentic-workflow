@@ -11,11 +11,13 @@ using Microsoft.Extensions.Logging;
 namespace Aw.Sindri.Features.Boards.FixProofs;
 
 /// <summary>Serializes the file and the ledger event with moves, hands-off and other proofs on the same card.</summary>
-internal sealed partial class ProofRecorder(IProofStore store, ICallerContextAccessor callers, ICardAutomationGate gate, ILedgerStore ledger, HeldLease held, EventFactory events, ILogger<ProofRecorder> logger)
+internal sealed partial class ProofRecorder(IProofStore store, ICallerContextAccessor callers, ICardAutomationGate gate,
+    ILedgerStore ledger, HeldLease held, EventFactory events, ILogger<ProofRecorder> logger)
 {
     internal IProofStore Store { get; } = store;
 
-    internal async ValueTask<Result<ProveFixResult>> Record(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, CancellationToken cancellationToken)
+    internal async ValueTask<Result<ProveFixResult>> Record(FixProof proof,
+        IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, CancellationToken cancellationToken)
     {
         var result = await gate.Automated(proof.Card, (card, ct) => Write(card, proof, pictures, ct), cancellationToken).ConfigureAwait(false);
         if (result.IsError)
@@ -26,7 +28,8 @@ internal sealed partial class ProofRecorder(IProofStore store, ICallerContextAcc
         return result;
     }
 
-    private async ValueTask<Result<ProveFixResult>> Write(BoardCardRow card, FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, CancellationToken cancellationToken)
+    private async ValueTask<Result<ProveFixResult>> Write(BoardCardRow card, FixProof proof,
+        IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, CancellationToken cancellationToken)
     {
         if (held.Current is not { } grant)
         {
@@ -93,7 +96,8 @@ internal sealed partial class ProofRecorder(IProofStore store, ICallerContextAcc
         objective.Find(static o => o.Shape == ProofOutcomeShape.MetricDelta)
         ?? (objective.Count > 0 ? objective[0] : all.Count > 0 ? all[0] : null);
 
-    private async ValueTask<Result<Unit>> Append(BoardCardRow card, FixProof proof, (string Digest, string Key) identity, LeaseGrant grant, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> Append(BoardCardRow card, FixProof proof, (string Digest, string Key) identity,
+        LeaseGrant grant, CancellationToken cancellationToken)
     {
         var objective = proof.Outcomes.Where(static o => o.Kind == ProofOutcomeKind.Objective).ToList();
         var primary = Primary(objective, proof.Outcomes);
@@ -102,7 +106,8 @@ internal sealed partial class ProofRecorder(IProofStore store, ICallerContextAcc
             primary, proof.Outcomes.Count, objective.Count, proof.Pictures.Count > 0, primary?.EvidenceRef ?? "proofs.jsonl",
             proof.Provenance ?? "sindri:fix-check", pending,
             proof.SubjectiveApprovedBy, proof.SubjectiveApprovedAt, callers.Current?.Actor ?? events.Scope.Actor);
-        var appended = await ledger.Append(events.Entry(EventTypes.BoardCardProofRecorded, payload, identity.Key), grant, cancellationToken).ConfigureAwait(false);
+        var appended = await ledger.Append(events.Entry(EventTypes.BoardCardProofRecorded, payload, identity.Key),
+            grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error
             : appended.Value.AlreadyRecorded ? SindriErrors.ProofStoreUnusable.With("The proof key already belongs to another event")
             : Unit.Value;

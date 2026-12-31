@@ -114,9 +114,12 @@ internal sealed partial class BoardBindings(
     internal async ValueTask<Result<BoardSettingsResponse>> SetAutoMove(SetBoardSettingsRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request is { AutoMove: null, MaxConcurrentAgents: null, AutoMergeProven: null, ClosePolicy: null, ProofRunner: null } or { MaxConcurrentAgents: < 0 })
+        if (request is { AutoMove: null, MaxConcurrentAgents: null, AutoMergeProven: null, ClosePolicy: null, ProofRunner: null }
+            or { MaxConcurrentAgents: < 0 })
         {
-            return SindriErrors.InvalidInput.With("a board's settings take autoMove (true or false), maxConcurrentAgents (0 for no limit, or a whole number above 0), or proof settings; nothing was changed");
+            return SindriErrors.InvalidInput.With(
+                "a board's settings take autoMove (true or false), maxConcurrentAgents " +
+                "(0 for no limit, or a whole number above 0), or proof settings; nothing was changed");
         }
 
         if (Held.Current is not { } grant)
@@ -135,7 +138,8 @@ internal sealed partial class BoardBindings(
             return SindriErrors.InvalidInput.With("proofRunner needs an argument list, valid environment names and a timeout of 10 to 900 seconds");
         }
 
-        var payload = new BoardSettingsUpdated(board.Value.Id, request.AutoMove ?? board.Value.AutoMove, request.AutoMergeProven, request.ClosePolicy, request.ProofRunner) { MaxConcurrentAgents = request.MaxConcurrentAgents };
+        var payload = new BoardSettingsUpdated(board.Value.Id, request.AutoMove ?? board.Value.AutoMove,
+            request.AutoMergeProven, request.ClosePolicy, request.ProofRunner) { MaxConcurrentAgents = request.MaxConcurrentAgents };
         var entry = Events.Entry(EventTypes.BoardSettingsUpdated, payload, string.Create(CultureInfo.InvariantCulture, $"board.settings.updated:{board.Value.Id.Value}:{payload.AutoMove}:{payload.MaxConcurrentAgents}:{clock.GetUtcNow().UtcTicks}"));
         var appended = await Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError

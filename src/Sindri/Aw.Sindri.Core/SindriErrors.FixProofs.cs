@@ -23,10 +23,14 @@ public static partial class SindriErrors
     public static readonly ErrorDefinition ProofNotFound = new("SND-PROOF-006", ErrorKind.NotFound, "The card has none");
 
     /// <summary>The supplied proof is for a different head or pack.</summary>
-    public static readonly ErrorDefinition ProofHeadMismatch = new("SND-PROOF-007", ErrorKind.Conflict, "HEAD SHA or pack digest mismatch (fix: re-run proof on live PR HEAD)");
+    public static readonly ErrorDefinition ProofHeadMismatch = new("SND-PROOF-007", ErrorKind.Conflict,
+        "HEAD SHA or pack digest mismatch (fix: re-run proof on live PR HEAD)");
 
     /// <summary>The supplied evidence lacks an objective comparison.</summary>
-    public static readonly ErrorDefinition ProofOutcomeMissing = new("SND-PROOF-008", ErrorKind.Invalid, "Missing proof outcome (fix: emit at least one objective before->after or invariant ProofOutcome)");
+    public static readonly ErrorDefinition ProofOutcomeMissing = new("SND-PROOF-008", ErrorKind.Invalid,
+        "Missing proof outcome (fix: emit at least one objective before->after or invariant ProofOutcome)");
 
-    private static ErrorDefinition[] EveryFixProof() => [ProofCheckInvalid, ProofCommitsMissing, ProofAppsMissing, ProofAppFailed, ProofStoreUnusable, ProofNotFound, ProofHeadMismatch, ProofOutcomeMissing];
+    private static ErrorDefinition[] EveryFixProof() =>
+        [ProofCheckInvalid, ProofCommitsMissing, ProofAppsMissing, ProofAppFailed,
+            ProofStoreUnusable, ProofNotFound, ProofHeadMismatch, ProofOutcomeMissing];
 }

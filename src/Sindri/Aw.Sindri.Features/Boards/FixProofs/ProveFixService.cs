@@ -18,7 +18,9 @@ namespace Aw.Sindri.Features.Boards.FixProofs;
 /// <param name="callers">Who asks.</param>
 /// <param name="clock">The time.</param>
 /// <param name="recorder">Commits the proof and the board event together.</param>
-internal sealed class ProveFixService(IBoardCards cards, CardWorkplaces places, ProofCommitPairs pairs, ProofRunner runner, ICallerContextAccessor callers, TimeProvider clock, ProofRecorder recorder) : IService<ProveFixRequest, ProveFixResult>
+internal sealed class ProveFixService(IBoardCards cards, CardWorkplaces places, ProofCommitPairs pairs,
+    ProofRunner runner, ICallerContextAccessor callers, TimeProvider clock, ProofRecorder recorder)
+    : IService<ProveFixRequest, ProveFixResult>
 {
     public async ValueTask<Result<ProveFixResult>> Handle(ProveFixRequest request, CancellationToken cancellationToken)
     {
@@ -78,7 +80,8 @@ internal sealed class ProveFixService(IBoardCards cards, CardWorkplaces places, 
             Steps = ProofWords.Of(check.Script),
             Provenance = "sindri:fix-check",
             Outcomes = finding.Verdict == ProofVerdict.Fixed
-                ? [new ProofOutcome("The frozen check now passes", "Check runs", "3/3 fail", "3/3 pass", "", "proofs.jsonl", ProofOutcomeKind.Objective, ProofOutcomeShape.Invariant)]
+                ? [new ProofOutcome("The frozen check now passes", "Check runs", "3/3 fail", "3/3 pass", "", "proofs.jsonl",
+                    ProofOutcomeKind.Objective, ProofOutcomeShape.Invariant)]
                 : [],
             OldNamedBy = asked.Old is null ? null : callers.Current?.Actor ?? "unknown",
         };

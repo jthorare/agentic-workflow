@@ -39,7 +39,8 @@ public interface IProofStore
     public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, CancellationToken cancellationToken);
 
     /// <summary>Stages the proof, commits its ledger entry, then publishes the staged files.</summary>
-    public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, ProofCommit commit, CancellationToken cancellationToken);
+    public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures,
+        ProofCommit commit, CancellationToken cancellationToken);
 
     /// <summary>A picture of the card's newest proof.</summary>
     /// <param name="card">The card.</param>

@@ -188,6 +188,12 @@ internal sealed partial class BoardCards
         var appended = await ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error
             : appended.Value.AlreadyRecorded ? Results.Success<BoardCardWritten?>(value: null)
-            : new BoardCardWritten(card with { Column = column, ProofSummary = card.ProofSummary?.Moved(card.Column, column, BoardRow.DoneColumn(columns), card.PrimaryPr is not null), Version = moved.Version, UpdatedAt = entry.Envelope.OccurredAt, Archived = move.Archive }, appended.Value.Sequence, Changed: true);
+            : new BoardCardWritten(card with
+            {
+                Column = column,
+                ProofSummary = card.ProofSummary?.Moved(card.Column, column, BoardRow.DoneColumn(columns), card.PrimaryPr is not null),
+                Version = moved.Version, UpdatedAt = entry.Envelope.OccurredAt, Archived = move.Archive
+            },
+                appended.Value.Sequence, Changed: true);
     }
 }
