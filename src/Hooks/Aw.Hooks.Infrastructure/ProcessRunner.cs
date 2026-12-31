@@ -95,9 +95,11 @@ internal sealed class ProcessRunner : IProcessRunner
         ProcessRunRequest request,
         CancellationToken cancellationToken)
     {
-        var outPump = DrainStreamAsync(process.StandardOutput.BaseStream);
-        var errPump = DrainStreamAsync(process.StandardError.BaseStream);
+        using var stopPumping = new CancellationTokenSource();
+        var outPump = DrainStreamAsync(process.StandardOutput.BaseStream, stopPumping.Token);
+        var errPump = DrainStreamAsync(process.StandardError.BaseStream, stopPumping.Token);
         var stdinPump = WriteStdinAsync(process, request.StdinText);
+        var allPumps = Task.WhenAll(outPump, errPump, stdinPump);
 
         bool timedOut;
         try
@@ -107,19 +109,15 @@ internal sealed class ProcessRunner : IProcessRunner
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             KillTree(process);
-            await ObservePumpsBoundedAsync(outPump, errPump, stdinPump, TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
+            await StopAndDrainPumpsAsync(stopPumping, allPumps, TimeSpan.FromMilliseconds(250), CancellationToken.None).ConfigureAwait(false);
             throw;
         }
 
-        if (timedOut)
-        {
-            await ObservePumpsBoundedAsync(outPump, errPump, stdinPump, TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
-        }
-        else
-        {
-            var drainLimit = request.Timeout is { } t && t < TimeSpan.FromSeconds(2) ? t : TimeSpan.FromSeconds(2);
-            await ObservePostExitPumpsAsync(outPump, errPump, stdinPump, drainLimit, cancellationToken).ConfigureAwait(false);
-        }
+        var drainLimit = timedOut
+            ? TimeSpan.FromMilliseconds(250)
+            : (request.Timeout is { } t && t > TimeSpan.Zero && t < TimeSpan.FromSeconds(2) ? t : TimeSpan.FromSeconds(2));
+        var drainCt = timedOut ? CancellationToken.None : cancellationToken;
+        await StopAndDrainPumpsAsync(stopPumping, allPumps, drainLimit, drainCt).ConfigureAwait(false);
 
         var outBytes = outPump.IsCompletedSuccessfully ? await outPump.ConfigureAwait(false) : [];
         var errBytes = errPump.IsCompletedSuccessfully ? await errPump.ConfigureAwait(false) : [];
@@ -133,36 +131,33 @@ internal sealed class ProcessRunner : IProcessRunner
             timedOut);
     }
 
-    private static async Task ObservePostExitPumpsAsync(
-        Task<byte[]> outPump,
-        Task<byte[]> errPump,
-        Task stdinPump,
+    private static async Task StopAndDrainPumpsAsync(
+        CancellationTokenSource stopPumping,
+        Task allPumps,
         TimeSpan limit,
         CancellationToken cancellationToken)
     {
         try
         {
-            await Task.WhenAll(outPump, errPump, stdinPump).WaitAsync(limit, cancellationToken).ConfigureAwait(false);
-        }
-        catch (TimeoutException)
-        {
-            return;
+            await allPumps.WaitAsync(limit, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            await CancelAndObservePumpsAsync(stopPumping, allPumps).ConfigureAwait(false);
             throw;
         }
         catch (Exception)
         {
-            return;
+            await CancelAndObservePumpsAsync(stopPumping, allPumps).ConfigureAwait(false);
         }
     }
 
-    private static async Task ObservePumpsBoundedAsync(Task<byte[]> outPump, Task<byte[]> errPump, Task stdinPump, TimeSpan limit)
+    private static async Task CancelAndObservePumpsAsync(CancellationTokenSource stopPumping, Task allPumps)
     {
+        await stopPumping.CancelAsync().ConfigureAwait(false);
         try
         {
-            await Task.WhenAll(outPump, errPump, stdinPump).WaitAsync(limit).ConfigureAwait(false);
+            await allPumps.WaitAsync(TimeSpan.FromMilliseconds(250), CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception)
         {
@@ -170,12 +165,16 @@ internal sealed class ProcessRunner : IProcessRunner
         }
     }
 
-    private static async Task<byte[]> DrainStreamAsync(Stream source)
+    private static async Task<byte[]> DrainStreamAsync(Stream source, CancellationToken stopToken)
     {
         using var buffer = new MemoryStream();
         try
         {
-            await source.CopyToAsync(buffer, CancellationToken.None).ConfigureAwait(false);
+            await source.CopyToAsync(buffer, stopToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Drain limit elapsed; return all bytes already read from the exited child.
         }
         catch (IOException)
         {

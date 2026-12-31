@@ -187,7 +187,7 @@ public sealed class HookLifecycleGuardsTests
         var req = new ProcessRunRequest
         {
             FileName = "bash",
-            Arguments = ["-c", "echo done; sleep 10 &"],
+            Arguments = ["-c", "echo done; echo err >&2; sleep 10 &"],
             Timeout = TimeSpan.FromMilliseconds(300),
         };
 
@@ -196,6 +196,8 @@ public sealed class HookLifecycleGuardsTests
         sw.Stop();
         Assert.Equal(0, res.ExitCode);
         Assert.False(res.TimedOut);
+        Assert.Equal("done\n", res.Stdout);
+        Assert.Equal("err\n", res.Stderr);
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5), "Post-exit drain hung.");
     }
 
