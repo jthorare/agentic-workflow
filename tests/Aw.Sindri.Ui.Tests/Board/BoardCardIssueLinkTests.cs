@@ -107,6 +107,20 @@ public sealed class BoardCardIssueLinkTests
         Assert.Equal(expected, card.CornerLinkText);
     }
 
+    [Theory]
+    [InlineData("#34", "https://github.com/acme/app/issues/34", "Open issue #34 on GitHub")]
+    [InlineData("#34", "https://www.github.com/acme/app/issues/34", "Open issue #34 on GitHub")]
+    [InlineData("ENG-123", "https://linear.app/acme/issue/ENG-123", "Open issue ENG-123")]
+    [InlineData("ENG-123", null, "Open issue ENG-123")]
+    [InlineData("#34", null, "Open issue #34")]
+    [InlineData("", "https://github.com/acme/app/issues/34", "")]
+    public void Board_open_issue_name_requires_a_GitHub_link_to_name_GitHub(string tag, string? page, string expected)
+    {
+        var link = page is null ? null : new Uri(page);
+
+        Assert.Equal(expected, Labels.BoardOpenIssueName(tag, link));
+    }
+
     private async Task<BoardCardViewModel> Shown(string? key, string? repo = "acme/app", bool pull = false) =>
         (await Hub(key, repo, pull)).Columns.SelectMany(static c => c.Cards).Single();
 
