@@ -25,6 +25,8 @@ public sealed class RemoteScopeTests
     [InlineData("ReleaseCardReply")]
     [InlineData("ChangeLinearIssue")]
     [InlineData("PairDevice")]
+    [InlineData("SetPushAddress")]
+    [InlineData("ClearPushAddress")]
     [InlineData("MessageSession")]
     [InlineData("MergeCard")]
     [InlineData("SwitchMate")]
