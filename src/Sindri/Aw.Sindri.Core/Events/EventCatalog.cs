@@ -281,6 +281,7 @@ public static class EventCatalog
         new(EventTypes.BoardBindingSettled, Public: false, PublicPayload: null, "board.binding.settled:<run id>"),
         new(EventTypes.BoardPrObserved, Public: false, PublicPayload: null, "board.pr.observed:<kind>:<owner/name>#<number>:<delivery>"),
         new(EventTypes.ReviewCiChanged, Public: true, typeof(ReviewCiChanged), "review.ci.changed:<atTicks>"),
+        new(EventTypes.ReviewSubmitted, Public: true, typeof(ReviewSubmitted), "review.submitted:<marker>"),
         new(EventTypes.CanvasPublished, Public: true, typeof(BoardEventPublic), "canvas.published:<canvas>:v<version>"),
         new(EventTypes.CanvasRemoved, Public: true, typeof(BoardEventPublic), "canvas.removed:<canvas>"),
         new(EventTypes.GatewayTokenMinted, Public: false, PublicPayload: null, "gateway.token.minted:<commandId>"),

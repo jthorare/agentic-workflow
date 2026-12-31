@@ -48,7 +48,7 @@ internal sealed class PostReviewFindingService(ICallerContextAccessor callers, R
     }
 
     private Error? Refusal(string text) =>
-        OwnerCaller.RefusalUnlessOwner(callers, What)
+        OwnerCaller.RefusalUnlessPerson(callers, What)
         ?? (callers.Current is { Terminal: true } ? SindriErrors.AuthRefused.With(What + " is for a press in the app") : null)
         ?? (string.Equals(scrubber.Scrub(text), text, StringComparison.Ordinal) ? null : NotPosted("The text holds something that looks like a secret. Edit it first."));
 

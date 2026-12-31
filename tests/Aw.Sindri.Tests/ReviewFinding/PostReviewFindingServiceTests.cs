@@ -128,14 +128,14 @@ public sealed class PostReviewFindingServiceTests
 
     [Theory]
     [InlineData("mate")]
-    [InlineData("phone")]
+    [InlineData("unpaired")]
     [InlineData("terminal")]
-    public async Task The_mate_a_paired_phone_and_a_terminal_may_not_post(string who)
+    public async Task The_mate_an_unpaired_remote_and_a_terminal_may_not_post(string who)
     {
         var caller = who switch
         {
             "mate" => Caller(CallerClass.Human) with { IsMate = true },
-            "phone" => CallerContext.Remote(DeviceId.New(_h.Ids), _h.Ids),
+            "unpaired" => CallerContext.Remote(device: null, _h.Ids),
             _ => Caller(CallerClass.Human) with { Terminal = true },
         };
 
@@ -143,6 +143,16 @@ public sealed class PostReviewFindingServiceTests
 
         Assert.Equal(SindriErrors.AuthRefused.Code, told.Error.Code);
         Assert.Empty(_pull.Reviews);
+    }
+
+    [Fact]
+    public async Task A_paired_phone_may_post_one_comment_on_the_findings_line()
+    {
+        var posted = await Post(CallerContext.Remote(DeviceId.New(_h.Ids), _h.Ids));
+
+        Assert.True(posted.IsSuccess, posted.IsError ? posted.Error.ToString() : null);
+        Assert.False(posted.Value.Already);
+        _ = Assert.Single(_pull.Reviews);
     }
 
     [Fact]

@@ -18,7 +18,7 @@ internal sealed class GetLiveLinearProjectService(ICallerContextAccessor callers
     public async ValueTask<Result<LinearProjectWriteView>> Handle(GetLiveLinearProjectRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (OwnerCaller.Refusal(callers, "Reading a Linear project live") is { } refused)
+        if (OwnerCaller.RefusalUnlessPaired(callers, "Reading a Linear project live") is { } refused)
         {
             return refused;
         }

@@ -257,6 +257,33 @@ internal sealed partial class FakeSindriApi
         return Answer<ReviewFindingPosted>(api, ReviewRoutes.Comment(repo, number), ReviewFindingAnswer);
     }
 
+    private readonly List<(string Repo, int Number, SubmitPullReviewSend Send)> _reviewSubmits = [];
+
+    /// <summary>Every pull request review submitted, in order.</summary>
+    public IReadOnlyList<(string Repo, int Number, SubmitPullReviewSend Send)> ReviewSubmits
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _reviewSubmits];
+            }
+        }
+    }
+
+    /// <summary>What SubmitPullReview answers.</summary>
+    public RouteAnswer SubmitPullReviewAnswer { get; set; } = new(System.Net.HttpStatusCode.OK, """{"already":false}""");
+
+    public Task<Result<SubmitPullReviewResult>> SubmitPullReview(Uri api, string repo, int number, SubmitPullReviewSend send, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _reviewSubmits.Add((repo, number, send));
+        }
+
+        return Task.FromResult(Answer<SubmitPullReviewResult>(api, ReviewRoutes.Submit(repo, number), SubmitPullReviewAnswer));
+    }
+
     public async Task<Result<ReviewFixSent>> SendReviewFix(Uri api, string repo, int number, ReviewFixSend send, CancellationToken cancellationToken)
     {
         lock (_gate)

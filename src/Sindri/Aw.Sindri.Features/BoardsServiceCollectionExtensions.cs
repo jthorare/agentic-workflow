@@ -275,6 +275,8 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<Mate.MateAskRights>()
             .AddScoped<IValidator<Mate.GetMateAskRequest>, AcceptAllValidator<Mate.GetMateAskRequest>>()
             .AddQuery<Mate.GetMateAskRequest, Mate.MateAskView, Mate.GetMateAskService>()
+            .AddScoped<IValidator<Mate.ListMateAsksRequest>, AcceptAllValidator<Mate.ListMateAsksRequest>>()
+            .AddQuery<Mate.ListMateAsksRequest, Mate.MateAskView[], Mate.ListMateAsksService>()
             .AddScoped<IValidator<Mate.AskMateRequest>, AcceptAllValidator<Mate.AskMateRequest>>()
             .AddUngatedCommand<Mate.AskMateRequest, Mate.MateAskView, Mate.AskMateService>()
             .AddScoped<IValidator<Mate.AnswerMateAskRequest>, AcceptAllValidator<Mate.AnswerMateAskRequest>>()

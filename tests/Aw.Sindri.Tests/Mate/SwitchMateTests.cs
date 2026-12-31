@@ -120,14 +120,14 @@ public sealed class SwitchMateTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Only_the_owner_switches_the_mate()
+    public async Task Only_the_owner_or_a_paired_device_switches_the_mate()
     {
         await _world.Runs();
         CallerContext[] others =
         [
             A.Caller().Session().Build(),
             A.Caller().Mate().Build(),
-            CallerContext.Remote(DeviceId.From("dev_" + new string('0', 32)), new SequentialIdGenerator()),
+            CallerContext.Remote(device: null, new SequentialIdGenerator()),
         ];
 
         foreach (var caller in others)
@@ -137,16 +137,25 @@ public sealed class SwitchMateTests : IDisposable
         }
 
         _ = Assert.Single(_world.Host.Started);
+
+        var paired = CallerContext.Remote(DeviceId.From("dev_" + new string('0', 32)), new SequentialIdGenerator());
+        var switched = await _world.Switch(paired).Handle(new SwitchMateRequest("codex"), Token);
+        Assert.True(switched.IsSuccess, switched.IsError ? switched.Error.ToString() : null);
+        Assert.Equal(("running", "codex"), (switched.Value.State, switched.Value.Provider));
+        Assert.Null(switched.Value.ForwarderPort);
+        Assert.Null(switched.Value.Socket);
+        Assert.Null(switched.Value.Attach);
+        Assert.Null(switched.Value.RexBlock);
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Get_mate_and_standing_start_report_provider_and_model_for_the_owner_only()
+    public async Task Get_mate_and_standing_start_report_provider_model_and_note_for_paired_devices_while_stripping_host_paths()
     {
         var stopped = await _world.Get().Handle(new GetMateRequest(), Token);
         Assert.Equal(("stopped", null, null), (stopped.Value.State, stopped.Value.Provider, stopped.Value.Model));
 
         await _world.Runs();
-        _world.Records.Record = _world.Record with { Model = "opus" };
+        _world.Records.Record = _world.Record with { Model = "opus", Note = "Resumed last conversation." };
         var remoteCaller = CallerContext.Remote(DeviceId.From("dev_" + new string('0', 32)), new SequentialIdGenerator());
 
         var owner = await _world.Get().Handle(new GetMateRequest(), Token);
@@ -154,9 +163,11 @@ public sealed class SwitchMateTests : IDisposable
         var standingOwner = await _world.Restart().Handle(new RestartMateRequest(OnlyIfStopped: true), Token);
         var standingRemote = await _world.Restart(remoteCaller).Handle(new RestartMateRequest(OnlyIfStopped: true), Token);
 
-        Assert.Equal(("running", "claude-code", "opus"), (owner.Value.State, owner.Value.Provider, owner.Value.Model));
-        Assert.Equal(("running", null, null), (remote.Value.State, remote.Value.Provider, remote.Value.Model));
+        Assert.Equal(("running", "claude-code", "opus", "Resumed last conversation."), (owner.Value.State, owner.Value.Provider, owner.Value.Model, owner.Value.Note));
+        Assert.Equal(("running", "claude-code", "opus", "Resumed last conversation."), (remote.Value.State, remote.Value.Provider, remote.Value.Model, remote.Value.Note));
+        Assert.Equal((null, null, null, null), (remote.Value.ForwarderPort, remote.Value.Socket, remote.Value.Attach, remote.Value.RexBlock));
         Assert.Equal(("running", "claude-code", "opus"), (standingOwner.Value.State, standingOwner.Value.Provider, standingOwner.Value.Model));
-        Assert.Equal(("running", null, null), (standingRemote.Value.State, standingRemote.Value.Provider, standingRemote.Value.Model));
+        Assert.Equal(("running", "claude-code", "opus"), (standingRemote.Value.State, standingRemote.Value.Provider, standingRemote.Value.Model));
+        Assert.Equal((null, null, null, null), (standingRemote.Value.ForwarderPort, standingRemote.Value.Socket, standingRemote.Value.Attach, standingRemote.Value.RexBlock));
     }
 }

@@ -19,12 +19,12 @@ internal sealed class SwitchMateService(
     ICallerContextAccessor callers,
     RestartMateRun run) : IService<SwitchMateRequest, MateStatus>
 {
-    private const string Refused = "only the owner changes the Mate's agent, at this computer";
+    private const string Refused = "only the owner changes the Mate's agent";
 
     public async ValueTask<Result<MateStatus>> Handle(SwitchMateRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (callers.Current is not { Class: CallerClass.Human, IsMate: false } caller)
+        if (callers.Current is not { } caller || !OwnerCaller.IsPerson(caller))
         {
             return SindriErrors.AuthRefused.With(Refused);
         }

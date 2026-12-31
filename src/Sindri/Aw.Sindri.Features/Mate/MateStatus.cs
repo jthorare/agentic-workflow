@@ -24,10 +24,10 @@ internal sealed record MateStatus(
     string? Provider = null,
     string? Model = null)
 {
-    /// <summary>The answer as <paramref name="caller"/> gets it: a paired device learns the state and the session, and no port, tmux socket, Rex block, agent or command of this machine.</summary>
+    /// <summary>The answer as <paramref name="caller"/> gets it: a paired device learns the state, session, note, provider and model, and no port, tmux socket, Rex block or attach command of this machine.</summary>
     /// <param name="caller">Who asked.</param>
     /// <returns>The status for that caller.</returns>
-    internal MateStatus SeenBy(CallerContext caller) => caller.RemoteDevice is null ? this : new MateStatus(State, Session);
+    internal MateStatus SeenBy(CallerContext caller) => caller.RemoteDevice is null ? this : new MateStatus(State, Session, Note: Note, Provider: Provider, Model: Model);
 
     /// <summary>Adds the running Mate's note, agent and model from its saved record.</summary>
     /// <param name="record">The saved record.</param>
