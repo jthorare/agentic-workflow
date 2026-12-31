@@ -14,11 +14,19 @@ internal sealed class WallPill(string session, PhoneCommand select) : Observable
     /// <summary>Gets a value indicating whether its pane shows.</summary>
     public bool IsSelected { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets what VoiceOver reads.</summary>
+    public string Spoken { get; private set => Set(ref field, value); } = string.Empty;
+
     /// <summary>Gets what shows it.</summary>
     public PhoneCommand Select { get; } = select;
 
     /// <summary>Gets which session it stands for.</summary>
     internal string Session { get; } = session;
 
-    internal void Say(string name, PhoneTone tone, bool isSelected) => (Name, Tone, IsSelected) = (name, tone, isSelected);
+    // why: the dot and the filled look say nothing to VoiceOver, so the words carry both
+    internal void Say(string name, string state, PhoneTone tone, bool isSelected)
+    {
+        (Name, Tone, IsSelected) = (name, tone, isSelected);
+        Spoken = string.Join(", ", new[] { name, state, isSelected ? "selected" : string.Empty }.Where(static t => t.Length > 0));
+    }
 }

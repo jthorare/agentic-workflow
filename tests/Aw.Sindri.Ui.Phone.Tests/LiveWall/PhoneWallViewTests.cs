@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Shapes;
@@ -63,6 +64,10 @@ public sealed class PhoneWallViewTests
             Assert.Equal(sessions.Length, pills.Count);
             Assert.Equal(panes, pills.Count(c => c == pills[0]));
             Assert.NotEqual(pills[0], pills[^1]);
+            Assert.Equal(
+                ["sample-api, Running, selected", panes == 2 ? "sample-web, Asking, selected" : "sample-web, Asking", "sample-docs, Idle"],
+                window.GetVisualDescendants().OfType<Button>().Where(static b => b.Classes.Contains("pill")).Select(static b => AutomationProperties.GetName(b)),
+                StringComparer.Ordinal);
             var words = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text).ToList();
             Assert.Contains("Running", words, StringComparer.Ordinal);
             Assert.Equal(panes == 2, words.Contains("Asking", StringComparer.Ordinal));
