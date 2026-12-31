@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Workflow.Engine.Runtime;
 
 namespace Aw.Sindri.Tests.Workflows;
 
-/// <summary>A 'run_agent' node whose Claude Code session stops on its usage limit (#5696): the session is closed, then a bounded series of continuations starts on another agent.</summary>
+/// <summary>A run_agent session closes before its work continues on another agent.</summary>
 [Lane(TestLane.Integration)]
 public sealed class GraphAgentPivotTests
 {

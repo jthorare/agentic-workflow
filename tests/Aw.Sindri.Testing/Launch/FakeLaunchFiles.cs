@@ -16,6 +16,7 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly Dictionary<LaunchId, string> _retired = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _turns = [];
     private readonly HashSet<LaunchId> _hadTurn = [];
+    private readonly HashSet<LaunchId> _quotaRefused = [];
     private readonly HashSet<LaunchId> _awaited = [];
     private readonly HashSet<LaunchId> _started = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _failed = [];
@@ -126,6 +127,11 @@ public sealed class FakeLaunchFiles : ILaunchFiles
 
     /// <inheritdoc/>
     public DateTimeOffset? TurnLimitAt(LaunchId launch) => _limited.TryGetValue(launch, out var at) ? at : null;
+
+    public void MarkQuotaRefused(LaunchId launch) => _ = _quotaRefused.Add(launch);
+
+    /// <inheritdoc/>
+    public bool QuotaRefused(LaunchId launch) => _quotaRefused.Contains(launch);
 
     /// <inheritdoc/>
     public bool RequestSwitch(LaunchId launch) => _switches.Add(launch);

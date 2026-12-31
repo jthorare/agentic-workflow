@@ -20,6 +20,28 @@ public sealed class AgentSwitchSignalsTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task An_unreadable_reservation_overrides_a_limit_and_a_pending_switch()
+    {
+        var files = new FakeLaunchFiles();
+        _ = files.RequestSwitch(_launch);
+        files.HitLimit(_launch);
+        files.MarkQuotaRefused(_launch);
+        Assert.Equal(AgentSessionEnd.QuotaUnknown, await Signals(files).Check(_launch, Token));
+    }
+
+    [Fact]
+    public async Task Disabling_automatic_pivots_still_allows_a_manual_switch()
+    {
+        var files = new FakeLaunchFiles();
+        var profile = new SindriProfile(1, "thor") { Quota = new QuotaSettings(AutoPivotEnabled: false) };
+        var signals = new AgentSwitchSignals(files, new Approved(profile));
+        files.HitLimit(_launch);
+        Assert.Null(await signals.Check(_launch, Token));
+        _ = files.RequestSwitch(_launch);
+        Assert.Equal(AgentSessionEnd.SwitchRequested, await signals.Check(_launch, Token));
+    }
+
+    [Fact]
     public async Task A_manual_switch_waits_for_the_turn_to_end()
     {
         var files = new FakeLaunchFiles();

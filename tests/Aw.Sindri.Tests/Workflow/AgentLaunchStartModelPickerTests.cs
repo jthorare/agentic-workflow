@@ -194,6 +194,22 @@ public sealed class AgentLaunchStartModelPickerTests
     }
 
     [Fact]
+    public async Task A_timer_resume_keeps_the_original_floor_even_when_the_reminder_names_no_risk()
+    {
+        _ = _catalog.With(_target.Agent, _agyModels);
+        var (starting, _) = await Create();
+        var reminder = AgentNodeRequest(model: "gemini-4-hydrogen-low", brief: "Check the status") with
+        {
+            Mode = LaunchMode.Resume,
+            OriginalFloor = ModelTier.Strong,
+        };
+        var launched = await starting.Start(reminder, Token);
+
+        Assert.Equal("SND-MODEL-003", launched.Failure?.Code);
+        Assert.Empty(_launcher.Requests);
+    }
+
+    [Fact]
     public async Task A_risky_brief_cannot_fall_back_to_an_unknown_agent_default()
     {
         var (starting, _) = await Create();
