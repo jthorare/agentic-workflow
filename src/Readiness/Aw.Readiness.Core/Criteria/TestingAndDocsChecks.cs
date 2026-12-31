@@ -68,7 +68,13 @@ internal static class TestingAndDocsChecks
         var evidence = string.Create(CultureInfo.InvariantCulture, $"{Agents} lists dotnet commands ({bytes} bytes)");
         if (c.Has(rules))
         {
-            foreach (var path in c.Tree.Files(rules, ".md"))
+            var paths = c.Tree.TryFiles(rules, ".md");
+            if (paths is null)
+            {
+                return Verdict.Fail($"cannot list all rules under {rules}");
+            }
+
+            foreach (var path in paths)
             {
                 var size = c.Tree.ByteLength(path);
                 if (size is null or > RuleByteLimit)
@@ -105,37 +111,59 @@ internal static class TestingAndDocsChecks
             $"no workflow runs {string.Join(", ", missing)}");
     }
 
-    // Match simple Actions run steps, including literal blocks. A comment, name or echo isn't a command.
+    // Only a step's own run key counts. Nested env/with values are data.
     private static IEnumerable<string> RunCommands(string workflow)
     {
-        var blockIndent = int.MaxValue;
-        foreach (var raw in workflow.Split('\n'))
+        var lines = workflow.Split('\n');
+        var keyIndent = -1;
+        for (var i = 0; i < lines.Length; i++)
         {
-            var line = raw.TrimStart();
-            if (line.Length == 0 || line.StartsWith('#'))
+            var line = lines[i].TrimStart();
+            if (line.StartsWith("- ", StringComparison.Ordinal))
+            {
+                line = line[2..].TrimStart();
+                keyIndent = lines[i].Length - line.Length;
+            }
+
+            var indent = lines[i].Length - line.Length;
+            if (indent != keyIndent || !line.StartsWith("run:", StringComparison.Ordinal))
             {
                 continue;
             }
 
-            var indent = raw.Length - line.Length;
-            if (indent <= blockIndent)
+            var command = line[4..].Trim();
+            if (!command.StartsWith('|') && !command.StartsWith('>'))
             {
-                blockIndent = int.MaxValue;
-                var step = line.StartsWith("- ", StringComparison.Ordinal) ? line[2..].TrimStart() : line;
-                if (!step.StartsWith("run:", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                line = step[4..].Trim();
-                if (line.StartsWith('|') || line.StartsWith('>'))
-                {
-                    blockIndent = raw.Length - step.Length;
-                    continue;
-                }
+                yield return NormalizeCommand(command);
+                continue;
             }
 
-            yield return NormalizeCommand(line);
+            var block = BlockLines(lines, i + 1, indent).ToList();
+            i += block.Count;
+            if (command.StartsWith('>'))
+            {
+                yield return NormalizeCommand(string.Join(' ', block));
+                continue;
+            }
+
+            foreach (var item in block)
+            {
+                yield return NormalizeCommand(item);
+            }
+        }
+    }
+
+    private static IEnumerable<string> BlockLines(string[] lines, int start, int indent)
+    {
+        for (var i = start; i < lines.Length; i++)
+        {
+            var line = lines[i].TrimStart();
+            if (line.Length != 0 && lines[i].Length - line.Length <= indent)
+            {
+                yield break;
+            }
+
+            yield return line.TrimEnd();
         }
     }
 

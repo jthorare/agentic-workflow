@@ -90,13 +90,14 @@ External C# templates can omit Serena, the rules directory and the toolkit scrip
 
 The [tracked hook](../../.githooks/pre-commit) runs `sindri scrub --staged` on every commit.
 A missing or failing scrubber blocks the commit. With no staged C# files it skips .NET.
-Otherwise it verifies formatting under `scripts/heavy.sh --light` and leaves the index untouched.
+Otherwise it verifies formatting under `scripts/heavy.sh` and leaves the index untouched.
 Stage or stash any remaining edits to those files first.
 
 1. Review the hook and `scripts/heavy.sh` in a trusted checkout. Inspect `git config --get core.hooksPath` and `git rev-parse --git-path hooks/pre-commit`.
 2. Copy the reviewed hook to a local file named `aw-pre-commit` beside the existing pre-commit hook. Make the copy executable.
-3. Chain the copy from a locally maintained executable `.git/hooks/pre-commit` with `"$(dirname "$0")/aw-pre-commit" || exit 1` before its final exit.
-   Preserve any existing checks. If Sindri owns the hook, keep its scrub check intact and recheck the chain after reinstalling.
+3. Chain the copy from a locally maintained executable `.git/hooks/pre-commit` with `"${0%/*}/aw-pre-commit" || exit 1` before its final exit.
+   Preserve unrelated checks. If the existing hook only runs `sindri scrub --staged`, use the reviewed copy in its place so the scan runs once.
+   Keep the trusted Sindri binary on PATH and recheck the chain after reinstalling.
 4. Review and refresh the local copy when the template changes. Use the chain only in trusted worktrees because formatting uses the checkout's build files.
 
 Setup leaves `core.hooksPath` alone. Pointing it at the checkout would let a branch replace executable hooks

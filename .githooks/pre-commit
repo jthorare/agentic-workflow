@@ -7,12 +7,19 @@ fail() {
   exit 1
 }
 
-sindri scrub --staged || fail 'staged secret scan failed' 'check that sindri is installed, remove any secrets and stage the edits again'
+# Both readers use Git's staged snapshot. Overlap the path check with the mandatory scan.
+git diff --cached --quiet --diff-filter=ACMR -- '*.cs' &
+probe=$!
+scan=0
+sindri scrub --staged || scan=$?
+changes=0
+wait "$probe" || changes=$?
+[ "$scan" -eq 0 ] || fail 'staged secret scan failed' 'check that sindri is installed, remove any secrets and stage the edits again'
 
-if git diff --cached --quiet --diff-filter=ACMR -- '*.cs'; then
+if [ "$changes" -eq 0 ]; then
   echo 'PASS: staged secret scan passed. No staged C# files to format.'
   exit 0
-elif [ "$?" -ne 1 ]; then
+elif [ "$changes" -ne 1 ]; then
   fail 'cannot read staged files' 'check git status and resolve index errors'
 fi
 
@@ -30,6 +37,6 @@ done <"$paths"
 # dotnet format reads the working tree. Refuse a mismatch instead of checking different bytes.
 git --literal-pathspecs diff --quiet -- "${files[@]}" ||
   fail 'unstaged edits in staged C# files' 'stage or stash the remaining edits and retry'
-bash scripts/heavy.sh --light dotnet format --verify-no-changes --include "${files[@]}" ||
-  fail 'staged C# format check failed' 'run bash scripts/heavy.sh --light dotnet format --include <files> and stage the fixes'
+bash scripts/heavy.sh dotnet format --verify-no-changes --include "${files[@]}" ||
+  fail 'staged C# format check failed' 'run bash scripts/heavy.sh dotnet format --include <files> and stage the fixes'
 echo 'PASS: staged secret scan and C# format check passed.'

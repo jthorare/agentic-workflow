@@ -49,7 +49,8 @@ internal static partial class StyleAndBuildChecks
 
     private static Verdict PreCommit(RepoContext c)
     {
-        var config = c.FirstExisting(".pre-commit-config.yaml", ".githooks/pre-commit", "lefthook.yml", ".husky");
+        string[] files = [".pre-commit-config.yaml", ".githooks/pre-commit", "lefthook.yml"];
+        var config = files.FirstOrDefault(path => c.Tree.ByteLength(path) is not null) ?? c.FirstExisting(".husky");
         return Verdict.When(config is not null, $"tracked hook config: {config}",
             "no tracked hook config (.pre-commit-config.yaml, .githooks/pre-commit, lefthook.yml, .husky/); hooks installed per clone are not reproducible");
     }

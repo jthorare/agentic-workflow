@@ -323,6 +323,7 @@ check "no-flag run leaves the same box as the split run" "$(names "$D5" | sed "s
 
 # ---------------------------------------------------------------------------------------------------------------------
 echo "# even when only skill dependencies remain, clean ignored output and preserve local work"
+use "$D4"
 mkdir -p "$D4/root/skills/old/node_modules" "$D4/root/skills/local/node_modules"
 echo '/skills/old/node_modules/' >> "$D4/root/.gitignore"
 touch "$D4/root/skills/old/node_modules/dependency" "$D4/root/skills/local/node_modules/notes"
@@ -330,6 +331,18 @@ mkdir -p "$D4/outside/node_modules" "$D4/root/skills/kept/node_modules"
 ln -s "$D4/outside" "$D4/root/skills/link"
 touch "$D4/outside/node_modules/kept" "$D4/root/skills/kept/node_modules/tracked"
 git -C "$D4/root" add -f skills/kept/node_modules/tracked
+git -C "$D4/root" -c user.name=t -c user.email=t@t commit -q -m 'keep dependency'
+echo '/skills/kept/node_modules/' >> "$D4/root/.gitignore"
+echo edit > "$D4/root/skills/kept/node_modules/tracked"
+out="$(GIT_INDEX_FILE="$D4/missing-index" run "$D4" --post-link --dry-run)"
+has "a missing index stops cleanup" "$out" "nothing to remove"
+GIT_INDEX_FILE="$D4/empty-index" git -C "$D4/root" read-tree --empty
+out="$(GIT_INDEX_FILE="$D4/empty-index" run "$D4" --post-link --dry-run)"
+lacks "the HEAD tree protects edited files missing from the index" "$out" "skills/kept/node_modules"
+printf 'broken' > "$D4/bad-index"
+out="$(GIT_INDEX_FILE="$D4/bad-index" run "$D4" --post-link --dry-run)"
+lacks "an unreadable index cannot authorize cleanup" "$out" "would remove $D4/root/skills"
+has "an unreadable index leaves the dependencies alone" "$out" "nothing to remove"
 out="$(run "$D4" --post-link --dry-run)"
 has "dry run lists skill dependencies" "$out" "skills/old/node_modules"
 [ -f "$D4/root/skills/old/node_modules/dependency" ] || bad "dry run removed dependencies"

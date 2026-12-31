@@ -30,7 +30,7 @@ grep -q '^FAIL:' log
 touch 'two words.cs' './-option.cs' other.cs
 git add -- 'two words.cs' '-option.cs'
 "$hook"
-printf '%s\n' --light dotnet format --verify-no-changes --include ./-option.cs './two words.cs' >expected
+printf '%s\n' dotnet format --verify-no-changes --include ./-option.cs './two words.cs' >expected
 diff -u expected format
 if FORMAT_EXIT=1 "$hook" >log 2>&1; then exit 1; fi
 grep -q 'fix:' log
@@ -43,6 +43,16 @@ echo "PASS: scrub every commit and verify only fully staged C# files"
 cp "$hook" .githooks/pre-commit
 git add .githooks/pre-commit
 BASH_TESTS_ROOT="$tmp" bash "$root/scripts/ci/bash-tests.sh" --list >/dev/null
+chmod -x .githooks/pre-commit
+if BASH_TESTS_ROOT="$tmp" bash "$root/scripts/ci/bash-tests.sh" --list >log 2>&1; then exit 1; fi
+grep -q 'FAIL: .githooks' log
+mv .githooks/pre-commit reviewed-hook
+chmod +x reviewed-hook
+ln -s ../reviewed-hook .githooks/pre-commit
+if BASH_TESTS_ROOT="$tmp" bash "$root/scripts/ci/bash-tests.sh" --list >log 2>&1; then exit 1; fi
+grep -q 'FAIL: .githooks' log
+unlink .githooks/pre-commit
+mv reviewed-hook .githooks/pre-commit
 touch .githooks/pre-push
 git add .githooks/pre-push
 if BASH_TESTS_ROOT="$tmp" bash "$root/scripts/ci/bash-tests.sh" --list >log 2>&1; then exit 1; fi

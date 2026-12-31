@@ -41,6 +41,7 @@ public sealed class FileSystemRepoTreeLinkTests : IDisposable
         _ = Directory.CreateSymbolicLink(Path.Combine(_dir.Path, "repo", "src"), outside);
 
         Assert.Empty(tree.Files("src", ".csproj"));
+        Assert.Null(tree.TryFiles("src", ".csproj"));
     }
 
     [Fact]

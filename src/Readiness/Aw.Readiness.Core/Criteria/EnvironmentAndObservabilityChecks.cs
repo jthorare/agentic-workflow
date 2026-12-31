@@ -39,7 +39,8 @@ internal static class EnvironmentAndObservabilityChecks
         var inServers = false;
         foreach (var raw in config.Split('\n'))
         {
-            var line = raw.Split('#', 2)[0].TrimEnd();
+            var hash = raw.IndexOf('#', StringComparison.Ordinal);
+            var line = (hash == 0 || (hash > 0 && char.IsWhiteSpace(raw[hash - 1])) ? raw[..hash] : raw).TrimEnd();
             if (line.Length == 0)
             {
                 continue;
