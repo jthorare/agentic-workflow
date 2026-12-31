@@ -51,7 +51,7 @@ public sealed class BacktestJobTextTests : IDisposable
 
     [Fact, Trait("Lane", "unit")]
     public void The_job_result_renders_the_count_line_one_row_per_arm_in_order_and_the_pass_line() =>
-        Assert.Equal(_table, BacktestJobText.Render(Result()).ReplaceLineEndings("\n"));
+        Assert.Equal(_table, BacktestJobText.Render(CliPayload<Contracts.Jobs.Http.RunContextBacktestResult>.Read(Result())).ReplaceLineEndings("\n"));
 
     private async Task<(int Exit, string Out)> Follow(string outcome, bool json)
     {

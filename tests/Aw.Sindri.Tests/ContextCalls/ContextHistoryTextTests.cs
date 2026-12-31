@@ -1,12 +1,12 @@
-using Aw.Sindri.Host.Commands.Context;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Graph;
 using Aw.Context.Core.History;
 using Aw.Context.Core.Lenses;
 using Aw.Context.Core.Results;
 using Aw.Context.Core.Sources;
-using Aw.Sindri.Host;
+using Aw.Sindri.Host.Commands.Context;
 using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Host;
 
 namespace Aw.Sindri.Tests.ContextCalls;
 
@@ -32,7 +32,7 @@ public sealed class ContextHistoryTextTests
     [Fact, Trait("Lane", "unit")]
     public void The_text_names_every_state_in_words_and_the_gap_with_its_job()
     {
-        var text = ContextHistoryText.History(View(), fence: false);
+        var text = ContextHistoryText.History(CliPayload<Contracts.Context.Http.HistoryView>.Read(View()), fence: false);
 
         Assert.Contains("history of 1 anchor (feature:layout.split-pane (Split pane)) · map v2", text, StringComparison.Ordinal);
         Assert.Contains("missing anchor: feature:nope", text, StringComparison.Ordinal);
@@ -50,8 +50,8 @@ public sealed class ContextHistoryTextTests
     [Fact, Trait("Lane", "unit")]
     public void A_human_reads_untrusted_subjects_inside_the_fence_a_session_reads_the_servers()
     {
-        var human = ContextHistoryText.History(View(), fence: true);
-        var session = ContextHistoryText.History(View(), fence: false);
+        var human = ContextHistoryText.History(CliPayload<Contracts.Context.Http.HistoryView>.Read(View()), fence: true);
+        var session = ContextHistoryText.History(CliPayload<Contracts.Context.Http.HistoryView>.Read(View()), fence: false);
 
         Assert.Contains("<untrusted", human, StringComparison.Ordinal);
         Assert.DoesNotContain("<untrusted", session, StringComparison.Ordinal);

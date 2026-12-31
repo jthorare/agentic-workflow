@@ -20,8 +20,8 @@ public sealed class MapBuildJobTextTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public void A_build_with_degraded_parts_prints_one_line_each_with_the_reason()
     {
-        Assert.Equal("draft 7 for web-app · 42 proposed\ndegraded: clusters: timed out after 60 min\ndegraded: labels\n", MapBuildJobText.Render(Result(_reasons)).ReplaceLineEndings("\n"));
-        Assert.Equal("draft 7 for web-app · 42 proposed\n", MapBuildJobText.Render(Result()).ReplaceLineEndings("\n"));
+        Assert.Equal("draft 7 for web-app · 42 proposed\ndegraded: clusters: timed out after 60 min\ndegraded: labels\n", MapBuildJobText.Render(CliPayload<Contracts.Context.Http.BuildContextMapResult>.Read(Result(_reasons))).ReplaceLineEndings("\n"));
+        Assert.Equal("draft 7 for web-app · 42 proposed\n", MapBuildJobText.Render(CliPayload<Contracts.Context.Http.BuildContextMapResult>.Read(Result())).ReplaceLineEndings("\n"));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -51,7 +51,7 @@ public sealed class MapBuildJobTextTests : IDisposable
 
         Assert.Equal(
             "draft 7 for web-app · 42 proposed\ndegraded: labels\nnote: concepts: 3 pins matched no feature\nmigration: 2,790 model features and 111,044 model links replaced; 14 decisions had no target and were undone; 3 carried over\nstructure: 4% isolated (limit 30%), 0% over 150 files (limit 2%)\n",
-            MapBuildJobText.Render(result).ReplaceLineEndings("\n"));
+            MapBuildJobText.Render(CliPayload<Contracts.Context.Http.BuildContextMapResult>.Read(result)).ReplaceLineEndings("\n"));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -59,7 +59,7 @@ public sealed class MapBuildJobTextTests : IDisposable
     {
         var result = new BuildContextMapResult("web-app", 7, 42, []) { Replaced = Context.Core.Map.StructureCounts.None };
 
-        Assert.Equal("draft 7 for web-app · 42 proposed\n", MapBuildJobText.Render(result).ReplaceLineEndings("\n"));
+        Assert.Equal("draft 7 for web-app · 42 proposed\n", MapBuildJobText.Render(CliPayload<Contracts.Context.Http.BuildContextMapResult>.Read(result)).ReplaceLineEndings("\n"));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -79,7 +79,7 @@ public sealed class MapBuildJobTextTests : IDisposable
     {
         var report = new Context.Core.Map.MapBuildReport(null!, [], [], []) { SecretKeysDropped = 2 };
 
-        var text = MapBuildJobText.Render(BuildContextMapResult.Of("web-app", 7, 42, report)).ReplaceLineEndings("\n");
+        var text = MapBuildJobText.Render(CliPayload<Contracts.Context.Http.BuildContextMapResult>.Read(BuildContextMapResult.Of("web-app", 7, 42, report))).ReplaceLineEndings("\n");
 
         Assert.Equal("draft 7 for web-app · 42 proposed\nwithheld: 2 map keys looked like secrets and were left out of the draft (rename the file or take the secret out of the path)\n", text);
     }

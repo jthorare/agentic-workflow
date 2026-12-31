@@ -152,7 +152,7 @@ public sealed class ItemSheetViewModelTests
         _server.Items[A.NewItem] = RouteAnswer.UiScenarios("items-id", "after-close");
         await sheet.Refresh(_api, Token);
 
-        Assert.Equal([(A.NewItem, new Ui.Aw.Sindri.Contracts.CloseItemRequest("done", 1))], _server.Closed);
+        Assert.Equal([(A.NewItem, new Aw.Sindri.Contracts.CloseItemRequest("done", 1))], _server.Closed);
         Assert.Equal(("Done", "2", 1), (sheet.StateWord, sheet.VersionText, sheet.Actions.Count));   // L8: the control shows its outcome first
         _clock.Advance(ControlViewModel.AcceptedFor);
         Assert.Empty(sheet.Actions);
@@ -172,7 +172,7 @@ public sealed class ItemSheetViewModelTests
         Assert.True(cancel.IsConfirming);
         await cancel.Confirm(Token);
 
-        Assert.Equal([(A.NewItem, new Ui.Aw.Sindri.Contracts.CloseItemRequest("cancelled", 1))], _server.Closed);
+        Assert.Equal([(A.NewItem, new Aw.Sindri.Contracts.CloseItemRequest("cancelled", 1))], _server.Closed);
         Assert.Equal(("SND-ITEM-409", A.Detail("items-id-close", "stale-version"), true), (sheet.ProblemCode, sheet.ProblemDetail, sheet.HasProblem));
         Assert.Equal(("Done", "2"), (sheet.StateWord, sheet.VersionText));
         Assert.Equal(2, _server.ItemCalls);
@@ -438,7 +438,7 @@ public sealed class ItemSheetViewModelTests
         await sheet.Open(_api, A.NewItem, Token);
         var before = (sheet.StateWord, sheet.VersionText, sheet.Timeline.Count);
         _server.Lag = ViewsLag.Behind;
-        _ = await _server.CloseItem(_api, A.NewItem, new Ui.Aw.Sindri.Contracts.CloseItemRequest("done", 1), Token);
+        _ = await _server.CloseItem(_api, A.NewItem, new Aw.Sindri.Contracts.CloseItemRequest("done", 1), Token);
         _server.Items[A.NewItem] = RouteAnswer.UiScenarios("items-id", "after-close");
 
         await sheet.Refresh(_api, Token);

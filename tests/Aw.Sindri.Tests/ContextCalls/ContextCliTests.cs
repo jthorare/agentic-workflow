@@ -1,13 +1,13 @@
-using Aw.Context.Core;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Eval;
 using Aw.Context.Core.Graph;
 using Aw.Context.Core.Results;
 using Aw.Context.Core.Sources;
+using Aw.Context.Core;
 using Aw.Kernel.Json;
-using Aw.Sindri.Host;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Host.Text;
+using Aw.Sindri.Host;
 
 namespace Aw.Sindri.Tests.ContextCalls;
 
@@ -134,7 +134,7 @@ public sealed class ContextCliTests
         var result = new ContextResult(1, QueryId.From("q_1"), new ContextQuery("x"), [], MapVersion: null, at, [new ResultSection("records", [item])], [], [],
             [new DegradedSource(SourceId.From("slack"), "SND-CONTEXT-010", "Slack did not answer", at)], new Dictionary<string, Citation>(StringComparer.Ordinal) { ["C1"] = cite });
 
-        var text = ContextText.Render(result);
+        var text = ContextText.Render(CliPayload<Contracts.Context.Http.ContextResult>.Read(result));
 
         Assert.Contains("DEGRADED slack: SND-CONTEXT-010 Slack did not answer", text, StringComparison.Ordinal);
         Assert.Contains("[C1] Architecture", text, StringComparison.Ordinal);
@@ -157,7 +157,7 @@ public sealed class ContextCliTests
         var result = new ContextResult(1, QueryId.From("q_1"), new ContextQuery(Text: null, Node: "feature:layout.split-pane.orientation"), ["feature:layout.split-pane.orientation"],
             "v1", at, [new ResultSection("affects", [item])], [], [], [], new Dictionary<string, Citation>(StringComparer.Ordinal));
 
-        var text = ContextText.Render(result);
+        var text = ContextText.Render(CliPayload<Contracts.Context.Http.ContextResult>.Read(result));
 
         Assert.Contains("anchors: feature:layout.split-pane.orientation · map: v1", text, StringComparison.Ordinal);
         Assert.Contains("depth 1 · path feature:layout.split-pane.orientation → writes thing:pane-layout → reads action:tab-manager.restore-layout", text, StringComparison.Ordinal);
@@ -170,9 +170,9 @@ public sealed class ContextCliTests
         var node = new NodeFact(NodeKey.From("feature:a"), NodeKind.Feature, "A", Provenance.Model, Confirmed: false, Trust.Untrusted, Confidence: 0.5);
         var view = new NodeView("v1", NodeDetail.Of(node), [], [], []);
 
-        var shown = ContextGraphText.Node(view, fence: false);
-        var lonely = ContextGraphText.Neighbors(new NeighborsView("v1", node.Key, 1, [new NeighborFact(node, 0)], []), fence: false);
-        var nowhere = ContextGraphText.Path(new PathView("v1", node.Key, NodeKey.From("feature:b"), Found: false, []), fence: false);
+        var shown = ContextGraphText.Node(CliPayload<Contracts.Context.Http.NodeView>.Read(view), fence: false);
+        var lonely = ContextGraphText.Neighbors(CliPayload<Contracts.Context.Http.NeighborsView>.Read(new NeighborsView("v1", node.Key, 1, [new NeighborFact(node, 0)], [])), fence: false);
+        var nowhere = ContextGraphText.Path(CliPayload<Contracts.Context.Http.PathView>.Read(new PathView("v1", node.Key, NodeKey.From("feature:b"), Found: false, [])), fence: false);
 
         Assert.Contains("model, draft, untrusted", shown, StringComparison.Ordinal);
         Assert.Contains("aliases: none", shown, StringComparison.Ordinal);
@@ -189,14 +189,14 @@ public sealed class ContextCliTests
 
         var texts = new[]
         {
-            ContextGraphText.Node(new NodeView("v1", NodeDetail.Of(record), [], [], []), fence: true),
-            ContextGraphText.Neighbors(new NeighborsView("v1", feature.Key, 1, [new NeighborFact(feature, 0), new NeighborFact(record, 1)], [fact]), fence: true),
-            ContextGraphText.Path(new PathView("v1", feature.Key, record.Key, Found: true, [new PathFact(fact, Forward: false, record)]), fence: true),
+            ContextGraphText.Node(CliPayload<Contracts.Context.Http.NodeView>.Read(new NodeView("v1", NodeDetail.Of(record), [], [], [])), fence: true),
+            ContextGraphText.Neighbors(CliPayload<Contracts.Context.Http.NeighborsView>.Read(new NeighborsView("v1", feature.Key, 1, [new NeighborFact(feature, 0), new NeighborFact(record, 1)], [fact])), fence: true),
+            ContextGraphText.Path(CliPayload<Contracts.Context.Http.PathView>.Read(new PathView("v1", feature.Key, record.Key, Found: true, [new PathFact(fact, Forward: false, record)])), fence: true),
         };
 
         Assert.All(texts, t => Assert.Contains("<untrusted", t, StringComparison.Ordinal));
-        Assert.DoesNotContain("<untrusted", ContextGraphText.Neighbors(new NeighborsView("v1", feature.Key, 1, [new NeighborFact(feature, 0), new NeighborFact(record, 1)], [fact]), fence: false), StringComparison.Ordinal);
-        Assert.Contains("Plain feature", ContextGraphText.Neighbors(new NeighborsView("v1", record.Key, 1, [new NeighborFact(record, 0), new NeighborFact(feature, 1)], [fact]), fence: true), StringComparison.Ordinal);
+        Assert.DoesNotContain("<untrusted", ContextGraphText.Neighbors(CliPayload<Contracts.Context.Http.NeighborsView>.Read(new NeighborsView("v1", feature.Key, 1, [new NeighborFact(feature, 0), new NeighborFact(record, 1)], [fact])), fence: false), StringComparison.Ordinal);
+        Assert.Contains("Plain feature", ContextGraphText.Neighbors(CliPayload<Contracts.Context.Http.NeighborsView>.Read(new NeighborsView("v1", record.Key, 1, [new NeighborFact(record, 0), new NeighborFact(feature, 1)], [fact])), fence: true), StringComparison.Ordinal);
         Assert.DoesNotContain("<untrusted source=\"map\">Plain", texts[1], StringComparison.Ordinal);
     }
 
@@ -274,7 +274,7 @@ public sealed class ContextCliTests
             Permalink: null, Trust.Untrusted, CitationState.Unchecked)
         { Aliases = ["SPL-103", "SPL-3"] };
 
-        var text = ContextText.Render(Only(cite));
+        var text = ContextText.Render(CliPayload<Contracts.Context.Http.ContextResult>.Read(Only(cite)));
 
         Assert.Contains("[C1] linear:issue/0e5a1b00-0000-4000-8000-000000000103 (SPL-103)  linear", text, StringComparison.Ordinal);
         Assert.DoesNotContain("SPL-3)", text, StringComparison.Ordinal);
@@ -288,7 +288,7 @@ public sealed class ContextCliTests
             [new CitationRef(SourceId.From("repo-docs"), ExternalId.From("split-panes/docs/architecture.md#L1-L9"), SourceVersion.From("3b18e512dba7c0ffee1234567890abcdef123456"))],
             Permalink: null, Trust.Untrusted, CitationState.Current);
 
-        var text = ContextText.Render(Only(cite));
+        var text = ContextText.Render(CliPayload<Contracts.Context.Http.ContextResult>.Read(Only(cite)));
 
         Assert.Contains("[C1] repo:split-panes/docs/architecture.md  repo-docs", text, StringComparison.Ordinal);
         Assert.Contains("version 3b18e512dba7  current", text, StringComparison.Ordinal);

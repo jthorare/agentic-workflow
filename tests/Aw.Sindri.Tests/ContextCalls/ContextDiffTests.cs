@@ -1,15 +1,15 @@
 using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
-using Aw.Context.Core;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Results;
+using Aw.Context.Core;
 using Aw.Context.Testing.Fixtures;
 using Aw.Context.Testing.Map;
-using Aw.Sindri.Host;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Host.Text;
+using Aw.Sindri.Host;
 using Aw.Sindri.Tests.ApiGoldens;
 using ModelContextProtocol.Protocol;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
@@ -159,7 +159,7 @@ public sealed class ContextDiffTests : IDisposable
         var result = new ContextResult(1, QueryId.From("q_1"), new ContextQuery(Text: null, Diff: new DiffRange(sha, sha)), [], "v1", DateTimeOffset.UnixEpoch,
             [], [], [], [], new Dictionary<string, Citation>(StringComparer.Ordinal), part);
 
-        var text = ContextText.Render(result);
+        var text = ContextText.Render(CliPayload<Contracts.Context.Http.ContextResult>.Read(result));
 
         Assert.Contains("file list truncated to the first 0", text, StringComparison.Ordinal);
         Assert.DoesNotContain("anchors: the first", text, StringComparison.Ordinal);
@@ -191,7 +191,7 @@ public sealed class ContextDiffTests : IDisposable
         var result = new ContextResult(1, QueryId.From("q_1"), new ContextQuery(Text: null, Diff: new DiffRange(sha, sha)), ["feature:layout.split-pane"], "v1", DateTimeOffset.UnixEpoch,
             [new ResultSection("graph", [item])], [], [], [], new Dictionary<string, Citation>(StringComparer.Ordinal), part);
 
-        var text = ContextText.Render(result);
+        var text = ContextText.Render(CliPayload<Contracts.Context.Http.ContextResult>.Read(result));
 
         Assert.Contains("diff 0123456..0123456 against merge base 89abcde · 3 changed: 1 mapped, 1 suggested, 1 unmapped, 0 denied", text, StringComparison.Ordinal);
         Assert.Contains("UNMAPPED", text, StringComparison.Ordinal);

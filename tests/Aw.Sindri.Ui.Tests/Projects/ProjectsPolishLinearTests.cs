@@ -85,7 +85,7 @@ public sealed class ProjectsPolishLinearTests
         await sheet.PickState(sheet.StateChoices.Single(s => string.Equals(s.Value, "inProgress", StringComparison.Ordinal)), Token);
 
         var (_, body) = Assert.Single(_f.Server.ProjectWrites);
-        Assert.Equal("inProgress", Assert.IsType<Ui.Aw.Sindri.Contracts.Projects.ProjectChange>(body).State);
+        Assert.Equal("inProgress", Assert.IsType<Aw.Sindri.Contracts.Projects.ProjectChange>(body).State);
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class ProjectsPolishLinearTests
         await sheet.Save(Token);
 
         var (_, body) = Assert.Single(_f.Server.ProjectWrites);
-        var change = Assert.IsType<Ui.Aw.Sindri.Contracts.Projects.ProjectChange>(body);
+        var change = Assert.IsType<Aw.Sindri.Contracts.Projects.ProjectChange>(body);
         Assert.Equal(("Renamed", "2027-01-31", "A new note"), (change.Name, change.Target, change.Notes));
     }
 
