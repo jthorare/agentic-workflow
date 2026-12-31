@@ -24,6 +24,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Aw.Sindri.Tests.Workshop;
 
 /// <summary>Verifies WorkshopRunner proxy + OTLP wiring, env injection, token masking, socket cleanup, and GetWorkshopXray correlation.</summary>
+[Collection(WorkshopLoopbackPorts.Name)]
 public sealed class WorkshopRunnerXrayTests
 {
     [Fact, Trait("Lane", "integration")]
