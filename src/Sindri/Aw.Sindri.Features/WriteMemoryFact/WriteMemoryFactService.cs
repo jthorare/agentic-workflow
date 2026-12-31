@@ -2,9 +2,11 @@ using Aw.Kernel;
 using Aw.Kernel.Ids;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Memory;
 using Aw.Sindri.Core.Text;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.WriteMemoryFact;
 
@@ -18,7 +20,8 @@ namespace Aw.Sindri.Features.WriteMemoryFact;
 /// <param name="time">The clock.</param>
 /// <param name="ids">The id source for a new fact's key.</param>
 /// <param name="callers">Who is writing; the fact records the caller's actor as its writer (#2460).</param>
-internal sealed class WriteMemoryFactService(IMemoryStore store, IMemoryEmbedder embedder, ITextScrubber scrubber, TimeProvider time, IIdGenerator ids, ICallerContextAccessor callers) : IService<WriteMemoryFactRequest, WriteMemoryFactResponse>
+/// <param name="views">The views reader used to check whether a memory is configured on a board column rule.</param>
+internal sealed class WriteMemoryFactService(IMemoryStore store, IMemoryEmbedder embedder, ITextScrubber scrubber, TimeProvider time, IIdGenerator ids, ICallerContextAccessor callers, IViewReader views) : IService<WriteMemoryFactRequest, WriteMemoryFactResponse>
 {
     private readonly IMemoryStore _store = store;
     private readonly IMemoryEmbedder _embedder = embedder;
@@ -26,6 +29,7 @@ internal sealed class WriteMemoryFactService(IMemoryStore store, IMemoryEmbedder
     private readonly TimeProvider _time = time;
     private readonly IIdGenerator _ids = ids;
     private readonly ICallerContextAccessor _callers = callers;
+    private readonly IViewReader _views = views;
 
     public async ValueTask<Result<WriteMemoryFactResponse>> Handle(WriteMemoryFactRequest request, CancellationToken cancellationToken)
     {
@@ -36,7 +40,7 @@ internal sealed class WriteMemoryFactService(IMemoryStore store, IMemoryEmbedder
             return checkedText.Error;
         }
 
-        var name = AllowedName(request.Name);
+        var name = await AllowedName(request.Name, cancellationToken).ConfigureAwait(false);
         if (name.IsError)
         {
             return name.Error;
@@ -63,11 +67,17 @@ internal sealed class WriteMemoryFactService(IMemoryStore store, IMemoryEmbedder
     private static MemoryProvenance Origin(MemoryProvenance? requested) =>
         requested is null ? MemoryProvenance.None : new MemoryProvenance(requested.Workflow, requested.Run, requested.Item, requested.Session);
 
-    // the name must parse, and a reserved memory takes a write from a person or an agent session only
-    private Result<MemoryName> AllowedName(string text)
+    // the name must parse, a reserved memory refuses services, and empirical-research / column-bound memories allow only the owner or a workflow
+    private async ValueTask<Result<MemoryName>> AllowedName(string text, CancellationToken cancellationToken)
     {
         var name = MemoryName.Parse(text);
-        return name.IsError ? name : ReservedMemoryNames.Refusal(_callers, name.Value) is { } refused ? refused : name;
+        if (name.IsError)
+        {
+            return name;
+        }
+
+        var refused = await ColumnMemoryPolicy.Refusal(_callers, name.Value, _views, cancellationToken).ConfigureAwait(false);
+        return refused is not null ? refused : name;
     }
 
     private string Writer => _callers.Current?.Actor ?? "service:host";

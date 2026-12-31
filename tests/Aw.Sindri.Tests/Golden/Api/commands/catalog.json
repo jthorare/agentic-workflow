@@ -3025,7 +3025,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/boards/{board}/bindings",
-      "cli": "sindri board binding save <board> --column <column> --event <event> --workflow <slug> [--outcome <column>]",
+      "cli": "sindri board binding save <board> --column <column> --event <event> [--workflow <slug>] [--outcome <column>] [--memory <name>] [--memory-limit <n>] [--clear-memory]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,

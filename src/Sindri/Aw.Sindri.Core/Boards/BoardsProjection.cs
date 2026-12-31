@@ -80,6 +80,8 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
             MaxAutoEntries = p.MaxAutoEntries,
             Guidance = p.Guidance,
             Workflows = p.Workflows,
+            MemoryNames = p.MemoryNames,
+            MemoryLimit = p.MemoryLimit,
         };
         return await rows.Put(ViewNames.BoardBindings, p.Id.Value, row, cancellationToken).ConfigureAwait(false);
     }
