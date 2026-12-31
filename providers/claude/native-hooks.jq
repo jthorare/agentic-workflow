@@ -7,7 +7,8 @@ def event:
 
 def names:
   (.command // "") as $c |
-  if ($c | endswith("# aw:winch")) then ["winch"]
+  if ($c | endswith("# aw:probe")) then ["probe-log"]
+  elif ($c | endswith("# aw:winch")) then ["winch"]
   elif ($c | endswith("# aw:native")) then
     [ $c | capture("--only (?<ids>[^ ]+)").ids | split(",")[] ]
   elif ($c | test("^['\" ]?(~|\\$HOME|/[^;|&]+)?/\\.claude/hooks/")) then
@@ -18,12 +19,17 @@ def collapse($slug):
   ([.[]?.hooks[]? | names[]] + (if $slug == "pre-tool-use" or $slug == "stop" then ["winch"]
       elif $slug == "session-start" then ["retention"] else [] end) |
     map(select(. != "fleet-state" or $fleet == "1")) |
-    unique | join(",")) as $handlers |
-  if $handlers == "" then [.[]? | .hooks = [.hooks[]? | select(names == [])] | select(.hooks | length > 0)]
-  else
-    [ .[]? | .hooks = [.hooks[]? | select(names == [])] | select(.hooks | length > 0) ] +
-    [{hooks:[{type:"command", command:(($bin | @sh) + " " + $slug + " --provider claude --only " + $handlers + " # aw:native"), timeout:30}]}]
-  end;
+    unique) as $handlers |
+  def dispatch($ids; $tag):
+    {hooks:[{type:"command", command:(($bin | @sh) + " " + $slug + " --provider claude --only " + ($ids | join(",")) + " # aw:" + $tag), timeout:30}]};
+  ($handlers - ["probe-log"]) as $shared |
+  [ .[]? | .hooks = [.hooks[]? | select(names == [])] | select(.hooks | length > 0) ] +
+  [ if $shared != [] then dispatch($shared; "native") else empty end,
+    # Also split probes written by older migrations, which lost the tool matcher.
+    if $handlers | index("probe-log") then
+      dispatch(["probe-log"]; "probe") |
+      if $slug == "pre-tool-use" or $slug == "post-tool-use" then .matcher = "Agent|SendMessage" else . end
+    else empty end ];
 
 .hooks.Stop //= [] |
 .hooks.PreToolUse //= [] |
