@@ -7,7 +7,7 @@ using Aw.Sindri.Ui.Desktop;
 
 namespace Aw.Sindri.Ui.Tests.Workshop;
 
-/// <summary>Unit tests for <see cref="MacWebViewUserAgent"/> and macOS <see cref="SystemWebPage"/> environment setup (issue 7463).</summary>
+/// <summary>Unit tests for <see cref="MacWebViewUserAgent"/> and in-memory <see cref="SystemWebPage"/> environment setup (issue 7463).</summary>
 [Lane(TestLane.Unit)]
 public sealed partial class MacWebViewUserAgentTests
 {
@@ -36,7 +36,7 @@ public sealed partial class MacWebViewUserAgentTests
         "</plist>\n";
 
     [GeneratedRegex(@"^Version/(?<major>\d+)\.(?<minor>\d+) Safari/605\.1\.15$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex TokenPattern { get; }
+    internal static partial Regex TokenPattern { get; }
 
     [Fact]
     public void Default_token_matches_default_components_and_safari_format()
@@ -164,26 +164,48 @@ public sealed partial class MacWebViewUserAgentTests
     }
 
     [Fact]
-    public void ConfigureEnvironment_sets_current_mac_safari_user_agent_and_non_persistent_store()
+    public void ConfigureEnvironment_sets_injected_mac_user_agent_and_non_persistent_store()
     {
         var apple = (AppleWKWebViewEnvironmentRequestedEventArgs)RuntimeHelpers.GetUninitializedObject(
             typeof(AppleWKWebViewEnvironmentRequestedEventArgs));
 
-        SystemWebPage.ConfigureEnvironment(apple);
+        SystemWebPage.ConfigureEnvironment(apple, "Version/18.3 Safari/605.1.15");
 
         Assert.True(apple.NonPersistentDataStore);
-        Assert.Equal(MacWebViewUserAgent.Current, apple.ApplicationNameForUserAgent);
-        Assert.Matches(TokenPattern, apple.ApplicationNameForUserAgent);
-
-        if (OperatingSystem.IsMacOS() && File.Exists(MacWebViewUserAgent.SafariInfoPlistPath))
-        {
-            var expectedFromHost = MacWebViewUserAgent.FromPlist(File.ReadAllText(MacWebViewUserAgent.SafariInfoPlistPath));
-            Assert.Equal(expectedFromHost, MacWebViewUserAgent.Current);
-        }
+        Assert.Equal("Version/18.3 Safari/605.1.15", apple.ApplicationNameForUserAgent);
 
         apple.ApplicationNameForUserAgent = string.Empty;
-        SystemWebPage.ConfigureEnvironment(apple);
+        SystemWebPage.ConfigureEnvironment(apple, "Version/27.3 Safari/605.1.15");
 
-        Assert.Equal(MacWebViewUserAgent.Current, apple.ApplicationNameForUserAgent);
+        Assert.True(apple.NonPersistentDataStore);
+        Assert.Equal("Version/27.3 Safari/605.1.15", apple.ApplicationNameForUserAgent);
+    }
+
+    [Fact]
+    public void ConfigureEnvironment_sets_gtk_offscreen_and_ephemeral_data_manager()
+    {
+        var gtk = (GtkWebViewEnvironmentRequestedEventArgs)RuntimeHelpers.GetUninitializedObject(
+            typeof(GtkWebViewEnvironmentRequestedEventArgs));
+
+        SystemWebPage.ConfigureEnvironment(gtk, "Version/18.3 Safari/605.1.15");
+
+        Assert.True(gtk.ExperimentalOffscreen);
+        Assert.True(gtk.EphemeralDataManager);
+        Assert.Null(gtk.ApplicationNameForUserAgent);
+    }
+
+    [Fact]
+    public void ConfigureEnvironment_leaves_other_environment_args_untouched()
+    {
+        var other = (WindowsWebView2EnvironmentRequestedEventArgs)RuntimeHelpers.GetUninitializedObject(
+            typeof(WindowsWebView2EnvironmentRequestedEventArgs));
+
+        var exception = Record.Exception(() => SystemWebPage.ConfigureEnvironment(other, "Version/18.3 Safari/605.1.15"));
+
+        Assert.Null(exception);
+        Assert.False(other.ExperimentalOffscreen);
+        Assert.False(other.IsInPrivateModeEnabled);
+        Assert.False(other.EnableDevTools);
+        Assert.Null(other.AdditionalBrowserArguments);
     }
 }

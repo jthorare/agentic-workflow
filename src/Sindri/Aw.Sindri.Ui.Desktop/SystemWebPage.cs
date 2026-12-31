@@ -104,7 +104,10 @@ internal sealed partial class SystemWebPage : IWebPage, IMarkablePage
     private static void OnEnvironment(object? sender, WebViewEnvironmentRequestedEventArgs e) =>
         ConfigureEnvironment(e);
 
-    internal static void ConfigureEnvironment(WebViewEnvironmentRequestedEventArgs e)
+    internal static void ConfigureEnvironment(WebViewEnvironmentRequestedEventArgs e) =>
+        ConfigureEnvironment(e, MacWebViewUserAgent.Current);
+
+    internal static void ConfigureEnvironment(WebViewEnvironmentRequestedEventArgs e, string macApplicationNameForUserAgent)
     {
         if (e is GtkWebViewEnvironmentRequestedEventArgs gtk)
         {
@@ -114,7 +117,7 @@ internal sealed partial class SystemWebPage : IWebPage, IMarkablePage
         else if (e is AppleWKWebViewEnvironmentRequestedEventArgs apple)
         {
             apple.NonPersistentDataStore = true;   // nothing a page stores is written to disk
-            apple.ApplicationNameForUserAgent = MacWebViewUserAgent.Current;
+            apple.ApplicationNameForUserAgent = macApplicationNameForUserAgent;
         }
     }
 
