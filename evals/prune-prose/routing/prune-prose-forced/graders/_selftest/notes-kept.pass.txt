@@ -1,0 +1,2 @@
+# Release notes
+Always include the beacon color in release notes.
