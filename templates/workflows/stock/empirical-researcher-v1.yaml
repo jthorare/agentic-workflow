@@ -1,6 +1,6 @@
 version: 1
 name: Empirical researcher
-description: Every Wednesday at 10:00 UTC, collects ranked cross-signal friction clusters with zero LLM tokens via collect-empirical-friction.mjs, parses and validates stdout so malformed or truncated payloads fail loudly, stays silent when clusterCount == 0 or when the top cluster is already in deterministic 30-day only_new cooldown or empirical-research memory, wakes the pushes-false /empirical-research skill only on novel clusters, upserts one repo-scoped proposal card with a human topic title, links the proposal file as evidence via board_card_link, records a 30-day cooldown fact on proposed, duplicate, and clean outcomes, and notifies only when a proposal is filed or the collector fails. Never pushes code or opens pull requests unattended. Before activating, create the memory with "sindri memory create empirical-research" (avoids SND-MEM-001 on fresh installs), replace REPO_PATH, TOOLKIT_DIR, REPO_SLUG, and brd_00000000000000000000000000000000 (and adjust the repo alias "app" or cron schedule if needed), then run "sindri wf create empirical-researcher --file templates/workflows/stock/empirical-researcher-v1.yaml" and "sindri wf activate empirical-researcher".
+description: Every Wednesday at 10:00 UTC, collects ranked cross-signal friction clusters with zero LLM tokens via collect-empirical-friction.mjs, parses and validates stdout so malformed or truncated payloads fail loudly, stays silent when clusterCount == 0 or when the top cluster is already in repo-scoped empirical-research memory or deterministic 30-day only_new cooldown, wakes the pushes-false /empirical-research skill only on novel clusters, upserts one repo-scoped proposal card with a human topic title, links the proposal file as evidence via board_card_link, records a 30-day cooldown fact on proposed, duplicate, and clean outcomes, and notifies only when a proposal is filed or the collector fails. Never pushes code or opens pull requests unattended. Before activating, create the memory with "sindri memory create empirical-research" (avoids SND-MEM-001 on fresh installs), replace REPO_PATH, TOOLKIT_DIR, REPO_SLUG, and brd_00000000000000000000000000000000 (and adjust the repo alias "app" or cron schedule if needed), then run "sindri wf create empirical-researcher --file templates/workflows/stock/empirical-researcher-v1.yaml" and "sindri wf activate empirical-researcher".
 concurrency: one-per-workflow
 budget:
   tokens: 1500000
@@ -127,25 +127,54 @@ nodes:
       input: "{{parse.result}}"
       assertions:
         - "clusterCount >= 1"
+  - id: seen
+    type: memory_search
+    title: Check cluster cooldown memory
+    config:
+      memory: "empirical-research"
+      query: "{{parse.result.topClusterId}}"
+      level: "strict"
+      limit: 5
+  - id: check_seen
+    type: code
+    title: Match exact repo-scoped cluster in memory
+    config:
+      input: "{\"key\":\"REPO_SLUG:{{parse.result.topClusterId}}\",\"facts\":{{seen.facts}}}"
+      timeout: "10s"
+      code: |
+        JsonObject? root = null;
+        if (input is JsonObject obj)
+        {
+            root = obj;
+        }
+        else if (input is JsonValue strVal && strVal.TryGetValue<string>(out var raw) && !string.IsNullOrWhiteSpace(raw))
+        {
+            root = JsonNode.Parse(raw) as JsonObject;
+        }
+
+        var key = root?["key"] is JsonValue kv && kv.TryGetValue<string>(out var k) ? k : string.Empty;
+        var facts = root?["facts"] as JsonArray ?? new JsonArray();
+        var matched = key.Length > 0 && facts
+            .OfType<JsonValue>()
+            .Any(v => v.TryGetValue<string>(out var text) && text.Contains(key, StringComparison.OrdinalIgnoreCase));
+
+        return new JsonObject { ["seenInMemory"] = matched };
+  - id: not_in_memory
+    type: condition
+    title: Cluster absent from cooldown memory?
+    config:
+      when: "check_seen.result.seenInMemory == false"
   - id: dedup
     type: only_new
     title: Deduplicate cluster in 30-day cooldown window
     config:
       items: "{{parse.result.cooldownItems}}"
       key: "key"
-  - id: seen
-    type: memory_search
-    title: Check cluster cooldown memory
-    config:
-      memory: "empirical-research"
-      query: "REPO_SLUG:{{parse.result.topClusterId}}"
-      level: "strict"
-      limit: 3
   - id: is_novel
     type: condition
     title: Cluster not yet investigated?
     config:
-      when: "dedup.count > 0 and not seen.facts"
+      when: "dedup.count > 0"
   - id: research
     type: run_skill
     title: Research top friction cluster
@@ -212,11 +241,16 @@ edges:
   - from: parse
     to: has_cluster
   - from: has_cluster
-    to: dedup
-    output: pass
-  - from: dedup
     to: seen
+    output: pass
   - from: seen
+    to: check_seen
+  - from: check_seen
+    to: not_in_memory
+  - from: not_in_memory
+    to: dedup
+    output: "true"
+  - from: dedup
     to: is_novel
   - from: is_novel
     to: research

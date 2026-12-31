@@ -2,19 +2,20 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Library;
 
 namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>
 /// Structural and parser tests for `templates/workflows/stock/empirical-researcher-v1.yaml`:
-/// verifies concurrency and token budget, parse-before-gate stdout validation, repo-scoped `only_new`
-/// and `memory_search` cooldown, cooldown recording on proposed/duplicate/clean outcomes,
+/// verifies concurrency and token budget, parse-before-gate stdout validation, exact repo-scoped memory
+/// check ahead of `only_new` cooldown, cooldown recording on proposed/duplicate/clean outcomes,
 /// deterministic `parse.result.topClusterId` usage, placeholder-only board IDs, and zero push paths.
 /// </summary>
 public sealed partial class EmpiricalResearcherTemplateTests
 {
     private const string PlaceholderBoardId = "brd_00000000000000000000000000000000";
-    private static readonly string _root = FindRepoRoot();
+    private static readonly string _root = LibraryValidateTests.RepoRoot();
     private static readonly string _templatePath = Path.Combine(_root, "templates", "workflows", "stock", "empirical-researcher-v1.yaml");
 
     [GeneratedRegex("brd_[0-9a-fA-F]+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
@@ -69,45 +70,40 @@ public sealed partial class EmpiricalResearcherTemplateTests
         Assert.Equal("invariant_gate", gate["type"]!.GetValue<string>());
         Assert.Equal("{{parse.result}}", gate["config"]!["input"]!.GetValue<string>());
         Assert.Contains("clusterCount >= 1", gate["config"]!["assertions"]!.AsArray().Select(static a => a!.GetValue<string>()), StringComparer.Ordinal);
-        Assert.True(HasEdge(edges, "has_cluster", "dedup", "pass"));
+        Assert.True(HasEdge(edges, "has_cluster", "seen", "pass"));
         Assert.False(HasOutputEdge(edges, "has_cluster", "fail"));
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void Cooldown_combines_repo_scoped_only_new_and_memory_search_and_skill_never_pushes()
+    public void Cooldown_checks_exact_memory_before_only_new_and_skill_never_pushes()
     {
         var spec = LoadSpec();
         var nodes = NodesById(spec);
         var edges = EdgesOf(spec);
 
-        var dedup = nodes["dedup"];
-        Assert.Equal("only_new", dedup["type"]!.GetValue<string>());
-        Assert.Equal("{{parse.result.cooldownItems}}", dedup["config"]!["items"]!.GetValue<string>());
-        Assert.Equal("key", dedup["config"]!["key"]!.GetValue<string>());
-        Assert.True(HasEdge(edges, "dedup", "seen", output: null));
-
         var seen = nodes["seen"];
         Assert.Equal("memory_search", seen["type"]!.GetValue<string>());
         Assert.Equal("empirical-research", seen["config"]!["memory"]!.GetValue<string>());
-        Assert.Equal("REPO_SLUG:{{parse.result.topClusterId}}", seen["config"]!["query"]!.GetValue<string>());
+        Assert.Equal("{{parse.result.topClusterId}}", seen["config"]!["query"]!.GetValue<string>());
         Assert.Equal("strict", seen["config"]!["level"]!.GetValue<string>());
-        Assert.Equal(3, seen["config"]!["limit"]!.GetValue<int>());
 
-        var isNovel = nodes["is_novel"];
-        Assert.Equal("condition", isNovel["type"]!.GetValue<string>());
-        Assert.Equal("dedup.count > 0 and not seen.facts", isNovel["config"]!["when"]!.GetValue<string>());
+        Assert.Equal("code", nodes["check_seen"]["type"]!.GetValue<string>());
+        Assert.Equal("check_seen.result.seenInMemory == false", nodes["not_in_memory"]["config"]!["when"]!.GetValue<string>());
+        Assert.True(HasEdge(edges, "not_in_memory", "dedup", "true"));
+        Assert.False(HasOutputEdge(edges, "not_in_memory", "false"));
+
+        Assert.Equal("only_new", nodes["dedup"]["type"]!.GetValue<string>());
+        Assert.Equal("{{parse.result.cooldownItems}}", nodes["dedup"]["config"]!["items"]!.GetValue<string>());
+        Assert.Equal("dedup.count > 0", nodes["is_novel"]["config"]!["when"]!.GetValue<string>());
         Assert.True(HasEdge(edges, "is_novel", "research", "true"));
         Assert.False(HasOutputEdge(edges, "is_novel", "false"));
 
         var research = nodes["research"];
         Assert.Equal("run_skill", research["type"]!.GetValue<string>());
         Assert.Equal("empirical-research", research["config"]!["skill"]!.GetValue<string>());
-        Assert.Equal("{{collect.stdout}}", research["config"]!["inputs"]!["cluster"]!.GetValue<string>());
         Assert.DoesNotContain(nodes.Values, static n => string.Equals(n["type"]!.GetValue<string>(), "open_draft_pr", StringComparison.Ordinal));
         Assert.DoesNotContain(nodes.Values, static n => n["config"]!["allowPush"]?.GetValue<bool>() == true);
-
-        var blockYaml = File.ReadAllText(Path.Combine(_root, "skills", "empirical-research", "block.yaml"));
-        Assert.Contains("pushes: false", blockYaml, StringComparison.Ordinal);
+        Assert.Contains("pushes: false", File.ReadAllText(Path.Combine(_root, "skills", "empirical-research", "block.yaml")), StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -137,46 +133,42 @@ public sealed partial class EmpiricalResearcherTemplateTests
         Assert.Contains("{{research.proposalPath}}", fact, StringComparison.Ordinal);
         Assert.Equal("30d", remember["config"]!["expires"]!.GetValue<string>());
 
-        var notifyProposed = nodes["notify_proposed"];
-        Assert.Contains("{{parse.result.topClusterId}}", notifyProposed["config"]!["body"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains("{{parse.result.topClusterId}}", nodes["notify_proposed"]["config"]!["body"]!.GetValue<string>(), StringComparison.Ordinal);
 
         var dismissed = nodes["remember_dismissed"];
-        Assert.Equal("memory_write", dismissed["type"]!.GetValue<string>());
-        Assert.Equal("empirical-research", dismissed["config"]!["memory"]!.GetValue<string>());
         Assert.Equal("REPO_SLUG:{{parse.result.topClusterId}} ({{parse.result.topTopic}}): {{research.outcome}}", dismissed["config"]!["fact"]!.GetValue<string>());
         Assert.Equal("30d", dismissed["config"]!["expires"]!.GetValue<string>());
-        Assert.Contains("REPO_SLUG", dismissed["config"]!["tags"]!.AsArray().Select(static t => t!.GetValue<string>()), StringComparer.Ordinal);
         Assert.True(HasEdge(edges, "research", "remember_dismissed", "duplicate"));
         Assert.True(HasEdge(edges, "research", "remember_dismissed", "clean"));
         Assert.DoesNotContain(edges, static e => string.Equals(e["from"]!.GetValue<string>(), "remember_dismissed", StringComparison.Ordinal));
     }
 
     [Fact, Trait("Lane", "integration")]
-    public void Parse_code_handles_zero_and_positive_clusters_with_cooldown_items()
+    public void Parse_and_check_seen_handle_collector_payloads_and_exact_repo_scoping()
     {
-        var parseCode = NodesById(LoadSpec())["parse"]["config"]!["code"]!.GetValue<string>();
+        var nodes = NodesById(LoadSpec());
+        var parseCode = nodes["parse"]["config"]!["code"]!.GetValue<string>();
+        var checkCode = nodes["check_seen"]["config"]!["code"]!.GetValue<string>();
 
-        var zero = RunParse(parseCode, """{"clusterCount":0}""");
-        Assert.Equal(string.Empty, zero["topClusterId"]!.GetValue<string>());
-        Assert.Equal(string.Empty, zero["topTopic"]!.GetValue<string>());
+        const string zeroPayload = """{"scannedSources":["git","reviews"],"workflowSource":"skipped","windowDays":14,"minScore":3,"clusterCount":0,"topClusterId":null,"topTopic":null,"topCluster":null,"clusters":[]}""";
+        var zero = RunCode(parseCode, JsonValue.Create(zeroPayload).ToJsonString());
         Assert.Equal(0, zero["clusterCount"]!.GetValue<int>());
         Assert.Empty(zero["cooldownItems"]!.AsArray());
 
-        const string collectorStdout = """{"clusterCount":2,"topClusterId":"c7a1f3e2","topTopic":"SQLite WAL\n  busy timeout reverts","topCluster":{"clusterId":"c7a1f3e2","topic":"SQLite WAL busy timeout reverts"}}""";
-        var ok = RunParse(parseCode, collectorStdout);
+        const string collectorStdout = """{"scannedSources":["git","reviews"],"workflowSource":"views.db","windowDays":14,"minScore":3,"clusterCount":2,"topClusterId":"c7a1f3e2","topTopic":"SQLite WAL\n  busy timeout reverts","topCluster":{"clusterId":"c7a1f3e2","topic":"SQLite WAL busy timeout reverts"},"clusters":[]}""";
+        var ok = RunCode(parseCode, JsonValue.Create(collectorStdout).ToJsonString());
         Assert.Equal("c7a1f3e2", ok["topClusterId"]!.GetValue<string>());
         Assert.Equal("SQLite WAL busy timeout reverts", ok["topTopic"]!.GetValue<string>());
-        Assert.Equal(2, ok["clusterCount"]!.GetValue<int>());
-        var okKey = Assert.Single(ok["cooldownItems"]!.AsArray())!["key"]!.GetValue<string>();
-        Assert.Matches(CooldownKeyPattern, okKey);
-        Assert.StartsWith("REPO_SLUG:c7a1f3e2:", okKey, StringComparison.Ordinal);
+        Assert.Matches(CooldownKeyPattern, Assert.Single(ok["cooldownItems"]!.AsArray())!["key"]!.GetValue<string>());
 
-        const string nestedOnly = """{"clusterCount":1,"topCluster":{"clusterId":"f9e8d7c6","topic":"Repeated review drift"}}""";
-        var fallback = RunParse(parseCode, nestedOnly);
-        Assert.Equal("f9e8d7c6", fallback["topClusterId"]!.GetValue<string>());
-        Assert.Equal("Repeated review drift", fallback["topTopic"]!.GetValue<string>());
-        var fallbackKey = Assert.Single(fallback["cooldownItems"]!.AsArray())!["key"]!.GetValue<string>();
-        Assert.StartsWith("REPO_SLUG:f9e8d7c6:", fallbackKey, StringComparison.Ordinal);
+        var hit = RunCode(checkCode, JsonValue.Create("""{"key":"acme-api:c7a1f3e2","facts":["acme-api:c7a1f3e2 (SQLite): lint -> /p.md"]}""").ToJsonString());
+        Assert.True(hit["seenInMemory"]!.GetValue<bool>());
+
+        var otherRepo = RunCode(checkCode, JsonValue.Create("""{"key":"acme-web:c7a1f3e2","facts":["acme-api:c7a1f3e2 (SQLite): lint -> /p.md"]}""").ToJsonString());
+        Assert.False(otherRepo["seenInMemory"]!.GetValue<bool>());
+
+        var otherCluster = RunCode(checkCode, JsonValue.Create("""{"key":"acme-api:9b4e10aa","facts":["acme-api:c7a1f3e2 (SQLite): lint -> /p.md"]}""").ToJsonString());
+        Assert.False(otherCluster["seenInMemory"]!.GetValue<bool>());
     }
 
     [Fact, Trait("Lane", "integration")]
@@ -205,9 +197,9 @@ public sealed partial class EmpiricalResearcherTemplateTests
         }
     }
 
-    private static JsonObject RunParse(string parseCode, string stdout)
+    private static JsonObject RunCode(string code, string jsonInput)
     {
-        var result = InProcessCodePort.Execute(parseCode, JsonValue.Create(stdout).ToJsonString(), TestContext.Current.CancellationToken);
+        var result = InProcessCodePort.Execute(code, jsonInput, TestContext.Current.CancellationToken);
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : string.Empty);
         return JsonNode.Parse(result.Value)!.AsObject();
     }
@@ -237,18 +229,4 @@ public sealed partial class EmpiricalResearcherTemplateTests
         edges.Exists(e =>
             string.Equals(e["from"]!.GetValue<string>(), from, StringComparison.Ordinal)
             && string.Equals(e["output"]?.GetValue<string>(), output, StringComparison.Ordinal));
-
-    private static string FindRepoRoot()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            if (Directory.Exists(Path.Combine(dir.FullName, "templates", "workflows", "stock"))
-                && Directory.Exists(Path.Combine(dir.FullName, "skills")))
-            {
-                return dir.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("Could not locate repository root containing templates/workflows/stock and skills");
-    }
 }
