@@ -39,6 +39,7 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(Line42, Assert.Single((await w.Wakes.Open(_card, Token)).Value).Payload);
 
         others.Running = 0;
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(1));
         Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
         Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
 
@@ -54,6 +55,7 @@ public sealed partial class CardReplyServiceTests
 
         card.Move("Doing");
         others.Running = 0;
+        w.Slice.Clock.Advance(TimeSpan.FromSeconds(1));
         Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
 
         Assert.Empty(await Requests(w));

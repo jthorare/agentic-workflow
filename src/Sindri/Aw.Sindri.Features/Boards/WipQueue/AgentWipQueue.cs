@@ -13,23 +13,43 @@ internal sealed class AgentWipQueue(TimeProvider clock) : IDisposable
     // why: a waiting card asks at every delivery pass (2 s); one that stopped asking left the column, is hands-off or was taken back, and must not hold the cards behind it
     private static readonly TimeSpan _asks = TimeSpan.FromSeconds(20);
 
+    private static readonly TimeSpan _current = TimeSpan.FromSeconds(1);
+
     // why: a launch shows in the launches view a moment after it was asked for; until then its slot is only known here
     private static readonly TimeSpan _shows = TimeSpan.FromMinutes(1);
 
     private readonly TimeProvider _clock = clock;
     private readonly Dictionary<BoardCardId, AgentWipWaiting> _waiting = [];
     private readonly Dictionary<BoardCardId, (BoardId Board, DateTimeOffset At)> _given = [];
+    private (IReadOnlyList<RunningCardAgent> Agents, DateTimeOffset At)? _seen;
     private readonly Lock _gate = new();
-    private readonly SemaphoreSlim _turn = new(1, 1);
 
     /// <summary>The oldest request a slot that was given out may still wait for.</summary>
     internal DateTimeOffset Oldest => _clock.GetUtcNow() - _shows;
 
-    /// <summary>One look at the slots at a time, so two cards never take the same one.</summary>
-    internal async ValueTask<IDisposable> Turn(CancellationToken cancellationToken)
+    /// <summary>One look at the slots at a time, so two cards never take the same one. The limiter waits for it and releases it.</summary>
+    internal SemaphoreSlim Turn { get; } = new(1, 1);
+
+    /// <summary>The agents as they were read less than a second ago, or null when it is time to read them again.</summary>
+    // why: every waiting card asks in the same delivery pass, and one reading serves them all. What it can miss is a slot given out since, and _given holds that
+    internal IReadOnlyList<RunningCardAgent>? Seen
     {
-        await _turn.WaitAsync(cancellationToken).ConfigureAwait(false);
-        return new Held(_turn);
+        get
+        {
+            lock (_gate)
+            {
+                return _seen is { } seen && _clock.GetUtcNow() - seen.At < _current ? seen.Agents : null;
+            }
+        }
+    }
+
+    /// <summary>Keeps a reading of the agents.</summary>
+    internal void See(IReadOnlyList<RunningCardAgent> agents)
+    {
+        lock (_gate)
+        {
+            _seen = (agents, _clock.GetUtcNow());
+        }
     }
 
     /// <summary>Puts the card in the queue, or notes that it still waits.</summary>
@@ -125,7 +145,7 @@ internal sealed class AgentWipQueue(TimeProvider clock) : IDisposable
         }
     }
 
-    public void Dispose() => _turn.Dispose();
+    public void Dispose() => Turn.Dispose();
 
     private IEnumerable<AgentWipWaiting> Fresh(DateTimeOffset now) => _waiting.Values.Where(w => now - w.Asked <= _asks);
 
@@ -133,9 +153,4 @@ internal sealed class AgentWipQueue(TimeProvider clock) : IDisposable
         [.. waiting.OrderBy(static w => w.Since).ThenBy(static w => w.Card.Value, StringComparer.Ordinal)];
 
     private static bool Same(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
-
-    private sealed class Held(SemaphoreSlim turn) : IDisposable
-    {
-        public void Dispose() => turn.Release();
-    }
 }

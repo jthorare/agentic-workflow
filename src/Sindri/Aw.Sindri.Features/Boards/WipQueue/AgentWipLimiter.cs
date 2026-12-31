@@ -33,15 +33,28 @@ internal sealed class AgentWipLimiter(AgentWipQueue queue, IRunningCardAgents ru
             return true;
         }
 
-        using var turn = await queue.Turn(cancellationToken).ConfigureAwait(false);
-        var waiting = queue.Ask(card, own, since);
-        var agents = await running.Read(queue.Oldest, cancellationToken).ConfigureAwait(false);
+        await queue.Turn.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await Take(card, (host, own), since, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = queue.Turn.Release();
+        }
+    }
+
+    // the caller holds the turn
+    private async ValueTask<Result<bool>> Take(BoardCardRow card, (int? Host, int? Own) limit, DateTimeOffset? since, CancellationToken cancellationToken)
+    {
+        var waiting = queue.Ask(card, limit.Own, since);
+        var agents = await Agents(cancellationToken).ConfigureAwait(false);
         if (agents.IsError)
         {
             return agents.Error;
         }
 
-        var stop = AgentWipPlan.Of(waiting, card.Id, queue.Taken(agents.Value), host);
+        var stop = AgentWipPlan.Of(waiting, card.Id, queue.Taken(agents.Value), limit.Host);
         if (stop != AgentWipStop.None)
         {
             queue.Hold(card.Id, stop);
@@ -50,6 +63,22 @@ internal sealed class AgentWipLimiter(AgentWipQueue queue, IRunningCardAgents ru
 
         queue.Give(card);
         return true;
+    }
+
+    private async ValueTask<Result<IReadOnlyList<RunningCardAgent>>> Agents(CancellationToken cancellationToken)
+    {
+        if (queue.Seen is { } seen)
+        {
+            return Results.Success(seen);
+        }
+
+        var read = await running.Read(queue.Oldest, cancellationToken).ConfigureAwait(false);
+        if (read.IsSuccess)
+        {
+            queue.See(read.Value);
+        }
+
+        return read;
     }
 
     /// <summary>The start came to nothing, so its slot is free at once.</summary>

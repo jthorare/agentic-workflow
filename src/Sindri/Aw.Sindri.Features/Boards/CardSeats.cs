@@ -145,7 +145,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return effort.Error;
         }
 
-        var idle = files.ReportsTurnEnds(launch) && (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch)) is not null;
+        var idle = CardAgentTurns.Over(files, launch) == true;
         return Running(idle ? "idle" : "working", launch, row.Value, effort.Value) with { BackgroundSince = files.OwnWorkSince(launch) };
     }
 

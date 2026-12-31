@@ -26,6 +26,7 @@ public sealed class AgentWipLimiterTests : IDisposable
     private readonly ViewsHarness _views = new();
     private readonly FakeLaunchFiles _files = new();
     private readonly CardAgentIndex _index = new();
+    private readonly NoWakes _wakes = new();
     private AgentWipQueue _queue;
 
     public AgentWipLimiterTests()
@@ -37,7 +38,7 @@ public sealed class AgentWipLimiterTests : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private AgentWipLimiter Limiter => new(_queue, new RunningCardAgents(_views.Views, _index, _files, _views.Slice.Clock), _views.Slice.Profiles, _views.Views);
+    private AgentWipLimiter Limiter => new(_queue, new RunningCardAgents(_views.Views, _index, _files, _wakes, _views.Slice.Clock), _views.Slice.Profiles, _views.Views);
 
     private async Task Start(int? limit, int cards = 5, int? boardLimit = null)
     {
@@ -70,7 +71,12 @@ public sealed class AgentWipLimiterTests : IDisposable
 
     private async Task<BoardCardRow> Row(int number) => (await _views.Views.Get<BoardCardRow>(ViewNames.BoardCards, Id(number).Value, Token)).Value!;
 
-    private async Task<bool> Enter(int number, DateTimeOffset? since = null) => (await Limiter.Enter(await Row(number), since, Token)).Value;
+    // why: one reading of the agents serves a second, so each question here comes a second after the last
+    private async Task<bool> Enter(int number, DateTimeOffset? since = null)
+    {
+        Later(1);
+        return (await Limiter.Enter(await Row(number), since, Token)).Value;
+    }
 
     private async Task<string?> Line(int number) => _queue.Place(Id(number), (await Row(number)).Column)?.Line;
 
@@ -175,6 +181,37 @@ public sealed class AgentWipLimiterTests : IDisposable
         Assert.False(await Enter(2));
     }
 
+    // why: a resumed agent reports an ended turn before its line is typed, and it works right after
+    [Fact]
+    public async Task An_idle_agent_with_a_message_on_its_way_keeps_its_slot()
+    {
+        await Start(limit: 1, cards: 2);
+        Assert.True(await Enter(1));
+        await Run(1);
+        _files.EndTurn(Launch(1), _views.Slice.Clock.GetUtcNow());
+        _wakes.Waiting.Add(new CardWake(Id(1), "r1", "h", "/review", CardWakeState.Waiting) { Launch = Launch(1).Value });
+
+        Assert.False(await Enter(2));
+
+        _wakes.Waiting.Clear();
+        Assert.True(await Enter(2));
+    }
+
+    // why: the last column of a board without 'Done' can have a skill of its own
+    [Fact]
+    public async Task An_agent_in_the_last_column_of_a_board_takes_a_slot_unless_the_column_is_named_as_finished()
+    {
+        await Start(limit: 1, cards: 0);
+        var review = BoardId.From("brd-review");
+        await _views.Fold(EventTypes.BoardCreated, new BoardCreated(review, "Review", ["Todo", "Build"], Repo: null));
+        await Card(1, review);
+        await Card(2, review);
+        Assert.True(await Enter(1));
+        await Run(1);
+
+        Assert.False(await Enter(2));
+    }
+
     [Fact]
     public async Task A_launch_that_is_asked_for_and_not_started_yet_takes_a_slot()
     {
@@ -271,6 +308,28 @@ public sealed class AgentWipLimiterTests : IDisposable
 
         Assert.True(await Enter(2));
         Assert.Null(await Line(2));
+    }
+
+    // why: the delivery pass asks for every waiting card every 2 seconds
+    [Fact]
+    public async Task Forty_waiting_cards_list_each_view_once_while_nothing_changed()
+    {
+        await Start(limit: 1, cards: 40);
+        Assert.True(await Enter(1));
+        await Run(1);
+        var rows = await Task.WhenAll(Enumerable.Range(2, 39).Select(Row));
+        Later(1);
+        List<CountingViewReader.ReadCall> calls = [];
+        var reader = new CountingViewReader(_views.Views, calls);
+        var limiter = new AgentWipLimiter(_queue, new RunningCardAgents(reader, new CardAgentIndex(), _files, _wakes, _views.Slice.Clock), _views.Slice.Profiles, reader);
+
+        foreach (var row in rows)
+        {
+            Assert.False((await limiter.Enter(row, since: null, Token)).Value);
+        }
+
+        string[] once = [ViewNames.BoardCardHistory, ViewNames.BoardCards, ViewNames.Launches];
+        Assert.Equal(once, calls.Where(static c => string.Equals(c.Method, "List", StringComparison.Ordinal)).Select(static c => c.View).Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
