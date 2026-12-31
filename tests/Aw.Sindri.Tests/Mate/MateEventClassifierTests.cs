@@ -105,6 +105,7 @@ public sealed class MateEventClassifierTests
         using var world = new MateScanWorld();
         _ = await world.Add(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 7, "merged", "d0", "merged"));
         _ = await world.Add(EventTypes.BoardCardLinked, new BoardCardLinked(Card, BoardCardLinkKind.Pr, "Acme/Web#7", From: null));
+        _ = await world.Add(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 7, "updated", "sync", "updated", new string('a', 40)));
         _ = await world.Add(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 7, "checks", "d1", "red"));
         _ = await world.Add(EventTypes.BoardCardRemoved, new BoardCardRemoved(Card));
         _ = await world.Add(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 7, "conflict", "d2", "conflicting"));

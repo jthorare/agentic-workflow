@@ -7,6 +7,10 @@ internal sealed class BoardNumbersCard
 
     public string Column { get; set; } = string.Empty;
 
+    public string? PrimaryPr { get; set; }
+
+    public BoardCardProofSummary? Proof { get; set; }
+
     public bool HandsOff { get; set; }
 
     /// <summary>Whether it entered the finished column in the period.</summary>

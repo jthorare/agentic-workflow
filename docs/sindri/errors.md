@@ -211,6 +211,8 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-PROOF-004` | The app of one commit did not start. The proof then says "can't tell". | Read the reason on the card and correct the app's start. |
 | `SND-PROOF-005` | The checks and proofs can't be read or written. | Check `$AW_SINDRI_HOME/proofs`. |
 | `SND-PROOF-006` | The card has no check, or no picture of that commit. | Run `sindri board card proof-check <card> --file <path>`. |
+| `SND-PROOF-007` | The proof head, digest or runner does not match. | Rerun the proof on the current PR head. |
+| `SND-PROOF-008` | The outcome is invalid or the pack has no objective comparison. | Include a valid before and after comparison or invariant. |
 | `SND-CARD-404` | No card has that id. | Run `sindri board show <board> --json` to list a board's cards. |
 | `SND-CARD-409` | The card changed since you read it (the `--version` you sent is old, or other writes kept winning). | Run `sindri board card show <card>`, then retry with its version. |
 | `SND-GATEWAY-001` | The gateway endpoint is off: `harness.gateway.enabled` isn't `true` in the profile. | Set `harness.gateway.enabled: true` in the profile (edits apply on save), then ask again. |
