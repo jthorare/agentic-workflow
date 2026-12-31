@@ -21,6 +21,7 @@ namespace Aw.Sindri.Ui.Api.Sessions;
 /// <param name="Title">Title, as served; null for a session caller.</param>
 /// <param name="Pid">Pid, as served; null for a session caller.</param>
 /// <param name="Launch">Launch: the Step an engine launch started it for; null when no launch row is known, all-null members for an attended launch.</param>
+/// <param name="BoardAgent">A card's own agent, outside a workflow.</param>
 /// <param name="Sandbox">Sandbox: the session's sandbox state and memory; null (omitted) for a row with no Sindri launch.</param>
 internal sealed record SessionRowView(
     string Ref,
@@ -43,4 +44,5 @@ internal sealed record SessionRowView(
     string? Title,
     int? Pid,
     SessionLaunchView? Launch = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] Sandbox.SessionSandboxView? Sandbox = null);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] Sandbox.SessionSandboxView? Sandbox = null,
+    bool BoardAgent = false);

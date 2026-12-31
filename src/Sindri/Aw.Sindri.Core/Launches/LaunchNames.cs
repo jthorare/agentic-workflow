@@ -1,6 +1,8 @@
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Guards;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Text;
@@ -8,7 +10,7 @@ using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Core.Launches;
 
-/// <summary>What to call a session a workflow run started (issue 6446): the run's card, else its workflow, where it would read as a launch id.</summary>
+/// <summary>Names for sessions linked to a card, PR or workflow run.</summary>
 public static class LaunchNames
 {
     private const int NameLimit = 80;
@@ -58,6 +60,62 @@ public static class LaunchNames
                 : row;
     }
 
+    // A direct launch is linked as provider/snd-LCH-… before the collector knows its eventual session id.
+    internal static async ValueTask<SessionRow> WithCard(IViewReader views, ITextScrubber scrubber, SessionRow row, CancellationToken cancellationToken)
+    {
+        if (row.Launch is { Run: not null } or { Instance: not null })
+        {
+            return row;
+        }
+
+        var reference = row.LaunchId is { } launch ? LaunchSessionName.Ref(row.Provider, launch) : row.Ref;
+        var id = await Linked(views, reference, cancellationToken).ConfigureAwait(false);
+        if (id is null && !string.Equals(reference, row.Ref, StringComparison.Ordinal))
+        {
+            id = await Linked(views, row.Ref, cancellationToken).ConfigureAwait(false);
+        }
+
+        string? pr = null;
+        if (id is null)
+        {
+            var bound = await views.Get<SessionLinkRow>(ViewNames.SessionLinks, row.Id.Value, cancellationToken).ConfigureAwait(false);
+            if (bound.IsSuccess && bound.Value is { } link)
+            {
+                id = link.Card;
+                pr = link.PrimaryPr;
+            }
+        }
+
+        if (id is { } cardId)
+        {
+            var found = await views.Get<BoardCardRow>(ViewNames.BoardCards, cardId.Value, cancellationToken).ConfigureAwait(false);
+            if (found.IsSuccess && found.Value is { Archived: false, Removed: false } card)
+            {
+                return row with { Title = SafeText.Clean(scrubber, CardTitle(card), NameLimit), BoardAgent = true };
+            }
+        }
+
+        return BoardPr.TryParse(pr, out _, out var number)
+            ? row with { Title = FormattableString.Invariant($"PR #{number}") }
+            : row;
+    }
+
+    private static async ValueTask<BoardCardId?> Linked(IViewReader views, string reference, CancellationToken cancellationToken)
+    {
+        if (BoardCardTarget.Of(BoardCardLinkKind.Session, reference) is not { } target)
+        {
+            return null;
+        }
+
+        var lines = await views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Target, target, cancellationToken).ConfigureAwait(false);
+        return lines.IsSuccess ? lines.Value.Where(static l => l.IsHold()).MaxBy(static l => l.Sequence)?.Card : null;
+    }
+
+    private static string CardTitle(BoardCardRow card) =>
+        BoardPr.TryParse(card.PrimaryPr, out _, out var number)
+            ? FormattableString.Invariant($"PR #{number} {card.Title}")
+            : BoardCardNames.Numbered(card.IssueKey, card.Title);
+
     // The card the run's trigger names, as "#42 Title"; null for a run on no card.
     private static async ValueTask<string?> Card(IViewReader views, string run, CancellationToken cancellationToken)
     {
@@ -73,6 +131,6 @@ public static class LaunchNames
             return null;
         }
 
-        return BoardCardNames.Numbered(card.IssueKey, card.Title);
+        return CardTitle(card);
     }
 }

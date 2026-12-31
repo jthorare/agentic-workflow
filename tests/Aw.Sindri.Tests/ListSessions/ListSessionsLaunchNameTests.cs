@@ -52,6 +52,10 @@ public sealed class ListSessionsLaunchNameTests
         await _r.Launches.Fold(EventTypes.BoardCardLinked, new BoardCardLinked(card, BoardCardLinkKind.Session, "cursor/snd-" + SessionsRig.Launch, From: null));
 
         Assert.Equal("PR #42 Fix the export", await Title(".claude/worktrees/sindri-open-" + SessionsRig.Launch));
+        using var human = _r.Human();
+        var sheet = (await Sheet().Handle(new GetSessionRequest(SessionsRig.Cursor().Ref), SessionsRig.Token)).Value;
+        Assert.True(sheet.Session.BoardAgent);
+        Assert.Equal("PR #42 Fix the export", sheet.Session.Title);
     }
 
     [Fact, Trait("Lane", "unit")]

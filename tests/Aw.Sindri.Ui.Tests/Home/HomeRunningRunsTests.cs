@@ -38,7 +38,7 @@ public sealed class HomeRunningRunsTests
     [Fact]
     public Task Running_includes_the_working_board_agent_alongside_the_workflow() => UiThread.Run(async () =>
     {
-        var list = JsonNode.Parse(SessionAnswers.List().Body)!.AsObject();
+        var list = Agents.Page.AgentsPageFixture.Golden("sessions", "fixture-three-providers");
         foreach (var session in list["sessions"]!.AsArray().OfType<JsonObject>())
         {
             session["boardAgent"] = true;
@@ -52,10 +52,11 @@ public sealed class HomeRunningRunsTests
         await shell.Restore(Token);
         _ = shell.Run(Token);
 
-        await Until(() => shell.Queue.RunRows.Count > 0);
+        await Until(() => shell.Queue.RunRows.Count == 2);
 
         Assert.StartsWith("Running 2 ", shell.Queue.RunningHeader, StringComparison.Ordinal);
-        Assert.Contains(shell.Queue.RunRows, static r => r.Name == "PR #42 Fix the export");
+        var agent = Assert.Single(shell.Queue.RunRows, static r => r.Name == "PR #42 Fix the export");
+        Assert.StartsWith("session/claude-code/", agent.Route, StringComparison.Ordinal);
         Assert.Equal(string.Empty, shell.Queue.RunningEmpty);
     }, Token);
 
