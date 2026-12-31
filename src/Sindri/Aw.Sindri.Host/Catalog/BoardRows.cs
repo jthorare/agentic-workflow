@@ -31,7 +31,7 @@ internal static class BoardRows
             "POST", "/sindri/boards/{board}/assignee", ShellRows.Form("sindri board assign <board> [--json] [--no-start]"), "ready", SessionOk: true),
         Card("SaveBoardBinding", typeof(SaveBoardBindingRequest), "/sindri/boards/{board}/bindings", "sindri board binding save <board> --column <column> --event <event> --workflow <slug> [--outcome <column>]"),
         Card("SetBoardBindingState", typeof(SetBoardBindingStateRequest), "/sindri/boards/{board}/bindings/{binding}/state", "sindri board binding state <board> <binding> [--paused] [--disabled]"),
-        Card("SetBoardSettings", typeof(SetBoardSettingsRequest), "/sindri/boards/{board}/settings", "sindri " + Commands.BoardSettingsVerb.Usage),
+        Card("SetBoardSettings", typeof(SetBoardSettingsRequest), "/sindri/boards/{board}/settings", "sindri board settings <board> [--auto-move <enabled>] [--max-agents <n>] [--json] [--no-start]"),
         new(ActionId.From("ArchiveBoard"), typeof(ArchiveBoardRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: true, ReadsViews: true, Shortcut: null,
             "POST", "/sindri/boards/{board}/archive", ShellRows.Form("sindri board archive <board> [--restore] [--json] [--no-start]"), "ready", SessionOk: true),

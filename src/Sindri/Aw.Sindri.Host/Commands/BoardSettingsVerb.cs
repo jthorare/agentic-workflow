@@ -1,7 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Endpoints;
 
@@ -38,14 +37,7 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
 
         return command.Json
             ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text(Said(answer.Value.Value.Board) + "\n", 0).ConfigureAwait(false);
-    }
-
-    /// <summary>The settings in one line.</summary>
-    internal static string Said(BoardRow board)
-    {
-        var limit = board.MaxConcurrentAgents is { } most ? " maxConcurrentAgents=" + most.ToString(CultureInfo.InvariantCulture) : string.Empty;
-        return $"board {board.Id.Value} autoMove={(board.AutoMove ? "on" : "off")}{limit}";
+            : await output.Text(answer.Value.Value.Line() + "\n", 0).ConfigureAwait(false);
     }
 
     private static Parsed? Parse(string[] args)

@@ -152,7 +152,7 @@ internal static partial class BoardTools
             _ = await CatchUp(services, updated.Value.Sequence, ct).ConfigureAwait(false);
         }
 
-        return McpResults.From(services, updated, static r => string.Create(CultureInfo.InvariantCulture, $"{Commands.BoardSettingsVerb.Said(r.Board)} (seq {r.Sequence})"), FencePlan.BoardCreated);
+        return McpResults.From(services, updated, static r => string.Create(CultureInfo.InvariantCulture, $"{r.Line()} (seq {r.Sequence})"), FencePlan.BoardCreated);
     }
 
     private static async ValueTask<CallToolResult> CallArchive(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)

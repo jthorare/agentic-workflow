@@ -205,7 +205,7 @@
     },
     {
       "type": "board.settings.updated",
-      "keyShape": "board.settings.updated:<board>:<autoMove>:<atTicks>",
+      "keyShape": "board.settings.updated:<board>:<autoMove>:<maxConcurrentAgents>:<atTicks>",
       "invalidates": [
         "boards"
       ]
