@@ -440,7 +440,7 @@ for h in block-destructive block-push-main detect-secrets; do
   run_case "$h: normal command logs nothing" "$h.sh" '{"tool_name":"Bash","tool_input":{"command":"ls"}}' "-"
   # These three run under set -e. On bash 3.2 an EXIT trap there turns a set -u
   # abort into exit 0, so they have no crash trap: a crash keeps its exit code
-  # and is not counted (documented in .agents/rules/hooks.md).
+  # and is not counted (documented in .agents/rules/hooks-protocol.md).
   CASE_PATH="$NO_CAT" WANT_RC=127 run_case "$h: crash keeps its exit code (not counted)" "$h.sh" '{"tool_input":{"command":"ls"}}' "-"
   INJECT=': "$AW_NOPE_UNSET"' WANT_RC=1 run_case "$h: set -u abort keeps exit 1" "$h.sh" '{"tool_input":{"command":"ls"}}' "-"
 done

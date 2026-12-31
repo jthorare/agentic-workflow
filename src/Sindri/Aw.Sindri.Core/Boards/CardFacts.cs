@@ -14,4 +14,10 @@ public sealed record CardFacts(bool HandsOff, bool Asking, bool AtWork, BoardCar
 {
     /// <summary>Since when an agent of the card ended its turn with background work of its own still running; null when none did, or no hook said so.</summary>
     public DateTimeOffset? BackgroundSince { get; init; }
+
+    /// <summary>What the card says while its agent waits for a free slot, such as 'Queued (slot 2 of 7)'; null when it waits for none.</summary>
+    public string? QueuedLine { get; init; }
+
+    /// <summary>Since when its agent waits for a free slot.</summary>
+    public DateTimeOffset? QueuedSince { get; init; }
 }

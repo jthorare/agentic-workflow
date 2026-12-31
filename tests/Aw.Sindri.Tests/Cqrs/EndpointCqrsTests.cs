@@ -84,6 +84,16 @@ public sealed class EndpointCqrsTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
+    public async Task Mapped_routes_omit_unbuilt_missions_and_app_challenge()
+    {
+        await using var app = Host();
+        var mapped = Endpoints(app).Endpoints.OfType<RouteEndpoint>().SelectMany(EndpointCqrsRules.Routes).ToList();
+
+        Assert.Contains("POST /sindri/workflow/challenges", mapped, StringComparer.Ordinal);
+        Assert.DoesNotContain(mapped, r => r.Contains("/sindri/missions", StringComparison.Ordinal) || r.EndsWith("/workflow/challenges/app", StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "integration")]
     public async Task Cqrs_rule_flags_a_get_command_a_post_query_and_an_issue_route_outside_the_carve_outs()
     {
         await using var app = WebApplication.CreateSlimBuilder([LoopbackBuilder.NoConfigReload]).Build();

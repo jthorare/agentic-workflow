@@ -2,7 +2,7 @@
 # Publish smoke for sindri (src/Sindri/Aw.Sindri.Host), CI's AOT-job entry for the host (engine spec rev 8 §11, heavy
 # lane: "the framework-dependent publish of the Sindri host"). The host is framework-dependent, not NativeAOT: it hosts
 # the Temporal worker through Aw.Sindri.Workflows and the Temporal .NET SDK has no trimming support
-# (temporalio/sdk-dotnet#286; .agents/rules/csharp.md "AOT scope"). So this publishes the host framework-dependent and
+# (temporalio/sdk-dotnet#286; .agents/rules/csharp-aot-di.md "AOT scope"). So this publishes the host framework-dependent and
 # portable (no runtime identifier, no self-contained runtime) with warnings as errors, checks that the output is
 # framework-dependent and carries the Temporal SDK with its native bridge, then drives the published apphost 'sindri'
 # (DOTNET_ROOT set from the 'dotnet' on PATH when unset) through the S1 and API P1 journeys against a temp home (serve

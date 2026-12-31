@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Aw.CodeIndex.Infrastructure (scaffolded by /new-package): the adapters behind Core's ports (SQL repositories,
        processes, HTTP, files) and this package's settings, read from the environment Composition passes (spec §4b.1,
-       .agents/rules/csharp.md Seams). Its row and DTO types stay internal (ARCH-INFRA-001). -->
+       .agents/rules/csharp-aot-di.md Seams). Its row and DTO types stay internal (ARCH-INFRA-001). -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Aw.CodeIndex.Infrastructure</RootNamespace>
@@ -22,6 +22,7 @@
     <ProjectReference Include="../Aw.CodeIndex.Core/Aw.CodeIndex.Core.csproj" />
     <ProjectReference Include="../../Aw.Kernel/Aw.Kernel.csproj" />
     <ProjectReference Include="../../Aw.Kernel.Data/Aw.Kernel.Data.csproj" />
+    <ProjectReference Include="../../Embeddings/Aw.Embeddings/Aw.Embeddings.csproj" />
     <ProjectReference Include="../../Redaction/Aw.Redaction/Aw.Redaction.csproj" />
   </ItemGroup>
 

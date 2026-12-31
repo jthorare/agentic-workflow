@@ -16,4 +16,8 @@ public sealed record BoardSettings(
     // why a property: a new positional member changes the public constructor
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? TrustedIssueAuthors { get; init; }
+
+    /// <summary>How many agents of board cards may run at a time on this computer before a column's next one is queued; 0 or absent is no limit.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxConcurrentAgents { get; init; }
 }

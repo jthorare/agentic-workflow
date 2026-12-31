@@ -69,7 +69,7 @@ public interface ICardWakes
     /// <returns>The rows.</returns>
     public ValueTask<Result<IReadOnlyList<CardWake>>> TypedSince(DateTimeOffset since, CancellationToken cancellationToken);
 
-    /// <summary>The cards with a waiting message and none being sent or uncertain.</summary>
+    /// <summary>The cards with a waiting message and none being sent or uncertain, the one that waits longest first.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The cards.</returns>
     public ValueTask<Result<IReadOnlyList<BoardCardId>>> WaitingCards(CancellationToken cancellationToken);

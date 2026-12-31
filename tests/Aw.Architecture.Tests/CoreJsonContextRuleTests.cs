@@ -4,14 +4,14 @@ using Aw.Sindri.Core.Launch;
 namespace Aw.Architecture.Tests;
 
 /// <summary>
-/// .agents/rules/csharp.md allows one source-generated JsonSerializerContext per package and two named exceptions.
+/// .agents/rules/csharp-types-errors.md allows one source-generated JsonSerializerContext per package and two named exceptions.
 /// With more than one, Core's contexts must be on a reviewed list that the rule names, so a new one can't slip in; a listed one Core no longer has fails
 /// at any count, so a stale entry can't stay (#2496, #2563, #2576).
 /// </summary>
 [Trait("Lane", "integration")]
 public sealed class CoreJsonContextRuleTests
 {
-    private static readonly string _rule = File.ReadAllText(Path.Combine(Solution.RepoRoot, ".agents", "rules", "csharp.md"));
+    private static readonly string _rule = File.ReadAllText(Path.Combine(Solution.RepoRoot, ".agents", "rules", "csharp-types-errors.md"));
 
     [Fact]
     public void Core_has_one_json_context_or_the_rule_names_each_one()
@@ -26,13 +26,13 @@ public sealed class CoreJsonContextRuleTests
 
         Assert.True(
             violations.Count == 0,
-            $"Aw.Sindri.Core has {contexts.Count} JSON contexts ({string.Join(", ", contexts)}); not allowed by csharp.md: {string.Join(", ", violations)}");
+            $"Aw.Sindri.Core has {contexts.Count} JSON contexts ({string.Join(", ", contexts)}); not allowed by csharp-types-errors.md: {string.Join(", ", violations)}");
     }
 
     [Fact]
     public void A_context_the_rule_names_only_for_another_exception_is_refused()
     {
-        // why: ProviderWireJsonContext is in csharp.md for Judge's Infrastructure exception, not as a Core context.
+        // why: ProviderWireJsonContext is in csharp-types-errors.md for Judge's Infrastructure exception, not as a Core context.
         var violations = CoreJsonContextRule.Violations(["BoardDefinitionJsonContext", "GraphJsonContext", "GraphOpJsonContext", "ProviderWireJsonContext"], _rule);
 
         Assert.Equal(["ProviderWireJsonContext"], violations);

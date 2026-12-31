@@ -7,24 +7,24 @@ Referenced via: SHARED_DIR pattern (CD2).
 
 ## Capability map
 
-| Capability | Claude Code | Codex | Cursor |
-|------------|-------------|-------|--------|
-| **Ask the user** (structured question, 2–4 options) | `AskUserQuestion` | `request_user_input` | `AskQuestion` |
-| **Spawn a subagent** | `Agent` (`subagent_type`, `prompt`) | `spawn_agent`, then `wait_agent` | `Task` (`subagent_type`, `prompt`) |
-| **Dispatch in parallel** | N `Agent` calls in one message | N `spawn_agent` calls, then one `wait_agent` over all ids | N `Task` calls in one message |
-| **Message a running agent** | `SendMessage` | `send_message` | `Task` resume / follow-up |
-| **List agents** (other live sessions and their names) | `ListAgents` | — (no cross-session messaging) | — |
-| **Watch in the background** (a long-running command whose output lines arrive as events) | `Monitor` | run it in a background shell and poll its output | run it in a background shell and poll its output |
-| **Wait, then run again** (come back to a task after N minutes; default 5 min, cap 8 h, then a stop report) | `ScheduleWakeup` (a delay and the prompt to resume) or `Monitor` on a polling command | a bounded `sleep` loop in the shell: `sleep 300`, re-check, stop at the cap | a bounded `sleep` loop in the shell: `sleep 300`, re-check, stop at the cap |
-| **Invoke another skill** | `Skill` tool (`skill: <name>`) | Mention `$<name>` or read `$TOOLKIT/skills/<name>/SKILL.md` and follow it | `/<name>` or read `$TOOLKIT/skills/<name>/SKILL.md` and follow it |
-| **Run shell** | `Bash` | `exec` / shell | `Shell` |
-| **Run a command with long output** (a build, a test run, a log dump: keep the full output on disk, read a short summary) | `aw-run -- <command...>` through `Bash`, then `aw-run show <run folder> --lines A:B` or `--grep RE` for more | `aw-run -- <command...>` in the shell, then `aw-run show` | `aw-run -- <command...>` through `Shell`, then `aw-run show` |
-| **Read / search files** | `Read`, `Grep`, `Glob` | shell (`rg`, `sed -n`) | `Read`, `Grep`, `Glob` |
-| **Write / edit files** | `Write`, `Edit` | `apply_patch` | `Write`, `StrReplace` |
-| **Fetch a URL / search the web** | `WebFetch`, `WebSearch` | `web_search` | `WebFetch`, `WebSearch` |
-| **Track todos** | `TaskCreate` / `TodoWrite` | `update_plan` | `TodoWrite` |
-| **Call an MCP tool** | `mcp__<server>__<tool>` | `<tool>` in the `mcp__<server>` namespace | `CallMcpTool` (`server`, `toolName`) |
-| **Repo instructions** | `CLAUDE.md` (imports `AGENTS.md`) + `.claude/rules/` | `AGENTS.md` (+ nested `AGENTS.md`) | `AGENTS.md` + `.cursor/rules/*.mdc` |
+| Capability | Claude Code | Codex | Cursor | Antigravity |
+|------------|-------------|-------|--------| ------------- |
+| **Ask the user** (structured question, 2–4 options) | `AskUserQuestion` | `request_user_input` | `AskQuestion` | `ask_question` |
+| **Spawn a subagent** | `Agent` (`subagent_type`, `prompt`) | `spawn_agent`, then `wait_agent` | `Task` (`subagent_type`, `prompt`) | `invoke_subagent` (define a new type first with `define_subagent`) |
+| **Dispatch in parallel** | N `Agent` calls in one message | N `spawn_agent` calls, then one `wait_agent` over all ids | N `Task` calls in one message | one `invoke_subagent` call with N entries |
+| **Message a running agent** | `SendMessage` | `send_message` | `Task` resume / follow-up | `send_message` |
+| **List agents** (other live sessions and their names) | `ListAgents` | — (no cross-session messaging) | — | — (`manage_subagents` lists only your own subagents) |
+| **Watch in the background** (a long-running command whose output lines arrive as events) | `Monitor` | run it in a background shell and poll its output | run it in a background shell and poll its output | `run_command` in the background, then `manage_task` for its output |
+| **Wait, then run again** (come back to a task after N minutes; default 5 min, cap 8 h, then a stop report) | `ScheduleWakeup` (a delay and the prompt to resume) or `Monitor` on a polling command | a bounded `sleep` loop in the shell: `sleep 300`, re-check, stop at the cap | a bounded `sleep` loop in the shell: `sleep 300`, re-check, stop at the cap | `schedule` (a one-time timer or a cron expression) |
+| **Invoke another skill** | `Skill` tool (`skill: <name>`) | Mention `$<name>` or read `$TOOLKIT/skills/<name>/SKILL.md` and follow it | `/<name>` or read `$TOOLKIT/skills/<name>/SKILL.md` and follow it | `/<name>` or read `$TOOLKIT/skills/<name>/SKILL.md` and follow it |
+| **Run shell** | `Bash` | `exec` / shell | `Shell` | `run_command` |
+| **Run a command with long output** (a build, a test run, a log dump: keep the full output on disk, read a short summary) | `aw-run -- <command...>` through `Bash`, then `aw-run show <run folder> --lines A:B` or `--grep RE` for more | `aw-run -- <command...>` in the shell, then `aw-run show` | `aw-run -- <command...>` through `Shell`, then `aw-run show` | `aw-run -- <command...>` through `run_command`, then `aw-run show` |
+| **Read / search files** | `Read`, `Grep`, `Glob` | shell (`rg`, `sed -n`) | `Read`, `Grep`, `Glob` | `view_file`, `grep_search`, `list_dir` |
+| **Write / edit files** | `Write`, `Edit` | `apply_patch` | `Write`, `StrReplace` | `write_to_file`, `replace_file_content`, `multi_replace_file_content` |
+| **Fetch a URL / search the web** | `WebFetch`, `WebSearch` | `web_search` | `WebFetch`, `WebSearch` | `read_url_content`, `search_web` |
+| **Track todos** | `TaskCreate` / `TodoWrite` | `update_plan` | `TodoWrite` | `update_steps` |
+| **Call an MCP tool** | `mcp__<server>__<tool>` | `<tool>` in the `mcp__<server>` namespace | `CallMcpTool` (`server`, `toolName`) | `call_mcp_tool` |
+| **Repo instructions** | `CLAUDE.md` (imports `AGENTS.md`) + `.claude/rules/` | `AGENTS.md` (+ nested `AGENTS.md`) | `AGENTS.md` + `.cursor/rules/*.mdc` | `AGENTS.md` and `GEMINI.md`, from the working folder up to the repo root |
 
 ## Notation used in skill text
 

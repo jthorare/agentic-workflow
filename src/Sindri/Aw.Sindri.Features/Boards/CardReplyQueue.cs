@@ -140,5 +140,5 @@ internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICall
 
     private static Error Uncertain() => SindriErrors.WakeUncertainEarlier.With("An earlier message to this card is uncertain (fix: look at the terminal, then release it)");
 
-    private bool MidTurn(LaunchId launch) => files.ReportsTurnEnds(launch) && (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch)) is null;
+    private bool MidTurn(LaunchId launch) => CardAgentTurns.Over(files, launch) == false;
 }

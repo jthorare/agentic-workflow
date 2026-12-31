@@ -1,0 +1,1 @@
+AGENTS.md:5 [error] a dead path.

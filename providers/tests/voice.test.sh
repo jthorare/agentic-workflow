@@ -184,7 +184,7 @@ test_every_surface_states_the_worktree_rule() {
   claude_install_voice >/dev/null
   [ "$(count '<!-- aw:worktree:start -->' "$HOME/.claude/CLAUDE.md")" = 1 ] || fail "worktree rule: a rerun duplicated the block"
   cursor_install_voice | has -F "config/worktree-rule.md" || fail "worktree rule: cursor should print the paste note"
-  for f in "$ROOT/skills/_preamble.md" "$ROOT/.agents/rules/hooks.md"; do
+  for f in "$ROOT/skills/_preamble.md" "$ROOT/.agents/rules/hooks-protocol.md"; do
     has -F 'sindri worktree create <branch> --json' < "$f" || fail "worktree rule: $f doesn't name sindri worktree create"
     has -F 'AW_SINDRI_DISABLE=1' < "$f" || fail "worktree rule: $f doesn't name AW_SINDRI_DISABLE=1"
   done

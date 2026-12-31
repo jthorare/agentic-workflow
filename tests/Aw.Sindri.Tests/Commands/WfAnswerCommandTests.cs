@@ -30,7 +30,7 @@ public sealed class WfAnswerCommandTests : IDisposable
     {
         var client = new ControlPlaneClient(_probe, SliceHarness.Json,
             CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), InMemoryHumanTokenStore.WithToken(), _ => ValueTask.FromResult((RepoName?)null)), handler: api);
-        var desk = new RecipeDesk(client, TextReader.Null, _ => Task.FromResult<Kernel.Error?>(null), static _ => null);
+        var desk = new WorkflowDesk(client, TextReader.Null, _ => Task.FromResult<Kernel.Error?>(null), static _ => null);
         return await WfAnswerCommand.Run(args, desk, new Output(_out, _error, SliceHarness.Json), Token);
     }
 

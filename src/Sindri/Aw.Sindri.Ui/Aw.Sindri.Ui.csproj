@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Aw.Sindri.Ui (readiness spec §4a "UI", .agents/rules/csharp.md "The UI package"): the Avalonia views, their view
+  <!-- Aw.Sindri.Ui (readiness spec §4a "UI", .agents/rules/csharp-architecture.md "The UI package"): the Avalonia views, their view
        models, the typed client of Sindri's HTTP API and the ports for platform services. It references no Sindri
        project: its edges to Sindri are the HTTP API (the routes are the http edge in deps.yaml; docs/csharp/
        sindri.md), the endpoint record control.json it finds the API by, and auth/human.token, the per-start human

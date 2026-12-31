@@ -167,7 +167,6 @@ internal static partial class Labels
         ["FileRequest"] = "File a request",
         ["ImportContextMap"] = "Import context map",
         ["ImportMission"] = "Import a mission",
-        ["IssueAppChallenge"] = "Ask for a confirmation",
         ["FocusSession"] = "Focus",
         ["HideProject"] = "Hide project",
         ["IssueChallenge"] = "Get approval challenge",
@@ -196,7 +195,6 @@ internal static partial class Labels
         ["RebuildViews"] = "Rebuild views",
         ["KeepAttachment"] = "Give an agent a file",
         ["RegisterMcp"] = "Connect agents",
-        ["RegisterRecipe"] = "Register recipe",
         ["ResumeService"] = "Resume service",
         ["StartSession"] = "Start agent",
         ["RemoveSessionWorktree"] = "Remove agent worktree",
@@ -226,12 +224,6 @@ internal static partial class Labels
         ["SyncSources"] = "Sync context sources",
         ["AttachArtifact"] = "Attach artifact",
         ["ValidateProfile"] = "Validate profile",
-        ["ApproveMission"] = "Approve mission",
-        ["SetMissionMerge"] = "Set who merges",
-        ["PauseMission"] = "Pause mission",
-        ["ResumeMission"] = "Resume mission",
-        ["CancelMission"] = "Cancel mission",
-        ["RetryMissionStage"] = "Retry mission stage",
     }.Concat(WakeActions()).Concat(WorkshopActions()).ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>The Health page's catalog section.</summary>

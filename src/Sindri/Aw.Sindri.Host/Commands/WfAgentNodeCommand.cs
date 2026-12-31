@@ -14,11 +14,11 @@ internal static class WfAgentNodeCommand
     private const string TakeOverUsage = "usage: sindri wf takeover <run> <node> [--item <index>] [--json]";
     private const string HandBackUsage = "usage: sindri wf handback <run> <node> [--item <index>] [--json]";
 
-    internal static Task<int> TakeOver(string[] args, RecipeDesk desk, Output output, CancellationToken ct) => Send(new Verb("takeover", "taken over", TakeOverUsage), args, desk, output, ct);
+    internal static Task<int> TakeOver(string[] args, WorkflowDesk desk, Output output, CancellationToken ct) => Send(new Verb("takeover", "taken over", TakeOverUsage), args, desk, output, ct);
 
-    internal static Task<int> HandBack(string[] args, RecipeDesk desk, Output output, CancellationToken ct) => Send(new Verb("handback", "handed back", HandBackUsage), args, desk, output, ct);
+    internal static Task<int> HandBack(string[] args, WorkflowDesk desk, Output output, CancellationToken ct) => Send(new Verb("handback", "handed back", HandBackUsage), args, desk, output, ct);
 
-    private static async Task<int> Send(Verb what, string[] args, RecipeDesk desk, Output output, CancellationToken ct)
+    private static async Task<int> Send(Verb what, string[] args, WorkflowDesk desk, Output output, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(args);
         var (verb, done, usage) = what;

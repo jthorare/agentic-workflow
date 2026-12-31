@@ -110,8 +110,8 @@ expect "open with an active check and no note fails" 1 "RULE-GAP-001" "no-catch-
 d="$(fixture missing)"; rm "$(rec "$d" no-package-cycles)"; run "$d"
 expect "an inventory rule with no record fails" 1 "RULE-COVER-001" "engineering.csharp.no-package-cycles" "4b.1a"
 
-d="$(fixture rules-doc)"; printf '| Method length | `MA0051` |\n' >> "$d/.agents/rules/csharp.md"; run "$d"
-expect "a check id in the rules docs that no record names fails" 1 "RULE-COVER-002" "MA0051" ".agents/rules/csharp.md"
+d="$(fixture rules-doc)"; printf '| Method length | `MA0051` |\n' >> "$d/.agents/rules/csharp-types-errors.md"; run "$d"
+expect "a check id in the rules docs that no record names fails" 1 "RULE-COVER-002" "MA0051" ".agents/rules/csharp-types-errors.md"
 
 d="$(fixture orphan)"; cp "$(rec "$d" no-catch-exception)" "$(rec "$d" orphan)"
 sub "$(rec "$d" orphan)" "id: engineering.csharp.no-catch-exception" "id: engineering.csharp.orphan"; run "$d"
@@ -129,7 +129,7 @@ d="$(fixture substring)"; sub "$(rec "$d" no-catch-exception)" 'id: CA1031' 'id:
 expect "an id found only inside a longer id fails" 1 "RULE-CHECK-001" "CA103 "
 
 d="$(fixture comment-only)"; printf '# CA2000 is not configured yet\n' >> "$d/.editorconfig"
-sub "$(rec "$d" no-catch-exception)" 'id: CA1031' 'id: "CA2000"'; printf '| x | `CA2000` |\n' >> "$d/.agents/rules/csharp.md"; run "$d"
+sub "$(rec "$d" no-catch-exception)" 'id: CA1031' 'id: "CA2000"'; printf '| x | `CA2000` |\n' >> "$d/.agents/rules/csharp-types-errors.md"; run "$d"
 expect "an id found only in a comment fails" 1 "RULE-CHECK-001" "CA2000"
 
 d="$(fixture off)"; sub "$d/.editorconfig" "dotnet_diagnostic.CA1031.severity = error" "dotnet_diagnostic.CA1031.severity = none"; run "$d"
@@ -145,7 +145,7 @@ d="$(fixture baseline-nobulk)"; drop "$d/.editorconfig" '^dotnet_analyzer_diagno
 expect "a baseline analyzer without the bulk error line fails" 1 "RULE-CHECK-001" "RS0016" "bulk"
 
 d="$(fixture aw-nosource)"; printf 'dotnet_diagnostic.AW1005.severity = error\n' >> "$d/.editorconfig"
-sub "$(rec "$d" no-catch-exception)" 'id: CA1031' 'id: "AW1005"'; printf '| x | `CA1031` `AW1005` |\n' >> "$d/.agents/rules/csharp.md"; run "$d"
+sub "$(rec "$d" no-catch-exception)" 'id: CA1031' 'id: "AW1005"'; printf '| x | `CA1031` `AW1005` |\n' >> "$d/.agents/rules/csharp-types-errors.md"; run "$d"
 expect "an AW id with a severity but no descriptor in src/Aw.Analyzers fails" 1 "RULE-CHECK-001" "AW1005" "src/Aw.Analyzers"
 
 d="$(fixture ci-substring)"; sub "$(rec "$d" sdk-pinned)" '"The SDK is exactly the global.json pin"' '"The SDK is exactly"'; run "$d"
@@ -201,14 +201,14 @@ expect "closed with a pending check fails (it's partial until the check lands)" 
 d="$(fixture kind)"; sub "$(rec "$d" no-catch-exception)" "kind: engineering" "kind: process"; run "$d"
 expect "a record id must start with its kind" 1 "RULE-ID-001" "process.csharp.no-catch-exception"
 
-d="$(fixture related)"; printf '| x | `MA0004` |\n' >> "$d/.agents/rules/csharp.md"
+d="$(fixture related)"; printf '| x | `MA0004` |\n' >> "$d/.agents/rules/csharp-types-errors.md"
 printf 'relatedIds: ["MA0004"]\n' >> "$(rec "$d" no-catch-exception)"; run "$d"
 expect "a relatedId satisfies the rules-doc coverage" 0 "rules: ok"
 
 d="$(fixture testing-doc)"; printf '# Testing\n| x | `MA0040` |\n' > "$d/.agents/rules/csharp-testing.md"; run "$d"
 expect "ids in csharp-testing.md need a record too" 1 "RULE-COVER-002" "MA0040" "csharp-testing.md"
 
-d="$(fixture cs-id)"; printf '| Unread primary constructor parameter | `CS9113` `xUnit1030` `NU1903` |\n' >> "$d/.agents/rules/csharp.md"; run "$d"
+d="$(fixture cs-id)"; printf '| Unread primary constructor parameter | `CS9113` `xUnit1030` `NU1903` |\n' >> "$d/.agents/rules/csharp-types-errors.md"; run "$d"
 expect "CS, xUnit and NU ids in the rules docs need a record" 1 "RULE-COVER-002" "CS9113" "xUnit1030" "NU1903"
 
 d="$(fixture inv-yaml)"; printf 'version: 1\nrecords: {}\n' > "$d/rules/engineering/csharp.inventory.yaml"; run "$d"
@@ -283,7 +283,7 @@ expect "a # inside a quoted step name isn't a comment" 0 "rules: ok"
 d="$(fixture strings)"; printf 'const GLOB = "src/*.cs";\nconst SEP = "a//b"; fail("DEPS-CYCLE-001");\n/** done */\n' > "$d/scripts/check-deps.mjs"; run "$d"
 expect "comment markers inside strings don't hide ids" 0 "rules: ok"
 
-d="$(fixture rcs)"; printf '| x | `RCS1075` `SYSLIB1045` |\n' >> "$d/.agents/rules/csharp.md"; run "$d"
+d="$(fixture rcs)"; printf '| x | `RCS1075` `SYSLIB1045` |\n' >> "$d/.agents/rules/csharp-types-errors.md"; run "$d"
 expect "RCS and SYSLIB ids in the rules docs need a record" 1 "RULE-COVER-002" "RCS1075" "SYSLIB1045"
 
 d="$(fixture suggestion-flip)"; mkdir -p "$d/src/Aw.Analyzers"; printf 'const string Id = "AW1008";\n' > "$d/src/Aw.Analyzers/Ids.cs"
@@ -371,6 +371,16 @@ addcheck "$(rec "$d" no-catch-exception)" "  - type: build-setting" '    id: "pr
 expect "a deps.yaml limit is a build setting" 0 "rules: ok"
 printf 'limits:\n  projectFanOut: 40\n' > "$d/deps.yaml"; run "$d"
 expect "a raised deps.yaml limit fails" 1 "RULE-CHECK-001" "projectFanOut: 4"
+
+# ---- the rules docs are found by glob: a split file is read, and none at all is an error, not a pass ----
+d="$(fixture split-doc)"; printf '# More\n| x | `MA0051` |\n' > "$d/.agents/rules/csharp-extra.md"; run "$d"
+expect "an id in any csharp*.md file needs a record" 1 "RULE-COVER-002" "MA0051" ".agents/rules/csharp-extra.md"
+
+d="$(fixture other-doc)"; printf '| x | `MA0051` |\n' > "$d/.agents/rules/hooks-extra.md"; run "$d"
+expect "a rules doc that isn't csharp*.md is not read" 0 "rules: ok"
+
+d="$(fixture no-doc)"; rm "$d"/.agents/rules/csharp*.md; run "$d"
+expect "no csharp*.md file at all is a tool error" 2 "check-rules: error" "csharp*.md"
 
 d="$(fixture norecords)"; mv "$d/rules" "$d/rules.gone"; run "$d"
 expect "a tree with no rules directory is a tool error" 2 "check-rules: error"

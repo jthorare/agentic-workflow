@@ -110,10 +110,15 @@ internal sealed partial class BoardBindings(
             : new BoardBindingResponse(current with { Paused = request.Paused, Disabled = request.Disabled, Revision = nextRev, UpdatedAt = entry.Envelope.OccurredAt }, appended.Value.Sequence);
     }
 
-    /// <summary>Updates a board's `auto_move` setting.</summary>
+    /// <summary>Updates a board's `auto_move` setting and its own agent limit.</summary>
     internal async ValueTask<Result<BoardSettingsResponse>> SetAutoMove(SetBoardSettingsRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (request is { AutoMove: null, MaxConcurrentAgents: null } or { MaxConcurrentAgents: < 0 })
+        {
+            return SindriErrors.InvalidInput.With("a board's settings take autoMove (true or false), maxConcurrentAgents (0 for no limit, or a whole number above 0), or both; nothing was changed");
+        }
+
         if (Held.Current is not { } grant)
         {
             return NotRunning();
@@ -125,12 +130,12 @@ internal sealed partial class BoardBindings(
             return board.Error;
         }
 
-        var payload = new BoardSettingsUpdated(board.Value.Id, request.AutoMove);
-        var entry = Events.Entry(EventTypes.BoardSettingsUpdated, payload, string.Create(CultureInfo.InvariantCulture, $"board.settings.updated:{board.Value.Id.Value}:{request.AutoMove}:{clock.GetUtcNow().UtcTicks}"));
+        var payload = new BoardSettingsUpdated(board.Value.Id, request.AutoMove ?? board.Value.AutoMove) { MaxConcurrentAgents = request.MaxConcurrentAgents };
+        var entry = Events.Entry(EventTypes.BoardSettingsUpdated, payload, string.Create(CultureInfo.InvariantCulture, $"board.settings.updated:{board.Value.Id.Value}:{payload.AutoMove}:{payload.MaxConcurrentAgents}:{clock.GetUtcNow().UtcTicks}"));
         var appended = await Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError
             ? appended.Error
-            : new BoardSettingsResponse(board.Value with { AutoMove = request.AutoMove }, appended.Value.Sequence);
+            : new BoardSettingsResponse(board.Value with { AutoMove = payload.AutoMove, MaxConcurrentAgents = payload.LimitAfter(board.Value.MaxConcurrentAgents) }, appended.Value.Sequence);
     }
 
     /// <summary>Dry-run preview of a binding against a sample or stored card without writing anything to the ledger.</summary>

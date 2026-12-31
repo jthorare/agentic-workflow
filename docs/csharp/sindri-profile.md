@@ -489,24 +489,25 @@ error. The earlier `sandbox.agentHome` key is retired.
 | Key | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `strategy` | `git_worktree` or `clove` | no | `git_worktree` | How a launch's worktree is made. `clove` runs `clove new --no-fetch --no-cd --no-setup --json` at the caller's path and removes with `clove remove --keep-branch --keep-forks`; a tree with uncommitted, untracked or unpushed work is never removed (`SND-WT-004`). Rollback: set it back to `git_worktree`. |
-| `root` | string | no | none | The folder that holds one worktree root per repo: a repo's root is `<root>/<repo>`. Absolute, or starting with `~/`; no `..`. The root is resolved on the host only, first match wins: `$AW_WORKTREE_ROOT` (as it is, the same as `skills/_shared/worktree-path.sh`), then this key, then `~/repos/aw-wt/<repo>`. A repo's `.agentic-workflow/worktrees.json` is never read for it. The sandbox accepts a worktree outside the repo only under this root or under `<repo>.clove/` (by real path); any other folder is `SND-LAUNCH-015`. |
+| `root` | string | no | none | The folder that holds one worktree root per repo: a repo's root is `<root>/<repo>`. Absolute, or starting with `~/`; no `..`. The root is resolved on the host only, first match wins: `$AW_WORKTREE_ROOT` (as it is), then this key, then `~/repos/aw-wt/<repo>`. A repo's `.agentic-workflow/worktrees.json` is never read for it. The sandbox accepts a worktree outside the repo only under this root or under `<repo>.clove/` (by real path); any other folder is `SND-LAUNCH-015`. |
 | `keep_after_run` | duration | no | `24h` | How long the worktree of a workflow run that did not succeed stays after the run ends (`90m`, `24h`, `2d`). |
 
 ### `boards`
 
 | Key | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `prSync` | `{ filter, authors, staleHours }` | no | none | Which open PRs a board's open-PR radar shows. The PRs come from the GitHub source's stored records (`context.sources.github.repos`); nothing calls GitHub for them. |
+| `maxConcurrentAgents` | whole number | no | `0` (no limit) | How many agents of board cards run at a time. See [the limit](sindri/boards-and-scheduler.md#limiting-agents-at-a-time). |
+| `prSync` | `{ filter, authors, staleHours }` | no | none | Which open PRs a board's open-PR radar shows. They come from the GitHub source's stored records (`context.sources.github.repos`). |
 | `filter` | `mine` or `all` | no | `mine` | Under `boards.prSync`. `mine`: PRs whose author is `review.login` or one of `authors`, plus PRs a tracked worktree, session or card is bound to. `all`: every open PR of the synced repos. An unknown value is a profile error. |
 | `authors` | list of strings | no | none | Under `boards.prSync`: more GitHub logins whose PRs count as mine, such as a bot account. |
 | `staleHours` | whole number | no | `24` | Under `boards.prSync`: hours without activity before an open PR counts as stale (`stale_idle`). A value of 0 or less reads as 24. |
 | `babysitter` | `{ allowedReviewers }` | no | none | Guardrails for the PR babysitter workflow templates (`pr-babysitter-*`). |
-| `allowedReviewers` | list of strings | no | none | Under `boards.babysitter` (`boards.babysitter.allowedReviewers`): GitHub logins whose PR review comments may trigger automated `address-review` runs. Comments from any login outside this list are ignored (fail closed). |
+| `allowedReviewers` | list of strings | no | none | Under `boards.babysitter`: GitHub logins whose PR review comments may trigger automated `address-review` runs. Other logins' comments are ignored. |
 | `trustedIssueAuthors` | list of strings | no | none | GitHub logins, besides the repo's writers, whose issue text a workflow may read (`board_card` with `issueText`). A GitHub App is named `name[bot]`. Case is ignored. An edited text also needs its last editor to be a writer or in this list. |
 | `triage` | `{ enabled, connection, assigneeId, bugLabelId, allowedStateIds, allowedStateTypes, workflowSlug, defaultRepo, teamRepos, boardId }` | no | none | On-call Linear triage and assignee auto-start settings (`boards.triage`). |
 | `enabled` | `true` or `false` | no | `false` | Under `boards.triage`: whether incoming on-call Linear bug assignments auto-start the configured workflow (`bug-to-pr` by default). Disabling preserves existing cards, decisions and history. |
 | `connection` | string | no | none | Under `boards.triage`: Linear connection name to poll (for example `linear:work`). |
-| `assigneeId` | string | no | viewer | Under `boards.triage` (`assignee`): immutable Linear user ID watched for on-call assignment; defaults to the connected Linear viewer. |
+| `assigneeId` | string | no | viewer | Under `boards.triage` (`assignee`): immutable Linear user ID watched for on-call assignment. |
 | `bugLabelId` | string | no | none | Under `boards.triage` (`bugLabel`): immutable Linear label ID required before auto-starting the workflow. |
 | `allowedStateIds` | list of strings | no | none | Under `boards.triage` (`allowedStates`): immutable Linear workflow state IDs eligible for auto-start. |
 | `allowedStateTypes` | list of strings | no | non-terminal | Under `boards.triage`: Linear workflow state types eligible for auto-start (for example `triage`, `backlog`, `unstarted`). |

@@ -3,7 +3,7 @@ namespace Aw.Sindri.Ui.Platform;
 /// <summary>
 /// <see cref="IEndpointRecordSource.Read"/>'s outcome: the record's bytes, no record, or a record the platform can't
 /// read with <see cref="Failure"/> saying why in the port's terms (an expected failure, so a value and not an exception:
-/// csharp.md "Errors"). The app words the reason itself, so it never reads a platform's own exception types (they differ,
+/// csharp-types-errors.md "Errors"). The app words the reason itself, so it never reads a platform's own exception types (they differ,
 /// and their messages name the full path).
 /// </summary>
 public sealed class EndpointRecordRead

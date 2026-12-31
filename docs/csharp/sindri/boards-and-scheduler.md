@@ -84,6 +84,36 @@ A card with a queued, running or waiting run isn't removed (`SND-CARD-409`); wai
 
 `restore` puts the card back and starts nothing. If its issue is closed, or can't be read, the restore also turns hands-off on, so cleanup doesn't take the card straight back off.
 
+### Limiting agents at a time
+
+A person can move 40 cards into a column whose rule sends a skill. Without a limit, Sindri starts 40 agents at once. That is the default.
+
+| Limit | Where | Counts |
+|---|---|---|
+| `boards.maxConcurrentAgents` in the profile | `sindri profile set boards.maxConcurrentAgents 4` | the agents of every board on this computer |
+| A board's own limit | `sindri board settings <board> --max-agents 2`, `POST /sindri/boards/{board}/settings` with `{"maxConcurrentAgents":2}`, or MCP `board_settings_update` | the agents of that board's cards |
+
+Both limits hold when both are set, so a board's limit can only be the lower one. A value of 0 means no limit.
+
+1. A card enters the column. Sindri keeps the skill in the card's message queue.
+2. When every slot is taken, no agent starts. The card says `Queued (slot 2 of 7)`: it is second of the seven cards that wait for the same limit.
+3. The delivery pass asks again every 2 seconds. The card that waits longest gets the next free slot.
+
+These agents take a slot:
+
+- A card's own agent, from the request for it until it ends.
+- The agent of a workflow step on a card.
+
+A slot becomes free when the agent ends, when its turn ends with no background work left, or when its card moves to a column named Done, Merged, Shipped or Closed. An agent that starts for a skill of such a column takes a slot like any other. An agent with a message on its way counts as working. An agent that does not report the end of its turns keeps its slot until it ends.
+
+The limit holds back only an agent that a column's skill starts or resumes. It does not hold back:
+
+- A person who presses Start or sends a message.
+- A step of a workflow. Its agent takes a slot, but the step does not wait for one. A column's workflow that names no `concurrency` already runs one card at a time.
+- An idle agent that gets its next message. More agents than the limit can work for that time.
+
+The place in the queue is not stored. After a restart, Sindri orders the waiting cards by the time their skills were kept. The code is in `src/Sindri/Aw.Sindri.Features/Boards/WipQueue/`.
+
 ### Cleanup of finished cards
 
 The `board-pr-sweep` service clears finished cards every 5 minutes (`BoardClosedIssueSweep`). A finished column is one named Done, Merged, Shipped or Closed.

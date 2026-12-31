@@ -119,7 +119,7 @@ internal static class BoardEndpoints
         });
         _ = group.MapPost("/boards/{board}/settings", static async Task<IResult> (string board, SetBoardSettingsBody body, string? fence, IService<SetBoardSettingsRequest, BoardSettingsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
-            var written = await service.Handle(new SetBoardSettingsRequest(board, body.AutoMove), ct).ConfigureAwait(false);
+            var written = await service.Handle(new SetBoardSettingsRequest(board, body.AutoMove, body.MaxConcurrentAgents), ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.BoardSettings(written.Value) : written.ToHttpResult();
         });
         return MapBoardArchiveWrites(group);
@@ -201,7 +201,7 @@ internal static class BoardEndpoints
 
     internal sealed record SetBoardBindingStateBody(bool Paused = false, bool Disabled = false);
 
-    internal sealed record SetBoardSettingsBody(bool AutoMove);
+    internal sealed record SetBoardSettingsBody(bool? AutoMove = null, int? MaxConcurrentAgents = null);
 
     internal sealed record ArchiveBoardBody(bool Archived = true);
 

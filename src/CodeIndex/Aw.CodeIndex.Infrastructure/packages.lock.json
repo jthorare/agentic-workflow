@@ -98,6 +98,12 @@
           "Vogen": "[8.0.7, 8.0.7]"
         }
       },
+      "aw.embeddings": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )"
+        }
+      },
       "aw.kernel": {
         "type": "Project"
       },

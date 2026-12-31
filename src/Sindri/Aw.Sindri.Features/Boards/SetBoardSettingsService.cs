@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Commands;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>Updates board-level automation settings such as auto-move (issue 5524; desk, full human/agent parity).</summary>
+/// <summary>Updates board-level automation settings such as auto-move and the agent limit (issue 5524; desk, full human/agent parity).</summary>
 /// <param name="bindings">The board bindings writer.</param>
 /// <param name="callers">The caller.</param>
 internal sealed class SetBoardSettingsService(BoardBindings bindings, ICallerContextAccessor callers)

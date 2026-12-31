@@ -2,6 +2,7 @@ using Aw.Judge.Core;
 using Aw.Judge.Features;
 using Aw.Judge.Host.Commands;
 using Aw.Judge.Infrastructure;
+using Aw.Judge.Infrastructure.Imaging;
 using Aw.Kernel.Json;
 using Aw.Kernel.Telemetry;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,5 +23,6 @@ internal static class Composition
             .AddSingleton(new JevImagesVariable(environment(Core.Config.JevImagesSetting.Variable)))
             .AddJudgeCore()
             .AddJudgeFeatures()
+            .AddJudgeImaging()
             .AddJudgeInfrastructure(environment);
 }
