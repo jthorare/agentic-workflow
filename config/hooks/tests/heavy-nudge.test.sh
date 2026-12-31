@@ -32,6 +32,7 @@ trap 'rm -rf -- "$WORK"' EXIT
 export AW_STATE_DIR="$WORK/state"
 mkdir -p "$AW_STATE_DIR"
 unset AW_JUDGE_CHILD AW_HEAVY_NUDGE_DISABLE AW_HEAVY_LOCK_HELD AW_HEAVY_REGISTRY AW_HEAVY_MSBUILD_M \
+  CLAUDE_DIR SETTINGS_FILE TOOLKIT_DIR CODEX_HOME \
   CLAUDE_SETTINGS_FILE CLAUDE_HOOKS_DIR CODEX_HOOKS_FILE CURSOR_HOOKS_FILE AW_HOOKS_DIR AW_DRY_RUN
 
 run_hook() {
@@ -92,6 +93,30 @@ has "subshell (dotnet build) still nudges" "$ctx" "heavy --type dotnet-build"
 
 run_hook Bash 'bash -c "dotnet build App.csproj"'
 has "bash -c wrapped raw dotnet build still nudges" "$ctx" "heavy --type dotnet-build"
+
+run_hook Bash 'timeout 30 bash -c "dotnet build App.csproj"'
+has "timeout 30 bash -c wrapped raw dotnet build still nudges" "$ctx" "heavy --type dotnet-build"
+
+run_hook Bash 'env -u FOO bash -c "dotnet build App.csproj"'
+has "env -u FOO bash -c wrapped raw dotnet build still nudges" "$ctx" "heavy --type dotnet-build"
+
+run_hook Bash 'bash +o errexit -c "dotnet build App.csproj"'
+has "bash +o errexit -c wrapped raw dotnet build still nudges" "$ctx" "heavy --type dotnet-build"
+
+run_hook Bash $'bash -c \'cd src/Sindri\ndotnet build App.csproj\''
+has "multi-line bash -c preserves newlines and nudges dotnet build" "$ctx" "heavy --type dotnet-build"
+
+run_hook Bash $'bash -c \'# build\ndotnet build App.csproj\''
+has "multi-line bash -c starting with comment still nudges dotnet build" "$ctx" "heavy --type dotnet-build"
+
+run_hook Bash $'cat <<< "hello"\ndotnet build App.csproj'
+has "here-string <<< does not swallow subsequent dotnet build line" "$ctx" "heavy --type dotnet-build"
+
+run_hook Bash $'dotnet \\\n  build App.csproj'
+has "backslash-newline continuation still nudges dotnet build" "$ctx" "heavy --type dotnet-build"
+
+run_hook Bash $'heavy \\\n  dotnet build App.csproj -m:16'
+has "backslash-newline continuation still catches -m:16 override" "$ctx" "-m:16 exceeds the dotnet-build MSBuild cap (-m:2)"
 
 run_hook Bash "npx --yes playwright test"
 has "npx --yes playwright test still nudges" "$ctx" "heavy --type playwright"

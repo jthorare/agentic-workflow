@@ -45,10 +45,10 @@ command -v heavy_scan_msbuild_m >/dev/null 2>&1 || exit 0
 
 msbuild_cap="$(heavy_class_msbuild_m dotnet-build)"
 
-# Linear-time quote-, newline-, heredoc-, and subshell-aware splitter & tokenizer in perl (no eval; handles 200+ KB in ms).
-# Preserves single/double quotes across newlines, skips unquoted comments and heredoc bodies, tokenizes quoted env values
-# (e.g. FOO="bar baz" dotnet build App.csproj), splits subshells (...), and unwraps raw `bash -c "..."` / `sh -c "..."`
-# (never unwrapping inside `heavy ...`). Emits one segment per line with \x1f-separated tokens.
+# Single linear-time quote-, newline-, backslash-continuation-, heredoc-, here-string-, and subshell-aware parser in perl
+# (no eval; handles 200+ KB in ms). Also performs the single canonical wrapper-prefix stripping (VAR=val, env [-u VAR],
+# command, nohup, time, timeout <dur>) and shell-flag scanning (`bash`/`sh`/`zsh` [+-] flags and `-c` unwrapping, keeping
+# raw newlines in `-c` payloads until output emission), so Bash below never duplicates prefix or flag parsing.
 segments="$(printf '%s' "$cmd" | perl -e '
   use strict;
   use warnings;
@@ -66,7 +66,6 @@ segments="$(printf '%s' "$cmd" | perl -e '
 
     my $flush_word = sub {
       if ($in_word) {
-        $cur =~ tr/\x1f\r\n/   /;
         push @words, $cur if length($cur);
         $cur = "";
         $in_word = 0;
@@ -75,33 +74,56 @@ segments="$(printf '%s' "$cmd" | perl -e '
     my $flush_seg = sub {
       $flush_word->();
       return unless @words;
-      while (@words && ($words[0] eq "{" || $words[0] eq "(" || $words[0] eq "!" || $words[0] eq "then" || $words[0] eq "do" || $words[0] eq "else")) {
-        shift @words;
+      # Strip shell grouping/control tokens and leading env/wrapper prefixes in one canonical place.
+      while (@words) {
+        my $w = $words[0];
+        if ($w eq "{" || $w eq "(" || $w eq "!" || $w eq "then" || $w eq "do" || $w eq "else" ||
+            $w =~ /^[A-Za-z_][A-Za-z0-9_]*=/ || $w eq "env" || $w eq "command" || $w eq "nohup" || $w eq "time") {
+          shift @words;
+          next;
+        }
+        if ($w eq "-u") {
+          shift @words;
+          shift @words if @words;
+          next;
+        }
+        if ($w eq "timeout") {
+          shift @words;
+          while (@words && $words[0] =~ /^-/) {
+            my $tf = shift @words;
+            shift @words if ($tf eq "-s" || $tf eq "-k" || $tf eq "--signal" || $tf eq "--kill-after") && @words;
+          }
+          shift @words if @words;
+          next;
+        }
+        last;
       }
       while (@words && ($words[-1] eq "}" || $words[-1] eq ")")) {
         pop @words;
       }
       if (@words) {
-        push @out, [@words];
-        if ($depth < 2) {
-          my $i = 0;
-          while ($i < @words && ($words[$i] =~ /^[A-Za-z_][A-Za-z0-9_]*=/ || $words[$i] eq "env" || $words[$i] eq "command" || $words[$i] eq "nohup" || $words[$i] eq "time")) {
-            $i++;
-          }
-          if ($i < @words) {
-            my $exe = $words[$i]; $exe =~ s{^.*/}{};
-            if ($exe eq "bash" || $exe eq "sh" || $exe eq "zsh") {
-              my $j = $i + 1;
-              while ($j < @words && $words[$j] =~ /^-/) {
-                my $fl = $words[$j++];
-                if ($fl eq "-c" || $fl =~ /^-[A-Za-z]*c$/) {
-                  push @out, parse_cmd($words[$j], $depth + 1) if $j < @words;
-                  last;
-                }
-                $j++ if ($fl eq "-o" || $fl eq "+o") && $j < @words;
+        my $exe = $words[0]; $exe =~ s{^.*/}{};
+        if ($exe eq "bash" || $exe eq "sh" || $exe eq "zsh") {
+          my $j = 1;
+          my $unwrapped = 0;
+          while ($j < @words && $words[$j] =~ /^[+-]/ && $words[$j] ne "--") {
+            my $fl = $words[$j++];
+            if ($fl eq "-c" || $fl =~ /^-[A-Za-z]*c$/) {
+              if ($j < @words && $depth < 2) {
+                push @out, parse_cmd($words[$j], $depth + 1);
               }
+              $unwrapped = 1;
+              last;
             }
+            $j++ if ($fl eq "-o" || $fl eq "+o" || $fl =~ /^-[A-Za-z]*o$/) && $j < @words;
           }
+          $j++ if !$unwrapped && $j < @words && $words[$j] eq "--";
+          if (!$unwrapped && $j < @words) {
+            # Normalize shell invocation to ($words[0], script_path, script_args...) with shell flags stripped.
+            push @out, [$words[0], @words[$j .. $#words]];
+          }
+        } else {
+          push @out, [@words];
         }
       }
       @words = ();
@@ -110,8 +132,13 @@ segments="$(printf '%s' "$cmd" | perl -e '
     my $i = 0;
     while ($i < $len) {
       my $c = substr($s, $i, 1);
-      if ($esc) { $cur .= $c; $in_word = 1; $esc = 0; $i++; next; }
-      if ($c eq "\\" && !$sq) { $esc = 1; $in_word = 1; $i++; next; }
+      if ($esc) {
+        $esc = 0;
+        if ($c eq "\r" && $i + 1 < $len && substr($s, $i + 1, 1) eq "\n") { $i += 2; next; }
+        if ($c eq "\n") { $i++; next; }
+        $cur .= $c; $in_word = 1; $i++; next;
+      }
+      if ($c eq "\\" && !$sq) { $esc = 1; $i++; next; }
       if ($c eq "\x27" && !$dq) { $sq = !$sq; $in_word = 1; $i++; next; }
       if ($c eq "\"" && !$sq) { $dq = !$dq; $in_word = 1; $i++; next; }
       if (!$sq && !$dq) {
@@ -138,8 +165,9 @@ segments="$(printf '%s' "$cmd" | perl -e '
           }
           next;
         }
+        if ($i + 2 < $len && substr($s, $i, 3) eq "<<<") { $flush_word->(); $i += 3; next; }
         my $two = ($i + 1 < $len) ? substr($s, $i, 2) : "";
-        if ($two eq "<<" && ($i + 2 >= $len || substr($s, $i + 2, 1) ne "<")) {
+        if ($two eq "<<") {
           $flush_word->();
           my $rest = substr($s, $i + 2);
           if ($rest =~ /^(-?)[ \t]*(?:\x27([^\x27]+)\x27|"([^"]+)"|\\?([A-Za-z0-9_.-]+))/) {
@@ -161,9 +189,9 @@ segments="$(printf '%s' "$cmd" | perl -e '
   }
 
   for my $seg (parse_cmd($src, 0)) {
-    print join("\x1f", @$seg), "\n";
+    print join("\x1f", map { (my $w = $_) =~ tr/\x1f\r\n/   /; $w } @$seg), "\n";
   }
-')" || exit 0
+' 2>/dev/null)" || exit 0
 
 note=""
 
@@ -208,18 +236,6 @@ while IFS= read -r seg; do
   [ "${#seg_words[@]}" -gt 0 ] || continue
   set -- "${seg_words[@]}"
 
-  # Strip leading VAR=val env assignments and benign command prefixes.
-  while [ "$#" -gt 0 ]; do
-    case "$1" in
-      [A-Za-z_][A-Za-z0-9_]*=*) shift ;;
-      env|command|nohup|time) shift ;;
-      -u) shift; [ "$#" -gt 0 ] && shift ;;
-      timeout) shift; [ "$#" -gt 0 ] && shift ;;
-      *) break ;;
-    esac
-  done
-  [ "$#" -gt 0 ] || continue
-
   # Check whether this segment is wrapped with heavy / heavy.sh.
   first="${1##*/}"
   if [ "$first" = heavy ] || [ "$first" = heavy.sh ]; then
@@ -249,29 +265,15 @@ while IFS= read -r seg; do
       [ "$_npx_ok" = 1 ] || continue
       unset _npx_ok ;;
     bash|sh|zsh)
-      # Find script path after leading shell flags; `-c` payloads were already unwrapped into their own segments above.
-      _sh_i=2; _sh_target=""
-      while [ "$_sh_i" -le "$#" ]; do
-        eval "_sh_a=\"\${$_sh_i}\""
-        case "$_sh_a" in
-          -c|-*c) _sh_target=""; break ;;
-          -o|+o) _sh_i=$((_sh_i + 2)); continue ;;
-          -*) _sh_i=$((_sh_i + 1)); continue ;;
-          *) _sh_target="$_sh_a"; break ;;
-        esac
-      done
-      case "$_sh_target" in
+      # Perl already unwrapped `-c` payloads and stripped shell flags so `$2` is the script path.
+      case "${2:-}" in
         *heavy.sh)
-          shift "$_sh_i"
+          shift 2
           _check_wrapped_heavy "$@"
-          unset _sh_i _sh_a _sh_target
           [ -n "$note" ] && break
           continue ;;
-        *ios-sim.sh|*ui-evidence*)
-          unset _sh_i _sh_a _sh_target ;;
-        *)
-          unset _sh_i _sh_a _sh_target
-          continue ;;
+        *ios-sim.sh|*ui-evidence*) ;;
+        *) continue ;;
       esac ;;
     *) continue ;;
   esac
@@ -290,11 +292,8 @@ while IFS= read -r seg; do
     esac
   fi
 
-  # Classify using the single shared classifier and MSBuild scanner from heavy-config.sh.
+  # Classify using the single shared classifier from heavy-config.sh.
   cls="$(heavy_classify_cmd "$@")"
-  heavy_scan_msbuild_m "$@"
-  [ -n "$HEAVY_M_SKIP" ] && continue
-
   case "$cls" in
     default)
       # Whole-solution / publish / pack / format commands stay on the box-wide `default` pool: advise plain `heavy <cmd>`

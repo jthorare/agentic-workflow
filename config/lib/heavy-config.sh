@@ -83,7 +83,7 @@ heavy_registry_refresh() {
     _HEAVY_REG_SNAP=""; _HEAVY_REG_VALID=0; _HEAVY_REG_KEY=""; _HEAVY_REG_BYTES=""
     return 1
   fi
-  IFS= read -r -d '' raw_bytes < "$reg" || true
+  { IFS= read -r -d '' raw_bytes || true; } 2>/dev/null < "$reg"
   if [ "$force" != force ] && [ "$_HEAVY_REG_VALID" = 1 ] && [ "$_HEAVY_REG_KEY" = "$reg" ] && [ "$_HEAVY_REG_BYTES" = "$raw_bytes" ]; then
     return 0
   fi

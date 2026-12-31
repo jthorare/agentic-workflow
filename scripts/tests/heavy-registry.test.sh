@@ -86,6 +86,14 @@ job() {
   local p=$!; bgpids+=("$p"); echo "$p" > "$RUN/pid.$id"
 }
 pid_of() { cat "$RUN/pid.$1"; }
+pid_start_of() {
+  local p="$1" l f
+  if [ -r "/proc/$p/stat" ]; then
+    l="$(cat "/proc/$p/stat")"; read -r -a f <<< "${l##*) }"; printf '%s' "${f[19]:-}"
+  else
+    l="$(ps -o lstart= -p "$p" 2>/dev/null)"; read -r -a f <<< "$l"; (IFS=_; printf '%s' "${f[*]-}")
+  fi
+}
 started() { [ -e "$RUN/started.$1" ]; }
 waiting() { [ -s "$LOCKS/heavy-wait/$(pid_of "$1")" ]; }
 go() { touch "$RUN/go.$1"; }
@@ -471,17 +479,58 @@ go cp2; wait_for 'started cp3'
 check "shared compile-pool cap: dotnet-build slot 2 starts once dotnet-test releases" \
   "$(yn 'started cp3 && [ -d "$LOCKS/heavy-class-dotnet-build.lock.2" ]')" "yes"
 
+# Shared compile-pool take-then-check recheck (slot_still_allowed class:dotnet-build/dotnet-test):
+# An mkdir shim plants a live dotnet-test slot right before mkdir of dotnet-build.lock.2 under heavy-light-cap=2,
+# proving slot_still_allowed gives slot 2 back instead of admitting a 3rd concurrent compile over shared_cap=2!
+reset
+echo 2 > "$STATE/heavy-light-cap"
+mkdir -p "$LOCKS/heavy-class-dotnet-build.lock"
+echo "$$ 2026-01-01T00:00:00Z session=x held" > "$LOCKS/heavy-class-dotnet-build.lock/owner"
+SHIM_SHARED="$WORK/shim-shared"; mkdir -p "$SHIM_SHARED"
+cat > "$SHIM_SHARED/mkdir" <<'SHIM'
+#!/usr/bin/env bash
+case "${@: -1}" in
+  *heavy-class-dotnet-build.lock.2)
+    if [ ! -e "$AW_STATE_DIR/shim-shared-fired" ]; then
+      : > "$AW_STATE_DIR/shim-shared-fired"
+      /bin/mkdir -p "$AW_STATE_DIR/locks/heavy-class-dotnet-test.lock"
+      echo "$SHIM_LIVE_PID 2026-01-01T00:00:00Z session=x held" > "$AW_STATE_DIR/locks/heavy-class-dotnet-test.lock/owner"
+    fi ;;
+esac
+exec /bin/mkdir "$@"
+SHIM
+chmod +x "$SHIM_SHARED/mkdir"
+JOB_ENV="AW_HEAVY_TEST_PATH=$SHIM_SHARED:$STUB AW_HEAVY_MIN_FREE_MB=0 AW_HEAVY_MIN_FREE_HIGH_MB=0 SHIM_LIVE_PID=$$"
+job sc1 dotnet build Race.csproj
+wait_for '[ -e "$STATE/shim-shared-fired" ] && waiting sc1'; sleep 1.5
+check "slot_still_allowed shared compile cap: gives slot 2 back when dotnet-test starts mid-acquire" \
+  "$(yn '! started sc1 && [ ! -d "$LOCKS/heavy-class-dotnet-build.lock.2" ]')" "yes"
+rm -rf "$LOCKS/heavy-class-dotnet-test.lock"
+wait_for 'started sc1'
+check "slot_still_allowed shared compile cap: takes slot 2 once dotnet-test frees" \
+  "$(yn 'started sc1 && [ -d "$LOCKS/heavy-class-dotnet-build.lock.2" ]')" "yes"
+
+# Abandoned compile slot reclaim (TLC CompilePoolGuardFixed abandoned-slot):
+# Neither an aged empty dir (> 2 min) nor leftover owner.reclaim.<dead_pid> on slot 2 may block reclaim_slot!
+reset
+echo 2 > "$STATE/heavy-light-cap"
+mkdir -p "$LOCKS/heavy-class-dotnet-build.lock" "$LOCKS/heavy-class-dotnet-build.lock.2"
+echo "$$ 2026-01-01T00:00:00Z session=x held" > "$LOCKS/heavy-class-dotnet-build.lock/owner"
+touch -t 202601010000 "$LOCKS/heavy-class-dotnet-build.lock.2"
+out_ab1="$(AW_HEAVY_MIN_FREE_MB=0 AW_HEAVY_MIN_FREE_HIGH_MB=0 H dotnet build AgedEmpty.csproj)"
+has "abandoned aged empty compile slot 2 is reclaimed (not counted live)" "$out_ab1" "slot=$LOCKS/heavy-class-dotnet-build.lock.2"
+mkdir -p "$LOCKS/heavy-class-dotnet-build.lock.2"
+echo "99999999 2026-01-01T00:00:00Z session=x dead" > "$LOCKS/heavy-class-dotnet-build.lock.2/owner.reclaim.99999999"
+out_ab2="$(AW_HEAVY_MIN_FREE_MB=0 AW_HEAVY_MIN_FREE_HIGH_MB=0 H dotnet build DeadReclaim.csproj)"
+has "abandoned owner.reclaim.<dead> compile slot 2 is reclaimed (not counted live)" "$out_ab2" "slot=$LOCKS/heavy-class-dotnet-build.lock.2"
+
 # boxwide_starved hold: while a live box-wide waiter is blocked on slot 2's memory floor, dotnet-build holds back!
 reset
 echo 2 > "$STATE/heavy-slots-cap"
 mkdir -p "$LOCKS/heavy-job.lock" "$LOCKS/heavy-wait"
 echo "$$ 2026-01-01T00:00:00Z session=x held" > "$LOCKS/heavy-job.lock/owner"
 sleep 60 & bw_live=$!; bgpids+=("$bw_live")
-if [ -r "/proc/$bw_live/stat" ]; then
-  _l="$(cat "/proc/$bw_live/stat")"; read -r -a _f <<< "${_l##*) }"; _bst="${_f[19]:-}"
-else
-  _l="$(ps -o lstart= -p "$bw_live" 2>/dev/null)"; read -r -a _f <<< "$_l"; _bst="$(IFS=_; printf '%s' "${_f[*]-}")"
-fi
+_bst="$(pid_start_of "$bw_live")"
 printf '{"pid":%s,"session":%s,"lock":"box-wide","since":"2026-01-01T00:00:00Z","start":"%s","slots":2,"argv":["dotnet","build"],"cwd":"/","fifo":1}\n' \
   "$bw_live" "$$" "$_bst" > "$LOCKS/heavy-wait/$bw_live"
 JOB_ENV="AW_HEAVY_MIN_FREE_MB=999999999"
@@ -501,12 +550,7 @@ reset
 printf '{"classes":{"playwright":{"slots":2}}}\n' > "$STATE/heavy-registry.json"
 sleep 60 & live=$!; bgpids+=("$live")
 mkdir -p "$LOCKS/heavy-wait"
-# Compute start token matching heavy.sh's pid_start
-if [ -r "/proc/$live/stat" ]; then
-  _l="$(cat "/proc/$live/stat")"; read -r -a _f <<< "${_l##*) }"; _st="${_f[19]:-}"
-else
-  _l="$(ps -o lstart= -p "$live" 2>/dev/null)"; read -r -a _f <<< "$_l"; _st="$(IFS=_; printf '%s' "${_f[*]-}")"
-fi
+_st="$(pid_start_of "$live")"
 printf '{"pid":%s,"session":%s,"lock":"class:playwright","since":"2026-01-01T00:00:00Z","start":"%s","slots":1,"argv":["x"],"cwd":"/","fifo":1}\n' \
   "$live" "$$" "$_st" > "$LOCKS/heavy-wait/$live"
 mkdir -p "$LOCKS/heavy-class-playwright.lock"

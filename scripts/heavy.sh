@@ -190,7 +190,7 @@ _status_scan_pool() {
       case "$k" in ""|*[!0-9]*|0) continue ;; esac
     fi
     hf="$d/owner"; [ -f "$hf" ] || hf="$d/pid"
-    line=""; [ -f "$hf" ] && { IFS= read -r line < "$hf" 2>/dev/null || true; }
+    line=""; [ -f "$hf" ] && { { IFS= read -r line || [ -n "$line" ]; } 2>/dev/null < "$hf" || true; }
     pid="${line%% *}"
     case "$pid" in ""|*[!0-9]*) pid=0 ;; esac
     alive=false
@@ -439,9 +439,26 @@ write_wait() {
       "$$" "$session" "$label" "$WAIT_SINCE" "$MY_START" "$((10#$own))" "$argv" "$(json_str "$PWD")" "$meta" > "$WAITFILE.tmp.$$" && mv -f "$WAITFILE.tmp.$$" "$WAITFILE"; } 2>/dev/null || true
 }
 HELD=()
+ADMIT_HELD=""
+_admit_unlock() {
+  [ -n "$ADMIT_HELD" ] || return 0
+  unlink "$ADMIT_HELD/owner" 2>/dev/null
+  rmdir "$ADMIT_HELD" 2>/dev/null || true
+  ADMIT_HELD=""
+}
+_admit_lock() {
+  local admit="$LOCKS/heavy-compile-admit.lock"
+  if mkdir "$admit" 2>/dev/null || { reclaim_slot "$admit" && mkdir "$admit" 2>/dev/null; }; then
+    echo "$$ $(date -u +%FT%TZ) session=$session admit" > "$admit/owner" 2>/dev/null || true
+    ADMIT_HELD="$admit"
+    return 0
+  fi
+  return 1
+}
 release() {
   local held=("${HELD[@]+"${HELD[@]}"}") d
   HELD=()
+  _admit_unlock
   rm_wait
   rm -f "$WAITFILE.tmp.$$" 2>/dev/null
   for d in "${held[@]+"${held[@]}"}"; do
@@ -549,10 +566,12 @@ reclaim_slot() {
   rmdir "$d" 2>/dev/null; return 0
 }
 
-# _pool_live_count <base>: add count of active slots under <base> and <base>.<k> to _COMPILE_IN_USE (pure bash + kill -0).
-# A slot with a dead owner and dead job_holds is ignored; an empty slot dir (holder between mkdir and owner write) counts as live.
+# _pool_live_count <base>: add count of active slots under <base> and <base>.<k> to _COMPILE_IN_USE.
+# Dead holders and reclaimable abandoned directories (aged empty dir > 2 min, or only dead owner.reclaim.*/pid.reclaim.*
+# files / > 6 h old) are NOT counted so reclaim_slot is never blocked by a stale slot. Young empty dirs (<= 2 min, holder
+# mid-write between mkdir and owner write) and active job_holds still count as +1.
 _pool_live_count() {
-  local base="$1" d hf line pid
+  local base="$1" d hf line pid f n reclaim_cnt other_cnt live_reclaim
   for d in "$base" "$base".*; do
     [ -d "$d" ] || continue
     if [ "$d" != "$base" ]; then
@@ -560,14 +579,42 @@ _pool_live_count() {
     fi
     hf="$d/owner"; [ -f "$hf" ] || hf="$d/pid"
     if [ -f "$hf" ]; then
-      line=""; { IFS= read -r line < "$hf" 2>/dev/null || true; }
+      line=""
+      if ! { IFS= read -r line || [ -n "$line" ]; } 2>/dev/null < "$hf"; then
+        [ -f "$hf" ] && _COMPILE_IN_USE=$((_COMPILE_IN_USE + 1))
+        continue
+      fi
       pid="${line%% *}"
       case "$pid" in
         ""|*[!0-9]*) _COMPILE_IN_USE=$((_COMPILE_IN_USE + 1)) ;;
         *) if kill -0 "$pid" 2>/dev/null || job_holds "$d"; then _COMPILE_IN_USE=$((_COMPILE_IN_USE + 1)); fi ;;
       esac
     else
-      _COMPILE_IN_USE=$((_COMPILE_IN_USE + 1))
+      if job_holds "$d"; then
+        _COMPILE_IN_USE=$((_COMPILE_IN_USE + 1))
+        continue
+      fi
+      if [ -z "$(ls -A "$d" 2>/dev/null)" ]; then
+        # Aged empty dir (> 2 min) is reclaimable; young empty dir may be a live holder mid-write.
+        [ -n "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ] || _COMPILE_IN_USE=$((_COMPILE_IN_USE + 1))
+        continue
+      fi
+      # Match reclaim_slot's reclaimable criteria for leftover *.reclaim.* dirs (dead reclaimers or > 6 h old).
+      [ -n "$(find "$d" -maxdepth 0 -mmin +360 2>/dev/null)" ] && continue
+      reclaim_cnt=0; other_cnt=0; live_reclaim=0
+      for f in "$d"/*; do
+        [ -e "$f" ] || continue
+        case "${f##*/}" in
+          owner.reclaim.*|pid.reclaim.*)
+            reclaim_cnt=$((reclaim_cnt + 1))
+            n="${f##*.reclaim.}"; n="${n%%[!0-9]*}"
+            if [ -z "$n" ] || kill -0 "$n" 2>/dev/null; then live_reclaim=1; break; fi ;;
+          *) other_cnt=1; break ;;
+        esac
+      done
+      if [ "$reclaim_cnt" -eq 0 ] || [ "$other_cnt" -eq 1 ] || [ "$live_reclaim" -eq 1 ]; then
+        _COMPILE_IN_USE=$((_COMPILE_IN_USE + 1))
+      fi
     fi
   done
 }
@@ -771,10 +818,6 @@ acquire() {
       # shared compile-pool ceiling across box-wide, light, dotnet-build, and dotnet-test so pools cannot stampede memory.
       if [ "$label" = box-wide ] && [ "$PRIORITY" != meta ] && [ "$k" -le "$RESERVE" ]; then [ -d "$d" ] || free_wait=1; continue; fi
       if [ "$k" -gt 1 ] && { [ "$label" = box-wide ] || [ "$is_compile_class" = 1 ]; } && ! mem_ok "$k"; then continue; fi
-      if [ "$k" -gt 1 ] && [ "$is_compile_class" = 1 ]; then
-        _compile_pools_in_use
-        [ "$_COMPILE_IN_USE" -lt "$shared_cap" ] || continue
-      fi
       if job_holds "$d"; then continue; fi
       # Rule 4: stand back while an older waiter of this pool that could take slot k is queued. One lookup covers every slot that
       # waiter could take; a slot above its count needs another (#5786), and once none is found no higher slot has one either.
@@ -789,14 +832,22 @@ acquire() {
         fi
         if [ "$older" = y ]; then { [ ! -d "$d" ] || reclaim_slot "$d"; } && stood=1; continue; fi
       fi
+      # Serialize k > 1 compile-class admission with a short-lived mutex so concurrent dotnet-build / dotnet-test
+      # waiters cannot simultaneously mkdir distinct slot-2 dirs and livelock in symmetric slot_still_allowed rollbacks.
+      if [ "$k" -gt 1 ] && [ "$is_compile_class" = 1 ]; then
+        _admit_lock || continue
+        _compile_pools_in_use
+        if [ "$_COMPILE_IN_USE" -ge "$shared_cap" ]; then _admit_unlock; continue; fi
+      fi
       if mkdir "$d" 2>/dev/null || { reclaim_slot "$d" && mkdir "$d" 2>/dev/null; }; then
         # Take-then-check (#2718): read the cap and reserve again now the slot is ours. Over the cap (box-wide or light), or
         # inside the reserve for a non-meta job: give the empty slot back (before the owner write) and keep waiting.
-        if [ "$label" != session ] && ! slot_still_allowed "$k"; then rmdir "$d" 2>/dev/null; continue; fi
+        if [ "$label" != session ] && ! slot_still_allowed "$k"; then rmdir "$d" 2>/dev/null; _admit_unlock; continue; fi
         # a holder that wrote its record and was killed after the look above
-        if job_holds "$d"; then rmdir "$d" 2>/dev/null; continue; fi
+        if job_holds "$d"; then rmdir "$d" 2>/dev/null; _admit_unlock; continue; fi
         got="$d"; break
       fi
+      _admit_unlock
     done
     [ -n "$got" ] && break
     # The safety valve: the clock starts at the job's first stand-back in any pool (a pass takes 1 s of sleep plus the memory
@@ -825,6 +876,7 @@ acquire() {
   rm_wait
   echo "$$ $(date -u +%FT%TZ) session=$session $*" > "$got/owner" 2>/dev/null || true
   HELD+=("$got")
+  _admit_unlock
 }
 
 # Order: the session slot first, then the per-class or box-wide/light one, so a session never holds a shared slot while queued behind itself.
