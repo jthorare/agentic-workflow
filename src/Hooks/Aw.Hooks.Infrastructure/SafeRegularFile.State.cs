@@ -56,9 +56,14 @@ internal static partial class SafeRegularFile
             var offset = length - buffer.Length;
             stream.Position = offset;
             stream.ReadExactly(buffer);
+            if (usage)
+            {
+                return (LatestRecord(stream, buffer, length, length, usage) ?? "", length, null);
+            }
+
             var first = length <= TailBytes ? 0 : FirstCompleteLine(buffer);
             var tail = Encoding.UTF8.GetString(buffer.AsSpan(first));
-            var earlier = fallback && first > 0 ? EarlierRecord(stream, buffer, length, offset + first, usage) : null;
+            var earlier = fallback && first > 0 ? LatestRecord(stream, buffer, length, offset + first, usage) : null;
             return (tail, length, earlier);
         }
         catch (IOException) { return null; }
@@ -73,7 +78,7 @@ internal static partial class SafeRegularFile
 
     // Walk complete records newest first. Keep byte offsets across windows, so a long row can be
     // recovered without splitting UTF-8 or expanding the tail used for screenshot collection.
-    private static string? EarlierRecord(FileStream stream, byte[] buffer, long length, long tailStart, bool usage)
+    private static string? LatestRecord(FileStream stream, byte[] buffer, long length, long tailStart, bool usage)
     {
         var end = length;
         var offset = length - buffer.Length;
@@ -84,12 +89,18 @@ internal static partial class SafeRegularFile
             while (cursor > 0)
             {
                 var newline = buffer.AsSpan(0, cursor).LastIndexOf((byte)'\n');
+                var start = offset + newline + 1;
+                // An unreadable row could be the newest assistant. Never use a stale turn in its place.
+                if (end - start > 16 * 1024 * 1024)
+                {
+                    return null;
+                }
+
                 if (newline < 0 && offset > 0)
                 {
                     break;
                 }
 
-                var start = offset + newline + 1;
                 var row = RecordBytes(stream, buffer.AsMemory(newline + 1, count - newline - 1), start, end);
                 if (MatchesRecord(row, usage))
                 {
@@ -100,11 +111,7 @@ internal static partial class SafeRegularFile
                 cursor = newline;
             }
 
-            if (offset == 0)
-            {
-                return null;
-            }
-
+            if (offset == 0) { return null; }
             count = (int)Math.Min(offset, buffer.Length);
             offset -= count;
             stream.Position = offset;
@@ -118,11 +125,6 @@ internal static partial class SafeRegularFile
         if (size <= available.Length)
         {
             return available[..(int)size];
-        }
-
-        if (size > 16 * 1024 * 1024)
-        {
-            return ReadOnlyMemory<byte>.Empty;
         }
 
         var row = new byte[size];
@@ -142,29 +144,21 @@ internal static partial class SafeRegularFile
         {
             using var doc = JsonDocument.Parse(row, new JsonDocumentOptions { MaxDepth = 128 });
             var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("type", out var type)
+                || type.ValueKind != JsonValueKind.String)
             {
                 return false;
             }
 
-            return usage ? HasUsage(root) : root.TryGetProperty("type", out var type)
-                && type.ValueKind == JsonValueKind.String && type.ValueEquals("assistant");
+            return type.ValueEquals("assistant") || (usage && type.ValueEquals("event_msg") && IsTokenCount(root));
         }
         catch (JsonException) { return false; }
     }
 
-    private static bool HasUsage(JsonElement root)
-    {
-        if (root.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.Object
-            && message.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object)
-        {
-            return true;
-        }
-
-        return root.TryGetProperty("payload", out var payload) && payload.ValueKind == JsonValueKind.Object
-            && payload.TryGetProperty("info", out var info) && info.ValueKind == JsonValueKind.Object
-            && info.TryGetProperty("last_token_usage", out var count) && count.ValueKind == JsonValueKind.Object;
-    }
+    private static bool IsTokenCount(JsonElement root) =>
+        root.TryGetProperty("payload", out var payload) && payload.ValueKind == JsonValueKind.Object
+        && payload.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String
+        && type.ValueEquals("token_count");
 
     internal static string? ReadText(string path)
     {

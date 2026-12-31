@@ -7,7 +7,7 @@ public interface IHookState
     public string Physical(string path);
     /// <summary>Reads a bounded regular file without following a symlink.</summary>
     public string? Read(string path);
-    /// <summary>Returns the transcript tail and original size in bytes from one file handle.</summary>
+    /// <summary>Returns the tail and any earlier assistant, or just the latest assistant or token count in usage mode, with the file size in bytes.</summary>
     public (string Text, long Length, string? Earlier)? ReadTranscript(string path, long minimumLength = 0, bool usage = false);
     /// <summary>Resolves an override or a directory below the state root.</summary>
     public string? ResolveEnvOrStateSubdir(string envVar, string subDir);

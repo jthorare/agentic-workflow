@@ -94,6 +94,51 @@ class Guards(unittest.TestCase):
         self.transcript.write_text(json.dumps(dict(type="assistant", message=message)) + '\n')
         self.assert_done_and_usage("250003")
 
+    def test_assistant_record_limit(self):
+        content = [dict(type="thinking", thinking=""), dict(type="text", text="Done.")]
+        message = dict(content=content, usage=dict(input_tokens=250003))
+        row = json.dumps(dict(type="assistant", message=message)).encode()
+        limit = 16 * 1024 * 1024
+        row = row.replace(b'"thinking": ""', b'"thinking": "' + b'x' * (limit - len(row)) + b'"')
+        self.assertEqual(len(row), limit)
+        self.transcript.write_bytes(row + b'\n')
+        self.assert_done_and_usage("250003")
+        older = b'{"type":"assistant","message":{"content":"Done.","usage":{"input_tokens":250005}}}\n'
+        for prefix in (b'', older):
+            with self.subTest(older=bool(prefix)):
+                (self.state / "context-guard/state/s1.size").unlink()
+                self.transcript.write_bytes(prefix + row + b' \n')
+                path = str(self.transcript)
+                stop = self.invoke("stop", "done-gate", transcript_path=path)
+                guard = self.invoke("post-tool-use", "context-guard", transcript_path=path)
+                self.assertEqual((stop.returncode, guard.returncode, guard.stdout), (0, 0, ""))
+
+    def test_latest_assistant_usage(self):
+        older = dict(type="assistant", message=dict(usage=dict(input_tokens=250005)))
+        padding = dict(type="attachment", data="x" * 1100000)
+        info = dict(last_token_usage=dict(input_tokens=5))
+        for latest, expected in [
+            (dict(type="assistant", message={}), ""),
+            (dict(type="assistant", message=dict(usage="bad")), ""),
+            (dict(type="assistant", message=dict(usage=None)), ""),
+            (dict(type="attachment", message=dict(usage=dict(input_tokens=5))), "250005"),
+            (dict(type="attachment", payload=dict(type="token_count", info=info)), "250005"),
+            (dict(type="event_msg", payload=dict(type="other", info=info)), "250005"),
+        ]:
+            for inside in (True, False):
+                with self.subTest(latest=latest, inside=inside):
+                    size = self.state / "context-guard/state/s1.size"
+                    size.unlink(missing_ok=True)
+                    rows = [padding, older, latest] if inside else [older, latest, padding]
+                    self.transcript.write_text("\n".join(map(json.dumps, rows)))
+                    result = self.invoke("post-tool-use", "context-guard", transcript_path=str(self.transcript))
+                    self.assertEqual(result.returncode, 0, result)
+                    self.assertEqual(int(size.read_text()), self.transcript.stat().st_size)
+                    if expected:
+                        self.assertIn(expected, result.stdout, result)
+                    else:
+                        self.assertFalse(result.stdout, result)
+
     def assert_done_and_usage(self, tokens):
         path = str(self.transcript)
         with self.subTest("completion"):

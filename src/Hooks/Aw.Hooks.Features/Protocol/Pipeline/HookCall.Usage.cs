@@ -6,7 +6,17 @@ namespace Aw.Hooks.Features.Protocol.Pipeline;
 
 internal sealed partial class HookCall
 {
-    private static JsonNode? Usage(JsonObject? row) => row?["message"]?["usage"] ?? row?["payload"]?["info"]?["last_token_usage"];
+    private static int ContextTokens(JsonObject? row)
+    {
+        if (Field(row, "type") == "assistant")
+        {
+            var usage = (row?["message"] as JsonObject)?["usage"];
+            return Number(usage, "input_tokens") + Number(usage, "cache_read_input_tokens") + Number(usage, "cache_creation_input_tokens");
+        }
+
+        var info = (row?["payload"] as JsonObject)?["info"] as JsonObject;
+        return Number(info?["last_token_usage"], "input_tokens");
+    }
 
     internal async Task<HookDecision> Context()
     {
@@ -19,7 +29,7 @@ internal sealed partial class HookCall
         var size = Env("AW_CONTEXT_GUARD_STATE_DIR", State + "/context-guard/state") + "/" + Sid + ".size";
         _ = long.TryParse(Files.Read(size), CultureInfo.InvariantCulture, out var last);
         var growth = Budget("AW_CONTEXT_GUARD_GROWTH_GATE_BYTES", 20000);
-        if (Files.ReadTranscript(path, last + growth, usage: true) is not (var text, var bytes, var earlier))
+        if (Files.ReadTranscript(path, last + growth, usage: true) is not (var text, var bytes, _))
         {
             return Allow;
         }
@@ -31,8 +41,7 @@ internal sealed partial class HookCall
             limit = 200000;
         }
 
-        var usage = text.Split('\n').Reverse().Select(Parse).Select(Usage).FirstOrDefault(u => u != null) ?? Usage(Parse(earlier));
-        var tokens = Number(usage, "input_tokens") + Number(usage, "cache_read_input_tokens") + Number(usage, "cache_creation_input_tokens");
+        var tokens = ContextTokens(Parse(text));
         if (tokens < limit)
         {
             return Allow;
