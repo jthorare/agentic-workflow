@@ -18,7 +18,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SUITES=(scripts/tests/agent-token.test.sh scripts/tests/formal-verify-tlc.test.sh scripts/tests/meta-launch.test.sh)
 
 if ! command -v python3 >/dev/null 2>&1; then
-  echo "SKIP: python3 not found"
+  echo "SUITE SKIPPED: python3 not found"
   exit 0
 fi
 

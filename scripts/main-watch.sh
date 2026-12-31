@@ -730,7 +730,7 @@ passed_tests() { # dir of a test run: how many passed, or "unknown"
   done
   jq -es 'map(.results.summary.passed) | add' "${files[@]}" 2> /dev/null || echo unknown
 }
-pass_lines() { sed -nE 's/^PASS  (par|ser)  ([^ ]+)  .*/pass\t\2/p' "$1" 2> /dev/null; } # log of the bash suites
+pass_lines() { sed -nE 's/^(PASS|SKIP)  (par|ser)  ([^ ]+)  .*/pass\t\3/p' "$1" 2> /dev/null; } # log of the bash suites; SKIP: not for this box
 # Only a test or a check with a name, that failed with the usual exit code and passed on the second run, is flaky. A crash, a
 # signal or an unknown exit code of the first run is never excused, whatever the second run says.
 excused() { # part, item, folder of the second run

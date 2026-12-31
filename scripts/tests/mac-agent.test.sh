@@ -6,7 +6,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck source=scripts/tests/mac-stubs.sh
 . "$ROOT/scripts/tests/mac-stubs.sh"
-command -v tmux >/dev/null || { echo "ok - skipped: tmux not installed"; exit 0; }
+command -v tmux >/dev/null || { echo "SUITE SKIPPED: tmux not installed"; exit 0; }
 unset TMUX AW_MACBOX_AGENT
 T="$(cd "$(mktemp -d /tmp/aw-mac-agent.XXXXXX)" && pwd -P)"   # short: macOS takes 104 characters for a socket path
 mac_stubs "$T/mac"; F=$MAC/fake; H=$MAC/home; B=$H/.aw-macbox; A=$B/agent; C=$T/claude; WAIT=""; LOOP=""

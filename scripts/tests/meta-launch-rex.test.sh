@@ -13,8 +13,8 @@ check() {
     echo "not ok - $1"; echo "  expected: $3"; echo "  actual:   $2"; fail=1
   fi
 }
-command -v tmux > /dev/null || { echo "ok - skipped: tmux not installed"; exit 0; }
-command -v jq > /dev/null || { echo "ok - skipped: jq not installed"; exit 0; }
+command -v tmux > /dev/null || { echo "SUITE SKIPPED: tmux not installed"; exit 0; }
+command -v jq > /dev/null || { echo "SUITE SKIPPED: jq not installed"; exit 0; }
 AW_TEST_TMUX=t1
 . "$DIR/test-tmux.sh" || exit 2
 # shellcheck source=scripts/lib/ensure-scripts-deps.sh

@@ -10,7 +10,7 @@ check() {
     echo "not ok - $1"; echo "  expected: $3"; echo "  actual:   $2"; fail=1
   fi
 }
-command -v tmux > /dev/null || { echo "ok - skipped: tmux not installed"; exit 0; }
+command -v tmux > /dev/null || { echo "SUITE SKIPPED: tmux not installed"; exit 0; }
 # The golden and the dry-run rows read PATH unquoted, and a box's PATH can hold an entry the launcher quotes (macOS's .NET
 # installer adds a literal ~/.dotnet/tools). Such entries are dropped here; section 5a covers quoting with entries of its own.
 PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v '[^A-Za-z0-9_/.,:=@%+-]' | paste -sd: -)"; export PATH

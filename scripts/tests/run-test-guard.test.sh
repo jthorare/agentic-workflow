@@ -7,7 +7,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GUARD="$DIR/../run-test-guard.sh"
 fail=0
 
-if [ "$(uname -s)" != "Linux" ]; then echo "skip - run-test-guard reads /proc (Linux only)"; exit 0; fi
+if [ "$(uname -s)" != "Linux" ]; then echo "SUITE SKIPPED: run-test-guard reads /proc (Linux only)"; exit 0; fi
 
 check() {
   if [ "$2" == "$3" ]; then echo "ok - $1"; else

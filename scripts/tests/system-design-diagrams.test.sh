@@ -12,7 +12,7 @@ SERVER_PID=""
 cleanup() { [ -z "$SERVER_PID" ] || kill "$SERVER_PID" 2>/dev/null || true; find "$TMP" -delete 2>/dev/null || true; }
 trap cleanup EXIT
 fail() { echo "FAIL: $1"; exit 1; }
-command -v node >/dev/null || { echo "SKIP: node missing"; exit 0; }
+command -v node >/dev/null || { echo "SUITE SKIPPED: node missing"; exit 0; }
 
 mkdir -p "$TMP/spec"
 printf 'flowchart TB\n  A[new] --> B[old]\n' >"$TMP/spec/plan.mmd"
