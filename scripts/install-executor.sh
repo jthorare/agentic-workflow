@@ -147,13 +147,17 @@ drop_entries() {
 # The old gateway left an empty marker; ours holds a version.
 # --with-executor replaces that marker, so an old entry it could not remove is remembered in a file of its own.
 old_left="${marker%/*}/old-entries-left"
+old_marker() { [ -f "$marker" ] && [ ! -s "$marker" ]; }
 had_old=0
-if [ -f "$old_left" ] || { [ -f "$marker" ] && [ ! -s "$marker" ]; }; then had_old=1; fi
+if [ -f "$old_left" ] || old_marker; then had_old=1; fi
 
 if [ "$retire" = 1 ]; then
   [ "$had_old" = 1 ] || exit 0
   drop_entries old "the older gateway's entry" claude codex cursor antigravity || exit 1   # had_old stays, so the next setup tries again
-  aw_dry && exit 0
+  if aw_dry; then
+    if old_marker; then echo "  [dry-run] would remove $marker"; fi
+    exit 0
+  fi
   rm -f "$old_left"
   [ ! -s "$marker" ] || exit 0
   rm -f "$marker"

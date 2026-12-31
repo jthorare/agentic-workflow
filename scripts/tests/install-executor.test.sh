@@ -19,8 +19,7 @@ mkdir -p "${program%/*}"
 cat > "$program" <<STUB
 #!/bin/sh
 echo "\$* analytics-off=\$EXECUTOR_DISABLE_ANALYTICS updates-off=\$EXECUTOR_NO_UPDATE_CHECK" >> "$work/executor.log"
-[ "\$*" != "service start" ] || [ "\$(grep -c '^service start' "$work/executor.log")" -gt "\${FAIL_START:-0}" ] || [ -z "\${SILENT:-}" ] || { echo "Starting background Executor..." >&2; exit 1; }
-[ "\$*" != "service start" ] || [ "\$(grep -c '^service start' "$work/executor.log")" -gt "\${FAIL_START:-0}" ] || { printf '%s\n' "Starting background Executor..." "The background Executor could not start." "Port 4312 is already in use by another program." >&2; exit 1; }
+[ "\$*" != "service start" ] || [ "\$(grep -c '^service start' "$work/executor.log")" -gt "\${FAIL_START:-0}" ] || { echo "Starting background Executor..." >&2; [ -n "\${SILENT:-}" ] || printf '%s\n' "The background Executor could not start." "Port 4312 is already in use by another program." >&2; exit 1; }
 [ "\$*" != "service stop" ] || [ -z "\${FAIL_STOP:-}" ] || exit 1
 [ "\$*" != "service start" ] || echo http://127.0.0.1:4312
 STUB
@@ -163,7 +162,8 @@ older() {
   : > "$marker"
 }
 older
-run --retire-old --dry-run
+out="$(run --retire-old --dry-run)"
+case "$out" in *"would remove the older gateway's entry from codex"*"would remove $marker"*) ;; *) echo "FAIL: the dry run leaves out a change: $out"; exit 1 ;; esac
 [ -f "$marker" ] && [ -f "$CODEX_HOME/executor" ] || fail "$LINENO"
 : > "$work/executor.log"
 rc=0
@@ -184,6 +184,8 @@ run --uninstall
 older
 BROKEN_CODEX=1 run --providers cursor
 [ -f "$CODEX_HOME/executor" ] && [ -s "$marker" ] || fail "$LINENO"
+out="$(run --retire-old --dry-run)"
+case "$out" in *"would remove $marker"*) echo "FAIL: the dry run names the marker that stays: $out"; exit 1 ;; esac
 run --retire-old
 [ ! -e "$CODEX_HOME/executor" ] && [ -s "$marker" ] && [ -x "$link" ] && [ -z "$(run --retire-old)" ] || fail "$LINENO"
 echo "PASS: executor on, off, old entry replaced, usage data off, user entry kept, rollback, unreadable entry and bad config left alone"
