@@ -1,6 +1,7 @@
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Reviews;
 
-namespace Aw.Sindri.Core.CardContracts;
+namespace Aw.Sindri.Core.Boards;
 
 /// <summary>An open PR's live state on a board, read from Context's stored record and the cached review summary.</summary>
 /// <param name="Pr">'owner/name#42'.</param>

@@ -246,7 +246,7 @@ internal sealed class OpenPrBoardComposer(
             var status = await Status(pull, at.Sync, at.Now, cancellationToken).ConfigureAwait(false);
             statuses[key] = status;
             var sessions = RunningFirst(local.SessionsOf(card: null, key), at.Alive);
-            prOnly.Add(new BoardPrOnlyCard(status, pull.Draft ? BoardPrOnlyCard.Drafts : BoardPrOnlyCard.InReview, local.WorktreesOf(card: null, key), sessions) { RexBlocks = at.Live.BlocksOf(sessions), WorkingSessions = BoardWorkingSessions.Count(sessions, at.Running) });
+            prOnly.Add(new BoardPrOnlyCard(status, pull.Draft ? DefaultBoard.Drafts : DefaultBoard.InReview, local.WorktreesOf(card: null, key), sessions) { RexBlocks = at.Live.BlocksOf(sessions), WorkingSessions = BoardWorkingSessions.Count(sessions, at.Running) });
         }
 
         return prOnly;

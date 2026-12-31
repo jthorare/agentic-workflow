@@ -79,7 +79,7 @@ internal sealed class CardPullShown(BoardBindings store, IBoardCards cards, Time
         line.Change is BoardCardChange.AutoMove or BoardCardChange.Reopened
         || (line.Change == BoardCardChange.Moved && (BoardAutoChain.IsPerson(line.Actor) || !InDrafts(line.Column)));
 
-    private static bool InDrafts(string? column) => string.Equals(column, BoardPrOnlyCard.Drafts, StringComparison.OrdinalIgnoreCase);
+    private static bool InDrafts(string? column) => string.Equals(column, DefaultBoard.Drafts, StringComparison.OrdinalIgnoreCase);
 
     // a conflict is not a hold: once the other card lets the pull request go, this one gets it
     private static bool Held(IReadOnlyList<BoardCardHistoryRow> history, string pr)
@@ -107,7 +107,7 @@ internal sealed class CardPullShown(BoardBindings store, IBoardCards cards, Time
             return board.Error;
         }
 
-        var wanted = pull.Draft ? BoardPrOnlyCard.Drafts : BoardPrOnlyCard.InReview;
+        var wanted = pull.Draft ? DefaultBoard.Drafts : DefaultBoard.InReview;
         return board.Value is { } found && BoardCardRules.Column(found.Columns, wanted) is { } column && LeftOf(found.Columns, card.Column, column)
             ? (column, found.AutoMove)
             : Results.Success<(string Column, bool AutoMove)?>(value: null);

@@ -155,7 +155,7 @@ public sealed class DefaultBoardsTests
         var composed = read.Value.Board;
         Assert.NotNull(composed);
         Assert.Equal(BoardsHarness.AwBoard, composed.Board.Id.Value);
-        List<(string, string)> expected = [(BoardPulls.Repo + "#7", BoardPrOnlyCard.InReview), (BoardPulls.Repo + "#8", BoardPrOnlyCard.Drafts)];
+        List<(string, string)> expected = [(BoardPulls.Repo + "#7", DefaultBoard.InReview), (BoardPulls.Repo + "#8", DefaultBoard.Drafts)];
         Assert.Equal(expected, composed.PrOnly.Select(static o => (o.Pr.Pr, o.Column)).Order());
         Assert.All(composed.PrOnly, o => Assert.Contains(o.Column, composed.Board.Columns, StringComparer.Ordinal));
     }

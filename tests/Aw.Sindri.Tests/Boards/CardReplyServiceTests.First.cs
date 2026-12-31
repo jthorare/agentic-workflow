@@ -21,7 +21,6 @@ using Aw.Sindri.Features.Boards.WipQueue;
 using Aw.Sindri.Features.Launching;
 using Aw.Sindri.Features.WakeCardAgent;
 using Aw.Sindri.Host;
-using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Testing;

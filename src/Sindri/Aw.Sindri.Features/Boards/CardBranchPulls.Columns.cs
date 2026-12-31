@@ -19,7 +19,7 @@ internal sealed partial class CardBranchPulls
         }
 
         var column = now.Value.Column;
-        if (string.Equals(column, before, StringComparison.OrdinalIgnoreCase) || !string.Equals(column, BoardPrOnlyCard.InReview, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(column, before, StringComparison.OrdinalIgnoreCase) || !string.Equals(column, DefaultBoard.InReview, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }

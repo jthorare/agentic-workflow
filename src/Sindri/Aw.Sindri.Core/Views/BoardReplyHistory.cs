@@ -1,8 +1,8 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Views;
 
-namespace Aw.Sindri.Core.CardContracts;
+namespace Aw.Sindri.Core.Views;
 
 /// <summary>Reads only a human's page of confirmed replies. Session calls never touch the view.</summary>
 public sealed class BoardReplyHistory(IBoardViewReader views)

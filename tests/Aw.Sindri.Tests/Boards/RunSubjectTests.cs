@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Tests.Boards;
 

@@ -9,7 +9,6 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Microsoft.Extensions.Time.Testing;

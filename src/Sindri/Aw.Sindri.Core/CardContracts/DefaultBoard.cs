@@ -14,10 +14,16 @@ public static class DefaultBoard
     /// <summary>The longest board name.</summary>
     public const int MaxName = 80;
 
+    /// <summary>The column of an open PR that isn't a draft.</summary>
+    public const string InReview = "In Review";
+
+    /// <summary>The column of a draft PR.</summary>
+    public const string Drafts = "Drafts";
+
     private const string Prefix = "repo:";
 
-    /// <summary>Gets the columns of a new board, left to right: the two an open PR with no card lands in (<see cref="BoardPrOnlyCard.Drafts"/>, <see cref="BoardPrOnlyCard.InReview"/>) are among them.</summary>
-    public static IReadOnlyList<string> Columns { get; } = ["Backlog", "To Do", "In Progress", BoardPrOnlyCard.Drafts, BoardPrOnlyCard.InReview, "Done"];
+    /// <summary>Gets the columns of a new board, left to right: the two an open PR with no card lands in (<see cref="Drafts"/>, <see cref="InReview"/>) are among them.</summary>
+    public static IReadOnlyList<string> Columns { get; } = ["Backlog", "To Do", "In Progress", Drafts, InReview, "Done"];
 
     /// <summary>The id of the default board of <paramref name="repo"/>.</summary>
     /// <param name="repo">The repo as 'owner/name'.</param>

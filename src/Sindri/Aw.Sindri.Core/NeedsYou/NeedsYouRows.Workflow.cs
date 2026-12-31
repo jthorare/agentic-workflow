@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.OpenTargets;
 using Aw.Sindri.Core.Text;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Core.NeedsYou;
 

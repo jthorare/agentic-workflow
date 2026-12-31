@@ -6,7 +6,6 @@ using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.TerminalDelivery;
 using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Mate;
 using Aw.Sindri.Tests.Ledger;

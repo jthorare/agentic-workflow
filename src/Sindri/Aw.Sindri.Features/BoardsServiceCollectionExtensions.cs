@@ -10,6 +10,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.WaitingNotices;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.BindAgent;

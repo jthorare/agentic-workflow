@@ -1,9 +1,9 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Memory;
-using Aw.Sindri.Core.Views;
 
-namespace Aw.Sindri.Core.CardContracts;
+namespace Aw.Sindri.Core.Views;
 
 /// <summary>
 /// Enforces the owner/workflow-only mutation policy for <see cref="ReservedMemoryNames.EmpiricalResearch"/> and any memory configured

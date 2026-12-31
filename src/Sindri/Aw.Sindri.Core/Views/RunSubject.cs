@@ -1,8 +1,8 @@
 using System.Text.Json.Nodes;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Views;
 
-namespace Aw.Sindri.Core.CardContracts;
+namespace Aw.Sindri.Core.Views;
 
 /// <summary>What a workflow run is about: the card its trigger names (issue 6443).</summary>
 public static class RunSubject

@@ -1,7 +1,7 @@
 using Aw.Sindri.Core.CardContracts;
-using Aw.Sindri.Core.Forge;
+using Aw.Sindri.Core.Profile;
 
-namespace Aw.Sindri.Core.Profile;
+namespace Aw.Sindri.Core.Forge;
 
 /// <summary>The profile repos cloned from a board's 'owner/name' (issue 6468), for <see cref="BoardSessionScope.MatchesRepo"/>.</summary>
 public static class BoardRepoClones

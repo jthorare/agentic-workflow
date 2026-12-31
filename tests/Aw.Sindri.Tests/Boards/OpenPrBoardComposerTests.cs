@@ -59,7 +59,7 @@ public sealed class OpenPrBoardComposerTests
         var composed = await Compose();
 
         Assert.Empty(composed.Cards);
-        List<(string, string)> expected = [(Pr(7), BoardPrOnlyCard.InReview), (Pr(8), BoardPrOnlyCard.Drafts)];
+        List<(string, string)> expected = [(Pr(7), DefaultBoard.InReview), (Pr(8), DefaultBoard.Drafts)];
         Assert.Equal(expected, composed.PrOnly.Select(static c => (c.Pr.Pr, c.Column)).Order());
         Assert.True(composed.Github!.Usable);
     }

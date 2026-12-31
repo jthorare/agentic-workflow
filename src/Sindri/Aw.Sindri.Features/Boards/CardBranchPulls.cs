@@ -77,7 +77,7 @@ internal sealed partial class CardBranchPulls(IBoardViewReader views, CardBranch
 
     // only there can a move still be owed
     private static bool BeforeReview(string column, IReadOnlyList<string> columns) =>
-        columns.TakeWhile(static c => !string.Equals(c, BoardPrOnlyCard.InReview, StringComparison.OrdinalIgnoreCase)).Contains(column, StringComparer.OrdinalIgnoreCase);
+        columns.TakeWhile(static c => !string.Equals(c, DefaultBoard.InReview, StringComparison.OrdinalIgnoreCase)).Contains(column, StringComparer.OrdinalIgnoreCase);
 
     // a card that shows a pull request and still owes a move: that one, looked up by its number
     private async ValueTask<Result<bool>> Again(BoardCardRow card, string pr, HashSet<string> away, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)
