@@ -65,7 +65,7 @@ internal sealed partial class FileProofStore(ISindriHome home, ILedgerStore? led
     public ValueTask<Result<ProofHistory>> History(BoardCardId card, CancellationToken cancellationToken) => Try(() => All(card, cancellationToken), cancellationToken);
 
     public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, CancellationToken cancellationToken) =>
-        Try(() => Save(proof, pictures, null, cancellationToken), cancellationToken);
+        Try(() => Save(proof, pictures, commit: null, cancellationToken), cancellationToken);
 
     public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, ProofCommit commit, CancellationToken cancellationToken) =>
         Try(() => Save(proof, pictures, commit, cancellationToken), cancellationToken);

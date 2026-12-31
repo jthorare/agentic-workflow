@@ -76,18 +76,26 @@ internal sealed partial class ProofRecorder(IProofStore store, ICallerContextAcc
         && string.Equals(last.CheckHash, proof.CheckHash, StringComparison.Ordinal)
         && string.Equals(last.PackDigest, proof.PackDigest, StringComparison.Ordinal);
 
+    private static ProofOutcome? Primary(List<ProofOutcome> objective, IReadOnlyList<ProofOutcome> all) =>
+        objective.Find(static o => o.Shape == ProofOutcomeShape.MetricDelta)
+        ?? (objective.Count > 0 ? objective[0] : all.Count > 0 ? all[0] : null);
+
     private async ValueTask<Result<Unit>> Append(BoardCardRow card, FixProof proof, (string Digest, string Key) identity, LeaseGrant grant, CancellationToken cancellationToken)
     {
         var objective = proof.Outcomes.Where(static o => o.Kind == ProofOutcomeKind.Objective).ToList();
-        var primary = objective.Find(static o => o.Shape == ProofOutcomeShape.MetricDelta) ?? objective.FirstOrDefault() ?? proof.Outcomes.FirstOrDefault();
-        var pending = proof.PendingSubjectiveKind == ProofOutcomeKind.Subjective || proof.Outcomes.Any(static o => o.Kind == ProofOutcomeKind.Subjective);
+        var primary = Primary(objective, proof.Outcomes);
+        var pending = NeedsApproval(proof);
         var payload = new BoardCardProofRecorded(card.Id, card.Board, proof.Kind, proof.NewCommit, identity.Digest, proof.Verdict,
             primary, proof.Outcomes.Count, objective.Count, proof.Pictures.Count > 0, primary?.EvidenceRef ?? "proofs.jsonl",
-            proof.Provenance ?? "sindri:fix-check", pending && (proof.SubjectiveApprovedBy is null || proof.SubjectiveApprovedAt is null),
+            proof.Provenance ?? "sindri:fix-check", pending,
             proof.SubjectiveApprovedBy, proof.SubjectiveApprovedAt, callers.Current?.Actor ?? events.Scope.Actor);
         var appended = await ledger.Append(events.Entry(EventTypes.BoardCardProofRecorded, payload, identity.Key), grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : Unit.Value;
     }
+
+    private static bool NeedsApproval(FixProof proof) =>
+        (proof.PendingSubjectiveKind == ProofOutcomeKind.Subjective || proof.Outcomes.Any(static o => o.Kind == ProofOutcomeKind.Subjective))
+        && (proof.SubjectiveApprovedBy is null || proof.SubjectiveApprovedAt is null);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Rejected card proof ({Code})")]
     private static partial void Rejected(ILogger logger, string code);

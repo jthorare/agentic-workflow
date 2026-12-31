@@ -53,7 +53,7 @@ public sealed partial class ProveFixProofTests
         var payload = slice.Events.Payload<BoardCardProofRecorded>(entry).Value;
         Assert.Equal("sindri:fix-check", payload.Provenance);
         Assert.Equal("3/3 pass", payload.PrimaryOutcome?.After);
-        Assert.Single((await _store.History(card, Token)).Value.Proofs);
+        _ = Assert.Single((await _store.History(card, Token)).Value.Proofs);
         await _rig.H.Rebuild();
         var detail = await _rig.H.Detail(card);
         Assert.Equal(1, detail.Card.ProofSummary?.ObjectiveCount);

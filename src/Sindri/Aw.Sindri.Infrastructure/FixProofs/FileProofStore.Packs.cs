@@ -36,7 +36,7 @@ internal sealed partial class FileProofStore
             }
         }
 
-        await using var stream = File.OpenRead(path);
+        using var stream = File.OpenRead(path);
         if (stream.Length is <= 0 or > PackLimit)
         {
             return mismatch;

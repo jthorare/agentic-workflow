@@ -80,11 +80,11 @@ public sealed class BoardNumbersRouteTests
         var check = FrozenProofCheck.Of(card, "{}", DateTimeOffset.UnixEpoch, "owner");
         var store = host.App.Services.GetRequiredService<IProofStore>();
         _ = (await store.Freeze(check, ct)).Value;
-        ProofRun[] runs = [.. Enumerable.Range(1, 3).SelectMany(n => new[] { new ProofRun(ProofSide.Old, n, ProofAnswer.Failed, "miss"), new ProofRun(ProofSide.New, n, ProofAnswer.Passed, null) })];
+        ProofRun[] runs = [.. Enumerable.Range(1, 3).SelectMany(n => new[] { new ProofRun(ProofSide.Old, n, ProofAnswer.Failed, "miss"), new ProofRun(ProofSide.New, n, ProofAnswer.Passed, Reason: null) })];
         var proof = new FixProof(card, check.Hash, "old", "new", DateTimeOffset.UnixEpoch, ProofVerdict.Fixed, "fixed", runs, []) { Outcomes = [outcome] };
         _ = (await store.Add(proof, new Dictionary<ProofSide, ReadOnlyMemory<byte>>(), ct)).Value;
         await Record(host, EventTypes.BoardCardProofRecorded, new BoardCardProofRecorded(card, BoardId.From(board), proof.Kind, "new", check.Hash,
-            proof.Verdict, outcome, 1, 1, false, outcome.EvidenceRef, "sindri:test", false, null, null, "host:sindri"), "proof", ct);
+            proof.Verdict, outcome, 1, 1, HasPictures: false, outcome.EvidenceRef, "sindri:test", NeedsSubjectiveSignoff: false, SubjectiveApprovedBy: null, SubjectiveApprovedAt: null, "host:sindri"), "proof", ct);
         await ViewScenarios.CatchUp(host, ct);
         using var session = AsSession();
         var route = $"/sindri/boards/{board}";

@@ -154,7 +154,7 @@ public sealed class FileProofStoreTests : IDisposable
             if (committed)
             {
                 var payload = new BoardCardProofRecorded(clean.Card, BoardId.From("brd-proof"), clean.Kind, clean.NewCommit, clean.CheckHash,
-                    clean.Verdict, null, 0, 0, true, "proofs.jsonl", "sindri:fix-check", false, null, null, "host:sindri");
+                    clean.Verdict, PrimaryOutcome: null, 0, 0, HasPictures: true, "proofs.jsonl", "sindri:fix-check", NeedsSubjectiveSignoff: false, SubjectiveApprovedBy: null, SubjectiveApprovedAt: null, "host:sindri");
                 _ = (await slice.Store.Append(slice.Events.Entry(EventTypes.BoardCardProofRecorded, payload, key), grant, ct)).Value;
             }
 

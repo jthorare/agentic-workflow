@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.FixProofs;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Tests.FixProofs;
@@ -18,7 +19,7 @@ public sealed class ProofOutcomeTests
         var pack = proof with { Kind = ProofKind.VerificationPack, PackDigest = "pack" };
         Assert.Equal(ProofAge.Current, pack.AgeAt("pack", "new"));
         Assert.Equal(ProofAge.CheckChanged, pack.AgeAt("check", "new"));
-        Assert.Equal(ProofAge.Current, pack.AgeAt(null, "squash", terminalProven: true));
+        Assert.Equal(ProofAge.Current, pack.AgeAt(checkHash: null, "squash", terminalProven: true));
     }
 
     [Fact]
@@ -66,7 +67,7 @@ public sealed class ProofOutcomeTests
         Assert.Equal(new ProofOutcome("safe", "safe", "safe", "safe", "safe", "safe", ProofOutcomeKind.Objective, Unit: "safe"), scrubbed);
     }
 
-    private static FixProof Proof() => new(default, "check", "old", "new", DateTimeOffset.UnixEpoch, ProofVerdict.Fixed, "fixed", [], []);
+    private static FixProof Proof() => new(BoardCardId.From("crd-test"), "check", "old", "new", DateTimeOffset.UnixEpoch, ProofVerdict.Fixed, "fixed", [], []);
 
     private sealed class Scrubber : ITextScrubber
     {

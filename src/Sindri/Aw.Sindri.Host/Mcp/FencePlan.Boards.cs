@@ -11,7 +11,12 @@ internal sealed partial record FencePlan
             new("proof.provenance"), new("proof.subjectiveApprovedBy"), .. OutcomeTexts("proof.outcomes[].")]);
 
     private static IEnumerable<FenceField> OutcomeTexts(string prefix) =>
-        new[] { "headline", "metric", "before", "after", "delta", "unit", "evidenceRef" }.Select(name => new FenceField(prefix + name));
+        OutcomeFields.Names.Select(name => new FenceField(prefix + name));
+
+    private static class OutcomeFields
+    {
+        internal static readonly string[] Names = ["headline", "metric", "before", "after", "delta", "unit", "evidenceRef"];
+    }
 
     /// <summary>POST /sindri/boards/{board}/bindings, state update and board_binding_* MCP writes for a fenced caller: action name, filter strings and input templates.</summary>
     internal static FencePlan BoardBinding { get; } = new("sindri:board",

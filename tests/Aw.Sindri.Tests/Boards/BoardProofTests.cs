@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Ids;
@@ -32,7 +33,7 @@ public sealed class BoardProofTests
         Assert.Equal(expected, summary.TerminalProven);
         Assert.Equal(expected ? observed : null, summary.MergedAtCommit);
         Assert.Equal(string.Equals(match, "different", StringComparison.Ordinal) ? 1 : 0, (await Numbers(h)).Stale);
-        await h.Record(EventTypes.BoardCardReopened, new BoardCardReopened(_card, "Build", "reverted", null, 3), "reopened");
+        await h.Record(EventTypes.BoardCardReopened, new BoardCardReopened(_card, "Build", "reverted", RevertPr: null, 3), "reopened");
         Assert.False((await h.Detail(_card)).Card.ProofSummary!.TerminalProven);
     }
 
@@ -44,7 +45,7 @@ public sealed class BoardProofTests
         var h = await Start(pr);
         if (pr is not null)
         {
-            await h.Record(EventTypes.BoardCardMerged, new BoardCardMerged(_card, pr, _head, MergeAllowance.Press, "human:cli", DateTimeOffset.UnixEpoch, false), "merge");
+            await h.Record(EventTypes.BoardCardMerged, new BoardCardMerged(_card, pr, _head, MergeAllowance.Press, "human:cli", DateTimeOffset.UnixEpoch, WithoutReview: false), "merge");
         }
 
         await h.Record(EventTypes.BoardCardMoved, new BoardCardMoved(_card, "Done", 2), "done");
@@ -65,8 +66,8 @@ public sealed class BoardProofTests
         foreach (var legacy in new[] { "\"protected\"", "2" })
         {
             var payload = $$"""{"command":"CancelWorkflowRun","caller":"human:cli","outcome":"accepted","class":{{legacy}}}""";
-            var entry = h.Boards.Slice.Events.Entry(EventTypes.CommandHandled, new BoardNumberCommand(ActionId.From("CancelWorkflowRun"), "human:cli", Aw.Sindri.Core.Commands.CommandOutcome.Accepted), "test");
-            Assert.Null(fold.Apply(new LedgerEvent(100, 1, entry.Envelope with { Payload = payload }, "test", null)));
+            var entry = h.Boards.Slice.Events.Entry(EventTypes.CommandHandled, new BoardNumberCommand(ActionId.From("CancelWorkflowRun"), "human:cli", CommandOutcome.Accepted), "test");
+            Assert.Null(fold.Apply(new LedgerEvent(100, 1, entry.Envelope with { Payload = payload }, "test", Item: null)));
         }
 
         var counts = fold.Numbers(named: true).Proofs!;
@@ -80,10 +81,10 @@ public sealed class BoardProofTests
     private static async Task<BoardCardsHarness> Start(string? pr)
     {
         var h = await BoardCardsHarness.Start();
-        await h.Record(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Build", "Test", null, pr), "added");
+        await h.Record(EventTypes.BoardCardAdded, new BoardCardAdded(_card, _board, "Build", "Test", IssueKey: null, pr), "added");
         var outcome = new ProofOutcome("Smaller", "Size", "65.8", "9.4", "-86%", "pack.json", ProofOutcomeKind.Objective);
         await h.Record(EventTypes.BoardCardProofRecorded, new BoardCardProofRecorded(_card, _board, ProofKind.VerificationPack, _head, "digest",
-            ProofVerdict.Fixed, outcome, 2, 1, true, "pack.json", "sindri:test", false, "human:cli", DateTimeOffset.UnixEpoch, "host:sindri"), "proof");
+            ProofVerdict.Fixed, outcome, 2, 1, HasPictures: true, "pack.json", "sindri:test", NeedsSubjectiveSignoff: false, "human:cli", DateTimeOffset.UnixEpoch, "host:sindri"), "proof");
         return h;
     }
 
