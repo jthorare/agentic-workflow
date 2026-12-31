@@ -31,7 +31,7 @@ public sealed class PrMergeTrainTemplateTests
         Assert.Equal("{{opened.number}}", args["number"]!.GetValue<string>());
         Assert.Equal("{{pull_meta.result}}", Config("fork_check", "code")["input"]!.GetValue<string>());
         Assert.Equal("fork_check.result.sameRepo == true", Config("same_repo", "condition")["when"]!.GetValue<string>());
-        Assert.Single(Nodes(), static n => string.Equals(n["type"]!.GetValue<string>(), "call_tool", StringComparison.Ordinal));
+        _ = Assert.Single(Nodes(), static n => string.Equals(n["type"]!.GetValue<string>(), "call_tool", StringComparison.Ordinal));
         string[] allowed =
         [
             "connection_event", "code", "call_tool", "condition", "notify", "pr_wait", "pr_failed_checks", "board_card_wake", "run_skill",
@@ -84,7 +84,7 @@ public sealed class PrMergeTrainTemplateTests
 
         foreach (var id in new[] { "notify_refused", "notify_timeout", "notify_ci_red", "notify_post_fix_red", "notify_no_change", "ready", "ready_after_fix" })
         {
-            Config(id, "notify");
+            _ = Config(id, "notify");
             Edges(id);
         }
     }
