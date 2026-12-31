@@ -337,7 +337,8 @@ internal static partial class LauncherServiceCollectionExtensions
         var claudeProjects = ClaudeLimits.Roots(environment, settings);
         IUsageReader[] readers = [new ClaudeCodeUsage(claudeProjects[0], [claudeProjects[1]], new UsageReadCache(Path.Combine(settings.Home, "usage-cache"))),
             new CodexUsage(CodexSessionRoots(environment, settings)[0],
-                [CodexSessionRoots(environment, settings)[1]]), new CursorUsage(Path.Combine(home, ".cursor", "projects"))];
+                [CodexSessionRoots(environment, settings)[1]], new UsageReadCache(Path.Combine(settings.Home, "usage-cache"))),
+            new CursorUsage(Path.Combine(home, ".cursor", "projects"))];
         return readers.ToDictionary(static r => r.Name, StringComparer.Ordinal);
     }
 

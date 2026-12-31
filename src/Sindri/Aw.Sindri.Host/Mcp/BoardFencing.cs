@@ -2,6 +2,7 @@ using System.Text.Json;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.Boards.FixProofs;
 using Aw.Sindri.Features.Mate;
 using Aw.Sindri.Host.Endpoints;
 
@@ -12,6 +13,8 @@ namespace Aw.Sindri.Host.Mcp;
 internal sealed class BoardFencing(JsonSerializerOptions json) : IBoardFencing
 {
     public IResult Boards(GetBoardsResponse boards) => McpFencing.JsonResult(boards, json, FencePlan.Boards);
+
+    public IResult Proof(GetFixProofResponse proof) => McpFencing.JsonResult(proof, json, FencePlan.FixProof);
 
     public IResult Numbers(GetBoardNumbersResponse numbers) => McpFencing.JsonResult(numbers, json, FencePlan.BoardNumbers);
 

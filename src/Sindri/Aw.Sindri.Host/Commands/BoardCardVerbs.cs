@@ -285,8 +285,9 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
 
     private static string Opt(string before, string? value, string after = "") => value is null ? string.Empty : before + value + after;
 
-    private static string Words(BoardCardHistoryRow line) => line.Change switch
+    internal static string Words(BoardCardHistoryRow line) => line.Change switch
     {
+        BoardCardChange.ProofRecorded => "proof recorded",
         BoardCardChange.Added => $"added in {line.Column}: {line.Title}",
         BoardCardChange.Updated when line.Reason is { } said => said,
         BoardCardChange.Updated => $"title or key changed: {line.Title}{Opt(" ", line.IssueKey)}",

@@ -4,8 +4,22 @@ namespace Aw.Sindri.Core.Text;
 public sealed partial record FencePlan
 {
     /// <summary>GET /sindri/boards/{board}/numbers for a fenced caller: the board's name, the rescued cards' titles and the repeated steps' workflow and node names.</summary>
-    public static FencePlan BoardNumbers { get; } = new("sindri:board", [new("board"), new("numbers.rescues.named[].title"),
-        new("numbers.repeats.named[].workflow"), new("numbers.repeats.named[].step")]);
+    public static FencePlan BoardNumbers { get; } = new("sindri:board",
+        [new("board"), new("numbers.rescues.named[].title"), new("numbers.repeats.named[].workflow"),
+            new("numbers.repeats.named[].step"), .. OutcomeTexts("numbers.proofs.topOutcomes[].")]);
+
+    /// <summary>Fence proof steps, evidence and outcome text for a session caller.</summary>
+    public static FencePlan FixProof { get; } = new("sindri:board",
+        [new("check[]"), new("proof.steps[]"), new("proof.reason"), new("proof.oldNamedBy"), new("proof.runs[].reason"),
+            new("proof.provenance"), new("proof.subjectiveApprovedBy"), .. OutcomeTexts("proof.outcomes[].")]);
+
+    private static IEnumerable<FenceField> OutcomeTexts(string prefix) =>
+        OutcomeFields.Names.Select(name => new FenceField(prefix + name));
+
+    private static class OutcomeFields
+    {
+        internal static readonly string[] Names = ["headline", "metric", "before", "after", "delta", "unit", "evidenceRef"];
+    }
 
     /// <summary>POST /sindri/boards/{board}/bindings, state update and board_binding_* MCP writes for a fenced caller: action name, filter strings and input templates.</summary>
     public static FencePlan BoardBinding { get; } = new("sindri:board",

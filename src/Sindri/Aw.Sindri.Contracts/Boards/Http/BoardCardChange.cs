@@ -50,4 +50,8 @@ public enum BoardCardChange
     /// <summary>The owner put it back.</summary>
     [JsonStringEnumMemberName("restored")]
     Restored,
+
+    /// <summary>Sindri recorded a proof.</summary>
+    [JsonStringEnumMemberName("proof-recorded")]
+    ProofRecorded,
 }

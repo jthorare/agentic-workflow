@@ -35,7 +35,14 @@
       "1. Open /. Expects the element \"save\" to show.",
       "2. Click the element \"save\". Expects the text \"Saved\" to show."
     ],
-    "oldNamedBy": "session:cli"
+    "oldNamedBy": "session:cli",
+    "kind": "fixCheck",
+    "packDigest": null,
+    "provenance": null,
+    "outcomes": [],
+    "pendingSubjectiveKind": null,
+    "subjectiveApprovedBy": null,
+    "subjectiveApprovedAt": null
   },
   "age": "commit-unknown",
   "tally": {

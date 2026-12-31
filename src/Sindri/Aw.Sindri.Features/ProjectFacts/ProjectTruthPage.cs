@@ -45,7 +45,7 @@ internal static class ProjectTruthPage
     }
 
     private static bool IsEmpty(ProjectSources sources) =>
-        sources.Repos.Count == 0 && sources.LinearRepos.Count == 0 && sources.PullUrls.Count == 0 && sources.Items is null or { Count: 0 };
+        sources.Repos.Count == 0 && sources.LinearRepos.Count == 0 && sources.PullUrls.Count == 0 && (sources.Items?.Count ?? 0) == 0;
 
     // why: a branch source reads its repo's PRs; each project then keeps only its own branch's PRs (#4333); a typed item id is read from the items view (#4499)
     private static ProjectSources Union(IEnumerable<ProjectSources> all)
