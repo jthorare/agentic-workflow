@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -20,7 +21,7 @@ public sealed class CardAgentsTests
         var row = new LaunchRow(A.FirstLaunchId, A.FirstItemId, null, LaunchMode.Open, AgentId.From(agent), "click", state,
             KnownInstants.Epoch, null, null, null, null, null, null, null, null, false, [], null, null, null, new LaunchStep(Run: run), 1);
 
-        Assert.Equal(refused, CardAgents.RefusesColumnSkill(row, reportsTurnEnds: false));
+        Assert.Equal(refused, CardAgents.WaitsInTerminal(row, agent, new FakeLaunchFiles()));
         Assert.Equal(!string.Equals(agent, "claude-code", StringComparison.Ordinal), CardAgents.OnlyInTerminal(reportsTurnEnds: false, agent));
     }
 }

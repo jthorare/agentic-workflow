@@ -1,4 +1,5 @@
 using System.Reflection;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Mate;
 using ModelContextProtocol.Protocol;
@@ -14,7 +15,7 @@ namespace Aw.Sindri.Host.Mcp;
 internal static partial class McpEndpoint
 {
     /// <summary>The endpoint's path.</summary>
-    internal const string Path = "/sindri/mcp";
+    internal const string Path = SindriRoutes.Mcp;
 
     /// <summary>The server's name in the initialize answer.</summary>
     internal const string ServerName = "sindri";

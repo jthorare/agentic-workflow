@@ -21,16 +21,15 @@ public sealed class ResultFileTerminal(ICardReplyTerminal inner, ILedgerReader l
     public ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken) => inner.HasEmptyBox(launch, cancellationToken);
 
     /// <inheritdoc/>
+    public ValueTask<bool> HasIdlePrompt(LaunchId launch, AgentId provider, CancellationToken cancellationToken) =>
+        inner.HasIdlePrompt(launch, provider, cancellationToken);
+
+    /// <inheritdoc/>
     public ValueTask<bool> HasDrawn(LaunchId launch, CancellationToken cancellationToken) => inner.HasDrawn(launch, cancellationToken);
 
     // why: the added words stand behind the line, and the box is searched for the line's start
     /// <inheritdoc/>
     public ValueTask<bool> Holds(LaunchId launch, string line, CancellationToken cancellationToken) => inner.Holds(launch, line, cancellationToken);
-
-    // A column skill is a command for the card's own agent, never an answer to a workflow step.
-    /// <inheritdoc/>
-    public ValueTask<CardReplySend> SendCodexSkill(LaunchId launch, string line, CancellationToken cancellationToken) =>
-        inner.SendCodexSkill(launch, line, cancellationToken);
 
     /// <inheritdoc/>
     public async ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)

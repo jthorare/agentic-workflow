@@ -27,6 +27,14 @@ internal static partial class BoardTools
     /// <summary>board_archive's name.</summary>
     internal const string Archive = "board_archive";
 
+    private static readonly string[] _bindingSaveNames =
+    [
+        "board", "column", "event", "workflow", "actionName", "outcomeDestination", "id",
+        "hasIssue", "hasPr", "issueKeyPrefix", "sourceKind", "titleContains",
+        "skills", "workflows", "outcomeRoutes", "maxAutoEntries",
+        "memoryNames", "memoryLimit", "clearMemoryNames",
+    ];
+
     private static async ValueTask<CallToolResult> CallBindingsList(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
         if (McpArguments.Only(BindingsList, arguments, ["board", .. McpArguments.PageNames]) is { } refused)
@@ -66,14 +74,15 @@ internal static partial class BoardTools
 
     private static Result<SaveBoardBindingRequest> ReadSaveBinding(IDictionary<string, JsonElement>? arguments)
     {
-        var refused = McpArguments.Only(BindingSave, arguments, "board", "column", "event", "workflow", "actionName", "outcomeDestination", "id", "hasIssue", "hasPr", "issueKeyPrefix", "sourceKind", "titleContains", "skills", "workflows", "outcomeRoutes", "maxAutoEntries");
+        var refused = McpArguments.Only(BindingSave, arguments, _bindingSaveNames);
         var board = McpArguments.RequiredString(BindingSave, arguments, "board", "brd_0123456789abcdef");
         var column = McpArguments.RequiredString(BindingSave, arguments, "column", "In Progress");
         var ev = McpArguments.RequiredString(BindingSave, arguments, "event", "enter");
         var skills = ReadColumnSkills(arguments);
         var offered = ReadOffered(arguments);
-        // why: a rule holds either a workflow or a column's skills and list
-        var workflow = arguments?.ContainsKey("skills") == true || arguments?.ContainsKey("workflows") == true
+        var memory = ReadMemorySettings(arguments);
+        // why: a rule holds either a workflow or a column's own rule (skills, workflows, or memories)
+        var workflow = IsColumnRuleCall(arguments)
             ? McpArguments.OptionalString(BindingSave, arguments, "workflow")
             : McpArguments.RequiredString(BindingSave, arguments, "workflow", "bug-to-pr").Map(static w => (string?)w);
         var actionName = McpArguments.OptionalString(BindingSave, arguments, "actionName");
@@ -82,13 +91,31 @@ internal static partial class BoardTools
         var routes = ReadOutcomeRoutes(arguments);
         var limit = McpArguments.OptionalLong(BindingSave, arguments, "maxAutoEntries", min: 1, max: BoardAutoChain.MostEntries);
         var filter = ReadBindingFilter(arguments);
-        if (McpArguments.FirstError(refused, McpArguments.Failed(board), McpArguments.Failed(column), McpArguments.Failed(ev), McpArguments.Failed(workflow), McpArguments.Failed(actionName), McpArguments.Failed(outcome), McpArguments.Failed(id), McpArguments.Failed(filter), McpArguments.Failed(skills), McpArguments.Failed(offered), McpArguments.Failed(routes), McpArguments.Failed(limit)) is { } error)
+        var error = McpArguments.FirstError(
+            refused, McpArguments.Failed(board), McpArguments.Failed(column), McpArguments.Failed(ev), McpArguments.Failed(workflow),
+            McpArguments.Failed(actionName), McpArguments.Failed(outcome), McpArguments.Failed(id), McpArguments.Failed(filter),
+            McpArguments.Failed(skills), McpArguments.Failed(offered), McpArguments.Failed(routes), McpArguments.Failed(limit),
+            McpArguments.Failed(memory));
+        if (error is not null)
         {
             return error;
         }
 
-        return new SaveBoardBindingRequest(board.Value, column.Value, ev.Value, workflow.Value, actionName.Value, filter.Value, InputMap: null, outcome.Value, id.Value, skills.Value, (int?)limit.Value, routes.Value) { Workflows = offered.Value };
+        return new SaveBoardBindingRequest(
+            board.Value, column.Value, ev.Value, workflow.Value, actionName.Value, filter.Value,
+            InputMap: null, outcome.Value, id.Value, skills.Value, (int?)limit.Value, routes.Value)
+        {
+            Workflows = offered.Value,
+            MemoryNames = memory.Value.Names,
+            MemoryLimit = memory.Value.Limit,
+            ClearMemoryNames = memory.Value.Clear,
+        };
     }
+
+    private static bool IsColumnRuleCall(IDictionary<string, JsonElement>? arguments) =>
+        arguments is not null
+        && (arguments.ContainsKey("skills") || arguments.ContainsKey("workflows")
+            || arguments.ContainsKey("memoryNames") || arguments.ContainsKey("memoryLimit") || arguments.ContainsKey("clearMemoryNames"));
 
     private static Result<BoardBindingFilter?> ReadBindingFilter(IDictionary<string, JsonElement>? arguments)
     {

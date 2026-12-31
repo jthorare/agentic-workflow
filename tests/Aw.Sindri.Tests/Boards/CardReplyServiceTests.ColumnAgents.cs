@@ -64,9 +64,10 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Theory]
-    [InlineData("antigravity", '/')]
-    [InlineData("codex", '$')]
-    public async Task A_live_agent_that_reports_its_turns_gets_the_line_in_its_form(string agent, char trigger)
+    [InlineData("antigravity", '/', true)]
+    [InlineData("codex", '$', true)]
+    [InlineData("codex", '$', false)]
+    public async Task A_live_agent_that_reports_its_turns_gets_the_line_in_its_form(string agent, char trigger, bool registered)
     {
         var (w, card, columns) = await Columns();
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
@@ -74,8 +75,16 @@ public sealed partial class CardReplyServiceTests
         _ = await columns.Send(Champion(Entry), Token);
         var asked = Assert.Single(await Requests(w));
         card.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Ended = null, Target = AgentId.From(agent) });
-        _ = w.Files.Reporting.Add(asked.Launch);
-        w.Files.EndTurn(asked.Launch, w.Slice.Clock.GetUtcNow());
+        if (registered)
+        {
+            _ = w.Files.Reporting.Add(asked.Launch);
+            w.Files.EndTurn(asked.Launch, w.Slice.Clock.GetUtcNow());
+        }
+        else
+        {
+            w.Files.Prompt(asked.Launch, w.Slice.Clock.GetUtcNow());
+            w.Terminal.IdleProvider = agent;
+        }
 
         var sent = await columns.Send(Champion("column:Doing:1:1:2"), Token);
 
@@ -129,48 +138,36 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(("codex", "$" + Line42[1..]), (asked.Target.Value, asked.Say));
     }
 
-    [Fact]
-    public async Task A_live_codex_without_turn_reports_gets_the_column_skill_once_in_its_own_terminal()
+    [Theory]
+    [InlineData(0)] // already idle
+    [InlineData(1)] // busy on the first look
+    [InlineData(2)] // a question appeared before typing
+    public async Task A_live_codex_without_hooks_gets_the_skill_once_when_its_prompt_stays_idle(int busyOn)
     {
         var (w, card, columns) = await Columns();
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
         var asked = await AskedFor(w, card, columns, "codex");
         card.Views.Launches.Add(Running(asked) with { Target = asked.Target });
+        w.Terminal.IdleProvider = "codex";
+        var captures = 0;
+        w.Terminal.DuringCapture = () => ++captures != busyOn;
         var skill = Champion("column:Doing:1:1:2");
 
         var sent = await columns.Send(skill, Token);
-        var again = await columns.Send(skill, Token);
 
         Assert.True(sent.IsSuccess, sent.IsError ? sent.Error.Message : null);
-        Assert.Equal(("delivered", "delivered"), (sent.Value.Outcome, again.Value.Outcome));
+        Assert.Equal(busyOn == 0 ? "delivered" : "queued", sent.Value.Outcome);
+        if (busyOn != 0)
+        {
+            Assert.Empty(w.Terminal.Sent);
+            w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+            Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+        }
+
+        Assert.Equal("delivered", (await columns.Send(skill, Token)).Value.Outcome);
         Assert.Equal([asked.Launch], w.Terminal.SentTo);
         Assert.Equal(["$" + Line42[1..]], w.Terminal.Sent);
         Assert.Empty((await w.Wakes.Open(_card, Token)).Value);
-        _ = Assert.Single(await Requests(w));
-    }
-
-    [Theory]
-    [InlineData(CardReplySend.Asking)]
-    [InlineData(CardReplySend.Draft)]
-    [InlineData(CardReplySend.Refused)]
-    public async Task A_codex_skill_waits_for_the_prompt_then_goes_in_once(CardReplySend blocked)
-    {
-        var (w, card, columns) = await Columns();
-        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
-        var asked = await AskedFor(w, card, columns, "codex");
-        card.Views.Launches.Add(Running(asked) with { Target = asked.Target });
-        w.Terminal.Next = blocked;
-        var skill = Champion("column:Doing:1:1:2");
-
-        var waiting = await columns.Send(skill, Token);
-
-        Assert.Equal("queued", waiting.Value.Outcome);
-        Assert.Equal(CardWakeState.Waiting, Assert.Single((await w.Wakes.Open(_card, Token)).Value).State);
-        w.Terminal.Next = CardReplySend.Sent;
-        w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
-        Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
-        Assert.Equal("delivered", (await columns.Send(skill, Token)).Value.Outcome);
-        Assert.Equal([asked.Launch, asked.Launch], w.Terminal.SentTo);
         _ = Assert.Single(await Requests(w));
     }
 

@@ -17,6 +17,13 @@ public interface ICardReplyTerminal
     /// <returns>False also for an agent whose box can't be read.</returns>
     public ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken);
 
+    /// <summary>Whether the named agent shows its idle prompt, with no draft or work in progress.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="provider">The agent expected in this terminal.</param>
+    /// <param name="cancellationToken">Cancels the look.</param>
+    /// <returns>False when the terminal cannot prove the agent is idle.</returns>
+    public ValueTask<bool> HasIdlePrompt(LaunchId launch, AgentId provider, CancellationToken cancellationToken) => ValueTask.FromResult(false);
+
     /// <summary>Whether the agent has drawn its input box or a question. A resumed Claude Code reports its start before it draws, and text typed then can get lost (issue 7124).</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="cancellationToken">Cancels the look.</param>
@@ -29,14 +36,6 @@ public interface ICardReplyTerminal
     /// <param name="cancellationToken">Cancels the look.</param>
     /// <returns>False also when no box can be read.</returns>
     public ValueTask<bool> Holds(LaunchId launch, string line, CancellationToken cancellationToken);
-
-    /// <summary>Types a column skill only into an empty Codex prompt and verifies the text before Enter.</summary>
-    /// <param name="launch">The card's live Codex launch.</param>
-    /// <param name="line">The validated column skill line.</param>
-    /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>Refused when the terminal cannot check the prompt.</returns>
-    public ValueTask<CardReplySend> SendCodexSkill(LaunchId launch, string line, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(CardReplySend.Refused);
 
     /// <summary>Types one line and Enter.</summary>
     /// <param name="launch">The launch.</param>

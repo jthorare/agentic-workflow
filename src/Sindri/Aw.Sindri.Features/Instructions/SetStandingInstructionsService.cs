@@ -10,16 +10,16 @@ using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Instructions;
 
-/// <summary>Writes a text for the owner in person: no agent session, no home Mate, no paired device.</summary>
+/// <summary>Writes a text for the owner (at this computer or on a paired device): no agent session, no home Mate.</summary>
 internal sealed class SetStandingInstructionsService(ICallerContextAccessor callers, IViewReader views, IStandingInstructions store)
     : IService<SetStandingInstructionsRequest, SetStandingInstructionsResponse>
 {
     public async ValueTask<Result<SetStandingInstructionsResponse>> Handle(SetStandingInstructionsRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (OwnerCaller.RefusalUnlessOwner(callers, "changing the standing instructions") is { } refusal)
+        if (OwnerCaller.RefusalUnlessPerson(callers, "changing the standing instructions") is { } refused)
         {
-            return refusal;
+            return refused;
         }
 
         var text = request.Text?.Trim();
@@ -34,8 +34,33 @@ internal sealed class SetStandingInstructionsService(ICallerContextAccessor call
             return board.Error;
         }
 
+        var conflict = await CheckConcurrency(board.Value.Id, request.ExpectedSha256, cancellationToken).ConfigureAwait(false);
+        if (conflict is not null)
+        {
+            return conflict;
+        }
+
         var written = await store.Write(board.Value.Id, text, cancellationToken).ConfigureAwait(false);
         return written.IsError ? written.Error : new SetStandingInstructionsResponse(request.Board, text.Length);
+    }
+
+    private async ValueTask<Error?> CheckConcurrency(BoardId? board, string? expectedSha256, CancellationToken cancellationToken)
+    {
+        if (expectedSha256 is null)
+        {
+            return null;
+        }
+
+        var current = await store.Read(board, cancellationToken).ConfigureAwait(false);
+        if (current.IsError)
+        {
+            return current.Error;
+        }
+
+        var stored = board is null ? current.Value.All : current.Value.Board;
+        return string.Equals(StandingTexts.Sha256(stored), expectedSha256.Trim(), StringComparison.OrdinalIgnoreCase)
+            ? null
+            : SindriErrors.InstructionsConflict.With("The standing instructions changed since you read them. Reload before saving.");
     }
 
     // the board the text is for; no id is the general text

@@ -183,13 +183,17 @@ internal sealed partial class FakeSindriApi
     }
 
     /// <inheritdoc />
-    public Task<Result<MateStatusView>> StartMate(Uri api, CancellationToken cancellationToken) => RestartMate(api, cancellationToken);
+    public Task<Result<MateStatusView>> StartMate(Uri api, CancellationToken cancellationToken) => RestartMate(api, fresh: false, cancellationToken);
 
-    public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken)
+    public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken) =>
+        RestartMate(api, fresh: false, cancellationToken);
+
+    public Task<Result<MateStatusView>> RestartMate(Uri api, bool fresh, CancellationToken cancellationToken)
     {
+        var call = fresh ? "mate restart --fresh" : "mate restart";
         lock (_gate)
         {
-            _boardCalls.Add("mate restart");
+            _boardCalls.Add(call);
             LastRestartMateToken = cancellationToken;
             if (RestartMateError is null)
             {
@@ -197,7 +201,7 @@ internal sealed partial class FakeSindriApi
             }
         }
 
-        return Held<MateStatusView>("mate restart", RestartMateError is { } refused ? refused : MateStatus);
+        return Held<MateStatusView>(call, RestartMateError is { } refused ? refused : MateStatus);
     }
 
     /// <summary>When set, RestoreRexWall answers this result instead of the default one.</summary>

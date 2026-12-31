@@ -23,6 +23,7 @@ public sealed class MemorySearchFenceApiTests
         var owner = Human(host.Token.Value);
 
         var created = await host.Http.Ask(Post("/sindri/memories", """{"name":"team-notes"}""", owner));
+        await ViewScenarios.CatchUp(host, ct);
         var written = await host.Http.Ask(Post("/sindri/memories/team-notes/facts", $$"""{"text":"{{FactText}}"}""", owner));
         Assert.True(created.Status == System.Net.HttpStatusCode.OK && written.Status == System.Net.HttpStatusCode.OK, $"seed: {created.Status} {created.Body} / {written.Status} {written.Body}");
 

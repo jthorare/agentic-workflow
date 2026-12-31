@@ -19,7 +19,13 @@ internal sealed class MateAskGate(TimeProvider clock) : IDisposable
     internal MateAskView? Find(MateMessageId id) => _kept.GetValueOrDefault(id.Value);
     internal bool IsTooOld(MateMessageId id) => _floor is { } floor && string.CompareOrdinal(id.Value, floor.Value) <= 0;
     // why: each new ask types a line into the Mate's terminal, so a card waits for its open one; an ignored ask stops counting after a while
-    internal bool HasOpen(BoardCardId card) => _kept.Values.Any(a => a.Card == card && a.Answer is null && Now() - a.AskedAt < _openFor);
+    internal bool HasOpen(BoardCardId card) => _kept.Values.Any(a => a.Card == card && IsOpen(a));
+
+    /// <summary>Every open question, newest first, bounded by <see cref="Most"/>.</summary>
+    internal MateAskView[] ListOpen() =>
+        [.. _kept.Values.Where(IsOpen).OrderByDescending(static a => a.AskedAt).ThenByDescending(static a => a.Id.Value, StringComparer.Ordinal).Take(Most)];
+
+    private bool IsOpen(MateAskView ask) => ask.Answer is null && Now() - ask.AskedAt < _openFor;
 
     internal void Remove(MateMessageId id) => _ = _kept.TryRemove(id.Value, out _);
     internal Task<MateAskView> Watch(MateMessageId id) => _waiters.GetOrAdd(id.Value, static _ => new TaskCompletionSource<MateAskView>(TaskCreationOptions.RunContinuationsAsynchronously)).Task;

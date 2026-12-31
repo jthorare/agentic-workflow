@@ -217,6 +217,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-GATEWAY-002` | The directory isn't inside a profiled repo, so no gateway token can be scoped to it. | Run it from a checkout or worktree of a repo in the profile (`sindri repo status`). |
 | `SND-GATEWAY-003` | `/sindri/gateway/mcp` got no bearer token, an unknown one or an expired one (HTTP 401). | Mint a new token with `sindri gateway token` and send it as `Authorization: Bearer <token>`. |
 | `SND-GATEWAY-004` | A tool call through `/sindri/gateway/mcp` named a `repo` other than the one its token is scoped to. | Drop the `repo` argument (the token's repo is the default), or mint a token from the other repo's checkout. |
+| `SND-INST-409` | The standing instructions changed since you read them (`expectedSha256` mismatch). | Reload the standing instructions, merge your edits, and save again. |
 | `SND-ITEM-404` | No such item in the ledger. | Run `sindri observe` to list items. |
 | `SND-ITEM-409` | The item or decision changed since you looked, or is already closed or decided. | Read it again (`sindri items`), then act on what it says now. |
 | `SND-JOB-001` | The job was interrupted: its process stopped while it ran. | `sindri jobs show <id>`, then start the work again if it didn't start itself. |
@@ -327,7 +328,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-MATE-014` | The place to read older messages before isn't in the Mate's transcript, or the transcript can't be read. | Ask without `before`. |
 | `SND-MATE-015` | No question to the Mate has that id. A restart of Sindri forgets the open questions. | Look at the Mate's conversation first. Then ask again with `sindri mate ask <card> <question>`. |
 | `SND-MATE-016` | The question id belongs to another question or is too old, the card has an open question, or another answer exists. | Wait under the open id. For an old id, look at the Mate's conversation before you ask under a new one. |
-| `SND-MERGE-001` | The merge was not asked for by the owner at this computer: an agent session, the mate or a paired device asked. Nothing was merged. | Press Merge on the card in the app on the computer that runs Sindri. |
+| `SND-MERGE-001` | The merge was not asked for by the owner: an agent session or the mate asked. Nothing was merged. | Press Merge on the card in the app (at this computer or on a paired device). |
 | `SND-MERGE-002` | The pull request changed since you looked. Nothing was merged. | Look again, then press Merge. |
 | `SND-MERGE-003` | A review holds the merge: it is not done, asks for changes, has open threads or could not be read. Nothing was merged. | Read the message, finish the review or resolve the threads on GitHub, then look again. |
 | `SND-MERGE-004` | The card has an open question. Nothing was merged. | Answer the question, then press Merge. |
@@ -377,6 +378,11 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-REVIEW-008` | The Reviews tab has no GitHub connection, and the profile has no token or GitHub refused it. | Connect GitHub. |
 | `SND-REVIEW-009` | The GitHub connection needs a new sign-in, or GitHub refused its token. | Sign in to GitHub again. |
 | `SND-REVIEW-010` | A review comment was not posted. The message says why. | If the pull request has newer commits, run the review again. If the text looks like it holds a secret, edit it. If GitHub refused the line, post the comment on GitHub. |
+| `SND-REVIEW-011` | The pull request has newer commits since you read it (`expectedHead` mismatch). Nothing was submitted. | Reload the pull request to review the new head commit, then submit again. |
+| `SND-REVIEW-012` | The review submission input is invalid (bad 40-character lowercase hex `expectedHead`, unknown verdict, or empty body on Request Changes or Comment). | Fix the request fields and submit again. |
+| `SND-REVIEW-013` | The review body held text that looks like a secret. Nothing was submitted. | Remove the secret or token from the review body and submit again. |
+| `SND-REVIEW-014` | GitHub refused the review submission (for example, approving your own pull request). | Read the message from GitHub and adjust the review or submit on GitHub. |
+| `SND-REVIEW-015` | GitHub did not answer the review submission, so it may or may not have landed (`unsure: true`). | Check the pull request on GitHub before retrying; retrying with the same idempotency key is safe. |
 | `SND-REVIEW-404` | The forge has no such pull request, or Sindri has not synced it. | Check the repository and the number. For a new pull request, run `sindri index sync`, then try again. |
 | `SND-REVIEW-503` | Sindri can't reach the forge and has no saved copy of this pull request. | Try again when you are online. If the message names a refusal, fix that first. |
 | `SND-SCOPE-001` | No allowed provider can run scoping. | add anthropic to providers.allowed |

@@ -172,6 +172,8 @@ internal sealed partial class BoardBindings(
             MaxAutoEntries = r.MaxAutoEntries,
             Guidance = r.Guidance,
             Workflows = r.Workflows,
+            MemoryNames = r.MemoryNames,
+            MemoryLimit = r.MemoryLimit,
         };
         var transition = new BoardBindingTransition(request.SampleCard.Id, request.SampleCard.Version, r.Event, request.FromColumn, request.ToColumn ?? request.SampleCard.Column, request.ActionName ?? actionName);
         var decision = BoardBindingRules.Evaluate(candidate, request.SampleCard, r.Board, transition, new BoardBindingWorkflowState(r.ActiveRevision, r.SpecHash));
@@ -223,6 +225,8 @@ internal sealed partial class BoardBindings(
         MaxAutoEntries = r.MaxAutoEntries,
         Guidance = r.Guidance,
         Workflows = r.Workflows,
+        MemoryNames = r.MemoryNames,
+        MemoryLimit = r.MemoryLimit,
     };
 
     private static Error? Clash(BoardBindingRow? existing, BoardBindingId id, ResolvedBinding r)
@@ -247,6 +251,8 @@ internal sealed partial class BoardBindings(
         MaxAutoEntries = saved.MaxAutoEntries,
         Guidance = saved.Guidance,
         Workflows = saved.Workflows,
+        MemoryNames = saved.MemoryNames,
+        MemoryLimit = saved.MemoryLimit,
     };
 
     private static string SavedType(BoardBindingSaved saved) => saved.Skills is null ? EventTypes.BoardBindingSaved : EventTypes.BoardColumnRuleSaved;
@@ -264,6 +270,8 @@ internal sealed partial class BoardBindings(
         internal IReadOnlyDictionary<string, string>? OutcomeRoutes { get; init; }
         public string? Guidance { get; init; }
         public IReadOnlyList<WorkflowSlug>? Workflows { get; init; }
+        public IReadOnlyList<string>? MemoryNames { get; init; }
+        public int? MemoryLimit { get; init; }
         public BoardBindingFilter? Filter { get; init; }
         public long? Read { get; init; }
 

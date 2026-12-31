@@ -98,6 +98,8 @@ public sealed partial class WriteAttributionTests
         ["POST /sindri/toolkits/{name}/resume"] = AuditOnlyReason,
         ["POST /sindri/reviews/{owner}/{repo}/{number}/action"] = "a person's or an agent session's (#5765), and the route writes no ledger event",
         ["POST /sindri/reviews/{owner}/{repo}/{number}/comment"] = "the owner's press only, a session is refused; only the command.handled audit row names the caller",
+        ["POST /sindri/reviews/{owner}/{repo}/{number}/submit"] = "the owner's press in the app only (or paired device), a session is refused; review.submitted carries the caller's actor (SubmitPullReviewServiceTests)",
+        ["POST /sindri/reviews/login"] = "only a person (owner or paired device) saves review.login, a session is refused; review.login-set carries the caller's actor (SetReviewLoginTests)",
         ["POST /sindri/reviews/repos"] = AuditOnlyReason,   // adds a repo to the profile file
         ["POST /sindri/rex/focus"] = "a person's or an agent session's (#5765, OwnerCaller): the click appends 'rex.focus.attempted' as the caller; the owner's is proven by FocusRexSessionSecurityTests",
         ["POST /sindri/boards/{board}/wall"] = "a person's or an agent session's (#5765, OwnerCaller): the sync appends 'rex.wall.synced' as the caller; the owner's is proven by DirectHorizontalRexWallSyncTests",

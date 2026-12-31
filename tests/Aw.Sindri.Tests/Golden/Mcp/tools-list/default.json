@@ -1443,6 +1443,23 @@
             "type": "string"
           }
         },
+        "memoryNames": {
+          "type": "array",
+          "description": "Owner-only: memory names recalled into the column's brief, 5 at most; for a column's own rule, so without 'workflow'. Left out, the list stays; empty clears both memoryNames and memoryLimit. Agent sessions are refused with SND-AUTH-002.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "memoryLimit": {
+          "type": "integer",
+          "description": "Owner-only: maximum scoped memory facts recalled into the column brief (1 to 15, default 5). Agent sessions are refused with SND-AUTH-002",
+          "minimum": 1,
+          "maximum": 15
+        },
+        "clearMemoryNames": {
+          "type": "boolean",
+          "description": "Owner-only: when true, clears both memoryNames and memoryLimit on the column rule. Agent sessions are refused with SND-AUTH-002"
+        },
         "actionName": {
           "type": "string",
           "description": "Required action name when event is 'action'"

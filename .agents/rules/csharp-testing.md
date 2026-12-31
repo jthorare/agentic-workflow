@@ -104,7 +104,8 @@ ArchUnitNET (not NetArchTest), in the `integration` lane (owner, 2026-10-16), in
 | `ARCH-ID-001`, `002` | `TypedIdGuard`: the VogenDefaults block, and every id and id property (`docs/csharp/typed-ids.md`) |
 | `ARCH-REG-001`, `002`, `003` | `Packages.cs` lists every production project in the solution (by project name; analyzers excluded), each one's assembly (its `<AssemblyName>` if set) loads, and a project that is neither tier 0 nor a layer project is declared in `Packages.Unshaped` (the UI and its heads) |
 | `ARCH-ASYNC-001` | Every `Task`/`ValueTask` method on a Core interface (a port) takes a `CancellationToken`; `DisposeAsync` is exempt |
-| `ARCH-UI-001` | The UI package: no UI type uses a Sindri type; a view model uses no `Avalonia.*` type; a platform head holds no view or view model |
+| `ARCH-CONTRACT-001` | The wire contract: `Aw.Sindri.Contracts` uses no I/O and no server type, hides secrets and reads unknown JSON fields; no project compiles the source of another `src/` project |
+| `ARCH-UI-001` | The UI package: no UI type uses a Sindri type outside `Aw.Sindri.Contracts`; a view model uses no `Avalonia.*` type; a platform head holds no view or view model |
 | `ARCH-ENGINE-001` | The Temporal boundary: only `Aw.Sindri.Workflows` (the worker and the engine read adapter) references the `Temporalio` package, and only types in `Aw.Sindri.Infrastructure.Workflows` use a `Temporalio` type; the app, the CLI, the UI and the MCP server hold no Temporal client (API spec P13) |
 | `ARCH-WF-001` | A type with Temporal's `[Workflow]` attribute (its partial parts and nested types included) calls no scheduler-escaping API: `CancelAsync`, `Task.Run`/`Delay`/`WhenAny`, `ConfigureAwait(false)` (the constant only), the wall clock, `Guid.NewGuid`, `Random` and the rest listed in `Rules/WorkflowSchedulerRules.cs`; found by the attribute, never by folder |
 

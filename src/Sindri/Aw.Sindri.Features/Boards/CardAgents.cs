@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 
@@ -11,7 +12,7 @@ internal static class CardAgents
 {
     internal const string Claude = "claude-code";
 
-    private const string Codex = "codex";
+    internal const string Codex = "codex";
 
     private const string Antigravity = "antigravity";
 
@@ -44,6 +45,14 @@ internal static class CardAgents
     /// <param name="agent">The launch's agent, or null when no launch is known.</param>
     internal static bool OnlyInTerminal(bool reportsTurnEnds, string? agent) => !reportsTurnEnds && agent is not null && !string.Equals(agent, Claude, StringComparison.Ordinal);
 
+    // Codex can load the user's Sindri hooks without a per-launch settings file. Require evidence from this launch.
+    internal static bool ReportsTurns(ILaunchFiles files, LaunchId launch, string? provider) =>
+        files.ReportsTurnEnds(launch) || (string.Equals(provider, Codex, StringComparison.Ordinal)
+            && (files.PromptedAt(launch) is not null || files.HadTurn(launch)));
+
+    internal static bool CanReadPrompt(string provider) =>
+        string.Equals(provider, Codex, StringComparison.Ordinal) || string.Equals(provider, Antigravity, StringComparison.Ordinal);
+
     /// <summary>
     /// Whether an ended conversation of the agent comes back without a person's press (issue 6916). Only Claude Code: another agent reports no turn end yet,
     /// and the id it saved can miss, so a message, a red check, a timer or an agent's wake is kept and starts nothing.
@@ -64,14 +73,14 @@ internal static class CardAgents
     /// <remarks>Codex names a skill with '$', and '/' is for its own commands. Claude Code and Antigravity run '/name'. A run_skill step uses the same forms.</remarks>
     internal static string Typed(string agent, string skill) => (string.Equals(agent, Codex, StringComparison.Ordinal) ? "$" : "/") + skill;
 
-    /// <summary>A card's own live Codex can take a column skill through its checked terminal prompt without a turn report.</summary>
-    internal static bool LiveCodex(LaunchRow? launch) =>
-        launch is { Live: true, Target.Value: Codex } && string.IsNullOrEmpty(launch.Step.Run);
+    // Only a card's own live Codex can take a column skill on prompt evidence alone.
+    internal static bool CanInspectForSkill(LaunchRow? row) =>
+        row is { Live: true, Target.Value: Codex } && string.IsNullOrEmpty(row.Step.Run);
 
     /// <summary>Whether the agent holding the card would leave a column skill waiting forever.</summary>
-    internal static bool RefusesColumnSkill(LaunchRow? last, bool reportsTurnEnds) =>
+    internal static bool WaitsInTerminal(LaunchRow? last, string agent, ILaunchFiles files) =>
         last is not null && (last.Live || last.ResumableId is not null || last.State == LaunchState.Requested)
-        && OnlyInTerminal(reportsTurnEnds, last.Target.Value) && !LiveCodex(last);
+        && !CanInspectForSkill(last) && OnlyInTerminal(ReportsTurns(files, last.Id, agent), agent);
 
     /// <summary>Whether a kept line of a column has the form of <paramref name="agent"/>.</summary>
     internal static bool Runs(string agent, string line) =>

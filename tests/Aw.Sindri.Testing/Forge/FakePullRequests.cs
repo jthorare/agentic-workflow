@@ -616,12 +616,19 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
         return Done(Locate(link).Bind(p => FileTextOf(p, path, sha)));
     }
 
+    /// <summary>When set, <see cref="SubmitReview"/> refuses with this error before recording any review.</summary>
+    public Error? ReviewFailure { get; set; }
+
     /// <inheritdoc />
     public async ValueTask<Result<PullReviewOutcome>> SubmitReview(PullReview review, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(review);
         Calls.Add("SubmitReview");
         ReviewsEntered++;
+        if (ReviewFailure is { } reviewFailure)
+        {
+            return reviewFailure;
+        }
         // why: the real forge reads and then writes, so what was read before the wait is what the post goes by
         var seen = Locate(review.Link) is { IsSuccess: true } at && at.Value.Reviews.ContainsKey(review.Marker);
         if (ReviewGate is { } gate)

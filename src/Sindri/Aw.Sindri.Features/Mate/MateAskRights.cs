@@ -26,6 +26,13 @@ internal sealed class MateAskRights(ICallerContextAccessor callers, IBoardCards 
         { } caller => caller,
     };
 
+    internal Result<CallerContext> CanList() => callers.Current switch
+    {
+        { IsMate: true } caller => caller,
+        { } caller when OwnerCaller.IsPerson(caller) => caller,
+        _ => SindriErrors.AuthRefused.With("only the owner or the home Mate may list Mate questions"),
+    };
+
     internal Result<CallerContext> CanAnswer() => callers.Current switch
     {
         { IsMate: true } caller => caller,

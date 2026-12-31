@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -10,27 +11,40 @@ internal sealed partial class CardWakeDelivery
 {
     private static readonly TimeSpan _drawsWithin = TimeSpan.FromMinutes(2);
 
-    // the turn that takes a message now, or null: a session a person holds is left alone
-    private async ValueTask<DateTimeOffset?> EndedTurn(LaunchId launch, CancellationToken cancellationToken)
+    private async ValueTask<Result<(LaunchId Launch, DateTimeOffset Turn)?>> AtTurn(
+        LaunchId launch, HashSet<LaunchId> busy, CancellationToken cancellationToken, bool columnSkill = false)
     {
-        if (ports.Files.TakenOver(launch))
+        var none = Results.Success<(LaunchId, DateTimeOffset)?>(value: null);
+        // A timeout from display-message also holds the launch for this pass, before capture-pane runs.
+        if (!busy.Add(launch) || ports.Files.TakenOver(launch) || !await targets.Takes(launch, cancellationToken).ConfigureAwait(false))
         {
-            return null;
+            return none;
         }
 
-        // why: an agent that reports no turn ends gives no mark to wait for, so a wake's message goes in now; a refusal is tried again after the pause
-        if (!ports.Files.ReportsTurnEnds(launch))
+        var row = await targets.Row(launch, cancellationToken).ConfigureAwait(false);
+        if (row.IsError)
         {
-            if (!ports.Files.Started(launch))
-            {
-                return null;   // why: Sindri types only to an agent that has reported its start; text typed earlier can get lost
-            }
-
-            var now = clock.GetUtcNow();
-            return turns.Due(launch, now, now) ? now : null;
+            return row.Error;
         }
 
-        if ((ports.Files.TurnEndedAt(launch) ?? ports.Files.TurnFailedAt(launch)) is not { } turn)
+        if (await EndedTurn(launch, row.Value, columnSkill, cancellationToken).ConfigureAwait(false) is not { } turn)
+        {
+            return none;
+        }
+
+        _ = busy.Remove(launch);
+        return (launch, turn);
+    }
+
+    private async ValueTask<DateTimeOffset?> EndedTurn(LaunchId launch, LaunchRow? row, bool columnSkill, CancellationToken cancellationToken)
+    {
+        // A first hook may arrive during the pass. Keep a terminal-only launch busy so a later wake cannot overtake this one.
+        if (!CardAgents.ReportsTurns(ports.Files, launch, row?.Target.Value) && !(columnSkill && CardAgents.CanInspectForSkill(row)))
+        {
+            return CardAgents.OnlyInTerminal(reportsTurnEnds: false, row?.Target.Value) ? null : WithoutHooks(launch);
+        }
+
+        if (await targets.IdleTurn(launch, row, cancellationToken).ConfigureAwait(false) is not { } turn)
         {
             turns.Ready(launch, ready: true);   // it works
             return null;
@@ -43,17 +57,22 @@ internal sealed partial class CardWakeDelivery
 
         // the message before began no turn that was reported, so only an empty box says that the agent waits for text
         var takes = turns.Took(launch, turn)
-            ? await ports.Terminal.HasEmptyBox(launch, cancellationToken).ConfigureAwait(false)
-            : await Drawn(launch, turn, cancellationToken).ConfigureAwait(false);
+            ? await targets.EmptyAfterSend(launch, row, turn, cancellationToken).ConfigureAwait(false)
+            : await Drawn(launch, turn, row, cancellationToken).ConfigureAwait(false);
         return takes ? turn : null;
+    }
+
+    private DateTimeOffset? WithoutHooks(LaunchId launch)
+    {
+        var now = clock.GetUtcNow();
+        return ports.Files.Started(launch) && turns.Due(launch, now, now) ? now : null;
     }
 
     // why: a resumed Claude Code reports the end of a turn before it has drawn its conversation, and a long one takes seconds. Text typed until then can get
     // lost, and nothing on the screen proves it (issue 7124). So nothing is typed without a box, and after a while the card asks a person to look
-    private async ValueTask<bool> Drawn(LaunchId launch, DateTimeOffset turn, CancellationToken cancellationToken)
+    private async ValueTask<bool> Drawn(LaunchId launch, DateTimeOffset turn, LaunchRow? row, CancellationToken cancellationToken)
     {
-        var row = await targets.Row(launch, cancellationToken).ConfigureAwait(false);
-        var other = row is { IsSuccess: true, Value: { } known } && known is not { Mode: LaunchMode.Resume, Target.Value: "claude-code" };   // a row that can't be read may be a resumed one
+        var other = row is not null and not { Mode: LaunchMode.Resume, Target.Value: "claude-code" };
         var drawn = other || await ports.Terminal.HasDrawn(launch, cancellationToken).ConfigureAwait(false);
         turns.Ready(launch, drawn || clock.GetUtcNow() - turn < _drawsWithin);
         return drawn;

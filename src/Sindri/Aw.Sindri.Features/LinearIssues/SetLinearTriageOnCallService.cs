@@ -25,7 +25,7 @@ internal sealed class SetLinearTriageOnCallService(
     public async ValueTask<Result<SetLinearTriageOnCallResponse>> Handle(SetLinearTriageOnCallRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (OwnerCaller.Refusal(callers, "Changing on-call auto-triage") is { } refused)
+        if (OwnerCaller.RefusalUnlessPaired(callers, "Changing on-call auto-triage") is { } refused)
         {
             return refused;
         }

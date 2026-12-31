@@ -25,10 +25,9 @@ internal sealed class SaveBoardBindingService(BoardBindings bindings, IProjector
             return caller.Error;
         }
 
-        // why: the agent follows guidance as an instruction, so an agent must not write it (issue 6858)
-        if (request.Guidance is not null && !OwnerCaller.IsPerson(caller.Value))
+        if (PersonOnlyRefusal(request, caller.Value) is { } refused)
         {
-            return SindriErrors.AuthRefused.With("only a person writes a column's guidance; nothing was saved (fix: propose the words to the owner)");
+            return refused;
         }
 
         var checkedSkills = await skills.Check(request, cancellationToken).ConfigureAwait(false);
@@ -53,5 +52,24 @@ internal sealed class SaveBoardBindingService(BoardBindings bindings, IProjector
         return await bindings.SetState(
             new SetBoardBindingStateRequest(saved.Value.Binding.Board.Value, saved.Value.Binding.Id.Value, Paused: false, Disabled: false),
             cancellationToken).ConfigureAwait(false);
+    }
+
+    private static Error? PersonOnlyRefusal(SaveBoardBindingRequest request, CallerContext caller)
+    {
+        if (OwnerCaller.IsPerson(caller))
+        {
+            return null;
+        }
+
+        // why: the agent follows guidance as an instruction, so an agent must not write it (issue 6858)
+        if (request.Guidance is not null)
+        {
+            return SindriErrors.AuthRefused.With("only a person writes a column's guidance; nothing was saved (fix: propose the words to the owner)");
+        }
+
+        // why: scoped memory facts enter the card agent's brief, so only a person chooses which memories a column recalls
+        return request.MemoryNames is not null || request.MemoryLimit is not null || request.ClearMemoryNames
+            ? SindriErrors.AuthRefused.With("only a person configures a column's memories; nothing was saved (fix: propose the memory names to the owner)")
+            : null;
     }
 }

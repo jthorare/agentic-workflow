@@ -1,9 +1,5 @@
-using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Mate;
-using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Sessions;
-using Aw.Sindri.Testing;
-using Aw.Sindri.Testing.Launch;
 
 namespace Aw.Sindri.Tests.Mate;
 
@@ -20,42 +16,6 @@ public sealed partial class SessionTypingScreenTests
 
     // why: with text in the box, Codex no longer names "? for shortcuts" under its status row
     private const string Silent = "                                           " + Warnings + "\n";
-
-    [Fact]
-    public async Task A_card_skill_is_submitted_only_after_codex_shows_it()
-    {
-        const string Skill = "$prChampion 42";
-        var host = Host(shownAfterText: Codex(Skill, Narrow, Silent), shownBefore: Codex(Placeholder, Narrow, Shortcuts));
-        var terminal = new TmuxCardReplyTerminal(host, _tmux.Scratch, new FakeLaunchFiles());
-
-        var sent = await terminal.SendCodexSkill(A.FirstLaunchId, Skill, TestContext.Current.CancellationToken);
-
-        Assert.Equal(CardReplySend.Sent, sent);
-        var keys = Keys();
-        Assert.Equal(2, keys.Length);
-        Assert.Contains(Skill, keys[0], StringComparison.Ordinal);
-        Assert.Contains("Enter", keys[1], StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("draft")]
-    [InlineData("question")]
-    [InlineData("unreadable")]
-    public async Task A_card_skill_leaves_a_blocked_codex_terminal_untouched(string obstacle)
-    {
-        var screen = obstacle switch
-        {
-            "draft" => Codex("in progress", Narrow, Silent),
-            "question" => "  Continue?\n› 1. Yes\n  2. No\n",
-            _ => "no prompt",
-        };
-        var terminal = new TmuxCardReplyTerminal(Host(shownBefore: screen), _tmux.Scratch, new FakeLaunchFiles());
-
-        var sent = await terminal.SendCodexSkill(A.FirstLaunchId, "$prChampion 42", TestContext.Current.CancellationToken);
-
-        Assert.True(sent is CardReplySend.Draft or CardReplySend.Asking or CardReplySend.Refused);
-        Assert.Empty(Keys());
-    }
 
     [Theory]
     [InlineData(Narrow)]

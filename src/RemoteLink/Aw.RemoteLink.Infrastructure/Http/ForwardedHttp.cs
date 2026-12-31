@@ -6,16 +6,18 @@ using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.RemoteLink.Core;
 
-namespace Aw.Sindri.Ui.Phone.Http;
+namespace Aw.RemoteLink.Infrastructure.Http;
 
 /// <summary>
 /// The three calls through the forward. It goes only to 127.0.0.1: no proxy, no redirect and no cookie, so a secret can't go on to an address an answer names.
 /// </summary>
-#pragma warning disable CA1515 // Public for the head that composes the link; the link library's tests also compile this file into their test program.
-public sealed class ForwardedHttp(TimeProvider clock) : ILinkHttp, IDisposable
-#pragma warning restore CA1515
+/// <param name="service">The name the other end gives itself in its ready answer.</param>
+/// <param name="readyPath">The path that says what answers.</param>
+/// <param name="pairPath">The path a pair code goes to.</param>
+/// <param name="pingPath">The path that checks a credential.</param>
+/// <param name="clock">The clock of the call's time limit.</param>
+internal sealed class ForwardedHttp(string service, string readyPath, string pairPath, string pingPath, TimeProvider clock) : ILinkHttp, IDisposable
 {
-    private const string Service = "sindri-remote";
     private const string MarkerHeader = "X-Sindri-Remote";
     private const string TokenHeader = "X-Sindri-Token";
     private const string DataUnreadable = "SND-REMOTE-009";
@@ -29,14 +31,16 @@ public sealed class ForwardedHttp(TimeProvider clock) : ILinkHttp, IDisposable
     // A server error says nothing about who answers, so it reads as no answer: calling it another program would end the link for good.
     public async ValueTask<ReachedAnswer> Reached(int localPort, CancellationToken cancellationToken)
     {
-        using var ask = Ask(HttpMethod.Get, localPort, "/app/ready");
+        using var ask = Ask(HttpMethod.Get, localPort, readyPath);
         var answer = await Send(ask, cancellationToken).ConfigureAwait(false);
         if (answer is null || (int)answer.Status >= FirstServerError)
         {
             return ReachedAnswer.NoAnswer;
         }
 
-        return Read<ReadyWire>(answer) is { } ready && string.Equals(ready.Service, Service, StringComparison.Ordinal) && InstallId.Create(ready.InstallId) is { IsSuccess: true } install
+        return Read<ReadyWire>(answer) is { } ready
+            && string.Equals(ready.Service, service, StringComparison.Ordinal)
+            && InstallId.Create(ready.InstallId) is { IsSuccess: true } install
             ? new ReachedAnswer(ReachKind.Sindri, install.Value)
             : ReachedAnswer.NotSindri;
     }
@@ -45,7 +49,7 @@ public sealed class ForwardedHttp(TimeProvider clock) : ILinkHttp, IDisposable
     public async ValueTask<Result<PairedDevice>> Pair(int localPort, PairCode code, string deviceName, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(code);
-        using var ask = Ask(HttpMethod.Post, localPort, "/app/pair");
+        using var ask = Ask(HttpMethod.Post, localPort, pairPath);
         ask.Headers.Add(MarkerHeader, "1");
         ask.Content = new ByteArrayContent(AwJson.Serialize(new PairAsk(code.Value, deviceName), _json));
         ask.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
@@ -69,7 +73,7 @@ public sealed class ForwardedHttp(TimeProvider clock) : ILinkHttp, IDisposable
     public async ValueTask<CheckAnswer> Check(int localPort, DeviceCredential credential, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(credential);
-        using var ask = Ask(HttpMethod.Get, localPort, "/sindri/ping");
+        using var ask = Ask(HttpMethod.Get, localPort, pingPath);
         if (!ask.Headers.TryAddWithoutValidation(TokenHeader, credential.Value))
         {
             return new CheckAnswer(CheckKind.Other);
@@ -91,7 +95,8 @@ public sealed class ForwardedHttp(TimeProvider clock) : ILinkHttp, IDisposable
     private static HttpRequestMessage Ask(HttpMethod method, int localPort, string path) =>
         new(method, new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", localPort, path).Uri);
 
-    private static string? Title(HttpAnswer answer) => AwJson.Deserialize<ProblemWire>(answer.Body, _json) is { IsSuccess: true } read ? read.Value.Title : null;
+    private static string? Title(HttpAnswer answer) =>
+        AwJson.Deserialize<ForwardedProblemWire>(answer.Body, _json) is { IsSuccess: true } read ? read.Value.Title : null;
 
     private static T? Read<T>(HttpAnswer answer)
         where T : class =>

@@ -891,6 +891,13 @@
           "SSH.NET": "[2026.0.1, 2026.0.1]"
         }
       },
+      "aw.sindri.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Vogen": "[8.0.7, 8.0.7]"
+        }
+      },
       "aw.sindri.core": {
         "type": "Project",
         "dependencies": {
@@ -938,6 +945,7 @@
           "Avalonia.Themes.Fluent": "[12.1.6, 12.1.6]",
           "Aw.Kernel": "[1.0.0, )",
           "Aw.Redaction": "[1.0.0, )",
+          "Aw.Sindri.Contracts": "[1.0.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.12, 10.0.12]"
         }
       },
@@ -948,6 +956,7 @@
           "Avalonia.Fonts.Inter": "[12.1.6, 12.1.6]",
           "Aw.Kernel": "[1.0.0, )",
           "Aw.RemoteLink.Core": "[1.0.0, )",
+          "Aw.Sindri.Contracts": "[1.0.0, )",
           "Aw.Sindri.Ui": "[1.0.0, )"
         }
       },
@@ -1047,6 +1056,7 @@
           "Aw.RemoteLink.Core": "[1.0.0, )",
           "Aw.RemoteLink.Features": "[1.0.0, )",
           "Aw.RemoteLink.Infrastructure": "[1.0.0, )",
+          "Aw.Sindri.Contracts": "[1.0.0, )",
           "Aw.Sindri.Core": "[1.0.0, )",
           "Aw.Sindri.Features": "[1.0.0, )",
           "Aw.Sindri.Infrastructure": "[1.0.0, )",

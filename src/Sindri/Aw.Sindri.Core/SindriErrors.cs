@@ -314,7 +314,8 @@ public static partial class SindriErrors
         GraphResumeDisabled, GraphRequestIdReused, GraphInputsRefused, GraphRunBusy,
         SkillResultUnreadable, SkillResultWrongSkill, SkillVerdictUnmapped, SkillOutputInvalid, SkillRequirementMissing, SkillPrInputInvalid,
         SkillAgentCopyDiffers, SkillPrFetchFailed,
-        ReviewInvalid, ReviewProjectUnknown, ReviewCommandCheck, ReviewNotSynced, ReviewFixNotPosted, ReviewCommentNotPosted, ReviewRepoUnsynced, ReviewNoLogin,
+        ReviewInvalid, ReviewProjectUnknown, ReviewCommandCheck, ReviewNotSynced, ReviewFixNotPosted, ReviewCommentNotPosted, ReviewHeadMoved,
+        ReviewSubmitInvalid, ReviewSecretRefused, ReviewRejected, ReviewSubmitUnavailable, ReviewRepoUnsynced, ReviewNoLogin,
         ReviewNoConnection, ReviewSignInAgain, ReviewPrNotFound, ReviewOfflineUncached,
         ReadyPolicyInvalid, ReadyProofUnavailable, ReadyReceiptsUnavailable, ReadyRecordFailed, ReadyProofNotRead, ReadyReceiptRefused,
         ReadyReceiptKeysUnreadable,
@@ -339,6 +340,6 @@ public static partial class SindriErrors
         .. EveryHome(),
         .. EveryMessages(),
         .. EveryAgentStart(), .. EveryBoards(), .. EveryCanvases(), .. EveryOutcomes(), .. EveryRemote(), .. EveryTunnel(), .. EveryMate(), .. EveryWake(),
-        .. EveryLease(), .. EveryWorkshop(), .. EveryChat(),
+        .. EveryLease(), .. EveryWorkshop(), .. EveryChat(), .. EveryInstructions(),
     ];
 }

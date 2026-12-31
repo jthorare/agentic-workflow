@@ -103,7 +103,8 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
             return Results.Success<string?>(value: null);
         }
 
-        return CardAgents.RefusesColumnSkill(last, ports.Files.ReportsTurnEnds(last.Id)) ? TerminalOnly : Results.Success<string?>(value: null);
+        // why: a line that was not carried into the agent's opening message would wait for ever behind an agent that gets messages only in its terminal
+        return CardAgents.WaitsInTerminal(last, agent, ports.Files) ? TerminalOnly : Results.Success<string?>(value: null);
     }
 
     /// <summary>The waiting line as it is to be typed now; null when the card moved on or the column sends nothing any more, and the line was taken back.</summary>

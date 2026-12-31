@@ -45,7 +45,7 @@ internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICall
         CancellationToken cancellationToken)
     {
         var (open, accepts) = sender;
-        var reports = files.ReportsTurnEnds(ask.Launch);
+        var reports = CardAgents.ReportsTurns(files, ask.Launch, ask.Provider);
         var now = Now(accepts, reports);
         var ahead = await Ahead(open, ask.Launch, cancellationToken).ConfigureAwait(false);
         if (ahead.IsError)
@@ -54,7 +54,7 @@ internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICall
         }
 
         var waiting = ahead.Value;
-        if (!waiting && !MidTurn(ask.Launch))
+        if (!waiting && (!reports || CardAgentTurns.Over(files, ask.Launch) == true))
         {
             return now;
         }
@@ -139,6 +139,4 @@ internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICall
     }
 
     private static Error Uncertain() => SindriErrors.WakeUncertainEarlier.With("An earlier message to this card is uncertain (fix: look at the terminal, then release it)");
-
-    private bool MidTurn(LaunchId launch) => CardAgentTurns.Over(files, launch) == false;
 }
