@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Aw.Architecture.Tests.Rules;
@@ -11,7 +12,7 @@ namespace Aw.Architecture.Tests;
 public sealed class RemoteScopeSyncTests
 {
     private static readonly Assembly _features = Assembly.Load("Aw.Sindri.Features");
-    private static readonly Type[] _types = _features.GetTypes().Where(t => !t.IsNested).ToArray();
+    private static readonly Type[] _types = [.. _features.GetTypes().Where(t => !t.IsNested)];
 
     // These commands rely on the command chain or a domain-specific gate. A new write must opt in explicitly.
     private static readonly HashSet<string> _chain = new(StringComparer.Ordinal)
@@ -79,7 +80,7 @@ public sealed class RemoteScopeSyncTests
         foreach (var row in HostIntrospection.Catalog().Rows.Where(r => RemoteScope.Allows(r.Action)))
         {
             var name = row.Action.Value.Split(':')[0];
-            if (name == "PairDevice" || name == "IssueSocketTicket")
+            if (string.Equals(name, "PairDevice", StringComparison.Ordinal) || string.Equals(name, "IssueSocketTicket", StringComparison.Ordinal))
             {
                 continue; // Pairing and socket tickets have their own credential checks.
             }
@@ -116,7 +117,7 @@ public sealed class RemoteScopeSyncTests
     {
         var owner = calls.Where(m => m.DeclaringType == typeof(OwnerCaller)).Select(m => m.Name).ToHashSet(StringComparer.Ordinal);
         var expected = _person.GetValueOrDefault(name, nameof(OwnerCaller.RefusalUnlessPaired));
-        foreach (var local in owner.Where(m => m == nameof(OwnerCaller.Refusal) || m == nameof(OwnerCaller.RefusalUnlessOwner)))
+        foreach (var local in owner.Intersect([nameof(OwnerCaller.Refusal), nameof(OwnerCaller.RefusalUnlessOwner)], StringComparer.Ordinal))
         {
             Assert.Fail($"{SourceLine(service, "OwnerCaller." + local + "(")}: {name} in {service.Name} must use OwnerCaller.{expected} instead of OwnerCaller.{local}.");
         }
@@ -150,7 +151,7 @@ public sealed class RemoteScopeSyncTests
     private static readonly string[] _scope = File.ReadAllLines(Path.Combine(Solution.RepoRoot, "src/Sindri/Aw.Sindri.Core/Remote/RemoteScope.cs"));
 
     private static string ScopeLine(string name) =>
-        $"RemoteScope.cs:{Array.FindIndex(_scope, line => line.Contains("\"" + name + "\"", StringComparison.Ordinal)) + 1}";
+        string.Create(CultureInfo.InvariantCulture, $"RemoteScope.cs:{Array.FindIndex(_scope, line => line.Contains("\"" + name + "\"", StringComparison.Ordinal)) + 1}");
 
     private static string SourceLine(Type type, string needle)
     {
@@ -162,6 +163,6 @@ public sealed class RemoteScopeSyncTests
         }
 
         var line = Array.FindIndex(File.ReadAllLines(file), text => text.Contains(needle, StringComparison.Ordinal));
-        return $"{Path.GetRelativePath(Solution.RepoRoot, file)}:{Math.Max(1, line + 1)}";
+        return string.Create(CultureInfo.InvariantCulture, $"{Path.GetRelativePath(Solution.RepoRoot, file)}:{Math.Max(1, line + 1)}");
     }
 }
