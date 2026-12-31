@@ -47,7 +47,8 @@ internal static class CardAgents
 
     // Codex can load the user's Sindri hooks without a per-launch settings file. Require evidence from this launch.
     internal static bool ReportsTurns(ILaunchFiles files, LaunchId launch, string? provider) =>
-        files.ReportsTurnEnds(launch) || (string.Equals(provider, Codex, StringComparison.Ordinal) && (files.PromptedAt(launch) is not null || files.HadTurn(launch)));
+        files.ReportsTurnEnds(launch) || (string.Equals(provider, Codex, StringComparison.Ordinal)
+            && (files.PromptedAt(launch) is not null || files.HadTurn(launch)));
 
     internal static bool CanReadPrompt(string provider) =>
         string.Equals(provider, Codex, StringComparison.Ordinal) || string.Equals(provider, Antigravity, StringComparison.Ordinal);

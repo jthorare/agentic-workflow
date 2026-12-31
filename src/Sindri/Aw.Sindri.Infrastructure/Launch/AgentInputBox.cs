@@ -32,8 +32,10 @@ internal static partial class AgentInputBox
 
     // A reply can mention the shortcut. The running status puts it inside the timer or on its own line.
     private static bool Working(string row) =>
-        row.Contains("esc to interrupt)", StringComparison.OrdinalIgnoreCase) || row.Contains("esc to cancel)", StringComparison.OrdinalIgnoreCase)
-        || row.TrimStart().StartsWith("esc to interrupt", StringComparison.OrdinalIgnoreCase) || row.TrimStart().StartsWith("esc to cancel", StringComparison.OrdinalIgnoreCase);
+        row.Contains("• esc to interrupt", StringComparison.OrdinalIgnoreCase) || row.Contains("(esc to interrupt)", StringComparison.OrdinalIgnoreCase)
+        || row.Contains("(esc to cancel)", StringComparison.OrdinalIgnoreCase) || row.Contains("• esc to cancel", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(row.Trim(), "esc to interrupt", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(row.Trim(), "esc to cancel", StringComparison.OrdinalIgnoreCase);
 
     private static bool EmptyPrompt(string styled, string provider, PromptScreen screen, string mark, string[] footer) =>
         provider switch

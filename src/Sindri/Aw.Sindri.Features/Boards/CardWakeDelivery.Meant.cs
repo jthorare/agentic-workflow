@@ -11,10 +11,12 @@ internal sealed partial class CardWakeDelivery
 {
     private static readonly TimeSpan _drawsWithin = TimeSpan.FromMinutes(2);
 
-    private async ValueTask<Result<(LaunchId Launch, DateTimeOffset Turn)?>> AtTurn(LaunchId launch, HashSet<LaunchId> busy, CancellationToken cancellationToken)
+    private async ValueTask<Result<(LaunchId Launch, DateTimeOffset Turn)?>> AtTurn(
+        LaunchId launch, HashSet<LaunchId> busy, CancellationToken cancellationToken)
     {
         var none = Results.Success<(LaunchId, DateTimeOffset)?>(value: null);
-        if (!busy.Add(launch) || ports.Files.TakenOver(launch))
+        // A timeout from display-message also holds the launch for this pass, before capture-pane runs.
+        if (!busy.Add(launch) || ports.Files.TakenOver(launch) || !await targets.Takes(launch, cancellationToken).ConfigureAwait(false))
         {
             return none;
         }

@@ -23,7 +23,8 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
     internal const string QuestionRoute = "question";
     internal const string TerminalRoute = "terminal";
 
-    internal async ValueTask<Result<CardReplyTarget>> Resolve(BoardCardDetail detail, bool automatic, CancellationToken cancellationToken)
+    internal async ValueTask<Result<CardReplyTarget>> Resolve(
+        BoardCardDetail detail, bool automatic, CancellationToken cancellationToken, bool checkInput = true)
     {
         if (detail.Card.HandsOff || detail.Card.Archived)
         {
@@ -51,7 +52,7 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
             }
         }
 
-        return await Terminal(detail, run, automatic, cancellationToken).ConfigureAwait(false);
+        return await Terminal(detail, run, automatic, checkInput, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -242,7 +243,8 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
         return Pick(cards, run?.Id.Value, detail.History, automatic);
     }
 
-    private async ValueTask<Result<CardReplyTarget>> Terminal(BoardCardDetail detail, WorkflowRunRow? run, bool automatic, CancellationToken cancellationToken)
+    private async ValueTask<Result<CardReplyTarget>> Terminal(
+        BoardCardDetail detail, WorkflowRunRow? run, bool automatic, bool checkInput, CancellationToken cancellationToken)
     {
         var found = await Launch(detail, run, automatic, cancellationToken).ConfigureAwait(false);
         if (found.IsError)
@@ -257,7 +259,7 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
                 : "No agent of this card is running.");
         }
 
-        if (await terminal.Input(launch.Id, cancellationToken).ConfigureAwait(false) is var input and not TerminalInput.Ready)
+        if (checkInput && await terminal.Input(launch.Id, cancellationToken).ConfigureAwait(false) is var input and not TerminalInput.Ready)
         {
             return Unavailable(TerminalInputWords.Of(input, launch.Attach));
         }
