@@ -304,6 +304,17 @@ lacks "log has no api key" "$logtxt" "hunter2supersecret"
 has "log shows redaction" "$logtxt" "[redacted]"
 
 # ---------------------------------------------------------------------------------------------------------------------
+echo "# even when only skill dependencies remain, clean ignored output and preserve local work"
+mkdir -p "$D4/root/skills/old/node_modules" "$D4/root/skills/local/node_modules"
+echo '/skills/old/node_modules/' >> "$D4/root/.gitignore"
+touch "$D4/root/skills/old/node_modules/dependency" "$D4/root/skills/local/node_modules/notes"
+out="$(run "$D4" --post-link --dry-run)"
+has "dry run lists skill dependencies" "$out" "skills/old/node_modules"
+[ -f "$D4/root/skills/old/node_modules/dependency" ] || bad "dry run removed dependencies"
+out="$(run "$D4" --post-link)"
+[ ! -d "$D4/root/skills/old/node_modules" ] || bad "ignored skill dependencies left behind"
+[ -f "$D4/root/skills/local/node_modules/notes" ] || bad "local skill work deleted"
+
 echo "# a second run changes nothing"
 before="$(snap "$D4")"
 out="$(run "$D4" --pre-link)"; rc=$?; check "second pre-link exits 0" "$rc" 0; has "second pre-link: nothing to remove" "$out" "nothing to remove"
