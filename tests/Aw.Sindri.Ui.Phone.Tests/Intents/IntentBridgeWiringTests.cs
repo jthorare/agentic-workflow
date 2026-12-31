@@ -24,7 +24,7 @@ public sealed class IntentBridgeWiringTests
         var payload = Encoding.UTF8.GetBytes("""{"intent":"ListComputers"}""");
         var result = IntentBridgeMarshaling.DecodeResponse(await dispatcher.DispatchUtf8Async(payload, ct)).Value;
         Assert.True(result.Ok);
-        Assert.Equal([PhoneRig.Work.Id.Value, PhoneRig.Studio.Id.Value], result.Items!.Select(static item => item.Id));
+        Assert.Equal([PhoneRig.Work.Id.Value, PhoneRig.Studio.Id.Value], result.Items!.Select(static item => item.Id), StringComparer.Ordinal);
         Assert.Equal(PhoneRig.Work.Id.Value, (await dispatcher.DispatchAsync(new IntentRequest("StartAgent"), ct)).ComputerId);
         book.NoteConnected(PhoneRig.Studio.Id, KnownInstants.Epoch.AddMinutes(2));
         Assert.Equal(PhoneRig.Studio.Id.Value, (await dispatcher.DispatchAsync(new IntentRequest("StartAgent"), ct)).ComputerId);
@@ -44,7 +44,7 @@ public sealed class IntentBridgeWiringTests
         var phone = new PhoneViewModel(host.Ports, rig.Tabs, host.Book);
         host.Attach(phone);
         Assert.Equal([UnlockMethod.Biometrics], rig.Lock.Asked);
-        Assert.IsType<ComputersViewModel>(phone.Screen);
+        _ = Assert.IsType<ComputersViewModel>(phone.Screen);
         Assert.Empty(rig.Sindri.Calls);
     });
 

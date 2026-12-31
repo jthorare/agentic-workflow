@@ -68,7 +68,7 @@
     <Exec Command="bash Intents/Swift/build.sh &quot;$(RuntimeIdentifier)&quot; &quot;$(_IntentDir)&quot;" />
     <ItemGroup>
       <NativeReference Include="$(_IntentDir)/libSindriIntents.a" Kind="Static" ForceLoad="true"
-                       LinkWithSwiftSystemLibraries="true" LinkerFlags="-framework AppIntents -Wl,-u,_sindri_intents_register" />
+                       LinkWithSwiftSystemLibraries="true" LinkerFlags="-framework AppIntents -Wl,-u,_sindri_intents_register -Wl,-exported_symbol,_sindri_intents_register" />
       <BundleResource Include="$(_IntentDir)/Metadata.appintents/extract.actionsdata" LogicalName="Metadata.appintents/extract.actionsdata" />
       <BundleResource Include="$(_IntentDir)/Metadata.appintents/version.json" LogicalName="Metadata.appintents/version.json" />
     </ItemGroup>
