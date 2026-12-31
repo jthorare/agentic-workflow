@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
@@ -55,7 +56,7 @@ public sealed class TmuxCardReplyTerminalEndedTests : IDisposable
         var input = await terminal.Input(A.FirstLaunchId, Token);
         var sent = await terminal.Send(A.FirstLaunchId, "a card's message", Token);
 
-        Assert.False(await terminal.HasIdlePrompt(A.FirstLaunchId, "codex", Token));
+        Assert.False(await terminal.HasIdlePrompt(A.FirstLaunchId, AgentId.From("codex"), Token));
         Assert.Equal(TerminalInput.Ended, input);
         Assert.Equal(CardReplySend.Refused, sent);   // refused means that nothing was typed, so the message stays waiting
         Assert.False(File.Exists(Log));   // tmux was not even asked

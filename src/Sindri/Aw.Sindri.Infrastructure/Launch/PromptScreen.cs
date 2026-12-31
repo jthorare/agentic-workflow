@@ -27,7 +27,8 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
             return new PromptScreen(text, Typed: null, PromptMode.Unnamed);
         }
 
-        var marked = rows[box.Start].StartsWith('❯') || AgentInputBox.IsAntigravityPrompt(rows[box.Start]);
+        var claude = rows[box.Start].StartsWith('❯');
+        var marked = claude || AgentInputBox.IsAntigravityPrompt(rows[box.Start]);
         var scrolled = AgentInputBox.IsScrolledRule(rows[box.Start - 1]);
         if (!marked && !scrolled)
         {
@@ -37,7 +38,7 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
         var skip = scrolled ? 0 : 1;   // behind the mark when the first row is still visible
         var from = rows.Take(box.Start).Sum(static r => r.Length + 1) + skip;
         var length = rows[box.Start..box.End].Sum(static r => r.Length + 1) - 1 - skip;
-        var typed = ByHand(text.AsSpan(from, length), styles.AsSpan(from, length));
+        var typed = ByHand(text.AsSpan(from, length), styles.AsSpan(from, length), claude);
         return new PromptScreen(text, scrolled && typed.Length == 0 ? "\u2191" : typed, Named(rows[box.End..]));
     }
 
@@ -60,7 +61,7 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
         return below.Any(static r => r.Contains("-- VISUAL", StringComparison.Ordinal)) ? PromptMode.Visual : PromptMode.Unnamed;
     }
 
-    private static string ByHand(ReadOnlySpan<char> text, ReadOnlySpan<char> styles)
+    private static string ByHand(ReadOnlySpan<char> text, ReadOnlySpan<char> styles, bool claude)
     {
         var typed = new StringBuilder();
         var last = Normal;
@@ -85,7 +86,7 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
         // why: when Claude draws the cursor itself, the first letter of its suggestion is in reverse video and not dim (issue 5440)
         var cursor = suggested && typed.Length == 1 && last == Reverse;
         var words = typed.ToString();
-        return cursor || words.StartsWith(Placeholder, StringComparison.Ordinal) ? string.Empty : words;
+        return claude && (cursor || words.StartsWith(Placeholder, StringComparison.Ordinal)) ? string.Empty : words;
     }
 
     // the text, and the style of each of its characters

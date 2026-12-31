@@ -86,12 +86,14 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
     // why: one given up for a gone agent is not this agent's, so it holds nothing back
     private async ValueTask<Result<Unit>> Oldest(BoardCardDetail detail, IReadOnlyList<CardWake> waiting, bool held, CancellationToken cancellationToken)
     {
+        // Once a launch is busy, checking it again for a later message can let that message overtake the first.
+        HashSet<LaunchId> busy = [];
         // why: one that was refused too often has failed; it stays on the card for a person and holds nothing back
         foreach (var wake in waiting.Where(static w => !w.Failed))
         {
             var went = columns is not null && CardColumnLines.Is(wake)
-                ? await ColumnLine(columns, detail, wake, held, cancellationToken).ConfigureAwait(false)
-                : await TypedOrBroughtBack(detail, wake, held, cancellationToken).ConfigureAwait(false);
+                ? await ColumnLine(columns, detail, wake, (held, busy), cancellationToken).ConfigureAwait(false)
+                : await TypedOrBroughtBack(detail, wake, (held, busy), cancellationToken).ConfigureAwait(false);
             if (went.IsError)
             {
                 return went.Error;
@@ -107,9 +109,10 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
     }
 
     // why: a message kept for an agent that has ended brings that agent back, by the same rule as a column's line (issue 6752)
-    private async ValueTask<Result<bool>> TypedOrBroughtBack(BoardCardDetail detail, CardWake wake, bool held, CancellationToken cancellationToken)
+    private async ValueTask<Result<bool>> TypedOrBroughtBack(BoardCardDetail detail, CardWake wake, (bool Held, HashSet<LaunchId> Busy) pass, CancellationToken cancellationToken)
     {
-        var typed = await Typed(detail, wake, cancellationToken).ConfigureAwait(false);
+        var (held, busy) = pass;
+        var typed = await Typed(detail, wake, busy, cancellationToken).ConfigureAwait(false);
         if (typed.IsError || typed.Value || columns is null || wake.Launch is null || detail.Card.HandsOff || detail.Card.Archived)
         {
             return typed;
@@ -132,8 +135,9 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
     }
 
     // why: a column's line is looked at again under the card's lock right before it is typed, so a card that moved on gets no old skill
-    private async ValueTask<Result<bool>> ColumnLine(CardColumnLines lines, BoardCardDetail detail, CardWake wake, bool held, CancellationToken cancellationToken)
+    private async ValueTask<Result<bool>> ColumnLine(CardColumnLines lines, BoardCardDetail detail, CardWake wake, (bool Held, HashSet<LaunchId> Busy) pass, CancellationToken cancellationToken)
     {
+        var (held, busy) = pass;
         async ValueTask<Result<bool>> Look(BoardCardDetail now)
         {
             var current = await lines.Still(now, wake, cancellationToken).ConfigureAwait(false);
@@ -142,7 +146,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
                 return current.IsError ? current.Error : false;
             }
 
-            var typed = await Typed(now, line, cancellationToken).ConfigureAwait(false);
+            var typed = await Typed(now, line, busy, cancellationToken).ConfigureAwait(false);
             if (typed.IsError || typed.Value)
             {
                 return typed;
@@ -156,9 +160,9 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
     }
 
     // true when this message ends the pass for its card: its text was sent
-    private async ValueTask<Result<bool>> Typed(BoardCardDetail detail, CardWake wake, CancellationToken cancellationToken)
+    private async ValueTask<Result<bool>> Typed(BoardCardDetail detail, CardWake wake, HashSet<LaunchId> busy, CancellationToken cancellationToken)
     {
-        var ready = await Ready(detail, wake, cancellationToken).ConfigureAwait(false);
+        var ready = await Ready(detail, wake, busy, cancellationToken).ConfigureAwait(false);
         if (ready.IsError || ready.Value is not { } at)
         {
             return ready.IsError ? ready.Error : false;
@@ -178,13 +182,13 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
     }
 
     // the agent that may get this message now, or null: a card with no agent, or one that asks through its run, keeps it
-    private async ValueTask<Result<(LaunchId Launch, DateTimeOffset Turn)?>> Ready(BoardCardDetail detail, CardWake wake, CancellationToken cancellationToken)
+    private async ValueTask<Result<(LaunchId Launch, DateTimeOffset Turn)?>> Ready(BoardCardDetail detail, CardWake wake, HashSet<LaunchId> busy, CancellationToken cancellationToken)
     {
         var none = Results.Success<(LaunchId, DateTimeOffset)?>(value: null);
         var person = CardWakeSentences.IsPerson(wake.Source);
         if (CardColumnLines.Is(wake))
         {
-            return await OwnReady(detail, cancellationToken).ConfigureAwait(false);
+            return await OwnReady(detail, busy, cancellationToken).ConfigureAwait(false);
         }
 
         var target = await targets.Resolve(detail, automatic: !person, cancellationToken).ConfigureAwait(false);
@@ -193,16 +197,22 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return Unresolved(target.Error);
         }
 
-        if (target.Value.Terminal is not { } launch || await EndedTurn(launch, cancellationToken).ConfigureAwait(false) is not { } turn)
+        if (target.Value.Terminal is not { } launch)
         {
             return none;
         }
 
+        var turn = await AtTurn(launch, busy, cancellationToken).ConfigureAwait(false);
+        if (turn.IsError || turn.Value is null)
+        {
+            return turn;
+        }
+
         var meant = await Meant(wake, launch, cancellationToken).ConfigureAwait(false);
-        return meant.IsError ? meant.Error : meant.Value ? (launch, turn) : none;
+        return meant.IsError ? meant.Error : meant.Value ? turn : none;
     }
 
-    private async ValueTask<Result<(LaunchId Launch, DateTimeOffset Turn)?>> OwnReady(BoardCardDetail detail, CancellationToken cancellationToken)
+    private async ValueTask<Result<(LaunchId Launch, DateTimeOffset Turn)?>> OwnReady(BoardCardDetail detail, HashSet<LaunchId> busy, CancellationToken cancellationToken)
     {
         var none = Results.Success<(LaunchId, DateTimeOffset)?>(value: null);
         var own = await targets.Own(detail, cancellationToken).ConfigureAwait(false);
@@ -211,6 +221,6 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return own.IsError ? own.Error : none;
         }
 
-        return await EndedTurn(launch, cancellationToken).ConfigureAwait(false) is { } turn ? (launch, turn) : none;
+        return await AtTurn(launch, busy, cancellationToken).ConfigureAwait(false);
     }
 }

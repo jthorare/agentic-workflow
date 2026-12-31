@@ -22,7 +22,7 @@ public sealed class EmptyBoxTests
     {
         using var home = new TempHome();
         var terminal = Captured(home.Path, above + "\n────\n" + box + "\n────\n? for shortcuts\n");
-        Assert.Equal(idle, await terminal.HasIdlePrompt(A.FirstLaunchId, provider, TestContext.Current.CancellationToken));
+        Assert.Equal(idle, await terminal.HasIdlePrompt(A.FirstLaunchId, AgentId.From(provider), TestContext.Current.CancellationToken));
     }
 
     [Theory(Timeout = 60_000)]

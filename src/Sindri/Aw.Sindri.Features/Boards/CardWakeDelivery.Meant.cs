@@ -11,27 +11,38 @@ internal sealed partial class CardWakeDelivery
 {
     private static readonly TimeSpan _drawsWithin = TimeSpan.FromMinutes(2);
 
-    // the turn that takes a message now, or null: a session a person holds is left alone
-    private async ValueTask<DateTimeOffset?> EndedTurn(LaunchId launch, CancellationToken cancellationToken)
+    private async ValueTask<Result<(LaunchId Launch, DateTimeOffset Turn)?>> AtTurn(LaunchId launch, HashSet<LaunchId> busy, CancellationToken cancellationToken)
     {
-        if (ports.Files.TakenOver(launch))
+        var none = Results.Success<(LaunchId, DateTimeOffset)?>(value: null);
+        if (!busy.Add(launch) || ports.Files.TakenOver(launch))
         {
-            return null;
+            return none;
         }
 
         var row = await targets.Row(launch, cancellationToken).ConfigureAwait(false);
         if (row.IsError)
         {
-            return null;
+            return row.Error;
         }
 
+        if (await EndedTurn(launch, row.Value, cancellationToken).ConfigureAwait(false) is not { } turn)
+        {
+            return none;
+        }
+
+        _ = busy.Remove(launch);
+        return (launch, turn);
+    }
+
+    private async ValueTask<DateTimeOffset?> EndedTurn(LaunchId launch, LaunchRow? row, CancellationToken cancellationToken)
+    {
         // why: an agent that reports no turn ends gives no mark to wait for, so a wake's message goes in now; a refusal is tried again after the pause
-        if (!CardAgents.ReportsTurns(ports.Files, launch, row.Value?.Target.Value))
+        if (!CardAgents.ReportsTurns(ports.Files, launch, row?.Target.Value))
         {
             return WithoutHooks(launch);
         }
 
-        if (await targets.IdleTurn(launch, row.Value, cancellationToken).ConfigureAwait(false) is not { } turn)
+        if (await targets.IdleTurn(launch, row, cancellationToken).ConfigureAwait(false) is not { } turn)
         {
             turns.Ready(launch, ready: true);   // it works
             return null;
@@ -44,8 +55,8 @@ internal sealed partial class CardWakeDelivery
 
         // the message before began no turn that was reported, so only an empty box says that the agent waits for text
         var takes = turns.Took(launch, turn)
-            ? await targets.EmptyAfterSend(launch, row.Value, cancellationToken).ConfigureAwait(false)
-            : await Drawn(launch, turn, row.Value, cancellationToken).ConfigureAwait(false);
+            ? await targets.EmptyAfterSend(launch, row, cancellationToken).ConfigureAwait(false)
+            : await Drawn(launch, turn, row, cancellationToken).ConfigureAwait(false);
         return takes ? turn : null;
     }
 

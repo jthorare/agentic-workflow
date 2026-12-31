@@ -73,12 +73,19 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal([Typed], w.Terminal.Sent);
     }
 
-    [Fact]
-    public async Task A_new_prompt_during_capture_keeps_a_direct_reply_queued()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_new_prompt_during_capture_keeps_a_direct_reply_queued(bool staleStop)
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
         w.Views.Target = AgentId.From("codex");
+        if (staleStop)
+        {
+            w.Files.EndTurn(_launch, w.Slice.Clock.GetUtcNow());
+        }
+
         w.Files.Prompt(_launch, w.Slice.Clock.GetUtcNow());
         Assert.Equal("queued", (await w.Reply(First, Line, _queued)).Value.Outcome);
         w.Terminal.IdleProvider = "codex";

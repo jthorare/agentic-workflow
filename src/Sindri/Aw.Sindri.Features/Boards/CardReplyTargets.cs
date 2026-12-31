@@ -101,8 +101,8 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
         // without checking its prompt, even if an earlier turn left a stop marker.
         if (sending && string.Equals(provider, CardAgents.Codex, StringComparison.Ordinal) && !files.ReportsTurnEnds(launch))
         {
-            return !CardAgents.ReportsTurns(files, launch, provider) || !CanInspect(launch)
-                || !await terminal.HasIdlePrompt(launch, CardAgents.Codex, cancellationToken).ConfigureAwait(false);
+            return !CardAgents.ReportsTurns(files, launch, provider)
+                || await IdleTurn(launch, row.Value, cancellationToken).ConfigureAwait(false) is null;
         }
 
         return CardAgents.OnlyInTerminal(CardAgents.ReportsTurns(files, launch, provider), provider);
@@ -112,24 +112,30 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
     // delivery passes cannot each spend the same idle observation on another message.
     internal async ValueTask<DateTimeOffset?> IdleTurn(LaunchId launch, LaunchRow? row, CancellationToken cancellationToken)
     {
-        if ((files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch)) is { } ended)
+        var ended = files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch);
+        if (ended is not null && (files.ReportsTurnEnds(launch) || row is not { Target.Value: CardAgents.Codex }))
         {
             return ended;
         }
 
+        return await AtPrompt(launch, row, ended, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<DateTimeOffset?> AtPrompt(LaunchId launch, LaunchRow? row, DateTimeOffset? ended, CancellationToken cancellationToken)
+    {
         if (row is not { Live: true } || !CardAgents.CanReadPrompt(row.Target.Value) || !CanInspect(launch))
         {
             return null;
         }
 
         var prompted = files.PromptedAt(launch);
-        var idle = await terminal.HasIdlePrompt(launch, row.Target.Value, cancellationToken).ConfigureAwait(false);
-        return idle && CanInspect(launch) && files.PromptedAt(launch) == prompted ? prompted ?? row.RequestedAt : null;
+        var idle = await terminal.HasIdlePrompt(launch, row.Target, cancellationToken).ConfigureAwait(false);
+        return idle && CanInspect(launch) && files.PromptedAt(launch) == prompted ? ended ?? prompted ?? row.RequestedAt : null;
     }
 
     internal ValueTask<bool> EmptyAfterSend(LaunchId launch, LaunchRow? row, CancellationToken cancellationToken) =>
         row is not null && CardAgents.CanReadPrompt(row.Target.Value)
-            ? terminal.HasIdlePrompt(launch, row.Target.Value, cancellationToken) : terminal.HasEmptyBox(launch, cancellationToken);
+            ? terminal.HasIdlePrompt(launch, row.Target, cancellationToken) : terminal.HasEmptyBox(launch, cancellationToken);
 
     private bool CanInspect(LaunchId launch) => files.Started(launch) && !files.TakenOver(launch) && !files.OwnerWaiting(launch)
         && !files.ToolRunning(launch) && !files.BackgroundRunning(launch);

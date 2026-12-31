@@ -54,7 +54,7 @@ internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICall
         }
 
         var waiting = ahead.Value;
-        if (!waiting && (!reports || (files.TurnEndedAt(ask.Launch) ?? files.TurnFailedAt(ask.Launch)) is not null))
+        if (!waiting && (!reports || ReportedEnd(ask.Launch)))
         {
             return now;
         }
@@ -66,6 +66,10 @@ internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchFiles files, ICall
 
         return waiting ? Behind() : now;
     }
+
+    // A user-installed Codex hook can leave a stale stop. Queue the reply for the checked prompt.
+    private bool ReportedEnd(LaunchId launch) =>
+        files.ReportsTurnEnds(launch) && (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch)) is not null;
 
     // why: a message kept for another agent does not hold back a reply to this one
     private async ValueTask<Result<bool>> Ahead(IReadOnlyList<CardWake> open, LaunchId launch, CancellationToken cancellationToken)

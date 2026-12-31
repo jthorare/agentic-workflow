@@ -21,7 +21,7 @@ public sealed class ResultFileTerminal(ICardReplyTerminal inner, ILedgerReader l
     public ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken) => inner.HasEmptyBox(launch, cancellationToken);
 
     /// <inheritdoc/>
-    public ValueTask<bool> HasIdlePrompt(LaunchId launch, string provider, CancellationToken cancellationToken) => inner.HasIdlePrompt(launch, provider, cancellationToken);
+    public ValueTask<bool> HasIdlePrompt(LaunchId launch, AgentId provider, CancellationToken cancellationToken) => inner.HasIdlePrompt(launch, provider, cancellationToken);
 
     /// <inheritdoc/>
     public ValueTask<bool> HasDrawn(LaunchId launch, CancellationToken cancellationToken) => inner.HasDrawn(launch, cancellationToken);

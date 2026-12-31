@@ -16,8 +16,7 @@ internal static partial class AgentInputBox
         var screen = PromptScreen.Read(styled);
         var rows = screen.Text.Split('\n');
         if (Find(rows) is not { } box || box.End >= rows.Length || !MarksBox(screen.Text)
-            || screen.Text.Contains("esc to interrupt", StringComparison.OrdinalIgnoreCase)
-            || screen.Text.Contains("esc to cancel", StringComparison.OrdinalIgnoreCase))
+            || rows.Any(Working))
         {
             return false;
         }
@@ -30,6 +29,11 @@ internal static partial class AgentInputBox
 
         return EmptyPrompt(styled, provider, screen, rows[box.Start], footer);
     }
+
+    // A reply can mention the shortcut. The running status puts it inside the timer or on its own line.
+    private static bool Working(string row) =>
+        row.Contains("esc to interrupt)", StringComparison.OrdinalIgnoreCase) || row.Contains("esc to cancel)", StringComparison.OrdinalIgnoreCase)
+        || row.TrimStart().StartsWith("esc to interrupt", StringComparison.OrdinalIgnoreCase) || row.TrimStart().StartsWith("esc to cancel", StringComparison.OrdinalIgnoreCase);
 
     private static bool EmptyPrompt(string styled, string provider, PromptScreen screen, string mark, string[] footer) =>
         provider switch

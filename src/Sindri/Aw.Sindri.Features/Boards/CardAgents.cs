@@ -73,8 +73,9 @@ internal static class CardAgents
     internal static string Typed(string agent, string skill) => (string.Equals(agent, Codex, StringComparison.Ordinal) ? "$" : "/") + skill;
 
     /// <summary>Whether <paramref name="last"/> holds the card and gets messages only in its terminal (live, starting or resumable).</summary>
-    internal static bool WaitsInTerminal(LaunchRow? last, string agent, bool reportsTurnEnds) =>
-        last is not null && (last.Live || last.ResumableId is not null || last.State == LaunchState.Requested) && OnlyInTerminal(reportsTurnEnds, agent);
+    internal static bool WaitsInTerminal(LaunchRow? last, string agent, ILaunchFiles files) =>
+        last is not null && (last.Live || last.ResumableId is not null || last.State == LaunchState.Requested)
+        && OnlyInTerminal(ReportsTurns(files, last.Id, agent), agent);
 
     /// <summary>Whether a kept line of a column has the form of <paramref name="agent"/>.</summary>
     internal static bool Runs(string agent, string line) =>
