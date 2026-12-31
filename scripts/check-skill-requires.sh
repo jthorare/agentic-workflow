@@ -159,7 +159,7 @@ fi
 
 for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
   [ -f "$skill_md" ] || continue
-  dir="$(dirname "$skill_md")"
+  dir="${skill_md%/*}"
   req="$dir/requires.yaml"
 
   if [ ! -f "$req" ]; then
@@ -180,25 +180,32 @@ for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
 
   n_blocks="$(grep -c '^## Result block[[:space:]]*$' "$skill_md" || true)"
   [ "$n_blocks" -le 1 ] || finding "$skill_md" "$n_blocks '## Result block' sections (keep one)"
-  if ! awk '/^## Result block[[:space:]]*$/ { in_block = 1; next } in_block && /^## / { in_block = 0 } in_block { print }' "$skill_md" | grep -qxF -- "$GATE"; then
+  # The Result block's lines, read once; the checks below look into this text without starting a process each.
+  block_text="$(awk '/^## Result block[[:space:]]*$/ { in_block = 1; next } in_block && /^## / { in_block = 0 } in_block { print }' "$skill_md")"
+  if [[ $'\n'"$block_text"$'\n' != *$'\n'"$GATE"$'\n'* ]]; then
     finding "$skill_md" "no '## Result block' section with the gate line: $GATE"
   fi
-  if ! awk '/^## Result block[[:space:]]*$/ { in_block = 1; next } in_block && /^## / { in_block = 0 } in_block { print }' "$skill_md" | grep -qF -- 'echo "AW_DIR='; then
+  if [[ $block_text != *'echo "AW_DIR='* ]]; then
     finding "$skill_md" "the Result block's gate does not print AW_DIR (source skills/_shared/repo-slug.sh in it; #2036)"
   fi
-  if awk '/^## Result block[[:space:]]*$/ { in_block = 1; next } in_block && /^## / { in_block = 0 } in_block { print }' "$skill_md" | grep -qF -- 'in your final reply, after the last tool call, before `## Next steps`'; then
+  if [[ $block_text == *'in your final reply, after the last tool call, before `## Next steps`'* ]]; then
     finding "$skill_md" "the Result block puts the aw-result block after the reply's prose; say: open your final reply (the message after the last tool call) with it, before any prose (#2034)"
   fi
-  if awk '/^## Result block[[:space:]]*$/ { in_block = 1; next } in_block && /^## / { in_block = 0 } in_block { print }' "$skill_md" | grep -F -- '`aw-result` block' | grep -F -- 'before `## Next steps`' | grep -qvF -- 'final reply'; then
+  # Both on one line is what counts; the greps run only when the block holds both at all. The lines are read first: a
+  # `grep -q` at the end of a pipe leaves early, and pipefail then turns a hit into a miss (ci-runner-parity, part 7).
+  both=""
+  if [[ $block_text == *'`aw-result` block'* && $block_text == *'before `## Next steps`'* ]]; then
+    both="$(printf '%s\n' "$block_text" | grep -F -- '`aw-result` block' | grep -F -- 'before `## Next steps`')"
+  fi
+  if [[ -n $both ]] && grep -qvF -- 'final reply' <<< "$both"; then
     finding "$skill_md" "the Result block puts the aw-result block before ## Next steps without saying final reply (write every file first, then print it in the final reply, after the last tool call)"
   fi
   if [ -f "$dir/block.yaml" ]; then
-    block_text="$(awk '/^## Result block[[:space:]]*$/ { in_block = 1; next } in_block && /^## / { in_block = 0 } in_block { print }' "$skill_md")"
     for word in AW_RESULT_FILE waiting; do
-      grep -qF -- "$word" <<<"$block_text" || finding "$skill_md" "has a block.yaml but its Result block never mentions $word (under AW_RESULT_SKILL it writes AW_RESULT_FILE and hands a question back as waiting)"
+      [[ $block_text == *"$word"* ]] || finding "$skill_md" "has a block.yaml but its Result block never mentions $word (under AW_RESULT_SKILL it writes AW_RESULT_FILE and hands a question back as waiting)"
     done
     for gate_var in 'echo "AW_RESULT_SKILL=' 'echo "AW_RESULT_FILE='; do
-      grep -qF -- "$gate_var" <<<"$block_text" || finding "$skill_md" "has a block.yaml but its Result block gate never prints ${gate_var#echo \"} (print AW_RESULT_SKILL and AW_RESULT_FILE next to AW_DIR)"
+      [[ $block_text == *"$gate_var"* ]] || finding "$skill_md" "has a block.yaml but its Result block gate never prints ${gate_var#echo \"} (print AW_RESULT_SKILL and AW_RESULT_FILE next to AW_DIR)"
     done
   fi
   # The call is always in the SKILL.md; the runs it covers are in the SKILL.md and in references/*.md (#5053).
