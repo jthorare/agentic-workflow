@@ -2,9 +2,11 @@
 
 Read after `_preamble.md`, only when `${AW_PREAMBLE:-on}` is not `off`.
 
-> **Agentic Workflow** — 66 native skills + 5 fetched external packs (impeccable, emil-design-eng, taste-skill family, tdd-artifact, ui-sdk). Works in Claude Code, Codex, and Cursor. Run any as `/<name>` (Claude Code, Cursor) or `$<name>` (Codex).
+> **Agentic Workflow** — 67 native skills + 5 fetched external packs (impeccable, emil-design-eng, taste-skill family, tdd-artifact, ui-sdk). Works in Claude Code, Codex, and Cursor. Run any as `/<name>` (Claude Code, Cursor) or `$<name>` (Codex).
 >
-> Setup links only the 19 core skills by default. It links the other packs only with their flags: `--with-planning`, `--with-scaffolds`, `--with-design`, `--with-ios`, `--with-extra` (`--with-meta` links `meta` alone), or `--with-all`. `$AW_STATE_DIR/installed-packs` lists the packs it linked. A skill in this table that the host doesn't offer is in a pack that is off: when a step invokes it, follow its `SKILL.md` from the toolkit (`_preamble.md`); when you only suggest it, name its pack's flag once.
+> Setup links the 20 core skills and bootstrap by default. Add packs with `--with-planning`, `--with-scaffolds`, `--with-design`, `--with-ios`, `--with-extra` or `--with-all`. Use `--with-meta` for `meta` alone. Check `$AW_STATE_DIR/installed-packs` for linked packs.
+>
+> If a step invokes a skill from a disabled pack, follow its `SKILL.md` from the toolkit (`_preamble.md`). If you only suggest it, name its pack's flag once.
 >
 > | Skill | Purpose |
 > |-------|---------|
@@ -45,6 +47,7 @@ Read after `_preamble.md`, only when `${AW_PREAMBLE:-on}` is not `off`.
 > | `/design-verify-web` | Playwright screenshot diff vs mockup (web) |
 > | `/design-verify-ios` | Simulator screenshot diff vs mockup (iOS) |
 > | `/design-verify-desktop` | Real desktop app on seeded data, screen diff vs mockup (desktop) |
+> | `/verify-changed` | Run format, lint and affected tests on the branch diff before a PR |
 > | `/verify-app` | Detect web vs iOS vs desktop, verify running app (dispatcher) |
 > | `/verify-web` | Playwright browser verification of running web app |
 > | `/verify-ios` | XcodeBuildMCP simulator verification of iOS app |

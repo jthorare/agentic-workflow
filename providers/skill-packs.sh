@@ -3,7 +3,7 @@
 #
 # Every skill dir under skills/ belongs to exactly one native pack (providers/tests/skill-packs.test.sh checks it).
 # `core` is always installed; the others are opt-in:
-#   core      the 19 daily skills: debugging, review, PR loop, shipping, verification, empirical research (+ bootstrap)
+#   core      the 20 daily skills: debugging, review, PR loop, shipping, verification, empirical research (+ bootstrap)
 #   planning  plan reviews and design docs                  ./setup.sh --with-planning
 #   scaffolds the C# generators                             ./setup.sh --with-scaffolds
 #   design    the web and desktop design pipeline           ./setup.sh --with-design (also turns on external)
@@ -16,7 +16,7 @@
 #
 # Sourced by setup.sh, providers/install-skills.sh and the tests. Bash 3.2 compatible: no associative arrays.
 
-CORE_SKILLS=(simplify split-to-prs attach-diagram-to-pr rootCause bugHunt officeHours withInterview enhancePrompt review postReview addressReview prChampion specToProvenPR shipRelease landAndDeploy canary verify-app ui-evidence empirical-research)
+CORE_SKILLS=(simplify split-to-prs attach-diagram-to-pr rootCause bugHunt officeHours withInterview enhancePrompt review postReview addressReview prChampion specToProvenPR shipRelease landAndDeploy canary verify-changed verify-app ui-evidence empirical-research)
 PLANNING_SKILLS=(autoplan productReview archReview planDesignReview planDevexReview cso system-design system-design-video formal-verify)
 SCAFFOLD_SKILLS=(new-package new-slice new-toolkit)
 DESIGN_SKILLS=(design-analyze design-analyze-web design-language design-evolve design-evolve-web design-mockup design-mockup-web design-implement design-implement-web design-refine design-shotgun design-verify design-verify-web design-verify-desktop clickable-prototype verify-desktop)

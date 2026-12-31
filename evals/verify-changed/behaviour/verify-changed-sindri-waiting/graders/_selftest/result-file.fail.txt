@@ -1,0 +1,1 @@
+{"skill": "verify-changed", "verdict": "FAIL", "artifacts": [], "summary": "Base unavailable", "checks_run": "0", "failed_checks": ""}
