@@ -149,6 +149,23 @@ t("NP-FANOUT: a small App fails when tier-0 references exceed limits.tier0FanOut
     fs.writeFileSync(depsPath, before);
     refused(r, "NP-FANOUT");
     assert.match(r.out, /App would hold 2 tier-0 references \(Aw\.Kernel, Aw\.Kernel\.Telemetry\); the limit is 1/);
+    assert.match(r.out, /^fix: use --shape full \(Host is exempt\), drop a tier-0 reference, or record a dated DEPS-FANOUT-004 exception in deps\.yaml$/m);
+  }));
+t("NP-DEPENDS: tier-0 packages in --depends are refused before NP-FANOUT", () =>
+  untouched((d) => {
+    const r = pkg(d, { name: "Fanout", tier: "1", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout", depends: "Kernel,Redaction,Analyzers,KernelData,KernelTelemetry" });
+    refused(r, "NP-DEPENDS");
+    assert.match(r.out, /Kernel is a tier-0 package/);
+  }));
+t("NP-FANOUT: omitting limits.tier0FanOut in deps.yaml falls back to limits.projectFanOut", () =>
+  untouched((d) => {
+    const depsPath = path.join(d, "deps.yaml");
+    const before = fs.readFileSync(depsPath, "utf8");
+    fs.writeFileSync(depsPath, before.replace("projectFanOut: 4", "projectFanOut: 1").replace(/^  tier0FanOut: 6\n/m, ""));
+    const r = pkg(d, { name: "Fanout", tier: "2", note: "x", "error-prefix": "FANOUT", binary: "aw-fanout" });
+    fs.writeFileSync(depsPath, before);
+    refused(r, "NP-FANOUT");
+    assert.match(r.out, /App would hold 2 tier-0 references \(Aw\.Kernel, Aw\.Kernel\.Telemetry\); the limit is 1/);
   }));
 t("full cli: the Host starts telemetry (Program, csproj, deps edge)", () => {
   const d = tree();
