@@ -163,7 +163,7 @@ public sealed class ReviewChatTests
         await chat.Send(Token);
 
         Assert.Equal(string.Empty, chat.Draft);
-        await enter.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        await enter.WaitAsync(TimeSpan.FromSeconds(5), chat.Terminal.Clock, Token);
         Assert.Equal([TerminalSocketMessages.Paste("is this safe? [src/Sync.cs:42 new `return x;`]"), TerminalSocketMessages.Key("Enter")], _terminal.Sent);
     }, Token);
 
@@ -204,7 +204,7 @@ public sealed class ReviewChatTests
 
         await chat.Ask(Token);
 
-        await enter.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        await enter.WaitAsync(TimeSpan.FromSeconds(5), chat.Terminal.Clock, Token);
         Assert.Equal(["claude-code/sess-77"], _terminal.Connected);
         Assert.Equal([TerminalSocketMessages.Paste(Question), TerminalSocketMessages.Key("Enter")], _terminal.Sent);
         Assert.Equal(string.Empty, chat.AskText);
