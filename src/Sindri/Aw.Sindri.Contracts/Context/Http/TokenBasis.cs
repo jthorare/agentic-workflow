@@ -3,7 +3,7 @@ using Aw.Sindri.Contracts.Json;
 
 namespace Aw.Sindri.Contracts.Context.Http;
 
-/// <summary>Where the token counts of a <c>ModelAnswer</c> came from (the ledger's 'tokenBasis').</summary>
+/// <summary>Where the token counts of a ‘ModelAnswer’ came from (the ledger's 'tokenBasis').</summary>
 [JsonConverter(typeof(StrictEnumConverter<TokenBasis>))]
 public enum TokenBasis
 {

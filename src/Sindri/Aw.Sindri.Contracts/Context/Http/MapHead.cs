@@ -6,7 +6,7 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Repo">The repo.</param>
 /// <param name="Commit">The commit, 7 to 40 lowercase hex characters.</param>
 /// <param name="OnDefault">Whether that commit was on the repo's default branch.</param>
-public sealed partial record MapHead(ContextRepoName Repo, string Commit, bool OnDefault)
+public sealed record MapHead(ContextRepoName Repo, string Commit, bool OnDefault)
 {
     public string? IndexCommit { get; init; }
 }

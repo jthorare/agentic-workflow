@@ -39,7 +39,7 @@ public enum OverrideAction
     [JsonStringEnumMemberName("propose")]
     Propose,
 
-    /// <summary>Reverses one earlier override (named in <c>MapOverride.Undoes</c>); itself a row, so the history keeps both (S-4).</summary>
+    /// <summary>Reverses one earlier override (named in ‘MapOverride.Undoes’); itself a row, so the history keeps both (S-4).</summary>
     [JsonStringEnumMemberName("undo")]
     Undo,
 }

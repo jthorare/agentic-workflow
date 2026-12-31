@@ -8,4 +8,8 @@ namespace Aw.Sindri.Contracts.Ids;
 /// <summary>The string carried on the wire for ConceptId. The domain validates it when binding a command.</summary>
 [ValueObject<string>(comparison: ComparisonGeneration.Omit)]
 [JsonConverter(typeof(StringIdJsonConverter<ConceptId>))]
-public readonly partial struct ConceptId : ITypedId<ConceptId, string>;
+public readonly partial struct ConceptId : ITypedId<ConceptId, string>
+{
+    private static Validation Validate(string value) =>
+        string.IsNullOrEmpty(value) ? Validation.Invalid("An id cannot be empty.") : Validation.Ok;
+}

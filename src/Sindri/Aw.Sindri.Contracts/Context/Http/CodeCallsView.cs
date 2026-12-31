@@ -4,7 +4,7 @@ namespace Aw.Sindri.Contracts.Context.Http;
 
 /// <summary>
 /// The answer to callers and callees (GET /sindri/code-index/callers, /callees): the facade's answer with a coverage per row and for the whole answer
-/// (the facade's rule, spec §5.5: partial when any row or the symbol's language is). An empty partial answer says 'none found' in <c>Note</c>, never 'none'.
+/// (the facade's rule, spec §5.5: partial when any row or the symbol's language is). An empty partial answer says 'none found' in ‘Note’, never 'none'.
 /// </summary>
 /// <param name="Stamp">Which index answered.</param>
 /// <param name="Subject">The symbol asked about.</param>

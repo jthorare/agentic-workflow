@@ -8,4 +8,8 @@ namespace Aw.Sindri.Contracts.Ids;
 /// <summary>The string carried on the wire for WorkflowSlug. The domain validates it when binding a command.</summary>
 [ValueObject<string>(comparison: ComparisonGeneration.Omit)]
 [JsonConverter(typeof(StringIdJsonConverter<WorkflowSlug>))]
-public readonly partial struct WorkflowSlug : ITypedId<WorkflowSlug, string>;
+public readonly partial struct WorkflowSlug : ITypedId<WorkflowSlug, string>
+{
+    private static Validation Validate(string value) =>
+        string.IsNullOrEmpty(value) ? Validation.Invalid("An id cannot be empty.") : Validation.Ok;
+}

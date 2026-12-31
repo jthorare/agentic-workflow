@@ -1,8 +1,7 @@
-using Aw.Sindri.Contracts.Home.Http;
 
 namespace Aw.Sindri.Contracts.Sessions.Http;
 
-/// <summary>The public form of <c>LaunchViewer</c>: without the viewer's stderr.</summary>
+/// <summary>The public form of ‘LaunchViewer’: without the viewer's stderr.</summary>
 /// <param name="Kind">The viewer kind.</param>
 /// <param name="Label">What a person calls it, or null.</param>
 /// <param name="Outcome">What it did.</param>

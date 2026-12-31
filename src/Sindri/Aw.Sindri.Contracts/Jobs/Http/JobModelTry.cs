@@ -1,7 +1,7 @@
 
 namespace Aw.Sindri.Contracts.Jobs.Http;
 
-/// <summary>One harness a stored model call tried (<c>JobModelCall.Tries</c>); the jobs-side copy of the ledger event's try.</summary>
+/// <summary>One harness a stored model call tried (‘JobModelCall.Tries’); the jobs-side copy of the ledger event's try.</summary>
 /// <param name="Harness">'claude-code', 'codex', 'cursor', or 'jev'.</param>
 /// <param name="Model">The model asked for.</param>
 /// <param name="Outcome">'answered', 'limit', 'failed', 'skipped' or 'not-asked'.</param>

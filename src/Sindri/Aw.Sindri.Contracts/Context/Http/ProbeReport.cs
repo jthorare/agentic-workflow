@@ -1,7 +1,7 @@
 namespace Aw.Sindri.Contracts.Context.Http;
 
 /// <summary>One probe run (spec §9.2 item 3), kept under $AW_SINDRI_HOME/context/eval/probes/.</summary>
-/// <param name="SchemaVersion">The report format (<c>CurrentSchemaVersion</c>).</param>
+/// <param name="SchemaVersion">The report format (‘CurrentSchemaVersion’).</param>
 /// <param name="ProbeFile">The probe file's path.</param>
 /// <param name="ProbeFileHash">The probe file's hash; only runs of the same file are compared.</param>
 /// <param name="MapVersion">The map version the answers read (the first answer's), or null.</param>

@@ -30,7 +30,7 @@ public sealed record PublicEvent(
     string Tenant,
     int Ring,
     ItemId? Item,
-    Guid Guid,
+    Guid CorrelationId,
     Guid? CausationId,
     TraceId? TraceId,
     JsonElement Payload);

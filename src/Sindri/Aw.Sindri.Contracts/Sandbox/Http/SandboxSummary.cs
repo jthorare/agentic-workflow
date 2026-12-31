@@ -4,7 +4,7 @@ using Aw.Sindri.Contracts.Context.Http;
 namespace Aw.Sindri.Contracts.Sandbox.Http;
 
 /// <summary>
-/// The value-free summary of a session's sandbox plan (sandbox spec §6, §8): a field of <c>Launch.StartedLaunch</c>, which the engine
+/// The value-free summary of a session's sandbox plan (sandbox spec §6, §8): a field of ‘Launch.StartedLaunch’, which the engine
 /// copies onto 'launch.started'. Paths are listed, contents never.
 /// </summary>
 /// <param name="Mechanism">What confined the session.</param>

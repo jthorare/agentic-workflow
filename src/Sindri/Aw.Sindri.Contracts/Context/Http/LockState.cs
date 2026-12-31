@@ -3,7 +3,7 @@ using Aw.Sindri.Contracts.Json;
 
 namespace Aw.Sindri.Contracts.Context.Http;
 
-/// <summary>What <c>ICodeIndexPins</c> found.</summary>
+/// <summary>What ‘ICodeIndexPins’ found.</summary>
 [JsonConverter(typeof(StrictEnumConverter<LockState>))]
 public enum LockState
 {

@@ -2,7 +2,7 @@ using Aw.Sindri.Contracts.Ids;
 
 namespace Aw.Sindri.Contracts.Home.Http;
 
-/// <summary>One option of a <c>NeedsYouDecision</c> (issue #2789).</summary>
+/// <summary>One option of a ‘NeedsYouDecision’ (issue #2789).</summary>
 /// <param name="Id">The option.</param>
 /// <param name="Label">The label.</param>
 /// <param name="Cli">The command line that picks it.</param>

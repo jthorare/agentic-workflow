@@ -5,7 +5,7 @@ namespace Aw.Sindri.Contracts.Sessions.Http;
 
 /// <summary>
 /// One live session as a client sees it (collector spec CA-1). Never in a row: the transcript path, the cwd, the environment, the messaging socket, the bridge session id
-/// or the socket path. <c>Title</c> and <c>Pid</c> are for human callers only.
+/// or the socket path. ‘Title’ and ‘Pid’ are for human callers only.
 /// </summary>
 /// <param name="Ref">'&lt;provider&gt;/&lt;id&gt;'.</param>
 /// <param name="Provider">The agent.</param>

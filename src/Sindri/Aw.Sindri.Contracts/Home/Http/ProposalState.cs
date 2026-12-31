@@ -13,7 +13,7 @@ public enum ProposalState
     /// <summary>Its public rewrite passed the judge and every deny layer.</summary>
     Staged,
 
-    /// <summary>The gate held it; retried until <c>ProposalStates.MaxAttempts</c> attempts.</summary>
+    /// <summary>The gate held it; retried until ‘ProposalStates.MaxAttempts’ attempts.</summary>
     Held,
 
     /// <summary>Its public version went out.</summary>

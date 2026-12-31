@@ -5,7 +5,7 @@ namespace Aw.Sindri.Contracts.Sandbox.Http;
 
 /// <summary>
 /// The run's denial counter, 'denials/{launch id}.json' in the launch directory (sandbox spec §3.6): the true counts the API and the app read at render.
-/// At most 200 distinct (kind, target) entries; the rest are counted per kind in <c>Overflow</c>.
+/// At most 200 distinct (kind, target) entries; the rest are counted per kind in ‘Overflow’.
 /// </summary>
 /// <param name="LaunchId">The launch.</param>
 /// <param name="UpdatedAt">When the file was last written.</param>

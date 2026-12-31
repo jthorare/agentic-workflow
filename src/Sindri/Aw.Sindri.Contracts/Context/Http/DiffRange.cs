@@ -7,4 +7,4 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// </summary>
 /// <param name="Base">The first commit's sha.</param>
 /// <param name="Head">The second commit's sha.</param>
-public sealed partial record DiffRange(string Base, string Head);
+public sealed record DiffRange(string Base, string Head);

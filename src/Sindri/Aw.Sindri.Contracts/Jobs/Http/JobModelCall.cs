@@ -1,10 +1,9 @@
-using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Contracts.Ids;
 
 namespace Aw.Sindri.Contracts.Jobs.Http;
 
 /// <summary>
-/// One model call a job's row keeps (<c>JobRow.ModelCalls</c>): the 'context.model.called' event without its job. The jobs projection maps the event to it, because Jobs cannot depend on Events.
+/// One model call a job's row keeps (‘JobRow.ModelCalls’): the 'context.model.called' event without its job. The jobs projection maps the event to it, because Jobs cannot depend on Events.
 /// Codes, names and numbers only.
 /// </summary>
 /// <param name="CallId">The call.</param>

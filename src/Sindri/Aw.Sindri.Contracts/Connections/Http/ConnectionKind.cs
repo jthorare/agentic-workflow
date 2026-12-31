@@ -3,7 +3,7 @@ using Aw.Sindri.Contracts.Json;
 
 namespace Aw.Sindri.Contracts.Connections.Http;
 
-/// <summary>What a connection signs in to. Wire names: 'oauth', 'mcp', 'rest', 'cli' (see <c>ConnectionWire</c>).</summary>
+/// <summary>What a connection signs in to. Wire names: 'oauth', 'mcp', 'rest', 'cli' (see ‘ConnectionWire’).</summary>
 [JsonConverter(typeof(StrictEnumConverter<ConnectionKind>))]
 public enum ConnectionKind
 {

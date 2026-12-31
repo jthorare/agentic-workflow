@@ -3,7 +3,7 @@ using Aw.Sindri.Contracts.Json;
 
 namespace Aw.Sindri.Contracts.Memory.Http;
 
-/// <summary>How far a fact's text is trusted. Only <c>OwnerAuthored</c> facts are written into instruction files.</summary>
+/// <summary>How far a fact's text is trusted. Only ‘OwnerAuthored’ facts are written into instruction files.</summary>
 [JsonConverter(typeof(StrictEnumConverter<MemoryTrustLevel>))]
 public enum MemoryTrustLevel
 {

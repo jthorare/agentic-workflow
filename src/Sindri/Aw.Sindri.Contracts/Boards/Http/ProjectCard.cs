@@ -47,7 +47,7 @@ public sealed record ProjectCard(
     bool Synced,
     long Version)
 {
-    public ProjectTruth Truth { get; init; } = ProjectTruth.Empty;
+    public ProjectTruth Truth { get; init; } = new([], 0, 0, 0, 0, null, false);
     public IReadOnlyList<BranchSource>? Branches { get; init; }
     public IReadOnlyList<string>? Items { get; init; }
 

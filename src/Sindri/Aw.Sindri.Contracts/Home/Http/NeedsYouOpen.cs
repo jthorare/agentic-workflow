@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Aw.Sindri.Contracts.Home.Http;
 
 /// <summary>
-/// The one place the human acts on a needs-you row (owner requirement q65): the app goes from the row to the action in one click through <c>Route</c>.
+/// The one place the human acts on a needs-you row (owner requirement q65): the app goes from the row to the action in one click through ‘Route’.
 /// Every row carries exactly one. The members after <paramref name="Label"/> are reserved for later slices and null until one fills them. The field name 'open' is a reversible default.
 /// </summary>
 /// <param name="Route">The deep link the app parses ('decision/&lt;id&gt;', 'workflow/&lt;address&gt;', 'service/&lt;name&gt;', 'recipe/&lt;id&gt;', 'needs-you/&lt;rowId&gt;', 'setup').</param>

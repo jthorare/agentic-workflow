@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Aw.Sindri.Contracts.Linear.Http;
 
 /// <summary>
-/// A project as Linear answered a write (#4980) or the live read (#5489). The owner's name and description are Linear's own text, which the ingest clean never saw. An agent session never gets that text: <c>ForSession</c> gives it a
+/// A project as Linear answered a write (#4980) or the live read (#5489). The owner's name and description are Linear's own text, which the ingest clean never saw. An agent session never gets that text: ‘ForSession’ gives it a
 /// SHA-256 of each instead (no url either, its slug is the name).
 /// </summary>
 /// <param name="Project">The project's key, 'linear:project/&lt;id&gt;', as the project verbs take it.</param>
@@ -16,7 +16,7 @@ namespace Aw.Sindri.Contracts.Linear.Http;
 /// <param name="TargetDate">The planned end, or null.</param>
 /// <param name="Teams">The keys of the project's teams.</param>
 /// <param name="UpdatedAt">When Linear last changed it.</param>
-/// <param name="NameSha256">For a session, <c>Hash</c> of Linear's own name; it sends this back as the opened value. Left out for the owner.</param>
+/// <param name="NameSha256">For a session, ‘Hash’ of Linear's own name; it sends this back as the opened value. Left out for the owner.</param>
 /// <param name="DescriptionSha256">The same for the description.</param>
 public sealed record LinearProjectWriteView(
     string Project,

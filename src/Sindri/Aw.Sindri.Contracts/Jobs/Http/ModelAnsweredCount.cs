@@ -1,6 +1,6 @@
 namespace Aw.Sindri.Contracts.Jobs.Http;
 
-/// <summary>How many of a job's model calls one harness and model answered (<c>ModelTotals.AnsweredBy</c>).</summary>
+/// <summary>How many of a job's model calls one harness and model answered (‘ModelTotals.AnsweredBy’).</summary>
 /// <param name="Harness">The harness.</param>
 /// <param name="Model">The model.</param>
 /// <param name="Count">The calls it answered.</param>

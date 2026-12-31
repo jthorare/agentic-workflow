@@ -3,7 +3,7 @@ using Aw.Sindri.Contracts.Json;
 
 namespace Aw.Sindri.Contracts.Home.Http;
 
-/// <summary>A queue group (API spec §3.6); written in camel case ('waitingOnYou'). <c>QueueGroups.Order</c> holds the groups the queue shows.</summary>
+/// <summary>A queue group (API spec §3.6); written in camel case ('waitingOnYou'). ‘QueueGroups.Order’ holds the groups the queue shows.</summary>
 [JsonConverter(typeof(StrictEnumConverter<QueueGroup>))]
 public enum QueueGroup
 {
@@ -15,7 +15,7 @@ public enum QueueGroup
     [JsonStringEnumMemberName("withYou")]
     WithYou,
 
-    /// <summary>Parked items, when the queue shows them apart (not in <c>QueueGroups.Order</c>: the owner chose four groups).</summary>
+    /// <summary>Parked items, when the queue shows them apart (not in ‘QueueGroups.Order’: the owner chose four groups).</summary>
     [JsonStringEnumMemberName("parked")]
     Parked,
 

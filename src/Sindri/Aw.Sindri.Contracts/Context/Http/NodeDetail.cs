@@ -2,7 +2,7 @@ using Aw.Sindri.Contracts.Ids;
 
 namespace Aw.Sindri.Contracts.Context.Http;
 
-/// <summary>A node as 'context show' answers it: the <c>NodeFact</c> fields, where the node came from and a short description.</summary>
+/// <summary>A node as 'context show' answers it: the ‘NodeFact’ fields, where the node came from and a short description.</summary>
 /// <param name="Key">The key.</param>
 /// <param name="Kind">The kind.</param>
 /// <param name="Label">The label, scrubbed, one line, at most 200 characters; inside the untrusted fence when <paramref name="Trust"/> is untrusted.</param>

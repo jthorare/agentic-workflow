@@ -3,7 +3,7 @@ using Aw.Sindri.Contracts.Json;
 
 namespace Aw.Sindri.Contracts.Workflows.Http;
 
-/// <summary>The steps of "set up Sindri once", written in lower case. The order they are shown in is fixed by <c>SetupDeriver</c> (first-run spec §3.1), not by this enum.</summary>
+/// <summary>The steps of "set up Sindri once", written in lower case. The order they are shown in is fixed by ‘SetupDeriver’ (first-run spec §3.1), not by this enum.</summary>
 [JsonConverter(typeof(StrictEnumConverter<SetupStepId>))]
 public enum SetupStepId
 {

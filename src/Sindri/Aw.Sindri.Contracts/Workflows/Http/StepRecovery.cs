@@ -11,7 +11,7 @@ namespace Aw.Sindri.Contracts.Workflows.Http;
 /// <param name="Since">When Sindri lost the session.</param>
 /// <param name="NextAt">When the next try starts, or null.</param>
 /// <param name="Reason">One line in plain words.</param>
-/// <param name="Check">What the owner has to look at, for <c>StepRecoveryState.NeedsCheck</c>; null otherwise.</param>
+/// <param name="Check">What the owner has to look at, for ‘StepRecoveryState.NeedsCheck’; null otherwise.</param>
 public sealed record StepRecovery(
     StepRecoveryState State,
     int Try,

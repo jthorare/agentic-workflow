@@ -1,11 +1,10 @@
 using System.Text.Json.Serialization;
-using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Contracts.Ids;
 
 namespace Aw.Sindri.Contracts.Context.Http;
 
 /// <summary>A query's answer (spec §8.4). Nothing is cut: conflicts, degraded sources and every ranked item are always whole.</summary>
-/// <param name="SchemaVersion">The result format version (<c>CurrentSchemaVersion</c>).</param>
+/// <param name="SchemaVersion">The result format version (‘CurrentSchemaVersion’).</param>
 /// <param name="QueryId">The query's id in the query log.</param>
 /// <param name="Query">The question as asked.</param>
 /// <param name="Anchors">The anchors it resolved to (none for Phase 1's text shape).</param>

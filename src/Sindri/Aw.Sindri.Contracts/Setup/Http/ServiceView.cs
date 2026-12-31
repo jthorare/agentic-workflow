@@ -11,7 +11,7 @@ namespace Aw.Sindri.Contracts.Setup.Http;
 /// <param name="LastRun">Its last run, or null before the first.</param>
 /// <param name="NextSlot">The last scheduled slot plus the cadence, or null before the first scheduled run and while paused.</param>
 /// <param name="Job">The running job of this service (a manual run), or null: the app's way back into the job panel.</param>
-/// <param name="Actions">What the server would allow now, from run, pause and resume (<c>ServiceActions</c>): the app hides the rest.</param>
+/// <param name="Actions">What the server would allow now, from run, pause and resume (‘ServiceActions’): the app hides the rest.</param>
 /// <param name="Description">One sentence on what the service does, or null when the build has none (the member is then left out).</param>
 /// <param name="PausedBy">Who paused it, or null (left out while running).</param>
 /// <param name="PausedAt">When it was paused, or null (left out while running). A pause records no reason, so there is no reason member.</param>

@@ -3,7 +3,7 @@ using Aw.Sindri.Contracts.Sessions.Http;
 
 namespace Aw.Sindri.Contracts.Boards.Http;
 
-/// <summary>A live agent session working on a board's repo that is not linked to any stored card or open PR, shown on a board in <c>Column</c> (never stored; not draggable).</summary>
+/// <summary>A live agent session working on a board's repo that is not linked to any stored card or open PR, shown on a board in ‘Column’ (never stored; not draggable).</summary>
 /// <param name="Key">Stable read-side key ('sess:&lt;provider&gt;/&lt;session-id&gt;'), serialized as JSON "id".</param>
 /// <param name="Column">"In Progress", or the board's first column when it has none.</param>
 /// <param name="Title">Human-readable title from the session's title, worktree, lane or ref.</param>

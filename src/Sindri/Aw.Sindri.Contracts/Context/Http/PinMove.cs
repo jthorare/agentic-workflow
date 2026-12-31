@@ -8,5 +8,5 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="ToVersion">The version the refresh published.</param>
 /// <param name="Gained">Features that belong to the pin now and did not before.</param>
 /// <param name="Lost">Features that belonged to the pin before and do not now.</param>
-/// <param name="To">Where the lost features went, the place that took the most first, at most <c>PinMoves.MaxPlaces</c>.</param>
+/// <param name="To">Where the lost features went, the place that took the most first, at most ‘PinMoves.MaxPlaces’.</param>
 public sealed record PinMove(ConceptId Pin, int FromVersion, int ToVersion, int Gained, int Lost, IReadOnlyList<PinMoveTo> To);

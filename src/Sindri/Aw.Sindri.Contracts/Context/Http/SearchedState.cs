@@ -19,7 +19,7 @@ public enum SearchedState
     [JsonStringEnumMemberName("unavailable")]
     Unavailable,
 
-    /// <summary>Named, and answered from an older or partial source (a code index at another commit, a layer down), or its last run failed; <c>SearchedSource.Code</c> and <c>SearchedSource.Reason</c> say why.</summary>
+    /// <summary>Named, and answered from an older or partial source (a code index at another commit, a layer down), or its last run failed; ‘SearchedSource.Code’ and ‘SearchedSource.Reason’ say why.</summary>
     [JsonStringEnumMemberName("degraded")]
     Degraded,
 }

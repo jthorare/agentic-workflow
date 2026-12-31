@@ -3,7 +3,7 @@ using Aw.Sindri.Contracts.Ids;
 
 namespace Aw.Sindri.Contracts.Context.Http;
 
-/// <summary>A product-graph node (spec §6.1). Its trust is never stored or read from a file: <c>TrustPolicy</c> computes it.</summary>
+/// <summary>A product-graph node (spec §6.1). Its trust is never stored or read from a file: ‘TrustPolicy’ computes it.</summary>
 /// <param name="Key">The stable key; its scheme is the kind.</param>
 /// <param name="Label">The display name.</param>
 /// <param name="Provenance">Who produced it (an authored map's default is human).</param>

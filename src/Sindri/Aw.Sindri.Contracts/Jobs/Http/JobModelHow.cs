@@ -1,6 +1,6 @@
 namespace Aw.Sindri.Contracts.Jobs.Http;
 
-/// <summary>How a stored Jev pick's answers were taken (<c>JobModelCall.How</c>): a label pick fills the first three, a product-surface pick the rest.</summary>
+/// <summary>How a stored Jev pick's answers were taken (‘JobModelCall.How’): a label pick fills the first three, a product-surface pick the rest.</summary>
 /// <param name="Jev">Clusters labeled by Jev's choice.</param>
 /// <param name="FirstCandidate">Clusters that took the model's first candidate.</param>
 /// <param name="FileName">Clusters that kept the file-derived name.</param>

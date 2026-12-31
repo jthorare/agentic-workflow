@@ -8,4 +8,8 @@ namespace Aw.Sindri.Contracts.Ids;
 /// <summary>The string carried on the wire for ProfileHash. The domain validates it when binding a command.</summary>
 [ValueObject<string>(comparison: ComparisonGeneration.Omit)]
 [JsonConverter(typeof(StringIdJsonConverter<ProfileHash>))]
-public readonly partial struct ProfileHash : ITypedId<ProfileHash, string>;
+public readonly partial struct ProfileHash : ITypedId<ProfileHash, string>
+{
+    private static Validation Validate(string value) =>
+        string.IsNullOrEmpty(value) ? Validation.Invalid("An id cannot be empty.") : Validation.Ok;
+}

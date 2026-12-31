@@ -1,6 +1,6 @@
 namespace Aw.Sindri.Contracts.Boards.Http;
 
-/// <summary>An open PR no card is bound to, shown on a board in <c>Column</c>.</summary>
+/// <summary>An open PR no card is bound to, shown on a board in ‘Column’.</summary>
 /// <param name="Pr">The PR's live state.</param>
 /// <param name="Column">"In Review", or "Drafts" for a draft.</param>
 /// <param name="Worktrees">The tracked worktrees bound to the PR.</param>

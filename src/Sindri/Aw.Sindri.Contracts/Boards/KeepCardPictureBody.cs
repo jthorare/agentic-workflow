@@ -4,4 +4,4 @@ namespace Aw.Sindri.Contracts.Boards;
 /// <param name="Card">The card's id.</param>
 /// <param name="Name">A file name, for its extension.</param>
 /// <param name="Bytes">The file (base64 in JSON).</param>
-public sealed record KeepCardPictureBody(string Card, string Name, byte[] Bytes);
+public sealed record KeepCardPictureBody(string Card, string Name, ReadOnlyMemory<byte> Bytes);

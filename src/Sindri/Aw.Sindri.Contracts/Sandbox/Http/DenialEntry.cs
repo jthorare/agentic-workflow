@@ -10,7 +10,7 @@ namespace Aw.Sindri.Contracts.Sandbox.Http;
 /// <param name="First">The first time.</param>
 /// <param name="Last">The latest time.</param>
 /// <param name="Fix">What the owner can do about it; set when the API serves the entry, absent in the counter file.</param>
-/// <param name="Reason">Why it is never allowed, in the owner's words; set only with <c>DenialFix.Never</c>.</param>
+/// <param name="Reason">Why it is never allowed, in the owner's words; set only with ‘DenialFix.Never’.</param>
 public sealed record DenialEntry(
     DenialKind Kind, string Target, string Rule, int Count, DateTimeOffset First, DateTimeOffset Last,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DenialFix? Fix = null,

@@ -3,7 +3,7 @@ using Aw.Sindri.Contracts.Json;
 
 namespace Aw.Sindri.Contracts.Boards.Http;
 
-/// <summary>One card's own say on merging (seam B of the work team); it wins over the board's. The default is <c>Inherit</c>.</summary>
+/// <summary>One card's own say on merging (seam B of the work team); it wins over the board's. The default is ‘Inherit’.</summary>
 [JsonConverter(typeof(StrictEnumConverter<CardMergeRule>))]
 public enum CardMergeRule
 {

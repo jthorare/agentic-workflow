@@ -14,7 +14,7 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="Attempt">The Step run's number.</param>
 /// <param name="Target">The agent.</param>
 /// <param name="Model">The model id launched; null when <paramref name="By"/> is 'default'.</param>
-/// <param name="By">'jev', 'constraint' (one candidate), 'rules' (the fallback) or 'default' (no candidates); see <c>ModelPickedBy</c>.</param>
+/// <param name="By">'jev', 'constraint' (one candidate), 'rules' (the fallback) or 'default' (no candidates); see ‘ModelPickedBy’.</param>
 /// <param name="Reason">For 'rules': why Jev did not decide (the judge reason code); else null.</param>
 /// <param name="Decision">The judge decision id, so 'judge why' explains the pick; null when Jev was not asked.</param>
 /// <param name="Candidates">The keys and ids Jev was shown.</param>
@@ -26,7 +26,7 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="ContentSent">True when any file text or brief text went to Jev.</param>
 /// <param name="Unusual">True when the picked model failed its check or was refused in more than half of its last 20 runs for this step (spec 4.5).</param>
 /// <param name="EscalatedFrom">The model that failed, for an escalation (spec 7); else null.</param>
-/// <param name="EscalatedFromKind"><c>AgentFailureKinds</c> of the run that failed (refused or check_failed), for an escalation; else null.</param>
+/// <param name="EscalatedFromKind">‘AgentFailureKinds’ of the run that failed (refused or check_failed), for an escalation; else null.</param>
 public sealed record ModelPicked(
     [property: JsonPropertyName("launchId")] LaunchId Launch,
     ItemId Item,

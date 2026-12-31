@@ -11,7 +11,7 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="Column">Its column.</param>
 /// <param name="Title">Its title.</param>
 /// <param name="IssueKey">The tracker issue it stands for (a Linear key), or null.</param>
-/// <param name="PrimaryPr">The PR it is bound to, as <c>BoardPr</c> writes it ('owner/name#42'), or null.</param>
+/// <param name="PrimaryPr">The PR it is bound to, as ‘BoardPr’ writes it ('owner/name#42'), or null.</param>
 /// <param name="HandsOff">Whether the owner took the card out of automation.</param>
 /// <param name="Version">The card's version: 1 when added, one more on each move, hands-off change, primary PR change and reopen; a title or key edit and a link keep it.</param>
 /// <param name="UpdatedAt">When it last changed.</param>

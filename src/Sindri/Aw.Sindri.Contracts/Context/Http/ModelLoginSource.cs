@@ -5,7 +5,7 @@ namespace Aw.Sindri.Contracts.Context.Http;
 
 /// <summary>
 /// Where a session's model login comes from (sandbox spec SB18, owner decision Q2). The order is the strictness order: a Step may
-/// ask for a stricter source than the profile gives and never a looser one, so <c>OwnerCopy</c> is lower than <c>SeparateLogin</c>.
+/// ask for a stricter source than the profile gives and never a looser one, so ‘OwnerCopy’ is lower than ‘SeparateLogin’.
 /// The launcher's stricter-of merge is SB-1/SB-5a; this is the vocabulary.
 /// </summary>
 [JsonConverter(typeof(StrictEnumConverter<ModelLoginSource>))]

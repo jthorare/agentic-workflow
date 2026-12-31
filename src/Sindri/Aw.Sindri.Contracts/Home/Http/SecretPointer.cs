@@ -7,8 +7,8 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// </summary>
 public sealed record SecretPointer
 {
-    public SecretScheme Scheme { get; }
-    public string Target { get; }
+    public SecretScheme Scheme { get; init; }
+    public string Target { get; init; } = string.Empty;
 
     /// <inheritdoc />
     public override string ToString() => "SecretPointer(hidden)";

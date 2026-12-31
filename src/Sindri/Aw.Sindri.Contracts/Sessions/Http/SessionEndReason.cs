@@ -15,7 +15,7 @@ public enum SessionEndReason
     [JsonStringEnumMemberName("lost")]
     Lost,
 
-    /// <summary>The agent's turn ended with no report, and nothing happened for <c>Launches.LaunchRules.IdleAfter</c>.</summary>
+    /// <summary>The agent's turn ended with no report, and nothing happened for ‘Launches.LaunchRules.IdleAfter’.</summary>
     [JsonStringEnumMemberName("idle")]
     Idle,
 

@@ -7,7 +7,7 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Path">The absolute path of its checkout.</param>
 public sealed record ContextRepo(ContextRepoName Name, string Path)
 {
-    public IReadOnlyList<string> DenyPaths { get; init; } = PathDenylist.Defaults;
+    public IReadOnlyList<string> DenyPaths { get; init; } = [];
     public IReadOnlyList<ConceptPin> Concepts { get; init; } = [];
     public IReadOnlyList<PagePin> Pages { get; init; } = [];
     public IReadOnlyList<string> LivingDocs { get; init; } = [];

@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 
 namespace Aw.Sindri.Contracts.Context;
 
@@ -27,9 +26,4 @@ public sealed record ReviewEntry(
     string? Parent,
     string Trust,
     string? Override = null,
-    string? Repo = null)
-{
-    /// <summary>Whether the group is one this build knows; any other word is drawn raw.</summary>
-    [JsonIgnore]
-    public bool HasKnownGroup => ContextWords.Known(ContextWords.Groups, Group);
-}
+    string? Repo = null);

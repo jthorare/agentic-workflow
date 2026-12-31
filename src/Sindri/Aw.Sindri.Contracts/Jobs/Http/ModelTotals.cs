@@ -1,6 +1,6 @@
 namespace Aw.Sindri.Contracts.Jobs.Http;
 
-/// <summary>A job's model calls added up (<c>JobRow.Models</c>), folded from its 'context.model.called' events. No cost: nothing reads or computes a price.</summary>
+/// <summary>A job's model calls added up (‘JobRow.Models’), folded from its 'context.model.called' events. No cost: nothing reads or computes a price.</summary>
 /// <param name="Calls">Calls made.</param>
 /// <param name="FailedCalls">Calls no harness answered.</param>
 /// <param name="InputTokens">Input tokens over all calls (reported or estimated per call).</param>

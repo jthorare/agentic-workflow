@@ -3,7 +3,7 @@ using Aw.Sindri.Contracts.Json;
 
 namespace Aw.Sindri.Contracts.Context.Http;
 
-/// <summary>A product-graph edge's type (spec §6.1); <c>EdgeRules</c> says which kinds it joins.</summary>
+/// <summary>A product-graph edge's type (spec §6.1); ‘EdgeRules’ says which kinds it joins.</summary>
 [JsonConverter(typeof(StrictEnumConverter<EdgeType>))]
 public enum EdgeType
 {

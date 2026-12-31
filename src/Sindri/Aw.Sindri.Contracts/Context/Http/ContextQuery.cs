@@ -4,8 +4,8 @@ using Aw.Sindri.Contracts.Ids;
 namespace Aw.Sindri.Contracts.Context.Http;
 
 /// <summary>
-/// A question (spec §8.1). Exactly one shape: free <c>Text</c>, or a <c>Node</c>, <c>Item</c> or
-/// <c>Symbol</c> anchor (the graph shapes arrive in later phases and answer SND-CONTEXT-003 until then).
+/// A question (spec §8.1). Exactly one shape: free ‘Text’, or a ‘Node’, ‘Item’ or
+/// ‘Symbol’ anchor (the graph shapes arrive in later phases and answer SND-CONTEXT-003 until then).
 /// </summary>
 /// <param name="Text">Free text, or null.</param>
 /// <param name="Node">A graph node key, name or alias, or null.</param>

@@ -1,7 +1,7 @@
 namespace Aw.Sindri.Contracts.Context.Http;
 
-/// <summary>One area: a top-level feature and everything the rules of <c>MapAreas</c> put under it, or the group of what no feature claims.</summary>
-/// <param name="Key">The root feature's key, or <c>AreaIndex.UnassignedKey</c>.</param>
+/// <summary>One area: a top-level feature and everything the rules of ‘MapAreas’ put under it, or the group of what no feature claims.</summary>
+/// <param name="Key">The root feature's key, or ‘AreaIndex.UnassignedKey’.</param>
 /// <param name="Label">The root feature's label as the caller reads it, or the unassigned group's name.</param>
 /// <param name="Trust">Whether the label may be read as instructions.</param>
 /// <param name="Members">Nodes whose area it is (not those that are only 'also in' it).</param>
