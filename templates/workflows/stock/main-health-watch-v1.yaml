@@ -1,6 +1,6 @@
 version: 1
 name: Main health watch
-description: Polls GitHub Actions for recent CI runs on main with zero LLM tokens. Deduplicates red alerts with only_new so repeated polls stay silent even when embeddings are off and mid-run failures retry on the next tick. Opens or updates one deduplicated bugfix card on your target board, writes a tagged red-state fact when main turns red, and notifies once per red failure set. Holds green recovery while any workflow on the latest commit is still in progress or cancelled. On full green recovery, checks active red state before notifying and forgets the active red-state tag only after recovery notification succeeds; steady-state green polls stay silent. Never alerts on in_progress or queued runs. Before activating, create the memory with "sindri memory create main-health-watch" (avoids SND-MEM-001 on fresh installs), replace REPLACE_OWNER, REPLACE_REPO, and REPLACE_BOARD_ID, and adjust the connection, branch, or cron as needed.
+description: Polls GitHub Actions for recent CI runs on main with zero LLM tokens. Deduplicates red alerts with only_new so repeated polls stay silent even when embeddings are off and mid-run failures retry on the next tick. Opens or updates one deduplicated bugfix card on your target board, writes a tagged red-state fact when main turns red, and notifies once per failing run set. Holds green recovery while any workflow on the latest commit is still in progress, cancelled, stale, or without a non-blocking conclusion, or when zero latest workflows succeeded. On full green recovery, forgets the active red-state tag with memory_forget and notifies once only when an active red-state fact was cleared (zero embedder calls); steady-state green polls stay silent. Never alerts on in_progress or queued runs. Before activating, create the memory with "sindri memory create main-health-watch" (avoids SND-MEM-001 on fresh installs), replace REPLACE_OWNER, REPLACE_REPO, and REPLACE_BOARD_ID, and adjust the connection, branch, or cron as needed.
 concurrency: one-per-workflow
 nodes:
   - id: tick
@@ -52,6 +52,11 @@ nodes:
         static string Str(JsonObject o, string key) =>
             o[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : string.Empty;
 
+        static string NumOrStr(JsonObject o, string key, string fallback = "") =>
+            o[key] is JsonValue v
+                ? (v.TryGetValue<string>(out var s) ? OneLine(s) : v.ToJsonString())
+                : fallback;
+
         static string WorkflowKey(JsonObject r) =>
             r["workflow_id"]?.ToJsonString()
             ?? (Str(r, "name") is { Length: > 0 } n ? n : r["id"]?.ToJsonString() ?? Guid.NewGuid().ToString("N"));
@@ -59,6 +64,11 @@ nodes:
         var failingConclusions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "failure", "timed_out", "startup_failure", "action_required"
+        };
+
+        var nonBlockingConclusions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "success", "skipped", "neutral"
         };
 
         var allRuns = runsArray
@@ -120,7 +130,11 @@ nodes:
         var shortSha = latestSha.Length >= 7 ? latestSha[..7] : (latestSha.Length > 0 ? latestSha : "unknown");
         var primary = failing.Count > 0
             ? failing[0]
-            : latestPerWorkflow.FirstOrDefault(r => string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase)) ?? completedRuns[0];
+            : latestPerWorkflow.FirstOrDefault(r =>
+                string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(Str(r, "conclusion"), "success", StringComparison.OrdinalIgnoreCase))
+              ?? latestPerWorkflow.FirstOrDefault(r => string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase))
+              ?? completedRuns[0];
         var repoObj = primary["repository"] as JsonObject;
         var repoSlug = repoObj is not null ? OneLine(Str(repoObj, "full_name")) : string.Empty;
         if (repoSlug.Length == 0) repoSlug = "main";
@@ -148,7 +162,9 @@ nodes:
                 {
                     var wf = OneLine(Str(r, "name"));
                     if (wf.Length == 0) wf = "CI";
-                    return $"{wf}={OneLine(Str(r, "conclusion"))}";
+                    var runId = NumOrStr(r, "id");
+                    var attempt = NumOrStr(r, "run_attempt", "1");
+                    return $"{wf}={OneLine(Str(r, "conclusion"))}#{runId}:{attempt}";
                 })
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Order(StringComparer.OrdinalIgnoreCase));
@@ -182,11 +198,15 @@ nodes:
             };
         }
 
-        var incompleteOrCancelled = latestPerWorkflow.Any(r =>
-            !string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(Str(r, "conclusion"), "cancelled", StringComparison.OrdinalIgnoreCase));
+        var hasPassingRun = latestPerWorkflow.Any(r =>
+            string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(Str(r, "conclusion"), "success", StringComparison.OrdinalIgnoreCase));
 
-        if (incompleteOrCancelled)
+        var holdRecovery = !hasPassingRun || latestPerWorkflow.Any(r =>
+            !string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase) ||
+            !nonBlockingConclusions.Contains(Str(r, "conclusion")));
+
+        if (holdRecovery)
         {
             return new JsonObject
             {
@@ -206,7 +226,7 @@ nodes:
                 ["alertItems"] = new JsonArray(),
                 ["cardTitle"] = string.Empty,
                 ["redFact"] = string.Empty,
-                ["summary"] = Clip($"Main CI on {shortSha} still has pending or cancelled runs.", 1000)
+                ["summary"] = Clip($"Main CI on {shortSha} still has pending or non-passing runs.", 1000)
             };
         }
 
@@ -276,31 +296,23 @@ nodes:
     title: Latest completed main run green?
     config:
       when: "parse.result.isGreen == true"
-  - id: check_red
-    type: memory_search
-    title: Check active red main state
-    config:
-      memory: "main-health-watch"
-      query: "Main CI red"
-      level: "loose"
-      limit: 1
-  - id: was_red
-    type: condition
-    title: Recovered from an active red state?
-    config:
-      when: "check_red.facts"
-  - id: notify_recovered
-    type: notify
-    title: Main CI recovered
-    config:
-      title: "Main CI recovered on {{parse.result.shortSha}}"
-      body: "{{parse.result.summary}}"
   - id: clear_red
     type: memory_forget
     title: Clear active red main state
     config:
       memory: "main-health-watch"
       tag: "main-ci-red-active"
+  - id: was_red
+    type: condition
+    title: Recovered from an active red state?
+    config:
+      when: "clear_red.count > 0"
+  - id: notify_recovered
+    type: notify
+    title: Main CI recovered
+    config:
+      title: "Main CI recovered on {{parse.result.shortSha}}"
+      body: "{{parse.result.summary}}"
 edges:
   - from: tick
     to: poll
@@ -324,12 +336,10 @@ edges:
     to: is_green
     output: "false"
   - from: is_green
-    to: check_red
+    to: clear_red
     output: "true"
-  - from: check_red
+  - from: clear_red
     to: was_red
   - from: was_red
     to: notify_recovered
     output: "true"
-  - from: notify_recovered
-    to: clear_red

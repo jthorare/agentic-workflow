@@ -16,8 +16,6 @@ using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Memory;
-using Aw.Sindri.Core.Text;
-using Aw.Sindri.Core.Toolkits;
 using Aw.Sindri.Features;
 using Aw.Sindri.Features.CreateMemory;
 using Aw.Sindri.Features.ForgetMemoryFact;
@@ -40,7 +38,7 @@ namespace Aw.Sindri.Tests.Workflows;
 /// <summary>
 /// Exercises the real templates/workflows/stock/main-health-watch-v1.yaml through the Temporal <see cref="GraphWorkflow"/> engine,
 /// real <see cref="ConnectionToolAdapter"/> projection, real <see cref="StoredJson.Fit"/>, real <see cref="OnlyNewBlock"/>,
-/// and real <see cref="WorkflowMemoryPort"/> with empty embeddings (keyword mode).
+/// and real <see cref="WorkflowMemoryPort"/> across offline and online embedder states.
 /// </summary>
 [Lane(TestLane.Integration)]
 public sealed class MainHealthWatchRunTests
@@ -122,7 +120,119 @@ public sealed class MainHealthWatchRunTests
     }
 
     [Fact]
-    public async Task Mid_run_notify_failure_retries_red_and_recovery_alerts_on_next_tick_without_loss()
+    public async Task Offline_to_online_embedder_recovers_unembedded_red_fact_with_zero_embed_calls_on_green_and_steady_green()
+    {
+        var env = await WatchEnv.Create(embedderOnline: false);
+        await using var rig = await GraphRig.StartAsync(env.Blocks());
+        var workflow = await rig.Define(env.Spec);
+
+        env.Handler.NextBody = TwoRunPayload("aaa1111000000000000000000000000000000000", "completed", "failure", "completed", "success");
+        _ = await RunTick(rig, workflow, occurrence: 1);
+        var redFact = Assert.Single(env.Memory.AllFacts);
+        Assert.True(redFact.Embedding.IsEmpty);
+        _ = Assert.Single(rig.Ports.Notified);
+
+        env.Embedder.Online = true;
+        env.Embedder.ResetCalls();
+
+        env.Handler.NextBody = TwoRunPayload("bbb2222000000000000000000000000000000000", "completed", "success", "completed", "success");
+        var recovered = await RunTick(rig, workflow, occurrence: 2);
+        Assert.Equal(1, (await rig.NodeOutput(recovered.Id, "clear_red"))!["count"]!.GetValue<int>());
+        Assert.True((await rig.NodeOutput(recovered.Id, "was_red"))!["result"]!.GetValue<bool>());
+        Assert.Equal(0, env.Embedder.Calls);
+        Assert.Equal(2, rig.Ports.Notified.Count);
+        Assert.Equal("Main CI recovered on bbb2222", rig.Ports.Notified[1]);
+        Assert.Empty(env.Memory.AllFacts);
+
+        var steadyGreen = await RunTick(rig, workflow, occurrence: 3);
+        Assert.Equal(0, (await rig.NodeOutput(steadyGreen.Id, "clear_red"))!["count"]!.GetValue<int>());
+        Assert.False((await rig.NodeOutput(steadyGreen.Id, "was_red"))!["result"]!.GetValue<bool>());
+        Assert.Equal(0, env.Embedder.Calls);
+        Assert.Equal(2, rig.Ports.Notified.Count);
+    }
+
+    [Fact]
+    public async Task Untagged_note_in_memory_stays_intact_and_steady_green_remains_silent()
+    {
+        var env = await WatchEnv.Create(embedderOnline: true);
+        await env.AddNote("Main CI flaky on macOS runner");
+        env.Embedder.ResetCalls();
+        await using var rig = await GraphRig.StartAsync(env.Blocks());
+        var workflow = await rig.Define(env.Spec);
+
+        env.Handler.NextBody = TwoRunPayload("bbb2222000000000000000000000000000000000", "completed", "success", "completed", "success");
+        var green1 = await RunTick(rig, workflow, occurrence: 1);
+        var green2 = await RunTick(rig, workflow, occurrence: 2);
+
+        Assert.False((await rig.NodeOutput(green1.Id, "was_red"))!["result"]!.GetValue<bool>());
+        Assert.False((await rig.NodeOutput(green2.Id, "was_red"))!["result"]!.GetValue<bool>());
+        Assert.Equal(0, env.Embedder.Calls);
+        Assert.Empty(rig.Ports.Notified);
+        Assert.Equal("Main CI flaky on macOS runner", Assert.Single(env.Memory.AllFacts).Text);
+    }
+
+    [Fact]
+    public async Task Same_sha_re_failure_with_new_run_id_after_recovery_alerts_and_re_arms_red_state()
+    {
+        var env = await WatchEnv.Create();
+        await using var rig = await GraphRig.StartAsync(env.Blocks());
+        var workflow = await rig.Define(env.Spec);
+        const string sha = "aaa1111000000000000000000000000000000000";
+
+        env.Handler.NextBody = BulkyPayload([Run(101, 380319716, "CI", sha, "completed", "failure")], padTo: 4);
+        _ = await RunTick(rig, workflow, occurrence: 1);
+        _ = Assert.Single(rig.Ports.Notified);
+        _ = Assert.Single(env.Memory.AllFacts);
+
+        env.Handler.NextBody = BulkyPayload([Run(102, 380319716, "CI", sha, "completed", "success")], padTo: 4);
+        _ = await RunTick(rig, workflow, occurrence: 2);
+        Assert.Equal(2, rig.Ports.Notified.Count);
+        Assert.Empty(env.Memory.AllFacts);
+
+        env.Handler.NextBody = BulkyPayload([Run(103, 380319716, "CI", sha, "completed", "failure")], padTo: 4);
+        var reFailed = await RunTick(rig, workflow, occurrence: 3);
+        Assert.True((await rig.NodeOutput(reFailed.Id, "should_notify_red"))!["result"]!.GetValue<bool>());
+        Assert.Equal(3, rig.Ports.Notified.Count);
+        Assert.Contains("main-ci-red-active", Assert.Single(env.Memory.AllFacts).Tags, StringComparer.Ordinal);
+        Assert.Equal(2, env.Boards.Cards.Count);
+        _ = Assert.Single(env.Boards.Cards.Select(static c => c.LocalKey).Distinct(StringComparer.Ordinal));
+
+        var repeatReFail = await RunTick(rig, workflow, occurrence: 4);
+        Assert.False((await rig.NodeOutput(repeatReFail.Id, "should_notify_red"))!["result"]!.GetValue<bool>());
+        Assert.Equal(3, rig.Ports.Notified.Count);
+    }
+
+    [Fact]
+    public async Task Stale_null_sibling_and_shadowed_skipped_runs_hold_recovery()
+    {
+        var env = await WatchEnv.Create();
+        await using var rig = await GraphRig.StartAsync(env.Blocks());
+        var workflow = await rig.Define(env.Spec);
+
+        env.Handler.NextBody = TwoRunPayload("aaa1111000000000000000000000000000000000", "completed", "failure", "completed", "success");
+        _ = await RunTick(rig, workflow, occurrence: 1);
+        _ = Assert.Single(rig.Ports.Notified);
+
+        env.Handler.NextBody = TwoRunPayload("bbb2222000000000000000000000000000000000", "completed", "stale", "completed", "success");
+        var stale = await RunTick(rig, workflow, occurrence: 2);
+        Assert.Equal("pending", (await rig.NodeOutput(stale.Id, "parse"))!["result"]!["state"]!.GetValue<string>());
+
+        env.Handler.NextBody = TwoRunPayload("ccc3333000000000000000000000000000000000", "completed", conclusion: null, "completed", "success");
+        var nullConclusion = await RunTick(rig, workflow, occurrence: 3);
+        Assert.Equal("pending", (await rig.NodeOutput(nullConclusion.Id, "parse"))!["result"]!["state"]!.GetValue<string>());
+
+        env.Handler.NextBody = BulkyPayload([
+            Run(502, 380319716, "CI", "ddd4444000000000000000000000000000000000", "completed", "skipped"),
+            Run(501, 380319716, "CI", "ddd4444000000000000000000000000000000000", "completed", "failure"),
+        ], padTo: 4);
+        var shadowedSkipped = await RunTick(rig, workflow, occurrence: 4);
+        Assert.Equal("pending", (await rig.NodeOutput(shadowedSkipped.Id, "parse"))!["result"]!["state"]!.GetValue<string>());
+        _ = Assert.Single(rig.Ports.Notified);
+        _ = Assert.Single(env.Memory.AllFacts);
+    }
+
+    [Fact]
+    public async Task Mid_run_notify_red_failure_retries_on_next_tick_and_recovery_clears_active_tag_once()
     {
         var env = await WatchEnv.Create();
         await using var rig = await NotifyFaultRig.StartAsync(env);
@@ -142,17 +252,12 @@ public sealed class MainHealthWatchRunTests
         _ = Assert.Single(rig.Notify.Posted);
 
         env.Handler.NextBody = TwoRunPayload("bbb2222000000000000000000000000000000000", "completed", "success", "completed", "success");
-        rig.Notify.FailNext = true;
-        Assert.Equal(WorkflowRunStatus.Failed, (await rig.Tick(occurrence: 4)).Status);
-        Assert.NotEmpty(env.Memory.AllFacts);
-        _ = Assert.Single(rig.Notify.Posted);
-
-        Assert.Equal(WorkflowRunStatus.Succeeded, (await rig.Tick(occurrence: 5)).Status);
+        Assert.Equal(WorkflowRunStatus.Succeeded, (await rig.Tick(occurrence: 4)).Status);
         Assert.Equal(2, rig.Notify.Posted.Count);
         Assert.Equal("Main CI recovered on bbb2222", rig.Notify.Posted[1]);
         Assert.Empty(env.Memory.AllFacts);
 
-        Assert.Equal(WorkflowRunStatus.Succeeded, (await rig.Tick(occurrence: 6)).Status);
+        Assert.Equal(WorkflowRunStatus.Succeeded, (await rig.Tick(occurrence: 5)).Status);
         Assert.Equal(2, rig.Notify.Posted.Count);
     }
 
@@ -222,13 +327,17 @@ public sealed class MainHealthWatchRunTests
 
     private sealed class WatchEnv
     {
-        private WatchEnv(GraphSpec spec, ScriptedGitHubHandler handler, ConnectionToolAdapter connections, FakeBoardWritePort boards, InMemoryMemoryStore memory, WorkflowMemoryPort memoryPort)
+        private readonly WriteMemoryFactService _writeFact;
+
+        private WatchEnv(GraphSpec spec, ScriptedGitHubHandler handler, ConnectionToolAdapter connections, FakeBoardWritePort boards, InMemoryMemoryStore memory, CountingEmbedder embedder, WriteMemoryFactService writeFact, WorkflowMemoryPort memoryPort)
         {
             Spec = spec;
             Handler = handler;
             Connections = connections;
             Boards = boards;
             Memory = memory;
+            Embedder = embedder;
+            _writeFact = writeFact;
             MemoryPort = memoryPort;
         }
 
@@ -242,18 +351,23 @@ public sealed class MainHealthWatchRunTests
 
         public InMemoryMemoryStore Memory { get; }
 
+        public CountingEmbedder Embedder { get; }
+
         public WorkflowMemoryPort MemoryPort { get; }
+
+        public async Task AddNote(string text, params string[] tags) =>
+            _ = (await _writeFact.Handle(new WriteMemoryFactRequest("main-health-watch", text, tags.Length > 0 ? tags : null, ExpiresAt: null, Provenance: null), Token)).Value;
 
         public IReadOnlyList<IGraphBlock> Blocks() =>
         [
             new ScheduleBlock(),
-            new CallToolBlock(new EmptyToolkits(), Connections),
+            new CallToolBlock(NoToolkits.Instance, Connections),
             new CodeBlock(new InProcessCodePort()),
             new BoardCardUpsertBlock(Boards),
             .. GraphBlockRegistry.MemoryBlocks(MemoryPort),
         ];
 
-        public static async Task<WatchEnv> Create()
+        public static async Task<WatchEnv> Create(bool embedderOnline = false)
         {
             var boards = new FakeBoardWritePort();
             var board = (await boards.CreateBoard(new BoardToCreate("Work", Repo: "jthorare/agentic-workflow"), Token)).Value;
@@ -276,18 +390,19 @@ public sealed class MainHealthWatchRunTests
             var held = new HeldLease();
             held.Hold((await ledger.Acquire(probe.Self(), Token)).Value);
             var memory = new InMemoryMemoryStore();
-            var embedder = new UnavailableEmbedder();
-            var scrubber = new NoScrub();
+            var embedder = new CountingEmbedder { Online = embedderOnline };
+            var scrubber = new PassThroughScrubber();
             _ = (await new CreateMemoryService(memory, scrubber, clock, callers).Handle(new CreateMemoryRequest("main-health-watch", Description: null), Token)).Value;
             var events = new MemoryEvents(held, ledger, new EventFactory(EventScope.ControlPlane, clock, ids, SliceHarness.Json, callers), clock);
+            var writeFact = new WriteMemoryFactService(memory, embedder, scrubber, clock, ids, callers);
             var memoryPort = new WorkflowMemoryPort(
                 new SearchMemoryService(memory, embedder, clock),
-                new WriteMemoryFactService(memory, embedder, scrubber, clock, ids, callers),
+                writeFact,
                 new ForgetMemoryFactService(memory, clock, events, callers),
                 callers,
                 new InMemoryWorkflowRunStore(clock),
                 clock);
-            return new WatchEnv(spec, handler, connections, boards, memory, memoryPort);
+            return new WatchEnv(spec, handler, connections, boards, memory, embedder, writeFact, memoryPort);
         }
 
         private static GraphSpec LoadSpec(BoardId boardId)
@@ -430,22 +545,26 @@ public sealed class MainHealthWatchRunTests
         }
     }
 
-    private sealed class UnavailableEmbedder : IMemoryEmbedder
+    private sealed class CountingEmbedder : IMemoryEmbedder
     {
-        public ValueTask<MemoryEmbedding> Embed(IReadOnlyList<string> texts, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(MemoryEmbedding.Unavailable("embedder offline"));
-    }
+        private static readonly float[] _unitVector = [1f, 0f, 0f, 0f];
 
-    private sealed class EmptyToolkits : IRunningToolkits
-    {
-        public IReadOnlyList<Toolkit> Toolkits() => [];
+        public bool Online { get; set; }
 
-        public ValueTask<Result<string>> CallTool(string toolkit, string tool, string argumentsJson, string caller, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(Results.Failure<string>(SindriErrors.ToolkitNotFound.With("no toolkits")));
-    }
+        public int Calls { get; private set; }
 
-    private sealed class NoScrub : ITextScrubber
-    {
-        public string Scrub(string text) => text;
+        public void ResetCalls() => Calls = 0;
+
+        public ValueTask<MemoryEmbedding> Embed(IReadOnlyList<string> texts, CancellationToken cancellationToken)
+        {
+            Calls++;
+            if (!Online)
+            {
+                return ValueTask.FromResult(MemoryEmbedding.Unavailable("embedder offline"));
+            }
+
+            ReadOnlyMemory<float>[] vectors = [.. texts.Select(static _ => (ReadOnlyMemory<float>)_unitVector)];
+            return ValueTask.FromResult(MemoryEmbedding.Of(vectors, model: "test-embed:1"));
+        }
     }
 }
