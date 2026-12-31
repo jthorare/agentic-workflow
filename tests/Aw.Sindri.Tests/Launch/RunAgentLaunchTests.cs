@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Resources;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Resources;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Launch;
@@ -94,7 +95,8 @@ public sealed class RunAgentLaunchTests
         }).Value;
         Assert.Equal("antigravity", skillConfig.Agent);
         var agentConfig = new RunAgentConfig(skillConfig.Repo, [], skillConfig.Agent, string.Empty, new Dictionary<string, string>(StringComparer.Ordinal), skillConfig.Timeout, skillConfig.Connections, Wall: null);
-        var launch = new Core.Skills.SkillLaunch("review", Infrastructure.Workflows.SkillLaunches.TargetOf(AgentId.From(skillConfig.Agent!)), Testing.Skills.SkillFixtures.Review, skillConfig.Inputs);
+        var launch = new Core.Skills.SkillLaunch("review", SkillLaunches.TargetOf(AgentId.From(skillConfig.Agent!)),
+            Testing.Skills.SkillFixtures.Review, skillConfig.Inputs);
         var request = RunSkillLaunches.RequestFor(_address, _target, agentConfig, launch, pushApproved: false);
 
         Assert.Equal("antigravity", request.Agent.Value);
@@ -135,7 +137,8 @@ public sealed class RunAgentLaunchTests
             ["timeout"] = "2h",
         }).Value;
         var skillAgentConfig = new RunAgentConfig(skillConfig.Repo, [], skillConfig.Agent, string.Empty, new Dictionary<string, string>(StringComparer.Ordinal), skillConfig.Timeout, skillConfig.Connections, Wall: null);
-        var launch = new Core.Skills.SkillLaunch("review", Infrastructure.Workflows.SkillLaunches.TargetOf(AgentId.From(skillConfig.Agent!)), Testing.Skills.SkillFixtures.Review, skillConfig.Inputs);
+        var launch = new Core.Skills.SkillLaunch("review", SkillLaunches.TargetOf(AgentId.From(skillConfig.Agent!)),
+            Testing.Skills.SkillFixtures.Review, skillConfig.Inputs);
         var skillRequest = RunSkillLaunches.RequestFor(_address, _target, skillAgentConfig, launch, pushApproved: false);
         var skillWithModel = skillRequest with { Step = skillRequest.Step! with { Model = "gemini-4-neon-high" } };
         var skillArgs = Core.Launch.Argv.ArgvBuilder.Build(entry, LaunchMode.Open,
@@ -155,7 +158,8 @@ public sealed class RunAgentLaunchTests
     {
         var agent = RunAgentLaunches.RequestFor(_address, _target, Config(), "brief", []);
         var skillConfig = new RunAgentConfig("web", [], Agent: null, string.Empty, new Dictionary<string, string>(StringComparer.Ordinal), TimeSpan.FromHours(2), [], Wall: null);
-        var launch = new Core.Skills.SkillLaunch("review", Infrastructure.Workflows.SkillLaunches.TargetOf(AgentId.From("claude-code")), Testing.Skills.SkillFixtures.Review, new Dictionary<string, string>(StringComparer.Ordinal) { ["pr"] = "42" });
+        var launch = new Core.Skills.SkillLaunch("review", SkillLaunches.TargetOf(AgentId.From("claude-code")),
+            Testing.Skills.SkillFixtures.Review, new Dictionary<string, string>(StringComparer.Ordinal) { ["pr"] = "42" });
         var skill = RunSkillLaunches.RequestFor(_address, _target, skillConfig, launch, pushApproved: false);
 
         Assert.Equal(["AskUserQuestion"], agent.Step!.Policy!.DeniedTools);   // nobody sits at a node's terminal: a question there hangs the run (issue 6647)
