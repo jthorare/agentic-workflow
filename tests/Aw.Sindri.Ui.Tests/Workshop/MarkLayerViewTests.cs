@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Desktop;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Board;
 using Aw.Sindri.Ui.Tests.Views;
@@ -23,7 +24,7 @@ namespace Aw.Sindri.Ui.Tests.Workshop;
 /// <summary>Issue 7048 by clicks and keys: the layer takes each press before the page, Esc gives the page back, and Enter sends.</summary>
 [Lane(TestLane.Integration)]
 [Collection(HeadlessWindows.Name)]
-public sealed class MarkLayerViewTests
+public sealed partial class MarkLayerViewTests
 {
     private readonly FakeSindriApi _server = new();
     private readonly FakeMarkablePage _page = new() { Shows = PagePictures.Of(ground: 255, others: 900, other: 20) };
@@ -228,7 +229,7 @@ public sealed class MarkLayerViewTests
         Click(window, target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window) ?? default);
     }
 
-    private static void Click(Window window, Point at)
+    private static void Click(TopLevel window, Point at)
     {
         window.MouseMove(at);
         window.MouseDown(at, MouseButton.Left);
@@ -243,27 +244,29 @@ public sealed class MarkLayerViewTests
         Settle(window);
     }
 
-    private static void Settle(Window window)
+    private static void Settle(TopLevel window)
     {
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
     }
 
-    private async Task OnPage(Action<Window, FaultMarkViewModel> body) =>
+    private async Task OnPage(Action<Window, FaultMarkViewModel> body, bool systemPage = false) =>
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(MarkLayerViewTests).Assembly).Dispatch(() =>
         {
             _server.SeedBoards(BoardSamples.Board([], [], leftBehind: 0, BoardSamples.Github));
             var marking = new FaultMarkViewModel(_server, static () => new Uri("http://127.0.0.1:7410/"), () => _page, new FakeTimeProvider());
             var app = new Button { Content = "The running app", HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
             app.Click += (_, _) => _pressed++;
+            // Only the stand-in receives real headless input. A native browser cannot attach to a headless window.
+            Control surface = systemPage ? new WebSurface { Page = new SystemWebPage(static _ => false), Child = app } : app;
             var form = new FaultForm { DataContext = marking, Margin = new Thickness(12) };
             Grid.SetColumn(form, 1);
             var window = new Window
             {
                 Width = 700,
                 Height = 720,
-                Content = new Grid { ColumnDefinitions = new("400,*"), Children = { new Panel { Height = 400, VerticalAlignment = VerticalAlignment.Top, Children = { app, new MarkLayer { DataContext = marking } } }, form } },
+                Content = new Grid { ColumnDefinitions = new("400,*"), Children = { new Panel { Height = 400, VerticalAlignment = VerticalAlignment.Top, Children = { surface, new MarkLayer { DataContext = marking } } }, form } },
             };
             try
             {
