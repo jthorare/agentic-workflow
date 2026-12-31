@@ -46,7 +46,8 @@ internal sealed partial class ColumnMemoryRecall(SearchMemoryService search, Tim
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(budget.Token, cancellationToken);
         foreach (var name in memoryNames)
         {
-            var step = await SearchOne(new SearchMemoryRequest(name, query, Level: null, fetchLimit), budget, linked.Token, cancellationToken).ConfigureAwait(false);
+            var request = new SearchMemoryRequest(name, query, Level: null, fetchLimit);
+            var step = await SearchOne(request, budget, linked.Token, cancellationToken).ConfigureAwait(false);
             if (step.TimedOut)
             {
                 LogRecallTimeout(logger, RecallTimeout.TotalSeconds, hits.Count);

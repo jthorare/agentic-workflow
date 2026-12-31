@@ -34,5 +34,6 @@ internal sealed record SaveBoardBindingRequest(
     public bool ClearMemoryNames { get; init; }
 
     /// <summary>Whether this saves the column's own rule and no workflow binding.</summary>
-    internal bool IsColumnRule => Skills is not null || Guidance is not null || Workflows is not null || MemoryNames is not null || MemoryLimit is not null || ClearMemoryNames;
+    internal bool IsColumnRule => Skills is not null || Guidance is not null || Workflows is not null
+        || MemoryNames is not null || MemoryLimit is not null || ClearMemoryNames;
 }

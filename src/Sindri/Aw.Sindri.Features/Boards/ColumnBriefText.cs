@@ -57,7 +57,8 @@ internal static class ColumnBriefText
     {
         for (var kept = lines.Count; kept > 0; kept--)
         {
-            var whole = text + MemoryIntro + UntrustedFence.Wrap("memory", author: null, string.Join('\n', lines.Take(kept))) + (kept < lines.Count ? MemoryCut : string.Empty);
+            var whole = text + MemoryIntro + UntrustedFence.Wrap("memory", author: null, string.Join('\n', lines.Take(kept)))
+                + (kept < lines.Count ? MemoryCut : string.Empty);
             if (whole.Length <= Max)
             {
                 return whole;

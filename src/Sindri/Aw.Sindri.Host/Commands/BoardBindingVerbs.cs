@@ -15,7 +15,8 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 internal sealed class BoardBindingVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
 {
-    internal const string Usage = "board binding save <board> --column <col> --event <ev> [--workflow <slug>] [--outcome <column>] [--memory <name>]... [--memory-limit <n>] [--clear-memory] [--json] [--no-start]";
+    internal const string Usage = "board binding save <board> --column <col> --event <ev> [--workflow <slug>] [--outcome <column>]"
+        + " [--memory <name>]... [--memory-limit <n>] [--clear-memory] [--json] [--no-start]";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -50,7 +51,11 @@ internal sealed class BoardBindingVerbs(ControlPlaneClient client, Output output
         var memories = binding.MemoryNames is { Count: > 0 } names ? $"  memories=[{string.Join(", ", names)}]" : string.Empty;
         return command.Json
             ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"saved {binding.Id.Value}  {binding.Column} ({binding.Event})  r{binding.Revision}{memories}\n"), 0).ConfigureAwait(false);
+            : await output.Text(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"saved {binding.Id.Value}  {binding.Column} ({binding.Event})  r{binding.Revision}{memories}\n"),
+                0).ConfigureAwait(false);
     }
 
     private static Parsed? Parse(string[] args)
@@ -122,7 +127,9 @@ internal sealed class BoardBindingVerbs(ControlPlaneClient client, Output output
 
     private static bool TakeMemoryLimit(ParseState state, string[] args, ref int i)
     {
-        if (state.MemoryLimit is not null || i + 1 >= args.Length || !int.TryParse(args[i + 1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+        if (state.MemoryLimit is not null
+            || i + 1 >= args.Length
+            || !int.TryParse(args[i + 1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
         {
             return false;
         }
@@ -146,5 +153,15 @@ internal sealed class BoardBindingVerbs(ControlPlaneClient client, Output output
         public bool NoStart;
     }
 
-    private sealed record Parsed(string Board, string Column, string Event, string? Workflow, string? Outcome, IReadOnlyList<string>? Memories, int? MemoryLimit, bool ClearMemory, bool Json, bool NoStart);
+    private sealed record Parsed(
+        string Board,
+        string Column,
+        string Event,
+        string? Workflow,
+        string? Outcome,
+        IReadOnlyList<string>? Memories,
+        int? MemoryLimit,
+        bool ClearMemory,
+        bool Json,
+        bool NoStart);
 }

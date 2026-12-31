@@ -14,7 +14,9 @@ namespace Aw.Sindri.Features.ForgetMemoryFact;
 /// <param name="events">Records who forgot the facts (#2460).</param>
 /// <param name="callers">Who is forgetting; the reserved memories refuse a service and workflow/column memories allow only the owner or a workflow.</param>
 /// <param name="views">The views reader used to check whether a memory is configured on a board column rule.</param>
-internal sealed class ForgetMemoryFactService(IMemoryStore store, TimeProvider time, MemoryEvents events, ICallerContextAccessor callers, IViewReader views) : IService<ForgetMemoryFactRequest, ForgetMemoryFactResponse>
+internal sealed class ForgetMemoryFactService(
+    IMemoryStore store, TimeProvider time, MemoryEvents events, ICallerContextAccessor callers, IViewReader views)
+    : IService<ForgetMemoryFactRequest, ForgetMemoryFactResponse>
 {
     private readonly IMemoryStore _store = store;
     private readonly TimeProvider _time = time;

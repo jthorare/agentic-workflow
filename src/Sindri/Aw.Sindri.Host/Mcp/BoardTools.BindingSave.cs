@@ -48,11 +48,14 @@ internal static partial class BoardTools
             ["memoryNames"] = new JsonObject
             {
                 ["type"] = "array",
-                ["description"] = "Owner-only: memory names recalled into the column's brief, 5 at most; for a column's own rule, so without 'workflow'. Left out, the list stays; empty clears both memoryNames and memoryLimit. Agent sessions are refused with SND-AUTH-002.",
+                ["description"] = "Owner-only: memory names recalled into the column's brief, 5 at most; for a column's own rule, so without 'workflow'."
+                    + " Left out, the list stays; empty clears both memoryNames and memoryLimit. Agent sessions are refused with SND-AUTH-002.",
                 ["items"] = new JsonObject { ["type"] = "string" },
             },
             ["memoryLimit"] = MemoryLimitProp(),
-            ["clearMemoryNames"] = ContextTools.Property("boolean", "Owner-only: when true, clears both memoryNames and memoryLimit on the column rule. Agent sessions are refused with SND-AUTH-002"),
+            ["clearMemoryNames"] = ContextTools.Property(
+                "boolean",
+                "Owner-only: when true, clears both memoryNames and memoryLimit on the column rule. Agent sessions are refused with SND-AUTH-002"),
             ["actionName"] = ContextTools.Property("string", "Required action name when event is 'action'"),
             ["outcomeDestination"] = ContextTools.Property("string", "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled. With 'skills': the column for 'done' of the last skill, whatever auto-move says"),
             ["outcomeRoutes"] = RoutesProp(),
@@ -114,7 +117,10 @@ internal static partial class BoardTools
 
     private static JsonObject MemoryLimitProp()
     {
-        var limit = ContextTools.Property("integer", "Owner-only: maximum scoped memory facts recalled into the column brief (1 to 15, default 5). Agent sessions are refused with SND-AUTH-002", minimum: BoardBindings.MinMemoryLimit);
+        var limit = ContextTools.Property(
+            "integer",
+            "Owner-only: maximum scoped memory facts recalled into the column brief (1 to 15, default 5). Agent sessions are refused with SND-AUTH-002",
+            minimum: BoardBindings.MinMemoryLimit);
         limit["maximum"] = BoardBindings.MaxMemoryLimit;
         return limit;
     }

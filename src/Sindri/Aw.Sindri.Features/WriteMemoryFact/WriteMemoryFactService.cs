@@ -21,7 +21,14 @@ namespace Aw.Sindri.Features.WriteMemoryFact;
 /// <param name="ids">The id source for a new fact's key.</param>
 /// <param name="callers">Who is writing; the fact records the caller's actor as its writer (#2460).</param>
 /// <param name="views">The views reader used to check whether a memory is configured on a board column rule.</param>
-internal sealed class WriteMemoryFactService(IMemoryStore store, IMemoryEmbedder embedder, ITextScrubber scrubber, TimeProvider time, IIdGenerator ids, ICallerContextAccessor callers, IViewReader views) : IService<WriteMemoryFactRequest, WriteMemoryFactResponse>
+internal sealed class WriteMemoryFactService(
+    IMemoryStore store,
+    IMemoryEmbedder embedder,
+    ITextScrubber scrubber,
+    TimeProvider time,
+    IIdGenerator ids,
+    ICallerContextAccessor callers,
+    IViewReader views) : IService<WriteMemoryFactRequest, WriteMemoryFactResponse>
 {
     private readonly IMemoryStore _store = store;
     private readonly IMemoryEmbedder _embedder = embedder;

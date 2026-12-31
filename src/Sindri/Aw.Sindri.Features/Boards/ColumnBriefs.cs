@@ -59,7 +59,9 @@ internal sealed class ColumnBriefs(BoardBindings store, ICardColumnEntry entries
 
         var repo = board.Value?.Repo;
         var query = QueryFor(card.Card, repo);
-        var recalled = await memoryRecall.Recall(memoryNames, query, repo, rule.MemoryLimit ?? BoardBindings.DefaultMemoryLimit, cancellationToken).ConfigureAwait(false);
+        var recalled = await memoryRecall
+            .Recall(memoryNames, query, repo, rule.MemoryLimit ?? BoardBindings.DefaultMemoryLimit, cancellationToken)
+            .ConfigureAwait(false);
         return recalled.IsError ? recalled.Error : Results.Success<IReadOnlyList<string>?>(recalled.Value);
     }
 
