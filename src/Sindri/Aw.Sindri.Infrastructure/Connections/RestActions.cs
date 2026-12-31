@@ -68,10 +68,11 @@ internal static class RestActions
 
     private static JsonObject PullSide(JsonNode? side)
     {
-        var repo = (side as JsonObject)?["repo"] as JsonObject;
         return new JsonObject
         {
-            ["repo"] = repo is null ? null : new JsonObject { ["full_name"] = repo["full_name"]?.DeepClone() },
+            ["repo"] = (side as JsonObject)?["repo"] is JsonObject repo
+                ? new JsonObject { ["full_name"] = repo["full_name"]?.DeepClone() }
+                : null,
         };
     }
 
