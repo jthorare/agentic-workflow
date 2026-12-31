@@ -48,16 +48,7 @@ internal sealed partial class GraphIterationWorkflow
         (_budget, _used) = (input.Budget, input.Used);
         _agentLaunchAttempts = input.AgentLaunchAttempts > 0 ? input.AgentLaunchAttempts : GraphAgentLoop.DefaultAgentLaunchAttempts;
         _agents = new GraphAgentLoop(_run, _agentLaunchAttempts, Announce) { PivotCount = input.Pivots, AskQuota = AskQuota };
-        if (input.Checkpoint is { } saved)
-        {
-            Agents.Restore(saved.Agents);
-            (_spent, _skipped) = (saved.Tokens, saved.Skipped);
-            foreach (var answer in saved.Answers)
-            {
-                _answers[(answer.Node, answer.Item)] = answer;
-            }
-        }
-
+        RestoreBatch(input);
         try
         {
             var spec = await Workflow.ExecuteActivityAsync((GraphRunActivities a) => a.LoadAsync(_run, keep: false), _write).ConfigureAwait(true);
@@ -106,22 +97,7 @@ internal sealed partial class GraphIterationWorkflow
     {
         var decided = new HashSet<NodeId> { shape.ForEach.Id };
         var taken = new Dictionary<NodeId, IReadOnlyList<string>> { [shape.ForEach.Id] = ["out"] };
-        if (input.Checkpoint is { } saved && saved.Agents.Turn.PendingSwitch.ItemIndex == item)
-        {
-            foreach (var step in saved.Decided)
-            {
-                var id = NodeId.From(step.Node);
-                _ = decided.Add(id);
-                taken[id] = step.Taken;
-            }
-        }
-
-        Agents.Restart = state =>
-        {
-            var steps = decided.Select(id => new GraphRestoredNode(id.Value, taken.GetValueOrDefault(id) ?? [])).ToArray();
-            var next = input with { Checkpoint = new WalkCheckpoint(state, steps, _spent, _budget, [.. _answers.Values], _skipped) };
-            throw Workflow.CreateContinueAsNewException((GraphIterationWorkflow workflow) => workflow.RunAsync(next));
-        };
+        RestoreItem(input, item, decided, taken);
         var pending = shape.PerItem.Where(node => !decided.Contains(node.Id)).ToList();
         _left = pending;
         _item = item;
@@ -319,27 +295,4 @@ internal sealed partial class GraphIterationWorkflow
     private NodeRun Row(GraphNode node, int item, NodeRunStatus status) => new(_run, node.Id, item, status, Input: null, Output: null, Truncated: false, Error: null, Usage: null);
 
     private static Task Record(NodeRun row) => Workflow.ExecuteActivityAsync((GraphRunActivities a) => a.RecordNodeAsync(row), _write);
-
-    private async Task<bool> AskQuota(Core.Graph.Blocks.QuestionAsk ask)
-    {
-        var key = (ask.Node.Value, _item);
-        if (_answers.ContainsKey(key))
-        {
-            return false;
-        }
-
-        _asking = key;
-        _choices = ask.Choices;
-        _freeText = false;
-        try
-        {
-            await Workflow.ExecuteActivityAsync((AgentNodeActivities a) => a.AskQuotaAsync(ask), GraphActivityOptions.Write).ConfigureAwait(true);
-            await Workflow.WaitConditionAsync(() => _answers.ContainsKey(key)).ConfigureAwait(true);
-            return string.Equals(_answers[key].Choice ?? _answers[key].Text, "Retry", StringComparison.Ordinal);
-        }
-        finally
-        {
-            _asking = null;
-        }
-    }
 }

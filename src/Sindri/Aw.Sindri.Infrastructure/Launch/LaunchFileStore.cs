@@ -56,25 +56,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
 
     public bool IsOpen(LaunchId launch) => File.Exists(LaunchSecrets.PathFor(options.SecretsDirectory, launch));
 
-    public void MarkQuotaRefused(LaunchId launch) =>
-        OwnerOnly.WriteAtomically(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.QuotaRefusedSuffix), "unknown"u8.ToArray());
-
-    public bool QuotaRefused(LaunchId launch) => MarkAt(launch.Value + LaunchFiles.QuotaRefusedSuffix) is not null;
-
-    public bool RequestSwitch(LaunchId launch)
-    {
-        if (!IsOpen(launch))
-        {
-            return false;
-        }
-
-        OwnerOnly.EnsureDirectory(options.LaunchesDirectory);
-        OwnerOnly.WriteAtomically(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SwitchSuffix), "switch"u8.ToArray());
-        return true;
-    }
-
-    public bool SwitchRequested(LaunchId launch) => MarkAt(launch.Value + LaunchFiles.SwitchSuffix) is not null;
-
     public void NoteSession(LaunchId launch, string agent, string worktree)
     {
         var path = Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SessionNoteSuffix);
