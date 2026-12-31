@@ -10,6 +10,8 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Aw.UiDriver.Avalonia</RootNamespace>
+    <!-- The public surface is a contract: PublicAPI.*.txt lists it (Directory.Build.targets). -->
+    <AwTrackPublicApi>true</AwTrackPublicApi>
     <AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis>
     <NoWarn>$(NoWarn);AVA3001</NoWarn>
   </PropertyGroup>

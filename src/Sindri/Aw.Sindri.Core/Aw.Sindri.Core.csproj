@@ -5,9 +5,6 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Aw.Sindri.Core</RootNamespace>
-    <!-- RS0041: Vogen wraps a Guid id's generated ToString(string, IFormatProvider) in #nullable disable, with nothing to
-         fix in user code (docs/csharp/typed-ids.md, "Public ids and PublicAPI files"); first Guid ids: CommandId, CorrelationId. -->
-    <NoWarn>$(NoWarn);RS0041</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

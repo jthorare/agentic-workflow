@@ -256,6 +256,23 @@ expect "a suggestion-severity check can't close a rule" 1 "RULE-GAP-001" "no-cat
 d="$(fixture version-only)"; printf '<Project>\n  <ItemGroup>\n    <PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="[5.6.0]" />\n  </ItemGroup>\n</Project>\n' > "$d/Directory.Packages.props"; run "$d"
 expect "a version-only PackageVersion isn't a referenced analyzer" 1 "RULE-CHECK-001" "RS0016" "GlobalPackageReference"
 
+# An opt-in analyzer: the version is pinned centrally and a conditional ItemGroup in Directory.Build.targets references it.
+optin() { # optin <name> <ItemGroup attributes> — the version-only fixture plus a Directory.Build.targets referencing the package
+  local d; d="$(fixture "$1")"
+  printf '<Project>\n  <ItemGroup>\n    <PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="[5.6.0]" />\n  </ItemGroup>\n</Project>\n' > "$d/Directory.Packages.props"
+  printf '<Project>\n  <ItemGroup%s>\n    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />\n  </ItemGroup>\n</Project>\n' "$2" > "$d/Directory.Build.targets"
+  echo "$d"
+}
+COND=" Condition=\"'\$(AwTrackPublicApi)' == 'true'\""
+d="$(optin opt-in "$COND")"; run "$d"
+expect "an analyzer a conditional ItemGroup in Directory.Build.targets references passes" 0 "rules: ok"
+
+d="$(optin opt-in-unconditional "")"; run "$d"
+expect "an unconditional PackageReference in Directory.Build.targets isn't the opt-in form" 1 "RULE-CHECK-001" "RS0016" "Directory.Build.targets"
+
+d="$(optin opt-in-comment "$COND")"; sub "$d/Directory.Build.targets" "<Project>" "<Project><!--"; sub "$d/Directory.Build.targets" "</Project>" "--></Project>"; run "$d"
+expect "a commented-out opt-in reference doesn't count" 1 "RULE-CHECK-001" "RS0016" "Directory.Build.targets"
+
 d="$(fixture job-name)"; printf 'name: CI\njobs:\n  dotnet:\n    name: The SDK is exactly the global.json pin\n    steps:\n      - name: Something else\n' > "$d/.github/workflows/ci.yml"; run "$d"
 expect "a job name isn't a step" 1 "RULE-CHECK-001" "The SDK is exactly the global.json pin"
 

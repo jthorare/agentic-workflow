@@ -34,6 +34,7 @@ prefix: read the tier from `deps.yaml` when the package is declared there, and a
 | shape | `--shape` | `small` (Core + App) unless the package is expected over ~1,500 lines, then `full` |
 | host | `--host` | `cli` (NativeAOT console app), `http` (minimal API; needs `full`) or `none` (library; needs `full`) |
 | binary | `--binary` | the executable name, default `<name lowercase>` (e.g. `aw-readiness`) |
+| public SDK | `--public-sdk` | flag; only for a package that code outside this repo compiles against: its library projects list their public symbols in `PublicAPI.*.txt` |
 | depends | `--depends` | comma list of lower-tier, non-tier-0 packages whose `Core` the features reference |
 | first slice | `--first-slice`, `--behavior` | the first use case (PascalCase, verb first) and its behavior (snake_case) |
 | first slice surface | `--command` (cli) or `--route` (http), `--ids`, `--ports` | as `/new-slice` takes them (`docs/csharp/scaffolds/new-slice.md`) |
@@ -50,7 +51,7 @@ The generator's restore, build and test output runs to thousands of lines, so ru
 
 It takes a slot of the heavy-job lock itself (or runs inside one, under `AW_HEAVY_LOCK_HELD=1`), writes the files, then runs the
 spec's commands in order: restore of the new projects and the architecture tests, the locked whole-solution restore,
-the public API lines from each library project's build (`RS0016`), `dotnet build -warnaserror` and the unit lane (exactly one failure: the
+with `--public-sdk` the public API lines from each library project's build (`RS0016`), `dotnet build -warnaserror` and the unit lane (exactly one failure: the
 slice's red test) of the package's test project and the architecture tests, `dotnet format --verify-no-changes` limited to the files it wrote, and `node scripts/check-deps.mjs`. Any other failure reverts
 every file it wrote and prints the rule id, the measured value and the fix.
 

@@ -15,7 +15,7 @@ checks:
     id: "CA1515"
     status: active
 gap: partial
-gapNote: "CA1852 is silent in assemblies with InternalsVisibleTo (every library) and CA1515 analyzes executables only; in libraries, RS0016 makes each public symbol a tracked decision and review keeps types internal sealed."
+gapNote: "CA1852 is silent in assemblies with InternalsVisibleTo (every library) and CA1515 analyzes executables only. ARCH-INFRA-001 keeps Infrastructure types internal, and RS0016 makes each public symbol a tracked decision in the packages that set AwTrackPublicApi=true. In the other libraries, review keeps types internal sealed."
 relatedIds: ["RS0016"]
 source:
   type: adr

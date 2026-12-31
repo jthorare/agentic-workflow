@@ -85,10 +85,10 @@ IL2026/IL3050 (errors under warnings-as-errors). The test reaches the `internal`
 | File | Change |
 |---|---|
 | `src/<Pkg>/Aw.<Pkg>.Features/<Pkg>FeaturesServiceCollectionExtensions.cs` | Registers the service, its validator, and the validation decorator as the `IService<,>` (template below) |
-| `src/<Pkg>/Aw.<Pkg>.Features/PublicAPI.Unshipped.txt`; for Sindri `src/Sindri/Aw.Sindri.Features/PublicAPI.Unshipped.Engine.txt` | `shape: full` only: the request and response records and all their members, compiler-generated ones included, annotated — recorded from the build's `RS0016` diagnostics (below). In a `small` package the records are `internal`, so `App`'s PublicAPI files stay at `#nullable enable` and this step is skipped |
+| `src/<Pkg>/Aw.<Pkg>.Features/PublicAPI.Unshipped.txt` | Only when the project sets `AwTrackPublicApi=true` (`/new-package --public-sdk`): the request and response records and all their members, compiler-generated ones included, annotated — recorded from the build's `RS0016` diagnostics (below). Other projects have no such file, and this step is skipped |
 | `src/<Pkg>/Aw.<Pkg>.Host/Endpoints/EndpointTable.cs` or `Commands/CommandTable.cs` | One line mapping the route or command |
 | `src/<Pkg>/Aw.<Pkg>.Host/<Pkg>JsonContext.cs`; for Sindri `src/Sindri/Aw.Sindri.Host/SindriEngineJsonContext.cs` | `[JsonSerializable]` for `<Slice>Request`, `<Slice>Response`, and `<Slice>Body` (http). `SindriJsonContext.cs` takes no new rows (`ARCH-JSON-CLOSED-001`) |
-| `src/<Pkg>/Aw.<Pkg>.Core/PublicAPI.Unshipped.txt`; for Sindri `src/Sindri/Aw.Sindri.Core/PublicAPI.Unshipped.Engine.txt` | When `ids` is non-empty or a new port interface is added. Each new id adds its type and its Vogen-generated members (about 17 lines for a string id), and each new port its interface, all recorded from the build's `RS0016` diagnostics (below; `docs/csharp/typed-ids.md`, "Public ids and PublicAPI files") and reviewed |
+| `src/<Pkg>/Aw.<Pkg>.Core/PublicAPI.Unshipped.txt` | Only when `Core` sets `AwTrackPublicApi=true`, and `ids` is non-empty or a new port interface is added. Each new id adds its type and its Vogen-generated members (about 17 lines for a string id), and each new port its interface, all recorded from the build's `RS0016` diagnostics (below; `docs/csharp/typed-ids.md`, "Public ids and PublicAPI files") and reviewed |
 | `tests/Aw.<Pkg>.Testing/A.cs` | One factory method: `public static <Slice>RequestBuilder <Slice>Request() => new();` |
 | `tests/Aw.<Pkg>.Testing/` | A fake and a contract base per new port, one type per file. The contract base lives here, not in `Aw.Kernel.Testing`, and derives from a Kernel base where one fits (`ReadRepositoryContract`); the fake and every real adapter pass it (`.agents/rules/csharp.md`, Seams) |
 
@@ -97,7 +97,7 @@ reference): move shared logic into `Core` first (second use → generalize), the
 
 Every edit to an existing file inserts at a fixed anchor (`return services;`, the `_ => CommandOutput.Usage` arm, the
 `_ = app.MapGroup(…)` chain, the context class, `A`'s closing brace); a missing anchor (a hand-edited file) is refused
-with `NS-EDIT`, never skipped. The first `Guid` or `int` id also adds `<NoWarn>$(NoWarn);RS0041</NoWarn>` to `Core`'s
+with `NS-EDIT`, never skipped. In a `Core` with `AwTrackPublicApi=true`, the first `Guid` or `int` id also adds `<NoWarn>$(NoWarn);RS0041</NoWarn>` to `Core`'s
 csproj (Vogen's `#nullable disable` around that id's generated `ToString(string, IFormatProvider)`; `typed-ids.md`).
 A `GET` or `DELETE` slice has no body, so every id it takes must be a route segment (`NS-ROUTE` otherwise); an id
 listed twice (`NS-IDS`, `NS-PORTS`, `NS-ROUTE`) is refused too. A package with no `A.cs` (Sindri's S1 dropped its
@@ -113,8 +113,7 @@ only what belongs to the slice:
   lacks one;
 - new ports with their fake and contract base;
 - the slice's own lines in three shared files: `A.cs` (its factory method), `IdsJsonContext.cs` (one line per new id)
-  and each project's `PublicAPI.Unshipped.txt` (from the build's `RS0016` output, as above; `Aw.Sindri.Core` and
-  `Aw.Sindri.Features` take the lines in `PublicAPI.Unshipped.Engine.txt`).
+  and, in a project with `AwTrackPublicApi=true`, `PublicAPI.Unshipped.txt` (from the build's `RS0016` output, as above).
 
 Parallel branches append at the same anchors in those three files, so merging them gives adjacent-line conflicts. The
 integrator resolves them by keeping both sides (the spec's "Parallel delivery"), deduplicating a line both branches
@@ -134,7 +133,7 @@ remove it with the registration.
 
 `--slice-only` creates no shared file. A missing `A.cs`, or a missing `IdsJsonContext.cs` when the slice adds an id,
 is refused with `NS-SLICE-ONLY`. Journal guards refuse any other edit to an existing file and any new file that isn't
-the slice's own, so a new code path can't slip one in. A new `Guid` or `int` id when `Core`'s csproj lacks the
+the slice's own, so a new code path can't slip one in. A new `Guid` or `int` id when a tracked `Core`'s csproj lacks the
 `RS0041` NoWarn is refused too. Fix: add it in the phase's contract unit, or run without `--slice-only`. Everything
 written is reverted.
 
@@ -319,24 +318,21 @@ public sealed class <Slice>Tests
 It fails with the stub's `NotSupportedException`. The `Assert.Fail` line is the agent's first edit: replace it with the
 real assertion, add the fakes and a `FakeTimeProvider` as the service gains its ports, see the test fail for the right
 reason, then implement. No `TODO` comment (`MA0026`), no `ConfigureAwait` in the test, underscore names allowed: the
-test policy set by #89 in `tests/.editorconfig` turns off `CA1707`, `RS0016`, `RS0017`, `RS0036`, `RS0037`, `CA2007`
+test policy set by #89 in `tests/.editorconfig` turns off `CA1707`, `CA2007`
 and `CA1515` for test projects, with `GenerateDocumentationFile=true` and `CS1591` off.
 
 ## Commands the generator runs
 
-The public API lines come from the build, not from the `RS0016` code fix: on .NET 10 `dotnet format analyzers
+Public API lines are recorded only for a project with `AwTrackPublicApi=true`; the generator skips every other project.
+They come from the build, not from the `RS0016` code fix: on .NET 10 `dotnet format analyzers
 --diagnostics RS0016` changes nothing, and it never covered source-generated members (Vogen's). For each library
-project in reference order (`Core` when the slice adds an id or a port, then `Features` in `shape: full`; skipped for
-`App`), the generator builds the project and appends every `RS0016` symbol the build reports for that project to its
+project in reference order (`Core` when the slice adds an id or a port, then `Features` in `shape: full`), the generator builds the project and appends every `RS0016` symbol the build reports for that project to its
 `PublicAPI.Unshipped.txt`, sorted, after the lines already there (`declarePublicApi` in `scripts/scaffold/lib/checks.mjs`).
-For `Aw.Sindri.Core` and `Aw.Sindri.Features` the generator appends to `PublicAPI.Unshipped.Engine.txt` instead
-(`unshippedFile` in the same script).
 It edits the files through its journal, so a failed check restores them too. A build that fails with no `RS0016` to
 declare is `SCAFFOLD-PUBLICAPI`.
 
 ```bash
-# when `ids` is non-empty or a port was added (Core), then shape: full (Features): by hand, the same step is
-# (for Sindri, append to PublicAPI.Unshipped.Engine.txt in both commands)
+# tracked projects only: when `ids` is non-empty or a port was added (Core), then shape: full (Features): by hand, the same step is
 dotnet build src/<Pkg>/Aw.<Pkg>.Core 2>&1 \
   | sed -n "s/.*RS0016: Symbol '\(.*\)' is not part of the declared public API.*/\1/p" | sort -u \
   >> src/<Pkg>/Aw.<Pkg>.Core/PublicAPI.Unshipped.txt                      # each id's type and Vogen members, each new port; review them
@@ -359,7 +355,7 @@ Under a slot of the heavy-job lock. Commit: `test: red <Slice> test (<behavior>)
 
 The generator's own test suite (`scripts/scaffold/e2e.sh`) makes the first slice of a package built by `/new-package`
 green, scaffolds a second slice with a new id and a new port, and asserts criterion 1 against the real root files, in
-both shapes: in `shape: full` the second slice's records and port need `Features`' and `Core`'s PublicAPI lines. It then
+both shapes: in `shape: full` (scaffolded with `--public-sdk`) the second slice's records and port need `Features`' and `Core`'s PublicAPI lines. It then
 makes the second slice green and adds a third that reuses the port, which must leave the port, its fake and its
 contract base as they are, and scaffolds a fourth with `--slice-only`, which must change only that slice's files and
 leave exactly its test red. `scripts/tests/scaffold.test.sh` covers the port lookup, the `RS0016` parsing and

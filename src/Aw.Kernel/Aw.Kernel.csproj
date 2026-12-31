@@ -5,6 +5,8 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Aw.Kernel</RootNamespace>
+    <!-- The public surface is a contract: PublicAPI.*.txt lists it (Directory.Build.targets). -->
+    <AwTrackPublicApi>true</AwTrackPublicApi>
     <!-- Kernel is domain-free shared code: no clock, ids, I/O or environment of its own (BannedSymbols.txt). -->
     <AwBannedSymbols>true</AwBannedSymbols>
   </PropertyGroup>

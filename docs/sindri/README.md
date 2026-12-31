@@ -152,7 +152,7 @@ Rules every lane follows:
 - The specs win over the reference branches #166, #167, #169 (X17); reuse their code only where it matches.
 - Every proof uses `scripts/sindri-prove.sh`; nothing touches the owner's real `$AW_SINDRI_HOME`, `setup.sh`, the
   providers or MCP registration.
-- Hotspot files (`PublicAPI.Unshipped.txt`, error catalogues, `Add…()` methods, the command and endpoint tables, JSON
+- Hotspot files (error catalogues, `Add…()` methods, the command and endpoint tables, JSON
   contexts, `deps.yaml`) are appended at their anchors; the lane that merges second rebases.
 - At most two heavy builds run at once across all lanes (the heavy-job lock's two slots).
 - A phase that needs a spec change stops and asks the owner; it never edits another lane's spec silently.

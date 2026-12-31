@@ -1,3 +1,0 @@
-#nullable enable
-Aw.Meta.Infrastructure.MetaInfrastructureServiceCollectionExtensions
-static Aw.Meta.Infrastructure.MetaInfrastructureServiceCollectionExtensions.AddMetaInfrastructure(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Func<string!, string?>! environment) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

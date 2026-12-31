@@ -6,6 +6,8 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Aw.Redaction</RootNamespace>
+    <!-- The public surface is a contract: PublicAPI.*.txt lists it (Directory.Build.targets). -->
+    <AwTrackPublicApi>true</AwTrackPublicApi>
     <!-- Domain-free and pure: no clock, ids, I/O or environment (BannedSymbols.txt). -->
     <AwBannedSymbols>true</AwBannedSymbols>
   </PropertyGroup>

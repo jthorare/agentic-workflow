@@ -121,15 +121,4 @@
   <ItemGroup>
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" Link="CodeMetricsConfig.txt" />
   </ItemGroup>
-
-  <!-- Public API tracking (spec §4b.3): PublicAPI.Shipped.txt and PublicAPI.Unshipped.txt next to the .csproj.
-       The analyzer reports RS0016 for every public symbol of a project that has no such files, so a library
-       can't opt out by forgetting them (do not set dotnet_public_api_analyzer.require_api_files = true: that
-       silences the analyzer when the files are missing). Test projects turn it off in tests/.editorconfig. -->
-  <ItemGroup>
-    <AdditionalFiles Include="PublicAPI.Shipped.txt" Condition="Exists('PublicAPI.Shipped.txt')" />
-    <!-- Every file of this prefix: a project may hold PublicAPI.Unshipped.<Area>.txt beside it, so that two teams' new
-         lines don't meet in one file (issue 4050; GitHub ignores the union merge). -->
-    <AdditionalFiles Include="PublicAPI.Unshipped*.txt" />
-  </ItemGroup>
 </Project>

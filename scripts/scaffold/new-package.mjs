@@ -4,20 +4,21 @@
 //   node scripts/scaffold/new-package.mjs --name <Name> --tier <1-3> --error-prefix <PREFIX> --shape small|full
 //        --host cli|http|none --first-slice <Slice> --behavior <snake_case> [--note "<one line>"] [--depends A,B]
 //        [--binary <exe name>] [--command <name>] [--route "<METHOD> /path"] [--ids Name:prim,...] [--ports I...]
-//        [--root DIR] [--files-only]
+//        [--public-sdk] [--root DIR] [--files-only]
 //
-// Creates a package that passes every check on its first commit, with one red test: the projects, their public API
-// files, the error catalogue, the registrations, the composition root and DI validation test, the deps.yaml node and
+// Creates a package that passes every check on its first commit, with one red test: the projects, the error catalogue, the registrations, the composition root and DI validation test, the deps.yaml node and
 // edges, the solution entries and the architecture-test registration; then /new-slice's first slice. Runs the
 // checks in the spec's order under the heavy-job lock and reverts every file it wrote if one fails. --files-only
-// writes the files and skips the checks (the generator's own unit tests use it; never on a real package).
+// writes the files and skips the checks (the generator's own unit tests use it; never on a real package). --public-sdk is for
+// a package that code outside this repo compiles against: its library projects set AwTrackPublicApi=true and list their
+// public symbols in PublicAPI.*.txt.
 // Exit codes: 0 done (only the first slice's test is red), 1 refused or a check failed, 2 usage error.
 
 import path from "node:path";
 import { Journal, ScaffoldError, UsageError, trapSignals, list, lower, parseArgs, withHeavyLock, isMain } from "./lib/common.mjs";
 import * as P from "./lib/package-templates.mjs";
 import * as R from "./lib/repo.mjs";
-import { build, checkScope, declarePublicApi, depsClean, expectOnlyRed, formatClean, mustPass, noStrayChanges, strayChanges } from "./lib/checks.mjs";
+import { build, checkScope, declarePublicApi, depsClean, expectOnlyRed, formatClean, mustPass, noStrayChanges, strayChanges, tracksPublicApi } from "./lib/checks.mjs";
 import { resolveSlice, writeSlice, nextSteps } from "./new-slice.mjs";
 
 const KNOWN = ["name", "tier", "errorPrefix", "note", "shape", "host", "depends", "firstSlice", "behavior", "binary", "command", "route", "ids", "ports", "root"];
@@ -35,7 +36,7 @@ export function resolvePackage(journal, input) {
   }
   if (!["small", "full"].includes(shape)) throw new ScaffoldError("NP-INPUT", `--shape '${shape}' is not small or full`, "small unless the package is expected over ~1,500 lines");
   if (!["cli", "http", "none"].includes(host)) throw new ScaffoldError("NP-INPUT", `--host '${host}' is not cli, http or none`, "pick the package's entry point");
-  if (shape === "small" && host === "http") throw new ScaffoldError("NP-SMALL-HTTP", "shape small with host http: the Web SDK's generated public Program would land in App, a library with RS0016 on", "use --shape full for an http package");
+  if (shape === "small" && host === "http") throw new ScaffoldError("NP-SMALL-HTTP", "shape small with host http: the http host files (endpoints, loopback guard, pipeline) are scaffolded only in a full package's Host project", "use --shape full for an http package");
   if (shape === "small" && host === "none") throw new ScaffoldError("NP-SMALL-NONE", "shape small with host none: nothing outside the package references App, so an App with no entry point can't be composed (its internal Add…() methods are never called)", "use --shape full for a library package, or --host cli");
 
   const tier = Number(input.tier);
@@ -93,7 +94,7 @@ export function resolvePackage(journal, input) {
   const binary = input.binary ?? lower(name);
   if (!/^[a-z][a-z0-9-]{1,40}$/.test(binary)) throw new ScaffoldError("NP-INPUT", `--binary '${binary}' is not a lowercase executable name`, "e.g. aw-readiness");
 
-  return { name, lower: lower(name), binary, tier, errorPrefix, note: input.note ?? declared.note, shape, host, depends, declared: Boolean(declared) };
+  return { name, lower: lower(name), binary, tier, errorPrefix, note: input.note ?? declared.note, shape, host, depends, publicSdk: input.publicSdk === true, declared: Boolean(declared) };
 }
 
 /** The production and test projects, as repo-relative paths. */
@@ -111,6 +112,7 @@ export function writePackage(journal, p) {
   const { prod, tests } = projectsOf(p);
   const dir = (layer) => `src/${p.name}/Aw.${p.name}.${layer}`;
   const api = (layer) => {
+    if (!p.publicSdk) return;
     journal.create(`${dir(layer)}/PublicAPI.Shipped.txt`, API_HEADER);
     journal.create(`${dir(layer)}/PublicAPI.Unshipped.txt`, API_HEADER);
   };
@@ -160,7 +162,6 @@ export function writePackage(journal, p) {
     const app = dir("App");
     journal.create(`${app}/Aw.${p.name}.App.csproj`, P.appCsproj(p));
     journal.create(`${app}/.editorconfig`, P.smallEditorconfig());
-    api("App");
     journal.create(`${app}/Features/${p.name}FeaturesServiceCollectionExtensions.cs`, P.featuresRegistration(p, `Aw.${p.name}.App.Features`, "internal"));
     journal.create(`${app}/Infrastructure/${p.name}Settings.cs`, P.settings(p, `Aw.${p.name}.App.Infrastructure`));
     journal.create(`${app}/Infrastructure/SettingsFromEnvironment.cs`, P.settingsFromEnvironment(p, `Aw.${p.name}.App.Infrastructure`));
@@ -210,8 +211,8 @@ export async function checkPackage(journal, p, s, log) {
     await mustPass(root, "SCAFFOLD-RESTORE", "dotnet", ["restore", proj.path, "--force"], "a package the templates reference must be pinned in Directory.Packages.props", log);
   }
   await mustPass(root, "SCAFFOLD-RESTORE", "dotnet", ["restore", R.SLNX, "--locked-mode"], "no existing lock file may change here: a new pin belongs in its own commit (NP-PINS)", log);
-  // Every library layer's public API, the first slice's included, in reference order (Core before Features).
-  for (const proj of prod.filter((x) => ["Core", "Features", "Infrastructure"].includes(x.layer))) await declarePublicApi(journal, proj.path, log);
+  // A tracked library's public API, the first slice's included, in reference order (Core before Features).
+  for (const proj of prod.filter((x) => tracksPublicApi(journal, x.path))) await declarePublicApi(journal, proj.path, log);
   const scope = checkScope(journal, p.name);
   await build(root, scope, log);
   const lane = await expectOnlyRed(root, scope, `${s.slice}Tests.${s.slice}_${s.behavior}`, log);
@@ -223,7 +224,7 @@ export async function checkPackage(journal, p, s, log) {
 export async function main(argv, { log = (line) => console.error(line), out = (line) => console.log(line) } = {}) {
   let input;
   try {
-    input = parseArgs(argv, KNOWN, ["filesOnly"]);
+    input = parseArgs(argv, KNOWN, ["filesOnly", "publicSdk"]);
   } catch (e) {
     if (e instanceof UsageError) {
       log(`new-package: ${e.message}`);
@@ -250,6 +251,7 @@ export async function main(argv, { log = (line) => console.error(line), out = (l
     for (const f of journal.touched()) out(`  ${f}`);
     out(`deps.yaml: ${p.declared ? "node already declared" : "node added"}; edges ${written.edges.join(", ")}`);
     out("architecture tests: the new projects are registered in tests/Aw.Architecture.Tests (Packages.cs and its csproj)");
+    if (p.publicSdk) out("public API: add each project with AwTrackPublicApi=true to the list in tests/Aw.Architecture.Tests/PublicApiTrackingTests.cs in this commit");
     out(`Commit: test: ${p.lower} package scaffold with a red ${s.slice} test`);
     out(`Make ${s.slice}Tests pass: replace the Assert.Fail with the real assertion, add the ports the service needs, then implement it in Features/${s.slice}/ (see /new-slice).`);
     out(nextSteps(s));

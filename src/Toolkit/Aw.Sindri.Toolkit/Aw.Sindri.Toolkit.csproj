@@ -6,6 +6,8 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Aw.Sindri.Toolkit</RootNamespace>
+    <!-- The public surface is a contract: PublicAPI.*.txt lists it (Directory.Build.targets). -->
+    <AwTrackPublicApi>true</AwTrackPublicApi>
     <PackageId>Aw.Sindri.Toolkit</PackageId>
     <Description>SDK for Sindri toolkits: declare a name, resources and typed tools, and serve them as an MCP stdio server.</Description>
   </PropertyGroup>
