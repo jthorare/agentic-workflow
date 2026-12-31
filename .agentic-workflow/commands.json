@@ -289,6 +289,819 @@
         "status": "verified",
         "at": "2026-12-13"
       }
+    },
+    {
+      "id": "dotnet-build",
+      "purpose": "Build the whole C# solution with zero warnings",
+      "terms": [
+        "build",
+        "compile",
+        "dotnet",
+        "csharp",
+        "solution",
+        "warnings"
+      ],
+      "run": {
+        "argv": [
+          "bash",
+          "scripts/heavy.sh",
+          "dotnet",
+          "build",
+          "-warnaserror"
+        ],
+        "cwd": "repo"
+      },
+      "prerequisites": [
+        "the .NET SDK pinned in global.json"
+      ],
+      "effects": "writes-local",
+      "output": "MSBuild output; exit 1 on a warning or an error",
+      "stop": "ends when the build ends; takes a box-wide heavy slot and waits for it",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "unverified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "dotnet-build-project",
+      "purpose": "Build one C# project with zero warnings",
+      "terms": [
+        "build",
+        "compile",
+        "dotnet",
+        "csharp",
+        "project"
+      ],
+      "run": {
+        "argv": [
+          "bash",
+          "scripts/heavy.sh",
+          "--light",
+          "dotnet",
+          "build",
+          "{project}",
+          "-warnaserror"
+        ],
+        "cwd": "repo"
+      },
+      "params": [
+        {
+          "name": "project",
+          "required": true,
+          "description": "Repo-relative project folder, such as src/Readiness/Aw.Readiness.App"
+        }
+      ],
+      "prerequisites": [
+        "the .NET SDK pinned in global.json"
+      ],
+      "effects": "writes-local",
+      "output": "MSBuild output; exit 1 on a warning or an error",
+      "stop": "ends when the build ends; takes a light heavy slot",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "unverified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "dotnet-test-unit",
+      "purpose": "Run the unit lane of every C# test project",
+      "terms": [
+        "test",
+        "tests",
+        "unit",
+        "lane",
+        "dotnet",
+        "xunit"
+      ],
+      "run": {
+        "argv": [
+          "bash",
+          "scripts/heavy.sh",
+          "dotnet",
+          "test",
+          "--solution",
+          "AgenticWorkflow.slnx",
+          "--filter-trait",
+          "Lane=unit",
+          "--ignore-exit-code",
+          "8"
+        ],
+        "cwd": "repo"
+      },
+      "prerequisites": [
+        "the .NET SDK pinned in global.json"
+      ],
+      "effects": "writes-local",
+      "output": "exit 0 all pass, 2 a test failed; exit 8 (no match in a project) is ignored because the run is filtered",
+      "stop": "ends when every project ran; takes a box-wide heavy slot",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "unverified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "dotnet-test-integration",
+      "purpose": "Run the integration lane of every C# test project (temp SQLite files, WebApplicationFactory)",
+      "terms": [
+        "test",
+        "tests",
+        "integration",
+        "lane",
+        "dotnet",
+        "xunit"
+      ],
+      "run": {
+        "argv": [
+          "bash",
+          "scripts/heavy.sh",
+          "dotnet",
+          "test",
+          "--solution",
+          "AgenticWorkflow.slnx",
+          "--filter-trait",
+          "Lane=integration",
+          "--ignore-exit-code",
+          "8"
+        ],
+        "cwd": "repo"
+      },
+      "prerequisites": [
+        "the .NET SDK pinned in global.json"
+      ],
+      "effects": "writes-local",
+      "output": "exit 0 all pass, 2 a test failed; exit 8 (no match in a project) is ignored because the run is filtered",
+      "stop": "ends when every project ran; takes a box-wide heavy slot",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "unverified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "dotnet-test-project",
+      "purpose": "Run the tests of one C# test project, without its heavy lane",
+      "terms": [
+        "test",
+        "tests",
+        "project",
+        "package",
+        "dotnet",
+        "xunit"
+      ],
+      "run": {
+        "argv": [
+          "bash",
+          "scripts/heavy.sh",
+          "--light",
+          "dotnet",
+          "test",
+          "--project",
+          "{project}",
+          "--filter-not-trait",
+          "Lane=heavy"
+        ],
+        "cwd": "repo"
+      },
+      "params": [
+        {
+          "name": "project",
+          "required": true,
+          "description": "Repo-relative test project folder, such as tests/Aw.Readiness.Tests"
+        }
+      ],
+      "prerequisites": [
+        "the .NET SDK pinned in global.json"
+      ],
+      "effects": "writes-local",
+      "output": "one summary per run; exit 0 all pass, 2 a test failed, 8 no test matched",
+      "stop": "ends when the project ran; takes a light heavy slot",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "verified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "dotnet-format",
+      "purpose": "Check that style and analyzer fixes are applied",
+      "terms": [
+        "format",
+        "style",
+        "lint",
+        "dotnet",
+        "csharp"
+      ],
+      "run": {
+        "argv": [
+          "bash",
+          "scripts/heavy.sh",
+          "dotnet",
+          "format",
+          "--verify-no-changes"
+        ],
+        "cwd": "repo"
+      },
+      "prerequisites": [
+        "the .NET SDK pinned in global.json"
+      ],
+      "effects": "read-only",
+      "output": "one line per file that needs a fix; exit 2 when there is one",
+      "stop": "exits when done; without --verify-no-changes it rewrites the files",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "unverified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "dotnet-verify-packages",
+      "purpose": "Check the NuGet lock files, a signature-verified locked restore and every package",
+      "terms": [
+        "packages",
+        "nuget",
+        "restore",
+        "lock",
+        "signatures",
+        "dotnet"
+      ],
+      "run": {
+        "argv": [
+          "bash",
+          "scripts/heavy.sh",
+          "--expensive",
+          "scripts/dotnet-verify-packages.sh"
+        ],
+        "cwd": "repo"
+      },
+      "prerequisites": [
+        "the .NET SDK pinned in global.json"
+      ],
+      "effects": "writes-local",
+      "output": "what failed; exit 1 when a lock file is missing or changed or a signature is bad",
+      "stop": "ends when every package was checked; restores the solution, so it takes a box-wide heavy slot",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "unverified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "lane-budgets",
+      "purpose": "Compare each package's unit and integration lane time with its budget",
+      "terms": [
+        "lanes",
+        "budget",
+        "tests",
+        "speed",
+        "time"
+      ],
+      "run": {
+        "argv": [
+          "bash",
+          "scripts/heavy.sh",
+          "--expensive",
+          "node",
+          "scripts/ci/lane-budgets.mjs"
+        ],
+        "cwd": "repo"
+      },
+      "prerequisites": [
+        "node",
+        "a Release build of the solution"
+      ],
+      "effects": "writes-local",
+      "output": "one line per package and LANE-PKG-001 for one over its budget; exit 0 ok or only over budget, 1 a run failed, 2 tool error",
+      "stop": "ends when every lane ran; takes a box-wide heavy slot",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "unverified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "check-cs-imports",
+      "purpose": "Check the using order of the changed C# files in seconds, without a build",
+      "terms": [
+        "using",
+        "imports",
+        "order",
+        "format",
+        "csharp"
+      ],
+      "run": {
+        "argv": [
+          "scripts/check-cs-imports.sh",
+          "--changed"
+        ],
+        "cwd": "repo"
+      },
+      "effects": "read-only",
+      "output": "file:line and the two lines; exit 1 on a hit, 2 usage",
+      "stop": "exits when done; without --changed it reads every file",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "verified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "check-error-codes",
+      "purpose": "Check that every SND error code in src/ has a row in docs/sindri/errors.md",
+      "terms": [
+        "error",
+        "errors",
+        "codes",
+        "sindri",
+        "docs",
+        "drift"
+      ],
+      "run": {
+        "argv": [
+          "scripts/check-error-codes.sh"
+        ],
+        "cwd": "repo"
+      },
+      "effects": "read-only",
+      "output": "file:line per finding; exit 1 on findings, 2 usage",
+      "stop": "exits when done",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "verified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "check-skill-requires",
+      "purpose": "Check that every skill has a requires.yaml and one Result block",
+      "terms": [
+        "skills",
+        "requires",
+        "result",
+        "contract",
+        "lint"
+      ],
+      "run": {
+        "argv": [
+          "scripts/check-skill-requires.sh",
+          "--skip-bins"
+        ],
+        "cwd": "repo"
+      },
+      "effects": "read-only",
+      "output": "file: reason per finding; exit 1 on findings, 2 usage",
+      "stop": "exits when done; without --skip-bins it also needs every named binary",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "verified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "skill-evals-selftest",
+      "purpose": "Run the skill eval graders on their own samples, with no model and no cost",
+      "terms": [
+        "skills",
+        "evals",
+        "graders",
+        "selftest",
+        "tests"
+      ],
+      "run": {
+        "argv": [
+          "scripts/skill-evals.sh",
+          "--selftest",
+          "--all"
+        ],
+        "cwd": "repo"
+      },
+      "effects": "writes-local",
+      "output": "one line per grader; exit 0 pass, 1 a grader failed",
+      "stop": "exits when done",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "unverified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "setup-dry-run",
+      "purpose": "Print every change setup would make on this computer and write nothing",
+      "terms": [
+        "setup",
+        "install",
+        "providers",
+        "dry-run"
+      ],
+      "run": {
+        "argv": [
+          "./setup.sh",
+          "--providers",
+          "claude,codex,cursor,antigravity",
+          "--dry-run"
+        ],
+        "cwd": "repo"
+      },
+      "effects": "read-only",
+      "output": "one line per change",
+      "stop": "exits when done; without --dry-run it installs",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "unverified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "install-cs",
+      "purpose": "Publish the C# binaries (sindri, judge, aw-readiness, ...) and link them into ~/.local/bin",
+      "terms": [
+        "install",
+        "publish",
+        "binaries",
+        "sindri",
+        "csharp"
+      ],
+      "run": {
+        "argv": [
+          "scripts/install-cs.sh"
+        ],
+        "cwd": "repo"
+      },
+      "prerequisites": [
+        "the .NET SDK pinned in global.json"
+      ],
+      "effects": "writes-local",
+      "output": "what it built and linked; nonzero when a publish failed",
+      "stop": "ends when the build is linked; takes the heavy lock itself; --dry-run writes nothing",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "unverified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "aw-readiness-check",
+      "purpose": "Score this repo's agent readiness against the target in readiness.yaml",
+      "terms": [
+        "readiness",
+        "level",
+        "score",
+        "agents"
+      ],
+      "run": {
+        "argv": [
+          "aw-readiness",
+          "check",
+          "--no-remote"
+        ],
+        "cwd": "repo"
+      },
+      "prerequisites": [
+        "./setup.sh has installed the C# binaries"
+      ],
+      "effects": "writes-local",
+      "output": "one line per criterion and the level; exit 0 holds, 1 not, 2 tool error",
+      "stop": "exits when done; without --no-remote it also asks GitHub",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "verified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "aw-packets-validate",
+      "purpose": "Check a build packet folder and write nothing",
+      "terms": [
+        "packets",
+        "packet",
+        "validate",
+        "plan"
+      ],
+      "run": {
+        "argv": [
+          "aw-packets",
+          "validate",
+          "{packet_dir}"
+        ],
+        "cwd": "repo"
+      },
+      "params": [
+        {
+          "name": "packet_dir",
+          "required": true,
+          "description": "The packet folder"
+        }
+      ],
+      "prerequisites": [
+        "./setup.sh has installed the C# binaries"
+      ],
+      "effects": "read-only",
+      "output": "PKT findings; exit 0 pass, 1 fail, 2 tool error",
+      "stop": "exits when done",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "unverified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "aw-packets-freeze",
+      "purpose": "Record a build packet's canonical hash under the state folder",
+      "terms": [
+        "packets",
+        "packet",
+        "freeze",
+        "hash"
+      ],
+      "run": {
+        "argv": [
+          "aw-packets",
+          "freeze",
+          "{packet_dir}"
+        ],
+        "cwd": "repo"
+      },
+      "params": [
+        {
+          "name": "packet_dir",
+          "required": true,
+          "description": "The packet folder"
+        }
+      ],
+      "prerequisites": [
+        "./setup.sh has installed the C# binaries"
+      ],
+      "effects": "writes-local",
+      "output": "the hash; exit 0 pass, 1 fail, 2 tool error",
+      "stop": "exits when done",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "unverified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "ui-evidence-doctor",
+      "purpose": "Check that ui-evidence can run here (browser, stack, config)",
+      "terms": [
+        "ui",
+        "evidence",
+        "screenshots",
+        "browser",
+        "doctor"
+      ],
+      "run": {
+        "argv": [
+          "ui-evidence",
+          "doctor"
+        ],
+        "cwd": "repo"
+      },
+      "prerequisites": [
+        "./setup.sh has installed the C# binaries"
+      ],
+      "effects": "read-only",
+      "output": "one line per check; nonzero when one fails",
+      "stop": "exits when done",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "verified",
+        "at": "2026-12-30"
+      },
+      "env": [
+        "UI_EVIDENCE_CONFIG",
+        "UI_EVIDENCE_APP_TITLE"
+      ]
+    },
+    {
+      "id": "bugfix-status",
+      "purpose": "Show where a bug fix run of the bugfix-state helper stands",
+      "terms": [
+        "bugfix",
+        "bug",
+        "state",
+        "status"
+      ],
+      "run": {
+        "argv": [
+          "bugfix-state",
+          "status",
+          "--state",
+          "{state_dir}"
+        ],
+        "cwd": "any"
+      },
+      "params": [
+        {
+          "name": "state_dir",
+          "required": true,
+          "description": "The state folder of the run"
+        }
+      ],
+      "prerequisites": [
+        "./setup.sh has installed the C# binaries"
+      ],
+      "effects": "read-only",
+      "output": "the state; exit 0 ok, 1 bad input, 2 usage, 3 refused",
+      "stop": "exits when done",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "unverified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "sindri-worktree-create",
+      "purpose": "Make a tracked git worktree of a repo that Sindri knows",
+      "terms": [
+        "sindri",
+        "worktree",
+        "branch",
+        "checkout"
+      ],
+      "run": {
+        "argv": [
+          "sindri",
+          "worktree",
+          "create",
+          "{branch}",
+          "--json"
+        ],
+        "cwd": "repo"
+      },
+      "params": [
+        {
+          "name": "branch",
+          "required": true,
+          "description": "The new branch name"
+        }
+      ],
+      "prerequisites": [
+        "./setup.sh has installed the C# binaries",
+        "the Sindri control plane runs (sindri status)"
+      ],
+      "effects": "writes-local",
+      "output": "the worktree's id, path and branch as JSON; nonzero when refused",
+      "stop": "exits when done; sindri worktree remove <id> removes it",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "unverified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "sindri-context-query",
+      "purpose": "Ask the Sindri context engine which files, concepts and docs a question touches",
+      "terms": [
+        "sindri",
+        "context",
+        "search",
+        "files",
+        "concepts",
+        "scope"
+      ],
+      "run": {
+        "argv": [
+          "sindri",
+          "context",
+          "query",
+          "{question}",
+          "--json"
+        ],
+        "cwd": "repo"
+      },
+      "params": [
+        {
+          "name": "question",
+          "required": true,
+          "description": "The question in plain words"
+        }
+      ],
+      "prerequisites": [
+        "./setup.sh has installed the C# binaries",
+        "the Sindri control plane runs (sindri status)"
+      ],
+      "effects": "read-only",
+      "output": "ranked nodes as JSON; nonzero when Sindri is down or has no map",
+      "stop": "exits when done",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "unverified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "sindri-index-duplicates",
+      "purpose": "Find code this branch adds that the repo already has",
+      "terms": [
+        "sindri",
+        "duplicates",
+        "index",
+        "reuse",
+        "review"
+      ],
+      "run": {
+        "argv": [
+          "sindri",
+          "index",
+          "duplicates",
+          "--repo",
+          "{path}",
+          "--json"
+        ],
+        "cwd": "any"
+      },
+      "params": [
+        {
+          "name": "path",
+          "required": true,
+          "description": "The checkout to read"
+        }
+      ],
+      "prerequisites": [
+        "./setup.sh has installed the C# binaries"
+      ],
+      "effects": "read-only",
+      "output": "findings as JSON; exit 0 checked, 3 not indexed, 2 error",
+      "stop": "exits when done; needs no running control plane",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "verified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "sindri-workflows",
+      "purpose": "List the Sindri workflows",
+      "terms": [
+        "sindri",
+        "workflow",
+        "workflows",
+        "wf",
+        "list"
+      ],
+      "run": {
+        "argv": [
+          "sindri",
+          "wf",
+          "list",
+          "--json"
+        ],
+        "cwd": "any"
+      },
+      "prerequisites": [
+        "./setup.sh has installed the C# binaries",
+        "the Sindri control plane runs (sindri status)"
+      ],
+      "effects": "read-only",
+      "output": "the workflows as JSON; exit 0 ok, 1 not running",
+      "stop": "exits when done",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "verified",
+        "at": "2026-12-30"
+      }
+    },
+    {
+      "id": "sindri-workflow-validate",
+      "purpose": "Check a Sindri workflow graph file without a running control plane",
+      "terms": [
+        "sindri",
+        "workflow",
+        "wf",
+        "graph",
+        "validate"
+      ],
+      "run": {
+        "argv": [
+          "sindri",
+          "wf",
+          "validate",
+          "{file}",
+          "--json"
+        ],
+        "cwd": "any"
+      },
+      "params": [
+        {
+          "name": "file",
+          "required": true,
+          "description": "The workflow file"
+        }
+      ],
+      "prerequisites": [
+        "./setup.sh has installed the C# binaries"
+      ],
+      "effects": "writes-local",
+      "output": "findings with node and field, or the hash; exit 0 pass, 1 findings, 2 usage",
+      "stop": "exits when done",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "unverified",
+        "at": "2026-12-30"
+      }
     }
   ]
 }

@@ -26,6 +26,10 @@ expect "docs-only change runs nothing area-specific" \
   "$(printf 'docs/readme.md\nplanning/TESTING.md\n')" \
   "$(printf 'bash=false\ndotnet=false\ntla=false')"
 
+expect "the command catalog runs the bash tests (commands-json.test.sh checks it)" \
+  ".agentic-workflow/commands.json" \
+  "$(printf 'bash=true\ndotnet=false\ntla=false')"
+
 expect "a hook change runs the bash tests and dotnet (its hook-contract step runs the hooks against the C# judge)" \
   "$(printf 'config/hooks/send-gate.sh\n')" \
   "$(printf 'bash=true\ndotnet=true\ntla=false')"
@@ -40,6 +44,10 @@ expect "another config/lib change runs bash tests only" \
 
 expect "a devcontainer or .env.example change runs the bash tests (their checks are bash suites)" \
   "$(printf '.devcontainer/Dockerfile\n.env.example\n')" \
+  "$(printf 'bash=true\ndotnet=false\ntla=false')"
+
+expect "a Serena config or Dockerfile.serena change runs the bash tests" \
+  "$(printf '.serena/project.yml\nDockerfile.serena-csharp\n')" \
   "$(printf 'bash=true\ndotnet=false\ntla=false')"
 
 expect "an SDK pin change runs dotnet and the bash tests (the devcontainer pin check)" \

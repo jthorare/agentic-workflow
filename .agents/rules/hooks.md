@@ -207,7 +207,7 @@ The steps below apply to **PreToolUse hooks**. SessionStart hooks have different
 2. Read JSON from stdin: `input=$(cat)` then parse with `jq`
 3. Exit 0 to allow the action, exit 2 to block with the reason on stderr
 4. Register it in each `providers/<name>/install-hooks.sh` (or a `scripts/install-*.sh --provider` lever installer) via `aw_hook_set`; skip providers whose hook system lacks the event and record it in the `config/hooks/adapters/README.md` mapping table
-5. Document it in this file and in AGENTS.md's `config/` directory comment
+5. Document it in this file and in the `config/` line of `docs/reference/repo-map.md`
 
 **Never put payload-sized text on argv** (#4300, #4308). Linux caps one argument (and one env string) at 128 KiB. Past it, exec fails, the
 hook gets empty output and fails open: a padded `rm -rf` passed the Cursor adapter, and a long message skipped send-gate. Pipe the
