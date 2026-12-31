@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Aw.Sindri.Core.Mcp;
 
 namespace Aw.Sindri.Features.RegisterMcp;
 
@@ -93,34 +94,7 @@ internal static partial class ProviderPlans
 
     /// <summary>A table header's dotted key, its quotes and any trailing comment dropped.</summary>
     private static string TableKey(string header) =>
-        string.Join('.', StripComment(header).Trim('[', ']').Split('.').Select(part => part.Trim().Trim('"', '\'')));
-
-    /// <summary>The line up to a '#' that isn't inside a quoted string.</summary>
-    private static string StripComment(string line)
-    {
-        var quote = '\0';
-        for (var i = 0; i < line.Length; i++)
-        {
-            var c = line[i];
-            if (quote == '"' && c == '\\')
-            {
-                i++;   // An escaped quote in a basic string cannot end the string.
-                continue;
-            }
-
-            if (quote == '\0' && c == '#')
-            {
-                return line[..i].TrimEnd();
-            }
-
-            if (c is '"' or '\'')
-            {
-                quote = quote == '\0' ? c : (quote == c ? '\0' : quote);
-            }
-        }
-
-        return line;
-    }
+        string.Join('.', CodexToml.Uncommented(header).TrimEnd().Trim('[', ']').Split('.').Select(part => part.Trim().Trim('"', '\'')));
 
     [GeneratedRegex("""^mcp_servers\s*[.=]""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex RootServers { get; }
@@ -159,7 +133,7 @@ internal static partial class ProviderPlans
                 return "has multiline sindri transport settings";
             }
 
-            if (line.StartsWith("args", StringComparison.Ordinal) && !StripComment(line).EndsWith(']'))
+            if (line.StartsWith("args", StringComparison.Ordinal) && !CodexToml.Uncommented(line).TrimEnd().EndsWith(']'))
             {
                 return "has multiline or unsupported sindri arguments";
             }
