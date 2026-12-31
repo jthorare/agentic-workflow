@@ -69,7 +69,8 @@
     <ItemGroup>
       <NativeReference Include="$(_IntentDir)/libSindriIntents.a" Kind="Static" ForceLoad="true"
                        LinkWithSwiftSystemLibraries="true" LinkerFlags="-framework AppIntents" />
-      <BundleResource Include="$(_IntentDir)/Metadata.appintents/*" LogicalName="Metadata.appintents/%(Filename)%(Extension)" />
+      <BundleResource Include="$(_IntentDir)/Metadata.appintents/extract.actionsdata" LogicalName="Metadata.appintents/extract.actionsdata" />
+      <BundleResource Include="$(_IntentDir)/Metadata.appintents/version.json" LogicalName="Metadata.appintents/version.json" />
     </ItemGroup>
   </Target>
 </Project>
