@@ -191,6 +191,22 @@ check "20 bash -c \"\$(curl ...)\": allowed, silent" "$RC:$OUT" "0:"
 reset
 H2="$WORK/hooks2"; mkdir -p "$H2/lib"
 cp "$GATE" "$H2/"; cp "$ROOT/config/lib/dup-script.sh" "$H2/lib/" 2> /dev/null; cp "$ROOT/config/lib/failopen.sh" "$H2/lib/"
+# The native policy reader takes the installed JSON, not executable shell.
+# Still exercise the shell override against the installed shell version.
+if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
+  cp "$AW_NATIVE_SOURCE_HOOKS/dup-script-gate.sh" "$H2/"
+  mkdir -p "$H2/policy"
+  policy_file="$H2/policy/interventions.json"
+  printf '%s\n' '{"policies":{"duplicate-script/1":{"mode":"block","evidence":{"cases":40}}}}' > "$policy_file"
+  AW_HOOKS_DIR="$H2" gate "$(bash_p s21native "$HEREDOC")"
+  check "native: an installed policy with evidence blocks" "$RC" "2"
+  AW_HOOKS_DIR="$H2" AW_POLICY_DUPLICATE_SCRIPT_1_MODE=advisory gate "$(bash_p s22native "$HEREDOC")"
+  check "native: the owner's override takes precedence over the installed policy" "$RC" "0"
+  printf '%s\n' '{"policies":{"duplicate-script/1":{"mode":"block","evidence":null}}}' > "$policy_file"
+  AW_HOOKS_DIR="$H2" gate "$(bash_p s23native "$HEREDOC")"
+  check "native: a block without evidence stays advisory" "$RC" "0"
+  has "native: an unpromoted policy still advises" "$(ctx)" "duplicate-script"
+fi
 printf 'policy_mode() { [ "$1" = duplicate-script/1 ] && echo block || echo advisory; }\n' > "$H2/lib/policy.sh"
 OUT="$(printf '%s' "$(bash_p s21 "$HEREDOC")" | bash "$H2/dup-script-gate.sh" 2> /dev/null)"; RC=$?
 check "mode: policy_mode from lib/policy.sh says block -> denied" "$RC" "2"

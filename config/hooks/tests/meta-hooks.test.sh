@@ -65,6 +65,13 @@ if [ "$1" = outbox-record ] || [ "$1" = lane-reply ]; then cat > "$STDIN_SEEN"; 
 # through without a sync (exit 0, nothing printed); STUB_SYNC_RC = its own exit code; STUB_SYNC_SLEEP = it hangs that many seconds.
 SYNC_JSON='{"opened":0,"changed":0,"escalated":0,"resolved":0,"overridden":0}'
 if [ "$1" = problem-sync ]; then
+  # Native teardown walks the process tree without pgrep. Hold the sync
+  # stopped so group TERM must still kill it and return promptly.
+  if [ -n "${STUB_STOP_FILE:-}" ]; then
+    echo "$$" > "$STUB_STOP_FILE"
+    kill -STOP "$$"
+    exit 3
+  fi
   # STUB_SYNC_CHILD=<file>: it hangs waiting on a child of its own, whose pid goes into the file.
   if [ -n "${STUB_SYNC_CHILD:-}" ]; then sleep 30 & echo "$!" > "$STUB_SYNC_CHILD"; wait; fi
   [ -z "${STUB_SYNC_SLEEP:-}" ] || exec sleep "$STUB_SYNC_SLEEP"
@@ -261,7 +268,9 @@ if PERL="$(type -P perl)"; then
   printf '{"version":1}' > "$RG/s-1.json"; : > "$CALLS"; rm -f "$FLOG" "$HOLD.held" "$HOLD.go"; printf '%s' "$P" > "$WORK/in"
   # Its own TMPDIR: a hook that TERM ends leaves its output file and the watchdog's .fired mark behind, as before this row.
   mkdir -p "$WORK/hold-tmp"
-  TMPDIR="$WORK/hold-tmp" PATH="$HOLDPG:$NOBIN" AW_META_PROBLEM_SYNC_BUDGET_MS=300 STUB_SYNC_SLEEP=30 "$PERL" -MPOSIX=setsid -e 'setsid(); exec @ARGV' \
+  stop_file=; hold_budget=300
+  if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then stop_file="$HOLD.held"; hold_budget=20000; fi
+  STUB_STOP_FILE="$stop_file" TMPDIR="$WORK/hold-tmp" PATH="$HOLDPG:$NOBIN" AW_META_PROBLEM_SYNC_BUDGET_MS="$hold_budget" STUB_SYNC_SLEEP=30 "$PERL" -MPOSIX=setsid -e 'setsid(); exec @ARGV' \
     bash "$HOOKS/meta-stop-gate.sh" < "$WORK/in" > /dev/null 2> "$WORK/err" &
   hp=$!
   i=0; while [ ! -s "$HOLD.held" ] && [ "$i" -lt 200 ] && kill -0 "$hp" 2> /dev/null; do sleep 0.05; i=$((i + 1)); done
@@ -294,8 +303,13 @@ printf '{"version":1}' > "$RG/s-1.json"; : > "$CALLS"; rm -f "$FLOG"; SECONDS=0
 ( trap '' TERM; PATH="$SLEEPBIN:$NOBIN" AW_META_PROBLEM_SYNC_BUDGET_MS=20000 STUB_SYNC_SLEEP=1 stop "$P" ); RC=$?
 took=$SECONDS; wd_sleep="$(cat "$SLEEPBIN/pid.20.000" 2> /dev/null)"
 for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$wd_sleep" 2> /dev/null || break; sleep 0.1; done   # ended, not yet reaped by init
+if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
+  check "native: TERM ignored, sync completes without starting a watchdog sleep" \
+    "$RC:$([ "$took" -lt 10 ] && echo in-time):$(syncs):$wd_sleep:$(causes)" "0:in-time:1::"
+else
 check "no timeout on PATH, TERM ignored by the host, a sync that passes: the hook does not wait for the budget and leaves no sleep behind" \
   "$RC:$([ "$took" -lt 10 ] && echo in-time || echo "slow ${took}s"):$([ -n "$wd_sleep" ] && echo started):$(kill -0 "$wd_sleep" 2> /dev/null && echo left || echo none):$(causes)" "0:in-time:started:none:"
+fi
 rm -f "$RG/s-1.json" "$RG/s-1.synced"
 # Issue 5193: the hook goes on after the sync, so bash 3.2 (macOS /bin/bash) reaps the ended watchdog later and prints its job notice
 # ("line 9: <pid> Terminated: 15 ( sleep ... )") on the hook's stderr, which is the text the model reads on a blocked stop. bash 4 and
@@ -352,12 +366,31 @@ chmod +x "$FAKEBIN/timeout" "$FAKEBIN/mktemp"
 # The stub timeout records the budget, so a short one can't fire under a loaded gate (issue 4800) and the row proves the decimal read.
 for row in 08=0.008 0800=0.800; do
   b=${row%%=*}; : > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG" "$BUDGETLOG"
+  if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
+    # Exercise the real deadline. A parsed-as-octal or invalid 08 would fall
+    # back to ten seconds and let this two-second sync finish.
+    if [ "$b" = 08 ]; then
+      PATH="$FAKEBIN:$PATH" AW_META_PROBLEM_SYNC_BUDGET_MS=$b STUB_SYNC_SLEEP=2 stop "$P"
+      check "native: 08 expires, retains the marker and still checks Stop" \
+        "$(marker):$(causes):$(tail -1 "$CALLS"):$(test -f "$BUDGETLOG" && echo exec)" "kept:1:problem-sync-exit-124:$SC:"
+    else
+      PATH="$FAKEBIN:$PATH" AW_META_PROBLEM_SYNC_BUDGET_MS=$b stop "$P"
+      check "native: 0800 lets a fast sync finish without external timeout" \
+        "$(syncs):$(marker):$(causes):$(test -f "$BUDGETLOG" && echo exec)" "1:gone::"
+    fi
+    continue
+  fi
   PATH="$FAKEBIN:$PATH" AW_META_PROBLEM_SYNC_BUDGET_MS=$b stop "$P"
   check "budget $b (leading zero, not octal): read as ${row#*=}s, the sync runs and passes, the marker goes" "$(cat "$BUDGETLOG" 2> /dev/null):$(syncs):$(marker):$(causes)" "${row#*=}:1:gone:"
 done
 : > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$BUDGETLOG"
 PATH="$FAKEBIN:$PATH" AW_META_PROBLEM_SYNC_BUDGET_MS=0 stop "$P"
+if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
+  check "native: zero uses the default deadline without spawning timeout" \
+    "$(syncs):$(marker):$(causes):$(test -f "$BUDGETLOG" && echo exec)" "1:gone::"
+else
 check "budget 0 with timeout on PATH: the default budget (10.000) is passed to timeout" "$(cat "$BUDGETLOG" 2> /dev/null)" "10.000"
+fi
 : > "$RG/s-1.synced"; : > "$CALLS"; rm -f "$FLOG"
 PATH="$NOBIN" AW_META_PROBLEM_SYNC_BUDGET_MS=0 STUB_SYNC_SLEEP=1 stop "$P"
 check "budget 0 with no timeout on PATH: the default budget, not an instant kill (a 1 s sync ends by itself)" "$(causes)" "problem-sync-not-run"

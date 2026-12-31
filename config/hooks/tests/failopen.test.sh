@@ -35,7 +35,11 @@ BASELINE="$HOOKS/tests/fixtures/failopen-baseline"
 # hooks dir laid out the way the installers lay it out (hooks, adapters/, lib/).
 stage_current() {
   local d; d="$(mktemp -d)"
-  cp "$HOOKS"/*.sh "$d/"
+  # Some probes edit Bash source, e.g. insert an unbound variable or
+  # pause the trap at a particular line. Run those on the actual scripts.
+  local source="$HOOKS"
+  if [ "${SHELL_FIXTURE:-0}" = 1 ]; then source="${AW_NATIVE_SOURCE_HOOKS:-$HOOKS}"; fi
+  cp "$source"/*.sh "$d/"
   mkdir -p "$d/lib" "$d/adapters"
   cp "$HOOKS/adapters/"*.sh "$d/adapters/"
   [ "$1" = 1 ] && cp "$LIBDIR/locks.sh" "$d/lib/locks.sh"
@@ -117,6 +121,10 @@ bounded() {
 run_case() {
   local name="$1" hook="$2" input="$3" want="$4"; shift 4
   local cur base st t envs=() log got r1 r2
+  local SHELL_FIXTURE=0
+  if [ -n "${INJECT:-}" ] || [ "${LOCKS:-1}" = 0 ] || [ "${CASE_PATH:-}" = "${NO_CAT:-unused}" ]; then
+    SHELL_FIXTURE=1
+  fi
   cur="$(stage_current "${LOCKS:-1}")"; base="$(stage_baseline "${LOCKS:-1}")"
   st="$(mktemp -d)"; t="$(mktemp -d)"
   if [ -n "${INJECT:-}" ]; then
@@ -139,7 +147,17 @@ $INJECT
   # hook behavior, so those lines are dropped from the comparison; rc and stdout still must match.
   sed -e "s#$cur#<stage>#g" -e 's#line [0-9]*:#line N:#g' -e '/write error: Broken pipe$/d' "$t/1.e" > "$t/1.en"
   sed -e "s#$base#<stage>#g" -e 's#line [0-9]*:#line N:#g' -e '/write error: Broken pipe$/d' "$t/2.e" > "$t/2.en"
-  if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
+  if [ "${AW_NATIVE_CONTRACT:-}" = 1 ] && [ "$SHELL_FIXTURE" = 0 ]; then
+    # With HOME and AW_STATE_DIR unset a few old scripts abort in set -u.
+    # Require a silent fail-open instead of a Bash diagnostic on the native path.
+    if [ "${NO_HOME:-0}" = 1 ] && [ "$r2" = 1 ] && [ ! -s "$t/2.o" ] &&
+       grep -q 'HOME: unbound variable$' "$t/2.en"; then
+      if [ "$r1" != 0 ] || [ -s "$t/1.o" ] || [ -s "$t/1.e" ]; then
+        echo "FAIL: $name — expected silent native fail-open without a state root"; fail=1; return
+      fi
+      echo "PASS: $name (native, no state root)"
+      return
+    fi
     # The native Claude codec never grants blanket permission to a tool in dontAsk mode.
     # Map only the legacy neutral response. All denial text and exit codes still have to match.
     if [ "$(cat "$t/2.o")" = '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow"}}' ]; then
@@ -243,6 +261,13 @@ run_case "outbox-flush: empty stdin" outbox-flush.sh "" "outbox-flush empty-inpu
 # Not a run_case: the baseline copies print "jq: command not found" on stderr, which is the bug. Each hook lets the call through,
 # prints nothing on stderr and logs one jq-missing row. The PreToolUse hooks still answer allow on stdout.
 NO_JQ="$(path_without jq)"
+if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
+  . "$HOOKS/tests/native-failopen.sh"
+  native_failopen_checks
+fi
+# The following probes remove the Bash parser and locks library, replace
+# watchdog sleeps, and inject a pause in shell trap code. Keep them intact.
+SHELL_FIXTURE=1
 no_jq() { # <hook> <stdin> <expected stdout> [expected log, default one jq-missing row]   Env: LOCKS (default 1)
   local cur st t got want="${4-$1 jq-missing}" name="$1: jq missing"
   [ "${LOCKS:-1}" = 1 ] || name="$name, locks.sh missing too"
@@ -327,6 +352,8 @@ for to in group pid; do
   term_in_gap prompt-sort AW_PROMPT_SORT_BUDGET_MS '{"session_id":"s1","prompt":"hi"}' "$to" ""
   term_in_gap sindri-tasks AW_SINDRI_TASKS_BUDGET_MS '{"session_id":"s1"}' "$to" ""
 done
+
+SHELL_FIXTURE=0
 
 # --- meta-stop-gate.sh (Stop) and meta-outbox.sh (PostToolUse SendMessage), against a stub aw-meta ---
 printf '#!/usr/bin/env bash\ncat > /dev/null\nexit "${META_MODE:-0}"\n' > "$FAKE_BIN/aw-meta"
@@ -566,6 +593,9 @@ pair_case "a hook that never ran a slow command fails at once" mark 1 "139:143:0
 pair_case "a baseline that never ran a slow command fails at once" mark 1 "139:143:0:1 $B:no 139:143:0:1 $B"
 pair_case "a wrong exit code on the second try fails there" result 2 "509:143:0:1 $B 139:0:0:1 $B 139:143:0:1 $B"
 
+# These cases intercept jq, patch the shell trap and inspect Bash job state.
+# Native process-group teardown is checked in native_failopen_checks above.
+SHELL_FIXTURE=1
 # The five hooks with a TERM trap: the real hook against the baseline copy (no trap), TERM to the group.
 # done-gate's wrapper (absent from the old baseline copy) already exits 0 on TERM, so it must exit 0 and is not compared on status.
 for pair in "send-gate.sh:$SEND" "scope-gate.sh:$AGENT" \
@@ -807,11 +837,12 @@ term_mkdir done-gate 1; term_mkdir prompt-sort 0; term_mkdir sindri-tasks 0
 # "unexpected EOF" and the TERM is lost. A signal can't be aimed at that moment without a debugger, so this row reads the wrapper
 # from its trap to its closing fi (scripts/worktree-kept.sh has the same rule).
 for h in done-gate prompt-sort sindri-tasks; do
-  got="$(awk '/^  trap / { on = 1; seen = 1 } /^fi$/ { on = 0 } on && !/^ *#/ && (/\$\([^(]/ || /[<>]\(/ || /`/) { printf "line %d ", NR } END { if (!seen) print "no trap" }' "$HOOKS/$h.sh")"
+  got="$(awk '/^  trap / { on = 1; seen = 1 } /^fi$/ { on = 0 } on && !/^ *#/ && (/\$\([^(]/ || /[<>]\(/ || /`/) { printf "line %d ", NR } END { if (!seen) print "no trap" }' "${AW_NATIVE_SOURCE_HOOKS:-$HOOKS}/$h.sh")"
   if [ -z "$got" ]; then echo "PASS: $h: no command substitution in the wrapper once its TERM trap is set"; else
     echo "FAIL: $h: a command substitution in the wrapper after its TERM trap, where bash 5.2 can lose the TERM: $got"; fail=1
   fi
 done
+SHELL_FIXTURE=0
 run_case "block-destructive: deny logs nothing" block-destructive.sh '{"tool_input":{"command":"rm -rf /tmp/x"}}' "-"
 
 # --- The logger can never change a decision, even when it can't run ---
