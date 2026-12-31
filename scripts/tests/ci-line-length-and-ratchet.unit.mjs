@@ -266,6 +266,14 @@ t("RatchetValidator: rejects deleted root error rule, bulk category suppression,
     }).failures.some((f) => f.rule === "RATCHET-SEC-001"),
   );
 
+  const deletedBulkError = BASE_ROOT.replace("dotnet_analyzer_diagnostic.severity = error\n", "");
+  assert.ok(
+    checkRatchet({
+      baseFiles: new Map([[".editorconfig", BASE_ROOT]]),
+      headFiles: new Map([[".editorconfig", deletedBulkError]]),
+    }).failures.some((f) => f.rule === "RATCHET-SEC-001" && f.measured.includes("dotnet_analyzer_diagnostic.severity")),
+  );
+
   const nestedRootTrue = "root = true\n[*.cs]\n";
   assert.ok(
     checkRatchet({
@@ -385,6 +393,12 @@ t("CLI check-line-length-diff.mjs: passes clean diff (0), flags >160-char line (
   const headOkRes = runCli(LINE_LENGTH_CLI, ["--root", dir, "--base", baseSha, "--head", pragmaHead]);
   assert.equal(headOkRes.status, 0, headOkRes.stdout + headOkRes.stderr);
 
+  // --diff-file combined with --head <ref> must still load <ref>:<rel> so pragma/raw-string exemptions hold
+  const patchPath = path.join(dir, "pragma.patch");
+  fs.writeFileSync(patchPath, git(["diff", "--unified=0", baseSha, pragmaHead, "--", "src/**/*.cs"]));
+  const diffFileHeadRes = runCli(LINE_LENGTH_CLI, ["--root", dir, "--diff-file", patchPath, "--head", pragmaHead]);
+  assert.equal(diffFileHeadRes.status, 0, diffFileHeadRes.stdout + diffFileHeadRes.stderr);
+
   // Unprotected >160-char line in working tree -> exit 1
   fs.writeFileSync(path.join(dir, "src/Demo/Sample.cs"), `namespace Demo;\ninternal static class Sample\n{\n${longLine}\n}\n`);
   const badRes = runCli(LINE_LENGTH_CLI, ["--root", dir, "--base", baseSha]);
@@ -394,6 +408,33 @@ t("CLI check-line-length-diff.mjs: passes clean diff (0), flags >160-char line (
   // Usage error: missing --base or --head value must exit 2
   assert.equal(runCli(LINE_LENGTH_CLI, ["--root", dir, "--base"]).status, 2);
   assert.equal(runCli(LINE_LENGTH_CLI, ["--root", dir, "--base", baseSha, "--head"]).status, 2);
+});
+
+t("LineLengthDiff: interpolated strings with embedded quotes cannot poison block-comment or verbatim state", () => {
+  const globAndRaw = [
+    "namespace Demo;",
+    "internal static class GlobCase",
+    "{",
+    '    public static string Show(string? p) => $"glob: {p ?? "/**"}";',
+    '    public const string Raw = """',
+    `        ${"r".repeat(170)}`,
+    '        """;',
+    "}",
+  ].join("\n");
+  const globExempt = collectExemptFileLines(globAndRaw);
+  assert.equal(globExempt.has(6), true, "line 6 inside raw string must stay exempt after interpolated \"/**\"");
+
+  const interpVerbatim = [
+    "namespace Demo;",
+    "internal static class VerbatimCase",
+    "{",
+    '    public static string V(string? x) => $@"line 1 {x ?? "none"}',
+    '""" + "x";',
+    `    public const string TooLong = "${"b".repeat(160)}";`,
+    "}",
+  ].join("\n");
+  const verbatimExempt = collectExemptFileLines(interpVerbatim);
+  assert.equal(verbatimExempt.has(6), false, "line 6 code must NOT be exempt after $@\"...{x ?? \"none\"}\\n\"\"\"");
 });
 
 for (const d of tempDirs) fs.rmSync(d, { recursive: true, force: true });

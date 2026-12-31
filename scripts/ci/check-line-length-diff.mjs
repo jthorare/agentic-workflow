@@ -14,7 +14,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { ZERO_SHA, ToolError, requireFlagValue, resolveMergeBase } from "./guard-cli.mjs";
+import { ZERO_SHA, ToolError, parseCommonGuardArgs, requireFlagValue, resolveMergeBase } from "./guard-cli.mjs";
 
 export const DEFAULT_MAX_LINE_LENGTH = 160;
 
@@ -76,6 +76,7 @@ export function collectExemptFileLines(sourceText) {
   let pragmaDisabled = false;
   let inVerbatim = false;
   let inBlockComment = false;
+  const interpStack = [];
 
   for (let idx = 0; idx < lines.length; idx++) {
     const lineNo = idx + 1;
@@ -92,23 +93,25 @@ export function collectExemptFileLines(sourceText) {
       continue;
     }
 
-    if (!inVerbatim && !inBlockComment) {
+    const inStringLiteral = inVerbatim || interpStack.some((f) => !f.inHole);
+    if (!inStringLiteral && !inBlockComment) {
       const trimmed = rawLine.trim();
       if (trimmed.startsWith("#pragma")) {
         if (trimmed.includes("warning disable") && /\bAW1011\b/.test(trimmed)) pragmaDisabled = true;
         else if (trimmed.includes("warning restore") && /\bAW1011\b/.test(trimmed)) pragmaDisabled = false;
         continue;
       }
-      if (pragmaDisabled) {
-        exempt.add(lineNo);
-        continue;
-      }
-      if (isCommentLine(rawLine)) continue;
-    } else if (pragmaDisabled) {
+    }
+
+    if (pragmaDisabled) {
       exempt.add(lineNo);
     }
 
-    // Scan line linearly for raw string openers outside normal/verbatim strings and block/line comments.
+    if (!inStringLiteral && !inBlockComment && isCommentLine(rawLine)) {
+      continue;
+    }
+
+    // Scan line linearly for raw string openers while tracking comments, verbatim strings, and interpolated holes.
     let inString = false;
     let inChar = false;
     for (let i = 0; i < rawLine.length; i++) {
@@ -135,28 +138,90 @@ export function collectExemptFileLines(sourceText) {
         else if (ch === '"') inString = false;
         continue;
       }
+
+      const topInterp = interpStack.length > 0 ? interpStack[interpStack.length - 1] : null;
+      if (topInterp && !topInterp.inHole) {
+        if (!topInterp.verbatim && ch === "\\") { i++; continue; }
+        if (ch === '"') {
+          if (topInterp.verbatim && next === '"') { i++; continue; }
+          interpStack.pop();
+          continue;
+        }
+        if (ch === "{") {
+          if (next === "{") { i++; continue; }
+          topInterp.inHole = true;
+          topInterp.braceDepth = 1;
+          topInterp.parenDepth = 0;
+          topInterp.bracketDepth = 0;
+          topInterp.inFormat = false;
+        }
+        continue;
+      }
+
+      if (topInterp && topInterp.inHole && topInterp.inFormat) {
+        if (!topInterp.verbatim && ch === "\\") { i++; continue; }
+        if (topInterp.verbatim && ch === '"' && next === '"') { i++; continue; }
+        if (ch === "}") {
+          topInterp.inHole = false;
+          topInterp.inFormat = false;
+        }
+        continue;
+      }
+
       if (ch === "/" && next === "/") break;
       if (ch === "/" && next === "*") { inBlockComment = true; i++; continue; }
       if (ch === "'") { inChar = true; continue; }
-      if (ch === "@" && next === '"') { inVerbatim = true; i++; continue; }
-      if (ch === "$" && next === "@" && rawLine[i + 2] === '"') { inVerbatim = true; i += 2; continue; }
-      if (ch === "@" && next === "$" && rawLine[i + 2] === '"') { inVerbatim = true; i += 2; continue; }
-      if (ch === '"') {
-        const q = countQuotes(rawLine, i);
-        if (q >= 3) {
-          exempt.add(lineNo);
-          const closeMarker = '"'.repeat(q);
-          const closeAt = rawLine.indexOf(closeMarker, i + q);
-          if (closeAt >= 0) {
-            i = closeAt + q - 1;
+
+      if (topInterp && topInterp.inHole) {
+        if (ch === "(") { topInterp.parenDepth++; continue; }
+        if (ch === ")") { topInterp.parenDepth = Math.max(0, topInterp.parenDepth - 1); continue; }
+        if (ch === "[") { topInterp.bracketDepth++; continue; }
+        if (ch === "]") { topInterp.bracketDepth = Math.max(0, topInterp.bracketDepth - 1); continue; }
+        if (ch === "{") { topInterp.braceDepth++; continue; }
+        if (ch === "}") {
+          topInterp.braceDepth--;
+          if (topInterp.braceDepth === 0) topInterp.inHole = false;
+          continue;
+        }
+        if (ch === ":" && topInterp.braceDepth === 1 && topInterp.parenDepth === 0 && topInterp.bracketDepth === 0) {
+          topInterp.inFormat = true;
+          continue;
+        }
+      }
+
+      if (ch === "$" || ch === "@" || ch === '"') {
+        let j = i;
+        let verbatim = false;
+        let interpolated = false;
+        while (j < rawLine.length && (rawLine[j] === "$" || rawLine[j] === "@")) {
+          if (rawLine[j] === "@") verbatim = true;
+          if (rawLine[j] === "$") interpolated = true;
+          j++;
+        }
+        if (j < rawLine.length && rawLine[j] === '"') {
+          const q = countQuotes(rawLine, j);
+          if (!verbatim && q >= 3) {
+            exempt.add(lineNo);
+            const closeMarker = '"'.repeat(q);
+            const closeAt = rawLine.indexOf(closeMarker, j + q);
+            if (closeAt >= 0) {
+              i = closeAt + q - 1;
+            } else {
+              rawQuotes = q;
+              break;
+            }
+          } else if (interpolated) {
+            interpStack.push({ verbatim, inHole: false, braceDepth: 0, parenDepth: 0, bracketDepth: 0, inFormat: false });
+            i = j;
+          } else if (verbatim) {
+            inVerbatim = true;
+            i = j;
+          } else if (q === 2) {
+            i = j + 1; // empty string ""
           } else {
-            rawQuotes = q;
-            break;
+            inString = true;
+            i = j;
           }
-        } else if (q === 2) {
-          i++; // empty string ""
-        } else {
-          inString = true;
         }
       }
     }
@@ -251,33 +316,25 @@ function resolveDiff(root, base, head) {
   return execFileSync("git", diffArgs, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 }
 
-function parseArgs(argv) {
-  const opts = { base: null, head: null, root: process.cwd(), max: DEFAULT_MAX_LINE_LENGTH, diffFile: null, json: false };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === "--base") { opts.base = requireFlagValue(argv, i, a); i++; }
-    else if (a === "--head") { opts.head = requireFlagValue(argv, i, a); i++; }
-    else if (a === "--root") { opts.root = path.resolve(requireFlagValue(argv, i, a)); i++; }
-    else if (a === "--max") {
-      const raw = requireFlagValue(argv, i, a);
-      i++;
-      const n = Number.parseInt(raw, 10);
-      if (!Number.isInteger(n) || n < 1) throw new ToolError("--max must be a positive integer");
-      opts.max = n;
-    } else if (a === "--diff-file") { opts.diffFile = requireFlagValue(argv, i, a); i++; }
-    else if (a === "--json") opts.json = true;
-    else if (a === "-h" || a === "--help") {
-      console.log("usage: node scripts/ci/check-line-length-diff.mjs --base <ref> [--head <ref>] [--root <dir>] [--max <n>] [--json]");
-      process.exit(0);
-    } else {
-      throw new ToolError(`unknown argument: ${a}`);
-    }
-  }
-  return opts;
-}
-
 function main(argv) {
-  const opts = parseArgs(argv);
+  const opts = parseCommonGuardArgs(argv, {
+    usage: "usage: node scripts/ci/check-line-length-diff.mjs --base <ref> [--head <ref>] [--root <dir>] [--max <n>] [--json]",
+    defaults: { max: DEFAULT_MAX_LINE_LENGTH, diffFile: null },
+    handleExtra(flag, args, index, out) {
+      if (flag === "--max") {
+        const raw = requireFlagValue(args, index, flag);
+        const n = Number.parseInt(raw, 10);
+        if (!Number.isInteger(n) || n < 1) throw new ToolError("--max must be a positive integer");
+        out.max = n;
+        return 2;
+      }
+      if (flag === "--diff-file") {
+        out.diffFile = requireFlagValue(args, index, flag);
+        return 2;
+      }
+      return 0;
+    },
+  });
   if (!opts.diffFile && (!opts.base || opts.base === ZERO_SHA)) {
     if (opts.json) console.log(JSON.stringify({ schemaVersion: 1, checked: 0, failures: [], skipped: "no base commit" }, null, 2));
     else console.log("line-length-diff: no-op (no base commit to diff against)");
@@ -288,17 +345,15 @@ function main(argv) {
     ? fs.readFileSync(opts.diffFile, "utf8")
     : resolveDiff(opts.root, opts.base, opts.head);
 
-  const readFile = opts.diffFile
-    ? null
-    : opts.head
-      ? (rel) => {
-          try {
-            return execFileSync("git", ["show", `${opts.head}:${rel}`], { cwd: opts.root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
-          } catch (e) {
-            throw new ToolError(`cannot read ${rel} at ref ${opts.head}: ${e.message}`);
-          }
+  const readFile = opts.head
+    ? (rel) => {
+        try {
+          return execFileSync("git", ["show", `${opts.head}:${rel}`], { cwd: opts.root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+        } catch (e) {
+          throw new ToolError(`cannot read ${rel} at ref ${opts.head}: ${e.message}`);
         }
-      : null;
+      }
+    : null;
 
   const result = checkDiff({
     diffText,

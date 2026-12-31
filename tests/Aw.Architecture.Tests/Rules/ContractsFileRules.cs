@@ -357,7 +357,7 @@ public static class ContractsFileRules
 
             if (ch == '{')
             {
-                i = HasNextChar(source, i, '{') ? i + 2 : SkipInterpolationHole(source, i + 1);
+                i = HasNextChar(source, i, '{') ? i + 2 : SkipInterpolationHole(source, i + 1, verbatim);
                 continue;
             }
 
@@ -370,29 +370,74 @@ public static class ContractsFileRules
     private static bool HasNextChar(string source, int i, char expected) =>
         i + 1 < source.Length && source[i + 1] == expected;
 
-    private static int SkipInterpolationHole(string source, int i)
+    private static bool IsTopLevelFormatColon(char ch, int braces, int parens, int brackets) =>
+        ch == ':' && braces == 1 && parens == 0 && brackets == 0;
+
+    private static int SkipInterpolationHole(string source, int i, bool verbatim)
     {
-        var depth = 1;
-        while (i < source.Length && depth > 0)
+        var braces = 1;
+        var parens = 0;
+        var brackets = 0;
+        while (i < source.Length && braces > 0)
         {
             if (TrySkipTrivia(source, ref i) || TrySkipStringOrChar(source, ref i))
             {
                 continue;
             }
 
-            if (source[i] == '{')
+            var ch = source[i];
+            if (IsTopLevelFormatColon(ch, braces, parens, brackets))
             {
-                depth++;
+                return SkipFormatClause(source, i + 1, verbatim);
             }
-            else if (source[i] == '}')
+
+            UpdateHoleNesting(ch, ref braces, ref parens, ref brackets);
+            i++;
+        }
+
+        return i;
+    }
+
+    private static void UpdateHoleNesting(char ch, ref int braces, ref int parens, ref int brackets)
+    {
+        switch (ch)
+        {
+            case '{': braces++; break;
+            case '}': braces--; break;
+            case '(': parens++; break;
+            case ')': parens = Math.Max(0, parens - 1); break;
+            case '[': brackets++; break;
+            case ']': brackets = Math.Max(0, brackets - 1); break;
+            default: break;
+        }
+    }
+
+    private static int SkipFormatClause(string source, int i, bool verbatim)
+    {
+        while (i < source.Length)
+        {
+            var ch = source[i];
+            if (!verbatim && ch == '\\')
             {
-                depth--;
+                i += 2;
+                continue;
+            }
+
+            if (verbatim && ch == '"' && HasNextChar(source, i, '"'))
+            {
+                i += 2;
+                continue;
+            }
+
+            if (ch == '}')
+            {
+                return i + 1;
             }
 
             i++;
         }
 
-        return i;
+        return source.Length;
     }
 
     private static int SkipQuoted(string source, int i, char quote)

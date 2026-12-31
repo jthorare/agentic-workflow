@@ -73,6 +73,25 @@ public sealed class ContractsFileTests
             "declares 'class HiddenService'");
     }
 
+    [Theory]
+    [InlineData("public sealed record InvoiceDto(decimal Total) { public string Formatted => $\"{Total:#,##0.00}\"; }")]
+    [InlineData("public sealed record LinkDto(string Id) { public string Formatted => $\"{Id:http://example.com}\"; }")]
+    [InlineData("public sealed record CountDto(int Count) { public string Formatted => $\"{Count:0's}\"; }")]
+    [InlineData("public sealed record FlagDto(bool Flag) { public string Formatted => $\"{(Flag ? \"yes\" : \"no\")}\"; }")]
+    public void Interpolation_format_clauses_and_parenthesized_ternaries_cannot_hide_later_class_declarations(string recordLine)
+    {
+        var source = string.Join(
+            '\n',
+            "namespace Aw.Demo.Features.Sample;",
+            recordLine,
+            "internal sealed class HiddenService { }");
+
+        Verify.Exactly(
+            ContractsFileRules.CheckSource("src/Demo/Aw.Demo.Features/Sample/SampleContracts.cs", source),
+            ContractsFileRules.Id,
+            "declares 'class HiddenService'");
+    }
+
     [Fact]
     public void CheckDirectory_scans_both_full_and_small_shapes_and_fails_on_missing_dir()
     {

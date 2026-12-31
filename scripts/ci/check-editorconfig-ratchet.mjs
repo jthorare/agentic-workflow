@@ -29,7 +29,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { ZERO_SHA, ToolError, requireFlagValue, resolveMergeBase } from "./guard-cli.mjs";
+import { ZERO_SHA, ToolError, parseCommonGuardArgs, resolveMergeBase } from "./guard-cli.mjs";
 
 export const SENTINEL = "# ---- ratchet-baseline: generated entries only below this line ----";
 const SMALL_APP_BOUNDARY_SECTION = "{Infrastructure/**.cs,Commands/**.cs,Program.cs,Composition.cs}";
@@ -390,8 +390,10 @@ export function checkRatchet({ headFiles, baseFiles = null }) {
     }
 
     // Bulk or category-level analyzer severity suppressions (dotnet_analyzer_diagnostic*.severity).
+    const headBulkMap = new Map();
     for (const entry of headParsed.bulkSeverities) {
       const k = diagKey(entry.section, entry.key);
+      headBulkMap.set(k, entry);
       const prev = baseBulkMap.get(k)?.severity;
       const isNewOrWeakened = prev === undefined
         ? rankOf(entry.severity) < 3
@@ -405,6 +407,21 @@ export function checkRatchet({ headFiles, baseFiles = null }) {
         "no new or weakened bulk/category analyzer suppressions",
         `remove ${entry.key} = ${entry.severity} from ${relPath}`,
       );
+    }
+
+    if (isRoot) {
+      for (const [k, prevEntry] of baseBulkMap.entries()) {
+        if (rankOf(prevEntry.severity) < 3) continue;
+        if (headBulkMap.has(k)) continue;
+        fail(
+          "RATCHET-SEC-001",
+          relPath,
+          prevEntry.line,
+          `removed active bulk rule ${prevEntry.key} = ${prevEntry.severity} from [${prevEntry.section}]`,
+          "active error/warning bulk rules in root .editorconfig may not be deleted",
+          `restore ${prevEntry.key} = ${prevEntry.severity} in ${relPath}`,
+        );
+      }
     }
   }
 
@@ -439,26 +456,10 @@ function readGitRefFiles(root, ref) {
   return files;
 }
 
-function parseArgs(argv) {
-  const opts = { base: null, head: null, root: process.cwd(), json: false };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === "--base") { opts.base = requireFlagValue(argv, i, a); i++; }
-    else if (a === "--head") { opts.head = requireFlagValue(argv, i, a); i++; }
-    else if (a === "--root") { opts.root = path.resolve(requireFlagValue(argv, i, a)); i++; }
-    else if (a === "--json") opts.json = true;
-    else if (a === "-h" || a === "--help") {
-      console.log("usage: node scripts/ci/check-editorconfig-ratchet.mjs [--base <ref>] [--head <ref>] [--root <dir>] [--json]");
-      process.exit(0);
-    } else {
-      throw new ToolError(`unknown argument: ${a}`);
-    }
-  }
-  return opts;
-}
-
 function main(argv) {
-  const opts = parseArgs(argv);
+  const opts = parseCommonGuardArgs(argv, {
+    usage: "usage: node scripts/ci/check-editorconfig-ratchet.mjs [--base <ref>] [--head <ref>] [--root <dir>] [--json]",
+  });
   const headFiles = opts.head ? readGitRefFiles(opts.root, opts.head) : readHeadFiles(opts.root);
   const hasBase = opts.base && opts.base !== ZERO_SHA;
   const baseFiles = hasBase ? readGitRefFiles(opts.root, resolveMergeBase(opts.root, opts.base, opts.head)) : null;
