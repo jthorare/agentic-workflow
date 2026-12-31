@@ -1,0 +1,22 @@
+schemaVersion: 1
+id: engineering.csharp.remove-after-expiry
+kind: engineering
+section: "4b.6"
+text: "Mark temporary code with @removeAfter YYYY-MM-DD: reason in an ordinary comment. Use a real calendar date and a reason on the same line."
+why: "A dated comment lets weekly cleanup find overdue shims without making builds depend on the clock."
+select:
+  languages: [csharp]
+  paths: ["src/**"]
+checks:
+  - type: analyzer
+    id: "AW1010"
+    status: active
+  - type: script
+    id: "find-expired-remove-after.sh"
+    ref: "scripts/find-expired-remove-after.sh"
+    status: active
+gap: closed
+source:
+  type: import
+  ref: ".agents/rules/csharp-architecture.md"
+status: active

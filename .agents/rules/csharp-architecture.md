@@ -78,6 +78,13 @@ Sindri's UI is an [Avalonia UI](https://avaloniaui.net/) app, its own package `S
 - Test rules: `.agents/rules/csharp-testing.md`.
 - Rule records: every rule in spec §4b, and the rules the `csharp*.md` files add under its headings (listed in `docs/csharp/rule-records.md`), has a record in `rules/engineering/csharp/` naming its check and gap. A PR that adds a check id to a `csharp*.md` file adds it to the rule's record; `node scripts/check-rules.mjs` fails otherwise (`RULE-COVER-002`).
 
+## Temporary code (§4b.6)
+
+Mark a compatibility shim with `// @removeAfter YYYY-MM-DD: reason`. Give a real date and explain what must happen before removal.
+`AW1010` checks ordinary C# comments and rejects undated “remove after” notes marked TODO, FIXME, HACK or TEMP. It skips XML docs.
+Run `bash scripts/find-expired-remove-after.sh --expired --json` to list tracked C# and shell comments due today (UTC) or earlier.
+Use `--as-of YYYY-MM-DD` to replay a scan and `--fail-on-expired` to exit 1 when any are due. The build never checks the clock.
+
 ## Porting old TypeScript behavior
 
 The ports are done and nothing is ported now. When old TypeScript code is your reference for what a feature does, design the C# as if it were new: typed records through `AwJson`, one clear error for a bad document, a documented output and exit-code scheme, fresh schemas. Don't copy its quirks, file layout, state formats or byte-exact output. Only the hook contract above has to match.

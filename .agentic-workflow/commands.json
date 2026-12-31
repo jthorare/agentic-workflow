@@ -250,6 +250,38 @@
       }
     },
     {
+      "id": "find-expired-remove-after",
+      "purpose": "List expired @removeAfter comments in tracked C# and shell files",
+      "terms": [
+        "cleanup",
+        "expiry",
+        "temporary",
+        "shims",
+        "AW1010"
+      ],
+      "run": {
+        "argv": [
+          "bash",
+          "scripts/find-expired-remove-after.sh",
+          "--expired",
+          "--json"
+        ],
+        "cwd": "repo"
+      },
+      "prerequisites": [
+        "git",
+        "jq"
+      ],
+      "effects": "read-only",
+      "output": "JSON with asOf and items. Exit 1 only with --fail-on-expired and overdue items, 2 on error.",
+      "stop": "exits when done",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "verified",
+        "at": "2026-12-31"
+      }
+    },
+    {
       "id": "bulk-read",
       "purpose": "Prepare a research worker brief from selected source files",
       "terms": [

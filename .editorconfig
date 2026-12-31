@@ -67,7 +67,7 @@ dotnet_diagnostic.AW1007.severity = error    # over 7 constructor dependencies (
 # The gate is AW1007. It is the one repo rule below error, on purpose.
 dotnet_diagnostic.AW1008.severity = suggestion
 dotnet_diagnostic.AW1009.severity = error    # over 3 type parameters (§4b.3)
-# AW1010 is reserved for Lane 1's @removeAfter analyzer.
+dotnet_diagnostic.AW1010.severity = error    # temporary code needs a valid removal date and reason
 dotnet_diagnostic.AW1011.severity = error    # line over 160 chars in audited declarative registries
 
 #### One owner per rule (spec §4b.6, A14) ####
