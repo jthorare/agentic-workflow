@@ -68,7 +68,10 @@ internal sealed partial class CardBriefing(ICardColumnBrief briefs, CardReplyTar
 
     // the brief of a column without a skill that has something to say
     private async ValueTask<CardColumnBrief?> Untold(BoardCardDetail card, CancellationToken cancellationToken) =>
-        await Read(card, cancellationToken).ConfigureAwait(false) is { HasSkill: false } brief && (brief.Guidance is not null || brief.Workflows.Count > 0) ? brief : null;
+        await Read(card, cancellationToken).ConfigureAwait(false) is { HasSkill: false } brief
+        && (brief.Guidance is not null || brief.Workflows.Count > 0 || brief.ScopedFacts is { Count: > 0 })
+            ? brief
+            : null;
 
     private async ValueTask<CardColumnBrief?> Read(BoardCardDetail card, CancellationToken cancellationToken)
     {

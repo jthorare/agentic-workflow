@@ -1118,7 +1118,7 @@
       "cli": "sindri memory forget <name> [--fact <id>] [--tag <tag>] [--expired]",
       "ui": "ready",
       "destructive": true,
-      "readsViews": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },
@@ -2917,7 +2917,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/boards/{board}/bindings",
-      "cli": "sindri board binding save <board> --column <column> --event <event> --workflow <slug> [--outcome <column>]",
+      "cli": "sindri board binding save <board> --column <column> --event <event> [--workflow <slug>] [--outcome <column>] [--memory <name>] [--memory-limit <n>] [--clear-memory]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
@@ -3724,7 +3724,7 @@
       "cli": "sindri memory write <name> <text> [--tag <tag>] [--expires-at <time>]",
       "ui": "ready",
       "destructive": false,
-      "readsViews": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },

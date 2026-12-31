@@ -192,6 +192,7 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<CardCallerAgent>()
             .AddScoped<CardColumnStarts>()
             .AddScoped<ColumnSkillLine>()
+            .AddScoped<IColumnMemoryRecall, ColumnMemoryRecall>()
             .AddScoped<ICardColumnBrief, ColumnBriefs>()
             .AddScoped<CardBriefRecords>()
             .AddScoped<CardBriefing>()

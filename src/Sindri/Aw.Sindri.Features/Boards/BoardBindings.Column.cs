@@ -3,13 +3,18 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Memory;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>A column's own rule: its skills, guidance and workflows (<see cref="BoardBindings"/>, continued). A part the request leaves out stays as it was.</summary>
+/// <summary>A column's own rule: its skills, guidance, workflows and scoped memories (<see cref="BoardBindings"/>, continued). A part the request leaves out stays as it was.</summary>
 internal sealed partial class BoardBindings
 {
+    internal const int DefaultMemoryLimit = 5;
+    internal const int MaxMemories = 5;
+    internal const int MinMemoryLimit = 1;
+    internal const int MaxMemoryLimit = 15;
     private const int MaxOffered = 20;
 
     private async ValueTask<Result<ResolvedBinding>> ResolveColumn(SaveBoardBindingRequest request, CancellationToken cancellationToken)
@@ -61,11 +66,14 @@ internal sealed partial class BoardBindings
             return SindriErrors.InvalidInput.With("outcomeDestination and outcomeRoutes need at least one skill on the column; nothing was saved");
         }
 
+        var (memoryNames, memoryLimit) = Memories(request, stored);
         return new ResolvedBinding(at.Board, Slug: null, ActiveRevision: 0, SpecHash: null, at.Column, at.Event, KeptDestination(request, at.Destination, before, skills), skills, request.MaxAutoEntries ?? KeptLimit(request, before))
         {
             OutcomeRoutes = skills.Count == 0 ? null : extras.Routes,
             Guidance = Guided(request.Guidance, stored),   // why: also of a removed rule, or an agent that may not write it could clear it by removing the rule
             Workflows = Listed(extras.Offered, before),
+            MemoryNames = memoryNames,   // why: also of a removed rule, or an agent that may not write it could clear it by disabling and re-saving the rule
+            MemoryLimit = memoryLimit,
             Filter = request.Filter ?? KeptFilter(request, before),
             Read = stored?.Revision ?? 0,
         };
@@ -88,6 +96,17 @@ internal sealed partial class BoardBindings
     private static IReadOnlyList<WorkflowSlug>? Listed(IReadOnlyList<WorkflowSlug>? offered, BoardBindingRow? before) =>
         offered is null ? before?.Workflows : offered.Count == 0 ? null : offered;
 
+    private static (IReadOnlyList<string>? Names, int? Limit) Memories(SaveBoardBindingRequest request, BoardBindingRow? stored)
+    {
+        if (request.ClearMemoryNames || request.MemoryNames is { Count: 0 })
+        {
+            return (null, null);
+        }
+
+        return (request.MemoryNames is not null ? [.. request.MemoryNames.Distinct(StringComparer.Ordinal)] : stored?.MemoryNames,
+            request.MemoryLimit ?? stored?.MemoryLimit);
+    }
+
     // why: a save of the skills replaces the rule's filter, as before; a save of the words or the list alone leaves it
     private static BoardBindingFilter? KeptFilter(SaveBoardBindingRequest request, BoardBindingRow? before) => request.Skills is null ? before?.Filter : null;
 
@@ -98,17 +117,51 @@ internal sealed partial class BoardBindings
     {
         if (!string.IsNullOrWhiteSpace(request.Workflow) || request.InputMap is not null || !string.IsNullOrWhiteSpace(request.Id))
         {
-            return SindriErrors.InvalidInput.With("a column's skills, guidance and workflows take no workflow, inputMap or id; nothing was saved");
+            return SindriErrors.InvalidInput.With("a column's skills, guidance, workflows and memories take no workflow, inputMap or id; nothing was saved");
         }
 
-        // why: an empty list drops the skills of a column that keeps its guidance or workflows
-        var empty = request is { Skills.Count: 0, Guidance: null, Workflows: null };
+        // why: an empty list drops the skills of a column that keeps its guidance, workflows or memories
+        var empty = request is { Skills.Count: 0, Guidance: null, Workflows: null, MemoryNames: null, MemoryLimit: null, ClearMemoryNames: false };
         if (empty || request.Skills is { Count: > MaxSkills } || request.Skills?.All(Usable) == false)
         {
             return SindriErrors.InvalidInput.With("a column takes 1 to 20 skills, each a 'name' or 'plugin:name', with an output name only when the input is a path, and fixed arguments of at most 200 letters, digits, dashes and . _ : / = , + with one space between two; nothing was saved");
         }
 
-        return UnusableWords(request.Guidance);
+        return UnusableWords(request.Guidance) ?? UnusableMemories(request);
+    }
+
+    private static Error? UnusableMemories(SaveBoardBindingRequest request)
+    {
+        if (request.ClearMemoryNames && (request.MemoryNames is { Count: > 0 } || request.MemoryLimit is not null))
+        {
+            return SindriErrors.InvalidInput.With("clearMemoryNames cannot be combined with memoryNames or memoryLimit; nothing was saved");
+        }
+
+        if (request.MemoryLimit is { } limit && (limit < MinMemoryLimit || limit > MaxMemoryLimit))
+        {
+            return SindriErrors.InvalidInput.With("a column's memoryLimit must be between 1 and 15; nothing was saved");
+        }
+
+        return request.MemoryNames is { } names ? UnusableMemoryNames(names) : null;
+    }
+
+    private static Error? UnusableMemoryNames(IReadOnlyList<string> names)
+    {
+        HashSet<string> distinct = new(StringComparer.Ordinal);
+        foreach (var text in names)
+        {
+            var parsed = MemoryName.Parse(text ?? string.Empty);
+            if (parsed.IsError)
+            {
+                return SindriErrors.InvalidInput.With($"'{text}' is not a valid memory name; nothing was saved");
+            }
+
+            _ = distinct.Add(parsed.Value.Value);
+        }
+
+        return distinct.Count > MaxMemories
+            ? SindriErrors.InvalidInput.With("a column recalls from at most 5 memories; nothing was saved")
+            : null;
     }
 
     private static Error? UnusableWords(string? guidance) =>

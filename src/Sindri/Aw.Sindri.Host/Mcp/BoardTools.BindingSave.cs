@@ -4,6 +4,7 @@ using Aw.Context.Core;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Features.Boards;
 using ModelContextProtocol.Protocol;
 
 namespace Aw.Sindri.Host.Mcp;
@@ -44,6 +45,17 @@ internal static partial class BoardTools
                 ["description"] = "Slugs of active workflows the column offers its card's agent, 20 at most; for a column's own rule, so without 'workflow'. Left out, the list stays; empty, it is cleared. The column's guidance is written by a person only.",
                 ["items"] = new JsonObject { ["type"] = "string" },
             },
+            ["memoryNames"] = new JsonObject
+            {
+                ["type"] = "array",
+                ["description"] = "Owner-only: memory names recalled into the column's brief, 5 at most; for a column's own rule, so without 'workflow'."
+                    + " Left out, the list stays; empty clears both memoryNames and memoryLimit. Agent sessions are refused with SND-AUTH-002.",
+                ["items"] = new JsonObject { ["type"] = "string" },
+            },
+            ["memoryLimit"] = MemoryLimitProp(),
+            ["clearMemoryNames"] = ContextTools.Property(
+                "boolean",
+                "Owner-only: when true, clears both memoryNames and memoryLimit on the column rule. Agent sessions are refused with SND-AUTH-002"),
             ["actionName"] = ContextTools.Property("string", "Required action name when event is 'action'"),
             ["outcomeDestination"] = ContextTools.Property("string", "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled. With 'skills': the column for 'done' of the last skill, whatever auto-move says"),
             ["outcomeRoutes"] = RoutesProp(),
@@ -101,6 +113,26 @@ internal static partial class BoardTools
         var limit = ContextTools.Property("integer", "With event 'enter': how many times a card may enter the column on its own before a person has to move it (default 1). Give every column of a loop 2 or more, e.g. 3 for Review and Address review; any other circle is refused", minimum: 1);
         limit["maximum"] = BoardAutoChain.MostEntries;
         return limit;
+    }
+
+    private static JsonObject MemoryLimitProp()
+    {
+        var limit = ContextTools.Property(
+            "integer",
+            "Owner-only: maximum scoped memory facts recalled into the column brief (1 to 15, default 5). Agent sessions are refused with SND-AUTH-002",
+            minimum: BoardBindings.MinMemoryLimit);
+        limit["maximum"] = BoardBindings.MaxMemoryLimit;
+        return limit;
+    }
+
+    private static Result<(IReadOnlyList<string>? Names, int? Limit, bool Clear)> ReadMemorySettings(IDictionary<string, JsonElement>? arguments)
+    {
+        var names = McpArguments.OptionalStringArray(BindingSave, arguments, "memoryNames");
+        var limit = McpArguments.OptionalLong(BindingSave, arguments, "memoryLimit", min: BoardBindings.MinMemoryLimit, max: BoardBindings.MaxMemoryLimit);
+        var clear = McpArguments.OptionalBool(BindingSave, arguments, "clearMemoryNames");
+        return McpArguments.FirstError(McpArguments.Failed(names), McpArguments.Failed(limit), McpArguments.Failed(clear)) is { } error
+            ? error
+            : (names.Value, (int?)limit.Value, clear.Value ?? false);
     }
 
     private static Result<IReadOnlyList<BoardColumnSkill>?> ReadColumnSkills(IDictionary<string, JsonElement>? arguments)
