@@ -3,6 +3,15 @@ namespace Aw.Sindri.Core.Text;
 /// <summary>The fence plans of the boards' newer reads.</summary>
 public sealed partial record FencePlan
 {
+    /// <summary>board_pr_radar for a fenced caller (Boards PR 8, D14): the forge text of each PR the radar flags (title, author, the PR reference and the board's name). The Mate reads this to answer "which open PRs are getting left behind?", so none of it may act as an instruction. Raw PR bodies and comments are never in the answer.</summary>
+    public static FencePlan BoardPrRadar { get; } = new("sindri:board", [new("prs[].title"), new("prs[].author"), new("prs[].pr"), new("prs[].board")]);
+
+    /// <summary>board_create and board_settings_update for a fenced caller: the board's name.</summary>
+    public static FencePlan BoardCreated { get; } = new("sindri:board", [new("board.name"), new("board.proofRunner.command[]")]);
+
+    /// <summary>POST /sindri/boards/{board}/sync-linear and board_sync_linear for a fenced caller (issue 5524): the project key.</summary>
+    public static FencePlan BoardLinearSynced { get; } = new("sindri:board", [new("projectKey")]);
+
     /// <summary>GET /sindri/boards/{board}/numbers for a fenced caller: the board's name, the rescued cards' titles and the repeated steps' workflow and node names.</summary>
     public static FencePlan BoardNumbers { get; } = new("sindri:board",
         [new("board"), new("numbers.rescues.named[].title"), new("numbers.repeats.named[].workflow"),

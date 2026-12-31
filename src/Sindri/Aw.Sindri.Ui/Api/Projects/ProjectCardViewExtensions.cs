@@ -10,7 +10,7 @@ internal static class ProjectCardViewExtensions
         /// <summary>The prefix of a Linear-led project's id.</summary>
         internal static string LinearProjectPrefix => "linear:project/";
 
-        /// <summary>Returns the Linear project id after <c>linear:project/</c>, or null for non-led ids.</summary>
+        /// <summary>Returns the Linear project id after the prefix, or null for non-led ids.</summary>
         internal static string? LinearProjectId(string id) =>
             id.StartsWith(ProjectCardView.LinearProjectPrefix, StringComparison.Ordinal) && id.Length > ProjectCardView.LinearProjectPrefix.Length
                 ? id[ProjectCardView.LinearProjectPrefix.Length..]

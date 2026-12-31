@@ -5,8 +5,6 @@ using Aw.Sindri.Contracts.Boards.Http;
 using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
-using BoardCardChange = Aw.Sindri.Contracts.Boards.Http.BoardCardChange;
-using BoardCardHistoryRow = Aw.Sindri.Contracts.Boards.Http.BoardCardHistoryRow;
 using BoardCardLinkKind = Aw.Sindri.Contracts.Boards.Http.BoardCardLinkKind;
 using BoardCardRow = Aw.Sindri.Contracts.Boards.Http.BoardCardRow;
 
@@ -23,7 +21,12 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 /// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console.</param>
 /// <param name="stdin">Where 'card reply --stdin' reads the reply from; the default is the console.</param>
-internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null, Func<TextReader>? stdin = null)
+internal sealed partial class BoardCardVerbs(
+    ControlPlaneClient client,
+    Output output,
+    Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null,
+    Func<bool>? stdoutIsTerminal = null,
+    Func<TextReader>? stdin = null)
 {
     internal const string Usage = "board card add <board> --title <text> [--linear-issue <id>] [--key <issueKey>] [--workspace <name>] [--local-key <key>] [--column <column>] [--json] [--no-start]"
         + " | board card link <card> (--pr <owner/name#n> | --run <id> | --session <id> | --branch <owner/name:branch> | --evidence <ref>) [--primary] [--from <text>] [--version <n>] [--json] [--no-start]"
@@ -284,24 +287,6 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
     }
 
     private static string Opt(string before, string? value, string after = "") => value is null ? string.Empty : before + value + after;
-
-    internal static string Words(BoardCardHistoryRow line) => line.Change switch
-    {
-        BoardCardChange.ProofRecorded => "proof recorded",
-        BoardCardChange.Added => $"added in {line.Column}: {line.Title}",
-        BoardCardChange.Updated when line.Reason is { } said => said,
-        BoardCardChange.Updated => $"title or key changed: {line.Title}{Opt(" ", line.IssueKey)}",
-        BoardCardChange.Linked => $"linked {line.Target}{Opt(" from ", line.From)}",
-        BoardCardChange.Primary => $"primary PR {Opt(string.Empty, PrimaryTarget(line.Target))}{Opt(line.Target is null ? "taken away, was " : ", replaced ", line.Replaced)}",
-        BoardCardChange.LinkConflict => $"link refused: {line.Target} is held by the card {line.HeldBy?.Value}",
-        BoardCardChange.Reopened => $"reopened in {line.Column}: {line.Reason}",
-        BoardCardChange.Moved => $"moved to {line.Column}{Opt(" by ", line.From)}",
-        BoardCardChange.HandsOff => "hands-off " + line.HandsOff + Opt("; ", line.Reason),
-        BoardCardChange.Removed => "removed from the board",
-        BoardCardChange.Restored => "restored" + Opt("; ", line.Reason),
-        BoardCardChange.AutoMove => line.Reason ?? string.Empty,
-        _ => throw new ArgumentOutOfRangeException(nameof(line), line.Change, "not a card change"),
-    };
 
     // an unfenced PR target strips its 'pr:' prefix; a fenced value (<untrusted ...>pr:...</untrusted>) stays intact so the fence tag is never sliced
     private static string? PrimaryTarget(string? target) =>
