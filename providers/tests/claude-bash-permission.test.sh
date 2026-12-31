@@ -32,6 +32,8 @@ cat > "$settings" <<'JSON'
 ]}}
 JSON
 original="$(jq -Sc . "$settings")"
+AW_DRY_RUN=1 install_hooks
+[ "$(jq -Sc . "$settings")" = "$original" ]
 install_hooks
 install_hooks
 hook="$(permission_hook "$settings")"
@@ -67,5 +69,6 @@ echo "ok - uninstall keeps user and fleet handlers"
 
 cp "$ROOT/config/settings.json" "$settings"
 AW_NO_CLAUDE_BYPASS=1 install_hooks
-if permission_hook "$settings" >/dev/null; then echo "not ok - bypass opt-out left an approval hook"; exit 1; fi
+jq -e '[.hooks.PermissionRequest[]?.hooks[]? | select(.command | endswith("# aw:bash-permission"))]
+  | length == 0' "$settings" >/dev/null
 echo "ok - bypass opt-out removes the hook seeded by the template"
