@@ -195,10 +195,9 @@ function buildSetting(tree, c) {
 // PackageReference in Directory.Build.targets inside an ItemGroup whose Condition reads an opt-in property (the projects
 // that set it to true). An unconditional or commented-out reference is neither; null when nothing loads it.
 function analyzerPackage(tree, name) {
-  const xml = (file) => (tree.text(file) ?? "").replace(/<!--[\s\S]*?-->/g, "");
   const ref = (tag) => new RegExp(`<${tag}\\s[^>]*Include="${escapeRe(name)}"`);
-  if (ref("GlobalPackageReference").test(xml("Directory.Packages.props"))) return name;
-  for (const [, prop, body] of xml("Directory.Build.targets").matchAll(/<ItemGroup\s+Condition="'\$\((\w+)\)'\s*==\s*'true'"\s*>([\s\S]*?)<\/ItemGroup>/g)) {
+  if (ref("GlobalPackageReference").test(tree.text("Directory.Packages.props") ?? "")) return name;
+  for (const [, prop, body] of (tree.text("Directory.Build.targets") ?? "").matchAll(/<ItemGroup\s+Condition="'\$\((\w+)\)'\s*==\s*'true'"\s*>([\s\S]*?)<\/ItemGroup>/g)) {
     if (ref("PackageReference").test(body)) return `${name} (projects with ${prop}=true)`;
   }
   return null;
