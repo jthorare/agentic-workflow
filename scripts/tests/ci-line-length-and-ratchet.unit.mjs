@@ -240,6 +240,9 @@ t("RatchetValidator: rejects missing sentinel, wildcard below sentinel, protecte
   const protectedBelow = `${BASE_ROOT}\n[src/Old/Sql.cs]\ndotnet_diagnostic.CA2100.severity = none\n`;
   assert.ok(checkRatchet({ headFiles: new Map([[".editorconfig", protectedBelow]]) }).failures.some((f) => f.rule === "RATCHET-SEC-001"));
 
+  const protectedBelowWarning = `${BASE_ROOT}\n[src/Old/Sql.cs]\ndotnet_diagnostic.CA2100.severity = warning\n`;
+  assert.ok(checkRatchet({ headFiles: new Map([[".editorconfig", protectedBelowWarning]]) }).failures.some((f) => f.rule === "RATCHET-SEC-001"));
+
   const weakenedRatchet = BASE_ROOT.replace("dotnet_diagnostic.MA0051.severity = warning", "dotnet_diagnostic.MA0051.severity = none");
   assert.ok(
     checkRatchet({
