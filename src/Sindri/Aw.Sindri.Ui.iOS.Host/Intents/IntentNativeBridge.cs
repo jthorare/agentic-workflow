@@ -10,7 +10,7 @@ namespace Aw.Sindri.Ui.iOS.Host.Intents;
 internal static unsafe partial class IntentNativeBridge
 {
     // Only the main queue creates ports (UIKit) or touches the scene. A headless launch needs neither a window nor Avalonia.
-    private static PhoneIntentHost Host { get => field ??= new PhoneIntentHost(Composition.Ports()); }
+    private static PhoneIntentHost Host => field ??= new PhoneIntentHost(Composition.Ports());
 
     internal static PhoneApp CreateApp() => new(Host.Ports) { Intents = Host };
 
