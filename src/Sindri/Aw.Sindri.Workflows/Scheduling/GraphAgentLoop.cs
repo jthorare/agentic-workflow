@@ -42,12 +42,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
         var reference = new AgentNodeRef(_run, node.Id, itemIndex);
         var address = NodeRunAddress.Of(_run, node.Id, itemIndex);
         var launch = new LaunchBox(address.Launch().Value);   // why: a continuation on another agent replaces it, and a cancel must stop the one that runs
-        // @removeAfter 2027-03-31: Older agent runs omit node event activities.
-        var events = new NodeAgentRecorder(_run, node.Id, itemIndex, Workflow.Patched("node-agent-events-1"))
-        {
-            // @removeAfter 2027-03-31: Older agent runs omit ask events.
-            Asks = Workflow.Patched("node-agent-ask-1"),
-        };
+        var events = CreateRecorder(node, itemIndex);
         events.Launched(address.Launch(), address.WorkBranch);
         try
         {
@@ -83,6 +78,16 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
         {
             await Announce(wait: null).ConfigureAwait(true);
         }
+    }
+
+    private NodeAgentRecorder CreateRecorder(GraphNode node, int itemIndex)
+    {
+        // @removeAfter 2027-03-31: Older agent runs omit node event activities.
+        return new NodeAgentRecorder(_run, node.Id, itemIndex, Workflow.Patched("node-agent-events-1"))
+        {
+            // @removeAfter 2027-03-31: Older agent runs omit ask events.
+            Asks = Workflow.Patched("node-agent-ask-1"),
+        };
     }
 
     /// <summary>What the 'agent-node' query answers while this loop waits on a session.</summary>
