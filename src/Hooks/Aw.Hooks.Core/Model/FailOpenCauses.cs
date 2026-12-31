@@ -58,6 +58,7 @@ public static class FailOpenCauses
         BudgetSkip, StdinUnreadable, FieldMissing, Unknown,
         "id-invalid", "launch-id-invalid", "lane-name-invalid", "write-failed", "state-write",
         "state-unreadable", "no-catalog", "session-id-missing", "session-state-unreadable",
+        "transcript-unreadable", "no-assistant-line", "transcript-line-unparsable",
         "outbox-broken-line", "outbox-unreadable", "outbox-unwritable", "outbox-lock-timeout",
         "judge-missing", "jev-unavailable", "judge-output-unparsable", "judge-decision-missing", "judge-decision-unknown",
     };

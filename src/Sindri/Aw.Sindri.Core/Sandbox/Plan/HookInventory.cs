@@ -81,7 +81,7 @@ public static class HookInventory
         Keep("subagent-start-map", "SubagentStart", "maps a subagent to its brief; answers nothing"),
         Keep("trait-check", "PostToolUse Edit/Write, Stop", "feeds trait violations back (exit 2) or blocks a stop once; answers no permission"),
         Keep("turn-origin", "UserPromptSubmit", "marks the turn's origin; answers nothing"),
-        new("winch", "config/settings.json", "PreToolUse *, Stop (inline)", AnswersPermissions: false, RewritesInput: false, HookTreatment.Keep,
+        new("winch", "config/settings.json", "PreToolUse *, Stop (native)", AnswersPermissions: false, RewritesInput: false, HookTreatment.Keep,
             "asks the owner's terminal to redraw; answers nothing"),
     ];
 

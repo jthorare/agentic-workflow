@@ -23,6 +23,7 @@ with tempfile.TemporaryDirectory() as temp:
                               timeout=10, capture_output=True, check=True)
 
     subprocess.run(["git", "init", "-q", "-b", "feature"], cwd=root, check=True)
+    over_budget = []
     for command, maximum in (("ls -la", 25), ("git push origin HEAD", 60)):
         times = []
         for _ in range(100):
@@ -32,7 +33,8 @@ with tempfile.TemporaryDirectory() as temp:
             times.append((time.monotonic() - start) * 1000)
         p95 = sorted(times)[94]
         print(f"{command} p95 {p95:.1f} ms", flush=True)
-        assert p95 < maximum
+        if p95 >= maximum:
+            over_budget.append((command, p95, maximum))
 
     judge = root / "judge"
     judge.write_text("""#!/bin/sh
@@ -59,3 +61,4 @@ echo '{"status":"ok"}'
                "--only", "prompt-sort")
     assert (root / "hits").read_text().splitlines() == ["hit"] * 3
     print("three timeouts opened the breaker")
+    assert not over_budget, over_budget

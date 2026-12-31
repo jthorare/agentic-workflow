@@ -201,8 +201,7 @@ internal sealed partial class HookCall
 
             if (target == "head")
             {
-                var branch = gd.Length == 0 ? await Git("-C", dir, "branch", "--show-current").ConfigureAwait(false)
-                    : await Git("--git-dir", Resolve(dir, gd), "branch", "--show-current").ConfigureAwait(false);
+                var branch = await CurrentBranch(dir, gd).ConfigureAwait(false);
                 if (!Tokens.OneOf(branch, "main", "master"))
                 {
                     continue;

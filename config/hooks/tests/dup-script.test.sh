@@ -269,7 +269,7 @@ out="$(HOME="$IH" AW_STATE_DIR="$WORK/istate" AW_DRY_RUN=1 bash "$INST" --provid
 has "install --dry-run: says what it would do" "$out" "[dry-run] would install dup-script-gate"
 for p in claude codex cursor; do HOME="$IH" AW_STATE_DIR="$WORK/istate" bash "$INST" --provider "$p" --uninstall > /dev/null 2>&1; done
 check "uninstall: no entry left anywhere" "$(cat "$IH/.claude/settings.json" "$IH/.codex/hooks.json" "$IH/.cursor/hooks.json" | grep -c 'aw:dup-script-gate')" "0"
-check "the fresh-box settings.json names the gate" "$(jq -r '[.hooks.PreToolUse[] | select(.hooks[].command | test("aw:dup-script-gate")) | .matcher] | join(",")' "$ROOT/config/settings.json")" "Bash|Write"
+check "the fresh-box native dispatcher includes the gate once" "$(jq '[.hooks.PreToolUse[].hooks[].command | select(endswith("# aw:native") and contains(",dup-script-gate,"))] | length' "$ROOT/config/settings.json")" "1"
 
 # --- review nits on PR A (#4309) ------------------------------------------------------------------------------------------
 # 1 - a heredoc that only feeds a commit message or a PR / issue body is text, not a script: no advice.

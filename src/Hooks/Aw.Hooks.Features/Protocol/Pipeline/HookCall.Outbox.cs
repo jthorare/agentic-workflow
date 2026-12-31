@@ -28,7 +28,7 @@ internal sealed partial class HookCall
             }
             else
             {
-                if (!Files.Append(Queue + ".bad", line))
+                if (_name == "outbox-flush" || !Files.Append(Queue + ".bad", line))
                 {
                     return null;
                 }
@@ -102,9 +102,14 @@ internal sealed partial class HookCall
     {
         var to = Field(Args, "to");
         var message = Field(Args, "message");
-        if (Sid.Length == 0 || message.Length == 0 || !Tokens.OneOf(Field(Args, "type"), "", "message"))
+        if (!Tokens.OneOf(Field(Args, "type"), "", "message"))
         {
             return Allow;
+        }
+
+        if (Sid.Length == 0 || message.Length == 0)
+        {
+            return Fail("field-missing");
         }
 
         if (LaneName.Length > 0 && Tokens.OneOf(to, "main", "team-lead", MetaLane))

@@ -164,7 +164,7 @@ internal static class CodecJson
             return (parsed.Value, false, null);
         }
 
-        var cause = parsed.Error.Message.Contains("depth", StringComparison.OrdinalIgnoreCase)
+        var cause = parsed.Error.Message.Contains("maximum configured depth", StringComparison.OrdinalIgnoreCase)
             ? FailOpenCauses.PayloadTooDeep
             : FailOpenCauses.InputUnparsable;
         return (JsonDocument.Parse("{}"), true, cause);

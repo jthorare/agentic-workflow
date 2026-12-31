@@ -19,7 +19,7 @@ public sealed class FaultIsolationAndOrderTests
     {
         await using var provider = Composition.Compose(new ServiceCollection(), _ => null, new FakeTimeProvider())
             .BuildServiceProvider();
-        using var scope = provider.CreateScope();
+        await using var scope = provider.CreateAsyncScope();
         var dispatch = scope.ServiceProvider.GetRequiredService<IService<DispatchHookRequest, EncodedHookOutput>>();
         var input = $$$"""{"tool_name":"Bash","tool_input":{"command":"{{{command}}}"}}""";
         var result = await dispatch.Handle(new(input, Options), TestContext.Current.CancellationToken);

@@ -50,7 +50,7 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
         var input = Task.Run(() => Feed(stdin, text), CancellationToken.None);
         var status = Wait();
         // Once the direct child exits, a grandchild holding a pipe cannot change its exit status.
-        var timedOut = Volatile.Read(ref _stopped) != 0;
+        var timedOut = (status & 127) != 0 && Volatile.Read(ref _stopped) != 0;
         using var drain = new CancellationTokenSource(TimeSpan.FromSeconds(2));
         await using var stopDrain = drain.Token.Register(Stop).ConfigureAwait(false);
         await Task.WhenAll(output, error, input).ConfigureAwait(false);

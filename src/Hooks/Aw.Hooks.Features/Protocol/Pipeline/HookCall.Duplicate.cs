@@ -8,6 +8,9 @@ namespace Aw.Hooks.Features.Protocol.Pipeline;
 internal sealed partial class HookCall
 {
 
+    private string DuplicateMode() => Env("AW_POLICY_DUPLICATE_SCRIPT_1_MODE",
+        Files.Read(State + "/policy/duplicate-script-1.mode")?.Trim() ?? "advisory");
+
     internal HookDecision Duplicate()
     {
         if (State.Length == 0 || Sid.Length == 0 || !Tokens.OneOf(Tool, "Bash", "Write", "apply_patch"))
@@ -16,7 +19,7 @@ internal sealed partial class HookCall
         }
 
         var (text, path) = Candidate();
-        if (text.Length == 0 || Env("AW_POLICY_DUPLICATE_SCRIPT_1_MODE") == "off")
+        if (text.Length == 0 || DuplicateMode() == "off")
         {
             return Allow;
         }
@@ -254,7 +257,7 @@ internal sealed partial class HookCall
             message += " An exception needs a reason after the colon.";
         }
 
-        var block = Env("AW_POLICY_DUPLICATE_SCRIPT_1_MODE") == "block";
+        var block = DuplicateMode() == "block";
         var provider = Env("AW_PROVIDER", ProviderKindNames.ToWireName(_event.Provider));
         if ((provider == "codex" && Tool == "apply_patch") || (provider == "cursor" && Tool == "Write"))
         {

@@ -9,6 +9,7 @@ root="$(cd "$(dirname "$0")/../../.." && pwd)"
 work="$(mktemp -d)"
 trap 'find "$work" -delete' EXIT
 unset AW_HOOK_LEGACY AW_JUDGE_CHILD AW_SINDRI_LAUNCH AW_SINDRI_CHILD AW_SANDBOX
+unset AW_SINDRI_HOME AW_SINDRI_PROFILE AW_SINDRI_DISABLE AW_SINDRI_LAUNCH_SECRET AW_SINDRI_LAUNCH_SECRET_FILE
 export AW_NATIVE_CONTRACT=1 AW_HOOK_BIN HOME="$work/home" AW_STATE_DIR="$work/state" AW_LOG_LEVEL=none
 mkdir -p "$HOME" "$AW_STATE_DIR" "$work/tree"
 cd "$root"

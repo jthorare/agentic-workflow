@@ -43,7 +43,7 @@ internal sealed class ShellWords(bool blankQuotes)
                 continue;
             }
 
-            if (c == '#' && !_started) { i = line.Length - 1; c = '\n'; }
+            if (StartsComment(c)) { i = line.Length - 1; c = '\n'; }
             if (c is '<' or '>') { Redirect(line, ref i); continue; }
             if (c is ' ' or '\t' or '\r') { Finish(); continue; }
             if (c is not (';' or '|' or '&' or '(' or ')' or '\n')) { Append(c); continue; }
@@ -58,6 +58,8 @@ internal sealed class ShellWords(bool blankQuotes)
             _words.Clear();
         }
     }
+
+    private bool StartsComment(char c) => c == '#' && !_started;
 
     private static bool Doubled(char c, string line, int i) => c is '&' or '|' && line[i + 1] == c;
 

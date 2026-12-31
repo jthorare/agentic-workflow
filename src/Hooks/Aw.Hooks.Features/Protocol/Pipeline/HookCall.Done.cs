@@ -50,13 +50,28 @@ internal sealed partial class HookCall
     {
         var text = _event.LastAssistantMessage ?? "";
         var transcript = _event.TranscriptPath is { Length: > 0 } path ? Files.Read(path) : null;
-        if (transcript != null)
+        if (transcript == null)
         {
-            var last = transcript.Split('\n').Reverse().Select(Parse).FirstOrDefault(r => Field(r, "type") == "assistant");
-            if (last?["message"]?["content"] is JsonArray parts)
+            if (!string.IsNullOrEmpty(_event.TranscriptPath))
             {
-                text = string.Join('\n', parts.Select(p => Field(p, "text")));
+                _ = Fail("transcript-unreadable");
             }
+
+            return (text, null);
+        }
+
+        var line = transcript.Split('\n').LastOrDefault(s => Matches(s, @"""type""\s*:\s*""assistant"""));
+        if (line == null)
+        {
+            _ = Fail("no-assistant-line");
+        }
+        else if (Parse(line)?["message"]?["content"] is JsonArray parts)
+        {
+            text = string.Join('\n', parts.Select(p => Field(p, "text")));
+        }
+        else
+        {
+            _ = Fail("transcript-line-unparsable");
         }
         return (text, transcript);
     }
@@ -93,6 +108,7 @@ internal sealed partial class HookCall
             return Allow;
         }
 
+        LogJudgeExit(brief, "brief");
         if (done)
         {
             return CheckEvidence(text, brief.Stdout);
@@ -113,12 +129,24 @@ internal sealed partial class HookCall
         }
 
         var ask = await Judge(["ask-check"], data, budget).ConfigureAwait(false);
+        LogJudgeExit(ask, "ask-check");
         if (ask.ExitCode != 2 || Sid.Length == 0)
         {
             return Allow;
         }
 
         return ContinueTurn();
+    }
+
+    private void LogJudgeExit(ProcessRunResult result, string verb)
+    {
+        if (result.ExitCode is 0 or 75 || result.TimedOut || (verb == "ask-check" && result.ExitCode == 2)
+            || result.Stderr.StartsWith("no brief for", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _ = Fail(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"judge-{verb}-exit-{result.ExitCode}"));
     }
 
     private HookDecision ContinueTurn()

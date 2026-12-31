@@ -134,14 +134,14 @@ public sealed partial class HookInventoryTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void The_inline_and_mod_rows_are_installed_where_they_say()
+    public void The_native_and_mod_rows_are_installed_where_they_say()
     {
         var settings = File.ReadAllText(Path.Combine(RepoRoot(), "config", "settings.json"));
 
         foreach (var row in HookInventory.Scripts.Where(s => !s.Source.StartsWith("config/hooks/", StringComparison.Ordinal)))
         {
             Assert.True(
-                string.Equals(row.Source, "config/settings.json", StringComparison.Ordinal) ? settings.Contains("# aw:" + row.Name, StringComparison.Ordinal) : Directory.Exists(Path.Combine(RepoRoot(), row.Source)),
+                string.Equals(row.Source, "config/settings.json", StringComparison.Ordinal) ? settings.Contains("--only " + row.Name + " # aw:native", StringComparison.Ordinal) : Directory.Exists(Path.Combine(RepoRoot(), row.Source)),
                 $"{row.Name}: not found in {row.Source}");
         }
     }

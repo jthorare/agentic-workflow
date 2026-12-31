@@ -139,6 +139,15 @@ $INJECT
   # hook behavior, so those lines are dropped from the comparison; rc and stdout still must match.
   sed -e "s#$cur#<stage>#g" -e 's#line [0-9]*:#line N:#g' -e '/write error: Broken pipe$/d' "$t/1.e" > "$t/1.en"
   sed -e "s#$base#<stage>#g" -e 's#line [0-9]*:#line N:#g' -e '/write error: Broken pipe$/d' "$t/2.e" > "$t/2.en"
+  if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
+    # The native Claude codec never grants blanket permission to a tool in dontAsk mode.
+    # Map only the legacy neutral response. All denial text and exit codes still have to match.
+    if [ "$(cat "$t/2.o")" = '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow"}}' ]; then
+      : > "$t/2.o"
+    fi
+    # The JSON reader writes a cause code in failopen.log instead of jq's parse diagnostic.
+    sed '/^jq: parse error:/d' "$t/2.en" > "$t/expected"; mv "$t/expected" "$t/2.en"
+  fi
   if ! cmp -s "$t/1.o" "$t/2.o" || ! cmp -s "$t/1.en" "$t/2.en" || [ "$r1" != "$r2" ]; then
     echo "FAIL: $name — differs from the baseline (origin/main) hook"
     echo "  current:  rc=$r1 out=$(cat "$t/1.o") err=$(cat "$t/1.en")"

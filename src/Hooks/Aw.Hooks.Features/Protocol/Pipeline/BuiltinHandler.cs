@@ -13,7 +13,7 @@ internal sealed class BuiltinHandler(HookRuntime runtime, HookObservability cost
 
     public async Task<HookDecision> ExecuteAsync(HookEnvelope envelope, HookExecutionOptions options, CancellationToken cancellationToken)
     {
-        if (optIn && options.Only is null && runtime.Environment.GetVariable("AW_HOOK_" + name.Replace('-', '_').ToUpperInvariant()) != "1")
+        if (!Enabled(envelope, options))
         {
             return HookDecision.NeutralAllow();
         }
@@ -26,7 +26,7 @@ internal sealed class BuiltinHandler(HookRuntime runtime, HookObservability cost
         var call = new HookCall(envelope, runtime, name, cancellationToken);
         if (!HookBudgetPolicy.IsAdvisory(name))
         {
-            return await Run(call).ConfigureAwait(false);
+            return FormatGuard(envelope, await Run(call).ConfigureAwait(false));
         }
 
         var tag = costs.CreateCallTag(envelope.SessionId);
@@ -44,7 +44,38 @@ internal sealed class BuiltinHandler(HookRuntime runtime, HookObservability cost
         return result;
     }
 
+    private bool Enabled(HookEnvelope envelope, HookExecutionOptions options)
+    {
+        if (envelope.InputFailOpenLogged && name != "probe-log")
+        {
+            return false;
+        }
+
+        return !optIn || options.Only != null || runtime.Environment.GetVariable("AW_HOOK_" + name.Replace('-', '_').ToUpperInvariant()) == "1";
+    }
+
     private static string AdvisoryText(HookDecision result) => result.PlainTextOutput ?? result.AdditionalContext ?? "";
+
+    private HookDecision FormatGuard(HookEnvelope envelope, HookDecision result)
+    {
+        if (envelope.Provider != ProviderKind.Claude || result.Verdict != HookVerdict.Deny
+            || !Tokens.OneOf(name, "send-gate", "scope-gate", "external-write-guard"))
+        {
+            return result;
+        }
+
+        var json = Codecs.CodecJson.WriteJson(writer =>
+        {
+            writer.WriteStartObject();
+            writer.WriteStartObject("hookSpecificOutput");
+            writer.WriteString("hookEventName", "PreToolUse");
+            writer.WriteString("permissionDecision", "deny");
+            writer.WriteString("permissionDecisionReason", result.Reason);
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+        });
+        return result with { ExitedTwo = false, RawJsonOutput = json };
+    }
 
     private Task<HookDecision> Run(HookCall call) =>
         runtime.Environment.GetVariable("AW_HOOK_LEGACY") == "1" && !Tokens.OneOf(name, "winch", "retention")

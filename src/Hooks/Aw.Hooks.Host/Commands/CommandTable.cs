@@ -77,8 +77,8 @@ internal static class CommandTable
                 var encoded = await InvokeServiceAsync(command, rawInput, scope.ServiceProvider).ConfigureAwait(false);
                 if (command.Options.CostWrapper)
                 {
-                    stdout.Write(encoded.Stdout);
-                    stderr.Write(encoded.Stderr);
+                    await stdout.WriteAsync(encoded.Stdout).ConfigureAwait(false);
+                    await stderr.WriteAsync(encoded.Stderr).ConfigureAwait(false);
                     return encoded.ExitCode;
                 }
 

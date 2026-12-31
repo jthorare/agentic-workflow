@@ -47,7 +47,7 @@ public static class HookFlagParser
             CostWrapper = true,
             HookTag = FailOpenCauses.SanitizeToken(args[1][3..], 64, "unknown"),
         };
-        return new ParsedHookCommand(true, options, args[2], [.. args.Skip(3)]);
+        return new ParsedHookCommand(IsExec: true, options, args[2], [.. args.Skip(3)]);
     }
 
     private static Result<ParsedHookCommand> ParseEvent(IReadOnlyList<string> args, ParseState state)
