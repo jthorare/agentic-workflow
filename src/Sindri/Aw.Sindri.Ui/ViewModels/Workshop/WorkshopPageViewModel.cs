@@ -123,6 +123,7 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
         else
         {
             TryIt?.Leave();   // the person shows something else now
+            ForgetBootstrap();
             AddressText = _shownWords = LocalAddress.Words(address);
             _ = Go(address);
         }
@@ -260,7 +261,7 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
         Page ??= OpenPage(from);
         Loading(address);
         ShowAll();
-        Page.Go(address);
+        Page.Go(NavigationAddress(address));
     }
 
     private IWebPage OpenPage(IWebEngine from)
@@ -275,6 +276,7 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
     private void TakeOut()
     {
         StopWaiting();
+        _bootstrapped = false;
         (IsLoading, CanGoBack, CanGoForward) = (false, false, false);
         (Line, FailedTitle, FailedReason) = (string.Empty, string.Empty, string.Empty);
         if (Page is not { } page)

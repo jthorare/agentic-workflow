@@ -54,4 +54,11 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The X-Ray snapshot, the API's refusal (SND-WORKSHOP-007 for an unknown id), or SND-UI-002/003.</returns>
     public Task<Result<WorkshopXrayView>> GetWorkshopXray(Uri api, string run, CancellationToken cancellationToken);
+
+    /// <summary>GET /sindri/workshop/runs/{run}/bootstrap: owner-only proxy cookie bootstrap handoff.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="run">The run's id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The bootstrap handoff, the API's refusal (SND-WORKSHOP-007 for an unknown id, SND-AUTH-002 for non-owners), or SND-UI-002/003.</returns>
+    public Task<Result<WorkshopBootstrapView>> GetWorkshopBootstrap(Uri api, string run, CancellationToken cancellationToken);
 }

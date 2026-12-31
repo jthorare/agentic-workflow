@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Workshop;
 
 namespace Aw.Sindri.Ui.ViewModels.Workshop;
@@ -9,7 +10,7 @@ internal sealed partial class TryItViewModel
     private async Task Follow(Uri address, WorkshopRunView run, CancellationToken token)
     {
         _run = run.Id;
-        Apply(run);
+        await Apply(address, run, token).ConfigureAwait(true);
         var state = run.State;
         while (Goes(state))
         {
@@ -35,7 +36,7 @@ internal sealed partial class TryItViewModel
             }
 
             state = answer.Value.State;
-            Apply(answer.Value);
+            await Apply(address, answer.Value, token).ConfigureAwait(true);
         }
     }
 
@@ -45,11 +46,11 @@ internal sealed partial class TryItViewModel
         _ => false,
     };
 
-    private void Apply(WorkshopRunView run)
+    private async Task Apply(Uri address, WorkshopRunView run, CancellationToken token)
     {
-        if (string.Equals(run.State, "ready", StringComparison.Ordinal) && run.Url is { } page)
+        if (string.Equals(run.State, "ready", StringComparison.Ordinal) && ReadyTarget(run) is { } page)
         {
-            Answered(page);
+            await Answered(address, run, page, token).ConfigureAwait(true);
         }
         else if (string.Equals(run.State, "still-running", StringComparison.Ordinal))
         {
@@ -66,6 +67,11 @@ internal sealed partial class TryItViewModel
         }
     }
 
+    private static string? ReadyTarget(WorkshopRunView run) =>
+        !string.IsNullOrWhiteSpace(run.FrontDoorUrl) ? run.FrontDoorUrl
+        : !string.IsNullOrWhiteSpace(run.Url) ? run.Url
+        : null;
+
     private static (TryStage Stage, string Heading)? Over(string state) => state switch
     {
         "stopped" => (TryStage.Stopped, Labels.TryStoppedTitle),
@@ -74,7 +80,7 @@ internal sealed partial class TryItViewModel
         _ => null,
     };
 
-    private void Answered(string page)
+    private async Task Answered(Uri address, WorkshopRunView run, string page, CancellationToken token)
     {
         if (Stage == TryStage.Live)
         {
@@ -82,8 +88,51 @@ internal sealed partial class TryItViewModel
             return;
         }
 
+        if (await ResolvePageTarget(address, run, page, token).ConfigureAwait(true) is not { } target)
+        {
+            return;
+        }
+
         Show(TryStage.Live, Labels.TryRunning);
-        ShowPage?.Invoke(page);
+        ShowPage?.Invoke(target);
+    }
+
+    private async Task<WorkshopPageTarget?> ResolvePageTarget(Uri address, WorkshopRunView run, string page, CancellationToken token)
+    {
+        if (string.IsNullOrWhiteSpace(run.FrontDoorUrl))
+        {
+            return new WorkshopPageTarget(page);
+        }
+
+        var answer = await api.GetWorkshopBootstrap(address, run.Id, token).ConfigureAwait(true);
+        if (token.IsCancellationRequested || !string.Equals(_run, run.Id, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return ResolveBootstrap(run, answer);
+    }
+
+    private WorkshopPageTarget? ResolveBootstrap(WorkshopRunView run, Result<WorkshopBootstrapView> answer)
+    {
+        if (answer.IsError)
+        {
+            if (answer.Error.IsNotFound() && !string.IsNullOrWhiteSpace(run.Url))
+            {
+                return new WorkshopPageTarget(run.Url);
+            }
+
+            SetNote(Labels.TryLost(answer.Error.Message));
+            return null;
+        }
+
+        var frontDoor = answer.Value.FrontDoorUrl ?? run.FrontDoorUrl;
+        if (!string.IsNullOrWhiteSpace(frontDoor) && !string.IsNullOrWhiteSpace(answer.Value.BootstrapUrl))
+        {
+            return new WorkshopPageTarget(frontDoor, answer.Value.BootstrapUrl);
+        }
+
+        return !string.IsNullOrWhiteSpace(run.Url) ? new WorkshopPageTarget(run.Url) : null;
     }
 
     private void Starting(WorkshopRunView run)

@@ -45,7 +45,8 @@ internal static class WorkshopInfrastructureServiceCollectionExtensions
             sp.GetRequiredService<TimeProvider>(), WorkshopEnvironment.Read(environment), sp.GetRequiredService<IWorkshopRouteProber>(),
             sp.GetRequiredService<IWorkshopProxy>(), sp.GetRequiredService<IWorkshopOtelReceiver>())))
         .AddSingleton<IWorkshopRunner>(static sp => sp.GetRequiredService<WorkshopRunner>())
-        .AddSingleton<IWorkshopXraySource>(static sp => sp.GetRequiredService<WorkshopRunner>());
+        .AddSingleton<IWorkshopXraySource>(static sp => sp.GetRequiredService<WorkshopRunner>())
+        .AddSingleton<IWorkshopFrontDoor>(static sp => sp.GetRequiredService<WorkshopRunner>());
 
     internal static IWorkshopProcesses Processes() =>
         OperatingSystem.IsMacOS() ? new PsWorkshopProcesses(new MacToolRunner(TimeSpan.FromSeconds(5)), OwnUid.Read(), WorkshopAnswers.Open) : new ProcWorkshopProcesses();

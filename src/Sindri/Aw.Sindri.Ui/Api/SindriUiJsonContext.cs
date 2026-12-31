@@ -130,7 +130,7 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Workshop.WorkshopApprovalView))]
 [JsonSerializable(typeof(Workshop.WorkshopRunView))]
 [JsonSerializable(typeof(Workshop.WorkshopRunList))]
-[JsonSerializable(typeof(Workshop.WorkshopXrayView))]
+[JsonSerializable(typeof(Workshop.WorkshopXrayView)), JsonSerializable(typeof(Workshop.WorkshopBootstrapView))]
 [JsonSerializable(typeof(Workshop.StartWorkshopBody))]
 [JsonSerializable(typeof(Workshop.ApproveWorkshopBody))]
 [JsonSerializable(typeof(Sessions.RemovedSessionWorktree))]
