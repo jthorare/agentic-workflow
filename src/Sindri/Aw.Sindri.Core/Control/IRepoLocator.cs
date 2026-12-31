@@ -4,9 +4,10 @@ using Aw.Sindri.Core.Profile;
 namespace Aw.Sindri.Core.Control;
 
 /// <summary>
-/// Which profile repo a directory belongs to (port; API spec §3.1): the CLI's X-Sindri-Repo. The main checkout is the
-/// parent of the directory's git common dir, so a worktree resolves to its repository; its real path is matched against
-/// the repos' real paths (with '~' expanded), and the longest containing one wins (<see cref="RepoScope.Longest"/>).
+/// Which profile repo a directory belongs to (port; API spec §3.1): the CLI's X-Sindri-Repo. A linked worktree resolves to
+/// its repository through the git folder they share, when that folder points back at the worktree, and a clove clone through
+/// its place below '&lt;repo&gt;.clove'. Real paths are compared (with '~' expanded), and the longest containing entry wins
+/// (<see cref="RepoScope.Longest"/>).
 /// </summary>
 public interface IRepoLocator
 {
