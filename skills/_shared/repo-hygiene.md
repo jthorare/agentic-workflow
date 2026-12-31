@@ -37,7 +37,7 @@ Single-source polyglot rubric for eliminating AI-generated slop, dead abstractio
 - Goroutines launched without cancellation (`context.Context`) or bounded wait/cleanup.
 
 ### Shell (Bash / POSIX `sh`)
-- Missing `set -euo pipefail` (or explicit error handling) in standalone scripts, unquoted variable expansions (`$var` instead of `"$var"`).
+- Missing `set -euo pipefail` (or explicit error checks) in standalone scripts, unquoted variable expansions (`$var` instead of `"$var"`).
 - Non-portable GNU-only flags (`sed -i` without suffix, `readlink -f`, bash 4+ associative arrays in bash 3.2 scripts).
 - Uncleaned temp files (missing `trap ... EXIT`) or dead commented-out command blocks.
 

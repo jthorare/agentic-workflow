@@ -1,6 +1,6 @@
 # Bug Fix Orchestrator Reference: State CLI, Locks & Recovery
 
-Loaded on demand when resuming, recovering a frozen environment, handling lock waits/refusals, or reading `repo.json`.
+Loaded on demand when resuming, recovering a frozen environment, resolving lock waits/refusals, or reading `repo.json`.
 
 ## Frozen Environment Recovery (`AW-BUGFIX-014`)
 
