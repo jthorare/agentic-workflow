@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Reviews;
@@ -133,10 +134,27 @@ public sealed class ReviewChatTests
         await Eventually(() => chat.Terminal.CardReason.StartsWith("Still no answer after a minute", StringComparison.Ordinal));
     }
 
+    private Task WatchForEnter()
+    {
+        _terminal.Script = ["""{"t":"ready","v":1}"""];
+        var enter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _terminal.BeforeSend = message =>
+        {
+            if (string.Equals(message, TerminalSocketMessages.Key("Enter"), StringComparison.Ordinal))
+            {
+                _ = enter.TrySetResult();
+            }
+
+            return Task.CompletedTask;
+        };
+        return enter.Task;
+    }
+
     [Fact]
     public async Task Send_pastes_the_text_with_its_citation_then_presses_Enter_and_empties_the_box()
     {
-        var chat = Chat();
+        var enter = WatchForEnter();
+        using var chat = Chat();
         await chat.Start(Token);
         chat.Draft = "is this safe?";
         chat.Cite("[src/Sync.cs:42 new `return x;`]");
@@ -144,8 +162,8 @@ public sealed class ReviewChatTests
         await chat.Send(Token);
 
         Assert.Equal(string.Empty, chat.Draft);
-        await Eventually(() => _terminal.Sent.Any(static m => m.Contains("Enter", StringComparison.Ordinal)));
-        Assert.Contains(_terminal.Sent, static m => m.Contains("is this safe?", StringComparison.Ordinal) && m.Contains("src/Sync.cs:42", StringComparison.Ordinal));
+        await enter.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        Assert.Equal([TerminalSocketMessages.Paste("is this safe? [src/Sync.cs:42 new `return x;`]"), TerminalSocketMessages.Key("Enter")], _terminal.Sent);
     }
 
     [Fact]
@@ -171,20 +189,23 @@ public sealed class ReviewChatTests
             [new BoardCardView(new BoardCardRowView("crd-1", "Doing", "Retry budget"), Sessions: ["claude-code/sess-77"]), new BoardCardView(new BoardCardRowView("crd-2", "Todo", "No agent yet"))],
             PrOnly: [],
             LeftBehind: 0));
-        var chat = Chat();
+        var enter = WatchForEnter();
+        using var chat = Chat();
 
         await chat.ToggleAsk(Token);
 
         var target = Assert.Single(chat.AskTargets);
         Assert.Equal(("claude-code", "sess-77", "Payments / Retry budget"), (target.Provider, target.Id, target.Name));
         chat.SelectedAsk = target;
-        chat.AskText = "Does the retry budget cap at 5?";
+        const string Question = "Does the retry budget cap at 5?";
+        chat.AskText = Question;
         Assert.True(chat.CanAsk);
 
         await chat.Ask(Token);
 
-        await Eventually(() => _terminal.Connected.Contains("claude-code/sess-77", StringComparer.Ordinal));
-        await Eventually(() => _terminal.Sent.Any(static m => m.Contains("retry budget cap", StringComparison.Ordinal)));
+        await enter.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        Assert.Equal(["claude-code/sess-77"], _terminal.Connected);
+        Assert.Equal([TerminalSocketMessages.Paste(Question), TerminalSocketMessages.Key("Enter")], _terminal.Sent);
         Assert.Equal(string.Empty, chat.AskText);
         Assert.Contains("Payments / Retry budget", chat.AskStatus, StringComparison.Ordinal);
     }
