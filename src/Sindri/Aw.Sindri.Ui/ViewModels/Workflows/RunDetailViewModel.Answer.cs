@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Api.Workflows;
 using System.Collections.ObjectModel;
 using Aw.Sindri.Contracts.Workflows;
 

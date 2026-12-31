@@ -1,5 +1,4 @@
 using Aw.Kernel;
-using Aw.Sindri.Contracts.Boards.Http;
 using Aw.Sindri.Contracts.Projects.Http;
 using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;

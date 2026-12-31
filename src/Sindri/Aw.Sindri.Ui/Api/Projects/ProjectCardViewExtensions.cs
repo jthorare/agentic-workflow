@@ -1,4 +1,5 @@
-namespace Aw.Sindri.Contracts.Projects;
+using Aw.Sindri.Contracts.Projects;
+namespace Aw.Sindri.Ui.Api.Projects;
 
 /// <summary>Client-side interpretation of ProjectCardView.</summary>
 internal static class ProjectCardViewExtensions

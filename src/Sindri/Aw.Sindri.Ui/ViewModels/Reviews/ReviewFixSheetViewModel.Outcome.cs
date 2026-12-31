@@ -3,7 +3,7 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 /// <summary>The fix sheet's outcomes (<see cref="ReviewFixSheetViewModel"/>, continued; review page spec §8.2, §16).</summary>
 internal sealed partial class ReviewFixSheetViewModel
 {
-    private void Show(Aw.Sindri.Contracts.Reviews.ReviewFixSent sent, ReviewFixRequestedEventArgs request)
+    private void Show(Sindri.Contracts.Reviews.ReviewFixSent sent, ReviewFixRequestedEventArgs request)
     {
         var (source, target) = (request.Source, request.Target);
         (ItemId, _item) = (sent.ItemId, sent.ItemId);

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Aw.Sindri.Core.Reviews;
-using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.GetLibrary;
 using Aw.Sindri.Features.GetLibraryDoc;

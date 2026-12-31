@@ -2,7 +2,6 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Boards.Http;
 using Aw.Sindri.Core;
-using BoardId = Aw.Sindri.Contracts.Ids.BoardId;
 
 namespace Aw.Sindri.Host.Commands;
 

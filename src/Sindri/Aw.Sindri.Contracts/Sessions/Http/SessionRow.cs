@@ -31,7 +31,7 @@ public sealed record SessionRow(
     public string? Title { get; init; }
     public LaunchStep? Launch { get; init; }
     public int? Pid { get; init; }
-    public Aw.Sindri.Contracts.Sessions.Http.SessionSandbox? Sandbox { get; init; }
+    public Sindri.Contracts.Sessions.Http.SessionSandbox? Sandbox { get; init; }
     public DateTimeOffset? BackgroundSince { get; init; }
 
     /// <summary>True for an agent working on a board card outside a workflow.</summary>

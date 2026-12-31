@@ -3,7 +3,6 @@ using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Contracts.Setup.Http;
 using Aw.Sindri.Contracts.Workflows.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Setup;
 using SetupState = Aw.Sindri.Contracts.Setup.Http.SetupState;
 using SetupStep = Aw.Sindri.Contracts.Workflows.Http.SetupStep;
 using SetupStepId = Aw.Sindri.Contracts.Workflows.Http.SetupStepId;

@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Api.Projects;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Aw.Sindri.Contracts.Projects;

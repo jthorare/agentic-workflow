@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text;
 using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Contracts.Workflows.Http;
-using Aw.Sindri.Core.Decisions;
 using DecisionId = Aw.Sindri.Contracts.Ids.DecisionId;
 using DecisionState = Aw.Sindri.Contracts.Home.Http.DecisionState;
 

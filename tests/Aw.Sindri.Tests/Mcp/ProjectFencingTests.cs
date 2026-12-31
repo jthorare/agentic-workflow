@@ -5,7 +5,6 @@ using Aw.Sindri.Core.Projects.Facts;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.GetProject;
-using Aw.Sindri.Host.Mcp;
 
 namespace Aw.Sindri.Tests.Mcp;
 

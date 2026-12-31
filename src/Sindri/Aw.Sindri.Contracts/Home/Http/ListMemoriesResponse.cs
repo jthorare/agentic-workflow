@@ -1,5 +1,4 @@
-using Aw.Sindri.Contracts.Memory.Http;
-using MemoryView = Aw.Sindri.Contracts.Memory.MemoryView;
+using Aw.Sindri.Contracts.Memory;
 
 namespace Aw.Sindri.Contracts.Home.Http;
 

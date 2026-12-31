@@ -1,5 +1,4 @@
 using System.Text;
-using Aw.Sindri.Contracts;
 using Aw.Sindri.Contracts.Routes;
 
 namespace Aw.Sindri.Ui.Api;

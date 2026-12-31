@@ -2,10 +2,9 @@ using System.Globalization;
 using System.Text;
 using Aw.Kernel.Text;
 using Aw.Sindri.Contracts.Context.Http;
-using JobId = Aw.Sindri.Contracts.Ids.JobId;
 using LinkId = Aw.Sindri.Contracts.Ids.LinkId;
 
-namespace Aw.Sindri.Host.Commands;
+namespace Aw.Sindri.Host.Commands.Context;
 
 #pragma warning disable MA0182 // used by Host's verbs through InternalsVisibleTo; MA0182 only looks inside this assembly
 /// <summary>

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Aw.Sindri.Core.Text;
-using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Testing.Mcp;
 
 namespace Aw.Sindri.Tests.Mcp;

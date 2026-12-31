@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Api.Projects;
 using System.Collections.ObjectModel;
 using Aw.Sindri.Contracts.Boards;
 using Aw.Sindri.Contracts.Projects;

@@ -1,11 +1,9 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel.Text;
-using Aw.Sindri.Contracts.Boards.Http;
 using Aw.Sindri.Contracts.Context.Http;
-using LinkId = Aw.Sindri.Contracts.Ids.LinkId;
 
-namespace Aw.Sindri.Host.Commands;
+namespace Aw.Sindri.Host.Commands.Context;
 
 #pragma warning disable MA0182 // used by Host's verbs through InternalsVisibleTo; MA0182 only looks inside this assembly
 /// <summary>Plain text for 'context code': every status is a word ('suggested', 'unavailable', 'capped'), never colour. A human's answer carries clean labels beside their trust, so the text fences the untrusted ones itself.</summary>

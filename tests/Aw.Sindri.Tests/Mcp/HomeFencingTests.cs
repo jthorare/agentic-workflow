@@ -3,7 +3,6 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Digests;
 using Aw.Sindri.Core.HomeReads;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.GetDigest;
 using Aw.Sindri.Features.GetHomeRow;

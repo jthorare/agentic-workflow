@@ -4,7 +4,6 @@ using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Contracts.Sessions.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 using ActId = Aw.Sindri.Contracts.Ids.ActId;
 using AgentId = Aw.Sindri.Contracts.Ids.AgentId;

@@ -13,7 +13,6 @@ using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Features.ListWorkflowRuns;
 using Aw.Sindri.Features.ListWorkflows;
 using Aw.Sindri.Host.Commands;
-using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Commands;

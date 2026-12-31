@@ -190,7 +190,7 @@ internal static partial class Labels
     /// <summary>The sync line when lines can't sync.</summary>
     /// <param name="lines">The lines, with their reasons.</param>
     /// <returns>"Line 14 can't sync: it has a markdown link", or "2 lines can't sync".</returns>
-    internal static string TodoSyncCantSync(IReadOnlyList<Aw.Sindri.Contracts.TodoCantSyncView> lines) =>
+    internal static string TodoSyncCantSync(IReadOnlyList<Sindri.Contracts.TodoCantSyncView> lines) =>
         lines.Count == 1 ? string.Create(CultureInfo.InvariantCulture, $"Line {lines[0].Line} can't sync: {lines[0].Reason}") : string.Create(CultureInfo.InvariantCulture, $"{lines.Count} lines can't sync");
 
     /// <summary>The sync line when the note can't be read: "Obsidian note: can't read. Run `sindri doctor` to see why." The server's own reason can hold a path, so it is not shown.</summary>

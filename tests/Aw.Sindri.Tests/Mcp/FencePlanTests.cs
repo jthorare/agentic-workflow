@@ -1,6 +1,5 @@
 using System.Reflection;
 using Aw.Sindri.Core.Text;
-using Aw.Sindri.Host.Mcp;
 
 namespace Aw.Sindri.Tests.Mcp;
 

@@ -1,6 +1,7 @@
+using Aw.Sindri.Contracts.Workflows;
 using System.Text.Json;
 
-namespace Aw.Sindri.Contracts.Workflows;
+namespace Aw.Sindri.Ui.Api.Workflows;
 
 /// <summary>Client-side interpretation of ReviewRunResult.</summary>
 internal static class ReviewRunResultExtensions

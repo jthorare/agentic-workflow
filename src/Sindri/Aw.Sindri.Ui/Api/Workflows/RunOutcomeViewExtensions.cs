@@ -1,4 +1,5 @@
-namespace Aw.Sindri.Contracts.Workflows;
+using Aw.Sindri.Contracts.Workflows;
+namespace Aw.Sindri.Ui.Api.Workflows;
 
 /// <summary>Client-side interpretation of RunOutcomeView.</summary>
 internal static class RunOutcomeViewExtensions

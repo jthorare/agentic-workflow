@@ -4,7 +4,6 @@ using Aw.Kernel;
 using Aw.Sindri.Contracts.Connections.Http;
 using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core.Connections;
-using Aw.Sindri.Core;
 using Connection = Aw.Sindri.Contracts.Connections.Http.Connection;
 using ConnectionView = Aw.Sindri.Contracts.Connections.ConnectionView;
 using RenameConnectionBody = Aw.Sindri.Contracts.Connections.RenameConnectionBody;

@@ -1,7 +1,7 @@
 using System.Globalization;
 using Aw.Sindri.Contracts.Context.Http;
 
-namespace Aw.Sindri.Host.Commands;
+namespace Aw.Sindri.Host.Commands.Context;
 
 #pragma warning disable MA0182 // used by Host's verbs through InternalsVisibleTo; MA0182 only looks inside this assembly
 /// <summary>The words the CLI puts after a symbols state: the reason in parentheses, or "from abcdef0, not 1234567" when the code index and the map are at different commits (S-9a).</summary>

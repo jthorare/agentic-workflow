@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Api.Boards;
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Boards;
 

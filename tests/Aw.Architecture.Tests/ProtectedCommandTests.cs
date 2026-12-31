@@ -49,8 +49,8 @@ public sealed class ProtectedCommandTests
     [Fact]
     public void Every_verb_the_app_can_send_on_the_shared_review_route_is_a_non_protected_catalog_row()
     {
-        var desk = typeof(Aw.Sindri.Contracts.Context.DeskVerb);
-        var request = typeof(Aw.Sindri.Contracts.Context.ReviewDecisionRequest);
+        var desk = typeof(Sindri.Contracts.Context.DeskVerb);
+        var request = typeof(Sindri.Contracts.Context.ReviewDecisionRequest);
         var verbs = desk.GetFields(BindingFlags.Public | BindingFlags.Static)
             .Select(f => f.GetCustomAttributes(typeof(System.Text.Json.Serialization.JsonStringEnumMemberNameAttribute), inherit: false).Cast<System.Text.Json.Serialization.JsonStringEnumMemberNameAttribute>().Single().Name)
             .ToList();

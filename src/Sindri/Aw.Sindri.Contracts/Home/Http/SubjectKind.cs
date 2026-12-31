@@ -1,8 +1,6 @@
 using System.Text.Json.Serialization;
-using Aw.Sindri.Contracts.Boards.Http;
 using Aw.Sindri.Contracts.Connections.Http;
 using Aw.Sindri.Contracts.Json;
-using Aw.Sindri.Contracts.Workflows.Http;
 
 namespace Aw.Sindri.Contracts.Home.Http;
 

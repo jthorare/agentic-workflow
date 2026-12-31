@@ -7,7 +7,6 @@ using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.CreateMemory;
 using Aw.Sindri.Features.SearchMemory;
 using Aw.Sindri.Features.WriteMemoryFact;
-using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Testing.Memory;
 

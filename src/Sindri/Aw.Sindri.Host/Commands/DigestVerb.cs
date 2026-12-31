@@ -3,7 +3,6 @@ using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Digests;
 using Aw.Sindri.Core.Text;
 using DigestEntry = Aw.Sindri.Contracts.Home.Http.DigestEntry;
 

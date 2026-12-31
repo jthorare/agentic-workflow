@@ -1,7 +1,8 @@
+using Aw.Sindri.Contracts.Context;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 
-namespace Aw.Sindri.Contracts.Context;
+namespace Aw.Sindri.Ui.Api.Context;
 
 /// <summary>Client-side interpretation of MapNotReadyView.</summary>
 internal static class MapNotReadyViewExtensions

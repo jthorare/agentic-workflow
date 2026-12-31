@@ -1,6 +1,5 @@
 using System.Globalization;
 using Aw.Sindri.Contracts.Jobs.Http;
-using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Text;
 using JobState = Aw.Sindri.Contracts.Jobs.Http.JobState;
 

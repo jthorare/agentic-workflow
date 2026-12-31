@@ -1,4 +1,3 @@
-using Aw.Sindri.Contracts.Projects.Http;
 
 namespace Aw.Sindri.Contracts.Workflows.Http;
 

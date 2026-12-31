@@ -1,12 +1,10 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
-using Aw.Sindri.Contracts.Context.Http;
 using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Jobs;
-using JobId = Aw.Sindri.Contracts.Ids.JobId;
 using ProofAge = Aw.Sindri.Contracts.Home.Http.ProofAge;
 using ProofAnswer = Aw.Sindri.Contracts.Home.Http.ProofAnswer;
 using ProofSide = Aw.Sindri.Contracts.Home.Http.ProofSide;

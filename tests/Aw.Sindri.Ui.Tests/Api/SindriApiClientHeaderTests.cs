@@ -5,7 +5,6 @@ using Aw.Sindri.Contracts;
 using Aw.Sindri.Contracts.Context;
 using Aw.Sindri.Contracts.Projects;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Context;
 using Aw.Sindri.Ui.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Api;

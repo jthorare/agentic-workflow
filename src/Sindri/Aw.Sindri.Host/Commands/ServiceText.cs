@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.Text;
-using Aw.Sindri.Contracts.Context.Http;
 using Aw.Sindri.Contracts.Setup.Http;
-using Aw.Sindri.Core.Events;
 using ServiceOutcome = Aw.Sindri.Contracts.Setup.Http.ServiceOutcome;
 
 namespace Aw.Sindri.Host.Commands;

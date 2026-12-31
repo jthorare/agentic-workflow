@@ -1,4 +1,3 @@
-using Aw.Sindri.Contracts.Ids;
 
 namespace Aw.Sindri.Contracts.Sandbox.Http;
 

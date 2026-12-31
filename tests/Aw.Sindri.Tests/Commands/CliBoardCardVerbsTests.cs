@@ -13,7 +13,6 @@ using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Commands;
-using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Commands;

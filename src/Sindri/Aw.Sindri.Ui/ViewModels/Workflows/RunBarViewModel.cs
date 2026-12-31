@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Api.Workflows;
 namespace Aw.Sindri.Ui.ViewModels.Workflows;
 
 /// <summary>One slot of a list row's strip of the last 10 runs: its outcome, its shape (a failed run is tall, a cancelled one hollow, one that did not do the work shorter, so colour is never the only cue) and the two tooltip lines.</summary>
@@ -15,10 +16,10 @@ internal sealed class RunBarViewModel
     /// <param name="run">The served run.</param>
     /// <param name="clock">The clock the age and the date run on.</param>
     /// <returns>The bar.</returns>
-    internal static RunBarViewModel Of(Aw.Sindri.Contracts.Workflows.WorkflowRecentRunView run, TimeProvider clock)
+    internal static RunBarViewModel Of(Sindri.Contracts.Workflows.WorkflowRecentRunView run, TimeProvider clock)
     {
         var status = run.Status.ToLowerInvariant();
-        var undone = Aw.Sindri.Contracts.Workflows.RunOutcomeView.EndedWord(status, run.Outcome);
+        var undone = Sindri.Contracts.Workflows.RunOutcomeView.EndedWord(status, run.Outcome);
         var kind = string.Equals(status, "queued", StringComparison.Ordinal) || string.Equals(status, "waiting", StringComparison.Ordinal) ? "running" : undone is null ? status : "ended";
         var said = undone is null ? status : Labels.WfRunEnded(undone).Word.ToLowerInvariant();
         var number = run.Run[(run.Run.LastIndexOf(':') + 1)..];

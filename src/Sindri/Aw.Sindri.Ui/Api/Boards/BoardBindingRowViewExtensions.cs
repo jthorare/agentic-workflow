@@ -1,4 +1,5 @@
-namespace Aw.Sindri.Contracts.Boards;
+using Aw.Sindri.Contracts.Boards;
+namespace Aw.Sindri.Ui.Api.Boards;
 
 /// <summary>Client-side interpretation of BoardBindingRowView.</summary>
 internal static class BoardBindingRowViewExtensions

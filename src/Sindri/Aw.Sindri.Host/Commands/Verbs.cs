@@ -1,7 +1,6 @@
 using System.Globalization;
 using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Contracts.Routes;
-using Aw.Sindri.Contracts.Setup.Http;
 using Aw.Sindri.Core;
 using CommandAccepted = Aw.Sindri.Contracts.Home.Http.CommandAccepted;
 using HealthWord = Aw.Sindri.Contracts.Setup.Http.HealthWord;

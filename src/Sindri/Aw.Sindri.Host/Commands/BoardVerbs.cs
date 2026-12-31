@@ -4,7 +4,6 @@ using Aw.Kernel;
 using Aw.Sindri.Contracts.Boards.Http;
 using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
 using BoardCardRow = Aw.Sindri.Contracts.Boards.Http.BoardCardRow;
 using BoardPrStatus = Aw.Sindri.Contracts.Boards.Http.BoardPrStatus;
 using BoardRow = Aw.Sindri.Contracts.Boards.Http.BoardRow;

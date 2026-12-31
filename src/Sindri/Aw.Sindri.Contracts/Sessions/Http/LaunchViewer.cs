@@ -1,4 +1,3 @@
-using Aw.Sindri.Contracts.Context.Http;
 using Aw.Sindri.Contracts.Home.Http;
 
 namespace Aw.Sindri.Contracts.Sessions.Http;

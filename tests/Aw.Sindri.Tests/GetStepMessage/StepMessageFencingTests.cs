@@ -3,7 +3,6 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetStepMessage;
-using Aw.Sindri.Host.Mcp;
 
 namespace Aw.Sindri.Tests.GetStepMessage;
 

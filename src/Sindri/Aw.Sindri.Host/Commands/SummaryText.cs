@@ -4,7 +4,6 @@ using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Contracts.Setup.Http;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Health;
-using Aw.Sindri.Core.Views;
 using LastRun = Aw.Sindri.Contracts.Home.Http.LastRun;
 using ViewsStatus = Aw.Sindri.Contracts.Home.Http.ViewsStatus;
 

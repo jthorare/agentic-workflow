@@ -1,6 +1,4 @@
-using Aw.Sindri.Contracts.Context.Http;
 using Aw.Sindri.Contracts.Ids;
-using Aw.Sindri.Contracts.Sandbox.Http;
 using Aw.Sindri.Contracts.Workflows.Http;
 
 namespace Aw.Sindri.Contracts.Sessions.Http;
@@ -60,7 +58,7 @@ public sealed record LaunchRow(
     public string? Reason { get; init; }
     public string? Source { get; init; }
     public string? Model { get; init; }
-    public Aw.Sindri.Contracts.Sandbox.Http.SandboxSummary? Sandbox { get; init; }
+    public Sindri.Contracts.Sandbox.Http.SandboxSummary? Sandbox { get; init; }
     public LaunchOwnerWait? OwnerWait { get; init; }
     public string? Folder { get; init; }
     public LaunchId? Resumes { get; init; }

@@ -1,9 +1,7 @@
 using System.Globalization;
 using System.Text;
-using Aw.Sindri.Contracts.Context.Http;
 using Aw.Sindri.Contracts.Jobs.Http;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Jobs;
 using JobModelCall = Aw.Sindri.Contracts.Jobs.Http.JobModelCall;
 using JobModelHow = Aw.Sindri.Contracts.Jobs.Http.JobModelHow;
 using JobModelTry = Aw.Sindri.Contracts.Jobs.Http.JobModelTry;

@@ -1,10 +1,8 @@
 using System.Globalization;
 using Aw.Kernel;
-using Aw.Sindri.Contracts.Boards.Http;
 using Aw.Sindri.Contracts.Setup.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Jobs;
-using Aw.Sindri.Core.Toolkits;
 using JobId = Aw.Sindri.Contracts.Ids.JobId;
 using ToolkitState = Aw.Sindri.Contracts.Setup.Http.ToolkitState;
 

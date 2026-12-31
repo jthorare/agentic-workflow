@@ -75,7 +75,7 @@ internal sealed class TodoEditViewModel : ObservableObject
     /// <param name="latest">The todo as Sindri has it now.</param>
     /// <param name="refs">Its link refs.</param>
     /// <param name="now">The "Now: …" line.</param>
-    internal void Rebase(Aw.Sindri.Contracts.TodoView latest, IReadOnlyList<string> refs, string now)
+    internal void Rebase(Sindri.Contracts.TodoView latest, IReadOnlyList<string> refs, string now)
     {
         if (string.Equals(Text, OriginalText, StringComparison.Ordinal))
         {

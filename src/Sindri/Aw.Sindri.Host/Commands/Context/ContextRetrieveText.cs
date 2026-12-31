@@ -3,7 +3,7 @@ using System.Text;
 using Aw.Sindri.Contracts.Context.Http;
 using SourceVersion = Aw.Sindri.Contracts.Ids.SourceVersion;
 
-namespace Aw.Sindri.Host.Commands;
+namespace Aw.Sindri.Host.Commands.Context;
 
 #pragma warning disable MA0182 // used by Host's verbs through InternalsVisibleTo; MA0182 only looks inside this assembly
 /// <summary>

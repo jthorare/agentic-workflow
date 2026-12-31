@@ -16,13 +16,13 @@ public sealed partial class GoldenContractTests
         var scenarios = files.Where(g => g.Kind == "UiScenarios").ToList();
         Assert.NotEmpty(api);
         Assert.NotEmpty(scenarios);
-        foreach (var scenario in scenarios)
+        foreach (var (_, slug, scenario, body) in scenarios)
         {
-            if (api.TryGetValue((scenario.Slug, scenario.Scenario), out var original))
+            if (api.TryGetValue((slug, scenario), out var original))
             {
-                var server = JsonNode.Parse(GoldenFiles.Api(original.Slug, original.Scenario));
-                var ui = JsonNode.Parse(GoldenFiles.UiScenarios(scenario.Slug, scenario.Scenario));
-                Assert.False(JsonNode.DeepEquals(server, ui), $"Reuse Golden/Api/{scenario.Slug}/{scenario.Scenario}.json");
+                var server = JsonNode.Parse(original.Body);
+                var ui = JsonNode.Parse(body);
+                Assert.False(JsonNode.DeepEquals(server, ui), $"Reuse Golden/Api/{slug}/{scenario}.json");
             }
         }
     }

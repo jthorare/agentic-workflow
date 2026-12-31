@@ -5,7 +5,6 @@ using Aw.Sindri.Contracts.Setup.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Jobs;
-using JobId = Aw.Sindri.Contracts.Ids.JobId;
 
 namespace Aw.Sindri.Host.Commands;
 

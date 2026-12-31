@@ -73,7 +73,7 @@ internal sealed partial class ReviewDiffViewModel : ObservableObject
     /// <summary>Shows the served diff.</summary>
     /// <param name="diff">The diff.</param>
     /// <param name="viewed">The files the viewer marked Viewed for this PR, with the stamp each was marked on; null for none. A file whose diff has another stamp now is not Viewed.</param>
-    internal void Show(Aw.Sindri.Contracts.Reviews.ReviewDiffView diff, IReadOnlyDictionary<string, string>? viewed = null)
+    internal void Show(Sindri.Contracts.Reviews.ReviewDiffView diff, IReadOnlyDictionary<string, string>? viewed = null)
     {
         var groups = diff.Groups.Select(g => new ReviewDiffGroupViewModel(g)).ToList();
         var autoFolded = StartFolds(groups, viewed);

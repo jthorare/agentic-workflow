@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using Aw.Sindri.Contracts.Context.Http;
 using Aw.Sindri.Contracts.Setup.Http;
 
 namespace Aw.Sindri.Contracts.Home.Http;

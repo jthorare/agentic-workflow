@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Api.Boards;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

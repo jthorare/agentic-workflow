@@ -9,7 +9,6 @@ using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Host.Commands;
-using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Commands;

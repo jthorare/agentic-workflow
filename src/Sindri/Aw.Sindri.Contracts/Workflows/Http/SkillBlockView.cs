@@ -1,5 +1,4 @@
 using Aw.Sindri.Contracts.Home.Http;
-using SkillInputView = Aw.Sindri.Contracts.SkillInputView;
 
 namespace Aw.Sindri.Contracts.Workflows.Http;
 

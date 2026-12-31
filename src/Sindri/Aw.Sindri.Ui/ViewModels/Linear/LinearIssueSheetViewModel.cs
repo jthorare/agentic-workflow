@@ -22,7 +22,7 @@ internal sealed partial class LinearIssueSheetViewModel(ISindriApi api, ILaunche
     private (string Repo, int Number)? _pr;
     private Uri? _linearAddress;
     private bool _canRetryRead;
-    private IReadOnlyList<Aw.Sindri.Contracts.Linear.LinearComment> _comments = [];
+    private IReadOnlyList<Sindri.Contracts.Linear.LinearComment> _comments = [];
 
     /// <summary>The issue's PR chip asked for its review page.</summary>
     internal event EventHandler<LinearPrRequestedEventArgs>? PrRequested;

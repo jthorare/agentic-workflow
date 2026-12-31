@@ -1,3 +1,4 @@
+using Aw.Sindri.Host.Commands.Context;
 using Aw.Sindri.Contracts.Context.Http;
 
 namespace Aw.Sindri.Host.Commands;

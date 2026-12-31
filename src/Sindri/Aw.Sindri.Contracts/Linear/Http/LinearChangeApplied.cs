@@ -1,4 +1,3 @@
-using Aw.Sindri.Contracts.Context.Http;
 
 namespace Aw.Sindri.Contracts.Linear.Http;
 

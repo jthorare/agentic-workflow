@@ -1,4 +1,3 @@
-using Aw.Sindri.Contracts.Boards.Http;
 
 namespace Aw.Sindri.Contracts.Home.Http;
 

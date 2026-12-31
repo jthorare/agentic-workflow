@@ -1,4 +1,3 @@
-using Aw.Sindri.Contracts.Boards.Http;
 using Aw.Sindri.Contracts.Context.Http;
 using Aw.Sindri.Contracts.Ids;
 

@@ -8,7 +8,6 @@ using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Host.Endpoints;
-using Aw.Sindri.Host.Mcp;
 using Microsoft.Extensions.Hosting;
 
 namespace Aw.Sindri.Tests.WaitForWorkflowRun;
