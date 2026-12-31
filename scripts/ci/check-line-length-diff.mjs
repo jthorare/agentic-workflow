@@ -58,10 +58,10 @@ export function isCommentLine(line) {
   return i + 1 < line.length && line[i] === "/" && line[i + 1] === "/";
 }
 
-function countQuotes(line, i) {
-  let q = 0;
-  while (i + q < line.length && line[i + q] === '"') q++;
-  return q;
+function countChar(line, start, target) {
+  let n = 0;
+  while (start + n < line.length && line[start + n] === target) n++;
+  return n;
 }
 
 // Linear O(n) pass over a C# source file returning 1-based line numbers that are exempt due to:
@@ -79,12 +79,6 @@ export function collectExemptFileLines(sourceText) {
   // - interpolated string: { rawQuotes: 0, verbatim, dollarCount: 1, inHole, braceDepth, parenDepth, bracketDepth, inFormat }
   // - raw string (plain or interpolated): { rawQuotes: >=3, verbatim: false, dollarCount: >=0, inHole, braceDepth, parenDepth, bracketDepth, inFormat }
   const stringStack = [];
-
-  const countChar = (line, start, target) => {
-    let n = 0;
-    while (start + n < line.length && line[start + n] === target) n++;
-    return n;
-  };
 
   for (let idx = 0; idx < lines.length; idx++) {
     const lineNo = idx + 1;
@@ -145,7 +139,7 @@ export function collectExemptFileLines(sourceText) {
       if (top && !top.inHole) {
         if (top.rawQuotes > 0) {
           if (ch === '"') {
-            const q = countQuotes(rawLine, i);
+            const q = countChar(rawLine, i, '"');
             if (q >= top.rawQuotes) {
               stringStack.pop();
               i += top.rawQuotes - 1;
@@ -251,7 +245,7 @@ export function collectExemptFileLines(sourceText) {
           j++;
         }
         if (j < rawLine.length && rawLine[j] === '"') {
-          const q = countQuotes(rawLine, j);
+          const q = countChar(rawLine, j, '"');
           if (!verbatim && q >= 3) {
             exempt.add(lineNo);
             stringStack.push({

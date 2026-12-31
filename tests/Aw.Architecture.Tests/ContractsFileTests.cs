@@ -58,57 +58,18 @@ public sealed class ContractsFileTests
     public void Contracts_file_path_matcher_covers_full_and_small_shapes(string path, bool expected) =>
         Assert.Equal(expected, ContractsFileRules.IsContractsFile(path));
 
-    [Fact]
-    public void Escaped_quotes_inside_interpolated_strings_cannot_hide_later_class_declarations()
-    {
-        var source = string.Join(
-            '\n',
-            "namespace Aw.Demo.Features.Sample;",
-            "public sealed record SampleRequest(string? Id) { public string Escaped => $\"{Id ?? \"\\\"\"}\"; }",
-            "internal sealed class HiddenService { }");
-
-        Verify.Exactly(
-            ContractsFileRules.CheckSource("src/Demo/Aw.Demo.Features/Sample/SampleContracts.cs", source),
-            ContractsFileRules.Id,
-            "declares 'class HiddenService'");
-    }
-
     [Theory]
-    [InlineData("public sealed record InvoiceDto(decimal Total) { public string Formatted => $\"{Total:#,##0.00}\"; }")]
-    [InlineData("public sealed record LinkDto(string Id) { public string Formatted => $\"{Id:http://example.com}\"; }")]
-    [InlineData("public sealed record CountDto(int Count) { public string Formatted => $\"{Count:0's}\"; }")]
-    [InlineData("public sealed record FlagDto(bool Flag) { public string Formatted => $\"{(Flag ? \"yes\" : \"no\")}\"; }")]
-    [InlineData("public sealed record AliasDto(int X) { public string Label => $\"{global::System.String.Join(\"}\", [X])}\"; }")]
-    public void Interpolation_format_clauses_and_parenthesized_ternaries_cannot_hide_later_class_declarations(string recordLine)
+    [InlineData("public sealed record SampleRequest(string? Id) { public string Escaped => $\"{Id ?? \"\\\"\"}\"; }\ninternal sealed class HiddenService { }")]
+    [InlineData("public sealed record InvoiceDto(decimal Total) { public string Formatted => $\"{Total:#,##0.00}\"; }\ninternal sealed class HiddenService { }")]
+    [InlineData("public sealed record LinkDto(string Id) { public string Formatted => $\"{Id:http://example.com}\"; }\ninternal sealed class HiddenService { }")]
+    [InlineData("public sealed record CountDto(int Count) { public string Formatted => $\"{Count:0's}\"; }\ninternal sealed class HiddenService { }")]
+    [InlineData("public sealed record FlagDto(bool Flag) { public string Formatted => $\"{(Flag ? \"yes\" : \"no\")}\"; }\ninternal sealed class HiddenService { }")]
+    [InlineData("public sealed record AliasDto(int X) { public string Label => $\"{global::System.String.Join(\"}\", [X])}\"; }\ninternal sealed class HiddenService { }")]
+    [InlineData("public sealed record RawDto(string? A)\n{\n    public string X => $\"\"\"\n        {\n            // \"\"\"\n            A\n        }\n        \"\"\";\n}\ninternal sealed class HiddenService { }")]
+    [InlineData("public sealed record SampleRequest(string Id);\n#if DEBUG\ninternal sealed class HiddenService { }\n#endif")]
+    public void Tricky_syntax_and_preprocessor_blocks_cannot_hide_forbidden_class_declarations(string body)
     {
-        var source = string.Join(
-            '\n',
-            "namespace Aw.Demo.Features.Sample;",
-            recordLine,
-            "internal sealed class HiddenService { }");
-
-        Verify.Exactly(
-            ContractsFileRules.CheckSource("src/Demo/Aw.Demo.Features/Sample/SampleContracts.cs", source),
-            ContractsFileRules.Id,
-            "declares 'class HiddenService'");
-    }
-
-    [Fact]
-    public void Interpolated_raw_strings_with_commented_triple_quotes_cannot_hide_later_class_declarations()
-    {
-        var source = string.Join(
-            '\n',
-            "namespace Aw.Demo.Features.Sample;",
-            "public sealed record RawDto(string? A)",
-            "{",
-            "    public string X => $\"\"\"",
-            "        {",
-            "            // \"\"\"",
-            "            A",
-            "        }",
-            "        \"\"\";",
-            "}",
-            "internal sealed class HiddenService { }");
+        var source = "namespace Aw.Demo.Features.Sample;\n" + body;
 
         Verify.Exactly(
             ContractsFileRules.CheckSource("src/Demo/Aw.Demo.Features/Sample/SampleContracts.cs", source),

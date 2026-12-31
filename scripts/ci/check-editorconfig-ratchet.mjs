@@ -255,7 +255,7 @@ export function checkRatchet({ headFiles, baseFiles = null }) {
         "0 AW1011 ratchet entries",
         "wrap the long lines instead of adding an AW1011 ratchet entry",
       );
-    } else if (isProtectedRule(entry.id) && rankOf(entry.severity) < 3) {
+    } else if (isProtectedRule(entry.id) && rankOf(entry.severity) < 4) {
       fail(
         "RATCHET-SEC-001",
         ".editorconfig",
@@ -347,7 +347,7 @@ export function checkRatchet({ headFiles, baseFiles = null }) {
       const rank = rankOf(entry.severity);
       const isWeakening = prev !== undefined
         ? rank < rankOf(prev)
-        : (isRoot ? rank < 3 : rank < 4);
+        : rank < 4;
       if (!isWeakening) continue;
 
       if (isProtectedRule(entry.id)) {
@@ -398,7 +398,7 @@ export function checkRatchet({ headFiles, baseFiles = null }) {
       headBulkMap.set(k, entry);
       const prev = baseBulkMap.get(k)?.severity;
       const isNewOrWeakened = prev === undefined
-        ? rankOf(entry.severity) < 3
+        ? rankOf(entry.severity) < 4
         : rankOf(entry.severity) < rankOf(prev);
       if (!isNewOrWeakened) continue;
       fail(

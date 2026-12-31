@@ -282,6 +282,22 @@ t("RatchetValidator: rejects deleted root error rule, bulk category suppression,
     }).failures.some((f) => f.rule === "RATCHET-SEC-001"),
   );
 
+  const rootUnlistedWarning = BASE_ROOT.replace(SENTINEL, "dotnet_diagnostic.CA5350.severity = warning\n" + SENTINEL);
+  assert.ok(
+    checkRatchet({
+      baseFiles: new Map([[".editorconfig", BASE_ROOT]]),
+      headFiles: new Map([[".editorconfig", rootUnlistedWarning]]),
+    }).failures.some((f) => f.rule === "RATCHET-SEC-001"),
+  );
+
+  const rootBulkWarning = BASE_ROOT.replace(SENTINEL, "dotnet_analyzer_diagnostic.category-security.severity = warning\n" + SENTINEL);
+  assert.ok(
+    checkRatchet({
+      baseFiles: new Map([[".editorconfig", BASE_ROOT]]),
+      headFiles: new Map([[".editorconfig", rootBulkWarning]]),
+    }).failures.some((f) => f.rule === "RATCHET-SEC-001"),
+  );
+
   const nestedWarning = "[*.cs]\ndotnet_diagnostic.CA2100.severity = warning\n";
   assert.ok(
     checkRatchet({

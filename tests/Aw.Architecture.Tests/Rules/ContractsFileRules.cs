@@ -61,7 +61,12 @@ public static class ContractsFileRules
         var ct = TestContext.Current?.CancellationToken ?? CancellationToken.None;
         var root = CSharpSyntaxTree.ParseText(source, _parseOptions, path, cancellationToken: ct).GetRoot(ct);
         List<Violation> violations = [];
+        CheckRoot(root, path, violations, ct);
+        return violations;
+    }
 
+    private static void CheckRoot(SyntaxNode root, string path, List<Violation> violations, CancellationToken ct)
+    {
         foreach (var node in root.DescendantNodes())
         {
             if (TryDescribeForbidden(node, out var kind, out var name))
@@ -73,7 +78,17 @@ public static class ContractsFileRules
             }
         }
 
-        return violations;
+        // Also scan inactive #if/#elif/#else branches (DisabledTextTrivia) so preprocessor directives cannot hide non-DTO types.
+        foreach (var trivia in root.DescendantTrivia())
+        {
+            if (!trivia.IsKind(SyntaxKind.DisabledTextTrivia))
+            {
+                continue;
+            }
+
+            var disabledRoot = CSharpSyntaxTree.ParseText(trivia.ToFullString(), _parseOptions, path, cancellationToken: ct).GetRoot(ct);
+            CheckRoot(disabledRoot, path, violations, ct);
+        }
     }
 
     private static bool IsFeaturesSegment(string segment) =>
