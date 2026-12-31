@@ -828,12 +828,12 @@ edges:
   - from: AwHooks
     to: Judge
     kind: file
-    status: planned
+    status: current
     note: "PR 2 hook handlers read/write judge/sessions, judge/outbox, and judge/teammate-names.jsonl"
   - from: AwHooks
     to: Sindri
     kind: file
-    status: planned
+    status: current
     note: "PR 2 fleet-state handler writes session state under $AW_STATE_DIR/fleet"
 
 exceptions:
