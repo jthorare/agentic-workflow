@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Features.ListWorkshopRuns;
 using Aw.Sindri.Features.StopWorkshop;
 using Aw.Sindri.Host.Endpoints;

@@ -1,13 +1,13 @@
 using System.Globalization;
-using System.Net.Sockets;
 using System.Net;
-using System.Text.Json;
+using System.Net.Sockets;
 using System.Text;
+using System.Text.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Tests.Ledger;
-using Aw.Workshop.Core.McpClient;
 using Aw.Workshop.Core;
+using Aw.Workshop.Core.McpClient;
 using Aw.Workshop.Infrastructure.McpClient;
 
 namespace Aw.Sindri.Tests.Workshop;

@@ -14,7 +14,7 @@ namespace Aw.Kernel.Platform;
 /// null/~, integers and decimals are typed; everything else, and every quoted scalar, is a string ('yes' and 'no' stay
 /// strings). Anchors, aliases, tags and duplicate keys are refused: a profile is plain data.
 /// </summary>
-internal static class YamlToJson
+public static class YamlToJson
 {
     private const int MaxDepth = 32;
     private const string TooDeep = "nesting is too deep";
@@ -24,7 +24,7 @@ internal static class YamlToJson
     /// <param name="yaml">The YAML text.</param>
     /// <param name="json">The UTF-8 JSON, when it converts.</param>
     /// <returns>Null on success, otherwise the problem.</returns>
-    internal static string? TryConvert(string yaml, out byte[] json)
+    public static string? TryConvert(string yaml, out byte[] json)
     {
         json = [];
         var stream = new YamlStream();

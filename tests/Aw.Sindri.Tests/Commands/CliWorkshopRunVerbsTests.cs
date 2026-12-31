@@ -1,10 +1,10 @@
 using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
-using Aw.Workshop.Core;
 using Aw.Sindri.Features.ListWorkshopRuns;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
+using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Tests.Commands;
 

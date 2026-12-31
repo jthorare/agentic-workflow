@@ -5,12 +5,12 @@ namespace Aw.Kernel.Platform;
 /// /private/var) is judged where it really is. Parts that don't exist yet are kept as written. '~' and '~/…' expand to
 /// the user's home first (profile repo entries are written that way). Used by the prover-home rule and the repo locator.
 /// </summary>
-internal static class RealPath
+public static class RealPath
 {
     private const int MaxLinks = 40;
 
     /// <summary>The path with every link resolved, or null when the links loop or can't be read.</summary>
-    internal static string? Of(string path)
+    public static string? Of(string path)
     {
         try
         {
@@ -23,7 +23,7 @@ internal static class RealPath
     }
 
     /// <summary>Canonical path for equality comparisons: links resolved when readable, else full path, with no trailing separator.</summary>
-    internal static string Normal(string path) => Path.TrimEndingDirectorySeparator(Of(path) ?? Path.GetFullPath(path));
+    public static string Normal(string path) => Path.TrimEndingDirectorySeparator(Of(path) ?? Path.GetFullPath(path));
 
     private static string Expanded(string path) =>
         path == "~" || path.StartsWith("~/", StringComparison.Ordinal)

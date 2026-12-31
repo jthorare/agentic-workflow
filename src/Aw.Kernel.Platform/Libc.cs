@@ -8,16 +8,16 @@ namespace Aw.Kernel.Platform;
 /// mkdir fails with EEXIST when the directory is there, which makes it the mutex the shell tools use (config/lib/locks.sh);
 /// Directory.CreateDirectory succeeds on an existing directory, so it can't take a lock.
 /// </summary>
-internal static partial class Libc
+public static partial class Libc
 {
     /// <summary>errno for "file exists" (the same value on macOS and Linux).</summary>
-    internal const int AlreadyExists = 17;
+    public const int AlreadyExists = 17;
 
     /// <summary>errno for "no such process" (the same value on macOS and Linux).</summary>
-    internal const int NoSuchProcess = 3;
+    public const int NoSuchProcess = 3;
 
     /// <summary>errno for "operation not permitted": the process is there but belongs to someone else (the same value on macOS and Linux).</summary>
-    internal const int NotPermitted = 1;
+    public const int NotPermitted = 1;
 
     private const string Library = "libc";
 
@@ -40,7 +40,7 @@ internal static partial class Libc
     /// the process (launchd restarts a serve that ends unsuccessfully) sees the code. Elsewhere than macOS and Linux the process is killed.
     /// </summary>
     /// <param name="code">The exit code.</param>
-    internal static void EndProcess(int code)
+    public static void EndProcess(int code)
     {
         if (OperatingSystem.IsMacOS() || OperatingSystem.IsLinux())
         {
@@ -52,7 +52,7 @@ internal static partial class Libc
     }
 
     /// <summary>errno for "function not implemented": this OS or file system has no atomic swap.</summary>
-    internal const int NotImplemented = 38;   // Linux ENOSYS; macOS reports its own value (78), which only matters as "not zero"
+    public const int NotImplemented = 38;   // Linux ENOSYS; macOS reports its own value (78), which only matters as "not zero"
 
     private const int AtFdCwd = -100;   // Linux AT_FDCWD
     private const uint SwapFlag = 2;    // Linux RENAME_EXCHANGE and macOS RENAME_SWAP are both 2
@@ -61,7 +61,7 @@ internal static partial class Libc
     /// <param name="first">One file.</param>
     /// <param name="second">The other file, on the same file system.</param>
     /// <returns>0 when swapped, else the errno (the file system or the OS has no swap, or a path is missing).</returns>
-    internal static int SwapFiles(string first, string second)
+    public static int SwapFiles(string first, string second)
     {
         if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux())
         {
@@ -82,14 +82,14 @@ internal static partial class Libc
     /// <summary>Creates one directory atomically.</summary>
     /// <param name="path">The directory; its parent must exist.</param>
     /// <returns>0, or the errno when it failed (<see cref="AlreadyExists"/> when it is there).</returns>
-    internal static int MakeDirectory(string path) =>
+    public static int MakeDirectory(string path) =>
         Mkdir(path, Convert.ToUInt32("777", 8)) == 0 ? 0 : Marshal.GetLastPInvokeError();
 
     /// <summary>Sends a signal to a process, or to a whole process group when <paramref name="pid"/> is negative.</summary>
     /// <param name="pid">The process id, or minus the process group id.</param>
     /// <param name="signal">The signal number; 0 only asks whether the target exists.</param>
     /// <returns>0, or the errno when it failed (<see cref="NoSuchProcess"/> when nothing is there).</returns>
-    internal static int Signal(int pid, int signal) =>
+    public static int Signal(int pid, int signal) =>
         Kill(pid, signal) == 0 ? 0 : Marshal.GetLastPInvokeError();
 
     /// <summary>Opens a file for reading and never waits for another process, as a plain open of a pipe does.</summary>
@@ -97,7 +97,7 @@ internal static partial class Libc
     /// <returns>The open file.</returns>
     /// <exception cref="FileNotFoundException">Nothing is there.</exception>
     /// <exception cref="IOException">It can't be opened.</exception>
-    internal static SafeFileHandle OpenWithoutWaiting(string path)
+    public static SafeFileHandle OpenWithoutWaiting(string path)
     {
         if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux())
         {
@@ -116,11 +116,11 @@ internal static partial class Libc
 
     /// <summary>The process group id of this process.</summary>
     /// <returns>The group id.</returns>
-    internal static int OwnGroup() => GetPgrp();
+    public static int OwnGroup() => GetPgrp();
 
     /// <summary>Makes this process's group the terminal's foreground group again, when <paramref name="fromGroup"/> (a group that has ended) still holds it. Best effort: no terminal, or another foreground group, changes nothing.</summary>
     /// <param name="fromGroup">The process group that was given the terminal.</param>
-    internal static void TakeForeground(int fromGroup)
+    public static void TakeForeground(int fromGroup)
     {
         try
         {

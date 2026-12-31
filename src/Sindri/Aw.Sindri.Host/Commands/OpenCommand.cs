@@ -1,4 +1,3 @@
-using Aw.Workshop.Core;
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
@@ -9,6 +8,7 @@ using Aw.Sindri.Features.GetItem;
 using Aw.Sindri.Features.GetLaunch;
 using Aw.Sindri.Features.OpenItem;
 using Aw.Sindri.Host.Endpoints;
+using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Host.Commands;
 

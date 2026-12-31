@@ -1,5 +1,5 @@
-using System.Net.Sockets;
 using System.Net;
+using System.Net.Sockets;
 using Aw.Redaction;
 using Aw.Workshop.Core.Proxy;
 

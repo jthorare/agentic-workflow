@@ -17,7 +17,7 @@ namespace Aw.Kernel.Platform;
 /// XDG_CACHE_HOME and UV_CACHE_DIR under HOME; .NET children DOTNET_*. gh (GitChangeSource) needs a token in pod mode, which its caller passes as
 /// the extra variables. The desktop-only spawners (tmux, viewers, the browser, the notifier, the agent launcher, wrap) run unchanged: they are not started in a pod.
 /// </remarks>
-internal static class ChildEnvironment
+public static class ChildEnvironment
 {
     private const string DeployVariable = "AW_SINDRI_DEPLOY";
 
@@ -39,12 +39,12 @@ internal static class ChildEnvironment
     /// <summary>Whether a value of AW_SINDRI_DEPLOY selects pod mode: "pod" in any case.</summary>
     /// <param name="value">The variable's value, or null when unset.</param>
     /// <returns>True for pod mode.</returns>
-    internal static bool IsPod(string? value) => string.Equals(value, "pod", StringComparison.OrdinalIgnoreCase);
+    public static bool IsPod(string? value) => string.Equals(value, "pod", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether pod mode lets the variable reach a child.</summary>
     /// <param name="name">The variable name.</param>
     /// <returns>True for an allowlisted name.</returns>
-    internal static bool Allowed(string name) =>
+    public static bool Allowed(string name) =>
         _allowed.Contains(name) || _allowedPrefixes.Any(p => name.StartsWith(p, StringComparison.Ordinal));
 
     /// <summary>A start for <paramref name="fileName"/>: no shell, the arguments one by one, the child environment of this process's mode.</summary>
@@ -52,7 +52,7 @@ internal static class ChildEnvironment
     /// <param name="arguments">Its arguments, or none.</param>
     /// <param name="extra">Variables to set (a value) or remove (null) for this call, applied after the mode's environment: where a pod-mode call passes its credential.</param>
     /// <returns>The start info; the caller sets redirects and the working directory and starts it.</returns>
-    internal static ProcessStartInfo Start(string fileName, IEnumerable<string>? arguments = null, IReadOnlyDictionary<string, string?>? extra = null) =>
+    public static ProcessStartInfo Start(string fileName, IEnumerable<string>? arguments = null, IReadOnlyDictionary<string, string?>? extra = null) =>
         Build(fileName, arguments, extra, Current());
 
     /// <summary>The same as <see cref="Start"/> over a given snapshot of the parent's variables (for tests).</summary>
@@ -61,7 +61,7 @@ internal static class ChildEnvironment
     /// <param name="extra">Variables to set or remove for this call.</param>
     /// <param name="parent">The parent's variables.</param>
     /// <returns>The start info.</returns>
-    internal static ProcessStartInfo Build(string fileName, IEnumerable<string>? arguments, IReadOnlyDictionary<string, string?>? extra, IReadOnlyDictionary<string, string> parent)
+    public static ProcessStartInfo Build(string fileName, IEnumerable<string>? arguments, IReadOnlyDictionary<string, string?>? extra, IReadOnlyDictionary<string, string> parent)
     {
         ArgumentNullException.ThrowIfNull(parent);
         var start = new ProcessStartInfo(fileName) { UseShellExecute = false };

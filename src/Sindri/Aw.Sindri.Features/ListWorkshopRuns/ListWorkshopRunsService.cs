@@ -1,5 +1,5 @@
-using Aw.Kernel.Services;
 using Aw.Kernel;
+using Aw.Kernel.Services;
 using Aw.Sindri.Core.Commands;
 using Aw.Workshop.Core;
 

@@ -7,13 +7,4 @@
   <ItemGroup>
     <PackageReference Include="YamlDotNet" />
   </ItemGroup>
-  <ItemGroup>
-    <InternalsVisibleTo Include="Aw.Sindri.Infrastructure" />
-    <InternalsVisibleTo Include="sindri" />
-    <InternalsVisibleTo Include="Aw.Workshop.Infrastructure" />
-    <InternalsVisibleTo Include="Aw.Sindri.Tests" />
-    <InternalsVisibleTo Include="Aw.Sindri.Engine.Tests" />
-    <InternalsVisibleTo Include="Aw.Sindri.Testing" />
-    <InternalsVisibleTo Include="Aw.Workshop.Tests" />
-  </ItemGroup>
 </Project>

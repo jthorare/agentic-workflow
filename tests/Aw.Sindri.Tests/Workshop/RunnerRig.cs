@@ -3,9 +3,9 @@ using Aw.Redaction;
 using Aw.Sindri.Infrastructure.Registration;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Tests.Ledger;
+using Aw.Workshop.Core;
 using Aw.Workshop.Core.Otel;
 using Aw.Workshop.Core.Proxy;
-using Aw.Workshop.Core;
 using Aw.Workshop.Infrastructure;
 
 namespace Aw.Sindri.Tests.Workshop;

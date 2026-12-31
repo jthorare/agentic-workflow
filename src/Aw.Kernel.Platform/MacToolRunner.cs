@@ -10,13 +10,13 @@ namespace Aw.Kernel.Platform;
 /// or prints more than the cap gives no answer; lsof's exit 1 with output (it could not read some of what it lists) is an answer.
 /// </summary>
 /// <param name="budget">The longest one call may run.</param>
-internal sealed class MacToolRunner(TimeSpan budget) : IMacTools
+public sealed class MacToolRunner(TimeSpan budget) : IMacTools
 {
     /// <summary>The longest one call runs in production: ps over a busy desktop answers in well under a second.</summary>
-    internal static readonly TimeSpan CallBudget = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan CallBudget = TimeSpan.FromSeconds(5);
 
     /// <summary>How many characters of a tool's output are kept (16 MiB: ps -axww on a busy machine is under 1 MiB); output that reaches it is refused, because the start would be what is missing.</summary>
-    internal const int OutputCharacterCap = 16 * 1024 * 1024;
+    public const int OutputCharacterCap = 16 * 1024 * 1024;
 
     public string? Run(string tool, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {

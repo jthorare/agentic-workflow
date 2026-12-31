@@ -1,5 +1,5 @@
-using Aw.Kernel.Services;
 using Aw.Kernel;
+using Aw.Kernel.Services;
 using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Features.GetWorkshop;

@@ -1,14 +1,14 @@
-using Aw.Workshop.Features;
-using Aw.Sindri.Host.Workshop;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
-using Aw.Workshop.Core;
+using Aw.Sindri.Host.Workshop;
 using Aw.Sindri.Infrastructure.FixProofs;
 using Aw.Sindri.Infrastructure.Processes;
-using Aw.Workshop.Infrastructure;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Workflow.Effects;
 using Aw.Sindri.Tests.Workshop;
+using Aw.Workshop.Core;
+using Aw.Workshop.Features;
+using Aw.Workshop.Infrastructure;
 
 namespace Aw.Sindri.Tests.FixProofs;
 

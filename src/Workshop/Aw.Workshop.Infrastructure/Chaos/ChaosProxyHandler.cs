@@ -1,6 +1,6 @@
 using System.Globalization;
-using System.Net.Http.Headers;
 using System.Net;
+using System.Net.Http.Headers;
 using Aw.Workshop.Core.Chaos;
 
 namespace Aw.Workshop.Infrastructure.Chaos;

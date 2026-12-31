@@ -1,7 +1,7 @@
 namespace Aw.Kernel.Platform;
 
 /// <summary>Runs one of the macOS tools (ps, lsof) and returns its standard output.</summary>
-internal interface IMacTools
+public interface IMacTools
 {
     /// <summary>Runs <paramref name="tool"/> to its end within its budget.</summary>
     /// <param name="tool">The program's absolute path.</param>

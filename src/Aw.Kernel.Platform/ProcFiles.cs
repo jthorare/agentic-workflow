@@ -4,13 +4,13 @@ using System.Text;
 namespace Aw.Kernel.Platform;
 
 /// <summary>Reads the small /proc/&lt;pid&gt; files. A file that vanishes or isn't ours reads as null: a process can exit between two reads.</summary>
-internal static class ProcFiles
+public static class ProcFiles
 {
     private const int ArgvZeroLimit = 4096;
     private const int EnvironLimit = 256 * 1024;
 
     /// <summary>The first field of the status file's 'Uid:' line (the real uid).</summary>
-    internal static int? RealUid(string statusPath)
+    public static int? RealUid(string statusPath)
     {
         foreach (var line in Lines(statusPath))
         {
@@ -25,7 +25,7 @@ internal static class ProcFiles
     }
 
     /// <summary>The stat fields after the command name: 'state ppid pgrp session tty_nr … starttime' (field 3 on, so starttime is index 19), or null.</summary>
-    internal static (string Comm, string[] Fields)? Stat(string statPath)
+    public static (string Comm, string[] Fields)? Stat(string statPath)
     {
         string text;
         try
@@ -44,7 +44,7 @@ internal static class ProcFiles
     }
 
     /// <summary>argv[0] only: the bytes up to the first NUL, read one byte at a time so nothing after it (a prompt) is ever read.</summary>
-    internal static string? ArgvZero(string cmdlinePath)
+    public static string? ArgvZero(string cmdlinePath)
     {
         try
         {
@@ -65,7 +65,7 @@ internal static class ProcFiles
     }
 
     /// <summary>The environment's NUL-separated entries as name/value pairs. The caller filters them while it enumerates; nothing is kept here.</summary>
-    internal static IEnumerable<KeyValuePair<string, string>> Environ(string environPath)
+    public static IEnumerable<KeyValuePair<string, string>> Environ(string environPath)
     {
         byte[] bytes;
         try
@@ -91,7 +91,7 @@ internal static class ProcFiles
     }
 
     /// <summary>A symlink's target, or null.</summary>
-    internal static string? Link(string path)
+    public static string? Link(string path)
     {
         try
         {

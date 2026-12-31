@@ -1,6 +1,6 @@
+using Aw.Workshop.Core;
 using Aw.Workshop.Core.Otel;
 using Aw.Workshop.Core.Proxy;
-using Aw.Workshop.Core;
 
 namespace Aw.Workshop.Infrastructure;
 

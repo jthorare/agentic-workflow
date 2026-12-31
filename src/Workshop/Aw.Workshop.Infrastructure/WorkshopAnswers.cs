@@ -1,6 +1,6 @@
 using System.Globalization;
-using System.Net.NetworkInformation;
 using System.Net;
+using System.Net.NetworkInformation;
 
 namespace Aw.Workshop.Infrastructure;
 

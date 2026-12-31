@@ -1,10 +1,10 @@
-using System.Net.Sockets;
 using System.Net;
-using System.Text.Json.Nodes;
+using System.Net.Sockets;
 using System.Text;
+using System.Text.Json.Nodes;
+using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
-using Aw.Kernel;
 using Aw.Redaction;
 using Aw.Sindri.Core;
 using Aw.Sindri.Features.GetWorkshopXray;
@@ -12,12 +12,12 @@ using Aw.Sindri.Host.Endpoints;
 using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Testing;
+using Aw.Workshop.Core;
 using Aw.Workshop.Core.Otel;
 using Aw.Workshop.Core.Proxy;
-using Aw.Workshop.Core;
+using Aw.Workshop.Infrastructure;
 using Aw.Workshop.Infrastructure.Otel;
 using Aw.Workshop.Infrastructure.Proxy;
-using Aw.Workshop.Infrastructure;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 

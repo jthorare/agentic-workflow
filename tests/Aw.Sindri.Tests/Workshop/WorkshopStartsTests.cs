@@ -1,5 +1,5 @@
-using Aw.Kernel.Testing;
 using Aw.Kernel;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Workshop.Core;
 

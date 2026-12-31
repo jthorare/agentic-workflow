@@ -1,6 +1,6 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Worktrees;
 using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Features;
