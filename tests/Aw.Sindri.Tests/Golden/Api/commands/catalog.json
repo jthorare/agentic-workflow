@@ -3241,7 +3241,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/boards/{board}/settings",
-      "cli": "sindri board settings <board> --auto-move <enabled>",
+      "cli": "sindri board settings <board> [--auto-move <enabled>] [--max-agents <n>] [--json] [--no-start]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,

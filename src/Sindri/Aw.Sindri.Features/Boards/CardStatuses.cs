@@ -1,13 +1,15 @@
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Features.Boards.WipQueue;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Gives each card of a composed board its status (seam A), after its run and its agents are joined to it. It reads nothing: the board already says which closed pull requests merged.</summary>
 /// <param name="collector">The session collector's latest pass: which agents ask.</param>
 /// <param name="clock">How old that pass is.</param>
-internal sealed class CardStatuses(ISessionSnapshot collector, TimeProvider clock)
+/// <param name="queue">The cards that wait for a free agent slot, when wired.</param>
+internal sealed class CardStatuses(ISessionSnapshot collector, TimeProvider clock, AgentWipQueue? queue = null)
 {
     private const string ShippedColumn = "Shipped";
 
@@ -23,7 +25,7 @@ internal sealed class CardStatuses(ISessionSnapshot collector, TimeProvider cloc
         var asking = BoardWorkingSessions.Asking(collector.Current, now);
         DateTimeOffset? Left(IReadOnlyList<string> sessions) => BoardOwnWork.Since(sessions, collector.Current, files, now);
 
-        var cards = board.Cards.Select(c => c with { Status = CardStatusRules.Of(Facts(c, asking, now, Finished(c.Card.Column)) with { BackgroundSince = Left(c.Sessions) }) }).ToList();
+        var cards = board.Cards.Select(c => c with { Status = CardStatusRules.Of(Queued(c.Card, Facts(c, asking, now, Finished(c.Card.Column)) with { BackgroundSince = Left(c.Sessions) })) }).ToList();
         var prOnly = board.PrOnly.Select(p => p with { Status = CardStatusRules.Of(Facts(p, asking, now) with { BackgroundSince = Left(p.Sessions) }) }).ToList();
         return board with { Cards = cards, PrOnly = prOnly };
     }
@@ -34,6 +36,9 @@ internal sealed class CardStatuses(ISessionSnapshot collector, TimeProvider cloc
     /// <returns>Its status.</returns>
     public static CardStatus Of(BoardCardRow card, IReadOnlyList<string> columns) => CardStatusRules.Of(new CardFacts(
         card.HandsOff, Asking: false, AtWork: false, Run: null, BoardDoneColumn.Finished(card.Column, columns), IsShipped(card.Column), Merged: false));
+
+    private CardFacts Queued(BoardCardRow card, CardFacts facts) =>
+        queue?.Place(card.Id, card.Column) is { } place ? facts with { QueuedLine = place.Line, QueuedSince = place.Since } : facts;
 
     private CardFacts Facts(BoardCardView card, IReadOnlySet<string> asking, DateTimeOffset now, bool finished)
     {

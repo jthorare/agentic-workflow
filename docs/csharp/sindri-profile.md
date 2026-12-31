@@ -496,6 +496,7 @@ error. The earlier `sandbox.agentHome` key is retired.
 
 | Key | Type | Required | Default | Meaning |
 |---|---|---|---|---|
+| `maxConcurrentAgents` | whole number | no | `0` (no limit) | How many agents of board cards may run at a time on this computer. When that many run, a card that enters a column with a skill is queued and its agent starts when a slot is free, first come first served. A board can have a lower limit of its own (`sindri board settings <board> --max-agents <n>`). See [Limiting agents at a time](sindri.md#limiting-agents-at-a-time). |
 | `prSync` | `{ filter, authors, staleHours }` | no | none | Which open PRs a board's open-PR radar shows. The PRs come from the GitHub source's stored records (`context.sources.github.repos`); nothing calls GitHub for them. |
 | `filter` | `mine` or `all` | no | `mine` | Under `boards.prSync`. `mine`: PRs whose author is `review.login` or one of `authors`, plus PRs a tracked worktree, session or card is bound to. `all`: every open PR of the synced repos. An unknown value is a profile error. |
 | `authors` | list of strings | no | none | Under `boards.prSync`: more GitHub logins whose PRs count as mine, such as a bot account. |

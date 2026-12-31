@@ -266,12 +266,13 @@ internal static partial class BoardTools
     private static Tool SettingsUpdateTool { get; } = new()
     {
         Name = SettingsUpdate,
-        Description = "Update board-level automation settings, such as turning auto-move on or off when bound workflows succeed.",
+        Description = "Update board-level automation settings, such as turning auto-move on or off when bound workflows succeed, and how many agents of the board's cards may run at a time. A field left out stays as it is.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["board"] = BoardIdProp,
             ["autoMove"] = ContextTools.Property("boolean", "True lets bound workflows move cards to their outcome destination on success; false disables auto-move"),
-        }, required: ["board", "autoMove"]),
+            ["maxConcurrentAgents"] = ContextTools.Property("integer", "How many agents of this board's cards may run at a time; a card that enters a column with a skill then waits its turn. 0 takes the board's limit away. The profile's boards.maxConcurrentAgents still holds for the whole computer", minimum: 0),
+        }, required: ["board"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = false, IdempotentHint = true, OpenWorldHint = false },
     };
 
