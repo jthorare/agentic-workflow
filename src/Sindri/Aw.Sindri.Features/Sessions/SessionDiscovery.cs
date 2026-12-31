@@ -13,7 +13,6 @@ namespace Aw.Sindri.Features.Sessions;
 internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRecords records, IFleetStates fleet, IAgentCatalog catalog, SessionSettings settings, SessionHosts hosts, TimeProvider time)
 {
     private static readonly AgentId _claude = AgentId.From("claude-code");
-    private static readonly IReadOnlyDictionary<string, string> _emptyEnvironment = new Dictionary<string, string>(StringComparer.Ordinal);
 
     /// <summary>False when launcher.json turned the collector off.</summary>
     internal bool IsEnabled() => settings.Enabled;
@@ -47,6 +46,9 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
     /// <summary>What a source last answered, for the passes where it is late or fails (#6542).</summary>
     private readonly LastAnswers _answers = new();
 
+    /// <summary>The reads about many processes that go on past their pass.</summary>
+    private readonly BatchReads _batches = new();
+
     /// <summary>
     /// One pass. The process table gets the whole <paramref name="budget"/> (past it, null: the caller keeps the previous snapshot); every other source gets its own
     /// fifth of it, so one slow source is one problem row and the rest stay live (collector spec §4.1).
@@ -73,10 +75,10 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
 
         Prune(table.Value);
         _answers.Follow(table.Value);
-        return Assemble(table.Value, pass, problems);
+        return Assemble(table.Value, pass, problems, cancellationToken);
     }
 
-    private Discovered Assemble(IReadOnlyList<ProcessEntry> table, SourcePass pass, List<SessionProblem> problems)
+    private Discovered Assemble(IReadOnlyList<ProcessEntry> table, SourcePass pass, List<SessionProblem> problems, CancellationToken shutdown)
     {
         var agents = Agents();
         var claudeRecords = pass.List("claude-records", records.Read);
@@ -85,17 +87,24 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
         var live = LiveRecords(claudeRecords, byPid);
         var unknown = new HashSet<(int Pid, long StartTicks)>();
         var found = AgentProcessRules.Find(table, agents, pid => IsJudgeChild(byPid[pid], pass, unknown), live.ContainsKey);
+        var unrecorded = found.Where(f => !live.ContainsKey(f.Process.Pid)).ToList();
+        var reads = new ProcessReads(pass, processes, _batches);
+        reads.Ask(
+            [.. unrecorded.Where(f => HookOf(f, hooks)?.Transcript is null).Select(static f => f.Process.Pid)],
+            [.. unrecorded.Where(f => HookOf(f, hooks)?.Cwd is null).Select(static f => f.Process.Pid), .. live.Values.Where(r => r.Cwd is null && HookOf(r, hooks)?.Cwd is null).Select(static r => r.Pid)],
+            shutdown);
         var candidates = new List<Candidate>();
         if (agents.Find(static a => a.Id.Equals(_claude)) is { } claudeAgent)
         {
-            candidates.AddRange(live.Values.Select(r => FromRecord(r, byPid[r.Pid], claudeAgent, hooks, pass)));
+            candidates.AddRange(live.Values.Select(r => FromRecord(r, byPid[r.Pid], claudeAgent, hooks, reads)));
         }
 
-        candidates.AddRange(found.Where(f => !live.ContainsKey(f.Process.Pid)).Select(f => FromProcess(f, hooks, pass)));
+        candidates.AddRange(unrecorded.Select(f => FromProcess(f, hooks, reads)));
         var sources = hosts.ForPass(pass);
         var detected = candidates.Select(c => c with { Host = SessionHosts.Detect(sources, byPid, c) }).ToList();   // read now: Settle counts what this pass read
         var ownLaunches = OwnLaunches();
         pass.Settle();
+        LateReads.Mark(problems, detected, pass);
         NameUnopened(claudeRecords, byPid, problems);
         detected = [.. detected.Select(c => WithoutOldState(c, pass.Recalled("claude-records"), pass.Recalled("fleet-states")))];
         return new Discovered([.. detected.Where(c => SessionScopeRules.Lists(settings.Scope, c.Host, c.Environment, settings.OwnTmuxDirectory, ownLaunches))], problems, Good: true) { Unknown = unknown };
@@ -128,7 +137,7 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
     }
 
     /// <summary>Completes when every abandoned read has returned (tests).</summary>
-    internal Task AbandonedSettled() => Task.WhenAll(_abandoned.Values);
+    internal Task AbandonedSettled() => Task.WhenAll([.. _abandoned.Values, .. _batches.Tasks]);
 
     /// <summary>How many abandoned reads are remembered (tests).</summary>
     internal int AbandonedCount => _abandoned.Count;
@@ -179,29 +188,36 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
     private List<AgentEntry> Agents() =>
         [.. catalog.All.Where(a => settings.Providers is null || settings.Providers.Any(p => p.Equals(a.Id)))];
 
-    private Candidate FromRecord(ClaudeRecord record, ProcessEntry process, AgentEntry agent, IReadOnlyList<FleetStateFile> hooks, SourcePass pass)
+    private static FleetStateFile? HookOf(ClaudeRecord record, IReadOnlyList<FleetStateFile> hooks) =>
+        record.Session is { } id ? hooks.FirstOrDefault(h => h.Provider.Equals(_claude) && h.Session.Equals(id)) : null;
+
+    private static FleetStateFile? HookOf(AgentProcess found, IReadOnlyList<FleetStateFile> hooks) =>
+        SessionLiveness.Current(hooks.Where(h => h.Provider.Equals(found.Agent.Id)), found.Process);
+
+    private static Candidate FromRecord(ClaudeRecord record, ProcessEntry process, AgentEntry agent, IReadOnlyList<FleetStateFile> hooks, ProcessReads reads)
     {
         var id = record.Session ?? SessionId.OfProcess(process.Pid, process.StartTicks);
-        var hook = hooks.FirstOrDefault(h => h.Provider.Equals(agent.Id) && h.Session.Equals(id));
-        return new Candidate(process, agent, id, IdKnown: record.Session is not null, pass.Value("environment", process.Pid, _ => processes.Environment(process.Pid), _emptyEnvironment))
+        var hook = HookOf(record, hooks);
+        return new Candidate(process, agent, id, IdKnown: record.Session is not null, reads.Environment(process.Pid))
         {
             Record = record,
             Hook = hook,
-            Cwd = record.Cwd ?? hook?.Cwd ?? pass.Value("cwd", process.Pid, _ => processes.Cwd(process.Pid), fallback: null),
+            Cwd = record.Cwd ?? hook?.Cwd ?? reads.Cwd(process.Pid),
             TranscriptHint = hook?.Transcript,
         };
     }
 
-    private Candidate FromProcess(AgentProcess found, IReadOnlyList<FleetStateFile> hooks, SourcePass pass)
+    private static Candidate FromProcess(AgentProcess found, IReadOnlyList<FleetStateFile> hooks, ProcessReads reads)
     {
         var process = found.Process;
-        var hook = SessionLiveness.Current(hooks.Where(h => h.Provider.Equals(found.Agent.Id)), process);
-        var files = pass.Value("open-files", process.Pid, _ => processes.OpenFiles(process.Pid), []);
+        var hook = HookOf(found, hooks);
+        // why: they give the id and the transcript, and a hook that names the transcript gives both
+        var files = hook?.Transcript is null ? reads.OpenFiles(process.Pid) : [];
         var known = hook?.Session ?? RolloutId(found.Agent, files);
-        return new Candidate(process, found.Agent, known ?? SessionId.OfProcess(process.Pid, process.StartTicks), IdKnown: known is not null, pass.Value("environment", process.Pid, _ => processes.Environment(process.Pid), _emptyEnvironment))
+        return new Candidate(process, found.Agent, known ?? SessionId.OfProcess(process.Pid, process.StartTicks), IdKnown: known is not null, reads.Environment(process.Pid))
         {
             Hook = hook,
-            Cwd = hook?.Cwd ?? pass.Value("cwd", process.Pid, _ => processes.Cwd(process.Pid), fallback: null),
+            Cwd = hook?.Cwd ?? reads.Cwd(process.Pid),
             TranscriptHint = hook?.Transcript ?? files.FirstOrDefault(static f => f.EndsWith(".jsonl", StringComparison.Ordinal)),
         };
     }

@@ -27,4 +27,7 @@ public interface IProcessTable
     /// <param name="pid">The process.</param>
     /// <returns>The paths; empty when unreadable.</returns>
     public IReadOnlyList<string> OpenFiles(int pid);
+
+    /// <summary>Reads many processes at once, or null where a read for each process is cheap.</summary>
+    public IProcessBatch? Batch => null;
 }

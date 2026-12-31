@@ -19,6 +19,7 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
     private readonly HashSet<string> _late = new(StringComparer.Ordinal);
     private readonly HashSet<string> _answered = new(StringComparer.Ordinal);
     private readonly HashSet<string> _recalled = new(StringComparer.Ordinal);
+    private readonly HashSet<(string Source, int Pid)> _missed = [];
 
     /// <summary>What the sources answered in earlier passes.</summary>
     internal LastAnswers Answers { get; init; } = new();
@@ -73,9 +74,18 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
     {
         var cancel = CancellationTokenSource.CreateLinkedTokenSource(shutdown);
         var answer = new StrongBox<(bool Ok, T? Value)>();
+        var (task, finished) = Wait(remaining, () => Task.Run(() => answer.Value = Try(read, cancel.Token), CancellationToken.None));
+        return (task, cancel, answer, finished);
+    }
+
+    /// <summary>Begins (or goes on with) a read that may outlive the pass, and waits for the source's share of it.</summary>
+    internal bool Finishes(string name, Func<Task> begin) => Wait(Share(name), begin).Finished;
+
+    private (Task Task, bool Finished) Wait(TimeSpan remaining, Func<Task> begin)
+    {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(shutdown);
         var timer = Task.Delay(remaining, time, deadline.Token);
-        var task = Task.Run(() => answer.Value = Try(read, cancel.Token), CancellationToken.None);
+        var task = begin();
         try
         {
             _ = Task.WaitAny([task, timer], shutdown);
@@ -85,7 +95,7 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
             deadline.Cancel();
         }
 
-        return (task, cancel, answer, task.IsCompleted);
+        return (task, task.IsCompleted);
     }
 
     /// <summary>The processes table gets the whole budget; the others a fifth; an environment read at least 250 ms (never more than the budget), so a loaded box doesn't turn healthy pids unknown.</summary>
@@ -127,8 +137,18 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
         }
 
         Note(name, outcome);
+        Miss(name, pid);
         return Answers.Find<T>(name, pid) ?? fallback;
     }
+
+    /// <summary>Records that this pass got no answer about one process.</summary>
+    internal void Miss(string name, int pid) => _ = _missed.Add((name, pid));
+
+    /// <summary>Whether this pass asked about the process and got no answer.</summary>
+    internal bool Missed(string name, int pid) => _missed.Contains((name, pid));
+
+    /// <summary>Counts a source as read in this pass.</summary>
+    internal void Answered(string name) => _ = _answered.Add(name);
 
     /// <summary>
     /// Keeps an answer about one process and returns what holds. An empty one does not replace a kept one: macOS answers a failed lsof or sysctl with nothing, and a
@@ -160,7 +180,7 @@ internal sealed class SourcePass(Dictionary<string, Task> abandoned, Dictionary<
         return Answers.Find<T>(name, pid: null) ?? fallback;
     }
 
-    private static (bool Ok, T? Value) Try<T>(Func<CancellationToken, T> read, CancellationToken cancellationToken)
+    internal static (bool Ok, T? Value) Try<T>(Func<CancellationToken, T> read, CancellationToken cancellationToken)
     {
         try
         {

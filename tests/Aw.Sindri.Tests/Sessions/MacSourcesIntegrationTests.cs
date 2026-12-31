@@ -34,6 +34,21 @@ public sealed class MacSourcesIntegrationTests
     }
 
     [Fact]
+    public void One_read_about_many_processes_says_what_a_read_of_each_says_and_skips_one_that_is_gone()
+    {
+        var table = Table();
+        var self = Environment.ProcessId;
+        int[] asked = [self, 999_999];   // macOS gives no pid above 99998
+
+        var directories = table.Batch.Cwds(asked, TestContext.Current.CancellationToken)!;
+        var files = table.Batch.OpenFiles(asked, TestContext.Current.CancellationToken)!;
+
+        Assert.Equal(table.Cwd(self), Assert.Single(directories).Value);
+        Assert.Equal(self, Assert.Single(files).Key);
+        Assert.NotEmpty(files[self]);
+    }
+
+    [Fact]
     public void A_child_with_a_planted_secret_shows_only_its_allowlisted_names()
     {
         var table = Table();
