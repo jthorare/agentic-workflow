@@ -42,6 +42,10 @@ expect "a devcontainer or .env.example change runs the bash tests (their checks 
   "$(printf '.devcontainer/Dockerfile\n.env.example\n')" \
   "$(printf 'bash=true\ndotnet=false\ntla=false')"
 
+expect "a Serena config or Dockerfile.serena change runs the bash tests" \
+  "$(printf '.serena/project.yml\nDockerfile.serena-csharp\n')" \
+  "$(printf 'bash=true\ndotnet=false\ntla=false')"
+
 expect "an SDK pin change runs dotnet and the bash tests (the devcontainer pin check)" \
   "$(printf 'global.json\n')" \
   "$(printf 'bash=true\ndotnet=true\ntla=false')"
