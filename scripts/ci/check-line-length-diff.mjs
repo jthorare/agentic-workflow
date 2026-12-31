@@ -72,29 +72,31 @@ function countQuotes(line, i) {
 export function collectExemptFileLines(sourceText) {
   const exempt = new Set();
   const lines = sourceText.split("\n");
-  let rawQuotes = 0;
   let pragmaDisabled = false;
   let inVerbatim = false;
   let inBlockComment = false;
-  const interpStack = [];
+  // Each frame is either:
+  // - interpolated string: { rawQuotes: 0, verbatim, dollarCount: 1, inHole, braceDepth, parenDepth, bracketDepth, inFormat }
+  // - raw string (plain or interpolated): { rawQuotes: >=3, verbatim: false, dollarCount: >=0, inHole, braceDepth, parenDepth, bracketDepth, inFormat }
+  const stringStack = [];
+
+  const countChar = (line, start, target) => {
+    let n = 0;
+    while (start + n < line.length && line[start + n] === target) n++;
+    return n;
+  };
 
   for (let idx = 0; idx < lines.length; idx++) {
     const lineNo = idx + 1;
     const rawLine = lines[idx].endsWith("\r") ? lines[idx].slice(0, -1) : lines[idx];
 
-    if (rawQuotes > 0) {
+    const activeRaw = stringStack.some((f) => f.rawQuotes > 0);
+    if (activeRaw) {
       exempt.add(lineNo);
-      let trimmedStart = 0;
-      while (trimmedStart < rawLine.length && (rawLine[trimmedStart] === " " || rawLine[trimmedStart] === "\t")) trimmedStart++;
-      const closeCount = countQuotes(rawLine, trimmedStart);
-      if (closeCount >= rawQuotes) {
-        rawQuotes = 0;
-      }
-      continue;
     }
 
-    const inStringLiteral = inVerbatim || interpStack.some((f) => !f.inHole);
-    if (!inStringLiteral && !inBlockComment) {
+    const inStringBody = inVerbatim || stringStack.some((f) => !f.inHole);
+    if (!inStringBody && !inBlockComment) {
       const trimmed = rawLine.trim();
       if (trimmed.startsWith("#pragma")) {
         if (trimmed.includes("warning disable") && /\bAW1011\b/.test(trimmed)) pragmaDisabled = true;
@@ -107,11 +109,11 @@ export function collectExemptFileLines(sourceText) {
       exempt.add(lineNo);
     }
 
-    if (!inStringLiteral && !inBlockComment && isCommentLine(rawLine)) {
+    if (!inStringBody && !inBlockComment && isCommentLine(rawLine)) {
       continue;
     }
 
-    // Scan line linearly for raw string openers while tracking comments, verbatim strings, and interpolated holes.
+    // Scan line linearly while tracking comments, verbatim strings, plain/interpolated raw strings, and holes.
     let inString = false;
     let inChar = false;
     for (let i = 0; i < rawLine.length; i++) {
@@ -139,31 +141,69 @@ export function collectExemptFileLines(sourceText) {
         continue;
       }
 
-      const topInterp = interpStack.length > 0 ? interpStack[interpStack.length - 1] : null;
-      if (topInterp && !topInterp.inHole) {
-        if (!topInterp.verbatim && ch === "\\") { i++; continue; }
+      const top = stringStack.length > 0 ? stringStack[stringStack.length - 1] : null;
+      if (top && !top.inHole) {
+        if (top.rawQuotes > 0) {
+          if (ch === '"') {
+            const q = countQuotes(rawLine, i);
+            if (q >= top.rawQuotes) {
+              stringStack.pop();
+              i += top.rawQuotes - 1;
+              continue;
+            }
+            i += q - 1;
+            continue;
+          }
+          if (top.dollarCount > 0 && ch === "{") {
+            const b = countChar(rawLine, i, "{");
+            if (b >= top.dollarCount) {
+              top.inHole = true;
+              top.braceDepth = 1;
+              top.parenDepth = 0;
+              top.bracketDepth = 0;
+              top.inFormat = false;
+            }
+            i += b - 1;
+          }
+          continue;
+        }
+
+        if (!top.verbatim && ch === "\\") { i++; continue; }
         if (ch === '"') {
-          if (topInterp.verbatim && next === '"') { i++; continue; }
-          interpStack.pop();
+          if (top.verbatim && next === '"') { i++; continue; }
+          stringStack.pop();
           continue;
         }
         if (ch === "{") {
           if (next === "{") { i++; continue; }
-          topInterp.inHole = true;
-          topInterp.braceDepth = 1;
-          topInterp.parenDepth = 0;
-          topInterp.bracketDepth = 0;
-          topInterp.inFormat = false;
+          top.inHole = true;
+          top.braceDepth = 1;
+          top.parenDepth = 0;
+          top.bracketDepth = 0;
+          top.inFormat = false;
         }
         continue;
       }
 
-      if (topInterp && topInterp.inHole && topInterp.inFormat) {
-        if (!topInterp.verbatim && ch === "\\") { i++; continue; }
-        if (topInterp.verbatim && ch === '"' && next === '"') { i++; continue; }
+      if (top && top.inHole && top.inFormat) {
+        if (top.rawQuotes > 0) {
+          if (ch === "}") {
+            const b = countChar(rawLine, i, "}");
+            if (b >= top.dollarCount) {
+              top.inHole = false;
+              top.inFormat = false;
+              i += top.dollarCount - 1;
+              continue;
+            }
+            i += b - 1;
+          }
+          continue;
+        }
+        if (!top.verbatim && ch === "\\") { i++; continue; }
+        if (top.verbatim && ch === '"' && next === '"') { i++; continue; }
         if (ch === "}") {
-          topInterp.inHole = false;
-          topInterp.inFormat = false;
+          top.inHole = false;
+          top.inFormat = false;
         }
         continue;
       }
@@ -172,19 +212,31 @@ export function collectExemptFileLines(sourceText) {
       if (ch === "/" && next === "*") { inBlockComment = true; i++; continue; }
       if (ch === "'") { inChar = true; continue; }
 
-      if (topInterp && topInterp.inHole) {
-        if (ch === "(") { topInterp.parenDepth++; continue; }
-        if (ch === ")") { topInterp.parenDepth = Math.max(0, topInterp.parenDepth - 1); continue; }
-        if (ch === "[") { topInterp.bracketDepth++; continue; }
-        if (ch === "]") { topInterp.bracketDepth = Math.max(0, topInterp.bracketDepth - 1); continue; }
-        if (ch === "{") { topInterp.braceDepth++; continue; }
+      if (top && top.inHole) {
+        if (ch === "(") { top.parenDepth++; continue; }
+        if (ch === ")") { top.parenDepth = Math.max(0, top.parenDepth - 1); continue; }
+        if (ch === "[") { top.bracketDepth++; continue; }
+        if (ch === "]") { top.bracketDepth = Math.max(0, top.bracketDepth - 1); continue; }
+        if (ch === "{") { top.braceDepth++; continue; }
         if (ch === "}") {
-          topInterp.braceDepth--;
-          if (topInterp.braceDepth === 0) topInterp.inHole = false;
+          if (top.rawQuotes > 0 && top.braceDepth === 1) {
+            const b = countChar(rawLine, i, "}");
+            if (b >= top.dollarCount) {
+              top.braceDepth = 0;
+              top.inHole = false;
+              i += top.dollarCount - 1;
+              continue;
+            }
+            i += b - 1;
+            continue;
+          }
+          top.braceDepth--;
+          if (top.braceDepth === 0) top.inHole = false;
           continue;
         }
-        if (ch === ":" && topInterp.braceDepth === 1 && topInterp.parenDepth === 0 && topInterp.bracketDepth === 0) {
-          topInterp.inFormat = true;
+        if (ch === ":" && next === ":") { i++; continue; }
+        if (ch === ":" && top.braceDepth === 1 && top.parenDepth === 0 && top.bracketDepth === 0) {
+          top.inFormat = true;
           continue;
         }
       }
@@ -192,26 +244,38 @@ export function collectExemptFileLines(sourceText) {
       if (ch === "$" || ch === "@" || ch === '"') {
         let j = i;
         let verbatim = false;
-        let interpolated = false;
+        let dollarCount = 0;
         while (j < rawLine.length && (rawLine[j] === "$" || rawLine[j] === "@")) {
           if (rawLine[j] === "@") verbatim = true;
-          if (rawLine[j] === "$") interpolated = true;
+          if (rawLine[j] === "$") dollarCount++;
           j++;
         }
         if (j < rawLine.length && rawLine[j] === '"') {
           const q = countQuotes(rawLine, j);
           if (!verbatim && q >= 3) {
             exempt.add(lineNo);
-            const closeMarker = '"'.repeat(q);
-            const closeAt = rawLine.indexOf(closeMarker, j + q);
-            if (closeAt >= 0) {
-              i = closeAt + q - 1;
-            } else {
-              rawQuotes = q;
-              break;
-            }
-          } else if (interpolated) {
-            interpStack.push({ verbatim, inHole: false, braceDepth: 0, parenDepth: 0, bracketDepth: 0, inFormat: false });
+            stringStack.push({
+              rawQuotes: q,
+              verbatim: false,
+              dollarCount,
+              inHole: false,
+              braceDepth: 0,
+              parenDepth: 0,
+              bracketDepth: 0,
+              inFormat: false,
+            });
+            i = j + q - 1;
+          } else if (dollarCount > 0) {
+            stringStack.push({
+              rawQuotes: 0,
+              verbatim,
+              dollarCount: 1,
+              inHole: false,
+              braceDepth: 0,
+              parenDepth: 0,
+              bracketDepth: 0,
+              inFormat: false,
+            });
             i = j;
           } else if (verbatim) {
             inVerbatim = true;
@@ -243,7 +307,7 @@ export function parseAddedCSharpLines(diffText) {
       continue;
     }
     if (line.startsWith("+++ /dev/null") || line.startsWith("diff --git ")) {
-      if (line.startsWith("+++ /dev/null")) currentFile = null;
+      currentFile = null;
       continue;
     }
     if (!currentFile) continue;
@@ -310,9 +374,10 @@ export function checkDiff({ diffText, root = null, readFile = null, max = DEFAUL
 
 function resolveDiff(root, base, head) {
   const mergeBase = resolveMergeBase(root, base, head);
+  const baseArgs = ["-c", "core.quotepath=false", "diff", "--unified=0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/"];
   const diffArgs = head
-    ? ["diff", "--unified=0", "--no-color", mergeBase, head, "--", "src/**/*.cs"]
-    : ["diff", "--unified=0", "--no-color", mergeBase, "--", "src/**/*.cs"];
+    ? [...baseArgs, mergeBase, head, "--", "src/**/*.cs"]
+    : [...baseArgs, mergeBase, "--", "src/**/*.cs"];
   return execFileSync("git", diffArgs, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 }
 
@@ -357,7 +422,7 @@ function main(argv) {
 
   const result = checkDiff({
     diffText,
-    root: opts.diffFile || opts.head ? null : opts.root,
+    root: opts.head ? null : (opts.diffFile && !opts.explicitRoot ? null : opts.root),
     readFile,
     max: opts.max,
   });

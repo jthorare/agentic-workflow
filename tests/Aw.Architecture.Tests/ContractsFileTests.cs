@@ -78,12 +78,36 @@ public sealed class ContractsFileTests
     [InlineData("public sealed record LinkDto(string Id) { public string Formatted => $\"{Id:http://example.com}\"; }")]
     [InlineData("public sealed record CountDto(int Count) { public string Formatted => $\"{Count:0's}\"; }")]
     [InlineData("public sealed record FlagDto(bool Flag) { public string Formatted => $\"{(Flag ? \"yes\" : \"no\")}\"; }")]
+    [InlineData("public sealed record AliasDto(int X) { public string Label => $\"{global::System.String.Join(\"}\", [X])}\"; }")]
     public void Interpolation_format_clauses_and_parenthesized_ternaries_cannot_hide_later_class_declarations(string recordLine)
     {
         var source = string.Join(
             '\n',
             "namespace Aw.Demo.Features.Sample;",
             recordLine,
+            "internal sealed class HiddenService { }");
+
+        Verify.Exactly(
+            ContractsFileRules.CheckSource("src/Demo/Aw.Demo.Features/Sample/SampleContracts.cs", source),
+            ContractsFileRules.Id,
+            "declares 'class HiddenService'");
+    }
+
+    [Fact]
+    public void Interpolated_raw_strings_with_commented_triple_quotes_cannot_hide_later_class_declarations()
+    {
+        var source = string.Join(
+            '\n',
+            "namespace Aw.Demo.Features.Sample;",
+            "public sealed record RawDto(string? A)",
+            "{",
+            "    public string X => $\"\"\"",
+            "        {",
+            "            // \"\"\"",
+            "            A",
+            "        }",
+            "        \"\"\";",
+            "}",
             "internal sealed class HiddenService { }");
 
         Verify.Exactly(

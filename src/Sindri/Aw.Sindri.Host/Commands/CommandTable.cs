@@ -140,10 +140,11 @@ internal static partial class CommandTable
         var ct = interrupt.Token;
         return args switch
         {
-            ["queue" or "items" or "item" or "project" or "projects" or "todos" or "todo" or "connection"
-                or "connections" or "memory" or "memories" or "resources" or "worktree" or "worktrees"
-                or "toolkit" or "toolkits" or "workshop" or "proposal" or "proposals" or "digest"
-                or "remote" or "mate" or "instructions", ..] =>
+            ["queue" or "items" or "item" or "project" or "projects" or "todos" or "todo" or "connection" or "connections", ..] =>
+                ItemOrProject(args, (cli.Client, cli.Output, host.Services), host.Start, ct, interrupt.Again),
+            ["memory" or "memories" or "resources" or "worktree" or "worktrees" or "toolkit" or "toolkits" or "workshop", ..] =>
+                ItemOrProject(args, (cli.Client, cli.Output, host.Services), host.Start, ct, interrupt.Again),
+            ["proposal" or "proposals" or "digest" or "remote" or "mate" or "instructions", ..] =>
                 ItemOrProject(args, (cli.Client, cli.Output, host.Services), host.Start, ct, interrupt.Again),
             ["linear" or "board" or "gateway", ..] or ["session", "links" or "focus-rex" or "bind", ..] =>
                 LinearOrBoard(args, cli.Client, cli.Output, host.Start, ct),
@@ -158,18 +159,32 @@ internal static partial class CommandTable
             ["repo", ..] => Repo(args, cli.Client, cli.Output, host.Services, (ct, interrupt.Again)),
             ["ledger", .. var rest] => new LedgerVerbs(cli.Client, cli.Output, (launch, c) => host.Start.EnsureRunning(launch, c)).Run(rest, ct),
             ["launch" or "session", ..] => LaunchOrSession(args, cli.Client, (cli.Output, host.Environment), host.Services, (ct, interrupt.Again)),
+            _ => DispatchTail(args, cli, host, interrupt),
+        };
+    }
+
+    private static async Task<int> DispatchTail(
+        string[] args,
+        (ControlPlaneClient Client, Output Output, Verbs Verbs) cli,
+        (IServiceProvider Services, StartCommand Start, Func<string, string?> Environment) host,
+        Interrupt interrupt)
+    {
+        var ct = interrupt.Token;
+        return args switch
+        {
             ["doctor", ..] =>
-                Doctor(args, cli.Verbs, new ProbeCommands(host.Services.GetRequiredService<IProcessAncestry>(),
-                    host.Services.GetRequiredService<IHarnessVersions>(), host.Environment, Interactive()), cli.Output, ct),
+                await Doctor(args, cli.Verbs, new ProbeCommands(host.Services.GetRequiredService<IProcessAncestry>(),
+                    host.Services.GetRequiredService<IHarnessVersions>(), host.Environment, Interactive()), cli.Output, ct).ConfigureAwait(false),
             ["onyx", "down", "--purge"] =>
-                OnyxPurgeCommand.Create(host.Services, cli.Output, new KeyboardPrompt(Console.In, Console.Error, Interactive())).Run(ct),
-            ["sandbox", ..] => Sandbox(args, cli.Client, cli.Output, host.Services, ct),
-            ["mcp", .. var rest] => new McpVerbs(host.Services, cli.Output).Run(rest, ct),
-            ["context", ..] => ContextOrPin(args, (cli.Client, cli.Output), (host.Services, host.Start), (ct, interrupt.Again)),
+                await OnyxPurgeCommand.Create(host.Services, cli.Output, new KeyboardPrompt(Console.In, Console.Error, Interactive()))
+                    .Run(ct).ConfigureAwait(false),
+            ["sandbox", ..] => await Sandbox(args, cli.Client, cli.Output, host.Services, ct).ConfigureAwait(false),
+            ["mcp", .. var rest] => await new McpVerbs(host.Services, cli.Output).Run(rest, ct).ConfigureAwait(false),
+            ["context", ..] => await ContextOrPin(args, (cli.Client, cli.Output), (host.Services, host.Start), (ct, interrupt.Again)).ConfigureAwait(false),
             ["workflow" or "wf" or "takeover" or "handback" or "answer", ..] =>
-                Workflows(args, host.Services, cli.Output,
-                    new WorkflowDesk(cli.Client, Console.In, c => host.Start.EnsureRunning(launch: true, c), host.Environment), ct),
-            _ => UnknownVerb(args, cli.Output),
+                await Workflows(args, host.Services, cli.Output,
+                    new WorkflowDesk(cli.Client, Console.In, c => host.Start.EnsureRunning(launch: true, c), host.Environment), ct).ConfigureAwait(false),
+            _ => await UnknownVerb(args, cli.Output).ConfigureAwait(false),
         };
     }
 

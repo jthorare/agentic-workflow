@@ -341,12 +341,14 @@ export function checkRatchet({ headFiles, baseFiles = null }) {
 
     const headMap = new Map();
     for (const entry of headParsed.aboveDiagnostics) {
-      headMap.set(diagKey(entry.section, entry.id), entry);
-      if (rankOf(entry.severity) >= 3) continue; // error or warning is not a suppression
       const k = diagKey(entry.section, entry.id);
+      headMap.set(k, entry);
       const prev = baseMap.get(k)?.severity;
-      const isNewOrWeakened = prev === undefined || rankOf(entry.severity) < rankOf(prev);
-      if (!isNewOrWeakened) continue;
+      const rank = rankOf(entry.severity);
+      const isWeakening = prev !== undefined
+        ? rank < rankOf(prev)
+        : (isRoot ? rank < 3 : rank < 4);
+      if (!isWeakening) continue;
 
       if (isProtectedRule(entry.id)) {
         fail(
@@ -429,7 +431,7 @@ export function checkRatchet({ headFiles, baseFiles = null }) {
 }
 
 function listTrackedEditorConfigs(root) {
-  const out = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", ".editorconfig", "**/.editorconfig"], {
+  const out = execFileSync("git", ["-c", "core.quotepath=false", "ls-files", "--cached", "--others", "--exclude-standard", ".editorconfig", "**/.editorconfig"], {
     cwd: root,
     encoding: "utf8",
   });
@@ -446,7 +448,7 @@ function readHeadFiles(root) {
 }
 
 function readGitRefFiles(root, ref) {
-  const git = (args) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+  const git = (args) => execFileSync("git", ["-c", "core.quotepath=false", ...args], { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
   const list = git(["ls-tree", "-r", "--name-only", ref]).split("\n")
     .filter((p) => (p === ".editorconfig" || p.endsWith("/.editorconfig")) && !isIgnoredFixture(p));
   const files = new Map();

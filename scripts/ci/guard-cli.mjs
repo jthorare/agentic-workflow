@@ -27,12 +27,12 @@ export function resolveMergeBase(root, base, head) {
 }
 
 export function parseCommonGuardArgs(argv, { usage, defaults = {}, handleExtra = null }) {
-  const opts = { base: null, head: null, root: process.cwd(), json: false, ...defaults };
+  const opts = { base: null, head: null, root: process.cwd(), explicitRoot: false, json: false, ...defaults };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--base") { opts.base = requireFlagValue(argv, i, a); i++; }
     else if (a === "--head") { opts.head = requireFlagValue(argv, i, a); i++; }
-    else if (a === "--root") { opts.root = path.resolve(requireFlagValue(argv, i, a)); i++; }
+    else if (a === "--root") { opts.root = path.resolve(requireFlagValue(argv, i, a)); opts.explicitRoot = true; i++; }
     else if (a === "--json") opts.json = true;
     else if (a === "-h" || a === "--help") {
       console.log(usage);

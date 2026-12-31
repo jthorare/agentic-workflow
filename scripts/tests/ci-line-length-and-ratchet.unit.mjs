@@ -274,6 +274,22 @@ t("RatchetValidator: rejects deleted root error rule, bulk category suppression,
     }).failures.some((f) => f.rule === "RATCHET-SEC-001" && f.measured.includes("dotnet_analyzer_diagnostic.severity")),
   );
 
+  const rootErrorToWarning = BASE_ROOT.replace("dotnet_diagnostic.CA2100.severity = error", "dotnet_diagnostic.CA2100.severity = warning");
+  assert.ok(
+    checkRatchet({
+      baseFiles: new Map([[".editorconfig", BASE_ROOT]]),
+      headFiles: new Map([[".editorconfig", rootErrorToWarning]]),
+    }).failures.some((f) => f.rule === "RATCHET-SEC-001"),
+  );
+
+  const nestedWarning = "[*.cs]\ndotnet_diagnostic.CA2100.severity = warning\n";
+  assert.ok(
+    checkRatchet({
+      baseFiles: new Map([[".editorconfig", BASE_ROOT]]),
+      headFiles: new Map([[".editorconfig", BASE_ROOT], ["src/Pkg/.editorconfig", nestedWarning]]),
+    }).failures.some((f) => f.rule === "RATCHET-SEC-001"),
+  );
+
   const nestedRootTrue = "root = true\n[*.cs]\n";
   assert.ok(
     checkRatchet({
@@ -399,11 +415,24 @@ t("CLI check-line-length-diff.mjs: passes clean diff (0), flags >160-char line (
   const diffFileHeadRes = runCli(LINE_LENGTH_CLI, ["--root", dir, "--diff-file", patchPath, "--head", pragmaHead]);
   assert.equal(diffFileHeadRes.status, 0, diffFileHeadRes.stdout + diffFileHeadRes.stderr);
 
-  // Unprotected >160-char line in working tree -> exit 1
+  // --diff-file combined with explicit --root <dir> (without --head) reads working tree files under <dir> and fails on missing dir
+  git(["checkout", pragmaHead, "--", "src/Demo/Sample.cs"]);
+  const diffFileRootRes = runCli(LINE_LENGTH_CLI, ["--root", dir, "--diff-file", patchPath]);
+  assert.equal(diffFileRootRes.status, 0, diffFileRootRes.stdout + diffFileRootRes.stderr);
+  assert.equal(runCli(LINE_LENGTH_CLI, ["--root", path.join(dir, "does-not-exist"), "--diff-file", patchPath]).status, 2);
+
+  // Unprotected >160-char line in working tree -> exit 1 (even under diff.mnemonicPrefix=true and diff.noprefix=true)
   fs.writeFileSync(path.join(dir, "src/Demo/Sample.cs"), `namespace Demo;\ninternal static class Sample\n{\n${longLine}\n}\n`);
   const badRes = runCli(LINE_LENGTH_CLI, ["--root", dir, "--base", baseSha]);
   assert.equal(badRes.status, 1, badRes.stdout + badRes.stderr);
   assert.match(badRes.stdout, /FAIL AW1011 src\/Demo\/Sample\.cs:4/);
+
+  const mnemonicRes = spawnSync(process.execPath, [LINE_LENGTH_CLI, "--root", dir, "--base", baseSha], {
+    encoding: "utf8",
+    env: { ...process.env, GIT_CONFIG_PARAMETERS: "'diff.mnemonicPrefix=true' 'diff.noprefix=true'" },
+  });
+  assert.equal(mnemonicRes.status, 1, mnemonicRes.stdout + mnemonicRes.stderr);
+  assert.match(mnemonicRes.stdout, /FAIL AW1011 src\/Demo\/Sample\.cs:4/);
 
   // Usage error: missing --base or --head value must exit 2
   assert.equal(runCli(LINE_LENGTH_CLI, ["--root", dir, "--base"]).status, 2);
@@ -435,6 +464,36 @@ t("LineLengthDiff: interpolated strings with embedded quotes cannot poison block
   ].join("\n");
   const verbatimExempt = collectExemptFileLines(interpVerbatim);
   assert.equal(verbatimExempt.has(6), false, "line 6 code must NOT be exempt after $@\"...{x ?? \"none\"}\\n\"\"\"");
+
+  const aliasQual = [
+    "namespace Demo;",
+    'public static string S(int[] xs) => $"{global::System.String.Join("}", xs)}" + "/*";',
+    'public const string Raw = """',
+    `    ${"r".repeat(170)}`,
+    '    """;',
+  ].join("\n");
+  assert.equal(collectExemptFileLines(aliasQual).has(4), true, "line 4 raw string stays exempt after global:: in interpolation");
+
+  const interpRaw = [
+    "namespace Demo;",
+    'public static string S(string? x) => $"""{x ?? @"a""""b"}""";',
+    `public const string TooLong = "${"c".repeat(170)}";`,
+  ].join("\n");
+  assert.equal(collectExemptFileLines(interpRaw).has(3), false, "line 3 code must NOT be exempt after single-line interpolated raw string");
+
+  const pairRaw = [
+    "public static readonly (string, string) Pair = (",
+    '    """',
+    "    first",
+    '    """, """',
+    `    ${"d".repeat(170)}`,
+    '    """',
+    ");",
+    `public const string TooLong = "${"e".repeat(170)}";`,
+  ].join("\n");
+  const pairExempt = collectExemptFileLines(pairRaw);
+  assert.equal(pairExempt.has(5), true, "line 5 inside second raw string opened on closing line must be exempt");
+  assert.equal(pairExempt.has(8), false, "line 8 code after closing second raw string must NOT be exempt");
 });
 
 for (const d of tempDirs) fs.rmSync(d, { recursive: true, force: true });
