@@ -26,7 +26,7 @@ dotnet_diagnostic.CA2100.severity = none
 # CA1508 (dead-condition) guards production flow. Tests assert deliberately redundant conditions in contracts and
 # build values from fakes that flow analysis can't see through.
 dotnet_diagnostic.CA1508.severity = none
-# Only AW1012 applies to test code. Linked phone sources still use the production rules under src/.
+# Keep the removal date check and enable the test fake check. Linked phone sources still use the production rules under src/.
 dotnet_diagnostic.AW1001.severity = none
 dotnet_diagnostic.AW1002.severity = none
 dotnet_diagnostic.AW1003.severity = none
@@ -36,6 +36,5 @@ dotnet_diagnostic.AW1006.severity = none
 dotnet_diagnostic.AW1007.severity = none
 dotnet_diagnostic.AW1008.severity = none
 dotnet_diagnostic.AW1009.severity = none
-dotnet_diagnostic.AW1010.severity = none
 dotnet_diagnostic.AW1011.severity = none
 dotnet_diagnostic.AW1012.severity = error
