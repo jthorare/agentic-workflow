@@ -52,11 +52,12 @@ exc() { # exc <dir> <rule> <subject> <recorded> <expires> — record one excepti
   perl -pi -e "s/^exceptions: \[\]\n/exceptions:\n  - rule: $2\n    subject: $3\n    reason: test\n    recorded: $4\n    expires: $5\n/" "$1/deps.yaml"
 }
 
-over() { # over <name> — Aw.Beta.Features holds 2 in-repo references under limits.projectFanOut 1 (DEPS-FANOUT-002); prints the path
+over() { # over <name> — Aw.Beta.Features holds 2 non-tier-0 references under limits.projectFanOut 1 (DEPS-FANOUT-002); prints the path
   local d; d="$(fixture "$1")"; perl -pi -e 's/^  projectFanOut: 4\n/  projectFanOut: 1\n/' "$d/deps.yaml"
   perl -0pi -e 's/kind: project\n    status: planned/kind: project\n    status: current/' "$d/deps.yaml"; edge "$d" Beta Alpha project current
   csproj "$d" src/Aw.Kernel/Aw.Kernel.csproj; csproj "$d" src/Alpha/Aw.Alpha.Core/Aw.Alpha.Core.csproj
-  csproj "$d" src/Beta/Aw.Beta.Features/Aw.Beta.Features.csproj ../../Aw.Kernel/Aw.Kernel.csproj ../../Alpha/Aw.Alpha.Core/Aw.Alpha.Core.csproj
+  csproj "$d" src/Beta/Aw.Beta.Core/Aw.Beta.Core.csproj ../../Aw.Kernel/Aw.Kernel.csproj
+  csproj "$d" src/Beta/Aw.Beta.Features/Aw.Beta.Features.csproj ../Aw.Beta.Core/Aw.Beta.Core.csproj ../../Aw.Kernel/Aw.Kernel.csproj ../../Alpha/Aw.Alpha.Core/Aw.Alpha.Core.csproj
   echo "$d"
 }
 
@@ -148,7 +149,7 @@ d="$(over fanout-exc)"; exc "$d" DEPS-FANOUT-002 Beta 2026-10-10 2027-01-01; run
 expect "an unexpired exception silences fan-out" 0 "deps: ok" "exception DEPS-FANOUT-002 Beta (expires 2027-01-01)"
 
 d="$(over fanout-expired)"; exc "$d" DEPS-FANOUT-002 Beta 2020-01-01 2020-06-01; run "$d"
-expect "an expired exception fails and no longer silences" 1 "DEPS-EXC-001" "DEPS-FANOUT-002" "Aw.Beta.Features references 2 in-repo projects"
+expect "an expired exception fails and no longer silences" 1 "DEPS-EXC-001" "DEPS-FANOUT-002" "Aw.Beta.Features references 2 non-tier-0 in-repo projects"
 
 d="$(fixture proj-undeclared)"
 csproj "$d" src/Beta/Aw.Beta.Core/Aw.Beta.Core.csproj ../../Delta/Aw.Delta.Core/Aw.Delta.Core.csproj
@@ -315,13 +316,67 @@ expect "a production project referencing a test-support package fails" 1 "DEPS-P
 d="$(fixture proj-fanout)"; perl -pi -e 's/^  projectFanOut: 4\n/  projectFanOut: 1\n/; s/thirdPartyFanOut: 6/thirdPartyFanOut: 1/' "$d/deps.yaml"
 perl -0pi -e 's/kind: project\n    status: planned/kind: project\n    status: current/' "$d/deps.yaml"; edge "$d" Beta Alpha project current
 csproj "$d" src/Aw.Kernel/Aw.Kernel.csproj; csproj "$d" src/Alpha/Aw.Alpha.Core/Aw.Alpha.Core.csproj
-csproj "$d" src/Beta/Aw.Beta.Core/Aw.Beta.Core.csproj ../../Aw.Kernel/Aw.Kernel.csproj ../../Alpha/Aw.Alpha.Core/Aw.Alpha.Core.csproj
+csproj "$d" src/Beta/Aw.Beta.Core/Aw.Beta.Core.csproj ../../Aw.Kernel/Aw.Kernel.csproj
+csproj "$d" src/Beta/Aw.Beta.Features/Aw.Beta.Features.csproj ../Aw.Beta.Core/Aw.Beta.Core.csproj ../../Aw.Kernel/Aw.Kernel.csproj ../../Alpha/Aw.Alpha.Core/Aw.Alpha.Core.csproj
 csproj "$d" src/Beta/Aw.Beta.Host/Aw.Beta.Host.csproj ../../Aw.Kernel/Aw.Kernel.csproj ../../Alpha/Aw.Alpha.Core/Aw.Alpha.Core.csproj ../Aw.Beta.Core/Aw.Beta.Core.csproj
 run "$d"
-expect "a project over the in-repo fan-out fails; Host is exempt" 1 "DEPS-FANOUT-002" "Aw.Beta.Core references 2 in-repo projects"
+expect "a project over the non-tier-0 in-repo fan-out fails; Host is exempt" 1 "DEPS-FANOUT-002" "Aw.Beta.Features references 2 non-tier-0 in-repo projects (Aw.Alpha.Core, Aw.Beta.Core)"
 refuse "Host projects are exempt from fan-out" "Aw.Beta.Host references"
 printf '<Project><ItemGroup><PackageReference Include="A" /><PackageReference Include="B" /><PackageReference Include="An.Analyzer" PrivateAssets="all" /></ItemGroup></Project>\n' > "$d/src/Alpha/Aw.Alpha.Core/Aw.Alpha.Core.csproj"; run "$d"
 expect "a project over the third-party fan-out fails; analyzers excluded" 1 "DEPS-FANOUT-003" "Aw.Alpha.Core references 2 third-party packages (A, B)"
+
+# ---- tier-0 vs domain fan-out split (DEPS-FANOUT-002 / DEPS-FANOUT-004) ----
+t0_fixture() { # t0_fixture <name> <count> — adds <count> extra tier-0 packages (T01..T0<count>) with current Beta project edges
+  local d n i refs=()
+  d="$(fixture "$1")"; n="$2"
+  perl -0pi -e 's/kind: project\n    status: planned/kind: project\n    status: current/' "$d/deps.yaml"
+  csproj "$d" src/Aw.Kernel/Aw.Kernel.csproj
+  csproj "$d" src/Beta/Aw.Beta.Core/Aw.Beta.Core.csproj ../../Aw.Kernel/Aw.Kernel.csproj
+  refs+=(../Aw.Beta.Core/Aw.Beta.Core.csproj ../../Aw.Kernel/Aw.Kernel.csproj)
+  for i in $(seq 1 "$n"); do
+    perl -0pi -e "s/(  - id: Alpha\n)/  - id: T0${i}\n    kind: package\n    tier: 0\n    projectPrefix: Aw.T0${i}\n    src: src\/T0${i}\n    note: tier0 ${i}\n\$1/" "$d/deps.yaml"
+    edge "$d" Beta "T0${i}" project current
+    csproj "$d" "src/T0${i}/Aw.T0${i}.csproj"
+    refs+=("../../T0${i}/Aw.T0${i}.csproj")
+  done
+  csproj "$d" src/Beta/Aw.Beta.Infrastructure/Aw.Beta.Infrastructure.csproj "${refs[@]}"
+  echo "$d"
+}
+
+d="$(t0_fixture fanout-tier0-excluded 3)"; run "$d"
+expect "own Core + 4 tier-0 refs passes domain fan-out (1 <= 4) and tier-0 fan-out (4 <= 6)" 0 "deps: ok"
+
+d="$(t0_fixture fanout-tier0-over 6)"; csproj "$d" src/Beta/Aw.Beta.Host/Aw.Beta.Host.csproj ../../Aw.Kernel/Aw.Kernel.csproj ../../T01/Aw.T01.csproj ../../T02/Aw.T02.csproj ../../T03/Aw.T03.csproj ../../T04/Aw.T04.csproj ../../T05/Aw.T05.csproj ../../T06/Aw.T06.csproj; run "$d"
+expect "7 tier-0 refs fails DEPS-FANOUT-004 with measured, limit and fix; Host is exempt" 1 "DEPS-FANOUT-004" "Aw.Beta.Infrastructure references 7 tier-0 projects" "6 tier-0 projects per project (limits.tier0FanOut" "drop unused tier-0 refs from Aw.Beta.Infrastructure, or record a dated DEPS-FANOUT-004 exception for Beta in deps.yaml"
+refuse "Host is exempt from DEPS-FANOUT-004" "Aw.Beta.Host references"
+
+d="$(t0_fixture fanout-tier0-exc 6)"; exc "$d" DEPS-FANOUT-004 Beta 2026-10-10 2027-01-01; run "$d"
+expect "an unexpired DEPS-FANOUT-004 exception silences tier-0 fan-out" 0 "deps: ok" "exception DEPS-FANOUT-004 Beta (expires 2027-01-01)"
+
+d="$(t0_fixture fanout-tier0-exc-expired 6)"; exc "$d" DEPS-FANOUT-004 Beta 2020-01-01 2020-06-01; run "$d"
+expect "an expired DEPS-FANOUT-004 exception fails and no longer silences" 1 "DEPS-EXC-001" "DEPS-FANOUT-004"
+
+d="$(t0_fixture fanout-tier0-exc-unused 2)"; exc "$d" DEPS-FANOUT-004 Beta 2026-10-10 2027-01-01; run "$d"
+expect "an unused DEPS-FANOUT-004 exception fails" 1 "DEPS-EXC-002" "DEPS-FANOUT-004 for Beta"
+
+d="$(t0_fixture fanout-tier0-compat 3)"; perl -ni -e 'print unless /^  tier0FanOut:/' "$d/deps.yaml"; run "$d"
+expect "a fixture without tier0FanOut passes when tier-0 refs <= projectFanOut" 0 "deps: ok"
+perl -pi -e 's/^  projectFanOut: 4\n/  projectFanOut: 3\n/' "$d/deps.yaml"; run "$d"
+expect "omitted tier0FanOut falls back to limits.projectFanOut" 1 "DEPS-FANOUT-004" "Aw.Beta.Infrastructure references 4 tier-0 projects" "defaulting to limits.projectFanOut"
+
+d="$(fixture fanout-domain-5)"
+perl -0pi -e 's/kind: project\n    status: planned/kind: project\n    status: current/' "$d/deps.yaml"
+csproj "$d" src/Aw.Kernel/Aw.Kernel.csproj; csproj "$d" src/Alpha/Aw.Alpha.Core/Aw.Alpha.Core.csproj
+csproj "$d" src/Beta/Aw.Beta.Core/Aw.Beta.Core.csproj ../../Aw.Kernel/Aw.Kernel.csproj
+edge "$d" Beta Alpha project current
+for p in P1 P2 P3; do
+  perl -0pi -e "s/(  - id: Beta\n)/  - id: ${p}\n    kind: package\n    tier: 1\n    projectPrefix: Aw.${p}\n    src: src\/${p}\n    note: ${p}\n\$1/" "$d/deps.yaml"
+  edge "$d" Beta "$p" project current
+  csproj "$d" "src/${p}/Aw.${p}.Core/Aw.${p}.Core.csproj"
+done
+csproj "$d" src/Beta/Aw.Beta.Features/Aw.Beta.Features.csproj ../Aw.Beta.Core/Aw.Beta.Core.csproj ../../Aw.Kernel/Aw.Kernel.csproj ../../Alpha/Aw.Alpha.Core/Aw.Alpha.Core.csproj ../../P1/Aw.P1.Core/Aw.P1.Core.csproj ../../P2/Aw.P2.Core/Aw.P2.Core.csproj ../../P3/Aw.P3.Core/Aw.P3.Core.csproj
+run "$d"
+expect "5 non-tier-0 refs fails DEPS-FANOUT-002 even with tier-0 excluded" 1 "DEPS-FANOUT-002" "Aw.Beta.Features references 5 non-tier-0 in-repo projects (Aw.Alpha.Core, Aw.Beta.Core, Aw.P1.Core, Aw.P2.Core, Aw.P3.Core)"
 
 # ---- arguments ----
 run "$BASE" --root

@@ -26,8 +26,9 @@
 #           orders the kernel family inside tier 0 and is allowed on tier 0 only. db and file edges point
 #           down or across, never up; cli and http edges may point anywhere (a contract, §4b.1a). No cycles across
 #           any kind, unless a DEPS-CYCLE-001 exception excuses the one cli or http edge that closes it. Fan-out (§4b.1a): once C# projects exist, each project may reference at most
-#           limits.projectFanOut in-repo projects and limits.thirdPartyFanOut third-party packages (analyzers
-#           excluded; *.Host and *.Tests exempt). There is no cap on the packages one package declares project
+#           limits.projectFanOut non-tier-0 (domain) in-repo projects (DEPS-FANOUT-002), limits.tier0FanOut tier-0
+#           building-block projects (DEPS-FANOUT-004), and limits.thirdPartyFanOut third-party packages
+#           (DEPS-FANOUT-003; analyzers excluded; *.Host and *.Tests exempt). There is no cap on the packages one package declares project
 #           edges to (the owner removed DEPS-FANOUT-001, 2026-10-12). Only the fan-out rules and the cycle rule
 #           take exceptions, each with a reason, at most limits.exceptionMaxDays long, and an exception that
 #           suppresses nothing fails. A DEPS-CYCLE-001 exception names the edge it excuses (`excuses:` from, to,
@@ -90,6 +91,7 @@ version: 1
 
 limits:
   projectFanOut: 4
+  tier0FanOut: 6
   thirdPartyFanOut: 6
   exceptionMaxDays: 183
 
