@@ -194,14 +194,15 @@ internal static class TestingAndDocsChecks
             }
 
             first = false;
-            if (line.StartsWith("steps:", StringComparison.Ordinal))
+            // Inside a step, "steps" may be an environment variable or action input.
+            if (indent > steps || (indent == steps && IsMarker(line)))
+            {
+                yield return (i, indent, line);
+            }
+            else if (line.StartsWith("steps:", StringComparison.Ordinal))
             {
                 steps = indent;
                 yield return (i, indent, "");
-            }
-            else if (indent > steps || (indent == steps && IsMarker(line)))
-            {
-                yield return (i, indent, line);
             }
             else
             {
