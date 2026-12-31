@@ -40,7 +40,7 @@ public sealed class ProjectTruthPageTests
     {
         var first = Card("linear:project/a") with { LinearPullUrls = ["https://github.com/acme/api/pull/1"], Origin = ProjectOrigin.Led, Repos = ["acme/api"] };
         var second = Card("prj_b") with { Origin = ProjectOrigin.Attached, Repos = ["acme/api"], OpenPrs = 0 };
-        var page = new ProjectsPage(null, null, [], [first, second], [], []);
+        var page = new ProjectsPage(Empty: null, Viewer: null, [], [first, second], [], []);
 
         var result = await ProjectTruthPage.Attach(page, new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal), new CountingFacts(), Token);
 
