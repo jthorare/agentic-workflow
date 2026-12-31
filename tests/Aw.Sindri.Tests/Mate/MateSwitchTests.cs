@@ -29,6 +29,35 @@ public sealed class MateSwitchTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_different_agent_in_the_mate_folder_cannot_take_over_the_running_agents_model()
+    {
+        await _world.Runs("antigravity", MateSwitchWorld.GeminiTalk);
+        _world.Records.Record = _world.Record with { Model = "gemini-4-neon-low", Picked = true };
+        _world.Says(SessionState.Running, "codex");
+
+        await Look();
+
+        var status = await _world.Get().Handle(new GetMateRequest(), Token);
+        Assert.Equal(("antigravity", "gemini-4-neon-low"), (status.Value.Provider, status.Value.Model));
+        Assert.Equal(MateSwitchWorld.GeminiTalk, _world.Record.Conversation?.Value);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Restart_drops_an_automatic_or_delisted_antigravity_model(bool picked)
+    {
+        await _world.Runs("antigravity", MateSwitchWorld.GeminiTalk);
+        _world.Records.Record = _world.Record with { Model = picked ? "retired" : "gemini-4-neon-high", Picked = picked };
+
+        var status = await _world.Restart().Handle(new RestartMateRequest(), Token);
+
+        Assert.DoesNotContain("--model", _world.LastArgv, StringComparer.Ordinal);
+        Assert.Equal("antigravity", status.Value.Provider);
+        Assert.Null(status.Value.Model);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Mate_at_its_limit_continues_on_another_agent()
     {
         await _world.Runs();
@@ -40,9 +69,9 @@ public sealed class MateSwitchTests : IDisposable
 
         await Look();
 
-        string[] expected = ["agy", "--dangerously-skip-permissions", "--model", "gemini-4-neon-high", "--prompt-interactive", MateSession.HandoffTask];
+        string[] expected = ["agy", "--dangerously-skip-permissions", "--prompt-interactive", MateSession.HandoffTask];
         Assert.Equal(expected, _world.LastArgv);
-        Assert.Equal((true, "antigravity", "gemini-4-neon-high", false), (_world.Record.Wanted, _world.Record.Agent?.Value, _world.Record.Model, _world.Record.Picked));
+        Assert.Equal((true, "antigravity", null, false), (_world.Record.Wanted, _world.Record.Agent?.Value, _world.Record.Model, _world.Record.Picked));
         Assert.Equal("Antigravity answers now, because Claude Code is out of usage (resets 5pm (UTC)).", _world.Record.Note);
         Assert.Equal(SessionId.From(MateSwitchWorld.ClaudeTalk), _world.Record.Others?["claude-code"]);
         Assert.Contains("<untrusted source=\"sindri:mate\">", _world.Handoff, StringComparison.Ordinal);
@@ -251,10 +280,10 @@ public sealed class MateSwitchTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task Mate_starts_on_Gemini_Neon_and_falls_back_to_Claude_Opus()
+    public async Task Mate_starts_on_the_agy_default_and_falls_back_to_Claude_Opus()
     {
         _ = await _world.Restart().Handle(new RestartMateRequest(), Token);
-        Assert.Equal(["agy", "--dangerously-skip-permissions", "--model", "gemini-4-neon-high"], _world.LastArgv);
+        Assert.Equal(["agy", "--dangerously-skip-permissions"], _world.LastArgv);
 
         _ = _world.Checks.SignedOut.Add("antigravity");
         _ = await _world.Restart().Handle(new RestartMateRequest(Fresh: true), Token);

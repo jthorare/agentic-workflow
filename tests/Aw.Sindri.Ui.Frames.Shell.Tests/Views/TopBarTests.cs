@@ -11,6 +11,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
+using Aw.Sindri.Ui.Tests.Views;
 using Aw.Sindri.Ui.Theme;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Shell;
@@ -37,6 +38,23 @@ public sealed class TopBarTests : IDisposable
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     public void Dispose() => _stop.Dispose();
+
+    [Fact]
+    public Task Mate_button_names_the_shortcut_and_opens_the_drawer() => OnUi(async () =>
+    {
+        _records.Write(A.Record());
+        var (window, shell) = await Show(s => s.State == ShellState.Normal);
+        FrameFile.Save(window, "mate-bar");
+        var button = Named<Button>(window, "MateButton");
+        Assert.True(button.IsEffectivelyVisible && button.Bounds.Width > 0);
+        Assert.Equal("Mate", button.Content);
+        Assert.Contains(shell.Mate.KeyHint, Assert.IsType<string>(ToolTip.GetTip(button)), StringComparison.Ordinal);
+
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        Assert.True(shell.Mate.IsOpen);
+        Assert.True(Named<Border>(window, "MateCard").IsEffectivelyVisible);
+    });
 
     private async Task OnUi(Func<Task> body) =>
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(TopBarTests).Assembly)
