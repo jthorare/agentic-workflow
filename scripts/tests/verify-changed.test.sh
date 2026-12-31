@@ -910,6 +910,118 @@ else
 fi
 assert_eq "format+heavy SIGINT let heavy.sh clear waitfile" "absent" "$([ -e "$fh_waitfile" ] && echo present || echo absent)"
 
+# Regression: POSIX ps -A -o pgid= -o stat= works on this host.
+set +e
+ps_posix_out="$(ps -A -o pgid= -o stat= 2>&1)"; ps_posix_rc=$?
+set -e
+assert_eq "POSIX ps -A -o pgid= -o stat= exits 0" "0" "$ps_posix_rc"
+if printf '%s\n' "$ps_posix_out" | awk '$1 ~ /^[0-9]+$/ && length($2) > 0 { ok=1; exit } END { exit ok ? 0 : 1 }'; then
+  ok "POSIX ps -A -o pgid= -o stat= emits numeric pgid and stat"
+else
+  fail "POSIX ps -A -o pgid= -o stat= unexpected output: $(printf '%s' "$ps_posix_out" | head -n 3)"
+fi
+
+# Regression: SIGINT through real verify-changed.sh -> real format-touched.sh -> real heavy.sh -> TERM-ignoring dotnet stub
+# lets heavy.sh finish end_group() (5s TERM + KILL) and release() with zero orphaned dotnet processes and zero leftover locks.
+make_scratch_repo "real-heavy-sigint"
+cp "$REPO/scripts/format-touched.sh" "$SCRATCH_REPO/scripts/format-touched.sh"
+chmod +x "$SCRATCH_REPO/scripts/format-touched.sh"
+rh_state="$TMPROOT/rh-state"
+rh_locks="$rh_state/locks"
+rh_bin="$TMPROOT/rh-bin"
+rh_dotnet_pid_f="$TMPROOT/rh-dotnet.pid"
+mkdir -p "$rh_state/bin-r1b" "$rh_locks" "$rh_bin"
+ln -s "$REPO/scripts/heavy.sh" "$rh_state/bin-r1b/heavy"
+echo '0::/test.slice' > "$TMPROOT/rh-cgroup"
+printf '#!/usr/bin/env bash\nexit 1\n' > "$rh_bin/systemd-run"
+chmod +x "$rh_bin/systemd-run"
+cat > "$rh_bin/dotnet" <<EOF
+#!/usr/bin/env bash
+if [ "\${1:-}" = "format" ]; then
+  exec perl -e '\$SIG{TERM} = "IGNORE"; \$SIG{INT} = "IGNORE"; open my \$f, ">", \$ARGV[0] or exit 1; print \$f "\$\$\n"; close \$f; sleep 60' "$rh_dotnet_pid_f"
+fi
+exec "$SCRATCH_BIN/dotnet" "\$@"
+EOF
+chmod +x "$rh_bin/dotnet"
+echo "// edit" >> "$SCRATCH_REPO/src/Alpha/Foo.cs"
+perl -e '$SIG{INT}="DEFAULT"; $SIG{TERM}="DEFAULT"; exec @ARGV or exit 127' -- \
+  env AW_STATE_DIR="$rh_state" AW_HEAVY_TEST_CGROUP="$TMPROOT/rh-cgroup" AW_HEAVY_TEST_PATH="$rh_bin" \
+  AW_HEAVY_SESSION_PID="$$" AW_HEAVY_MIN_FREE_MB=0 AW_HEAVY_MIN_FREE_HIGH_MB=0 \
+  PATH="$rh_bin:$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch \
+  >"$TMPROOT/rh.out" 2>"$TMPROOT/rh.err" < /dev/null &
+vc_pid=$!
+for _i in $(seq 1 120); do
+  [ -s "$rh_dotnet_pid_f" ] && [ -f "$rh_locks/heavy-light.lock/owner" ] && [ -f "$rh_locks/heavy-light.lock.job" ] && break
+  sleep 0.05
+done
+rh_dotnet_pid="$(cat "$rh_dotnet_pid_f" 2>/dev/null || true)"
+if [ -n "$rh_dotnet_pid" ] && [ -f "$rh_locks/heavy-light.lock/owner" ]; then
+  ok "real heavy SIGINT test observed dotnet stub and light lock"
+else
+  fail "real heavy SIGINT test did not acquire light lock (pid=$rh_dotnet_pid)"
+fi
+rh_t0=$SECONDS
+kill -INT "$vc_pid" 2>/dev/null || true
+set +e
+wait "$vc_pid"; rh_rc=$?
+set -e
+rh_elapsed=$((SECONDS - rh_t0))
+assert_eq "real heavy SIGINT exits 130" "130" "$rh_rc"
+if [ -n "$rh_dotnet_pid" ] && kill -0 "$rh_dotnet_pid" 2>/dev/null; then
+  kill -KILL "$rh_dotnet_pid" 2>/dev/null || true
+  fail "real heavy SIGINT left TERM-ignoring dotnet stub orphaned (pid=$rh_dotnet_pid)"
+else
+  ok "real heavy SIGINT stopped TERM-ignoring dotnet stub (no orphan)"
+fi
+rh_leftover_locks="$(find "$rh_locks" \( -name 'heavy-light.lock*' -o -path '*/heavy-session/*.lock*' \) 2>/dev/null | LC_ALL=C sort | tr '\n' ' ')"
+assert_eq "real heavy SIGINT left zero lock/job/owner files" "" "$rh_leftover_locks"
+if [ "$rh_elapsed" -ge 4 ] && [ "$rh_elapsed" -lt 25 ]; then
+  ok "real heavy SIGINT waited for heavy.sh end_group() (${rh_elapsed}s)"
+else
+  fail "real heavy SIGINT unexpected elapsed=${rh_elapsed}s (expected 4..24s)"
+fi
+
+# Regression: format-touched.sh preserves writable caller AW_HEAVY_STATUS_FD > 2 and falls back to 3>&2 otherwise.
+make_scratch_repo "format-status-fd-validate"
+fdv_state="$TMPROOT/fdv-state"
+fdv_bin="$TMPROOT/fdv-bin"
+mkdir -p "$fdv_state/bin-r1b" "$fdv_bin"
+cat > "$fdv_state/bin-r1b/heavy" <<'EOF'
+#!/usr/bin/env bash
+if [ -n "${AW_HEAVY_STATUS_FD:-}" ]; then
+  eval "echo 'heavy: status-fd-probe' >&${AW_HEAVY_STATUS_FD}"
+fi
+if [ "${1:-}" = "--light" ] || [ "${1:-}" = "--expensive" ]; then shift; fi
+exec "$@"
+EOF
+chmod +x "$fdv_state/bin-r1b/heavy"
+cat > "$fdv_bin/dotnet" <<'EOF'
+#!/usr/bin/env bash
+echo "Formatted 1 of 1 files"
+exit 0
+EOF
+chmod +x "$fdv_bin/dotnet"
+
+(cd "$SCRATCH_REPO" && AW_HEAVY="$fdv_state/bin-r1b/heavy" AW_HEAVY_STATUS_FD=3 PATH="$fdv_bin:$PATH" \
+  /bin/bash "$REPO/scripts/format-touched.sh" src/Alpha/Foo.cs \
+  3>"$TMPROOT/fdv-3.fd3" >"$TMPROOT/fdv-3.out" 2>"$TMPROOT/fdv-3.err")
+assert_contains "format-touched preserves writable AW_HEAVY_STATUS_FD=3" "$(cat "$TMPROOT/fdv-3.fd3")" "heavy: status-fd-probe"
+assert_eq "format-touched AW_HEAVY_STATUS_FD=3 keeps fd 2 clean" "" "$(cat "$TMPROOT/fdv-3.err")"
+
+for fdv_val in "2" "1" "99"; do
+  (cd "$SCRATCH_REPO" && AW_HEAVY="$fdv_state/bin-r1b/heavy" AW_HEAVY_STATUS_FD="$fdv_val" PATH="$fdv_bin:$PATH" \
+    /bin/bash "$REPO/scripts/format-touched.sh" src/Alpha/Foo.cs \
+    >"$TMPROOT/fdv-${fdv_val}.out" 2>"$TMPROOT/fdv-${fdv_val}.err")
+  assert_contains "format-touched AW_HEAVY_STATUS_FD=$fdv_val routes notice to live stderr" "$(cat "$TMPROOT/fdv-${fdv_val}.err")" "heavy: status-fd-probe"
+  assert_not_contains "format-touched AW_HEAVY_STATUS_FD=$fdv_val does not swallow into stdout" "$(cat "$TMPROOT/fdv-${fdv_val}.out")" "heavy: status-fd-probe"
+done
+
+(cd "$SCRATCH_REPO" && AW_HEAVY="$fdv_state/bin-r1b/heavy" AW_HEAVY_STATUS_FD=3 PATH="$fdv_bin:$PATH" \
+  /bin/bash "$REPO/scripts/format-touched.sh" src/Alpha/Foo.cs \
+  3</dev/null >"$TMPROOT/fdv-ro.out" 2>"$TMPROOT/fdv-ro.err")
+assert_contains "format-touched read-only AW_HEAVY_STATUS_FD=3 routes notice to live stderr" "$(cat "$TMPROOT/fdv-ro.err")" "heavy: status-fd-probe"
+assert_not_contains "format-touched read-only AW_HEAVY_STATUS_FD=3 does not swallow into stdout" "$(cat "$TMPROOT/fdv-ro.out")" "heavy: status-fd-probe"
+
 # Regression: affected_from_files fails closed on missing path, directory, and unreadable file, and handles nested Import.
 make_scratch_repo "affected-fail-closed"
 # shellcheck source=../ci/affected-tests.sh
@@ -920,6 +1032,12 @@ affected_from_files "$TMPROOT/does-not-exist.txt" >/dev/null 2>"$TMPROOT/aff-mis
 set -e
 assert_eq "affected_from_files missing file exits 1" "1" "$aff_rc"
 assert_contains "affected_from_files missing file reports error" "$(cat "$TMPROOT/aff-miss.err")" "cannot read changed-files list"
+
+set +e
+affected_from_files "" </dev/null >/dev/null 2>"$TMPROOT/aff-empty-arg.err"; aff_rc=$?
+set -e
+assert_eq "affected_from_files empty path arg exits 1" "1" "$aff_rc"
+assert_contains "affected_from_files empty path arg reports error" "$(cat "$TMPROOT/aff-empty-arg.err")" "cannot read changed-files list"
 
 set +e
 affected_from_files "$SCRATCH_REPO" >/dev/null 2>"$TMPROOT/aff-dir.err"; aff_rc=$?

@@ -16,7 +16,7 @@ affected() { # base head
 affected_from_files() { # [changed-files-path]
   local tree="${TREE%/}"
   local files=""
-  if [ $# -ge 1 ] && [ -n "$1" ]; then
+  if [ $# -ge 1 ]; then
     [ -f "$1" ] && [ -r "$1" ] || { echo "affected-tests: cannot read changed-files list: $1" >&2; return 1; }
     [ -s "$1" ] || return 0
     files="$(cat "$1")" || return 1

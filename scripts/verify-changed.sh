@@ -153,30 +153,40 @@ pid_running() {
 }
 
 pgrp_running() {
-  local g="$1" alive=""
+  local g="$1" ps_out="" alive=""
   kill -0 -- "-$g" 2>/dev/null || return 1
-  if command -v ps >/dev/null 2>&1; then
-    alive="$(ps -axo pgid=,stat= 2>/dev/null | awk -v g="$g" '$1 == g && $2 !~ /^Z/ { print "1"; exit }' || true)"
+  if command -v ps >/dev/null 2>&1 && command -v awk >/dev/null 2>&1; then
+    ps_out="$(ps -A -o pgid= -o stat= 2>/dev/null)" || return 0
+    [ -n "$ps_out" ] || return 0
+    alive="$(printf '%s\n' "$ps_out" | awk -v g="$g" '$1 == g && $2 !~ /^Z/ { print "1"; exit }' 2>/dev/null)" || return 0
     [ -n "$alive" ] && return 0 || return 1
   fi
   return 0
 }
 
 stop_active_pgrp() {
-  local p="${active_pid:-}" i=0
+  local p="${active_pid:-}" deadline k=0
   [ -n "$p" ] || return 0
+  # 20s wall-clock grace exceeds heavy.sh end_group() (50 TERM polls + 20 KILL polls, ~7s idle and ~12-15s under macOS ps load).
+  deadline=$((SECONDS + 20))
   kill -TERM -- "-$p" 2>/dev/null || true
   kill -TERM "$p" 2>/dev/null || true
-  while [ "$i" -lt 40 ]; do
+  while [ "$SECONDS" -lt "$deadline" ]; do
     if ! pgrp_running "$p" && ! pid_running "$p"; then
       break
     fi
-    sleep 0.05
-    i=$((i + 1))
+    sleep 0.1
   done
   if pgrp_running "$p" || pid_running "$p"; then
     kill -KILL -- "-$p" 2>/dev/null || true
     kill -KILL "$p" 2>/dev/null || true
+    while [ "$k" -lt 20 ]; do
+      if ! pgrp_running "$p" && ! pid_running "$p"; then
+        break
+      fi
+      sleep 0.05
+      k=$((k + 1))
+    done
   fi
   wait "$p" 2>/dev/null || true
   active_pid=""
