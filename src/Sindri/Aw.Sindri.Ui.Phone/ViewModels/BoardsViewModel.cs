@@ -203,7 +203,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         }
     }
 
-    private Task Pick(string board)
+    internal Task Pick(string board)
     {
         (_boardId, _radar, Gone) = (board, false, CardLabels.Gone);
         Panes.Forget();

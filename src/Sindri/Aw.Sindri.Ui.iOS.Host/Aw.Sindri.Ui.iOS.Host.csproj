@@ -19,6 +19,7 @@
     <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">1</ApplicationVersion>
     <!-- Directory.Build.props leaves a Host out of the trim and AOT warnings. iOS always compiles ahead of time, so this one keeps them. -->
     <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Keep Mono AOT. LLVM spent over 75 minutes optimizing Aw.Sindri.Ui alone on the release Mac,
          exceeding the 90-minute build limit together with the rest of the build. -->
     <MtouchUseLlvm Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' == 'ios-arm64'">false</MtouchUseLlvm>
@@ -58,4 +59,17 @@
   <ItemGroup Condition="'$(Configuration)' != 'Debug'">
     <Compile Remove="Fixtures/**" />
   </ItemGroup>
+  <!-- Resource collection can precede CoreCompile. Register both items before either consumer runs. -->
+  <Target Name="BuildSwiftIntents" BeforeTargets="PrepareForBuild;_CollectBundleResources;CoreCompile"
+          Condition="'$(DesignTimeBuild)' != 'true' And '$(RuntimeIdentifier)' != ''">
+    <PropertyGroup>
+      <_IntentDir>$(IntermediateOutputPath)intents</_IntentDir>
+    </PropertyGroup>
+    <Exec Command="bash Intents/Swift/build.sh &quot;$(RuntimeIdentifier)&quot; &quot;$(_IntentDir)&quot;" />
+    <ItemGroup>
+      <NativeReference Include="$(_IntentDir)/libSindriIntents.a" Kind="Static" ForceLoad="true"
+                       LinkWithSwiftSystemLibraries="true" LinkerFlags="-framework AppIntents" />
+      <BundleResource Include="$(_IntentDir)/Metadata.appintents/*" LogicalName="Metadata.appintents/%(Filename)%(Extension)" />
+    </ItemGroup>
+  </Target>
 </Project>

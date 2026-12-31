@@ -8,6 +8,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -40,6 +41,31 @@ public sealed class ScreenTests
     public static TheoryData<string> Names => [.. PhoneFixtures.Names];
 
     public static MatrixTheoryData<string, string> Screens => new(PhoneFixtures.Names, _poses.Keys);
+
+    public static MatrixTheoryData<string, double, bool> SiriSizes => new(_poses.Keys, [1, 1.5], [false, true]);
+
+    [Theory]
+    [MemberData(nameof(SiriSizes))]
+    public Task Siri_phrases_fit_and_stay_tappable_in_both_themes(string pose, double scale, bool light) => OnUi(() =>
+    {
+        var resources = Application.Current!.Resources;
+        PhoneTextScale.Apply(resources, scale);
+        var window = Open("L4-siri-shortcuts", pose);
+        try
+        {
+            window.RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
+            Dispatcher.UIThread.RunJobs();
+            Check(window);
+            var buttons = window.GetVisualDescendants().OfType<Button>().Where(static b => b.TemplatedParent is null).ToList();
+            Assert.Equal(7, buttons.Count);
+            Assert.All(buttons, static button => Assert.True(button.Bounds.Width >= Finger));
+        }
+        finally
+        {
+            window.Close();
+            PhoneTextScale.Apply(resources, 1);
+        }
+    });
 
     [Theory]
     [MemberData(nameof(Screens))]

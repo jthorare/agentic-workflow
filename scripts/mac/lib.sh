@@ -175,6 +175,7 @@ sandbox_tools() {
     # shellcheck disable=SC2086
     if "$t" $a >/dev/null 2>&1 && ! boxed "$t" $a >/dev/null 2>&1; then echo "$t does not run under Seatbelt"; return 1; fi
   done
+  aw_swift_probe boxed
 }
 
 # sim_shot UDID FILE: a picture of the simulator's lit screen. An iPhone Duo has two screens and simctl shoots the inner one, which is black

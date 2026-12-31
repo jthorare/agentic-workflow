@@ -227,6 +227,7 @@ cd "$SRC" || failed "no $SRC"
 if [ -n "$(aw_dotnet msbuild "$project" -getProperty:CodesignEntitlements 2>/dev/null | tr -d '[:space:]')" ] || [ -f "$(dirname "$project")/Entitlements.plist" ]; then
   failed "the phone app now has entitlements, and this release signs at the upload, which would drop them: scripts/ios-release.sh needs a change first"
 fi
+aw_swift_probe under "$PROFILE" || failed "Seatbelt cannot compile Swift App Intents"
 echo "building (unsigned)"
 # masked COMMAND...: run it with its output in a log, without the ids. They are in the file only until the command ends
 masked() {

@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Aw.Sindri.Ui.Phone.Views.PhoneApp"
              Name="Sindri"
-             RequestedThemeVariant="Dark">
+             RequestedThemeVariant="Default">
   <!-- The desktop app's tokens, icons and Fluent mapping, and the phone's own sizes and controls over them. The phone is dark only (#6112). -->
   <Application.Resources>
     <ResourceDictionary>

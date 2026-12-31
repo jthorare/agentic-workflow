@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Phone.Intents;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -18,6 +19,9 @@ public sealed class PhoneApp : Application
 {
     private readonly PhonePorts? _ports;
     private PhoneViewModel? _phone;
+
+    internal PhoneIntentHost? Intents { get; init; }
+
     private bool _contrast;
 
     /// <summary>The theme only: for the XAML loader and the headless tests.</summary>
@@ -47,9 +51,10 @@ public sealed class PhoneApp : Application
         {
             // The view models take the current context when they are built, and the link reports on its own threads.
             AvaloniaSynchronizationContext.InstallIfNeeded();
-            _phone = new PhoneViewModel(_ports, PhoneTabs.All);
+            _phone = new PhoneViewModel(_ports, PhoneTabs.All, Intents?.Book);
             lifetime.MainView = new PhoneView { DataContext = _phone };
             _ = Follow(_ports.System);
+            Intents?.Attach(_phone);
         }
 
         base.OnFrameworkInitializationCompleted();

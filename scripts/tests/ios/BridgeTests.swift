@@ -10,6 +10,17 @@ enum BridgeTests {
     static func main() async throws {
         let read = Request(intent: "CheckNeedsYou", computerId: "studio")
         await expectFailure(read)
+        installCallbacks()
+        let answer = try await SindriBridge.call(read)
+        precondition(answer.spoken == "Check café" && answer.requiresForeground == true && answer.targetTab == "mate")
+        await expectFailure(Request(intent: "Oversize", computerId: "studio"))
+        await expectFailure(Request(intent: "Malformed", computerId: "studio"))
+        await expectFailure(Request(intent: "TellMate", text: String(repeating: "é", count: 32768)))
+        precondition(calls == 3 && freed == 3)
+        print("Native bridge passed: UTF-8, registration, bounds, malformed reply and release")
+    }
+
+    nonisolated static func installCallbacks() {
         register({ input, length, count in
             BridgeTests.calls += 1
             let json = String(decoding: UnsafeBufferPointer(start: input, count: Int(length)), as: UTF8.self)
@@ -23,13 +34,6 @@ enum BridgeTests {
             pointer.deallocate()
             BridgeTests.freed += 1
         })
-        let answer = try await SindriBridge.call(read)
-        precondition(answer.spoken == "Check café" && answer.requiresForeground == true && answer.targetTab == "mate")
-        await expectFailure(Request(intent: "Oversize", computerId: "studio"))
-        await expectFailure(Request(intent: "Malformed", computerId: "studio"))
-        await expectFailure(Request(intent: "TellMate", text: String(repeating: "é", count: 32768)))
-        precondition(calls == 3 && freed == 3)
-        print("Native bridge passed: UTF-8, registration, bounds, malformed reply and release")
     }
 
     static func expectFailure(_ request: Request) async {

@@ -232,4 +232,20 @@ aw_built_app() {
 aw_plist_value() { plutil -extract "$2" raw -o - "$1" 2>/dev/null; }
 
 # aw_build_errors LOG: the distinct compiler and build errors, without the project in brackets
-aw_build_errors() { grep -hE '(: |^)error [A-Z]+[0-9]+ ?:' "$1" | sed -E 's/^[[:space:]]*//; s/ \[[^]]*\]$//' | sort -u | head -n "${2:-20}"; }
+aw_build_errors() { grep -hE '(: |^)error [A-Z]+[0-9]+ ?:|:[0-9]+:[0-9]+: (fatal )?error:|^error:' "$1" | sed -E 's/^[[:space:]]*//; s/ \[[^]]*\]$//' | sort -u | head -n "${2:-20}"; }
+
+# Use the app build's sandbox wrapper and a private module cache.
+aw_swift_probe() {
+  local t
+  for t in swiftc appintentsmetadataprocessor; do
+    "$@" xcrun --find "$t" >/dev/null || { echo "Seatbelt cannot find $t"; return 1; }
+  done
+  "$@" /bin/bash -c '
+    set -eu
+    scratch=$(mktemp -d)
+    trap "find \"\$scratch\" -depth -delete" EXIT
+    export CLANG_MODULE_CACHE_PATH="$scratch/clang" SWIFTC_MODULECACHE_PATH="$scratch/swift"
+    echo "import AppIntents" | xcrun --sdk iphoneos swiftc -target arm64-apple-ios17.0 \
+      -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -module-cache-path "$scratch/swift" -parse-as-library -c - -o "$scratch/probe.o"
+  '
+}

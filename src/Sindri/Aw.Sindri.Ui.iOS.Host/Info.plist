@@ -22,14 +22,18 @@
   </array>
   <key>UILaunchScreen</key>
   <dict/>
-  <key>UIUserInterfaceStyle</key>
-  <string>Dark</string>
+  <key>INAlternativeAppNames</key>
+  <array>
+    <dict><key>INAlternativeAppName</key><string>Sindri</string></dict>
+    <dict><key>INAlternativeAppName</key><string>Sindri Mate</string></dict>
+    <dict><key>INAlternativeAppName</key><string>Sindri App</string></dict>
+  </array>
   <key>UISupportedInterfaceOrientations</key>
   <array>
     <string>UIInterfaceOrientationPortrait</string>
   </array>
   <key>NSFaceIDUsageDescription</key>
-  <string>Sindri asks for Face ID before it shows your computers.</string>
+  <string>Sindri checks that it’s you before showing your computers.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Sindri connects to your computers on your own network.</string>
 </dict>
