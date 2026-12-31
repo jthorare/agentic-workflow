@@ -53,7 +53,7 @@ if [ -n "${JOB:-}" ]; then
   touch "$RUN/started.$JOB"
   for _ in $(seq 1 400); do [ -e "$RUN/go.$JOB" ] || [ -e "$RUN/go.all" ] && break; sleep 0.05; done
 fi
-echo "dotnet type=${AW_HEAVY_TYPE:-none} mode=${AW_HEAVY_MODE:-none} cpus=${DOTNET_PROCESSOR_COUNT:-unset} nr=${MSBUILDDISABLENODEREUSE:-unset} srv=${DOTNET_CLI_USE_MSBUILD_SERVER:-unset} extra=${CUSTOM_FLAG:-unset} args=$*"
+echo "dotnet type=${AW_HEAVY_TYPE:-none} mode=${AW_HEAVY_MODE:-none} slot=${AW_HEAVY_SLOT:-unset} cpus=${DOTNET_PROCESSOR_COUNT:-unset} nr=${MSBUILDDISABLENODEREUSE:-unset} srv=${DOTNET_CLI_USE_MSBUILD_SERVER:-unset} extra=${CUSTOM_FLAG:-unset} args=$*"
 EOF
 cat > "$STUB/xcodebuild" <<'EOF'
 #!/usr/bin/env bash
@@ -77,10 +77,6 @@ echo "eslint type=${AW_HEAVY_TYPE:-none} args=$*"
 EOF
 chmod +x "$STUB/systemd-run" "$STUB/dotnet" "$STUB/xcodebuild" "$STUB/xcrun" "$STUB/vale" "$STUB/eslint"
 export AW_HEAVY_TEST_PATH="$STUB"
-
-# Wrapper copy with TIMEOUT=1 for timeout tests
-mkdir -p "$WORK/scripts"; ln -s "$ROOT/config" "$WORK/config"
-ONE="$WORK/scripts/heavy-one.sh"; sed 's/^TIMEOUT=5400$/TIMEOUT=1/' "$HEAVY" > "$ONE"
 
 H() { local f rc; f="$(mktemp "$WORK/h.XXXXXX")"; bash "$HEAVY" "$@" > "$f" 2>&1; rc=$?; cat "$f"; rm -f "$f"; return $rc; }
 wait_for() { local i; for i in $(seq 1 150); do eval "$1" && return 0; sleep 0.1; done; return 1; }
@@ -110,7 +106,7 @@ reset() {
   JOB_ENV=""
 }
 
-# --- 1. Default job-type registry table in config/lib/heavy-config.sh ---
+# --- 1. Default job-type registry table via heavy status --json and heavy-config.sh ---
 # shellcheck source=../../config/lib/heavy-config.sh
 . "$CONFIG"
 
@@ -132,7 +128,10 @@ rm -f "$STATE/heavy-light-cap"
 check "dotnet-build falls back to AW_HEAVY_LIGHT_SLOTS when set" "$(AW_HEAVY_LIGHT_SLOTS=3 AW_HEAVY_TEST_CPUS=18 heavy_class_cap dotnet-build)" "3"
 echo 3 > "$STATE/heavy-slots-cap"
 check "default class preserves heavy-slots-cap" "$(heavy_class_cap default 1)" "3"
-rm -f "$STATE/heavy-slots-cap"
+# default class ignores JSON default.slots so status and box-wide enforcement stay consistent
+printf '{"classes":{"default":{"slots":9}}}\n' > "$STATE/heavy-registry.json"
+check "default class ignores JSON default.slots (stays at heavy-slots-cap=3)" "$(H status --json | jq -r '.classes.default.cap')" "3"
+rm -f "$STATE/heavy-slots-cap" "$STATE/heavy-registry.json"
 
 check "default cpus: dotnet-build is 2" "$(heavy_class_cpus dotnet-build)" "2"
 check "default cpus: dotnet-test is 2" "$(heavy_class_cpus dotnet-test)" "2"
@@ -146,24 +145,66 @@ check "default msbuild_m: default is 0" "$(heavy_class_msbuild_m default)" "0"
 check "AW_HEAVY_MSBUILD_M=3 overrides msbuild_m" "$(AW_HEAVY_MSBUILD_M=3 heavy_class_msbuild_m dotnet-build)" "3"
 check "AW_HEAVY_MSBUILD_M=0 disables msbuild_m" "$(AW_HEAVY_MSBUILD_M=0 heavy_class_msbuild_m dotnet-build)" "0"
 
-# --- 2. Registry JSON overrides ($AW_STATE_DIR/heavy-registry.json and AW_HEAVY_REGISTRY) ---
+# --- 2. Registry JSON overrides ($AW_STATE_DIR/heavy-registry.json, AW_HEAVY_REGISTRY, python3 fallback, malformed keys) ---
 reset
 cat > "$STATE/heavy-registry.json" <<'JSON'
 {
   "classes": {
     "xcodebuild": { "slots": 2, "cpus": 6 },
-    "dotnet-build": { "slots": 3, "cpus": 2, "msbuild_m": 3, "env": { "CUSTOM_FLAG": "from-registry" } },
-    "custom-gpu": { "slots": 1, "cpus": 8 }
+    "dotnet-build": {
+      "slots": 3,
+      "cpus": 3,
+      "msbuild_m": 3,
+      "env": {
+        "CUSTOM_FLAG": "from-registry",
+        "MSBUILDDISABLENODEREUSE": "0",
+        "BAD-KEY": "nope",
+        "1FOO": "nope",
+        "NESTED_OBJ": {"a": 1}
+      }
+    },
+    "custom-gpu": { "slots": 1, "cpus": 8 },
+    "bad/class": { "slots": 5 }
   }
 }
 JSON
-check "registry json: xcodebuild slots overridden to 2" "$(heavy_class_cap xcodebuild)" "2"
-check "registry json: xcodebuild cpus overridden to 6" "$(heavy_class_cpus xcodebuild)" "6"
-check "registry json: dotnet-build slots overridden to 3" "$(heavy_class_cap dotnet-build)" "3"
-check "registry json: dotnet-build msbuild_m overridden to 3" "$(heavy_class_msbuild_m dotnet-build)" "3"
-check "registry json: custom-gpu class registered with cap 1" "$(heavy_class_cap custom-gpu)" "1"
-check "registry json: heavy_class_known recognizes custom-gpu" "$(heavy_class_known custom-gpu && echo yes || echo no)" "yes"
-check "registry json: unlisted class keeps built-in default (playwright=2)" "$(heavy_class_cap playwright)" "2"
+sj="$(H status --json)"
+check "registry json (via heavy status): xcodebuild slots=2 cpus=6" "$(jq -r '.classes.xcodebuild | "\(.cap)/\(.cpus)"' <<<"$sj")" "2/6"
+check "registry json (via heavy status): dotnet-build slots=3 cpus=3 msbuildM=3" "$(jq -r '.classes["dotnet-build"] | "\(.cap)/\(.cpus)/\(.msbuildM)"' <<<"$sj")" "3/3/3"
+check "registry json (via heavy status): custom-gpu registered with cap=1 cpus=8" "$(jq -r '.classes["custom-gpu"] | "\(.cap)/\(.cpus)"' <<<"$sj")" "1/8"
+check "registry json: invalid class name 'bad/class' is filtered out of status --json" "$(jq -r '.classes | has("bad/class")' <<<"$sj")" "false"
+check "registry json: unlisted class keeps built-in default (playwright=2)" "$(jq -r '.classes.playwright.cap' <<<"$sj")" "2"
+
+out="$(H dotnet build App.csproj)"
+has "registry msbuild_m=3 injects -m:3" "$out" "args=build App.csproj -m:3"
+has "registry cpus=3 sets DOTNET_PROCESSOR_COUNT=3" "$out" "cpus=3"
+has "registry env exports CUSTOM_FLAG=from-registry" "$out" "extra=from-registry"
+has "registry env can override built-in MSBUILDDISABLENODEREUSE=0 when caller unset" "$out" "nr=0"
+out="$(CUSTOM_FLAG=caller-wins MSBUILDDISABLENODEREUSE=1 H dotnet build App.csproj)"
+has "caller env beats registry env (CUSTOM_FLAG)" "$out" "extra=caller-wins"
+has "caller env beats registry env (MSBUILDDISABLENODEREUSE)" "$out" "nr=1"
+# Ensure malformed env keys never leak or break export
+out_bad="$(H --type dotnet-build bash -c 'env | grep -E "^(BAD-KEY|1FOO|NESTED_OBJ)=" | wc -l | tr -d " "')"
+check "malformed registry env keys and non-scalar values are ignored" "$out_bad" "0"
+
+# python3 fallback when jq is absent from PATH (tested end-to-end through scripts/heavy.sh!)
+if command -v python3 >/dev/null 2>&1; then
+  NOJQ="$WORK/nojq"; mkdir -p "$NOJQ"
+  IFS=: read -r -a _pdirs <<< "$PATH"
+  for _d in "${_pdirs[@]}"; do
+    [ -d "$_d" ] || continue
+    for _t in "$_d"/*; do
+      _n="${_t##*/}"
+      [ "$_n" = jq ] && continue
+      if [ -x "$_t" ] && [ ! -d "$_t" ] && [ ! -e "$NOJQ/$_n" ]; then ln -s "$_t" "$NOJQ/$_n"; fi
+    done
+  done
+  sj_py="$(PATH="$NOJQ" bash "$HEAVY" status --json)"
+  check "python3 fallback (no jq): valid JSON with loaded=true and dotnet-build cap=3 msbuildM=3" \
+    "$(jq -r '"\(.registry.loaded)/\(.classes["dotnet-build"].cap)/\(.classes["dotnet-build"].msbuildM)/\(.classes["custom-gpu"].cap)"' <<<"$sj_py")" "true/3/3/1"
+  out_py="$(PATH="$NOJQ" bash "$HEAVY" dotnet build App.csproj)"
+  has "python3 fallback (no jq): heavy.sh injects -m:3 and CUSTOM_FLAG=from-registry" "$out_py" "extra=from-registry args=build App.csproj -m:3"
+fi
 
 # Flat JSON format via AW_HEAVY_REGISTRY beats $AW_STATE_DIR/heavy-registry.json
 ALT_REG="$WORK/alt-registry.json"
@@ -173,19 +214,40 @@ cat > "$ALT_REG" <<'JSON'
   "lint": { "slots": 10 }
 }
 JSON
-check "AW_HEAVY_REGISTRY flat format overrides state registry" "$(AW_HEAVY_REGISTRY="$ALT_REG" heavy_class_cap xcodebuild)" "4"
-check "AW_HEAVY_REGISTRY flat format overrides lint to 10" "$(AW_HEAVY_REGISTRY="$ALT_REG" heavy_class_cap lint)" "10"
+check "AW_HEAVY_REGISTRY flat format overrides state registry (via heavy status)" \
+  "$(AW_HEAVY_REGISTRY="$ALT_REG" H status --json | jq -r '"\(.classes.xcodebuild.cap)/\(.classes.lint.cap)"')" "4/10"
 
-# Malformed JSON falls back safely to defaults
+# Malformed JSON falls back safely to defaults (via heavy.sh)
 printf '{not valid json' > "$STATE/heavy-registry.json"
-check "malformed heavy-registry.json falls back to default (xcodebuild=1)" "$(heavy_class_cap xcodebuild)" "1"
+check "malformed heavy-registry.json falls back to default (loaded=false, xcodebuild=1)" \
+  "$(H status --json | jq -r '"\(.registry.loaded)/\(.classes.xcodebuild.cap)"')" "false/1"
 rm -f "$STATE/heavy-registry.json"
 
-# --- 3. Auto-classification from wrapped command argv ---
+# --- 3. Auto-classification & regression checks (Aw.Evidence, dotnet format, slnx, verify-changed) ---
 check "classify: dotnet build" "$(heavy_classify_cmd dotnet build App.csproj)" "dotnet-build"
 check "classify: path-qualified dotnet msbuild" "$(heavy_classify_cmd "$STUB/dotnet" msbuild Foo.proj)" "dotnet-build"
-check "classify: dotnet publish" "$(heavy_classify_cmd dotnet publish src/App)" "dotnet-build"
-check "classify: dotnet test" "$(heavy_classify_cmd dotnet test --project tests/T)" "dotnet-test"
+check "classify: dotnet build Aw.Evidence -> dotnet-build (not ui-evidence)" \
+  "$(heavy_classify_cmd dotnet build src/Evidence/Aw.Evidence.Host/Aw.Evidence.Host.csproj)" "dotnet-build"
+check "classify: dotnet test Aw.Evidence.Tests -> dotnet-test (not ui-evidence)" \
+  "$(heavy_classify_cmd dotnet test --project tests/Aw.Evidence.Tests)" "dotnet-test"
+check "classify: dotnet test --filter playwright -> dotnet-test (not playwright)" \
+  "$(heavy_classify_cmd dotnet test --filter playwright)" "dotnet-test"
+check "classify: dotnet run Aw.Evidence -> ui-evidence" \
+  "$(heavy_classify_cmd dotnet run --project src/Evidence/Aw.Evidence.Host)" "ui-evidence"
+check "classify: dotnet run other -> dotnet-build" \
+  "$(heavy_classify_cmd dotnet run --project src/App/App.csproj)" "dotnet-build"
+check "classify: bash skills/ui-evidence/.../locks.test.sh -> bash-test (not ui-evidence)" \
+  "$(heavy_classify_cmd bash skills/ui-evidence/scripts/lib/tests/locks.test.sh)" "bash-test"
+check "classify: dotnet build AgenticWorkflow.slnx -> default (box-wide memory-guarded)" \
+  "$(heavy_classify_cmd dotnet build AgenticWorkflow.slnx -warnaserror)" "default"
+check "classify: dotnet publish -> default (box-wide memory-guarded)" \
+  "$(heavy_classify_cmd dotnet publish src/Meta/Aw.Meta.Host/Aw.Meta.Host.csproj)" "default"
+check "classify: dotnet pack -> default (box-wide memory-guarded)" \
+  "$(heavy_classify_cmd dotnet pack src/Toolkit/Aw.Sindri.Toolkit.csproj)" "default"
+check "classify: dotnet format -> default (box-wide memory-guarded)" \
+  "$(heavy_classify_cmd dotnet format --verify-no-changes)" "default"
+check "classify: bash scripts/verify-changed.sh -> default (session-only, no lint lock)" \
+  "$(heavy_classify_cmd bash scripts/verify-changed.sh)" "default"
 check "classify: xcodebuild" "$(heavy_classify_cmd xcodebuild -scheme App build)" "xcodebuild"
 check "classify: ios-sim script" "$(heavy_classify_cmd bash scripts/ios-sim.sh boot)" "ios-sim"
 check "classify: xcrun simctl" "$(heavy_classify_cmd xcrun simctl list devices)" "ios-sim"
@@ -196,7 +258,6 @@ check "classify: *.test.sh" "$(heavy_classify_cmd bash scripts/tests/heavy.test.
 check "classify: vale" "$(heavy_classify_cmd vale docs/README.md)" "prose"
 check "classify: check-prose.sh" "$(heavy_classify_cmd bash scripts/check-prose.sh)" "prose"
 check "classify: eslint" "$(heavy_classify_cmd eslint src/)" "lint"
-check "classify: dotnet format" "$(heavy_classify_cmd dotnet format --verify-no-changes)" "lint"
 check "classify: check-deps.mjs" "$(heavy_classify_cmd node scripts/check-deps.mjs)" "lint"
 check "classify: plain echo -> default" "$(heavy_classify_cmd echo hello)" "default"
 
@@ -205,9 +266,22 @@ reset
 out="$(H dotnet build App.csproj)"
 has "dotnet build injects -m:2" "$out" "args=build App.csproj -m:2"
 has "dotnet build exports AW_HEAVY_TYPE=dotnet-build" "$out" "type=dotnet-build"
+has "dotnet build takes heavy-class-dotnet-build.lock" "$out" "slot=$LOCKS/heavy-class-dotnet-build.lock"
 has "dotnet build sets DOTNET_PROCESSOR_COUNT=2" "$out" "cpus=2"
 has "dotnet build sets MSBUILDDISABLENODEREUSE=1" "$out" "nr=1"
 has "dotnet build sets DOTNET_CLI_USE_MSBUILD_SERVER=0" "$out" "srv=0"
+
+out="$(H dotnet build src/Evidence/Aw.Evidence.Host/Aw.Evidence.Host.csproj)"
+has "Aw.Evidence dotnet build gets dotnet-build class and -m:2" "$out" "type=dotnet-build"
+has "Aw.Evidence dotnet build injects -m:2" "$out" "Aw.Evidence.Host.csproj -m:2"
+
+out="$(H dotnet build AgenticWorkflow.slnx -warnaserror)"
+has "whole-solution build keeps box-wide heavy-job.lock" "$out" "slot=$LOCKS/heavy-job.lock"
+has "whole-solution build still injects -m:2" "$out" "args=build AgenticWorkflow.slnx -warnaserror -m:2"
+
+out="$(H dotnet publish src/Meta/Aw.Meta.Host/Aw.Meta.Host.csproj)"
+has "dotnet publish keeps box-wide heavy-job.lock" "$out" "slot=$LOCKS/heavy-job.lock"
+has "dotnet publish still injects -m:2" "$out" "Aw.Meta.Host.csproj -m:2"
 
 out="$(H dotnet msbuild Foo.proj)"
 has "dotnet msbuild injects -m:2" "$out" "args=msbuild Foo.proj -m:2"
@@ -222,6 +296,14 @@ lacks "explicit -m:1 within cap emits no notice" "$out" "exceeds dotnet-build ca
 out="$(H dotnet build App.csproj -m:8)"
 has "dotnet build keeps explicit -m:8" "$out" "args=build App.csproj -m:8"
 has "explicit -m:8 above cap emits advisory notice" "$out" "heavy: notice: explicit -m:8 exceeds dotnet-build cap (-m:2)"
+
+out="$(H dotnet build App.csproj -m 8)"
+has "dotnet build keeps explicit space-separated -m 8" "$out" "args=build App.csproj -m 8"
+has "explicit space-separated -m 8 above cap emits advisory notice" "$out" "heavy: notice: explicit -m 8 exceeds dotnet-build cap (-m:2)"
+
+out="$(H dotnet build App.csproj -m)"
+has "dotnet build keeps explicit bare -m" "$out" "args=build App.csproj -m"
+has "explicit bare -m emits unbounded parallelism notice" "$out" "heavy: notice: explicit -m uses unbounded MSBuild parallelism"
 
 out="$(H dotnet build App.csproj -maxcpucount:2)"
 has "dotnet build keeps explicit -maxcpucount:2" "$out" "args=build App.csproj -maxcpucount:2"
@@ -251,22 +333,6 @@ lacks "dotnet test does not inject -m:2 (MTP safe)" "$out" "-m:2"
 has "dotnet test exports AW_HEAVY_TYPE=dotnet-test" "$out" "type=dotnet-test"
 has "dotnet test sets DOTNET_PROCESSOR_COUNT=2" "$out" "cpus=2"
 
-# Registry env & msbuild_m applied in heavy.sh
-cat > "$STATE/heavy-registry.json" <<'JSON'
-{
-  "classes": {
-    "dotnet-build": { "slots": 3, "cpus": 3, "msbuild_m": 3, "env": { "CUSTOM_FLAG": "from-reg" } }
-  }
-}
-JSON
-out="$(H dotnet build App.csproj)"
-has "registry msbuild_m=3 injects -m:3" "$out" "args=build App.csproj -m:3"
-has "registry cpus=3 sets DOTNET_PROCESSOR_COUNT=3" "$out" "cpus=3"
-has "registry env exports CUSTOM_FLAG=from-reg" "$out" "extra=from-reg"
-out="$(CUSTOM_FLAG=caller-wins H dotnet build App.csproj)"
-has "caller env beats registry env" "$out" "extra=caller-wins"
-rm -f "$STATE/heavy-registry.json"
-
 # --- 5. --type flag validation ---
 out="$(H --type 2>&1)"; rc=$?
 check "--type with no class: exit 2" "$rc" "2"
@@ -275,21 +341,85 @@ check "--type with path traversal: exit 2" "$rc" "2"
 out="$(H --type=xcodebuild xcodebuild -scheme App)"
 has "--type=xcodebuild runs with AW_HEAVY_TYPE=xcodebuild" "$out" "type=xcodebuild"
 
-# --- 6. Per-class lock pool isolation, dead-holder reclaim, FIFO fairness, dynamic cap re-read ---
+# --- 6. TLC safety invariants: no dotnet split-brain, custom-class fallback revert, cap-lowering re-check ---
 reset
-# dotnet-build backward compatibility vs per-class pool:
-# Without --type and without registry override, auto dotnet build keeps box-wide lock (install-meta.sh compatibility).
-out="$(H dotnet build App.csproj)"
-has "auto dotnet build without registry keeps -m:2 and dotnet-build type" "$out" "type=dotnet-build"
-out="$(H --type dotnet-build bash -c 'echo slot=$AW_HEAVY_SLOT')"
-has "explicit --type dotnet-build uses heavy-class-dotnet-build.lock" "$out" "slot=$LOCKS/heavy-class-dotnet-build.lock"
-printf '{"classes":{"dotnet-build":{"slots":3}}}\n' > "$STATE/heavy-registry.json"
-out="$(H dotnet build App.csproj)"
-out_slot="$(H bash -c 'echo slot=$AW_HEAVY_SLOT' _ dotnet build)"
-has "auto dotnet-build with registry slots override uses heavy-class-dotnet-build.lock" "$out_slot" "slot=$LOCKS/heavy-class-dotnet-build.lock"
-rm -f "$STATE/heavy-registry.json"
+# 6a. No split-brain: auto `heavy dotnet build` and `heavy --type dotnet-build dotnet build` share one pool!
+printf '{"classes":{"dotnet-build":{"slots":1}}}\n' > "$STATE/heavy-registry.json"
+job d1 dotnet build One.csproj; wait_for 'started d1'
+job d2 --type dotnet-build dotnet build Two.csproj; wait_for 'waiting d2'
+check "no split-brain: auto dotnet build and --type dotnet-build share heavy-class-dotnet-build.lock (cap 1)" \
+  "$(yn 'started d1 && ! started d2')" "yes"
+go d1; wait_for 'started d2'
+check "no split-brain: second starts once first releases" "$(yn 'started d2')" "yes"
 
-# xcodebuild has cap=1; playwright has cap=2. Two xcodebuilds serialize while playwright runs concurrently!
+# 6b. Custom-class fallback revert (TLC CustomFallbackCapRespected):
+# Removing custom-gpu from heavy-registry.json while jobs wait reverts cap to GIVEN_SLOTS=1!
+reset
+printf '{"classes":{"custom-gpu":{"slots":2}}}\n' > "$STATE/heavy-registry.json"
+mkdir -p "$LOCKS/heavy-class-custom-gpu.lock" "$LOCKS/heavy-class-custom-gpu.lock.2"
+echo "$$ 2026-01-01T00:00:00Z session=x held" > "$LOCKS/heavy-class-custom-gpu.lock/owner"
+echo "$$ 2026-01-01T00:00:00Z session=x held" > "$LOCKS/heavy-class-custom-gpu.lock.2/owner"
+JOB_ENV="AW_HEAVY_SLOTS=1"
+job cg1 --type custom-gpu bash -c 'touch "$RUN/started.cg1"; for _ in $(seq 1 400); do [ -e "$RUN/go.cg1" ] || [ -e "$RUN/go.all" ] && break; sleep 0.05; done'
+wait_for 'waiting cg1'
+# Now remove custom-gpu from registry (reverts to fallback GIVEN_SLOTS=1) and free slot 2 only!
+rm -f "$STATE/heavy-registry.json"
+rm -rf "$LOCKS/heavy-class-custom-gpu.lock.2"
+sleep 1.5
+check "custom-class revert: removing custom-gpu reverts waiting job to fallback cap 1 (stays off slot 2)" \
+  "$(yn '! started cg1 && [ ! -d "$LOCKS/heavy-class-custom-gpu.lock.2" ]')" "yes"
+rm -rf "$LOCKS/heavy-class-custom-gpu.lock"
+wait_for 'started cg1'
+check "custom-class revert: job takes slot 1 once slot 1 frees" "$(yn 'started cg1')" "yes"
+
+# 6c. Take-then-check cap lowering mid-acquire (slot_still_allowed class:*):
+# An mkdir shim lowers xcodebuild cap from 2 to 1 right before mkdir of slot 2!
+reset
+printf '{"classes":{"xcodebuild":{"slots":2}}}\n' > "$STATE/heavy-registry.json"
+mkdir -p "$LOCKS/heavy-class-xcodebuild.lock"
+echo "$$ 2026-01-01T00:00:00Z session=x held" > "$LOCKS/heavy-class-xcodebuild.lock/owner"
+SHIM_LOWER="$WORK/shim-lower"; mkdir -p "$SHIM_LOWER"
+cat > "$SHIM_LOWER/mkdir" <<'SHIM'
+#!/usr/bin/env bash
+case "${@: -1}" in *.lock.2) printf '{"classes":{"xcodebuild":{"slots":1}}}\n' > "$AW_STATE_DIR/heavy-registry.json" ;; esac
+exec /bin/mkdir "$@"
+SHIM
+chmod +x "$SHIM_LOWER/mkdir"
+JOB_ENV="AW_HEAVY_TEST_PATH=$SHIM_LOWER:$STUB"
+job xl1 xcodebuild -scheme Lowered
+wait_for 'waiting xl1'; sleep 1.5
+check "slot_still_allowed class:*: cap lowered to 1 mid-acquire gives slot 2 back and keeps waiting" \
+  "$(yn '! started xl1 && [ ! -d "$LOCKS/heavy-class-xcodebuild.lock.2" ]')" "yes"
+rm -rf "$LOCKS/heavy-class-xcodebuild.lock"
+wait_for 'started xl1'
+check "slot_still_allowed class:*: starts once slot 1 is free" "$(yn 'started xl1')" "yes"
+
+# 6d. Per-class older_peer cap re-read ($k > $PEER_SLOTS on 2-slot class):
+# An older waiter wrote slots:1 while registry raises playwright cap to 2 -> older waiter can take slot 2 too, so newer job stands back!
+reset
+printf '{"classes":{"playwright":{"slots":2}}}\n' > "$STATE/heavy-registry.json"
+(while kill -0 "$$" 2>/dev/null; do sleep 1; done) & live=$!; bgpids+=("$live")
+mkdir -p "$LOCKS/heavy-wait"
+# Compute start token matching heavy.sh's pid_start
+if [ -r "/proc/$live/stat" ]; then
+  _l="$(cat "/proc/$live/stat")"; read -r -a _f <<< "${_l##*) }"; _st="${_f[19]:-}"
+else
+  _l="$(ps -o lstart= -p "$live" 2>/dev/null)"; read -r -a _f <<< "$_l"; _st="$(IFS=_; printf '%s' "${_f[*]-}")"
+fi
+printf '{"pid":%s,"session":%s,"lock":"class:playwright","since":"2026-01-01T00:00:00Z","start":"%s","slots":1,"argv":["x"],"cwd":"/","fifo":1}\n' \
+  "$live" "$$" "$_st" > "$LOCKS/heavy-wait/$live"
+mkdir -p "$LOCKS/heavy-class-playwright.lock"
+echo "$live 2026-01-01T00:00:00Z session=x held" > "$LOCKS/heavy-class-playwright.lock/owner"
+job pf1 --type playwright bash -c 'touch "$RUN/started.pf1"; for _ in $(seq 1 400); do [ -e "$RUN/go.pf1" ] || [ -e "$RUN/go.all" ] && break; sleep 0.05; done'
+wait_for 'waiting pf1'; sleep 1.5
+check "older_peer class:*: older 1-slot waiter with registry cap 2 holds slot 2 back" "$(yn '! started pf1')" "yes"
+rm -f "$LOCKS/heavy-wait/$live"
+wait_for 'started pf1'
+check "older_peer class:*: once older waiter leaves, job takes slot 2" "$(yn 'started pf1 && [ -d "$LOCKS/heavy-class-playwright.lock.2" ]')" "yes"
+kill "$live" 2>/dev/null || true
+
+# --- 7. Per-class isolation, heavy status --json, dynamic raise, FIFO, dead-holder reclaim ---
+reset
 job x1 xcodebuild -scheme One; wait_for 'started x1'
 job x2 xcodebuild -scheme Two; wait_for 'waiting x2'
 check "xcodebuild cap 1: first runs, second waits" "$(yn 'started x1 && ! started x2')" "yes"
@@ -297,16 +427,17 @@ check "xcodebuild lock path is heavy-class-xcodebuild.lock" "$(yn '[ -d "$LOCKS/
 check "xcodebuild wait file carries class:xcodebuild and fifo:1" \
   "$(yn 'grep -q "\"lock\":\"class:xcodebuild\"" "$LOCKS/heavy-wait/$(pid_of x2)" && grep -q "\"fifo\":1" "$LOCKS/heavy-wait/$(pid_of x2)"')" "yes"
 
-# A playwright job runs concurrently while xcodebuild is full!
 job p1 --type playwright bash -c 'touch "$RUN/started.p1"; for _ in $(seq 1 400); do [ -e "$RUN/go.p1" ] || [ -e "$RUN/go.all" ] && break; sleep 0.05; done'
 wait_for 'started p1'
 check "class isolation: playwright runs concurrently while xcodebuild pool is full" "$(yn 'started p1 && ! started x2')" "yes"
 
-# --- 7. heavy status --json & human-readable heavy status while x1 holds and x2 waits ---
+# Plant a stray invalid-named lock dir to prove status --json ignores it safely
+mkdir -p "$LOCKS/heavy-class-bad name.lock"
 status_json="$(H status --json)"
 check "heavy status --json exits 0" "$?" "0"
 if command -v jq >/dev/null 2>&1; then
   check "status --json is valid JSON" "$(jq -e 'type == "object"' <<<"$status_json" >/dev/null 2>&1 && echo ok || echo bad)" "ok"
+  check "status --json ignores invalid lock dir name" "$(jq -r '.classes | has("bad name")' <<<"$status_json")" "false"
   check "status --json: xcodebuild cap=1 inUse=1 waiting=1" \
     "$(jq -r '.classes.xcodebuild | "\(.cap)/\(.inUse)/\(.waiting)"' <<<"$status_json")" "1/1/1"
   check "status --json: playwright cap=2 inUse=1 waiting=0" \
@@ -320,8 +451,9 @@ if command -v jq >/dev/null 2>&1; then
   check "status --json works even when AW_HEAVY_LOCK_HELD=1" \
     "$(AW_HEAVY_LOCK_HELD=1 H status --json | jq -r '.classes.xcodebuild.inUse')" "1"
 fi
+rmdir "$LOCKS/heavy-class-bad name.lock" 2>/dev/null || true
 status_txt="$(H status)"
-has "human-readable heavy status lists xcodebuild 1/1" "$status_txt" "xcodebuild"
+has "human-readable heavy status lists xcodebuild" "$status_txt" "xcodebuild"
 
 # Dynamic registry cap re-read: raise xcodebuild cap to 2 while x2 waits -> x2 starts!
 printf '{"classes":{"xcodebuild":{"slots":2}}}\n' > "$STATE/heavy-registry.json"

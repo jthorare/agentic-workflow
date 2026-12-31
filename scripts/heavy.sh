@@ -232,7 +232,9 @@ heavy_status() {
   [ "${1:-}" = "--json" ] && want_json=1
   state_dir="${AW_STATE_DIR:-$HOME/.agentic-workflow}"
   reg_path="$(heavy_registry_file)"
-  if _heavy_registry_query valid 2>/dev/null; then reg_loaded=true; fi
+  _HEAVY_REG_PINNED=0
+  if heavy_registry_refresh force 2>/dev/null; then reg_loaded=true; fi
+  _HEAVY_REG_PINNED=1
   box_cap="$(heavy_cap "$GIVEN_SLOTS")"
   box_res="$(heavy_reserve "$box_cap")"
   light_cap="$(heavy_light_cap "$LIGHT_GIVEN")"
@@ -299,6 +301,7 @@ heavy_status() {
       printf '%-16s %8s %8s %5s %9s\n' "$cls" "${STATUS_IN_USE}/${ccap}" "$STATUS_WAITING" "$ccpus" "$cmsb"
     done <<< "$all_classes"
   fi
+  _HEAVY_REG_PINNED=0
   return 0
 }
 
@@ -369,7 +372,8 @@ fi
 # Auto-classify the job type from argv unless --type was explicitly given (#7482).
 # Legacy callers that pass --expensive or --light explicitly without --type keep using the flat box-wide/light pools
 # (preserving full backward compatibility with heavy-slots-cap, heavy-light-cap, and existing heavy*.test.sh suites).
-# Callers using --type <class> (other than default) or auto mode for a non-default class use per-class lock pools.
+# Otherwise every non-default class maps deterministically to a single pool (`heavy-class-<class>.lock`), regardless of
+# whether --type was passed or whether heavy-registry.json existed at startup (prevents split-brain pool selection).
 if [ -n "$req_type" ]; then
   job_type="$req_type"
 else
@@ -379,20 +383,11 @@ use_class_pool=0
 if [ -n "$req_type" ]; then
   [ "$job_type" = default ] || use_class_pool=1
 elif [ -z "$explicit_mode" ] && [ "$job_type" != default ]; then
-  case "$job_type" in
-    dotnet-build|dotnet-test)
-      # Preserve legacy box-wide lock semantics (install-meta.sh, install-cs.sh) unless the class is explicitly configured
-      # in the box's heavy-registry.json or requested via --type; CPU and MSBuild -m caps still apply either way.
-      if [ -n "$(_heavy_registry_query field "$job_type" slots 2>/dev/null || true)" ]; then
-        use_class_pool=1
-      fi ;;
-    *) use_class_pool=1 ;;
-  esac
+  use_class_pool=1
 fi
-CLASS_GIVEN=1
-if [ "$use_class_pool" = 1 ]; then
-  CLASS_GIVEN="$(heavy_class_cap "$job_type" "$GIVEN_SLOTS")"
-fi
+# Static fallback cap (never snapshotted from heavy-registry.json), matching GIVEN_SLOTS / LIGHT_GIVEN so removing
+# a custom class from heavy-registry.json reverts waiting jobs to the fallback cap cleanly.
+CLASS_GIVEN="$GIVEN_SLOTS"
 
 # The session: nearest ancestor whose command is `claude`; fall back to the parent shell's pid.
 session=""; p=$PPID
@@ -560,7 +555,11 @@ slot_still_allowed() {
   local k="$1" cap res
   if [ "$label" = light ]; then [ "$k" -le "$(heavy_light_cap "$LIGHT_GIVEN")" ]; return; fi
   case "$label" in
-    class:*) [ "$k" -le "$(heavy_class_cap "${label#class:}" "$CLASS_GIVEN")" ]; return ;;
+    class:*)
+      _HEAVY_REG_PINNED=0
+      heavy_registry_refresh >/dev/null 2>&1 || true
+      [ "$k" -le "$(heavy_class_cap "${label#class:}" "$CLASS_GIVEN")" ]
+      return ;;
   esac
   cap="$(heavy_cap "$GIVEN_SLOTS")"; [ "$k" -le "$cap" ] || return 1
   [ "$PRIORITY" = meta ] && return 0
@@ -690,7 +689,11 @@ acquire() {
       slots="$(heavy_cap "$GIVEN_SLOTS")"; RESERVE="$(heavy_reserve "$slots")"
     fi
     case "$label" in
-      class:*) slots="$(heavy_class_cap "${label#class:}" "$CLASS_GIVEN")" ;;
+      class:*)
+        _HEAVY_REG_PINNED=0
+        heavy_registry_refresh >/dev/null 2>&1 || true
+        _HEAVY_REG_PINNED=1
+        slots="$(heavy_class_cap "${label#class:}" "$CLASS_GIVEN")" ;;
     esac
     # The light pool: its cap, read now, and the hold for a box-wide waiter short of memory (rule 3; a meta job skips the hold).
     if [ "$label" = light ]; then
@@ -756,6 +759,7 @@ acquire() {
     # waiter only by that hold: neither counts. Any other pass does.
     sleep 1; [ "$free_wait" = 1 ] || waited=$((waited + 1))
   done
+  _HEAVY_REG_PINNED=0
   note_waited
   rm_wait
   echo "$$ $(date -u +%FT%TZ) session=$session $*" > "$got/owner" 2>/dev/null || true
@@ -765,7 +769,7 @@ acquire() {
 # Order: the session slot first, then the per-class or box-wide/light one, so a session never holds a shared slot while queued behind itself.
 acquire session "$LOCKS/heavy-session/$session.lock" "$SESSION_SLOTS" "$@"
 if [ "$use_class_pool" = 1 ]; then
-  acquire "class:$job_type" "$LOCKS/heavy-class-$job_type.lock" "$CLASS_GIVEN" "$@"
+  acquire "class:$job_type" "$LOCKS/heavy-class-$job_type.lock" "$(heavy_class_cap "$job_type" "$CLASS_GIVEN")" "$@"
   export AW_HEAVY_SLOT="${HELD[1]}"
 elif [ "$mode" = expensive ]; then
   acquire box-wide "$LOCK" "$SLOTS" "$@"
@@ -776,12 +780,9 @@ fi
 export AW_HEAVY_LOCK_HELD=1 AW_HEAVY_MODE="$mode" AW_HEAVY_TYPE="$job_type"
 # Keep one job from taking the whole box: fewer cores per .NET process (MSBuild -m, test parallelism), no MSBuild
 # worker reuse (nodes exit with the build instead of staying resident between builds).
-# Class-level defaults from heavy-config.sh apply unless the caller set AW_HEAVY_CPUS or the env var explicitly (#7482).
+# Precedence: caller env > registry env > built-in class defaults (#7482).
 class_cpus="$(heavy_class_cpus "$job_type")"
 export DOTNET_PROCESSOR_COUNT="${AW_HEAVY_CPUS:-$class_cpus}"
-export MSBUILDDISABLENODEREUSE="${MSBUILDDISABLENODEREUSE:-1}"
-export DOTNET_CLI_USE_MSBUILD_SERVER="${DOTNET_CLI_USE_MSBUILD_SERVER:-0}"
-# Export any extra per-class env entries from the registry when not already set by the caller.
 class_env_lines="$(heavy_class_env "$job_type")"
 if [ -n "$class_env_lines" ]; then
   while IFS= read -r _kv; do
@@ -794,51 +795,39 @@ if [ -n "$class_env_lines" ]; then
   done <<< "$class_env_lines"
 fi
 unset class_env_lines _kv _ek _ev
+export MSBUILDDISABLENODEREUSE="${MSBUILDDISABLENODEREUSE:-1}"
+export DOTNET_CLI_USE_MSBUILD_SERVER="${DOTNET_CLI_USE_MSBUILD_SERVER:-0}"
 # why: one shared Roslyn server (VBCSCompiler) grew to 10 GB in one build and caused MEMORY LOW events (#3178). MSBuild reads
 # the variable as a property, so every wrapped job, light or expensive, compiles in process. A caller's own value wins.
 export UseSharedCompilation="${UseSharedCompilation:-false}"
-# MSBuild -m CPU cap injection (#7482): for direct dotnet MSBuild subcommands (build, msbuild, publish, pack, restore),
-# inject -m:<N> (default 2 for dotnet-build; overridable via AW_HEAVY_MSBUILD_M or heavy-registry.json; 0 disables)
-# unless the caller already passed an explicit -m / -maxcpucount / /m flag or a help/version flag.
-is_dotnet_msbuild=""
-if [ "${1##*/}" = dotnet ]; then
-  case "${2:-}" in build|msbuild|publish|pack|restore) is_dotnet_msbuild=1 ;; esac
-fi
-if [ -n "$is_dotnet_msbuild" ]; then
-  msbuild_m="$(heavy_class_msbuild_m "$job_type")"
+# MSBuild -m CPU cap injection (#7482): uses heavy_scan_msbuild_m from config/lib/heavy-config.sh so heavy.sh and
+# heavy-nudge.sh share one parser. Applies to direct dotnet build/msbuild/publish/pack/restore (using dotnet-build's cap
+# even for publish/pack/slnx on the default box-wide pool, unless --type default was explicitly passed).
+heavy_scan_msbuild_m "$@"
+if [ -n "$HEAVY_M_IS_MSBUILD" ] && [ -z "$HEAVY_M_SKIP" ]; then
+  _m_class="$job_type"
+  if [ "$job_type" = default ] && [ "$req_type" != default ]; then _m_class="dotnet-build"; fi
+  msbuild_m="$(heavy_class_msbuild_m "$_m_class")"
   if [ "$msbuild_m" -gt 0 ]; then
-    has_m=""; skip_m=""; explicit_m_arg=""; explicit_m_val=""
-    for _a in "${@:3}"; do
-      case "$_a" in
-        --) break ;;
-        -h|--help|-\?|-version|--version|-ver) skip_m=1; break ;;
-        -[mM]|/[mM]|-[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]|--[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]|/[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT])
-          has_m=1; explicit_m_arg="$_a" ;;
-        -[mM]:*|/[mM]:*|-[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]:*|--[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]:*|/[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]:*|-[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]=*|--[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]=*)
-          has_m=1; explicit_m_arg="$_a"
-          _v="${_a#*:}"; [ "$_v" = "$_a" ] && _v="${_a#*=}"
-          case "$_v" in ""|*[!0-9]*) ;; *) explicit_m_val="$((10#$_v))" ;; esac ;;
-      esac
-    done
-    if [ -z "$skip_m" ]; then
-      if [ -z "$has_m" ]; then
-        _new_args=(); _inserted=0
-        for _a in "$@"; do
-          if [ "$_inserted" = 0 ] && [ "$_a" = "--" ]; then
-            _new_args+=("-m:$msbuild_m")
-            _inserted=1
-          fi
-          _new_args+=("$_a")
-        done
-        [ "$_inserted" = 1 ] || _new_args+=("-m:$msbuild_m")
-        set -- "${_new_args[@]}"
-        unset _new_args _inserted
-      elif [ -n "$explicit_m_val" ] && [ "$explicit_m_val" -gt "$msbuild_m" ]; then
-        status_say "heavy: notice: explicit $explicit_m_arg exceeds $job_type cap (-m:$msbuild_m); keeping caller flag (set AW_HEAVY_MSBUILD_M=0 to silence)"
-      fi
+    if [ -z "$HEAVY_M_HAS" ]; then
+      _new_args=(); _inserted=0
+      for _a in "$@"; do
+        if [ "$_inserted" = 0 ] && [ "$_a" = "--" ]; then
+          _new_args+=("-m:$msbuild_m")
+          _inserted=1
+        fi
+        _new_args+=("$_a")
+      done
+      [ "$_inserted" = 1 ] || _new_args+=("-m:$msbuild_m")
+      set -- "${_new_args[@]}"
+      unset _new_args _inserted _a
+    elif [ -n "$HEAVY_M_BARE" ]; then
+      status_say "heavy: notice: explicit $HEAVY_M_ARG uses unbounded MSBuild parallelism (exceeds $_m_class cap -m:$msbuild_m); keeping caller flag (set AW_HEAVY_MSBUILD_M=0 to silence)"
+    elif [ -n "$HEAVY_M_VAL" ] && [ "$HEAVY_M_VAL" -gt "$msbuild_m" ]; then
+      status_say "heavy: notice: explicit $HEAVY_M_ARG exceeds $_m_class cap (-m:$msbuild_m); keeping caller flag (set AW_HEAVY_MSBUILD_M=0 to silence)"
     fi
-    unset _a _v has_m skip_m explicit_m_arg explicit_m_val
   fi
+  unset _m_class
 fi
 # Hang limit (owner, 2026-10-22, after an orphaned test run held a slot for 2.5 h). AW_HEAVY_RUN_MAX is minutes:
 # 45 for `dotnet test`, 120 otherwise, 0 = no limit. The clock starts here, after the slots are held. The job runs in

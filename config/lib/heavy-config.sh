@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # config/lib/heavy-config.sh — the one reader of the box's heavy-slot files and job-type parallelism registry (#2061, #7482),
-# sourced by scripts/heavy.sh and config/lib/locks.sh. Wait loops read the files again on every pass, so a cap lowered,
-# a reserve raised, or a registry edit made while a job waits applies to its next look. Sindri reads the cap/reserve files in HeavyCap.cs.
+# sourced by scripts/heavy.sh, config/lib/locks.sh, and config/hooks/heavy-nudge.sh. Wait loops refresh the files on every pass,
+# so a cap lowered, a reserve raised, or a registry edit made while a job waits applies to its next look.
+# Sindri reads the cap/reserve files in HeavyCap.cs.
 #   $AW_STATE_DIR/heavy-slots-cap      the box-wide slot count (the owner's cap; wins over AW_HEAVY_SLOTS)
 #   $AW_STATE_DIR/heavy-meta-reserve   how many of the lowest slots only AW_HEAVY_PRIORITY=meta jobs may take (at most slots - 1)
 #   $AW_STATE_DIR/heavy-light-cap      the box-wide count of light slots: `heavy --light` jobs that compile (#3796; only heavy.sh reads it)
@@ -58,116 +59,151 @@ heavy_builtin_classes() {
   printf '%s\n' dotnet-build dotnet-test xcodebuild ios-sim playwright ui-evidence lint bash-test prose default
 }
 
-# _heavy_registry_query <mode> [class] [field]: query the registry JSON file with jq (preferred) or python3.
-# Accepts either {"classes": {"<class>": {...}}} or flat {"<class>": {...}}. Missing or malformed files yield empty output.
-_heavy_registry_query() {
-  local mode="$1" cls="${2:-}" fld="${3:-}" reg
+# Single-pass in-memory registry snapshot cache: one jq (or python3) fork parses the whole file into tab-separated records
+# (C<TAB>class<TAB>slots<TAB>cpus<TAB>msbuild_m and E<TAB>class<TAB>key<TAB>val). Subsequent field/class/env lookups scan
+# the snapshot with bash builtins only (zero forks per waiter in acquire() or per class in heavy status).
+_HEAVY_REG_SNAP=""
+_HEAVY_REG_VALID=0
+_HEAVY_REG_KEY=""
+_HEAVY_REG_PINNED=0
+
+_heavy_file_sig() {
+  stat -c '%Y:%s' "$1" 2>/dev/null || stat -f '%m:%z' "$1" 2>/dev/null || true
+}
+
+# heavy_registry_refresh [force]: parse heavy_registry_file once when missing from cache or modified on disk.
+# Returns 0 when a valid JSON object registry is loaded, 1 otherwise.
+heavy_registry_refresh() {
+  local force="${1:-}" reg sig raw
   reg="$(heavy_registry_file)"
-  [ -f "$reg" ] && [ -r "$reg" ] || return 1
+  if [ ! -f "$reg" ] || [ ! -r "$reg" ]; then
+    _HEAVY_REG_SNAP=""; _HEAVY_REG_VALID=0; _HEAVY_REG_KEY="missing:$reg"
+    return 1
+  fi
+  sig="$(_heavy_file_sig "$reg")"
+  if [ "$force" != force ] && [ -n "$sig" ] && [ "$_HEAVY_REG_KEY" = "$reg|$sig" ]; then
+    [ "$_HEAVY_REG_VALID" = 1 ]
+    return $?
+  fi
+  raw=""
   if command -v jq >/dev/null 2>&1; then
-    case "$mode" in
-      valid)
-        jq -e 'type == "object"' "$reg" >/dev/null 2>&1
-        return $? ;;
-      field)
-        jq -r --arg c "$cls" --arg f "$fld" '
-          (if (.classes | type) == "object" then .classes[$c] else .[$c] end) as $e
-          | if ($e | type) == "object" and ($e[$f] | type) != "null" and ($e[$f] | type) != "object" and ($e[$f] | type) != "array"
-            then ($e[$f] | tostring) else empty end
-        ' "$reg" 2>/dev/null
-        return $? ;;
-      env)
-        jq -r --arg c "$cls" '
-          (if (.classes | type) == "object" then .classes[$c] else .[$c] end) as $e
-          | if ($e | type) == "object" and ($e.env | type) == "object"
-            then ($e.env | to_entries[] | select(.key | test("^[A-Za-z_][A-Za-z0-9_]*$")) | select((.value | type) == "string" or (.value | type) == "number" or (.value | type) == "boolean") | "\(.key)=\(.value)")
-            else empty end
-        ' "$reg" 2>/dev/null
-        return $? ;;
-      classes)
-        jq -r '
-          if (.classes | type) == "object" then
-            .classes | keys_unsorted[]
-          elif type == "object" then
-            to_entries[] | select((.value | type) == "object") | .key
-          else empty end
-        ' "$reg" 2>/dev/null
-        return $? ;;
-    esac
+    raw="$(jq -r '
+      if type != "object" then error("not object") else . end
+      | (if (.classes | type) == "object" then .classes else . end) as $t
+      | "VALID",
+        ($t | to_entries[]
+          | select((.value | type) == "object" and (.key | test("^[A-Za-z0-9_.-]+$")))
+          | .key as $k | .value as $v
+          | (
+              def sc(x): if (x | type) == "number" or (x | type) == "string" or (x | type) == "boolean"
+                         then (x | tostring | gsub("[\t\r\n]"; "") | if . == "" then "-" else . end) else "-" end;
+              "C\t\($k)\t\(sc($v.slots))\t\(sc($v.cpus))\t\(sc($v.msbuild_m))"
+            ),
+            (if ($v.env | type) == "object" then
+               $v.env | to_entries[]
+               | select((.key | test("^[A-Za-z_][A-Za-z0-9_]*$")) and ((.value | type) == "string" or (.value | type) == "number" or (.value | type) == "boolean"))
+               | "E\t\($k)\t\(.key)\t\(.value | tostring | gsub("[\r\n]"; ""))"
+             else empty end)
+        )
+    ' "$reg" 2>/dev/null)" || raw=""
   elif command -v python3 >/dev/null 2>&1; then
-    python3 -I - "$reg" "$mode" "$cls" "$fld" <<'PY' 2>/dev/null
+    raw="$(python3 -I - "$reg" <<'PY' 2>/dev/null
 import json, re, sys
-path, mode, cls, fld = sys.argv[1:5]
 try:
-    with open(path, "r", encoding="utf-8") as fh:
+    with open(sys.argv[1], "r", encoding="utf-8") as fh:
         data = json.load(fh)
 except Exception:
     sys.exit(1)
 if not isinstance(data, dict):
     sys.exit(1)
-if mode == "valid":
-    sys.exit(0)
 table = data.get("classes") if isinstance(data.get("classes"), dict) else data
-if mode == "classes":
-    for k, v in table.items():
-        if isinstance(v, dict):
-            print(k)
-elif mode == "field":
-    entry = table.get(cls)
-    if isinstance(entry, dict) and fld in entry:
-        val = entry[fld]
-        if isinstance(val, bool):
-            print("true" if val else "false")
-        elif isinstance(val, (int, float, str)):
-            print(val)
-elif mode == "env":
-    entry = table.get(cls)
-    if isinstance(entry, dict) and isinstance(entry.get("env"), dict):
-        for k, v in entry["env"].items():
-            if re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", str(k)) and isinstance(v, (str, int, float, bool)):
-                s = ("true" if v else "false") if isinstance(v, bool) else str(v)
-                print(f"{k}={s}")
+def sc(val):
+    if isinstance(val, bool):
+        return "true" if val else "false"
+    if isinstance(val, (int, float, str)):
+        s = re.sub(r"[\t\r\n]", "", str(val))
+        return s if s else "-"
+    return "-"
+print("VALID")
+for k, v in table.items():
+    if not isinstance(v, dict) or not re.match(r"^[A-Za-z0-9_.-]+$", str(k)):
+        continue
+    print(f"C\t{k}\t{sc(v.get('slots'))}\t{sc(v.get('cpus'))}\t{sc(v.get('msbuild_m'))}")
+    env = v.get("env")
+    if isinstance(env, dict):
+        for ek, ev in env.items():
+            if re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", str(ek)) and isinstance(ev, (str, int, float, bool)):
+                s = ("true" if ev else "false") if isinstance(ev, bool) else re.sub(r"[\r\n]", "", str(ev))
+                print(f"E\t{k}\t{ek}\t{s}")
 PY
-    return $?
+)" || raw=""
   fi
+  case "$raw" in
+    VALID|VALID$'\n'*)
+      _HEAVY_REG_SNAP="${raw#VALID}"
+      _HEAVY_REG_SNAP="${_HEAVY_REG_SNAP#$'\n'}"
+      _HEAVY_REG_VALID=1
+      _HEAVY_REG_KEY="$reg|$sig"
+      return 0 ;;
+  esac
+  _HEAVY_REG_SNAP=""; _HEAVY_REG_VALID=0; _HEAVY_REG_KEY="$reg|$sig"
+  return 1
+}
+
+# _heavy_reg_ensure: refresh unless caller pinned the snapshot for the current pass (avoids stat/fork per waiter).
+_heavy_reg_ensure() {
+  [ "$_HEAVY_REG_PINNED" = 1 ] && return 0
+  heavy_registry_refresh >/dev/null 2>&1 || true
+}
+
+# heavy_registry_valid: exit 0 when the configured registry file exists and parses as a JSON object.
+heavy_registry_valid() {
+  _heavy_reg_ensure
+  [ "$_HEAVY_REG_VALID" = 1 ]
+}
+
+# _heavy_reg_field <class> <field_index>: field_index is 1=slots, 2=cpus, 3=msbuild_m; sets _HEAVY_REG_VAL.
+_heavy_reg_field() {
+  local want="$1" idx="$2" kind cls s c m
+  _HEAVY_REG_VAL=""
+  _heavy_reg_ensure
+  [ "$_HEAVY_REG_VALID" = 1 ] && [ -n "$_HEAVY_REG_SNAP" ] || return 1
+  while IFS=$'\t' read -r kind cls s c m; do
+    [ "$kind" = C ] && [ "$cls" = "$want" ] || continue
+    case "$idx" in
+      1) [ "$s" = "-" ] || _HEAVY_REG_VAL="$s" ;;
+      2) [ "$c" = "-" ] || _HEAVY_REG_VAL="$c" ;;
+      3) [ "$m" = "-" ] || _HEAVY_REG_VAL="$m" ;;
+    esac
+    return 0
+  done <<< "$_HEAVY_REG_SNAP"
   return 1
 }
 
 # heavy_registry_classes: all built-in classes plus any custom classes defined in the registry JSON (deduplicated, one per line).
 heavy_registry_classes() {
-  local seen=" " c extra
+  local seen=" " c kind cls _rest
   for c in $(heavy_builtin_classes); do
     printf '%s\n' "$c"
     seen="$seen$c "
   done
-  extra="$(_heavy_registry_query classes 2>/dev/null)" || true
-  if [ -n "$extra" ]; then
-    while IFS= read -r c; do
-      [ -n "$c" ] || continue
-      case "$c" in *[!A-Za-z0-9_.-]*) continue ;; esac
-      case "$seen" in *" $c "*) continue ;; esac
-      printf '%s\n' "$c"
-      seen="$seen$c "
-    done <<< "$extra"
+  _heavy_reg_ensure
+  if [ "$_HEAVY_REG_VALID" = 1 ] && [ -n "$_HEAVY_REG_SNAP" ]; then
+    while IFS=$'\t' read -r kind cls _rest; do
+      [ "$kind" = C ] && [ -n "$cls" ] || continue
+      case "$cls" in *[!A-Za-z0-9_.-]*) continue ;; esac
+      case "$seen" in *" $cls "*) continue ;; esac
+      printf '%s\n' "$cls"
+      seen="$seen$cls "
+    done <<< "$_HEAVY_REG_SNAP"
   fi
 }
 
-# heavy_class_known <class>: exit 0 when <class> is a built-in class or defined in the registry JSON.
-heavy_class_known() {
-  local want="${1:-}" c
-  [ -n "$want" ] || return 1
-  while IFS= read -r c; do
-    [ "$c" = "$want" ] && return 0
-  done <<< "$(heavy_registry_classes)"
-  return 1
-}
-
 # _heavy_dotnet_default_cap: default slot cap for dotnet-build / dotnet-test.
-# Uses $AW_STATE_DIR/heavy-light-cap when set, else AW_HEAVY_LIGHT_SLOTS when set, else clamp(cores / 4, 2, 6).
+# Reuses heavy_light_cap when $AW_STATE_DIR/heavy-light-cap is set, else AW_HEAVY_LIGHT_SLOTS, else clamp(cores / 4, 2, 6).
 _heavy_dotnet_default_cap() {
   local cap cores
-  cap="$(cat "${AW_STATE_DIR:-$HOME/.agentic-workflow}/heavy-light-cap" 2>/dev/null)"
-  case $cap in ""|*[!0-9]*|0) cap="" ;; esac
+  cap="$(heavy_light_cap "")"
   if [ -n "$cap" ]; then printf '%s\n' "$cap"; return 0; fi
   cap="${AW_HEAVY_LIGHT_SLOTS:-}"
   case $cap in ""|*[!0-9]*|0) cap="" ;; esac
@@ -180,32 +216,35 @@ _heavy_dotnet_default_cap() {
 }
 
 # heavy_class_cap <class> [fallback]: slot cap for <class> (registry override > built-in default > fallback).
+# `default` always delegates to heavy_cap so status and box-wide enforcement stay consistent with heavy-slots-cap.
 heavy_class_cap() {
-  local cls="${1:-default}" fb="${2:-}" ov
-  ov="$(_heavy_registry_query field "$cls" slots 2>/dev/null)" || ov=""
+  local cls="${1:-default}" fb="${2:-}" ov=""
+  if [ "$cls" = default ]; then
+    case $fb in ""|*[!0-9]*|0) fb=1 ;; esac
+    heavy_cap "$fb"
+    return 0
+  fi
+  _heavy_reg_field "$cls" 1 && ov="$_HEAVY_REG_VAL"
   case $ov in ""|*[!0-9]*|0) ov="" ;; esac
-  if [ -n "$ov" ]; then printf '%s\n' "$ov"; return 0; fi
+  if [ -n "$ov" ]; then printf '%s\n' "$((10#$ov))"; return 0; fi
   case "$cls" in
     dotnet-build|dotnet-test) _heavy_dotnet_default_cap ;;
     xcodebuild|ios-sim) printf '1\n' ;;
     playwright|ui-evidence) printf '2\n' ;;
     lint|bash-test) printf '6\n' ;;
     prose) printf '8\n' ;;
-    default)
-      case $fb in ""|*[!0-9]*|0) fb=1 ;; esac
-      heavy_cap "$fb" ;;
     *)
       case $fb in ""|*[!0-9]*|0) fb=2 ;; esac
-      printf '%s\n' "$fb" ;;
+      printf '%s\n' "$((10#$fb))" ;;
   esac
 }
 
 # heavy_class_cpus <class>: default DOTNET_PROCESSOR_COUNT for <class> (registry override > built-in default).
 heavy_class_cpus() {
-  local cls="${1:-default}" ov
-  ov="$(_heavy_registry_query field "$cls" cpus 2>/dev/null)" || ov=""
+  local cls="${1:-default}" ov=""
+  _heavy_reg_field "$cls" 2 && ov="$_HEAVY_REG_VAL"
   case $ov in ""|*[!0-9]*|0) ov="" ;; esac
-  if [ -n "$ov" ]; then printf '%s\n' "$ov"; return 0; fi
+  if [ -n "$ov" ]; then printf '%s\n' "$((10#$ov))"; return 0; fi
   case "$cls" in
     dotnet-build|dotnet-test) printf '2\n' ;;
     *) printf '4\n' ;;
@@ -220,7 +259,7 @@ heavy_class_msbuild_m() {
     ""|*[!0-9]*) ov="" ;;
     *) printf '%s\n' "$((10#$ov))"; return 0 ;;
   esac
-  ov="$(_heavy_registry_query field "$cls" msbuild_m 2>/dev/null)" || ov=""
+  _heavy_reg_field "$cls" 3 && ov="$_HEAVY_REG_VAL"
   case $ov in
     ""|*[!0-9]*) ov="" ;;
     *) printf '%s\n' "$((10#$ov))"; return 0 ;;
@@ -233,15 +272,14 @@ heavy_class_msbuild_m() {
 
 # heavy_class_env <class>: KEY=VALUE lines for <class> (registry overrides built-in defaults).
 heavy_class_env() {
-  local cls="${1:-default}" reg_env line k seen=" "
-  reg_env="$(_heavy_registry_query env "$cls" 2>/dev/null)" || reg_env=""
-  if [ -n "$reg_env" ]; then
-    while IFS= read -r line; do
-      [ -n "$line" ] || continue
-      k="${line%%=*}"
+  local cls="${1:-default}" kind c k v seen=" "
+  _heavy_reg_ensure
+  if [ "$_HEAVY_REG_VALID" = 1 ] && [ -n "$_HEAVY_REG_SNAP" ]; then
+    while IFS=$'\t' read -r kind c k v; do
+      [ "$kind" = E ] && [ "$c" = "$cls" ] && [ -n "$k" ] || continue
       seen="$seen$k "
-      printf '%s\n' "$line"
-    done <<< "$reg_env"
+      printf '%s=%s\n' "$k" "$v"
+    done <<< "$_HEAVY_REG_SNAP"
   fi
   case "$cls" in
     dotnet-build|dotnet-test)
@@ -250,7 +288,10 @@ heavy_class_env() {
   esac
 }
 
-# heavy_classify_cmd <argv...>: auto-classify a wrapped command into a job-type registry class (pure bash, no forks).
+# heavy_classify_cmd <argv...>: auto-classify a wrapped command into a job-type registry class (pure bash, zero forks).
+# Order matters: test scripts and dotnet subcommands are matched before generic path substrings (Aw.Evidence, playwright, ios-sim)
+# so `dotnet build src/Evidence/Aw.Evidence.Host/...` classifies as dotnet-build, not ui-evidence, and whole-solution / publish /
+# pack / format / verify-changed stay on `default` (box-wide memory-guarded pool or session-only).
 heavy_classify_cmd() {
   local cmd0="${1:-}" line
   cmd0="${cmd0##*/}"
@@ -260,17 +301,79 @@ heavy_classify_cmd() {
   line="${line//\/vale / vale }"
   line="${line//\/eslint / eslint }"
   line="${line//\/shellcheck / shellcheck }"
+  # 1. Bash test suites first (even when their path contains ui-evidence/ios-sim/playwright).
+  case "$line" in
+    *"bash-tests.sh"*|*.test.sh*) printf 'bash-test\n'; return 0 ;;
+  esac
+  # 2. Whole-solution builds/tests stay on `default` (box-wide memory-guarded pool).
+  case "$line" in
+    *"AgenticWorkflow.slnx"*) printf 'default\n'; return 0 ;;
+  esac
+  # 3. Direct dotnet subcommands before path substrings (so Aw.Evidence builds/tests don't route to ui-evidence).
+  case "$line" in
+    *" dotnet test "*) printf 'dotnet-test\n'; return 0 ;;
+    *" dotnet build "*|*" dotnet msbuild "*|*" dotnet restore "*) printf 'dotnet-build\n'; return 0 ;;
+    *" dotnet publish "*|*" dotnet pack "*|*" dotnet format "*) printf 'default\n'; return 0 ;;
+    *" dotnet run "*)
+      case "$line" in
+        *"Aw.Evidence"*|*"ui-evidence"*) printf 'ui-evidence\n'; return 0 ;;
+        *) printf 'dotnet-build\n'; return 0 ;;
+      esac ;;
+  esac
+  # 4. Xcode / iOS Simulator / Playwright / UI Evidence / Prose / Lint.
   if [ "$cmd0" = xcodebuild ]; then printf 'xcodebuild\n'; return 0; fi
   case "$line" in
     *" xcodebuild "*) printf 'xcodebuild\n'; return 0 ;;
     *"ios-sim"*|*"xcrun simctl"*|*" simctl "*) printf 'ios-sim\n'; return 0 ;;
     *"ui-evidence"*|*"Aw.Evidence"*) printf 'ui-evidence\n'; return 0 ;;
     *"playwright"*) printf 'playwright\n'; return 0 ;;
-    *" dotnet test "*) printf 'dotnet-test\n'; return 0 ;;
-    *" dotnet build "*|*" dotnet msbuild "*|*" dotnet publish "*|*" dotnet pack "*|*" dotnet restore "*|*" dotnet run "*) printf 'dotnet-build\n'; return 0 ;;
     *" vale "*|*"check-prose.sh"*) printf 'prose\n'; return 0 ;;
-    *"bash-tests.sh"*|*.test.sh*) printf 'bash-test\n'; return 0 ;;
-    *" dotnet format "*|*" eslint "*|*" shellcheck "*|*"check-deps.mjs"*|*"check-rules.mjs"*|*"check-env-example.sh"*|*"sync-rules.sh"*|*"check-skills-"*|*"format-touched.sh"*|*"verify-changed.sh"*) printf 'lint\n'; return 0 ;;
+    *" eslint "*|*" shellcheck "*|*"check-deps.mjs"*|*"check-rules.mjs"*|*"check-env-example.sh"*|*"sync-rules.sh"*|*"check-skills-"*) printf 'lint\n'; return 0 ;;
   esac
   printf 'default\n'
+}
+
+# heavy_scan_msbuild_m <argv...>: shared MSBuild -m / -maxcpucount scanner used by heavy.sh and heavy-nudge.sh.
+# Sets:
+#   HEAVY_M_IS_MSBUILD  1 when argv invokes `dotnet build|msbuild|publish|pack|restore` directly, else ""
+#   HEAVY_M_HAS         1 when an explicit -m / -maxcpucount / /m flag appears before `--`, else ""
+#   HEAVY_M_SKIP        1 when a help/version flag appears before `--`, else ""
+#   HEAVY_M_BARE        1 when a bare `-m` / `-maxcpucount` (unbounded cores) appears, else ""
+#   HEAVY_M_ARG         the matched flag text (e.g. `-m:8`, `-m 8`, `--maxcpucount=16`, `-m`)
+#   HEAVY_M_VAL         parsed integer value when present, else ""
+heavy_scan_msbuild_m() {
+  local cmd0="${1:-}" sub="${2:-}" a next v
+  HEAVY_M_IS_MSBUILD=""; HEAVY_M_HAS=""; HEAVY_M_SKIP=""; HEAVY_M_BARE=""; HEAVY_M_ARG=""; HEAVY_M_VAL=""
+  [ "${cmd0##*/}" = dotnet ] || return 0
+  case "$sub" in
+    build|msbuild|publish|pack|restore) HEAVY_M_IS_MSBUILD=1 ;;
+    *) return 0 ;;
+  esac
+  shift 2
+  while [ "$#" -gt 0 ]; do
+    a="$1"; shift
+    case "$a" in
+      --) break ;;
+      -h|--help|-\?|-version|--version|-ver) HEAVY_M_SKIP=1; break ;;
+      -[mM]|/[mM]|-[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]|--[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]|/[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT])
+        HEAVY_M_HAS=1
+        next="${1:-}"
+        case "$next" in
+          [0-9]*)
+            case "$next" in
+              *[!0-9]*) HEAVY_M_BARE=1; HEAVY_M_ARG="$a"; HEAVY_M_VAL="" ;;
+              *) HEAVY_M_BARE=""; HEAVY_M_ARG="$a $next"; HEAVY_M_VAL="$((10#$next))"; shift ;;
+            esac ;;
+          *) HEAVY_M_BARE=1; HEAVY_M_ARG="$a"; HEAVY_M_VAL="" ;;
+        esac ;;
+      -[mM]:*|/[mM]:*|-[mM]=*|-[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]:*|--[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]:*|/[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]:*|-[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]=*|--[mM][aA][xX][cC][pP][uU][cC][oO][uU][nN][tT]=*)
+        HEAVY_M_HAS=1; HEAVY_M_ARG="$a"; HEAVY_M_BARE=""
+        v="${a#*:}"; [ "$v" = "$a" ] && v="${a#*=}"
+        case "$v" in
+          ""|*[!0-9]*) HEAVY_M_VAL=""; HEAVY_M_BARE=1 ;;
+          *) HEAVY_M_VAL="$((10#$v))" ;;
+        esac ;;
+    esac
+  done
+  return 0
 }

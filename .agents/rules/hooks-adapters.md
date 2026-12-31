@@ -61,6 +61,7 @@ All hook scripts live in `config/hooks/`:
 | `retry-gate.sh` | PreToolUse (`scripts/install-retry-guard.sh`, every provider; Cursor `preToolUse`) | `.*` |
 | `retry-record.sh` | PostToolUseFailure + PostToolUse (Codex: PostToolUse; Cursor: `postToolUseFailure` + `postToolUse`) | `.*` |
 | `dup-script-gate.sh` | PreToolUse (`scripts/install-dup-script-guard.sh`, every provider; Cursor `preToolUse`) | `Bash\|Write` (Codex `.*`) |
+| `heavy-nudge.sh` | PreToolUse (`scripts/install-heavy-nudge.sh`, Claude/Codex/Cursor; Cursor `preToolUse` `Shell`), advisory-only nudge to wrap raw `dotnet`/`xcodebuild`/`ios-sim`/`playwright` commands with `heavy` and honor `-m` caps (#7482) | `Bash` (Codex `.*`, Cursor `Shell`) |
 | `hook-run.sh` | not a hook: the Claude cost wrapper in front of the wrapped lever hooks (`aw_hook_cost_wrapped`, never the Bash safety group); docs/hooks/hook-costs.md | — |
 
 Each provider's `install-hooks.sh` installs them by copying, not symlinking, so they survive repo moves. Claude Code's copies go to `~/.claude/hooks/`, and Codex and Cursor copies go to `~/.agentic-workflow/hooks/`. The script then registers the command in that provider's hook config, wrapped by the adapter for Codex and Cursor.

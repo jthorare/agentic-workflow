@@ -261,6 +261,12 @@ claude_install_hooks() {
   else
     bash "$TOOLKIT_DIR/scripts/install-dup-script-guard.sh"
   fi
+  # The heavy-nudge hook: advises wrapping raw dotnet/xcodebuild/ios-sim/playwright commands with heavy (#7482).
+  if aw_dry; then
+    echo "  [dry-run] would run scripts/install-heavy-nudge.sh (heavy-nudge)"
+  else
+    bash "$TOOLKIT_DIR/scripts/install-heavy-nudge.sh"
+  fi
   aw_install_levers claude
 }
 
