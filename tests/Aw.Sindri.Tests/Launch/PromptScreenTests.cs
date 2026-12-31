@@ -14,6 +14,7 @@ public sealed class PromptScreenTests
     private const string Agy = Rule + ">" + Rule + "-- INSERT -- ? for shortcuts   auto · Gemini\n";
 
     [Theory]
+    [InlineData("codex", "Build elsewhere (press Esc to interrupt).\n" + Codex, true)]
     [InlineData("codex", "hook timed out after 4s\n" + Codex, true)]
     [InlineData("codex", "• Working (2m • esc to interrupt)\n  └ Tip: ...\n" + Codex, false)]
     [InlineData("codex", Rule + "› my draft" + Rule + "? for shortcuts", false)]

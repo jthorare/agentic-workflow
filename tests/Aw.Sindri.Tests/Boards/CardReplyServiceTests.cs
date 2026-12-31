@@ -241,6 +241,8 @@ public sealed partial class CardReplyServiceTests : IDisposable
 
         public string? IdleProvider { get; set; }
 
+        public Func<TerminalInput>? DuringInput { get; set; }
+
         public Func<bool>? DuringCapture { get; set; }
 
         public ValueTask<bool> HasIdlePrompt(LaunchId launch, AgentId provider, CancellationToken cancellationToken) =>
@@ -260,7 +262,7 @@ public sealed partial class CardReplyServiceTests : IDisposable
 
         public List<LaunchId> SentTo { get; } = [];
 
-        public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Now);
+        public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(DuringInput?.Invoke() ?? Now);
 
         public ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(EmptyBox);
 

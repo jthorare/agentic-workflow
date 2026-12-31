@@ -1,4 +1,5 @@
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Testing;
@@ -52,8 +53,10 @@ public sealed partial class CardReplyServiceTests
         Assert.Empty((await first.Seat()).Value.Waiting);
     }
 
-    [Fact]
-    public async Task A_prompt_that_becomes_idle_during_a_pass_cannot_let_the_second_wake_overtake_the_first()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_prompt_that_becomes_idle_during_a_pass_cannot_let_the_second_wake_overtake_the_first(bool inputTimedOut)
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
@@ -64,7 +67,14 @@ public sealed partial class CardReplyServiceTests
         _ = await waker.Handle(Wake(Third, text: Line), Token);
         w.Terminal.IdleProvider = "codex";
         var reads = 0;
-        w.Terminal.DuringCapture = () => ++reads > 1;
+        if (inputTimedOut)
+        {
+            w.Terminal.DuringInput = () => ++reads == 1 ? TerminalInput.Unknown : TerminalInput.Ready;
+        }
+        else
+        {
+            w.Terminal.DuringCapture = () => ++reads > 1;
+        }
 
         Assert.True((await first.Delivery.Pass(Token)).IsSuccess);
         Assert.Empty(w.Terminal.Sent);
