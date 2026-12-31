@@ -39,19 +39,24 @@ internal sealed partial class HookCall
     internal HookDecision Probe()
     {
         var dir = Env("AW_PROBE_DIR", State + "/probe");
+        var eventName = Event;
         if (_event.Provider != ProviderKind.Claude)
         {
             dir += "/" + ProviderKindNames.ToWireName(_event.Provider);
+            if (Matches(_event.RawEventName, @"^[A-Za-z][A-Za-z0-9_-]{0,63}\z"))
+            {
+                eventName = _event.RawEventName;
+            }
         }
 
         var text = Env("AW_PROBE_RAW_UNREDACTED") == "1" ? _event.CanonicalJson : _runtime.Scrubber.Scrub(_event.CanonicalJson);
-        var row = new JsonObject { ["ts"] = Timestamp, ["event"] = Event, ["input"] = _event.InputFailOpenLogged ? null : Parse(text) };
+        var row = new JsonObject { ["ts"] = Timestamp, ["event"] = eventName, ["input"] = _event.InputFailOpenLogged ? null : Parse(text) };
         if (_event.InputFailOpenLogged)
         {
             row["parse_error"] = true;
         }
 
-        _ = Files.Append(dir + "/" + Event + ".jsonl", row.ToJsonString());
+        _ = Files.Append(dir + "/" + eventName + ".jsonl", row.ToJsonString());
         return Allow;
     }
 

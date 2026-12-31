@@ -34,20 +34,25 @@ internal static partial class Ancestors
         string? previous = null;
         foreach (var row in Walk(withArgs: true))
         {
-            var named = string.Equals(row.Name, settings.Get("AW_META_LANE_PROC"), StringComparison.Ordinal);
+            if (row.Pid == lane)
+            {
+                return runs <= 1;
+            }
+
+            var named = NamedLikeAgent(row, settings.Get("AW_META_LANE_PROC"));
             if (named && !string.Equals(previous, row.Args, StringComparison.Ordinal))
             {
                 runs++;
             }
 
             previous = named ? row.Args : null;
-            if (row.Parent == lane)
-            {
-                return runs <= 1;
-            }
         }
         return false;
     }
+
+    private static bool NamedLikeAgent(Row row, string? agent) => !string.IsNullOrEmpty(agent)
+        && (string.Equals(row.Name, agent, StringComparison.Ordinal)
+            || string.Equals(Path.GetFileName(row.Args.Split('\0')[0]), agent, StringComparison.Ordinal));
 
     internal static (int?, long?) Agent(string provider)
     {

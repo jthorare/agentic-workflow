@@ -1,0 +1,62 @@
+using System.Globalization;
+using Aw.Hooks.Core.Model;
+
+namespace Aw.Hooks.Features.Protocol.Pipeline;
+
+internal sealed partial class HookCall
+{
+    private async Task SyncProblems()
+    {
+        var prefix = State + "/retry-guard/" + Sid;
+        var marker = prefix + ".synced";
+        if (Files.Exists(prefix + ".json") || Files.HasProblem(State + "/problem-feed", Sid))
+        {
+            _ = Files.Save(marker, "");
+            var status = await Sync(resolve: false).ConfigureAwait(false);
+            if (status.ExitCode != 0)
+            {
+                _ = Fail(string.Create(CultureInfo.InvariantCulture, $"problem-sync-exit-{status.ExitCode}"));
+            }
+
+            return;
+        }
+
+        if (Files.Read(marker) is not { } count)
+        {
+            return;
+        }
+
+        var tries = int.TryParse(count.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n <= 999999 ? n : 0;
+        if (tries < 5)
+        {
+            var result = await Sync(resolve: true).ConfigureAwait(false);
+            RecordSync(marker, result, tries + 1);
+        }
+    }
+
+    private void RecordSync(string marker, ProcessRunResult result, int attempt)
+    {
+        if (result.ExitCode == 0 && result.Stdout.StartsWith('{'))
+        {
+            Files.Remove(marker);
+            if (Files.Exists(marker))
+            {
+                _ = Fail("problem-sync-marker-stuck");
+            }
+
+            return;
+        }
+
+        _ = Files.Save(marker, attempt.ToString(CultureInfo.InvariantCulture) + "\n");
+        var why = result.ExitCode == 0 ? "not-run" : string.Create(CultureInfo.InvariantCulture, $"exit-{result.ExitCode}");
+        _ = Fail(attempt == 5 ? "problem-sync-gave-up-" + why : "problem-sync-" + why);
+    }
+
+    private Task<ProcessRunResult> Sync(bool resolve)
+    {
+        string[] args = ["problem-sync", "--session", Sid];
+        var budget = Budget("AW_META_PROBLEM_SYNC_BUDGET_MS", 10000);
+        return Run(MetaBin, resolve ? [.. args, "--json"] : args, ms: budget,
+            env: new Dictionary<string, string?>(StringComparer.Ordinal) { ["AW_LOG_LEVEL"] = "none" });
+    }
+}

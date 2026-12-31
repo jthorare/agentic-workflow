@@ -58,6 +58,7 @@ public static class FailOpenCauses
         BudgetSkip, StdinUnreadable, FieldMissing, Unknown,
         "id-invalid", "launch-id-invalid", "lane-name-invalid", "write-failed", "state-write",
         "state-unreadable", "no-catalog", "session-id-missing", "session-state-unreadable",
+        "problem-sync-not-run", "problem-sync-gave-up-not-run", "problem-sync-marker-stuck",
         "transcript-unreadable", "no-assistant-line", "transcript-line-unparsable",
         "outbox-broken-line", "outbox-unreadable", "outbox-unwritable", "outbox-lock-timeout",
         "judge-missing", "jev-unavailable", "judge-output-unparsable", "judge-decision-missing", "judge-decision-unknown",
@@ -65,6 +66,7 @@ public static class FailOpenCauses
 
     private static readonly HashSet<string> _exitPrefixes = new(StringComparer.Ordinal)
     {
+        "problem-sync-exit", "problem-sync-gave-up-exit",
         "hook-exit", "judge-exit", "meta-exit", "board-line-exit", "role-set-exit",
         "lane-reply-exit", "lane-stop-check-exit", "lane-inbox-exit", "judge-brief-exit", "judge-ask-check-exit",
     };

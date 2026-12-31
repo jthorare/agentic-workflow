@@ -84,11 +84,16 @@ internal sealed partial class HookState(HooksSettings settings, TimeProvider clo
             path = OperatingSystem.IsWindows() ? path + ".lease" : path.TrimEnd('/');
         }
 
-        _ = SafeRegularFile.TryCreateEmpty(path);
+        var outbox = path.EndsWith(".jsonl.lock", StringComparison.Ordinal);
+        if (!outbox)
+        {
+            _ = SafeRegularFile.TryCreateEmpty(path);
+        }
+
         var start = Stopwatch.GetTimestamp();
         do
         {
-            var lease = SafeRegularFile.Lock(path);
+            var lease = outbox ? OutboxLease.TryAcquire(path) : SafeRegularFile.Lock(path);
             if (lease != null || waitMs == 0)
             {
                 return lease;
@@ -101,6 +106,9 @@ internal sealed partial class HookState(HooksSettings settings, TimeProvider clo
 
     public void Remove(string path) => SafeRegularFile.TryDelete(path);
     public bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
+    public bool HasProblem(string root, string session) => Directory.Exists(root) && !SafeRegularFile.IsSymlink(root)
+        && Directory.EnumerateDirectories(root).Any(d => !SafeRegularFile.IsSymlink(d) && File.Exists(Path.Combine(d, session + ".json")));
+
     public long Stamp(string path) => File.Exists(path) ? new DateTimeOffset(File.GetLastWriteTimeUtc(path)).ToUnixTimeSeconds() : 0;
 
     public bool Executable(string command)

@@ -142,7 +142,9 @@ ids_of() {
     *) echo "$1" ;;
   esac
 }
-DENIERS="$(grep -lE '(^|[;&|[:space:]])exit 2([;[:space:]]|$)|permissionDecision\\?":\\?"deny|"decision"[^,}]*"block"' "$HOOKS"/*.sh | sed 's|.*/||; s|\.sh$||' | sort)"
+# Scan the installed source, not the launcher wrappers in the private native test checkout.
+source_hooks="${AW_NATIVE_SOURCE_HOOKS:-$HOOKS}"
+DENIERS="$(grep -lE '(^|[;&|[:space:]])exit 2([;[:space:]]|$)|permissionDecision\\?":\\?"deny|"decision"[^,}]*"block"' "$source_hooks"/*.sh | sed 's|.*/||; s|\.sh$||' | sort)"
 check "the scan finds the hook scripts that can deny" "$(printf '%s\n' $DENIERS | grep -c .)" "13"
 missing=""
 for s in $DENIERS; do

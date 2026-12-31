@@ -10,7 +10,7 @@ work="$(mktemp -d)"
 trap 'find "$work" -delete' EXIT
 unset AW_HOOK_LEGACY AW_JUDGE_CHILD AW_SINDRI_LAUNCH AW_SINDRI_CHILD AW_SANDBOX
 unset AW_SINDRI_HOME AW_SINDRI_PROFILE AW_SINDRI_DISABLE AW_SINDRI_LAUNCH_SECRET AW_SINDRI_LAUNCH_SECRET_FILE
-export AW_NATIVE_CONTRACT=1 AW_HOOK_BIN HOME="$work/home" AW_STATE_DIR="$work/state" AW_LOG_LEVEL=none
+export AW_NATIVE_SOURCE_HOOKS="$root/config/hooks" AW_NATIVE_CONTRACT=1 AW_HOOK_BIN HOME="$work/home" AW_STATE_DIR="$work/state" AW_LOG_LEVEL=none
 mkdir -p "$HOME" "$AW_STATE_DIR" "$work/tree"
 cd "$root"
 git ls-files -z --cached --others --exclude-standard -- config providers scripts skills schemas tests/fixtures tests/Aw.Sindri.Tests/Golden/FixTasks src/Sindri/Aw.Sindri.Core/Sandbox setup.sh .agentic-workflow |
@@ -51,7 +51,7 @@ WRAPPER
   if [ "$name" = probe-log ]; then
     cat > "$hook" <<'PROBE'
 #!/usr/bin/env bash
-exec "$AW_HOOK_BIN" dispatch --event "$1" --provider claude --raw --only probe-log
+exec "$AW_HOOK_BIN" dispatch --event "$1" --provider "${2:-claude}" --raw --only probe-log
 PROBE
     continue
   fi

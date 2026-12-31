@@ -19,6 +19,8 @@ public interface IHookState
     public bool Exists(string path);
     /// <summary>Finds an executable on the host.</summary>
     public bool Executable(string command);
+    /// <summary>Checks for a session record in the problem feed.</summary>
+    public bool HasProblem(string root, string session);
     /// <summary>Returns the modification time or zero for missing files.</summary>
     public long Stamp(string path);
     /// <summary>Performs bounded retention on session start.</summary>

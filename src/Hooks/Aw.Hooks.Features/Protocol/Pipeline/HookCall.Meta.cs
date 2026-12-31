@@ -120,9 +120,9 @@ internal sealed partial class HookCall
             return Fail("field-missing");
         }
 
-        if (Files.Exists(State + "/retry-guard/" + Sid + ".json") || Files.Exists(State + "/problem-feed/context-guard/" + Sid + ".json"))
+        if (char.IsAsciiLetterOrDigit(Sid[0]))
         {
-            _ = await MetaRun(["problem-sync", "--session", Sid]).ConfigureAwait(false);
+            await SyncProblems().ConfigureAwait(false);
         }
 
         string[] args = ["stop-check", "--session", Sid, "--transcript", transcript];
