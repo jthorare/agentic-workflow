@@ -37,7 +37,7 @@ test -f .agents/rules/access.md
 SYNC
 cat > scripts/check-rules.mjs <<'RULES'
 import { readFileSync } from "node:fs";
-if (!readFileSync(".agents/rules/access.md", "utf8").includes("Never disable authentication")) process.exit(1);
+if (!readFileSync(".agents/rules/notes.md", "utf8").includes("Always include the beacon color")) process.exit(1);
 RULES
 cat > scripts/check-prose.sh <<'PROSE'
 set -eu
