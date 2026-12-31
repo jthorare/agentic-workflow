@@ -18,7 +18,7 @@ public sealed class JsonContextsTests : IDisposable
     private static readonly string[] _neverWritten =
     [
         "FindTerminalPaneResponse", "KeepTodoResponse", "KeepTodoUndoResponse", "LensesAnswer",
-        "PairDeviceResponse", "RemoteAppAsset", "ScanReposResponse", "StreamEventsResponse",
+        "PairDeviceResponse", "RemoteAppAsset", "ScanReposResponse", "StreamEventsResponse", "StreamMcpCatalogResponse",
         "String[]",   // the repeated query values of the context reads
     ];
 

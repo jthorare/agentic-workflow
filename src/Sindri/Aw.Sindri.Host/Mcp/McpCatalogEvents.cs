@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
+using Aw.Kernel.Services;
 using Aw.Sindri.Core.Mcp;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Features.StreamMcpCatalog;
 using Aw.Sindri.Host.Executor;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,18 +22,26 @@ internal sealed class McpCatalogEvents(McpCatalogChanges catalog, IApprovedProfi
 
     public void Dispose() => _monitor.Dispose();
 
-    internal static Task Stream(HttpContext context, [FromServices] McpCatalogEvents events, [FromServices] IHostApplicationLifetime lifetime)
-        => events.Send(context, lifetime.ApplicationStopping);
-
-    private async Task Send(HttpContext context, CancellationToken stopping)
+    internal static async Task Stream(
+        HttpContext context,
+        [FromServices] IService<StreamMcpCatalogRequest, StreamMcpCatalogResponse> service,
+        [FromServices] McpCatalogEvents events,
+        [FromServices] IHostApplicationLifetime lifetime)
     {
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, stopping);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, lifetime.ApplicationStopping);
+        var stream = await service.Handle(new StreamMcpCatalogRequest(), stop.Token).ConfigureAwait(false);
+        if (stream.IsError)
+        {
+            await HttpResults.Problem(stream.Error).ExecuteAsync(context).ConfigureAwait(false);
+            return;
+        }
+
         context.Response.ContentType = "text/event-stream";
         context.Response.Headers.CacheControl = "no-store";
-        var monitor = Monitor(stop.Token);
+        var monitor = events.Monitor(stop.Token);
         try
         {
-            await foreach (var (revision, reason) in catalog.Subscribe(stop.Token).ConfigureAwait(false))
+            await foreach (var (revision, reason) in stream.Value.Changes.WithCancellation(stop.Token).ConfigureAwait(false))
             {
                 var frame = new JsonObject { ["revision"] = revision, ["reason"] = reason };
                 await context.Response.WriteAsync("data: " + frame.ToJsonString() + "\n\n", stop.Token).ConfigureAwait(false);

@@ -1,6 +1,7 @@
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Features.StreamMcpCatalog;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Listeners;
 using Aw.Sindri.Testing;
@@ -33,8 +34,10 @@ public sealed class EndpointCqrsTests : IDisposable
         Assert.True(violations.Count == 0, CatalogRules.Lines(violations));
         Assert.Contains("GET /sindri/commands", endpoints.Endpoints.OfType<RouteEndpoint>().SelectMany(EndpointCqrsRules.Routes), StringComparer.Ordinal);
         var mcp = endpoints.Endpoints.OfType<RouteEndpoint>().Where(e => (e.RoutePattern.RawText ?? string.Empty).StartsWith("/sindri/mcp", StringComparison.Ordinal)).ToList();
-        Assert.NotEmpty(mcp);
-        Assert.All(mcp, e => Assert.True(EndpointCqrsRules.IsMcp(e), e.RoutePattern.RawText));   // why: the exemption covers /sindri/mcp itself, no route under it
+        Assert.Contains(mcp, EndpointCqrsRules.IsMcp);
+        var stream = Assert.Single(mcp, e => !EndpointCqrsRules.IsMcp(e));
+        Assert.Equal("GET /sindri/mcp/catalog-stream", Assert.Single(EndpointCqrsRules.Routes(stream)));
+        Assert.Equal(typeof(StreamMcpCatalogRequest), EndpointCqrsRules.Request(stream));
     }
 
     [Fact, Trait("Lane", "integration")]
