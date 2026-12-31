@@ -103,6 +103,12 @@ has "env -u FOO bash -c wrapped raw dotnet build still nudges" "$ctx" "heavy --t
 run_hook Bash 'bash +o errexit -c "dotnet build App.csproj"'
 has "bash +o errexit -c wrapped raw dotnet build still nudges" "$ctx" "heavy --type dotnet-build"
 
+run_hook Bash 'bash -ce "dotnet build App.csproj"'
+has "bash -ce wrapped raw dotnet build still nudges" "$ctx" "heavy --type dotnet-build"
+
+run_hook Bash 'bash +euo pipefail -c "dotnet build App.csproj"'
+has "bash +euo pipefail -c wrapped raw dotnet build still nudges" "$ctx" "heavy --type dotnet-build"
+
 run_hook Bash $'bash -c \'cd src/Sindri\ndotnet build App.csproj\''
 has "multi-line bash -c preserves newlines and nudges dotnet build" "$ctx" "heavy --type dotnet-build"
 

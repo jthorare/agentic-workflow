@@ -523,6 +523,33 @@ mkdir -p "$LOCKS/heavy-class-dotnet-build.lock.2"
 echo "99999999 2026-01-01T00:00:00Z session=x dead" > "$LOCKS/heavy-class-dotnet-build.lock.2/owner.reclaim.99999999"
 out_ab2="$(AW_HEAVY_MIN_FREE_MB=0 AW_HEAVY_MIN_FREE_HIGH_MB=0 H dotnet build DeadReclaim.csproj)"
 has "abandoned owner.reclaim.<dead> compile slot 2 is reclaimed (not counted live)" "$out_ab2" "slot=$LOCKS/heavy-class-dotnet-build.lock.2"
+mkdir -p "$LOCKS/heavy-class-dotnet-build.lock.2"
+echo "99999999 1" > "$LOCKS/heavy-class-dotnet-build.lock.2/job"
+out_ab3="$(AW_HEAVY_MIN_FREE_MB=0 AW_HEAVY_MIN_FREE_HIGH_MB=0 H dotnet build DeadLegacyJob.csproj)"
+has "abandoned legacy dead job record on compile slot 2 is reclaimed (not counted live)" "$out_ab3" "slot=$LOCKS/heavy-class-dotnet-build.lock.2"
+
+# Compile-pool k>1 admission mutex (_admit_lock / heavy-compile-admit.lock):
+# Live admission lock holds k=2 back until released, and a dead admission lock is reclaimed cleanly!
+reset
+echo 2 > "$STATE/heavy-light-cap"
+mkdir -p "$LOCKS/heavy-class-dotnet-build.lock" "$LOCKS/heavy-compile-admit.lock"
+echo "$$ 2026-01-01T00:00:00Z session=x held" > "$LOCKS/heavy-class-dotnet-build.lock/owner"
+echo "$$ admit" > "$LOCKS/heavy-compile-admit.lock/owner"
+JOB_ENV="AW_HEAVY_MIN_FREE_MB=0 AW_HEAVY_MIN_FREE_HIGH_MB=0"
+job ad1 dotnet build AdmitWait.csproj
+wait_for 'waiting ad1'; sleep 1.5
+check "admit lock: live heavy-compile-admit.lock holds k=2 compile job back" \
+  "$(yn '! started ad1 && [ ! -d "$LOCKS/heavy-class-dotnet-build.lock.2" ]')" "yes"
+rm -rf "$LOCKS/heavy-compile-admit.lock"
+wait_for 'started ad1'
+check "admit lock: releasing heavy-compile-admit.lock lets k=2 compile job take slot 2" \
+  "$(yn 'started ad1 && [ -d "$LOCKS/heavy-class-dotnet-build.lock.2" ]')" "yes"
+go ad1; wait "$(pid_of ad1)" 2>/dev/null || true
+mkdir -p "$LOCKS/heavy-compile-admit.lock"
+echo "99999999 admit" > "$LOCKS/heavy-compile-admit.lock/owner"
+out_ad2="$(AW_HEAVY_MIN_FREE_MB=0 AW_HEAVY_MIN_FREE_HIGH_MB=0 H dotnet build AdmitReclaim.csproj)"
+has "admit lock: dead heavy-compile-admit.lock is reclaimed and job takes slot 2" "$out_ad2" "slot=$LOCKS/heavy-class-dotnet-build.lock.2"
+check "admit lock: heavy-compile-admit.lock is released after acquire" "$([ ! -d "$LOCKS/heavy-compile-admit.lock" ] && echo clean || echo left)" "clean"
 
 # boxwide_starved hold: while a live box-wide waiter is blocked on slot 2's memory floor, dotnet-build holds back!
 reset

@@ -449,8 +449,8 @@ _admit_unlock() {
 _admit_lock() {
   local admit="$LOCKS/heavy-compile-admit.lock"
   if mkdir "$admit" 2>/dev/null || { reclaim_slot "$admit" && mkdir "$admit" 2>/dev/null; }; then
-    echo "$$ $(date -u +%FT%TZ) session=$session admit" > "$admit/owner" 2>/dev/null || true
     ADMIT_HELD="$admit"
+    echo "$$ admit" > "$admit/owner" 2>/dev/null || true
     return 0
   fi
   return 1
@@ -526,6 +526,36 @@ stuck_note() {
   status_say "heavy: can't free $1: no holder is alive and it holds ${names% } (remove the folder if no build runs)"
 }
 
+# _slot_orphan_reclaimable <dir>: inspect an ownerless slot dir (caller already checked ! job_holds and no owner/pid).
+# Returns 0 when the dir is gone or matches reclaim_slot's reclaimable criteria, setting ORPHAN_KIND (gone|legacy_job|empty|reclaim)
+# and ORPHAN_FILES (for kind=reclaim); returns 1 when the dir is not reclaimable (young empty dir <= 2 min, live reclaimer, or
+# non-reclaim files; sets ORPHAN_KIND=stuck when non-reclaim files block removal). Shared by reclaim_slot and _pool_live_count.
+_slot_orphan_reclaimable() {
+  local d="$1" aged="" f n
+  ORPHAN_KIND=""; ORPHAN_FILES=()
+  if [ ! -d "$d" ]; then ORPHAN_KIND=gone; return 0; fi
+  if [ -f "$d/job" ]; then ORPHAN_KIND=legacy_job; return 0; fi
+  if [ -z "$(ls -A "$d" 2>/dev/null)" ]; then
+    if [ ! -d "$d" ]; then ORPHAN_KIND=gone; return 0; fi
+    if [ -n "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then ORPHAN_KIND=empty; return 0; fi
+    return 1
+  fi
+  [ -n "$(find "$d" -maxdepth 0 -mmin +360 2>/dev/null)" ] && aged=1
+  for f in "$d"/owner.reclaim.* "$d"/pid.reclaim.*; do
+    [ -e "$f" ] || continue
+    n="${f##*.reclaim.}"; n="${n%%[!0-9]*}"
+    [ -n "$aged" ] || { [ -n "$n" ] && ! kill -0 "$n" 2>/dev/null; } || return 1
+    ORPHAN_FILES+=("$f")
+  done
+  if [ "${#ORPHAN_FILES[@]}" -eq 0 ]; then
+    [ -d "$d" ] || { ORPHAN_KIND=gone; return 0; }
+    ORPHAN_KIND=stuck
+    return 1
+  fi
+  ORPHAN_KIND=reclaim
+  return 0
+}
+
 # reclaim_slot <dir>: free a slot whose holder pid is dead. The holder file is <dir>/owner (this wrapper, ui-evidence), else
 # <dir>/pid (config/lib/locks.sh); the first word of the line is the pid in both. The file is moved aside first (only one
 # waiter's mv wins); if what moved is not the dead line read, the slot changed hands and it goes back. With neither file, leftover
@@ -534,7 +564,7 @@ stuck_note() {
 # between its mkdir and its record write) is freed once over two minutes old (GNU find -mmin +1 truncates; Sindri waits one); younger is a holder mid-write, and rmdir fails if one
 # writes meanwhile.
 reclaim_slot() {
-  local d="$1" line pid f n hf m left=() aged=""
+  local d="$1" line pid f hf m
   job_holds "$d" && return 1
   hf="$d/owner"; [ -f "$hf" ] || hf="$d/pid"
   if [ -f "$hf" ]; then
@@ -547,31 +577,27 @@ reclaim_slot() {
     rm -f "$m" "$d/job"; rmdir "$d" 2>/dev/null && return 0
     stuck_note "$d"; return 1
   fi
-  # an older heavy.sh's record with no holder file (job_holds has just said its job is gone)
-  if [ -f "$d/job" ]; then rm -f "$d/job"; rmdir "$d" 2>/dev/null && return 0; fi
-  m="$d/owner.reclaim.$$"
-  if [ -z "$(ls -A "$d" 2>/dev/null)" ]; then
-    [ -n "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ] && rmdir "$d" 2>/dev/null
-    return
+  if ! _slot_orphan_reclaimable "$d"; then
+    [ "$ORPHAN_KIND" = stuck ] && stuck_note "$d"
+    return 1
   fi
-  [ -n "$(find "$d" -maxdepth 0 -mmin +360 2>/dev/null)" ] && aged=1
-  for f in "$d"/owner.reclaim.* "$d"/pid.reclaim.*; do
-    [ -e "$f" ] || continue
-    n="${f##*.reclaim.}"; n="${n%%[!0-9]*}"
-    [ -n "$aged" ] || { [ -n "$n" ] && ! kill -0 "$n" 2>/dev/null; } || return 1
-    left+=("$f")
-  done
-  [ "${#left[@]}" -gt 0 ] || { stuck_note "$d"; return 1; }
-  for f in "${left[@]}"; do mv "$f" "$m" 2>/dev/null || return 1; rm -f "$m"; done
-  rmdir "$d" 2>/dev/null; return 0
+  case "$ORPHAN_KIND" in
+    gone) return 0 ;;
+    legacy_job) rm -f "$d/job"; rmdir "$d" 2>/dev/null; return ;;
+    empty) rmdir "$d" 2>/dev/null; return ;;
+    reclaim)
+      m="$d/owner.reclaim.$$"
+      for f in "${ORPHAN_FILES[@]}"; do mv "$f" "$m" 2>/dev/null || return 1; rm -f "$m"; done
+      rmdir "$d" 2>/dev/null; return 0 ;;
+  esac
+  return 1
 }
 
 # _pool_live_count <base>: add count of active slots under <base> and <base>.<k> to _COMPILE_IN_USE.
-# Dead holders and reclaimable abandoned directories (aged empty dir > 2 min, or only dead owner.reclaim.*/pid.reclaim.*
-# files / > 6 h old) are NOT counted so reclaim_slot is never blocked by a stale slot. Young empty dirs (<= 2 min, holder
-# mid-write between mkdir and owner write) and active job_holds still count as +1.
+# Shares _slot_orphan_reclaimable with reclaim_slot so dead holders, legacy dead $d/job, aged empty dirs (> 2 min),
+# and reclaimable *.reclaim.* dirs are never counted live, while young empty dirs (<= 2 min) and live job_holds stay guarded.
 _pool_live_count() {
-  local base="$1" d hf line pid f n reclaim_cnt other_cnt live_reclaim
+  local base="$1" d hf line pid
   for d in "$base" "$base".*; do
     [ -d "$d" ] || continue
     if [ "$d" != "$base" ]; then
@@ -592,27 +618,7 @@ _pool_live_count() {
     else
       if job_holds "$d"; then
         _COMPILE_IN_USE=$((_COMPILE_IN_USE + 1))
-        continue
-      fi
-      if [ -z "$(ls -A "$d" 2>/dev/null)" ]; then
-        # Aged empty dir (> 2 min) is reclaimable; young empty dir may be a live holder mid-write.
-        [ -n "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ] || _COMPILE_IN_USE=$((_COMPILE_IN_USE + 1))
-        continue
-      fi
-      # Match reclaim_slot's reclaimable criteria for leftover *.reclaim.* dirs (dead reclaimers or > 6 h old).
-      [ -n "$(find "$d" -maxdepth 0 -mmin +360 2>/dev/null)" ] && continue
-      reclaim_cnt=0; other_cnt=0; live_reclaim=0
-      for f in "$d"/*; do
-        [ -e "$f" ] || continue
-        case "${f##*/}" in
-          owner.reclaim.*|pid.reclaim.*)
-            reclaim_cnt=$((reclaim_cnt + 1))
-            n="${f##*.reclaim.}"; n="${n%%[!0-9]*}"
-            if [ -z "$n" ] || kill -0 "$n" 2>/dev/null; then live_reclaim=1; break; fi ;;
-          *) other_cnt=1; break ;;
-        esac
-      done
-      if [ "$reclaim_cnt" -eq 0 ] || [ "$other_cnt" -eq 1 ] || [ "$live_reclaim" -eq 1 ]; then
+      elif ! _slot_orphan_reclaimable "$d"; then
         _COMPILE_IN_USE=$((_COMPILE_IN_USE + 1))
       fi
     fi
@@ -817,6 +823,12 @@ acquire() {
       # Box-wide slots above 1 and compile-class slots above 1 need the memory guard; compile classes also honor the
       # shared compile-pool ceiling across box-wide, light, dotnet-build, and dotnet-test so pools cannot stampede memory.
       if [ "$label" = box-wide ] && [ "$PRIORITY" != meta ] && [ "$k" -le "$RESERVE" ]; then [ -d "$d" ] || free_wait=1; continue; fi
+      # Unlocked shared-cap pre-check once at k=2 before mem_ok/FIFO/_admit_lock: exits the loop immediately when
+      # compile pools are already full (zero _admit_lock forks and no premature stood=1 FIFO defer clock burn).
+      if [ "$k" -eq 2 ] && [ "$is_compile_class" = 1 ]; then
+        _compile_pools_in_use
+        [ "$_COMPILE_IN_USE" -lt "$shared_cap" ] || break
+      fi
       if [ "$k" -gt 1 ] && { [ "$label" = box-wide ] || [ "$is_compile_class" = 1 ]; } && ! mem_ok "$k"; then continue; fi
       if job_holds "$d"; then continue; fi
       # Rule 4: stand back while an older waiter of this pool that could take slot k is queued. One lookup covers every slot that
@@ -835,9 +847,9 @@ acquire() {
       # Serialize k > 1 compile-class admission with a short-lived mutex so concurrent dotnet-build / dotnet-test
       # waiters cannot simultaneously mkdir distinct slot-2 dirs and livelock in symmetric slot_still_allowed rollbacks.
       if [ "$k" -gt 1 ] && [ "$is_compile_class" = 1 ]; then
-        _admit_lock || continue
+        _admit_lock || break
         _compile_pools_in_use
-        if [ "$_COMPILE_IN_USE" -ge "$shared_cap" ]; then _admit_unlock; continue; fi
+        if [ "$_COMPILE_IN_USE" -ge "$shared_cap" ]; then _admit_unlock; break; fi
       fi
       if mkdir "$d" 2>/dev/null || { reclaim_slot "$d" && mkdir "$d" 2>/dev/null; }; then
         # Take-then-check (#2718): read the cap and reserve again now the slot is ours. Over the cap (box-wide or light), or

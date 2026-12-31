@@ -108,14 +108,15 @@ segments="$(printf '%s' "$cmd" | perl -e '
           my $unwrapped = 0;
           while ($j < @words && $words[$j] =~ /^[+-]/ && $words[$j] ne "--") {
             my $fl = $words[$j++];
-            if ($fl eq "-c" || $fl =~ /^-[A-Za-z]*c$/) {
+            if ($fl eq "-c" || $fl =~ /^-[A-Za-z]*c[A-Za-z]*$/) {
+              $j++ if ($fl =~ /^-[A-Za-z]*o[A-Za-z]*$/) && $j < @words;
               if ($j < @words && $depth < 2) {
                 push @out, parse_cmd($words[$j], $depth + 1);
               }
               $unwrapped = 1;
               last;
             }
-            $j++ if ($fl eq "-o" || $fl eq "+o" || $fl =~ /^-[A-Za-z]*o$/) && $j < @words;
+            $j++ if ($fl =~ /^[+-][A-Za-z]*o[A-Za-z]*$/) && $j < @words;
           }
           $j++ if !$unwrapped && $j < @words && $words[$j] eq "--";
           if (!$unwrapped && $j < @words) {
