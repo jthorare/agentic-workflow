@@ -194,6 +194,16 @@ public sealed class AgentLaunchStartModelPickerTests
     }
 
     [Fact]
+    public async Task A_risky_brief_cannot_fall_back_to_an_unknown_agent_default()
+    {
+        var (starting, _) = await Create();
+        var launched = await starting.Start(AgentNodeRequest(brief: "Apply terraform"), Token);
+
+        Assert.Equal("SND-MODEL-003", launched.Failure?.Code);
+        Assert.Empty(_launcher.Requests);
+    }
+
+    [Fact]
     public async Task A_cap_below_the_risk_floor_refuses_the_launch()
     {
         _settings.Settings = new ModelPickSettings(PickOn: true, Cap: "gemini-4-carbon-medium");

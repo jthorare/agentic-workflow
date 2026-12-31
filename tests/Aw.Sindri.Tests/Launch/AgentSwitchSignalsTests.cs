@@ -20,6 +20,18 @@ public sealed class AgentSwitchSignalsTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task A_manual_switch_waits_for_the_turn_to_end()
+    {
+        var files = new FakeLaunchFiles();
+        files.StartTurn(_launch);
+        _ = files.RequestSwitch(_launch);
+        var signals = Signals(files);
+        Assert.Null(await signals.Check(_launch, Token));
+        files.EndTurn(_launch, DateTimeOffset.UnixEpoch);
+        Assert.Equal(AgentSessionEnd.SwitchRequested, await signals.Check(_launch, Token));
+    }
+
+    [Fact]
     public async Task A_held_session_is_left_alone_whatever_it_says()
     {
         var files = new FakeLaunchFiles();

@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Workflow.Engine.Runtime;
 
 namespace Aw.Sindri.Tests.Workflows;
 
-/// <summary>A 'run_agent' node whose Claude Code session stops on its usage limit (#5696): the session is closed, then one continuation starts on another agent.</summary>
+/// <summary>A 'run_agent' node whose Claude Code session stops on its usage limit (#5696): the session is closed, then a bounded series of continuations starts on another agent.</summary>
 [Lane(TestLane.Integration)]
 public sealed class GraphAgentPivotTests
 {
@@ -13,7 +13,7 @@ public sealed class GraphAgentPivotTests
     private static AgentSessionState Limit => new(AgentSessionEnd.UsageLimit);
 
     [Fact]
-    public async Task The_first_session_is_closed_before_the_one_continuation_starts()
+    public async Task Each_session_closes_before_the_next_and_four_pivots_are_the_limit()
     {
         var runtime = new FakeAgentNodeRuntime();
         await using var rig = await GraphRig.StartAsync(runtime);
@@ -27,10 +27,10 @@ public sealed class GraphAgentPivotTests
 
         Assert.Equal(WorkflowRunStatus.Failed, final.Status);
         Assert.Contains("usage limit", (await AgentNodeRig.Row(rig, run)).Error, StringComparison.Ordinal);
-        Assert.Equal([false, true], runtime.Launches.Select(static l => l.Pivot));
-        Assert.Equal(["launch-returned", "close", "launch-returned", "close"], runtime.Order);
-        Assert.NotEqual(runtime.Closes[0].Launch, runtime.Closes[1].Launch, StringComparer.Ordinal);
-        Assert.Equal(runtime.Closes[0].StartHead, runtime.Closes[1].StartHead);   // the diff signal covers both sessions
+        Assert.Equal([false, true, true, true, true], runtime.Launches.Select(static l => l.Pivot));
+        Assert.Equal(Enumerable.Repeat(new[] { "launch-returned", "close" }, 5).SelectMany(static pair => pair), runtime.Order);
+        Assert.Equal(5, runtime.Closes.Select(static close => close.Launch).Distinct(StringComparer.Ordinal).Count());
+        Assert.All(runtime.Closes, close => Assert.Equal(runtime.Closes[0].StartHead, close.StartHead));
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public sealed class GraphAgentPivotTests
 
         runtime.End(new(AgentSessionEnd.SwitchRequested));
         await runtime.ContinuationWatching.WaitAsync(TimeSpan.FromSeconds(30), Token);
-        runtime.EndContinuation(Limit);
+        runtime.EndContinuation(new(AgentSessionEnd.Exit));
         _ = await rig.Final(run);
 
         Assert.Equal([null, "claude-code"], runtime.Launches.Select(static l => l.From), StringComparer.Ordinal);
