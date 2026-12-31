@@ -73,3 +73,21 @@ git -C "$repo" add notes.cs
 scan 0 --expired --as-of 2028-02-29 --json
 jq -e '[.items[] | select(.path=="notes.cs") | [.line,.reason]] ==
   [[3,"see https://example.org/42"],[5,"earlier"],[7,"no star"],[13,"copied whitespace"]]' "$tmp/output"
+
+cat >"$repo/quotes.cs" <<'CS'
+class Quotes
+{
+    string Quoted = @"""word";
+    // @removeAfter 2028-02-01: after escaped quote
+    string Multi = @"hello
+    // @removeAfter 2028-02-01: verbatim text
+    ""again""";
+    string Raw = """
+    // @removeAfter 2028-02-01: raw text
+    """;
+    // @removeAfter 2028-02-01: after raw string
+}
+CS
+git -C "$repo" add quotes.cs
+scan 0 --expired --as-of 2028-02-29 --json
+jq -e '[.items[] | select(.path=="quotes.cs") | .line] == [4,11]' "$tmp/output"

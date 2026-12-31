@@ -52,16 +52,21 @@ candidates() {
       gsub(/[[:cntrl:]]/, "", path)
       printf "%s\t%d\t%s\n", path, FNR, text
     }
-    FNR == 1 { block = ""; raw = "" }
+    FNR == 1 { block = ""; raw = ""; verbatim = 0 }
     FILENAME ~ /\.sh$/ {
       if (/^[ \t]*#/) emit($0)
       next
     }
     # Skip quoted strings before a comment. Once inside a comment, preserve URLs and quotes.
-    block || raw || /@removeAfter|\/\*|"""/ {
+    block || raw || verbatim || /@removeAfter|\/\*|"""|@[$]?"/ {
       line = $0
       while (length(line)) {
-        if (raw) {
+        if (verbatim) {
+          # Doubled quotes represent one literal quote, a single quote ends the string.
+          if (!match(line, /""?/)) next
+          verbatim = (RLENGTH == 2)
+          line = substr(line, RSTART + RLENGTH)
+        } else if (raw) {
           end = index(line, raw)
           if (!end) next
           line = substr(line, end + length(raw))
@@ -73,7 +78,7 @@ candidates() {
           line = substr(line, end + 2)
           block = ""
         } else {
-          if (!match(line, /\/\/|\/\*|"""+|"([^"\\]|\\.)*"/)) next
+          if (!match(line, /\/\/|\/\*|@[$]?"|"""+|"([^"\\]|\\.)*"/)) next
           token = substr(line, RSTART, RLENGTH)
           line = substr(line, RSTART + RLENGTH)
           if (token == "//") {
@@ -81,6 +86,7 @@ candidates() {
             next
           }
           if (token == "/*") block = (line ~ /^\*/ ? "doc" : "comment")
+          if (token ~ /^@/) verbatim = 1
           if (token ~ /^"""/) raw = token
         }
       }
