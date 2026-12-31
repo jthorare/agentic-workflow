@@ -92,6 +92,11 @@ public static class MissionRules
 
         var suggest = packet.MergeSuggest.GetValueOrDefault(name, "me");
 
+        if (read.ObjectiveProof.Count == 0 || read.ObjectiveProof.Any(string.IsNullOrWhiteSpace))
+        {
+            return Refused($"plan/tasks.json is wrong at {name}: proofOfCompletion.objective must declare at least one deterministic proof check.");
+        }
+
         var needs = new List<StageId>();
         foreach (var need in read.Needs)
         {

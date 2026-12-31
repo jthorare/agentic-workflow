@@ -1,2 +1,2 @@
-bins: [jq, diff]
+bins: [jq, diff, python3]
 skills: [productReview, archReview, planDesignReview, planDevexReview, cso, system-design]

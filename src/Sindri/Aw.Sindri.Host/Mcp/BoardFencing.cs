@@ -35,4 +35,6 @@ internal sealed class BoardFencing(JsonSerializerOptions json) : IBoardFencing
     public IResult BoardArchived(ArchiveBoardResponse archived) => McpFencing.JsonResult(archived, json, FencePlan.BoardCreated);
 
     public IResult MateAsk(MateAskView ask) => McpFencing.JsonResult(ask, json, FencePlan.MateAsk);
+
+    public IResult MateAsks(MateAskView[] asks) => McpFencing.JsonArrayResult(asks, json, FencePlan.MateAsk);
 }

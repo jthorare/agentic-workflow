@@ -132,6 +132,30 @@
               }
             },
             "additionalProperties": false
+          },
+          "proofOfCompletion": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "objective": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "subjective": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "objective"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

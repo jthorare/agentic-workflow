@@ -39,7 +39,11 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken) =>
-        Call<MateStatusView>(api, HttpMethod.Post, BoardRoutes.MateRestart, cancellationToken, new CallOptions());
+        RestartMate(api, fresh: false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<MateStatusView>> RestartMate(Uri api, bool fresh, CancellationToken cancellationToken) =>
+        Call<MateStatusView>(api, HttpMethod.Post, BoardRoutes.MateRestart + (fresh ? "?fresh=true" : string.Empty), cancellationToken, new CallOptions());
 
     /// <inheritdoc />
     public Task<Result<MateStatusView>> SwitchMate(Uri api, SwitchMateBody body, CancellationToken cancellationToken) =>

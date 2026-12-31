@@ -26,6 +26,14 @@ public sealed class RemoteScopeTests
     [InlineData("ChangeLinearIssue")]
     [InlineData("PairDevice")]
     [InlineData("MessageSession")]
+    [InlineData("MergeCard")]
+    [InlineData("SwitchMate")]
+    [InlineData("SetStandingInstructions")]
+    [InlineData("PostReviewFinding")]
+    [InlineData("SubmitPullReview")]
+    [InlineData("SetReviewLogin")]
+    [InlineData("SetLinearTriageOnCall")]
+    [InlineData("AnswerMateAsk")]
     public void A_paired_device_runs_the_named_commands(string action)
     {
         var row = Row(action);
@@ -46,7 +54,7 @@ public sealed class RemoteScopeTests
     [InlineData("RunWorkflow")]
     [InlineData("AddTodo")]
     [InlineData("PushSandbox")]
-    [InlineData("MergeCard")]
+    [InlineData("RunReviewAction")]
     public void A_paired_device_is_refused_remote_admin_the_profile_and_the_process(string action)
     {
         if (_catalog.Rows.All(r => r.Action.Value != action))

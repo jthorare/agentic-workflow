@@ -1,0 +1,1 @@
+Bash	{"command": "python3 -I skills/system-design/scripts/write_packet.py /w/.aw-state/w/system-design/booking-history-stages --slug booking-history-stages --title 'Booking history'"}

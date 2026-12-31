@@ -59,6 +59,13 @@ internal partial interface ISindriApi
     /// <returns>The Mate's state, the API's refusal (SND-MATE-002/003), or SND-UI-002/003.</returns>
     public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/mate/restart[?fresh=true]: starts or replaces the Centralized Mate, starting a new conversation when <paramref name="fresh"/> is true. Sent once.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="fresh">True to start a fresh conversation instead of resuming the previous one.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The Mate's state, the API's refusal (SND-MATE-002/003), or SND-UI-002/003.</returns>
+    public Task<Result<MateStatusView>> RestartMate(Uri api, bool fresh, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/mate/switch: lets another agent or model go on as the Centralized Mate (issue 5696). Sent once.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="body">The agent and optional model or effort.</param>

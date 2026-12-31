@@ -167,17 +167,18 @@ A revoked device never pairs again by itself. It pairs again only when a person 
 
 A paired device is the owner on another machine, with a short list of rights. The list is an allow list in `RemoteScope` (`src/Sindri/Aw.Sindri.Core/Remote/RemoteScope.cs`). The test golden `tests/Aw.Sindri.Tests/Golden/Remote/allowed-routes.txt` holds every open route.
 
-- Boards: read them, move, reopen, add and link cards. Turn a card's hands-off on or off; on cancels its automated runs.
+- Boards: read them, create, archive, update settings (`autoMove`) and column bindings, list available board agents and column skills, move, reopen, add, link, edit details, archive, merge (`POST /sindri/board-cards/merge`), and view fix proofs (`/sindri/board-cards/{card}/proof*`). Turn a card's hands-off on or off; on cancels its automated runs.
 - Home and decisions: read the list, act on a row, answer a decision.
 - A card's agent: see it, wake it, or reply to it. A device can also take a wake back. If no agent runs, a wake can start one or resume the last one.
-- Also: sync a board with Linear, put a board on the Rex wall, focus a Rex block, and read projects and usage limits.
+- Also: sync a board with Linear, put a board on the Rex wall, focus a Rex block, read agent choices (`/sindri/agent-choices`), and read usage limits.
+- Projects: read projects, attach, edit, detach, and hide projects.
 - What needs you: read it, settle a decision, answer a question. Your yes from a paired device also approves a high-risk command, as your yes at the keyboard does (see "High-risk questions").
 - The wall: the sessions and each session's terminal.
-- The Mate: whether it runs and which session to open, and start or restart it. The phone asks "are you sure" before it replaces a Mate. The answer holds no port, tmux socket or attach command. `GET /sindri/mate/events` stays closed.
+- The Mate: read its state, session, active provider/model, and last-start note (`GET /sindri/mate`), start or restart it (including `?fresh=true`), switch its agent/model (`POST /sindri/mate/switch`), list and answer open card-agent questions (`GET /sindri/mate/asks`, `GET /sindri/mate/asks/{id}`, `POST /sindri/mate/asks/{id}/answer`), and read or edit standing instructions (`GET`/`POST /sindri/instructions`, with optional `expectedSha256` conflict protection). The answer holds no port, tmux socket, Rex block, or attach command. `GET /sindri/mate/events` stays closed.
 - The chat with the Mate: read what you and the Mate said, and send it a message. These routes refuse every agent session.
 - The chat with any other agent: read what you and a Claude Code, Codex or Antigravity agent said, and send it one message (`GET` and `POST /sindri/sessions/{provider}/{id}/messages`). The agent may run without permission prompts, so a message can make it do anything it can do. A revoke stops new reads and sends; it does not undo a message that was sent. These routes refuse every agent session.
-- The open-PR radar: the review list and one review.
-- Linear: read issues and projects, edit, comment, triage, and see whether Linear is connected. Connecting an account happens on the computer.
+- Reviews: read the review list and one review, save `review.login`, send a finding as a fix task, post an inline review comment, and submit a native PR review verdict (`POST /sindri/reviews/{owner}/{repo}/{number}/submit`, pinned to the 40-char head SHA and audited as `review.submitted`). Host shell-script review actions (`POST /sindri/reviews/{owner}/{repo}/{number}/action`) stay local-only and are refused with `SND-AUTH-002`. For repositories using native approvals, enable GitHub branch protection's **"Dismiss stale pull request approvals when new commits are pushed"** so approvals only apply to the reviewed commit.
+- Linear: read issues and projects (including live project reads), edit, comment, triage, toggle auto-triage on-call mode, and see whether Linear is connected. Connecting an account happens on the computer.
 - Start an agent: pick a repo of the profile and an agent, and send its first prompt (`POST /sindri/sessions`). The agent runs without permission prompts. The route takes any agent of the catalog. The answer holds no tmux socket or pane, and a start error holds no folder. `GET /sindri/sessions/last-start` names the repos and agents, with no folders.
 - The app's shell: ping, status, the event stream, the command catalog.
 

@@ -15,30 +15,41 @@ public static class RemoteScope
         // pairing itself, before a device exists, and a paired page's ticket for one WebSocket
         "PairDevice", "IssueSocketTicket",
         // boards and the wall
-        "MoveBoardCard", "ReopenBoardCard", "UpsertBoardCard", "LinkBoardCard", "SetBoardCardHandsOff", "SyncBoardLinear", "SyncRexWall", "FocusRexSession", "FocusSession", "ReplyToCard", "ReleaseCardReply",
+        "CreateBoard", "SetBoardSettings", "SaveBoardBinding", "SetBoardBindingState", "ArchiveBoard",
+        "MoveBoardCard", "ReopenBoardCard", "UpsertBoardCard", "LinkBoardCard", "SetBoardCardDetails", "ArchiveBoardCard",
+        "SetBoardCardHandsOff", "MergeCard", "SyncBoardLinear", "SyncRexWall", "FocusRexSession", "FocusSession", "ReplyToCard", "ReleaseCardReply",
         // what needs you
         "ActOnDecision", "Decide", "AnswerQuestion",
         // a card's agent (issue 6030): wake it, and take a waiting message back
         "WakeCardAgent", "CancelCardWake",
-        // the Mate: a restart too (the phone asks "are you sure" first). Its terminal is a wall route
-        "RestartMate",
+        // the Mate: restart, switch agent/model, answer card-agent asks, and edit standing instructions. Its terminal is a wall route
+        "RestartMate", "SwitchMate", "AnswerMateAsk", "SetStandingInstructions",
         // a one-off agent in a repo of the profile (issue 7039): it runs without permission prompts, and it costs usage
         "StartSession",
         // the owner's messages to the Mate (issue 5668), typed into its terminal
         "MessageMate",
         // the owner's messages to any other agent (issue 7040): typed into its terminal, never into a question or a draft
         "MessageSession",
+        // projects
+        "AttachProject", "ChangeProject", "DetachProject", "HideProject",
+        // reviews (RunReviewAction stays local-only: it runs host shell scripts)
+        "SetReviewLogin", "SendReviewFix", "PostReviewFinding", "SubmitPullReview",
         // Linear edits
-        "ActLinearTriage", "ChangeLinearIssue", "ChangeLinearProject", "CommentLinearIssue", "CreateLinearIssue", "CreateLinearProject", "PostLinearProjectUpdate",
+        "ActLinearTriage", "SetLinearTriageOnCall", "ChangeLinearIssue", "ChangeLinearProject",
+        "CommentLinearIssue", "CreateLinearIssue", "CreateLinearProject", "PostLinearProjectUpdate",
     };
 
     // GET routes, each '{parameter}' written '{}' (see NormalizeRoute)
     private static readonly HashSet<string> _reads = new(StringComparer.Ordinal)
     {
         // the device's own session, and what the app's shell reads
-        "/app/session", "/sindri/ping", "/sindri/status", "/sindri/events", "/sindri/events/catalog", "/sindri/commands",
+        "/app/session", "/sindri/ping", "/sindri/status", "/sindri/events", "/sindri/events/catalog", "/sindri/commands", "/sindri/agent-choices",
         // boards
-        "/sindri/boards", "/sindri/boards/{}", "/sindri/boards/{}/bindings", "/sindri/board-cards/{}", "/sindri/boards/cards/{}/agent",
+        "/sindri/boards", "/sindri/boards/{}", "/sindri/boards/{}/agents", "/sindri/boards/{}/bindings", "/sindri/boards/{}/skills",
+        "/sindri/board-cards/{}", "/sindri/board-cards/{}/merge", "/sindri/board-cards/{}/proof", "/sindri/board-cards/{}/proof/{}",
+        "/sindri/boards/cards/{}/agent",
+        // standing instructions
+        "/sindri/instructions",
         // what needs you
         "/sindri/needs-you", "/sindri/decisions", "/sindri/home", "/sindri/home/done", "/sindri/home/rank/{}", "/sindri/home/rows/{}",
         // how much of each provider is left: percentages and times only
@@ -47,12 +58,13 @@ public static class RemoteScope
         "/sindri/sessions", "/sindri/sessions/last-start", "/sindri/sessions/{}/{}", "/sindri/sessions/{}/{}/terminal",
         // the chat with any agent: what was said in its conversation (issue 7040)
         "/sindri/sessions/{}/{}/messages",
-        // whether the Mate runs. Its watch (/sindri/mate/events) saves progress when read, so it stays closed
-        "/sindri/mate", "/sindri/mate/messages",
+        // whether the Mate runs, its messages, and open card-agent asks. Its watch (/sindri/mate/events) saves progress when read, so it stays closed
+        "/sindri/mate", "/sindri/mate/messages", "/sindri/mate/asks", "/sindri/mate/asks/{}",
         // the open-PR radar
         "/sindri/reviews", "/sindri/reviews/{}/{}/{}",
         // Linear
-        "/sindri/linear/connection", "/sindri/linear/issues", "/sindri/linear/issues/{}", "/sindri/linear/lookups/{}", "/sindri/linear/since", "/sindri/linear/triage",
+        "/sindri/linear/connection", "/sindri/linear/issues", "/sindri/linear/issues/{}", "/sindri/linear/lookups/{}",
+        "/sindri/linear/projects/{}", "/sindri/linear/since", "/sindri/linear/triage",
         "/sindri/projects", "/sindri/projects/linear", "/sindri/projects/{}",
     };
 

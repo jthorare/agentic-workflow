@@ -281,11 +281,12 @@ public sealed class EmpiricalResearcherRunTests
             var scrubber = new PassThroughScrubber();
             _ = (await new CreateMemoryService(memory, scrubber, clock, callers).Handle(new CreateMemoryRequest("empirical-research", Description: null), Token)).Value;
             var events = new MemoryEvents(held, ledger, new EventFactory(EventScope.ControlPlane, clock, ids, SliceHarness.Json, callers), clock);
-            var writeFact = new WriteMemoryFactService(memory, embedder, scrubber, clock, ids, callers);
+            var views = new InMemoryViewStore(SliceHarness.Json);
+            var writeFact = new WriteMemoryFactService(memory, embedder, scrubber, clock, ids, callers, views);
             var memoryPort = new WorkflowMemoryPort(
                 new SearchMemoryService(memory, embedder, clock),
                 writeFact,
-                new ForgetMemoryFactService(memory, clock, events, callers),
+                new ForgetMemoryFactService(memory, clock, events, callers, views),
                 callers,
                 new InMemoryWorkflowRunStore(clock),
                 clock);

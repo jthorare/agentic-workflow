@@ -1,9 +1,11 @@
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Forge;
@@ -34,6 +36,21 @@ public sealed partial class MergeCardServiceTests
         Assert.True(merged.IsSuccess, merged.IsError ? merged.Error.Message : null);
         Assert.Equal(Head, Assert.Single(_forge.Merges).ExpectedHead);
         Assert.Equal(("acme/api#1", Head, MergeAllowance.Press), (merged.Value.Pull, merged.Value.Head, merged.Value.AllowedBy.How));
+    }
+
+    [Fact]
+    public async Task A_paired_devices_press_merges_the_head_that_was_seen_and_records_the_remote_actor()
+    {
+        var card = await Card(Green(1));
+        var device = DeviceId.From("dev_" + new string('2', 32));
+        using var entered = _rig.H.Boards.Slice.Callers.Enter(CallerContext.Remote(device, _rig.H.Boards.Slice.Ids));
+        var service = new MergeCardService(_rig.H.Boards.Slice.Callers, _rig.H.Cards(), _rig.Gate, _forge, new InMemoryProfiles(), _rig.H.Boards.Slice.Clock, Look());
+
+        var merged = await service.Handle(Shown(card), Token);
+
+        Assert.True(merged.IsSuccess, merged.IsError ? merged.Error.Message : null);
+        Assert.Equal(Head, Assert.Single(_forge.Merges).ExpectedHead);
+        Assert.Equal("remote:" + device.Value, merged.Value.AllowedBy.Actor);
     }
 
     [Theory]
