@@ -142,7 +142,7 @@ export const infrastructureCsproj = (p) =>
 
 export const boundaryEditorconfig = (what) => `root = false
 
-# ${what}: catching every exception is allowed here (CA1031, .agents/rules/csharp-aot-di.md "Types and errors").
+# ${what}: catching every exception is allowed here (CA1031, .agents/rules/csharp-types-errors.md "Types and errors").
 [*.cs]
 dotnet_diagnostic.CA1031.severity = none
 `;
@@ -150,7 +150,7 @@ dotnet_diagnostic.CA1031.severity = none
 export const smallEditorconfig = () => `root = false
 
 # The boundary folders of a small package's App: catching every exception is allowed only here (CA1031,
-# .agents/rules/csharp-aot-di.md "Types and errors").
+# .agents/rules/csharp-types-errors.md "Types and errors").
 [{Infrastructure/**.cs,Commands/**.cs,Program.cs,Composition.cs}]
 dotnet_diagnostic.CA1031.severity = none
 `;

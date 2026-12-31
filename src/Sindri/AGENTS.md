@@ -21,7 +21,6 @@ The control plane: the CLI and HTTP host, the ledger, the workflow engine's adap
 ## When you change
 
 - **An error code**: add its row to `docs/sindri/errors.md` (`scripts/check-error-codes.sh`).
-- **A public type in Core or Features**: add its line to your team's `PublicAPI.Unshipped.<Team>.txt`.
 - **`ViewSchema.Version`**: raise it above the number on main (`scripts/check-view-version.sh`).
 - **An environment variable**: add it to `docs/reference/env-vars/sindri.env`, or to `.env.example` when people set it (`scripts/check-env-example.sh`).
 - **An API answer**: write the golden files with `AW_GOLDEN_UPDATE=1` (`.agents/rules/csharp-testing.md`).
