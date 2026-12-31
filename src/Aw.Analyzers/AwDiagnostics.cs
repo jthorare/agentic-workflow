@@ -78,7 +78,11 @@ internal static class AwDiagnostics
         "A generic type or method has at most 3 type parameters",
         "'{0}' has {1} type parameters; the limit is {2} (spec §4b.3). Group the types into one record or split the abstraction.");
 
-    // AW1010 is reserved for Lane 1's @removeAfter analyzer.
+    internal static readonly DiagnosticDescriptor RemoveAfter = Rule(
+        "AW1010",
+        "Temporary code needs a removal date and reason",
+        "Use '@removeAfter YYYY-MM-DD: reason' with a valid calendar date and a reason on the same line.");
+
     internal static readonly DiagnosticDescriptor LineLength = Rule(
         "AW1011",
         "A line has at most 160 characters",
