@@ -80,7 +80,7 @@ public sealed class WorkshopXrayViewModelTests
     public void Fenced_trace_fields_render_as_plain_text_without_decoding_unfenced_values()
     {
         static string Fence(string value) => $"<untrusted source=\"sindri:workshop\">{value}</untrusted>";
-        var entry = new WorkshopXrayEntryView(Fence("GET"), Fence("/orders?a=1&amp;b=2"), 200, 14, null,
+        var entry = new WorkshopXrayEntryView(Fence("GET"), Fence("/orders?a=1&amp;b=2"), 200, 14, TraceId: null,
             Fence("src/orders.cs"), 42, Fence("List\n"), [Fence("SELECT ? WHERE id &lt; ?"), "SELECT '&amp;'"]);
 
         var row = WorkshopXrayRow.From(entry);
@@ -98,9 +98,9 @@ public sealed class WorkshopXrayViewModelTests
     {
         var api = new FakeSindriApi
         {
-            WorkshopRuns = [new WorkshopRunView("run-1", "demo", "/work/demo", "ready", null, null, A.Noon, null, [])],
+            WorkshopRuns = [new WorkshopRunView("run-1", "demo", "/work/demo", "ready", Detail: null, Url: null, A.Noon, EndedAt: null, [])],
             WorkshopXray = new WorkshopXrayView("run-1", "http://localhost:4101", "http://127.0.0.1:54102", spanCount,
-                [new WorkshopXrayEntryView("GET", "/orders", 200, 14, null, null, null, null, [])]),
+                [new WorkshopXrayEntryView("GET", "/orders", 200, 14, TraceId: null, HandlerFile: null, HandlerLine: null, HandlerFunction: null, [])]),
         };
         var vm = new WorkshopXrayViewModel(api, static () => _apiUrl);
 
