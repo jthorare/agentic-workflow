@@ -675,7 +675,7 @@ fi
 
 # Fold the toolkit hooks into one dispatch per event after all selected installers have run.
 case " $PROVIDERS " in
-  *" claude "*) claude_native_hooks ;;
+  *" claude "*) claude_native_hooks "$WITH_FLEET" ;;
 esac
 
 # --- Claude Code mods (opt-in: ./setup.sh --with-mods): mods/pr-line and mods/my-prs through `claude plugin marketplace add` and

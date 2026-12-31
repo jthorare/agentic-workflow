@@ -21,14 +21,14 @@ cat > "$settings" <<'JSON'
   {"command":"old # aw:winch"}]}],
  "SessionStart":[{"hooks":[{"command":"~/.claude/hooks/hook-run.sh aw:judge-health ~/.claude/hooks/judge-health.sh"}]}]}}
 JSON
-WITH_FLEET=1 claude_native_hooks
+claude_native_hooks 1
 jq -e '.hooks.PreToolUse[0] == {"matcher":"Bash","hooks":[{"command":"personal"},{"command":"~/.claude/hooks/custom.sh"}]}
   and (.hooks.PreToolUse[1].hooks[0].command | endswith("--only block-push-main,fleet-state,winch # aw:native"))
   and (.hooks.SessionStart[0].hooks[0].command | endswith("--only judge-health,retention # aw:native"))' "$settings" >/dev/null
 bash -c "$(jq -r '.hooks.PreToolUse[1].hooks[0].command' "$settings")"
 cp "$settings" "$work/first"
-WITH_FLEET=1 claude_native_hooks
+claude_native_hooks 1
 cmp "$settings" "$work/first"
-WITH_FLEET=0 claude_native_hooks
+claude_native_hooks 0
 jq -e '[.. | .command? // empty | select(contains("fleet-state"))] == []' "$settings" >/dev/null
 echo "Claude native hook migration passed"

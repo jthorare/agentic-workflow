@@ -521,7 +521,7 @@ claude_native_hooks() {
   [ -f "$settings" ] || return 0
   [ -x "$bin" ] || { echo "Claude hooks: $bin missing" >&2; return 1; }
   known=$(printf '%s\n' "$TOOLKIT_DIR"/config/hooks/*.sh | jq -Rs 'split("\n") | map(select(length > 0) | split("/")[-1] | split(".")[0])')
-  jq --arg bin "$bin" --arg fleet "${WITH_FLEET:-1}" --argjson known "$known" -f "$TOOLKIT_DIR/providers/claude/native-hooks.jq" "$settings" > "$settings.tmp" &&
+  jq --arg bin "$bin" --arg fleet "$1" --argjson known "$known" -f "$TOOLKIT_DIR/providers/claude/native-hooks.jq" "$settings" > "$settings.tmp" &&
     aw_replace_json "$settings" "$settings.tmp" || { rm -f "$settings.tmp"; return 1; }
   rm -f "$settings.tmp"
 }
