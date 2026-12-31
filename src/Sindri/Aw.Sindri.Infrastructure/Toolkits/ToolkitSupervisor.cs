@@ -14,7 +14,8 @@ namespace Aw.Sindri.Infrastructure.Toolkits;
 /// <param name="store">Takes the 'failed' state.</param>
 /// <param name="clock">The clock the backoff and the crash window use.</param>
 /// <param name="catalog">Receives changes to the set of live tools.</param>
-internal sealed partial class ToolkitSupervisor(IToolkitProcessLauncher launcher, IToolkitStore store, TimeProvider clock, McpCatalogChanges? catalog = null) : IToolkitRuntime, IAsyncDisposable, IDisposable
+internal sealed partial class ToolkitSupervisor(IToolkitProcessLauncher launcher, IToolkitStore store, TimeProvider clock,
+    McpCatalogChanges? catalog = null) : IToolkitRuntime, IAsyncDisposable, IDisposable
 {
     /// <summary>The crashes that make a toolkit 'failed' when they fall inside <see cref="Window"/>.</summary>
     internal const int MaxCrashes = 3;

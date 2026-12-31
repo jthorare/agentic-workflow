@@ -22,6 +22,7 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
     private const int Unreachable = -32001;
     private const int ParseError = -32700;
     private const int MaxInFlight = 32;
+    private const string BusyMessage = "the gateway is busy, retry when a call finishes";
 
     private readonly SemaphoreSlim _write = new(1, 1);
     private readonly SemaphoreSlim _slots = new(MaxInFlight, MaxInFlight);
@@ -162,7 +163,7 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
         {
             if (frame["id"] is { } id)
             {
-                await Write(ErrorFrame(id.DeepClone(), -32000, "the gateway is busy, retry when a call finishes").ToJsonString(), cancellationToken).ConfigureAwait(false);
+                await Write(ErrorFrame(id.DeepClone(), -32000, BusyMessage).ToJsonString(), cancellationToken).ConfigureAwait(false);
             }
 
             return;

@@ -42,7 +42,8 @@ internal sealed class McpVerbs(IServiceProvider services, Output output)
         }
 
         var answer = await services.GetRequiredService<IService<RegisterMcpRequest, RegisterMcpResponse>>()
-            .Handle(new RegisterMcpRequest(Environment.CurrentDirectory, options.Repo, options.Apply, options.Providers, options.Transport), ct).ConfigureAwait(false);
+            .Handle(new RegisterMcpRequest(Environment.CurrentDirectory, options.Repo, options.Apply, options.Providers, options.Transport), ct)
+            .ConfigureAwait(false);
         if (answer.IsError)
         {
             return answer.Error.Code == ContextErrors.McpRegisterRepoUnknown.Code

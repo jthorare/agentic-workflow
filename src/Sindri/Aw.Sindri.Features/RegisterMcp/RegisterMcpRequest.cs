@@ -8,4 +8,5 @@ namespace Aw.Sindri.Features.RegisterMcp;
 /// <param name="Apply">True to write the registrations into the providers' files, false to print them.</param>
 /// <param name="Providers">Which providers to register; Claude Code alone when empty.</param>
 /// <param name="Transport">Use stdio for new entries unless HTTP was requested.</param>
-public sealed record RegisterMcpRequest(string Directory, string? Repo, bool Apply, IReadOnlyList<ProviderFile>? Providers = null, McpTransport Transport = McpTransport.Default);
+public sealed record RegisterMcpRequest(string Directory, string? Repo, bool Apply,
+    IReadOnlyList<ProviderFile>? Providers = null, McpTransport Transport = McpTransport.Default);

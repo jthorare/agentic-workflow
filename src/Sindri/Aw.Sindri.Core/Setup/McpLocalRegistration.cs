@@ -26,7 +26,8 @@ public static class McpLocalRegistration
             return claudeJson is not null && JsonNode.Parse(claudeJson, nodeOptions: null, _lenient) is JsonObject root
                 && root["projects"] is JsonObject projects && projects[checkout] is JsonObject project
                 && project["mcpServers"] is JsonObject servers && servers[Server] is JsonObject entry
-                && (McpRegistration.IsGateway(entry, repo) || (entry["headers"] is JsonObject headers && string.Equals((string?)headers[RepoHeader], repo, StringComparison.Ordinal)));
+                && (McpRegistration.IsGateway(entry, repo)
+                    || (entry["headers"] is JsonObject headers && string.Equals((string?)headers[RepoHeader], repo, StringComparison.Ordinal)));
         }
         catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException)
         {
@@ -45,7 +46,8 @@ public static class McpLocalRegistration
         {
             return mcpJson is not null && JsonNode.Parse(mcpJson, nodeOptions: null, _lenient) is JsonObject root
                 && root["mcpServers"] is JsonObject servers && servers[Server] is JsonObject entry
-                && (McpRegistration.IsGateway(entry, repo) || (entry["headers"] is JsonObject headers && string.Equals((string?)headers[RepoHeader], repo, StringComparison.Ordinal)));
+                && (McpRegistration.IsGateway(entry, repo)
+                    || (entry["headers"] is JsonObject headers && string.Equals((string?)headers[RepoHeader], repo, StringComparison.Ordinal)));
         }
         catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException)
         {

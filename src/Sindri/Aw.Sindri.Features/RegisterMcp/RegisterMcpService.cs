@@ -54,7 +54,8 @@ internal sealed class RegisterMcpService(IApprovedProfile approvals, IRepoLocato
         (request.Providers is { Count: > 0 } asked ? asked : [ProviderFile.Claude]).Distinct();
 
     /// <summary>The repo, its checkout and the URL on the running control plane's port (else the profile's).</summary>
-    private async ValueTask<Target> TargetFor((RepoName Repo, string Checkout) entry, SindriProfile profile, RegisterMcpRequest request, CancellationToken cancellationToken)
+    private async ValueTask<Target> TargetFor((RepoName Repo, string Checkout) entry, SindriProfile profile,
+        RegisterMcpRequest request, CancellationToken cancellationToken)
     {
         var running = await endpoint.Read(cancellationToken).ConfigureAwait(false);
         var port = McpRegistration.Port(running.IsSuccess ? running.Value?.Url : null, profile.Api?.Port);
@@ -149,7 +150,8 @@ internal sealed class RegisterMcpService(IApprovedProfile approvals, IRepoLocato
                 provider,
                 ProviderOutcome.Failed,
                 $"{path} {problem}",
-                $"add the sindri entry to {relative} by hand ({HandEntry(provider == ProviderFile.Codex, url, target.Repo)}), or fix the file and run it again");
+                $"add the sindri entry to {relative} by hand ({HandEntry(provider == ProviderFile.Codex, url, target.Repo)})"
+                    + ", or fix the file and run it again");
         }
 
         var outcome = ProviderOutcome.Unchanged;
@@ -161,7 +163,8 @@ internal sealed class RegisterMcpService(IApprovedProfile approvals, IRepoLocato
                     provider,
                     ProviderOutcome.Failed,
                     $"{path} is tracked by git, so it is refused and left unchanged",
-                    $"add the sindri entry to {relative} by hand ({HandEntry(provider == ProviderFile.Codex, url, target.Repo)}) and commit it, or untrack {relative}; then run it again");
+                    $"add the sindri entry to {relative} by hand ({HandEntry(provider == ProviderFile.Codex, url, target.Repo)})"
+                        + $" and commit it, or untrack {relative}; then run it again");
             }
 
             if (target.Apply)
