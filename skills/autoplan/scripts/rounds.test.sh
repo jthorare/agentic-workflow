@@ -481,6 +481,18 @@ JSON
   out="$(AW_DIR='' bash "$SCRIPT" start "$PKT")" || fail "mission lint: start r2 failed"
   echo "$out" | grep -q '^lens archReview run (diff touched arch)' || fail "mission lint: editing plan/tasks.json should trigger archReview, got: $out"
   echo "$out" | grep -q '^lens planDesignReview carry' || fail "mission lint: design lens should carry on plan/tasks.json edit, got: $out"
+
+  # 4. --shared-file allows concurrent stages sharing a listed append-only file in both lint and start
+  cat >"$PKT/plan/tasks.json" <<'JSON'
+{"schemaVersion":1,"workstreams":[{"id":"W1","title":"Core"}],"tasks":[
+  {"id":"S1","workstream":"W1","title":"One","deps":[],"size":"S","writeScope":["src/Usage.cs"],"readSeeds":[],"acceptance":[],"budget":{},"proofOfCompletion":{"objective":["dotnet test"]}},
+  {"id":"S2","workstream":"W1","title":"Two","deps":[],"size":"S","writeScope":["src/Usage.cs"],"readSeeds":[],"acceptance":[],"budget":{},"proofOfCompletion":{"objective":["dotnet test"]}}
+]}
+JSON
+  rc=0; AW_DIR='' bash "$SCRIPT" lint "$PKT" >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] || fail "mission lint: unlisted shared overlap should fail"
+  AW_DIR='' bash "$SCRIPT" lint "$PKT" --shared-file "src/Usage.cs" >/dev/null || fail "mission lint: --shared-file should pass"
+  AW_DIR='' bash "$SCRIPT" start "$PKT" --fresh --round 3 --shared-file "src/Usage.cs" >/dev/null || fail "mission start: --shared-file should pass"
 }
 
 for t in $(declare -F | awk '{print $3}' | grep '^test_'); do

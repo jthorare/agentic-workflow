@@ -5,8 +5,9 @@
 #
 # Usage:
 #   rounds.sh paths    <plan>                         where this plan's rounds and ledger live, and the last round
-#   rounds.sh start    <plan> [--fresh] [--round N]   open round N: snapshot, plan.diff, touched surfaces, lens plan
-#   rounds.sh lint     <plan>                         run mission stage-plan lint when plan/tasks.json exists
+#   rounds.sh start    <plan> [--fresh] [--round N] [--shared-file GLOB]...
+#                                                     open round N: snapshot, plan.diff, touched surfaces, lens plan
+#   rounds.sh lint     <plan> [--shared-file GLOB]... run mission stage-plan lint when plan/tasks.json exists
 #   rounds.sh check    <review-file> [--lens NAME] [--no-header]
 #                                                     a lens file's summary header and its trailing verdict line
 #   rounds.sh finish   <plan> <N>                     check round N's consolidated review, update ledger.json, copy
@@ -108,7 +109,7 @@ lint_mission_if_present() {
   [ -f "$MISSION_LINT" ] || die "mission lint script missing: $MISSION_LINT"
   command -v python3 >/dev/null 2>&1 || die "python3 is required to lint plan/tasks.json"
   local out
-  if ! out="$(python3 -I "$MISSION_LINT" "$SRC" 2>&1)"; then
+  if ! out="$(python3 -I "$MISSION_LINT" "$SRC" "$@" 2>&1)"; then
     printf '%s\n' "$out" >&2
     fail "mission stage plan failed lint ($SRC/plan/tasks.json); fix cycles, overlaps, or missing objective Proof of Completion criteria before starting the round"
   fi
@@ -168,13 +169,23 @@ surfaces_of() {
 }
 
 cmd_lint() {
-  [ $# -eq 1 ] || usage
-  resolve "$1"
+  local plan=""
+  local -a shared_args=()
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --shared-file) [ $# -ge 2 ] || usage; shared_args+=(--shared-file "$2"); shift ;;
+      -*) usage ;;
+      *) [ -z "$plan" ] || usage; plan="$1" ;;
+    esac
+    shift
+  done
+  [ -n "$plan" ] || usage
+  resolve "$plan"
   if [ "$KIND" = file ] || [ ! -f "$SRC/plan/tasks.json" ]; then
     echo "mission-lint: skipped (no plan/tasks.json)"
     return 0
   fi
-  lint_mission_if_present
+  lint_mission_if_present ${shared_args[@]+"${shared_args[@]}"}
   echo "mission-lint: ok"
 }
 
@@ -187,10 +198,12 @@ cmd_paths() {
 
 cmd_start() {
   local plan="" fresh=0 want=""
+  local -a shared_args=()
   while [ $# -gt 0 ]; do
     case "$1" in
       --fresh) fresh=1 ;;
       --round) [ $# -ge 2 ] || usage; want="$2"; shift ;;
+      --shared-file) [ $# -ge 2 ] || usage; shared_args+=(--shared-file "$2"); shift ;;
       -*) usage ;;
       *) [ -z "$plan" ] || usage; plan="$1" ;;
     esac
@@ -199,7 +212,7 @@ cmd_start() {
   [ -n "$plan" ] || usage
   case "$want" in ''|*[!0-9]*|0) [ -z "$want" ] || die "--round takes a number from 1" ;; esac
   resolve "$plan"
-  lint_mission_if_present
+  lint_mission_if_present ${shared_args[@]+"${shared_args[@]}"}
   local last n prev rd
   last="$(last_round)"
   n="${want:-$((last + 1))}"

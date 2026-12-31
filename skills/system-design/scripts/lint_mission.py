@@ -43,7 +43,7 @@ def normalize_scope(entry):
         raise ValueError(f"exceeds {MAX_SCOPE_LEN} characters")
     if entry.startswith("new:"):
         path = entry[4:].strip()
-        if not path or path.startswith("/") or "\\" in path:
+        if not path or path.startswith("/") or "\\" in path or ":" in path:
             raise ValueError("new: path must be a safe relative path")
         segs = path.split("/")
         if any(s in ("", ".", "..") for s in segs):
@@ -266,6 +266,70 @@ def compute_reachability(nodes, deps_map):
     return reach
 
 
+def lint_mission_dict(m, packet_dir, stage_ids):
+    """Validate a parsed plan/mission.json dict against stage_ids and packet_dir."""
+    errors = []
+    if not isinstance(m, dict):
+        return ["plan/mission.json: root must be a JSON object"]
+    if m.get("schemaVersion") != 1:
+        errors.append("plan/mission.json: schemaVersion must be 1")
+    goal = m.get("goal")
+    if not isinstance(goal, str) or not goal.strip():
+        errors.append("plan/mission.json: goal is required and must be non-blank")
+    cards = m.get("cards")
+    if not isinstance(cards, dict):
+        errors.append("plan/mission.json: cards must be an object mapping stage id to card path")
+    else:
+        real_root = os.path.realpath(packet_dir)
+        for sid in stage_ids:
+            rel = cards.get(sid)
+            if not isinstance(rel, str) or not rel.strip():
+                errors.append(f"plan/mission.json: stage {sid} has no card path in cards.{sid}")
+                continue
+            if rel.startswith("/") or ".." in rel.replace("\\", "/").split("/"):
+                errors.append(f"plan/mission.json: cards.{sid} ({rel}) leaves the packet directory")
+                continue
+            full = os.path.join(packet_dir, rel)
+            real_full = os.path.realpath(full)
+            if real_full != real_root and not real_full.startswith(real_root + os.sep):
+                errors.append(f"plan/mission.json: cards.{sid} ({rel}) resolves outside the packet directory")
+                continue
+            if not os.path.isfile(full):
+                errors.append(f"plan/mission.json: cards.{sid} ({rel}) does not exist")
+            elif os.path.getsize(full) > MAX_CARD_BYTES:
+                errors.append(f"plan/mission.json: cards.{sid} ({rel}) exceeds 64 KiB")
+        for k in cards:
+            if not STAGE_ID_RE.match(str(k)):
+                errors.append(f"plan/mission.json: cards.{k} is not a valid stage id (S1, S2, ...)")
+    ms = m.get("mergeSuggest")
+    if ms is not None:
+        if not isinstance(ms, dict):
+            errors.append("plan/mission.json: mergeSuggest must be an object")
+        else:
+            for k, v in ms.items():
+                if not STAGE_ID_RE.match(str(k)) or v not in VALID_MERGE:
+                    errors.append(f"plan/mission.json: mergeSuggest.{k} must map a stage id to 'me' or 'auto'")
+    return errors
+
+
+def lint_decisions_dict(d):
+    """Validate a parsed plan/decisions.json dict."""
+    errors = []
+    if not isinstance(d, dict):
+        return ["plan/decisions.json: root must be a JSON object"]
+    if d.get("schemaVersion") != 1:
+        errors.append("plan/decisions.json: schemaVersion must be 1")
+    decs = d.get("decisions")
+    if not isinstance(decs, list):
+        errors.append("plan/decisions.json: decisions must be a list")
+    else:
+        for idx, item in enumerate(decs):
+            if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not item["id"].strip() \
+                    or not isinstance(item.get("text"), str) or not item["text"].strip():
+                errors.append(f"plan/decisions.json: decisions[{idx}] must have non-blank id and text")
+    return errors
+
+
 def lint_mission_files(packet_dir, stage_ids):
     """Validate optional plan/mission.json and plan/decisions.json next to plan/tasks.json."""
     errors = []
@@ -275,43 +339,8 @@ def lint_mission_files(packet_dir, stage_ids):
             m = json.load(open(mission_path, encoding="utf-8"))
         except (OSError, ValueError) as exc:
             errors.append(f"plan/mission.json: invalid JSON ({exc})")
-            m = None
-        if isinstance(m, dict):
-            if m.get("schemaVersion") != 1:
-                errors.append("plan/mission.json: schemaVersion must be 1")
-            goal = m.get("goal")
-            if not isinstance(goal, str) or not goal.strip():
-                errors.append("plan/mission.json: goal is required and must be non-blank")
-            cards = m.get("cards")
-            if not isinstance(cards, dict):
-                errors.append("plan/mission.json: cards must be an object mapping stage id to card path")
-            else:
-                for sid in stage_ids:
-                    rel = cards.get(sid)
-                    if not isinstance(rel, str) or not rel.strip():
-                        errors.append(f"plan/mission.json: stage {sid} has no card path in cards.{sid}")
-                        continue
-                    if rel.startswith("/") or ".." in rel.replace("\\", "/").split("/"):
-                        errors.append(f"plan/mission.json: cards.{sid} ({rel}) leaves the packet directory")
-                        continue
-                    full = os.path.join(packet_dir, rel)
-                    if not os.path.isfile(full):
-                        errors.append(f"plan/mission.json: cards.{sid} ({rel}) does not exist")
-                    elif os.path.getsize(full) > MAX_CARD_BYTES:
-                        errors.append(f"plan/mission.json: cards.{sid} ({rel}) exceeds 64 KiB")
-                for k in cards:
-                    if not STAGE_ID_RE.match(str(k)):
-                        errors.append(f"plan/mission.json: cards.{k} is not a valid stage id (S1, S2, ...)")
-            ms = m.get("mergeSuggest")
-            if ms is not None:
-                if not isinstance(ms, dict):
-                    errors.append("plan/mission.json: mergeSuggest must be an object")
-                else:
-                    for k, v in ms.items():
-                        if not STAGE_ID_RE.match(str(k)) or v not in VALID_MERGE:
-                            errors.append(f"plan/mission.json: mergeSuggest.{k} must map a stage id to 'me' or 'auto'")
-        elif m is not None:
-            errors.append("plan/mission.json: root must be a JSON object")
+        else:
+            errors.extend(lint_mission_dict(m, packet_dir, stage_ids))
 
     decisions_path = os.path.join(packet_dir, "plan", "decisions.json")
     if os.path.isfile(decisions_path):
@@ -319,20 +348,8 @@ def lint_mission_files(packet_dir, stage_ids):
             d = json.load(open(decisions_path, encoding="utf-8"))
         except (OSError, ValueError) as exc:
             errors.append(f"plan/decisions.json: invalid JSON ({exc})")
-            d = None
-        if isinstance(d, dict):
-            if d.get("schemaVersion") != 1:
-                errors.append("plan/decisions.json: schemaVersion must be 1")
-            decs = d.get("decisions")
-            if not isinstance(decs, list):
-                errors.append("plan/decisions.json: decisions must be a list")
-            else:
-                for idx, item in enumerate(decs):
-                    if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not item["id"].strip() \
-                            or not isinstance(item.get("text"), str) or not item["text"].strip():
-                        errors.append(f"plan/decisions.json: decisions[{idx}] must have non-blank id and text")
-        elif d is not None:
-            errors.append("plan/decisions.json: root must be a JSON object")
+        else:
+            errors.extend(lint_decisions_dict(d))
     return errors
 
 
@@ -354,6 +371,8 @@ def lint_task_plan(data, shared_files=(), *, packet_dir=None, card_names=None):
                 errors.append(f"plan/tasks.json: workstreams[{idx}] must have a non-blank id")
             else:
                 ws_ids.add(ws["id"])
+                if not isinstance(ws.get("title"), str):
+                    errors.append(f"plan/tasks.json: workstreams[{idx}] must have a string title")
 
     tasks = data.get("tasks")
     if not isinstance(tasks, list) or len(tasks) == 0:
@@ -393,6 +412,25 @@ def lint_task_plan(data, shared_files=(), *, packet_dir=None, card_names=None):
         ws = t.get("workstream")
         if not isinstance(ws, str) or ws not in ws_ids:
             errors.append(f"PKT-WS-001: stage {sid} names unknown workstream {ws!r}")
+
+        if not isinstance(t.get("title"), str):
+            errors.append(f"plan/tasks.json: stage {sid} title is required and must be a string")
+
+        read_seeds = t.get("readSeeds")
+        if not isinstance(read_seeds, list) or not all(isinstance(s, str) for s in read_seeds):
+            errors.append(f"plan/tasks.json: stage {sid} readSeeds is required and must be a list of strings")
+
+        acceptance = t.get("acceptance")
+        if not isinstance(acceptance, list):
+            errors.append(f"plan/tasks.json: stage {sid} acceptance is required and must be a list")
+        else:
+            for a_idx, acc in enumerate(acceptance):
+                if not isinstance(acc, dict) or not isinstance(acc.get("id"), str) or not acc["id"].strip() \
+                        or not isinstance(acc.get("evidence"), list) or not all(isinstance(e, str) for e in acc["evidence"]):
+                    errors.append(f"plan/tasks.json: stage {sid} acceptance[{a_idx}] must have non-blank id and string list evidence")
+
+        if not isinstance(t.get("budget"), dict):
+            errors.append(f"plan/tasks.json: stage {sid} budget is required and must be an object")
 
         size = t.get("size")
         if size not in VALID_SIZES:
@@ -456,13 +494,7 @@ def lint_task_plan(data, shared_files=(), *, packet_dir=None, card_names=None):
     cycles = find_cycles(stage_ids, deps_map)
     for members, path in cycles:
         has_graph_error = True
-        if len(members) == 1:
-            m = members[0]
-            label = f"{m} ({card_names[m]})" if card_names and m in card_names else m
-            msg = f"PKT-GRAPH-002: stage {label} depends on itself"
-            if msg not in errors:
-                errors.append(msg)
-        else:
+        if len(members) > 1:
             named = ", ".join(
                 f"{m} ({card_names[m]})" if card_names and m in card_names else m
                 for m in members
@@ -577,7 +609,7 @@ def main(argv=None):
             subj = proof.get("subjective") or []
             print(
                 f"wave {waves[sid]}  {sid}  size={t['size']}  deps={deps_str}  "
-                f"writes={writes_str}  objective={len(proof['objective'])}  subjective={len(subj)}  {t['title']}"
+                f"writes={writes_str}  objective={len(proof['objective'])}  subjective={len(subj)}  {t.get('title', '')}"
             )
     else:
         max_wave = max(waves.values()) if waves else 0

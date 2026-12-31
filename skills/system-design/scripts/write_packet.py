@@ -16,14 +16,31 @@ import json
 import os
 import re
 import sys
+import tempfile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _LINT_SPEC = importlib.util.spec_from_file_location("lint_mission", os.path.join(_HERE, "lint_mission.py"))
 lint_mission = importlib.util.module_from_spec(_LINT_SPEC)
 _LINT_SPEC.loader.exec_module(lint_mission)
 
-MISSION_KEYS = ("deps", "writes", "size", "merge_suggest")
+MISSION_TRIGGER_KEYS = ("deps", "writes", "merge_suggest")
 NONE_MARKERS = frozenset({"none", "(none)", "n/a", "(n/a)", "(optional)", "-"})
+
+
+def atomic_write_text(path, content):
+    parent = os.path.dirname(os.path.abspath(path))
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".tmp-", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(content)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def parse_args(argv):
@@ -187,7 +204,7 @@ def _parse_card_numbers(fm, key, name, allow_stage_prefix=False):
         return False, []
     stripped = raw.strip("[] ")
     nums = []
-    if stripped:
+    if stripped and not (allow_stage_prefix and stripped.lower() in ("none", "null")):
         pat = r"(?:#|S)?\d+" if allow_stage_prefix else r"#?\d+"
         for part in (x.strip().strip("\"'") for x in stripped.split(",") if x.strip()):
             if not re.fullmatch(pat, part):
@@ -309,9 +326,9 @@ def _parse_decisions_and_goal(status_path, fallback_goal):
                     seen.add(did)
                     decisions.append({"id": did, "text": dtext})
                 continue
-            # Bullet or line: - D1: text | - **D1** — text | D1: text
+            # Bullet or line: - D1: text | - **D1:** text | - **D1** — text | D1: text
             mb = re.match(
-                r"^(?:[-*]\s+)?(?:\*\*)?(D\d+)(?:\*\*)?\s*(?:[:.\u2014\u2013]|-\s)\s*(.+)$",
+                r"^(?:[-*]\s+)?(?:\*\*)?(D\d+)(?:[:.\u2014\u2013]\*\*|(?:\*\*)?\s*(?:[:.\u2014\u2013]|-\s))\s*(.+)$",
                 ln.strip(),
             )
             if mb:
@@ -406,10 +423,14 @@ def parse_cards(paths):
 def build_mission_plan(parsed_cards, manifest_title):
     """Build and validate plan/tasks.json, plan/mission.json, plan/decisions.json if mission fields are used."""
     any_mission = any(
-        c["has_deps"] or c["has_writes"] or c["has_size"] or c["has_merge"]
+        c["has_deps"] or c["has_writes"] or c["has_merge"]
         for c in parsed_cards
     )
     if not any_mission:
+        for stale in ("tasks.json", "mission.json", "decisions.json"):
+            stale_path = os.path.join(root, "plan", stale)
+            if os.path.isfile(stale_path):
+                os.unlink(stale_path)
         return None
 
     missing_errors = []
@@ -473,10 +494,6 @@ def build_mission_plan(parsed_cards, manifest_title):
         })
 
     tasks_doc = {"schemaVersion": 1, "workstreams": workstreams, "tasks": tasks}
-    errors = lint_mission.lint_task_plan(tasks_doc, shared_files=shared_files, card_names=card_names)
-    if errors:
-        sys.exit("stage plan refused; wrote no plan/ files:\n" + "\n".join(f"  - {e}" for e in errors))
-
     decisions, goal = _parse_decisions_and_goal(os.path.join(root, "status.md"), manifest_title)
     mission_doc = {
         "schemaVersion": 1,
@@ -486,6 +503,13 @@ def build_mission_plan(parsed_cards, manifest_title):
     }
     decisions_doc = {"schemaVersion": 1, "decisions": decisions}
 
+    stage_ids = [t["id"] for t in tasks]
+    errors = lint_mission.lint_task_plan(tasks_doc, shared_files=shared_files, card_names=card_names)
+    errors.extend(lint_mission.lint_mission_dict(mission_doc, root, stage_ids))
+    errors.extend(lint_mission.lint_decisions_dict(decisions_doc))
+    if errors:
+        sys.exit("stage plan refused; wrote no plan/ files:\n" + "\n".join(f"  - {e}" for e in errors))
+
     plan_dir = os.path.join(root, "plan")
     os.makedirs(plan_dir, exist_ok=True)
     for fname, payload in (
@@ -493,9 +517,7 @@ def build_mission_plan(parsed_cards, manifest_title):
         ("mission.json", mission_doc),
         ("decisions.json", decisions_doc),
     ):
-        with open(os.path.join(plan_dir, fname), "w", encoding="utf-8") as fh:
-            json.dump(payload, fh, indent=2)
-            fh.write("\n")
+        atomic_write_text(os.path.join(plan_dir, fname), json.dumps(payload, indent=2) + "\n")
 
     return {
         "tasks": rel("plan", "tasks.json"),
@@ -538,8 +560,7 @@ if plan_files is not None:
     manifest["mission"] = plan_files["mission"]
     manifest["decisions"] = plan_files["decisions"]
 
-with open(os.path.join(root, "packet.json"), "w", encoding="utf-8") as fh:
-    json.dump(manifest, fh, indent=2)
+atomic_write_text(os.path.join(root, "packet.json"), json.dumps(manifest, indent=2))
 if not sections or sections[0]["id"] != "roi":
     print('warning: the first section of tdd.html is not <section id="roi">, the ROI and data-analysis plan (skills/_shared/roi-analysis.md)', file=sys.stderr)
 plan_note = f", {len(parsed_cards)} mission stages" if plan_files is not None else ""
@@ -612,6 +633,5 @@ tp = [(n, r) for n, _, rows in doc_cards for r in rows] + [(n, f"{title}: {check
 if tp:
     out += ["## Test plan", "", "| Row | Check | Verifies |", "|---|---|---|"]
     out += [f"| TP-{i} | {cell(r)} | Ph{n} |" for i, (n, r) in enumerate(tp, 1)] + [""]
-with open(os.path.join(root, "doc.md"), "w", encoding="utf-8") as fh:
-    fh.write("\n".join(out).rstrip("\n") + "\n")
+atomic_write_text(os.path.join(root, "doc.md"), "\n".join(out).rstrip("\n") + "\n")
 print(f"doc.md: id {slug_id}, {len(doc_cards) + len(sweeps)} phases, {len(ears)} requirements, {len(tp)} test rows")

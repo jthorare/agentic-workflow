@@ -44,6 +44,6 @@ Sindri neighbors: callers, readers and writers of each touched symbol.
 - (optional; include only when human visual/UX judgment is genuinely needed, e.g. HIG polish or overlay UX)
 ```
 
-Old cards without `deps`, `writes`, `size`, and `merge_suggest` still build with `needs:` alone; `write_packet.py` skips generating `plan/` files for them. If any card declares a mission stage key, every card must declare `deps`, `writes`, `size`, and at least one `### Objective` item under `## Proof of Completion`, or `write_packet.py` refuses and names the incomplete cards.
+Old cards without `deps`, `writes`, and `merge_suggest` still build with `needs:` or legacy `size:` alone; `write_packet.py` skips generating `plan/` files for them. If any card declares `deps`, `writes`, or `merge_suggest`, every card must declare `deps`, `writes`, `size`, and at least one `### Objective` item under `## Proof of Completion`, or `write_packet.py` refuses and names the incomplete cards.
 
 Screenshots of the pages a PR touches: pass `--shots shots.json`, a list of `{"prs": [4], "file": "shots/orders.png", "caption": "...", "page": "...", "route": "..."}` (`file` relative to the manifest). They render above the `deep dive`.
