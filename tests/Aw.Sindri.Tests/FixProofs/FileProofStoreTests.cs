@@ -115,7 +115,17 @@ public sealed class FileProofStoreTests : IDisposable
         proof = proof with { PackDigest = "sha256:" + FrozenProofCheck.HashOf(json) };
         using var store = new FileProofStore(new FakeSindriHome(_home.Path));
         var pictures = new Dictionary<ProofSide, ReadOnlyMemory<byte>>();
-        await File.AppendAllTextAsync(Path.Combine(folder, "pack.json"), " ", Token);
+        var commit = new ProofCommit("mismatch", static (_, _) => throw new InvalidOperationException("Rejected packs must not reach the ledger"));
+        foreach (var (original, changed) in new[] { (_card.Value, "crd-other"), ("PASS", "FAIL"), ("9.4", "8.3") })
+        {
+            var altered = json.Replace(original, changed, StringComparison.Ordinal);
+            await File.WriteAllTextAsync(Path.Combine(folder, "pack.json"), altered, Token);
+            var matchingDigest = proof with { PackDigest = "sha256:" + FrozenProofCheck.HashOf(altered) };
+            Assert.Equal("SND-PROOF-007", (await store.Add(matchingDigest, pictures, commit, Token)).Error.Code);
+            Assert.Empty((await store.History(_card, Token)).Value.Proofs);
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(folder, "pack.json"), json + " ", Token);
         Assert.Equal("SND-PROOF-007", (await store.Add(proof, pictures, Token)).Error.Code);
         Assert.Empty((await store.History(_card, Token)).Value.Proofs);
         await File.WriteAllTextAsync(Path.Combine(folder, "pack.json"), json, Token);

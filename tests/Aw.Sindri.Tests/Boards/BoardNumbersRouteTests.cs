@@ -84,13 +84,27 @@ public sealed class BoardNumbersRouteTests
         ProofRun[] runs = [.. Enumerable.Range(1, 3).SelectMany(n => new[] { new ProofRun(ProofSide.Old, n, ProofAnswer.Failed, "miss"), new ProofRun(ProofSide.New, n, ProofAnswer.Passed, Reason: null) })];
         var proof = new FixProof(card, check.Hash, "old", "new", DateTimeOffset.UnixEpoch, ProofVerdict.Fixed, "fixed", runs, []) { Outcomes = [outcome] };
         _ = (await store.Add(proof, new Dictionary<ProofSide, ReadOnlyMemory<byte>>(), ct)).Value;
-        await ViewScenarios.Append(host, EventTypes.BoardCardProofRecorded, new BoardCardProofRecorded(card, BoardId.From(board), proof.Kind, "new", check.Hash,
-            proof.Verdict, outcome, 1, 1, HasPictures: false, outcome.EvidenceRef, "sindri:test", NeedsSubjectiveSignoff: false, SubjectiveApprovedBy: null, SubjectiveApprovedAt: null, "host:sindri"), "proof", ct);
+        var pending = new BoardCardProofRecorded(card, BoardId.From(board), proof.Kind, "new", check.Hash,
+            proof.Verdict, outcome, 1, 1, HasPictures: false, outcome.EvidenceRef, "sindri:test",
+            NeedsSubjectiveSignoff: true, SubjectiveApprovedBy: null, SubjectiveApprovedAt: null, "host:sindri");
+        await ViewScenarios.Append(host, EventTypes.BoardCardProofRecorded, pending, "pending", ct);
         await ViewScenarios.CatchUp(host, ct);
         var route = $"/sindri/boards/{board}";
+        var waiting = (await Read(host, route + "/numbers")).GetProperty("numbers").GetProperty("proofs");
+        Assert.Equal(1, waiting.GetProperty("subjectivePending").GetInt32());
+        Assert.Equal(1, waiting.GetProperty("unproven").GetInt32());
+        Assert.Equal(0, waiting.GetProperty("proven").GetInt32());
+        Assert.Equal(0, waiting.GetProperty("topOutcomes").GetArrayLength());
+
+        var approved = pending with { NeedsSubjectiveSignoff = false, SubjectiveApprovedBy = "owner", SubjectiveApprovedAt = DateTimeOffset.UnixEpoch };
+        await ViewScenarios.Append(host, EventTypes.BoardCardProofRecorded, approved, "proof", ct);
+        await ViewScenarios.CatchUp(host, ct);
         var detail = $"/sindri/board-cards/{id}";
         var boards = await Read(host, route);
         var numbers = await Read(host, route + "/numbers");
+        var counts = numbers.GetProperty("numbers").GetProperty("proofs");
+        Assert.Equal(0, counts.GetProperty("subjectivePending").GetInt32());
+        Assert.Equal(1, counts.GetProperty("proven").GetInt32());
         var single = await Read(host, detail);
         var history = await Read(host, detail + "/proof");
         AssertFenced(boards.GetProperty("board").GetProperty("cards")[0].GetProperty("card").GetProperty("proofSummary").GetProperty("primaryOutcome"));
