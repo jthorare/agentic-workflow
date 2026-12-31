@@ -54,6 +54,7 @@ function readReview(file, since) {
     if (!stat.isFile()) return;
     const review = JSON.parse(readFileSync(file, { encoding: "utf8", flag: constants.O_RDONLY | constants.O_NOFOLLOW }));
     if (!Array.isArray(review?.reviewers)) return;
+    if (review.reviewed_at != null && typeof review.reviewed_at !== "string") return;
     const at = review.reviewed_at == null ? stat.mtimeMs : Date.parse(review.reviewed_at);
     if (at >= since && at <= now) return review;
   } catch (error) {

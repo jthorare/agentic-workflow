@@ -192,7 +192,7 @@ public sealed class StockWorkflowTemplatesWalkTests
     public void Papercuts_skip_both_kinds_of_recent_decision_and_pass_only_the_first_unseen_finding()
     {
         var parse = PapercutConfig("parse");
-        var report = """{"candidates":[{"signatureHash":"a"},{"signatureHash":"b"},{"signatureHash":"c","sampleSummary":"third"}]}""";
+        var report = """{"candidates":[{"signatureHash":"a","sampleSummary":"first"},{"signatureHash":"b","sampleSummary":"second"},{"signatureHash":"c","sampleSummary":"third"}]}""";
         JsonObject Pick(string facts)
         {
             var rendered = parse["input"]!.GetValue<string>()
@@ -230,8 +230,35 @@ public sealed class StockWorkflowTemplatesWalkTests
         Assert.Equal([expected], result.Value.Taken);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public void Only_an_approved_answer_reaches_the_draft_and_all_other_decisions_start_a_cooldown()
+    {
+        var spec = PapercutTemplate();
+        var edges = spec["edges"]!.AsArray();
+        string[] Incoming(string destination) => edges
+            .Where(e => string.Equals(e!["to"]!.GetValue<string>(), destination, StringComparison.Ordinal))
+            .Select(static e => $"{e!["from"]}.{e["output"]}")
+            .Order(StringComparer.Ordinal).ToArray();
+
+        Assert.Equal(["harvest.harvested"], Incoming("approve"));
+        Assert.Equal(["approve.answered"], Incoming("approved_by_human"));
+        Assert.Equal(["approved_by_human.true"], Incoming("draft"));
+        Assert.Equal(["approve.timeout", "approved_by_human.false", "harvest.skipped"], Incoming("skipped"));
+        Assert.Equal(["draft."], Incoming("drafted"));
+        foreach (var id in new[] { "drafted", "skipped" })
+        {
+            var config = PapercutConfig(id);
+            Assert.Equal("papercut-to-lint", config["memory"]!.GetValue<string>());
+            Assert.Equal("30d", config["expires"]!.GetValue<string>());
+            Assert.Equal("{{parse.result.topSignatureHash}}", config["tags"]!.AsArray().Single()!.GetValue<string>());
+        }
+    }
+
+    private static JsonObject PapercutTemplate() =>
+        Templates().Single(static t => t.Name == "papercut-to-lint-v1.yaml").Spec;
+
     private static JsonObject PapercutConfig(string id) =>
-        Templates().Single(static t => t.Name == "papercut-to-lint-v1.yaml").Spec["nodes"]!.AsArray()
+        PapercutTemplate()["nodes"]!.AsArray()
             .Single(n => string.Equals(n!["id"]!.GetValue<string>(), id, StringComparison.Ordinal))!["config"]!.AsObject();
 
     private static string MainHealthWatchParseCode() =>

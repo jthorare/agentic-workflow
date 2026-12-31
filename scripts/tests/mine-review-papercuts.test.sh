@@ -24,6 +24,7 @@ review "$tmp/external.json" "Lost retry" "external.cs"
 ln -s "$tmp/external.json" "$reviews/link.json"
 cp "$tmp/external.json" "$reviews/1-deps.json"
 cp "$tmp/external.json" "$reviews/1-duplicates.json"
+echo '{"reviewers":[],"reviewed_at":{"toString":0}}' > "$reviews/bad-date.json"
 echo '{' > "$reviews/broken.json"
 echo '{"reviewers":[null,{"issues":"invalid"}]}' > "$reviews/bad.json"
 mine | jq -e '.candidateCount == 0' >/dev/null

@@ -28,6 +28,12 @@ nodes:
       command: ["node", "TOOLKIT_DIR/scripts/mine-review-papercuts.mjs", "--days", "30", "--min-count", "3", "--roi-log", "ROI_LOG_PATH", "--json"]
       risk: low
       timeout: "5m"
+  - id: mine_failed
+    type: notify
+    title: Report a failed scan
+    config:
+      title: "Weekly review scan failed"
+      body: "{{mine.reason}}"
   - id: recurring
     type: invariant_gate
     title: At least one finding recurs
@@ -111,6 +117,7 @@ nodes:
     config:
       memory: papercut-to-lint
       fact: "papercut-to-lint Drafted {{parse.result.topSignatureHash}}"
+      tags: ["{{parse.result.topSignatureHash}}"]
       expires: "30d"
   - id: skipped
     type: memory_write
@@ -118,6 +125,7 @@ nodes:
     config:
       memory: papercut-to-lint
       fact: "papercut-to-lint Skipped {{parse.result.topSignatureHash}}"
+      tags: ["{{parse.result.topSignatureHash}}"]
       expires: "30d"
   - id: notify
     type: notify
@@ -128,6 +136,7 @@ nodes:
 edges:
   - { from: weekly, to: mine }
   - { from: mine, output: succeeded, to: recurring }
+  - { from: mine, output: failed, to: mine_failed }
   - { from: recurring, output: pass, to: seen }
   - { from: seen, to: parse }
   - { from: parse, to: fresh }
