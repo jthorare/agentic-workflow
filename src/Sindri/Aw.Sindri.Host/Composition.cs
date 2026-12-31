@@ -110,9 +110,8 @@ internal static partial class Composition
             .AddPullRequests(environment)   // IPullRequests over the forge the approved profile names (workflow.forge; compose edge to Aw.Forge.Infrastructure in Forge/ForgeAdapters)
             .AddScoped<IDoctorChecks, ForgeHostsDoctorChecks>().AddScoped<IDoctorChecks, Skills.SkillsDoctorChecks>()   // the 'forge:hosts' row (issue 6849) and the 'skills:' rows (skill flows spec §3.2)
             .AddEvolution(environment, StartChild).AddSindriHost().AddSindriRemote(environment, StateHome(environment), StartChild).AddMateForwarder()
-            .AddSingleton(static sp => new ExecutorSettings(sp.GetRequiredService<SindriSettings>().Home))   // the Executor layer (#5510): nothing runs unless scripts/install-executor.sh turned it on
-            .AddHostedService<ExecutorService>()
-            .AddScoped<IDoctorChecks, ExecutorDoctorChecks>();
+            .AddScoped<IDoctorChecks>(sp => new ExecutorDoctorChecks(   // the 'executor' row (#5510): none unless scripts/install-executor.sh turned the gateway on
+                new ExecutorSettings(sp.GetRequiredService<SindriSettings>().Home, ExecutorSettings.DataDirOf(environment)), ExecutorDoctorChecks.LoopbackClient));
 
     /// <summary>What 'sindri remote connect' needs (compose edge).</summary>
     private static IServiceCollection AddRemoteConnect(this IServiceCollection services, Func<string, string?> environment)
