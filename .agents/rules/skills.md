@@ -193,7 +193,7 @@ When writing the bootstrap AGENTS.md template, do not include Skills tables or K
 3. Write the skill's steps after the preamble, using capability phrases from `skills/_shared/capabilities.md` (not Claude tool names) and `$SHARED_DIR` for shared fragments
 4. Add the skill name to exactly one pack in `providers/skill-packs.sh` (see Skill Packs); `providers/tests/skill-packs.test.sh` fails on a skill dir in no pack or in two
 5. Add the skill to the skills table in `_preamble-extended.md`
-6. Update the skill count in the `AGENTS.md` tagline (line 3)
+6. Update the skill count in the `skills/` line of `docs/reference/repo-map.md`
 7. Re-run `./setup.sh` (with the pack's flag when it is not core) so the skill is linked into every installed provider's skills dir
 
 A skill that ships a helper binary adds it to `scripts/install-cs.sh` (the table of published binaries and its no-argument check), not to `setup.sh`; there is no per-skill Node build.

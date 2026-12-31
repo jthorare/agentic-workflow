@@ -26,6 +26,10 @@ expect "docs-only change runs nothing area-specific" \
   "$(printf 'docs/readme.md\nplanning/TESTING.md\n')" \
   "$(printf 'bash=false\ndotnet=false\ntla=false')"
 
+expect "the command catalog runs the bash tests (commands-json.test.sh checks it)" \
+  ".agentic-workflow/commands.json" \
+  "$(printf 'bash=true\ndotnet=false\ntla=false')"
+
 expect "a hook change runs the bash tests and dotnet (its hook-contract step runs the hooks against the C# judge)" \
   "$(printf 'config/hooks/send-gate.sh\n')" \
   "$(printf 'bash=true\ndotnet=true\ntla=false')"
