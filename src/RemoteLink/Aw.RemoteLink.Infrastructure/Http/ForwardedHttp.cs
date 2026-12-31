@@ -38,7 +38,9 @@ internal sealed class ForwardedHttp(string service, string readyPath, string pai
             return ReachedAnswer.NoAnswer;
         }
 
-        return Read<ReadyWire>(answer) is { } ready && string.Equals(ready.Service, service, StringComparison.Ordinal) && InstallId.Create(ready.InstallId) is { IsSuccess: true } install
+        return Read<ReadyWire>(answer) is { } ready
+            && string.Equals(ready.Service, service, StringComparison.Ordinal)
+            && InstallId.Create(ready.InstallId) is { IsSuccess: true } install
             ? new ReachedAnswer(ReachKind.Sindri, install.Value)
             : ReachedAnswer.NotSindri;
     }
@@ -93,7 +95,8 @@ internal sealed class ForwardedHttp(string service, string readyPath, string pai
     private static HttpRequestMessage Ask(HttpMethod method, int localPort, string path) =>
         new(method, new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", localPort, path).Uri);
 
-    private static string? Title(HttpAnswer answer) => AwJson.Deserialize<ForwardedProblemWire>(answer.Body, _json) is { IsSuccess: true } read ? read.Value.Title : null;
+    private static string? Title(HttpAnswer answer) =>
+        AwJson.Deserialize<ForwardedProblemWire>(answer.Body, _json) is { IsSuccess: true } read ? read.Value.Title : null;
 
     private static T? Read<T>(HttpAnswer answer)
         where T : class =>
