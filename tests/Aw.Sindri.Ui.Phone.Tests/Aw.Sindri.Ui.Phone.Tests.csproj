@@ -52,4 +52,9 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Aw.Analyzers/Aw.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- The wake body the phone really sends: its tests write it, Sindri's route takes it (the two packages may not reference each other). -->
+    <None Include="../fixtures/phone-wake/*.json" Link="PhoneWake/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
