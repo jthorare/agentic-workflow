@@ -71,6 +71,60 @@ public sealed class StockWorkflowTemplatesWalkTests
         Assert.Equal(1, result["remaining"]!.GetValue<int>());
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public void The_main_health_watch_parser_ignores_in_progress_runs_and_formats_a_deduplicated_red_card()
+    {
+        var parseCode = MainHealthWatchParseCode();
+
+        const string onlyInProgress = """{"total_count":2,"workflow_runs":[{"id":101,"workflow_id":1,"name":"CI","head_sha":"bbb22229999","status":"in_progress","conclusion":null,"html_url":"https://github.com/acme/app/actions/runs/101","repository":{"full_name":"acme/app"}},{"id":100,"workflow_id":2,"name":"Docs","head_sha":"bbb22229999","status":"queued","conclusion":null,"html_url":"https://github.com/acme/app/actions/runs/100","repository":{"full_name":"acme/app"}}]}""";
+        var noneCompleted = RunCode(parseCode, onlyInProgress);
+        Assert.False(noneCompleted["hasCompletedRun"]!.GetValue<bool>());
+        Assert.False(noneCompleted["isRed"]!.GetValue<bool>());
+        Assert.False(noneCompleted["isGreen"]!.GetValue<bool>());
+
+        const string redWithNewerInProgress = """{"total_count":3,"workflow_runs":[{"id":203,"workflow_id":1,"name":"CI","head_sha":"ccc33339999","status":"in_progress","conclusion":null,"html_url":"https://github.com/acme/app/actions/runs/203","repository":{"full_name":"acme/app"}},{"id":202,"workflow_id":1,"name":"CI\nBuild","head_sha":"aaa11119999","status":"completed","conclusion":"failure","html_url":"https://github.com/acme/app/actions/runs/202","repository":{"full_name":"acme/app"}},{"id":201,"workflow_id":2,"name":"Docs","head_sha":"aaa11119999","status":"completed","conclusion":"timed_out","html_url":"https://github.com/acme/app/actions/runs/201","repository":{"full_name":"acme/app"}}]}""";
+        var red = RunCode(parseCode, redWithNewerInProgress);
+        Assert.True(red["isRed"]!.GetValue<bool>());
+        Assert.False(red["isGreen"]!.GetValue<bool>());
+        Assert.Equal("aaa1111", red["shortSha"]!.GetValue<string>());
+        Assert.Equal("main-ci-red:acme/app:aaa1111", red["localKey"]!.GetValue<string>());
+        Assert.Equal(2, red["failedCount"]!.GetValue<int>());
+        var title = red["cardTitle"]!.GetValue<string>();
+        Assert.Equal("Main CI red on aaa1111: CI Build, Docs (2 failed)", title);
+        Assert.DoesNotContain('\n', title);
+        Assert.DoesNotContain('{', title);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public void The_main_health_watch_parser_marks_green_after_rerun_and_holds_recovery_while_sibling_runs()
+    {
+        var parseCode = MainHealthWatchParseCode();
+
+        const string rerunPassedOnSameSha = """{"total_count":2,"workflow_runs":[{"id":302,"workflow_id":1,"name":"CI","head_sha":"ddd44449999","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/302","repository":{"full_name":"acme/app"}},{"id":301,"workflow_id":1,"name":"CI","head_sha":"ddd44449999","status":"completed","conclusion":"failure","html_url":"https://github.com/acme/app/actions/runs/301","repository":{"full_name":"acme/app"}}]}""";
+        var recovered = RunCode(parseCode, rerunPassedOnSameSha);
+        Assert.False(recovered["isRed"]!.GetValue<bool>());
+        Assert.True(recovered["isGreen"]!.GetValue<bool>());
+        Assert.Equal("ddd4444", recovered["shortSha"]!.GetValue<string>());
+
+        const string partialGreenWhileOtherWorkflowRuns = """{"total_count":2,"workflow_runs":[{"id":402,"workflow_id":2,"name":"Tests","head_sha":"eee55559999","status":"in_progress","conclusion":null,"html_url":"https://github.com/acme/app/actions/runs/402","repository":{"full_name":"acme/app"}},{"id":401,"workflow_id":1,"name":"Lint","head_sha":"eee55559999","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/401","repository":{"full_name":"acme/app"}}]}""";
+        var pending = RunCode(parseCode, partialGreenWhileOtherWorkflowRuns);
+        Assert.False(pending["isRed"]!.GetValue<bool>());
+        Assert.False(pending["isGreen"]!.GetValue<bool>());
+        Assert.Equal("pending", pending["state"]!.GetValue<string>());
+    }
+
+    private static string MainHealthWatchParseCode() =>
+        Templates().Single(static t => t.Name == "main-health-watch-v1.yaml").Spec["nodes"]!.AsArray()
+            .Select(static n => n!.AsObject())
+            .Single(static n => string.Equals(n["id"]!.GetValue<string>(), "parse", StringComparison.Ordinal))["config"]!["code"]!.GetValue<string>();
+
+    private static JsonObject RunCode(string code, string jsonInput)
+    {
+        var run = InProcessCodePort.Execute(code, jsonInput, TestContext.Current.CancellationToken);
+        Assert.True(run.IsSuccess, run.IsError ? run.Error.ToString() : string.Empty);
+        return JsonNode.Parse(run.Value)!.AsObject();
+    }
+
     private static IEnumerable<(string Name, JsonObject Spec)> Templates()
     {
         var yaml = new YamlToJsonConverter();
