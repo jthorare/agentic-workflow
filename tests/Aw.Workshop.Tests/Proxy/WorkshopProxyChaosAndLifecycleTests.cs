@@ -3,10 +3,8 @@ using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text;
-using Aw.Kernel.Json;
 using Aw.Workshop.Core.Proxy;
 using Aw.Workshop.Infrastructure.Proxy;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Workshop.Tests.Proxy;

@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Workflow.Code;
 

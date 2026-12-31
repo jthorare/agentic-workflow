@@ -1,6 +1,6 @@
 using Aw.Workshop.Core.HttpSurface;
 
-namespace Aw.Sindri.Tests.Workshop;
+namespace Aw.Workshop.Tests;
 
 /// <summary>Read-only Pass-1 inspector that classifies a gauntlet fixture directory into a Workshop surface archetype with zero subprocesses.</summary>
 internal static class GauntletFixtureInspector

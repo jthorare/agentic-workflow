@@ -7,7 +7,6 @@ using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Infrastructure.Locks;
 using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Aw.Sindri.Tests.Sandbox.Bubblewrap;

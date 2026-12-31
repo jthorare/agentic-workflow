@@ -1,5 +1,4 @@
 using Aw.Sindri.Core.Sessions;
-using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Sessions;
 

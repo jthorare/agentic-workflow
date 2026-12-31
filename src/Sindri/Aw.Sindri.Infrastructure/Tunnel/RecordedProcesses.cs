@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Tunnel;
-using Aw.Sindri.Infrastructure.Locks;
 
 namespace Aw.Sindri.Infrastructure.Tunnel;
 

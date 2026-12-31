@@ -18,7 +18,7 @@ public sealed class WorkshopPortGuardTests
         var checks = 0;
         string? failure = null;
         var watch = WorkshopPortGuard.Watch([step], Look, Fail, parts, stop.Token);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => watch);
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => watch);
         Assert.Equal(2, checks);
         Assert.Equal("non-loopback listener", failure);
 
@@ -26,7 +26,7 @@ public sealed class WorkshopPortGuardTests
         {
             Assert.Same(step, observed);
             checks++;
-            return new WorkshopPortView(null, "non-loopback listener");
+            return new WorkshopPortView(Address: null, Problem: "non-loopback listener");
         }
 
         void Fail(WorkshopLiveStep failed, string reason)

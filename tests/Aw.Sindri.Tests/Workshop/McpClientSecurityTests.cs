@@ -1,6 +1,5 @@
 using System.Text;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Workshop.Core;
 using Aw.Workshop.Core.McpClient;

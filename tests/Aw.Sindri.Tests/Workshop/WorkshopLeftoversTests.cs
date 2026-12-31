@@ -1,6 +1,5 @@
 using Aw.Kernel.Testing;
 using Aw.Redaction;
-using Aw.Sindri.Infrastructure.Registration;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Workshop.Core;

@@ -1,6 +1,5 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Mcp;
-using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Mcp;
 using Aw.Sindri.Testing;
 

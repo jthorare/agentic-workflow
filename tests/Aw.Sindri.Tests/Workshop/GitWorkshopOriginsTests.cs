@@ -2,7 +2,6 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Host.Workshop;
 using Aw.Sindri.Tests.Workflow.Effects;
 using Aw.Workshop.Core;
-using Aw.Workshop.Infrastructure;
 
 namespace Aw.Sindri.Tests.Workshop;
 

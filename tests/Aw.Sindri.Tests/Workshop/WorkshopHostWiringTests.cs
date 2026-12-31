@@ -23,7 +23,11 @@ public sealed class WorkshopHostWiringTests
         var home = Directory.CreateTempSubdirectory("workshop-di-");
         try
         {
-            var services = Composition.Compose(new ServiceCollection(), key => key is "AW_SINDRI_HOME" or "AW_STATE_DIR" ? home.FullName : null, TimeProvider.System);
+            var services = Composition.Compose(new ServiceCollection(), key => key switch
+            {
+                "AW_SINDRI_HOME" or "AW_STATE_DIR" => home.FullName,
+                _ => null,
+            }, TimeProvider.System);
             await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
             await using var scope = provider.CreateAsyncScope();
             var scoped = scope.ServiceProvider;

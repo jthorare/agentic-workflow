@@ -167,7 +167,7 @@ public sealed class WorkshopProxyAuthAndForwardingTests
         Assert.Equal(HttpStatusCode.OK, tsx.StatusCode);
         Assert.Equal(HttpStatusCode.OK, map.StatusCode);
 
-        var firstEntry = Assert.Single(handle.TrafficSnapshot());
+        var firstEntry = Assert.Single(await Recorded(handle, 1, ct));
         Assert.Equal(fixedTrace, firstEntry.Traceparent);
         Assert.DoesNotContain(secret, firstEntry.Path, StringComparison.Ordinal);
         Assert.False(firstEntry.Uncovered);
@@ -179,10 +179,25 @@ public sealed class WorkshopProxyAuthAndForwardingTests
             Assert.Equal(HttpStatusCode.OK, next.StatusCode);
         }
 
-        var entries = handle.TrafficSnapshot();
+        var entries = await Recorded(handle, 7, ct);
         Assert.Equal(5, entries.Count);
         Assert.Equal([3L, 4L, 5L, 6L, 7L], [.. entries.Select(static e => e.Id)]);
         Assert.All(entries, static e => Assert.StartsWith("00-", e.Traceparent, StringComparison.Ordinal));
+    }
+
+    // The client can finish reading the response before the proxy records its duration.
+    private static async Task<IReadOnlyList<WorkshopTrafficEntry>> Recorded(WorkshopProxyHandle handle, long lastId, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(5));
+        var entries = handle.TrafficSnapshot();
+        while (entries.Count == 0 || entries[^1].Id < lastId)
+        {
+            await Task.Delay(10, limit.Token);
+            entries = handle.TrafficSnapshot();
+        }
+
+        return entries;
     }
 
     private static HttpRequestMessage AuthedGet(string url, string token)

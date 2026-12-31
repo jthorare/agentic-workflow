@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Infrastructure.Locks;
 using Aw.Sindri.Infrastructure.Sandbox;
 
 namespace Aw.Sindri.Tests.Sandbox.ProcessGroup;

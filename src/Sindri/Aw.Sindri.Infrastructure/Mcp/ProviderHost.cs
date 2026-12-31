@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Globalization;
 using Aw.Kernel.Data;
 using Aw.Sindri.Core.Mcp;
-using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Mcp;
 

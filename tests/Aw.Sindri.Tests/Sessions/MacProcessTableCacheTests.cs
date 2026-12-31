@@ -70,7 +70,7 @@ public sealed class MacProcessTableCacheTests
         }
     }
 
-    private sealed class PsText : Infrastructure.Processes.IMacTools
+    private sealed class PsText : IMacTools
     {
         public string Text { get; set; } = Row(Started, "/usr/local/bin/claude");
 

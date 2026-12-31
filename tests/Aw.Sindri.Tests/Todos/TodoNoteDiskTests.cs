@@ -1,4 +1,3 @@
-using Aw.Sindri.Infrastructure.Locks;
 using Aw.Sindri.Infrastructure.Todos;
 using Aw.Sindri.Tests.Sandbox.Bubblewrap;
 

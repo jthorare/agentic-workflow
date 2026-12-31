@@ -1,7 +1,6 @@
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Infrastructure.Profile;
 
 namespace Aw.Sindri.Tests.Profile;
 

@@ -6,7 +6,6 @@ using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Redaction;
-using Aw.Sindri.Core;
 using Aw.Sindri.Features.GetWorkshopXray;
 using Aw.Sindri.Host.Endpoints;
 using Aw.Sindri.Host.Mcp;

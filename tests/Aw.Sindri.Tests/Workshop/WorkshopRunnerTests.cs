@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core;
 using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Tests.Workshop;
