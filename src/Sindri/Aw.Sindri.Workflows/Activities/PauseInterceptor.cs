@@ -1,7 +1,6 @@
 using System.Globalization;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Lease;
-using Aw.Sindri.Infrastructure.Workflows.Scheduling;
 using Temporalio.Activities;
 using Temporalio.Exceptions;
 using Temporalio.Worker.Interceptors;

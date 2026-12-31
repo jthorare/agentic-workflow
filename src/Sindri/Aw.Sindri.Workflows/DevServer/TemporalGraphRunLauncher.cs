@@ -1,13 +1,12 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Infrastructure.Workflows.DevServer;
 using Aw.Sindri.Infrastructure.Workflows.Graphs;
 using Temporalio.Api.Enums.V1;
 using Temporalio.Client;
 using Temporalio.Exceptions;
 
-namespace Aw.Sindri.Infrastructure.Workflows.Activities;
+namespace Aw.Sindri.Infrastructure.Workflows.DevServer;
 
 /// <summary>Starts <see cref="GraphWorkflow"/> on Temporal with the run id as the workflow id; Temporal refuses a second start of the same id.</summary>
 /// <param name="connect">Gives the Temporal client (a seam so a test passes its own).</param>

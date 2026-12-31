@@ -1,13 +1,13 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Timers;
-using Aw.Sindri.Infrastructure.Workflows.DevServer;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
 using Aw.Sindri.Infrastructure.Workflows.Graphs;
 using Temporalio.Api.Enums.V1;
 using Temporalio.Client;
 using Temporalio.Exceptions;
 
-namespace Aw.Sindri.Infrastructure.Workflows.Activities;
+namespace Aw.Sindri.Infrastructure.Workflows.DevServer;
 
 /// <summary><see cref="IAgentTimerControl"/> over Temporal: one 'TimerWorkflow' per timer, then the 'agent-timer' signal that tells the run it is armed.</summary>
 internal sealed class TemporalAgentTimers(Func<CancellationToken, ValueTask<Result<ITemporalClient>>> connect, TemporalSettings settings) : IAgentTimerControl

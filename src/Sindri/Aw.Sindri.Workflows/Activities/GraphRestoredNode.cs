@@ -1,6 +1,4 @@
-using Aw.Sindri.Infrastructure.Workflows.Activities;
-
-namespace Aw.Sindri.Infrastructure.Workflows.Graphs;
+namespace Aw.Sindri.Infrastructure.Workflows.Activities;
 
 /// <summary>One step a re-run took from its source run (<see cref="GraphRunActivities.RestoredAsync"/>).</summary>
 /// <param name="Node">The node id.</param>

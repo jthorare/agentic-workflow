@@ -1,7 +1,6 @@
-using Aw.Sindri.Infrastructure.Workflows.Activities;
 using Temporalio.Worker.Interceptors;
 
-namespace Aw.Sindri.Infrastructure.Workflows.Scheduling;
+namespace Aw.Sindri.Infrastructure.Workflows.Activities;
 
 /// <summary>
 /// The run's side of <see cref="PauseInterceptor"/>: a record or a step that a stop of Sindri met before it started is asked for again (<see cref="StoppedBeforeStart.Again{T}"/>).

@@ -3,11 +3,11 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Infrastructure.Workflows.DevServer;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
 using Temporalio.Client;
 using Temporalio.Exceptions;
 
-namespace Aw.Sindri.Infrastructure.Workflows.Activities;
+namespace Aw.Sindri.Infrastructure.Workflows.DevServer;
 
 /// <summary>
 /// <see cref="IAgentNodeControl"/> over Temporal (PR 7): the workflow whose id is the run id answers the 'agent-node' query and takes the 'agent-takeover', 'agent-handback' and 'agent-report' updates.

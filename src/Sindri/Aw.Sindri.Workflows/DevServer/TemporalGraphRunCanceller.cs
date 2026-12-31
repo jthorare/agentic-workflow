@@ -2,12 +2,11 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Infrastructure.Workflows.DevServer;
 using Aw.Sindri.Infrastructure.Workflows.Graphs;
 using Temporalio.Client;
 using Temporalio.Exceptions;
 
-namespace Aw.Sindri.Infrastructure.Workflows.Activities;
+namespace Aw.Sindri.Infrastructure.Workflows.DevServer;
 
 /// <summary>Asks Temporal to cancel the <see cref="GraphWorkflow"/> whose workflow id is the run id; the workflow ends the run as 'cancelled'.</summary>
 /// <param name="connect">Gives the Temporal client (a seam so a test passes its own).</param>

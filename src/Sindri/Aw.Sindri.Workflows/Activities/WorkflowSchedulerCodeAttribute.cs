@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Infrastructure.Workflows.Scheduling;
+namespace Aw.Sindri.Infrastructure.Workflows.Activities;
 
 /// <summary>
 /// Marks a type that runs on a workflow's scheduler although no workflow method calls it by name: the Temporal SDK calls it, or a delegate from another assembly does.

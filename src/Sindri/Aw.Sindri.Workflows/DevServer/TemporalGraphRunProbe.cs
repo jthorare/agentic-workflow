@@ -2,12 +2,11 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Infrastructure.Workflows.DevServer;
 using Temporalio.Api.Enums.V1;
 using Temporalio.Client;
 using Temporalio.Exceptions;
 
-namespace Aw.Sindri.Infrastructure.Workflows.Activities;
+namespace Aw.Sindri.Infrastructure.Workflows.DevServer;
 
 /// <summary>Asks Temporal whether a workflow whose id is the run id exists (describe by id); not found is false, an unreachable server is SND-ENGINE-unavailable.</summary>
 /// <param name="connect">Gives the Temporal client (a seam so a test passes its own).</param>
