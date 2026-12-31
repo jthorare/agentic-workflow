@@ -4,11 +4,12 @@
 # Format: one row per (name, platform), whitespace-separated, six fields:
 #   name  version  platform  sha256  url  path
 #     name      the binary's lock name, [a-z0-9-]+
-#     version   x.y.z, one version per name
+#     version   x.y.z or x.y.z-beta.n, one version per name
 #     platform  darwin-arm64 | darwin-x64 | linux-x64 | linux-arm64; every name has all four
 #     sha256    64 lowercase hex digits of the archive at url
-#     url       https://github.com/... release asset (a .tar.gz) whose name carries the version
-#     path      the executable's path inside the archive (relative, no '..')
+#     url       https://github.com/... release asset (a .tar.gz or .tgz) whose name carries the version
+#     path      the executable's path inside the archive (relative, no '..'); <folder>/./<executable> keeps the whole folder,
+#               for a program that needs the files beside it
 # '#' starts a comment line; blank lines are ignored.
 #
 # Check:  scripts/binaries-lock.sh check            (scripts/tests/binaries-lock.test.sh)
@@ -44,3 +45,11 @@ vale  3.25.1  darwin-arm64  fbcaa68d9b9e229b9c8dc918f209e93572ce943039700b7e04a4
 vale  3.25.1  darwin-x64    e27097e84a812d45546de8d6a4ffa75538cab39c96f79b153b601240f8cefaf9  https://github.com/errata-ai/vale/releases/download/v3.25.1/vale_3.25.1_macOS_64-bit.tar.gz  vale
 vale  3.25.1  linux-x64     4bf5c5176b682b1da0830f471584d3494f1c2e27ee3029e1ad6f6661d4962182  https://github.com/errata-ai/vale/releases/download/v3.25.1/vale_3.25.1_Linux_64-bit.tar.gz  vale
 vale  3.25.1  linux-arm64   2a69755b68118c612c455fc0c5ea1b9438519aa1c852e3fb303b3ad97141bbb0  https://github.com/errata-ai/vale/releases/download/v3.25.1/vale_3.25.1_Linux_arm64.tar.gz   vale
+
+# executor: the gateway scripts/install-executor.sh registers with the agents (executor.sh; docs/csharp/executor.md, #5510).
+# 2.0.0-beta.83 published 2026-12-08, MIT. Checksums: the asset digests
+# of github.com/UsefulSoftwareCo/executor/releases/tag/executor%402.0.0-beta.83. About 150 MB; only that script fetches it.
+executor  2.0.0-beta.83  darwin-arm64  f00cd277775ce1dd1bed833130475d175f9b917d479c22a44f0503442dbb3f28  https://github.com/UsefulSoftwareCo/executor/releases/download/executor%402.0.0-beta.83/executor-2.0.0-beta.83-darwin-arm64.tgz  package/./executor
+executor  2.0.0-beta.83  darwin-x64    28983ed14404038bef68ca936ae09ea2ee7dbfc6df50c27f1b68f5fdfce08d09  https://github.com/UsefulSoftwareCo/executor/releases/download/executor%402.0.0-beta.83/executor-2.0.0-beta.83-darwin-x64.tgz  package/./executor
+executor  2.0.0-beta.83  linux-x64     a6f9abaea4a8823a8a59a2f14026291b7d003f6d0e0c262c33dbeb1475feed95  https://github.com/UsefulSoftwareCo/executor/releases/download/executor%402.0.0-beta.83/executor-2.0.0-beta.83-linux-x64.tgz  package/./executor
+executor  2.0.0-beta.83  linux-arm64   43f5c05f3bddfdbc0efe89427572c788f3438755cb96693b9aac4821965d5902  https://github.com/UsefulSoftwareCo/executor/releases/download/executor%402.0.0-beta.83/executor-2.0.0-beta.83-linux-arm64.tgz  package/./executor

@@ -808,23 +808,6 @@ test_cursor_prune_skips_a_symlinked_marketplace() {
   echo "PASS: test_cursor_prune_skips_a_symlinked_marketplace"
 }
 
-test_setup_strips_executor_token_before_first_child() {
-  setup_env
-  mkdir "$SANDBOX/bin"
-  cat > "$SANDBOX/bin/dirname" <<'SH'
-#!/usr/bin/env bash
-printf '%s\n' "${AW_EXECUTOR_TOKEN+present}" >> "$HOME/child-env"
-exec /usr/bin/dirname "$@"
-SH
-  chmod +x "$SANDBOX/bin/dirname"
-  PATH="$SANDBOX/bin:$PATH" AW_EXECUTOR_TOKEN=sentinel AW_NO_SYSTEM_INSTALL=1 \
-    bash "$ROOT/setup.sh" --dry-run --help >/dev/null
-  [ -s "$HOME/child-env" ] || fail "setup child probe never ran"
-  [ -z "$(cat "$HOME/child-env")" ] || fail "setup passed AW_EXECUTOR_TOKEN to a child"
-  teardown_env
-  echo "PASS: test_setup_strips_executor_token_before_first_child"
-}
-
 # #6120: a hook config that exists but is empty (or only whitespace) gets the hook, and one that isn't a JSON object fails
 # by name and keeps its bytes. hook_install <provider> [args...] runs that installer in the sandbox HOME.
 hook_config() {
@@ -906,7 +889,6 @@ test_permission_mode_and_profile_fill_an_empty_settings_file() {
   echo "PASS: test_permission_mode_and_profile_fill_an_empty_settings_file"
 }
 
-test_setup_strips_executor_token_before_first_child
 test_hook_installers_write_into_an_empty_config
 test_hook_installers_refuse_a_broken_config
 test_hook_uninstall_keeps_an_empty_or_broken_config

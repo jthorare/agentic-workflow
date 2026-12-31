@@ -1,46 +1,76 @@
-# Executor stdio transport
+# The Executor gateway
 
-The owner amended phase 1 of the Executor MCP design on 2026-12-22. Claude Code, Codex, Cursor and Antigravity all launch the same local process over stdio. Only that process connects to the HTTPS listener.
+[Executor](https://executor.sh) is one MCP server for all your services. You connect Linear, Slack or Grafana to it once, and every agent finds and calls their tools through six small ones. The agent no longer loads each tool description at its first turn. It is a program of its own (MIT licence), it runs on your computer, and Sindri doesn't need it.
 
 ## Turning it on
 
-`./setup.sh --with-executor` (or `scripts/install-executor.sh [--providers ...]`) registers a stdio MCP server named `executor` with Claude Code, Codex, Cursor and Antigravity and writes `$AW_SINDRI_HOME/executor/enabled`. Then run `sindri restart`. `./setup.sh --no-executor` (or `--uninstall`) removes both. If one registration fails, the entries that run added are removed again. An `executor` entry that is not ours is left alone. Direct MCP routes are never changed. Without the flag, setup, sessions and registrations stay as they are.
+1. Run `./setup.sh --with-executor`, or `scripts/install-executor.sh [--providers claude,codex]`.
+2. Run `aw-executor`. It opens the page where you connect your services.
+3. Start a new agent session.
 
-## What it does
+The installer does this:
 
-With the marker present, `sindri serve` opens `https://127.0.0.1:4312/mcp` and the broker socket `$AW_SINDRI_HOME/executor/broker.sock`. The certificates are made anew on each start and kept in memory. The listener has three tools over the full Sindri catalog:
+1. It downloads the version that `binaries.lock` pins (about 150 MB), checks its sha256 and keeps it in `$AW_STATE_DIR/cache/bin/executor-<version>/`.
+2. It writes `~/.local/bin/aw-executor`. That small script turns off usage data and the update check, then starts the pinned program.
+3. It registers the stdio server `executor` (`aw-executor mcp`) with Claude Code, Codex, Cursor and Antigravity. The entry holds no key.
+4. It starts the server, so the first agent doesn't wait for it.
+5. It writes `$AW_SINDRI_HOME/executor/enabled`, which holds the version, for `sindri doctor`.
 
-| Tool | Arguments | Result |
-|---|---|---|
-| `search` | `query` (words, optional) | names and descriptions of matching tools |
-| `describe` | `name` | that tool with its input schema |
-| `call` | `name`, `arguments` | the tool's own result |
+When one registration fails, the installer removes the entries that the run added. An `executor` entry that is not ours stays as it is. An entry of our own older gateway (`aw-executor-stdio`) is replaced.
 
-A session is bound to the profile repo of the directory the provider started the worker in. A directory outside every profile repo gets no session. Every upstream request carries that repo, and a `repo` argument naming another one is refused. Tools that answer for every repo on `/sindri/mcp` (queue, boards, workflows) do so here too. No owner or approval check is added.
+`./setup.sh --no-executor` removes the entries. When no agent uses the gateway any more, it stops the server and removes the link and the marker. Your accounts stay in `~/.executor`.
 
-`sindri doctor` shows an `executor` row only while the layer is turned on: ok when the socket answers, else warn.
+A plain `./setup.sh` changes nothing. The gateway goes on by default once `config/hooks/external-write-guard.sh` reads the tool names inside `call` ([card L36](../teams/linux/prs/pr-36.md)). Today that hook can't stop a write that goes through Executor.
+
+## The tools
+
+| Tool | What it does |
+|---|---|
+| `search` | finds tools by words |
+| `describe` | gives the inputs of a tool |
+| `call` | calls one tool, or several at once |
+| `execute` | runs a small JavaScript program over the tools |
+| `resume` | goes on after a question or an approval |
+| `skills` | lists and reads the skills of the connected apps |
+
+Your existing MCP servers stay registered. Sindri's own tools also stay on their own server, because each call needs the repo of the session.
+
+## Health
+
+`sindri doctor` has an `executor` row while the gateway is on:
+
+| Row | Fix |
+|---|---|
+| ok: the address answers and has the installed version | |
+| warn: not running, or no answer | `aw-executor service start` |
+| warn: another version runs | `aw-executor service restart` |
+| warn: another program answers on the address | stop that program, or `aw-executor service set port <free port>` |
+
+Doctor reads the address from `server.json` in Executor's data folder (`$EXECUTOR_DATA_DIR`, default `~/.executor/v2/cli`). It sends no key.
+
+## What the first run showed
+
+Tried with 2.0.0-beta.83 on macOS on 30 December 2026:
+
+- `executor mcp` starts the server when it is not running, and signs in by itself. So no config needs a key, and all four agents get the same entry.
+- The first start sets up a database. On a busy computer it took about 45 seconds, and the program that asked for it gave up before that. So the installer starts the server.
+- There is no `/health` address. `POST /mcp` without a key answers 401 with the version in the `executor-build` header.
+- The server goes on when Sindri restarts. It does not start with the computer. The first agent starts it again.
+- The list of six tools is about 10 KB.
+
+## Raising the version
+
+1. Take a release that is at least 14 days old and change the four `executor` rows in `binaries.lock`.
+2. Run `scripts/binaries-lock.sh check`, then `scripts/install-executor.sh`.
+3. Run `aw-executor service restart`. A server that runs keeps its old version until then.
 
 ## Not built
 
-- `execute`, `resume` and `skills`: the design names them and never says what they do.
-- Upstreams other than Sindri, and retiring direct routes (with their restore).
-- The compact eight-tool default for registrations.
-- A provider launcher. The broker trusts the directory the worker reports and does not check the peer process.
-- A session does not survive `sindri restart`: restart the agent session too.
-- A provider that starts MCP servers outside the project directory gets no session. This is unverified for Cursor and Antigravity.
+- Agents that Sindri starts in a sandbox can't reach the gateway yet ([card L35](../teams/linux/prs/pr-35.md)).
+- Nothing moves the MCP servers you have now into Executor ([card L37](../teams/linux/prs/pr-37.md)).
 
-## Worker protocol v1
+## Checks
 
-1. The provider starts `aw-executor-stdio <broker.socket>`. The socket path is the only argument. No credential or checkout appears in the provider registration.
-2. The worker connects to the Unix socket and sends `OPEN 1 <base64 of its working directory>`. Each message is one ASCII line ending in LF. The broker binds the connection to the profile repo of that directory.
-3. The broker answers `CA <base64 DER certificate>`, or `DENIED` for a directory outside every profile repo. Any other response than `CA` ends startup. The connection holds the session until EOF.
-4. The worker accepts one JSON-RPC message per line. For each request or notification it opens a fresh TLS connection to 127.0.0.1 port 4312, using the session CA as its only trust root. It checks the IP and server certificate before sending `AUTHORIZE` on the existing broker socket.
-5. The broker must recheck the session and renew expired credentials before replying `BEARER <token>`. Denial or interrupted authorization suspends forwarding until relaunch.
-6. The worker posts once to `/mcp` on the verified connection. It disables proxies, cookies and redirects. It expects one JSON response for a request and ignores notification responses. It reads a JSON reply or an event stream, forwarding only the reply. It returns the server's `Mcp-Session-Id` and the negotiated `MCP-Protocol-Version` on later requests. A message with duplicate keys is refused. The worker processes frames serially with a two-minute deadline and a 16 MiB response limit.
-
-## Local verification
-
-- `bash scripts/tests/executor-stdio.test.sh` builds the worker, creates temporary certificates and serves a fixture on 127.0.0.1 port 4312. It checks wrong IP, wrong CA, changed and denied grants, credential echo, redirects and refused calls.
-- `bash scripts/tests/executor-providers.test.sh` checks CLI arguments and both JSON installers in disposable homes. Add `--real-cli` to register the candidate with installed Claude Code and Codex CLIs in those homes. That test checks registration only.
-
-Release still requires the real cold desktop and CLI launches, upstream calls, checkout and child-process isolation, expiry, recovery, and rollback checks from the approved design.
+- `bash scripts/tests/install-executor.test.sh`
+- `bash scripts/tests/executor-providers.test.sh`, with `--real-cli` for the installed Claude Code and Codex
+- `bash scripts/tests/binaries-lock.test.sh`

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# scripts/install-executor.sh in disposable homes with stub claude and codex CLIs: on, repeated on, a user's own entry, rollback and off.
+# scripts/install-executor.sh in disposable homes with stub claude and codex CLIs and a stub Executor in place of the download:
+# on, repeated on, a user's own entry, the entry of our older gateway, usage data off, no key in any config, rollback and off.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 work="$(mktemp -d)"
@@ -8,10 +9,18 @@ export HOME="$work/home" AW_STATE_DIR="$work/state" AW_DRY_RUN=0
 export CODEX_HOME="$HOME/.codex" CLAUDE_CONFIG_DIR="$HOME/.claude" CLAUDE_DIR="$HOME/.claude"
 export CURSOR_DIR="$HOME/.cursor" ANTIGRAVITY_CONFIG_DIR="$HOME/.gemini/config"
 unset AW_SINDRI_HOME
-mkdir -p "$CURSOR_DIR" "$ANTIGRAVITY_CONFIG_DIR" "$CLAUDE_CONFIG_DIR" "$CODEX_HOME" "$work/bin" "$AW_STATE_DIR/bin/cs/current"
-worker="$AW_STATE_DIR/bin/cs/current/aw-executor-stdio"
-printf '#!/bin/sh\n' > "$worker"
-chmod +x "$worker"
+mkdir -p "$CURSOR_DIR" "$ANTIGRAVITY_CONFIG_DIR" "$CLAUDE_CONFIG_DIR" "$CODEX_HOME" "$work/bin"
+link="$HOME/.local/bin/aw-executor"
+version="$(awk '$1 == "executor" { print $2; exit }' "$root/binaries.lock")"
+program="$AW_STATE_DIR/cache/bin/executor-$version/executor"   # a program that is there is not downloaded again
+mkdir -p "${program%/*}"
+cat > "$program" <<STUB
+#!/bin/sh
+echo "\$* analytics-off=\$EXECUTOR_DISABLE_ANALYTICS updates-off=\$EXECUTOR_NO_UPDATE_CHECK" >> "$work/executor.log"
+[ "\$*" != "service start" ] || [ "\$(grep -c '^service start' "$work/executor.log")" -gt "\${FAIL_START:-0}" ] || exit 1
+[ "\$*" != "service start" ] || echo http://127.0.0.1:4312
+STUB
+chmod +x "$program"
 marker="$AW_STATE_DIR/sindri-app/executor/enabled"
 
 # Stubs: 'mcp add' and 'mcp remove' edit a JSON file the way each CLI would.
@@ -40,26 +49,38 @@ run() { bash "$root/scripts/install-executor.sh" "$@"; }
 command_in() { jq -r '.mcpServers.executor.command // ""' "$1"; }
 
 run --dry-run
-[ ! -e "$marker" ] && [ ! -e "$CURSOR_DIR/mcp.json" ] && [ ! -e "$CODEX_HOME/executor" ]
+[ ! -e "$marker" ] && [ ! -e "$link" ] && [ ! -e "$CURSOR_DIR/mcp.json" ] && [ ! -e "$CODEX_HOME/executor" ] && [ ! -e "$work/executor.log" ]
 
 echo '{"mcpServers":{"executor":{"command":"mine"}}}' > "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json"
+printf '%s' /old/build/aw-executor-stdio > "$CODEX_HOME/executor"   # our gateway before this one: replaced
 run
 run
-[ -f "$marker" ]
-[ "$(command_in "$CLAUDE_CONFIG_DIR/.claude.json")" = "$worker" ]
-[ "$(command_in "$CURSOR_DIR/mcp.json")" = "$worker" ]
+[ "$(cat "$marker")" = "$version" ]
+# The server runs before the first agent asks, and never without the two settings.
+grep -qx 'service start analytics-off=1 updates-off=1' "$work/executor.log"
+[ -z "$(grep -v 'analytics-off=1 updates-off=1$' "$work/executor.log")" ]
+[ "$(command_in "$CLAUDE_CONFIG_DIR/.claude.json")" = "$link" ]
+[ "$(command_in "$CURSOR_DIR/mcp.json")" = "$link" ]
 [ "$(command_in "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json")" = mine ]
-[ "$(cat "$CODEX_HOME/executor")" = "$worker" ]
+[ "$(cat "$CODEX_HOME/executor")" = "$link" ]
+jq -e '.mcpServers.executor == {command: $l, args: ["mcp"]}' --arg l "$link" "$CURSOR_DIR/mcp.json" >/dev/null   # no key, no env
+
+# One provider off: the others still use the server, so it stays.
+run --providers codex --uninstall
+[ -f "$marker" ] && [ -x "$link" ] && [ ! -e "$CODEX_HOME/executor" ]
+if grep -q '^service stop' "$work/executor.log"; then echo "FAIL: stopped while claude and cursor still use it"; exit 1; fi
+run --providers codex
 
 run --uninstall
-[ ! -e "$marker" ] && [ ! -e "$CODEX_HOME/executor" ]
+[ ! -e "$marker" ] && [ ! -e "$link" ] && [ ! -e "$CODEX_HOME/executor" ]
+grep -q '^service stop' "$work/executor.log"
 [ -z "$(command_in "$CLAUDE_CONFIG_DIR/.claude.json")" ] && [ -z "$(command_in "$CURSOR_DIR/mcp.json")" ]
 [ "$(command_in "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json")" = mine ]
 
 rc=0
 FAIL_CODEX=1 run || rc=$?
 [ "$rc" = 1 ]
-[ ! -e "$marker" ] && [ -z "$(command_in "$CLAUDE_CONFIG_DIR/.claude.json")" ]
+[ ! -e "$marker" ] && [ ! -e "$link" ] && [ -z "$(command_in "$CLAUDE_CONFIG_DIR/.claude.json")" ]
 # A codex that cannot be read is never overwritten or removed.
 printf mine > "$CODEX_HOME/executor"
 rc=0
@@ -80,4 +101,14 @@ run --providers antigravity || true
 run --providers cursor,antigravity --uninstall || true
 [ "$(cat "$CURSOR_DIR/mcp.json")" = "$bad" ]
 [ "$(cat "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json")" = "$bad" ]
-echo "PASS: executor on, off, user entry kept, rollback, unreadable entry and bad config left alone"
+
+# A server that does not start is said and is not fatal: 'executor mcp' starts it again.
+echo '{}' > "$CURSOR_DIR/mcp.json"
+: > "$work/executor.log"
+out="$(FAIL_START=2 run --providers cursor)"
+case "$out" in *http://127.0.0.1:4312*) ;; *) echo "FAIL: no third try: $out"; exit 1 ;; esac
+: > "$work/executor.log"
+out="$(FAIL_START=99 run --providers cursor)"
+case "$out" in *"did not start yet"*) ;; *) echo "FAIL: no word about the start: $out"; exit 1 ;; esac
+[ -f "$marker" ] && [ "$(command_in "$CURSOR_DIR/mcp.json")" = "$link" ]
+echo "PASS: executor on, off, old entry replaced, usage data off, user entry kept, rollback, unreadable entry and bad config left alone"

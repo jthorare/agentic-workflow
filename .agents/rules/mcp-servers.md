@@ -54,7 +54,7 @@ front of the tool's own upstream.
 
 ### executor (opt-in)
 
-`./setup.sh --with-executor` registers a stdio server `executor` with all four providers: `search`, `describe` and `call` over Sindri's tools, scoped to the repo of the directory the agent session runs in. `--no-executor` removes it. A plain setup run leaves it alone. See `docs/csharp/executor.md`.
+`./setup.sh --with-executor` installs the pinned [Executor](https://executor.sh) program and registers the stdio server `executor` (`aw-executor mcp`) with all four providers: six tools (`search`, `describe`, `call`, `execute`, `resume`, `skills`) over every service you connect to it. No provider config holds a key. `--no-executor` removes it. A plain setup run leaves it alone. See `docs/csharp/executor.md`.
 
 ### Per-repo servers
 

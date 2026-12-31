@@ -12,9 +12,8 @@ mkdir -p "$CURSOR_DIR" "$ANTIGRAVITY_CONFIG_DIR" "$CLAUDE_CONFIG_DIR" "$CODEX_HO
 source "$root/providers/lib.sh"
 for provider in claude codex cursor antigravity; do source "$root/providers/$provider/install.sh"; done
 
-worker="$HOME/stamped build/aw-executor-stdio"
-channel="$HOME/broker.socket"
-AW_MCP_SERVERS="$(aw_executor_catalog "$worker" "$channel")"
+link="$HOME/.local/bin/aw-executor"
+AW_MCP_SERVERS="$(aw_executor_catalog "$link")"
 AW_MCP_RETIRED=""
 if [ "${1:-}" != --real-cli ]; then
   claude() { [ "$2" = add ] || return 1; printf '%s\n' "$@" > "$work/claude.args"; }
@@ -23,11 +22,11 @@ fi
 claude_register_mcp
 codex_register_mcp
 if [ "${1:-}" = --real-cli ]; then
-  jq -e --arg w "$worker" --arg s "$channel" '.mcpServers.executor | .command == $w and .args == [$s]' "$CLAUDE_CONFIG_DIR/.claude.json"
-  codex mcp get executor --json | jq -e --arg w "$worker" --arg s "$channel" '.transport | .command == $w and .args == [$s]'
+  jq -e --arg w "$link" '.mcpServers.executor | .command == $w and .args == ["mcp"]' "$CLAUDE_CONFIG_DIR/.claude.json"
+  codex mcp get executor --json | jq -e --arg w "$link" '.transport | .command == $w and .args == ["mcp"]'
 else
-  printf '%s\n' mcp add --scope user executor -- "$worker" "$channel" | cmp - "$work/claude.args"
-  printf '%s\n' mcp add executor -- "$worker" "$channel" | cmp - "$work/codex.args"
+  printf '%s\n' mcp add --scope user executor -- "$link" mcp | cmp - "$work/claude.args"
+  printf '%s\n' mcp add executor -- "$link" mcp | cmp - "$work/codex.args"
 fi
 for f in "$CURSOR_DIR/mcp.json" "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json"; do
   echo '{"mcpServers":{"mine":{"command":"manual"}}}' > "$f"
@@ -36,7 +35,7 @@ for pass in 1 2; do
   cursor_register_mcp
   antigravity_register_mcp
   for f in "$CURSOR_DIR/mcp.json" "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json"; do
-    jq -e --arg w "$worker" --arg s "$channel" '.mcpServers == {mine:{command:"manual"}, executor:{command:$w,args:[$s]}}' "$f"
+    jq -e --arg w "$link" '.mcpServers == {mine:{command:"manual"}, executor:{command:$w,args:["mcp"]}}' "$f"
     if [ "$pass" = 1 ]; then cp "$f" "$f.initial"; else cmp "$f" "$f.initial"; fi
   done
 done
