@@ -204,7 +204,7 @@ run --root "$d" --base "$base_sha"
 expect_rc "no merge-base between --base and HEAD exits 2" 2
 expect_out "prints ERR on missing merge-base" '^ERR: no merge base'
 
-# Unreadable catalog dir exits 2 instead of silently passing (skip only if running as root)
+# Unreadable catalog/doc dirs exit 2 instead of silently passing (skip only if running as root)
 if [ "$(id -u)" -ne 0 ]; then
   d="$(fixture unreadable-env-dir)"
   chmod 000 "$d/docs/reference/env-vars"
@@ -212,6 +212,20 @@ if [ "$(id -u)" -ne 0 ]; then
   chmod 755 "$d/docs/reference/env-vars"
   expect_rc "unreadable docs/reference/env-vars exits 2" 2
   expect_out "prints ERR on unreadable env-vars dir" '^ERR: failed to list'
+
+  d="$(fixture unreadable-shard-dir)"
+  chmod 000 "$d/docs/csharp/sindri"
+  run --root "$d"
+  chmod 755 "$d/docs/csharp/sindri"
+  expect_rc "unreadable docs/csharp/sindri exits 2" 2
+  expect_out "prints ERR on unreadable shard dir" '^ERR: failed to list'
+
+  d="$(fixture unreadable-csharp-dir)"
+  chmod 000 "$d/docs/csharp"
+  run --root "$d"
+  chmod 755 "$d/docs/csharp"
+  expect_rc "unreadable docs/csharp exits 2" 2
+  expect_out "prints ERR on unreadable csharp dir" '^ERR: failed to list'
 fi
 
 # 11. Invalid arguments and error exits (exit 2)

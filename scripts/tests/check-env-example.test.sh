@@ -225,6 +225,21 @@ if [ "$(id -u)" -ne 0 ]; then
   run "$d"
   chmod 644 "$d/docs/reference/env-vars/a.env"
   expect_rc "an unreadable catalog file exits 2 instead of silently passing" 2
+
+  d="$(fixture unreadable-catalog-dir)"
+  mkdir -p "$d/docs/reference/env-vars"
+  printf '# Secret inside unreadable dir.\nAW_T10_SECRET_TOKEN=leaked-val\n' > "$d/docs/reference/env-vars/z.env"
+  chmod 000 "$d/docs/reference/env-vars"
+  run "$d"
+  chmod 755 "$d/docs/reference/env-vars"
+  expect_rc "an unreadable docs/reference/env-vars dir exits 2 instead of silently passing" 2
+
+  d="$(fixture unreadable-ignore-file)"
+  printf 'BAD_NO_REASON\n' >> "$d/scripts/env-scan-ignore.txt"
+  chmod 000 "$d/scripts/env-scan-ignore.txt"
+  run "$d"
+  chmod 644 "$d/scripts/env-scan-ignore.txt"
+  expect_rc "an unreadable scripts/env-scan-ignore.txt exits 2 instead of silently passing" 2
 fi
 
 run "$REPO"
