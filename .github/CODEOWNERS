@@ -1,0 +1,26 @@
+# Review changes to the rules themselves, the checks that enforce them and the code they run.
+/.github/CODEOWNERS                @jthorare
+/.github/workflows/                @jthorare
+/.githooks/                        @jthorare
+/.serena/                          @jthorare
+/Dockerfile.serena*                @jthorare
+/scripts/serena-docker             @jthorare
+/scripts/sync-rules.sh             @jthorare
+/scripts/check-*.sh                @jthorare
+/scripts/ci/                       @jthorare
+/scripts/heavy.sh                  @jthorare
+/scripts/cutover-clean-ts.sh       @jthorare
+/AGENTS.md                         @jthorare
+**/AGENTS.md                       @jthorare
+/.agents/rules/                    @jthorare
+/.agentic-workflow/commands.json   @jthorare
+/config/hooks/                     @jthorare
+/setup.sh                          @jthorare
+/readiness.yaml                    @jthorare
+/docs/readiness/                   @jthorare
+/src/Readiness/                    @jthorare
+/src/Aw.Analyzers/                 @jthorare
+/deps.yaml                         @jthorare
+/Directory.Build.*                 @jthorare
+/Directory.Packages.props          @jthorare
+/src/Sindri/                       @jthorare

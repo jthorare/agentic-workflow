@@ -35,4 +35,8 @@ public sealed record ProjectRow(
     string? Description = null,
     int OpenPrs = 0,
     IReadOnlyList<string>? PrRepos = null,
-    DateTimeOffset? NewestPrAt = null);
+    DateTimeOffset? NewestPrAt = null)
+{
+    /// <summary>Keys of the visible open and draft PRs linked to this project's issues.</summary>
+    public IReadOnlyList<RecordKey> OpenPrKeys { get; init; } = [];
+}

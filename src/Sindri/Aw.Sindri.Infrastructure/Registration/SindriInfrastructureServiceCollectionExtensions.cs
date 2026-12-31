@@ -274,10 +274,11 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
     {
         return services
             .AddSingleton<IIdGenerator, GuidV7Ids>().AddSingleton<IProcessProbe, PosixProcessProbe>()
-            // #2221: the tick that truncates both logs
+            // #2221: the tick that truncates the logs
             .AddSingleton<LedgerDatabase>()
             .AddSingleton<IStoreCheckpoints>(static sp =>
-                new SqliteStoreCheckpoints([sp.GetRequiredService<SindriSettings>().LedgerPath, sp.GetRequiredService<SindriSettings>().ViewsPath]))
+                new SqliteStoreCheckpoints([sp.GetRequiredService<SindriSettings>().LedgerPath, sp.GetRequiredService<SindriSettings>().ViewsPath,
+                    Path.Combine(sp.GetRequiredService<SindriSettings>().Home, Telemetry.TelemetryDatabase.FileName)]))
             .AddSingleton<SqliteLedger>()
             .AddSingleton<Core.Boards.ICardWakes, Boards.SqliteCardWakes>()
             .AddSingleton<Core.Boards.ICardWakeHistory, Boards.CardWakeHistory>()

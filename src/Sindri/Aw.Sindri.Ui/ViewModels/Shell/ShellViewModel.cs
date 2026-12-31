@@ -102,6 +102,7 @@ internal sealed partial class ShellViewModel : ObservableObject
         WireQuickAddToasts();
         InitLinear();
         Health.Follow(ReadQueue);
+        Health.FollowOnBeat(ReadBoardAgents);
         Health.Follow(ReadHomeRows);
         Health.Follow(RefreshOpenSheet);
         FollowSystemCards();

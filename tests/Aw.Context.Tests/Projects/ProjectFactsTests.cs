@@ -65,6 +65,7 @@ public sealed class ProjectFactsTests
 
         var fact = Assert.Single(answer.Projects);
         Assert.Equal(1, fact.OpenPrs);
+        Assert.Equal("github:pr/acme/aw-split-panes/4", Assert.Single(fact.OpenPrKeys).Value);
         Assert.Equal(["acme/aw-split-panes"], fact.Repos);
         Assert.Equal(later, fact.LastActivity);
         Assert.Equal(21, answer.PrWindowDays);

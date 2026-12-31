@@ -35,4 +35,8 @@ public sealed record LinearProjectFact(
     DateTimeOffset? LastActivity,
     int? OpenPrs = null,
     IReadOnlyList<string>? Repos = null,
-    int? PrWindowDays = null);
+    int? PrWindowDays = null)
+{
+    /// <summary>The open and draft PRs linked to this project's issues.</summary>
+    public IReadOnlyList<string> OpenPrUrls { get; init; } = [];
+}

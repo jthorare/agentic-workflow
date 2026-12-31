@@ -9,6 +9,43 @@ internal static partial class AgentInputBox
     private const char Rule = '─';
     private const char Command = '!';
 
+    // Both agents leave the box and shortcut hint on screen while working. Codex shows the interrupt hint
+    // above it, and Antigravity can put running subagents between the box and its footer.
+    internal static bool IdlePrompt(string styled, string provider)
+    {
+        var screen = PromptScreen.Read(styled);
+        var rows = screen.Text.Split('\n');
+        if (Find(rows) is not { } box || box.End >= rows.Length || !MarksBox(screen.Text)
+            || rows.Any(Working))
+        {
+            return false;
+        }
+
+        var footer = rows.Skip(box.End + 1).Where(static row => !string.IsNullOrWhiteSpace(row)).ToArray();
+        if (footer.Length == 0 || !footer[^1].Contains("? for shortcuts", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return EmptyPrompt(styled, provider, screen, rows[box.Start], footer);
+    }
+
+    // A reply can mention the shortcut. The running status puts it inside the timer or on its own line.
+    private static bool Working(string row) =>
+        row.Contains("• esc to interrupt", StringComparison.OrdinalIgnoreCase) || row.Contains("(esc to interrupt)", StringComparison.OrdinalIgnoreCase)
+        || row.Contains("(esc to cancel)", StringComparison.OrdinalIgnoreCase) || row.Contains("• esc to cancel", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(row.Trim(), "esc to interrupt", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(row.Trim(), "esc to cancel", StringComparison.OrdinalIgnoreCase);
+
+    private static bool EmptyPrompt(string styled, string provider, PromptScreen screen, string mark, string[] footer) =>
+        provider switch
+        {
+            "codex" => mark.StartsWith(CodexMark) && !HoldsCodexDraft(screen.Text, PromptScreen.Undimmed(styled)),
+            "antigravity" => IsAntigravityPrompt(mark) && screen is { Typed.Length: 0, Mode: not PromptMode.Visual }
+                && footer.Length == 1 && !footer[0].Contains("/agents", StringComparison.Ordinal),
+            _ => false,
+        };
+
     /// <summary>Whether the box still holds <paramref name="line"/>.</summary>
     /// <param name="screen">The captured pane text.</param>
     /// <param name="line">The text that was typed.</param>
