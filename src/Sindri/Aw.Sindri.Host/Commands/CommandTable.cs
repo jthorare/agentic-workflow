@@ -33,7 +33,8 @@ internal static partial class CommandTable
             return early;
         }
 
-        var skills = SkillsFlag.Apply(args, environment, Directory.GetCurrentDirectory());   // 'wf validate --skills <dir>': the folder the in-process verbs read their blocks from
+        // 'wf validate --skills <dir>': the folder the in-process verbs read their blocks from
+        var skills = SkillsFlag.Apply(args, environment, Directory.GetCurrentDirectory());
         if (skills.IsError)
         {
             await Console.Error.WriteLineAsync($"{skills.Error.Code} {skills.Error.Message}").ConfigureAwait(false);
@@ -48,7 +49,8 @@ internal static partial class CommandTable
         {
             if (provider.GetRequiredService<TelemetryStart>().Started)
             {
-                _ = provider.GetRequiredService<TelemetryRuntime>();   // started (the full container, or an unknown AW_LOG_LEVEL): resolved, so the container disposes it. A client verb that never needed it starts nothing (#3727)
+                // started (the full container, or an unknown AW_LOG_LEVEL): resolved, so the container disposes it. A client verb that never needed it starts nothing (#3727)
+                _ = provider.GetRequiredService<TelemetryRuntime>();
             }
 
             var scope = provider.CreateAsyncScope();
@@ -80,18 +82,25 @@ internal static partial class CommandTable
     }
 
     /// <summary>How serve starts when this command came over ssh; null in an ordinary terminal.</summary>
-    private static SshStart? FromSsh(Func<string, string?> environment) => environment(SshStart.Variable) is { Length: > 0 } && Environment.ProcessPath is { } sindri
-        ? new SshStart(ProcessDaemonTool.Over(Composition.StartChild), OperatingSystem.IsMacOS(), sindri, Composition.StateHome(environment), environment, Composition.OwnerFolder)
+    private static SshStart? FromSsh(Func<string, string?> environment) =>
+        environment(SshStart.Variable) is { Length: > 0 } && Environment.ProcessPath is { } sindri
+        ? new SshStart(ProcessDaemonTool.Over(Composition.StartChild), OperatingSystem.IsMacOS(), sindri, Composition.StateHome(environment), environment,
+            Composition.OwnerFolder)
         : null;
 
-    private static async Task<int> Dispatch(string[] args, AgentSession session, IServiceProvider services, Func<string, string?> environment, Interrupt interrupt)
+    private static async Task<int> Dispatch(string[] args, AgentSession session, IServiceProvider services, Func<string, string?> environment,
+        Interrupt interrupt)
     {
         var options = services.GetRequiredService<JsonSerializerOptions>();
         var probe = services.GetRequiredService<IControlPlaneProbe>();
         var output = new Output(Console.Out, Console.Error, options);
         var cap = CliTimeout.Read(environment);   // a malformed value refuses the calls, not the verbs that make none
-        using var client = new ControlPlaneClient(probe, options, Headers(args, session, services), cap.IsError ? null : cap.Value, handler: services.GetRequiredService<HttpMessageHandler>(), refusal: cap.IsError ? cap.Error : null);   // the ping and this client share the container's one handler (#3727)
-        StartCommand Start(bool headless) => new(probe, services.GetRequiredService<IControlPlaneLauncher>(), client, output, services.GetRequiredService<TimeProvider>(), UiOpener(headless, environment), FromSsh(environment));
+        // the ping and this client share the container's one handler (#3727)
+        using var client = new ControlPlaneClient(probe, options, Headers(args, session, services), cap.IsError ? null : cap.Value,
+            handler: services.GetRequiredService<HttpMessageHandler>(), refusal: cap.IsError ? cap.Error : null);
+        StartCommand Start(bool headless) =>
+            new(probe, services.GetRequiredService<IControlPlaneLauncher>(), client, output, services.GetRequiredService<TimeProvider>(),
+                UiOpener(headless, environment), FromSsh(environment));
         var start = Start(headless: true);   // 'sindri --headless', and the start a human 'profile approve' may need
         var verbs = new Verbs(client, probe, output, services);
         var ct = interrupt.Token;
@@ -99,30 +108,68 @@ internal static partial class CommandTable
         {
             [] => await Start(headless: false).Run(ct).ConfigureAwait(false),
             ["--headless"] => await start.Run(ct).ConfigureAwait(false),
-            ["status", .. var rest] when Follow(rest) is { } json => await new FollowVerbs(client, probe, output, services.GetRequiredService<TimeProvider>()).Run(json, ct).ConfigureAwait(false),
+            ["status", .. var rest] when Follow(rest) is { } json =>
+                await new FollowVerbs(client, probe, output, services.GetRequiredService<TimeProvider>())
+                    .Run(json, ct).ConfigureAwait(false),
             ["status", .. var rest] when Json(rest) is { } json => await verbs.Status(json, ct).ConfigureAwait(false),
-            ["scrub" or "self-heal" or "gateway", ..] or ["remote", "connect" or "list" or "disconnect", ..] => await InProcess(args, services, output, session, ct).ConfigureAwait(false),
-            ["stop"] or ["stop", "--agents"] or ["restart", ..] => await StopOrRestart(args, verbs, (client, probe, output), (services, start), ct).ConfigureAwait(false),
-            ["profile", ..] => await Profile(args, verbs, a => new Verbs(client, probe, output, services, c => start.EnsureRunning(!a.NoStart, c)), (output, Headers(args, session, services)), ct).ConfigureAwait(false),
-            ["views", "rebuild", .. var rest] when NoStart(rest) is { } noStart => await new Verbs(client, probe, output, services, c => start.EnsureRunning(!noStart, c)).RebuildViews(ct).ConfigureAwait(false),
+            ["scrub" or "self-heal" or "gateway", ..] or ["remote", "connect" or "list" or "disconnect", ..] =>
+                await InProcess(args, services, output, session, ct).ConfigureAwait(false),
+            ["stop"] or ["stop", "--agents"] or ["restart", ..] =>
+                await StopOrRestart(args, verbs, (client, probe, output), (services, start), ct).ConfigureAwait(false),
+            ["profile", ..] =>
+                await Profile(args, verbs, a => new Verbs(client, probe, output, services, c => start.EnsureRunning(!a.NoStart, c)),
+                    (output, Headers(args, session, services)), ct).ConfigureAwait(false),
+            ["views", "rebuild", .. var rest] when NoStart(rest) is { } noStart =>
+                await new Verbs(client, probe, output, services, c => start.EnsureRunning(!noStart, c))
+                    .RebuildViews(ct).ConfigureAwait(false),
             ["handoff", .. var rest] => await new HandoffVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
-            ["open", .. var rest] => await new OpenCommand(client, output, start.EnsureRunning, services.GetRequiredService<TimeProvider>()).Run(rest, ct).ConfigureAwait(false),
-            ["queue" or "items" or "item" or "project" or "projects" or "todos" or "todo" or "connection" or "connections" or "memory" or "memories" or "resources" or "worktree" or "worktrees" or "toolkit" or "toolkits" or "workshop" or "proposal" or "proposals" or "digest" or "remote" or "mate" or "instructions", ..] => await ItemOrProject(args, (client, output, services), start, ct, interrupt.Again).ConfigureAwait(false),
-            ["linear" or "board" or "gateway", ..] or ["session", "links" or "focus-rex" or "bind", ..] => await LinearOrBoard(args, client, output, start, ct).ConfigureAwait(false),
-            ["request" or "requests" or "decisions" or "decide" or "needs-you", ..] => await new RequestVerbs(client, output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct).ConfigureAwait(false),
-            ["index", "connect", .. var rest] => await new IndexConnectVerbs(services, output, environment).Run(["connect", .. rest], ct).ConfigureAwait(false),
-            ["services" or "jobs", ..] or ["index", "embed", ..] => await JobCommands.Run(args, (client, output), start.EnsureRunning, services.GetRequiredService<TimeProvider>(), (ct, interrupt.Again)).ConfigureAwait(false),
-            ["agents" or "skill" or "skills" or "setup" or "code-index" or "index" or "library" or "transcripts" or "review", ..] => await ReadVerbs(args, (client, output), (services, start), session, (ct, interrupt.Again)).ConfigureAwait(false),
-            ["repo", ..] => await Repo(args, client, output, services, (ct, interrupt.Again)).ConfigureAwait(false),
-            ["ledger", .. var rest] => await new LedgerVerbs(client, output, (launch, c) => start.EnsureRunning(launch, c)).Run(rest, ct).ConfigureAwait(false),
-            ["launch" or "session", ..] => await LaunchOrSession(args, client, (output, environment), services, (ct, interrupt.Again)).ConfigureAwait(false),
-            ["doctor", ..] => await Doctor(args, verbs, new ProbeCommands(services.GetRequiredService<IProcessAncestry>(), services.GetRequiredService<IHarnessVersions>(), environment, Interactive()), output, ct).ConfigureAwait(false),
-            ["onyx", "down", "--purge"] => await OnyxPurgeCommand.Create(services, output, new KeyboardPrompt(Console.In, Console.Error, Interactive())).Run(ct).ConfigureAwait(false),
-            ["sandbox", ..] => await Sandbox(args, client, output, services, ct).ConfigureAwait(false),
-            ["mcp", .. var rest] => await new McpVerbs(services, output).Run(rest, ct).ConfigureAwait(false),
-            ["context", ..] => await ContextOrPin(args, (client, output), (services, start), (ct, interrupt.Again)).ConfigureAwait(false),
-            ["workflow" or "wf" or "takeover" or "handback" or "answer", ..] => await Workflows(args, services, output, new WorkflowDesk(client, Console.In, c => start.EnsureRunning(launch: true, c), environment), ct).ConfigureAwait(false),
-            _ => await UnknownVerb(args, output).ConfigureAwait(false),
+            ["open", .. var rest] =>
+                await new OpenCommand(client, output, start.EnsureRunning, services.GetRequiredService<TimeProvider>())
+                    .Run(rest, ct).ConfigureAwait(false),
+            _ => await DispatchVerb(args, (client, output, verbs), (services, start, environment), session, interrupt).ConfigureAwait(false),
+        };
+    }
+
+    private static Task<int> DispatchVerb(
+        string[] args,
+        (ControlPlaneClient Client, Output Output, Verbs Verbs) cli,
+        (IServiceProvider Services, StartCommand Start, Func<string, string?> Environment) host,
+        AgentSession session,
+        Interrupt interrupt)
+    {
+        var ct = interrupt.Token;
+        return args switch
+        {
+            ["queue" or "items" or "item" or "project" or "projects" or "todos" or "todo" or "connection"
+                or "connections" or "memory" or "memories" or "resources" or "worktree" or "worktrees"
+                or "toolkit" or "toolkits" or "workshop" or "proposal" or "proposals" or "digest"
+                or "remote" or "mate" or "instructions", ..] =>
+                ItemOrProject(args, (cli.Client, cli.Output, host.Services), host.Start, ct, interrupt.Again),
+            ["linear" or "board" or "gateway", ..] or ["session", "links" or "focus-rex" or "bind", ..] =>
+                LinearOrBoard(args, cli.Client, cli.Output, host.Start, ct),
+            ["request" or "requests" or "decisions" or "decide" or "needs-you", ..] =>
+                new RequestVerbs(cli.Client, cli.Output, (launch, c) => host.Start.EnsureRunning(launch, c)).Run(args, ct),
+            ["index", "connect", .. var rest] => new IndexConnectVerbs(host.Services, cli.Output, host.Environment).Run(["connect", .. rest], ct),
+            ["services" or "jobs", ..] or ["index", "embed", ..] =>
+                JobCommands.Run(args, (cli.Client, cli.Output), host.Start.EnsureRunning,
+                    host.Services.GetRequiredService<TimeProvider>(), (ct, interrupt.Again)),
+            ["agents" or "skill" or "skills" or "setup" or "code-index" or "index" or "library" or "transcripts" or "review", ..] =>
+                ReadVerbs(args, (cli.Client, cli.Output), (host.Services, host.Start), session, (ct, interrupt.Again)),
+            ["repo", ..] => Repo(args, cli.Client, cli.Output, host.Services, (ct, interrupt.Again)),
+            ["ledger", .. var rest] => new LedgerVerbs(cli.Client, cli.Output, (launch, c) => host.Start.EnsureRunning(launch, c)).Run(rest, ct),
+            ["launch" or "session", ..] => LaunchOrSession(args, cli.Client, (cli.Output, host.Environment), host.Services, (ct, interrupt.Again)),
+            ["doctor", ..] =>
+                Doctor(args, cli.Verbs, new ProbeCommands(host.Services.GetRequiredService<IProcessAncestry>(),
+                    host.Services.GetRequiredService<IHarnessVersions>(), host.Environment, Interactive()), cli.Output, ct),
+            ["onyx", "down", "--purge"] =>
+                OnyxPurgeCommand.Create(host.Services, cli.Output, new KeyboardPrompt(Console.In, Console.Error, Interactive())).Run(ct),
+            ["sandbox", ..] => Sandbox(args, cli.Client, cli.Output, host.Services, ct),
+            ["mcp", .. var rest] => new McpVerbs(host.Services, cli.Output).Run(rest, ct),
+            ["context", ..] => ContextOrPin(args, (cli.Client, cli.Output), (host.Services, host.Start), (ct, interrupt.Again)),
+            ["workflow" or "wf" or "takeover" or "handback" or "answer", ..] =>
+                Workflows(args, host.Services, cli.Output,
+                    new WorkflowDesk(cli.Client, Console.In, c => host.Start.EnsureRunning(launch: true, c), host.Environment), ct),
+            _ => UnknownVerb(args, cli.Output),
         };
     }
 
@@ -132,26 +179,33 @@ internal static partial class CommandTable
         ["scrub", .. var rest] => new ScrubCommand(services, output, Console.In).Run(rest, ct),
         ["self-heal", .. var rest] => new SelfHealCommand(services, output, Console.In).Run(rest, ct),
         ["gateway", "stdio", .. var rest] => new GatewayVerbs(services, Console.Error).Run(rest, ct),
-        ["remote", "connect" or "list" or "disconnect", ..] => new RemoteTunnelCommand(services, output, session, Console.In).Run(args[1..], ct),   // never starts serve
+        // never starts serve
+        ["remote", "connect" or "list" or "disconnect", ..] => new RemoteTunnelCommand(services, output, session, Console.In).Run(args[1..], ct),
         _ => UnknownVerb(args, output),
     };
 
     /// <summary>'sindri stop [--agents]' and 'sindri restart [--wait] [--timeout D]'.</summary>
-    private static Task<int> StopOrRestart(string[] args, Verbs verbs, (ControlPlaneClient Client, IControlPlaneProbe Probe, Output Output) cli, (IServiceProvider Services, StartCommand Start) host, CancellationToken ct) => args is ["stop", ..]
+    private static Task<int> StopOrRestart(string[] args, Verbs verbs, (ControlPlaneClient Client, IControlPlaneProbe Probe, Output Output) cli,
+        (IServiceProvider Services, StartCommand Start) host, CancellationToken ct) => args is ["stop", ..]
         ? verbs.Stop(args.Length > 1, ct)
-        : new RestartCommand(cli.Client, cli.Probe, host.Services.GetRequiredService<IProcessProbe>(), host.Start, cli.Output, host.Services.GetRequiredService<TimeProvider>()).Run(args[1..], ct);
+        : new RestartCommand(cli.Client, cli.Probe, host.Services.GetRequiredService<IProcessProbe>(), host.Start, cli.Output,
+            host.Services.GetRequiredService<TimeProvider>()).Run(args[1..], ct);
 
     /// <summary>'sindri workflow|wf|outbox|takeover|handback|answer …'.</summary>
     private static async Task<int> Workflows(string[] args, IServiceProvider services, Output output, WorkflowDesk desk, CancellationToken ct) => args switch
     {
         ["workflow", .. var rest] => await WorkflowCommandTable.Run(rest, services, output, desk, ct).ConfigureAwait(false),
-        ["wf", "create", .. var rest] => await new WfWriteVerbs(desk, output, services.GetService<Core.Graph.IYamlToJson>()).Create(rest, ct).ConfigureAwait(false),
+        ["wf", "create", .. var rest] => await new WfWriteVerbs(desk, output, services.GetService<Core.Graph.IYamlToJson>()).Create(rest, ct)
+            .ConfigureAwait(false),
         ["wf", "edit", .. var rest] => await new WfWriteVerbs(desk, output, services.GetService<Core.Graph.IYamlToJson>()).Edit(rest, ct).ConfigureAwait(false),
         ["wf", "activate", .. var rest] => await new WfWriteVerbs(desk, output).Activate(rest, ct).ConfigureAwait(false),
         ["wf", "pause", .. var rest] => await new WfWriteVerbs(desk, output).Pause(rest, ct).ConfigureAwait(false),
         ["wf", "delete", .. var rest] => await new WfWriteVerbs(desk, output).Delete(rest, ct).ConfigureAwait(false),
-        ["wf", "validate", .. var rest] when CliCompositions.ValidatesStoredWorkflow(rest) => await new WfWriteVerbs(desk, output).Validate(rest, ct).ConfigureAwait(false),   // a stored workflow goes to the server; a file stays in process
-        ["wf", "validate", .. var rest] => await WfValidateCommand.Run(rest, services, output, ct).ConfigureAwait(false),   // in process: reads the graph file, never starts or contacts serve
+        // a stored workflow goes to the server; a file stays in process
+        ["wf", "validate", .. var rest] when CliCompositions.ValidatesStoredWorkflow(rest) => await new WfWriteVerbs(desk, output).Validate(rest, ct)
+            .ConfigureAwait(false),
+        // in process: reads the graph file, never starts or contacts serve
+        ["wf", "validate", .. var rest] => await WfValidateCommand.Run(rest, services, output, ct).ConfigureAwait(false),
         ["wf", "run", .. var rest] => await WfRunCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
         ["wf", "test", .. var rest] => await WfTestCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
         ["wf", "timer", .. var rest] => await WfTimerCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
@@ -159,10 +213,12 @@ internal static partial class CommandTable
         ["wf", "rerun", .. var rerunArgs] => await WfRerunCommand.Run(rerunArgs, desk, output, ct).ConfigureAwait(false),
         ["wf", "clear-notes", .. var rest] => await WfClearNotesCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
         ["wf", "seen", .. var rest] => await WfSeenCommand.Run(rest, desk, output, ct).ConfigureAwait(false),
-        ["wf", "switch", .. var rest] => await WfSwitchCommand.Run(rest, services, output).ConfigureAwait(false),   // in process: writes the launch's marker file
+        // in process: writes the launch's marker file
+        ["wf", "switch", .. var rest] => await WfSwitchCommand.Run(rest, services, output).ConfigureAwait(false),
         ["wf", "takeover", .. var rest] => await WfAgentNodeCommand.TakeOver(rest, desk, output, ct).ConfigureAwait(false),
         ["wf", "handback", .. var rest] => await WfAgentNodeCommand.HandBack(rest, desk, output, ct).ConfigureAwait(false),
-        ["wf", "list", .. var rest] => await new WfReadVerbs(desk.Client, output).List(rest, ct).ConfigureAwait(false),   // the reads go to the routes and never start the control plane
+        // the reads go to the routes and never start the control plane
+        ["wf", "list", .. var rest] => await new WfReadVerbs(desk.Client, output).List(rest, ct).ConfigureAwait(false),
         ["wf", "blocks", .. var rest] => await new WfReadVerbs(desk.Client, output).Blocks(rest, ct).ConfigureAwait(false),
         ["wf", "docs", .. var rest] => await new WfReadVerbs(desk.Client, output).Docs(rest, ct).ConfigureAwait(false),
         ["wf", "show", .. var rest] => await new WfReadVerbs(desk.Client, output).Show(rest, ct).ConfigureAwait(false),
@@ -176,13 +232,18 @@ internal static partial class CommandTable
     };
 
     /// <summary>'launch init|show' (box-local) and 'session wrap' (runs the agent under a launch).</summary>
-    private static async Task<int> LaunchOrSession(string[] args, ControlPlaneClient client, (Output Output, Func<string, string?> Environment) io, IServiceProvider services, (CancellationToken Interrupt, CancellationToken Again) signals) =>
+    private static async Task<int> LaunchOrSession(string[] args, ControlPlaneClient client, (Output Output, Func<string, string?> Environment) io,
+        IServiceProvider services, (CancellationToken Interrupt, CancellationToken Again) signals) =>
         args switch
         {
             ["session", "wrap", .. var rest] => await SessionWrapVerb.Run(rest, client, services, io.Environment, signals.Interrupt).ConfigureAwait(false),
-            ["launch", "probe", .. var probe] => await new LaunchProbeVerb(client, io.Output, new JobFollower(client, io.Output, services.GetRequiredService<TimeProvider>())).Run(probe, signals.Interrupt, signals.Again).ConfigureAwait(false),
+            ["launch", "probe", .. var probe] =>
+                await new LaunchProbeVerb(client, io.Output, new JobFollower(client, io.Output, services.GetRequiredService<TimeProvider>())).Run(probe,
+                    signals.Interrupt, signals.Again)
+                .ConfigureAwait(false),
             ["launch", "picks", .. var picks] => await new LaunchPicksVerb(client, io.Output).Run(picks, signals.Interrupt).ConfigureAwait(false),
-            ["launch", .. var rest] => await new LaunchVerbs(services.GetRequiredService<ILaunchSetup>(), io.Output).Run(rest, signals.Interrupt).ConfigureAwait(false),
+            ["launch", .. var rest] => await new LaunchVerbs(services.GetRequiredService<ILaunchSetup>(), io.Output).Run(rest, signals.Interrupt)
+                .ConfigureAwait(false),
             _ => await UnknownVerb(args, io.Output).ConfigureAwait(false),
         };
 
@@ -190,51 +251,70 @@ internal static partial class CommandTable
     private static async Task<int> Doctor(string[] args, Verbs verbs, ProbeCommands harnesses, Output output, CancellationToken ct) =>
         args switch
         {
-            ["doctor", "--probe"] or ["doctor", "--probe", "--json"] => await output.Json(await harnesses.Probe(harness: null, ct).ConfigureAwait(false), 0).ConfigureAwait(false),
-            ["doctor", "--probe", "--harness", var name, .. var rest] when Json(rest) is not null => await output.Json(await harnesses.Probe(name, ct).ConfigureAwait(false), 0).ConfigureAwait(false),
+            ["doctor", "--probe"] or ["doctor", "--probe", "--json"] => await output.Json(await harnesses.Probe(harness: null, ct).ConfigureAwait(false), 0)
+                .ConfigureAwait(false),
+            ["doctor", "--probe", "--harness", var name, .. var rest] when Json(rest) is not null =>
+                await output.Json(await harnesses.Probe(name, ct).ConfigureAwait(false), 0)
+                .ConfigureAwait(false),
             ["doctor", .. var rest] when WithoutDev(rest) is var plain && Json(plain.Args) is { } json =>
                 await verbs.Doctor(json, ct, token => harnesses.DoctorChecks(plain.Dev, token)).ConfigureAwait(false),
             _ => await UnknownVerb(args, output).ConfigureAwait(false),
         };
 
     /// <summary>'sindri repo add|status …': the repo add job and the repo status read.</summary>
-    private static async Task<int> Repo(string[] args, ControlPlaneClient client, Output output, IServiceProvider services, (CancellationToken Interrupt, CancellationToken Again) signals) =>
+    private static async Task<int> Repo(string[] args, ControlPlaneClient client, Output output, IServiceProvider services,
+        (CancellationToken Interrupt, CancellationToken Again) signals) =>
         args switch
         {
-            ["repo", "add" or "onboard", ..] => await new RepoVerbs(client, output, new JobFollower(client, output, services.GetRequiredService<TimeProvider>())).Run(args[1..], signals.Interrupt, signals.Again).ConfigureAwait(false),
+            ["repo", "add" or "onboard", ..] =>
+                await new RepoVerbs(client, output, new JobFollower(client, output, services.GetRequiredService<TimeProvider>())).Run(args[1..],
+                    signals.Interrupt, signals.Again)
+                .ConfigureAwait(false),
             ["repo", "status", .. var rest] => await new RepoStatusVerb(services, output).Run(rest, signals.Interrupt).ConfigureAwait(false),
             _ => await UnknownVerb(args, output).ConfigureAwait(false),
         };
 
     /// <summary>'sindri context pin …' and 'sindri context page set|remove' start a job a human may have to launch the control plane for; every other context verb is <see cref="Context"/>.</summary>
-    private static async Task<int> ContextOrPin(string[] args, (ControlPlaneClient Client, Output Output) io, (IServiceProvider Services, StartCommand Start) host, (CancellationToken Interrupt, CancellationToken Again) signals) =>
+    private static async Task<int> ContextOrPin(string[] args, (ControlPlaneClient Client, Output Output) io,
+        (IServiceProvider Services, StartCommand Start) host, (CancellationToken Interrupt, CancellationToken Again) signals) =>
         args is ["context", "pin", ..]
-            ? await new ContextPinVerbs(io.Client, io.Output, new JobFollower(io.Client, io.Output, host.Services.GetRequiredService<TimeProvider>()), host.Services, host.Start.EnsureRunning).Run(args[1..], signals.Interrupt, signals.Again).ConfigureAwait(false)
+            ? await new ContextPinVerbs(io.Client, io.Output, new JobFollower(io.Client, io.Output, host.Services.GetRequiredService<TimeProvider>()),
+                host.Services, host.Start.EnsureRunning).Run(args[1..], signals.Interrupt, signals.Again)
+                .ConfigureAwait(false)
             : args is ["context", "page", "set" or "remove", ..]
-                ? await new ContextPageWriteVerbs(io.Client, io.Output, new JobFollower(io.Client, io.Output, host.Services.GetRequiredService<TimeProvider>()), host.Services, host.Start.EnsureRunning).Run(args[1..], signals.Interrupt, signals.Again).ConfigureAwait(false)
+                ? await new ContextPageWriteVerbs(io.Client, io.Output, new JobFollower(io.Client, io.Output, host.Services.GetRequiredService<TimeProvider>()),
+                    host.Services, host.Start.EnsureRunning).Run(args[1..], signals.Interrupt, signals.Again)
+                    .ConfigureAwait(false)
                 : await Context(args, io.Client, io.Output, host.Services, signals).ConfigureAwait(false);
 
     /// <summary>'sindri context …': one arm per verb family; the first that matches wins.</summary>
-    private static async Task<int> Context(string[] args, ControlPlaneClient client, Output output, IServiceProvider services, (CancellationToken Interrupt, CancellationToken Again) signals) =>
-        args switch
+    private static Task<int> Context(string[] args, ControlPlaneClient client, Output output, IServiceProvider services,
+        (CancellationToken Interrupt, CancellationToken Again) signals)
+    {
+        var ct = signals.Interrupt;
+        ContextJobVerbs Jobs() => new(client, output, new JobFollower(client, output, services.GetRequiredService<TimeProvider>()));
+        return args switch
         {
-            ["context", "sources", "sync", .. var rest] => await new ContextJobVerbs(client, output, new JobFollower(client, output, services.GetRequiredService<TimeProvider>())).Run(["sources", "sync", .. rest], signals.Interrupt, signals.Again).ConfigureAwait(false),
-            ["context", "map", "build", .. var rest] => await new ContextJobVerbs(client, output, new JobFollower(client, output, services.GetRequiredService<TimeProvider>())).Run(["map", "build", .. rest], signals.Interrupt, signals.Again).ConfigureAwait(false),
-            ["context", "map", "refresh", .. var rest] => await new ContextJobVerbs(client, output, new JobFollower(client, output, services.GetRequiredService<TimeProvider>())).Run(["map", "refresh", .. rest], signals.Interrupt, signals.Again).ConfigureAwait(false),
-            ["context", "show" or "neighbors" or "path", ..] => await new ContextGraphVerbs(client, output).Run(args[1..], signals.Interrupt).ConfigureAwait(false),
-            ["context", "eval", "backtest", .. var rest] => await new ContextJobVerbs(client, output, new JobFollower(client, output, services.GetRequiredService<TimeProvider>())).Run(["eval", "backtest", .. rest], signals.Interrupt, signals.Again).ConfigureAwait(false),
-            ["context", "eval", .. var rest] => await new ContextEvalVerbs(client, output, services.GetRequiredService<IContextEngine>()).Run(rest, signals.Interrupt).ConfigureAwait(false),
-            ["context", "filemap", "accept" or "reject", var link] => await new ContextMapVerbs(client, output, Interactive(), Console.In).Run(["review", args[2], link], signals.Interrupt).ConfigureAwait(false),
-            ["context", "page", .. var rest] => await new ContextPageVerbs(client, output).Run(rest, signals.Interrupt).ConfigureAwait(false),
-            ["context", "search", .. var rest] => await new ContextSearchVerb(client, output).Run(rest, signals.Interrupt).ConfigureAwait(false),
-            ["context", "subgraph", .. var rest] => await new ContextSubgraphVerbs(client, output, Console.In).Run(rest, signals.Interrupt).ConfigureAwait(false),
-            ["context", "code", ..] => await new ContextCodeVerbs(client, output).Run(args[2..], signals.Interrupt).ConfigureAwait(false),
-            ["context", "lenses" or "history" or "filemap", ..] => await new ContextLensVerbs(client, output).Run(args[1..], signals.Interrupt).ConfigureAwait(false),
-            ["context", "map", "whole", .. var rest] => await new ContextWholeVerb(client, output).Run(rest, signals.Interrupt).ConfigureAwait(false),
-            ["context", "map", .. var rest] => await new ContextMapVerbs(client, output, Interactive(), Console.In).Run(rest, signals.Interrupt).ConfigureAwait(false),
-            ["context", .. var rest] => await new ContextVerbs(client, output).Run(rest, signals.Interrupt).ConfigureAwait(false),
-            _ => await UnknownVerb(args, output).ConfigureAwait(false),
+            ["context", "sources", "sync", .. var rest] => Jobs().Run(["sources", "sync", .. rest], ct, signals.Again),
+            ["context", "map", "build", .. var rest] => Jobs().Run(["map", "build", .. rest], ct, signals.Again),
+            ["context", "map", "refresh", .. var rest] => Jobs().Run(["map", "refresh", .. rest], ct, signals.Again),
+            ["context", "show" or "neighbors" or "path", ..] => new ContextGraphVerbs(client, output).Run(args[1..], ct),
+            ["context", "eval", "backtest", .. var rest] => Jobs().Run(["eval", "backtest", .. rest], ct, signals.Again),
+            ["context", "eval", .. var rest] =>
+                new ContextEvalVerbs(client, output, services.GetRequiredService<IContextEngine>()).Run(rest, ct),
+            ["context", "filemap", "accept" or "reject", var link] =>
+                new ContextMapVerbs(client, output, Interactive(), Console.In).Run(["review", args[2], link], ct),
+            ["context", "page", .. var rest] => new ContextPageVerbs(client, output).Run(rest, ct),
+            ["context", "search", .. var rest] => new ContextSearchVerb(client, output).Run(rest, ct),
+            ["context", "subgraph", .. var rest] => new ContextSubgraphVerbs(client, output, Console.In).Run(rest, ct),
+            ["context", "code", ..] => new ContextCodeVerbs(client, output).Run(args[2..], ct),
+            ["context", "lenses" or "history" or "filemap", ..] => new ContextLensVerbs(client, output).Run(args[1..], ct),
+            ["context", "map", "whole", .. var rest] => new ContextWholeVerb(client, output).Run(rest, ct),
+            ["context", "map", .. var rest] => new ContextMapVerbs(client, output, Interactive(), Console.In).Run(rest, ct),
+            ["context", .. var rest] => new ContextVerbs(client, output).Run(rest, ct),
+            _ => UnknownVerb(args, output),
         };
+    }
 
     /// <summary>
     /// The caller headers. The token store is Infrastructure's (registered with it); a missing token file means a human
@@ -249,7 +329,9 @@ internal static partial class CommandTable
     {
         ArgumentNullException.ThrowIfNull(args);
         return CallerHeaders.For(session, services.GetRequiredService<IHumanTokenStore>(),
-            ct => CallerHeaders.RepoOf(services.GetRequiredService<IApprovedProfile>(), services.GetRequiredService<IRepoLocator>(), Environment.CurrentDirectory, ct),
+            ct =>
+                CallerHeaders.RepoOf(services.GetRequiredService<IApprovedProfile>(), services.GetRequiredService<IRepoLocator>(), Environment.CurrentDirectory,
+                    ct),
             withRepo: !ReadsWithoutRepo(args));
     }
 

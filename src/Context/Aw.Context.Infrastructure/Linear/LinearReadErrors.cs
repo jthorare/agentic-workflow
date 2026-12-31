@@ -24,7 +24,8 @@ internal sealed class LinearReadErrors : LinearErrorSet
     /// <inheritdoc />
     public override Error Other(string address, IReadOnlyList<LinearGraphQlError> errors) =>
         ContextErrors.LinearUnexpectedReply.With(
-            $"Linear at {address} answered with GraphQL errors ({string.Join("; ", errors.Take(2).Select(e => Shown(e.Message)))}); the adapter's queries (D18) may need updating.");
+            $"Linear at {address} answered with GraphQL errors ({string.Join("; ", errors.Take(2).Select(e => Shown(e.Message)))}); the adapter's queries "
+                + "(D18) may need updating.");
 
     private static string Shown(string text)
     {

@@ -29,7 +29,8 @@ public static class ProfileRecheckServiceCollectionExtensions
                     var scope = scopes.CreateAsyncScope();
                     await using (scope.ConfigureAwait(false))
                     {
-                        return await scope.ServiceProvider.GetRequiredService<IService<CheckProfileRequest, CheckProfileResponse>>().Handle(request, ct).ConfigureAwait(false);
+                        return await scope.ServiceProvider.GetRequiredService<IService<CheckProfileRequest, CheckProfileResponse>>().Handle(request, ct)
+                            .ConfigureAwait(false);
                     }
                 }, sp.GetRequiredService<HeldLease>(), sp.GetRequiredService<ICallerContextAccessor>(), sp.GetRequiredService<ILogger<ProfileRecheck>>());
             })
@@ -49,7 +50,8 @@ public static class ProfileRecheckServiceCollectionExtensions
 
         _ = services.Remove(registered);
         object Inner(IServiceProvider sp) =>
-            registered.ImplementationFactory?.Invoke(sp) ?? registered.ImplementationInstance ?? ActivatorUtilities.CreateInstance(sp, registered.ImplementationType ?? throw new InvalidOperationException($"{typeof(TPort).Name} is registered without an implementation"));
+            registered.ImplementationFactory?.Invoke(sp) ?? registered.ImplementationInstance ?? ActivatorUtilities.CreateInstance(sp,
+                registered.ImplementationType ?? throw new InvalidOperationException($"{typeof(TPort).Name} is registered without an implementation"));
 
         services.Add(new ServiceDescriptor(typeof(TPort), sp => wrap((TPort)Inner(sp), sp.GetRequiredService<ProfileRecheck>()), registered.Lifetime));
         return services;

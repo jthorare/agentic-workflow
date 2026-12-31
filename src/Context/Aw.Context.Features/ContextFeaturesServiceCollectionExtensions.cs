@@ -98,10 +98,14 @@ public static partial class ContextFeaturesServiceCollectionExtensions
     public static IServiceCollection AddContextFeatures(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.TryAddSingleton<IMapSearchIndexFactory, UnconfiguredMapSearchIndexFactory>();   // the host that wires Aw.Context.Infrastructure replaces it with the SQLite FTS5 adapter
-        services.TryAddSingleton<IConceptHintStore, UnconfiguredConceptHintStore>();   // the host that wires Aw.Context.Infrastructure replaces it with the SQLite store
-        services.TryAddSingleton<IConceptSynthesisStore, UnconfiguredConceptSynthesisStore>();   // the host that wires Aw.Context.Infrastructure replaces it with the SQLite store
-        services.TryAddSingleton(WalkOptions.Of(Math.Max(1, Environment.ProcessorCount - 1)));   // every core but one, so the box keeps a core; a host or a test may register another degree
+        // the host that wires Aw.Context.Infrastructure replaces it with the SQLite FTS5 adapter
+        services.TryAddSingleton<IMapSearchIndexFactory, UnconfiguredMapSearchIndexFactory>();
+        // the host that wires Aw.Context.Infrastructure replaces it with the SQLite store
+        services.TryAddSingleton<IConceptHintStore, UnconfiguredConceptHintStore>();
+        // the host that wires Aw.Context.Infrastructure replaces it with the SQLite store
+        services.TryAddSingleton<IConceptSynthesisStore, UnconfiguredConceptSynthesisStore>();
+        // every core but one, so the box keeps a core; a host or a test may register another degree
+        services.TryAddSingleton(WalkOptions.Of(Math.Max(1, Environment.ProcessorCount - 1)));
         services.TryAddSingleton(WholeMapRules.Default);   // a host or a test may register other limits
         services.TryAddSingleton<ICodeSymbolSource, NoCodeSymbolSource>();   // the host that wires the code index (Sindri's Host adapter) replaces it
         services.TryAddSingleton<ILabeler, DisabledLabeler>();   // a host that sets up labeling (AddContextLabeling) replaces it
@@ -110,7 +114,10 @@ public static partial class ContextFeaturesServiceCollectionExtensions
         services.TryAddSingleton<ISurfacePicker, DisabledSurfacePicker>();   // a host that sets up labeling (AddContextLabeling) replaces it
         services.TryAddSingleton<ISurfacePickStore, NoSurfacePickStore>();   // a host that sets up labeling (AddContextLabeling) replaces it
         services.TryAddScoped<IMapRebuildState, NoMapRebuild>();   // Sindri's host replaces it with the answer read from its jobs and the refresh service
-        services.TryAddScoped(sp => new SurfacePickPass(sp.GetRequiredService<ISurfacePicker>(), sp.GetRequiredService<ISurfacePickStore>(), sp.GetService<IChoicePort>(), sp.GetRequiredService<TimeProvider>()));
+        services
+            .TryAddScoped(sp =>
+                new SurfacePickPass(sp.GetRequiredService<ISurfacePicker>(), sp.GetRequiredService<ISurfacePickStore>(), sp.GetService<IChoicePort>(),
+                    sp.GetRequiredService<TimeProvider>()));
         services.TryAddScoped<ConceptPass>();
         services.TryAddScoped<MapRecordSources>();   // scoped: it reads the code index, which is read in the call's scope
         services.TryAddScoped<MapInputs>();
@@ -121,9 +128,19 @@ public static partial class ContextFeaturesServiceCollectionExtensions
         services.TryAddSingleton<IMergeHistory>(sp => sp.GetRequiredService<UnconfiguredBacktest>());
         services.TryAddSingleton<IAsOfDocs>(sp => sp.GetRequiredService<UnconfiguredBacktest>());
         services.TryAddSingleton<IEvalStore>(sp => sp.GetRequiredService<UnconfiguredBacktest>());
-        services.TryAddSingleton(LinearWritesOf);   // Linear hub Ph2: not part of IContextEngine, so a caller asks the container for it; real once the host also wires Aw.Context.Infrastructure's Linear ports, in either order
+        // Linear hub Ph2: not part of IContextEngine, so a caller asks the container for it; real once the host also wires Aw.Context.Infrastructure's Linear ports, in either order
+        services.TryAddSingleton(LinearWritesOf);
         services.TryAddSingleton(LinearProjectWritesOf);   // the project writes (issue 4980), chosen the same way
-        return services.AddMapHeads().AddRelinkPinAliases().AddProjectFacts().AddLibraryReads().AddIssueReads().AddIndexSync().AddRecordSearch().AddEmbedRecords().AddContextSlices();
+        return services
+            .AddMapHeads()
+            .AddRelinkPinAliases()
+            .AddProjectFacts()
+            .AddLibraryReads()
+            .AddIssueReads()
+            .AddIndexSync()
+            .AddRecordSearch()
+            .AddEmbedRecords()
+            .AddContextSlices();
     }
 
     // why: Features cannot see Infrastructure, so the choice is made when the first caller asks: the real writes when both Linear ports are registered, else the unwired ones
@@ -133,7 +150,8 @@ public static partial class ContextFeaturesServiceCollectionExtensions
             : new UnconfiguredContextLinearWrites();
 
     private static IContextLinearProjectWrites LinearProjectWritesOf(IServiceProvider services) =>
-        services.GetService<ILinearProjectWrites>() is { } writes && services.GetService<ILinearProjectLiveReads>() is { } reads && services.GetService<ILinearProjectUpdateStore>() is { } updates
+        services.GetService<ILinearProjectWrites>() is { } writes && services.GetService<ILinearProjectLiveReads>() is { } reads
+            && services.GetService<ILinearProjectUpdateStore>() is { } updates
             && services.GetService<IScrubberFactory>() is { } scrubbers
             ? new ContextLinearProjectWrites(writes, reads, updates, scrubbers)
             : new UnconfiguredContextLinearProjectWrites();
@@ -143,7 +161,12 @@ public static partial class ContextFeaturesServiceCollectionExtensions
 
     private static IServiceCollection AddRecordSearch(this IServiceCollection services) => services.AddScoped<RecordSearch>();
 
-    private static IServiceCollection AddIndexSync(this IServiceCollection services) => services.AddScoped<FeedDecisions>().AddScoped<TickSteps>().AddSingleton<LastNeighbours>().AddScoped<ConceptSynthesisRun>().AddScoped<IIndexSync, IndexSync>()
+    private static IServiceCollection AddIndexSync(this IServiceCollection services) => services
+        .AddScoped<FeedDecisions>()
+        .AddScoped<TickSteps>()
+        .AddSingleton<LastNeighbours>()
+        .AddScoped<ConceptSynthesisRun>()
+        .AddScoped<IIndexSync, IndexSync>()
         .AddSingleton<ISourcePurges>(static sp => sp.GetRequiredService<RecordFeedSync>())
         .AddLinearWriteThrough();
 
@@ -220,19 +243,25 @@ public static partial class ContextFeaturesServiceCollectionExtensions
 
     // The Projects page's reads (projects page spec §6.1).
     private static IServiceCollection AddProjectFacts(this IServiceCollection services) =>
-        services.AddScoped<IService<GetProjectFactsRequest, ProjectFactsAnswer>, GetProjectFactsService>().AddSingleton<OpenPullsKept>().AddScoped<PullRecords>().AddScoped<ContextReads>();
+        services
+            .AddScoped<IService<GetProjectFactsRequest, ProjectFactsAnswer>, GetProjectFactsService>()
+            .AddSingleton<OpenPullsKept>()
+            .AddScoped<PullRecords>()
+            .AddScoped<ContextReads>();
 
     // The Linear hub's reads (Linear hub spec 2026-11-04 §4.3).
     private static IServiceCollection AddIssueReads(this IServiceCollection services)
     {
-        services.TryAddSingleton<ILinearIssueStore, UnconfiguredLinearIssueStore>();   // the host that wires Aw.Context.Infrastructure replaces it with the SQLite store
+        // the host that wires Aw.Context.Infrastructure replaces it with the SQLite store
+        services.TryAddSingleton<ILinearIssueStore, UnconfiguredLinearIssueStore>();
         return services.AddScoped<IssueReads>();
     }
 
     // The design-doc library's reads (PR review page spec 2026-11-04 §5.5).
     private static IServiceCollection AddLibraryReads(this IServiceCollection services)
     {
-        services.TryAddSingleton<ILibraryStore, ReadLibrary.UnconfiguredLibraryStore>();   // the host that wires Aw.Context.Infrastructure replaces it with the SQLite store
+        // the host that wires Aw.Context.Infrastructure replaces it with the SQLite store
+        services.TryAddSingleton<ILibraryStore, ReadLibrary.UnconfiguredLibraryStore>();
         return services.AddScoped<IContextLibrary, ReadLibrary.ContextLibrary>();
     }
 

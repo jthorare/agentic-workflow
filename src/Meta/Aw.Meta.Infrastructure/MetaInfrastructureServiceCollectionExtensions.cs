@@ -30,31 +30,46 @@ public static class MetaInfrastructureServiceCollectionExtensions
             .AddSingleton(settings)
             .AddSingleton(settings.Paths)
             .AddSingleton(settings.Layout)
-            .AddSingleton(environment("AW_META_UNDELIVERED_MINUTES") is { } minutes && int.TryParse(minutes, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var limit) && limit > 0
+            .AddSingleton(environment("AW_META_UNDELIVERED_MINUTES") is { } minutes && int.TryParse(minutes, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var limit) && limit > 0
                 ? new LaneHealthOptions(TimeSpan.FromMinutes(limit))
                 : LaneHealthOptions.Default)
             .AddSingleton(sp => new MetaDatabase(MetaDatabase.OptionsFor(settings.StateDirectory), sp.GetRequiredService<TimeProvider>()))
             .AddSqliteStores()
-            .AddScoped<IMetaConfig>(sp => new FileMetaConfig(settings.ConfigPath, new JsonSerializerOptions(sp.GetRequiredService<JsonSerializerOptions>()) { WriteIndented = true }))
+            .AddScoped<IMetaConfig>(sp =>
+                new FileMetaConfig(settings.ConfigPath, new JsonSerializerOptions(sp.GetRequiredService<JsonSerializerOptions>()) { WriteIndented = true }))
             .AddSingleton<ITranscriptReader, FileTranscriptReader>()
-            .AddScoped<ILaneSessions>(sp => new PaneLaneSessions(sp.GetRequiredService<ILanePane>(), sp.GetRequiredService<IProcessTable>(), settings.SessionsDirectory))
+            .AddScoped<ILaneSessions>(sp =>
+                new PaneLaneSessions(sp.GetRequiredService<ILanePane>(), sp.GetRequiredService<IProcessTable>(), settings.SessionsDirectory))
             .AddSingleton(new ClaudeProjectsTranscripts(Path.Combine(settings.Paths.Home, ".claude", "projects")))
             .AddSingleton<IClaudeTranscripts>(sp => sp.GetRequiredService<ClaudeProjectsTranscripts>())
             .AddSingleton<ITranscriptLocator>(sp => sp.GetRequiredService<ClaudeProjectsTranscripts>())
             .AddCodexFiles(settings.Paths.Home)
             .AddSingleton<IDigestFiles, FileDigestFiles>()
             .AddSingleton<ILaneFiles>(new DirectoryLaneFiles(settings.LaneSessionsDirectory))
-            .AddScoped<ILanePane>(sp => new TmuxLanePane(sp.GetRequiredService<ICommandRunner>(), settings.Tmux, settings.TmuxSocket, sp.GetRequiredService<IMetaConfig>(), sp.GetRequiredService<IDelay>()))
+            .AddScoped<ILanePane>(sp =>
+                new TmuxLanePane(sp.GetRequiredService<ICommandRunner>(), settings.Tmux, settings.TmuxSocket, sp.GetRequiredService<IMetaConfig>(),
+                    sp.GetRequiredService<IDelay>()))
             .AddScoped<ISessionDirectory>(sp => new LaneSessionDirectory(
-                new DirectorySessionDirectory(settings.SessionsDirectory, sp.GetRequiredService<IProcessLiveness>()), sp.GetRequiredService<IMetaConfig>(), sp.GetRequiredService<ILaneFiles>(), sp.GetRequiredService<ILanePane>()))
-            .AddScoped<ITeamCatalog>(sp => new FileTeamCatalog(settings.Layout, sp.GetRequiredService<ISessionDirectory>(), sp.GetRequiredService<JsonSerializerOptions>(), sp.GetRequiredService<TimeProvider>()))
+                new DirectorySessionDirectory(
+                    settings.SessionsDirectory,
+                    sp.GetRequiredService<IProcessLiveness>()),
+                sp.GetRequiredService<IMetaConfig>(),
+                sp.GetRequiredService<ILaneFiles>(),
+                sp.GetRequiredService<ILanePane>()))
+            .AddScoped<ITeamCatalog>(sp =>
+                new FileTeamCatalog(settings.Layout, sp.GetRequiredService<ISessionDirectory>(), sp.GetRequiredService<JsonSerializerOptions>(),
+                    sp.GetRequiredService<TimeProvider>()))
             .AddHostAdapters(HostPlatform.Current, settings.StateDirectory, settings.HeavyLock)
             .AddSingleton<IBuildInfo, AssemblyBuildInfo>()
-            .AddSingleton<IInstalledBinaries>(new DirectoryInstalledBinaries(Path.Combine(Path.GetDirectoryName(settings.Layout.MetaRoot) ?? settings.Layout.MetaRoot, "bin", "cs", "current", "inputs")))
+            .AddSingleton<IInstalledBinaries>(new DirectoryInstalledBinaries(Path.Combine(Path.GetDirectoryName(settings.Layout.MetaRoot)
+                ?? settings.Layout.MetaRoot,
+                "bin", "cs", "current", "inputs")))
             .AddSingleton<IHeavyReserve>(new FileHeavyReserve(settings.StateDirectory))
             .AddSingleton<ILogFiles, FileLogFiles>()
             .AddSingleton<IWorktreeFiles>(_ => new DirectoryWorktreeFiles(environment))
-            .AddSingleton<IBugfixRecords>(new FileBugfixRecords(Path.Combine(Path.GetDirectoryName(settings.Layout.MetaRoot) ?? settings.Layout.MetaRoot, "bugfix")))
+            .AddSingleton<IBugfixRecords>(new FileBugfixRecords(Path.Combine(Path.GetDirectoryName(settings.Layout.MetaRoot) ?? settings.Layout.MetaRoot,
+                "bugfix")))
             .AddHookFiles(Path.GetDirectoryName(settings.Layout.MetaRoot) ?? settings.Layout.MetaRoot, environment)
             .AddSingleton<IDelay>(sp => new ClockDelay(sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<ICommandRunner, SystemCommandRunner>()

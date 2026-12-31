@@ -24,13 +24,19 @@ internal static class ToolkitServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         return services
             .AddJob<BuildToolkitRequest, BuildToolkitResult, BuildToolkitService>(static r => JobKey.From("toolkit:" + r.Name), static r => "built " + r.Name)
-            .AddJob<CreateToolkitRequest, CreateToolkitResult, CreateToolkitService>(static r => JobKey.From("toolkit:" + r.Name), static r => "created " + r.Name)
+            .AddJob<CreateToolkitRequest, CreateToolkitResult, CreateToolkitService>(static r =>
+                JobKey.From("toolkit:" + r.Name), static r => "created " + r.Name)
             .AddSingleton<ToolkitRecovery>()
             .AddSingleton<ToolkitAdoption>()
-            .AddScoped<IValidator<StartToolkitRequest>, AcceptAllValidator<StartToolkitRequest>>().AddCommand<StartToolkitRequest, StartToolkitResponse, StartToolkitService>()
-            .AddScoped<IValidator<StopToolkitRequest>, AcceptAllValidator<StopToolkitRequest>>().AddCommand<StopToolkitRequest, StopToolkitResponse, StopToolkitService>()
-            .AddScoped<IValidator<PauseToolkitRequest>, AcceptAllValidator<PauseToolkitRequest>>().AddCommand<PauseToolkitRequest, PauseToolkitResponse, PauseToolkitService>()
-            .AddScoped<IValidator<ResumeToolkitRequest>, AcceptAllValidator<ResumeToolkitRequest>>().AddCommand<ResumeToolkitRequest, ResumeToolkitResponse, ResumeToolkitService>()
-            .AddScoped<IValidator<ListToolkitsRequest>, AcceptAllValidator<ListToolkitsRequest>>().AddQuery<ListToolkitsRequest, ListToolkitsResponse, ListToolkitsService>();
+            .AddScoped<IValidator<StartToolkitRequest>, AcceptAllValidator<StartToolkitRequest>>()
+            .AddCommand<StartToolkitRequest, StartToolkitResponse, StartToolkitService>()
+            .AddScoped<IValidator<StopToolkitRequest>, AcceptAllValidator<StopToolkitRequest>>()
+            .AddCommand<StopToolkitRequest, StopToolkitResponse, StopToolkitService>()
+            .AddScoped<IValidator<PauseToolkitRequest>, AcceptAllValidator<PauseToolkitRequest>>()
+            .AddCommand<PauseToolkitRequest, PauseToolkitResponse, PauseToolkitService>()
+            .AddScoped<IValidator<ResumeToolkitRequest>, AcceptAllValidator<ResumeToolkitRequest>>()
+            .AddCommand<ResumeToolkitRequest, ResumeToolkitResponse, ResumeToolkitService>()
+            .AddScoped<IValidator<ListToolkitsRequest>, AcceptAllValidator<ListToolkitsRequest>>()
+            .AddQuery<ListToolkitsRequest, ListToolkitsResponse, ListToolkitsService>();
     }
 }

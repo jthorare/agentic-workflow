@@ -15,9 +15,14 @@ internal static class WorkflowCommandTable
     internal static Task<int> RunShort(string[] args, Output output, WorkflowDesk desk, CancellationToken ct) => args switch
     {
         ["takeover" or "handback"] => output.Error(SindriErrors.InvalidInput.With($"usage: sindri {args[0]} <run> <node> [--item <index>] [--json]")),
-        ["takeover", var run, var node, .. var rest] => WfAgentNodeCommand.TakeOver([run, node, .. rest], desk, output, ct),   // the short form of 'wf takeover <run> <node>'
+        // the short form of 'wf takeover <run> <node>'
+        ["takeover", var run, var node, .. var rest] => WfAgentNodeCommand.TakeOver([run, node, .. rest], desk, output, ct),
         ["handback", var run, var node, .. var rest] => WfAgentNodeCommand.HandBack([run, node, .. rest], desk, output, ct),
-        ["takeover" or "handback", ..] => output.Error(SindriErrors.GraphRunControlsPending.With($"'{args[0]}' of a workflow instance is gone; a run_agent node uses 'sindri wf {args[0]} <run> <node> [--item <index>]'")),
+        ["takeover" or "handback", ..] =>
+            output.Error(
+                SindriErrors.GraphRunControlsPending.With(
+                    $"'{args[0]}' of a workflow instance is gone; a run_agent node uses 'sindri wf {args[0]} <run> <node> [--item "
+                        + "<index>]'")),
         _ => output.Error(SindriErrors.UnknownVerb.With($"'{string.Join(' ', args)}' is not a sindri command")),
     };
 

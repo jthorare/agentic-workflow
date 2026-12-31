@@ -41,7 +41,8 @@ internal static class WorkshopInfrastructureServiceCollectionExtensions
         .AddSingleton<IWorkshopOtelReceiver>(static _ => new LoopbackOtelReceiver())
         .AddSingleton<IWorkshopProxy>(static sp => new LoopbackWorkshopProxy(sp.GetRequiredService<TimeProvider>(), Redactor.Default))
         .AddSingleton(sp => new WorkshopRunner(new WorkshopRunParts(
-            new WorkshopRunRecords(sp.GetRequiredService<ISindriHome>().Path), Processes(), new WorkshopPortPool(), sp.GetRequiredService<ITextScrubber>(), WorkshopLimits.Default,
+            new WorkshopRunRecords(sp.GetRequiredService<ISindriHome>().Path), Processes(), new WorkshopPortPool(), sp.GetRequiredService<ITextScrubber>(),
+                WorkshopLimits.Default,
             sp.GetRequiredService<TimeProvider>(), WorkshopEnvironment.Read(environment), sp.GetRequiredService<IWorkshopRouteProber>(),
             sp.GetRequiredService<IWorkshopProxy>(), sp.GetRequiredService<IWorkshopOtelReceiver>())))
         .AddSingleton<IWorkshopRunner>(static sp => sp.GetRequiredService<WorkshopRunner>())
@@ -49,5 +50,6 @@ internal static class WorkshopInfrastructureServiceCollectionExtensions
         .AddSingleton<IWorkshopFrontDoor>(static sp => sp.GetRequiredService<WorkshopRunner>());
 
     internal static IWorkshopProcesses Processes() =>
-        OperatingSystem.IsMacOS() ? new PsWorkshopProcesses(new MacToolRunner(TimeSpan.FromSeconds(5)), OwnUid.Read(), WorkshopAnswers.Open) : new ProcWorkshopProcesses();
+        OperatingSystem.IsMacOS() ? new PsWorkshopProcesses(new MacToolRunner(TimeSpan.FromSeconds(5)), OwnUid.Read(),
+            WorkshopAnswers.Open) : new ProcWorkshopProcesses();
 }
