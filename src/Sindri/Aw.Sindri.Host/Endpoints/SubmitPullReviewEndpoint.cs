@@ -7,8 +7,16 @@ internal static class SubmitPullReviewEndpoint
 {
     internal static RouteGroupBuilder MapSubmitPullReview(this RouteGroupBuilder group)
     {
-        _ = group.MapPost("/reviews/{owner}/{repo}/{number:int}/submit", static async (string owner, string repo, int number, SubmitPullReviewBody body, IService<SubmitPullReviewRequest, SubmitPullReviewResponse> service, CancellationToken ct)
-            => (await service.Handle(body.ToRequest(owner, repo, number), ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost(
+            "/reviews/{owner}/{repo}/{number:int}/submit",
+            static async (
+                string owner,
+                string repo,
+                int number,
+                SubmitPullReviewBody body,
+                IService<SubmitPullReviewRequest, SubmitPullReviewResponse> service,
+                CancellationToken ct)
+                => (await service.Handle(body.ToRequest(owner, repo, number), ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }
 }

@@ -68,8 +68,37 @@ public sealed class SubmitPullReviewEndpointTests : IAsyncLifetime
         Assert.Equal((HttpStatusCode.BadRequest, "SND-REVIEW-012"), (badHead.Status, badHead.Code));
 
         var secret = "ghp_" + new string('a', 36);
-        var secretRefused = await _host.Remote.Ask(CallerRequests.Post(Route, $$"""{"expectedHead":"{{_head}}","verdict":"comment","body":"Secret {{secret}}"}""", RemoteHost.Bearer(credential)));
+        var secretRefused = await _host.Remote.Ask(CallerRequests.Post(
+            Route,
+            $$"""{"expectedHead":"{{_head}}","verdict":"comment","body":"Secret {{secret}}"}""",
+            RemoteHost.Bearer(credential)));
         Assert.Equal("SND-REVIEW-013", secretRefused.Code);
+
+        await AssertRouteValidationGuards(credential);
+        Assert.Empty(_forge.Calls);
+    }
+
+    private async Task AssertRouteValidationGuards(string credential)
+    {
+        var validBody = $$"""{"expectedHead":"{{_head}}","verdict":"approve","body":"","clientRequestId":"http-guard"}""";
+        var unsynced = await _host.Remote.Ask(CallerRequests.Post("/sindri/reviews/other/unsynced/1/submit", validBody, RemoteHost.Bearer(credential)));
+        Assert.Equal((HttpStatusCode.Conflict, "SND-REVIEW-004"), (unsynced.Status, unsynced.Code));
+
+        var badNumber = await _host.Remote.Ask(CallerRequests.Post("/sindri/reviews/acme/api/0/submit", validBody, RemoteHost.Bearer(credential)));
+        Assert.Equal((HttpStatusCode.BadRequest, "SND-REVIEW-012"), (badNumber.Status, badNumber.Code));
+
+        var emptyRequestChanges = await _host.Remote.Ask(CallerRequests.Post(
+            Route,
+            $$"""{"expectedHead":"{{_head}}","verdict":"request_changes","body":"   "}""",
+            RemoteHost.Bearer(credential)));
+        Assert.Equal((HttpStatusCode.BadRequest, "SND-REVIEW-012"), (emptyRequestChanges.Status, emptyRequestChanges.Code));
+
+        var oversized = new string('x', 65537);
+        var tooLong = await _host.Remote.Ask(CallerRequests.Post(
+            Route,
+            $$"""{"expectedHead":"{{_head}}","verdict":"comment","body":"{{oversized}}"}""",
+            RemoteHost.Bearer(credential)));
+        Assert.Equal((HttpStatusCode.BadRequest, "SND-REVIEW-012"), (tooLong.Status, tooLong.Code));
     }
 
     [Fact]

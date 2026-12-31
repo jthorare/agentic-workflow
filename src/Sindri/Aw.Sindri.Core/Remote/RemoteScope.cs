@@ -16,7 +16,8 @@ public static class RemoteScope
         "PairDevice", "IssueSocketTicket",
         // boards and the wall
         "CreateBoard", "SetBoardSettings", "SaveBoardBinding", "SetBoardBindingState", "ArchiveBoard",
-        "MoveBoardCard", "ReopenBoardCard", "UpsertBoardCard", "LinkBoardCard", "SetBoardCardDetails", "ArchiveBoardCard", "SetBoardCardHandsOff", "MergeCard", "SyncBoardLinear", "SyncRexWall", "FocusRexSession", "FocusSession", "ReplyToCard", "ReleaseCardReply",
+        "MoveBoardCard", "ReopenBoardCard", "UpsertBoardCard", "LinkBoardCard", "SetBoardCardDetails", "ArchiveBoardCard",
+        "SetBoardCardHandsOff", "MergeCard", "SyncBoardLinear", "SyncRexWall", "FocusRexSession", "FocusSession", "ReplyToCard", "ReleaseCardReply",
         // what needs you
         "ActOnDecision", "Decide", "AnswerQuestion",
         // a card's agent (issue 6030): wake it, and take a waiting message back
@@ -34,7 +35,8 @@ public static class RemoteScope
         // reviews (RunReviewAction stays local-only: it runs host shell scripts)
         "SetReviewLogin", "SendReviewFix", "PostReviewFinding", "SubmitPullReview",
         // Linear edits
-        "ActLinearTriage", "SetLinearTriageOnCall", "ChangeLinearIssue", "ChangeLinearProject", "CommentLinearIssue", "CreateLinearIssue", "CreateLinearProject", "PostLinearProjectUpdate",
+        "ActLinearTriage", "SetLinearTriageOnCall", "ChangeLinearIssue", "ChangeLinearProject",
+        "CommentLinearIssue", "CreateLinearIssue", "CreateLinearProject", "PostLinearProjectUpdate",
     };
 
     // GET routes, each '{parameter}' written '{}' (see NormalizeRoute)
@@ -43,7 +45,9 @@ public static class RemoteScope
         // the device's own session, and what the app's shell reads
         "/app/session", "/sindri/ping", "/sindri/status", "/sindri/events", "/sindri/events/catalog", "/sindri/commands", "/sindri/agent-choices",
         // boards
-        "/sindri/boards", "/sindri/boards/{}", "/sindri/boards/{}/agents", "/sindri/boards/{}/bindings", "/sindri/boards/{}/skills", "/sindri/board-cards/{}", "/sindri/board-cards/{}/merge", "/sindri/board-cards/{}/proof", "/sindri/board-cards/{}/proof/{}", "/sindri/boards/cards/{}/agent",
+        "/sindri/boards", "/sindri/boards/{}", "/sindri/boards/{}/agents", "/sindri/boards/{}/bindings", "/sindri/boards/{}/skills",
+        "/sindri/board-cards/{}", "/sindri/board-cards/{}/merge", "/sindri/board-cards/{}/proof", "/sindri/board-cards/{}/proof/{}",
+        "/sindri/boards/cards/{}/agent",
         // standing instructions
         "/sindri/instructions",
         // what needs you
@@ -59,7 +63,8 @@ public static class RemoteScope
         // the open-PR radar
         "/sindri/reviews", "/sindri/reviews/{}/{}/{}",
         // Linear
-        "/sindri/linear/connection", "/sindri/linear/issues", "/sindri/linear/issues/{}", "/sindri/linear/lookups/{}", "/sindri/linear/projects/{}", "/sindri/linear/since", "/sindri/linear/triage",
+        "/sindri/linear/connection", "/sindri/linear/issues", "/sindri/linear/issues/{}", "/sindri/linear/lookups/{}",
+        "/sindri/linear/projects/{}", "/sindri/linear/since", "/sindri/linear/triage",
         "/sindri/projects", "/sindri/projects/linear", "/sindri/projects/{}",
     };
 

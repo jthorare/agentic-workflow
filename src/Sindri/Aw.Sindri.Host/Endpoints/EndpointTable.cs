@@ -144,7 +144,8 @@ internal static class EndpointTable
         _ = commands.MapEndLearnMode().MapAllowDenial().MapReviveSession();
         _ = commands.MapOpenItem();
         _ = commands.MapPauseService();
-        _ = commands.MapSetReviewLogin().MapReadPullRequests().MapSendReviewFix().MapPostReviewFinding().MapSubmitPullReview().MapRunReviewAction().MapRecordReviewReceipt().MapAttachArtifact().MapKeepAttachment().MapLinearConnectionWrites();
+        _ = commands.MapSetReviewLogin().MapReadPullRequests().MapSendReviewFix().MapPostReviewFinding().MapSubmitPullReview()
+            .MapRunReviewAction().MapRecordReviewReceipt().MapAttachArtifact().MapKeepAttachment().MapLinearConnectionWrites();
         _ = commands.MapResumeService();
         _ = commands.MapRunService();
         _ = commands.MapSessionStarts();

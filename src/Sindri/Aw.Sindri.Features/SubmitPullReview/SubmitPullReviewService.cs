@@ -67,7 +67,9 @@ internal sealed class SubmitPullReviewService(
         var marker = Marker(found.Value.Link, input);
         var review = new PullReview(found.Value.Link, input.Head, input.Verdict, input.Body, [], marker);
         var pullRef = string.Create(CultureInfo.InvariantCulture, $"{found.Value.Slug}#{request.Number}");
-        return await Send(new Submission(review, pullRef, input.VerdictName, callers.Current!.Actor), cancellationToken).ConfigureAwait(false);   // why: RefusalUnlessAppPerson guaranteed callers.Current is non-null
+        // why: RefusalUnlessAppPerson guaranteed callers.Current is non-null
+        var submission = new Submission(review, pullRef, input.VerdictName, callers.Current!.Actor);
+        return await Send(submission, cancellationToken).ConfigureAwait(false);
     }
 
     private static Result<Validated> ParseInput(SubmitPullReviewRequest request)

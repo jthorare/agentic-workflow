@@ -37,6 +37,14 @@ internal sealed partial class SindriApiClient
         Call<StandingInstructionsView>(api, HttpMethod.Get, BoardRoutes.InstructionsOf(board), cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<SetStandingInstructionsResult>> SetStandingInstructions(Uri api, SetStandingInstructionsBody body, CancellationToken cancellationToken) =>
-        Call<SetStandingInstructionsResult>(api, HttpMethod.Post, BoardRoutes.Instructions, cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+    public Task<Result<SetStandingInstructionsResult>> SetStandingInstructions(
+        Uri api,
+        SetStandingInstructionsBody body,
+        CancellationToken cancellationToken) =>
+        Call<SetStandingInstructionsResult>(
+            api,
+            HttpMethod.Post,
+            BoardRoutes.Instructions,
+            cancellationToken,
+            new CallOptions(Content: AwJson.Serialize(body, Json)));
 }

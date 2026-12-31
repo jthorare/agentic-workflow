@@ -120,26 +120,28 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         Assert.Equal(["/app", "/app/pair", "/app/{}"], open, StringComparer.Ordinal);
     }
 
+    // Routes that touch real processes/CLIs on this machine are not called in the sweep below.
+    private static readonly string[] _skipped =
+    [
+        "GET /sindri/agent-choices",   // probes real agent CLIs on this machine for up to 10 s; ListAgentChoicesService has no caller check beyond RemoteScope
+        "POST /sindri/mate/restart",   // it starts an agent on this machine; RemoteMateTests calls it on fakes
+        "POST /sindri/mate/switch",   // it starts an agent on this machine; SwitchMateTests calls it on fakes
+        "GET /sindri/mate/messages",   // this host sees the sessions of this machine, so it would read a real Mate's chat; RemoteMateChatTests calls both on fakes
+        "POST /sindri/mate/messages",
+        "POST /sindri/sessions",   // it starts an agent on this machine; RemoteStartSessionTests calls it on fakes
+        "POST /app/pair",   // the pairing exchange: its caller has no device yet, and a wrong code is a 403 by design
+        "POST /sindri/rex/focus",   // it brings a real window of this machine to the front
+        "POST /sindri/boards/{}/wall",   // it rearranges the real windows of this machine
+    ];
+
     // A route on the list whose own service refuses a paired device is a dead route: the phone gets 403 for something the list promises.
     [Fact(Timeout = 60_000)]
     public async Task No_listed_route_refuses_a_paired_device()
     {
-        // Seven routes are not called.
-        string[] skipped =
-        [
-            "POST /sindri/mate/restart",   // it starts an agent on this machine; RemoteMateTests calls it on fakes
-            "POST /sindri/mate/switch",   // it starts an agent on this machine; SwitchMateTests calls it on fakes
-            "GET /sindri/mate/messages",   // this host sees the sessions of this machine, so it would read a real Mate's chat; RemoteMateChatTests calls both on fakes
-            "POST /sindri/mate/messages",
-            "POST /sindri/sessions",   // it starts an agent on this machine; RemoteStartSessionTests calls it on fakes
-            "POST /app/pair",   // the pairing exchange: its caller has no device yet, and a wrong code is a 403 by design
-            "POST /sindri/rex/focus",   // it brings a real window of this machine to the front
-            "POST /sindri/boards/{}/wall",   // it rearranges the real windows of this machine
-        ];
         Assert.Equal(System.Net.HttpStatusCode.OK, (await host.On()).Status);
         var (_, credential) = await host.Device();
         var listed = (await File.ReadAllTextAsync(Golden.SourcePath(typeof(RemoteRoutesTests).Assembly, "Golden/Remote/allowed-routes.txt"), TestContext.Current.CancellationToken))
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries).Except(skipped, StringComparer.Ordinal).ToList();
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries).Except(_skipped, StringComparer.Ordinal).ToList();
         var refused = new List<string>();
         var unproven = new List<string>();
 

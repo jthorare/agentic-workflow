@@ -39,6 +39,10 @@ internal sealed class GetStandingInstructionsService(IViewReader views, IStandin
         var read = await store.Read(board, cancellationToken).ConfigureAwait(false);
         return read.IsError
             ? read.Error
-            : new GetStandingInstructionsResponse(read.Value.All, read.Value.Board, StandingTexts.Sha256(read.Value.All), StandingTexts.Sha256(read.Value.Board));
+            : new GetStandingInstructionsResponse(
+                read.Value.All,
+                read.Value.Board,
+                StandingTexts.Sha256(read.Value.All),
+                StandingTexts.Sha256(read.Value.Board));
     }
 }

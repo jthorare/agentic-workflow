@@ -32,13 +32,19 @@ public static partial class SindriErrors
     public static readonly ErrorDefinition ReviewSubmitInvalid = new("SND-REVIEW-012", ErrorKind.Invalid, "The review submission is invalid");
 
     /// <summary>SND-REVIEW-013: a review submission's body held text that looks like a secret.</summary>
-    public static readonly ErrorDefinition ReviewSecretRefused = new("SND-REVIEW-013", ErrorKind.Invalid, "The review text holds something that looks like a secret");
+    public static readonly ErrorDefinition ReviewSecretRefused = new(
+        "SND-REVIEW-013",
+        ErrorKind.Invalid,
+        "The review text holds something that looks like a secret");
 
     /// <summary>SND-REVIEW-014: the forge rejected the review submission (for example, approving your own pull request).</summary>
     public static readonly ErrorDefinition ReviewRejected = new("SND-REVIEW-014", ErrorKind.Conflict, "GitHub refused the review");
 
     /// <summary>SND-REVIEW-015: the forge did not answer the review submission, so it may or may not have landed.</summary>
-    public static readonly ErrorDefinition ReviewSubmitUnavailable = new("SND-REVIEW-015", ErrorKind.Unavailable, "GitHub did not answer the review submission");
+    public static readonly ErrorDefinition ReviewSubmitUnavailable = new(
+        "SND-REVIEW-015",
+        ErrorKind.Unavailable,
+        "GitHub did not answer the review submission");
 
     /// <summary>SND-REVIEW-007: a review route before 'review.login' is set.</summary>
     public static readonly ErrorDefinition ReviewNoLogin = new("SND-REVIEW-007", ErrorKind.Conflict, "Set your GitHub login on the Reviews tab first.");

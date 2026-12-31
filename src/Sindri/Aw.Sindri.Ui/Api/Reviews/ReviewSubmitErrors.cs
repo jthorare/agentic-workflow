@@ -51,7 +51,9 @@ internal static class ReviewSubmitErrors
         HeadMoved => "New commits were pushed. Reload the pull request before submitting; your draft is kept.",
         Invalid => string.IsNullOrWhiteSpace(error.Message) ? "Check the review verdict and body before submitting." : error.Message,
         SecretRefused => "Your review text looks like it contains a secret or token. Remove it before submitting.",
-        Rejected => string.IsNullOrWhiteSpace(error.Message) ? "GitHub refused this review (for example, you cannot approve your own pull request)." : error.Message,
+        Rejected => string.IsNullOrWhiteSpace(error.Message)
+            ? "GitHub refused this review (for example, you cannot approve your own pull request)."
+            : error.Message,
         Unavailable => "GitHub did not answer. Check the pull request before retrying; retrying with the same draft is safe.",
         _ => error.Message,
     };

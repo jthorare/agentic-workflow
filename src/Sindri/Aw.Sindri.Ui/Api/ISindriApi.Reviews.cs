@@ -57,7 +57,12 @@ internal partial interface ISindriApi
     /// <param name="send">The head SHA, verdict, body, and optional clientRequestId.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>Whether it was newly posted or already delivered, SND-REVIEW-011..015 on refusal/unavailable, or SND-UI-002/003.</returns>
-    public Task<Result<SubmitPullReviewResult>> SubmitPullReview(Uri api, string repo, int number, SubmitPullReviewSend send, CancellationToken cancellationToken);
+    public Task<Result<SubmitPullReviewResult>> SubmitPullReview(
+        Uri api,
+        string repo,
+        int number,
+        SubmitPullReviewSend send,
+        CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/reviews/{owner}/{repo}/{number}/fix (review page spec §8.2): sends a finding as a fix task.</summary>
     /// <param name="api">The base URL.</param>
