@@ -88,11 +88,51 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
         await terminal.Input(launch, cancellationToken).ConfigureAwait(false) == TerminalInput.Ended;
 
     /// <summary><see cref="CardAgents.OnlyInTerminal"/> for a launch.</summary>
-    internal async ValueTask<Result<bool>> TerminalOnly(LaunchId launch, CancellationToken cancellationToken)
+    internal async ValueTask<Result<bool>> TerminalOnly(LaunchId launch, CancellationToken cancellationToken, bool sending = false)
     {
         var row = await views.Get<LaunchRow>(ViewNames.Launches, launch.Value, cancellationToken).ConfigureAwait(false);
-        return row.IsError ? row.Error : CardAgents.OnlyInTerminal(files.ReportsTurnEnds(launch), row.Value?.Target.Value);
+        if (row.IsError)
+        {
+            return row.Error;
+        }
+
+        var provider = row.Value?.Target.Value;
+        // A direct reply can skip the queue. Never type into a Codex with only user-installed hooks
+        // without checking its prompt, even if an earlier turn left a stop marker.
+        if (sending && string.Equals(provider, CardAgents.Codex, StringComparison.Ordinal) && !files.ReportsTurnEnds(launch))
+        {
+            return !CardAgents.ReportsTurns(files, launch, provider) || !CanInspect(launch)
+                || !await terminal.HasIdlePrompt(launch, CardAgents.Codex, cancellationToken).ConfigureAwait(false);
+        }
+
+        return CardAgents.OnlyInTerminal(CardAgents.ReportsTurns(files, launch, provider), provider);
     }
+
+    // The prompt hook can run without the matching Stop. Use a stable key for that turn so successive
+    // delivery passes cannot each spend the same idle observation on another message.
+    internal async ValueTask<DateTimeOffset?> IdleTurn(LaunchId launch, LaunchRow? row, CancellationToken cancellationToken)
+    {
+        if ((files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch)) is { } ended)
+        {
+            return ended;
+        }
+
+        if (row is not { Live: true } || !CardAgents.CanReadPrompt(row.Target.Value) || !CanInspect(launch))
+        {
+            return null;
+        }
+
+        var prompted = files.PromptedAt(launch);
+        var idle = await terminal.HasIdlePrompt(launch, row.Target.Value, cancellationToken).ConfigureAwait(false);
+        return idle && CanInspect(launch) && files.PromptedAt(launch) == prompted ? prompted ?? row.RequestedAt : null;
+    }
+
+    internal ValueTask<bool> EmptyAfterSend(LaunchId launch, LaunchRow? row, CancellationToken cancellationToken) =>
+        row is not null && CardAgents.CanReadPrompt(row.Target.Value)
+            ? terminal.HasIdlePrompt(launch, row.Target.Value, cancellationToken) : terminal.HasEmptyBox(launch, cancellationToken);
+
+    private bool CanInspect(LaunchId launch) => files.Started(launch) && !files.TakenOver(launch) && !files.OwnerWaiting(launch)
+        && !files.ToolRunning(launch) && !files.BackgroundRunning(launch);
 
     /// <summary>Whether the launch's agent has reported itself: Sindri types into no other (issue 6774).</summary>
     internal bool Started(LaunchId launch) => files.Started(launch);

@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -18,19 +19,19 @@ internal sealed partial class CardWakeDelivery
             return null;
         }
 
-        // why: an agent that reports no turn ends gives no mark to wait for, so a wake's message goes in now; a refusal is tried again after the pause
-        if (!ports.Files.ReportsTurnEnds(launch))
+        var row = await targets.Row(launch, cancellationToken).ConfigureAwait(false);
+        if (row.IsError)
         {
-            if (!ports.Files.Started(launch))
-            {
-                return null;   // why: Sindri types only to an agent that has reported its start; text typed earlier can get lost
-            }
-
-            var now = clock.GetUtcNow();
-            return turns.Due(launch, now, now) ? now : null;
+            return null;
         }
 
-        if ((ports.Files.TurnEndedAt(launch) ?? ports.Files.TurnFailedAt(launch)) is not { } turn)
+        // why: an agent that reports no turn ends gives no mark to wait for, so a wake's message goes in now; a refusal is tried again after the pause
+        if (!CardAgents.ReportsTurns(ports.Files, launch, row.Value?.Target.Value))
+        {
+            return WithoutHooks(launch);
+        }
+
+        if (await targets.IdleTurn(launch, row.Value, cancellationToken).ConfigureAwait(false) is not { } turn)
         {
             turns.Ready(launch, ready: true);   // it works
             return null;
@@ -43,17 +44,22 @@ internal sealed partial class CardWakeDelivery
 
         // the message before began no turn that was reported, so only an empty box says that the agent waits for text
         var takes = turns.Took(launch, turn)
-            ? await ports.Terminal.HasEmptyBox(launch, cancellationToken).ConfigureAwait(false)
-            : await Drawn(launch, turn, cancellationToken).ConfigureAwait(false);
+            ? await targets.EmptyAfterSend(launch, row.Value, cancellationToken).ConfigureAwait(false)
+            : await Drawn(launch, turn, row.Value, cancellationToken).ConfigureAwait(false);
         return takes ? turn : null;
+    }
+
+    private DateTimeOffset? WithoutHooks(LaunchId launch)
+    {
+        var now = clock.GetUtcNow();
+        return ports.Files.Started(launch) && turns.Due(launch, now, now) ? now : null;
     }
 
     // why: a resumed Claude Code reports the end of a turn before it has drawn its conversation, and a long one takes seconds. Text typed until then can get
     // lost, and nothing on the screen proves it (issue 7124). So nothing is typed without a box, and after a while the card asks a person to look
-    private async ValueTask<bool> Drawn(LaunchId launch, DateTimeOffset turn, CancellationToken cancellationToken)
+    private async ValueTask<bool> Drawn(LaunchId launch, DateTimeOffset turn, LaunchRow? row, CancellationToken cancellationToken)
     {
-        var row = await targets.Row(launch, cancellationToken).ConfigureAwait(false);
-        var other = row is { IsSuccess: true, Value: { } known } && known is not { Mode: LaunchMode.Resume, Target.Value: "claude-code" };   // a row that can't be read may be a resumed one
+        var other = row is not null and not { Mode: LaunchMode.Resume, Target.Value: "claude-code" };
         var drawn = other || await ports.Terminal.HasDrawn(launch, cancellationToken).ConfigureAwait(false);
         turns.Ready(launch, drawn || clock.GetUtcNow() - turn < _drawsWithin);
         return drawn;

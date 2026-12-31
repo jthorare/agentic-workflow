@@ -10,6 +10,24 @@ public sealed class PromptScreenTests
 {
     private const string Rule = "\n────────────────────\n";
 
+    private const string Codex = Rule + "› \u001b[2mAsk Codex to do anything\u001b[0m" + Rule + "  GPT · ~/project\n  ← for agents · ? for shortcuts\n";
+    private const string Agy = Rule + ">" + Rule + "-- INSERT -- ? for shortcuts   auto · Gemini\n";
+
+    [Theory]
+    [InlineData("codex", "hook timed out after 4s\n" + Codex, true)]
+    [InlineData("codex", "• Working (2m • esc to interrupt)\n  └ Tip: ...\n" + Codex, false)]
+    [InlineData("codex", Rule + "› my draft" + Rule + "? for shortcuts", false)]
+    [InlineData("codex", Codex + "  › 1. Continue\n  2. Cancel\n", false)]
+    [InlineData("codex", "Loading...", false)]
+    [InlineData("codex", Agy, false)]
+    [InlineData("antigravity", Agy, true)]
+    [InlineData("antigravity", "Thinking (esc to cancel)" + Agy, false)]
+    [InlineData("antigravity", Rule + "> draft" + Rule + "? for shortcuts", false)]
+    [InlineData("antigravity", Rule + ">" + Rule + "  ● Agent  Editing files" + Rule + "-- INSERT -- ? for shortcuts · 1 subagent · /agents", false)]
+    [InlineData("claude-code", Agy, false)]
+    public void Only_an_idle_prompt_of_the_expected_agent_can_stand_in_for_stop(string provider, string styled, bool expected) =>
+        Assert.Equal(expected, AgentInputBox.IdlePrompt(styled, provider));
+
     [Theory]
     [InlineData("❯ ", "")]
     [InlineData("❯\u00a0\u001b[2mrun the tests now\u001b[0m", "")]

@@ -127,7 +127,7 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
     {
         var (fresh, head) = at;
         var later = target.Terminal is { } launch
-            ? await queue.Keep(detail, new CardReplyAsk(launch, request, fresh.Caller, fresh.Fingerprint), cancellationToken).ConfigureAwait(false)
+            ? await queue.Keep(detail, new CardReplyAsk(launch, request, fresh.Caller, fresh.Fingerprint, target.Provider), cancellationToken).ConfigureAwait(false)
             : Results.Success(new CardReplyQueued(Answer: null, Note: null));
         if (later.IsError || later.Value.Answer is not null)
         {

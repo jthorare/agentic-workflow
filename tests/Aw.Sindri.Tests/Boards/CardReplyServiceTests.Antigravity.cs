@@ -60,10 +60,23 @@ public sealed partial class CardReplyServiceTests
         var (first, waker, asked) = await Ran(w, "codex");
         first.Views.Launches.Add(Running(asked) with { Target = AgentId.From("codex") });
         w.Files.EndTurn(asked.Launch, w.Slice.Clock.GetUtcNow());
+        w.Terminal.IdleProvider = "codex";
 
         Assert.Equal("idle", (await first.Seat()).Value.State);
         Assert.Equal("delivered", (await waker.Handle(Wake(Second, text: Typed), Token)).Value.Outcome);
         Assert.Equal([Typed], w.Terminal.Sent);
+    }
+
+    [Fact]
+    public async Task A_codex_prompt_hook_alone_never_authorizes_an_immediate_reply()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        w.Views.Target = AgentId.From("codex");
+        w.Files.Prompt(_launch, w.Slice.Clock.GetUtcNow());
+
+        Assert.True((await w.Reply(First)).IsError);
+        Assert.Empty(w.Terminal.Sent);
     }
 
     [Fact]

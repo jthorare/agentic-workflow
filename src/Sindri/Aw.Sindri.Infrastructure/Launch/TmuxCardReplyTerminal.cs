@@ -19,6 +19,9 @@ internal sealed class TmuxCardReplyTerminal(TmuxSessionHost tmux, string home, I
     public async ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken) =>
         !Ended(launch) && await tmux.ShowsEmptyBox(Host(launch), cancellationToken).ConfigureAwait(false);
 
+    public async ValueTask<bool> HasIdlePrompt(LaunchId launch, string provider, CancellationToken cancellationToken) =>
+        !Ended(launch) && await tmux.ShowsIdlePrompt(Host(launch), provider, cancellationToken).ConfigureAwait(false);
+
     public async ValueTask<bool> HasDrawn(LaunchId launch, CancellationToken cancellationToken) =>
         !Ended(launch) && await tmux.ShowsBoxOrQuestion(Host(launch), cancellationToken).ConfigureAwait(false);
 
