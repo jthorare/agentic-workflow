@@ -38,6 +38,10 @@ public sealed class DispatchHookService : IService<DispatchHookRequest, EncodedH
         _observability = observability;
     }
 
+    private static bool InterruptedGuard(HookExecutionOptions options, HookDecision decision) =>
+        options.Provider == ProviderKind.Claude && decision.FailOpenCause == FailOpenCauses.HostTerm
+        && options.Only is { Count: 1 } selected && selected.Overlaps(["send-gate", "scope-gate", "external-write-guard", "outbox-flush"]);
+
     /// <inheritdoc />
     public async ValueTask<Result<EncodedHookOutput>> Handle(DispatchHookRequest request, CancellationToken cancellationToken)
     {
@@ -56,7 +60,9 @@ public sealed class DispatchHookService : IService<DispatchHookRequest, EncodedH
         }
 
         var decision = await _policy.ExecutePipelineAsync(_handlers, envelope, request.Options, cancellationToken).ConfigureAwait(false);
-        var encoded = codec.Encode(envelope, decision, "aw-hook");
+        var encoded = InterruptedGuard(request.Options, decision)
+            ? new EncodedHookOutput(143, "", "")
+            : codec.Encode(envelope, decision, "aw-hook");
         _observability.RecordDispatchCost(envelope, encoded, startTick);
         return encoded;
     }

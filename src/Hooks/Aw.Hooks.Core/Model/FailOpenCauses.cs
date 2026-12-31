@@ -36,6 +36,9 @@ public static class FailOpenCauses
     /// <summary>An internal handler threw an unhandled exception.</summary>
     public const string HandlerFault = "handler-fault";
 
+    /// <summary>The host signalled an active hook.</summary>
+    public const string HostTerm = "host-term";
+
     /// <summary>A hook watchdog terminated the call.</summary>
     public const string Timeout = "timeout";
 
@@ -54,7 +57,7 @@ public static class FailOpenCauses
     private static readonly HashSet<string> _allowed = new(StringComparer.Ordinal)
     {
         EmptyInput, InputUnparsable, PayloadUnparsable, PayloadTooDeep, ResultUnparsable,
-        ArgsInvalid, HookScriptMissing, ScriptOutsideHooksDir, HandlerFault, Timeout,
+        ArgsInvalid, HookScriptMissing, ScriptOutsideHooksDir, HandlerFault, Timeout, HostTerm,
         BudgetSkip, StdinUnreadable, FieldMissing, Unknown,
         "id-invalid", "launch-id-invalid", "lane-name-invalid", "write-failed", "state-write",
         "state-unreadable", "no-catalog", "session-id-missing", "session-state-unreadable",

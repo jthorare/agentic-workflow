@@ -52,11 +52,13 @@ internal sealed partial class HookCall
         _ = Fail(attempt == 5 ? "problem-sync-gave-up-" + why : "problem-sync-" + why);
     }
 
+    internal static int SyncBudget(string value) =>
+        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var ms) && ms > 0 ? ms : 10000;
+
     private async Task<ProcessRunResult> Sync(bool resolve)
     {
         string[] args = ["problem-sync", "--session", Sid];
-        var value = Env("AW_META_PROBLEM_SYNC_BUDGET_MS");
-        var budget = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var ms) && ms > 0 ? ms : 10000;
+        var budget = SyncBudget(Env("AW_META_PROBLEM_SYNC_BUDGET_MS"));
         var result = await Run(MetaBin, resolve ? [.. args, "--json"] : args, ms: budget,
             env: new Dictionary<string, string?>(StringComparer.Ordinal) { ["AW_LOG_LEVEL"] = "none" }).ConfigureAwait(false);
         // Legacy logs distinguish the shell watchdog's SIGKILL from timeout(1)'s status.

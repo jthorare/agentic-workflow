@@ -1,6 +1,7 @@
 using Aw.Hooks.Core.Model;
 using Aw.Hooks.Core.Ports;
 using Aw.Hooks.Features.Protocol;
+using Aw.Hooks.Features.Protocol.Pipeline;
 using Aw.Hooks.Host;
 using Aw.Kernel.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,6 +11,14 @@ namespace Aw.Hooks.Tests.Pipeline;
 
 public sealed class FaultIsolationAndOrderTests
 {
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("08", 8)]
+    [InlineData("0800", 800)]
+    [InlineData("0", 10000)]
+    [InlineData("invalid", 10000)]
+    public void Meta_sync_uses_decimal_milliseconds_and_a_bounded_default(string value, int expected)
+        => Assert.Equal(expected, HookCall.SyncBudget(value));
+
     [Theory, Trait("Lane", "unit")]
     [InlineData("echo 'rm -rf /tmp/x'", 0)]
     [InlineData("rm -rf /tmp/x", 2)]

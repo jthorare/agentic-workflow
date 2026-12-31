@@ -94,8 +94,14 @@ internal sealed partial class HookCall
     private int Budget(string key, int fallback) => int.TryParse(Env(key), CultureInfo.InvariantCulture, out var value) && value >= 0
         ? Math.Clamp(value, 1, 60000) : fallback;
 
-    private Task<ProcessRunResult> Run(string exe, string[] args, string? stdin = null, int ms = 3000, IReadOnlyDictionary<string, string?>? env = null)
-        => _runtime.Processes.RunAsync(new ProcessRunRequest
+    internal HookDecision Interrupted() =>
+        Tokens.OneOf(_name, "prompt-sort", "sindri-tasks") ? Allow : Fail(FailOpenCauses.HostTerm);
+
+    internal bool HostTerminated { get; private set; }
+
+    private async Task<ProcessRunResult> Run(string exe, string[] args, string? stdin = null, int ms = 3000, IReadOnlyDictionary<string, string?>? env = null)
+    {
+        var result = await _runtime.Processes.RunAsync(new ProcessRunRequest
         {
             FileName = exe,
             Arguments = args,
@@ -103,7 +109,15 @@ internal sealed partial class HookCall
             StdinText = stdin,
             Timeout = TimeSpan.FromMilliseconds(ms),
             EnvironmentVariables = env,
-        }, _ct);
+        }, _ct).ConfigureAwait(false);
+        if (result.HostTerminated)
+        {
+            HostTerminated = true;
+            throw new OperationCanceledException(_ct);
+        }
+
+        return result;
+    }
 
     private async Task<string> Git(params string[] args)
     {

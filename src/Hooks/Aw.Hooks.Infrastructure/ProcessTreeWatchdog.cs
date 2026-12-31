@@ -21,6 +21,7 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
     internal static async Task<ProcessRunResult> Run(ProcessStartInfo info, ProcessRunRequest request, CancellationToken ct)
     {
         using var tree = new ProcessTreeWatchdog();
+        var hostTerminated = false;
         void OnSignal(PosixSignalContext context)
         {
             context.Cancel = true;
@@ -30,6 +31,7 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
                 return;
             }
 
+            Volatile.Write(ref hostTerminated, true);
             tree.Stop();
         }
 
@@ -38,7 +40,8 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
         using var timeout = new CancellationTokenSource();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
         await using var cancel = linked.Token.Register(tree.Stop).ConfigureAwait(false);
-        return await tree.Execute(info, request, timeout, ct).ConfigureAwait(false);
+        var result = await tree.Execute(info, request, timeout, ct).ConfigureAwait(false);
+        return Volatile.Read(ref hostTerminated) ? result with { HostTerminated = true } : result;
     }
 
     private async Task<ProcessRunResult> Execute(ProcessStartInfo info, ProcessRunRequest request, CancellationTokenSource timeout, CancellationToken ct)
@@ -53,7 +56,6 @@ internal sealed partial class ProcessTreeWatchdog : IDisposable
                 return new(127, "", "", 0, 0);
             }
         }
-        // Measure the child from successful spawn, matching the Windows runner.
         timeout.CancelAfter(request.Timeout ?? Timeout.InfiniteTimeSpan);
         foreach (var fd in _handles.Where(h => h != stdin && h != stdout && h != stderr))
         {

@@ -18,6 +18,11 @@ internal sealed class FailOpenLogWriter(HooksSettings settings, TimeProvider clo
     {
         try
         {
+            if (IgnoreInput(record))
+            {
+                return;
+            }
+
             var cause = FailOpenCauses.Sanitize(record.Cause);
             if (string.Equals(cause, FailOpenCauses.Timeout, StringComparison.Ordinal))
             {
@@ -46,6 +51,25 @@ internal sealed class FailOpenLogWriter(HooksSettings settings, TimeProvider clo
         {
             return;
         }
+    }
+
+    // Standalone hooks that exit before reading stdin must not report a parse failure.
+    private bool IgnoreInput(FailOpenRecord record)
+    {
+        if (!string.Equals(record.Cause, FailOpenCauses.EmptyInput, StringComparison.Ordinal)
+            && !string.Equals(record.Cause, FailOpenCauses.InputUnparsable, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var inLane = !string.IsNullOrEmpty(_settings.Get("AW_META_TEAM")) && !string.IsNullOrEmpty(_settings.Get("AW_META_LANE"));
+        return record.Hook switch
+        {
+            "sindri-tasks" => true,
+            "meta-board-line" or "meta-lane-gate" => !inLane,
+            "session-id-report" => !inLane && string.IsNullOrEmpty(_settings.Get("AW_SINDRI_LAUNCH")),
+            _ => false,
+        };
     }
 
     private void RotateIfNeeded(string logPath)

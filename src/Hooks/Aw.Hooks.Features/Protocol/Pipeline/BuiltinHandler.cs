@@ -77,7 +77,16 @@ internal sealed class BuiltinHandler(HookRuntime runtime, HookObservability cost
         return result with { ExitedTwo = false, RawJsonOutput = json };
     }
 
-    private Task<HookDecision> Run(HookCall call) =>
-        runtime.Environment.GetVariable("AW_HOOK_LEGACY") == "1" && !Tokens.OneOf(name, "winch", "retention")
-            ? call.Legacy() : execute(call);
+    private async Task<HookDecision> Run(HookCall call)
+    {
+        try
+        {
+            var legacy = runtime.Environment.GetVariable("AW_HOOK_LEGACY") == "1" && !Tokens.OneOf(name, "winch", "retention");
+            return await (legacy ? call.Legacy() : execute(call)).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (call.HostTerminated)
+        {
+            return call.Interrupted();
+        }
+    }
 }
