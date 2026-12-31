@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Aw.Analyzers/Aw.Analyzers.csproj" />
+    <Project Path="src/Aw.Generators/Aw.Generators.csproj" />
     <Project Path="src/Aw.Kernel/Aw.Kernel.csproj" />
     <Project Path="src/Aw.Kernel.Data/Aw.Kernel.Data.csproj" />
     <Project Path="src/Aw.Kernel.Telemetry/Aw.Kernel.Telemetry.csproj" />
@@ -99,6 +100,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Aw.Analyzers.Tests/Aw.Analyzers.Tests.csproj" />
+    <Project Path="tests/Aw.Generators.Tests/Aw.Generators.Tests.csproj" />
     <Project Path="tests/Aw.Kernel.Testing/Aw.Kernel.Testing.csproj" />
     <Project Path="tests/Aw.Kernel.Tests/Aw.Kernel.Tests.csproj" />
     <Project Path="tests/Aw.Kernel.Testing.Tests/Aw.Kernel.Testing.Tests.csproj" />

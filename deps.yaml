@@ -118,6 +118,13 @@ packages:
     projectPrefix: Aw.Analyzers
     src: src/Aw.Analyzers
     note: "repo-specific Roslyn rules (§4b.6); build-time only, wired with OutputItemType=Analyzer, never a runtime reference"
+  - id: Generators
+    kind: package
+    tier: 0
+    analyzer: true
+    projectPrefix: Aw.Generators
+    src: src/Aw.Generators
+    note: "Compile-time DI registration for opt-in projects. No runtime dependencies."
   - id: KernelData
     kind: package
     tier: 0

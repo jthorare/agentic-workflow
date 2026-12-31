@@ -73,7 +73,7 @@
          host), the same reading as scripts/check-deps.mjs. -->
     <AwIsTestProject Condition="$(_AwName.EndsWith('.Tests')) or $(_AwName.EndsWith('.Testing')) or $(_AwName.Contains('.Testing.'))">true</AwIsTestProject>
     <AwIsHostProject Condition="$(_AwName.EndsWith('.Host'))">true</AwIsHostProject>
-    <AwIsAnalyzerProject Condition="$(_AwName.EndsWith('.Analyzers'))">true</AwIsAnalyzerProject>
+    <AwIsAnalyzerProject Condition="$(_AwName.EndsWith('.Analyzers')) or $(_AwName.EndsWith('.Generators'))">true</AwIsAnalyzerProject>
     <AwIsCoreProject Condition="$(_AwName.EndsWith('.Core'))">true</AwIsCoreProject>
     <!-- Every other project is a library (Core, Features, Infrastructure, App, Kernel, Redaction, ...). A new
          project shape is covered by default. Libraries get IsAotCompatible in Directory.Build.targets (it must be
