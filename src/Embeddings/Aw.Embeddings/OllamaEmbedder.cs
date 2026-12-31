@@ -103,9 +103,9 @@ public sealed partial class OllamaEmbedder : IEmbedder, IDisposable
     public async ValueTask<Result<IReadOnlyList<ReadOnlyMemory<float>>>> Embed(IReadOnlyList<string> texts, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(texts);
-        if (CheckTarget(_options) is { } refused)
+        if (CheckEmbedOptions(_options) is { } invalid)
         {
-            return refused;
+            return invalid;
         }
 
         if (texts.Count == 0)
@@ -118,7 +118,7 @@ public sealed partial class OllamaEmbedder : IEmbedder, IDisposable
             return probe.Error;
         }
 
-        return await EmbedCore(_options, texts, onItemRefused: null, cancellationToken).ConfigureAwait(false);
+        return await EmbedCore(_options, texts, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Embeds texts using per-call <paramref name="options"/> without caching probe state.</summary>
@@ -126,26 +126,13 @@ public sealed partial class OllamaEmbedder : IEmbedder, IDisposable
     /// <param name="texts">The texts to embed, in order.</param>
     /// <param name="cancellationToken">Cancels the call; cancellation is thrown, not returned.</param>
     /// <returns>One vector per text (empty when refused under <see cref="OllamaOptions.RefusedAsEmpty"/>); AW-EMBEDDINGS-001, 003 or 004.</returns>
-    public ValueTask<Result<IReadOnlyList<ReadOnlyMemory<float>>>> Embed(OllamaOptions options, IReadOnlyList<string> texts, CancellationToken cancellationToken)
-        => Embed(options, texts, onItemRefused: null, cancellationToken);
-
-    /// <summary>Embeds texts using per-call <paramref name="options"/> without caching probe state, invoking <paramref name="onItemRefused"/> for each refused item index.</summary>
-    /// <param name="options">The per-call target, model, truncation and refusal options.</param>
-    /// <param name="texts">The texts to embed, in order.</param>
-    /// <param name="onItemRefused">Optional callback invoked with the zero-based input index whenever an item is refused under <see cref="OllamaOptions.RefusedAsEmpty"/>.</param>
-    /// <param name="cancellationToken">Cancels the call; cancellation is thrown, not returned.</param>
-    /// <returns>One vector per text (empty when refused under <see cref="OllamaOptions.RefusedAsEmpty"/>); AW-EMBEDDINGS-001, 003 or 004.</returns>
-    public async ValueTask<Result<IReadOnlyList<ReadOnlyMemory<float>>>> Embed(
-        OllamaOptions options,
-        IReadOnlyList<string> texts,
-        Action<int>? onItemRefused,
-        CancellationToken cancellationToken)
+    public async ValueTask<Result<IReadOnlyList<ReadOnlyMemory<float>>>> Embed(OllamaOptions options, IReadOnlyList<string> texts, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(texts);
-        if (CheckTarget(options) is { } refused)
+        if (CheckEmbedOptions(options) is { } invalid)
         {
-            return refused;
+            return invalid;
         }
 
         if (texts.Count == 0)
@@ -153,7 +140,7 @@ public sealed partial class OllamaEmbedder : IEmbedder, IDisposable
             return Results.Success<IReadOnlyList<ReadOnlyMemory<float>>>([]);
         }
 
-        return await EmbedCore(options, texts, onItemRefused, cancellationToken).ConfigureAwait(false);
+        return await EmbedCore(options, texts, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -172,13 +159,13 @@ public sealed partial class OllamaEmbedder : IEmbedder, IDisposable
 
     private static Error? CheckInstalled(TagsResponse tags, OllamaOptions options)
     {
-        var installed = (tags.Models ?? []).FirstOrDefault(m => string.Equals(m.Name, options.Model, StringComparison.Ordinal));
+        var installed = (tags.Models ?? []).FirstOrDefault(m => m is not null && string.Equals(m.Name, options.Model, StringComparison.Ordinal));
         if (installed is null)
         {
             return EmbeddingsErrors.PinMismatch.With("the embedding model is not installed; run scripts/install-deps.sh");
         }
 
-        if (string.IsNullOrEmpty(options.Digest))
+        if (options.Digest is null)
         {
             return null;
         }
@@ -194,6 +181,12 @@ public sealed partial class OllamaEmbedder : IEmbedder, IDisposable
             : options.Model.Length == 0 || options.Model.Contains("cloud", StringComparison.OrdinalIgnoreCase)
                 ? EmbeddingsErrors.TargetRefused.With("the embedding model must be a local model, never a cloud model")
                 : null;
+
+    private static Error? CheckEmbedOptions(OllamaOptions options)
+        => CheckTarget(options)
+            ?? (options.MaxInputChars is < 1
+                ? EmbeddingsErrors.Invalid.With("MaxInputChars must be at least 1")
+                : null);
 
     private async ValueTask<Result<Reply>> Send(Uri uri, EmbedRequest? body, TimeSpan timeout, CancellationToken cancellationToken)
     {

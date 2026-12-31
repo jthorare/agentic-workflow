@@ -20,7 +20,7 @@ public sealed partial class OllamaEmbedder
 
         var parsed = Parse<EmbedResponse>(reply.Body);
         var vectors = parsed.IsSuccess ? parsed.Value.Embeddings : null;
-        return vectors is null || vectors.Length != expected || vectors.Any(v => v.Length == 0 || v.Length != vectors[0].Length)
+        return vectors is null || vectors.Length != expected || vectors.Any(v => v is null || v.Length == 0 || v.Length != vectors[0].Length)
             ? Failed("the embedding server answered an unexpected shape")
             : Results.Success<IReadOnlyList<ReadOnlyMemory<float>>>([.. vectors.Select(v => (ReadOnlyMemory<float>)v)]);
     }
@@ -71,20 +71,13 @@ public sealed partial class OllamaEmbedder
     private async ValueTask<Result<IReadOnlyList<ReadOnlyMemory<float>>>> EmbedCore(
         OllamaOptions options,
         IReadOnlyList<string> texts,
-        Action<int>? onItemRefused,
         CancellationToken cancellationToken)
     {
-        if (options.MaxInputChars is { } maxChars && maxChars < 1)
-        {
-            return EmbeddingsErrors.Invalid.With("MaxInputChars must be at least 1");
-        }
-
         var prepared = Prepare(texts, options.MaxInputChars);
-
         var vectors = new List<ReadOnlyMemory<float>>(prepared.Count);
         for (var start = 0; start < prepared.Count; start += BatchSize)
         {
-            var batch = await EmbedBatch(options, [.. prepared.Skip(start).Take(BatchSize)], start, onItemRefused, cancellationToken).ConfigureAwait(false);
+            var batch = await EmbedBatch(options, [.. prepared.Skip(start).Take(BatchSize)], cancellationToken).ConfigureAwait(false);
             if (batch.IsError)
             {
                 return batch.Error;
@@ -101,8 +94,6 @@ public sealed partial class OllamaEmbedder
     private async ValueTask<Result<IReadOnlyList<ReadOnlyMemory<float>>>> EmbedBatch(
         OllamaOptions options,
         IReadOnlyList<string> batch,
-        int batchStart,
-        Action<int>? onItemRefused,
         CancellationToken cancellationToken)
     {
         var reply = await Post(options, batch, cancellationToken).ConfigureAwait(false);
@@ -113,7 +104,7 @@ public sealed partial class OllamaEmbedder
 
         if (options.RefusedAsEmpty && IsInputRejected(reply.Value))
         {
-            return await EmbedEachRefusing(options, batch, batchStart, onItemRefused, cancellationToken).ConfigureAwait(false);
+            return await EmbedEachRefusing(options, batch, cancellationToken).ConfigureAwait(false);
         }
 
         if (!options.RefusedAsEmpty && IsContextLength(reply.Value))
@@ -127,14 +118,12 @@ public sealed partial class OllamaEmbedder
     private async ValueTask<Result<IReadOnlyList<ReadOnlyMemory<float>>>> EmbedEachRefusing(
         OllamaOptions options,
         IReadOnlyList<string> batch,
-        int batchStart,
-        Action<int>? onItemRefused,
         CancellationToken cancellationToken)
     {
         var vectors = new List<ReadOnlyMemory<float>>(batch.Count);
-        for (var i = 0; i < batch.Count; i++)
+        foreach (var text in batch)
         {
-            var reply = await Post(options, [batch[i]], cancellationToken).ConfigureAwait(false);
+            var reply = await Post(options, [text], cancellationToken).ConfigureAwait(false);
             if (reply.IsError)
             {
                 return reply.Error;
@@ -142,7 +131,6 @@ public sealed partial class OllamaEmbedder
 
             if (IsInputRejected(reply.Value))
             {
-                onItemRefused?.Invoke(batchStart + i);
                 vectors.Add(ReadOnlyMemory<float>.Empty);
                 continue;
             }

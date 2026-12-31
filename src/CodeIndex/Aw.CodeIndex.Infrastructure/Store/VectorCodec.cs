@@ -14,11 +14,6 @@ internal static class VectorCodec
             return [];
         }
 
-        if (bytes.Length % sizeof(float) != 0)
-        {
-            throw new InvalidDataException("a stored vector is not a whole number of floats");
-        }
-
         var decoded = SharedVectorCodec.Decode(bytes, bytes.Length / sizeof(float));
         return decoded.IsSuccess
             ? decoded.Value
