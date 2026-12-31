@@ -33,7 +33,8 @@ internal sealed class SindriProjectTruthFacts(IReviewFacts reviews, IReviewSumma
             return read.Error;
         }
 
-        var inScope = read.Value.Pulls.Where(p => union.Repos.Contains(p.Repo, StringComparer.OrdinalIgnoreCase) || (p.Url is { } url && union.PullUrls.Contains(url.TrimEnd('/'), StringComparer.OrdinalIgnoreCase))).ToList();
+        var urls = union.PullUrls.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var inScope = read.Value.Pulls.Where(p => union.Repos.Contains(p.Repo, StringComparer.OrdinalIgnoreCase) || urls.Contains(ProjectTruths.UrlOf(p))).ToList();
         var found = new Dictionary<string, ReviewSummary>(StringComparer.Ordinal);
         foreach (var pull in inScope)
         {

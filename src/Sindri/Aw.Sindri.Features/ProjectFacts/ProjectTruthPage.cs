@@ -22,7 +22,7 @@ internal static class ProjectTruthPage
         ArgumentNullException.ThrowIfNull(profileRepos);
         ArgumentNullException.ThrowIfNull(facts);
         var cards = page.Projects.Concat(page.Finished).Concat(page.Hidden).ToList();
-        var sources = cards.ToDictionary(static c => c.Key, c => ProjectTruths.SourcesOf([.. c.Links.Select(static l => l.Url)], c.Repos, profileRepos.GetValueOrDefault(c.Key) ?? [], c.Branches, c.Items), StringComparer.Ordinal);
+        var sources = cards.ToDictionary(static c => c.Key, c => ProjectTruths.SourcesOf([.. c.Links.Select(static l => l.Url), .. c.LinearPullUrls], [], profileRepos.GetValueOrDefault(c.Key) ?? [], c.Branches, c.Items), StringComparer.Ordinal);
         var union = Union(sources.Values);
         if (union.Repos.Count == 0 && union.PullUrls.Count == 0 && (union.Items?.Count ?? 0) == 0)
         {

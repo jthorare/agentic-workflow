@@ -131,7 +131,8 @@ public static class ProjectTruths
     private static bool CountsItem(ProjectTruthItem item, ProjectSources sources, HashSet<string> prUrls) =>
         item.LinkUrls.Any(u => prUrls.Contains(u.TrimEnd('/'))) || (item.Item is { } id && (sources.Items?.Contains(id.Value, StringComparer.Ordinal) ?? false));
 
-    private static string UrlOf(ReviewPull pull) => (pull.Url ?? string.Create(CultureInfo.InvariantCulture, $"https://github.com/{pull.Repo}/pull/{pull.Number}")).TrimEnd('/');
+    /// <summary>The URL used for PR matching, including records without a forge URL.</summary>
+    public static string UrlOf(ReviewPull pull) => (pull.Url ?? string.Create(CultureInfo.InvariantCulture, $"https://github.com/{pull.Repo}/pull/{pull.Number}")).TrimEnd('/');
 
     // draft > ciRed > waiting > unknown > ready; a summary counts only when it was decided on the PR's current head. 'CiChecked' is apart from the state:
     // a PR that waits on a reviewer and has no CI result on its head is still unchecked for the health line

@@ -496,6 +496,7 @@ public abstract partial class RecordStoreContract<TStore>
 
         var (alpha, beta) = (rows[0], rows[1]);
         ContractCheck.That(_owner, beta.OpenPrs == 2, "the attached PR (also named, counted once) and the draft naming a done issue; not the merged, unseen, unreadable, unlinked or removed ones");
+        ContractCheck.That(_owner, beta.OpenPrKeys.Select(static k => k.Value).Order(StringComparer.Ordinal).ToList() is ["github:pr/acme/api/2", "github:pr/acme/web/1"], "the exact open and draft keys behind the count");
         ContractCheck.That(_owner, beta.PrRepos is ["acme/api", "acme/web"], "the repos of every linked PR the caller can read, merged ones too, sorted");
         ContractCheck.That(_owner, beta.NewestPrAt == later, "the newest change among the linked PRs");
         ContractCheck.That(_owner, alpha.OpenPrs == 0 && alpha.PrRepos is [] && alpha.NewestPrAt is null, "a project with no issues has no PRs");

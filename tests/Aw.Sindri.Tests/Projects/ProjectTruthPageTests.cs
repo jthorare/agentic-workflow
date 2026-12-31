@@ -37,7 +37,7 @@ public sealed class ProjectTruthPageTests
     [Fact]
     public async Task Linear_projects_sharing_a_repo_do_not_inherit_each_others_blocked_pulls()
     {
-        var first = Card("linear:project/a", "https://github.com/acme/api/pull/1") with { Origin = ProjectOrigin.Led, Repos = ["acme/api"] };
+        var first = Card("linear:project/a") with { LinearPullUrls = ["https://github.com/acme/api/pull/1"], Origin = ProjectOrigin.Led, Repos = ["acme/api"] };
         var second = Card("prj_b") with { Origin = ProjectOrigin.Attached, Repos = ["acme/api"], OpenPrs = 0 };
         var page = new ProjectsPage(null, null, [], [first, second], [], []);
 
