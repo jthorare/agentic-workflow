@@ -141,17 +141,40 @@ public sealed class GitRepoLocatorContractTests : RepoLocatorContract, IDisposab
     }
 
     [Fact]
-    public async Task A_submodule_of_a_linked_worktree_is_located_in_the_main_checkout()
+    public async Task A_submodule_and_its_worktrees_belong_to_the_repo_around_them()
     {
         var (main, inWorktree) = await RepoWithWorktree();
         var library = await RepoWithOrigin("library", "https://github.com/acme/library");
         await Commit(library);
-        var worktree = Path.GetDirectoryName(inWorktree)!;   // why: the directory is below the worktree
-        await Git(worktree, [.. IsolatedGit.NoHooks, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", library, "sub"]);
+        var linked = Path.GetDirectoryName(inWorktree)!;   // why: the directory is below the worktree
+        string[] add = [.. IsolatedGit.NoHooks, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", library, "sub"];
+        await Git(main, add);
+        await Git(linked, add);
+        var ofSubmodule = Path.Combine(_temp.Path, "sub-wt");
+        await Git(Path.Combine(main, "sub"), "worktree", "add", "-q", "--detach", ofSubmodule);
 
-        var repo = await new GitRepoLocator().Locate(Path.Combine(worktree, "sub"), [new RepoEntry("demo", main)], TestContext.Current.CancellationToken);
+        RepoEntry[] repos = [new RepoEntry("demo", main)];
+        await IsRepo(Path.Combine(main, "sub"), repos);
+        await IsRepo(Path.Combine(linked, "sub"), repos);
+        await IsRepo(ofSubmodule, repos);
+    }
 
-        Assert.Equal(RepoName.From("demo"), repo);
+    [Fact]
+    public async Task A_folder_with_a_git_file_that_names_a_bare_repo_inside_it_is_located_and_so_is_its_worktree()
+    {
+        var (seed, _) = await RepoWithWorktree();
+        var top = Directory.CreateDirectory(Path.Combine(_temp.Path, "layout")).FullName;
+        await Git(_temp.Path, "clone", "-q", "--bare", seed, Path.Combine(top, ".bare"));
+        await File.WriteAllTextAsync(Path.Combine(top, ".git"), "gitdir: ./.bare\n", TestContext.Current.CancellationToken);
+        var notes = Directory.CreateDirectory(Path.Combine(top, "notes")).FullName;
+        var worktree = Path.Combine(_temp.Path, "layout-wt");
+        await Git(top, "worktree", "add", "-q", "--detach", worktree);
+        RepoEntry[] repos = [new RepoEntry("demo", top)];
+
+        Assert.Equal(RepoName.From("demo"), await new GitRepoLocator().Locate(top, repos, TestContext.Current.CancellationToken));
+        Assert.Equal(RepoName.From("demo"), await new GitRepoLocator().Locate(notes, repos, TestContext.Current.CancellationToken));
+        await IsRepo(worktree, repos);
+        await NoRepo(Scratch("to-bare", Path.Combine(top, ".bare")), repos);
     }
 
     [Fact]
