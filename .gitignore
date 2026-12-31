@@ -12,7 +12,7 @@ coverage/
 .worktrees/
 .claude/worktrees/
 
-# dotnet test output; xUnit's CTRF reports are named <user>_<host>_<time>.ctrf and carry the OS user
+# dotnet test output, local runs and CI (--report-*, --results-directory); xUnit's CTRF reports are named <user>_<host>_<time>.ctrf and carry the OS user
 TestResults/
 *.ctrf
 
@@ -26,6 +26,11 @@ TestResults/
 # Claude Code machine-specific settings (absolute paths, allow rules)
 .claude/settings.local.json
 
+# Codex and Cursor settings of this machine (sindri mcp register writes them), and the Playwright MCP server's captures
+.codex/
+.cursor/mcp.json
+.playwright-mcp/
+
 # Claude Code lays the function-hooks API types into a mod it loads
 mods/*/.claude-plugin/types/
 mods/*/tsconfig.json
@@ -35,8 +40,6 @@ sindri/.sandbox-probe-*/
 
 # .NET build output (Directory.Build.props UseArtifactsOutput)
 artifacts/
-# dotnet test --report-* and --results-directory output (local runs and CI)
-TestResults/
 
 # impeccable critique snapshots (local)
 .impeccable/

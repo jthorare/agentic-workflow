@@ -8,7 +8,7 @@ Agent-readiness measurements for this repo (spec: `docs/superpowers/specs/2026-1
 | `readiness.yaml` (repo root) | The repo's name, ring, scope and each ring's target level |
 | `src/Readiness/` | `Aw.Readiness`: the `aw-readiness` NativeAOT CLI (`Aw.Readiness.Core` + `Aw.Readiness.App`) |
 | [Product signals](product-signals.md) | Sindri completion cohorts and judge shadow experiments |
-| `baseline-2026-10.md` | The R0 baseline of the TS apps (historical: they are gone), from the throwaway `scripts/readiness-baseline.mjs` |
+| `baseline-2026-10.md` | The R0 baseline of the TS apps (historical: they are gone), from a throwaway script that is deleted |
 | `aot-spike.md` | The R1a AOT spike (R7, R8, R9) |
 | `r2-estimate.md` | The R2 estimate fixed at the R1b exit: per-packet hours from the template packages' measured throughput, and the §10 stop-rule thresholds |
 
@@ -120,12 +120,6 @@ refused with `AW-READINESS-003` naming the line, the key and the fix.
 
 ## The R0 baseline
 
-`baseline-2026-10.md` scored the TS apps with `scripts/readiness-baseline.mjs`, a **throwaway** script (Node ≥ 20, no
-dependencies). Its scope differs from `aw-readiness`'s (the TS apps, not the C# template), so `aw-readiness` does not
+`baseline-2026-10.md` scored the TS apps with a **throwaway** script that is deleted (git history has
+it). Its scope differs from `aw-readiness`'s (the TS apps, not the C# template), so `aw-readiness` does not
 diff against it: its first run records its own baseline. The baseline is kept as a record of where the TS apps stood.
-
-```bash
-node scripts/readiness-baseline.mjs --out docs/readiness/baseline-2026-10.md   # regenerate (reads gh api, GET only)
-node scripts/readiness-baseline.mjs --no-remote                                # offline: remote criteria → unknown
-bash scripts/tests/readiness-baseline.test.sh                                  # tests on fixture trees
-```

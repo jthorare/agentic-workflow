@@ -135,7 +135,6 @@ EXCLUDED=(
   "config/lib/tests/judge-cs-hook-surface.test.sh	needs the .NET SDK to build the C# judge; CI runs it in the dotnet job (step: Hook contract), which changed-areas.sh also selects for a hook, statusline or hook-library change; the local gate runs it directly"
   "config/lib/tests/sindri-cs-hook-surface.test.sh	needs the .NET SDK to build the C# sindri; CI runs it in the dotnet job (step: Hook contract, sindri), which changed-areas.sh also selects for a hook change; the local gate runs it directly"
   "scripts/tests/lane-cap-sindri.test.sh	runs dotnet test on three heavy Sindri test classes (40 shards and ConnectionRefresh) and checks their per-test lane cap; the dotnet job's lane-cap check covers it on CI; run it by hand under heavy (#2534)"
-  "config/tests/statusline-judge.test.sh	stale on main: it extracts only judge_segment() from statusline.sh, which now calls judge_health(), so all 3 cases fail; config/lib/tests/statusline.test.sh covers the judge column"
 )
 
 # path<TAB>reason. Suites that measure wall time or race signals, or that watch state outside
@@ -176,7 +175,6 @@ SERIAL=(
   "scripts/tests/heavy-wrappers-sigint.test.sh	spawns background process groups across heavy.sh and four wrapper scripts, polls heavy-wait with a 10 s deadline, sends SIGINT/SIGTERM and bounds stop/exit windows; CPU contention can turn a pass into a timeout"
   "scripts/tests/install-cs-heavy-sigint.test.sh	spawns install-cs.sh in its own process group, polls heavy-wait with a 10 s deadline, sends SIGINT and enforces a 10 s exit deadline; CPU contention can turn a pass into a timeout"
   "scripts/tests/ci-runner-parity.test.sh	runs heavy-cap-reserve.test.sh (timing-bound, see its row) under a stripped PATH and without /proc/meminfo; in the parallel pool its wrapper row timed out once in 6 runs (#2584)"
-  "scripts/tests/readiness-baseline.test.sh	asserts a 200 ms gh timeout (READINESS_GH_TIMEOUT_MS) fires against a 3 s stub and is reported as the timeout, not a parse error"
   "scripts/tests/aw-pr-watch.test.sh	sends INT and TERM to a polling watcher and asserts a 2 s deadline stops it within 6 s; a loaded machine shifts both"
   "scripts/tests/verify-changed.test.sh	runs a real heavy.sh SIGINT test with a 6 s lock poll and 4..24 s wall-clock stop window; CPU contention can shift the window"
 )
