@@ -20,9 +20,12 @@ public sealed class PhonePushRegistrationTests
         using var folder = new PushFolder();
         folder.Write(ApplePushKeys.KeyFile, "not a key");   // why: the registered sender has Apple's real servers, so no test may give it a key that can sign
         var home = Path.GetDirectoryName(folder.Folder)!;
+        var clock = new FakeTimeProvider();
+        string? ReadEnvironment(string name) => name is "AW_SINDRI_HOME" or "AW_STATE_DIR" ? home : null;
+        var secrets = SindriInfrastructureServiceCollectionExtensions.CreateSecretPointers(ReadEnvironment, clock);
         var services = new ServiceCollection()
-            .AddSingleton<TimeProvider>(new FakeTimeProvider())
-            .AddSindriInfrastructure(name => string.Equals(name, "AW_SINDRI_HOME", StringComparison.Ordinal) || string.Equals(name, "AW_STATE_DIR", StringComparison.Ordinal) ? home : null);
+            .AddSingleton<TimeProvider>(clock)
+            .AddSindriInfrastructure(ReadEnvironment, secrets);
         await using var provider = services.BuildServiceProvider();
 
         var outcome = await provider.GetRequiredService<IPhonePush>().Send(new PushAddress("aaaa", PushEnvironment.Production), new PushNote(1, "tap-1"), Cancel);

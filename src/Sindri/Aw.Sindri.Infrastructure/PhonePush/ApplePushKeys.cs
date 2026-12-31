@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Aw.Kernel.Data;
 using Microsoft.Win32.SafeHandles;
 
 namespace Aw.Sindri.Infrastructure.PhonePush;
@@ -36,7 +37,7 @@ internal sealed class ApplePushKeys(string folder, Func<string, SafeFileHandle>?
             }
 
             using var handle = (open ?? Open)(KeyPath);
-            if (!OperatingSystem.IsWindows() && File.GetUnixFileMode(handle) != OwnerOnlyBits)
+            if (!OperatingSystem.IsWindows() && FileModes.TryRead(handle) != OwnerOnlyBits)
             {
                 return new ApplePushKeyRead(Key: null, "others can use the key file, so it isn't used", $"chmod 600 '{KeyPath}'");
             }

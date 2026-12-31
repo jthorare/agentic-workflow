@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
-using Aw.Sindri.Host;
+using Aw.Sindri.Host.Listeners;
 using Aw.Sindri.Infrastructure.PhonePush;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -31,7 +31,7 @@ internal sealed class FakeApple : IAsyncDisposable
 
     public static async Task<FakeApple> Start()
     {
-        var builder = WebApplication.CreateSlimBuilder([LoopbackBinding.NoConfigReload]);
+        var builder = WebApplication.CreateSlimBuilder([LoopbackBuilder.NoConfigReload]);
         _ = builder.WebHost.ConfigureKestrel(static k => k.Listen(IPAddress.Loopback, 0, static o => o.Protocols = HttpProtocols.Http2));
         var app = builder.Build();
         var apple = new FakeApple(app);
