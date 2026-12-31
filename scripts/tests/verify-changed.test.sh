@@ -568,13 +568,12 @@ EOF
   assert_contains "$mode runner names the problem" "$(cat "$TMPROOT/runner.err")" "bash-tests"
 done
 rc=0
-/bin/bash "$SCRIPT" "${runner_args[@]}" > "$TMPROOT/suite.json" || rc=$?
+/bin/bash "$SCRIPT" "${runner_args[@]}" --roi-log "$metrics" > "$TMPROOT/suite.json" || rc=$?
 assert_eq "a completed suite can return 2" 0 "$rc"
 assert_eq "a completed suite failure reaches the invariant" false "$(jq -r .passed "$TMPROOT/suite.json")"
 
 # No test project can mask the formatter's exit.
 make_scratch_repo "report-format"
-cp "$REPO/scripts/format-touched.sh" "$SCRATCH_REPO/scripts/format-touched.sh"
 mkdir -p "$SCRATCH_REPO/standalone"
 echo '<Project Sdk="Microsoft.NET.Sdk"></Project>' > "$SCRATCH_REPO/standalone/Only.csproj"
 echo 'class Only {}' > "$SCRATCH_REPO/standalone/Only.cs"
@@ -590,7 +589,7 @@ chmod +x "$SCRATCH_BIN/format-heavy"
 for code in 75 124 127 2; do
   rc=0
   FORMAT_EXIT="$code" AW_HEAVY="$SCRATCH_BIN/format-heavy" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" \
-    --base HEAD --no-fetch --json --report-only >"$TMPROOT/format.json" 2>"$TMPROOT/format.err" || rc=$?
+    --base HEAD --no-fetch --json --report-only --roi-log "$metrics" >"$TMPROOT/format.json" 2>"$TMPROOT/format.err" || rc=$?
   if [ "$code" = 2 ]; then
     assert_eq "format findings return a report" 0 "$rc"
     assert_eq "format findings reach the invariant" false "$(jq -r .passed "$TMPROOT/format.json")"
