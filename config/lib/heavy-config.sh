@@ -14,14 +14,20 @@
 heavy_cap() {
   local cap
   cap="$(cat "${AW_STATE_DIR:-$HOME/.agentic-workflow}/heavy-slots-cap" 2>/dev/null)"
-  case $cap in ""|*[!0-9]*|0) printf '%s\n' "$1" ;; *) printf '%s\n' "$cap" ;; esac
+  case $cap in
+    ""|*[!0-9]*) printf '%s\n' "$1" ;;
+    *) if [ "$((10#$cap))" -gt 0 ]; then printf '%s\n' "$((10#$cap))"; else printf '%s\n' "$1"; fi ;;
+  esac
 }
 
 # heavy_light_cap <fallback>: the light cap file's number when it is a whole number of 1 or more, else <fallback>.
 heavy_light_cap() {
   local cap
   cap="$(cat "${AW_STATE_DIR:-$HOME/.agentic-workflow}/heavy-light-cap" 2>/dev/null)"
-  case $cap in ""|*[!0-9]*|0) printf '%s\n' "$1" ;; *) printf '%s\n' "$cap" ;; esac
+  case $cap in
+    ""|*[!0-9]*) printf '%s\n' "$1" ;;
+    *) if [ "$((10#$cap))" -gt 0 ]; then printf '%s\n' "$((10#$cap))"; else printf '%s\n' "$1"; fi ;;
+  esac
 }
 
 # heavy_reserve <slots>: the reserve file's number (0 when missing or not a whole number), at most <slots> - 1, so a
@@ -37,10 +43,10 @@ heavy_reserve() {
 # heavy_cpu_count: host logical CPU count (positive integer; fallback 4). AW_HEAVY_TEST_CPUS overrides in tests.
 heavy_cpu_count() {
   local n="${AW_HEAVY_TEST_CPUS:-}"
-  case $n in ""|*[!0-9]*|0) n="" ;; esac
+  case $n in ""|*[!0-9]*) n="" ;; *) [ "$((10#$n))" -gt 0 ] && n="$((10#$n))" || n="" ;; esac
   if [ -z "$n" ]; then
     n="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
-    case $n in ""|*[!0-9]*|0) n=4 ;; esac
+    case $n in ""|*[!0-9]*) n=4 ;; *) [ "$((10#$n))" -gt 0 ] && n="$((10#$n))" || n=4 ;; esac
   fi
   printf '%s\n' "$n"
 }
@@ -59,59 +65,54 @@ heavy_builtin_classes() {
   printf '%s\n' dotnet-build dotnet-test xcodebuild ios-sim playwright ui-evidence lint bash-test prose default
 }
 
-# Single-pass in-memory registry snapshot cache: one jq (or python3) fork parses the whole file into tab-separated records
-# (C<TAB>class<TAB>slots<TAB>cpus<TAB>msbuild_m and E<TAB>class<TAB>key<TAB>val). Subsequent field/class/env lookups scan
-# the snapshot with bash builtins only (zero forks per waiter in acquire() or per class in heavy status).
+# Single-pass in-memory registry snapshot cache: reads the file with pure-bash builtins (zero stat forks, follows
+# symlinks, detects same-second equal-length edits) and parses via jq (or python3) only when bytes change. Failed/torn
+# parses are never cached so the next pass re-reads cleanly. Subsequent lookups scan the snapshot with builtins only.
 _HEAVY_REG_SNAP=""
 _HEAVY_REG_VALID=0
 _HEAVY_REG_KEY=""
+_HEAVY_REG_BYTES=""
 _HEAVY_REG_PINNED=0
 
-_heavy_file_sig() {
-  stat -c '%Y:%s' "$1" 2>/dev/null || stat -f '%m:%z' "$1" 2>/dev/null || true
-}
-
-# heavy_registry_refresh [force]: parse heavy_registry_file once when missing from cache or modified on disk.
+# heavy_registry_refresh [force]: parse heavy_registry_file when missing from cache or modified on disk.
 # Returns 0 when a valid JSON object registry is loaded, 1 otherwise.
 heavy_registry_refresh() {
-  local force="${1:-}" reg sig raw
+  local force="${1:-}" reg raw_bytes="" raw=""
   reg="$(heavy_registry_file)"
   if [ ! -f "$reg" ] || [ ! -r "$reg" ]; then
-    _HEAVY_REG_SNAP=""; _HEAVY_REG_VALID=0; _HEAVY_REG_KEY="missing:$reg"
+    _HEAVY_REG_SNAP=""; _HEAVY_REG_VALID=0; _HEAVY_REG_KEY=""; _HEAVY_REG_BYTES=""
     return 1
   fi
-  sig="$(_heavy_file_sig "$reg")"
-  if [ "$force" != force ] && [ -n "$sig" ] && [ "$_HEAVY_REG_KEY" = "$reg|$sig" ]; then
-    [ "$_HEAVY_REG_VALID" = 1 ]
-    return $?
+  IFS= read -r -d '' raw_bytes < "$reg" || true
+  if [ "$force" != force ] && [ "$_HEAVY_REG_VALID" = 1 ] && [ "$_HEAVY_REG_KEY" = "$reg" ] && [ "$_HEAVY_REG_BYTES" = "$raw_bytes" ]; then
+    return 0
   fi
-  raw=""
-  if command -v jq >/dev/null 2>&1; then
-    raw="$(jq -r '
-      if type != "object" then error("not object") else . end
-      | (if (.classes | type) == "object" then .classes else . end) as $t
-      | "VALID",
-        ($t | to_entries[]
-          | select((.value | type) == "object" and (.key | test("^[A-Za-z0-9_.-]+$")))
-          | .key as $k | .value as $v
-          | (
-              def sc(x): if (x | type) == "number" or (x | type) == "string" or (x | type) == "boolean"
-                         then (x | tostring | gsub("[\t\r\n]"; "") | if . == "" then "-" else . end) else "-" end;
-              "C\t\($k)\t\(sc($v.slots))\t\(sc($v.cpus))\t\(sc($v.msbuild_m))"
-            ),
-            (if ($v.env | type) == "object" then
-               $v.env | to_entries[]
-               | select((.key | test("^[A-Za-z_][A-Za-z0-9_]*$")) and ((.value | type) == "string" or (.value | type) == "number" or (.value | type) == "boolean"))
-               | "E\t\($k)\t\(.key)\t\(.value | tostring | gsub("[\r\n]"; ""))"
-             else empty end)
-        )
-    ' "$reg" 2>/dev/null)" || raw=""
-  elif command -v python3 >/dev/null 2>&1; then
-    raw="$(python3 -I - "$reg" <<'PY' 2>/dev/null
+  if [ -n "$raw_bytes" ]; then
+    if command -v jq >/dev/null 2>&1; then
+      raw="$(printf '%s' "$raw_bytes" | jq -r '
+        if type != "object" then error("not object") else . end
+        | (if (.classes | type) == "object" then .classes else . end) as $t
+        | "VALID",
+          ($t | to_entries[]
+            | select((.value | type) == "object" and (.key | test("^[A-Za-z0-9_.-]+$")))
+            | .key as $k | .value as $v
+            | (
+                def sc(x): if (x | type) == "number" or (x | type) == "string" or (x | type) == "boolean"
+                           then (x | tostring | gsub("[\t\r\n]"; "") | if . == "" then "-" else . end) else "-" end;
+                "C\t\($k)\t\(sc($v.slots))\t\(sc($v.cpus))\t\(sc($v.msbuild_m))"
+              ),
+              (if ($v.env | type) == "object" then
+                 $v.env | to_entries[]
+                 | select((.key | test("^[A-Za-z_][A-Za-z0-9_]*$")) and ((.value | type) == "string" or (.value | type) == "number" or (.value | type) == "boolean"))
+                 | "E\t\($k)\t\(.key)\t\(.value | tostring | gsub("[\r\n]"; ""))"
+               else empty end)
+          )
+      ' 2>/dev/null)" || raw=""
+    elif command -v python3 >/dev/null 2>&1; then
+      raw="$(printf '%s' "$raw_bytes" | python3 -I -c '
 import json, re, sys
 try:
-    with open(sys.argv[1], "r", encoding="utf-8") as fh:
-        data = json.load(fh)
+    data = json.load(sys.stdin)
 except Exception:
     sys.exit(1)
 if not isinstance(data, dict):
@@ -128,38 +129,36 @@ print("VALID")
 for k, v in table.items():
     if not isinstance(v, dict) or not re.match(r"^[A-Za-z0-9_.-]+$", str(k)):
         continue
-    print(f"C\t{k}\t{sc(v.get('slots'))}\t{sc(v.get('cpus'))}\t{sc(v.get('msbuild_m'))}")
+    sl = sc(v.get("slots"))
+    cp = sc(v.get("cpus"))
+    mm = sc(v.get("msbuild_m"))
+    print("C\t{}\t{}\t{}\t{}".format(k, sl, cp, mm))
     env = v.get("env")
     if isinstance(env, dict):
         for ek, ev in env.items():
             if re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", str(ek)) and isinstance(ev, (str, int, float, bool)):
                 s = ("true" if ev else "false") if isinstance(ev, bool) else re.sub(r"[\r\n]", "", str(ev))
                 print(f"E\t{k}\t{ek}\t{s}")
-PY
-)" || raw=""
+' 2>/dev/null)" || raw=""
+    fi
   fi
   case "$raw" in
     VALID|VALID$'\n'*)
       _HEAVY_REG_SNAP="${raw#VALID}"
       _HEAVY_REG_SNAP="${_HEAVY_REG_SNAP#$'\n'}"
       _HEAVY_REG_VALID=1
-      _HEAVY_REG_KEY="$reg|$sig"
+      _HEAVY_REG_KEY="$reg"
+      _HEAVY_REG_BYTES="$raw_bytes"
       return 0 ;;
   esac
-  _HEAVY_REG_SNAP=""; _HEAVY_REG_VALID=0; _HEAVY_REG_KEY="$reg|$sig"
+  _HEAVY_REG_SNAP=""; _HEAVY_REG_VALID=0; _HEAVY_REG_KEY=""; _HEAVY_REG_BYTES=""
   return 1
 }
 
-# _heavy_reg_ensure: refresh unless caller pinned the snapshot for the current pass (avoids stat/fork per waiter).
+# _heavy_reg_ensure: refresh unless caller pinned the snapshot for the current pass (avoids re-reading per waiter).
 _heavy_reg_ensure() {
   [ "$_HEAVY_REG_PINNED" = 1 ] && return 0
   heavy_registry_refresh >/dev/null 2>&1 || true
-}
-
-# heavy_registry_valid: exit 0 when the configured registry file exists and parses as a JSON object.
-heavy_registry_valid() {
-  _heavy_reg_ensure
-  [ "$_HEAVY_REG_VALID" = 1 ]
 }
 
 # _heavy_reg_field <class> <field_index>: field_index is 1=slots, 2=cpus, 3=msbuild_m; sets _HEAVY_REG_VAL.
@@ -206,7 +205,7 @@ _heavy_dotnet_default_cap() {
   cap="$(heavy_light_cap "")"
   if [ -n "$cap" ]; then printf '%s\n' "$cap"; return 0; fi
   cap="${AW_HEAVY_LIGHT_SLOTS:-}"
-  case $cap in ""|*[!0-9]*|0) cap="" ;; esac
+  case $cap in ""|*[!0-9]*) cap="" ;; *) [ "$((10#$cap))" -gt 0 ] && cap="$((10#$cap))" || cap="" ;; esac
   if [ -n "$cap" ]; then printf '%s\n' "$cap"; return 0; fi
   cores="$(heavy_cpu_count)"
   cap=$((cores / 4))
@@ -220,13 +219,13 @@ _heavy_dotnet_default_cap() {
 heavy_class_cap() {
   local cls="${1:-default}" fb="${2:-}" ov=""
   if [ "$cls" = default ]; then
-    case $fb in ""|*[!0-9]*|0) fb=1 ;; esac
+    case $fb in ""|*[!0-9]*) fb=1 ;; *) [ "$((10#$fb))" -gt 0 ] && fb="$((10#$fb))" || fb=1 ;; esac
     heavy_cap "$fb"
     return 0
   fi
   _heavy_reg_field "$cls" 1 && ov="$_HEAVY_REG_VAL"
-  case $ov in ""|*[!0-9]*|0) ov="" ;; esac
-  if [ -n "$ov" ]; then printf '%s\n' "$((10#$ov))"; return 0; fi
+  case $ov in ""|*[!0-9]*) ov="" ;; *) [ "$((10#$ov))" -gt 0 ] && ov="$((10#$ov))" || ov="" ;; esac
+  if [ -n "$ov" ]; then printf '%s\n' "$ov"; return 0; fi
   case "$cls" in
     dotnet-build|dotnet-test) _heavy_dotnet_default_cap ;;
     xcodebuild|ios-sim) printf '1\n' ;;
@@ -234,8 +233,8 @@ heavy_class_cap() {
     lint|bash-test) printf '6\n' ;;
     prose) printf '8\n' ;;
     *)
-      case $fb in ""|*[!0-9]*|0) fb=2 ;; esac
-      printf '%s\n' "$((10#$fb))" ;;
+      case $fb in ""|*[!0-9]*) fb=2 ;; *) [ "$((10#$fb))" -gt 0 ] && fb="$((10#$fb))" || fb=2 ;; esac
+      printf '%s\n' "$fb" ;;
   esac
 }
 
@@ -243,8 +242,8 @@ heavy_class_cap() {
 heavy_class_cpus() {
   local cls="${1:-default}" ov=""
   _heavy_reg_field "$cls" 2 && ov="$_HEAVY_REG_VAL"
-  case $ov in ""|*[!0-9]*|0) ov="" ;; esac
-  if [ -n "$ov" ]; then printf '%s\n' "$((10#$ov))"; return 0; fi
+  case $ov in ""|*[!0-9]*) ov="" ;; *) [ "$((10#$ov))" -gt 0 ] && ov="$((10#$ov))" || ov="" ;; esac
+  if [ -n "$ov" ]; then printf '%s\n' "$ov"; return 0; fi
   case "$cls" in
     dotnet-build|dotnet-test) printf '2\n' ;;
     *) printf '4\n' ;;
@@ -307,12 +306,25 @@ heavy_classify_cmd() {
   esac
   # 2. Whole-solution builds/tests stay on `default` (box-wide memory-guarded pool).
   case "$line" in
-    *"AgenticWorkflow.slnx"*) printf 'default\n'; return 0 ;;
+    *".sln "*|*".slnx "*|*" --solution "*|*" --solution="*) printf 'default\n'; return 0 ;;
   esac
   # 3. Direct dotnet subcommands before path substrings (so Aw.Evidence builds/tests don't route to ui-evidence).
+  # Bare `dotnet build` / `dotnet test` (no project target) implicitly build/test the solution -> `default` (heavy-job.lock).
+  # `dotnet test --no-build` compiles nothing -> `default` (stays session-only light in heavy.sh).
   case "$line" in
-    *" dotnet test "*) printf 'dotnet-test\n'; return 0 ;;
-    *" dotnet build "*|*" dotnet msbuild "*|*" dotnet restore "*) printf 'dotnet-build\n'; return 0 ;;
+    *" dotnet test "*)
+      case "$line" in
+        *" --no-build "*) printf 'default\n'; return 0 ;;
+        *" --project "*|*" --project="*|*".csproj "*|*".fsproj "*|*".vbproj "*|*".proj "*|*" tests/"*)
+          printf 'dotnet-test\n'; return 0 ;;
+        *) printf 'default\n'; return 0 ;;
+      esac ;;
+    *" dotnet build "*|*" dotnet msbuild "*|*" dotnet restore "*)
+      case "$line" in
+        *".csproj "*|*".fsproj "*|*".vbproj "*|*".proj "*|*" --project "*|*" --project="*)
+          printf 'dotnet-build\n'; return 0 ;;
+        *) printf 'default\n'; return 0 ;;
+      esac ;;
     *" dotnet publish "*|*" dotnet pack "*|*" dotnet format "*) printf 'default\n'; return 0 ;;
     *" dotnet run "*)
       case "$line" in

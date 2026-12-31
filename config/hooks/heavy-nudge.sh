@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # aw:heavy-nudge — lightweight PreToolUse Bash nudge (#7482).
 # Advises agents when a raw `dotnet build`/`dotnet test`/`dotnet msbuild`/`dotnet publish`/`dotnet pack`/`dotnet restore`/
-# `dotnet run`/`xcodebuild`/`xcrun simctl`/`ios-sim`/`playwright`/`ui-evidence` command bypasses `heavy` (scripts/heavy.sh),
-# or when an explicit MSBuild `-m` flag exceeds the registry cap (or is bare `-m`).
+# `dotnet format`/`dotnet run`/`xcodebuild`/`xcrun simctl`/`ios-sim`/`playwright`/`ui-evidence` command bypasses `heavy`
+# (scripts/heavy.sh), or when an explicit MSBuild `-m` flag exceeds the registry cap (or is bare `-m`).
 # Shares heavy_classify_cmd and heavy_scan_msbuild_m from config/lib/heavy-config.sh (zero duplicated parsers).
 # Always exits 0 (advisory only, never blocks, never answers permissionDecision allow, never rewrites input).
 # Hot path is pure bash with zero forks on non-matching commands. Fails open. Bash 3.2 compatible.
@@ -30,6 +30,7 @@ esac
 
 # ---- only a candidate command gets past this line ----
 command -v jq >/dev/null 2>&1 || exit 0
+command -v perl >/dev/null 2>&1 || exit 0
 # Pipe payload on stdin (never pass payload-sized text on argv, .agents/rules/hooks-protocol.md).
 cmd="$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)" || exit 0
 [ -n "$cmd" ] || exit 0
@@ -44,40 +45,168 @@ command -v heavy_scan_msbuild_m >/dev/null 2>&1 || exit 0
 
 msbuild_cap="$(heavy_class_msbuild_m dotnet-build)"
 
-# Split compound shell commands on unquoted &&, ||, ;, or newline into one command segment per line (quote-aware awk, no eval).
-segments="$(printf '%s\n' "$cmd" | awk '
-  {
-    n = length($0); sq = 0; dq = 0; esc = 0; buf = ""
-    for (i = 1; i <= n; i++) {
-      c = substr($0, i, 1)
-      if (esc) { buf = buf c; esc = 0; continue }
-      if (c == "\\" && !sq) { buf = buf c; esc = 1; continue }
-      if (c == "\047" && !dq) { sq = !sq; buf = buf c; continue }
-      if (c == "\"" && !sq) { dq = !dq; buf = buf c; continue }
-      if (!sq && !dq) {
-        two = substr($0, i, 2)
-        if (two == "&&" || two == "||") {
-          print buf; buf = ""; i++; continue
-        }
-        if (c == ";" || c == "|") {
-          print buf; buf = ""; continue
+# Linear-time quote-, newline-, heredoc-, and subshell-aware splitter & tokenizer in perl (no eval; handles 200+ KB in ms).
+# Preserves single/double quotes across newlines, skips unquoted comments and heredoc bodies, tokenizes quoted env values
+# (e.g. FOO="bar baz" dotnet build App.csproj), splits subshells (...), and unwraps raw `bash -c "..."` / `sh -c "..."`
+# (never unwrapping inside `heavy ...`). Emits one segment per line with \x1f-separated tokens.
+segments="$(printf '%s' "$cmd" | perl -e '
+  use strict;
+  use warnings;
+  local $/;
+  my $src = <STDIN>;
+  exit 0 unless defined $src && length $src;
+
+  sub parse_cmd {
+    my ($s, $depth) = @_;
+    my @out;
+    my $len = length($s);
+    my ($sq, $dq, $esc) = (0, 0, 0);
+    my (@words, @heredocs);
+    my ($cur, $in_word) = ("", 0);
+
+    my $flush_word = sub {
+      if ($in_word) {
+        $cur =~ tr/\x1f\r\n/   /;
+        push @words, $cur if length($cur);
+        $cur = "";
+        $in_word = 0;
+      }
+    };
+    my $flush_seg = sub {
+      $flush_word->();
+      return unless @words;
+      while (@words && ($words[0] eq "{" || $words[0] eq "(" || $words[0] eq "!" || $words[0] eq "then" || $words[0] eq "do" || $words[0] eq "else")) {
+        shift @words;
+      }
+      while (@words && ($words[-1] eq "}" || $words[-1] eq ")")) {
+        pop @words;
+      }
+      if (@words) {
+        push @out, [@words];
+        if ($depth < 2) {
+          my $i = 0;
+          while ($i < @words && ($words[$i] =~ /^[A-Za-z_][A-Za-z0-9_]*=/ || $words[$i] eq "env" || $words[$i] eq "command" || $words[$i] eq "nohup" || $words[$i] eq "time")) {
+            $i++;
+          }
+          if ($i < @words) {
+            my $exe = $words[$i]; $exe =~ s{^.*/}{};
+            if ($exe eq "bash" || $exe eq "sh" || $exe eq "zsh") {
+              my $j = $i + 1;
+              while ($j < @words && $words[$j] =~ /^-/) {
+                my $fl = $words[$j++];
+                if ($fl eq "-c" || $fl =~ /^-[A-Za-z]*c$/) {
+                  push @out, parse_cmd($words[$j], $depth + 1) if $j < @words;
+                  last;
+                }
+                $j++ if ($fl eq "-o" || $fl eq "+o") && $j < @words;
+              }
+            }
+          }
         }
       }
-      buf = buf c
+      @words = ();
+    };
+
+    my $i = 0;
+    while ($i < $len) {
+      my $c = substr($s, $i, 1);
+      if ($esc) { $cur .= $c; $in_word = 1; $esc = 0; $i++; next; }
+      if ($c eq "\\" && !$sq) { $esc = 1; $in_word = 1; $i++; next; }
+      if ($c eq "\x27" && !$dq) { $sq = !$sq; $in_word = 1; $i++; next; }
+      if ($c eq "\"" && !$sq) { $dq = !$dq; $in_word = 1; $i++; next; }
+      if (!$sq && !$dq) {
+        if ($c eq "#" && !$in_word) {
+          my $nl = index($s, "\n", $i);
+          last if $nl < 0;
+          $flush_seg->();
+          $i = $nl;
+          $c = "\n";
+        }
+        if ($c eq "\n") {
+          $flush_seg->();
+          $i++;
+          while (@heredocs && $i < $len) {
+            my ($strip, $delim) = @{shift @heredocs};
+            while ($i < $len) {
+              my $nl = index($s, "\n", $i);
+              my $line = ($nl < 0) ? substr($s, $i) : substr($s, $i, $nl - $i);
+              $i = ($nl < 0) ? $len : $nl + 1;
+              $line =~ s/\r$//;
+              $line =~ s/^\t+// if $strip;
+              last if $line eq $delim;
+            }
+          }
+          next;
+        }
+        my $two = ($i + 1 < $len) ? substr($s, $i, 2) : "";
+        if ($two eq "<<" && ($i + 2 >= $len || substr($s, $i + 2, 1) ne "<")) {
+          $flush_word->();
+          my $rest = substr($s, $i + 2);
+          if ($rest =~ /^(-?)[ \t]*(?:\x27([^\x27]+)\x27|"([^"]+)"|\\?([A-Za-z0-9_.-]+))/) {
+            my $strip = length($1) ? 1 : 0;
+            my $delim = defined($2) ? $2 : defined($3) ? $3 : $4;
+            push @heredocs, [$strip, $delim];
+            $i += 2 + $+[0];
+            next;
+          }
+        }
+        if ($two eq "&&" || $two eq "||") { $flush_seg->(); $i += 2; next; }
+        if ($c eq ";" || $c eq "|" || $c eq "(" || $c eq ")") { $flush_seg->(); $i++; next; }
+        if ($c eq " " || $c eq "\t" || $c eq "\r") { $flush_word->(); $i++; next; }
+      }
+      $cur .= $c; $in_word = 1; $i++;
     }
-    print buf
+    $flush_seg->();
+    return @out;
+  }
+
+  for my $seg (parse_cmd($src, 0)) {
+    print join("\x1f", @$seg), "\n";
   }
 ')" || exit 0
 
 note=""
+
+# _check_wrapped_heavy <args after heavy/heavy.sh>: check explicit MSBuild -m override on an already-wrapped command.
+_check_wrapped_heavy() {
+  local marg
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --light|--expensive|--type=*) shift ;;
+      --type) shift; [ "$#" -gt 0 ] && shift ;;
+      *) break ;;
+    esac
+  done
+  [ "$#" -gt 0 ] || return 0
+  heavy_scan_msbuild_m "$@"
+  if [ -n "$HEAVY_M_IS_MSBUILD" ] && [ -z "$HEAVY_M_SKIP" ] && [ "$msbuild_cap" -gt 0 ]; then
+    marg="$HEAVY_M_ARG"
+    [ "${#marg}" -le 64 ] || marg="${marg:0:64}..."
+    if [ -n "$HEAVY_M_BARE" ]; then
+      note="heavy-nudge: bare $marg uses unbounded MSBuild parallelism (cap is -m:$msbuild_cap). Omit bare -m so heavy injects -m:$msbuild_cap."
+    elif [ -n "$HEAVY_M_VAL" ] && [ "$HEAVY_M_VAL" -gt "$msbuild_cap" ]; then
+      note="heavy-nudge: $marg exceeds the dotnet-build MSBuild cap (-m:$msbuild_cap). Prefer \`heavy ...\` without overriding -m above $msbuild_cap to avoid CPU load spikes."
+    fi
+  fi
+}
+
+# _has_help_flag <args...>: true when a help or version flag appears before `--`.
+_has_help_flag() {
+  local a
+  for a in "$@"; do
+    case "$a" in
+      --) return 1 ;;
+      -h|-help|--help|-\?|-version|--version|-ver|-showsdks) return 0 ;;
+    esac
+  done
+  return 1
+}
+
 while IFS= read -r seg; do
   [ -n "$seg" ] || continue
-  # Tokenize the segment on whitespace without globbing.
-  set -f
-  # shellcheck disable=SC2086
-  set -- $seg
-  set +f
-  [ "$#" -gt 0 ] || continue
+  IFS=$'\x1f' read -r -a seg_words <<< "$seg"
+  [ "${#seg_words[@]}" -gt 0 ] || continue
+  set -- "${seg_words[@]}"
 
   # Strip leading VAR=val env assignments and benign command prefixes.
   while [ "$#" -gt 0 ]; do
@@ -95,62 +224,54 @@ while IFS= read -r seg; do
   first="${1##*/}"
   if [ "$first" = heavy ] || [ "$first" = heavy.sh ]; then
     shift
-    while [ "$#" -gt 0 ]; do
-      case "$1" in
-        --light|--expensive|--type=*) shift ;;
-        --type) shift; [ "$#" -gt 0 ] && shift ;;
-        *) break ;;
-      esac
-    done
-    [ "$#" -gt 0 ] || continue
-    heavy_scan_msbuild_m "$@"
-    if [ -n "$HEAVY_M_IS_MSBUILD" ] && [ -z "$HEAVY_M_SKIP" ] && [ "$msbuild_cap" -gt 0 ]; then
-      if [ -n "$HEAVY_M_BARE" ]; then
-        note="heavy-nudge: bare $HEAVY_M_ARG uses unbounded MSBuild parallelism (cap is -m:$msbuild_cap). Omit bare -m so heavy injects -m:$msbuild_cap."
-        break
-      elif [ -n "$HEAVY_M_VAL" ] && [ "$HEAVY_M_VAL" -gt "$msbuild_cap" ]; then
-        note="heavy-nudge: $HEAVY_M_ARG exceeds the dotnet-build MSBuild cap (-m:$msbuild_cap). Prefer \`heavy --type dotnet-build ...\` without overriding -m above $msbuild_cap to avoid CPU load spikes."
-        break
-      fi
-    fi
+    _check_wrapped_heavy "$@"
+    [ -n "$note" ] && break
     continue
   fi
 
-  # Command-position guard: only check segments whose executable actually invokes a heavy tool (or bash/sh running one).
+  # Command-position guard: only check segments whose executable invokes a heavy tool (or bash/sh running a heavy script).
   # Prevents false positives on git commit/grep/log, cat, ls, echo, rg, sed, awk, etc.
   case "$first" in
     dotnet|xcodebuild|xcrun|playwright|ui-evidence|ios-sim|ios-sim.sh) ;;
     npx)
-      case "${2:-}" in
-        *playwright*|*ui-evidence*) ;;
-        *) continue ;;
-      esac ;;
-    bash|sh)
-      case "${2:-}" in
-        *ios-sim.sh|*ui-evidence*|*heavy.sh)
-          if [ "${2##*/}" = heavy.sh ]; then
-            shift 2
-            while [ "$#" -gt 0 ]; do
-              case "$1" in
-                --light|--expensive|--type=*) shift ;;
-                --type) shift; [ "$#" -gt 0 ] && shift ;;
-                *) break ;;
-              esac
-            done
-            [ "$#" -gt 0 ] || continue
-            heavy_scan_msbuild_m "$@"
-            if [ -n "$HEAVY_M_IS_MSBUILD" ] && [ -z "$HEAVY_M_SKIP" ] && [ "$msbuild_cap" -gt 0 ]; then
-              if [ -n "$HEAVY_M_BARE" ]; then
-                note="heavy-nudge: bare $HEAVY_M_ARG uses unbounded MSBuild parallelism (cap is -m:$msbuild_cap). Omit bare -m so heavy injects -m:$msbuild_cap."
-                break
-              elif [ -n "$HEAVY_M_VAL" ] && [ "$HEAVY_M_VAL" -gt "$msbuild_cap" ]; then
-                note="heavy-nudge: $HEAVY_M_ARG exceeds the dotnet-build MSBuild cap (-m:$msbuild_cap). Prefer \`heavy --type dotnet-build ...\` without overriding -m above $msbuild_cap to avoid CPU load spikes."
-                break
-              fi
-            fi
-            continue
-          fi ;;
-        *) continue ;;
+      # Skip npx options (--yes, -y, --no-install, --package/-p <pkg>, etc.) to find the invoked package.
+      _npx_ok=0; _npx_i=2
+      while [ "$_npx_i" -le "$#" ]; do
+        eval "_npx_a=\"\${$_npx_i}\""
+        case "$_npx_a" in
+          -p|--package) _npx_i=$((_npx_i + 2)); continue ;;
+          -*) _npx_i=$((_npx_i + 1)); continue ;;
+          *playwright*|*ui-evidence*) _npx_ok=1; break ;;
+          *) break ;;
+        esac
+      done
+      unset _npx_i _npx_a
+      [ "$_npx_ok" = 1 ] || continue
+      unset _npx_ok ;;
+    bash|sh|zsh)
+      # Find script path after leading shell flags; `-c` payloads were already unwrapped into their own segments above.
+      _sh_i=2; _sh_target=""
+      while [ "$_sh_i" -le "$#" ]; do
+        eval "_sh_a=\"\${$_sh_i}\""
+        case "$_sh_a" in
+          -c|-*c) _sh_target=""; break ;;
+          -o|+o) _sh_i=$((_sh_i + 2)); continue ;;
+          -*) _sh_i=$((_sh_i + 1)); continue ;;
+          *) _sh_target="$_sh_a"; break ;;
+        esac
+      done
+      case "$_sh_target" in
+        *heavy.sh)
+          shift "$_sh_i"
+          _check_wrapped_heavy "$@"
+          unset _sh_i _sh_a _sh_target
+          [ -n "$note" ] && break
+          continue ;;
+        *ios-sim.sh|*ui-evidence*)
+          unset _sh_i _sh_a _sh_target ;;
+        *)
+          unset _sh_i _sh_a _sh_target
+          continue ;;
       esac ;;
     *) continue ;;
   esac
@@ -160,19 +281,37 @@ while IFS= read -r seg; do
     case "${2:-}" in
       ""|--version|--info|--list-sdks|--list-runtimes|--help|-h|clean|sln|new) continue ;;
     esac
+    _has_help_flag "${@:2}" && continue
   elif [ "$first" = xcodebuild ]; then
+    _has_help_flag "${@:2}" && continue
+  elif [ "$first" = ui-evidence ]; then
     case "${2:-}" in
-      -version|-showsdks|-help|--help) continue ;;
+      ""|doctor|--help|-h|--version|-version) continue ;;
     esac
   fi
 
   # Classify using the single shared classifier and MSBuild scanner from heavy-config.sh.
   cls="$(heavy_classify_cmd "$@")"
   heavy_scan_msbuild_m "$@"
-  if [ "$cls" = default ] && [ -n "$HEAVY_M_IS_MSBUILD" ]; then
-    cls="dotnet-build"
-  fi
+  [ -n "$HEAVY_M_SKIP" ] && continue
+
   case "$cls" in
+    default)
+      # Whole-solution / publish / pack / format commands stay on the box-wide `default` pool: advise plain `heavy <cmd>`
+      # (never `--type dotnet-build`, which would move them off the memory-guarded `heavy-job.lock` pool).
+      if [ "$first" = dotnet ]; then
+        case "${2:-}" in
+          build|msbuild|publish|pack|restore)
+            note="heavy-nudge: run this under \`heavy <cmd>\` instead of invoking dotnet directly (applies the box-wide memory-guarded lock, -m:$msbuild_cap, and MSBUILDDISABLENODEREUSE=1)."
+            break ;;
+          test)
+            note="heavy-nudge: run this under \`heavy <cmd>\` instead of invoking dotnet test directly (applies the heavy lock, CPU, and timeout limits)."
+            break ;;
+          format)
+            note="heavy-nudge: run this under \`heavy <cmd>\` instead of invoking dotnet format directly (applies the box-wide memory-guarded lock and CPU limits)."
+            break ;;
+        esac
+      fi ;;
     dotnet-build)
       note="heavy-nudge: run this under \`heavy <cmd>\` (or \`heavy --type dotnet-build <cmd>\`) instead of invoking dotnet directly (applies the slot cap, -m:$msbuild_cap, and MSBUILDDISABLENODEREUSE=1)."
       break ;;
@@ -189,5 +328,6 @@ while IFS= read -r seg; do
 done <<< "$segments"
 
 [ -n "$note" ] || exit 0
-jq -nc --arg ctx "$note" '{hookSpecificOutput: {hookEventName: "PreToolUse", additionalContext: $ctx}}' 2>/dev/null || true
+# Pipe note on stdin (never pass payload-derived text on jq argv, .agents/rules/hooks-protocol.md).
+printf '%s' "$note" | jq -Rsc '{hookSpecificOutput: {hookEventName: "PreToolUse", additionalContext: .}}' 2>/dev/null || true
 exit 0

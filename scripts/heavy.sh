@@ -549,17 +549,70 @@ reclaim_slot() {
   rmdir "$d" 2>/dev/null; return 0
 }
 
+# _pool_live_count <base>: add count of active slots under <base> and <base>.<k> to _COMPILE_IN_USE (pure bash + kill -0).
+# A slot with a dead owner and dead job_holds is ignored; an empty slot dir (holder between mkdir and owner write) counts as live.
+_pool_live_count() {
+  local base="$1" d hf line pid
+  for d in "$base" "$base".*; do
+    [ -d "$d" ] || continue
+    if [ "$d" != "$base" ]; then
+      case "${d#"$base."}" in ""|*[!0-9]*|0) continue ;; esac
+    fi
+    hf="$d/owner"; [ -f "$hf" ] || hf="$d/pid"
+    if [ -f "$hf" ]; then
+      line=""; { IFS= read -r line < "$hf" 2>/dev/null || true; }
+      pid="${line%% *}"
+      case "$pid" in
+        ""|*[!0-9]*) _COMPILE_IN_USE=$((_COMPILE_IN_USE + 1)) ;;
+        *) if kill -0 "$pid" 2>/dev/null || job_holds "$d"; then _COMPILE_IN_USE=$((_COMPILE_IN_USE + 1)); fi ;;
+      esac
+    else
+      _COMPILE_IN_USE=$((_COMPILE_IN_USE + 1))
+    fi
+  done
+}
+
+# _compile_pools_in_use: count total active compile slots across box-wide, light, dotnet-build, and dotnet-test pools.
+_compile_pools_in_use() {
+  _COMPILE_IN_USE=0
+  _pool_live_count "$LOCK"
+  _pool_live_count "$LIGHT_LOCK"
+  _pool_live_count "$LOCKS/heavy-class-dotnet-build.lock"
+  _pool_live_count "$LOCKS/heavy-class-dotnet-test.lock"
+}
+
+# _compile_shared_cap <cls_cap>: shared ceiling across compile pools so dotnet-build, dotnet-test, light, and box-wide
+# cannot multiply past the box compile budget (honors an explicit registry cap above the box default).
+_compile_shared_cap() {
+  local cls_cap="$1" base_cap
+  base_cap="$(_heavy_dotnet_default_cap)"
+  if [ "$cls_cap" -gt "$base_cap" ]; then printf '%s\n' "$cls_cap"; else printf '%s\n' "$base_cap"; fi
+}
+
 # slot_still_allowed <k>: box-wide slot k is within the cap and, for a non-meta job, outside the reserve, as read now.
-# Light slot k: within the light cap. Per-class slot k: within the class cap (#7482).
+# Light slot k: within the light cap. Per-class slot k: within the class cap (forced fresh read, #7482) and, for compile
+# classes on slots > 1, within the shared compile-pool ceiling (this slot dir is already created by mkdir so <= shared_cap).
 slot_still_allowed() {
-  local k="$1" cap res
+  local k="$1" cap res was_pinned cname shared_cap
   if [ "$label" = light ]; then [ "$k" -le "$(heavy_light_cap "$LIGHT_GIVEN")" ]; return; fi
   case "$label" in
     class:*)
+      cname="${label#class:}"
+      was_pinned="$_HEAVY_REG_PINNED"
       _HEAVY_REG_PINNED=0
-      heavy_registry_refresh >/dev/null 2>&1 || true
-      [ "$k" -le "$(heavy_class_cap "${label#class:}" "$CLASS_GIVEN")" ]
-      return ;;
+      heavy_registry_refresh force >/dev/null 2>&1 || true
+      cap="$(heavy_class_cap "$cname" "$CLASS_GIVEN")"
+      _HEAVY_REG_PINNED="$was_pinned"
+      [ "$k" -le "$cap" ] || return 1
+      case "$cname" in
+        dotnet-build|dotnet-test)
+          if [ "$k" -gt 1 ]; then
+            shared_cap="$(_compile_shared_cap "$cap")"
+            _compile_pools_in_use
+            [ "$_COMPILE_IN_USE" -le "$shared_cap" ] || return 1
+          fi ;;
+      esac
+      return 0 ;;
   esac
   cap="$(heavy_cap "$GIVEN_SLOTS")"; [ "$k" -le "$cap" ] || return 1
   [ "$PRIORITY" = meta ] && return 0
@@ -676,10 +729,11 @@ reserve_note() {
 # acquire <label> <base> <slots>: take one slot of a mkdir-mutex pool; a slot whose owner pid is gone is reclaimed.
 acquire() {
   local label="$1" base="$2" slots="$3" waited=0 printed=0 told=0 k d got="" free_wait held
-  local fifo=1 older stood told_at=0 told_pid="" rtold=0 rtold_at=0
+  local fifo=1 older stood told_at=0 told_pid="" rtold=0 rtold_at=0 is_compile_class=0 shared_cap=""
   [ "$PRIORITY" = meta ] && fifo=0
+  case "$label" in class:dotnet-build|class:dotnet-test) is_compile_class=1 ;; esac
   while [ -z "$got" ]; do
-    free_wait=0; held=0; older=""; stood=0
+    free_wait=0; held=0; older=""; stood=0; shared_cap=""
     # Re-read the cap and the reservation each pass: a drained queue releases waiting lane jobs promptly, and a lowered cap
     # keeps them off the slots above it (nothing running is pre-empted). The memory guard below is slow (two vm_stat forks
     # without /proc/meminfo), so a slot taken is checked again against the cap and reserve read after the take (#2718).
@@ -693,11 +747,13 @@ acquire() {
         _HEAVY_REG_PINNED=0
         heavy_registry_refresh >/dev/null 2>&1 || true
         _HEAVY_REG_PINNED=1
-        slots="$(heavy_class_cap "${label#class:}" "$CLASS_GIVEN")" ;;
+        slots="$(heavy_class_cap "${label#class:}" "$CLASS_GIVEN")"
+        [ "$is_compile_class" = 1 ] && shared_cap="$(_compile_shared_cap "$slots")" ;;
     esac
-    # The light pool: its cap, read now, and the hold for a box-wide waiter short of memory (rule 3; a meta job skips the hold).
-    if [ "$label" = light ]; then
-      slots="$(heavy_light_cap "$LIGHT_GIVEN")"
+    # The light pool and per-class compile pools (dotnet-build, dotnet-test): cap read now, and hold back while a
+    # box-wide waiter is short of memory (rule 3; a meta job skips the hold).
+    if [ "$label" = light ] || [ "$is_compile_class" = 1 ]; then
+      [ "$label" = light ] && slots="$(heavy_light_cap "$LIGHT_GIVEN")"
       if [ "$PRIORITY" != meta ] && boxwide_starved; then
         held=1; free_wait=1
         # A new hold (told was reset on a pass that wasn't held) or a hold for another waiter says so at once; a hold that goes
@@ -711,9 +767,14 @@ acquire() {
     fi
     [ "$held" = 1 ] || for k in $(seq 1 "$slots"); do
       if [ "$k" -eq 1 ]; then d="$base"; else d="$base.$k"; fi
-      # Box-wide slots above 1 need the memory guard; the per-session and light pools don't.
+      # Box-wide slots above 1 and compile-class slots above 1 need the memory guard; compile classes also honor the
+      # shared compile-pool ceiling across box-wide, light, dotnet-build, and dotnet-test so pools cannot stampede memory.
       if [ "$label" = box-wide ] && [ "$PRIORITY" != meta ] && [ "$k" -le "$RESERVE" ]; then [ -d "$d" ] || free_wait=1; continue; fi
-      if [ "$k" -gt 1 ] && [ "$label" = box-wide ] && ! mem_ok "$k"; then continue; fi
+      if [ "$k" -gt 1 ] && { [ "$label" = box-wide ] || [ "$is_compile_class" = 1 ]; } && ! mem_ok "$k"; then continue; fi
+      if [ "$k" -gt 1 ] && [ "$is_compile_class" = 1 ]; then
+        _compile_pools_in_use
+        [ "$_COMPILE_IN_USE" -lt "$shared_cap" ] || continue
+      fi
       if job_holds "$d"; then continue; fi
       # Rule 4: stand back while an older waiter of this pool that could take slot k is queued. One lookup covers every slot that
       # waiter could take; a slot above its count needs another (#5786), and once none is found no higher slot has one either.
@@ -781,7 +842,12 @@ export AW_HEAVY_LOCK_HELD=1 AW_HEAVY_MODE="$mode" AW_HEAVY_TYPE="$job_type"
 # Keep one job from taking the whole box: fewer cores per .NET process (MSBuild -m, test parallelism), no MSBuild
 # worker reuse (nodes exit with the build instead of staying resident between builds).
 # Precedence: caller env > registry env > built-in class defaults (#7482).
-class_cpus="$(heavy_class_cpus "$job_type")"
+# Compiling dotnet commands on the box-wide `default` pool (e.g. bare `dotnet build -warnaserror`, `dotnet test --solution`,
+# `dotnet publish`, `dotnet format`) keep dotnet-build's CPU cap (2) for parallel-agent headroom unless `--type default` was explicit.
+_cpu_class="$job_type"
+if [ "$job_type" = default ] && [ "$req_type" != default ] && [ -n "$compiles" ]; then _cpu_class="dotnet-build"; fi
+class_cpus="$(heavy_class_cpus "$_cpu_class")"
+unset _cpu_class
 export DOTNET_PROCESSOR_COUNT="${AW_HEAVY_CPUS:-$class_cpus}"
 class_env_lines="$(heavy_class_env "$job_type")"
 if [ -n "$class_env_lines" ]; then

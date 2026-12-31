@@ -4,7 +4,7 @@
 #
 #   install-heavy-nudge.sh [--provider claude|codex|cursor] [--uninstall]   AW_DRY_RUN=1 prints what it would do.
 #
-#   claude  PreToolUse Bash
+#   claude  PreToolUse ^Bash$ (regex avoids colliding with providers/claude/install-hooks.sh's exact "Bash" safety group replace)
 #   codex   PreToolUse .* (the adapter maps shell to Bash)
 #   cursor  preToolUse Shell (beforeShellExecution is left out so each Shell call is checked once)
 # Stages config/lib/heavy-config.sh beside the hook under <hooks-dir>/lib/ so the installed copy reads heavy-registry.json.
@@ -23,7 +23,7 @@ esac
 
 aw_hooks_init "$AW_PROVIDER"
 case "$AW_PROVIDER" in
-  claude) EVENT=PreToolUse; MATCHER="Bash" ;;
+  claude) EVENT=PreToolUse; MATCHER="^Bash$" ;;
   codex) EVENT=PreToolUse; MATCHER=".*" ;;
   cursor) EVENT=preToolUse; MATCHER="Shell" ;;
 esac

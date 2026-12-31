@@ -223,15 +223,54 @@ check "malformed heavy-registry.json falls back to default (loaded=false, xcodeb
   "$(H status --json | jq -r '"\(.registry.loaded)/\(.classes.xcodebuild.cap)"')" "false/1"
 rm -f "$STATE/heavy-registry.json"
 
-# --- 3. Auto-classification & regression checks (Aw.Evidence, dotnet format, slnx, verify-changed) ---
-check "classify: dotnet build" "$(heavy_classify_cmd dotnet build App.csproj)" "dotnet-build"
-check "classify: path-qualified dotnet msbuild" "$(heavy_classify_cmd "$STUB/dotnet" msbuild Foo.proj)" "dotnet-build"
+# --- 2b. Registry cache invalidation: same-second equal-length edit, symlink target edit, torn-read recovery, multi-zero rejection ---
+reset
+printf '{"classes":{"xcodebuild":{"slots":2}}}\n' > "$STATE/heavy-registry.json"
+check "cache same-second: initial cap is 2" "$(heavy_registry_refresh; heavy_class_cap xcodebuild)" "2"
+# Same-second, identical 39-byte edit in the SAME shell process (must not stay stale!)
+heavy_registry_refresh >/dev/null 2>&1 || true
+check "cache same-second (in-process): before edit cap=2" "$(heavy_class_cap xcodebuild)" "2"
+printf '{"classes":{"xcodebuild":{"slots":1}}}\n' > "$STATE/heavy-registry.json"
+check "cache same-second (in-process): equal-length edit immediately sees cap=1" "$(heavy_class_cap xcodebuild)" "1"
+# Torn-read recovery: corrupt write is NEVER cached; subsequent valid write is picked up immediately
+printf '{"classes":{"xcodebuild":{"slots":' > "$STATE/heavy-registry.json"
+check "cache torn-read: invalid JSON falls back to built-in cap 1" "$(heavy_class_cap xcodebuild)" "1"
+printf '{"classes":{"xcodebuild":{"slots":3}}}\n' > "$STATE/heavy-registry.json"
+check "cache torn-read: subsequent valid write immediately recovers cap=3" "$(heavy_class_cap xcodebuild)" "3"
+# Symlinked heavy-registry.json follows target edits
+SYM_TARGET="$WORK/reg-target.json"
+printf '{"classes":{"xcodebuild":{"slots":2}}}\n' > "$SYM_TARGET"
+rm -f "$STATE/heavy-registry.json"
+ln -s "$SYM_TARGET" "$STATE/heavy-registry.json"
+heavy_registry_refresh >/dev/null 2>&1 || true
+check "cache symlink: initial target cap=2" "$(heavy_class_cap xcodebuild)" "2"
+printf '{"classes":{"xcodebuild":{"slots":4}}}\n' > "$SYM_TARGET"
+check "cache symlink: editing symlink target immediately sees cap=4" "$(heavy_class_cap xcodebuild)" "4"
+# Multi-zero strings ("00") are rejected in caps and cpus
+printf '{"classes":{"xcodebuild":{"slots":"00","cpus":"00"}}}\n' > "$SYM_TARGET"
+check "multi-zero cap '00' falls back to built-in default (1)" "$(heavy_class_cap xcodebuild)" "1"
+check "multi-zero cpus '00' falls back to built-in default (4)" "$(heavy_class_cpus xcodebuild)" "4"
+echo "00" > "$STATE/heavy-slots-cap"
+check "heavy-slots-cap '00' falls back to default (1)" "$(heavy_cap 1)" "1"
+rm -f "$STATE/heavy-registry.json" "$STATE/heavy-slots-cap" "$SYM_TARGET"
+
+# --- 3. Auto-classification & regression checks (Aw.Evidence, dotnet format, slnx, bare build, --no-build, verify-changed) ---
+check "classify: dotnet build App.csproj" "$(heavy_classify_cmd dotnet build App.csproj)" "dotnet-build"
+check "classify: bare dotnet build -warnaserror -> default (box-wide memory-guarded)" \
+  "$(heavy_classify_cmd dotnet build -warnaserror)" "default"
+check "classify: path-qualified dotnet msbuild Foo.proj" "$(heavy_classify_cmd "$STUB/dotnet" msbuild Foo.proj)" "dotnet-build"
+check "classify: bare dotnet msbuild -> default" "$(heavy_classify_cmd dotnet msbuild)" "default"
 check "classify: dotnet build Aw.Evidence -> dotnet-build (not ui-evidence)" \
   "$(heavy_classify_cmd dotnet build src/Evidence/Aw.Evidence.Host/Aw.Evidence.Host.csproj)" "dotnet-build"
 check "classify: dotnet test Aw.Evidence.Tests -> dotnet-test (not ui-evidence)" \
   "$(heavy_classify_cmd dotnet test --project tests/Aw.Evidence.Tests)" "dotnet-test"
-check "classify: dotnet test --filter playwright -> dotnet-test (not playwright)" \
-  "$(heavy_classify_cmd dotnet test --filter playwright)" "dotnet-test"
+check "classify: dotnet test --project tests/T --filter playwright -> dotnet-test (not playwright)" \
+  "$(heavy_classify_cmd dotnet test --project tests/T --filter playwright)" "dotnet-test"
+check "classify: dotnet test --solution AgenticWorkflow.slnx -> default" \
+  "$(heavy_classify_cmd dotnet test --solution AgenticWorkflow.slnx --filter-trait Lane=unit)" "default"
+check "classify: bare dotnet test -> default" "$(heavy_classify_cmd dotnet test)" "default"
+check "classify: dotnet test --no-build --project tests/Aw.Kernel.Tests -> default (session-only light)" \
+  "$(heavy_classify_cmd dotnet test --no-build --project tests/Aw.Kernel.Tests)" "default"
 check "classify: dotnet run Aw.Evidence -> ui-evidence" \
   "$(heavy_classify_cmd dotnet run --project src/Evidence/Aw.Evidence.Host)" "ui-evidence"
 check "classify: dotnet run other -> dotnet-build" \
@@ -277,10 +316,22 @@ has "Aw.Evidence dotnet build injects -m:2" "$out" "Aw.Evidence.Host.csproj -m:2
 
 out="$(H dotnet build AgenticWorkflow.slnx -warnaserror)"
 has "whole-solution build keeps box-wide heavy-job.lock" "$out" "slot=$LOCKS/heavy-job.lock"
+has "whole-solution build keeps DOTNET_PROCESSOR_COUNT=2" "$out" "cpus=2"
 has "whole-solution build still injects -m:2" "$out" "args=build AgenticWorkflow.slnx -warnaserror -m:2"
+
+out="$(H dotnet build -warnaserror)"
+has "bare dotnet build -warnaserror routes to default heavy-job.lock" "$out" "type=default"
+has "bare dotnet build -warnaserror takes heavy-job.lock" "$out" "slot=$LOCKS/heavy-job.lock"
+has "bare dotnet build -warnaserror keeps DOTNET_PROCESSOR_COUNT=2" "$out" "cpus=2"
+has "bare dotnet build -warnaserror still injects -m:2" "$out" "args=build -warnaserror -m:2"
+
+out="$(H dotnet test --no-build --project tests/Aw.Kernel.Tests)"
+has "dotnet test --no-build stays mode=light" "$out" "mode=light"
+has "dotnet test --no-build stays session-only (AW_HEAVY_SLOT unset)" "$out" "slot=unset"
 
 out="$(H dotnet publish src/Meta/Aw.Meta.Host/Aw.Meta.Host.csproj)"
 has "dotnet publish keeps box-wide heavy-job.lock" "$out" "slot=$LOCKS/heavy-job.lock"
+has "dotnet publish keeps DOTNET_PROCESSOR_COUNT=2" "$out" "cpus=2"
 has "dotnet publish still injects -m:2" "$out" "Aw.Meta.Host.csproj -m:2"
 
 out="$(H dotnet msbuild Foo.proj)"
@@ -372,8 +423,8 @@ rm -rf "$LOCKS/heavy-class-custom-gpu.lock"
 wait_for 'started cg1'
 check "custom-class revert: job takes slot 1 once slot 1 frees" "$(yn 'started cg1')" "yes"
 
-# 6c. Take-then-check cap lowering mid-acquire (slot_still_allowed class:*):
-# An mkdir shim lowers xcodebuild cap from 2 to 1 right before mkdir of slot 2!
+# 6c. Take-then-check cap lowering mid-acquire (slot_still_allowed class:*), including same-second equal-length edit!
+# An mkdir shim lowers xcodebuild cap from 2 to 1 (identical 39-byte length, same second) right before mkdir of slot 2!
 reset
 printf '{"classes":{"xcodebuild":{"slots":2}}}\n' > "$STATE/heavy-registry.json"
 mkdir -p "$LOCKS/heavy-class-xcodebuild.lock"
@@ -388,17 +439,67 @@ chmod +x "$SHIM_LOWER/mkdir"
 JOB_ENV="AW_HEAVY_TEST_PATH=$SHIM_LOWER:$STUB"
 job xl1 xcodebuild -scheme Lowered
 wait_for 'waiting xl1'; sleep 1.5
-check "slot_still_allowed class:*: cap lowered to 1 mid-acquire gives slot 2 back and keeps waiting" \
+check "slot_still_allowed class:*: same-second equal-length cap drop to 1 gives slot 2 back and keeps waiting" \
   "$(yn '! started xl1 && [ ! -d "$LOCKS/heavy-class-xcodebuild.lock.2" ]')" "yes"
 rm -rf "$LOCKS/heavy-class-xcodebuild.lock"
 wait_for 'started xl1'
 check "slot_still_allowed class:*: starts once slot 1 is free" "$(yn 'started xl1')" "yes"
 
+# 6e. Compile-pool memory floor (mem_ok) + shared compile-pool ceiling + boxwide_starved hold on dotnet-build/dotnet-test:
+reset
+# mem_ok blocks dotnet-build slot 2 when free RAM is below AW_HEAVY_MIN_FREE_MB, while slot 1 still starts!
+printf '{"classes":{"dotnet-build":{"slots":2}}}\n' > "$STATE/heavy-registry.json"
+JOB_ENV="AW_HEAVY_MIN_FREE_MB=999999999"
+job mb1 dotnet build One.csproj; wait_for 'started mb1'
+job mb2 dotnet build Two.csproj; wait_for 'waiting mb2'; sleep 1.5
+check "compile-pool mem_ok: slot 1 runs, slot 2 blocked when free RAM below floor" \
+  "$(yn 'started mb1 && ! started mb2 && [ ! -d "$LOCKS/heavy-class-dotnet-build.lock.2" ]')" "yes"
+go mb1; wait_for 'started mb2'
+check "compile-pool mem_ok: waiting build takes slot 1 once slot 1 frees" "$(yn 'started mb2')" "yes"
+
+# Shared compile-pool ceiling: with heavy-light-cap=2, 1 dotnet-build + 1 dotnet-test already hit shared_cap=2,
+# so a second dotnet-build (slot 2) waits until one of the compile pools releases!
+reset
+echo 2 > "$STATE/heavy-light-cap"
+JOB_ENV="AW_HEAVY_MIN_FREE_MB=0 AW_HEAVY_MIN_FREE_HIGH_MB=0"
+job cp1 dotnet build One.csproj; wait_for 'started cp1'
+job cp2 dotnet test --project tests/T.csproj; wait_for 'started cp2'
+job cp3 dotnet build Two.csproj; wait_for 'waiting cp3'; sleep 1.5
+check "shared compile-pool cap: dotnet-build slot 2 blocked while dotnet-build + dotnet-test already fill shared cap 2" \
+  "$(yn 'started cp1 && started cp2 && ! started cp3 && [ ! -d "$LOCKS/heavy-class-dotnet-build.lock.2" ]')" "yes"
+go cp2; wait_for 'started cp3'
+check "shared compile-pool cap: dotnet-build slot 2 starts once dotnet-test releases" \
+  "$(yn 'started cp3 && [ -d "$LOCKS/heavy-class-dotnet-build.lock.2" ]')" "yes"
+
+# boxwide_starved hold: while a live box-wide waiter is blocked on slot 2's memory floor, dotnet-build holds back!
+reset
+echo 2 > "$STATE/heavy-slots-cap"
+mkdir -p "$LOCKS/heavy-job.lock" "$LOCKS/heavy-wait"
+echo "$$ 2026-01-01T00:00:00Z session=x held" > "$LOCKS/heavy-job.lock/owner"
+sleep 60 & bw_live=$!; bgpids+=("$bw_live")
+if [ -r "/proc/$bw_live/stat" ]; then
+  _l="$(cat "/proc/$bw_live/stat")"; read -r -a _f <<< "${_l##*) }"; _bst="${_f[19]:-}"
+else
+  _l="$(ps -o lstart= -p "$bw_live" 2>/dev/null)"; read -r -a _f <<< "$_l"; _bst="$(IFS=_; printf '%s' "${_f[*]-}")"
+fi
+printf '{"pid":%s,"session":%s,"lock":"box-wide","since":"2026-01-01T00:00:00Z","start":"%s","slots":2,"argv":["dotnet","build"],"cwd":"/","fifo":1}\n' \
+  "$bw_live" "$$" "$_bst" > "$LOCKS/heavy-wait/$bw_live"
+JOB_ENV="AW_HEAVY_MIN_FREE_MB=999999999"
+job bh1 dotnet build Held.csproj
+wait_for 'waiting bh1'; sleep 1.5
+check "compile-pool boxwide_starved: dotnet-build holds back while box-wide waiter is starved of memory" \
+  "$(yn '! started bh1')" "yes"
+has "compile-pool boxwide_starved: emits hold note" "$(cat "$RUN/out.bh1")" "heavy: holding this build back: box-wide job $bw_live"
+rm -f "$LOCKS/heavy-wait/$bw_live"
+wait_for 'started bh1'
+check "compile-pool boxwide_starved: resumes once box-wide waiter clears" "$(yn 'started bh1')" "yes"
+kill "$bw_live" 2>/dev/null || true
+
 # 6d. Per-class older_peer cap re-read ($k > $PEER_SLOTS on 2-slot class):
 # An older waiter wrote slots:1 while registry raises playwright cap to 2 -> older waiter can take slot 2 too, so newer job stands back!
 reset
 printf '{"classes":{"playwright":{"slots":2}}}\n' > "$STATE/heavy-registry.json"
-(while kill -0 "$$" 2>/dev/null; do sleep 1; done) & live=$!; bgpids+=("$live")
+sleep 60 & live=$!; bgpids+=("$live")
 mkdir -p "$LOCKS/heavy-wait"
 # Compute start token matching heavy.sh's pid_start
 if [ -r "/proc/$live/stat" ]; then

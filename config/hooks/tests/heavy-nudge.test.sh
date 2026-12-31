@@ -43,12 +43,32 @@ run_hook() {
 }
 
 # --- 1. Raw commands get advisory nudges and exit 0 ---
-run_hook Bash "dotnet build AgenticWorkflow.slnx -warnaserror"
-check "raw dotnet build exits 0 (advisory)" "$rc" "0"
-has "raw dotnet build suggests heavy" "$ctx" "heavy --type dotnet-build"
-has "raw dotnet build mentions -m:2 cap" "$ctx" "-m:2"
+run_hook Bash "dotnet build App.csproj"
+check "raw project dotnet build exits 0 (advisory)" "$rc" "0"
+has "raw project dotnet build suggests heavy --type dotnet-build" "$ctx" "heavy --type dotnet-build"
+has "raw project dotnet build mentions -m:2 cap" "$ctx" "-m:2"
 lacks "hook never outputs permissionDecision" "$out" "permissionDecision"
 lacks "hook never outputs updatedInput" "$out" "updatedInput"
+
+# Default-pool dotnet commands advise plain `heavy <cmd>` (NEVER counterproductive `--type dotnet-build`)!
+run_hook Bash "dotnet build AgenticWorkflow.slnx -warnaserror"
+has "raw slnx dotnet build suggests plain heavy <cmd>" "$ctx" 'run this under `heavy <cmd>`'
+lacks "raw slnx dotnet build does NOT advise --type dotnet-build" "$ctx" "--type dotnet-build"
+
+run_hook Bash "dotnet build -warnaserror"
+has "raw bare dotnet build -warnaserror suggests plain heavy <cmd>" "$ctx" 'run this under `heavy <cmd>`'
+lacks "raw bare dotnet build -warnaserror does NOT advise --type dotnet-build" "$ctx" "--type dotnet-build"
+
+run_hook Bash "dotnet publish src/Meta/Aw.Meta.Host/Aw.Meta.Host.csproj"
+has "raw dotnet publish suggests plain heavy <cmd>" "$ctx" 'run this under `heavy <cmd>`'
+lacks "raw dotnet publish does NOT advise --type dotnet-build" "$ctx" "--type dotnet-build"
+
+run_hook Bash "dotnet test --solution AgenticWorkflow.slnx --filter-trait Lane=unit --ignore-exit-code 8"
+has "raw solution dotnet test suggests plain heavy <cmd>" "$ctx" 'run this under `heavy <cmd>`'
+lacks "raw solution dotnet test does NOT advise --type dotnet-test" "$ctx" "--type dotnet-test"
+
+run_hook Bash "dotnet format --verify-no-changes"
+has "raw dotnet format suggests plain heavy <cmd>" "$ctx" 'run this under `heavy <cmd>`'
 
 run_hook Bash "dotnet build src/Evidence/Aw.Evidence.Host/Aw.Evidence.Host.csproj"
 has "raw Aw.Evidence dotnet build nudges dotnet-build (not ui-evidence)" "$ctx" "heavy --type dotnet-build"
@@ -60,8 +80,21 @@ run_hook Bash "dotnet test --project tests/Aw.Sindri.Tests"
 check "raw dotnet test exits 0" "$rc" "0"
 has "raw dotnet test suggests heavy --type dotnet-test" "$ctx" "heavy --type dotnet-test"
 
-run_hook Bash "dotnet test --filter playwright"
+run_hook Bash "dotnet test --project tests/Aw.Sindri.Tests --filter playwright"
 has "raw dotnet test --filter playwright nudges dotnet-test (not playwright)" "$ctx" "heavy --type dotnet-test"
+
+# Quoted env values, subshells, bash -c wrappers, and npx flags
+run_hook Bash 'FOO="bar baz" dotnet build App.csproj'
+has "quoted env var before dotnet build still nudges" "$ctx" "heavy --type dotnet-build"
+
+run_hook Bash '(dotnet build App.csproj)'
+has "subshell (dotnet build) still nudges" "$ctx" "heavy --type dotnet-build"
+
+run_hook Bash 'bash -c "dotnet build App.csproj"'
+has "bash -c wrapped raw dotnet build still nudges" "$ctx" "heavy --type dotnet-build"
+
+run_hook Bash "npx --yes playwright test"
+has "npx --yes playwright test still nudges" "$ctx" "heavy --type playwright"
 
 run_hook Bash "xcodebuild -scheme App -destination 'platform=iOS Simulator' build"
 check "raw xcodebuild exits 0" "$rc" "0"
@@ -122,6 +155,12 @@ check "registry msbuild_m=4 allows -m:4 silently" "$rc:$out" "0:"
 run_hook Bash "heavy dotnet build App.csproj -m:8" AW_HEAVY_REGISTRY="$WORK/reg.json"
 has "registry msbuild_m=4 nudges on -m:8" "$ctx" "-m:8 exceeds the dotnet-build MSBuild cap (-m:4)"
 
+run_hook Bash 'heavy bash -c "dotnet build App.csproj"'
+check "wrapped heavy bash -c dotnet build stays silent (not unwrapped)" "$rc:$out" "0:"
+
+run_hook Bash 'bash -c "heavy dotnet build App.csproj -m:16"'
+has "bash -c wrapped heavy with -m:16 catches override" "$ctx" "-m:16 exceeds the dotnet-build MSBuild cap (-m:2)"
+
 # --- 3. Negative controls: routine repo commands never false-positive ---
 for safe in \
   "git status" \
@@ -129,7 +168,13 @@ for safe in \
   "dotnet --version" \
   "dotnet --info" \
   "dotnet clean" \
+  "dotnet build --help" \
+  "dotnet test --help" \
+  "dotnet format -h" \
   "xcodebuild -version" \
+  "xcodebuild -scheme App -help" \
+  "ui-evidence doctor" \
+  "ui-evidence --version" \
   'git commit -m "fix playwright flake"' \
   "git grep -n ios-sim scripts/" \
   "cat scripts/ios-sim.sh" \
@@ -140,6 +185,13 @@ for safe in \
   run_hook Bash "$safe"
   check "negative control '$safe' stays silent" "$rc:$out" "0:"
 done
+
+# Multi-line quoted commit message and heredoc body never false-positive
+run_hook Bash $'git commit -m "fix:\ndotnet build broken"'
+check "multi-line quoted string with dotnet build stays silent" "$rc:$out" "0:"
+
+run_hook Bash $'cat <<\'EOF\'\ndotnet build App.csproj\nEOF'
+check "heredoc body with dotnet build stays silent" "$rc:$out" "0:"
 
 run_hook Read "dotnet build App.csproj"
 check "non-Bash tool stays silent" "$rc:$out" "0:"
@@ -153,13 +205,22 @@ check "AW_HEAVY_LOCK_HELD=1 silences hook" "$rc:$out" "0:"
 run_hook Bash "dotnet build App.csproj" AW_JUDGE_CHILD=1
 check "AW_JUDGE_CHILD=1 silences hook" "$rc:$out" "0:"
 
-# --- 4. 200 KB payload test (.agents/rules/hooks-protocol.md) ---
+# --- 4. 200 KB payload test (multiline AND single-line latency bound, .agents/rules/hooks-protocol.md) ---
 { printf 'dotnet build App.csproj\n# '; head -c 210000 /dev/zero | tr '\0' x; } > "$WORK/big.cmd"
 jq -nc --rawfile c "$WORK/big.cmd" '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:$c}}' > "$WORK/big.payload"
 out_big="$(bash "$HOOK" < "$WORK/big.payload" 2>"$WORK/big.err")"; rc_big=$?
 ctx_big="$(printf '%s' "$out_big" | jq -r '.hookSpecificOutput.additionalContext // empty' 2>/dev/null || true)"
 check "200 KB payload exits 0" "$rc_big" "0"
 has "200 KB payload still detects dotnet build" "$ctx_big" "heavy --type dotnet-build"
+
+# 210 KB single-line quoted command must finish well under 2s (no O(N^2) awk stall)
+{ printf 'echo "dotnet build '; head -c 210000 /dev/zero | tr '\0' x; printf '"'; } > "$WORK/big1.cmd"
+jq -nc --rawfile c "$WORK/big1.cmd" '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:$c}}' > "$WORK/big1.payload"
+t0=$SECONDS
+out_big1="$(bash "$HOOK" < "$WORK/big1.payload" 2>"$WORK/big1.err")"; rc_big1=$?
+dt=$((SECONDS - t0))
+check "210 KB single-line quoted command stays silent" "$rc_big1:$out_big1" "0:"
+check "210 KB single-line finishes fast (<= 5s, actual ${dt}s)" "$([ "$dt" -le 5 ] && echo fast || echo slow)" "fast"
 
 # --- 5. Fast path: non-matching command with empty PATH forks nothing and exits 0 ---
 out="$(printf '{"tool_name":"Bash","tool_input":{"command":"git status"}}' | PATH="" "$BASH" "$HOOK" 2>&1)"; rc=$?
@@ -174,8 +235,12 @@ echo '{"version":1}' > "$IH/.cursor/hooks.json"
 HOME="$IH" AW_STATE_DIR="$WORK/inst-state" bash "$INST" --provider claude >/dev/null 2>&1
 check "installer claude: hook and lib/heavy-config.sh staged" \
   "$([ -x "$IH/.claude/hooks/heavy-nudge.sh" ] && [ -f "$IH/.claude/hooks/lib/heavy-config.sh" ] && echo ok || echo missing)" "ok"
-check "installer claude: registered aw:heavy-nudge on PreToolUse Bash" \
-  "$(jq -r '[.hooks.PreToolUse[] | select(.matcher=="Bash") | .hooks[].command | select(endswith("# aw:heavy-nudge"))] | length' "$IH/.claude/settings.json")" "1"
+check "installer claude: registered aw:heavy-nudge on PreToolUse ^Bash$" \
+  "$(jq -r '[.hooks.PreToolUse[] | select(.matcher=="^Bash$") | .hooks[].command | select(endswith("# aw:heavy-nudge"))] | length' "$IH/.claude/settings.json")" "1"
+# Standalone providers/claude/install-hooks.sh re-run must NOT wipe aw:heavy-nudge!
+HOME="$IH" AW_STATE_DIR="$WORK/inst-state" bash "$ROOT/providers/claude/install-hooks.sh" >/dev/null 2>&1
+check "installer claude: aw:heavy-nudge survives standalone providers/claude/install-hooks.sh re-run" \
+  "$(jq -r '[.hooks.PreToolUse[] | select(.matcher=="^Bash$") | .hooks[].command | select(endswith("# aw:heavy-nudge"))] | length' "$IH/.claude/settings.json")" "1"
 # Installed copy reads heavy-registry.json via staged lib/heavy-config.sh
 printf '{"classes":{"dotnet-build":{"msbuild_m":4}}}\n' > "$WORK/inst-state/heavy-registry.json"
 inst_out="$(printf '{"tool_name":"Bash","tool_input":{"command":"heavy dotnet build X.csproj -m:4"}}' | AW_STATE_DIR="$WORK/inst-state" bash "$IH/.claude/hooks/heavy-nudge.sh")"
