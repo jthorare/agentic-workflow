@@ -14,7 +14,7 @@ The control plane: the CLI and HTTP host, the ledger, the workflow engine's adap
 
 ## Before you edit
 
-- Read `docs/csharp/sindri.md` for the app shell and API, `docs/csharp/sindri-graph.md` for workflows and `docs/csharp/sindri-launcher.md` for agent launches. Search them by heading: they are long.
+- Pick the page in `docs/csharp/sindri/` for the app shell and API (`cli-core.md`, `api-core.md`, `boards-and-scheduler.md` and others). Read `docs/csharp/sindri-graph.md` for workflows and `docs/csharp/sindri-launcher.md` for agent launches. Search those two by heading: they are long.
 - Workflow code follows the Temporal rules in `.agents/rules/csharp-types-errors.md`. `ARCH-WF-001` checks them.
 - Sindri reaches other packages through their `Core`. A new edge is a reviewed change to `deps.yaml`.
 
@@ -23,7 +23,7 @@ The control plane: the CLI and HTTP host, the ledger, the workflow engine's adap
 - **An error code**: add its row to `docs/sindri/errors.md` (`scripts/check-error-codes.sh`).
 - **A public type in Core or Features**: add its line to your team's `PublicAPI.Unshipped.<Team>.txt`.
 - **`ViewSchema.Version`**: raise it above the number on main (`scripts/check-view-version.sh`).
-- **An environment variable**: add it to `.env.example` (`scripts/check-env-example.sh`).
+- **An environment variable**: add it to `docs/reference/env-vars/sindri.env`, or to `.env.example` when people set it (`scripts/check-env-example.sh`).
 - **An API answer**: write the golden files with `AW_GOLDEN_UPDATE=1` (`.agents/rules/csharp-testing.md`).
 
 ## Tests

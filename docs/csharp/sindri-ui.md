@@ -1,6 +1,6 @@
 # Sindri UI (C#): the app shell
 
-The Sindri app is an [Avalonia UI](https://avaloniaui.net/) desktop app (readiness spec §4a "UI", `.agents/rules/csharp-architecture.md`
+The Sindri app is an [Avalonia UI](https://avaloniaui.net/) app (readiness spec §4a "UI", `csharp-architecture.md`
 "The UI package"). Stage S1b ships its shell: one window that shows the control plane's status, the same status
 `sindri status` prints, kept live from the event stream, and that says "Not running" with the fix when the control plane
 is down. It is its own package, `SindriUi` (tier 4 in `deps.yaml`), and it holds no logic: every verdict comes from
