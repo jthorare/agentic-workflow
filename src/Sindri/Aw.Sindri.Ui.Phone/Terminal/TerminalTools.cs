@@ -33,6 +33,7 @@ internal sealed class TerminalTools : StackPanel
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
+        InvalidateArrange();   // why: Avalonia keeps the old arrange when a new height alone measures this again and the row's own place stays
         // why: the width of the row decides, not what is left of it, so a longer name moves no button
         var compact = availableSize.Width < WordsFromEms * _fit.FontSize;
         _fit.Content = compact ? "Fit" : Long;

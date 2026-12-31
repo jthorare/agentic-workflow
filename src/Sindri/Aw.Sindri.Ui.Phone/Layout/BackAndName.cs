@@ -19,6 +19,7 @@ internal sealed class BackAndName : Panel
     /// <inheritdoc/>
     protected override Size MeasureOverride(Size availableSize)
     {
+        InvalidateArrange();   // why: Avalonia keeps the old arrange when a new height alone measures this again and the row's own place stays
         var (back, name) = ((Button)Children[0], (TextBlock)Children[1]);
         // why: the face asks for the word's room whichever it shows, so this width is the word's and the choice cannot feed itself
         back.Measure(availableSize);
