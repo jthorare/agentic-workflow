@@ -1,9 +1,9 @@
 using System.Globalization;
-using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.Sessions;
 using static Aw.Sindri.Tests.Sessions.SessionData;
 
 namespace Aw.Sindri.Tests.Sessions;
@@ -93,26 +93,26 @@ public sealed class CollectorBatchReadTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task A_late_read_that_still_runs_is_not_begun_again()
     {
-        var c = Collector();
+        Agent(501);
         _table.Hold();
-        var late = 0;
-        while (late < 3)
+        var batches = new BatchReads();
+        var answers = new LastAnswers();
+        answers.Follow(_table.Read(TestContext.Current.CancellationToken).Value);
+        var lateRuns = new Dictionary<string, LateRun>(StringComparer.Ordinal);
+        List<SessionProblem> problems = [];
+        for (var i = 0; i < SessionProblems.LateAfter; i++)
         {
-            var pass = c.Pass(_budget);
-            while (!pass.IsCompleted)
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(5), RealTime.Clock, TestContext.Current.CancellationToken);   // nothing signals that a pass waits for the read of an earlier one
-                c.Base.Clock.Advance(TimeSpan.FromMilliseconds(100));
-            }
-
-            _ = await pass;
-            late += c.Snapshot.Current!.Problems is [{ Source: "open-files" }] ? 1 : 0;   // a pass that the clock ended before it got there is run again
+            problems = [];
+            var pass = new SourcePass([], lateRuns, _budget, problems, new SpentClock(), TestContext.Current.CancellationToken) { Answers = answers };
+            new ProcessReads(pass, _table, batches).Ask([501], [], TestContext.Current.CancellationToken);
+            pass.Settle();
         }
 
-        Assert.Equal(1, _table.Files.Count);
-        Assert.Contains("open-files source has been too slow since", Assert.Single(c.Snapshot.Current!.Problems).Text, StringComparison.Ordinal);
+        Assert.Contains("open-files source has been too slow since", Assert.Single(problems).Text, StringComparison.Ordinal);
+        var running = Assert.Single(batches.Tasks);
         _table.Release();
-        await c.Discovery.AbandonedSettled();
+        await running;
+        Assert.Equal(1, _table.Files.Count);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -190,5 +190,26 @@ public sealed class CollectorBatchReadTests : IDisposable
 
         Assert.Equal([502], Assert.Single(_table.Asked));
         Assert.Equal(2, Named(c));
+    }
+
+    /// <summary>A clock whose every wait is over at once, so a read that still runs is always late.</summary>
+    private sealed class SpentClock : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            callback(state);
+            return new Rung();
+        }
+
+        private sealed class Rung : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => false;
+
+            public void Dispose()
+            {
+            }
+
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
     }
 }
