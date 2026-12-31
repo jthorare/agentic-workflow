@@ -107,14 +107,21 @@ internal sealed class ProcessRunner : IProcessRunner
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             KillTree(process);
-            await ObservePumpsOnCancelAsync(outPump, errPump, stdinPump).ConfigureAwait(false);
+            await ObservePumpsBoundedAsync(outPump, errPump, stdinPump).ConfigureAwait(false);
             throw;
         }
 
-        await Task.WhenAll(outPump, errPump, stdinPump).ConfigureAwait(false);
+        if (timedOut)
+        {
+            await ObservePumpsBoundedAsync(outPump, errPump, stdinPump).ConfigureAwait(false);
+        }
+        else
+        {
+            await Task.WhenAll(outPump, errPump, stdinPump).ConfigureAwait(false);
+        }
 
-        var outBytes = await outPump.ConfigureAwait(false);
-        var errBytes = await errPump.ConfigureAwait(false);
+        var outBytes = outPump.IsCompletedSuccessfully ? await outPump.ConfigureAwait(false) : [];
+        var errBytes = errPump.IsCompletedSuccessfully ? await errPump.ConfigureAwait(false) : [];
         var exitCode = timedOut ? TimedOutCode : process.ExitCode;
         return new ProcessRunResult(
             exitCode,
@@ -125,7 +132,7 @@ internal sealed class ProcessRunner : IProcessRunner
             timedOut);
     }
 
-    private static async Task ObservePumpsOnCancelAsync(Task<byte[]> outPump, Task<byte[]> errPump, Task stdinPump)
+    private static async Task ObservePumpsBoundedAsync(Task<byte[]> outPump, Task<byte[]> errPump, Task stdinPump)
     {
         try
         {

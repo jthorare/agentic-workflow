@@ -58,7 +58,8 @@ internal sealed class FailOpenLogWriter(HooksSettings settings, TimeProvider clo
 
         var lockFile = logPath + ".rotating.lock";
         ReclaimStaleLock(lockFile);
-        if (!TryAcquireLockFile(lockFile))
+        using var lockStream = TryAcquireLockFile(lockFile);
+        if (lockStream is null)
         {
             return;
         }
@@ -66,11 +67,8 @@ internal sealed class FailOpenLogWriter(HooksSettings settings, TimeProvider clo
         try
         {
             var rotated = logPath + ".1";
-            var targetSafe = !File.Exists(rotated) && !Directory.Exists(rotated) && !SafeRegularFile.IsSymlink(rotated);
-            if (!targetSafe)
-            {
-                targetSafe = SafeRegularFile.IsRegularExistingFile(rotated);
-            }
+            var targetSafe = (!File.Exists(rotated) && !Directory.Exists(rotated) && !SafeRegularFile.IsSymlink(rotated))
+                || SafeRegularFile.IsRegularExistingFile(rotated);
 
             if (targetSafe && SafeRegularFile.TryGetRegularFileSize(logPath, out var recheck) && recheck > maxBytes)
             {
@@ -86,7 +84,8 @@ internal sealed class FailOpenLogWriter(HooksSettings settings, TimeProvider clo
         }
         finally
         {
-            TryRemoveLockFile(lockFile);
+            lockStream.Dispose();
+            SafeRegularFile.TryDelete(lockFile);
         }
     }
 
@@ -147,32 +146,19 @@ internal sealed class FailOpenLogWriter(HooksSettings settings, TimeProvider clo
         }
     }
 
-    private static bool TryAcquireLockFile(string lockFile)
+    private static FileStream? TryAcquireLockFile(string lockFile)
     {
         try
         {
-            using var stream = SafeRegularFile.CreateNewOwnerOnly(lockFile, FileShare.None);
-            return true;
+            return SafeRegularFile.CreateNewOwnerOnly(lockFile, FileShare.None);
         }
         catch (IOException)
         {
-            return false;
+            return null;
         }
         catch (Exception)
         {
-            return false;
-        }
-    }
-
-    private static void TryRemoveLockFile(string lockFile)
-    {
-        try
-        {
-            File.Delete(lockFile);
-        }
-        catch (Exception)
-        {
-            return;
+            return null;
         }
     }
 }

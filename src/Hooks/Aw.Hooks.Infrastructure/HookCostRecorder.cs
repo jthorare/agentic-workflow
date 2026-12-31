@@ -127,7 +127,7 @@ internal sealed class HookCostRecorder(HooksSettings settings, TimeProvider cloc
             return false;
         }
 
-        TryDeleteFile(markerPath);
+        SafeRegularFile.TryDelete(markerPath);
         return !skipped;
     }
 
@@ -173,7 +173,7 @@ internal sealed class HookCostRecorder(HooksSettings settings, TimeProvider cloc
     {
         foreach (var file in Directory.EnumerateFiles(costsDir, ".swept.*"))
         {
-            TryDeleteFile(file);
+            SafeRegularFile.TryDelete(file);
         }
     }
 
@@ -189,7 +189,7 @@ internal sealed class HookCostRecorder(HooksSettings settings, TimeProvider cloc
 
             if (TryGetLastWriteUtc(file) is { } mtime && mtime < cutoffUtc)
             {
-                TryDeleteFile(file);
+                SafeRegularFile.TryDelete(file);
             }
         }
     }
@@ -203,18 +203,6 @@ internal sealed class HookCostRecorder(HooksSettings settings, TimeProvider cloc
         catch (Exception)
         {
             return null;
-        }
-    }
-
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception)
-        {
-            return;
         }
     }
 

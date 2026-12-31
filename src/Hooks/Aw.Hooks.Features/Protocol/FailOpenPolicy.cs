@@ -35,20 +35,26 @@ public sealed class FailOpenPolicy(IFailOpenLogWriter failOpen)
             .ThenBy(static h => h.Name, StringComparer.Ordinal)
             .ToList();
 
-        var merged = HookDecision.NeutralAllow();
+        HookDecision? merged = null;
         var contexts = new List<string>();
         foreach (var handler in ordered)
         {
             var current = await RunIsolatedAsync(handler, envelope, options, cancellationToken).ConfigureAwait(false);
-            merged = MergeDecision(merged, current, contexts);
+            if (!string.IsNullOrEmpty(current.AdditionalContext))
+            {
+                contexts.Add(current.AdditionalContext);
+            }
+
+            merged = merged is null ? current : MergeDecision(merged, current);
         }
 
-        if (contexts.Count > 0 && merged.Verdict != HookVerdict.Deny)
+        var final = merged ?? HookDecision.NeutralAllow();
+        if (contexts.Count > 0 && final.Verdict != HookVerdict.Deny)
         {
-            merged = merged with { AdditionalContext = string.Join('\n', contexts) };
+            final = final with { AdditionalContext = string.Join('\n', contexts) };
         }
 
-        return merged;
+        return final;
     }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Per-handler fault isolation boundary must isolate any handler exception so sibling safety guards still run and the host fails open (REQ-3).")]
@@ -74,13 +80,8 @@ public sealed class FailOpenPolicy(IFailOpenLogWriter failOpen)
         }
     }
 
-    private static HookDecision MergeDecision(HookDecision accumulated, HookDecision next, List<string> contexts)
+    private static HookDecision MergeDecision(HookDecision accumulated, HookDecision next)
     {
-        if (!string.IsNullOrEmpty(next.AdditionalContext))
-        {
-            contexts.Add(next.AdditionalContext);
-        }
-
         if (accumulated.Verdict == HookVerdict.Deny)
         {
             return accumulated;

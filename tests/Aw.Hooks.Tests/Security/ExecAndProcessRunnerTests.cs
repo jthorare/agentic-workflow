@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Aw.Hooks.Core.Model;
 using Aw.Hooks.Host;
@@ -179,17 +180,76 @@ public sealed class ExecAndProcessRunnerTests
     [Fact, Trait("Lane", "integration")]
     public async Task ProcessRunner_cancellation_kills_child_process_tree()
     {
-        var runner = new ProcessRunner();
-        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(150));
-        var req = new ProcessRunRequest
+        var work = CreateTempDir();
+        try
         {
-            FileName = "bash",
-            Arguments = ["-c", "sleep 30"],
-        };
+            var pidFile = Path.Combine(work, "child.pid");
+            var runner = new ProcessRunner();
+            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
+            var req = new ProcessRunRequest { FileName = "bash", Arguments = ["-c", $"echo $$ > '{pidFile}'; exec sleep 30"] };
 
-        var started = Environment.TickCount64;
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runner.RunAsync(req, cts.Token));
-        Assert.True(Environment.TickCount64 - started < 5_000, "Cancellation should kill the child tree promptly.");
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runner.RunAsync(req, cts.Token));
+            Assert.True(File.Exists(pidFile));
+            var pid = int.Parse(await File.ReadAllTextAsync(pidFile, TestContext.Current.CancellationToken), System.Globalization.CultureInfo.InvariantCulture);
+            var exited = await WaitUntilExitedAsync(pid, TimeSpan.FromSeconds(3));
+            Assert.True(exited, "Expected cancelled child process to exit.");
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task CommandTable_exec_logs_failopen_and_cost_record_on_crashing_hook()
+    {
+        var work = CreateTempDir();
+        try
+        {
+            var hooksDir = Path.Combine(work, "hooks");
+            _ = Directory.CreateDirectory(hooksDir);
+            var ct = TestContext.Current.CancellationToken;
+            await File.WriteAllTextAsync(Path.Combine(hooksDir, "crash.sh"), "#!/usr/bin/env bash\nexit 7\n", ct);
+            await using var provider = BuildProvider(work, hooksDir);
+            const string payload = """{"hook_event_name":"PreToolUse","session_id":"s-crash","tool_name":"Bash","tool_input":{"command":"ls"}}""";
+
+            var (rc, stdout) = await RunCliAsync(provider, ["exec", "--provider", "claude", "crash.sh"], payload);
+            Assert.Equal(0, rc);
+            Assert.Equal(string.Empty, stdout);
+
+            var failOpenLog = await File.ReadAllTextAsync(Path.Combine(work, "logs", "failopen.log"), ct);
+            Assert.Contains("\"cause\":\"hook-exit-7\"", failOpenLog, StringComparison.Ordinal);
+            var costs = await File.ReadAllTextAsync(Path.Combine(work, "hook-costs", "s-crash.jsonl"), ct);
+            Assert.Contains("\"rc\":7", costs, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    private static async Task<bool> WaitUntilExitedAsync(int pid, TimeSpan limit)
+    {
+        var deadline = Environment.TickCount64 + (long)limit.TotalMilliseconds;
+        while (Environment.TickCount64 < deadline)
+        {
+            try
+            {
+                using var proc = Process.GetProcessById(pid);
+                if (proc.HasExited)
+                {
+                    return true;
+                }
+            }
+            catch (ArgumentException)
+            {
+                return true;
+            }
+
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+
+        return false;
     }
 
     private static async Task<(string HooksDir, string OutsideScript, string Marker)> PrepareOutsideScriptAsync(string work)

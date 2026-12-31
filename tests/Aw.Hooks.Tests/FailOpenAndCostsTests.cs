@@ -70,6 +70,50 @@ public sealed class FailOpenAndCostsTests
     }
 
     [Fact, Trait("Lane", "integration")]
+    public void FailOpenLogWriter_enforces_rotation_lock_reclaims_stale_lock_and_refuses_symlink_lock()
+    {
+        var work = CreateTempDir();
+        try
+        {
+            var logsDir = Path.Combine(work, "logs");
+            _ = Directory.CreateDirectory(logsDir);
+            var logPath = Path.Combine(logsDir, "failopen.log");
+            var lockPath = logPath + ".rotating.lock";
+            var rotatedPath = logPath + ".1";
+            File.WriteAllText(logPath, new string('x', 200) + "\n");
+
+            // 1. Fresh lock (age <= 1m) skips rotation while still appending the row.
+            File.WriteAllText(lockPath, string.Empty);
+            var freshClock = new FakeTimeProvider(new DateTimeOffset(File.GetLastWriteTimeUtc(lockPath), TimeSpan.Zero).AddSeconds(10));
+            var settings = new HooksSettings(n => n switch { "AW_STATE_DIR" => work, "AW_FAILOPEN_MAX_BYTES" => "100", _ => null });
+            new FailOpenLogWriter(settings, freshClock).Write(new FailOpenRecord("h1", FailOpenCauses.Timeout, ProviderKind.Claude));
+            Assert.False(File.Exists(rotatedPath));
+            Assert.True(File.Exists(lockPath));
+
+            // 2. Stale lock (age > 1m) is reclaimed and rotation succeeds.
+            var staleClock = new FakeTimeProvider(new DateTimeOffset(File.GetLastWriteTimeUtc(lockPath), TimeSpan.Zero).AddMinutes(2));
+            new FailOpenLogWriter(settings, staleClock).Write(new FailOpenRecord("h2", FailOpenCauses.Timeout, ProviderKind.Claude));
+            Assert.True(File.Exists(rotatedPath));
+            Assert.False(File.Exists(lockPath));
+
+            // 3. Symlinked lock is never deleted and prevents rotation.
+            File.Delete(rotatedPath);
+            File.WriteAllText(logPath, new string('y', 200) + "\n");
+            var target = Path.Combine(work, "keep-me.txt");
+            File.WriteAllText(target, "keep");
+            _ = File.CreateSymbolicLink(lockPath, target);
+            new FailOpenLogWriter(settings, staleClock).Write(new FailOpenRecord("h3", FailOpenCauses.Timeout, ProviderKind.Claude));
+            Assert.False(File.Exists(rotatedPath));
+            Assert.True(File.Exists(target));
+            Assert.True(new FileInfo(lockPath).LinkTarget is not null);
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [Fact, Trait("Lane", "integration")]
     public void FailOpenLogWriter_refuses_symlinks_and_fifos()
     {
         var work = CreateTempDir();
@@ -203,13 +247,14 @@ public sealed class FailOpenAndCostsTests
             new InlineTestHandler("healthy-advisory", HookStage.Advisory, static () => HookDecision.NeutralAllow() with { AdditionalContext = "kept-context" }),
         };
 
-        var decision = await policy.ExecutePipelineAsync(
-            handlers,
-            envelope,
-            new HookExecutionOptions { Provider = ProviderKind.Claude, Event = HookEventKind.PreToolUse },
-            TestContext.Current.CancellationToken);
+        var opts = new HookExecutionOptions { Provider = ProviderKind.Claude, Event = HookEventKind.PreToolUse };
+        var ct = TestContext.Current.CancellationToken;
+        var allFail = await policy.ExecutePipelineAsync([handlers[0]], envelope, opts, ct);
+        Assert.True(allFail.IsFailOpen);
+        Assert.Equal(FailOpenCauses.HandlerFault, allFail.FailOpenCause);
 
-        _ = Assert.Single(recorded);
+        var decision = await policy.ExecutePipelineAsync(handlers, envelope, opts, ct);
+        Assert.Equal(2, recorded.Count);
         Assert.False(decision.IsFailOpen);
         Assert.Equal("kept-context", decision.AdditionalContext);
     }

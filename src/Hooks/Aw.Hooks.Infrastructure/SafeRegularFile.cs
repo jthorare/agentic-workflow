@@ -231,4 +231,16 @@ internal static partial class SafeRegularFile
 
         return new FileStream(path, opts);
     }
+
+    internal static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception)
+        {
+            return;
+        }
+    }
 }

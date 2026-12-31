@@ -111,6 +111,35 @@ public sealed class CodexCodecTests
         Assert.Equal("Continue working on the task.", denyStop.Stderr);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public void EncodeNonRaw_preserves_Ask_rewrite_and_AdditionalContext_even_with_PlainTextOutput()
+    {
+        var env = _codec.Decode(
+            """{"hook_event_name":"PreToolUse","session_id":"cx-1","tool_name":"Bash","tool_input":{"command":"git status"}}""",
+            new HookExecutionOptions { Provider = ProviderKind.Codex });
+
+        var askOut = _codec.Encode(env, new HookDecision { Verdict = HookVerdict.Ask, Reason = "confirm?", PlainTextOutput = "note" }, "gate.sh");
+        Assert.Equal(0, askOut.ExitCode);
+        using (var doc = JsonDocument.Parse(askOut.Stdout))
+        {
+            var h = doc.RootElement.GetProperty("hookSpecificOutput");
+            Assert.Equal("ask", h.GetProperty("permissionDecision").GetString());
+            Assert.Equal("confirm?", h.GetProperty("permissionDecisionReason").GetString());
+        }
+
+        var ctxOut = _codec.Encode(env, new HookDecision { Verdict = HookVerdict.Allow, AdditionalContext = "ctx", PlainTextOutput = "note" }, "ctx.sh");
+        using (var doc = JsonDocument.Parse(ctxOut.Stdout))
+        {
+            Assert.Equal("ctx", doc.RootElement.GetProperty("hookSpecificOutput").GetProperty("additionalContext").GetString());
+        }
+
+        var sessionEnv = _codec.Decode(
+            """{"hook_event_name":"SessionStart","session_id":"cx-1"}""",
+            new HookExecutionOptions { Provider = ProviderKind.Codex });
+        var plainSession = _codec.Encode(sessionEnv, new HookDecision { Verdict = HookVerdict.Allow, PlainTextOutput = "Branch: main" }, "git-context.sh");
+        Assert.Equal("Branch: main", plainSession.Stdout);
+    }
+
     private sealed class RecordingFailOpen(List<FailOpenRecord> records) : IFailOpenLogWriter
     {
         public void Write(FailOpenRecord record) => records.Add(record);
