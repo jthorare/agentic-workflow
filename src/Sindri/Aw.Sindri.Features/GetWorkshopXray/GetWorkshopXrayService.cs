@@ -47,7 +47,9 @@ internal sealed class GetWorkshopXrayService(
         var entries = telemetry.Traffic.Count > 0
             ? CorrelateTraffic(telemetry.Traffic, telemetry.Correlator)
             : CorrelateSpansOnly(spans, telemetry.Correlator);
-        return new GetWorkshopXrayResponse(run.Id, telemetry.FrontDoorUrl, telemetry.OtelEndpoint, spans.Count, entries);
+        // A proxy-only run has one timed HTTP operation per request. Never count it again alongside OTLP spans.
+        var spanCount = spans.Count == 0 ? telemetry.Traffic.Count : spans.Count;
+        return new GetWorkshopXrayResponse(run.Id, telemetry.FrontDoorUrl, telemetry.OtelEndpoint, spanCount, entries);
     }
 
     private List<WorkshopXrayEntry> CorrelateTraffic(IReadOnlyList<WorkshopTrafficEntry> traffic, IWorkshopXRayCorrelator? correlator)

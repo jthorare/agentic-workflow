@@ -18,8 +18,7 @@ internal static class BoardDoneColumn
 
     /// <summary>The column a finished card goes to: 'Done', or the last one of a board without it; null when the board has none.</summary>
     public static string? Of(IReadOnlyList<string> columns) =>
-        columns.FirstOrDefault(static c => string.Equals(c, "Done", StringComparison.OrdinalIgnoreCase))
-        ?? (columns.Count > 0 ? columns[^1] : null);
+        BoardRow.DoneColumn(columns);
 
     /// <summary>
     /// When <paramref name="card"/> entered the finished column it stands in, from its history. An edit, an archive and a move between two finished columns don't change it, so a
