@@ -1050,6 +1050,8 @@ The app still requests the dark theme. `PhoneSettingsFollowTests` checks both pa
 The terminal, fixed colours in Fluent styles and text dimmed by opacity keep their own rendering.
 Reduce Motion stops the switch animation through the `reduce-motion` class. The waiting bar still moves.
 
+On the Wall, each pane keeps one line between the session's name and its terminal. It says what a waiting session waits for, then the repo ("Approve Bash? · shop"), from the same `GET /sindri/sessions` read, and is empty otherwise: when nothing waits, when the computer doesn't say what for, after a failed read and on a picture kept while the computer is away. The line is always there, so "Fit to phone" asks the computer for the same rows with and without a question.
+
 ### The iPhone head
 
 `src/Sindri/Aw.Sindri.Ui.iOS.Host` starts `PhoneApp` and fills its ports with the iPhone's own parts. It needs a Mac with Xcode and the `ios` workload, so `AgenticWorkflow.slnx` doesn't hold it and a Linux build never sees it. The owner builds it on their own Mac. No GitHub workflow builds it.

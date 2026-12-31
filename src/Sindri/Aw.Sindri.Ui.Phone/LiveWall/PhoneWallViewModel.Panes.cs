@@ -51,7 +51,7 @@ internal sealed partial class PhoneWallViewModel
 
         for (var i = 0; i < wanted.Count; i++)
         {
-            Panes[i].Say(NameOf(wanted[i]), Said(wanted[i].State), ToneOf(wanted[i].State));
+            Panes[i].Say(NameOf(wanted[i]), Said(wanted[i].State), ToneOf(wanted[i].State), _shown ? PaneAsk.Of(wanted[i]) : PaneAsk.None);
         }
 
         Mark();

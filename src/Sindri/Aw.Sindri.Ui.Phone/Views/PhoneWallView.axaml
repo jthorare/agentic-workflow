@@ -71,7 +71,13 @@
                   </Panel>
                   <ContentControl Content="{Binding Tools}" />
                 </l:NameAndTools>
-                <ContentControl Content="{Binding View}" Margin="12,0,8,0" />
+                <!-- One line for the wait, always there, so that a question changes no rows of the computer's window. The space holds its height. -->
+                <Panel DockPanel.Dock="Top" Classes="asks-row" Margin="12,0,8,0">
+                  <TextBlock Text=" " FontSize="{DynamicResource Phone.Size.Banner}" AutomationProperties.AccessibilityView="Raw" />
+                  <TextBlock Classes="asks" FontSize="{DynamicResource Phone.Size.Banner}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{Binding Ask.Text}"
+                             AutomationProperties.Name="{Binding Ask.Spoken}" IsVisible="{Binding Ask.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </Panel>
+                <ContentControl Classes="screen" Content="{Binding View}" Margin="12,0,8,0" />
               </DockPanel>
             </Border>
           </DataTemplate>

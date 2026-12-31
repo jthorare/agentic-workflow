@@ -190,6 +190,8 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
             if (_shown)
             {
                 (Message, CanRetry) = ("Couldn't read the sessions: " + read.Error.Message, true);
+                _sessions = [.. _sessions.Select(static s => s with { Asking = null })];   // the question may be answered by now
+                Sync();
             }
 
             return;
