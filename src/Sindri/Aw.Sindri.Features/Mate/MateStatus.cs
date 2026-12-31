@@ -4,9 +4,9 @@ using Aw.Sindri.Core.Mate;
 namespace Aw.Sindri.Features.Mate;
 
 /// <summary>Where the Centralized Mate stands (Boards PR 8).</summary>
-/// <param name="State">'running' when the agent runs and the forwarder listens, 'stale' when the agent runs but its forwarder is gone (the control plane restarted and has not brought the Mate back yet), else 'stopped': no session, or a session whose agent ended (issue 5955).</param>
+/// <param name="State">'running' when the live agent matches the forwarder's port and launch, 'stale' when the agent runs but its forwarder is gone (the control plane restarted and has not brought the Mate back yet), else 'stopped': no session, or a session whose agent ended (issue 5955).</param>
 /// <param name="Session">The Mate's tmux session name.</param>
-/// <param name="ForwarderPort">The Mate forwarder's loopback port, or null while it is not listening.</param>
+/// <param name="ForwarderPort">This control plane's listener port, or null while it is not listening. A stale Mate may still use a previous port.</param>
 /// <param name="Socket">The tmux socket the session lives on.</param>
 /// <param name="Attach">The command that attaches a terminal to the session, or null when there is no session. A session whose agent ended keeps it: that is how its last output is read.</param>
 /// <param name="RexBlock">The live Rex terminal block id when the Mate runs natively in Rex, or null when running in tmux or stopped.</param>

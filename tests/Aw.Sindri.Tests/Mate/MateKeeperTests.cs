@@ -48,8 +48,8 @@ public sealed partial class MateKeeperTests : IDisposable
         var home = new FakeSindriHome(_home);
         var seat = new MateSeat(_host, _host, rex);
         var starter = new MateStarter(new MateFolder(home), _launch, new FixedAgentCatalog(_claude), new FakeEnvironment(), _host, rex);
-        var runner = new MateRunner(seat, new FakeMateForwarder(port), starter, _records, _starts, MateServices.NoAgents()) { Settle = TimeSpan.Zero };
-        return new MateKeeper(runner, seat, _records, _launch, new MateSight(_snapshot, home, _starts), MateServices.Switcher(runner, _records, _starts));
+        var runner = new MateRunner(seat, new FakeMateForwarder(port, _launch), starter, _records, _starts, MateServices.NoAgents()) { Settle = TimeSpan.Zero };
+        return new MateKeeper(runner, seat, _records, new MateSight(_snapshot, home, _starts), MateServices.Switcher(runner, _records, _starts));
     }
 
     // The session a control plane that is gone left behind: it runs, and nothing in this process knows its secret.
@@ -74,7 +74,7 @@ public sealed partial class MateKeeperTests : IDisposable
         string[] expected = ["--resume", Last];
         Assert.Equal(expected, _host.Started[1].Argv.TakeLast(2).ToArray());
         Assert.NotNull(_launch.Current);
-        Assert.Equal(Ran(), _records.Record);
+        Assert.Equal(Ran() with { ForwarderPort = 4242, Launch = _launch.Current.Launch }, _records.Record);
     }
 
     [Fact, Trait("Lane", "unit")]

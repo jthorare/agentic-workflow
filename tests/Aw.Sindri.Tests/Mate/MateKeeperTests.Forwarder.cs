@@ -1,3 +1,4 @@
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Features.Mate;
 using Aw.Sindri.Infrastructure.Launch;
@@ -20,7 +21,7 @@ public sealed partial class MateKeeperTests
         var starter = new MateStarter(new MateFolder(home), _launch, new FixedAgentCatalog(_claude), new FakeEnvironment(), _host, rex);
         var seat = new MateSeat(_host, _host, rex);
         _records.Record = Ran();
-        var before = MateServices.Restart(seat, new FakeMateForwarder(4242), starter, _records);
+        var before = MateServices.Restart(seat, new FakeMateForwarder(4242, _launch), starter, _records);
         var started = await before.Handle(new RestartMateRequest(), Token);
         Assert.Equal("running", started.Value.State);
 
@@ -31,7 +32,7 @@ public sealed partial class MateKeeperTests
         }
 
         var previous = _launch.Current?.Launch;
-        var forwarder = new FakeMateForwarder(port);
+        var forwarder = new FakeMateForwarder(port, _launch);
         var read = new GetMateService(seat, forwarder, new FixedCallerContextAccessor(A.Caller().Human().Build()), _records);
         var stale = await read.Handle(new GetMateRequest(), Token);
         Assert.Equal("stale", stale.Value.State);
@@ -62,7 +63,7 @@ public sealed partial class MateKeeperTests
 
         rex.Current = new MateRexBlock("session:old", "block:old");
         var seat = new MateSeat(_host, _host, rex);
-        var forwarder = new FakeMateForwarder(4242);
+        var forwarder = new FakeMateForwarder(4242, _launch);
         var read = new GetMateService(seat, forwarder, new FixedCallerContextAccessor(A.Caller().Human().Build()), _records);
         Assert.Equal("stale", (await read.Handle(new GetMateRequest(), Token)).Value.State);
 
@@ -73,5 +74,25 @@ public sealed partial class MateKeeperTests
         var recovered = _launch.Current?.Launch;
         Assert.False((await keeper.Observe(Token)).IsError);
         Assert.Equal(recovered, _launch.Current?.Launch);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_failed_record_write_retries_the_write_without_restarting_the_new_rex_mate()
+    {
+        var rex = new FakeMateRexHost();
+        var keeper = Keeper(rex: rex);
+        _records.Record = Ran();
+        _records.SaveFails = SindriErrors.MateStartFailed.With("disk full");
+
+        Assert.Equal(_records.SaveFails, (await keeper.Recover(Token)).Error);
+        var started = _launch.Current?.Launch;
+        Assert.NotNull(started);
+        Assert.Equal(_records.SaveFails, (await keeper.Observe(Token)).Error);
+        Assert.Equal(started, _launch.Current?.Launch);
+
+        _records.SaveFails = null;
+        Assert.False((await Keeper(rex: rex).Observe(Token)).IsError);
+        Assert.Equal(started, _launch.Current?.Launch);
+        Assert.Equal(started, _records.Record?.Launch);
     }
 }
