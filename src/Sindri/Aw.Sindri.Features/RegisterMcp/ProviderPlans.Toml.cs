@@ -102,6 +102,12 @@ internal static partial class ProviderPlans
         for (var i = 0; i < line.Length; i++)
         {
             var c = line[i];
+            if (quote == '"' && c == '\\')
+            {
+                i++;   // An escaped quote in a basic string cannot end the string.
+                continue;
+            }
+
             if (quote == '\0' && c == '#')
             {
                 return line[..i].TrimEnd();

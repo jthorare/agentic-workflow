@@ -58,24 +58,32 @@ internal sealed partial class McpGatewayBridge
     private string BoundWait(JsonObject frame, string original)
     {
         if (frame["params"] is not JsonObject parameters || parameters["name"] is not JsonValue name
-            || !name.TryGetValue<string>(out var tool) || tool is not (PrWaitTool.Name or WorkflowWaitTool.Name)
+            || !name.TryGetValue<string>(out var tool)
+            || WaitArgument(tool) is not { } wait
             || parameters["arguments"] is not JsonObject arguments)
         {
             return original;
         }
 
         var limit = Math.Max(1, (int)options.CallDeadline.TotalSeconds - 5);
-        if (arguments["timeoutSeconds"] is { } value && !IsLongWait(value, limit))
+        if (arguments[wait.Key] is { } value && !IsLongWait(value, limit, wait.Maximum))
         {
             return original;
         }
 
-        arguments["timeoutSeconds"] = limit;
+        arguments[wait.Key] = limit;
         return frame.ToJsonString();
     }
 
-    private static bool IsLongWait(JsonNode value, int limit) =>
-        value is JsonValue timeout && timeout.TryGetValue<int>(out var seconds) && seconds > limit && seconds <= 600;
+    private static (string Key, int Maximum)? WaitArgument(string? tool) => tool switch
+    {
+        WorkflowCallTool.Name => ("waitSeconds", WorkflowCallTool.MaxWaitSeconds),
+        PrWaitTool.Name or WorkflowWaitTool.Name or MateTools.Ask => ("timeoutSeconds", 600),
+        _ => null,
+    };
+
+    private static bool IsLongWait(JsonNode value, int limit, int maximum) =>
+        value is JsonValue timeout && timeout.TryGetValue<int>(out var seconds) && seconds > limit && seconds <= maximum;
 
     private static void AdvertiseListChanged(JsonObject reply)
     {
