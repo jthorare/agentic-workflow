@@ -18,6 +18,9 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
 
     internal static readonly TimeSpan Every = TimeSpan.FromSeconds(5);
 
+    /// <summary>What shows until the first read answers.</summary>
+    internal const string Loading = "Loading…";
+
     internal const string NoSessions = "No sessions running. Agent sessions on your computer show here as soon as one starts.";
 
     private const string Ended = "ended";
@@ -74,7 +77,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
             OnChanged(nameof(OffersStart));
             OnChanged(nameof(OffersPlus));
         }
-    } = string.Empty;
+    } = Loading;
 
     /// <summary>Gets a value indicating whether the last read failed, so that a person can ask again.</summary>
     public bool CanRetry { get; private set => Set(ref field, value); }
@@ -169,6 +172,10 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         }
 
         Sync();
+        if (_sessions.Count == 0 && Message.Length == 0)
+        {
+            Message = Loading;   // no pane is left, and the next read has not answered
+        }
     }
 
     /// <summary>Reads the sessions again. A failed read keeps what shows; one that fails while the wall is off the screen says nothing.</summary>
