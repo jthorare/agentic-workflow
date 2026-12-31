@@ -88,8 +88,8 @@
     <AwBannedSymbolsAll Condition="'$(AwIsTestProject)' != 'true' and '$(AwIsAnalyzerProject)' != 'true'">true</AwBannedSymbolsAll>
     <AwBannedSymbolsNonHost Condition="'$(AwBannedSymbolsAll)' == 'true' and '$(AwIsHostProject)' != 'true'">true</AwBannedSymbolsNonHost>
     <AwBannedSymbolsTests Condition="'$(AwIsTestProject)' == 'true'">true</AwBannedSymbolsTests>
-    <!-- Workflow code and the helpers it calls run on Temporal's workflow scheduler. ARCH-WF-001 reads only [Workflow] types, so
-         BannedSymbols.Workflows.txt makes the calls that no file of Aw.Sindri.Workflows has a use for build errors there. -->
+    <!-- Workflow code and the helpers it calls run on Temporal's workflow scheduler. ARCH-WF-001 follows them in a
+         test; BannedSymbols.Workflows.txt makes the calls that no file of Aw.Sindri.Workflows has a use for build errors there. -->
     <AwBannedSymbolsWorkflows Condition="'$(MSBuildProjectName)' == 'Aw.Sindri.Workflows'">true</AwBannedSymbolsWorkflows>
   </PropertyGroup>
 

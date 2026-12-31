@@ -1,13 +1,18 @@
+using System.CodeDom.Compiler;
+using System.Runtime.CompilerServices;
 using Aw.Architecture.Tests.Rules;
 using Aw.Architecture.Tests.WorkflowFixtures;
 
 namespace Aw.Architecture.Tests;
 
-/// <summary>ARCH-WF-001 (issue 2432): a Temporal workflow type never calls an API that runs outside the workflow's scheduler.</summary>
+/// <summary>ARCH-WF-001 (issue 2432): a Temporal workflow, and what it calls in its assembly, never uses an API that runs outside the workflow's scheduler.</summary>
 [Trait("Lane", "integration")]
 public sealed class WorkflowSchedulerTests
 {
     private static readonly string[] _realWorkflows = ["GraphWorkflow", "GraphIterationWorkflow"];
+
+    // The helpers a workflow calls that carry no attribute (one of them in 8 files).
+    private static readonly string[] _helpers = ["GraphAgentLoop", "AgentAskPoll", "NodeAgentRecorder", "GraphTokenBudget", "GraphWalkRules", "CommandGateCut", "RunWorkflowWait"];
 
     // One row per planted member: the member, its workflow type and the banned call it makes.
     private static readonly string[] _plantedExpected =
@@ -88,6 +93,28 @@ public sealed class WorkflowSchedulerTests
             "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveHelper.Later -> Task.Run",
             "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveWorkflow.Through -> TransitiveWait.PauseAsync -> Task.Delay",
             "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveHelper.Argument -> Guid.NewGuid");   // an argument of an activity call is read on the workflow scheduler; the activity itself is not
+
+    [Fact]
+    public void WorkflowScheduler_AssemblyTypeClassification_Complete()
+    {
+        var assembly = Assert.Single(Production.Assemblies, static a => string.Equals(a.GetName().Name, "Aw.Sindri.Workflows", StringComparison.Ordinal));
+        var types = assembly.GetTypes();
+        var reached = WorkflowSchedulerRules.ReachedTypes(types).Select(static t => t.Name).ToHashSet(StringComparer.Ordinal);
+        Assert.Superset(_helpers.ToHashSet(StringComparer.Ordinal), reached);
+
+        var listed = File.ReadAllLines(Path.Combine(Solution.RepoRoot, "tests", "Aw.Architecture.Tests", "NonSchedulerTypes.txt"))
+            .Where(static l => l.Length > 0 && !l.StartsWith('#')).ToHashSet(StringComparer.Ordinal);
+        var written = types.Where(static t => !t.IsNested && !IsGenerated(t)).Select(static t => t.Name).ToHashSet(StringComparer.Ordinal);
+        var unplaced = written.Except(reached, StringComparer.Ordinal).Except(listed, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        Assert.True(unplaced.Count == 0, "no workflow reaches these types. Mark one that runs on the workflow scheduler with [WorkflowSchedulerCode], and add any other to NonSchedulerTypes.txt: "
+            + string.Join(", ", unplaced));
+        var stale = listed.Where(l => !written.Contains(l) || reached.Contains(l)).Order(StringComparer.Ordinal).ToList();
+        Assert.True(stale.Count == 0, "a workflow reaches these types now, or they are gone. Remove them from NonSchedulerTypes.txt: " + string.Join(", ", stale));
+    }
+
+    private static bool IsGenerated(Type type) =>
+        type.Name.StartsWith('<') || type.Namespace?.StartsWith("Aw.", StringComparison.Ordinal) != true
+        || type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false) || type.IsDefined(typeof(GeneratedCodeAttribute), inherit: false);
 
     [Fact]
     public void WorkflowScheduler_MarkedType_RejectsBannedCall() =>
