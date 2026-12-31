@@ -48,7 +48,7 @@ run_wrapper() {
 }
 
 # freer <delay> <lower-cap: 1|0>: after the delay, optionally lower the cap to 1, then free slot 2.
-freer() { ( sleep "$1"; [ "$2" = 1 ] && echo 1 > "$T/heavy-slots-cap"; rm -r "$BASE.2" ) & freer_pid=$!; }
+freer() { ( sleep "$1"; [ "$2" = 1 ] && echo 1 > "$T/heavy-slots-cap"; rm -rf "$BASE.2" ) & freer_pid=$!; }
 
 scratch lowered 2; hold "$BASE"; hold "$BASE.2"; freer 1 1
 rc="$(run_wrapper)"; wait "$freer_pid"

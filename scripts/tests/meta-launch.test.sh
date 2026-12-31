@@ -70,7 +70,7 @@ golden_transcript() {
     echo "== lane meta"; bash "$S/meta-lane.sh" t1 meta; cat "$CALLS.meta"
     echo "== bad lane"; bash "$S/meta-lane.sh" t1 'Bad Lane' 2>&1; echo "rc=$?"
   ) 2>&1 | sed -E -e "s#$(printf '%s' "$G/shim:$PATH" | sed 's/[][\.*^$+?(){}|#]/\\&/g')#@PATH@#g" -e "s#$G#@WORK@#g" -e "s#$S#@SCRIPTS@#g" -e 's/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/@ID@/g'
-  rm -r "$G"
+  rm -rf "$G"
 }
 if [ "${1:-}" = "--print-golden" ]; then golden_transcript "${2:?--print-golden <scripts dir>}"; exit 0; fi
 
@@ -85,7 +85,7 @@ fi
 unlink "${TMPDIR:-/tmp}/meta-launch-golden.$$"; unlink "${TMPDIR:-/tmp}/meta-launch-golden.diff.$$"
 
 WORK="$(mktemp -d)"
-trap 'tmux -L t1-legacy kill-server 2> /dev/null; ttmux_cleanup; rm -r "$WORK"' EXIT
+trap 'tmux -L t1-legacy kill-server 2> /dev/null; ttmux_cleanup; rm -rf "$WORK"' EXIT
 for v in $(compgen -e | grep '^AW_META_'); do unset "$v"; done   # the caller may be a meta session: its team config, bin and claude must not reach the stubs
 export HOME="$WORK/home" AW_STATE_DIR="$WORK/state" AW_WARP_LAUNCH_DIR="$WORK/warp"
 mkdir -p "$HOME/.claude/projects/p" "$WORK/repo" "$WORK/prompts" "$AW_STATE_DIR/meta"

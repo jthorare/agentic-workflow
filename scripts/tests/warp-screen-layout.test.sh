@@ -7,7 +7,7 @@ ROOT="$(cd "$DIR/../.." && pwd)"
 INSTALL="$ROOT/scripts/warp-screen-layout/install.sh"
 fail=0
 WORK="$(mktemp -d)"
-trap 'rm -r "$WORK"' EXIT
+trap 'rm -rf "$WORK"' EXIT
 export HOME="$WORK/home"
 mkdir -p "$HOME"
 
