@@ -20,6 +20,25 @@ internal static class MacLsof
     internal static IReadOnlyList<string> OpenFiles(string output, int limit) =>
         [.. Records(output).Select(Target).OfType<string>().Take(limit)];
 
+    /// <summary>The part of the output about each process: lsof starts it with a p line.</summary>
+    /// <param name="output">The output of an lsof that was asked about several processes.</param>
+    /// <returns>Each process id with its lines.</returns>
+    internal static IReadOnlyDictionary<int, string> ByProcess(string output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        var parts = new Dictionary<int, string>();
+        foreach (var part in ("\n" + output.ReplaceLineEndings("\n")).Split("\np", StringSplitOptions.RemoveEmptyEntries))
+        {
+            var end = part.IndexOf('\n', StringComparison.Ordinal);
+            if (end > 0 && int.TryParse(part.AsSpan(0, end), NumberStyles.None, CultureInfo.InvariantCulture, out var pid))
+            {
+                parts[pid] = part[(end + 1)..];
+            }
+        }
+
+        return parts;
+    }
+
     /// <summary>Key to path for every unix socket in "lsof -a -U -u UID -F pftdn" that is bound to a path.</summary>
     /// <param name="output">lsof's output.</param>
     /// <returns>The map.</returns>

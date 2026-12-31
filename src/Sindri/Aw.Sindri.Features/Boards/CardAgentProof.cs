@@ -20,7 +20,8 @@ internal sealed class CardAgentProof(
 {
     private static readonly SessionEndReason[] _stopped = [SessionEndReason.Exit, SessionEndReason.Limit, SessionEndReason.Interrupted];
 
-    // why: a pass that could not read tmux, its socket or the processes lists too few sessions, so a missing one is not proven gone (#6261)
+    // why: a pass that could not read tmux, its socket or the processes lists too few sessions, so a missing one is not proven gone (#6261).
+    // The collector marks a row whose late read hid no session, and that row doesn't count: lsof is late for minutes on a busy Mac
     private static readonly string[] _sources = ["tmux", "processes", "unix-sockets", "open-files", "environment", "claude-records"];
 
     private readonly TimeProvider _clock = clock;
@@ -96,7 +97,9 @@ internal sealed class CardAgentProof(
 
     /// <summary>Whether a problem of a pass can hide a session: the pass then lists too few, so a session it doesn't list may still be there.</summary>
     /// <param name="problem">The problem.</param>
-    internal static bool Hides(SessionProblem problem) =>
+    internal static bool Hides(SessionProblem problem) => !problem.HidesNoSession && CanHide(problem);
+
+    private static bool CanHide(SessionProblem problem) =>
         string.Equals(problem.Code, SindriErrors.SessionsUnavailable.Code, StringComparison.Ordinal) || _sources.Contains(problem.Source, StringComparer.Ordinal)
         // why: a pass that overran published the list before it, or an empty one when there was none
         || (string.Equals(problem.Source, "collector", StringComparison.Ordinal) && string.Equals(problem.Code, SindriErrors.SessionSourceFailed.Code, StringComparison.Ordinal));

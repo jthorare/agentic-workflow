@@ -16,7 +16,7 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// <param name="arguments">Reads a process's argument block.</param>
 /// <param name="ownUid">The uid that counts as ours.</param>
 /// <param name="clock">Ages what is remembered about a process.</param>
-internal sealed class MacProcessTable(IMacTools tools, IMacProcessArguments arguments, int ownUid, TimeProvider clock) : IProcessTable
+internal sealed class MacProcessTable(IMacTools tools, IMacProcessArguments arguments, int ownUid, TimeProvider clock) : IProcessTable, IProcessBatch
 {
     internal const string Ps = PsOutput.Tool;
     internal const string Lsof = "/usr/sbin/lsof";
@@ -56,6 +56,18 @@ internal sealed class MacProcessTable(IMacTools tools, IMacProcessArguments argu
 
     public IReadOnlyList<string> OpenFiles(int pid) =>
         tools.Run(Lsof, ["-nP", "-a", "-p", Number(pid), "-d", "0-65535", "-F", "ftdn"], CancellationToken.None) is { } output ? MacLsof.OpenFiles(output, FdLimit) : [];
+
+    public IProcessBatch Batch => this;
+
+    public IReadOnlyDictionary<int, string>? Cwds(IReadOnlyCollection<int> pids, CancellationToken cancellationToken) =>
+        Ask(pids, "cwd", cancellationToken)?.Select(static p => (p.Key, Cwd: MacLsof.Cwd(p.Value))).Where(static p => p.Cwd is not null).ToDictionary(static p => p.Key, static p => p.Cwd ?? string.Empty);
+
+    public IReadOnlyDictionary<int, IReadOnlyList<string>>? OpenFiles(IReadOnlyCollection<int> pids, CancellationToken cancellationToken) =>
+        Ask(pids, "0-65535", cancellationToken)?.ToDictionary(static p => p.Key, static p => MacLsof.OpenFiles(p.Value, FdLimit));
+
+    // why: lsof exits 1 when one of the processes is gone, and still prints the others
+    private IReadOnlyDictionary<int, string>? Ask(IReadOnlyCollection<int> pids, string descriptors, CancellationToken cancellationToken) =>
+        tools.Run(Lsof, ["-nP", "-a", "-p", string.Join(',', pids.Select(Number)), "-d", descriptors, "-F", "pftdn"], cancellationToken) is { } output ? MacLsof.ByProcess(output) : null;
 
     private static string Number(int pid) => pid.ToString(CultureInfo.InvariantCulture);
 

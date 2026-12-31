@@ -83,7 +83,7 @@ internal sealed class PassHostSources(SourcePass pass, IProcessTable processes, 
         }
 
         var table = _sockets ??= SocketTable();
-        var files = pass.Value("open-files", serverPid, _ => processes.OpenFiles(serverPid), [], allowance: "server-files");
+        var files = pass.Value(ProcessReads.Files, serverPid, _ => processes.OpenFiles(serverPid), [], allowance: "server-files");
         var path = files.Select(Inode).OfType<long>().Select(i => table.GetValueOrDefault(i)).FirstOrDefault(static p => p is not null);
         if (path is not null)
         {

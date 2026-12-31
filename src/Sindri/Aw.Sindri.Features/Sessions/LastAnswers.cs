@@ -22,6 +22,9 @@ internal sealed class LastAnswers
         }
     }
 
+    /// <summary>The start ticks of a process of this pass, or null when the table doesn't list it.</summary>
+    internal long? StartOf(int pid) => _started.TryGetValue(pid, out var ticks) ? ticks : null;
+
     internal void Keep<T>(string source, int? pid, T answer)
     {
         if (Key(source, pid) is { } key)
