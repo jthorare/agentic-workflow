@@ -21,5 +21,5 @@ internal sealed record RemoteDeviceView(DeviceId Id, string Name, DateTimeOffset
 
     internal static RemoteDeviceView From(PairedDevice device) =>
         new(device.Id, device.Name, device.PairedAt, device.LastSeenAt, device.ExpiresAt, device.RevokedAt)
-            { PairedBy = device.PairedBy, Notifications = device.Notifications };
+        { PairedBy = device.PairedBy, Notifications = device.Notifications };
 }

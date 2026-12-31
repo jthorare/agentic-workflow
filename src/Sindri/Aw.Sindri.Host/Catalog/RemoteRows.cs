@@ -33,7 +33,8 @@ internal static class RemoteRows
     private static CommandRow Own(string action, Type type, string method) =>
         new(ActionId.From(action), type, Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            method, "/app/push", ShellRows.Form("sindri remote status"), "ready") { OwnerOnly = true };
+            method, "/app/push", ShellRows.Form("sindri remote status"), "ready")
+        { OwnerOnly = true };
 
     private static CommandRow Desk(string action, Type type, string route, string cli) =>
         new(ActionId.From(action), type, Variant: null, ActionClass.Desk, ServiceGrants: [],
