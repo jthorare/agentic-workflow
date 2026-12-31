@@ -135,7 +135,7 @@ internal sealed partial class BoardBindings(
             return SindriErrors.InvalidInput.With("proofRunner needs an argument list, valid environment names and a timeout of 10 to 900 seconds");
         }
 
-        var payload = new BoardSettingsUpdated(board.Value.Id, request.AutoMove, request.AutoMergeProven, request.ClosePolicy, request.ProofRunner) { MaxConcurrentAgents = request.MaxConcurrentAgents };
+        var payload = new BoardSettingsUpdated(board.Value.Id, request.AutoMove ?? board.Value.AutoMove, request.AutoMergeProven, request.ClosePolicy, request.ProofRunner) { MaxConcurrentAgents = request.MaxConcurrentAgents };
         var entry = Events.Entry(EventTypes.BoardSettingsUpdated, payload, string.Create(CultureInfo.InvariantCulture, $"board.settings.updated:{board.Value.Id.Value}:{payload.AutoMove}:{payload.MaxConcurrentAgents}:{clock.GetUtcNow().UtcTicks}"));
         var appended = await Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError

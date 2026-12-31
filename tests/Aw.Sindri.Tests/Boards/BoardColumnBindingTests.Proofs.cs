@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Boards.Settings;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 
@@ -23,6 +24,9 @@ public sealed partial class BoardColumnBindingTests
             Assert.True((await service.Handle(settings with { ProofRunner = runner with { TimeoutSeconds = 901 } }, Token)).IsError);
         }
 
+        // Older projectors require a boolean autoMove even on a proof-only change.
+        var recorded = boards.Slice.Store.Events.Last(static e => e.Envelope.Type == EventTypes.BoardSettingsUpdated);
+        Assert.False(boards.Slice.Events.Payload<BoardSettingsUpdated>(recorded).Value.AutoMove);
         await rig.CatchUp();
         using (boards.Session())
         {

@@ -41,6 +41,15 @@ public sealed record FixProof(BoardCardId Card, string CheckHash, string OldComm
     /// <summary>When the person approved it.</summary>
     public DateTimeOffset? SubjectiveApprovedAt { get; init; }
 
+    /// <summary>Checks a full Git object name for either repository hash format.</summary>
+    /// <param name="value">The Git object name.</param>
+    /// <returns>Whether it is a complete commit id.</returns>
+    public static bool IsCommit(string? value) => value is { Length: 40 or 64 } && value.All(char.IsAsciiHexDigit);
+
+    /// <summary>The check hash or the runner's pack digest.</summary>
+    /// <returns>The identity of the evidence.</returns>
+    public string? Digest() => Kind == ProofKind.VerificationPack ? PackDigest : CheckHash;
+
     /// <summary>Whether the proof still speaks for the card.</summary>
     /// <param name="checkHash">The current check hash or pack digest.</param>
     /// <param name="head">The card's commit now, or null when it can't be read.</param>
@@ -48,7 +57,7 @@ public sealed record FixProof(BoardCardId Card, string CheckHash, string OldComm
     /// <returns>Why not, or <see cref="ProofAge.Current"/>.</returns>
     public ProofAge AgeAt(string? checkHash, string? head, bool terminalProven = false) =>
         terminalProven ? ProofAge.Current
-        : checkHash is null || !string.Equals(checkHash, Kind == ProofKind.VerificationPack ? PackDigest : CheckHash, StringComparison.Ordinal) ? ProofAge.CheckChanged
+        : checkHash is null || !string.Equals(checkHash, Digest(), StringComparison.Ordinal) ? ProofAge.CheckChanged
         : head is null ? ProofAge.CommitUnknown
         : string.Equals(head, NewCommit, StringComparison.OrdinalIgnoreCase) ? ProofAge.Current
         : ProofAge.CommitChanged;

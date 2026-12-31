@@ -37,6 +37,13 @@ public sealed record BoardRow(BoardId Id, string Name, IReadOnlyList<string> Col
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? MaxConcurrentAgents { get; init; }
 
+    /// <summary>Finds the Done column or the final column on a custom board.</summary>
+    /// <param name="columns">The board's columns in order.</param>
+    /// <returns>The completion column, or null on an empty board.</returns>
+    public static string? DoneColumn(IReadOnlyList<string> columns) =>
+        columns.FirstOrDefault(static c => string.Equals(c, "Done", StringComparison.OrdinalIgnoreCase))
+        ?? (columns.Count > 0 ? columns[^1] : null);
+
     /// <summary>Applies only the settings supplied by this caller.</summary>
     /// <param name="settings">The recorded board settings.</param>
     /// <returns>The updated board.</returns>

@@ -23,18 +23,16 @@ internal sealed class GitProofCommits(IToolRunner runner) : IProofCommits
     public ValueTask<string?> Start(string checkout, string commit, string other, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(checkout);
-        return ValueTask.FromResult(IsSha(commit) && IsSha(other) ? Sha(Git(checkout, cancellationToken, "merge-base", commit, other)) : null);
+        return ValueTask.FromResult(FixProof.IsCommit(commit) && FixProof.IsCommit(other) ? Sha(Git(checkout, cancellationToken, "merge-base", commit, other)) : null);
     }
 
     public ValueTask<bool> Follows(string checkout, string newer, string older, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(checkout);
-        return ValueTask.FromResult(IsSha(newer) && IsSha(older) && Git(checkout, cancellationToken, "merge-base", "--is-ancestor", older, newer) is not null);
+        return ValueTask.FromResult(FixProof.IsCommit(newer) && FixProof.IsCommit(older) && Git(checkout, cancellationToken, "merge-base", "--is-ancestor", older, newer) is not null);
     }
 
-    private static string? Sha(string? output) => output?.Trim() is { } sha && IsSha(sha) ? sha : null;
-
-    private static bool IsSha(string? value) => value is { Length: 40 or 64 } && value.All(char.IsAsciiHexDigit);
+    private static string? Sha(string? output) => output?.Trim() is { } sha && FixProof.IsCommit(sha) ? sha : null;
 
     // what git printed, or null when it did not end with 0
     private string? Git(string checkout, CancellationToken cancellationToken, params string[] arguments)

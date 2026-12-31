@@ -52,7 +52,7 @@ internal sealed partial class FileProofStore
     private static bool ValidPackRow(FixProof proof) =>
         proof.Kind == ProofKind.VerificationPack && proof.Verdict == ProofVerdict.Fixed
         && proof.Outcomes.Any(static o => o.Kind == ProofOutcomeKind.Objective)
-        && proof.NewCommit is { Length: 40 } && proof.NewCommit.All(char.IsAsciiHexDigit)
+        && FixProof.IsCommit(proof.NewCommit)
         && ValidSource(proof.PackDigest, proof.Provenance);
 
     private static bool ValidSource(string? packDigest, string? provenance) =>

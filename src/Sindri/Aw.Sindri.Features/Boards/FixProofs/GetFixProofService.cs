@@ -48,8 +48,7 @@ internal sealed class GetFixProofService(IBoardCards cards, IProofStore store, C
         }
 
         var summary = card.ProofSummary;
-        var digest = proof.Kind == ProofKind.VerificationPack ? proof.PackDigest : proof.CheckHash;
-        if (Locked(summary, proof, digest))
+        if (summary is { TerminalProven: true } && proof.Verdict == ProofVerdict.Fixed && summary.Matches(proof))
         {
             return new GetFixProofResponse(hash, words, proof, ProofAge.Current, tally);
         }
@@ -60,11 +59,6 @@ internal sealed class GetFixProofService(IBoardCards cards, IProofStore store, C
 
     private static string? CurrentDigest(FixProof proof, BoardCardProofSummary? summary, string? hash) =>
         proof.Kind == ProofKind.VerificationPack ? summary?.Digest : hash;
-
-    private static bool Locked(BoardCardProofSummary? summary, FixProof proof, string? digest) =>
-        summary is { TerminalProven: true } && summary.Kind == proof.Kind && proof.Verdict == ProofVerdict.Fixed
-        && string.Equals(summary.HeadCommit, proof.NewCommit, StringComparison.OrdinalIgnoreCase)
-        && string.Equals(summary.Digest, digest, StringComparison.Ordinal);
 
     // the card's commit now: the pull request's head when there is one, else the worktree's commit; null when nothing says it
     private async ValueTask<Result<string?>> Head(BoardCardRow card, CancellationToken cancellationToken)

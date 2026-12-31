@@ -115,6 +115,10 @@ public sealed class FileProofStoreTests : IDisposable
         proof = proof with { PackDigest = "sha256:" + FrozenProofCheck.HashOf(json) };
         using var store = new FileProofStore(new FakeSindriHome(_home.Path));
         var pictures = new Dictionary<ProofSide, ReadOnlyMemory<byte>>();
+        await File.AppendAllTextAsync(Path.Combine(folder, "pack.json"), " ", Token);
+        Assert.Equal("SND-PROOF-007", (await store.Add(proof, pictures, Token)).Error.Code);
+        Assert.Empty((await store.History(_card, Token)).Value.Proofs);
+        await File.WriteAllTextAsync(Path.Combine(folder, "pack.json"), json, Token);
         Assert.Equal("SND-PROOF-007", (await store.Add(proof with { PackDigest = "bad" }, pictures, Token)).Error.Code);
         Assert.Equal("SND-PROOF-007", (await store.Add(proof with { NewCommit = new string('d', 40) }, pictures, Token)).Error.Code);
         Assert.Equal("SND-PROOF-007", (await store.Add(proof with { Provenance = "sindri:../run" }, pictures, Token)).Error.Code);
@@ -170,6 +174,33 @@ public sealed class FileProofStoreTests : IDisposable
         Assert.Equal(committed, (await next.Picture(_card, ProofSide.New, Token)).Value.HasValue);
         Assert.Equal(committed ? 1 : 0, (await next.History(_card, Token)).Value.Proofs.Count);
         Assert.False(File.Exists(Path.Combine(_home.Path, "proofs", "cards", _card.Value, "pending")));
+    }
+
+    [Fact]
+    public async Task Both_the_staged_history_and_the_ledger_callback_receive_redacted_text()
+    {
+        using var store = new FileProofStore(new FakeSindriHome(_home.Path));
+        _ = (await store.Freeze(FrozenProofCheck.Of(_card, """{"steps":["ü"]}""", KnownInstants.Epoch, "agent"), Token)).Value;
+        var token = "ghp_" + new string('a', 36);
+        var metric = new ProofOutcome(token, "Size", "65", "9", "-56", "report.txt", ProofOutcomeKind.Objective);
+        var proof = Proof("test", []) with { Outcomes = [metric] };
+        FixProof? sent = null;
+        var commit = new ProofCommit("safe", (clean, _) =>
+        {
+            sent = clean;
+            return ValueTask.FromResult<Result<Unit>>(Unit.Value);
+        });
+        var pictures = new Dictionary<ProofSide, ReadOnlyMemory<byte>>();
+        _ = (await store.Begin(_card, proof.At, Token)).Value;
+        _ = (await store.Add(proof, pictures, commit, Token)).Value;
+        Assert.NotNull(sent);
+        var headline = Assert.Single(sent.Outcomes).Headline;
+        Assert.DoesNotContain(token, headline, StringComparison.Ordinal);
+        _ = (await store.Begin(_card, proof.At, Token)).Value;
+        _ = (await store.Add(proof, pictures, commit with { Reuse = true }, Token)).Value;
+        var history = (await store.History(_card, Token)).Value;
+        Assert.Equal(headline, Assert.Single(Assert.Single(history.Proofs).Outcomes).Headline);
+        Assert.Equal(new ProofTally(2, 0, 0, 0), ProofTally.Of(history));
     }
 
     private static FixProof Proof(string reason, IReadOnlyList<ProofSide> pictures) =>

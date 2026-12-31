@@ -111,7 +111,7 @@ public sealed partial class BoardNumbersFold
 
     private void Moved(BoardNumbersCard card, string column, LedgerEvent recorded)
     {
-        card.Proof = card.Proof?.Moved(string.Equals(card.Column, _done, StringComparison.OrdinalIgnoreCase), string.Equals(column, _done, StringComparison.OrdinalIgnoreCase), card.PrimaryPr is not null);
+        card.Proof = card.Proof?.Moved(card.Column, column, _done, card.PrimaryPr is not null);
         var (from, to, at) = (Position(card.Column), Position(column), recorded.Envelope.OccurredAt);
         if (to >= 0 && to < from)
         {

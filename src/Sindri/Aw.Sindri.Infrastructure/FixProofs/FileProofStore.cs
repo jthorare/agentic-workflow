@@ -65,9 +65,9 @@ internal sealed partial class FileProofStore(ISindriHome home, ILedgerStore? led
     public ValueTask<Result<ProofHistory>> History(BoardCardId card, CancellationToken cancellationToken) => Try(() => All(card, cancellationToken), cancellationToken);
 
     public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, CancellationToken cancellationToken) =>
-        Try(() => Save(proof, pictures, commit: null, cancellationToken), cancellationToken);
+        Add(proof, pictures, commit: null, cancellationToken);
 
-    public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, ProofCommit commit, CancellationToken cancellationToken) =>
+    public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, ProofCommit? commit, CancellationToken cancellationToken) =>
         Try(() => Save(proof, pictures, commit, cancellationToken), cancellationToken);
 
     private async ValueTask<Result<Unit>> Save(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, ProofCommit? commit, CancellationToken cancellationToken)
@@ -86,6 +86,12 @@ internal sealed partial class FileProofStore(ISindriHome home, ILedgerStore? led
         }
 
         OwnerOnly.EnsureDirectory(folder);
+        if (commit is { Reuse: true })
+        {
+            await OwnerOnly.Append(Path.Combine(folder, "starts"), "reused\n"u8.ToArray(), cancellationToken).ConfigureAwait(false);
+            return Unit.Value;
+        }
+
         var clean = ProofOutcomeRules.Scrub(proof, _scrubber);
         if (!ProofOutcomeRules.Valid(clean.Outcomes))
         {
@@ -175,7 +181,9 @@ internal sealed partial class FileProofStore(ISindriHome home, ILedgerStore? led
             proofs.Add(entry);
         }
 
-        return new ProofHistory(proofs, (await Lines(Path.Combine(FolderOf(card), "starts"), cancellationToken).ConfigureAwait(false)).Length);
+        var starts = await Lines(Path.Combine(FolderOf(card), "starts"), cancellationToken).ConfigureAwait(false);
+        var reused = starts.Count(static line => string.Equals(line, "reused", StringComparison.Ordinal));
+        return new ProofHistory(proofs, starts.Length - reused) { Reused = reused };
     }
 
     private async ValueTask<Result<T>> Try<T>(Func<ValueTask<Result<T>>> work, CancellationToken cancellationToken)

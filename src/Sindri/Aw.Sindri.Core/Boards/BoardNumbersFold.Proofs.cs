@@ -14,6 +14,7 @@ public sealed partial class BoardNumbersFold
             _ = _byPr[old].Remove(card);
         }
 
+        card.Proof = card.Proof?.Rebound(card.PrimaryPr, pr);
         card.PrimaryPr = pr;
         Bound(card, pr);
         if (pr is not null)

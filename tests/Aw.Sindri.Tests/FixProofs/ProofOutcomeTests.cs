@@ -22,6 +22,14 @@ public sealed class ProofOutcomeTests
         Assert.Equal(ProofAge.Current, pack.AgeAt(checkHash: null, "squash", terminalProven: true));
     }
 
+    [Theory]
+    [InlineData(39, false)]
+    [InlineData(40, true)]
+    [InlineData(41, false)]
+    [InlineData(64, true)]
+    public void Proof_commits_accept_both_full_git_hash_formats(int length, bool valid) =>
+        Assert.Equal(valid, FixProof.IsCommit(new string('b', length)));
+
     [Fact]
     public void Caps_apply_to_every_field_and_both_shapes()
     {

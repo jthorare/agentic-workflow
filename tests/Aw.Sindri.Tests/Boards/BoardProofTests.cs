@@ -59,6 +59,34 @@ public sealed class BoardProofTests
     }
 
     [Fact]
+    public async Task A_new_primary_pr_does_not_inherit_the_previous_merge_lock()
+    {
+        var h = await Start(Pr);
+        await h.Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 7, "merged", "d", "merged", _head), "merged");
+        await h.Record(EventTypes.BoardCardPrBound, new BoardCardPrBound(_card, "acme/web#8", 3), "bound");
+        await h.Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 8, "updated", "d", "updated", "other"), "next");
+        await h.Rebuild();
+        Assert.False((await h.Detail(_card)).Card.ProofSummary!.TerminalProven);
+        Assert.Equal(1, (await Numbers(h)).Stale);
+    }
+
+    [Fact]
+    public async Task A_custom_final_column_locks_a_pr_less_proof_and_unlocks_it_on_return()
+    {
+        var h = await Start(pr: null);
+        await h.Record(EventTypes.BoardCreated, new BoardCreated(_board, "Custom", ["Build", "Released"], Repo: null), "custom");
+        var ct = TestContext.Current.CancellationToken;
+        await h.Boards.CatchUp();
+        var moved = (await h.Cards().Move(new BoardCardMoving(_card, "Released"), ct)).Value;
+        Assert.True(moved.Card.ProofSummary!.TerminalProven);
+        await h.Rebuild();
+        Assert.True((await h.Detail(_card)).Card.ProofSummary!.TerminalProven);
+        var reopened = (await h.Cards().Reopen(new BoardCardReopening(_card, "again"), ct)).Value;
+        Assert.False(reopened.Card.ProofSummary!.TerminalProven);
+        Assert.False((await h.Detail(_card)).Card.ProofSummary!.TerminalProven);
+    }
+
+    [Fact]
     public async Task Legacy_command_classes_do_not_hide_proof_counts_and_public_reports_drop_the_text()
     {
         var h = await Start(Pr);
@@ -93,7 +121,7 @@ public sealed class BoardProofTests
     private static async Task<BoardNumbersFold> Fold(BoardCardsHarness h)
     {
         var board = (await h.Boards.Views.Views.Get<BoardRow>(ViewNames.Boards, _board.Value, TestContext.Current.CancellationToken)).Value!;
-        var fold = new BoardNumbersFold(board, "Done", DateTimeOffset.MinValue, h.Boards.Slice.Clock.GetUtcNow(), h.Boards.Slice.Events);
+        var fold = new BoardNumbersFold(board, BoardRow.DoneColumn(board.Columns), DateTimeOffset.MinValue, h.Boards.Slice.Clock.GetUtcNow(), h.Boards.Slice.Events);
         foreach (var entry in h.Boards.Slice.Store.Events)
         {
             Assert.Null(fold.Apply(entry));

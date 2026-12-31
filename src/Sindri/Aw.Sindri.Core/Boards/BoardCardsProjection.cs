@@ -80,8 +80,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
                     fold.Line(c, p.Archived ? BoardCardChange.Removed : BoardCardChange.Restored) with { Reason = p.Hold })),
             EventTypes.BoardCardUpdated => Change<BoardCardUpdated>(fold, static p => p.Card,
                 (c, p) => (c with { Title = p.Title, IssueKey = p.IssueKey, Version = p.Version, UpdatedAt = at }, fold.Line(c, BoardCardChange.Updated) with { Title = p.Title, IssueKey = p.IssueKey })),
-            EventTypes.BoardCardMoved => Change<BoardCardMoved>(fold, static p => p.Card,
-                (c, p) => (c with { Column = p.Column, ProofSummary = c.ProofSummary?.Moved(Done(c.Column), Done(p.Column), c.PrimaryPr is not null), Version = p.Version, UpdatedAt = at, Archived = p.Archived, AutoMove = null }, fold.Line(c, BoardCardChange.Moved) with { Column = p.Column, From = p.Run is { } run ? "run:" + run.Value : null })),
+            EventTypes.BoardCardMoved => Moved(fold),
             EventTypes.BoardCardDetailsSet => Change<BoardCardDetailsSet>(fold, static p => p.Card,
                 (c, p) => (c with { Notes = Field(p.Notes, c.Notes), Priority = Field(p.Priority, c.Priority), Due = Field(p.Due, c.Due), Labels = Field(p.Labels, c.Labels), Agent = Field(p.Agent, c.Agent), UpdatedAt = at }, fold.Line(c, BoardCardChange.Updated))),
             EventTypes.BoardCardFlagsSet => Change<BoardCardFlagsSet>(fold, static p => p.Card,
@@ -100,8 +99,6 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
 
     // null keeps what the card has, an empty text clears it
     private static string? Field(string? sent, string? kept) => sent is null ? kept : sent.Length == 0 ? null : sent;
-
-    private static bool Done(string column) => string.Equals(column, "Done", StringComparison.OrdinalIgnoreCase);
 
     private static string MergedAt(string pr, string head) => $"{pr} at {head[..Math.Min(7, head.Length)]}";
 

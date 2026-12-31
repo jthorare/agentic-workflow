@@ -33,8 +33,8 @@ internal sealed partial class ProofRecorder(IProofStore store, ICallerContextAcc
             return BoardBindings.NotRunning();
         }
 
-        var digest = Digest(proof);
-        if (string.IsNullOrEmpty(digest) || !ValidHead(proof.NewCommit))
+        var digest = proof.Digest();
+        if (string.IsNullOrEmpty(digest) || !FixProof.IsCommit(proof.NewCommit))
         {
             return SindriErrors.ProofHeadMismatch.With("Invalid commit or digest (fix: re-run proof on live PR HEAD)");
         }
@@ -46,40 +46,48 @@ internal sealed partial class ProofRecorder(IProofStore store, ICallerContextAcc
             return known.Error;
         }
 
+        FixProof? previous = null;
         if (known.Value is not null)
         {
-            var history = await Store.History(card.Id, cancellationToken).ConfigureAwait(false);
-            if (history.IsError)
+            var rerun = await Rerun(card, proof, cancellationToken).ConfigureAwait(false);
+            if (rerun.IsError)
             {
-                return history.Error;
+                return rerun.Error;
             }
 
-            if (Latest(history.Value, proof) is { } last)
-            {
-                return new ProveFixResult(last);
-            }
-
-            // A different verdict on a genuine rerun must supersede the old verdict in both stores.
-            key += string.Create(System.Globalization.CultureInfo.InvariantCulture, $":rerun:{history.Value.Proofs.Count}");
+            previous = rerun.Value.Previous;
+            key += rerun.Value.Suffix;
         }
 
-        var commit = new ProofCommit(key, (clean, ct) => Append(card, clean, (digest, key), grant, ct));
+        var commit = new ProofCommit(key, (clean, ct) => Append(card, clean, (digest, key), grant, ct)) { Reuse = previous is not null };
         var added = await Store.Add(proof, pictures, commit, cancellationToken).ConfigureAwait(false);
-        return added.IsError ? added.Error : new ProveFixResult(proof);
+        return added.IsError ? added.Error : new ProveFixResult(previous ?? proof);
     }
 
-    private static string? Digest(FixProof proof) => proof.Kind == ProofKind.VerificationPack ? proof.PackDigest : proof.CheckHash;
+    private async ValueTask<Result<(string Suffix, FixProof? Previous)>> Rerun(BoardCardRow card, FixProof proof, CancellationToken cancellationToken)
+    {
+        var history = await Store.History(card.Id, cancellationToken).ConfigureAwait(false);
+        if (history.IsError)
+        {
+            return history.Error;
+        }
 
-    private static FixProof? Latest(ProofHistory history, FixProof proof) =>
-        history.Newest is { } last && Same(last, proof) ? last : null;
+        if (history.Value.Newest is { } last && Same(last, proof) && card.ProofSummary?.Matches(proof) == true)
+        {
+            return (string.Empty, last);
+        }
 
-    private static bool ValidHead(string head) => head.Length == 40 && head.All(char.IsAsciiHexDigit);
+        // The file may have been restored from an older backup. Only the ledger knows which keys it used.
+        var head = await ledger.Head(cancellationToken).ConfigureAwait(false);
+        return head.IsError ? head.Error : (string.Create(System.Globalization.CultureInfo.InvariantCulture, $":rerun:{head.Value}"), null);
+    }
 
     private static bool Same(FixProof last, FixProof proof) =>
         last.Kind == proof.Kind && last.Verdict == proof.Verdict
         && string.Equals(last.NewCommit, proof.NewCommit, StringComparison.Ordinal)
-        && string.Equals(last.CheckHash, proof.CheckHash, StringComparison.Ordinal)
-        && string.Equals(last.PackDigest, proof.PackDigest, StringComparison.Ordinal);
+        && string.Equals(last.OldCommit, proof.OldCommit, StringComparison.Ordinal)
+        && string.Equals(last.OldNamedBy, proof.OldNamedBy, StringComparison.Ordinal)
+        && string.Equals(last.Digest(), proof.Digest(), StringComparison.Ordinal);
 
     private static ProofOutcome? Primary(List<ProofOutcome> objective, IReadOnlyList<ProofOutcome> all) =>
         objective.Find(static o => o.Shape == ProofOutcomeShape.MetricDelta)
@@ -95,7 +103,9 @@ internal sealed partial class ProofRecorder(IProofStore store, ICallerContextAcc
             proof.Provenance ?? "sindri:fix-check", pending,
             proof.SubjectiveApprovedBy, proof.SubjectiveApprovedAt, callers.Current?.Actor ?? events.Scope.Actor);
         var appended = await ledger.Append(events.Entry(EventTypes.BoardCardProofRecorded, payload, identity.Key), grant, cancellationToken).ConfigureAwait(false);
-        return appended.IsError ? appended.Error : Unit.Value;
+        return appended.IsError ? appended.Error
+            : appended.Value.AlreadyRecorded ? SindriErrors.ProofStoreUnusable.With("The proof key already belongs to another event")
+            : Unit.Value;
     }
 
     private static bool NeedsApproval(FixProof proof) =>
