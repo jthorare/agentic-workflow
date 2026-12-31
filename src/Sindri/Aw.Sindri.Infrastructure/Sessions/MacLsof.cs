@@ -83,7 +83,7 @@ internal static class MacLsof
                     device = line[1..];
                     break;
                 case 'n':
-                    name = line[1..];
+                    name = LsofText.Decode(line[1..]);
                     break;
                 default:
                     break;

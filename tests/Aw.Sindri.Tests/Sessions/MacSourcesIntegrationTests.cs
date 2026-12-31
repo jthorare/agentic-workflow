@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Sessions;
+using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Testing;
 using Microsoft.Extensions.Time.Testing;
@@ -31,6 +32,35 @@ public sealed class MacSourcesIntegrationTests
         Assert.NotNull(entry.Argv0);
         Assert.Equal(Path.GetFullPath(Environment.CurrentDirectory), Path.GetFullPath(table.Cwd(self) ?? string.Empty));
         Assert.NotEmpty(table.OpenFiles(self));
+    }
+
+    [Fact]
+    public async Task The_working_folder_of_a_real_process_is_read_back_whatever_its_name_holds()
+    {
+        var table = Table();
+        var root = Directory.CreateTempSubdirectory("aw-cwd");
+        try
+        {
+            // one letter as one character and as two, other scripts, a real backslash before an x41, a newline
+            var folder = Directory.CreateDirectory(Path.Combine(root.FullName, "\u00e9 e\u0301 \u00fc \u65e5\u672c a\\x41\nb")).FullName;
+            var info = new ProcessStartInfo("/bin/sleep") { UseShellExecute = false, WorkingDirectory = folder };
+            info.ArgumentList.Add("120");
+            using var child = Process.Start(info) ?? throw new InvalidOperationException("sleep did not start");
+            try
+            {
+                // lsof gives the real path, and the temp folder is reached through the /var link
+                Assert.Equal(RealPath.Of(folder), table.Cwd(child.Id), StringComparer.Ordinal);
+            }
+            finally
+            {
+                child.Kill();
+                await child.WaitForExitAsync(TestContext.Current.CancellationToken);
+            }
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
     }
 
     [Fact]

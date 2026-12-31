@@ -123,9 +123,12 @@ internal static class AgentsText
     {
         if (value is not null)
         {
-            _ = text.AppendLine($"{name + ":",-10}{value}");
+            _ = text.AppendLine($"{name + ":",-10}{OneLine(value)}");
         }
     }
+
+    // why: a folder's name can hold a newline or a terminal escape, which would print as a line of its own or act on the terminal
+    private static string OneLine(string value) => string.Concat(value.Select(static c => char.IsControl(c) ? ' ' : c));
 
     private static string Time(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss'Z'", CultureInfo.InvariantCulture);
 }
