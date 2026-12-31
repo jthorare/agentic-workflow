@@ -62,13 +62,15 @@ nodes:
             var hash = candidate!["signatureHash"]!.GetValue<string>();
             if (facts.Contains("papercut-to-lint Drafted " + hash) || facts.Contains("papercut-to-lint Skipped " + hash))
                 continue;
-            return new {
-                found = true, topSignatureHash = hash,
-                topSignature = candidate["sampleSummary"]!.GetValue<string>(),
-                finding = candidate.ToJsonString()
+            return new JsonObject
+            {
+                ["found"] = true,
+                ["topSignatureHash"] = hash,
+                ["topSignature"] = candidate["sampleSummary"]!.GetValue<string>(),
+                ["finding"] = candidate.ToJsonString()
             };
         }
-        return new { found = false };
+        return new JsonObject { ["found"] = false };
   - id: fresh
     type: condition
     title: A finding needs a decision
