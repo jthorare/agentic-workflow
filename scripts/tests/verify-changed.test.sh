@@ -551,6 +551,7 @@ for mode in missing crashed no-result bad-result sandbox; do
   if [ "$mode" != missing ]; then
     cat > "$report_tools/ci/bash-tests.sh" <<'EOF'
 [ "$1" = --run-one ] || exit 0
+[ "$RUNNER_CASE" = sandbox ] || echo "$4/removed" > "$4/$5.sandbox"
 case "$RUNNER_CASE" in
   crashed) echo 0 > "$4/$5.rc"; exit 1 ;;
   no-result) exit 0 ;;
@@ -573,6 +574,7 @@ assert_eq "a completed suite failure reaches the invariant" false "$(jq -r .pass
 
 # No test project can mask the formatter's exit.
 make_scratch_repo "report-format"
+cp "$REPO/scripts/format-touched.sh" "$SCRATCH_REPO/scripts/format-touched.sh"
 mkdir -p "$SCRATCH_REPO/standalone"
 echo '<Project Sdk="Microsoft.NET.Sdk"></Project>' > "$SCRATCH_REPO/standalone/Only.csproj"
 echo 'class Only {}' > "$SCRATCH_REPO/standalone/Only.cs"

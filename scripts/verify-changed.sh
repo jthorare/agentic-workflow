@@ -675,7 +675,7 @@ record_check() {
       # Exit 2 means setup failed for these checkers. Other tools use it for
       # real findings (for example, a failing dotnet test).
       case "$kind:$exit_code" in
-        prose:2|tool-examples:2|deps:2|*:126|*:127|dotnet-test:75|dotnet-format:75)
+        prose:2|tool-examples:2|deps:2|*:126|*:127|dotnet-test:75|dotnet-test:124|dotnet-format:75|dotnet-format:124|dotnet-format:2)
           printf 'verify-changed: %s could not run (exit %s): %s\n' "$id" "$exit_code" "$excerpt" >&2
           exit 2 ;;
       esac
@@ -808,6 +808,15 @@ run_bash_suite_check() {
 
   local sandbox inside
   sandbox="$(cat "$bash_run_out/$idx.sandbox" 2>/dev/null || true)"
+  # The runner writes the sandbox path before starting the suite. It can
+  # report status 2 without a sandbox if setup failed, or die without a result.
+  if [ "$report_only" -eq 1 ]; then
+    if [ "$runner_rc" != 0 ] || [ -z "$sandbox" ] || ! [[ "$rc" =~ ^[0-9]{1,3}$ ]] || [ "$rc" -gt 255 ]; then
+      printf 'verify-changed: bash-tests runner failed for %s (exit %s): %s\n' \
+        "$suite" "$runner_rc" "$(make_excerpt "$log_file")" >&2
+      exit 2
+    fi
+  fi
   if [ -n "$sandbox" ] && [ -e "$sandbox" ]; then
     inside="$(cd "$sandbox" 2>/dev/null && find . -mindepth 1 2>/dev/null | LC_ALL=C sort | head -10 | sed 's|^\./||' | tr '\n' ' ')"
     if [ -s "$bash_run_out/$idx.delete" ]; then
@@ -895,8 +904,15 @@ if [ "${#cs_files[@]}" -gt 0 ]; then
       *) safe_cs_files+=("$f") ;;
     esac
   done
+  # Report mode needs the paired toolkit formatter, which passes through
+  # lock and watchdog timeouts instead of reducing them to a finding.
+  if [ "$report_only" -eq 1 ]; then
+    fmt_script="$script_dir/format-touched.sh"
+  fi
   if [ -n "$fmt_script" ]; then
-    fmt_cmd=(bash "$fmt_script" "${safe_cs_files[@]}")
+    fmt_cmd=(bash "$fmt_script")
+    if [ "$report_only" -eq 1 ]; then fmt_cmd+=(--preserve-tool-errors); fi
+    fmt_cmd+=("${safe_cs_files[@]}")
     if [ -n "$heavy_bin" ]; then
       fmt_cmd=(env "AW_HEAVY=$heavy_bin" "${fmt_cmd[@]}")
     fi
