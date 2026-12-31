@@ -61,7 +61,8 @@ internal sealed partial class PhoneScreens
                 sent => _book.NoteStartSent(computer.Id, sent)),
             ChatFolder = _ports.Store.ChatFolder,
         };
-        List<PhonePage> pages = [.. _tabs.Select(kind => new PhonePage(kind.Label, kind.Make(context), kind.View) { Icon = kind.Icon, Beside = kind.Beside })];
+        List<PhonePage> pages = [.. _tabs.Select(kind => kind.Page(context))];
+        context.Select = id => show(pages.Single(p => p.Id == id));
         context.BringUp = model => pages.Where(p => ReferenceEquals(p.Model, model)).ToList().ForEach(show);
         context.NeedsYou.Show = () => pages.Where(p => ReferenceEquals(p.Model, context.NeedsYou.Tab)).ToList().ForEach(show);
         return pages;
@@ -141,6 +142,10 @@ internal sealed partial class PhoneScreens
 
         return Start(saved.Computer, _session.Connect);
     }
+
+    internal Task ConnectForNavigation(ComputerId id) => _book.Find(id) is { HasKey: true } saved
+        ? Start(saved.Computer, _session.Connect)
+        : Task.CompletedTask;
 
     private Task Start(Computer computer, Func<Task> call)
     {

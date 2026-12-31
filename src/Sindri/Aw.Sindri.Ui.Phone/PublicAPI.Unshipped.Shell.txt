@@ -1,0 +1,2 @@
+#nullable enable
+Aw.Sindri.Ui.Phone.Views.PhoneApp.Navigate(string! computerId, string! destination, System.DateTimeOffset expiresAt, System.Guid nonce) -> System.Threading.Tasks.Task!
