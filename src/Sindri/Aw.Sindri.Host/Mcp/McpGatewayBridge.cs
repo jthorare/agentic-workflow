@@ -147,12 +147,12 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
             return;
         }
 
-        if (message is not JsonObject frame || frame["method"] is not JsonValue method)
+        if (message is not JsonObject frame || !frame.TryGetPropertyValue("method", out var value))
         {
             return;   // a client's reply to a server request: the stateless endpoint sends none
         }
 
-        if (!method.TryGetValue<string>(out var name))
+        if (value is not JsonValue method || !method.TryGetValue<string>(out var name))
         {
             await Write(ErrorFrame(frame["id"]?.DeepClone(), -32600, $"{SindriErrors.GatewayBadFrame.Code}: method is not a string").ToJsonString(), cancellationToken).ConfigureAwait(false);
             return;
