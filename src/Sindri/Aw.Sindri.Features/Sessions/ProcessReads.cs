@@ -73,7 +73,12 @@ internal sealed class ProcessReads(SourcePass pass, IProcessTable processes, Bat
         }
 
         batches.Forget(name);
-        if (done.Answer.Value is not IReadOnlyDictionary<int, T> answers)
+        if (!done.Answer.Value.Ok)
+        {
+            pass.Note(name, SourceOutcome.Failed);   // it threw: broken, not slow
+        }
+
+        if (done.Answer.Value.Value is not IReadOnlyDictionary<int, T> answers)
         {
             return pids;
         }

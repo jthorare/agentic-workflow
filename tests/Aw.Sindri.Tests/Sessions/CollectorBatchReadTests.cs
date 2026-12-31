@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
@@ -100,7 +101,7 @@ public sealed class CollectorBatchReadTests : IDisposable
             var pass = c.Pass(_budget);
             while (!pass.IsCompleted)
             {
-                await Task.Delay(TimeSpan.FromMilliseconds(5), TimeProvider.System, TestContext.Current.CancellationToken);   // nothing signals that a pass waits for the read of an earlier one
+                await Task.Delay(TimeSpan.FromMilliseconds(5), RealTime.Clock, TestContext.Current.CancellationToken);   // nothing signals that a pass waits for the read of an earlier one
                 c.Base.Clock.Advance(TimeSpan.FromMilliseconds(100));
             }
 
@@ -164,6 +165,19 @@ public sealed class CollectorBatchReadTests : IDisposable
 
         var row = Assert.Single(c.Snapshot.Current!.Problems);
         Assert.Equal(("open-files", true), (row.Source, CardAgentProof.Hides(row)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_read_that_throws_is_a_failed_source_and_not_a_slow_one()
+    {
+        var c = Collector(agents: 1);
+        _table.Broken = true;
+
+        _ = await c.Pass(_budget);
+
+        var row = Assert.Single(c.Snapshot.Current!.Problems);
+        Assert.Equal(("open-files", false, "The open-files source couldn't be read in the last pass"), (row.Source, row.IsOverrun, row.Text));
+        Assert.True(CardAgentProof.Hides(row));
     }
 
     [Fact, Trait("Lane", "unit")]

@@ -24,12 +24,12 @@ internal sealed class BatchReads
     /// <param name="shutdown">Ends it with the host.</param>
     internal Task Begin<T>(string name, IReadOnlyDictionary<int, long> asked, Func<IReadOnlyCollection<int>, CancellationToken, IReadOnlyDictionary<int, T>?> read, CancellationToken shutdown)
     {
-        var answer = new StrongBox<object?>();
-        var task = Task.Run(() => answer.Value = SourcePass.Try(token => read([.. asked.Keys], token), shutdown).Value, CancellationToken.None);
+        var answer = new StrongBox<(bool Ok, object? Value)>();
+        var task = Task.Run(() => answer.Value = SourcePass.Try(token => read([.. asked.Keys], token), shutdown), CancellationToken.None);
         _running[name] = new Running(asked, task, answer);
         return task;
     }
 
     /// <summary>One read that was begun; <paramref name="Answer"/> has its answer once <paramref name="Task"/> is done.</summary>
-    internal sealed record Running(IReadOnlyDictionary<int, long> Asked, Task Task, StrongBox<object?> Answer);
+    internal sealed record Running(IReadOnlyDictionary<int, long> Asked, Task Task, StrongBox<(bool Ok, object? Value)> Answer);
 }

@@ -11,6 +11,8 @@ internal sealed class BatchTable : IProcessTable, IProcessBatch, IDisposable
 
     public FakeProcessTable Table { get; } = new();
 
+    private FakeProcessBatch Answers => new(Table);
+
     public ReadSignal Files { get; } = new();
 
     /// <summary>The processes each read of open files asked about.</summary>
@@ -21,6 +23,9 @@ internal sealed class BatchTable : IProcessTable, IProcessBatch, IDisposable
     /// <summary>lsof gives no output at all.</summary>
     public bool Silent { get; set; }
 
+    /// <summary>The read of open files throws.</summary>
+    public bool Broken { get; set; }
+
     public IProcessBatch Batch => this;
 
     public void Hold() => _gate.Reset();
@@ -29,15 +34,15 @@ internal sealed class BatchTable : IProcessTable, IProcessBatch, IDisposable
 
     public IReadOnlyDictionary<int, IReadOnlyList<string>>? OpenFiles(IReadOnlyCollection<int> pids, CancellationToken cancellationToken)
     {
-        var answer = Silent ? null : pids.ToDictionary(static p => p, Table.OpenFiles);
+        var answer = Silent ? null : Answers.OpenFiles(pids, cancellationToken);
         Asked.Add([.. pids]);
         Files.Increment();
         _ = _gate.Wait(TimeSpan.FromSeconds(10), CancellationToken.None);
-        return answer;
+        return Broken ? throw new InvalidOperationException("the read failed") : answer;
     }
 
     public IReadOnlyDictionary<int, string>? Cwds(IReadOnlyCollection<int> pids, CancellationToken cancellationToken) =>
-        pids.Where(p => Table.Cwd(p) is not null).ToDictionary(static p => p, p => Table.Cwd(p) ?? string.Empty);
+        Answers.Cwds(pids, cancellationToken);
 
     public Result<IReadOnlyList<ProcessEntry>> Read(CancellationToken cancellationToken) => Table.Read(cancellationToken);
 

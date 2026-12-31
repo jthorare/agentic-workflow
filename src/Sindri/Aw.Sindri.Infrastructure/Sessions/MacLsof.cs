@@ -7,13 +7,13 @@ internal static class MacLsof
 {
     private const string SocketPrefix = "socket:[";
 
-    /// <summary>The working directory in "lsof -a -p PID -d cwd -F n".</summary>
+    /// <summary>The working directory in the lines of one process of "lsof -nP -a -p PIDS -d cwd -F pftdn".</summary>
     /// <param name="output">lsof's output.</param>
     /// <returns>The absolute path, or null.</returns>
     internal static string? Cwd(string output) =>
         Records(output).Select(static r => r.Name).FirstOrDefault(static n => n is { Length: > 0 } && n[0] == '/');
 
-    /// <summary>The targets of the descriptors in "lsof -a -p PID -d 0-65535 -F ftdn": a file's path, and 'socket:[key]' for a unix socket (see <see cref="SocketKey"/>), the form a Linux descriptor link has.</summary>
+    /// <summary>The targets of the descriptors in the lines of one process of "lsof -nP -a -p PIDS -d 0-65535 -F pftdn": a file's path, and 'socket:[key]' for a unix socket (see <see cref="SocketKey"/>), the form a Linux descriptor link has.</summary>
     /// <param name="output">lsof's output.</param>
     /// <param name="limit">The most targets to keep.</param>
     /// <returns>The targets in descriptor order.</returns>

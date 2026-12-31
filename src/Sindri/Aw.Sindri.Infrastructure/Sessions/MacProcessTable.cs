@@ -52,10 +52,10 @@ internal sealed class MacProcessTable(IMacTools tools, IMacProcessArguments argu
         EnvironmentAllowlist.Filter(arguments.Read(pid)?.Environment ?? new Dictionary<string, string>(StringComparer.Ordinal));
 
     public string? Cwd(int pid) =>
-        tools.Run(Lsof, ["-a", "-p", Number(pid), "-d", "cwd", "-F", "n"], CancellationToken.None) is { } output ? MacLsof.Cwd(output) : null;
+        Cwds([pid], CancellationToken.None)?.GetValueOrDefault(pid);
 
     public IReadOnlyList<string> OpenFiles(int pid) =>
-        tools.Run(Lsof, ["-nP", "-a", "-p", Number(pid), "-d", "0-65535", "-F", "ftdn"], CancellationToken.None) is { } output ? MacLsof.OpenFiles(output, FdLimit) : [];
+        OpenFiles([pid], CancellationToken.None)?.GetValueOrDefault(pid) ?? [];
 
     public IProcessBatch Batch => this;
 
