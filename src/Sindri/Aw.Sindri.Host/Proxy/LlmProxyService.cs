@@ -219,7 +219,12 @@ internal sealed partial class LlmProxyService(
         return Measure(requestId ?? Guid.NewGuid().ToString("N"), launchId, target.Provider, reservation, (usage, upstreamResp.IsSuccessStatusCode));
     }
 
-    private ProxyCallRecord Measure(string requestId, string launchId, string provider, QuotaReservation reservation, (ModelTokens? Usage, bool Success) response)
+    private ProxyCallRecord Measure(
+        string requestId,
+        string launchId,
+        string provider,
+        QuotaReservation reservation,
+        (ModelTokens? Usage, bool Success) response)
     {
         var usage = response.Usage ?? new ModelTokens("unknown", 0, 0, 0, 0);
         var spend = Budgets.Spend([usage]);

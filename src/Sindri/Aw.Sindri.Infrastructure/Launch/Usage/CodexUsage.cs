@@ -99,7 +99,8 @@ internal sealed class CodexUsage(string root, IReadOnlyList<string> alsoUnder, U
         {
             if (Fold(line, state) is { } turn)
             {
-                state.Add(state.Previous.ToString(CultureInfo.InvariantCulture), turn.At, turn.Tokens);   // the id is the running total: it rises with every counted turn, so no two turns of a rollout share it
+                // the id is the running total: it rises with every counted turn, so no two turns of a rollout share it
+                state.Add(state.Previous.ToString(CultureInfo.InvariantCulture), turn.At, turn.Tokens);
             }
         }
 
@@ -146,7 +147,8 @@ internal sealed class CodexUsage(string root, IReadOnlyList<string> alsoUnder, U
 
         rollout.Previous = running;
         var cached = UsageJson.Count(last, "cached_input_tokens");
-        return new ModelTokens(FileState.UnknownModel, Math.Max(UsageJson.Count(last, "input_tokens") - cached, 0), cached, CacheWrite: 0, UsageJson.Count(last, "output_tokens"));
+        var input = Math.Max(UsageJson.Count(last, "input_tokens") - cached, 0);
+        return new ModelTokens(FileState.UnknownModel, input, cached, CacheWrite: 0, UsageJson.Count(last, "output_tokens"));
     }
 
     private static bool Inside(DateTimeOffset? at, (DateTimeOffset From, DateTimeOffset To)? window) =>

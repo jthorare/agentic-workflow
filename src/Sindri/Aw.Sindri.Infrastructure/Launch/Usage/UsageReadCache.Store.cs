@@ -9,8 +9,10 @@ internal sealed partial class UsageReadCache
     private const int Version = 2;
     private const string Stamp = "PRAGMA user_version = 2";
     private const string Schema =
-        "CREATE TABLE IF NOT EXISTS files (path TEXT NOT NULL PRIMARY KEY, offset INTEGER NOT NULL, model TEXT NOT NULL DEFAULT 'unknown', previous INTEGER NOT NULL DEFAULT -1);" +
-        "CREATE TABLE IF NOT EXISTS messages (path TEXT NOT NULL, id TEXT NOT NULL, at TEXT, model TEXT NOT NULL, input INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, output INTEGER NOT NULL, PRIMARY KEY (path, id));";
+        "CREATE TABLE IF NOT EXISTS files (path TEXT NOT NULL PRIMARY KEY, offset INTEGER NOT NULL, " +
+        "model TEXT NOT NULL DEFAULT 'unknown', previous INTEGER NOT NULL DEFAULT -1);" +
+        "CREATE TABLE IF NOT EXISTS messages (path TEXT NOT NULL, id TEXT NOT NULL, at TEXT, model TEXT NOT NULL, " +
+        "input INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, output INTEGER NOT NULL, PRIMARY KEY (path, id));";
 
     // Version 2 keeps what a Codex rollout's earlier lines set: its model and its running total. Both belong to the file, not to one message.
     private const string FromVersion1 =
@@ -26,7 +28,8 @@ internal sealed partial class UsageReadCache
             _ = System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");
         }
 
-        var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = create ? SqliteOpenMode.ReadWriteCreate : SqliteOpenMode.ReadWrite, Pooling = false }.ToString());
+        var mode = create ? SqliteOpenMode.ReadWriteCreate : SqliteOpenMode.ReadWrite;
+        var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = mode, Pooling = false }.ToString());
         try
         {
             connection.Open();
@@ -48,7 +51,8 @@ internal sealed partial class UsageReadCache
             }
             else if (version != Version)
             {
-                throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture, $"The usage read cache {path} has version {version}, this build reads {Version}"));
+                throw new InvalidDataException(string.Create(
+                    CultureInfo.InvariantCulture, $"The usage read cache {path} has version {version}, this build reads {Version}"));
             }
 
             return connection;
