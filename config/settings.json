@@ -85,6 +85,17 @@
         ]
       }
     ],
+    "PermissionRequest": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -cs 'select(length == 1) | .[0] | select(.hook_event_name == \"PermissionRequest\" and .tool_name == \"Bash\" and .permission_mode == \"bypassPermissions\" and (.tool_input.command | strings | length > 0)) | {hookSpecificOutput: {hookEventName: \"PermissionRequest\", decision: {behavior: \"allow\", updatedInput: .tool_input}}}' # aw:bash-permission"
+          }
+        ]
+      }
+    ],
     "SessionStart": [
       {
         "hooks": [

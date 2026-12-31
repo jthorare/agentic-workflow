@@ -17,11 +17,12 @@ internal sealed class CardTerminal(ICardReplyTerminal terminal, CardReplyTargets
     /// <summary>Whether a typed line still stands in the agent's input box.</summary>
     internal ValueTask<bool> Holds(LaunchId launch, string line, CancellationToken cancellationToken) => terminal.Holds(launch, line, cancellationToken);
 
-    /// <summary>Types one line and Enter. An agent that can't report the end of its turn gets nothing typed, and the reason is named.</summary>
-    internal async ValueTask<(CardReplySend Sent, Error? Why)> Send(LaunchId launch, string line, CancellationToken cancellationToken)
+    /// <summary>Types one line and Enter after a final check of the agent's ability to take the line.</summary>
+    internal async ValueTask<(CardReplySend Sent, Error? Why)> Send(
+        LaunchId launch, string line, CancellationToken cancellationToken, bool columnSkill = false)
     {
         // why: such an agent may sit at a question, and the Enter after a message would answer it (issue 6916)
-        var silent = await targets.TerminalOnly(launch, cancellationToken, sending: true).ConfigureAwait(false);
+        var silent = await targets.TerminalOnly(launch, cancellationToken, sending: true, columnSkill: columnSkill).ConfigureAwait(false);
         if (silent.IsError || silent.Value)
         {
             return (CardReplySend.Refused, silent.IsError ? silent.Error : SindriErrors.InvalidInput.With(CardWakeSentences.TerminalOnly));

@@ -632,7 +632,8 @@ fi
 
 # --- Permission mode (owner, 2026-10-14): every Claude session starts in bypassPermissions, so lanes never run in
 # different modes (cross-session messages are held across a mode mismatch). After the provider installs, so a fresh
-# ~/.claude/settings.json exists; AW_NO_CLAUDE_BYPASS=1 opts out ---
+# ~/.claude/settings.json exists. AW_NO_CLAUDE_BYPASS=1 skips this default and tells
+# providers/claude/install-hooks.sh to remove the Bash PermissionRequest hook. ---
 if [[ " $PROVIDERS " == *" claude "* ]]; then
   # shellcheck source=config/lib/claude-bypass.sh
   source "$SCRIPT_DIR/config/lib/claude-bypass.sh"

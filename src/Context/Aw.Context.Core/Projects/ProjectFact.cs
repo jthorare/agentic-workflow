@@ -35,4 +35,8 @@ public sealed record ProjectFact(
     int? OpenPrs,
     DateTimeOffset? LastActivity,
     IReadOnlyList<string>? Repos,
-    bool Counting);
+    bool Counting)
+{
+    /// <summary>Keys of the visible open and draft PRs linked to this project's issues.</summary>
+    public IReadOnlyList<RecordKey> OpenPrKeys { get; init; } = [];
+}

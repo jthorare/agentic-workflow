@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
@@ -33,6 +34,31 @@ public sealed class HomeRunningRunsTests
 
         Assert.True(condition());
     }
+
+    [Fact]
+    public Task Running_includes_the_working_board_agent_alongside_the_workflow() => UiThread.Run(async () =>
+    {
+        var list = Agents.Page.AgentsPageFixture.Golden("sessions", "fixture-three-providers");
+        foreach (var session in list["sessions"]!.AsArray().OfType<JsonObject>())
+        {
+            session["boardAgent"] = true;
+            session["title"] = "PR #42 Fix the export";
+        }
+
+        _server.SessionAnswer = new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
+        _server.RunningRunsAnswer = new RouteAnswer(HttpStatusCode.OK, Runs);
+        _records.Write(A.Record());
+        var shell = new ShellViewModel(_records, _server, new FakeTimeProvider(A.Noon), new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
+        await shell.Restore(Token);
+        _ = shell.Run(Token);
+
+        await Until(() => shell.Queue.RunRows.Count == 2);
+
+        Assert.StartsWith("Running 2 ", shell.Queue.RunningHeader, StringComparison.Ordinal);
+        var agent = Assert.Single(shell.Queue.RunRows, static r => r.Name == "PR #42 Fix the export");
+        Assert.StartsWith("session/claude-code/", agent.Route, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, shell.Queue.RunningEmpty);
+    }, Token);
 
     [Fact]
     public Task A_running_workflow_run_is_counted_and_listed() => UiThread.Run(async () =>

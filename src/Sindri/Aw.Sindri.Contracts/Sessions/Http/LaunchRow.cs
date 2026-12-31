@@ -60,7 +60,7 @@ public sealed record LaunchRow(
     public string? Reason { get; init; }
     public string? Source { get; init; }
     public string? Model { get; init; }
-    public Sandbox.SandboxSummary? Sandbox { get; init; }
+    public Aw.Sindri.Contracts.Sandbox.Http.SandboxSummary? Sandbox { get; init; }
     public LaunchOwnerWait? OwnerWait { get; init; }
     public string? Folder { get; init; }
     public LaunchId? Resumes { get; init; }

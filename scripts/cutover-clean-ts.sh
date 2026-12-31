@@ -393,21 +393,27 @@ is_ts_wrapper() { [ -f "$1" ] && [ ! -L "$1" ] && grep -qE 'exec .*dist/cli\.js'
 
 # retirable <checkout> <rel>: the directory exists and only ignored build output is left in it (providers/lib.sh aw_remove_retired_dir).
 retirable() {
-  local repo="$1" rel="$2"
-  [ -d "$repo/$rel" ] || return 1
-  git -C "$repo" rev-parse --git-dir > /dev/null 2>&1 || return 1
-  [ -z "$(git -C "$repo" ls-files -- "$rel")" ] || return 1
-  [ -z "$(git -C "$repo" ls-files --others --exclude-standard -- "$rel")" ] || return 1
+  local repo="$1" rel="$2" keep index
+  [ -d "$repo/$rel" ] && [ ! -L "$repo/$rel" ] || return 1
+  [ ! -L "$repo/${rel%%/*}" ] && [ ! -L "$repo/${rel%/*}" ] || return 1
+  # Git treats a missing index as empty. Also preserve edits to paths removed from the index.
+  index="$(git -C "$repo" rev-parse --path-format=absolute --git-path index)" || return 1
+  [ -f "$index" ] && [ -r "$index" ] || return 1
+  keep="$(git -C "$repo" --literal-pathspecs ls-tree -r --name-only HEAD -- "$rel")" || return 1
+  [ -z "$keep" ] || return 1
+  keep="$(git -C "$repo" --literal-pathspecs ls-files --cached --others --exclude-standard -- "$rel")" || return 1
+  [ -z "$keep" ]
 }
 retire_dir() {
   local repo="$1" rel="$2"
   retirable "$repo" "$rel" || return 0
   say "$(would "remove $repo/$rel (retired; only ignored build output left)")"
-  [ "$dry" = 1 ] || { rm -rf "${repo:?}/${rel:?}" && removed=$((removed + 1)) && L "removed $repo/$rel"; }
+  [ "$dry" = 1 ] || { rm -rf "${repo:?}/${rel:?}" && removed=$((removed + 1)) && L "removed $repo/$rel" || partial=1; }
 }
 
 post_link() {
   local inc work=0 f d out rc skip left
+  local skill_deps=()
   inc="$(incomplete_log)"
   [ "$dry" = 1 ] && inc=""
   # what is there to do
@@ -417,6 +423,12 @@ post_link() {
   [ -d "$STATE/bin/sindri-app" ] && work=1
   for f in sindri scorer audit; do [ -e "$STATE/$f" ] || [ -L "$STATE/$f" ] && work=1; done
   [ -e "$PROFILE" ] || [ -L "$PROFILE" ] && work=1
+  for d in "$ROOT"/skills/*/node_modules; do
+    if retirable "$ROOT" "${d#"$ROOT"/}"; then
+      skill_deps+=("${d#"$ROOT"/}")
+      work=1
+    fi
+  done
   for f in judge scorer sindri; do for d in dist node_modules; do retirable "$ROOT" "$f/$d" && work=1; done; done
   if command -v claude > /dev/null 2>&1; then
     claude plugin list --json 2> /dev/null | grep -q 'aw-live@agentic-workflow-mods' && work=1
@@ -479,6 +491,10 @@ post_link() {
     fi
   fi
   for f in judge scorer sindri; do for d in dist node_modules; do retire_dir "$ROOT" "$f/$d"; done; done
+
+  for d in ${skill_deps[@]+"${skill_deps[@]}"}; do retire_dir "$ROOT" "$d"; done
+
+  [ "$partial" = 0 ] || { say "stopped at step 9; re-run ./setup.sh"; exit 3; }
 
   # step 10: the report
   [ "$dry" = 1 ] && return 0

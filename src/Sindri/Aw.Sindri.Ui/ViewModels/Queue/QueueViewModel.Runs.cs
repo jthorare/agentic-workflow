@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using Aw.Sindri.Contracts.Sessions;
 using Aw.Sindri.Contracts.Workflows;
+using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.ViewModels.Queue;
@@ -10,25 +12,39 @@ internal sealed partial class QueueViewModel
     private int _runningItems;
     private int _withYouItems;
 
-    /// <summary>The workflow runs under way, at most five.</summary>
+    /// <summary>Workflow runs and board agents at work, at most five.</summary>
     public ObservableCollection<HomeRunViewModel> RunRows { get; } = [];
 
-    /// <summary>How many workflow runs are under way.</summary>
+    /// <summary>How many workflow runs and board agents are at work.</summary>
     internal int RunCount { get; private set; }
 
-    /// <summary>Shows the running runs of a read of the workflows.</summary>
-    /// <param name="list">GET /sindri/workflows.</param>
+    private List<HomeRunViewModel> _runs = [];
+    private List<HomeRunViewModel> _agents = [];
+
+    /// <summary>Shows the workflow runs currently under way.</summary>
     internal void ShowRuns(WorkflowList list)
     {
         ArgumentNullException.ThrowIfNull(list);
-        List<HomeRunViewModel> running =
-        [
-            .. list.Workflows.SelectMany(static w => (w.Recent ?? [])
-                .Where(static r => string.Equals(r.Status, "running", StringComparison.Ordinal))
-                .Select(r => new HomeRunViewModel(r.Run, BoardText.Clean(w.Name)))),
-        ];
-        RunCount = running.Count;
-        Patch.To(RunRows, [.. running.Take(PanelCap)]);
+        _runs = [.. list.Workflows.SelectMany(static w => (w.Recent ?? [])
+            .Where(static r => string.Equals(r.Status, "running", StringComparison.Ordinal))
+            .Select(r => new HomeRunViewModel(r.Run, BoardText.Clean(w.Name))))];
+        ShowWork();
+    }
+
+    /// <summary>Shows working card agents outside the workflow and queue counts.</summary>
+    internal void ShowBoardAgents(SessionList? sessions)
+    {
+        _agents = [.. (sessions?.Sessions ?? [])
+            .Where(static s => s.BoardAgent && string.Equals(s.State, "running", StringComparison.Ordinal))
+            .DistinctBy(static s => s.Ref, StringComparer.Ordinal)
+            .Select(static s => new HomeRunViewModel(s.Ref, SessionPresentation.Title(s), s.ProviderLabel))];
+        ShowWork();
+    }
+
+    private void ShowWork()
+    {
+        RunCount = _runs.Count + _agents.Count;
+        Patch.To(RunRows, [.. _runs.Concat(_agents).Take(PanelCap)]);
         SummarizeRunning();
     }
 
