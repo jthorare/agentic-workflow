@@ -57,7 +57,7 @@ internal sealed class SwitchMateService(
 
             if (session?.State == SessionState.Running && await runner.LiveStatus(cancellationToken).ConfigureAwait(false) is { } live)
             {
-                return switcher.Queue(record, choice.Value, live);
+                return run.For(caller, switcher.Queue(record, choice.Value, live));
             }
 
             cancellationToken.ThrowIfCancellationRequested();

@@ -42,6 +42,8 @@ public sealed class RemoteParityTests(RemoteHost host) : IClassFixture<RemoteHos
             var ids = doc.RootElement.EnumerateArray().Select(static e => e.GetProperty("id").GetString()).ToArray();
             Assert.Equal([newerId.Value, olderId.Value], ids, StringComparer.Ordinal);
 
+            await AssertFencedAsks(ct);
+
             var unpaired = await host.Remote.Ask(CallerRequests.Get("/sindri/mate/asks"));
             Assert.Equal((HttpStatusCode.Unauthorized, "SND-REMOTE-001"), (unpaired.Status, unpaired.Code));
 
@@ -54,6 +56,20 @@ public sealed class RemoteParityTests(RemoteHost host) : IClassFixture<RemoteHos
             gate.Remove(newerId);
             gate.Remove(answeredId);
         }
+    }
+
+    private async Task AssertFencedAsks(CancellationToken ct)
+    {
+        using var fenced = await host.Owner.SendAsync(CallerRequests.Get("/sindri/mate/asks?fence=1", CallerRequests.Human(host.Token.Value)), ct);
+        Assert.Equal(HttpStatusCode.OK, fenced.StatusCode);
+        using var fencedDoc = JsonDocument.Parse(await fenced.Content.ReadAsStringAsync(ct));
+        var items = fencedDoc.RootElement.EnumerateArray().ToArray();
+        Assert.Equal(2, items.Length);
+        Assert.All(items, static item =>
+        {
+            Assert.Equal("untrusted", item.GetProperty("trust").GetString());
+            Assert.Contains("<untrusted", item.GetProperty("question").GetString(), StringComparison.Ordinal);
+        });
     }
 
     [Fact]

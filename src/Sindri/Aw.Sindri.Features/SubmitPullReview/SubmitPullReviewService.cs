@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Services;
@@ -15,7 +13,7 @@ namespace Aw.Sindri.Features.SubmitPullReview;
 
 /// <summary>
 /// Submits a pull request review verdict (Approve, Request Changes, or Comment) pinned to the expected head SHA (owner decision D4).
-/// Enforces owner-person caller authorization (refusing sessions, Mate, and Terminal callers), repo-sync allow-listing via <see cref="ReviewPullLinks"/>,
+/// Enforces owner-person caller authorization (refusing sessions, Mate, and Terminal callers), lease ownership, repo-sync allow-listing via <see cref="ReviewPullLinks"/>,
 /// 40-char lowercase hex head validation, <see cref="ITextScrubber"/> secret refusal, deterministic per-verdict idempotency markers under a 32-slot turn lock,
 /// and ledger auditing via <c language="text">review.submitted</c>.
 /// </summary>
@@ -28,15 +26,17 @@ internal sealed class SubmitPullReviewService(
 {
     private const string What = "submitting a pull request review";
     private const int MaxBody = 65536;
+    private const string ForgeRateLimitedPrefix = "AW-FORGE-006:";
+    private const string ForgeRejectedPrefix = "AW-FORGE-007:";
 
     // why: a double-tap or two views submitting the same review wait on one slot so the forge reads and writes in order
-    private static readonly SemaphoreSlim[] _turns = [.. Enumerable.Range(0, 32).Select(static _ => new SemaphoreSlim(1, 1))];
-    private static readonly JsonElement _trueElement = JsonDocument.Parse("true").RootElement.Clone();
+    private static readonly ReviewTurns _turns = new();
+    private static readonly JsonElement _trueElement = JsonElement.Parse("true");
 
     public async ValueTask<Result<SubmitPullReviewResponse>> Handle(SubmitPullReviewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (CallerRefusal() is { } refused)
+        if (OwnerCaller.RefusalUnlessAppPerson(callers, What) is { } refused)
         {
             return refused;
         }
@@ -53,6 +53,11 @@ internal sealed class SubmitPullReviewService(
             return SindriErrors.ReviewSecretRefused.With("The review text holds something that looks like a secret. Edit it first.");
         }
 
+        if (!recorder.HasLease)
+        {
+            return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
+        }
+
         var found = await links.Find(request.Owner, request.Repo, request.Number, cancellationToken).ConfigureAwait(false);
         if (found.IsError)
         {
@@ -62,12 +67,8 @@ internal sealed class SubmitPullReviewService(
         var marker = Marker(found.Value.Link, input);
         var review = new PullReview(found.Value.Link, input.Head, input.Verdict, input.Body, [], marker);
         var pullRef = string.Create(CultureInfo.InvariantCulture, $"{found.Value.Slug}#{request.Number}");
-        return await Send(new Submission(review, pullRef, input.VerdictName, callers.Current!.Actor), cancellationToken).ConfigureAwait(false);   // why: CallerRefusal guaranteed callers.Current is non-null
+        return await Send(new Submission(review, pullRef, input.VerdictName, callers.Current!.Actor), cancellationToken).ConfigureAwait(false);   // why: RefusalUnlessAppPerson guaranteed callers.Current is non-null
     }
-
-    private Error? CallerRefusal() =>
-        OwnerCaller.RefusalUnlessPerson(callers, What)
-        ?? (callers.Current is { Terminal: true } ? SindriErrors.AuthRefused.With(What + " is for a press in the app") : null);
 
     private static Result<Validated> ParseInput(SubmitPullReviewRequest request)
     {
@@ -120,22 +121,18 @@ internal sealed class SubmitPullReviewService(
             _ => null,
         };
 
-    private async ValueTask<Result<SubmitPullReviewResponse>> Send(Submission submission, CancellationToken cancellationToken)
-    {
-        var turn = _turns[(uint)string.GetHashCode(submission.Review.Marker, StringComparison.Ordinal) % _turns.Length];
-        await turn.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            var outcome = await pulls.SubmitReview(submission.Review, cancellationToken).ConfigureAwait(false);
-            return outcome.IsError
-                ? await MapForgeError(submission, outcome.Error).ConfigureAwait(false)
-                : await MapOutcome(submission, outcome.Value).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = turn.Release();
-        }
-    }
+    private ValueTask<Result<SubmitPullReviewResponse>> Send(Submission submission, CancellationToken cancellationToken) =>
+        _turns.Run(
+            submission.Review.Marker,
+            async () =>
+            {
+                // why: once inside the turn, detach from the caller's HTTP disconnect token so an in-flight GitHub POST is still read and audited
+                var outcome = await pulls.SubmitReview(submission.Review, CancellationToken.None).ConfigureAwait(false);
+                return outcome.IsError
+                    ? await MapForgeError(submission, outcome.Error).ConfigureAwait(false)
+                    : await MapOutcome(submission, outcome.Value).ConfigureAwait(false);
+            },
+            cancellationToken);
 
     private async ValueTask<Result<SubmitPullReviewResponse>> MapOutcome(Submission submission, PullReviewOutcome outcome)
     {
@@ -159,6 +156,11 @@ internal sealed class SubmitPullReviewService(
     {
         if (string.Equals(error.Code, SindriErrors.ForgeUnavailable.Code, StringComparison.Ordinal))
         {
+            if (error.Message.StartsWith(ForgeRateLimitedPrefix, StringComparison.Ordinal))
+            {
+                return error;
+            }
+
             await Audit(submission, "unsure").ConfigureAwait(false);
             return SindriErrors.ReviewSubmitUnavailable
                 .With("GitHub did not answer; the review may or may not have been submitted.")
@@ -166,6 +168,7 @@ internal sealed class SubmitPullReviewService(
         }
 
         return string.Equals(error.Code, SindriErrors.ForgeRefused.Code, StringComparison.Ordinal)
+            && error.Message.StartsWith(ForgeRejectedPrefix, StringComparison.Ordinal)
             ? SindriErrors.ReviewRejected.With(error.Message)
             : error;
     }
@@ -180,12 +183,10 @@ internal sealed class SubmitPullReviewService(
     {
         var scope = !string.IsNullOrEmpty(input.ClientRequestId)
             ? "req:" + input.ClientRequestId
-            : "body:" + Sha256Hex(input.Body);
+            : "body:" + TextDigests.Sha256Hex(input.Body);
         var key = string.Join('\n', link, input.Head, input.VerdictName, scope);
-        return "sindri.review:" + Sha256Hex(key)[..32];
+        return "sindri.review:" + TextDigests.Sha256Hex(key)[..32];
     }
-
-    private static string Sha256Hex(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
     private sealed record Validated(string Head, PullReviewVerdict Verdict, string VerdictName, string Body, string? ClientRequestId);
 

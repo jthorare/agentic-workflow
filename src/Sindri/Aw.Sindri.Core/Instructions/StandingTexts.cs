@@ -1,5 +1,4 @@
-using System.Security.Cryptography;
-using System.Text;
+using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Core.Instructions;
 
@@ -25,11 +24,7 @@ public sealed class StandingTexts(string all, string board)
     /// <summary>Lowercase hex SHA-256 of <paramref name="text"/>, used for optimistic concurrency on standing instructions edits.</summary>
     /// <param name="text">The stored text.</param>
     /// <returns>The 64-character lowercase hex digest.</returns>
-    public static string Sha256(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-    }
+    public static string Sha256(string text) => TextDigests.Sha256Hex(text);
 
     /// <summary>Adds the texts after <paramref name="message"/>, the general one first, so where the two disagree the board's comes last.</summary>
     /// <param name="message">What Sindri itself tells the agent.</param>

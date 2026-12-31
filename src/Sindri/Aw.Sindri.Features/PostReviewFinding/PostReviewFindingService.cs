@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
@@ -25,7 +23,7 @@ internal sealed class PostReviewFindingService(ICallerContextAccessor callers, R
     private const string What = "posting a review comment";
 
     // why: two views or a switch of pull request press twice; a few turns shared by all markers need no cleanup
-    private static readonly SemaphoreSlim[] _turns = [.. Enumerable.Range(0, 32).Select(static _ => new SemaphoreSlim(1, 1))];
+    private static readonly ReviewTurns _turns = new();
 
     public async ValueTask<Result<PostReviewFindingResponse>> Handle(PostReviewFindingRequest request, CancellationToken cancellationToken)
     {
@@ -48,32 +46,26 @@ internal sealed class PostReviewFindingService(ICallerContextAccessor callers, R
     }
 
     private Error? Refusal(string text) =>
-        OwnerCaller.RefusalUnlessPerson(callers, What)
-        ?? (callers.Current is { Terminal: true } ? SindriErrors.AuthRefused.With(What + " is for a press in the app") : null)
+        OwnerCaller.RefusalUnlessAppPerson(callers, What)
         ?? (string.Equals(scrubber.Scrub(text), text, StringComparison.Ordinal) ? null : NotPosted("The text holds something that looks like a secret. Edit it first."));
 
-    private async ValueTask<Result<PostReviewFindingResponse>> Send(PullReview review, CancellationToken cancellationToken)
-    {
-        var turn = _turns[(uint)string.GetHashCode(review.Marker, StringComparison.Ordinal) % _turns.Length];
-        await turn.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            var outcome = await pulls.SubmitReview(review, cancellationToken).ConfigureAwait(false);
-            if (outcome.IsSuccess)
+    private ValueTask<Result<PostReviewFindingResponse>> Send(PullReview review, CancellationToken cancellationToken) =>
+        _turns.Run(
+            review.Marker,
+            async () =>
             {
-                return Told(outcome.Value);
-            }
+                var outcome = await pulls.SubmitReview(review, cancellationToken).ConfigureAwait(false);
+                if (outcome.IsSuccess)
+                {
+                    return Told(outcome.Value);
+                }
 
-            // why: the forge may have taken the comment before the answer was lost, so this is no refusal; the next press reads the marker first
-            return string.Equals(outcome.Error.Code, SindriErrors.ForgeUnavailable.Code, StringComparison.Ordinal)
-                ? new PostReviewFindingResponse(Already: false, Unsure: true)
-                : outcome.Error;
-        }
-        finally
-        {
-            _ = turn.Release();
-        }
-    }
+                // why: the forge may have taken the comment before the answer was lost, so this is no refusal; the next press reads the marker first
+                return string.Equals(outcome.Error.Code, SindriErrors.ForgeUnavailable.Code, StringComparison.Ordinal)
+                    ? new PostReviewFindingResponse(Already: false, Unsure: true)
+                    : outcome.Error;
+            },
+            cancellationToken);
 
     private static Result<PostReviewFindingResponse> Told(PullReviewOutcome outcome) => outcome switch
     {
@@ -89,6 +81,6 @@ internal sealed class PostReviewFindingService(ICallerContextAccessor callers, R
     private static string Marker(string link, PostReviewFindingRequest request)
     {
         var finding = string.Join('\n', link, request.Path, request.Line.ToString(System.Globalization.CultureInfo.InvariantCulture), request.Finding);
-        return "sindri.finding:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(finding)))[..32];
+        return "sindri.finding:" + TextDigests.Sha256Hex(finding)[..32];
     }
 }

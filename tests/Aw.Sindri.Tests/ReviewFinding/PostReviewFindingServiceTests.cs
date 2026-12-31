@@ -1,12 +1,10 @@
 using Aw.Kernel;
-using Aw.Kernel.Ids;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Redaction;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Forge;
-using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Core.Reviews;
@@ -193,10 +191,7 @@ public sealed class PostReviewFindingServiceTests
         Assert.Equal(passes, new PostReviewFindingValidator().Validate(request).IsSuccess);
     }
 
-    private CallerContext Caller(CallerClass who) => new(who, Terminal: false, "test", _h.Ids.New<CommandId>(), _h.Ids.New<CorrelationId>(), Repo: null);
-
-    private static ReviewPull Pull() =>
-        new("acme/api", 1, "Add retry budget", "someone-else", Draft: false, new DateTimeOffset(2025, 12, 29, 12, 0, 0, TimeSpan.Zero), new DateTimeOffset(2025, 12, 31, 12, 0, 0, TimeSpan.Zero), _head, [], [], ReviewersRead: true, [], Url: "https://github.com/acme/api/pull/1");
+    private CallerContext Caller(CallerClass who) => ReviewTestFixtures.Caller(_h.Ids, who, "test");
 
     private Task<Result<PostReviewFindingResponse>> Post(CallerClass who = CallerClass.Human, int line = 42, string text = Text, string finding = Text, string? head = null) =>
         Post(Caller(who), line, text, finding, head);
@@ -211,14 +206,7 @@ public sealed class PostReviewFindingServiceTests
 
     private PostReviewFindingService Service()
     {
-        var facts = new FakeReviewFacts().With(new ReviewFactsSnapshot([Pull()], Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, [])));
-        return new PostReviewFindingService(_h.Callers, new ReviewPullLinks(_h.Profiles, new Repos(), facts), _forge, new RedactingScrubber(Redactor.Default));
-    }
-
-    private sealed class Repos : IReviewRepos
-    {
-        private static readonly string[] _synced = ["acme/api"];
-
-        public ValueTask<Result<IReadOnlyList<string>>> Synced(CancellationToken cancellationToken) => ValueTask.FromResult<Result<IReadOnlyList<string>>>(_synced);
+        var facts = new FakeReviewFacts().With(new ReviewFactsSnapshot([ReviewTestFixtures.Pull(_head)], Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, [])));
+        return new PostReviewFindingService(_h.Callers, new ReviewPullLinks(_h.Profiles, new ReviewTestFixtures.SyncedRepos(), facts), _forge, new RedactingScrubber(Redactor.Default));
     }
 }

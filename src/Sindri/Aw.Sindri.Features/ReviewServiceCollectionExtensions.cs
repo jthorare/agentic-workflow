@@ -36,7 +36,8 @@ internal static class ReviewServiceCollectionExtensions
             .AddCommand<PostReviewFinding.PostReviewFindingRequest, PostReviewFinding.PostReviewFindingResponse, PostReviewFinding.PostReviewFindingService>()
             .AddScoped<SubmitPullReview.ReviewSubmittedRecorder>()
             .AddScoped<IValidator<SubmitPullReview.SubmitPullReviewRequest>, AcceptAllValidator<SubmitPullReview.SubmitPullReviewRequest>>()
-            .AddCommand<SubmitPullReview.SubmitPullReviewRequest, SubmitPullReview.SubmitPullReviewResponse, SubmitPullReview.SubmitPullReviewService>()
+            // calls GitHub over HTTPS and serializes per-marker via ReviewTurns, so it never holds the 5 s CommandGateLock
+            .AddUngatedCommand<SubmitPullReview.SubmitPullReviewRequest, SubmitPullReview.SubmitPullReviewResponse, SubmitPullReview.SubmitPullReviewService>()
             .AddScoped<IValidator<RunReviewActionRequest>, RunReviewActionValidator>()
             .AddCommand<RunReviewActionRequest, RunReviewActionResponse, RunReviewActionService>()
             .AddScoped<IValidator<RecordReviewReceipt.RecordReviewReceiptRequest>, AcceptAllValidator<RecordReviewReceipt.RecordReviewReceiptRequest>>()

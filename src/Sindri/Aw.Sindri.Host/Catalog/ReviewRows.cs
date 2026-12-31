@@ -15,7 +15,7 @@ internal static class ReviewRows
     [
         new(ActionId.From("SetReviewLogin"), typeof(SetReviewLoginRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/reviews/login", ShellRows.Form("sindri profile set <key> <value>"), "ready"),
+            "POST", "/sindri/reviews/login", ShellRows.Form("sindri profile set <key> <value>"), "ready") { OwnerOnly = true },
         new(ActionId.From("ReadPullRequests"), typeof(ReadPullRequestsRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/reviews/repos", ShellRows.Form("sindri review read <repo>"), "ready"),

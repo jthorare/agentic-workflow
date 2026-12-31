@@ -1,6 +1,6 @@
 namespace Aw.Sindri.Core.Events;
 
-/// <summary>The 'review.submitted' audit payload: a person submitted a pull request review verdict. Key 'review.submitted:&lt;marker&gt;'; the envelope's actor is the caller.</summary>
+/// <summary>The 'review.submitted' audit payload: a person submitted a pull request review verdict. Key 'review.submitted:&lt;marker&gt;:&lt;outcome&gt;'; the envelope's actor is the caller.</summary>
 /// <param name="Actor">Who submitted the review (human or remote device actor).</param>
 /// <param name="Pull">The pull request, as 'owner/repo#number'.</param>
 /// <param name="Verdict">The review verdict ('approve', 'request-changes', or 'comment').</param>
