@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Runtime.Versioning;
 using System.Text;
 using Aw.Redaction;
-using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Workshop.Core;
 using Aw.Workshop.Infrastructure;

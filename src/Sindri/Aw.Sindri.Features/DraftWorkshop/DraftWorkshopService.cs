@@ -9,7 +9,7 @@ namespace Aw.Sindri.Features.DraftWorkshop;
 /// <param name="worktrees">Finds the checkout.</param>
 /// <param name="drafts">Reads the checkout's files.</param>
 /// <param name="routes">Reads existing proofs without contacting the app.</param>
-internal sealed class DraftWorkshopService(WorkshopWorktrees worktrees, IWorkshopDrafts drafts, IWorkshopRouteProber routes) : IService<DraftWorkshopRequest, DraftWorkshopResponse>
+internal sealed class DraftWorkshopService(IWorkshopWorktrees worktrees, IWorkshopDrafts drafts, IWorkshopRouteProber routes) : IService<DraftWorkshopRequest, DraftWorkshopResponse>
 {
     /// <inheritdoc />
     public async ValueTask<Result<DraftWorkshopResponse>> Handle(DraftWorkshopRequest request, CancellationToken cancellationToken)

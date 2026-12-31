@@ -11,6 +11,7 @@ using Aw.Sindri.Features.GetWorkshop;
 using Aw.Sindri.Features.StartWorkshop;
 using Aw.Sindri.Features.WriteWorkshopDraft;
 using Aw.Sindri.Host.Workshop;
+using Aw.Sindri.Infrastructure.FixProofs;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
@@ -36,7 +37,7 @@ internal sealed class WorkshopRig : IDisposable
     private readonly TempHome _home = new();
     private readonly FileWorktreeRegistry _registry;
     private readonly FileWorkshopFiles _files = new();
-    private readonly GitWorkshopOrigins _origins = new();
+    private readonly GitWorkshopOrigins _origins = new(new ProofGit());
     private readonly InMemoryProfiles _profiles = new();
     private int _foreign;
 

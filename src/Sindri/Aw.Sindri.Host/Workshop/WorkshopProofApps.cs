@@ -2,22 +2,20 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.FixProofs;
-using Aw.Sindri.Features;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Host.Workshop;
 
 /// <summary>Starts the approved workshop steps in a private checkout at the requested commit. The card's files stay untouched.</summary>
 internal sealed class WorkshopProofApps(
-    WorkshopWorktrees trees,
+    IWorkshopWorktrees trees,
     IWorkshopStarts starts,
     IWorkshopRunner runner,
     ISindriHome home,
-    TimeProvider clock) : IProofApps
+    TimeProvider clock,
+    IProofGit git) : IProofApps
 {
     private static readonly TimeSpan _poll = TimeSpan.FromMilliseconds(250);
-    private static readonly TimeSpan _checkoutTimeout = TimeSpan.FromMinutes(2);
 
     public async ValueTask<Result<IProofApp>> Start(string repoPath, string commit, CancellationToken cancellationToken)
     {
@@ -33,7 +31,7 @@ internal sealed class WorkshopProofApps(
         var opened = false;
         try
         {
-            if (!await Task.Run(() => Checkout(repoPath, commit, folder, cancellationToken), cancellationToken).ConfigureAwait(false))
+            if (!await Task.Run(() => git.Checkout(repoPath, commit, folder, cancellationToken), cancellationToken).ConfigureAwait(false))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 return SindriErrors.ProofAppsMissing.With("Git could not check out the commit for the proof");
@@ -77,18 +75,6 @@ internal sealed class WorkshopProofApps(
         return run is { State: WorkshopRunState.Ready, Url: { } url } && Uri.TryCreate(url, UriKind.Absolute, out var address) && address.IsLoopback
             ? new App(runner, run, address)
             : SindriErrors.ProofAppFailed.With(run.Detail ?? "The app did not become ready on loopback");
-    }
-
-    // A local clone borrows objects without creating branches or taking the card's working files.
-    private static bool Checkout(string repo, string commit, string folder, CancellationToken cancellationToken)
-    {
-        var git = new ProcessToolRunner();
-        bool Run(params string[] args) =>
-            git.Run("git", ["--no-replace-objects", "-c", "core.hooksPath=/dev/null", .. args], _checkoutTimeout, options: null, cancellationToken) is { Outcome: ToolOutcome.Exited, ExitCode: 0 };
-
-        return commit.Length is 40 or 64 && commit.All(char.IsAsciiHexDigit)
-            && Run("clone", "--local", "--shared", "--no-checkout", "--", repo, folder)
-            && Run("-C", folder, "checkout", "--detach", commit, "--");
     }
 
     private static async ValueTask Clean(IWorkshopRunner runner, WorkshopRun? run, string folder)

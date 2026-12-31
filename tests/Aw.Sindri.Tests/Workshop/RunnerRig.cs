@@ -1,11 +1,11 @@
 using System.Diagnostics;
 using Aw.Redaction;
-using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Workshop.Core;
 using Aw.Workshop.Core.Otel;
 using Aw.Workshop.Core.Proxy;
 using Aw.Workshop.Infrastructure;
+using Aw.Workshop.Infrastructure.Registration;
 
 namespace Aw.Sindri.Tests.Workshop;
 

@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Host.Workshop;
+using Aw.Sindri.Infrastructure.FixProofs;
 using Aw.Sindri.Tests.Workflow.Effects;
 using Aw.Workshop.Core;
 
@@ -73,8 +74,8 @@ public sealed class GitWorkshopOriginsTests
     [Fact]
     public void A_git_config_error_fails_closed()
     {
-        var (lines, failed) = GitWorkshopOrigins.ParseConfig(128, string.Empty);
-        var (emptyLines, emptyFailed) = GitWorkshopOrigins.ParseConfig(1, string.Empty);
+        var (lines, failed) = ProofGit.ParseConfig(128, string.Empty);
+        var (emptyLines, emptyFailed) = ProofGit.ParseConfig(1, string.Empty);
 
         Assert.Null(lines);
         Assert.Equal("git can't read the repo's remotes", failed);
@@ -103,7 +104,7 @@ public sealed class GitWorkshopOriginsTests
 
     private static async Task<(string? Commit, string? Doubt)> Of(string path)
     {
-        var (commit, doubt) = await new GitWorkshopOrigins().Of(new WorkshopTarget("demo", path, path), TestContext.Current.CancellationToken);
+        var (commit, doubt) = await new GitWorkshopOrigins(new ProofGit()).Of(new WorkshopTarget("demo", path, path), TestContext.Current.CancellationToken);
         return (commit, doubt);
     }
 }

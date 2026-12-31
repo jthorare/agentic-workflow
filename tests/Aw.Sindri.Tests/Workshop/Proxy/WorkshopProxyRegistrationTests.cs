@@ -1,13 +1,8 @@
-using System.Net;
-using System.Net.Sockets;
-using System.Net.WebSockets;
-using System.Text;
 using Aw.Kernel.Json;
-using Aw.Sindri.Core.Text;
 using Aw.Sindri.Host;
 using Aw.Workshop.Core.Proxy;
-using Aw.Workshop.Infrastructure;
 using Aw.Workshop.Infrastructure.Proxy;
+using Aw.Workshop.Infrastructure.Registration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.Workshop.Proxy;

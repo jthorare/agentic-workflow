@@ -9,7 +9,7 @@ namespace Aw.Sindri.Features.GetWorkshop;
 /// <param name="files">Reads the repo's file.</param>
 /// <param name="origins">Says where the checkout's commits come from.</param>
 /// <param name="approvals">What a person approved.</param>
-internal sealed class GetWorkshopService(WorkshopWorktrees worktrees, IWorkshopFiles files, IWorkshopOrigins origins, IWorkshopApprovals approvals) : IService<GetWorkshopRequest, GetWorkshopResponse>
+internal sealed class GetWorkshopService(IWorkshopWorktrees worktrees, IWorkshopFiles files, IWorkshopOrigins origins, IWorkshopApprovals approvals) : IService<GetWorkshopRequest, GetWorkshopResponse>
 {
     public async ValueTask<Result<GetWorkshopResponse>> Handle(GetWorkshopRequest request, CancellationToken cancellationToken)
     {

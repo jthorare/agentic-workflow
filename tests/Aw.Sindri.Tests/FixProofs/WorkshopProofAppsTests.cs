@@ -1,6 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Host.Workshop;
-using Aw.Sindri.Infrastructure.Processes;
+using Aw.Sindri.Infrastructure.FixProofs;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Workflow.Effects;
 using Aw.Sindri.Tests.Workshop;
@@ -31,8 +31,8 @@ public sealed class WorkshopProofAppsTests
         await File.WriteAllTextAsync(Path.Combine(folder, "index.html"), "dirty", Token);
         using var approvals = new FileWorkshopApprovals(runs.Outside);
         var files = new FileWorkshopFiles();
-        var starts = new WorkshopStarts(files, new GitWorkshopOrigins(), approvals, runner);
-        var apps = new WorkshopProofApps(rig.Worktrees(WorkshopRig.Human()), starts, runner, new FakeSindriHome(runs.Outside), TimeProvider.System);
+        var starts = new WorkshopStarts(files, new GitWorkshopOrigins(new ProofGit()), approvals, runner);
+        var apps = new WorkshopProofApps(rig.Worktrees(WorkshopRig.Human()), starts, runner, new FakeSindriHome(runs.Outside), TimeProvider.System, new ProofGit());
 
         Assert.Equal(WorkshopErrors.WorkshopNotApproved.Code, (await apps.Start(folder, before, Token)).Error.Code);
         var plan = (await files.Read(folder, Token)).Value;

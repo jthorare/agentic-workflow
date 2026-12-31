@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.StartWorkshop;
 /// <param name="starts">Reads the file, checks the approval and starts.</param>
 internal sealed class StartWorkshopService(
     ICallerContextAccessor callers,
-    WorkshopWorktrees worktrees,
+    IWorkshopWorktrees worktrees,
     IWorkshopStarts starts) : IService<StartWorkshopRequest, WorkshopRun>
 {
     public async ValueTask<Result<WorkshopRun>> Handle(StartWorkshopRequest request, CancellationToken cancellationToken)

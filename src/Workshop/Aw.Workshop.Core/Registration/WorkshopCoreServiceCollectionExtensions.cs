@@ -1,7 +1,7 @@
 using Aw.Workshop.Core.HttpSurface;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Aw.Workshop.Core;
+namespace Aw.Workshop.Core.Registration;
 
 /// <summary>Registers the Workshop domain services.</summary>
 public static class WorkshopCoreServiceCollectionExtensions

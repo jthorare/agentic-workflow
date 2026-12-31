@@ -1,7 +1,6 @@
 using System.Runtime.Versioning;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Workshop.Core;
 using Aw.Workshop.Infrastructure;

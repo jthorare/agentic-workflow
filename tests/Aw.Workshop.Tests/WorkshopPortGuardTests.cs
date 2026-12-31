@@ -1,6 +1,7 @@
 using Aw.Redaction;
 using Aw.Workshop.Core;
 using Aw.Workshop.Infrastructure;
+using Aw.Workshop.Infrastructure.Registration;
 
 namespace Aw.Workshop.Tests;
 

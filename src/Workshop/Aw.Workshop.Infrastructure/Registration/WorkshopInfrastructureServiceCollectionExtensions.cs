@@ -14,7 +14,7 @@ using Aw.Workshop.Infrastructure.Proxy;
 using Aw.Workshop.Infrastructure.Tools;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Aw.Workshop.Infrastructure;
+namespace Aw.Workshop.Infrastructure.Registration;
 
 /// <summary>Registers the workshop adapters (issue 7047).</summary>
 public static class WorkshopInfrastructureServiceCollectionExtensions

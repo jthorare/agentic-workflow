@@ -12,7 +12,7 @@ namespace Aw.Sindri.Features.ApproveWorkshop;
 /// <param name="origins">Says where the checkout's commits come from.</param>
 /// <param name="approvals">Keeps the approval.</param>
 /// <param name="clock">The time of the approval.</param>
-internal sealed class ApproveWorkshopService(ICallerContextAccessor callers, WorkshopWorktrees worktrees, IWorkshopFiles files, IWorkshopOrigins origins, IWorkshopApprovals approvals, TimeProvider clock) : IService<ApproveWorkshopRequest, WorkshopApproval>
+internal sealed class ApproveWorkshopService(ICallerContextAccessor callers, IWorkshopWorktrees worktrees, IWorkshopFiles files, IWorkshopOrigins origins, IWorkshopApprovals approvals, TimeProvider clock) : IService<ApproveWorkshopRequest, WorkshopApproval>
 {
     public async ValueTask<Result<WorkshopApproval>> Handle(ApproveWorkshopRequest request, CancellationToken cancellationToken)
     {

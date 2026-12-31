@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features;
 /// <param name="inspector">Lists the worktrees git knows.</param>
 /// <param name="registry">The worktrees Sindri made (a clove clone is no git worktree).</param>
 /// <param name="files">Resolves links in paths.</param>
-internal sealed class WorkshopWorktrees(WorktreeAccess access, IWorktreeInspector inspector, IWorktreeRegistry registry, IWorkshopFiles files)
+internal sealed class WorkshopWorktrees(WorktreeAccess access, IWorktreeInspector inspector, IWorktreeRegistry registry, IWorkshopFiles files) : IWorkshopWorktrees
 {
     private static readonly HashSet<string> _none = new(StringComparer.Ordinal);
 

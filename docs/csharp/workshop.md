@@ -8,8 +8,10 @@ The [user guide](../sindri/workshop.md) describes the file format and the approv
 - `Aw.Workshop.Core` defines the plan, ports, typed IDs, approval checks, capsule access and HTTP rules. It references only `Aw.Kernel`.
 - `Aw.Workshop.Features` implements `IWorkshopStarts`. It reads the plan once, obtains the current Git origin and approval, and passes that same plan to the runner.
 - `Aw.Workshop.Infrastructure` reads files, supervises children and serves the proxy, PostHog stand-in and OTLP receiver. It shares file and process operations with Sindri through `Aw.Kernel.Platform`.
-- `Aw.Sindri.Features` checks the caller, selects a registered worktree and runs commands through the existing authorization and audit decorators.
-- `Aw.Sindri.Host` supplies the Git origin and proof-app adapters, the state directory, HTTP and MCP endpoints, CLI commands and JSON configuration. The desktop app owns its native web view.
+- `Aw.Sindri.Features` runs commands through the existing authorization and audit decorators.
+- `Aw.Sindri.Features` implements `IWorkshopWorktrees` to check caller access and select a registered worktree.
+- `Aw.Sindri.Infrastructure` implements `IProofGit` to check commit origins and create private proof checkouts.
+- `Aw.Sindri.Host` supplies the state directory, HTTP and MCP endpoints, CLI commands and JSON configuration. The desktop app owns its native web view.
 
 `WorkshopErrors` keeps the existing `SND-WORKSHOP-*` codes for API clients. Reserve `AW-WKS-*` for future package-only failures.
 The controller does not start a process until the approved hash matches the checkout and the origin check succeeds.
