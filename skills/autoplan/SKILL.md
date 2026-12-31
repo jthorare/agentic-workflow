@@ -61,7 +61,7 @@ Where things go (`rounds.sh paths <plan>` prints them):
 
    If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. Stop: dispatch no lens, quote the lines it printed and go to the [Result block](#result-block) with them as the `summary`.
 
-   It prints `round=`, `round_dir=`, `root=`, `kind=`, `diff=` (round 2 and later), `surfaces=`, `growth=` and one line per lens: `lens <name> run|carry (<reason>) output=<path> [prior=<path>]`. Keep these lines; the next steps use them. Exit 1 means round N already finished: start the next one.
+   It prints `round=`, `round_dir=`, `root=`, `kind=`, `diff=` (round 2 and later), `surfaces=`, `growth=` and one line per lens: `lens <name> run|carry (<reason>) output=<path> [prior=<path>]`. Keep these lines; the next steps use them. When `plan/tasks.json` exists in the packet or plan folder, `rounds.sh start` also runs mission stage-plan lint (`lint_mission.py`) and exits 1 if the stage graph has a cycle, unknown dependency, concurrent write-scope overlap, or any stage missing deterministic `proofOfCompletion.objective` criteria — fix those before dispatching lenses. Exit 1 also means round N already finished: start the next one.
 
 2. **Dispatch in parallel** one subagent per `run` lens, per `_shared/parallel-dispatch.md` (one batch, never one after another; each entry names its tier, rule 6). A `carry` lens gets no subagent. Each agent gets the plan path and the `output=` path from its line, and writes nowhere else.
 
@@ -77,7 +77,8 @@ Where things go (`rounds.sh paths <plan>` prints them):
    - A line with `prior=` (round 2 and later): add `--prior-findings <prior> --diff <diff> --slim`. The lens then runs its delta mode (`_shared/plan-delta.md`).
    - Pass `plan.diff`, `prior-<lens>.md` and `ledger.json` by absolute path only (`_shared/parallel-dispatch.md` rule 7). `rounds.sh` already wrote them under the root. Never read `plan.diff` into your own context or paste it into a prompt; the lens reads the file itself.
    - End every prompt with: "Answer only in the shape of `_shared/thin-orchestrator.md` 'The subagent's answer': `verdict: <PASS|NEEDS_WORK|BLOCKED>`, `artifact: <output>`, then up to 5 lines with the counts and the top ids."
-   - Packet: add "This is a /system-design packet: read doc.md, tdd.html, prs/pr-*.md, product-design.html and status.md."
+   - Packet: add "This is a /system-design packet: read doc.md, tdd.html, prs/pr-*.md, product-design.html, status.md, and plan/tasks.json + plan/mission.json + plan/decisions.json when present."
+   - Stage graph check (when `plan/tasks.json` exists): tell every lens to read the stage graph (`plan/tasks.json`, waves, `writeScope`, and each stage's `proofOfCompletion`). A dependency cycle, an unknown dependency, a concurrent write-scope overlap not listed in `missions.sharedFiles`, or any stage missing deterministic `proofOfCompletion.objective` criteria (command, test suite, benchmark budget, or real-app verification `pack.json` at HEAD) is a blocking finding (HIGH or CRITICAL).
    - Add to the `archReview` prompt: "Schema check: every new table must say why a column (usually a foreign key) on an existing table can't hold it. A new table without that reason is a finding. Source check: every number, limit and rule in the plan must carry `owner decision (<where>)` or `agent default`; list each untagged one as a finding, to move to open questions." In delta mode both checks cover only the changed lines. When the plan has a state machine, protocol or concurrency, the archReview agent runs the formal check itself; autoplan does not run it again.
 
 3. **Check each lens file** the moment its agent returns:
