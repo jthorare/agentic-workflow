@@ -182,7 +182,11 @@ internal sealed partial class PhoneViewModel : ObservableObject
         }
 
         OnChanged(nameof(Cover));
-        OnChanged(nameof(ShowsNotice));
+        if (NavigationNotice is not null)
+        {
+            OnChanged(nameof(ShowsNotice));
+        }
+
         TryNavigate();
     }
 }

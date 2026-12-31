@@ -56,7 +56,7 @@ public sealed class PhoneApp : Application
     }
 
     /// <summary>On the UI thread, open a saved computer's tab after unlock. The sender supplies a single-use nonce and a deadline within five minutes.</summary>
-    public Task Navigate(string computerId, string destination, DateTimeOffset expiresAt, Guid nonce) =>
+    internal Task Navigate(string computerId, string destination, DateTimeOffset expiresAt, Guid nonce) =>
         _phone is not null && PendingNavigation.Parse(computerId, destination, expiresAt, nonce) is { } target
             ? _phone.Navigate(target)
             : Task.CompletedTask;

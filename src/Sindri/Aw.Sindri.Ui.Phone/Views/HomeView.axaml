@@ -107,7 +107,7 @@
               <DataTemplate x:DataType="vm:PhonePage"><l:WordRoom Word="{Binding Label}" /></DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Classes="phone-title" Text="{Binding Title}" />
+          <v:TitleText Classes="phone-title" Classes.beside="{Binding HasTools}" Text="{Binding Title}" />
         </Panel>
         <Button Classes="phone pill computer" Command="{Binding OpenComputers}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, computers'}">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
