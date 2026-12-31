@@ -50,11 +50,11 @@ public sealed class HostTests : IDisposable
         using var scope = provider.CreateScope();
         var services = scope.ServiceProvider;
 
-        Assert.IsType<CommandGate<CreateBoardRequest, CreateBoardResponse>>(
+        _ = Assert.IsType<CommandGate<CreateBoardRequest, CreateBoardResponse>>(
             Assert.Single(services.GetServices<IService<CreateBoardRequest, CreateBoardResponse>>()));
-        Assert.IsType<AuditingService<MoveBoardCardRequest, BoardCardResponse>>(
+        _ = Assert.IsType<AuditingService<MoveBoardCardRequest, BoardCardResponse>>(
             Assert.Single(services.GetServices<IService<MoveBoardCardRequest, BoardCardResponse>>()));
-        Assert.IsType<QuerySpan<GetBoardsRequest, GetBoardsResponse>>(
+        _ = Assert.IsType<QuerySpan<GetBoardsRequest, GetBoardsResponse>>(
             Assert.Single(services.GetServices<IService<GetBoardsRequest, GetBoardsResponse>>()));
     }
 

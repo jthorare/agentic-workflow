@@ -26,7 +26,7 @@ public sealed class DiRegistrationGeneratorTests
         var driver = Driver().RunGeneratorsAndUpdateCompilation(Compile(""), out var output, out var diagnostics);
         Assert.Empty(diagnostics);
         Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
-        string text = Assert.Single(driver.GetRunResult().GeneratedTrees).ToString();
+        var text = Assert.Single(driver.GetRunResult().GeneratedTrees).ToString();
         Assert.Contains("AddSindriFeaturesGenerated(", text, StringComparison.Ordinal);
         Assert.Contains("return services;", text, StringComparison.Ordinal);
         Assert.DoesNotContain("AddScoped", text, StringComparison.Ordinal);
@@ -79,7 +79,7 @@ public sealed class DiRegistrationGeneratorTests
         var driver = Driver().RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
         Assert.Empty(diagnostics);
         Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
-        string code = Assert.Single(driver.GetRunResult().GeneratedTrees).ToString();
+        var code = Assert.Single(driver.GetRunResult().GeneratedTrees).ToString();
         Assert.Contains(".AddCommand<global::Write, int, global::Save>", code, StringComparison.Ordinal);
         Assert.Contains(".AddUngatedCommand<global::Change, int, global::Move>", code, StringComparison.Ordinal);
         Assert.Contains(".AddQuery<global::Read, int, global::ListItems>", code, StringComparison.Ordinal);
@@ -110,8 +110,8 @@ public sealed class DiRegistrationGeneratorTests
         var driver = Driver().RunGeneratorsAndUpdateCompilation(compilation, out var output, out var errors);
         Assert.Empty(errors);
         Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
-        string code = Assert.Single(driver.GetRunResult().GeneratedTrees).ToString();
-        Assert.Single(code.Split('\n'), line => line.Contains("AddScoped<global::Writer>", StringComparison.Ordinal));
+        var code = Assert.Single(driver.GetRunResult().GeneratedTrees).ToString();
+        _ = Assert.Single(code.Split('\n'), line => line.Contains("AddScoped<global::Writer>", StringComparison.Ordinal));
         Assert.Equal(2, code.Split('\n').Count(line => line.Contains("GetRequiredService<global::Writer>(sp)", StringComparison.Ordinal)));
         Assert.True(code.IndexOf("global::IA>", StringComparison.Ordinal) < code.IndexOf("global::IZ>", StringComparison.Ordinal));
         var reordered = compilation.RemoveAllSyntaxTrees().AddSyntaxTrees(compilation.SyntaxTrees.Reverse());
@@ -125,7 +125,7 @@ public sealed class DiRegistrationGeneratorTests
     {
         var result = Driver().RunGenerators(Compile(Handlers + source)).GetRunResult();
         Assert.Equal("AWG004", Assert.Single(result.Diagnostics).Id);
-        string code = Assert.Single(result.GeneratedTrees).ToString();
+        var code = Assert.Single(result.GeneratedTrees).ToString();
         Assert.DoesNotContain("AddCommand<", code, StringComparison.Ordinal);
         Assert.DoesNotContain("AddUngatedCommand<", code, StringComparison.Ordinal);
     }
@@ -157,7 +157,7 @@ public sealed class DiRegistrationGeneratorTests
         var driver = Driver().RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
         Assert.Empty(diagnostics);
         Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
-        string code = Assert.Single(driver.GetRunResult().GeneratedTrees).ToString();
+        var code = Assert.Single(driver.GetRunResult().GeneratedTrees).ToString();
         Assert.Contains("AddScoped<global::Aw.Kernel.Services.IService<global::Write, int>>", code, StringComparison.Ordinal);
     }
 
