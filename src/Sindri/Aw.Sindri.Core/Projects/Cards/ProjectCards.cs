@@ -295,9 +295,5 @@ public static class ProjectCards
         };
     }
 
-    private static string OneLine(string message)
-    {
-        var line = message.Split('\n', 2)[0].Trim();
-        return line;
-    }
+    private static string OneLine(string message) => message.Split('\n', 2)[0].Trim();
 }
