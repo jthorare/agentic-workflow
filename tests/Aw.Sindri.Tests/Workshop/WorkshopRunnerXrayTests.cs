@@ -141,13 +141,14 @@ public sealed class WorkshopRunnerXrayTests
         var run = Assert.Single(runner.List());
         var traffic = Assert.Single(Assert.IsType<WorkshopRunTelemetry>(runner.ReadTelemetry(runId)).Traffic);
         var empty = new WorkshopXRayCorrelator(new WorkshopSpanRingBuffer(16));
-        var proxy = new StubRunner(run, new WorkshopRunTelemetry(run.FrontDoorUrl, run.OtelEndpoint, [traffic, traffic], empty));
+        var proxy = new StubRunner(run, new WorkshopRunTelemetry(run.FrontDoorUrl, run.OtelEndpoint, [traffic, traffic with { Id = 2 }], empty));
         var service = new GetWorkshopXrayService(new FixedCallerContextAccessor(WorkshopRig.Human()), proxy, proxy, new RedactingScrubber(Redactor.Default));
 
         var result = await service.Handle(new GetWorkshopXrayRequest(runId.Value), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, result.Value.SpanCount);
-        Assert.All(result.Value.Entries, entry => Assert.Null(entry.TraceId));
+        Assert.Equal(2, result.Value.Entries.Count);
+        Assert.All(result.Value.Entries, static entry => Assert.Null(entry.TraceId));
     }
 
     [Fact, Trait("Lane", "unit")]

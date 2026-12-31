@@ -90,20 +90,23 @@ public sealed class WorkshopXrayViewModelTests
         Assert.Equal(["SELECT ? WHERE id < ?", "SELECT '&amp;'"], row.SqlQueries);
     }
 
-    [Fact]
-    public async Task Front_door_requests_without_otlp_spans_show_the_http_count()
+    [Theory]
+    [InlineData(0, "1 HTTP request")]
+    [InlineData(1, "1 HTTP request · 1 span")]
+    [InlineData(5, "1 HTTP request · 5 spans")]
+    public async Task Front_door_requests_show_the_http_count_and_any_reported_spans(int spanCount, string expected)
     {
         var api = new FakeSindriApi
         {
             WorkshopRuns = [new WorkshopRunView("run-1", "demo", "/work/demo", "ready", null, null, A.Noon, null, [])],
-            WorkshopXray = new WorkshopXrayView("run-1", "http://localhost:4101", "http://127.0.0.1:54102", SpanCount: 0,
+            WorkshopXray = new WorkshopXrayView("run-1", "http://localhost:4101", "http://127.0.0.1:54102", spanCount,
                 [new WorkshopXrayEntryView("GET", "/orders", 200, 14, null, null, null, null, [])]),
         };
         var vm = new WorkshopXrayViewModel(api, static () => _apiUrl);
 
         await vm.Toggle(TestContext.Current.CancellationToken);
 
-        Assert.Equal("1 HTTP request", vm.StatusText);
+        Assert.Equal(expected, vm.StatusText);
     }
 
     [Fact]
