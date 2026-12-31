@@ -77,6 +77,8 @@ The scheduler leaves the first two minutes free of scheduled index builds and ma
 
 The provider starts `sindri gateway stdio --repo NAME`. Without `--repo`, the gateway uses the repo of the working directory. Pass `--surface compact|full` to override the profile for this client. The gateway forwards each JSON-RPC line to the stateless `/sindri/mcp`. It probes the control plane on every try and never starts Sindri. A retry waits 100 ms, then doubles up to 5 s. The 30 s deadline includes discovery and reading the answer. A tool call that might have run is never replayed. An unanswered request gets `SND-GW-002` (-32001). Closing stdin or sending SIGTERM cancels outstanding work. Only JSON-RPC frames go to stdout.
 
+The gateway accepts 32 concurrent requests. Further requests get a busy error (-32000) so the gateway can still read EOF. Retry when a call finishes. For `pr_wait` and `workflow_wait`, the gateway caps a valid wait at 25 seconds. This leaves five seconds for discovery and the reply. Call again when the result says `timedOut`. Direct HTTP keeps the tools’ normal timeouts.
+
 After initialization, the gateway subscribes to the loopback event stream at `GET /sindri/mcp/catalog-stream`. The first event gives the current revision. Later revisions and reconnects trigger `notifications/tools/list_changed`. Toolkit changes publish immediately. While clients are connected, one monitor checks the profile surface and local Executor deployment timestamps every 200 ms. It checks the enabled installation’s `server.json` and the app directories under `apps-host/versions` in Executor’s data directory. It never reads their contents. Older servers that return 404 use the two-second `tools/list` poll.
 
 ## Replying from a board card

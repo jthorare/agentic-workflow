@@ -122,7 +122,7 @@ internal static partial class ProviderPlans
     [GeneratedRegex("""^["']?sindri["']?\s*[.=]""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex SindriKey { get; }
 
-    [GeneratedRegex("""^(url|http_headers|command|args)\s*=""", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("""^["']?(url|http_headers|command|args)["']?\s*=""", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex CodexSetting { get; }
 
     /// <summary>What a pass over a Codex config found: the lines kept, the sindri table's url and http_headers lines, where they go back, and any problem.</summary>
@@ -136,6 +136,26 @@ internal static partial class ProviderPlans
 
         public string? Problem { get; set; }
 
+        private static string? UnsupportedSetting(string line)
+        {
+            if (line[0] is '"' or '\'')
+            {
+                return "has quoted sindri transport keys that cannot be rewritten safely";
+            }
+
+            if (line.Contains("\"\"\"", StringComparison.Ordinal) || line.Contains("'''", StringComparison.Ordinal))
+            {
+                return "has multiline sindri transport settings";
+            }
+
+            if (line.StartsWith("args", StringComparison.Ordinal) && !StripComment(line).EndsWith(']'))
+            {
+                return "has multiline or unsupported sindri arguments";
+            }
+
+            return null;
+        }
+
         public void Take(string raw, string line, string table)
         {
             var sindri = string.Equals(table, CodexTable, StringComparison.Ordinal);
@@ -146,11 +166,7 @@ internal static partial class ProviderPlans
             }
             else if (sindri && CodexSetting.IsMatch(line))
             {
-                if (line.StartsWith("args", StringComparison.Ordinal) && !StripComment(line).EndsWith(']'))
-                {
-                    Problem = "has multiline or unsupported sindri arguments";
-                }
-
+                Problem ??= UnsupportedSetting(line);
                 Settings.Add(line);
             }
             else

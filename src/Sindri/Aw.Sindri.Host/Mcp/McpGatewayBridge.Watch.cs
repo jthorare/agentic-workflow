@@ -19,10 +19,10 @@ internal sealed partial class McpGatewayBridge
                 }
                 catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
                 {
+                    _refreshOnConnect = true;
                     await log.WriteLineAsync($"gateway: catalog stream failed: {ex.GetType().Name}").ConfigureAwait(false);
                 }
 
-                _refreshOnConnect = true;
                 await Task.Delay(delay, options.Clock, cancellationToken).ConfigureAwait(false);
                 delay = NextDelay(delay);
             }
@@ -33,8 +33,8 @@ internal sealed partial class McpGatewayBridge
         }
     }
 
-    // The first event on every connection is the current revision. Only the initial connection
-    // can skip the refresh, since a restart can reset the revision counter to the same value.
+    // A restart can reset the revision. Even the first snapshot can hide changes if a list
+    // request started before the stream subscribed.
     private bool _refreshOnConnect;
 
     private async Task<TimeSpan> FollowCatalog(TimeSpan delay, CancellationToken cancellationToken)
@@ -51,7 +51,7 @@ internal sealed partial class McpGatewayBridge
             await foreach (var _ in Changes(response, cancellationToken).ConfigureAwait(false))
             {
                 delay = options.FirstDelay;
-                if (_refreshOnConnect)
+                if (_refreshOnConnect || _listingStarted)
                 {
                     await Notify(cancellationToken).ConfigureAwait(false);
                 }
@@ -60,6 +60,7 @@ internal sealed partial class McpGatewayBridge
             }
         }
 
+        _refreshOnConnect = true;
         return delay;
     }
 
@@ -100,7 +101,7 @@ internal sealed partial class McpGatewayBridge
         var (answer, _) = await TryPost("{\"jsonrpc\":\"2.0\",\"id\":\"gw-poll\",\"method\":\"tools/list\"}", options.TryTimeout, cancellationToken).ConfigureAwait(false);
         if (answer is null)
         {
-            _recovered = true;
+            _refreshOnConnect = true;
             return;
         }
 
@@ -111,9 +112,9 @@ internal sealed partial class McpGatewayBridge
         }
 
         var hash = HashOf(polled);
-        var changed = _recovered || (_catalogHash is not null && !string.Equals(_catalogHash, hash, StringComparison.Ordinal));
+        var changed = _refreshOnConnect || (_catalogHash is not null && !string.Equals(_catalogHash, hash, StringComparison.Ordinal));
         _catalogHash = hash;
-        _recovered = false;
+        _refreshOnConnect = false;
         if (changed)
         {
             await Notify(cancellationToken).ConfigureAwait(false);

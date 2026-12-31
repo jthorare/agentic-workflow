@@ -13,6 +13,11 @@ internal sealed class McpCatalogEvents(McpCatalogChanges catalog, IApprovedProfi
 
     private readonly SemaphoreSlim _monitor = new(1, 1);
 
+    // These samples belong to the host. A different connection can take the semaphore
+    // between a change on disk and the next tick.
+    private bool? _compact;
+    private int? _executorStamp;
+
     public void Dispose() => _monitor.Dispose();
 
     internal static Task Stream(HttpContext context, [FromServices] McpCatalogEvents events, [FromServices] IHostApplicationLifetime lifetime)
@@ -67,26 +72,24 @@ internal sealed class McpCatalogEvents(McpCatalogChanges catalog, IApprovedProfi
 
     private async Task CheckChanges(CancellationToken stoppingToken)
     {
-        bool? compact = null;
-        int? executorStamp = null;
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(200), clock);
         do
         {
             var latest = await profile.Latest(stoppingToken).ConfigureAwait(false);
             var next = latest.IsSuccess && McpProfileSettings.IsCompact(latest.Value?.Profile.Mcp);
-            if (compact.HasValue && compact.Value != next)
+            if (_compact.HasValue && _compact.Value != next)
             {
                 catalog.Publish("surface");
             }
 
-            compact = next;
+            _compact = next;
             var stamp = ExecutorStamp();
-            if (executorStamp.HasValue && stamp != executorStamp)
+            if (_executorStamp.HasValue && stamp != _executorStamp)
             {
                 catalog.Publish("executor");
             }
 
-            executorStamp = stamp;
+            _executorStamp = stamp;
         }
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
     }

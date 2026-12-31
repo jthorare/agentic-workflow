@@ -37,6 +37,30 @@ internal sealed partial class McpGatewayBridge
         return data.Count > 0 ? data : [body];
     }
 
+    // Let long polls return their normal timedOut result before the gateway gives up. Leave
+    // out-of-range values untouched so the tool still reports invalid arguments.
+    private string BoundWait(JsonObject frame, string original)
+    {
+        if (frame["params"] is not JsonObject parameters || parameters["name"] is not JsonValue name
+            || !name.TryGetValue<string>(out var tool) || tool is not (PrWaitTool.Name or WorkflowWaitTool.Name)
+            || parameters["arguments"] is not JsonObject arguments)
+        {
+            return original;
+        }
+
+        var limit = Math.Max(1, (int)options.CallDeadline.TotalSeconds - 5);
+        if (arguments.TryGetPropertyValue("timeoutSeconds", out var value) && !IsLongWait(value, limit))
+        {
+            return original;
+        }
+
+        arguments["timeoutSeconds"] = limit;
+        return frame.ToJsonString();
+    }
+
+    private static bool IsLongWait(JsonNode? value, int limit) =>
+        value is JsonValue timeout && timeout.TryGetValue<int>(out var seconds) && seconds > limit && seconds <= 600;
+
     private static void AdvertiseListChanged(JsonObject reply)
     {
         if (reply["result"] is JsonObject result)

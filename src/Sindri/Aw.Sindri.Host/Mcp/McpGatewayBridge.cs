@@ -28,6 +28,7 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
     private readonly HttpClient _http = new(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
     private TextWriter? _out;
     private readonly TaskCompletionSource _initialized = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private volatile bool _listingStarted;
     private volatile bool _recovered;
     private string? _catalogHash;
 
@@ -58,8 +59,15 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
             {
                 if (line.Length > 0)
                 {
-                    await _slots.WaitAsync(cancellationToken).ConfigureAwait(false);   // a client that floods lines waits here, not in a pile of retrying tasks
-                    pending.Add(Handle(line, stop.Token));
+                    // Keep reading for EOF even if every upstream request is stalled.
+                    if (await _slots.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+                    {
+                        pending.Add(Handle(line, stop.Token));
+                    }
+                    else
+                    {
+                        await AnswerFailure(line, -32000, "the gateway is busy, retry when a call finishes", stop.Token).ConfigureAwait(false);
+                    }
                 }
 
                 _ = pending.RemoveAll(static t => t.IsCompleted);
@@ -99,7 +107,7 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             await log.WriteLineAsync($"gateway: request failed: {ex.GetType().Name}").ConfigureAwait(false);
-            await AnswerFailure(line, cancellationToken).ConfigureAwait(false);
+            await AnswerFailure(line, -32603, "the bridge failed on this request (its stderr names the cause)", cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -108,13 +116,13 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
     }
 
     // A request with an id always gets an answer: a harness waits on it with no timeout of its own.
-    private async Task AnswerFailure(string line, CancellationToken cancellationToken)
+    private async Task AnswerFailure(string line, int code, string message, CancellationToken cancellationToken)
     {
         try
         {
             if (JsonNode.Parse(line) is JsonObject { } frame && frame["id"] is { } id && frame["method"] is not null)
             {
-                await Write(ErrorFrame(id.DeepClone(), -32603, "the bridge failed on this request (its stderr names the cause)").ToJsonString(), cancellationToken).ConfigureAwait(false);
+                await Write(ErrorFrame(id.DeepClone(), code, message).ToJsonString(), cancellationToken).ConfigureAwait(false);
             }
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or IOException or ObjectDisposedException)
@@ -158,7 +166,14 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
 
     private async Task Answer(JsonObject frame, string method, string line, CancellationToken cancellationToken)
     {
-        var posted = await Post(line, once: string.Equals(method, "tools/call", StringComparison.Ordinal), cancellationToken).ConfigureAwait(false);
+        var listing = string.Equals(method, "tools/list", StringComparison.Ordinal);
+        if (listing)
+        {
+            _listingStarted = true;
+        }
+
+        var toolCall = string.Equals(method, "tools/call", StringComparison.Ordinal);
+        var posted = await Post(toolCall ? BoundWait(frame, line) : line, once: toolCall, cancellationToken).ConfigureAwait(false);
         var id = frame["id"]?.DeepClone();
         if (posted is null)
         {
@@ -172,7 +187,7 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
         {
             AdvertiseListChanged(reply);
         }
-        else if (string.Equals(method, "tools/list", StringComparison.Ordinal))
+        else if (listing)
         {
             _catalogHash = HashOf(reply);   // what the client holds: the poll compares against it
         }
