@@ -70,7 +70,7 @@ public sealed class WfFileCommandLineTests : IDisposable
     {
         var client = new ControlPlaneClient(new FakeControlPlaneProbe(), SliceHarness.Json,
             CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), InMemoryHumanTokenStore.WithToken(), _ => ValueTask.FromResult((Core.Ids.RepoName?)null)), handler: new Api("{}"));
-        var verbs = new WfWriteVerbs(new RecipeDesk(client, TextReader.Null, _ => Task.FromResult<Kernel.Error?>(null)), new Output(_out, _error, SliceHarness.Json));
+        var verbs = new WfWriteVerbs(new WorkflowDesk(client, TextReader.Null, _ => Task.FromResult<Kernel.Error?>(null)), new Output(_out, _error, SliceHarness.Json));
 
         var code = await verbs.Create(["yaml-probe", "--file", await Draft()], TestContext.Current.CancellationToken);
 

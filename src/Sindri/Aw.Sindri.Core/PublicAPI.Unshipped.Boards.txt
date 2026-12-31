@@ -101,8 +101,6 @@ static Aw.Sindri.Core.Missions.MissionRow.operator ==(Aw.Sindri.Core.Missions.Mi
 Aw.Sindri.Core.Forge.IPullRequests.BranchHead(Aw.Sindri.Core.Forge.PullRepo! repo, string! branch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
 static Aw.Sindri.Core.Missions.MissionStageRow.operator !=(Aw.Sindri.Core.Missions.MissionStageRow? left, Aw.Sindri.Core.Missions.MissionStageRow? right) -> bool
 static Aw.Sindri.Core.Missions.MissionStageRow.operator ==(Aw.Sindri.Core.Missions.MissionStageRow? left, Aw.Sindri.Core.Missions.MissionStageRow? right) -> bool
-static readonly Aw.Sindri.Core.SindriErrors.MissionsNotBuilt -> Aw.Kernel.ErrorDefinition!
-static readonly Aw.Sindri.Core.SindriErrors.MissionOwnersOnly -> Aw.Kernel.ErrorDefinition!
 Aw.Sindri.Core.Profile.NotificationSettings
 Aw.Sindri.Core.Profile.NotificationSettings.<Clone>$() -> Aw.Sindri.Core.Profile.NotificationSettings!
 Aw.Sindri.Core.Profile.NotificationSettings.Banners.get -> bool?

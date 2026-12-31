@@ -20,7 +20,7 @@ internal static class WfTestCommand
     private static readonly HashSet<string> _ended = new(["succeeded", "failed", "cancelled"], StringComparer.Ordinal);
     private static readonly TimeSpan _poll = TimeSpan.FromMilliseconds(500);
 
-    internal static async Task<int> Run(string[] args, RecipeDesk desk, Output output, CancellationToken ct, TimeSpan? poll = null)
+    internal static async Task<int> Run(string[] args, WorkflowDesk desk, Output output, CancellationToken ct, TimeSpan? poll = null)
     {
         ArgumentNullException.ThrowIfNull(args);
         var parsed = Parse(args);
@@ -63,7 +63,7 @@ internal static class WfTestCommand
     }
 
     // The run's own read until it has ended (succeeded, failed or cancelled); a test never parks, so this ends when the walk does.
-    private static async Task<Result<ApiAnswer<GetWorkflowRunResponse>>> Follow(RecipeDesk desk, string run, TimeSpan poll, CancellationToken ct)
+    private static async Task<Result<ApiAnswer<GetWorkflowRunResponse>>> Follow(WorkflowDesk desk, string run, TimeSpan poll, CancellationToken ct)
     {
         while (true)
         {

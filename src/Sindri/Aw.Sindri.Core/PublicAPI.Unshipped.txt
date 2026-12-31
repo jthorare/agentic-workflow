@@ -2965,26 +2965,6 @@ Aw.Sindri.Core.Launch.RunToken.Number.get -> int
 Aw.Sindri.Core.Launch.RunToken.RunToken() -> void
 Aw.Sindri.Core.Launch.RunToken.ToString(System.IFormatProvider? provider) -> string!
 Aw.Sindri.Core.Launch.RunToken.Value.get -> string!
-Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState
-Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState.<Clone>$() -> Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState!
-Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState.Address.get -> Aw.Sindri.Core.Launch.InstanceAddress
-Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState.Address.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState.Attempt.get -> int
-Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState.Attempt.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState.AttemptState(Aw.Sindri.Core.Launch.InstanceAddress Address, int Attempt, bool Live) -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState.Deconstruct(out Aw.Sindri.Core.Launch.InstanceAddress Address, out int Attempt, out bool Live) -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState.Equals(Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState? other) -> bool
-Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState.Live.get -> bool
-Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState.Live.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult
-Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult.<Clone>$() -> Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult!
-Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult.CommandResult(Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView! Instance, string! Happened) -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult.Deconstruct(out Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView! Instance, out string! Happened) -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult.Equals(Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult? other) -> bool
-Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult.Happened.get -> string!
-Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult.Happened.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult.Instance.get -> Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView!
-Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult.Instance.init -> void
 Aw.Sindri.Core.Workflow.Engine.Runtime.ICommandNonces
 Aw.Sindri.Core.Workflow.Engine.Runtime.ICommandNonces.Applied(Aw.Sindri.Core.Workflow.Engine.CommandNonce nonce, string! subject, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
 Aw.Sindri.Core.Workflow.Engine.Runtime.ICommandNonces.Claim(Aw.Sindri.Core.Workflow.Engine.CommandNonce nonce, string! subject, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workflow.Engine.Runtime.NonceClaim>!>
@@ -2996,54 +2976,9 @@ Aw.Sindri.Core.Workflow.Engine.Runtime.IFactContents
 Aw.Sindri.Core.Workflow.Engine.Runtime.IFactContents.Read(Aw.Sindri.Core.Workflow.Engine.FactValue! fact, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<System.ReadOnlyMemory<byte>>!>
 Aw.Sindri.Core.Workflow.Engine.Runtime.IFactStore
 Aw.Sindri.Core.Workflow.Engine.Runtime.IFactStore.Put(System.ReadOnlyMemory<byte> content, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workflow.Engine.FactValue!>!>
-Aw.Sindri.Core.Workflow.Engine.Runtime.IInstanceDirectory
-Aw.Sindri.Core.Workflow.Engine.Runtime.IInstanceDirectory.Latest(Aw.Sindri.Core.Launch.ItemKey item, Aw.Sindri.Core.Workflow.Ids.RecipeId recipe, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState?>!>
-Aw.Sindri.Core.Workflow.Engine.Runtime.IInstanceDirectory.Resolve(string! reference, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launch.InstanceAddress>!>
 Aw.Sindri.Core.Workflow.Engine.Runtime.IInstanceReader
 Aw.Sindri.Core.Workflow.Engine.Runtime.IInstanceReader.Get(Aw.Sindri.Core.Launch.InstanceAddress address, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView!>!>
-Aw.Sindri.Core.Workflow.Engine.Runtime.IInstanceRuntime
-Aw.Sindri.Core.Workflow.Engine.Runtime.IInstanceRuntime.OpenRequest(Aw.Sindri.Core.Launch.InstanceAddress address, Aw.Sindri.Core.Launch.LaunchId launch, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult!>!>
-Aw.Sindri.Core.Workflow.Engine.Runtime.IInstanceRuntime.Send(Aw.Sindri.Core.Launch.InstanceAddress address, Aw.Sindri.Core.Workflow.Engine.CommandNonce nonce, Aw.Sindri.Core.Workflow.Engine.Triggers.Trigger! command, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult!>!>
-Aw.Sindri.Core.Workflow.Engine.Runtime.IInstanceRuntime.Signal(Aw.Sindri.Core.Launch.InstanceAddress address, Aw.Sindri.Core.Workflow.Engine.Triggers.WaitSatisfied! delivered, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
-Aw.Sindri.Core.Workflow.Engine.Runtime.IInstanceRuntime.Start(Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart! start, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView!>!>
-Aw.Sindri.Core.Workflow.Engine.Runtime.IItems
-Aw.Sindri.Core.Workflow.Engine.Runtime.IItems.Resolve(string! reference, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem!>!>
-Aw.Sindri.Core.Workflow.Engine.Runtime.ILaunchRequests
-Aw.Sindri.Core.Workflow.Engine.Runtime.ILaunchRequests.Requested(Aw.Sindri.Core.Launch.ItemKey item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Sindri.Core.Launch.LaunchId?>!>
-Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact
-Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact.<Clone>$() -> Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact!
-Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact.Deconstruct(out string! Name, out Aw.Sindri.Core.Workflow.Engine.FactValue! Value, out bool Generated) -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact.Equals(Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact? other) -> bool
-Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact.Generated.get -> bool
-Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact.Generated.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact.InputFact(string! Name, Aw.Sindri.Core.Workflow.Engine.FactValue! Value, bool Generated = false) -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact.Name.get -> string!
-Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact.Name.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact.Value.get -> Aw.Sindri.Core.Workflow.Engine.FactValue!
-Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact.Value.init -> void
 Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceEvents
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.<Clone>$() -> Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart!
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.Attempt.get -> int
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.Attempt.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.Deconstruct(out Aw.Sindri.Core.Workflow.Engine.Runtime.RecipeVersion! Recipe, out Aw.Sindri.Core.Launch.ItemKey Item, out int Attempt, out System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Workflow.Ids.FactKey, Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact!>! Inputs, out string! Tenant, out int Ring) -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.Equals(Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart? other) -> bool
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.Inputs.get -> System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Workflow.Ids.FactKey, Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact!>!
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.Inputs.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.InstanceStart(Aw.Sindri.Core.Workflow.Engine.Runtime.RecipeVersion! Recipe, Aw.Sindri.Core.Launch.ItemKey Item, int Attempt, System.Collections.Generic.IReadOnlyDictionary<Aw.Sindri.Core.Workflow.Ids.FactKey, Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact!>! Inputs, string! Tenant, int Ring) -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.Item.get -> Aw.Sindri.Core.Launch.ItemKey
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.Item.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.OpenLaunch.get -> string?
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.OpenLaunch.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.Recipe.get -> Aw.Sindri.Core.Workflow.Engine.Runtime.RecipeVersion!
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.Recipe.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.Ring.get -> int
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.Ring.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.StartedAt.get -> System.DateTimeOffset
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.StartedAt.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.Tenant.get -> string!
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.Tenant.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.WorkflowId() -> Aw.Sindri.Core.Launch.InstanceAddress
 Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView
 Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView.<Clone>$() -> Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView!
 Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView.AgentRun.get -> Aw.Sindri.Core.Workflow.Engine.Instances.OpenRun?
@@ -3087,15 +3022,6 @@ Aw.Sindri.Core.Workflow.Engine.Runtime.RecipeVersion.Id.init -> void
 Aw.Sindri.Core.Workflow.Engine.Runtime.RecipeVersion.RecipeVersion(Aw.Sindri.Core.Workflow.Ids.RecipeId Id, int Version, Aw.Sindri.Core.Workflow.Ids.RecipeHash Hash) -> void
 Aw.Sindri.Core.Workflow.Engine.Runtime.RecipeVersion.Version.get -> int
 Aw.Sindri.Core.Workflow.Engine.Runtime.RecipeVersion.Version.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem
-Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem.<Clone>$() -> Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem!
-Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem.Aliases.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.ItemKey>!
-Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem.Aliases.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem.Deconstruct(out Aw.Sindri.Core.Launch.ItemKey Id, out System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.ItemKey>! Aliases) -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem.Equals(Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem? other) -> bool
-Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem.Id.get -> Aw.Sindri.Core.Launch.ItemKey
-Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem.Id.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem.ResolvedItem(Aw.Sindri.Core.Launch.ItemKey Id, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Launch.ItemKey>! Aliases) -> void
 Aw.Sindri.Core.Launch.StepRuntime
 Aw.Sindri.Core.Launch.StepRuntime.Agent = 2 -> Aw.Sindri.Core.Launch.StepRuntime
 Aw.Sindri.Core.Launch.StepRuntime.Desk = 1 -> Aw.Sindri.Core.Launch.StepRuntime
@@ -4048,18 +3974,6 @@ override Aw.Sindri.Core.Workflow.Engine.RefusedEffect.ToString() -> string!
 override Aw.Sindri.Core.Launch.RunToken.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Launch.RunToken.GetHashCode() -> int
 override Aw.Sindri.Core.Launch.RunToken.ToString() -> string!
-override Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState.Equals(object? obj) -> bool
-override Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState.GetHashCode() -> int
-override Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState.ToString() -> string!
-override Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult.Equals(object? obj) -> bool
-override Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult.GetHashCode() -> int
-override Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult.ToString() -> string!
-override Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact.Equals(object? obj) -> bool
-override Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact.GetHashCode() -> int
-override Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact.ToString() -> string!
-override Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.Equals(object? obj) -> bool
-override Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.GetHashCode() -> int
-override Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.ToString() -> string!
 override Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView.GetHashCode() -> int
 override Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView.ToString() -> string!
@@ -4069,9 +3983,6 @@ override Aw.Sindri.Core.Workflow.Engine.Runtime.OpenQuestion.ToString() -> strin
 override Aw.Sindri.Core.Workflow.Engine.Runtime.RecipeVersion.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Workflow.Engine.Runtime.RecipeVersion.GetHashCode() -> int
 override Aw.Sindri.Core.Workflow.Engine.Runtime.RecipeVersion.ToString() -> string!
-override Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem.Equals(object? obj) -> bool
-override Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem.GetHashCode() -> int
-override Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem.ToString() -> string!
 override Aw.Sindri.Core.Workflow.Engine.TriggerKey.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Workflow.Engine.TriggerKey.GetHashCode() -> int
 override Aw.Sindri.Core.Workflow.Engine.TriggerKey.ToString() -> string!
@@ -4875,24 +4786,14 @@ static Aw.Sindri.Core.Launch.RunToken.TryFrom(string? value, out Aw.Sindri.Core.
 static Aw.Sindri.Core.Launch.RunToken.TryParse(string? s, System.IFormatProvider? provider, out Aw.Sindri.Core.Launch.RunToken result) -> bool
 static Aw.Sindri.Core.Launch.RunToken.operator !=(Aw.Sindri.Core.Launch.RunToken left, Aw.Sindri.Core.Launch.RunToken right) -> bool
 static Aw.Sindri.Core.Launch.RunToken.operator ==(Aw.Sindri.Core.Launch.RunToken left, Aw.Sindri.Core.Launch.RunToken right) -> bool
-static Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState.operator !=(Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState? left, Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState? right) -> bool
-static Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState.operator ==(Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState? left, Aw.Sindri.Core.Workflow.Engine.Runtime.AttemptState? right) -> bool
-static Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult.operator !=(Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult? left, Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult? right) -> bool
-static Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult.operator ==(Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult? left, Aw.Sindri.Core.Workflow.Engine.Runtime.CommandResult? right) -> bool
-static Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact.operator !=(Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact? left, Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact? right) -> bool
-static Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact.operator ==(Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact? left, Aw.Sindri.Core.Workflow.Engine.Runtime.InputFact? right) -> bool
 static Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceEvents.Belongs(Aw.Sindri.Core.Ledger.LedgerEvent! recorded, Aw.Sindri.Core.Launch.InstanceAddress address) -> bool
 static Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceEvents.Belongs(Aw.Sindri.Core.Ledger.LedgerEvent! recorded, Aw.Sindri.Core.Launch.WorkflowInstanceId id) -> bool
-static Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.operator !=(Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart? left, Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart? right) -> bool
-static Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.operator ==(Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart? left, Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart? right) -> bool
 static Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView.operator !=(Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView? left, Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView? right) -> bool
 static Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView.operator ==(Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView? left, Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceView? right) -> bool
 static Aw.Sindri.Core.Workflow.Engine.Runtime.OpenQuestion.operator !=(Aw.Sindri.Core.Workflow.Engine.Runtime.OpenQuestion? left, Aw.Sindri.Core.Workflow.Engine.Runtime.OpenQuestion? right) -> bool
 static Aw.Sindri.Core.Workflow.Engine.Runtime.OpenQuestion.operator ==(Aw.Sindri.Core.Workflow.Engine.Runtime.OpenQuestion? left, Aw.Sindri.Core.Workflow.Engine.Runtime.OpenQuestion? right) -> bool
 static Aw.Sindri.Core.Workflow.Engine.Runtime.RecipeVersion.operator !=(Aw.Sindri.Core.Workflow.Engine.Runtime.RecipeVersion? left, Aw.Sindri.Core.Workflow.Engine.Runtime.RecipeVersion? right) -> bool
 static Aw.Sindri.Core.Workflow.Engine.Runtime.RecipeVersion.operator ==(Aw.Sindri.Core.Workflow.Engine.Runtime.RecipeVersion? left, Aw.Sindri.Core.Workflow.Engine.Runtime.RecipeVersion? right) -> bool
-static Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem.operator !=(Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem? left, Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem? right) -> bool
-static Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem.operator ==(Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem? left, Aw.Sindri.Core.Workflow.Engine.Runtime.ResolvedItem? right) -> bool
 static Aw.Sindri.Core.Workflow.Engine.TriggerKey.For(Aw.Sindri.Core.Launch.WorkflowInstanceId instance, string! part) -> Aw.Sindri.Core.Workflow.Engine.TriggerKey
 static Aw.Sindri.Core.Workflow.Engine.TriggerKey.From(string! value) -> Aw.Sindri.Core.Workflow.Engine.TriggerKey
 static Aw.Sindri.Core.Workflow.Engine.TriggerKey.Parse(string! s, System.IFormatProvider? provider) -> Aw.Sindri.Core.Workflow.Engine.TriggerKey
@@ -8373,10 +8274,6 @@ override Aw.Sindri.Core.Mcp.ProviderResult.ToString() -> string!
 static Aw.Sindri.Core.Mcp.McpRegistration.CommandLine(System.Collections.Generic.IReadOnlyList<string!>! arguments) -> string!
 static Aw.Sindri.Core.Mcp.ProviderResult.operator !=(Aw.Sindri.Core.Mcp.ProviderResult? left, Aw.Sindri.Core.Mcp.ProviderResult? right) -> bool
 static Aw.Sindri.Core.Mcp.ProviderResult.operator ==(Aw.Sindri.Core.Mcp.ProviderResult? left, Aw.Sindri.Core.Mcp.ProviderResult? right) -> bool
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.ChildAddress.get -> Aw.Sindri.Core.Launch.InstanceAddress?
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.ChildAddress.init -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.ParentId.get -> Aw.Sindri.Core.Launch.WorkflowInstanceId?
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.ParentId.init -> void
 Aw.Sindri.Core.Events.SuspensionSummary.Deconstruct(out Aw.Sindri.Core.Workflow.Engine.Instances.SuspensionKind Kind, out Aw.Sindri.Core.Workflow.Engine.ParkReason? Reason, out Aw.Sindri.Core.Workflow.Engine.ParkKind? ParkKind, out Aw.Sindri.Core.Workflow.Engine.EscalationKind? Escalation, out string? Mirrors, out string? MirrorsAddress, out Aw.Sindri.Core.Workflow.Engine.ParkKind? MirroredParkKind, out Aw.Sindri.Core.Workflow.Engine.EscalationKind? MirroredEscalation) -> void
 Aw.Sindri.Core.Events.SuspensionSummary.MirrorsAddress.get -> string?
 Aw.Sindri.Core.Events.SuspensionSummary.MirroredParkKind.get -> Aw.Sindri.Core.Workflow.Engine.ParkKind?
@@ -10011,8 +9908,6 @@ static Aw.Sindri.Core.BugFix.FrozenCheck.operator !=(Aw.Sindri.Core.BugFix.Froze
 static Aw.Sindri.Core.BugFix.FrozenCheck.operator ==(Aw.Sindri.Core.BugFix.FrozenCheck? left, Aw.Sindri.Core.BugFix.FrozenCheck? right) -> bool
 static Aw.Sindri.Core.BugFix.ResolutionVerdict.operator !=(Aw.Sindri.Core.BugFix.ResolutionVerdict? left, Aw.Sindri.Core.BugFix.ResolutionVerdict? right) -> bool
 static Aw.Sindri.Core.BugFix.ResolutionVerdict.operator ==(Aw.Sindri.Core.BugFix.ResolutionVerdict? left, Aw.Sindri.Core.BugFix.ResolutionVerdict? right) -> bool
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.StartedBy.get -> string?
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.StartedBy.init -> void
 Aw.Sindri.Core.Profile.DocsSettings.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>? Globs, out string? Sync, out System.Collections.Generic.IReadOnlyList<string!>? LivingDocs) -> void
 Aw.Sindri.Core.Profile.DocsSettings.DocsSettings(System.Collections.Generic.IReadOnlyList<string!>? Globs = null, string? Sync = null, System.Collections.Generic.IReadOnlyList<string!>? LivingDocs = null) -> void
 Aw.Sindri.Core.Profile.DocsSettings.LivingDocs.get -> System.Collections.Generic.IReadOnlyList<string!>?
@@ -10093,47 +9988,6 @@ Aw.Sindri.Core.Setup.McpAutoGate.RecentlyFailed(Aw.Sindri.Core.Ids.RepoName repo
 Aw.Sindri.Core.Setup.McpAutoGate.TurnOnNeeded(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 Aw.Sindri.Core.Setup.McpJobKeys
 static Aw.Sindri.Core.Setup.McpJobKeys.For(Aw.Sindri.Core.Ids.RepoName repo) -> Aw.Sindri.Core.Ids.JobKey
-Aw.Sindri.Core.Review.ReviewFacts
-Aw.Sindri.Core.Review.ReviewFacts.<Clone>$() -> Aw.Sindri.Core.Review.ReviewFacts!
-Aw.Sindri.Core.Review.ReviewFacts.Deconstruct(out string! Head, out System.Text.Json.Nodes.JsonNode! Review, out System.Text.Json.Nodes.JsonNode? LensRounds) -> void
-Aw.Sindri.Core.Review.ReviewFacts.Equals(Aw.Sindri.Core.Review.ReviewFacts? other) -> bool
-Aw.Sindri.Core.Review.ReviewFacts.Head.get -> string!
-Aw.Sindri.Core.Review.ReviewFacts.Head.init -> void
-Aw.Sindri.Core.Review.ReviewFacts.LensRounds.get -> System.Text.Json.Nodes.JsonNode?
-Aw.Sindri.Core.Review.ReviewFacts.LensRounds.init -> void
-Aw.Sindri.Core.Review.ReviewFacts.ReviewFacts(string! Head, System.Text.Json.Nodes.JsonNode! Review, System.Text.Json.Nodes.JsonNode? LensRounds) -> void
-Aw.Sindri.Core.Review.ReviewFacts.Review.get -> System.Text.Json.Nodes.JsonNode!
-Aw.Sindri.Core.Review.ReviewFacts.Review.init -> void
-Aw.Sindri.Core.Review.ReviewPack
-Aw.Sindri.Core.Review.ReviewPackOrigin
-Aw.Sindri.Core.Review.ReviewPackOrigin.AcceptanceHash.get -> string!
-Aw.Sindri.Core.Review.ReviewPackOrigin.AcceptanceHash.init -> void
-Aw.Sindri.Core.Review.ReviewPackOrigin.BaseSha.get -> string!
-Aw.Sindri.Core.Review.ReviewPackOrigin.BaseSha.init -> void
-Aw.Sindri.Core.Review.ReviewPackOrigin.<Clone>$() -> Aw.Sindri.Core.Review.ReviewPackOrigin!
-Aw.Sindri.Core.Review.ReviewPackOrigin.Deconstruct(out string! Slug, out string! Repo, out string! BaseSha, out string! PacketHash, out string! AcceptanceHash) -> void
-Aw.Sindri.Core.Review.ReviewPackOrigin.Equals(Aw.Sindri.Core.Review.ReviewPackOrigin? other) -> bool
-Aw.Sindri.Core.Review.ReviewPackOrigin.PacketHash.get -> string!
-Aw.Sindri.Core.Review.ReviewPackOrigin.PacketHash.init -> void
-Aw.Sindri.Core.Review.ReviewPackOrigin.Repo.get -> string!
-Aw.Sindri.Core.Review.ReviewPackOrigin.Repo.init -> void
-Aw.Sindri.Core.Review.ReviewPackOrigin.ReviewPackOrigin(string! Slug, string! Repo, string! BaseSha, string! PacketHash, string! AcceptanceHash) -> void
-Aw.Sindri.Core.Review.ReviewPackOrigin.Slug.get -> string!
-Aw.Sindri.Core.Review.ReviewPackOrigin.Slug.init -> void
-override Aw.Sindri.Core.Review.ReviewFacts.Equals(object? obj) -> bool
-override Aw.Sindri.Core.Review.ReviewFacts.GetHashCode() -> int
-override Aw.Sindri.Core.Review.ReviewFacts.ToString() -> string!
-override Aw.Sindri.Core.Review.ReviewPackOrigin.Equals(object? obj) -> bool
-override Aw.Sindri.Core.Review.ReviewPackOrigin.GetHashCode() -> int
-override Aw.Sindri.Core.Review.ReviewPackOrigin.ToString() -> string!
-static Aw.Sindri.Core.Review.ReviewFacts.operator !=(Aw.Sindri.Core.Review.ReviewFacts? left, Aw.Sindri.Core.Review.ReviewFacts? right) -> bool
-static Aw.Sindri.Core.Review.ReviewFacts.operator ==(Aw.Sindri.Core.Review.ReviewFacts? left, Aw.Sindri.Core.Review.ReviewFacts? right) -> bool
-static Aw.Sindri.Core.Review.ReviewPack.FileNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
-static Aw.Sindri.Core.Review.ReviewPack.Files(Aw.Sindri.Core.Review.ReviewFacts! facts, Aw.Sindri.Core.Review.ReviewPackOrigin! origin) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
-static Aw.Sindri.Core.Review.ReviewPackOrigin.operator !=(Aw.Sindri.Core.Review.ReviewPackOrigin? left, Aw.Sindri.Core.Review.ReviewPackOrigin? right) -> bool
-static Aw.Sindri.Core.Review.ReviewPackOrigin.operator ==(Aw.Sindri.Core.Review.ReviewPackOrigin? left, Aw.Sindri.Core.Review.ReviewPackOrigin? right) -> bool
-static Aw.Sindri.Core.Review.ReviewPack.Problems(Aw.Sindri.Core.Review.ReviewFacts! facts) -> System.Collections.Generic.IReadOnlyList<string!>!
-static Aw.Sindri.Core.Review.ReviewPack.Verdict(System.Text.Json.Nodes.JsonNode! review) -> string?
 Aw.Sindri.Core.Judge.ChooseOption
 Aw.Sindri.Core.Judge.ChooseOption.Name.get -> string!
 Aw.Sindri.Core.Judge.ChooseOption.Name.init -> void
@@ -11384,8 +11238,6 @@ Aw.Sindri.Core.Workflow.Engine.Runtime.WorkspaceRebased.Conflicts.get -> System.
 Aw.Sindri.Core.Workflow.Engine.Runtime.WorkspaceRebased.Head.get -> string?
 Aw.Sindri.Core.Workflow.Engine.Runtime.WorkspaceRebased.WorkspaceRebased(string! head) -> void
 Aw.Sindri.Core.Workflow.Engine.Runtime.WorkspaceRebased.WorkspaceRebased(System.Collections.Generic.IReadOnlyList<string!>! conflicts) -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.Again.get -> Aw.Sindri.Core.Launch.InstanceAddress?
-Aw.Sindri.Core.Workflow.Engine.Runtime.InstanceStart.Again.init -> void
 static Aw.Sindri.Core.Health.HealthSummary.For(bool running, Aw.Sindri.Core.Views.ViewsStatus! views, System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Views.ServiceRow!>? services, Aw.Sindri.Core.Health.HealthContext? context = null) -> Aw.Sindri.Core.Health.HealthReport!
 Aw.Sindri.Core.Health.ICodeIndexHealth
 Aw.Sindri.Core.Health.ICodeIndexHealth.Problems(Aw.Sindri.Core.Profile.LoadedProfile? approved, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Health.HealthProblem!>!>
@@ -11446,14 +11298,11 @@ Aw.Sindri.Core.Workflow.Engine.Runtime.OpenQuestion.Code.get -> string?
 Aw.Sindri.Core.Workflow.Engine.Runtime.OpenQuestion.Code.init -> void
 Aw.Sindri.Core.Workflow.Engine.Runtime.OpenQuestion.Deconstruct(out Aw.Sindri.Core.Workflow.Engine.Instances.SuspensionKind Kind, out Aw.Sindri.Core.Workflow.Engine.ParkReason? Reason, out string! Question, out string? Code) -> void
 Aw.Sindri.Core.Workflow.Engine.Runtime.OpenQuestion.OpenQuestion(Aw.Sindri.Core.Workflow.Engine.Instances.SuspensionKind Kind, Aw.Sindri.Core.Workflow.Engine.ParkReason? Reason, string! Question, string? Code = null) -> void
-Aw.Sindri.Core.Workflow.Engine.Runtime.ParkCodes
-const Aw.Sindri.Core.Workflow.Engine.Runtime.ParkCodes.NoRuntime = "SND-WF-010" -> string!
 override Aw.Sindri.Core.Workflow.Blocks.ReviewSpec.Equals(object? obj) -> bool
 override Aw.Sindri.Core.Workflow.Blocks.ReviewSpec.GetHashCode() -> int
 override Aw.Sindri.Core.Workflow.Blocks.ReviewSpec.ToString() -> string!
 static Aw.Sindri.Core.Workflow.Blocks.ReviewSpec.operator !=(Aw.Sindri.Core.Workflow.Blocks.ReviewSpec? left, Aw.Sindri.Core.Workflow.Blocks.ReviewSpec? right) -> bool
 static Aw.Sindri.Core.Workflow.Blocks.ReviewSpec.operator ==(Aw.Sindri.Core.Workflow.Blocks.ReviewSpec? left, Aw.Sindri.Core.Workflow.Blocks.ReviewSpec? right) -> bool
-static Aw.Sindri.Core.Workflow.Engine.Runtime.ParkCodes.Of(Aw.Sindri.Core.Workflow.Engine.Instances.Suspension! suspension) -> string?
 Aw.Sindri.Core.Launch.StepArgs.Facts.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
 Aw.Sindri.Core.Launch.StepArgs.Facts.init -> void
 Aw.Sindri.Core.Workflow.Engine.Runtime.AgentLaunchExtras.Facts.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?

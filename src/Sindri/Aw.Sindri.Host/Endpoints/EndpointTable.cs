@@ -80,7 +80,6 @@ internal static class EndpointTable
         _ = queries.MapResolveLinks();
         _ = queries.MapGetLinearLookups();
         _ = queries.MapGetLinearSince();
-        _ = queries.MapMissionReads();
         _ = queries.MapGetLinearConnection();
         return queries;
     }
@@ -143,7 +142,6 @@ internal static class EndpointTable
         _ = commands.MapResumeJob();
         _ = commands.MapCloseItem().MapProjectWrites().MapConnectionWrites().MapMemoryWrites().MapResourceWrites().MapWorktreeWrites().MapToolkitWrites().MapWorkshopWrites().MapWorkshopRunWrites().MapProposalWrites().MapChangeLinearIssue().MapLinearTriageWrites().MapTodoWrites().MapBoardWrites().MapFixProofWrites().MapBoardDefinitionWrites().MapCardMateWrites().MapMergeWrites().MapFocusRexSession().MapMintGatewayToken().MapMateWrites().MapSessionChatWrites().MapBindAgent().MapHomeWrites().MapWakeWrites().MapInstructionsWrite();
         _ = commands.MapEndLearnMode().MapAllowDenial().MapReviveSession();
-        _ = commands.MapMissionWrites();
         _ = commands.MapOpenItem();
         _ = commands.MapPauseService();
         _ = commands.MapSetReviewLogin().MapReadPullRequests().MapSendReviewFix().MapPostReviewFinding().MapRunReviewAction().MapRecordReviewReceipt().MapAttachArtifact().MapKeepAttachment().MapLinearConnectionWrites();
@@ -166,7 +164,6 @@ internal static class EndpointTable
         _ = commands.MapAddRepo();
         _ = commands.MapRegisterMcp();
         _ = commands.MapOnboardRepo();
-        _ = commands.MapIssueAppChallenge();
         _ = commands.MapIssueChallenge();
         _ = commands.MapCompleteStep().MapLinearCommentCreate().MapLinearProjectWrites();
         _ = commands.MapSessionHeartbeat();

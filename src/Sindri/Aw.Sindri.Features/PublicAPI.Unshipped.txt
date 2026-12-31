@@ -2697,13 +2697,6 @@ static Aw.Sindri.Features.CodeIndexReads.GetCodeCallersRequest.operator !=(Aw.Si
 static Aw.Sindri.Features.CodeIndexReads.GetCodeCallersRequest.operator ==(Aw.Sindri.Features.CodeIndexReads.GetCodeCallersRequest? left, Aw.Sindri.Features.CodeIndexReads.GetCodeCallersRequest? right) -> bool
 static Aw.Sindri.Features.CodeIndexReads.GetCodeIndexStatusRequest.operator !=(Aw.Sindri.Features.CodeIndexReads.GetCodeIndexStatusRequest? left, Aw.Sindri.Features.CodeIndexReads.GetCodeIndexStatusRequest? right) -> bool
 static Aw.Sindri.Features.CodeIndexReads.GetCodeIndexStatusRequest.operator ==(Aw.Sindri.Features.CodeIndexReads.GetCodeIndexStatusRequest? left, Aw.Sindri.Features.CodeIndexReads.GetCodeIndexStatusRequest? right) -> bool
-Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest
-Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest.<Clone>$() -> Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest!
-Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest.Action.get -> string!
-Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest.Action.init -> void
-Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest.Deconstruct(out string! Action) -> void
-Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest.Equals(Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest? other) -> bool
-Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest.IssueAppChallengeRequest(string! Action) -> void
 Aw.Sindri.Features.IssueChallenge.IssueChallengeResponse.Confirm.get -> string?
 Aw.Sindri.Features.IssueChallenge.IssueChallengeResponse.Confirm.init -> void
 Aw.Sindri.Features.IssueChallenge.IssueChallengeResponse.MinHoldMs.get -> int?
@@ -2714,11 +2707,6 @@ Aw.Sindri.Features.ListCommands.CommandListRow.CommandListRow(Aw.Sindri.Core.Ids
 Aw.Sindri.Features.ListCommands.CommandListRow.Confirm.get -> string?
 Aw.Sindri.Features.ListCommands.CommandListRow.Confirm.init -> void
 Aw.Sindri.Features.ListCommands.CommandListRow.Deconstruct(out Aw.Sindri.Core.Ids.ActionId Action, out Aw.Sindri.Core.Commands.ActionClass Class, out System.Collections.Generic.IReadOnlyList<string!>! AllowedCallers, out bool Terminal, out string? Method, out string? Route, out string! Cli, out string! Ui, out bool Destructive, out bool ReadsViews, out string? Shortcut, out string? Confirm) -> void
-override Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest.Equals(object? obj) -> bool
-override Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest.GetHashCode() -> int
-override Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest.ToString() -> string!
-static Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest.operator !=(Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest? left, Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest? right) -> bool
-static Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest.operator ==(Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest? left, Aw.Sindri.Features.IssueChallenge.IssueAppChallengeRequest? right) -> bool
 Aw.Sindri.Features.GetRepoStatus.GetRepoStatusResponse
 override Aw.Sindri.Features.GetRepoStatus.GetRepoStatusResponse.ToString() -> string!
 static Aw.Sindri.Features.GetRepoStatus.GetRepoStatusResponse.operator !=(Aw.Sindri.Features.GetRepoStatus.GetRepoStatusResponse? left, Aw.Sindri.Features.GetRepoStatus.GetRepoStatusResponse? right) -> bool
