@@ -21,7 +21,15 @@ internal sealed partial class NeedsYouViewModel
             return _questions[row.Id] = same;
         }
 
-        var card = Asked(row, key, offered, (shown, body) => Answer(new NeedsYouTap(row.Id, key, row.Title, shown, AsksOwner: true), target.Run, target.Node, body with { Item = target.Item, Ask = row.Ask }));
+        var card = Asked(
+            row,
+            key,
+            offered,
+            (shown, body) => Answer(
+                new NeedsYouTap(row.Id, key, row.Title, shown, AsksOwner: true),
+                target.Run,
+                target.Node,
+                body with { Item = target.Item, Ask = row.Ask }));
         return _questions[row.Id] = card;
     }
 

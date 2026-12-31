@@ -10,7 +10,10 @@ internal static class WidgetSnapshotErrors
     internal static readonly ErrorDefinition Empty = new("AW-WIDGET-001", ErrorKind.Invalid, "Widget snapshot payload is empty.");
 
     /// <summary>AW-WIDGET-002: serialized snapshot exceeds the 64 KB cap.</summary>
-    internal static readonly ErrorDefinition TooLarge = new("AW-WIDGET-002", ErrorKind.Invalid, $"Widget snapshot exceeds the {WidgetSnapshot.MaxSnapshotBytes} byte limit.");
+    internal static readonly ErrorDefinition TooLarge = new(
+        "AW-WIDGET-002",
+        ErrorKind.Invalid,
+        $"Widget snapshot exceeds the {WidgetSnapshot.MaxSnapshotBytes} byte limit.");
 
     /// <summary>AW-WIDGET-003: serialized snapshot JSON could not be decoded.</summary>
     internal static readonly ErrorDefinition Invalid = new("AW-WIDGET-003", ErrorKind.Invalid, "Widget snapshot payload is invalid.");

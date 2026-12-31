@@ -10,18 +10,12 @@ internal sealed partial class PhoneIntentDispatcher
 #pragma warning restore MA0182
 {
     private Task<IntentResponse> HandleCheckBoardStatusAsync(IntentRequest request, CancellationToken cancellationToken) =>
-        RunIntentAsync("CheckBoardStatus", request.ComputerId, isIdempotentRead: true, (ctx, ct) => CheckBoardStatusLiveAsync(ctx, request.Board, ct), cancellationToken);
-
-    private async Task<IntentResponse> RunIntentAsync(
-        string intentName,
-        string? computerId,
-        bool isIdempotentRead,
-        Func<IntentRunContext, CancellationToken, Task<Result<IntentResponse>>> action,
-        CancellationToken cancellationToken)
-    {
-        var run = await _runner.ExecuteAsync(intentName, computerId, isIdempotentRead, action, cancellationToken).ConfigureAwait(false);
-        return run.IsSuccess ? run.Value : ErrorResponse(run.Error);
-    }
+        RunIntentAsync(
+            "CheckBoardStatus",
+            request.ComputerId,
+            isIdempotentRead: true,
+            (ctx, ct) => CheckBoardStatusLiveAsync(ctx, request.Board, ct),
+            cancellationToken);
 
     private async Task<Result<IntentResponse>> CheckBoardStatusLiveAsync(IntentRunContext ctx, string? boardQuery, CancellationToken ct)
     {
@@ -51,7 +45,8 @@ internal sealed partial class PhoneIntentDispatcher
             return UnresolvedBoardResponse(resolved.Value, boardQuery, computerId, mac, ctx.MultipleComputers);
         }
 
-        var board = await ctx.Api.GetBoard(ctx.Address, resolved.Value.Board!.Id, ct).ConfigureAwait(false); // why: Kind == Matched guarantees Board is non-null
+        var boardId = resolved.Value.Board!.Id; // why: Kind == Matched guarantees Board is non-null
+        var board = await ctx.Api.GetBoard(ctx.Address, boardId, ct).ConfigureAwait(false);
         if (board.IsError)
         {
             return board.Error;
@@ -68,7 +63,12 @@ internal sealed partial class PhoneIntentDispatcher
         var boardQuery = TrimOrNull(request.Board);
         return title is null || boardQuery is null
             ? Task.FromResult(IntentResponse.Failure(PhoneIntentErrors.InvalidRequest.Code, "Specify both a board and a card title."))
-            : RunIntentAsync("AddBoardCard", request.ComputerId, isIdempotentRead: false, (ctx, ct) => AddBoardCardLiveAsync(ctx, boardQuery, request, ct), cancellationToken);
+            : RunIntentAsync(
+                "AddBoardCard",
+                request.ComputerId,
+                isIdempotentRead: false,
+                (ctx, ct) => AddBoardCardLiveAsync(ctx, boardQuery, request, ct),
+                cancellationToken);
     }
 
     private async Task<Result<IntentResponse>> AddBoardCardLiveAsync(
@@ -100,7 +100,8 @@ internal sealed partial class PhoneIntentDispatcher
 
         if (guard.Value.RequiresForeground)
         {
-            var prompt = IntentSpokenFormatter.TruncateText($"Open Sindri to add that card to {_formatter.Scrub(target.Name)}{_formatter.WhereSuffix(mac, ctx.MultipleComputers)}.");
+            var where = _formatter.WhereSuffix(mac, ctx.MultipleComputers);
+            var prompt = IntentSpokenFormatter.TruncateText($"Open Sindri to add that card to {_formatter.Scrub(target.Name)}{where}.");
             return IntentResponse.Foreground("board_automation", prompt, "boards", target.Id) with { ComputerId = computerId, ComputerName = mac };
         }
 
@@ -130,7 +131,8 @@ internal sealed partial class PhoneIntentDispatcher
         }
 
         var suffix = spec.SetHandsOff ? " with hands-off on" : string.Empty;
-        var spoken = IntentSpokenFormatter.TruncateText($"Added {_formatter.Scrub(spec.Title)} to {_formatter.Scrub(spec.Target.Name)}{suffix}{_formatter.WhereSuffix(mac, ctx.MultipleComputers)}.");
+        var where = _formatter.WhereSuffix(mac, ctx.MultipleComputers);
+        var spoken = IntentSpokenFormatter.TruncateText($"Added {_formatter.Scrub(spec.Title)} to {_formatter.Scrub(spec.Target.Name)}{suffix}{where}.");
         return new IntentResponse(Ok: true, spoken)
         {
             ComputerId = ctx.Saved.Computer.Id.Value,
@@ -153,7 +155,9 @@ internal sealed partial class PhoneIntentDispatcher
         var where = _formatter.WhereSuffix(mac, ctx.MultipleComputers);
         if (created is null)
         {
-            var prompt = IntentSpokenFormatter.TruncateText($"Added {_formatter.Scrub(spec.Title)}, but open Sindri to confirm hands-off on {_formatter.Scrub(spec.Target.Name)}{where}.");
+            var boardName = _formatter.Scrub(spec.Target.Name);
+            var prompt = IntentSpokenFormatter.TruncateText(
+                $"Added {_formatter.Scrub(spec.Title)}, but open Sindri to confirm hands-off on {boardName}{where}.");
             return IntentResponse.Foreground("hands_off_unconfirmed", prompt, "boards", spec.Target.Id) with { ComputerId = computerId, ComputerName = mac };
         }
 
@@ -178,7 +182,9 @@ internal sealed partial class PhoneIntentDispatcher
             ct.ThrowIfCancellationRequested();
         }
 
-        var failedPrompt = IntentSpokenFormatter.TruncateText($"Added {_formatter.Scrub(spec.Title)}, but couldn't turn on hands-off. Open Sindri to check {_formatter.Scrub(spec.Target.Name)}{where}.");
+        var targetName = _formatter.Scrub(spec.Target.Name);
+        var failedPrompt = IntentSpokenFormatter.TruncateText(
+            $"Added {_formatter.Scrub(spec.Title)}, but couldn't turn on hands-off. Open Sindri to check {targetName}{where}.");
         return IntentResponse.Foreground("hands_off_failed", failedPrompt, "boards", created.Id) with { ComputerId = computerId, ComputerName = mac };
     }
 

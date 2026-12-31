@@ -95,9 +95,10 @@ internal static class IntentBridgeMarshaling
         }
         catch (OperationCanceledException)
         {
-            return EncodeResponse(IntentResponse.Failure(PhoneIntentErrors.Timeout.Code, "Sindri took too long to respond. Try again or open the app."));
+            return EncodeResponse(
+                IntentResponse.Failure(PhoneIntentErrors.Timeout.Code, "Sindri took too long to respond. Try again or open the app."));
         }
-#pragma warning disable CA1031 // why: C ABI boundary must trap every managed exception and return a structured JSON error so nothing unwinds across Swift/Mono AOT
+#pragma warning disable CA1031 // why: C ABI boundary must trap every managed exception so nothing unwinds across Swift/Mono AOT
         catch (Exception)
         {
             return EncodeResponse(IntentResponse.Failure(PhoneIntentErrors.InternalError.Code, PhoneIntentErrors.InternalError.Title));

@@ -10,7 +10,10 @@ internal static class PhoneIntentErrors
     internal static readonly ErrorDefinition PayloadEmpty = new("AW-INTENT-001", ErrorKind.Invalid, "Intent payload is empty.");
 
     /// <summary>AW-INTENT-002: UTF-8 JSON payload exceeds the 64 KB C ABI cap.</summary>
-    internal static readonly ErrorDefinition PayloadTooLarge = new("AW-INTENT-002", ErrorKind.Invalid, $"Intent payload exceeds the {IntentBridgeMarshaling.MaxPayloadBytes} byte limit.");
+    internal static readonly ErrorDefinition PayloadTooLarge = new(
+        "AW-INTENT-002",
+        ErrorKind.Invalid,
+        $"Intent payload exceeds the {IntentBridgeMarshaling.MaxPayloadBytes} byte limit.");
 
     /// <summary>AW-INTENT-003: UTF-8 JSON payload could not be decoded.</summary>
     internal static readonly ErrorDefinition InvalidJson = new("AW-INTENT-003", ErrorKind.Invalid, "Intent JSON payload is invalid.");

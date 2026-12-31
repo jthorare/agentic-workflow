@@ -46,7 +46,8 @@ internal sealed partial class PhoneIntentDispatcher
         var row = FindNeedsYouRow(live.Value.Rows, request.RowId!); // why: validated non-whitespace in HandleAnswerNeedsYouAsync
         if (row is null)
         {
-            return IntentResponse.Failure(PhoneIntentErrors.ItemGone.Code, IntentSpokenFormatter.TruncateText($"That item is no longer waiting{_formatter.WhereSuffix(mac, ctx.MultipleComputers)}.")) with
+            var gone = IntentSpokenFormatter.TruncateText($"That item is no longer waiting{_formatter.WhereSuffix(mac, ctx.MultipleComputers)}.");
+            return IntentResponse.Failure(PhoneIntentErrors.ItemGone.Code, gone) with
             {
                 ComputerId = ctx.Saved.Computer.Id.Value,
                 ComputerName = mac,

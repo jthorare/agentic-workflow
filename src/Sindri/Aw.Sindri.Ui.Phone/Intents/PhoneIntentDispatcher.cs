@@ -186,6 +186,17 @@ internal sealed partial class PhoneIntentDispatcher
         return run.IsSuccess ? run.Value : ErrorResponse(run.Error);
     }
 
+    private async Task<IntentResponse> RunIntentAsync(
+        string intentName,
+        string? computerId,
+        bool isIdempotentRead,
+        Func<IntentRunContext, CancellationToken, Task<Result<IntentResponse>>> action,
+        CancellationToken cancellationToken)
+    {
+        var run = await _runner.ExecuteAsync(intentName, computerId, isIdempotentRead, action, cancellationToken).ConfigureAwait(false);
+        return run.IsSuccess ? run.Value : ErrorResponse(run.Error);
+    }
+
     private IntentResponse ErrorResponse(Error error, string? computerId = null, string? computerName = null) =>
         IntentResponse.Failure(error.Code, IntentSpokenFormatter.TruncateText(_formatter.Scrub(error.Message))) with
         {
