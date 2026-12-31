@@ -2,6 +2,7 @@ using Avalonia;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Views;
 using Aw.UiDriver.Avalonia;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Ui.Desktop;
 
@@ -65,42 +66,79 @@ internal static class Composition
     /// <param name="platform">The head's adapters.</param>
     /// <param name="clock">The clock for every timing rule.</param>
     /// <param name="args">The command line; <code language="csharp">--ui-driver</code> (like AW_UI_DRIVER=1) makes the app drivable by aw-ui-driver, which desktop UI evidence uses. A normal launch opens no port.</param>
+    /// <param name="onPlatformReady">Optional callback invoked once Avalonia platform services finish initializing.</param>
     /// <returns>The app's builder.</returns>
-    internal static AppBuilder Compose(SindriPlatform platform, TimeProvider clock, IReadOnlyList<string> args) =>
-        AppBuilder.Configure(() => SindriApp.Create(platform, clock))
+    internal static AppBuilder Compose(SindriPlatform platform, TimeProvider clock, IReadOnlyList<string> args, Action? onPlatformReady = null)
+    {
+        var builder = AppBuilder.Configure(() => SindriApp.Create(platform, clock))
             .UsePlatformDetect()
             .With(new X11PlatformOptions { WmClass = "dev.sindri.app" })
             .WithInterFont()
             .LogToTrace()
             .UseAwUiDriver(args);
+        return onPlatformReady is null ? builder : builder.AfterPlatformServicesSetup(_ => onPlatformReady());
+    }
 
-    /// <summary>Wakes a sleeping macOS display if needed, composes the app, and runs its desktop lifetime.</summary>
-    /// <param name="platform">The head's adapters.</param>
+    /// <summary>Wakes a sleeping macOS display if needed before Avalonia initializes; returns <see langword="null"/> off macOS or when a display is already active.</summary>
+    /// <param name="clock">The clock measuring the wake wait.</param>
+    /// <returns>A wake assertion to dispose once platform setup finishes, or <see langword="null"/>.</returns>
+    internal static IDisposable? EnsureDesktopDisplay(TimeProvider clock) =>
+        OperatingSystem.IsMacOS() ? MacDisplayWake.EnsureActiveDisplay(clock) : null;
+
+    /// <summary>
+    /// Wakes a sleeping macOS display before <see cref="SingleLaunch"/> claims the single-instance lock (so a multi-second
+    /// wake wait never starves a concurrent launch past the socket handle timeout), composes the platform, and runs the desktop app.
+    /// </summary>
+    /// <param name="composePlatform">Builds the head's adapters after the display is ready.</param>
     /// <param name="clock">The clock for every timing rule.</param>
     /// <param name="args">The command line.</param>
-    /// <returns>The desktop lifetime's exit code.</returns>
-    internal static int StartDesktop(SindriPlatform platform, TimeProvider clock, string[] args) =>
-        StartDesktop(
-            () => OperatingSystem.IsMacOS() ? MacDisplayWake.EnsureActiveDisplay(clock) : null,
-            onPlatformReady =>
-            {
-                var builder = Compose(platform, clock, args);
-                if (onPlatformReady is not null)
-                {
-                    builder = builder.AfterPlatformServicesSetup(_ => onPlatformReady());
-                }
+    /// <param name="errors">Standard error.</param>
+    /// <param name="log">The head's log.</param>
+    /// <returns>The process exit code.</returns>
+    internal static int StartDesktop(
+        Func<SindriPlatform> composePlatform,
+        TimeProvider clock,
+        string[] args,
+        TextWriter errors,
+        ILogger log) =>
+        RunWithDisplayWake(
+            () => EnsureDesktopDisplay(clock),
+            composePlatform,
+            (compose, releaseWake) => SingleLaunch.Run(
+                compose,
+                args,
+                platform => Compose(platform, clock, args, releaseWake).StartWithClassicDesktopLifetime(args),
+                errors,
+                log));
 
-                return builder.StartWithClassicDesktopLifetime(args);
-            });
-
-    /// <summary>Runs <paramref name="ensureDisplay"/> before Avalonia starts and releases any wake assertion once platform setup finishes.</summary>
-    /// <param name="ensureDisplay">Pre-flight display check; returns a wake assertion to release after platform setup, or <see langword="null"/>.</param>
-    /// <param name="runLifetime">Starts Avalonia's desktop lifetime, invoking its callback once platform services are initialized.</param>
-    /// <returns>The desktop lifetime's exit code.</returns>
-    internal static int StartDesktop(Func<IDisposable?> ensureDisplay, Func<Action?, int> runLifetime)
+    /// <summary>
+    /// Runs <paramref name="ensureDisplay"/> before <paramref name="composePlatform"/> inside <paramref name="run"/>'s
+    /// error boundary (prior to single-instance claiming) and disposes any wake assertion once platform setup finishes or on exit.
+    /// </summary>
+    /// <param name="ensureDisplay">Pre-flight display check returning a wake assertion to hold through platform setup, or <see langword="null"/>.</param>
+    /// <param name="composePlatform">Builds the head's adapters after the display is ready.</param>
+    /// <param name="run">Runs the launch with the wrapped platform factory and wake-release callback.</param>
+    /// <returns>The launch exit code.</returns>
+    internal static int RunWithDisplayWake(
+        Func<IDisposable?> ensureDisplay,
+        Func<SindriPlatform> composePlatform,
+        Func<Func<SindriPlatform>, Action, int> run)
     {
-        using var wake = ensureDisplay();
-        return runLifetime(wake is null ? null : wake.Dispose);
+        IDisposable? wake = null;
+        try
+        {
+            return run(
+                () =>
+                {
+                    wake = ensureDisplay();
+                    return composePlatform();
+                },
+                () => wake?.Dispose());
+        }
+        finally
+        {
+            wake?.Dispose();
+        }
     }
 
     /// <summary>This OS's reduce-motion reader: macOS NSWorkspace, Windows SPI_GETCLIENTAREAANIMATION, GNOME enable-animations; elsewhere never.</summary>

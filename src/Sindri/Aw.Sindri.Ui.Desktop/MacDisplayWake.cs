@@ -39,7 +39,20 @@ internal static partial class MacDisplayWake
     /// <returns>A power assertion to dispose after platform setup, or <see langword="null"/> if none was needed.</returns>
     [SupportedOSPlatform("macos")]
     internal static IDisposable? EnsureActiveDisplay(TimeProvider clock) =>
-        EnsureActiveDisplay(ProbeDisplayLink, DeclareUserActivity, clock, Sleep, DefaultTimeout);
+        EnsureActiveDisplay(ProbeDisplayLink, DeclareUserActivity, clock, Sleep);
+
+    /// <summary>Test-drivable core of <see cref="EnsureActiveDisplay(TimeProvider)"/> using <see cref="DefaultTimeout"/>.</summary>
+    /// <param name="probeDisplayLink">Returns 0 (kCVReturnSuccess) when an active display link can be created, else the CoreVideo error code.</param>
+    /// <param name="declareUserActivity">Requests a display wake and returns the assertion handle, or <see langword="null"/> if the wake request failed.</param>
+    /// <param name="clock">The clock measuring the wait against <see cref="DefaultTimeout"/>.</param>
+    /// <param name="wait">Waits one poll step.</param>
+    /// <returns>The wake assertion to dispose after platform setup, or <see langword="null"/> if the display was already active.</returns>
+    internal static IDisposable? EnsureActiveDisplay(
+        Func<int> probeDisplayLink,
+        Func<IDisposable?> declareUserActivity,
+        TimeProvider clock,
+        Action<TimeSpan> wait) =>
+        EnsureActiveDisplay(probeDisplayLink, declareUserActivity, clock, wait, DefaultTimeout);
 
     /// <summary>Test-drivable core of <see cref="EnsureActiveDisplay(TimeProvider)"/>.</summary>
     /// <param name="probeDisplayLink">Returns 0 (kCVReturnSuccess) when an active display link can be created, else the CoreVideo error code.</param>

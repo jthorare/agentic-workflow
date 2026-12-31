@@ -1,11 +1,12 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Desktop;
+using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Desktop;
 
-/// <summary>Regression tests for issue #7465: waking a sleeping macOS display before Avalonia.Native creates its CVDisplayLink.</summary>
+/// <summary>Regression tests for issue #7465: waking a sleeping macOS display before claiming the single-instance lock or initializing Avalonia.</summary>
 [Lane(TestLane.Unit)]
 public sealed class MacDisplayWakeTests
 {
@@ -26,8 +27,7 @@ public sealed class MacDisplayWakeTests
                 return new TrackingAssertion();
             },
             clock,
-            _ => waitCalls++,
-            MacDisplayWake.DefaultTimeout);
+            _ => waitCalls++);
 
         Assert.Null(assertion);
         Assert.Equal(0, wakeCalls);
@@ -50,8 +50,7 @@ public sealed class MacDisplayWakeTests
             {
                 waits.Add(delay);
                 clock.Advance(delay);
-            },
-            TimeSpan.FromSeconds(1));
+            });
 
         Assert.Same(created, assertion);
         Assert.Equal(0, created.Disposals);
@@ -60,7 +59,7 @@ public sealed class MacDisplayWakeTests
     }
 
     [Fact]
-    public void Unavailable_display_releases_assertion_and_throws_after_timeout()
+    public void Default_timeout_waits_full_five_seconds_releases_assertion_and_throws()
     {
         var clock = new FakeTimeProvider(A.Noon);
         var created = new TrackingAssertion();
@@ -75,11 +74,11 @@ public sealed class MacDisplayWakeTests
                 {
                     waited += delay;
                     clock.Advance(delay);
-                },
-                TimeSpan.FromMilliseconds(120)));
+                }));
 
         Assert.Contains("-6661", failure.Message, StringComparison.Ordinal);
-        Assert.Equal(TimeSpan.FromMilliseconds(120), waited);
+        Assert.Equal(MacDisplayWake.DefaultTimeout, waited);
+        Assert.Equal(TimeSpan.FromSeconds(5), waited);
         Assert.Equal(1, created.Disposals);
     }
 
@@ -94,85 +93,136 @@ public sealed class MacDisplayWakeTests
                 static () => CvReturnInvalidArgument,
                 static () => null,
                 clock,
-                _ => waitCalls++,
-                MacDisplayWake.DefaultTimeout));
+                _ => waitCalls++));
 
         Assert.Contains("-6661", failure.Message, StringComparison.Ordinal);
         Assert.Equal(0, waitCalls);
     }
 
     [Fact]
-    public void StartDesktop_releases_wake_assertion_when_platform_setup_completes()
+    public void Compose_attaches_onPlatformReady_to_AfterPlatformServicesSetup()
     {
+        var platform = TestPlatform(new FakeSingleInstance(new FakeInstanceChannel()));
         var assertion = new TrackingAssertion();
+        var builder = Composition.Compose(platform, new FakeTimeProvider(A.Noon), [], assertion.Dispose);
+
+        Assert.False(assertion.IsDisposed);
+        builder.AfterPlatformServicesSetupCallback(builder);
+        Assert.True(assertion.IsDisposed);
+    }
+
+    [Fact]
+    public void RunWithDisplayWake_wakes_display_before_claiming_single_instance_lock_and_releases_after_setup()
+    {
+        var events = new List<string>();
+        var channel = new FakeInstanceChannel();
+        var instance = new ObservingSingleInstance(new FakeSingleInstance(channel), () => events.Add("claim"));
+        var assertion = new TrackingAssertion();
+        using var errors = new StringWriter();
+        var log = new RecordingLogger();
         var disposedBeforeSetup = true;
         var disposedAfterSetup = false;
 
-        var exit = Composition.StartDesktop(
-            () => assertion,
-            onPlatformReady =>
+        var exit = Composition.RunWithDisplayWake(
+            () =>
             {
-                Assert.NotNull(onPlatformReady);
-                disposedBeforeSetup = assertion.IsDisposed;
-                onPlatformReady();
-                disposedAfterSetup = assertion.IsDisposed;
-                return 0;
-            });
+                events.Add("wake");
+                return assertion;
+            },
+            () => TestPlatform(instance),
+            (compose, releaseWake) => SingleLaunch.Run(
+                compose,
+                [],
+                platform =>
+                {
+                    var builder = Composition.Compose(platform, new FakeTimeProvider(A.Noon), [], releaseWake);
+                    disposedBeforeSetup = assertion.IsDisposed;
+                    builder.AfterPlatformServicesSetupCallback(builder);
+                    disposedAfterSetup = assertion.IsDisposed;
+                    return 0;
+                },
+                errors,
+                log));
 
         Assert.Equal(0, exit);
+        Assert.Equal(["wake", "claim"], events);
         Assert.False(disposedBeforeSetup);
         Assert.True(disposedAfterSetup);
-        Assert.True(assertion.IsDisposed);
     }
 
     [Fact]
-    public void StartDesktop_releases_wake_assertion_if_lifetime_throws_before_platform_setup()
-    {
-        var assertion = new TrackingAssertion();
-
-        _ = Assert.Throws<InvalidOperationException>(() =>
-            Composition.StartDesktop(
-                () => assertion,
-                _ => throw new InvalidOperationException("simulated early failure")));
-
-        Assert.True(assertion.IsDisposed);
-    }
-
-    [Fact]
-    public void StartDesktop_never_starts_Avalonia_and_exits_2_with_SND_UI_004_when_display_stays_unavailable()
+    public async Task RunWithDisplayWake_releases_assertion_when_second_launch_hands_over()
     {
         var channel = new FakeInstanceChannel();
-        var instance = new FakeSingleInstance(channel);
+        var holder = new FakeSingleInstance(channel);
+        Assert.True(await holder.TryClaim(TestContext.Current.CancellationToken));
+        await using var reader = new InstanceReader(holder, TestContext.Current.CancellationToken);
+        var assertion = new TrackingAssertion();
+        using var errors = new StringWriter();
+        var log = new RecordingLogger();
+        var appStarted = false;
+
+        var exit = Composition.RunWithDisplayWake(
+            () => assertion,
+            () => TestPlatform(new FakeSingleInstance(channel)),
+            (compose, _) => SingleLaunch.Run(
+                compose,
+                [],
+                _ =>
+                {
+                    appStarted = true;
+                    return 0;
+                },
+                errors,
+                log));
+
+        Assert.Equal(0, exit);
+        Assert.False(appStarted);
+        Assert.True(assertion.IsDisposed);
+        Assert.Equal([InstanceMessages.Focus], await reader.Take(1));
+    }
+
+    [Fact]
+    public void RunWithDisplayWake_never_claims_lock_or_starts_Avalonia_and_exits_2_when_display_unavailable()
+    {
+        var channel = new FakeInstanceChannel();
+        var claimed = false;
+        var instance = new ObservingSingleInstance(new FakeSingleInstance(channel), () => claimed = true);
         using var errors = new StringWriter();
         var log = new RecordingLogger();
         var avaloniaStarted = false;
         var clock = new FakeTimeProvider(A.Noon);
         var assertion = new TrackingAssertion();
 
-        var exit = SingleLaunch.Run(
-            instance,
-            [],
-            () => Composition.StartDesktop(
-                () => MacDisplayWake.EnsureActiveDisplay(
-                    static () => CvReturnInvalidArgument,
-                    () => assertion,
-                    clock,
-                    clock.Advance,
-                    TimeSpan.FromMilliseconds(100)),
+        var exit = Composition.RunWithDisplayWake(
+            () => MacDisplayWake.EnsureActiveDisplay(
+                static () => CvReturnInvalidArgument,
+                () => assertion,
+                clock,
+                clock.Advance,
+                TimeSpan.FromMilliseconds(100)),
+            () => TestPlatform(instance),
+            (compose, _) => SingleLaunch.Run(
+                compose,
+                [],
                 _ =>
                 {
                     avaloniaStarted = true;
                     return 0;
-                }),
-            errors,
-            log);
+                },
+                errors,
+                log));
 
         Assert.Equal(2, exit);
+        Assert.False(claimed);
         Assert.False(avaloniaStarted);
         Assert.Equal(1, assertion.Disposals);
         Assert.Equal("sindri-ui: failed (SND-UI-004: InvalidOperationException)" + Environment.NewLine, errors.ToString());
         Assert.Equal("SND-UI-004", Assert.Single(log.Entries).EventName);
     }
+
+    private static SindriPlatform TestPlatform(ISingleInstance instance) =>
+        new(new InMemoryEndpointRecords(), new InMemoryHumanToken(), new InMemoryPreferencesStore(), new FakeMotionPreference(), instance, new FakeTray());
 
     private sealed class TrackingAssertion : IDisposable
     {
@@ -183,5 +233,24 @@ public sealed class MacDisplayWakeTests
         public bool IsDisposed => _disposals > 0;
 
         public void Dispose() => Interlocked.Increment(ref _disposals);
+    }
+
+    private sealed class ObservingSingleInstance(ISingleInstance inner, Action onClaim) : ISingleInstance
+    {
+        public ValueTask<bool> TryClaim(CancellationToken cancellationToken)
+        {
+            onClaim();
+            return inner.TryClaim(cancellationToken);
+        }
+
+        public ValueTask<bool> Send(string message, CancellationToken cancellationToken) => inner.Send(message, cancellationToken);
+
+        public IAsyncEnumerable<InstanceMessage> Messages(CancellationToken cancellationToken) => inner.Messages(cancellationToken);
+
+        public void Retire() => inner.Retire();
+
+        public int? HolderProcessId() => inner.HolderProcessId();
+
+        public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
 }
