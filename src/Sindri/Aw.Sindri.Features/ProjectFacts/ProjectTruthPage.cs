@@ -28,7 +28,7 @@ internal static class ProjectTruthPage
                 c.Repos, profileRepos.GetValueOrDefault(c.Key) ?? [], c.Branches, c.Items),
             StringComparer.Ordinal);
         var union = Union(sources.Values);
-        if (union.Repos.Count == 0 && union.LinearRepos.Count == 0 && union.PullUrls.Count == 0 && (union.Items?.Count ?? 0) == 0)
+        if (IsEmpty(union))
         {
             return page;
         }
@@ -43,6 +43,9 @@ internal static class ProjectTruthPage
         ProjectCard With(ProjectCard card) => card with { Truth = ProjectTruths.Build(new ProjectTruthInputs(sources[card.Key], read.Value, now)) };
         return page with { Projects = [.. page.Projects.Select(With)], Finished = [.. page.Finished.Select(With)], Hidden = [.. page.Hidden.Select(With)], Freshness = read.Value.Owner is null && read.Value.Pulls.Count > 0 ? [.. page.Freshness, NoLogin] : page.Freshness };
     }
+
+    private static bool IsEmpty(ProjectSources sources) =>
+        sources.Repos.Count == 0 && sources.LinearRepos.Count == 0 && sources.PullUrls.Count == 0 && sources.Items is null or { Count: 0 };
 
     // why: a branch source reads its repo's PRs; each project then keeps only its own branch's PRs (#4333); a typed item id is read from the items view (#4499)
     private static ProjectSources Union(IEnumerable<ProjectSources> all)
