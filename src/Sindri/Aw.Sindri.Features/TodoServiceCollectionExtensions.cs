@@ -56,13 +56,18 @@ internal static class TodoServiceCollectionExtensions
             .AddScoped<IValidator<ChangeTodoRequest>, AcceptAllValidator<ChangeTodoRequest>>().AddCommand<ChangeTodoRequest, TodoAccepted, ChangeTodoService>()
             .AddScoped<IValidator<MarkTodoRequest>, AcceptAllValidator<MarkTodoRequest>>().AddCommand<MarkTodoRequest, TodoAccepted, MarkTodoService>()
             .AddScoped<IValidator<KeepTodoRequest>, AcceptAllValidator<KeepTodoRequest>>().AddCommand<KeepTodoRequest, KeepTodoResponse, KeepTodoService>()
-            .AddScoped<IValidator<KeepTodoUndoRequest>, AcceptAllValidator<KeepTodoUndoRequest>>().AddCommand<KeepTodoUndoRequest, KeepTodoUndoResponse, KeepTodoUndoService>()
-            .AddScoped<IValidator<PickTodoHoldRequest>, AcceptAllValidator<PickTodoHoldRequest>>().AddCommand<PickTodoHoldRequest, PickTodoHoldResponse, PickTodoHoldService>()
-            .AddScoped<IValidator<UndoTodoHoldRequest>, AcceptAllValidator<UndoTodoHoldRequest>>().AddCommand<UndoTodoHoldRequest, UndoTodoHoldResponse, UndoTodoHoldService>()
+            .AddScoped<IValidator<KeepTodoUndoRequest>, AcceptAllValidator<KeepTodoUndoRequest>>()
+            .AddCommand<KeepTodoUndoRequest, KeepTodoUndoResponse, KeepTodoUndoService>()
+            .AddScoped<IValidator<PickTodoHoldRequest>, AcceptAllValidator<PickTodoHoldRequest>>()
+            .AddCommand<PickTodoHoldRequest, PickTodoHoldResponse, PickTodoHoldService>()
+            .AddScoped<IValidator<UndoTodoHoldRequest>, AcceptAllValidator<UndoTodoHoldRequest>>()
+            .AddCommand<UndoTodoHoldRequest, UndoTodoHoldResponse, UndoTodoHoldService>()
             .AddScoped<IValidator<ListTodosRequest>, AcceptAllValidator<ListTodosRequest>>().AddQuery<ListTodosRequest, ListTodosResponse, ListTodosService>()
             .AddScoped<IValidator<GetTodoRequest>, AcceptAllValidator<GetTodoRequest>>().AddQuery<GetTodoRequest, GetTodoResponse, GetTodoService>()
-            .AddScoped<IValidator<GetTodoNoteRequest>, AcceptAllValidator<GetTodoNoteRequest>>().AddQuery<GetTodoNoteRequest, GetTodoNoteResponse, GetTodoNoteService>()
-            .AddScoped<IValidator<CheckTodoNoteRequest>, AcceptAllValidator<CheckTodoNoteRequest>>().AddCommand<CheckTodoNoteRequest, CheckTodoNoteResponse, CheckTodoNoteService>()
+            .AddScoped<IValidator<GetTodoNoteRequest>, AcceptAllValidator<GetTodoNoteRequest>>()
+            .AddQuery<GetTodoNoteRequest, GetTodoNoteResponse, GetTodoNoteService>()
+            .AddScoped<IValidator<CheckTodoNoteRequest>, AcceptAllValidator<CheckTodoNoteRequest>>()
+            .AddCommand<CheckTodoNoteRequest, CheckTodoNoteResponse, CheckTodoNoteService>()
             .AddSingleton<INoteLocator>(static sp => new TodoNoteLocator(
                 sp.GetRequiredService<IProfileSource>(),
                 (context, repos) =>
@@ -76,9 +81,12 @@ internal static class TodoServiceCollectionExtensions
             .AddScoped<IScheduledService, TodoNoteService>()
             .AddSingleton(TodoNoteService.BuiltIn)   // runs without a profile entry, so PauseService refuses it
             .AddScoped<TodoNoteProfileEdit>()
-            .AddScoped<IValidator<ImportTodoNoteRequest>, AcceptAllValidator<ImportTodoNoteRequest>>().AddCommand<ImportTodoNoteRequest, ImportTodoNoteResponse, ImportTodoNoteService>()
-            .AddScoped<IValidator<SetTodoNoteRequest>, AcceptAllValidator<SetTodoNoteRequest>>().AddCommand<SetTodoNoteRequest, TodoNoteWritten, SetTodoNoteService>()
-            .AddScoped<IValidator<StopTodoNoteRequest>, AcceptAllValidator<StopTodoNoteRequest>>().AddCommand<StopTodoNoteRequest, TodoNoteWritten, StopTodoNoteService>();
+            .AddScoped<IValidator<ImportTodoNoteRequest>, AcceptAllValidator<ImportTodoNoteRequest>>()
+            .AddCommand<ImportTodoNoteRequest, ImportTodoNoteResponse, ImportTodoNoteService>()
+            .AddScoped<IValidator<SetTodoNoteRequest>, AcceptAllValidator<SetTodoNoteRequest>>()
+            .AddCommand<SetTodoNoteRequest, TodoNoteWritten, SetTodoNoteService>()
+            .AddScoped<IValidator<StopTodoNoteRequest>, AcceptAllValidator<StopTodoNoteRequest>>()
+            .AddCommand<StopTodoNoteRequest, TodoNoteWritten, StopTodoNoteService>();
     }
 
     // why: the sync is one singleton (it serializes its passes); it builds its own TodoHolds, which only reads the ledger. ITodoNoteFiles and ITodoNoteDisk come from Infrastructure: the lead resolves the sync only where they are registered

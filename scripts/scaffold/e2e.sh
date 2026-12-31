@@ -150,8 +150,7 @@ changed="$(cd "$B" && git status --porcelain --untracked-files=all | cut -c4- | 
 expected="$(sort <<EOF
 src/$HTTP/Aw.$HTTP.Core/Ids/ShelfId.cs
 src/$HTTP/Aw.$HTTP.Core/PublicAPI.Unshipped.txt
-src/$HTTP/Aw.$HTTP.Features/GetShelf/GetShelfRequest.cs
-src/$HTTP/Aw.$HTTP.Features/GetShelf/GetShelfResponse.cs
+src/$HTTP/Aw.$HTTP.Features/GetShelf/GetShelfContracts.cs
 src/$HTTP/Aw.$HTTP.Features/GetShelf/GetShelfService.cs
 src/$HTTP/Aw.$HTTP.Features/GetShelf/GetShelfValidator.cs
 src/$HTTP/Aw.$HTTP.Features/PublicAPI.Unshipped.txt

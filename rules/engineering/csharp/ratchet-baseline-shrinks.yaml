@@ -2,18 +2,21 @@ schemaVersion: 1
 id: engineering.csharp.ratchet-baseline-shrinks
 kind: engineering
 section: "4b.6"
-text: "Existing violations live only in the generated ratchet block after the sentinel line in the root .editorconfig, and that block may only shrink."
-why: "Legacy debt is visible and can't grow."
+text: "Existing violations live only in the generated ratchet block after the sentinel line in the root .editorconfig, that block may only shrink, and no unauthorized diagnostic suppressions may be added."
+why: "Legacy debt is visible, can't grow, and security/correctness rules can't be silently weakened."
 select:
   languages: [csharp]
-  paths: [".editorconfig"]
+  paths: ["**/.editorconfig"]
 checks:
-  - type: review
-    id: "ratchet block"
+  - type: script
+    id: "check-editorconfig-ratchet.mjs"
+    ref: "scripts/ci/check-editorconfig-ratchet.mjs"
     status: active
-    note: "the growth check is workstream W2"
-gap: open
-gapNote: "The growth check (W2) isn't built; review checks the block."
+  - type: ci
+    id: ".editorconfig ratchet baseline and suppression guard"
+    ref: ".github/workflows/ci.yml"
+    status: active
+gap: closed
 source:
   type: adr
   ref: "docs/superpowers/specs/2026-10-09-agent-readiness-design.md#4b6"

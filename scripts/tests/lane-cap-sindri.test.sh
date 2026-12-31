@@ -11,7 +11,7 @@ set -uo pipefail
 unset TMUX
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUT="$(mktemp -d "${TMPDIR:-/tmp}/lane-cap-2534.XXXXXX")"
-trap 'rm -r -- "$OUT"' EXIT
+trap 'rm -rf -- "$OUT"' EXIT
 cd "$ROOT" || exit 2
 classes=(Aw.Sindri.Tests.Catalog.WriteAttributionTests Aw.Sindri.Tests.ApiGoldens.ApiGoldenTests Aw.Sindri.Tests.Connections.ConnectionRefreshTests)
 args=()

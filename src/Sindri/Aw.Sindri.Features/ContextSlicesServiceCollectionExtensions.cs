@@ -35,9 +35,14 @@ internal static class ContextSlicesServiceCollectionExtensions
     /// <summary>The 'index-sync' service (owned-index spec §5.5) and its five-minute built-in schedule, with the index's status read and purge command (§5.8).</summary>
     private static IServiceCollection AddIndexSyncService(this IServiceCollection services)
     {
-        _ = services.AddSingleton<SourceSyncClock>().AddScoped<IValidator<GetIndexStatusRequest>, AcceptAllValidator<GetIndexStatusRequest>>().AddQuery<GetIndexStatusRequest, IndexStatusView, GetIndexStatusService>();
+        _ = services
+            .AddSingleton<SourceSyncClock>()
+            .AddScoped<IValidator<GetIndexStatusRequest>, AcceptAllValidator<GetIndexStatusRequest>>()
+            .AddQuery<GetIndexStatusRequest, IndexStatusView, GetIndexStatusService>();
         _ = services.AddScoped<IContextSourceHealth, ContextSourceHealth>();   // #4010: a source that needs a look is a status health problem too
-        _ = services.AddScoped<IValidator<PurgeIndexSourceRequest>, AcceptAllValidator<PurgeIndexSourceRequest>>().AddCommand<PurgeIndexSourceRequest, IndexPurgeView, PurgeIndexSourceService>();
+        _ = services
+            .AddScoped<IValidator<PurgeIndexSourceRequest>, AcceptAllValidator<PurgeIndexSourceRequest>>()
+            .AddCommand<PurgeIndexSourceRequest, IndexPurgeView, PurgeIndexSourceService>();
         return services
             .AddScoped<IScheduledService, IndexSyncService>()
             .AddScoped<IScheduledService, ContextUpkeepService>()
@@ -67,41 +72,93 @@ internal static class ContextSlicesServiceCollectionExtensions
             .AddSingleton(ContextConceptScanService.BuiltIn)
             .AddScoped<SyncGaps>().AddIndexEmbedService().AddIndexSyncService()
             .AddSingleton<IHeavyJobLock>(static sp => new SindriHeavyJobLock(sp.GetRequiredService<IHeavySlots>(), SindriHeavyJobLock.DefaultWait));
-        _ = services.AddScoped<IValidator<CheckContextMapStructureRequest>, AcceptAllValidator<CheckContextMapStructureRequest>>().AddCommand<CheckContextMapStructureRequest, MapChecksView, CheckContextMapStructureService>();
-        _ = services.AddScoped<IValidator<PromoteContextMapRequest>, AcceptAllValidator<PromoteContextMapRequest>>().AddCommand<PromoteContextMapRequest, PromoteContextMapResponse, PromoteContextMapService>();
-        _ = services.AddScoped<IValidator<ProposeContextMapRequest>, AcceptAllValidator<ProposeContextMapRequest>>().AddCommand<ProposeContextMapRequest, ProposeContextMapResponse, ProposeContextMapService>();
-        _ = services.AddScoped<IValidator<ReviewContextMapRequest>, AcceptAllValidator<ReviewContextMapRequest>>().AddCommand<ReviewContextMapRequest, ReviewContextMapResponse, ReviewContextMapService>();
-        _ = services.AddScoped<IValidator<ExportContextReviewRequest>, AcceptAllValidator<ExportContextReviewRequest>>().AddQuery<ExportContextReviewRequest, ReviewExported, ExportContextReviewService>();
-        _ = services.AddScoped<IValidator<GetContextFileMapRequest>, AcceptAllValidator<GetContextFileMapRequest>>().AddQuery<GetContextFileMapRequest, FileMapView, GetContextFileMapService>();
-        _ = services.AddScoped<IValidator<GetContextLensesRequest>, AcceptAllValidator<GetContextLensesRequest>>().AddQuery<GetContextLensesRequest, LensesView, GetContextLensesService>();
-        _ = services.AddScoped<IValidator<GetContextLensesSetRequest>, AcceptAllValidator<GetContextLensesSetRequest>>().AddQuery<GetContextLensesSetRequest, LensesSetView, GetContextLensesSetService>();
-        _ = services.AddScoped<WholeMapNotReady>().AddScoped<IValidator<GetContextSubgraphRequest>, AcceptAllValidator<GetContextSubgraphRequest>>().AddQuery<GetContextSubgraphRequest, SubgraphView, GetContextSubgraphService>().AddScoped<IValidator<GetContextWholeMapRequest>, AcceptAllValidator<GetContextWholeMapRequest>>().AddQuery<GetContextWholeMapRequest, WholeMapView, GetContextWholeMapService>();
-        _ = services.AddScoped<IValidator<SearchContextMapRequest>, AcceptAllValidator<SearchContextMapRequest>>().AddQuery<SearchContextMapRequest, MapSearchView, SearchContextMapService>();
-        _ = services.AddScoped<IValidator<GetContextCodeRequest>, AcceptAllValidator<GetContextCodeRequest>>().AddQuery<GetContextCodeRequest, CodeView, GetContextCodeService>();
-        _ = services.AddScoped<IValidator<GetContextLensesAnswerRequest>, AcceptAllValidator<GetContextLensesAnswerRequest>>().AddQuery<GetContextLensesAnswerRequest, LensesAnswer, GetContextLensesAnswerService>();
-        _ = services.AddScoped<IValidator<GetContextHistoryRequest>, AcceptAllValidator<GetContextHistoryRequest>>().AddQuery<GetContextHistoryRequest, HistoryView, GetContextHistoryService>();
+        _ = services
+            .AddScoped<IValidator<CheckContextMapStructureRequest>, AcceptAllValidator<CheckContextMapStructureRequest>>()
+            .AddCommand<CheckContextMapStructureRequest, MapChecksView, CheckContextMapStructureService>();
+        _ = services
+            .AddScoped<IValidator<PromoteContextMapRequest>, AcceptAllValidator<PromoteContextMapRequest>>()
+            .AddCommand<PromoteContextMapRequest, PromoteContextMapResponse, PromoteContextMapService>();
+        _ = services
+            .AddScoped<IValidator<ProposeContextMapRequest>, AcceptAllValidator<ProposeContextMapRequest>>()
+            .AddCommand<ProposeContextMapRequest, ProposeContextMapResponse, ProposeContextMapService>();
+        _ = services
+            .AddScoped<IValidator<ReviewContextMapRequest>, AcceptAllValidator<ReviewContextMapRequest>>()
+            .AddCommand<ReviewContextMapRequest, ReviewContextMapResponse, ReviewContextMapService>();
+        _ = services
+            .AddScoped<IValidator<ExportContextReviewRequest>, AcceptAllValidator<ExportContextReviewRequest>>()
+            .AddQuery<ExportContextReviewRequest, ReviewExported, ExportContextReviewService>();
+        _ = services
+            .AddScoped<IValidator<GetContextFileMapRequest>, AcceptAllValidator<GetContextFileMapRequest>>()
+            .AddQuery<GetContextFileMapRequest, FileMapView, GetContextFileMapService>();
+        _ = services
+            .AddScoped<IValidator<GetContextLensesRequest>, AcceptAllValidator<GetContextLensesRequest>>()
+            .AddQuery<GetContextLensesRequest, LensesView, GetContextLensesService>();
+        _ = services
+            .AddScoped<IValidator<GetContextLensesSetRequest>, AcceptAllValidator<GetContextLensesSetRequest>>()
+            .AddQuery<GetContextLensesSetRequest, LensesSetView, GetContextLensesSetService>();
+        _ = services
+            .AddScoped<WholeMapNotReady>()
+            .AddScoped<IValidator<GetContextSubgraphRequest>, AcceptAllValidator<GetContextSubgraphRequest>>()
+            .AddQuery<GetContextSubgraphRequest, SubgraphView, GetContextSubgraphService>()
+            .AddScoped<IValidator<GetContextWholeMapRequest>, AcceptAllValidator<GetContextWholeMapRequest>>()
+            .AddQuery<GetContextWholeMapRequest, WholeMapView, GetContextWholeMapService>();
+        _ = services
+            .AddScoped<IValidator<SearchContextMapRequest>, AcceptAllValidator<SearchContextMapRequest>>()
+            .AddQuery<SearchContextMapRequest, MapSearchView, SearchContextMapService>();
+        _ = services
+            .AddScoped<IValidator<GetContextCodeRequest>, AcceptAllValidator<GetContextCodeRequest>>()
+            .AddQuery<GetContextCodeRequest, CodeView, GetContextCodeService>();
+        _ = services
+            .AddScoped<IValidator<GetContextLensesAnswerRequest>, AcceptAllValidator<GetContextLensesAnswerRequest>>()
+            .AddQuery<GetContextLensesAnswerRequest, LensesAnswer, GetContextLensesAnswerService>();
+        _ = services
+            .AddScoped<IValidator<GetContextHistoryRequest>, AcceptAllValidator<GetContextHistoryRequest>>()
+            .AddQuery<GetContextHistoryRequest, HistoryView, GetContextHistoryService>();
         return services.AddContextReads();
     }
 
     // The reads that follow the lenses: the eval, proposals and review queries.
     private static IServiceCollection AddContextReads(this IServiceCollection services)
     {
-        _ = services.AddScoped<IValidator<PreviewPagesRequest>, AcceptAllValidator<PreviewPagesRequest>>().AddQuery<PreviewPagesRequest, PagesPreview, PreviewPagesService>();
-        _ = services.AddScoped<IValidator<GetContextEvalMapRequest>, AcceptAllValidator<GetContextEvalMapRequest>>().AddQuery<GetContextEvalMapRequest, MapQualityRun, GetContextEvalMapService>();
-        _ = services.AddScoped<IValidator<GetContextProposalsRequest>, AcceptAllValidator<GetContextProposalsRequest>>().AddQuery<GetContextProposalsRequest, ProposalsView, GetContextProposalsService>();
-        _ = services.AddScoped<IValidator<GetContextReviewRequest>, AcceptAllValidator<GetContextReviewRequest>>().AddQuery<GetContextReviewRequest, ReviewQueueView, GetContextReviewService>();
-        _ = services.AddScoped<IValidator<GetContextReviewHistoryRequest>, AcceptAllValidator<GetContextReviewHistoryRequest>>().AddQuery<GetContextReviewHistoryRequest, ReviewHistoryView, GetContextReviewHistoryService>();
+        _ = services
+            .AddScoped<IValidator<PreviewPagesRequest>, AcceptAllValidator<PreviewPagesRequest>>()
+            .AddQuery<PreviewPagesRequest, PagesPreview, PreviewPagesService>();
+        _ = services
+            .AddScoped<IValidator<GetContextEvalMapRequest>, AcceptAllValidator<GetContextEvalMapRequest>>()
+            .AddQuery<GetContextEvalMapRequest, MapQualityRun, GetContextEvalMapService>();
+        _ = services
+            .AddScoped<IValidator<GetContextProposalsRequest>, AcceptAllValidator<GetContextProposalsRequest>>()
+            .AddQuery<GetContextProposalsRequest, ProposalsView, GetContextProposalsService>();
+        _ = services
+            .AddScoped<IValidator<GetContextReviewRequest>, AcceptAllValidator<GetContextReviewRequest>>()
+            .AddQuery<GetContextReviewRequest, ReviewQueueView, GetContextReviewService>();
+        _ = services
+            .AddScoped<IValidator<GetContextReviewHistoryRequest>, AcceptAllValidator<GetContextReviewHistoryRequest>>()
+            .AddQuery<GetContextReviewHistoryRequest, ReviewHistoryView, GetContextReviewHistoryService>();
         return services.AddConceptSlices();
     }
 
     private static IServiceCollection AddConceptSlices(this IServiceCollection services)
     {
-        _ = services.AddScoped<ConceptsNotReady>().AddScoped<IValidator<GetContextConceptsRequest>, AcceptAllValidator<GetContextConceptsRequest>>().AddQuery<GetContextConceptsRequest, ConceptsView, GetContextConceptsService>();
-        _ = services.AddScoped<IValidator<GetContextConceptMembersRequest>, AcceptAllValidator<GetContextConceptMembersRequest>>().AddQuery<GetContextConceptMembersRequest, ConceptMembersView, GetContextConceptMembersService>();
-        _ = services.AddScoped<IValidator<GetContextConceptGlossaryRequest>, AcceptAllValidator<GetContextConceptGlossaryRequest>>().AddQuery<GetContextConceptGlossaryRequest, ConceptGlossaryView, GetContextConceptGlossaryService>();
-        _ = services.AddScoped<IValidator<GetContextPagesRequest>, AcceptAllValidator<GetContextPagesRequest>>().AddQuery<GetContextPagesRequest, PagesView, GetContextPagesService>();
-        _ = services.AddScoped<IValidator<GetContextPinSuggestRequest>, AcceptAllValidator<GetContextPinSuggestRequest>>().AddQuery<GetContextPinSuggestRequest, PinSuggestView, GetContextPinSuggestService>();
-        _ = services.AddScoped<IValidator<GetContextPinsRequest>, AcceptAllValidator<GetContextPinsRequest>>().AddQuery<GetContextPinsRequest, ContextPinsView, GetContextPinsService>();
+        _ = services
+            .AddScoped<ConceptsNotReady>()
+            .AddScoped<IValidator<GetContextConceptsRequest>, AcceptAllValidator<GetContextConceptsRequest>>()
+            .AddQuery<GetContextConceptsRequest, ConceptsView, GetContextConceptsService>();
+        _ = services
+            .AddScoped<IValidator<GetContextConceptMembersRequest>, AcceptAllValidator<GetContextConceptMembersRequest>>()
+            .AddQuery<GetContextConceptMembersRequest, ConceptMembersView, GetContextConceptMembersService>();
+        _ = services
+            .AddScoped<IValidator<GetContextConceptGlossaryRequest>, AcceptAllValidator<GetContextConceptGlossaryRequest>>()
+            .AddQuery<GetContextConceptGlossaryRequest, ConceptGlossaryView, GetContextConceptGlossaryService>();
+        _ = services
+            .AddScoped<IValidator<GetContextPagesRequest>, AcceptAllValidator<GetContextPagesRequest>>()
+            .AddQuery<GetContextPagesRequest, PagesView, GetContextPagesService>();
+        _ = services
+            .AddScoped<IValidator<GetContextPinSuggestRequest>, AcceptAllValidator<GetContextPinSuggestRequest>>()
+            .AddQuery<GetContextPinSuggestRequest, PinSuggestView, GetContextPinSuggestService>();
+        _ = services
+            .AddScoped<IValidator<GetContextPinsRequest>, AcceptAllValidator<GetContextPinsRequest>>()
+            .AddQuery<GetContextPinsRequest, ContextPinsView, GetContextPinsService>();
         return services;
     }
 

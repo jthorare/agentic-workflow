@@ -18,7 +18,12 @@ internal static class IndexDoctorServiceCollectionExtensions
         .AddSingleton<IRecordEmbedderProbe, NoRecordEmbedderProbe>()
         .AddScoped<IDoctorChecks>(static sp => new IndexDoctorChecks(
             sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<ContextScopes>(), sp.GetRequiredService<IContextEngine>(),
-            sp.GetRequiredService<ISecretPointers>(), sp.GetRequiredService<IConnectionCredentials>(), sp.GetRequiredService<IRecordEmbedderProbe>(), TimeSpan.FromSeconds(3)))
-        .AddScoped<IDoctorChecks>(static sp => new GitHubPlacesDoctorChecks(sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<IContextEngine>(), sp.GetService<IRepoOrigins>()))
-        .AddScoped<IDoctorChecks>(static sp => new LibraryDoctorChecks(sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<ContextScopes>(), sp.GetRequiredService<IContextEngine>()));   // the 'library' row
+            sp.GetRequiredService<ISecretPointers>(), sp.GetRequiredService<IConnectionCredentials>(), sp.GetRequiredService<IRecordEmbedderProbe>(),
+                TimeSpan.FromSeconds(3)))
+        .AddScoped<IDoctorChecks>(static sp =>
+            new GitHubPlacesDoctorChecks(sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<IContextEngine>(), sp.GetService<IRepoOrigins>()))
+        // the 'library' row
+        .AddScoped<IDoctorChecks>(static sp =>
+            new LibraryDoctorChecks(sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<ContextScopes>(),
+                sp.GetRequiredService<IContextEngine>()));
 }

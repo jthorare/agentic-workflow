@@ -1,0 +1,272 @@
+version: 1
+name: Empirical researcher
+description: Every Wednesday at 10:00 UTC, collects ranked cross-signal friction clusters with zero LLM tokens via collect-empirical-friction.mjs, parses and validates stdout so malformed or truncated payloads fail loudly, stays silent when clusterCount == 0 or when the top cluster is already in repo-scoped empirical-research memory or deterministic 30-day only_new cooldown, wakes the pushes-false /empirical-research skill only on novel clusters, upserts one repo-scoped proposal card with a human topic title, links the proposal file as evidence via board_card_link, records a 30-day cooldown fact on proposed, duplicate, and clean outcomes, and notifies only when a proposal is filed or the collector fails. Never pushes code or opens pull requests unattended. Before activating, create the memory with "sindri memory create empirical-research" (avoids SND-MEM-001 on fresh installs), replace REPO_PATH, TOOLKIT_DIR, REPO_SLUG, and brd_00000000000000000000000000000000 (and adjust the repo alias "app" or cron schedule if needed), then run "sindri wf create empirical-researcher --file templates/workflows/stock/empirical-researcher-v1.yaml" and "sindri wf activate empirical-researcher".
+concurrency: one-per-workflow
+budget:
+  tokens: 1500000
+nodes:
+  - id: weekly
+    type: schedule
+    title: Wednesday 10:00 UTC
+    config:
+      cron: "0 10 * * 3"
+      timezone: "UTC"
+  - id: collect
+    type: command_gate
+    title: Collect cross-signal friction
+    config:
+      command:
+        - "node"
+        - "TOOLKIT_DIR/scripts/collect-empirical-friction.mjs"
+        - "--days"
+        - "14"
+        - "--min-score"
+        - "3"
+        - "--json"
+      cwd: "REPO_PATH"
+      risk: "low"
+      timeout: "5m"
+  - id: parse
+    type: code
+    title: Parse top friction cluster
+    config:
+      input: "{{collect.stdout}}"
+      timeout: "10s"
+      code: |
+        JsonObject? root = null;
+        if (input is JsonObject obj)
+        {
+            root = obj;
+        }
+        else if (input is JsonValue strVal && strVal.TryGetValue<string>(out var raw))
+        {
+            if (raw.StartsWith("(cut) ", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("collect-empirical-friction.mjs stdout was truncated ((cut) prefix); reduce collector output.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(raw))
+            {
+                root = JsonNode.Parse(raw) as JsonObject;
+            }
+        }
+
+        if (root is null)
+        {
+            throw new InvalidOperationException("collect-empirical-friction.mjs output must be a JSON object.");
+        }
+
+        if (root["clusterCount"] is not JsonValue countVal
+            || countVal.GetValueKind() != JsonValueKind.Number
+            || !countVal.TryGetValue<int>(out var clusterCount)
+            || clusterCount < 0)
+        {
+            throw new InvalidOperationException("collect-empirical-friction.mjs payload must include a non-negative integer clusterCount.");
+        }
+
+        if (clusterCount == 0)
+        {
+            return new JsonObject
+            {
+                ["topClusterId"] = string.Empty,
+                ["topTopic"] = string.Empty,
+                ["clusterCount"] = 0,
+                ["cooldownItems"] = new JsonArray()
+            };
+        }
+
+        static string OneLine(string? value) =>
+            string.IsNullOrWhiteSpace(value)
+                ? string.Empty
+                : string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        static string Clip(string value, int max) => value.Length <= max ? value : value[..max].TrimEnd();
+
+        static string Str(JsonObject? o, string key) =>
+            o is not null && o[key] is JsonValue v && v.TryGetValue<string>(out var s) ? OneLine(s) : string.Empty;
+
+        var topCluster = root["topCluster"] as JsonObject;
+        var topClusterId = Str(root, "topClusterId");
+        if (topClusterId.Length == 0)
+        {
+            topClusterId = Str(topCluster, "clusterId");
+        }
+
+        if (topClusterId.Length == 0)
+        {
+            throw new InvalidOperationException("collect-empirical-friction.mjs payload must include a non-empty topClusterId when clusterCount >= 1.");
+        }
+
+        var topTopic = Str(root, "topTopic");
+        if (topTopic.Length == 0)
+        {
+            topTopic = Str(topCluster, "topic");
+        }
+
+        if (topTopic.Length == 0)
+        {
+            topTopic = topClusterId;
+        }
+
+        var clippedClusterId = Clip(topClusterId, 80);
+        var cooldownBucket = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / (30L * 86400);
+        var cooldownKey = $"REPO_SLUG:{clippedClusterId}:{cooldownBucket}";
+
+        return new JsonObject
+        {
+            ["topClusterId"] = clippedClusterId,
+            ["topTopic"] = Clip(topTopic, 160),
+            ["clusterCount"] = clusterCount,
+            ["cooldownItems"] = new JsonArray(new JsonObject { ["key"] = cooldownKey })
+        };
+  - id: has_cluster
+    type: invariant_gate
+    title: At least one friction cluster
+    config:
+      format: json
+      input: "{{parse.result}}"
+      assertions:
+        - "clusterCount >= 1"
+  - id: seen
+    type: memory_search
+    title: Check cluster cooldown memory
+    config:
+      memory: "empirical-research"
+      query: "{{parse.result.topClusterId}}"
+      level: "strict"
+      limit: 5
+  - id: check_seen
+    type: code
+    title: Match exact repo-scoped cluster in memory
+    config:
+      input: "{\"key\":\"REPO_SLUG:{{parse.result.topClusterId}}\",\"facts\":{{seen.facts}}}"
+      timeout: "10s"
+      code: |
+        JsonObject? root = null;
+        if (input is JsonObject obj)
+        {
+            root = obj;
+        }
+        else if (input is JsonValue strVal && strVal.TryGetValue<string>(out var raw) && !string.IsNullOrWhiteSpace(raw))
+        {
+            root = JsonNode.Parse(raw) as JsonObject;
+        }
+
+        var key = root?["key"] is JsonValue kv && kv.TryGetValue<string>(out var k) ? k : string.Empty;
+        var facts = root?["facts"] as JsonArray ?? new JsonArray();
+        var matched = key.Length > 0 && facts
+            .OfType<JsonValue>()
+            .Any(v => v.TryGetValue<string>(out var text) && text.Contains(key, StringComparison.OrdinalIgnoreCase));
+
+        return new JsonObject { ["seenInMemory"] = matched };
+  - id: not_in_memory
+    type: condition
+    title: Cluster absent from cooldown memory?
+    config:
+      when: "check_seen.result.seenInMemory == false"
+  - id: dedup
+    type: only_new
+    title: Deduplicate cluster in 30-day cooldown window
+    config:
+      items: "{{parse.result.cooldownItems}}"
+      key: "key"
+  - id: is_novel
+    type: condition
+    title: Cluster not yet investigated?
+    config:
+      when: "dedup.count > 0"
+  - id: research
+    type: run_skill
+    title: Research top friction cluster
+    config:
+      skill: empirical-research
+      repo: app
+      timeout: "45m"
+      inputs:
+        cluster: "{{collect.stdout}}"
+  - id: card
+    type: board_card_upsert
+    title: Upsert research proposal card
+    config:
+      board: "brd_00000000000000000000000000000000"
+      localKey: "research-REPO_SLUG-{{parse.result.topClusterId}}"
+      title: "Research: {{parse.result.topTopic}} ({{research.actionKind}})"
+  - id: link_proposal
+    type: board_card_link
+    title: Link proposal evidence doc
+    config:
+      cardId: "{{card.cardId}}"
+      kind: "evidence"
+      reference: "{{research.proposalPath}}"
+      from: "empirical-researcher"
+  - id: remember
+    type: memory_write
+    title: Record cluster cooldown
+    config:
+      memory: "empirical-research"
+      fact: "REPO_SLUG:{{parse.result.topClusterId}} ({{parse.result.topTopic}}): {{research.actionKind}} -> {{research.proposalPath}}"
+      tags:
+        - "REPO_SLUG"
+      expires: "30d"
+  - id: notify_proposed
+    type: notify
+    title: Research proposal ready
+    config:
+      title: "Empirical research proposal: {{parse.result.topTopic}}"
+      body: "Filed card {{card.cardId}} for cluster {{parse.result.topClusterId}} ({{research.actionKind}}). Proposal: {{research.proposalPath}}"
+  - id: remember_dismissed
+    type: memory_write
+    title: Record dismissed cluster cooldown
+    config:
+      memory: "empirical-research"
+      fact: "REPO_SLUG:{{parse.result.topClusterId}} ({{parse.result.topTopic}}): {{research.outcome}}"
+      tags:
+        - "REPO_SLUG"
+      expires: "30d"
+  - id: notify_collector_failed
+    type: notify
+    title: Friction collector failed
+    config:
+      title: "Empirical researcher collector failed"
+      body: "collect-empirical-friction.mjs exited {{collect.exitCode}}: {{collect.reason}}"
+edges:
+  - from: weekly
+    to: collect
+  - from: collect
+    to: parse
+    output: succeeded
+  - from: collect
+    to: notify_collector_failed
+    output: failed
+  - from: parse
+    to: has_cluster
+  - from: has_cluster
+    to: seen
+    output: pass
+  - from: seen
+    to: check_seen
+  - from: check_seen
+    to: not_in_memory
+  - from: not_in_memory
+    to: dedup
+    output: "true"
+  - from: dedup
+    to: is_novel
+  - from: is_novel
+    to: research
+    output: "true"
+  - from: research
+    to: card
+    output: proposed
+  - from: card
+    to: link_proposal
+  - from: link_proposal
+    to: remember
+  - from: remember
+    to: notify_proposed
+  - from: research
+    to: remember_dismissed
+    output: duplicate
+  - from: research
+    to: remember_dismissed
+    output: clean

@@ -88,6 +88,7 @@ public static class EvidenceErrors
     [
         Invalid, ScriptInvalid, ManifestInvalid, HostRefused, StepsRefused, CredentialsMissing, RegionOutside,
         SizeMismatch, LockBusy, FileNotFound, FileUnavailable, ImageInvalid, BrowserFailed, ProbeFailed, RunFailed, PublishRefused,
-        ApiScriptInvalid, DbScriptInvalid, CliRefused, DatabaseRefused, IdentityMismatch, TargetsInvalid, RequestFailed, DatabaseUnavailable, GhPublishFailed, DesktopManifestInvalid,
+        ApiScriptInvalid, DbScriptInvalid, CliRefused, DatabaseRefused, IdentityMismatch, TargetsInvalid, RequestFailed, DatabaseUnavailable, GhPublishFailed,
+            DesktopManifestInvalid,
     ];
 }

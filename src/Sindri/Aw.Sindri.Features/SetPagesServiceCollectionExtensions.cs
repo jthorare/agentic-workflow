@@ -20,6 +20,8 @@ internal static class SetPagesServiceCollectionExtensions
             .AddScoped<PageEvents>()
             .AddScoped<IMapPageFacts, EngineMapPageFacts>()
             .AddScoped<IJobAdmission<SetPagesRequest>, SetPagesAdmission>()
-            .AddJob<SetPagesRequest, SetPagesResult, SetPagesService>(static _ => JobKey.From("pages"), static r => "set pages " + string.Join(", ", r.Pages.Select(static p => $"{p.Action} {p.Id.Value}")), PagePlanner.Precheck);
+            .AddJob<SetPagesRequest, SetPagesResult, SetPagesService>(static _ =>
+                JobKey.From("pages"), static r =>
+                    "set pages " + string.Join(", ", r.Pages.Select(static p => $"{p.Action} {p.Id.Value}")), PagePlanner.Precheck);
     }
 }

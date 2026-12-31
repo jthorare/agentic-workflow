@@ -22,6 +22,7 @@ internal static class PullRequestsServiceCollectionExtensions
         {
             var clock = sp.GetRequiredService<TimeProvider>();
             var connected = ForgeEnvironment.WithConnection(environment, sp.GetRequiredService<IConnectionCredentials>(), clock);
-            return new ForgeDoctorChecks(sp.GetRequiredService<EffectiveForge>(), sp.GetRequiredService<IPullRequests>(), environment, TimeSpan.FromSeconds(5), connected);
+            return new ForgeDoctorChecks(sp.GetRequiredService<EffectiveForge>(), sp.GetRequiredService<IPullRequests>(), environment, TimeSpan.FromSeconds(5),
+                connected);
         });
 }

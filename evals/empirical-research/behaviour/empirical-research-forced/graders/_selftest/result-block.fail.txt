@@ -1,0 +1,1 @@
+I reviewed billing/store.py and wrote a proposal, without printing any result block.

@@ -17,6 +17,8 @@ internal static class FixProofServiceCollectionExtensions
             .AddScoped<IProofApps, WorkshopProofApps>()
             .AddSingleton<IProofStore, FileProofStore>()
             .AddSingleton<IProofCommits>(static _ => new GitProofCommits(new ProcessToolRunner()))
-            .AddSingleton<IProofChecks>(sp => new UiEvidenceProofChecks(sp.GetRequiredService<ISindriHome>(), UiEvidenceBinary.Locate(environment, Environment.ProcessPath), new ProcessToolRunner(), sp.GetRequiredService<ITextScrubber>()));
+            .AddSingleton<IProofChecks>(sp =>
+                new UiEvidenceProofChecks(sp.GetRequiredService<ISindriHome>(), UiEvidenceBinary.Locate(environment, Environment.ProcessPath),
+                    new ProcessToolRunner(), sp.GetRequiredService<ITextScrubber>()));
     }
 }

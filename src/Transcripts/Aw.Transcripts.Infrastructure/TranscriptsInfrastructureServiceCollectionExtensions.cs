@@ -32,7 +32,8 @@ public static class TranscriptsInfrastructureServiceCollectionExtensions
     /// <param name="roots">The transcript roots, one provider each.</param>
     /// <param name="worktreeRoots">The host's (worktree root, main checkout) pairs; empty keeps a gone cwd as it is.</param>
     /// <returns>The same collection.</returns>
-    public static IServiceCollection AddTranscriptsInfrastructure(this IServiceCollection services, IReadOnlyList<TranscriptRoot> roots, IReadOnlyList<WorktreeRoot> worktreeRoots)
+    public static IServiceCollection AddTranscriptsInfrastructure(this IServiceCollection services, IReadOnlyList<TranscriptRoot> roots,
+        IReadOnlyList<WorktreeRoot> worktreeRoots)
     {
         services.TryAddSingleton<IRedactor>(Redactor.Default);
         return services
@@ -41,6 +42,8 @@ public static class TranscriptsInfrastructureServiceCollectionExtensions
             .AddSingleton<FileTranscriptCorpus>()
             .AddSingleton<ITranscriptCorpus>(static sp => sp.GetRequiredService<FileTranscriptCorpus>())
             .AddSingleton<ILastAgentReply>(static sp => sp.GetRequiredService<FileTranscriptCorpus>())
-            .AddSingleton<ISessionMessages>(static sp => new FileSessionMessages(sp.GetRequiredService<TranscriptsSettings>(), sp.GetRequiredService<TranscriptFileReader>(), sp.GetService<TimeProvider>() ?? TimeProvider.System));
+            .AddSingleton<ISessionMessages>(static sp =>
+                new FileSessionMessages(sp.GetRequiredService<TranscriptsSettings>(), sp.GetRequiredService<TranscriptFileReader>(),
+                    sp.GetService<TimeProvider>() ?? TimeProvider.System));
     }
 }

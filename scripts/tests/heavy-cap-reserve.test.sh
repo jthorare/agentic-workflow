@@ -71,7 +71,7 @@ check "locks.sh: control, the shim leaves the cap at 2, slot 2 is taken" "$(lock
 
 # Wrapper: cap 2 with both slots held; while it waits the cap drops to 1 and slot 2 is freed. It must keep waiting.
 scratch wrapper 2 ""; hold "$BASE"; hold "$BASE.2"
-( sleep 1; echo 1 > "$T/heavy-slots-cap"; rm -r "$BASE.2" ) & freer=$!
+( sleep 1; echo 1 > "$T/heavy-slots-cap"; rm -rf "$BASE.2" ) & freer=$!
 rc=0
 timeout 5 env AW_STATE_DIR="$T" AW_HEAVY_JOB_LOCK="$BASE" AW_HEAVY_SESSION_PID="$live" AW_HEAVY_RUN_MAX=0 AW_HEAVY_MIN_FREE_MB=0 \
   bash "$HEAVY" --expensive true >/dev/null 2>&1 || rc=$?
