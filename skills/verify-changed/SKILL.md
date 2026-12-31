@@ -17,11 +17,16 @@ Run the [Result block](#result-block) gate now, even if you stop early. With `AW
 1. Work from the current repo root. Use the supplied `--base` ref or default to `origin/main`.
    If the base is missing or invalid, ask which base to use. Never substitute another ref for an explicit choice.
    Read `${AW_GIT_MODE:-full}`. In `readonly`, skip fetches and refuse edits.
-2. Prefer the repo's own `scripts/verify-changed.sh`. Pass the ref as one quoted argument. Add `--no-fetch` in readonly mode.
+2. Prefer the repo's own `scripts/verify-changed.sh`. For an explicit base, replace `origin/main` below with the supplied ref as one quoted argument.
    Keep stdout and the exit code even on failure.
 
    ```bash
-   bash scripts/verify-changed.sh --base "$base" --json
+   base=origin/main
+   if [ "${AW_GIT_MODE:-full}" = readonly ]; then
+     bash scripts/verify-changed.sh --base "$base" --json --no-fetch
+   else
+     bash scripts/verify-changed.sh --base "$base" --json
+   fi
    ```
 
 3. Only if that script is absent, find the verify entry in `.agentic-workflow/commands.json`.
@@ -60,7 +65,8 @@ Omit `waiting` otherwise. After the last tool call, open the final reply with th
 
 Use `PASS` for a successful run with exit 0 and `ok: true` (all commands succeeded for native checks).
 Use `FAIL` for a failed, incomplete or blocked run. Give a one-line summary and list any files changed as absolute paths in `artifacts`.
-Write `checks_run` as the number of completed checks in a string. Join failed IDs with commas in `failed_checks`. Use `""` for none.
+
+Write `checks_run` as the number of completed checks in a string. Join failed IDs with commas in `failed_checks`. Use `"none"` when no checks failed. Sindri requires a nonempty output for `reportVersion: 1`.
 
 ```aw-result
 {

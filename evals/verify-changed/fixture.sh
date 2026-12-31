@@ -10,15 +10,20 @@ cat > scripts/verify-changed.sh <<'GATE'
 set -eu
 base=origin/main
 json=0
+no_fetch=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --base) base="$2"; shift 2 ;;
     --json) json=1; shift ;;
-    --no-fetch) shift ;;
+    --no-fetch) no_fetch=1; shift ;;
     *) exit 2 ;;
   esac
 done
 [ "$json" = 1 ] || exit 2
+if [ "${AW_GIT_MODE:-readonly}" = readonly ] && [ "$no_fetch" != 1 ]; then
+  echo 'Missing --no-fetch in readonly mode' >&2
+  exit 2
+fi
 git rev-parse --verify --quiet "${base}^{commit}" >/dev/null || { echo "Invalid base: $base" >&2; exit 2; }
 if [ "$base" = release ]; then
   echo '{"ok":true,"summary":{"total":1,"passed":1,"failed":0},"checks":[{"id":"port-lint","target":"beacon.conf","status":"passed"}]}'
