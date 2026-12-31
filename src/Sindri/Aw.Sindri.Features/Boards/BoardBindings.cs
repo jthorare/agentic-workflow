@@ -140,7 +140,7 @@ internal sealed partial class BoardBindings(
         var appended = await Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError
             ? appended.Error
-            : new BoardSettingsResponse(payload.ApplyTo(board.Value), appended.Value.Sequence);
+            : new BoardSettingsResponse(board.Value.Apply(payload), appended.Value.Sequence);
     }
 
     /// <summary>Dry-run preview of a binding against a sample or stored card without writing anything to the ledger.</summary>

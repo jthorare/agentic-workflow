@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Boards.Settings;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Events;
@@ -15,20 +15,6 @@ public sealed record BoardSettingsUpdated(BoardId Board, bool? AutoMove = null, 
     /// <summary>How many agents of the board's cards may run at a time: 0 takes the limit away, null leaves it as it is.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? MaxConcurrentAgents { get; init; }
-
-    /// <summary>Applies only the settings supplied by this caller.</summary>
-    public BoardRow ApplyTo(BoardRow board)
-    {
-        ArgumentNullException.ThrowIfNull(board);
-        return board with
-        {
-            AutoMove = AutoMove ?? board.AutoMove,
-            MaxConcurrentAgents = LimitAfter(board.MaxConcurrentAgents),
-            AutoMergeProven = AutoMergeProven ?? board.AutoMergeProven,
-            ClosePolicy = ClosePolicy ?? board.ClosePolicy,
-            ProofRunner = ProofRunner ?? board.ProofRunner,
-        };
-    }
 
     /// <summary>The board's limit after this event.</summary>
     /// <param name="before">The limit before it.</param>

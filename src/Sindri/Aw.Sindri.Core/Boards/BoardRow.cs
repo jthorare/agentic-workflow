@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Aw.Sindri.Core.Boards.Settings;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 
@@ -35,6 +36,22 @@ public sealed record BoardRow(BoardId Id, string Name, IReadOnlyList<string> Col
     /// <summary>How many agents of this board's cards may run at a time, on top of the profile's 'boards.maxConcurrentAgents'; null for no limit of its own.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? MaxConcurrentAgents { get; init; }
+
+    /// <summary>Applies only the settings supplied by this caller.</summary>
+    /// <param name="settings">The recorded board settings.</param>
+    /// <returns>The updated board.</returns>
+    public BoardRow Apply(BoardSettingsUpdated settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return this with
+        {
+            AutoMove = settings.AutoMove ?? AutoMove,
+            MaxConcurrentAgents = settings.LimitAfter(MaxConcurrentAgents),
+            AutoMergeProven = settings.AutoMergeProven ?? AutoMergeProven,
+            ClosePolicy = settings.ClosePolicy ?? ClosePolicy,
+            ProofRunner = settings.ProofRunner ?? ProofRunner,
+        };
+    }
 
     /// <summary>Whether <paramref name="card"/> shows on this board: on an assigned-to-me board, once a sync has completed, only the cards of the last completed one do.</summary>
     /// <param name="card">A card of this board.</param>

@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Json;
 
-namespace Aw.Sindri.Core.Boards;
+namespace Aw.Sindri.Core.Boards.Settings;
 
 /// <summary>Where the pinned command reports its results.</summary>
 [JsonConverter(typeof(StrictEnumConverter<ProofRunnerMode>))]
