@@ -1,0 +1,20 @@
+using Aw.Architecture.Tests.Rules;
+
+namespace Aw.Architecture.Tests;
+
+[Trait("Lane", "integration")]
+public sealed class DomainCycleRulesTests
+{
+    [Fact]
+    public void Sandbox_Launch_and_Boards_have_zero_cross_domain_cycles() =>
+        Assert.Empty(DomainCycleRules.Violations(Production.Edges));
+
+    [Theory]
+    [InlineData("Core.Sandbox.Plan", "Core.Launch", "LaunchRequest")]
+    [InlineData("Infrastructure.Launch", "Core.Boards", "CardReplySend")]
+    [InlineData("Features.Boards", "Core.Views", "IViewReader")]
+    [InlineData("Infrastructure.Boards", "Infrastructure.Ledger", "SqliteLedger")]
+    [InlineData("Infrastructure.Workflows.Activities", "Core.Boards", "BoardCardRow")]
+    public void Reverse_dependencies_are_rejected(string from, string to, string target) =>
+        Assert.True(DomainCycleRules.Forbidden("Aw.Sindri." + from, "Aw.Sindri." + to, target));
+}
