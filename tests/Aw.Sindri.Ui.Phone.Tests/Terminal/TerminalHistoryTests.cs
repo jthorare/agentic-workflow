@@ -367,7 +367,7 @@ public sealed class TerminalHistoryTests
         var pane = Pane(terminal);
         var end = ground.TranslatePoint(new Point(0, ground.Bounds.Height), window)!.Value.Y;
         var lines = (end - pane.TranslatePoint(default, window)!.Value.Y) / pane.CellSize.Height;
-        Assert.InRange(Math.Abs(lines - Math.Round(lines)) * pane.CellSize.Height, 0, 1);
+        Assert.InRange(Math.Abs(lines - Math.Round(lines, MidpointRounding.ToEven)) * pane.CellSize.Height, 0, 1);
         Assert.True(end >= words.TranslatePoint(new Point(0, words.Bounds.Height), window)!.Value.Y, "the ground ends over the words");
         window.Close();
     });
