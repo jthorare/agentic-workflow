@@ -70,7 +70,7 @@ internal static partial class ProviderPlans
     {
         "" => RootServers.IsMatch(line),
         "mcp_servers" => SindriKey.IsMatch(line),
-        CodexTable => line.StartsWith("http_headers.", StringComparison.Ordinal),
+        CodexTable => UnsafeKey.IsMatch(line),
         _ => string.Equals(table, CodexTable + ".http_headers", StringComparison.Ordinal),
     };
 
@@ -121,6 +121,11 @@ internal static partial class ProviderPlans
 
     [GeneratedRegex("""^["']?sindri["']?\s*[.=]""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex SindriKey { get; }
+
+    // TOML decodes escapes in double-quoted keys. Never insert a second spelling of the
+    // same setting, or replace a dotted header with an inline table.
+    [GeneratedRegex("""^(?:"[^"\\]*\\|["']?http_headers["']?\s*\.)""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex UnsafeKey { get; }
 
     [GeneratedRegex("""^["']?(url|http_headers|command|args)["']?\s*=""", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex CodexSetting { get; }

@@ -8,6 +8,22 @@ namespace Aw.Sindri.Host.Mcp;
 // The JSON-RPC frame helpers of the gateway bridge: reading a reply out of a POST body, the error frame, the catalog hash.
 internal sealed partial class McpGatewayBridge
 {
+    private static readonly System.Text.Json.JsonDocumentOptions _inputOptions = new() { AllowDuplicateProperties = false };
+
+    private async Task Write(string frame, CancellationToken cancellationToken)
+    {
+        await _write.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await _out!.WriteAsync((frame + "\n").AsMemory(), cancellationToken).ConfigureAwait(false);   // why: Run sets the writer before any message is read
+            await _out.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = _write.Release();
+        }
+    }
+
     // The JSON-RPC reply in a POST body: plain JSON, or an event stream whose last 'data:' frame names the id.
     private static JsonObject ReplyOf(string body, JsonNode? id)
     {
@@ -49,7 +65,7 @@ internal sealed partial class McpGatewayBridge
         }
 
         var limit = Math.Max(1, (int)options.CallDeadline.TotalSeconds - 5);
-        if (arguments.TryGetPropertyValue("timeoutSeconds", out var value) && !IsLongWait(value, limit))
+        if (arguments["timeoutSeconds"] is { } value && !IsLongWait(value, limit))
         {
             return original;
         }
@@ -58,7 +74,7 @@ internal sealed partial class McpGatewayBridge
         return frame.ToJsonString();
     }
 
-    private static bool IsLongWait(JsonNode? value, int limit) =>
+    private static bool IsLongWait(JsonNode value, int limit) =>
         value is JsonValue timeout && timeout.TryGetValue<int>(out var seconds) && seconds > limit && seconds <= 600;
 
     private static void AdvertiseListChanged(JsonObject reply)

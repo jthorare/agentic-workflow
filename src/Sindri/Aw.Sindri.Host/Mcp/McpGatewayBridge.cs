@@ -66,7 +66,7 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
                     }
                     else
                     {
-                        await AnswerFailure(line, -32000, "the gateway is busy, retry when a call finishes", stop.Token).ConfigureAwait(false);
+                        await Handle(line, stop.Token, busy: true).ConfigureAwait(false);
                     }
                 }
 
@@ -98,31 +98,34 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
         }
     }
 
-    private async Task Handle(string line, CancellationToken cancellationToken)
+    private async Task Handle(string line, CancellationToken cancellationToken, bool busy = false)
     {
         try
         {
-            await Dispatch(line, cancellationToken).ConfigureAwait(false);
+            await Dispatch(line, busy, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             await log.WriteLineAsync($"gateway: request failed: {ex.GetType().Name}").ConfigureAwait(false);
-            await AnswerFailure(line, -32603, "the bridge failed on this request (its stderr names the cause)", cancellationToken).ConfigureAwait(false);
+            await AnswerFailure(line, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            _ = _slots.Release();
+            if (!busy)
+            {
+                _ = _slots.Release();
+            }
         }
     }
 
     // A request with an id always gets an answer: a harness waits on it with no timeout of its own.
-    private async Task AnswerFailure(string line, int code, string message, CancellationToken cancellationToken)
+    private async Task AnswerFailure(string line, CancellationToken cancellationToken)
     {
         try
         {
-            if (JsonNode.Parse(line) is JsonObject { } frame && frame["id"] is { } id && frame["method"] is not null)
+            if (JsonNode.Parse(line, documentOptions: _inputOptions) is JsonObject { } frame && frame["id"] is { } id && frame["method"] is not null)
             {
-                await Write(ErrorFrame(id.DeepClone(), code, message).ToJsonString(), cancellationToken).ConfigureAwait(false);
+                await Write(ErrorFrame(id.DeepClone(), -32603, "the bridge failed on this request (its stderr names the cause)").ToJsonString(), cancellationToken).ConfigureAwait(false);
             }
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or IOException or ObjectDisposedException)
@@ -131,12 +134,12 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
         }
     }
 
-    private async Task Dispatch(string line, CancellationToken cancellationToken)
+    private async Task Dispatch(string line, bool busy, CancellationToken cancellationToken)
     {
         JsonNode? message;
         try
         {
-            message = JsonNode.Parse(line);
+            message = JsonNode.Parse(line, documentOptions: _inputOptions);
         }
         catch (System.Text.Json.JsonException)
         {
@@ -152,6 +155,16 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
         if (!method.TryGetValue<string>(out var name))
         {
             await Write(ErrorFrame(frame["id"]?.DeepClone(), -32600, $"{SindriErrors.GatewayBadFrame.Code}: method is not a string").ToJsonString(), cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (busy)
+        {
+            if (frame["id"] is { } id)
+            {
+                await Write(ErrorFrame(id.DeepClone(), -32000, "the gateway is busy, retry when a call finishes").ToJsonString(), cancellationToken).ConfigureAwait(false);
+            }
+
             return;
         }
 
@@ -273,20 +286,6 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
         {
             await log.WriteLineAsync($"gateway: try failed: {ex.GetType().Name}").ConfigureAwait(false);   // the type only: a message can name a header
             return (null, ex is not HttpRequestException { HttpRequestError: HttpRequestError.ConnectionError });   // a refused connection never reached the tool; a timeout or a cut stream may have
-        }
-    }
-
-    private async Task Write(string frame, CancellationToken cancellationToken)
-    {
-        await _write.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            await _out!.WriteAsync((frame + "\n").AsMemory(), cancellationToken).ConfigureAwait(false);   // why: Run sets the writer before any message is read
-            await _out.FlushAsync(cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = _write.Release();
         }
     }
 }
