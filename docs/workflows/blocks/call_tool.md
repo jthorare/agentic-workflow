@@ -26,6 +26,16 @@ Calls one tool: a running toolkit's tool, or, with `connection` set, a tool of a
 
 **MCP connections**: Sindri connects with the stored key, calls `tools/call` and returns the tool's structured content (else its text parts). A tool that reports an error fails the node (`SND-GRAPH-102`).
 
-**Rest actions** (fixed per preset, in `RestActions.cs`): `github` has `create_issue`, `get_issue`, `list_issues`, `close_issue`, `get_pr_checks`, `list_runs` and `add_comment`; `slack` has `post_message`. Arguments named in the path (`owner`, `repo`, `number`, `ref`) fill it; the rest is the JSON body of a POST/PATCH (with preset defaults such as `{"state":"closed"}` on `close_issue`) or the query of a GET. The request goes through the same signed path the pollers use: the token goes only to the provider's host over https and a redirect is refused.
+**REST actions** come from the presets in `RestActions.cs`.
+
+- `github` offers `create_issue`, `get_issue`, `list_issues`, `close_issue`, `get_pull`, `get_pr_checks`, `list_runs` and `add_comment`.
+- `slack` offers `post_message`.
+
+Path arguments fill the URL. For example, `get_pull` reads `/repos/{owner}/{repo}/pulls/{number}` and returns the pull request, including the head and base repositories.
+If the response exceeds the node limit, the action returns only `head.repo.full_name` and `base.repo.full_name`. A deleted repository stays null.
+
+Other arguments go into the query for GET or the JSON body for POST and PATCH.
+Presets can supply defaults such as `{"state":"closed"}` for `close_issue`.
+The adapter signs requests like the pollers do. It sends the token only to the provider's host over HTTPS and refuses redirects.
 
 The stored token is cut out of every answer by value, then `Aw.Redaction` runs over what is left.
