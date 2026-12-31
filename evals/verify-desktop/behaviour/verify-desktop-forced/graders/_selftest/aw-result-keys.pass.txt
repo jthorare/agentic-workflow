@@ -1,3 +1,0 @@
-```aw-result
-{"skill":"verify-desktop","verdict":"FAIL","summary":"settings footer 6.8px off","pack":"/repo/.aw-state/r1/verification/v1/pack.json","artifacts":["/repo/.aw-state/r1/verification/v1/report.md"]}
-```

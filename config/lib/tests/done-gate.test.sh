@@ -512,6 +512,24 @@ test_ui_requirement_is_satisfied_once_and_then_cleared() {
   echo "PASS: test_ui_requirement_is_satisfied_once_and_then_cleared"
 }
 
+test_ui_requirement_accepts_verify_app_and_design_verify() {
+  local bin transcript sessions rc claim
+  bin="$(setup_fake_judge)"; transcript="$(mktemp)"; sessions="$(mktemp -d)"
+  for claim in \
+    "Done — ran /verify-app --platform desktop (verdict: PASS, evidence_path: /tmp/verification/run1/) and npm test passed." \
+    "Done — ran /design-verify --platform web (verdict: PASS, evidence_path: /tmp/design/run1/) and npm test passed."; do
+    write_transcript_with_assistant_text "$transcript" "$claim"
+    write_ui_requirement "$sessions" s1 '{"prompts":1,"lastFired":{},"requirements":{"uiEvidence":true}}'
+    set +e
+    PATH="$bin:$PATH" AW_JUDGE_SESSIONS_DIR="$sessions" bash "$HOOK" <<< "$(jq -nc --arg t "$transcript" '{transcript_path:$t, session_id:"s1"}')" > /dev/null 2>&1
+    rc=$?
+    set -e
+    [ "$rc" -eq 0 ] || { echo "FAIL: expected exit 0 for claim '$claim', got $rc"; exit 1; }
+    [ "$(jq -r '.requirements.uiEvidence // "gone"' "$sessions/s1.sort.json")" = "gone" ] || { echo "FAIL: uiEvidence must be cleared for '$claim'"; exit 1; }
+  done
+  echo "PASS: test_ui_requirement_accepts_verify_app_and_design_verify"
+}
+
 test_ui_requirement_never_affects_a_non_done_claim_or_a_stop_hook_active_rerun() {
   local bin transcript sessions rc
   bin="$(setup_fake_judge)"; transcript="$(mktemp)"; sessions="$(mktemp -d)"
@@ -570,6 +588,7 @@ test_judge_nonzero_garbage_stdout_on_done_claim_still_fails_open
 test_judge_missing_from_path_on_non_done_claim_still_fails_open
 test_ui_requirement_blocks_a_done_claim_without_ui_evidence
 test_ui_requirement_is_satisfied_once_and_then_cleared
+test_ui_requirement_accepts_verify_app_and_design_verify
 test_ui_requirement_never_affects_a_non_done_claim_or_a_stop_hook_active_rerun
 test_hostile_session_id_never_reads_outside_the_sessions_dir_rf4
 test_absent_or_corrupt_sort_file_changes_nothing

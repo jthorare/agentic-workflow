@@ -1,12 +1,12 @@
 ---
 name: harvest-workflow
-description: "Post-column skill that turns throwaway scripts, repeated CLI commands, or multi-step verification loops from a finished task into reusable Sindri workflows. Deduplicates against existing workflows and commands.json, and exits cleanly when nothing qualifies. Not for tidying diffs (simplify) or scaffolding toolkits (new-toolkit)."
+description: "Extract throwaway scripts, repeated CLI commands, or verification loops from a finished task into reusable Sindri workflows, deduplicated against commands.json. Not for diff cleanup (simplify)."
 argument-hint: "[--scope <paths>] [--dry-run]"
 allowed-tools: Read, Glob, Grep, Write, Bash(git *), Bash(sindri *), Bash(ls *), Bash(source *)
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 # harvest-workflow
 

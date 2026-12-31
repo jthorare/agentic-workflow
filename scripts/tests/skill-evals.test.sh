@@ -38,7 +38,7 @@ mkrepo() {
   cp "$REAL/skills/_shared/repo-slug.sh" "$REPO/skills/_shared/"
   printf -- '---\nname: alpha\ndescription: Use when the cart total looks wrong after a bulk order. Not for new features.\n---\nState: ${AW_STATE_DIR:-$HOME/.agentic-workflow}\nMode: ${AW_GIT_MODE:-full}\n' >"$REPO/skills/alpha/SKILL.md"
   printf -- '---\nname: beta\ndescription: >-\n  Use BEFORE shipping a release to check every\n  deploy gate.\n---\nbeta body\n' >"$REPO/skills/beta/SKILL.md"
-  printf 'Preamble ${AW_PREAMBLE:-on} and ${AW_RESULT:-0} and ${AW_GIT_MODE:-full}; ${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}\n' >"$REPO/skills/_preamble.md"
+  printf 'Preamble ${AW_PREAMBLE:-off} and ${AW_RESULT:-0} and ${AW_GIT_MODE:-full}; ${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}\n' >"$REPO/skills/_preamble.md"
   echo "voice" >"$REPO/config/voice/reply.md"
 
   local r="$REPO/evals/alpha/routing" b="$REPO/evals/alpha/behaviour"
@@ -157,7 +157,7 @@ expect "--preamble on dry run passes" 0 'AW_PREAMBLE=on'
 lacks "--preamble on passes no AW_PREAMBLE=off" 'AW_PREAMBLE=off'
 STAGE_P="$(printf '%s\n' "$OUT" | sed -n 's/^skill-evals: staged behaviour: //p')"
 has -F -- '${AW_PREAMBLE:-on}' "$STAGE_P/skills/_preamble.md" && has -F -- '${AW_GIT_MODE:-readonly}' "$STAGE_P/skills/_preamble.md" \
-  && ok "--preamble on keeps the preamble default and still rewrites the git mode" || { fail "--preamble on stage"; cat "$STAGE_P/skills/_preamble.md"; }
+  && ok "--preamble on rewrites the preamble default to on and still rewrites the git mode" || { fail "--preamble on stage"; cat "$STAGE_P/skills/_preamble.md"; }
 
 echo "--changed"
 mkrepo; mkclaude
@@ -188,7 +188,7 @@ if has -F -- '${AW_PREAMBLE:-off}' "$STAGE_R/skills/_preamble.md" && has -F -- '
    grep -q "aw-eval" "$STAGE_R/skills/_shared/repo-slug.sh"; then ok "the four defaults are rewritten in the stage"; else fail "stage rewrite"; cat "$STAGE_R/skills/_preamble.md"; fi
 has -F -- '${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}' "$STAGE_R/skills/_preamble.md" && ok "AW_TOOLKIT's default stays" || fail "AW_TOOLKIT default was touched"
 after="$(cksum <"$REPO/skills/_preamble.md") $(cksum <"$REPO/skills/alpha/SKILL.md") $(cksum <"$REPO/skills/_shared/repo-slug.sh")"
-[ "$before" = "$after" ] && has -F -- '${AW_PREAMBLE:-on}' "$REPO/skills/_preamble.md" && ok "the source tree is untouched" || fail "the source tree changed"
+[ "$before" = "$after" ] && has -F -- '${AW_PREAMBLE:-off}' "$REPO/skills/_preamble.md" && ok "the source tree is untouched" || fail "the source tree changed"
 [ -z "$(find "$STAGE_B" -name _selftest)" ] && ok "_selftest replies are not staged" || fail "_selftest was staged"
 [ -f "$STAGE_B/skills/beta/SKILL.md" ] && [ ! -e "$STAGE_B/evals/beta" ] && ok "every skill is staged, evals only for the chosen" || fail "stage contents"
 has -F -- 'scaffold_script: _aw-scaffold.sh' "$STAGE_B/evals/alpha/behaviour/alpha-forced/case.yaml" && ok "the case scaffold is pointed at the toolkit scaffold" || fail "case.yaml scaffold"
@@ -550,13 +550,11 @@ cp -a "$REAL/skills/." "$REPO/skills/"
 printf -- '---\nname: alpha\ndescription: Use when the cart total looks wrong after a bulk order. Not for new features.\n---\nState: ${AW_STATE_DIR:-$HOME/.agentic-workflow}\nMode: ${AW_GIT_MODE:-full}\n' >"$REPO/skills/alpha/SKILL.md"
 run --skills alpha --kind routing --dry-run
 n_of() { printf '%s\n' "$OUT" | sed -n "s/^skill-evals:   rewrite $1 default [a-z0-9]* -> [a-z0-9]*: \([0-9]*\) file.*/\1/p" | head -1; }
-for v in AW_PREAMBLE AW_GIT_MODE; do
+for v in AW_GIT_MODE AW_RESULT; do
   n="$(n_of $v)"; [ -n "$n" ] && [ "$n" -gt 0 ] && ok "$v's default is rewritten in $n real staged file(s)" || { fail "$v rewrote '$n' files"; show; }
 done
-# TODO(#1897): AW_RESULT has no skill text on main until 0d lands; then assert its count is > 0 like the two above.
-n="$(n_of AW_RESULT)"
-if [ "$n" = 0 ]; then has -E 'warning: no staged file holds .*AW_RESULT' <<<"$OUT" && ok "AW_RESULT rewriting 0 files prints a warning" || { fail "no AW_RESULT warning"; show; }
-else ok "AW_RESULT is rewritten in $n file(s)"; fi
+run --skills alpha --kind routing --preamble on --dry-run
+n="$(n_of AW_PREAMBLE)"; [ -n "$n" ] && [ "$n" -gt 0 ] && ok "AW_PREAMBLE's default is rewritten (off -> on) in $n real staged file(s) under --preamble on" || { fail "AW_PREAMBLE rewrote '$n' files under --preamble on"; show; }
 
 # trace_reply SKILL: what the eval tool hands a `target: trace` grader for a run whose Skill call names SKILL: run.trace.map(JSON.stringify)
 # joined by newlines (claude 2.1.312 bundle, grader module near byte 283.43M). The exact message envelope is checked on the first real family run.

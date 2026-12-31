@@ -1,15 +1,15 @@
 ---
 name: design-implement-web
-description: "Use when an approved web mockup should become production code: React or Next.js components, CSS variables and a Tailwind theme generated from the design tokens. Scans for hardcoded values and checks the page against the mockup before calling it done. Not for SwiftUI or iOS (design-implement-ios)."
+description: "Build React/Next.js components, CSS variables, and Tailwind tokens from an approved web mockup, scan for hardcoded values, and verify. Not for iOS (design-implement-ios)."
 argument-hint: "<screen-name>"
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash(git *), Bash(ls *), Bash(SHARED_DIR=*), Bash(source *), AskUserQuestion, Skill
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 <!-- design-preamble -->
-**Design context:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_design-preamble.md` and follow it before continuing. Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_design-preamble-extended.md` (component inventory, pipeline overview).
+**Design context:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_design-preamble.md` and follow it before continuing. If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_design-preamble-extended.md` (component inventory, pipeline overview).
 
 ---
 
@@ -92,7 +92,7 @@ Report every hit as `file:line — <matched value>`. For each: replace it with t
 Run the visual diff against the mockup baseline:
 
 ```
-Invoke skill design-verify-web with args "<screen-name>"
+Invoke skill design-verify with args "--platform web <screen-name>"
 ```
 
 Read the run's `design/verify/<run-id>/comparison-report.json` (schema and CD11 thresholds: `$SHARED_DIR/design-artifact-paths.md`). The gate binds to `overall.verdict`:

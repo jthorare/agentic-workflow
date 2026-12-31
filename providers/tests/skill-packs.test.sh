@@ -35,7 +35,7 @@ check "aw_pack_skills refuses an unknown pack" "$(aw_pack_skills nope; echo $?)"
 check "core is the 20 daily skills" "${#CORE_SKILLS[@]}" "20"
 check "verify-changed ships by default" "$(aw_skill_pack verify-changed)" "core"
 check "the native packs are core, planning, scaffolds, design, ios, extra" "$AW_NATIVE_PACKS" "core planning scaffolds design ios extra"
-check "aw_skill_pack names a skill's pack" "$(aw_skill_pack system-design) $(aw_skill_pack new-slice) $(aw_skill_pack verify-web) $(aw_skill_pack review)" "planning scaffolds extra core"
+check "aw_skill_pack names a skill's pack" "$(aw_skill_pack system-design) $(aw_skill_pack new-slice) $(aw_skill_pack deslop) $(aw_skill_pack review)" "planning scaffolds extra core"
 check "aw_skill_pack refuses a name in no pack" "$(aw_skill_pack bootstrap; echo $?)" "1"
 
 # --- 2. which skills a pack set links ---
@@ -67,22 +67,28 @@ D="$WORK/skills-dir"
 AW_PACKS="core design"; aw_set_managed_skills; aw_set_all_native_skills
 aw_install_skills_into "$D" </dev/null >/dev/null 2>&1
 check "design on: design-language is linked" "$(readlink "$D/design-language")" "$ROOT/skills/design-language"
-check "design on: verify-ios (ios pack) is not linked" "$([ -e "$D/verify-ios" ] && echo yes || echo no)" "no"
+check "design on: design-mockup-ios (ios pack) is not linked" "$([ -e "$D/design-mockup-ios" ] && echo yes || echo no)" "no"
 
 # The user's own things, under names of skills in packs that are off, and the external pack's links.
-mkdir -p "$D/verify-ios" "$WORK/mine/design-shotgun" "$AW_STATE_DIR/external-skills/impeccable/skills/impeccable" "$WORK/mine/other"
-echo "mine" > "$D/verify-ios/SKILL.md"
+mkdir -p "$D/design-mockup-ios" "$WORK/mine/design-shotgun" "$AW_STATE_DIR/external-skills/impeccable/skills/impeccable" "$WORK/mine/other"
+echo "mine" > "$D/design-mockup-ios/SKILL.md"
 rm -f "$D/design-shotgun"; ln -s "$WORK/mine/design-shotgun" "$D/design-shotgun"
 ln -s "$AW_STATE_DIR/external-skills/impeccable/skills/impeccable" "$D/impeccable"
 ln -s "$WORK/mine/other" "$D/my-skill"
 ln -s "/old/checkout/agentic-workflow/skills/bugReport" "$D/bugReport"
+for dep in ui-before-after verify-web verify-ios verify-desktop design-verify-web design-verify-ios design-verify-desktop; do
+  ln -s "/old/checkout/agentic-workflow/skills/$dep" "$D/$dep"
+done
 
 AW_PACKS="core"; aw_set_managed_skills
 AW_UNLINK_EXTERNAL=0 aw_install_skills_into "$D" </dev/null >/dev/null 2>&1
 check "design off: the toolkit's design-language link is removed" "$([ -L "$D/design-language" ] && echo yes || echo no)" "no"
 check "design off: a toolkit link from an older checkout is removed too" "$([ -L "$D/bugReport" ] && echo yes || echo no)" "no"
+for dep in ui-before-after verify-web verify-ios verify-desktop design-verify-web design-verify-ios design-verify-desktop; do
+  check "deprecated $dep is unlinked" "$([ -L "$D/$dep" ] && echo yes || echo no)" "no"
+done
 check "design off: a user's link under a design name stays" "$(readlink "$D/design-shotgun")" "$WORK/mine/design-shotgun"
-check "ios off: a real dir under an ios name stays" "$(cat "$D/verify-ios/SKILL.md")" "mine"
+check "ios off: a real dir under an ios name stays" "$(cat "$D/design-mockup-ios/SKILL.md")" "mine"
 check "a link to anywhere else stays" "$(readlink "$D/my-skill")" "$WORK/mine/other"
 check "external on: the external pack's link stays" "$(readlink "$D/impeccable")" "$AW_STATE_DIR/external-skills/impeccable/skills/impeccable"
 check "core links stay" "$(readlink "$D/review")" "$ROOT/skills/review"
@@ -121,10 +127,10 @@ check "install-skills, no installed-packs: core is linked" "$(readlink "$T/skill
 check "install-skills, no installed-packs: design is not" "$([ -e "$T/skills/design-language" ] && echo yes || echo no)" "no"
 printf 'core\nios\n' > "$AW_STATE_DIR/installed-packs"
 bash "$ROOT/providers/install-skills.sh" --target-dir "$T" </dev/null >/dev/null 2>&1
-check "install-skills, core + ios: verify-ios is linked" "$(readlink "$T/skills/verify-ios")" "$ROOT/skills/verify-ios"
+check "install-skills, core + ios: design-mockup-ios is linked" "$(readlink "$T/skills/design-mockup-ios")" "$ROOT/skills/design-mockup-ios"
 printf 'core\n' > "$AW_STATE_DIR/installed-packs"
 bash "$ROOT/providers/install-skills.sh" --target-dir "$T" </dev/null >/dev/null 2>&1
-check "install-skills, back to core: verify-ios is unlinked" "$([ -L "$T/skills/verify-ios" ] && echo yes || echo no)" "no"
+check "install-skills, back to core: design-mockup-ios is unlinked" "$([ -L "$T/skills/design-mockup-ios" ] && echo yes || echo no)" "no"
 
 # --- 6. setup.sh wiring (static: a dry run of setup.sh is too slow for a unit suite) ---
 usage_end="$(grep -n '^set -euo pipefail' "$ROOT/setup.sh" | head -1 | cut -d: -f1)"

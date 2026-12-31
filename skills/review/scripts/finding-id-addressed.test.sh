@@ -129,13 +129,14 @@ want "a bare saved id in --addressed is still matched by its text" "$(fid id a.s
 # rejected, s31 answered and s32 n/a: all four are addressed, and the list holds each of them (#5331). s11 is open, and
 # b-y is addressed on another path.
 printf '%s\n' '{"reviewers":[{"issues":[{"path":"a.sh","id":"s9","lens_id":"x","line":9,"addressed":true,"outcome":"fixed"},{"path":"a.sh","id":"s30","lens_id":"x","line":30,"addressed":true,"outcome":"rejected"},{"path":"a.sh","id":"s31","lens_id":"x","line":31,"addressed":true,"outcome":"answered"},{"path":"a.sh","id":"s32","lens_id":"x","line":32,"addressed":true,"outcome":"n/a"},{"path":"a.sh","id":"s11","lens_id":"x","line":11,"addressed":false},{"path":"a.sh","id":"s15","lens_id":"x","line":15},{"path":"b.sh","id":"b-y","lens_id":"y","line":1,"addressed":true}]}]}' >"$T/state.json"
-q="$(awk 'index($0, "addressed=\"$(jq -r --arg p \"<path>\" \x27") { on = 1 } on { print } on && index($0, "\x27 \"$R/") { exit }' "$HERE/../SKILL.md")"
+STEP7_DOC="$HERE/../references/sprawl-and-merge.md"
+q="$(awk 'index($0, "addressed=\"$(jq -r --arg p \"<path>\" \x27") { on = 1 } on { print } on && index($0, "\x27 \"$R/") { exit }' "$STEP7_DOC")"
 q="${q#*\'}" q="${q%%\'*}"
-if [ -n "$q" ]; then addressed="$(jq -r --arg p a.sh "$q" "$T/state.json" 2>&1 || true)"; else addressed="no addressed= query in SKILL.md"; fi
+if [ -n "$q" ]; then addressed="$(jq -r --arg p a.sh "$q" "$T/state.json" 2>&1 || true)"; else addressed="no addressed= query in $STEP7_DOC"; fi
 want "SKILL.md Step 7 addressed query" "$(printf '%s' "$addressed" | tr '\n' ' ')" "s9 s30 s31 s32"
 # And the call passes it right after the saved entries, before --seen.
 # shellcheck disable=SC2016 # the text of the call, not an expansion
-if grep -qF -- '$saved --addressed $addressed --seen' "$HERE/../SKILL.md"; then ok; else bad "SKILL.md Step 7 call: no '\$saved --addressed \$addressed --seen'"; fi
+if grep -qF -- '$saved --addressed $addressed --seen' "$STEP7_DOC"; then ok; else bad "SKILL.md Step 7 call: no '\$saved --addressed \$addressed --seen'"; fi
 # The answer with the list the query built: the finding at 11 on a rewritten line never takes s9.
 if [ "${addressed%%[!a-z0-9]*}" = s9 ]; then
   # shellcheck disable=SC2086 # addressed is a list of words
@@ -202,7 +203,7 @@ done
 # --- a finding fixed by hand, in another file (#5298): nobody closes its entry, so it stays `addressed: false` ---------
 # The state file goes through Step 7's own two queries, read out of SKILL.md, on a path with a space. Lines 1 to 80.
 # K2 adds 2 lines at the top, so run 2 saved s20 at 22 and s40 at 42. The carried s23 sits at 25, and its problem is gone.
-sq="$(awk 'index($0, "saved=\"$(jq -r --arg p \"<path>\" \x27") { on = 1 } on { print } on && index($0, "\x27 \"$R/") { exit }' "$HERE/../SKILL.md")"
+sq="$(awk 'index($0, "saved=\"$(jq -r --arg p \"<path>\" \x27") { on = 1 } on { print } on && index($0, "\x27 \"$R/") { exit }' "$STEP7_DOC")"
 sq="${sq#*\'}" sq="${sq%%\'*}"
 k="$T/hand" && p="my dir/a b.sh" && mkdir -p "$k/my dir"
 git -C "$k" init -q -b main . && git -C "$k" config commit.gpgsign false
@@ -229,7 +230,7 @@ one() {
 # of an ID... is a different problem. The line of SKILL.md that takes such ids out of `saved` is read out of it. A
 # SKILL.md without that line runs the whole path again with the ids in --addressed, as before round 1 of #5420.
 # shellcheck disable=SC2016 # the literal SKILL.md text
-out_line="$(grep -F 'saved="$(for e in $saved; do' "$HERE/../SKILL.md" | sed 's/^ *//' || true)"
+out_line="$(grep -F 'saved="$(for e in $saved; do' "$STEP7_DOC" | sed 's/^ *//' || true)"
 step7() {
   local f="$1" head="$2" lines="$3" different saved addressed runs="" seen="" got="" l id fixed kept w again
   shift 3

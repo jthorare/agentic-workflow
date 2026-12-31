@@ -1,12 +1,12 @@
 ---
 name: split-to-prs
-description: "Use when one branch holds too much for a single review and you want it cut into a stack of smaller pull requests, lowest layer first (schema or core, then service, then API or UI, then docs). Builds new stacked branches from the base, checks each compiles and passes tests alone, and opens each PR on the one below. Leaves the source branch untouched. Not for polishing code (simplify)."
+description: "Split an oversized branch into stacked PRs lowest layer first (core, service, API/UI, docs), verifying each builds and passes tests alone. Not for cleanup (simplify)."
 argument-hint: "[<branch>] [--base <ref>] [--plan-only]"
 allowed-tools: Agent, Read, Write, Glob, Grep, Bash(git *), Bash(gh *), Bash(bash *), Bash(SHARED_DIR=*), Bash(source *)
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 # split-to-prs
 

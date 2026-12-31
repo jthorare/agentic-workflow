@@ -24,6 +24,10 @@
 #     full path under ${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/<name>/ (#5002). The call names the path as the
 #     skill writes it, or its last parts (`rounds.sh` or `scripts/rounds.sh` for a full path). The skill's references/*.md
 #     files are read too, and a variable set through one other variable is followed (#5053)
+#   - SKILL.md byte ratchet: every SKILL.md is <= 25600 bytes (25 KB), skills/review and skills/bugFixOrchestrator are <= 18432
+#     bytes (18 KB), and legacy >25 KB skills listed in scripts/skill-size-ratchet.txt stay at or below their no-growth byte caps
+#   - every concrete references/<file>.md path named in SKILL.md exists on disk
+#   - zero files under skills/ or evals/ contain private internal domains (vitalizecare, vitalize.care)
 # A skills/ directory without a SKILL.md (_shared, the preamble files) is not a skill.
 # Usage: scripts/check-skill-requires.sh [--root DIR] [--skip-bins]
 set -uo pipefail
@@ -42,6 +46,9 @@ cd "$ROOT" || { echo "SKILL-REQUIRES: cannot cd to $ROOT" >&2; exit 2; }
 
 GATE='[ "${AW_RESULT:-0}" = 1 ] && echo "AW_RESULT=1" || echo "AW_RESULT=0"'
 UNSWEPT_FILE="scripts/check-skill-requires.unswept"
+RATCHET_FILE="scripts/skill-size-ratchet.txt"
+DEFAULT_MAX_BYTES=25600
+SLIM_MAX_BYTES=18432
 FINDINGS=0
 finding() { printf '%s: %s\n' "$1" "$2"; FINDINGS=$((FINDINGS + 1)); }
 
@@ -157,8 +164,57 @@ if [ -f "$UNSWEPT_FILE" ]; then
   done < "$UNSWEPT_FILE"
 fi
 
+# Byte ratchet: Bash 3.2 compatible lookup (newline-delimited "dir<TAB>cap").
+RATCHET_MAP=""
+if [ -f "$RATCHET_FILE" ]; then
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%%#*}"; line="${line%"${line##*[![:space:]]}"}"; line="${line#"${line%%[![:space:]]*}"}"
+    [ -n "$line" ] || continue
+    rdir="${line%%[[:space:]]*}"
+    rcap="${line#"$rdir"}"; rcap="${rcap#"${rcap%%[![:space:]]*}"}"
+    case "$rdir" in
+      */) finding "$RATCHET_FILE" "$rdir ends in / (write the skill directory without it)"; continue ;;
+    esac
+    if ! grep -Eq '^[0-9]+$' <<<"$rcap" || [ "$rcap" -le 0 ]; then
+      finding "$RATCHET_FILE" "$rdir has invalid byte cap '$rcap'"
+      continue
+    fi
+    if [ ! -f "$rdir/SKILL.md" ]; then
+      finding "$RATCHET_FILE" "$rdir has no SKILL.md (drop it from the ratchet)"
+      continue
+    fi
+    if [ ! -r "$rdir/SKILL.md" ]; then
+      echo "SKILL-REQUIRES: cannot read $rdir/SKILL.md" >&2
+      exit 2
+    fi
+    rsize="$(wc -c < "$rdir/SKILL.md" | tr -d ' ')"
+    if [ "$rcap" -gt "$DEFAULT_MAX_BYTES" ] && [ "$rsize" -le "$DEFAULT_MAX_BYTES" ]; then
+      finding "$RATCHET_FILE" "$rdir/SKILL.md is $rsize bytes (<= $DEFAULT_MAX_BYTES); drop its legacy ratchet entry"
+    fi
+    RATCHET_MAP+="${rdir}"$'\t'"${rcap}"$'\n'
+  done < "$RATCHET_FILE"
+fi
+
+cap_for_dir() {
+  local d="$1" found=""
+  if [ -n "$RATCHET_MAP" ]; then
+    found="$(awk -F'\t' -v d="$d" '$1 == d { print $2; exit }' <<<"$RATCHET_MAP")"
+  fi
+  if [ -n "$found" ]; then
+    printf '%s\n' "$found"
+  elif [ "$d" = "skills/review" ] || [ "$d" = "skills/bugFixOrchestrator" ]; then
+    printf '%s\n' "$SLIM_MAX_BYTES"
+  else
+    printf '%s\n' "$DEFAULT_MAX_BYTES"
+  fi
+}
+
 for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
   [ -f "$skill_md" ] || continue
+  if [ ! -r "$skill_md" ]; then
+    echo "SKILL-REQUIRES: cannot read $skill_md" >&2
+    exit 2
+  fi
   dir="$(dirname "$skill_md")"
   req="$dir/requires.yaml"
 
@@ -220,10 +276,41 @@ for skill_md in skills/*/SKILL.md bootstrap/SKILL.md; do
       END { exit !found }' "$skill_md" \
       || finding "$file" "runs $how/$rel but no skills/_shared/require-scripts.sh call names $rel (add it to the call in SKILL.md, after the variable is set; #4993)"
   done < <(refs=(); for r in "$dir"/references/*.md; do [ -f "$r" ] && refs+=("$r"); done; own_scripts "$dir" "$skill_md" ${refs[@]+"${refs[@]}"})
+  # Byte cap check
+  skill_bytes="$(wc -c < "$skill_md" | tr -d ' ')"
+  skill_cap="$(cap_for_dir "$dir")"
+  if [ "$skill_bytes" -gt "$skill_cap" ]; then
+    finding "$skill_md" "SKILL.md is $skill_bytes bytes, over the $skill_cap-byte cap (move details into references/)"
+  fi
+
+  # Every concrete references/<file>.md named in SKILL.md (bare or full toolkit path) must exist on disk
+  while IFS= read -r ref_rel; do
+    [ -n "$ref_rel" ] || continue
+    [ -f "$dir/$ref_rel" ] || finding "$skill_md" "references missing file $dir/$ref_rel"
+  done < <(DIR="$dir" perl -ne 'my $d = quotemeta($ENV{DIR}); while (m{(?:(?<![A-Za-z0-9_./-])|(?:$d/))(references/[A-Za-z0-9][A-Za-z0-9_./-]*\.md)(?![A-Za-z0-9_./-])}g) { print "$1\n" }' "$skill_md" | sort -u)
+
   case "$UNSWEPT" in
     *" $dir "*) ;;
     *) has_opening "$skill_md" || finding "$skill_md" "the opening (before the first ## heading) does not run the Result block's gate: add the opening line from skills/_shared/output-contract.md" ;;
   esac
+done
+
+# Block private internal domains across skills/ and evals/
+for scan_root in skills evals; do
+  [ -d "$scan_root" ] || continue
+  rc=0
+  hits="$(grep -rniE 'vitalizecare|vitalize\.care' "$scan_root")" || rc=$?
+  if [ "$rc" -gt 1 ]; then
+    echo "SKILL-REQUIRES: grep failed while scanning $scan_root (exit $rc)" >&2
+    exit 2
+  fi
+  while IFS= read -r hit; do
+    [ -n "$hit" ] || continue
+    hit_file="${hit%%:*}"
+    hit_rest="${hit#*:}"
+    hit_line="${hit_rest%%:*}"
+    finding "${hit_file}:${hit_line}" "contains private domain reference (vitalizecare / vitalize.care is forbidden in public skills/ and evals/)"
+  done <<<"$hits"
 done
 
 [ "$FINDINGS" -eq 0 ]

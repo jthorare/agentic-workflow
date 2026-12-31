@@ -1,111 +1,123 @@
 ---
 name: verify-app
-description: "Use when someone asks to verify, smoke-test or prove a UI change works and has not said whether it is web, iOS or desktop: it inspects the repo and hands off to the matching verify skill, arguments unchanged. Not for when the platform is already named, or for mockup comparison."
-argument-hint: "[--journey <path>] [--lenses <csv>] [--baseline] [--yes] [--base-url <url>] [--screens <csv>] [--visual] [--no-ui-evidence] [criteria or 'auto']"
-allowed-tools: Bash(git *), Bash(bash *), Bash(ls *), Bash(mkdir *), Bash(date *), Bash(SHARED_DIR=*), Bash(source *), Glob, Read, Write, AskUserQuestion, Skill
+description: "Verify a running web, iOS, or desktop app before shipping: run interactive journeys, check errors and accessibility, and write an evidence pack. Not for mockup pixel-diffing (design-verify) or PR screenshot tables (ui-evidence)."
+argument-hint: "[--platform <web|ios|desktop>] [--journey <path>] [--lenses <csv>] [--visual] [--baseline] [--yes] [--base-url <url>] [--screens <csv>] [--no-ui-evidence] [criteria or 'auto']"
+allowed-tools: Bash(git *), Bash(bash *), Bash(ls *), Bash(mkdir *), Bash(date *), Bash(cat *), Bash(cp *), Bash(ui-evidence *), Bash(command *), Bash(SHARED_DIR=*), Bash(source *), Agent, Read, Write, Glob, Grep, AskUserQuestion, Skill, mcp__plugin_playwright_playwright__browser_navigate, mcp__plugin_playwright_playwright__browser_snapshot, mcp__plugin_playwright_playwright__browser_take_screenshot, mcp__plugin_playwright_playwright__browser_click, mcp__plugin_playwright_playwright__browser_fill_form, mcp__plugin_playwright_playwright__browser_press_key, mcp__plugin_playwright_playwright__browser_resize, mcp__plugin_playwright_playwright__browser_console_messages, mcp__plugin_playwright_playwright__browser_network_requests, mcp__plugin_playwright_playwright__browser_wait_for, mcp__plugin_playwright_playwright__browser_evaluate, mcp__plugin_playwright_playwright__browser_select_option, mcp__plugin_playwright_playwright__browser_close, mcp__xcodebuildmcp__session_show_defaults, mcp__xcodebuildmcp__list_sims, mcp__xcodebuildmcp__boot_sim, mcp__xcodebuildmcp__open_sim, mcp__xcodebuildmcp__build_sim, mcp__xcodebuildmcp__build_run_sim, mcp__xcodebuildmcp__get_app_bundle_id, mcp__xcodebuildmcp__install_app_sim, mcp__xcodebuildmcp__launch_app_sim, mcp__xcodebuildmcp__screenshot, mcp__xcodebuildmcp__snapshot_ui, mcp__xcodebuildmcp__list_schemes, mcp__xcodebuildmcp__discover_projs, mcp__design-comparison__compare_design
 ---
 <!-- MEMORY: SKIP -->
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 ---
 
-# Verify App — Platform Dispatcher
+# Verify App — Unified Web, iOS & Desktop Verification
 
-Detects whether this is a web, iOS or desktop project and delegates to the appropriate verification skill. Contains no verification logic — all execution lives in the sub-skills.
+Verifies a running web, iOS, or desktop app through interactive journeys and verification lenses, writing an evidence pack (`pack.json` + `report.md`) per `_shared/evidence-pack.md`.
 
-> **Tip:** If you already know the platform, invoke directly: `/verify-web`, `/verify-ios` or `/verify-desktop`
-
-Every run ends with the [Done checklist](#done-checklist), whatever the outcome: done, stopped, failed, refused or a question back to the person. A stopped run is a finished run, not a reason to skip the result file or the `aw-result` block. Run the [Result block](#result-block)'s gate now, in the same Bash call as the shared reference and ahead of its `ls`, so you know `AW_RESULT` even when that `ls` fails. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
-
-## Platform Detection & Dispatch
-
-Follow `_shared/platform-detection.md` — canonical detection globs (with vendored-path excludes), the resolution table, and the dispatch contract. Resolve it from the stable toolkit path:
+Every run ends with the [Done checklist](#done-checklist), whatever the outcome: PASS, WARN, FAIL, SKIPPED, stopped, or a question back to the user. Run the [Result block](#result-block)'s gate now, in the same Bash call as the shared references and ahead of their `ls`, so you know `AW_RESULT` even if `ls` fails. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
 ```bash
 [ "${AW_RESULT:-0}" = 1 ] && echo "AW_RESULT=1" || echo "AW_RESULT=0"
 f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f" 2>/dev/null; echo "AW_DIR=${AW_DIR:-}"
 [ "${AW_RESULT:-0}" = 1 ] && [ -z "${AW_DIR:-}" ] && echo "AW_DIR is empty: source skills/_shared/repo-slug.sh, then write the result file; never skip it" || true
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
-ls "$SHARED_DIR/platform-detection.md"
+ls "$SHARED_DIR/platform-detection.md" "$SHARED_DIR/evidence-pack.md" "$SHARED_DIR/verification-lenses.md"
 ```
 
-If resolution or `ls` fails, stop and report through the [Done checklist](#done-checklist) (verdict FAIL, no dispatch) — do not guess the platform. Otherwise read the file and dispatch in four steps:
+If resolution or `ls` fails, stop and report through the [Done checklist](#done-checklist) (verdict FAIL) — never guess the platform or improvise lens rules.
 
-0. Run the file's "UI-surface gate" in auto mode (`auto` or no arguments) and whenever `--no-ui-evidence` is given: `git diff --name-only HEAD~3..HEAD | bash "$SHARED_DIR/ui-surface.sh" - [--no-ui-evidence]`. Exit 1 ends the run with no dispatch: verdict `SKIPPED`, the gate's line 1 as the reason, no question. SKIPPED is not FAIL, so it blocks nothing. `--journey`, `--screens` or explicit criteria skip the gate.
-1. Pick the sub-skill: iOS → `verify-ios`, web → `verify-web`, desktop → `verify-desktop`, several/none → **Ask the user**. When the request already names the platform ("the iOS app", "the web app", "the desktop app"), that is the answer: take it without asking, even when detection finds none.
-2. Write `dispatch: <sub-skill> args=<args>` as its own line of reply text, in the same message as the Skill call. Every dispatch has it. A Bash `echo` does not count: the person reads your reply, not tool output.
-3. Dispatch literally: **Invoke skill `<sub-skill>`** with args `"<original args verbatim>"`.
-
-## Argument Spec (pass-through)
-
-All arguments are forwarded to the sub-skill **unchanged** — never drop or rewrite one:
+## Step 1: Parse Arguments & UI-Surface Gate
 
 | Argument | Meaning |
 |----------|---------|
-| `--journey <path>` | Path to a `verification-plan.md` (template: `_shared/verification-plan-template.md`) — the sub-skill executes its journeys |
+| `--platform <web\|ios\|desktop>` | Target platform explicitly (bypasses project-file detection and resolves ties) |
+| `--journey <path>` | Path to a `verification-plan.md` (template: `_shared/verification-plan-template.md`); stop with FAIL if missing |
 | `--lenses <csv>` | Narrow the lens set (catalog: `_shared/verification-lenses.md`) |
-| `--baseline` | Require visual diffing against `screens.json` baselines — the visual lens fails if none exist |
-| `--yes` | Non-interactive: the sub-skill auto-approves its plan |
-| `--base-url <url>` | Override app-URL detection (web only; still forwarded verbatim) |
-| `--screens <csv>` | Desktop only: screen names from the repo's screens manifest to verify (ignored with a note on web and iOS) |
-| `--visual` | Include the visual lens |
-| `--no-ui-evidence` | The owner opts out: skip with no dispatch (step 0) |
+| `--visual` | Include the `visual` lens |
+| `--baseline` | Require visual diffing against `screens.json` baselines — FAIL if none exist |
+| `--yes` | Non-interactive: auto-approve the plan (set automatically when parent-invoked) |
+| `--base-url <url>` | Override app-URL detection (web only; ignored with a note on iOS/desktop) |
+| `--screens <csv>` | Desktop only: manifest screen names to verify (ignored with a note on web/iOS) |
+| `--no-ui-evidence` | Owner opt-out: skip immediately with verdict `SKIPPED` |
 | `auto` / criteria | Diff-inference mode / explicit verification criteria |
 
-If `--journey` is given but the path does not exist, **stop** and report through the [Done checklist](#done-checklist) (verdict FAIL) — do not dispatch with a blank or dead required arg.
+If `--journey` is given and the path does not exist, **stop** and report through the [Done checklist](#done-checklist) (verdict FAIL).
 
-## Sub-skill Return Contract
-
-The sub-skill must produce an evidence pack (`_shared/evidence-pack.md`) and report back `{verdict, evidence_path}`:
-
-- `verdict` ∈ `PASS | WARN | FAIL`
-- `evidence_path` = absolute path to the `verification/<run-id>/` dir containing `pack.json`
-
-After the sub-skill returns, confirm the pack exists:
+**UI-surface gate:** in auto mode (`auto` or no arguments, with no `--journey`, `--screens`, or explicit criteria) and whenever `--no-ui-evidence` is given, run:
 
 ```bash
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
-source "$SHARED_DIR/repo-slug.sh"
-ls -1dt "$AW_DIR/verification/"*/ | head -1
-ls "$(ls -1dt "$AW_DIR/verification/"*/ | head -1)pack.json"
+bash "$SHARED_DIR/ui-surface.sh" --base HEAD~3 [--no-ui-evidence]
 ```
 
-The sub-skill runs its browser or app work in its own verifier subagent (`_shared/thin-orchestrator.md`, item 1), so you read only its verdict lines, never its screenshots. A sub-skill that answers `verdict: SKIPPED` wrote no pack on purpose: relay SKIPPED and its reason, and skip the pack check.
+Exit 1 ends the run with no browser/app launch and no pack: verdict `SKIPPED`, line 1 as `skip_reason`, no question. `SKIPPED` is not `FAIL`. Exit 2 (or any other non-zero exit) fails the gate loudly — never turn a `git diff` error into `SKIPPED`.
 
-If the sub-skill returned no `{verdict, evidence_path}`, or the newest run dir has no `pack.json`, **fail loudly**:
+## Step 2: Resolve Platform (Explicit Tie-Breaking)
 
-> "verify sub-skill returned no evidence pack — verification is not proven. Treat this run as FAIL."
+Determine the target platform (`web`, `ios`, or `desktop`) in this exact order:
 
-Relay the sub-skill's `verdict` and `evidence_path` verbatim in your final report. A FAIL verdict blocks PR-open / mark-ready (gate rule in `_shared/evidence-pack.md`).
+1. **`--platform <web|ios|desktop>` flag** — use it directly. Invalid values fail loudly.
+2. **Explicit platform named in the request** (e.g. "the web app", "the iOS app", "the desktop app") — use it directly, even when detection finds none or multiple.
+3. **Auto-detect** via `$SHARED_DIR/platform-detection.md`:
+   - **Exactly 1 platform detected** — select it (`web`, `ios`, or `desktop`).
+   - **0 platforms detected** — **never silently guess**. **Ask the user** once:
+     `"No web, iOS, or desktop project files detected. Re-run with --platform <web|ios|desktop> or tell me which platform to verify."`
+     If unanswered, stop through the [Done checklist](#done-checklist).
+   - **2+ platforms detected** — **never silently guess**. **Ask the user** once:
+     `"Multiple platforms detected (<list>). Which platform should I verify? Pass --platform <web|ios|desktop> or pick one."`
+     If unanswered, stop through the [Done checklist](#done-checklist).
 
-## Auto-chain: design-verify
+## Step 3: Load the Platform Sub-Guide & Execute
 
-After a completed run, check whether `screens.json` baselines cover the screens the sub-skill verified:
+Read **only** the matching platform sub-guide from the toolkit — never load the other two:
+
+- **web:** `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/verify-app/references/web.md`
+- **ios:** `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/verify-app/references/ios.md`
+- **desktop:** `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/verify-app/references/desktop.md`
+
+Follow every step in that sub-guide (including spawning a verifier subagent for web/desktop per `_shared/thin-orchestrator.md`, acquiring/releasing locks, stamping with `evidence-select.sh stamp`, recording preconditions/regression rows where applicable, and writing `$AW_DIR/verification/<run-id>/pack.json` + `report.md` with `"skill": "verify-app"` and `"platform": "<web|ios|desktop>"`).
+
+After execution completes, confirm `pack.json` exists in the exact `$RUN_DIR` returned by Step 3 (never pick the newest folder with `ls -1dt`, which can mask a crashed run behind an older pack):
 
 ```bash
-SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
-source "$SHARED_DIR/repo-slug.sh"
-ls "$AW_DIR/design/screens.json" 2>/dev/null || echo "no screens.json — skip design-verify chain"
+RUN_DIR="<run dir returned by Step 3>"
+[ -n "$RUN_DIR" ] && [ -f "${RUN_DIR%/}/pack.json" ]
 ```
 
-If `screens.json` exists and has `baselines` entries for one or more of the verified screens, invoke **Invoke skill `design-verify`** with args `"<verified screens>"` automatically and report its diff verdict alongside the verification verdict. If no baselines cover the verified screens, skip the chain silently.
+If no `pack.json` exists (and the run was not `SKIPPED`), fail loudly and treat the run as `FAIL`.
+
+## Step 4: Verdict, Gate & Auto-Chain
+
+**A FAIL verdict forbids downstream PR-open / mark-ready** (`_shared/evidence-pack.md`). Name every issue found in the final reply (one line each with evidence). End both `report.md` and the final reply with:
+
+```text
+verdict: <PASS|WARN|FAIL|SKIPPED>
+evidence_path: <absolute path to verification/<run-id>/ or none when SKIPPED>
+```
+
+**Auto-chain `design-verify`:** after a non-SKIPPED run, check `$AW_DIR/design/screens.json`. If it exists and has `baselines` covering any verified screen, **Invoke skill `design-verify`** with args `"--platform <platform> <verified screens>"` and report its verdict alongside yours. Otherwise skip silently.
+
+## Rules
+
+- **Never modify code, config, manifests, or mockups** — read-only verification.
+- **Never silently guess a platform** on 0 or 2+ detected platforms — prompt once or require `--platform`.
+- **Every non-SKIPPED run writes `pack.json` + `report.md`** stamped with `evidence-select.sh stamp`.
+- **Always release locks** (`browser` or `ios-sim`), even on partial failure.
 
 ## Next steps
 
-- `/design-verify` — re-run design diffing on demand (auto-chained above when baselines cover verified screens)
-- `/bugReport` — if functional gaps surfaced, capture them as a bug report
+- `/design-verify --platform <platform>` — compare built screens against approved design mockups
+- `/bugReport` — capture functional gaps surfaced during verification
+- `/shipRelease` — when verdict is `PASS`, ship the verified branch
 
 ## Done checklist
 
-Do every item before you send the reply; a run that skips one is not finished, even when the verdict is FAIL or the run stopped before dispatch:
+Do every item before sending the final reply, even on `FAIL`, `SKIPPED`, or an early stop:
 
-1. Dispatched runs: the `dispatch: <sub-skill> args=<args>` line was written as reply text in the Skill call's message, and the sub-skill's pack was confirmed (or the run is FAIL with the "no evidence pack" line, or SKIPPED with its reason). A run the gate skipped (step 0) says `verdict: SKIPPED` and the gate's line 1.
-2. Under `AW_RESULT=1`, the result file exists at `$AW_DIR/results/verify-app-<timestamp>.json` (Result block, Write tool), with the sub-skill's verdict relayed verbatim, or FAIL for a run that stopped before dispatch or got no pack (`dispatched`, `platform`, `pack` and `evidence_path` `""` when there is none).
-3. Under `AW_RESULT=1`, your final reply, sent after the last tool call (every Write done first), opens with the `aw-result` block, before the prose and `## Next steps`. A block printed before a later tool call does not count: callers read only the final reply. A sub-skill's own `aw-result` block does not stand in for yours.
-
-If the Write tool itself refuses a path, say so in the reply and still print the block, with the paths you could not write left as `""`.
+1. Platform was resolved explicitly (single match, `--platform`, named in request, or user answer on 0/2+ platforms).
+2. Non-SKIPPED runs: `pack.json` and `report.md` exist under `$AW_DIR/verification/<run-id>/`, and any lock (`browser` or `ios-sim`) is released. SKIPPED runs print `verdict: SKIPPED` and the gate's line 1.
+3. Under `AW_RESULT=1`, `$AW_DIR/results/verify-app-<timestamp>.json` is written (Write tool) with the pack's verdict (or `FAIL`/`SKIPPED`), and your final reply (after the last tool call) opens with the `aw-result` block before any prose or `## Next steps`.
 
 ## Result block
 
@@ -118,6 +130,6 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write `$AW_DIR/results/verify-app-<timestamp>.json` with the Write tool (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front) first, along with every other file the run writes; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`.
 
 Keys: `skill` (`verify-app`), `artifacts` (absolute paths: the evidence pack directory `$AW_DIR/verification/<run-id>/` (`pack.json`, `report.md`)), `summary` (one line),
-plus `evidence_path` (absolute path of the pack directory); `pack` (absolute path of the sub-skill's `pack.json`); `verdict` (`PASS | WARN | FAIL`, relayed verbatim from the sub-skill's pack, or `SKIPPED` when the UI-surface gate skipped the run); `skip_reason` (the gate's line 1 when skipped, else `""`); `platform` (`web | ios | desktop`, the sub-skill it delegated to); `dispatched` (the sub-skill's name).
+plus `evidence_path` (absolute path of the pack directory, `""` when skipped or stopped before pack); `pack` (absolute path of `pack.json`, `""` when none); `verdict` (`PASS | WARN | FAIL | SKIPPED`); `skip_reason` (the gate's line 1 when skipped, else `""`); `platform` (`web | ios | desktop`, or `""` if unresolved).
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.

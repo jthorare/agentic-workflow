@@ -10,7 +10,7 @@ allowed-tools: Bash(git *), Bash(npm *), Bash(npx *), Bash(pytest *), Bash(cargo
 Read-only audit that produces a structured bug report with health scores. This skill **never modifies source code** — it is purely diagnostic.
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 **IMPORTANT: This skill is read-only. Do NOT modify any source code, test files, or configuration. Only write the output report.**
 
@@ -68,7 +68,7 @@ Observe actual behavior instead of inferring it from static output:
 
 > **Invoke skill `verify-app`** with args `--yes`
 
-For a desktop app `verify-app` runs `verify-desktop`: each screen that mismatches its mockup becomes a row too.
+For a desktop app `verify-app --platform desktop` runs the desktop sub-guide: each screen that mismatches its mockup becomes a row too.
 
 Fold the resulting evidence pack (`skills/_shared/evidence-pack.md`) into the audit: each FAIL check/journey becomes a Bugs-table row with source `runtime`, and the pack path is cited in the report. Skip this step entirely without the flag.
 

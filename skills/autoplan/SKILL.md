@@ -1,6 +1,6 @@
 ---
 name: autoplan
-description: "Use when a plan should be vetted from every angle before anyone builds it: product, architecture, design, developer experience and security in one pass. Runs the five review lenses in parallel and merges them into one verdict with the places they disagree. Not for a request about a single lens; that goes to the lens skill."
+description: "Vet a plan across product, architecture, design, devex, and security lenses in parallel, merging verdicts and disagreements. Not for single-lens reviews."
 argument-hint: "[plan-path | plan-dir | system-design packet dir] [--mode mvp|growth|scale|pivot] [--slim] [--revise] [--round N | --fresh]"
 allowed-tools: Bash(ls *), Bash(SHARED_DIR=*), Bash(bash *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion
 ---
@@ -10,7 +10,7 @@ allowed-tools: Bash(ls *), Bash(SHARED_DIR=*), Bash(bash *), Agent, Read, Write,
 Fans out five review lenses in parallel against a plan, then consolidates their findings into one decision-ready report. Each run is a numbered round with its own folder; from round 2 on, the lenses review only what changed.
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
