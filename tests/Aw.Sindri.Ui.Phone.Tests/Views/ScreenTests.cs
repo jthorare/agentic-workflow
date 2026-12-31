@@ -57,7 +57,12 @@ public sealed class ScreenTests
             Assert.Equal(app.RequestedThemeVariant, window.ActualThemeVariant);
             Check(window);
             Settle();
-            FrameFile.Save(window, $"phone-{(light ? "light-" : "")}{(scale > 1 ? "large-" : "")}{pose}-{name}");
+            var frame = $"phone-{(light ? "light-" : "")}{(scale > 1 ? "large-" : "")}{pose}-{name}";
+            FrameFile.Save(window, frame);
+            if (string.Equals(name, "6-home", StringComparison.Ordinal) && !string.Equals(pose, "duo-open", StringComparison.Ordinal))
+            {
+                CheckMore(window, frame);
+            }
         }
         finally
         {
@@ -240,6 +245,18 @@ public sealed class ScreenTests
         return window;
     }
 
+    private static void CheckMore(Window window, string frame)
+    {
+        var more = window.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "More", StringComparison.Ordinal));
+        Assert.True(more.IsEffectivelyVisible);
+        more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Assert.Single(window.GetVisualDescendants().OfType<ModalSheetHost>()).IsEffectivelyVisible);
+        Check(window);
+        Settle();
+        FrameFile.Save(window, frame + "-more");
+    }
+
     private static void Check(Window window)
     {
         var shown = window.GetVisualDescendants().OfType<Control>().Where(static c => c.IsEffectivelyVisible).ToList();
@@ -263,12 +280,12 @@ public sealed class ScreenTests
         {
             var at = control.TranslatePoint(default, window) ?? default;
             Assert.True(Swiped(control) || (at.X >= 0 && at.X + control.Bounds.Width <= window.Width + 0.5), $"{control} is cut at the side: {at} {control.Bounds}");
-            Assert.True(Swiped(control) || (control.Bounds.Width >= Finger && control.Bounds.Height >= Finger), $"{control} is {control.Bounds} ({AutomationProperties.GetName(control)})");
+            Assert.True(control.Bounds.Width >= Finger && control.Bounds.Height >= Finger, $"{control} is {control.Bounds} ({AutomationProperties.GetName(control)})");
             Assert.False(string.IsNullOrWhiteSpace(ControlAutomationPeer.CreatePeerForElement(control).GetName()), $"{control} has no name");
         }
     }
 
-    // the terminal's keys where the row is wider than what shows of it, at large text; PhoneTerminalKeyRowTests
+    // A scrollable key can cross the viewport edge. Its full touch target still has to fit a finger.
     private static bool Swiped(Control control) => control.FindAncestorOfType<KeyRow>() is { } row && row.Extent.Width > row.Viewport.Width + 0.5;
 
     private static Task OnUi(Action body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ScreenTests).Assembly).Dispatch(body, TestContext.Current.CancellationToken);
