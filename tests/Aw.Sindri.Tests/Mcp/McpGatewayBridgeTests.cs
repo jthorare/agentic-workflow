@@ -143,6 +143,13 @@ public sealed class McpGatewayBridgeTests
     [InlineData("workflow_wait", 300, 25)]
     [InlineData("pr_wait", 5, 5)]
     [InlineData("workflow_wait", 601, 601)]
+    [InlineData("workflow_call", null, 25)]
+    [InlineData("workflow_call", 240, 25)]
+    [InlineData("workflow_call", 241, 241)]
+    [InlineData("workflow_call", 10, 10)]
+    [InlineData("mate_ask", null, 25)]
+    [InlineData("mate_ask", 0, 0)]
+    [InlineData("mate_ask", 120, 25)]
     [InlineData("another_tool", 60, 60)]
     public async Task Wait_tools_can_return_timed_out_before_the_gateway_deadline(string tool, int? timeout, int expected)
     {
@@ -151,7 +158,7 @@ public sealed class McpGatewayBridgeTests
         if (timeout.HasValue || tool == "workflow_wait")
         {
             // Exercise both an omitted timeout and the explicit null accepted by McpArguments.
-            arguments["timeoutSeconds"] = timeout;
+            arguments[tool == "workflow_call" ? "waitSeconds" : "timeoutSeconds"] = timeout;
         }
 
         var request = new JsonObject
@@ -471,7 +478,8 @@ public sealed class McpGatewayBridgeTests
             }
 
             var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!;   // why: the bridge always sends a JSON body
-            var seen = new Seen(request.RequestUri!.AbsolutePath, request.Headers.TryGetValues("X-Sindri-Repo", out var repo) ? repo.Single() : null, (string)body["method"]!, (int?)body["params"]?["arguments"]?["timeoutSeconds"]);
+            var waitKey = (string?)body["params"]?["name"] == "workflow_call" ? "waitSeconds" : "timeoutSeconds";
+            var seen = new Seen(request.RequestUri!.AbsolutePath, request.Headers.TryGetValues("X-Sindri-Repo", out var repo) ? repo.Single() : null, (string)body["method"]!, (int?)body["params"]?["arguments"]?[waitKey]);
             lock (_requests)
             {
                 _requests.Add(seen);
