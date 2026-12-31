@@ -54,9 +54,14 @@ public sealed class ProposalTiersTests
     [InlineData("src/Sindri/Aw.Sindri.Core/Evolve/LeakGate.cs")]
     [InlineData(".agents/rules/skills.md")]
     [InlineData("config/hooks/safety.sh")]
+    [InlineData("src/Hooks/Aw.Hooks.Core/Ids/SafeId.cs")]
     [InlineData("AGENTS.md")]
-    public void Eval_and_gate_machinery_is_approval_even_for_a_code_kind(string file) =>
-        Assert.Equal(ProposalTier.Approval, ProposalTiers.For(Proposals.Of(ProposalKind.Code, "code:x", file)).Tier);
+    public void Eval_and_gate_machinery_is_approval_even_for_a_code_kind(string file)
+    {
+        var decision = ProposalTiers.For(Proposals.Of(ProposalKind.Code, "code:x", file));
+        Assert.Equal(ProposalTier.Approval, decision.Tier);
+        Assert.Equal("changes the machinery that evaluates or gates it", decision.Why);
+    }
 
     [Fact]
     public void A_code_kind_is_always_approval() =>

@@ -29,41 +29,28 @@ internal static class CodecJson
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    internal static string? GetString(JsonElement obj, string propertyName)
-    {
-        if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(propertyName, out var prop))
-        {
-            return null;
-        }
+    internal static string? GetString(JsonElement obj, string propertyName) =>
+        obj.ValueKind == JsonValueKind.Object
+        && obj.TryGetProperty(propertyName, out var prop)
+        && prop.ValueKind == JsonValueKind.String
+            ? prop.GetString()
+            : null;
 
-        return prop.ValueKind == JsonValueKind.String ? prop.GetString() : null;
-    }
+    internal static string? GetStringOrScalar(JsonElement obj, string propertyName) =>
+        obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(propertyName, out var prop)
+            ? prop.ValueKind switch
+            {
+                JsonValueKind.String => prop.GetString(),
+                JsonValueKind.Null or JsonValueKind.Undefined => null,
+                JsonValueKind.Object or JsonValueKind.Array or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => prop.GetRawText(),
+                _ => prop.GetRawText(),
+            }
+            : null;
 
-    internal static string? GetStringOrScalar(JsonElement obj, string propertyName)
-    {
-        if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(propertyName, out var prop))
-        {
-            return null;
-        }
-
-        return prop.ValueKind switch
-        {
-            JsonValueKind.String => prop.GetString(),
-            JsonValueKind.Null or JsonValueKind.Undefined => null,
-            JsonValueKind.Object or JsonValueKind.Array or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => prop.GetRawText(),
-            _ => prop.GetRawText(),
-        };
-    }
-
-    internal static bool GetBool(JsonElement obj, string propertyName)
-    {
-        if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(propertyName, out var prop))
-        {
-            return false;
-        }
-
-        return prop.ValueKind == JsonValueKind.True;
-    }
+    internal static bool GetBool(JsonElement obj, string propertyName) =>
+        obj.ValueKind == JsonValueKind.Object
+        && obj.TryGetProperty(propertyName, out var prop)
+        && prop.ValueKind == JsonValueKind.True;
 
     internal static int GetInt(JsonElement obj, string propertyName, int fallback = 0)
     {
@@ -212,7 +199,7 @@ internal static class CodecJson
     {
         if (!string.IsNullOrEmpty(options.ExplicitEventName))
         {
-            return options.ExplicitEventName;
+            return NormalizeExplicitEventName(provider, options.ExplicitEventName);
         }
 
         if (checkCamelCase && GetString(root, "hookEventName") is { Length: > 0 } camelEvent)
@@ -233,8 +220,13 @@ internal static class CodecJson
 
     internal static string ResolveFailOpenEventName(ProviderKind provider, HookEventKind? eventKind, string? rawEventName) =>
         !string.IsNullOrEmpty(rawEventName)
-            ? rawEventName
+            ? NormalizeExplicitEventName(provider, rawEventName)
             : eventKind is { } kind ? HookEventKindNames.ToProviderEventName(provider, kind) : string.Empty;
+
+    internal static string NormalizeExplicitEventName(ProviderKind provider, string explicitEvent) =>
+        HookEventKindNames.TryParseCliSlug(explicitEvent, out var kind)
+            ? HookEventKindNames.ToProviderEventName(provider, kind)
+            : explicitEvent;
 
     internal static string FormatDenyReason(HookEventKind ev, string? reason, string? hookLabel)
     {
@@ -248,25 +240,32 @@ internal static class CodecJson
             : $"Blocked by {hookLabel ?? "aw-hook"}.";
     }
 
-    internal static void WriteUpdatedInput(Utf8JsonWriter writer, HookDecision decision, IHookJsonEngine jsonEngine)
+    internal static (JsonDocument? Doc, string? Command) ResolveUpdatedInput(HookDecision decision, IHookJsonEngine jsonEngine)
     {
         if (!string.IsNullOrEmpty(decision.UpdatedInputJson))
         {
             var parsed = jsonEngine.ParseObject(decision.UpdatedInputJson);
             if (parsed.IsSuccess)
             {
-                using var doc = parsed.Value;
-                writer.WritePropertyName("updatedInput");
-                doc.RootElement.WriteTo(writer);
-                return;
+                return (parsed.Value, null);
             }
         }
 
-        if (!string.IsNullOrEmpty(decision.UpdatedCommand))
+        return (null, string.IsNullOrEmpty(decision.UpdatedCommand) ? null : decision.UpdatedCommand);
+    }
+
+    internal static void WriteResolvedUpdatedInput(Utf8JsonWriter writer, JsonDocument? doc, string? command)
+    {
+        if (doc is not null)
+        {
+            writer.WritePropertyName("updatedInput");
+            doc.RootElement.WriteTo(writer);
+        }
+        else if (command is not null)
         {
             writer.WritePropertyName("updatedInput");
             writer.WriteStartObject();
-            writer.WriteString("command", decision.UpdatedCommand);
+            writer.WriteString("command", command);
             writer.WriteEndObject();
         }
     }

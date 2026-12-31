@@ -78,22 +78,32 @@ public sealed class ClaudeCodec(IHookJsonEngine json, IFailOpenLogWriter failOpe
 
     private EncodedHookOutput EncodeSynthesized(HookEnvelope envelope, HookDecision decision)
     {
-        var hasUpdated = !string.IsNullOrEmpty(decision.UpdatedCommand) || !string.IsNullOrEmpty(decision.UpdatedInputJson);
-        var hasContext = !string.IsNullOrEmpty(decision.AdditionalContext);
-        var hasSystem = !string.IsNullOrEmpty(decision.SystemMessage);
-
-        if (decision.Verdict == HookVerdict.Allow && !hasUpdated && !hasContext && !hasSystem)
+        var (updatedDoc, updatedCmd) = CodecJson.ResolveUpdatedInput(decision, json);
+        using (updatedDoc)
         {
-            var plain = string.IsNullOrEmpty(decision.PlainTextOutput) ? string.Empty : decision.PlainTextOutput;
-            return new EncodedHookOutput(0, plain, decision.StderrText ?? string.Empty);
-        }
+            var hasUpdated = updatedDoc is not null || updatedCmd is not null;
+            var hasContext = !string.IsNullOrEmpty(decision.AdditionalContext);
+            var hasSystem = !string.IsNullOrEmpty(decision.SystemMessage);
 
-        var outputJson = CodecJson.WriteJson(writer => WriteHookSpecificJson(writer, envelope, decision, hasUpdated));
-        return new EncodedHookOutput(0, outputJson, decision.StderrText ?? string.Empty);
+            if (decision.Verdict == HookVerdict.Allow && !hasUpdated && !hasContext && !hasSystem)
+            {
+                var plain = string.IsNullOrEmpty(decision.PlainTextOutput) ? string.Empty : decision.PlainTextOutput;
+                return new EncodedHookOutput(0, plain, decision.StderrText ?? string.Empty);
+            }
+
+            var outputJson = CodecJson.WriteJson(writer => WriteHookSpecificJson(writer, envelope, decision, updatedDoc, updatedCmd));
+            return new EncodedHookOutput(0, outputJson, decision.StderrText ?? string.Empty);
+        }
     }
 
-    private void WriteHookSpecificJson(Utf8JsonWriter writer, HookEnvelope envelope, HookDecision decision, bool hasUpdated)
+    private static void WriteHookSpecificJson(
+        Utf8JsonWriter writer,
+        HookEnvelope envelope,
+        HookDecision decision,
+        JsonDocument? updatedDoc,
+        string? updatedCmd)
     {
+        var hasUpdated = updatedDoc is not null || updatedCmd is not null;
         writer.WriteStartObject();
         if (!string.IsNullOrEmpty(decision.SystemMessage))
         {
@@ -122,7 +132,7 @@ public sealed class ClaudeCodec(IHookJsonEngine json, IFailOpenLogWriter failOpe
             writer.WriteString("additionalContext", decision.AdditionalContext);
         }
 
-        CodecJson.WriteUpdatedInput(writer, decision, json);
+        CodecJson.WriteResolvedUpdatedInput(writer, updatedDoc, updatedCmd);
         writer.WriteEndObject();
         writer.WriteEndObject();
     }

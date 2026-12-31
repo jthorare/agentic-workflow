@@ -107,17 +107,18 @@ internal sealed class ProcessRunner : IProcessRunner
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             KillTree(process);
-            await ObservePumpsBoundedAsync(outPump, errPump, stdinPump).ConfigureAwait(false);
+            await ObservePumpsBoundedAsync(outPump, errPump, stdinPump, TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
             throw;
         }
 
         if (timedOut)
         {
-            await ObservePumpsBoundedAsync(outPump, errPump, stdinPump).ConfigureAwait(false);
+            await ObservePumpsBoundedAsync(outPump, errPump, stdinPump, TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
         }
         else
         {
-            await Task.WhenAll(outPump, errPump, stdinPump).ConfigureAwait(false);
+            var drainLimit = request.Timeout is { } t && t < TimeSpan.FromSeconds(2) ? t : TimeSpan.FromSeconds(2);
+            await ObservePostExitPumpsAsync(outPump, errPump, stdinPump, drainLimit, cancellationToken).ConfigureAwait(false);
         }
 
         var outBytes = outPump.IsCompletedSuccessfully ? await outPump.ConfigureAwait(false) : [];
@@ -132,11 +133,36 @@ internal sealed class ProcessRunner : IProcessRunner
             timedOut);
     }
 
-    private static async Task ObservePumpsBoundedAsync(Task<byte[]> outPump, Task<byte[]> errPump, Task stdinPump)
+    private static async Task ObservePostExitPumpsAsync(
+        Task<byte[]> outPump,
+        Task<byte[]> errPump,
+        Task stdinPump,
+        TimeSpan limit,
+        CancellationToken cancellationToken)
     {
         try
         {
-            await Task.WhenAll(outPump, errPump, stdinPump).WaitAsync(TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
+            await Task.WhenAll(outPump, errPump, stdinPump).WaitAsync(limit, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return;
+        }
+    }
+
+    private static async Task ObservePumpsBoundedAsync(Task<byte[]> outPump, Task<byte[]> errPump, Task stdinPump, TimeSpan limit)
+    {
+        try
+        {
+            await Task.WhenAll(outPump, errPump, stdinPump).WaitAsync(limit).ConfigureAwait(false);
         }
         catch (Exception)
         {

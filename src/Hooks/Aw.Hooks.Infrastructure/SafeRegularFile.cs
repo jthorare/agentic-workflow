@@ -181,19 +181,18 @@ internal static partial class SafeRegularFile
 
         try
         {
-            using var stream = CreateNewOwnerOnly(path);
-            stream.Write(bytes);
-            stream.Flush();
-            return true;
+            using var _ = CreateNewOwnerOnly(path);
         }
         catch (IOException)
         {
-            return TryAppendExistingUnix(path, bytes);
+            // Another writer created the file first; append via O_APPEND below.
         }
         catch (Exception)
         {
             return false;
         }
+
+        return TryAppendExistingUnix(path, bytes);
     }
 
     private static bool AppendBytesWindows(string path, byte[] bytes)

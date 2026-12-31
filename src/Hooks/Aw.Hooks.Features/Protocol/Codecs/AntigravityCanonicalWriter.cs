@@ -73,7 +73,10 @@ internal static class AntigravityCanonicalWriter
             writer.WriteString("command", s.Command ?? string.Empty);
             writer.WriteEndObject();
         }
-        else if (root.TryGetProperty("toolCall", out var tc) && tc.ValueKind == JsonValueKind.Object && tc.TryGetProperty("args", out var args))
+        else if (root.TryGetProperty("toolCall", out var tc)
+            && tc.ValueKind == JsonValueKind.Object
+            && tc.TryGetProperty("args", out var args)
+            && args.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
         {
             args.WriteTo(writer);
         }

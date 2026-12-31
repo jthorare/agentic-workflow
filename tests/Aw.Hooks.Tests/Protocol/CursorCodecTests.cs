@@ -105,6 +105,25 @@ public sealed class CursorCodecTests
         }
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public void Stop_and_subagentStop_silent_exit_two_default_to_continue_message()
+    {
+        var codec = CreateCodec();
+        foreach (var ev in new[] { "stop", "subagentStop" })
+        {
+            var raw = $"{{\"hook_event_name\":\"{ev}\",\"conversation_id\":\"cu-1\",\"loop_count\":0}}";
+            var env = codec.Decode(raw, new HookExecutionOptions { Provider = ProviderKind.Cursor });
+            var denied = codec.Encode(env, new HookDecision { Verdict = HookVerdict.Deny, ExitedTwo = true }, "silent-deny.sh");
+            Assert.Equal(0, denied.ExitCode);
+            Assert.Equal("""{"followup_message":"Continue working on the task."}""", denied.Stdout);
+        }
+
+        var slugOpts = new HookExecutionOptions { Provider = ProviderKind.Cursor, ExplicitEventName = "pre-tool-use" };
+        var slugEnv = codec.Decode("""{"conversation_id":"cu-1","tool_name":"Shell","tool_input":{"command":"ls"}}""", slugOpts);
+        Assert.Equal("preToolUse", slugEnv.RawEventName);
+        Assert.Equal("""{"permission":"allow"}""", codec.Encode(slugEnv, HookDecision.NeutralAllow(), "h").Stdout);
+    }
+
     private sealed class RecordingFailOpen(List<FailOpenRecord> records) : IFailOpenLogWriter
     {
         public void Write(FailOpenRecord record) => records.Add(record);

@@ -76,6 +76,24 @@ public sealed class AntigravityCodecTests
         Assert.Equal("{}", out3.Stdout);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public void Null_toolCall_args_defaults_to_empty_object_and_cli_event_slug_translates_to_wire_name()
+    {
+        var raw = """{"conversationId":"c-1","cwd":"/tmp","hookEventName":"PreToolUse","toolCall":{"id":"1","name":"view_file","args":null}}""";
+        var env = _codec.Decode(raw, new HookExecutionOptions { Provider = ProviderKind.Antigravity, ExplicitEventName = "pre-tool-use" });
+
+        Assert.Equal("PreToolUse", env.RawEventName);
+        using (var doc = JsonDocument.Parse(env.CanonicalJson))
+        {
+            Assert.Equal("PreToolUse", doc.RootElement.GetProperty("hook_event_name").GetString());
+            Assert.Equal(JsonValueKind.Object, doc.RootElement.GetProperty("tool_input").ValueKind);
+            Assert.Empty(doc.RootElement.GetProperty("tool_input").EnumerateObject());
+        }
+
+        Assert.Equal("""{"decision":"allow"}""", _codec.Encode(env, HookDecision.NeutralAllow(), "h").Stdout);
+        Assert.Equal("""{"decision":"allow"}""", _codec.EncodeFailOpen(HookEventKind.PreToolUse, "pre-tool-use").Stdout);
+    }
+
     private sealed class RecordingFailOpen(List<FailOpenRecord> records) : IFailOpenLogWriter
     {
         public void Write(FailOpenRecord record) => records.Add(record);

@@ -159,6 +159,14 @@ public sealed class CodexCodecTests
         {
             Assert.Equal(string.Empty, doc.RootElement.GetProperty("tool_input").GetProperty("command").GetString());
         }
+
+        var arrayInputPayload = """{"hook_event_name":"PreToolUse","session_id":"cx-1","tool_name":"exec_command","tool_input":["rm","-rf","/"]}""";
+        var env3 = _codec.Decode(arrayInputPayload, new HookExecutionOptions { Provider = ProviderKind.Codex });
+        Assert.Equal("rm -rf /", env3.Command);
+        using (var doc = JsonDocument.Parse(env3.CanonicalJson))
+        {
+            Assert.Equal("rm -rf /", doc.RootElement.GetProperty("tool_input").GetProperty("command").GetString());
+        }
     }
 
     private sealed class RecordingFailOpen(List<FailOpenRecord> records) : IFailOpenLogWriter

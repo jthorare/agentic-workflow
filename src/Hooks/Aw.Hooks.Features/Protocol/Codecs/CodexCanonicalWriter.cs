@@ -45,7 +45,7 @@ internal static partial class CodexCanonicalWriter
 
         if (input.ValueKind != JsonValueKind.Object)
         {
-            return ScalarText(input);
+            return input.ValueKind == JsonValueKind.Array ? JoinArray(input) : ScalarText(input);
         }
 
         var hasCommand = input.TryGetProperty("command", out var cmd)

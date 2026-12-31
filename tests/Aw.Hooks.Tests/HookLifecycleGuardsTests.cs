@@ -132,6 +132,13 @@ public sealed class HookLifecycleGuardsTests
             Assert.Equal(0, deepOut.ExitCode);
             Assert.Contains("\"updatedInput\"", deepOut.Stdout, StringComparison.Ordinal);
 
+            var badAllowOut = codec.Encode(
+                env,
+                new HookDecision { Verdict = HookVerdict.Allow, UpdatedInputJson = "{bad" },
+                "h");
+            Assert.Equal(0, badAllowOut.ExitCode);
+            Assert.Equal(string.Empty, badAllowOut.Stdout);
+
             var badOut = codec.Encode(
                 env,
                 new HookDecision { Verdict = HookVerdict.Ask, AdditionalContext = "kept", UpdatedInputJson = "{bad" },
@@ -171,6 +178,25 @@ public sealed class HookLifecycleGuardsTests
         {
             Directory.Delete(work, recursive: true);
         }
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task ProcessRunner_post_exit_drain_respects_timeout_when_grandchild_holds_pipe_open()
+    {
+        var runner = new ProcessRunner();
+        var req = new ProcessRunRequest
+        {
+            FileName = "bash",
+            Arguments = ["-c", "echo done; sleep 10 &"],
+            Timeout = TimeSpan.FromMilliseconds(300),
+        };
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var res = await runner.RunAsync(req, TestContext.Current.CancellationToken);
+        sw.Stop();
+        Assert.Equal(0, res.ExitCode);
+        Assert.False(res.TimedOut);
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5), "Post-exit drain hung.");
     }
 
     private static void RegisterRecordingHandlers(IServiceCollection services, List<string> executed)

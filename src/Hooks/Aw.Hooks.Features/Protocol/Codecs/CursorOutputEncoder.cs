@@ -36,7 +36,7 @@ internal static class CursorOutputEncoder
         return ev switch
         {
             "beforeSubmitPrompt" => EncodeSubmitPrompt(decision, reason),
-            "stop" or "subagentStop" => EncodeStop(decision, reason),
+            "stop" or "subagentStop" => EncodeStop(decision, decision.Reason ?? string.Empty),
             "sessionStart" => EncodeSessionStart(decision),
             "postToolUse" or "postToolUseFailure" => EncodePostTool(decision),
             _ => "{}",

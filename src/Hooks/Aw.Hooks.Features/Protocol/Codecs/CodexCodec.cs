@@ -87,28 +87,37 @@ public sealed class CodexCodec(IHookJsonEngine json, IFailOpenLogWriter failOpen
     private static EncodedHookOutput EncodeNonRaw(HookEnvelope envelope, HookDecision decision, IHookJsonEngine jsonEngine)
     {
         var stderr = decision.StderrText ?? string.Empty;
-        var hasRewrite = HasAllowedRewrite(envelope, decision);
-        var hasContext = !string.IsNullOrEmpty(decision.AdditionalContext);
-        if (decision.Verdict == HookVerdict.Allow && !hasRewrite && !hasContext)
+        var (updatedDoc, updatedCmd) = envelope.RewriteAllowed
+            ? CodecJson.ResolveUpdatedInput(decision, jsonEngine)
+            : (null, null);
+        using (updatedDoc)
         {
-            if (string.IsNullOrEmpty(decision.PlainTextOutput))
+            var hasRewrite = updatedDoc is not null || updatedCmd is not null;
+            var hasContext = !string.IsNullOrEmpty(decision.AdditionalContext);
+            if (decision.Verdict == HookVerdict.Allow && !hasRewrite && !hasContext)
             {
-                return new EncodedHookOutput(0, string.Empty, stderr);
+                if (string.IsNullOrEmpty(decision.PlainTextOutput))
+                {
+                    return new EncodedHookOutput(0, string.Empty, stderr);
+                }
+
+                var keep = envelope.Event is HookEventKind.SessionStart or HookEventKind.UserPromptSubmit or HookEventKind.SubagentStart;
+                return new EncodedHookOutput(0, keep ? decision.PlainTextOutput : string.Empty, stderr);
             }
 
-            var keep = envelope.Event is HookEventKind.SessionStart or HookEventKind.UserPromptSubmit or HookEventKind.SubagentStart;
-            return new EncodedHookOutput(0, keep ? decision.PlainTextOutput : string.Empty, stderr);
+            var outputJson = CodecJson.WriteJson(writer => WriteSynthesizedJson(writer, envelope, decision, updatedDoc, updatedCmd));
+            return new EncodedHookOutput(0, string.Equals(outputJson, "{}", StringComparison.Ordinal) ? string.Empty : outputJson, stderr);
         }
-
-        var outputJson = CodecJson.WriteJson(writer => WriteSynthesizedJson(writer, envelope, decision, hasRewrite, jsonEngine));
-        return new EncodedHookOutput(0, string.Equals(outputJson, "{}", StringComparison.Ordinal) ? string.Empty : outputJson, stderr);
     }
 
-    private static bool HasAllowedRewrite(HookEnvelope envelope, HookDecision decision) =>
-        envelope.RewriteAllowed && (!string.IsNullOrEmpty(decision.UpdatedCommand) || !string.IsNullOrEmpty(decision.UpdatedInputJson));
-
-    private static void WriteSynthesizedJson(Utf8JsonWriter writer, HookEnvelope envelope, HookDecision decision, bool hasRewrite, IHookJsonEngine jsonEngine)
+    private static void WriteSynthesizedJson(
+        Utf8JsonWriter writer,
+        HookEnvelope envelope,
+        HookDecision decision,
+        JsonDocument? updatedDoc,
+        string? updatedCmd)
     {
+        var hasRewrite = updatedDoc is not null || updatedCmd is not null;
         writer.WriteStartObject();
         writer.WritePropertyName("hookSpecificOutput");
         writer.WriteStartObject();
@@ -132,11 +141,7 @@ public sealed class CodexCodec(IHookJsonEngine json, IFailOpenLogWriter failOpen
             writer.WriteString("additionalContext", decision.AdditionalContext);
         }
 
-        if (hasRewrite)
-        {
-            CodecJson.WriteUpdatedInput(writer, decision, jsonEngine);
-        }
-
+        CodecJson.WriteResolvedUpdatedInput(writer, updatedDoc, updatedCmd);
         writer.WriteEndObject();
         writer.WriteEndObject();
     }
