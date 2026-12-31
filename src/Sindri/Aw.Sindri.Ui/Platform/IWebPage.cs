@@ -5,6 +5,9 @@ namespace Aw.Sindri.Ui.Platform;
 /// <summary>One open web page. Every member is for the UI thread. It never hands over what the page's own scripts send: that is data from outside, and nothing here acts on it.</summary>
 public interface IWebPage
 {
+    /// <summary>Gets a value indicating whether the page draws above other controls in its window.</summary>
+    public bool RequiresNativeOverlay => false;
+
     /// <summary>Draws the page in a place that a view gives. The engine's processes start when the place is in a window, and end when the view empties it.</summary>
     /// <param name="place">The place; what it held goes.</param>
     public void ShowIn(Decorator place);
