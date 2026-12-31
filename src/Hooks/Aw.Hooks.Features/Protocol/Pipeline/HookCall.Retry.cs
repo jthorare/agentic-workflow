@@ -62,7 +62,8 @@ internal sealed partial class HookCall
 
     private HookDecision RecordRetry(string file, JsonObject row, JsonObject problems, JsonObject counters, bool failed)
     {
-        var marker = Regex.Match(Command, @"\s+#\s*aw-retry:\s*(?<why>[^\n]*)$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(100));
+        var marker = Regex.Match(Command, @"\s+#\s*aw-retry:\s*(?<why>[^\n]*)$",
+            RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(100));
         if (marker.Success)
         {
             Args["command"] = Command[..marker.Index];
@@ -129,7 +130,8 @@ internal sealed partial class HookCall
 
     private static string Canonical(JsonNode? node) => node switch
     {
-        JsonObject obj => "{" + string.Join(',', obj.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => Canonical((JsonNode)k.Key) + ":" + Canonical(k.Value))) + "}",
+        JsonObject obj => "{" + string.Join(',', obj.OrderBy(k => k.Key, StringComparer.Ordinal)
+            .Select(k => Canonical((JsonNode)k.Key) + ":" + Canonical(k.Value))) + "}",
         JsonArray list => "[" + string.Join(',', list.Select(Canonical)) + "]",
         null => "null",
         _ => node.ToJsonString(_compact),
@@ -166,7 +168,9 @@ internal sealed partial class HookCall
 
     private string InputStamp()
     {
-        var words = Command.Split(' ', StringSplitOptions.RemoveEmptyEntries).Concat(["Makefile", "makefile", "GNUmakefile", "package.json", "Cargo.toml", "go.mod", "pyproject.toml", "setup.py", "CMakeLists.txt", "build.gradle", "pom.xml"]);
+        var words = Command.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Concat(["Makefile", "makefile", "GNUmakefile", "package.json", "Cargo.toml", "go.mod",
+                "pyproject.toml", "setup.py", "CMakeLists.txt", "build.gradle", "pom.xml"]);
         return string.Concat(words.Where(w => w.Length < 1024).Select(w => Resolve(Cwd, w.Trim('\'', '"'))).Distinct(StringComparer.Ordinal)
 .Where(p => Files.Stamp(p) > 0).Order(StringComparer.Ordinal).Select(p => p + " " + Files.Stamp(p).ToString(CultureInfo.InvariantCulture) + ";"));
     }
@@ -198,8 +202,13 @@ internal sealed partial class HookCall
                 break;
             case "bad-args": deny = Tool == "Bash"; message = $"Change the arguments (check `{Field(row, "exe")} --help`) before running it again."; break;
             case "transient" when string.CompareOrdinal(Iso(now), Field(row, "retryAfter")) < 0:
-                deny = false; message = string.Create(CultureInfo.InvariantCulture, $"Network or server error. Please wait {WaitSeconds(n)} s before repeating it."); break;
-            case "unknown" when n >= 3: deny = false; message = string.Create(CultureInfo.InvariantCulture, $"This exact call failed {n} times. Change the arguments or inputs."); break;
+                deny = false;
+                message = string.Create(CultureInfo.InvariantCulture, $"Network or server error. Please wait {WaitSeconds(n)} s before repeating it.");
+                break;
+            case "unknown" when n >= 3:
+                deny = false;
+                message = string.Create(CultureInfo.InvariantCulture, $"This exact call failed {n} times. Change the arguments or inputs.");
+                break;
             default: return Allow;
         }
         return ApplyGate(row, counters, deny, message, marker);

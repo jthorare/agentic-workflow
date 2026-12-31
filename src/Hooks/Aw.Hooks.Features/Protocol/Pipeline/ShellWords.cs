@@ -67,7 +67,8 @@ internal sealed class ShellWords(bool blankQuotes)
     {
         if (_word.Length > 0 && _word.ToString().All(char.IsAsciiDigit)) { _started = false; _word.Clear(); }
         Finish();
-        var m = Regex.Match(line[i..], @"^(?<op><<-?|>>?|<)(?:&)?[ \t]*['""\\]?(?<tag>[^ \t;'""&|\n]+)['""]?", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(100));
+        var m = Regex.Match(line[i..], @"^(?<op><<-?|>>?|<)(?:&)?[ \t]*['""\\]?(?<tag>[^ \t;'""&|\n]+)['""]?",
+            RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(100));
         if (!m.Success)
         {
             return;

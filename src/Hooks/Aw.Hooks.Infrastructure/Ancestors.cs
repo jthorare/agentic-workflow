@@ -87,7 +87,9 @@ internal static partial class Ancestors
 
         var cols = stat[(stat.LastIndexOf(')') + 2)..].Split(' ');
         var args = SafeRegularFile.ReadText(string.Create(CultureInfo.InvariantCulture, $"/proc/{pid}/cmdline")) ?? "";
-        var uid = SafeRegularFile.ReadText(string.Create(CultureInfo.InvariantCulture, $"/proc/{pid}/status"))?.Split('\n').FirstOrDefault(s => s.StartsWith("Uid:", StringComparison.Ordinal))?.Split('\t')[1];
+        var uid = SafeRegularFile.ReadText(string.Create(CultureInfo.InvariantCulture, $"/proc/{pid}/status"))
+            ?.Split('\n').FirstOrDefault(s => s.StartsWith("Uid:", StringComparison.Ordinal))
+            ?.Split('\t')[1];
         var tty = int.Parse(cols[4], CultureInfo.InvariantCulture);
         return new(pid, int.Parse(cols[1], CultureInfo.InvariantCulture), Path.GetFileName(args.Split('\0')[0]), args,
             long.Parse(cols[19], CultureInfo.InvariantCulture), uint.Parse(uid ?? "4294967295", CultureInfo.InvariantCulture),

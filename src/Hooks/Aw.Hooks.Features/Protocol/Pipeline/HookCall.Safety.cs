@@ -40,12 +40,14 @@ internal sealed partial class HookCall
 
         if (Matches(s, @"\bgit reset --hard\b"))
         {
-            return Block("BLOCKED: git reset --hard discards all uncommitted changes.\nSuggestion: Use 'git stash' to save changes, or 'git reset --soft' to unstage.");
+            return Block("BLOCKED: git reset --hard discards all uncommitted changes.\n"
+                + "Suggestion: Use 'git stash' to save changes, or 'git reset --soft' to unstage.");
         }
 
         if (Matches(s, @"\bgit push .*--force(\s|$)"))
         {
-            return Block("BLOCKED: git push --force can overwrite remote history.\nSuggestion: Use 'git push --force-with-lease' for safer force pushes, or create a PR.");
+            return Block("BLOCKED: git push --force can overwrite remote history.\n"
+                + "Suggestion: Use 'git push --force-with-lease' for safer force pushes, or create a PR.");
         }
 
         if (Matches(s, @"\bgit checkout (?:-- )?\.$"))
@@ -60,7 +62,8 @@ internal sealed partial class HookCall
 
         if (force && Matches(s, @"\bgit clean\b"))
         {
-            return Block("BLOCKED: git clean -f permanently deletes untracked files.\nSuggestion: Use 'git clean -n' (dry run) first to preview what would be deleted.");
+            return Block("BLOCKED: git clean -f permanently deletes untracked files.\n"
+                + "Suggestion: Use 'git clean -n' (dry run) first to preview what would be deleted.");
         }
         return null;
     }
@@ -74,22 +77,26 @@ internal sealed partial class HookCall
 
         if (Matches(Command, @"A(KIA|SIA)[0-9A-Z]{16}"))
         {
-            return Block("BLOCKED: Detected what appears to be an AWS access key.\nSuggestion: Store AWS credentials in ~/.aws/credentials or use environment variables from .env files.");
+            return Block("BLOCKED: Detected what appears to be an AWS access key.\n"
+                + "Suggestion: Store AWS credentials in ~/.aws/credentials or use environment variables from .env files.");
         }
 
         if (Matches(Command, @"(gh[posur]_[A-Za-z0-9_]{36,}|github_pat_[A-Za-z0-9_]{22,})"))
         {
-            return Block("BLOCKED: Detected what appears to be a GitHub token.\nSuggestion: Use 'gh auth login' or store tokens in .env files, not in commands.");
+            return Block("BLOCKED: Detected what appears to be a GitHub token.\n"
+                + "Suggestion: Use 'gh auth login' or store tokens in .env files, not in commands.");
         }
 
         if (Matches(Command, @"curl\s+.*(-H|--header)\s+.*[Bb]earer\s+[A-Za-z0-9._/+=-]{20,}"))
         {
-            return Block("BLOCKED: Detected a Bearer token in a curl command.\nSuggestion: Store tokens in environment variables and reference them as $TOKEN.");
+            return Block("BLOCKED: Detected a Bearer token in a curl command.\n"
+                + "Suggestion: Store tokens in environment variables and reference them as $TOKEN.");
         }
 
         if (Matches(Command, @"(?i)(API_KEY|SECRET|TOKEN|PASSWORD|PRIVATE_KEY|ACCESS_KEY|SECRET_KEY)\s*=\s*['""]?[A-Za-z0-9+/=_.,-]{20,}"))
         {
-            return Block("BLOCKED: Detected a secret being assigned in a command.\nSuggestion: Store secrets in .env files or a secrets manager, not inline in commands.");
+            return Block("BLOCKED: Detected a secret being assigned in a command.\n"
+                + "Suggestion: Store secrets in .env files or a secrets manager, not inline in commands.");
         }
 
         return Allow;
@@ -97,7 +104,9 @@ internal sealed partial class HookCall
 
     internal HookDecision Rewrite()
     {
-        if (!_event.RewriteAllowed || !Matches(Command, @"^(git (status|log|diff|push|show)|vitest run|npm (run )?test|(?:npx )?(tsc|eslint)(?:\s|$)|cargo (test|build)|next build)") || !Files.Executable("rtk"))
+        if (!_event.RewriteAllowed
+            || !Matches(Command, @"^(git (status|log|diff|push|show)|vitest run|npm (run )?test|(?:npx )?(tsc|eslint)(?:\s|$)|cargo (test|build)|next build)")
+            || !Files.Executable("rtk"))
         {
             return Allow;
         }
@@ -125,7 +134,9 @@ internal sealed partial class HookCall
             return Allow;
         }
 
-        const string Denial = "BLOCKED: Use sindri worktree create <branch> --json (MCP worktree_create) instead of raw worktree creation or Agent isolation. Add --base <ref> (MCP `base`), or --base \"$(git rev-parse HEAD)\" for HEAD. Run ./setup.sh if --base is unavailable.";
+        const string Denial = "BLOCKED: Use sindri worktree create <branch> --json (MCP worktree_create) "
+            + "instead of raw worktree creation or Agent isolation. Add --base <ref> (MCP `base`), "
+            + "or --base \"$(git rev-parse HEAD)\" for HEAD. Run ./setup.sh if --base is unavailable.";
         if (Tool == "EnterWorktree")
         {
             return Field(Args, "path").Length == 0 && Profiled(Cwd) ? Block(Denial) : Allow;
@@ -248,7 +259,8 @@ internal sealed partial class HookCall
                 continue;
             }
 
-            var match = Regex.Match(s, @"^(?:\{(?:[^}]*?,)?\s*)?path:\s*(?:""(?<path>[^""]+)""|'(?<path>[^']+)'|(?<path>[^,}#]+))", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(100));
+            var match = Regex.Match(s, @"^(?:\{(?:[^}]*?,)?\s*)?path:\s*(?:""(?<path>[^""]+)""|'(?<path>[^']+)'|(?<path>[^,}#]+))",
+                RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(100));
             if (match.Success)
             {
                 yield return match.Groups["path"].Value.Trim();

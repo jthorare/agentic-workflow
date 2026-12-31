@@ -15,7 +15,8 @@ internal static class ImagePathCollector
         var images = new List<string>();
         var dropped = 0;
         long size = 0;
-        var candidates = Regex.Matches(text, @"/[^\s""`<>()|,;]+\.(png|jpe?g)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(200));
+        var candidates = Regex.Matches(text, @"/[^\s""`<>()|,;]+\.(png|jpe?g)",
+            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(200));
         foreach (var value in candidates.Reverse().Select(m => m.Value).Distinct(StringComparer.Ordinal))
         {
             if (!File.Exists(value) || value.Contains("/../", StringComparison.Ordinal))

@@ -250,7 +250,8 @@ internal sealed partial class HookCall
 
     private HookDecision SuggestCommand(string id, string purpose, string run, JsonObject counters, bool mark)
     {
-        var message = $"duplicate-script: this script redoes `{id}` ({purpose}). Run it instead: `{run}` (`aw-commands show {id}`). If it can't do what you need, add `# aw-dup-ok: <why>` and go on.";
+        var message = $"duplicate-script: this script redoes `{id}` ({purpose}). Run it instead: `{run}` (`aw-commands show {id}`). "
+            + "If it can't do what you need, add `# aw-dup-ok: <why>` and go on.";
         if (mark)
         {
             message += " An exception needs a reason after the colon.";

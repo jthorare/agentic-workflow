@@ -221,7 +221,8 @@ internal sealed partial class HookCall
     private async Task<HookDecision> LaneStop()
     {
         var message = _event.LastAssistantMessage ?? "";
-        var marker = Regex.Matches(message, @"(?m)^[ \t>*#_`-]*REPLY TO META:(?:\*\*|__|`)?[ \t]*", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)).LastOrDefault();
+        var marker = Regex.Matches(message, @"(?m)^[ \t>*#_`-]*REPLY TO META:(?:\*\*|__|`)?[ \t]*",
+            RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)).LastOrDefault();
         var reply = marker == null ? "" : message[(marker.Index + marker.Length)..].Trim();
         var sent = LaneFile + ".replied";
         if (reply.Length > 0 && Files.Read(sent) != Hash(reply))
@@ -262,7 +263,8 @@ internal sealed partial class HookCall
         if (result.ExitCode == 1 && missingMarker)
         {
             Trace("reply-unmarked");
-            return Block("Your last answer has no line starting REPLY TO META:, so meta did not get it. End the turn with REPLY TO META: <reply>.\n" + result.Stdout + result.Stderr);
+            return Block("Your last answer has no line starting REPLY TO META:, so meta did not get it. "
+                + "End the turn with REPLY TO META: <reply>.\n" + result.Stdout + result.Stderr);
         }
 
         if (result.ExitCode is not (0 or 1))

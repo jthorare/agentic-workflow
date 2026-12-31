@@ -103,13 +103,17 @@ internal sealed partial class HookCall
         }
 
         var row = Parse(result.Stdout);
-        return Field(row, "status") == "degraded" ? Text(string.Create(CultureInfo.InvariantCulture, $"judge: degraded — {Number(row, "failures24h")} failures in the last 24h. Run: judge health")) : Allow;
+        return Field(row, "status") == "degraded"
+            ? Text(string.Create(CultureInfo.InvariantCulture,
+                $"judge: degraded — {Number(row, "failures24h")} failures in the last 24h. Run: judge health"))
+            : Allow;
     }
 
     internal async Task<HookDecision> Sort()
     {
         var prompt = _event.Prompt ?? "";
-        if (string.IsNullOrWhiteSpace(prompt) || Matches(prompt, @"^\s*(/|<teammate-message|<system-|<task-notification|Another Claude session sent a message)"))
+        if (string.IsNullOrWhiteSpace(prompt)
+            || Matches(prompt, @"^\s*(/|<teammate-message|<system-|<task-notification|Another Claude session sent a message)"))
         {
             return Allow;
         }
@@ -133,7 +137,14 @@ internal sealed partial class HookCall
         var prompt = Field(Args, "prompt");
         var type = Field(Args, "subagent_type");
         var goal = Field(Args, "description");
-        var data = new JsonObject { ["agentType"] = type, ["goal"] = goal, ["acceptanceCriteria"] = prompt, ["proofCommand"] = prompt, ["skillInternal"] = Args["skill_internal"]?.DeepClone() ?? false };
+        var data = new JsonObject
+        {
+            ["agentType"] = type,
+            ["goal"] = goal,
+            ["acceptanceCriteria"] = prompt,
+            ["proofCommand"] = prompt,
+            ["skillInternal"] = Args["skill_internal"]?.DeepClone() ?? false,
+        };
         Attach(data, goal + "\n" + prompt);
         var r = await Judge(["brief-scope"], data).ConfigureAwait(false);
         if (r.ExitCode != 0)
@@ -155,7 +166,17 @@ internal sealed partial class HookCall
         switch (Field(result, "decision"))
         {
             case "ready":
-                var save = new JsonObject { ["toolUseId"] = id, ["sessionId"] = Sid, ["promptId"] = Field(Input, "prompt_id"), ["dispatchName"] = Args["name"]?.DeepClone(), ["subagentType"] = type, ["goal"] = goal, ["acceptanceCriteria"] = prompt, ["proofCommand"] = prompt };
+                var save = new JsonObject
+                {
+                    ["toolUseId"] = id,
+                    ["sessionId"] = Sid,
+                    ["promptId"] = Field(Input, "prompt_id"),
+                    ["dispatchName"] = Args["name"]?.DeepClone(),
+                    ["subagentType"] = type,
+                    ["goal"] = goal,
+                    ["acceptanceCriteria"] = prompt,
+                    ["proofCommand"] = prompt,
+                };
                 _ = await Judge(["brief", "save"], save).ConfigureAwait(false);
                 return Allow;
             case "missing": return Block("Dispatch brief is missing a goal or acceptance criteria — add both to the prompt before dispatching.");
@@ -176,7 +197,9 @@ internal sealed partial class HookCall
             return Allow;
         }
 
-        var result = await Judge(Named(type) ? ["brief", "map-by-name", type] : ["brief", "map-by-dispatch", Sid, Field(Input, "prompt_id"), type]).ConfigureAwait(false);
+        var result = await Judge(Named(type)
+            ? ["brief", "map-by-name", type]
+            : ["brief", "map-by-dispatch", Sid, Field(Input, "prompt_id"), type]).ConfigureAwait(false);
         if (result.Stdout.Trim() is { Length: > 0 and <= 128 } key)
         {
             _ = await Judge(["brief", "set-agent-id", key, id]).ConfigureAwait(false);
@@ -206,7 +229,9 @@ internal sealed partial class HookCall
 
             args.Add("--edit");
             var files = _fileFields.Select(k => Field(Args, k));
-            var paths = Args.SelectMany(k => (k.Value?.ToString() ?? "").Split('\n')).Where(line => Matches(line, @"^\*\*\* (Add File|Update File|Move to): ")).Select(line => line[(line.IndexOf(':', StringComparison.Ordinal) + 2)..]);
+            var paths = Args.SelectMany(k => (k.Value?.ToString() ?? "").Split('\n'))
+                .Where(line => Matches(line, @"^\*\*\* (Add File|Update File|Move to): "))
+                .Select(line => line[(line.IndexOf(':', StringComparison.Ordinal) + 2)..]);
             foreach (var path in files.Concat(paths).Distinct(StringComparer.Ordinal).Where(p => p.Length is > 0 and < 4096))
             {
                 args.AddRange(["--file", path]);
@@ -223,7 +248,14 @@ internal sealed partial class HookCall
         }
 
         var r = await Judge([.. args]).ConfigureAwait(false);
-        return r.ExitCode switch { 0 => Allow, 2 => Block(r.Stderr), 3 => Fail("jev-unavailable"), 127 => Fail("judge-missing"), _ => Fail(string.Create(CultureInfo.InvariantCulture, $"judge-exit-{r.ExitCode}")) };
+        return r.ExitCode switch
+        {
+            0 => Allow,
+            2 => Block(r.Stderr),
+            3 => Fail("jev-unavailable"),
+            127 => Fail("judge-missing"),
+            _ => Fail(string.Create(CultureInfo.InvariantCulture, $"judge-exit-{r.ExitCode}")),
+        };
     }
 
 }

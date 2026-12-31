@@ -34,7 +34,9 @@ internal sealed partial class HookCall
             {
                 _tags = true;
             }
-            else if (!Tokens.OneOf(w, "-q", "--quiet", "-v", "--verbose", "--porcelain", "--dry-run", "-n", "--no-verify", "--verify", "--atomic", "--no-atomic", "--force-with-lease", "--no-force-with-lease", "--force-if-includes", "--thin", "--no-thin", "--progress", "--no-progress", "--ipv4", "--ipv6", "-4", "-6"))
+            else if (!Tokens.OneOf(w, "-q", "--quiet", "-v", "--verbose", "--porcelain", "--dry-run", "-n",
+                "--no-verify", "--verify", "--atomic", "--no-atomic", "--force-with-lease", "--no-force-with-lease", "--force-if-includes",
+                "--thin", "--no-thin", "--progress", "--no-progress", "--ipv4", "--ipv6", "-4", "-6"))
             {
                 _other = true;
                 ReadOption(w);

@@ -140,7 +140,10 @@ internal sealed partial class HookCall
         }
 
         var run = await Run("/bin/bash", _name == "probe-log" ? [path, Event] : [path], _event.CanonicalJson, 20000,
-            new Dictionary<string, string?>(StringComparer.Ordinal) { ["AW_HOOK_PROVIDER"] = ProviderKindNames.ToWireName(_event.Provider) }).ConfigureAwait(false);
+            new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["AW_HOOK_PROVIDER"] = ProviderKindNames.ToWireName(_event.Provider),
+            }).ConfigureAwait(false);
         return Codecs.ScriptDecisionParser.Parse(run, _runtime.Json) with { RawJsonOutput = null };
     }
 

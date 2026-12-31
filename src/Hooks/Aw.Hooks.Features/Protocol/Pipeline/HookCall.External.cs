@@ -47,14 +47,16 @@ internal sealed partial class HookCall
 
     private async Task<HookDecision> CheckException(bool shell)
     {
-        const string Reason = "This turn auto-continued without the user — external writes (merge/PR comments/reviews/Linear/Slack) need the user's own turn first.";
+        const string Reason = "This turn auto-continued without the user — external writes "
+            + "(merge/PR comments/reviews/Linear/Slack) need the user's own turn first.";
         if (!shell)
         {
             return Block(Reason);
         }
 
         var why = await ExceptionReason().ConfigureAwait(false);
-        return why.Length == 0 ? Allow : Block($"{Reason} The repo's exception (.agentic-workflow/hooks.json) doesn't cover this command: {why}. The right form: gh pr merge 123 --squash -R owner/name.");
+        return why.Length == 0 ? Allow : Block($"{Reason} The repo's exception (.agentic-workflow/hooks.json) doesn't cover this command: {why}. "
+            + "The right form: gh pr merge 123 --squash -R owner/name.");
     }
 
     private async Task<string> ExceptionReason()
@@ -150,7 +152,8 @@ internal sealed partial class HookCall
                 continue;
             }
             value = slug;
-            var name = Regex.Replace(value, @"^(?:https?://)?github\.com/", "", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)).ToLowerInvariant();
+            var name = Regex.Replace(value, @"^(?:https?://)?github\.com/", "",
+                RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)).ToLowerInvariant();
             if (!Matches(name, @"^[a-z0-9_.-]+/[a-z0-9_.-]+$") || (repo.Length > 0 && name != repo))
             {
                 return "";
@@ -173,7 +176,8 @@ internal sealed partial class HookCall
             return "";
         }
 
-        var match = Regex.Match(w, @"^https?://github\.com/(?<slug>[\w.-]+/[\w.-]+)/pull/\d+", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(100));
+        var match = Regex.Match(w, @"^https?://github\.com/(?<slug>[\w.-]+/[\w.-]+)/pull/\d+",
+            RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(100));
         return match.Success ? match.Groups["slug"].Value : null;
     }
 

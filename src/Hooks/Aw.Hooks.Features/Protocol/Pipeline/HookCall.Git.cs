@@ -8,7 +8,8 @@ internal sealed partial class HookCall
 
     private string Resolve(string dir, string path)
     {
-        var expanded = Regex.Replace(path, @"^(~|\$HOME|\$\{HOME\})(?=/|$)", _ => Home, RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(100));
+        var expanded = Regex.Replace(path, @"^(~|\$HOME|\$\{HOME\})(?=/|$)", _ => Home,
+            RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(100));
         return expanded.StartsWith('/') ? expanded : dir + "/" + expanded;
     }
 

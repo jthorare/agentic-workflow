@@ -4,7 +4,9 @@ namespace Aw.Sindri.Core.Sandbox.Plan;
 public static class HookInventory
 {
     /// <summary>The dispatcher drops the same handlers as the script filter, even for an explicit selection.</summary>
-    internal static string NativeExclusions => string.Join(',', Scripts.Where(static s => s.Treatment == HookTreatment.Drop).Select(static s => s.Name).Order(StringComparer.Ordinal));
+    internal static string NativeExclusions => string.Join(',', Scripts
+        .Where(static s => s.Treatment == HookTreatment.Drop)
+        .Select(static s => s.Name).Order(StringComparer.Ordinal));
 
     /// <summary>The state-directory exceptions, taken from the installed hooks (config/hooks, lib/failopen.sh, the judge wrapper and bin-r1b/heavy).</summary>
     public static IReadOnlyList<StatePathEntry> StatePaths { get; } =

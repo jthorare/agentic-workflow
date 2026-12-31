@@ -12,7 +12,9 @@ internal static class HookPipeline
     internal static void Register(RegisterHandler add)
     {
         add("winch", SideEffect, e => e.Provider == ProviderKind.Claude && e.Event is PreToolUse or Stop, c => Task.FromResult(c.Winch()));
-        add("fleet-state", SideEffect, e => e.Event is SessionStart or UserPromptSubmit or PermissionRequest or Notification or PreToolUse or PostToolUse or Stop or SessionEnd, c => Task.FromResult(c.Fleet()), optional: true);
+        add("fleet-state", SideEffect,
+            e => e.Event is SessionStart or UserPromptSubmit or PermissionRequest or Notification or PreToolUse or PostToolUse or Stop or SessionEnd,
+            c => Task.FromResult(c.Fleet()), optional: true);
         add("retention", SideEffect, e => e.Event == SessionStart, c => Task.FromResult(c.Retention()));
         add("probe-log", SideEffect, _ => true, c => Task.FromResult(c.Probe()), optional: true);
         add("turn-origin", SideEffect, Prompt, c => Task.FromResult(c.TurnOrigin()));

@@ -8,7 +8,8 @@ internal sealed partial class HookCall
 
     private string ExecutableName()
     {
-        var exe = Command.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(s => !s.Contains('=', StringComparison.Ordinal))?.Split('/')[^1] ?? "";
+        var exe = Command.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .FirstOrDefault(s => !s.Contains('=', StringComparison.Ordinal))?.Split('/')[^1] ?? "";
         if (!Matches(exe, "^[a-zA-Z0-9._+-]+$"))
         {
             exe = "";
@@ -110,7 +111,9 @@ internal sealed partial class HookCall
             return ("missing-path", Resolve(Cwd, path.StartsWith("./", StringComparison.Ordinal) ? path[2..] : path));
         }
 
-        return Matches(error, @"(?i)timed out|timeout|could not resolve host|temporary failure in name resolution|connection (reset|refused)|http\D{0,8}5\d\d|\b50[234]\b|rate limit") ? ("transient", hash) : ("unknown", hash);
+        return Matches(error, @"(?i)timed out|timeout|could not resolve host|temporary failure in name resolution|"
+            + @"connection (reset|refused)|http\D{0,8}5\d\d|\b50[234]\b|rate limit")
+            ? ("transient", hash) : ("unknown", hash);
     }
 
     private static string Capture(string text, string regex) => Regex.Match(text, regex, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100))

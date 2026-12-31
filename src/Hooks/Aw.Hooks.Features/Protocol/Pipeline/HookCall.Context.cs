@@ -34,7 +34,11 @@ internal sealed partial class HookCall
             }
 
             var min = (Now.ToUnixTimeSeconds() - stamp) / 60;
-            var age = min < 60 ? string.Create(CultureInfo.InvariantCulture, $"{min} min") : min < 1440 ? string.Create(CultureInfo.InvariantCulture, $"{min / 60} h {min % 60} min") : string.Create(CultureInfo.InvariantCulture, $"{min / 1440} d");
+            var age = min < 60
+                ? string.Create(CultureInfo.InvariantCulture, $"{min} min")
+                : min < 1440
+                ? string.Create(CultureInfo.InvariantCulture, $"{min / 60} h {min % 60} min")
+                : string.Create(CultureInfo.InvariantCulture, $"{min / 1440} d");
             text += $"\n\nTeam handoff note: {path} (changed {age} ago)\nIf you lead this team, read it first and check it against git and GitHub.";
         }
         return Text(text);
@@ -156,7 +160,8 @@ internal sealed partial class HookCall
 
     private static string GitHub(string url)
     {
-        var m = Regex.Match(url, @"^(?:https://|ssh://git@|git@)github\.com[:/](?<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(100));
+        var m = Regex.Match(url, @"^(?:https://|ssh://git@|git@)github\.com[:/](?<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$",
+            RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(100));
         return m.Groups["slug"].Value.ToLowerInvariant();
     }
 

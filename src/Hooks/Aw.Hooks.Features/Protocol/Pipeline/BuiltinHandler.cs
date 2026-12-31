@@ -18,7 +18,8 @@ internal sealed class BuiltinHandler(HookRuntime runtime, HookObservability cost
             return HookDecision.NeutralAllow();
         }
 
-        if (runtime.Environment.GetVariable("AW_JUDGE_CHILD") is { Length: > 0 } && !Tokens.OneOf(name, "block-destructive", "block-push-main", "block-worktree-add", "detect-secrets"))
+        if (runtime.Environment.GetVariable("AW_JUDGE_CHILD") is { Length: > 0 }
+            && !Tokens.OneOf(name, "block-destructive", "block-push-main", "block-worktree-add", "detect-secrets"))
         {
             return HookDecision.NeutralAllow();
         }

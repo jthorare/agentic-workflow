@@ -95,7 +95,9 @@ internal sealed partial class HookCall
             return Fail("outbox-unwritable");
         }
 
-        return Block("Queued messages of yours were never sent. Before you stop, send one SendMessage to each recipient below. The queued text is attached to it by itself, so write one line and don't repeat it.\n" + string.Join('\n', lines));
+        return Block("Queued messages of yours were never sent. Before you stop, send one SendMessage to "
+            + "each recipient below. The queued text is attached to it by itself, so write "
+            + "one line and don't repeat it.\n" + string.Join('\n', lines));
     }
 
     internal async Task<HookDecision> Send()
@@ -178,8 +180,14 @@ internal sealed partial class HookCall
             return Fail("outbox-unwritable");
         }
 
-        var later = kind switch { "main" => ", and you're asked once to send it when your turn ends", "teammate" => ", and you're asked once to send it before you go idle", _ => "; nothing else sends it" };
-        return Block($"Queued, not sent: the send gate holds it back as progress, or as a quick follow-up. To send it now, send the same message again. Otherwise it's attached to your next message to {to}{later}.");
+        var later = kind switch
+        {
+            "main" => ", and you're asked once to send it when your turn ends",
+            "teammate" => ", and you're asked once to send it before you go idle",
+            _ => "; nothing else sends it",
+        };
+        return Block("Queued, not sent: the send gate holds it back as progress, or as a quick follow-up. "
+            + $"To send it now, send the same message again. Otherwise it's attached to your next message to {to}{later}.");
     }
 
     private bool Debounce(string key, bool urgent)

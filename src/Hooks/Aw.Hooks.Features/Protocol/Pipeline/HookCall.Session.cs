@@ -33,7 +33,8 @@ internal sealed partial class HookCall
         var count = rows.Split('\n').TakeLast(101).Count(s => Parse(s) is { } row && Field(row, "event") == "HOOK-FAILOPEN"
             && DateTimeOffset.TryParse(Field(row, "ts"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var when)
             && Now - when < TimeSpan.FromDays(1));
-        return count < 3 ? Allow : Text(string.Create(CultureInfo.InvariantCulture, $"aw-hook: {count} recent hook failures in the last 24h. Check logs/failopen.log."));
+        return count < 3 ? Allow
+            : Text(string.Create(CultureInfo.InvariantCulture, $"aw-hook: {count} recent hook failures in the last 24h. Check logs/failopen.log."));
     }
 
     internal HookDecision Probe()
@@ -248,7 +249,12 @@ internal sealed partial class HookCall
         foreach (var key in new[] { "REX_BLOCK", "AW_META_TEAM", "AW_META_LANE", "TERM_PROGRAM" })
         {
             var value = Env(key);
-            var pattern = key switch { "REX_BLOCK" => "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$", "TERM_PROGRAM" => "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", _ => "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$" };
+            var pattern = key switch
+            {
+                "REX_BLOCK" => "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+                "TERM_PROGRAM" => "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+                _ => "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            };
             if (Matches(value, pattern) && !value.Contains("..", StringComparison.Ordinal))
             {
                 env[key] = value;

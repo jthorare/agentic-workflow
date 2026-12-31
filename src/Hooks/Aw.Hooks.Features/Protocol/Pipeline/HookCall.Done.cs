@@ -173,7 +173,9 @@ internal sealed partial class HookCall
                 continue;
             }
 
-            if (!Matches(s, @"(?i)\b(not|never|isn't|wasn't|haven't|aren't)\b") && Matches(s, @"(?i)(^|\b(is|are|was|were|all|everything|now|it's|we|i|i've|i'm|been) )(done|complete|completed|finished|merged|shipped|ready for review)\b"))
+            if (!Matches(s, @"(?i)\b(not|never|isn't|wasn't|haven't|aren't)\b")
+                && Matches(s, @"(?i)(^|\b(is|are|was|were|all|everything|now|it's|we|i|i've|i'm|been) )"
+                + @"(done|complete|completed|finished|merged|shipped|ready for review)\b"))
             {
                 return true;
             }
@@ -189,13 +191,16 @@ internal sealed partial class HookCall
         {
             if (!Matches(text, @"(?i)screenshot|ui-evidence|playwright|verify-web|verify-ios|snapshot_ui|\.png\b"))
             {
-                return Block("This session changes the UI (judged from your prompt). Show UI evidence (a screenshot, a Playwright/ui-evidence run or an iOS snapshot) before claiming done.");
+                return Block("This session changes the UI (judged from your prompt). Show UI evidence ("
+                    + "a screenshot, a Playwright/ui-evidence run or an iOS snapshot) before claiming done.");
             }
 
             _ = rules.Remove("uiEvidence");
             _ = Files.Save(file, state.ToJsonString());
         }
-        return brief.Length > 0 || Matches(text, @"(?i)https?://|npm (run|test)|pytest|vitest|PR #[0-9]+|dotnet (test|build|run)|cargo (test|build|nextest)|go (test|build|vet)|xunit|[0-9]+ passed|passed!")
+        return brief.Length > 0
+            || Matches(text, @"(?i)https?://|npm (run|test)|pytest|vitest|PR #[0-9]+|dotnet (test|build|run)|"
+            + @"cargo (test|build|nextest)|go (test|build|vet)|xunit|[0-9]+ passed|passed!")
             ? Allow : Block("Claiming done with no evidence mentioned (no command output, no PR link, no test run). Show the proof.");
     }
 
