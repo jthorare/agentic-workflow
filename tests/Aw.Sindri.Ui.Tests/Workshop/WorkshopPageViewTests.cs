@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Api.Workshop;
@@ -40,6 +41,40 @@ public sealed class WorkshopPageViewTests : FrameHost
         "FaultPictureButton",
         "FaultBoards",
         "FaultTargets",
+        "FaultSend",
+        "FaultAddOnly",
+    ];
+
+    private static readonly string[] _scrollableFaultFields =
+    [
+        "FaultStopButton",
+        "FaultPart",
+        "FaultSentence",
+        "FaultDetails",
+        "FaultLarge",
+        "FaultPicture",
+        "FaultPictureLine",
+        "FaultPictureButton",
+        "FaultBoards",
+        "FaultTargets",
+    ];
+
+    private static readonly string[] _topFaultFields =
+    [
+        "FaultStopButton",
+        "FaultPart",
+        "FaultSentence",
+        "FaultDetails",
+    ];
+
+    private static readonly string[] _bottomFaultFields =
+    [
+        "FaultBoards",
+        "FaultTargets",
+    ];
+
+    private static readonly string[] _footerButtons =
+    [
         "FaultSend",
         "FaultAddOnly",
     ];
@@ -204,7 +239,8 @@ public sealed class WorkshopPageViewTests : FrameHost
         window.MouseUp(at, MouseButton.Left);
         Settle(window);
 
-        var scroll = Named<ScrollViewer>(window, "WorkshopFault");
+        var drawer = Named<Control>(window, "WorkshopFault");
+        var scroll = Named<ScrollViewer>(drawer, "WorkshopFaultScroll");
         Assert.True(scroll.Extent.Height > scroll.Viewport.Height, string.Create(CultureInfo.InvariantCulture, $"expected vertical overflow: extent={scroll.Extent.Height:0.##}, viewport={scroll.Viewport.Height:0.##}"));
         var bar = scroll.GetVisualDescendants().OfType<ScrollBar>().Single(b => b.Orientation == Orientation.Vertical && ReferenceEquals(b.TemplatedParent, scroll));
         var barCenter = bar.TranslatePoint(new Point(bar.Bounds.Width / 2, bar.Bounds.Height / 2), window);
@@ -212,15 +248,20 @@ public sealed class WorkshopPageViewTests : FrameHost
         window.MouseMove(barCenter.Value);
         Settle(window);
         Assert.True(bar.IsEffectivelyVisible && bar.Bounds.Width > 0);
-        Assert.True(scroll.Padding.Right > bar.Bounds.Width, string.Create(CultureInfo.InvariantCulture, $"WorkshopFault right padding {scroll.Padding.Right:0.##} should exceed vertical scrollbar width {bar.Bounds.Width:0.##}"));
+        Assert.True(scroll.Padding.Right > bar.Bounds.Width, string.Create(CultureInfo.InvariantCulture, $"WorkshopFaultScroll right padding {scroll.Padding.Right:0.##} should exceed vertical scrollbar width {bar.Bounds.Width:0.##}"));
         var barOrigin = bar.TranslatePoint(default, scroll);
         Assert.True(barOrigin.HasValue);
-        var form = scroll.GetVisualDescendants().OfType<FaultForm>().Single();
-        AssertClearOfScrollBar(scroll, form, barOrigin.Value.X, bar.Bounds.Width);
+        var form = drawer.GetVisualDescendants().OfType<FaultForm>().Single();
+        AssertClearOfScrollBar(scroll, Assert.IsType<Control>(scroll.Content, exactMatch: false), barOrigin.Value.X, bar.Bounds.Width);
         foreach (var name in _draftControls)
         {
             AssertClearOfScrollBar(scroll, Named<Control>(form, name), barOrigin.Value.X, bar.Bounds.Width);
         }
+
+        Assert.DoesNotContain(scroll, Named<Control>(form, "FaultSend").GetVisualAncestors().OfType<ScrollViewer>());
+        Assert.DoesNotContain(scroll, Named<Control>(form, "FaultAddOnly").GetVisualAncestors().OfType<ScrollViewer>());
+        AssertActionVisibleWithoutScrolling(window, drawer, "FaultSend");
+        AssertActionVisibleWithoutScrolling(window, drawer, "FaultAddOnly");
 
         return Task.CompletedTask;
     }, height: 600);
@@ -326,6 +367,156 @@ public sealed class WorkshopPageViewTests : FrameHost
             Assert.True(top.HasValue && bottom.HasValue, $"{name} could not be mapped to ancestor ScrollViewer");
             Assert.True(top.Value.Y >= 0 && bottom.Value.Y <= scroller.Viewport.Height,
                 string.Create(CultureInfo.InvariantCulture, $"{name} [{top.Value.Y:0.##}..{bottom.Value.Y:0.##}] is clipped by {scroller.Name ?? nameof(ScrollViewer)} viewport height {scroller.Viewport.Height:0.##}"));
+        }
+    }
+
+    [Fact]
+    public Task Try_it_setup_card_prefers_originating_board_when_multiple_boards_share_a_repo() => OnUi(async () =>
+    {
+        const string tree = "/work/wt";
+        Web = new FakeWebEngine();
+        Server.SeedWorktrees(new WorktreeView("wt_2", tree, "demo-app", "feat/demo", "git_worktree", Reclaimable: false, Tracked: true, Dirty: false, Merged: false, Missing: false, "human"));
+        var card1 = BoardSamples.Card("crd_1", "To Do", "Main task");
+        var card2 = BoardSamples.Card("crd_2", "In Progress", "Design task") with { Worktrees = ["wt_2"] };
+        var board1 = BoardSamples.Board([card1], [], leftBehind: 0, BoardSamples.Github);
+        Server.SeedBoards(
+            board1 with { Board = board1.Board with { Repo = "demo-app" } },
+            new ComposedBoardView(new BoardRowView("brd_2", "Design", ["Backlog", "In Progress", "Done"], "demo-app"), [card2], [], 0, BoardSamples.Github));
+        Server.Workshop = new Error("SND-WORKSHOP-001", ErrorKind.NotFound, "no file");
+
+        var (window, shell) = await Connected();
+        Assert.True(shell.OpenBoard());
+        await shell.Board.Refresh(new Uri("http://127.0.0.1:7410/"), Token);
+        await shell.Board.Pick("brd_2", Token);
+        Settle(window);
+
+        var card = shell.Board.Columns.SelectMany(static c => c.Cards).Single(static c => string.Equals(c.Id, "crd_2", StringComparison.Ordinal));
+        shell.Board.SelectCard(card);
+        Settle(window);
+        Named<Button>(window, "DetailTryItButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(window, () => shell.Workshop.TryIt is { Stage: TryStage.NoFile });
+
+        await Assert.IsType<TryItViewModel>(shell.Workshop.TryIt).AskAgent();
+
+        Assert.Equal("brd_2", Assert.Single(Server.AddedCards).Board);
+    });
+
+    [Fact]
+    public Task Fault_form_fields_stay_reachable_and_unclipped_at_920px_window_height() => OnUi(async () =>
+    {
+        Web = new FakeWebEngine();
+        SeedTwoBoardsWithLiveTryRun();
+        var (window, shell) = await Connected(width: 1440, height: 920);
+        await OpenTryItAndMarkFault(window, shell);
+
+        var drawer = Named<Control>(window, "WorkshopFault");
+        var scroll = Named<ScrollViewer>(drawer, "WorkshopFaultScroll");
+        var footer = Named<Control>(drawer, "FaultFooter");
+        var content = Assert.IsType<Control>(scroll.Content, exactMatch: false);
+
+        Assert.True(scroll.Viewport.Height > 0);
+        Assert.Equal(0, scroll.Offset.Y);
+        var footerTop = AssertScrollAboveFooter(drawer, scroll, footer);
+        var barBounds = ProbeVerticalScrollBar(window, scroll);
+        foreach (var name in _scrollableFaultFields)
+        {
+            AssertFieldLayoutAndExtent(scroll, content, Named<Control>(drawer, name), barBounds);
+        }
+
+        AssertFieldsInViewport(drawer, scroll, footerTop, _topFaultFields);
+        AssertFooterPinned(window, drawer, footer);
+
+        scroll.Offset = new Vector(0, Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height));
+        Settle(window);
+
+        AssertFieldsInViewport(drawer, scroll, footerTop, _bottomFaultFields);
+        AssertFooterPinned(window, drawer, footer);
+    });
+
+    private static double AssertScrollAboveFooter(Control drawer, ScrollViewer scroll, Control footer)
+    {
+        Assert.True(footer.IsEffectivelyVisible);
+        var scrollBottom = scroll.TranslatePoint(new Point(0, scroll.Bounds.Height), drawer);
+        var footerTop = footer.TranslatePoint(default, drawer);
+        var footerBottom = footer.TranslatePoint(new Point(0, footer.Bounds.Height), drawer);
+        Assert.True(scrollBottom.HasValue && footerTop.HasValue && footerBottom.HasValue);
+        Assert.True(scrollBottom.Value.Y <= footerTop.Value.Y,
+            string.Create(CultureInfo.InvariantCulture, $"WorkshopFaultScroll bottom {scrollBottom.Value.Y:0.##} overlaps FaultFooter top {footerTop.Value.Y:0.##}"));
+        Assert.True(footerBottom.Value.Y <= drawer.Bounds.Height,
+            string.Create(CultureInfo.InvariantCulture, $"FaultFooter bottom {footerBottom.Value.Y:0.##} exceeds WorkshopFault height {drawer.Bounds.Height:0.##}"));
+        return footerTop.Value.Y;
+    }
+
+    private static (double Left, double Width)? ProbeVerticalScrollBar(ShellWindow window, ScrollViewer scroll)
+    {
+        if (scroll.Extent.Height <= scroll.Viewport.Height)
+        {
+            return null;
+        }
+
+        var bar = scroll.GetVisualDescendants().OfType<ScrollBar>().Single(b => b.Orientation == Orientation.Vertical && ReferenceEquals(b.TemplatedParent, scroll));
+        var center = bar.TranslatePoint(new Point(bar.Bounds.Width / 2, bar.Bounds.Height / 2), window);
+        Assert.True(center.HasValue);
+        window.MouseMove(center.Value);
+        Settle(window);
+        var origin = bar.TranslatePoint(default, scroll);
+        Assert.True(origin.HasValue && bar.IsEffectivelyVisible && bar.Bounds.Width > 0);
+        return (origin.Value.X, bar.Bounds.Width);
+    }
+
+    private static void AssertFieldLayoutAndExtent(ScrollViewer scroll, Control content, Control field, (double Left, double Width)? bar)
+    {
+        var label = field.Name ?? field.GetType().Name;
+        Assert.True(field.IsEffectivelyVisible, $"{label} should be visible");
+        Assert.True(field.Bounds.Width > 0 && field.Bounds.Height > 0,
+            string.Create(CultureInfo.InvariantCulture, $"{label} should have non-zero size (got {field.Bounds.Width:0.##}x{field.Bounds.Height:0.##})"));
+
+        var left = field.TranslatePoint(default, scroll);
+        var right = field.TranslatePoint(new Point(field.Bounds.Width, 0), scroll);
+        Assert.True(left.HasValue && right.HasValue, $"{label} could not be mapped to WorkshopFaultScroll");
+        Assert.True(left.Value.X >= 0 && right.Value.X <= scroll.Viewport.Width,
+            string.Create(CultureInfo.InvariantCulture, $"{label} horizontal span [{left.Value.X:0.##}..{right.Value.X:0.##}] clipped outside viewport width {scroll.Viewport.Width:0.##}"));
+        if (bar is { } scrollBar)
+        {
+            AssertClearOfScrollBar(scroll, field, scrollBar.Left, scrollBar.Width);
+        }
+
+        var topInContent = field.TranslatePoint(default, content);
+        var bottomInContent = field.TranslatePoint(new Point(0, field.Bounds.Height), content);
+        Assert.True(topInContent.HasValue && bottomInContent.HasValue, $"{label} could not be mapped to scroll content");
+        Assert.True(topInContent.Value.Y >= 0 && bottomInContent.Value.Y <= scroll.Extent.Height,
+            string.Create(CultureInfo.InvariantCulture, $"{label} vertical span [{topInContent.Value.Y:0.##}..{bottomInContent.Value.Y:0.##}] clipped outside scroll extent {scroll.Extent.Height:0.##}"));
+        Assert.True(field.Bounds.Height <= scroll.Viewport.Height,
+            string.Create(CultureInfo.InvariantCulture, $"{label} height {field.Bounds.Height:0.##} exceeds WorkshopFaultScroll viewport height {scroll.Viewport.Height:0.##}"));
+    }
+
+    private static void AssertFieldsInViewport(Control drawer, ScrollViewer scroll, double footerTop, string[] names)
+    {
+        foreach (var name in names)
+        {
+            var field = Named<Control>(drawer, name);
+            var top = field.TranslatePoint(default, scroll);
+            var bottom = field.TranslatePoint(new Point(0, field.Bounds.Height), scroll);
+            var bottomInDrawer = field.TranslatePoint(new Point(0, field.Bounds.Height), drawer);
+            Assert.True(top.HasValue && bottom.HasValue && bottomInDrawer.HasValue, $"{name} could not be mapped");
+            Assert.True(top.Value.Y >= 0 && bottom.Value.Y <= scroll.Viewport.Height,
+                string.Create(CultureInfo.InvariantCulture, $"{name} [{top.Value.Y:0.##}..{bottom.Value.Y:0.##}] is clipped outside WorkshopFaultScroll viewport {scroll.Viewport.Height:0.##}"));
+            Assert.True(bottomInDrawer.Value.Y <= footerTop,
+                string.Create(CultureInfo.InvariantCulture, $"{name} bottom {bottomInDrawer.Value.Y:0.##} is covered by FaultFooter at {footerTop:0.##}"));
+        }
+    }
+
+    private static void AssertFooterPinned(ShellWindow window, Control drawer, Control footer)
+    {
+        foreach (var name in _footerButtons)
+        {
+            var button = Named<Control>(footer, name);
+            var top = button.TranslatePoint(default, footer);
+            var bottom = button.TranslatePoint(new Point(0, button.Bounds.Height), footer);
+            Assert.True(top.HasValue && bottom.HasValue, $"{name} could not be mapped to FaultFooter");
+            Assert.True(top.Value.Y >= 0 && bottom.Value.Y <= footer.Bounds.Height,
+                string.Create(CultureInfo.InvariantCulture, $"{name} [{top.Value.Y:0.##}..{bottom.Value.Y:0.##}] is clipped outside FaultFooter height {footer.Bounds.Height:0.##}"));
+            AssertActionVisibleWithoutScrolling(window, drawer, name);
         }
     }
 }
