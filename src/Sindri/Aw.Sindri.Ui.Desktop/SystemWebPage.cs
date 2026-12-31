@@ -101,7 +101,10 @@ internal sealed partial class SystemWebPage : IWebPage, IMarkablePage
         return _wasShown && OperatingSystem.IsLinux() ? GtkThread.Run(static () => { }) : Task.CompletedTask;
     }
 
-    private static void OnEnvironment(object? sender, WebViewEnvironmentRequestedEventArgs e)
+    private static void OnEnvironment(object? sender, WebViewEnvironmentRequestedEventArgs e) =>
+        ConfigureEnvironment(e);
+
+    internal static void ConfigureEnvironment(WebViewEnvironmentRequestedEventArgs e)
     {
         if (e is GtkWebViewEnvironmentRequestedEventArgs gtk)
         {
@@ -111,6 +114,7 @@ internal sealed partial class SystemWebPage : IWebPage, IMarkablePage
         else if (e is AppleWKWebViewEnvironmentRequestedEventArgs apple)
         {
             apple.NonPersistentDataStore = true;   // nothing a page stores is written to disk
+            apple.ApplicationNameForUserAgent = MacWebViewUserAgent.Current;
         }
     }
 
