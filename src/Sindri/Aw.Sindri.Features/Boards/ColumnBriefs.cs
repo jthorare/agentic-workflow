@@ -9,7 +9,10 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>Reads a card's brief from its column's rule, active offered workflows and configured scoped memories.</summary>
 internal sealed class ColumnBriefs(BoardBindings store, ICardColumnEntry entries, IColumnMemoryRecall? memoryRecall = null) : ICardColumnBrief
 {
-    public async ValueTask<Result<CardColumnBrief?>> Current(BoardCardDetail card, CancellationToken cancellationToken)
+    public ValueTask<Result<CardColumnBrief?>> Current(BoardCardDetail card, CancellationToken cancellationToken) =>
+        Current(card, includeMemories: true, cancellationToken);
+
+    public async ValueTask<Result<CardColumnBrief?>> Current(BoardCardDetail card, bool includeMemories, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(card);
         var rules = await store.Views.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, card.Card.Board.Value, cancellationToken).ConfigureAwait(false);
@@ -30,7 +33,9 @@ internal sealed class ColumnBriefs(BoardBindings store, ICardColumnEntry entries
             return offered.Error;
         }
 
-        var facts = await Recalled(card, rule, cancellationToken).ConfigureAwait(false);
+        var facts = includeMemories
+            ? await Recalled(card, rule, cancellationToken).ConfigureAwait(false)
+            : Results.Success<IReadOnlyList<string>?>(value: null);
         return facts.IsError
             ? facts.Error
             : new CardColumnBrief(entry.Value.Column, entry.Value.Entry, rule.Skills is { Count: > 0 }, rule.Guidance, offered.Value)

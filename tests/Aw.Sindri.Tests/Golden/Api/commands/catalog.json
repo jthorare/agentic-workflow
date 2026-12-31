@@ -1118,7 +1118,7 @@
       "cli": "sindri memory forget <name> [--fact <id>] [--tag <tag>] [--expired]",
       "ui": "ready",
       "destructive": true,
-      "readsViews": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },
@@ -3724,7 +3724,7 @@
       "cli": "sindri memory write <name> <text> [--tag <tag>] [--expires-at <time>]",
       "ui": "ready",
       "destructive": false,
-      "readsViews": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },

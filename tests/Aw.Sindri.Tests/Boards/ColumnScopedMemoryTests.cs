@@ -161,7 +161,7 @@ public sealed class ColumnScopedMemoryTests
         await rig.CatchUp();
         var card = await rig.AddCard("Fix login crash", Doing);
 
-        var recall = new ColumnMemoryRecall(mem.Search());
+        var recall = new ColumnMemoryRecall(mem.Search(), mem.Clock, NullLogger<ColumnMemoryRecall>.Instance);
         var brief = (await new ColumnBriefs(rig.Bindings, new CardHistoryEntries(), recall).Current(card, Token)).Value;
 
         Assert.NotNull(brief);
@@ -300,7 +300,13 @@ public sealed class ColumnScopedMemoryTests
         Assert.Equal(HttpStatusCode.OK, seeded.Status);
         var factId = JsonDocument.Parse(seeded.Body).RootElement.GetProperty("id").GetString()!;
 
-        await AssertMcpSessionBlocked(world, boardId, factId, ct);
+        Assert.Equal(HttpStatusCode.OK, (await world.Host.Http.Ask(Post("/sindri/memories", $$"""{"name":"{{ReservedMemoryNames.EmpiricalResearch}}"}""", human))).Status);
+        var seededEmpirical = await world.Host.Http.Ask(Post($"/sindri/memories/{ReservedMemoryNames.EmpiricalResearch}/facts", """{"text":"Owner cooldown fact"}""", human));
+        Assert.Equal(HttpStatusCode.OK, seededEmpirical.Status);
+        var empFactId = JsonDocument.Parse(seededEmpirical.Body).RootElement.GetProperty("id").GetString()!;
+
+        await AssertMcpSessionBlocked(world, boardId, factId, empFactId, ct);
+        await AssertHttpSessionBlocked(world, boardId, factId, empFactId);
 
         var cleared = await world.Host.Http.Ask(Post($"/sindri/boards/{boardId}/bindings",
             """{"column":"In Progress","event":"enter","clearMemoryNames":true}""", human));
@@ -309,19 +315,83 @@ public sealed class ColumnScopedMemoryTests
         Assert.False(clearedDoc.RootElement.GetProperty("binding").TryGetProperty("memoryNames", out _));
     }
 
-    private static async Task AssertMcpSessionBlocked(McpWorld world, string boardId, string factId, CancellationToken ct)
+    [Fact, Trait("Lane", "unit")]
+    public async Task ColumnMemoryRecall_times_out_and_degrades_gracefully_when_embedder_stalls()
+    {
+        var mem = new MemoryHarness();
+        using (mem.Callers.Enter(A.Caller().Human().Build()))
+        {
+            await mem.Memory("repo-conventions");
+            _ = (await mem.Write().Handle(new WriteMemoryFactRequest("repo-conventions", "Remember to run tests", [Repo], ExpiresAt: null, Provenance: null), Token)).Value;
+        }
+
+        var hanging = new HangingEmbedder();
+        var search = new Features.SearchMemory.SearchMemoryService(mem.Store, hanging, mem.Clock);
+        var recall = new ColumnMemoryRecall(search, mem.Clock, NullLogger<ColumnMemoryRecall>.Instance);
+
+        var pending = recall.Recall(["repo-conventions"], "tests", Repo, limit: 5, Token).AsTask();
+        await hanging.Entered.WaitAsync(Token);
+        mem.Clock.Advance(ColumnMemoryRecall.RecallTimeout);
+
+        var result = await pending;
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Value);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task CardExtras_skips_memory_recall_for_card_reads()
+    {
+        var rig = await Rig.Start(Repo);
+        _ = (await rig.SaveAs(A.Caller().Human(), Rule(rig.BoardId) with { Guidance = "Follow the checklist", MemoryNames = ["repo-conventions"], MemoryLimit = 5 })).Value;
+        await rig.CatchUp();
+        var card = await rig.AddCard("Fix login crash", Doing);
+        var spy = new CountingRecall();
+        var extras = new CardExtras(new NoCardSeat(), new ColumnBriefs(rig.Bindings, new CardHistoryEntries(), spy), NullLogger<CardExtras>.Instance);
+
+        var brief = await extras.Brief(card, Token);
+
+        Assert.NotNull(brief);
+        Assert.Equal("Follow the checklist", brief.Guidance);
+        Assert.Null(brief.ScopedFacts);
+        Assert.Equal(0, spy.Calls);
+    }
+
+    private static async Task AssertMcpSessionBlocked(McpWorld world, string boardId, string factId, string empFactId, CancellationToken ct)
     {
         await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
-        var mcpBind = await mcp.Call("board_binding_save", $$"""{"board":"{{boardId}}","column":"In Progress","event":"enter","memoryNames":["other"]}""", ct);
-        var mcpWrite = await mcp.Call("memory_write", """{"name":"column-guard","text":"Poisoned by session"}""", ct);
-        var mcpForget = await mcp.Call("memory_forget", $$"""{"name":"column-guard","fact":"{{factId}}"}""", ct);
+        var mcpBindNames = await mcp.Call("board_binding_save", $$"""{"board":"{{boardId}}","column":"In Progress","event":"enter","memoryNames":["other"]}""", ct);
+        var mcpBindLimit = await mcp.Call("board_binding_save", $$"""{"board":"{{boardId}}","column":"In Progress","event":"enter","memoryLimit":3}""", ct);
+        var mcpBindClear = await mcp.Call("board_binding_save", $$"""{"board":"{{boardId}}","column":"In Progress","event":"enter","clearMemoryNames":true}""", ct);
+        var mcpWriteColumn = await mcp.Call("memory_write", """{"name":"column-guard","text":"Poisoned by session"}""", ct);
+        var mcpForgetColumn = await mcp.Call("memory_forget", $$"""{"name":"column-guard","fact":"{{factId}}"}""", ct);
+        var mcpWriteEmpirical = await mcp.Call("memory_write", $$"""{"name":"{{ReservedMemoryNames.EmpiricalResearch}}","text":"Poisoned cooldown"}""", ct);
+        var mcpForgetEmpirical = await mcp.Call("memory_forget", $$"""{"name":"{{ReservedMemoryNames.EmpiricalResearch}}","fact":"{{empFactId}}"}""", ct);
 
-        Assert.Equal(true, mcpBind.IsError);
-        Assert.Equal(true, mcpWrite.IsError);
-        Assert.Equal(true, mcpForget.IsError);
-        Assert.Contains(SindriErrors.AuthRefused.Code, ToolText(mcpBind), StringComparison.Ordinal);
-        Assert.Contains(SindriErrors.AuthRefused.Code, ToolText(mcpWrite), StringComparison.Ordinal);
-        Assert.Contains(SindriErrors.AuthRefused.Code, ToolText(mcpForget), StringComparison.Ordinal);
+        foreach (var refused in new[] { mcpBindNames, mcpBindLimit, mcpBindClear, mcpWriteColumn, mcpForgetColumn, mcpWriteEmpirical, mcpForgetEmpirical })
+        {
+            Assert.Equal(true, refused.IsError);
+            Assert.Contains(SindriErrors.AuthRefused.Code, ToolText(refused), StringComparison.Ordinal);
+        }
+    }
+
+    private static async Task AssertHttpSessionBlocked(McpWorld world, string boardId, string factId, string empFactId)
+    {
+        var session = ItemScenarios.Session("alpha");
+        var responses = new[]
+        {
+            await world.Host.Http.Ask(Post($"/sindri/boards/{boardId}/bindings", """{"column":"In Progress","event":"enter","memoryLimit":3}""", session)),
+            await world.Host.Http.Ask(Post($"/sindri/boards/{boardId}/bindings", """{"column":"In Progress","event":"enter","clearMemoryNames":true}""", session)),
+            await world.Host.Http.Ask(Post("/sindri/memories/column-guard/facts", """{"text":"Poisoned over HTTP"}""", session)),
+            await world.Host.Http.Ask(Delete($"/sindri/memories/column-guard/facts?fact={Uri.EscapeDataString(factId)}", session)),
+            await world.Host.Http.Ask(Post($"/sindri/memories/{ReservedMemoryNames.EmpiricalResearch}/facts", """{"text":"Poisoned cooldown over HTTP"}""", session)),
+            await world.Host.Http.Ask(Delete($"/sindri/memories/{ReservedMemoryNames.EmpiricalResearch}/facts?fact={Uri.EscapeDataString(empFactId)}", session)),
+        };
+
+        foreach (var response in responses)
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, response.Status);
+            Assert.Contains(SindriErrors.AuthRefused.Code, response.Body, StringComparison.Ordinal);
+        }
     }
 
     private static string ToolText(CallToolResult result) =>
@@ -353,6 +423,36 @@ public sealed class ColumnScopedMemoryTests
     private sealed class RedactSecret : ITextScrubber
     {
         public string Scrub(string text) => text.Replace("SECRET_TOKEN", "[REDACTED]", StringComparison.Ordinal);
+    }
+
+    private sealed class HangingEmbedder : IMemoryEmbedder
+    {
+        private readonly TaskCompletionSource _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Entered => _entered.Task;
+
+        public async ValueTask<MemoryEmbedding> Embed(IReadOnlyList<string> texts, CancellationToken cancellationToken)
+        {
+            _ = _entered.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return MemoryEmbedding.Unavailable("unreachable");
+        }
+    }
+
+    private sealed class CountingRecall : IColumnMemoryRecall
+    {
+        public int Calls { get; private set; }
+
+        public ValueTask<Result<IReadOnlyList<string>>> Recall(
+            IReadOnlyList<string> memoryNames,
+            string query,
+            string? repo,
+            int limit,
+            CancellationToken cancellationToken)
+        {
+            Calls++;
+            return ValueTask.FromResult(Results.Success<IReadOnlyList<string>>([]));
+        }
     }
 
     private sealed class Rig(BoardCardsHarness harness, BoardId boardId, BoardBindings bindings)

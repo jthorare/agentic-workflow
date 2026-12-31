@@ -12,10 +12,10 @@ internal sealed partial class CardExtras(ICardSeats seats, ICardColumnBrief brie
     [LoggerMessage(Level = LogLevel.Warning, Message = "The brief of a card's column could not be read: {Code}")]
     private static partial void LogBrief(ILogger logger, string code);
 
-    // why: an extra, like the seat
+    // why: an extra, like the seat; card reads only expose guidance and workflows, so skip memory recall
     internal async ValueTask<CardColumnBrief?> Brief(BoardCardDetail card, CancellationToken cancellationToken)
     {
-        var brief = await briefs.Current(card, cancellationToken).ConfigureAwait(false);
+        var brief = await briefs.Current(card, includeMemories: false, cancellationToken).ConfigureAwait(false);
         if (brief.IsError)
         {
             LogBrief(logger, brief.Error.Code);

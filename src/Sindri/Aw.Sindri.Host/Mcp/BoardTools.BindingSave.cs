@@ -121,25 +121,12 @@ internal static partial class BoardTools
 
     private static Result<(IReadOnlyList<string>? Names, int? Limit, bool Clear)> ReadMemorySettings(IDictionary<string, JsonElement>? arguments)
     {
-        var names = ReadStringArray(arguments, "memoryNames", """["repo-conventions"]""");
+        var names = McpArguments.OptionalStringArray(BindingSave, arguments, "memoryNames");
         var limit = McpArguments.OptionalLong(BindingSave, arguments, "memoryLimit", min: BoardBindings.MinMemoryLimit, max: BoardBindings.MaxMemoryLimit);
         var clear = McpArguments.OptionalBool(BindingSave, arguments, "clearMemoryNames");
         return McpArguments.FirstError(McpArguments.Failed(names), McpArguments.Failed(limit), McpArguments.Failed(clear)) is { } error
             ? error
             : (names.Value, (int?)limit.Value, clear.Value ?? false);
-    }
-
-    private static Result<IReadOnlyList<string>?> ReadStringArray(IDictionary<string, JsonElement>? arguments, string field, string example)
-    {
-        if (arguments is null || !arguments.TryGetValue(field, out var list) || list.ValueKind == JsonValueKind.Null)
-        {
-            return Kernel.Results.Success<IReadOnlyList<string>?>(value: null);
-        }
-
-        // why: a String kind always has a string
-        return list.ValueKind == JsonValueKind.Array && list.EnumerateArray().All(static w => w.ValueKind == JsonValueKind.String)
-            ? Kernel.Results.Success<IReadOnlyList<string>?>([.. list.EnumerateArray().Select(static w => w.GetString()!)])
-            : ContextErrors.McpArgumentsInvalid.With($"{BindingSave} needs '{field}', a list of strings such as {example}");
     }
 
     private static Result<IReadOnlyList<BoardColumnSkill>?> ReadColumnSkills(IDictionary<string, JsonElement>? arguments)
