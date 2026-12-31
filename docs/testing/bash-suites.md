@@ -42,6 +42,7 @@ bash providers/tests/skill-packs.test.sh          # providers/skill-packs.sh (#4
 # The paired phone's browser page: card text stays text, old data is never live, a refused credential is forgotten (node, no browser).
 bash scripts/tests/remote-app-page.test.sh
 bash scripts/tests/sync-rules.test.sh    # links, the Rules Index, --check, --force, and in this repo only: the CLAUDE.md link beside each subfolder AGENTS.md and the limits (12288 bytes AGENTS.md, 20480 a rule, 3072 a subfolder AGENTS.md)
+bash scripts/tests/find-expired-remove-after.test.sh   # removal dates, exit codes, tracked paths and weekly GC JSON
 bash scripts/tests/docs-contradictions.test.sh   # the agent docs agree with the tree: no Onyx or Scorer called current, skill counts, rule names, the capability table's four hosts, the subfolder AGENTS.md maps
 bash scripts/tests/ios-project.test.sh   # the iPhone head's project file: Debug has the UI driver and the made-up screens, Release has neither; no signing id; not in the solution; no workflow builds an iPhone app
 bash scripts/tests/ios-test-computer.test.sh   # scripts/ios-test-computer.sh with a stub sindri, sshd and ssh in a temp HOME: the owner's Sindri home is refused (also by link or relative path), stop ends only recorded processes, a second start says so, ssh listens on loopback only, a model program is never found (also in a login shell), no owner token is in the environment
