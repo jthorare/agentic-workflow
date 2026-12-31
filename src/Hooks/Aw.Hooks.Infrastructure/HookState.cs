@@ -31,7 +31,8 @@ internal sealed partial class HookState(HooksSettings settings, TimeProvider clo
 
     public string? Read(string path) => SafeRegularFile.ReadText(path);
 
-    public (string Text, long Length)? ReadTranscript(string path) => SafeRegularFile.ReadTranscript(path);
+    public (string Text, long Length, string? Earlier)? ReadTranscript(string path, long minimumLength = 0) =>
+        SafeRegularFile.ReadTranscript(path, minimumLength);
     public string? ResolveEnvOrStateSubdir(string envVar, string subDir) => settings.ResolveEnvOrStateSubdir(envVar, subDir);
 
     public bool Save(string path, string text)

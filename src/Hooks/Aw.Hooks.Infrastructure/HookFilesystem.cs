@@ -59,7 +59,7 @@ internal sealed class HookFilesystem(HooksSettings settings, IHookJsonEngine jso
 
         try
         {
-            if (SafeRegularFile.ReadTranscript(transcriptPath) is not { Text: var tail })
+            if (SafeRegularFile.ReadTranscript(transcriptPath, fallback: false) is not { Text: var tail })
             {
                 return null;
             }

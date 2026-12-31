@@ -69,6 +69,15 @@ class Guards(unittest.TestCase):
         link.symlink_to(self.transcript)
         self.assertEqual(self.invoke("stop", "done-gate", transcript_path=str(link)).returncode, 0)
 
+    def test_earlier_assistant(self):
+        with self.transcript.open("w") as stream:
+            stream.write('{"type":"assistant","message":{"content":"Done.","usage":{"input_tokens":250001}}}\n')
+            stream.write('{"type":"attachment","data":"' + 'x' * (2 * 1024 * 1024) + '"}\n')
+        path = str(self.transcript)
+        self.assertIn("no evidence", self.invoke("stop", "done-gate", transcript_path=path).stderr)
+        self.assertIn("250001", self.invoke("post-tool-use", "context-guard", transcript_path=path).stdout)
+        self.assertFalse(self.invoke("post-tool-use", "context-guard", transcript_path=path).stdout)
+
     def test_read_images(self):
         def read(name):
             path = self.repo / name

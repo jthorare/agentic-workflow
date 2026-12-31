@@ -54,15 +54,22 @@ internal sealed partial class HookCall
             return (fallback, []);
         }
 
-        if (Files.ReadTranscript(path) is not { Text: var transcript })
+        if (Files.ReadTranscript(path) is not (var transcript, _, var earlier))
         {
             _ = Fail("transcript-unreadable");
             return (fallback, []);
         }
 
+        return ReadTurn(transcript, earlier, fallback);
+    }
+
+    private static JsonNode? Content(JsonObject? row) => (row?["message"] as JsonObject)?["content"];
+
+    private (string Text, List<string> Images) ReadTurn(string transcript, string? earlier, string fallback)
+    {
         var images = new List<string>();
-        JsonNode? content = null;
-        var found = false;
+        var content = Content(Parse(earlier));
+        var found = earlier != null;
         foreach (var line in transcript.Split('\n'))
         {
             var row = Parse(line);
@@ -73,7 +80,7 @@ internal sealed partial class HookCall
                 continue;
             }
 
-            var parts = (row?["message"] as JsonObject)?["content"];
+            var parts = Content(row);
             CollectReads(Field(row, "type"), parts, images);
             if (Field(row, "type") == "assistant")
             {
@@ -112,13 +119,22 @@ internal sealed partial class HookCall
 
         foreach (var part in parts.OfType<JsonObject>())
         {
-            if (Field(part, "type") == "tool_use" && Field(part, "name") == "Read"
-                && (part["input"] as JsonObject)?["file_path"] is JsonValue value && value.TryGetValue<string>(out var path)
-                && path.StartsWith('/') && Matches(path, @"(?i)\.(png|jpe?g)\z"))
+            if (ReadPath(part) is { } path)
             {
                 images.Add(path);
             }
         }
+    }
+
+    private static string? ReadPath(JsonObject part)
+    {
+        if (Field(part, "type") != "tool_use" || Field(part, "name") != "Read")
+        {
+            return null;
+        }
+
+        var path = Field(part["input"], "file_path");
+        return path.StartsWith('/') && Matches(path, @"(?i)\.(png|jpe?g)\z") ? path : null;
     }
 
     internal async Task<HookDecision> Done()
@@ -143,7 +159,7 @@ internal sealed partial class HookCall
         return await CheckCompletion(text, images, done).ConfigureAwait(false);
     }
 
-    private async Task<HookDecision> CheckCompletion(string text, IReadOnlyList<string> images, bool done)
+    private async Task<HookDecision> CheckCompletion(string text, List<string> images, bool done)
     {
         var budget = Budget("AW_DONE_GATE_BUDGET_MS", 10000);
         var start = _runtime.Clock.GetTimestamp();
@@ -166,10 +182,7 @@ internal sealed partial class HookCall
             data["brief"] = (row["brief"] ?? row).ToString();
         }
 
-        if (images.Count > 0)
-        {
-            Attach(data, Files.Images(Cwd, images));
-        }
+        if (images.Count > 0) { Attach(data, Files.Images(Cwd, images)); }
 
         budget -= (int)_runtime.Clock.GetElapsedTime(start).TotalMilliseconds;
         if (budget <= 0)

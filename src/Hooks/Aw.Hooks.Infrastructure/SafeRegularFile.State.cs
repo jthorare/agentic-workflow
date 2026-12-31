@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
 
 namespace Aw.Hooks.Infrastructure;
@@ -30,7 +32,7 @@ internal static partial class SafeRegularFile
         return null;
     }
 
-    internal static (string Text, long Length)? ReadTranscript(string path)
+    internal static (string Text, long Length, string? Earlier)? ReadTranscript(string path, long minimumLength = 0, bool fallback = true)
     {
         const int TailBytes = 1_048_576;
         try
@@ -43,13 +45,68 @@ internal static partial class SafeRegularFile
 
             using var stream = new FileStream(handle, FileAccess.Read);
             var length = stream.Length;
+            if (length < minimumLength)
+            {
+                return null;
+            }
+
             var buffer = new byte[Math.Min(length, TailBytes)];
-            stream.Position = length - buffer.Length;
-            var count = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
-            return (System.Text.Encoding.UTF8.GetString(buffer, 0, count), length);
+            var offset = length - buffer.Length;
+            var tail = Window(stream, buffer, offset, buffer.Length);
+            var earlier = fallback && offset > 0 && !tail.Contains("\"assistant\"", StringComparison.Ordinal)
+                ? EarlierAssistant(stream, buffer, offset, tail) : null;
+            return (tail, length, earlier);
         }
         catch (IOException) { return null; }
         catch (UnauthorizedAccessException) { return null; }
+    }
+
+    private static string Window(FileStream stream, byte[] buffer, long position, int size)
+    {
+        stream.Position = position;
+        var count = stream.ReadAtLeast(buffer.AsSpan(0, size), size, throwOnEndOfStream: false);
+        return Encoding.UTF8.GetString(buffer, 0, count);
+    }
+
+    // Large attachments can push the last assistant line out of the tail. Keep only two windows
+    // in memory and return text separately so a fallback never widens the set of screenshots.
+    private static string? EarlierAssistant(FileStream stream, byte[] buffer, long offset, string next)
+    {
+        while (offset > 0)
+        {
+            var count = (int)Math.Min(offset, buffer.Length);
+            offset -= count;
+            var chunk = Window(stream, buffer, offset, count);
+
+            var end = next.IndexOf('\n', StringComparison.Ordinal);
+            var lines = end >= 0 ? chunk + next[..end] : chunk;
+            foreach (var line in lines.Split('\n').Reverse())
+            {
+                if (IsAssistant(line))
+                {
+                    return line;
+                }
+            }
+
+            next = chunk;
+        }
+        return null;
+    }
+
+    private static bool IsAssistant(string line)
+    {
+        if (!line.Contains("\"assistant\"", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(line);
+            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("type", out var type)
+                && type.ValueKind == JsonValueKind.String && type.ValueEquals("assistant");
+        }
+        catch (JsonException) { return false; }
     }
 
     internal static string? ReadText(string path)

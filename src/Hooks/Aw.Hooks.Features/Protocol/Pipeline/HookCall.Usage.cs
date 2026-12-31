@@ -10,8 +10,7 @@ internal sealed partial class HookCall
 
     internal async Task<HookDecision> Context()
     {
-        if (Sid.Length == 0 || _event.TranscriptPath is not { Length: > 0 } path
-            || Files.ReadTranscript(path) is not (var text, var bytes))
+        if (Sid.Length == 0 || _event.TranscriptPath is not { Length: > 0 } path)
         {
             return Allow;
         }
@@ -19,7 +18,8 @@ internal sealed partial class HookCall
         var dir = Env("AW_CONTEXT_GUARD_DIR", State + "/context-guard");
         var size = Env("AW_CONTEXT_GUARD_STATE_DIR", State + "/context-guard/state") + "/" + Sid + ".size";
         _ = long.TryParse(Files.Read(size), CultureInfo.InvariantCulture, out var last);
-        if (bytes - last < Budget("AW_CONTEXT_GUARD_GROWTH_GATE_BYTES", 20000))
+        var growth = Budget("AW_CONTEXT_GUARD_GROWTH_GATE_BYTES", 20000);
+        if (Files.ReadTranscript(path, last + growth) is not (var text, var bytes, var earlier))
         {
             return Allow;
         }
@@ -31,7 +31,7 @@ internal sealed partial class HookCall
             limit = 200000;
         }
 
-        var usage = text.Split('\n').Reverse().Select(Parse).Select(Usage).FirstOrDefault(u => u != null);
+        var usage = text.Split('\n').Reverse().Select(Parse).Select(Usage).FirstOrDefault(u => u != null) ?? Usage(Parse(earlier));
         var tokens = Number(usage, "input_tokens") + Number(usage, "cache_read_input_tokens") + Number(usage, "cache_creation_input_tokens");
         if (tokens < limit)
         {

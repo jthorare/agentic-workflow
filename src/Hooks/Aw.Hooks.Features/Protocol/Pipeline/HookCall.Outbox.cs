@@ -38,7 +38,7 @@ internal sealed partial class HookCall
         }
         if (bad)
         {
-            if (!SaveQueue(rows) || (rows.Count == 0 && _name == "outbox-flush"))
+            if (!SaveQueue(rows) || UnreadableFlush(rows.Count))
             {
                 return null;
             }
@@ -47,6 +47,8 @@ internal sealed partial class HookCall
         }
         return rows;
     }
+
+    private bool UnreadableFlush(int validRows) => validRows == 0 && _name == "outbox-flush";
 
     private bool SaveQueue(IEnumerable<JsonObject> rows) => Files.Save(Queue, string.Concat(rows.Select(row => row.ToJsonString() + "\n")));
 

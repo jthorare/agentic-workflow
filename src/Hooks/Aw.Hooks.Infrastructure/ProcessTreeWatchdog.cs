@@ -66,8 +66,10 @@ internal sealed partial class ProcessTreeWatchdog(ProcessTreeWatchdog.GroupSigna
         }
 
         using var drain = new CancellationTokenSource();
-        using var outputStream = new FileStream(stdout, FileAccess.Read);
-        using var errorStream = new FileStream(stderr, FileAccess.Read);
+        var outputStream = new FileStream(stdout, FileAccess.Read);
+        await using var closeOutput = outputStream.ConfigureAwait(false);
+        var errorStream = new FileStream(stderr, FileAccess.Read);
+        await using var closeError = errorStream.ConfigureAwait(false);
         var output = ProcessRunner.DrainStreamAsync(outputStream, drain.Token);
         var error = ProcessRunner.DrainStreamAsync(errorStream, drain.Token);
         var input = Task.Run(() => Feed(stdin, request.StdinText), CancellationToken.None);
@@ -78,6 +80,11 @@ internal sealed partial class ProcessTreeWatchdog(ProcessTreeWatchdog.GroupSigna
         ct.ThrowIfCancellationRequested();
         var bytes = output.IsCompletedSuccessfully ? await output.ConfigureAwait(false) : [];
         var errors = error.IsCompletedSuccessfully ? await error.ConfigureAwait(false) : [];
+        return Result(status, timedOut, bytes, errors);
+    }
+
+    private static ProcessRunResult Result(int status, bool timedOut, byte[] bytes, byte[] errors)
+    {
         var code = (status & 127) == 0 ? (status >> 8) & 255 : 128 + (status & 127);
         return new(timedOut ? 124 : code, Encoding.UTF8.GetString(bytes), Encoding.UTF8.GetString(errors), bytes.Length, errors.Length, timedOut);
     }
@@ -126,7 +133,6 @@ internal sealed partial class ProcessTreeWatchdog(ProcessTreeWatchdog.GroupSigna
         {
             Check(Chdir(_actions, info.WorkingDirectory));
         }
-
         return (Redirect(0), Redirect(1), Redirect(2));
     }
 
@@ -167,7 +173,6 @@ internal sealed partial class ProcessTreeWatchdog(ProcessTreeWatchdog.GroupSigna
     }
 
     private void Stop() => Stop(leaderExited: false);
-
     private void Stop(bool leaderExited)
     {
         lock (_gate)
@@ -177,7 +182,6 @@ internal sealed partial class ProcessTreeWatchdog(ProcessTreeWatchdog.GroupSigna
             {
                 return;
             }
-
             signals.Send(-target, OperatingSystem.IsMacOS() ? 17 : 19);
             // Once the leader exits, its children have already been reparented.
             if (!leaderExited) { Sweep(_pid, 0); }
