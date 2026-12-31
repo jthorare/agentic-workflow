@@ -77,4 +77,22 @@ ok "no workflow builds an iPhone app" "" "$(grep -rnE 'Ui\.iOS|workload (install
 for p in $(grep -rlF 'InternalsVisibleTo Include="Aw.Sindri.Ui.Phone.Tests"' src --include='*.csproj' | sort); do
   ok "$(basename "$p" .csproj) shows the app what it shows the phone tests" 1 "$(grep -cF 'InternalsVisibleTo Include="Aw.Sindri.Ui.iOS.Host"' "$p")"
 done
+ok "Swift bridge is statically linked with bundled metadata" yes "$(python3 - "$PROJ" <<'PY'
+import sys, xml.etree.ElementTree as t
+target = t.parse(sys.argv[1]).find("./Target[@Name='BuildSwiftIntents']")
+if target is not None:
+    native = target.find("./ItemGroup/NativeReference")
+    metadata = target.find("./ItemGroup/BundleResource")
+    if (native is not None and native.get("Include", "").endswith("libSindriIntents.a")
+            and native.get("ForceLoad") == "true" and "-framework AppIntents" in native.get("LinkerFlags", "")
+            and metadata is not None and "Metadata.appintents/" in metadata.get("LogicalName", "")):
+        print("yes")
+PY
+)"
+ok "no new entitlements" 1 "$(find "$DIR" -name '*.entitlements' | wc -l | tr -d ' ')"
+ok "no links in the iOS sources" "" "$(find "$DIR" -type l)"
+# shellcheck source=scripts/mac/common.sh
+. scripts/mac/common.sh
+ok "Swift diagnostics survive the build log filter" 'Bridge.swift:14:9: error: invalid type' \
+  "$(aw_build_errors /dev/stdin <<< 'Bridge.swift:14:9: error: invalid type [Phone.csproj]')"
 echo "$PASS passed, 0 skipped, $FAIL failed"; [ "$FAIL" = 0 ]
