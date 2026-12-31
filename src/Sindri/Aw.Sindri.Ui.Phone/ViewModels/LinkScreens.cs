@@ -120,7 +120,8 @@ internal sealed class LinkScreens
     }
 
     /// <summary>Makes the screen of where the link stands now.</summary>
-    internal void Follow()
+    /// <param name="shown">Told when the tabs become the screen, before they hear of the link.</param>
+    internal void Follow(Action? shown)
     {
         var state = _session.State;
         // A state can be drawn before the session heard of it: the same state is drawn again once the session counts the computer as connected.
@@ -137,7 +138,7 @@ internal sealed class LinkScreens
             _home = null;
         }
 
-        Screen = ShowsTabs(state) ? Home(computer, state) : state switch
+        Screen = ShowsTabs(state) ? Home(computer, state, shown) : state switch
         {
             { Phase: LinkPhase.CheckingHostKey, HostKey: { } key } => Question(computer, key),
             { Phase: LinkPhase.Failed } => Failure(computer, state.Failure ?? LinkFailure.Other, state.Detail),
@@ -153,7 +154,7 @@ internal sealed class LinkScreens
         _ => true,
     };
 
-    private HomeViewModel Home(Computer computer, LinkState state)
+    private HomeViewModel Home(Computer computer, LinkState state, Action? shown)
     {
         if (_home?.Computer != computer)
         {
@@ -169,6 +170,13 @@ internal sealed class LinkScreens
         if (off)
         {
             Tell(off: true);
+        }
+
+        // why: a tab is measured by its view before it comes up, so the view has to be there first
+        if (!ReferenceEquals(Screen, _home))
+        {
+            Screen = _home;
+            shown?.Invoke();
         }
 
         _home.Follow(state);

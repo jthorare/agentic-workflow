@@ -30,6 +30,7 @@ internal sealed partial class HomeView : UserControl
         AttachedToVisualTree += (_, _) => Watch(DataContext as HomeViewModel);
         DetachedFromVisualTree += (_, _) => Watch(home: null);
         DataContextChanged += (_, _) => Watch(TopLevel.GetTopLevel(this) is null ? null : DataContext as HomeViewModel);
+        DataContextChanged += (_, _) => (DataContext as HomeViewModel)?.LayOut = UpdateLayout;
     }
 
     private void Watch(HomeViewModel? home)
