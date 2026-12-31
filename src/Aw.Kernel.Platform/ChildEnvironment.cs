@@ -61,7 +61,8 @@ public static class ChildEnvironment
     /// <param name="extra">Variables to set or remove for this call.</param>
     /// <param name="parent">The parent's variables.</param>
     /// <returns>The start info.</returns>
-    public static ProcessStartInfo Build(string fileName, IEnumerable<string>? arguments, IReadOnlyDictionary<string, string?>? extra, IReadOnlyDictionary<string, string> parent)
+    public static ProcessStartInfo Build(string fileName, IEnumerable<string>? arguments, IReadOnlyDictionary<string, string?>? extra,
+        IReadOnlyDictionary<string, string> parent)
     {
         ArgumentNullException.ThrowIfNull(parent);
         var start = new ProcessStartInfo(fileName) { UseShellExecute = false };

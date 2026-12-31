@@ -68,10 +68,10 @@ internal static partial class WorkshopSettings
             var name = match.Groups["name"].Value;
             if (!WorkshopVariables.MaySet(name))
             {
+                const string fix = "(fix: take the line out, or write the variable into the step's \"run\", where the person sees it)";
                 return WorkshopErrors.WorkshopFileInvalid.With(
                     string.Create(CultureInfo.InvariantCulture,
-                        $"line {at + 1} of the settings file {shown} sets {name}, which can make a program load other code " +
-                        "(fix: take the line out, or write the variable into the step's \"run\", where the person sees it)"));
+                        $"line {at + 1} of the settings file {shown} sets {name}, which can make a program load other code {fix}"));
             }
 
             all[name] = value;

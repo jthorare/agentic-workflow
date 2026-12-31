@@ -1,3 +1,4 @@
+using Aw.Kernel.Testing;
 using Aw.Workshop.Core;
 using Xunit;
 
@@ -13,7 +14,9 @@ public abstract class WorkshopOriginsContract
     {
         var missing = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
         var result = await Create().Of(new WorkshopTarget("sample", missing, missing), TestContext.Current.CancellationToken);
-        Assert.Null(result.Commit);
-        Assert.False(string.IsNullOrWhiteSpace(result.Doubt));
+        if (result.Commit is not null || string.IsNullOrWhiteSpace(result.Doubt))
+        {
+            throw new ContractViolationException("An unknown checkout must return a reason and no trusted commit.");
+        }
     }
 }

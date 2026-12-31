@@ -5,17 +5,17 @@ namespace Aw.Workshop.Testing;
 
 public sealed class InMemoryWorkshopToolStore : IWorkshopToolStore
 {
-    public Dictionary<string, bool> Enabled { get; } = new(StringComparer.Ordinal);
+    public IDictionary<string, bool> Enabled { get; } = new Dictionary<string, bool>(StringComparer.Ordinal);
 
-    public Dictionary<string, WorkshopMapSnapshot> Maps { get; } = new(StringComparer.Ordinal);
+    public IDictionary<string, WorkshopMapSnapshot> Maps { get; } = new Dictionary<string, WorkshopMapSnapshot>(StringComparer.Ordinal);
 
-    public List<WorkshopEvidenceItem> Evidence { get; } = [];
+    public IList<WorkshopEvidenceItem> Evidence { get; } = [];
 
-    public List<WorkshopCapsuleItem> Capsules { get; } = [];
+    public IList<WorkshopCapsuleItem> Capsules { get; } = [];
 
-    public Dictionary<string, WorkshopCompareSnapshot> Comparisons { get; } = new(StringComparer.Ordinal);
+    public IDictionary<string, WorkshopCompareSnapshot> Comparisons { get; } = new Dictionary<string, WorkshopCompareSnapshot>(StringComparer.Ordinal);
 
-    public List<WorkshopRunOperation> Operations { get; } = [];
+    public IList<WorkshopRunOperation> Operations { get; } = [];
 
     public ValueTask<Result<bool>> IsAgentReadEnabled(string repoKey, CancellationToken cancellationToken) =>
         ValueTask.FromResult(Results.Success(Enabled.TryGetValue(repoKey, out var v) && v));

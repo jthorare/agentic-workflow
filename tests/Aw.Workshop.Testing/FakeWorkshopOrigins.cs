@@ -10,5 +10,5 @@ public sealed class FakeWorkshopOrigins : IWorkshopOrigins
     public void Set(string worktree, WorkshopOrigin origin) => _values[worktree] = origin;
 
     public ValueTask<WorkshopOrigin> Of(WorkshopTarget target, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(_values.GetValueOrDefault(target.Worktree) ?? new WorkshopOrigin(null, "Unknown checkout"));
+        ValueTask.FromResult(_values.GetValueOrDefault(target.Worktree) ?? new WorkshopOrigin(Commit: null, Doubt: "Unknown checkout"));
 }

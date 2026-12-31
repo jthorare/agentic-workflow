@@ -18,6 +18,7 @@ public sealed class MacToolRunner(TimeSpan budget) : IMacTools
     /// <summary>How many characters of a tool's output are kept (16 MiB: ps -axww on a busy machine is under 1 MiB); output that reaches it is refused, because the start would be what is missing.</summary>
     public const int OutputCharacterCap = 16 * 1024 * 1024;
 
+    /// <inheritdoc/>
     public string? Run(string tool, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(tool);
