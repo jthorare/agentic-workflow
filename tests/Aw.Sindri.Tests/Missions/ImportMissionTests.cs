@@ -157,6 +157,16 @@ public sealed class ImportMissionTests
         Assert.True(result.IsSuccess);
     }
 
+    [Theory]
+    [InlineData("""{"objective":[null]}""")]
+    [InlineData("""{"objective":["dotnet test"],"subjective":[null]}""")]
+    public async Task Null_proof_entry_is_refused(string proof)
+    {
+        var request = Request(Task("S1", "", "\"src/a.cs\"", proof), Task("S2", "\"S1\"", "\"src/b.cs\""));
+
+        await Refused(request, "SND-MISSION-015", "plan/tasks.json");
+    }
+
     private static ImportMissionRequest Valid() => Request(Task("S1", "", "\"src/a.cs\""), Task("S2", "", "\"src/b.cs\""));
 
     private static ImportMissionRequest With(string file, string text)

@@ -307,7 +307,7 @@ def lint_mission_dict(m, packet_dir, stage_ids):
             errors.append("plan/mission.json: mergeSuggest must be an object")
         else:
             for k, v in ms.items():
-                if not STAGE_ID_RE.match(str(k)) or v not in VALID_MERGE:
+                if not STAGE_ID_RE.match(str(k)) or not isinstance(v, str) or v not in VALID_MERGE:
                     errors.append(f"plan/mission.json: mergeSuggest.{k} must map a stage id to 'me' or 'auto'")
     return errors
 
@@ -433,7 +433,7 @@ def lint_task_plan(data, shared_files=(), *, packet_dir=None, card_names=None):
             errors.append(f"plan/tasks.json: stage {sid} budget is required and must be an object")
 
         size = t.get("size")
-        if size not in VALID_SIZES:
+        if not isinstance(size, str) or size not in VALID_SIZES:
             errors.append(f"plan/tasks.json: stage {sid} size {size!r} must be one of XS, S, M, L, XL")
 
         raw_deps = t.get("deps")

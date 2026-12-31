@@ -127,7 +127,7 @@ public sealed class DesignStageImportTests
 
     private static void RunWritePacket(string packetDir)
     {
-        var script = Path.Combine(RepoRoot(), "skills", "system-design", "scripts", "write_packet.py");
+        var script = Path.Combine(MissionExampleTests.RepoRoot(), "skills", "system-design", "scripts", "write_packet.py");
         var start = new ProcessStartInfo("python3")
         {
             UseShellExecute = false,
@@ -155,15 +155,4 @@ public sealed class DesignStageImportTests
     private static Dictionary<string, string> ReadPacketFiles(string root) =>
         Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
             .ToDictionary(f => Path.GetRelativePath(root, f).Replace('\\', '/'), File.ReadAllText, StringComparer.Ordinal);
-
-    private static string RepoRoot()
-    {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!File.Exists(Path.Combine(folder.FullName, "AgenticWorkflow.slnx")))
-        {
-            folder = folder.Parent!;
-        }
-
-        return folder.FullName;
-    }
 }

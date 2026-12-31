@@ -2,7 +2,7 @@
 name: specToProvenPR
 description: "Use when an approved spec or design doc has to ship as staged pull requests, one per phase, and each stage must be seen working in the real app before its PR opens, or when someone offers green tests as proof. Plans, hand-tests, evidences, reviews once, stops for human merge. Not for a one-line fix or a single small PR; use a normal commit."
 argument-hint: "[approved-spec-or-design-doc-path] [--no-champion] [--early-draft] [--refactor-parity] (no argument = resume from stages.md)"
-allowed-tools: Bash(git *), Bash(gh *), Bash(npm *), Bash(npx *), Bash(SHARED_DIR=*), Bash(source *), Bash(mkdir *), Bash(ls *), Bash(cat *), Bash(test *), Bash(date *), Agent, Read, Write, Edit, Glob, Grep, Skill, TodoWrite, AskUserQuestion
+allowed-tools: Bash(git *), Bash(gh *), Bash(npm *), Bash(npx *), Bash(python3 *), Bash(SHARED_DIR=*), Bash(source *), Bash(mkdir *), Bash(ls *), Bash(cat *), Bash(test *), Bash(date *), Agent, Read, Write, Edit, Glob, Grep, Skill, TodoWrite, AskUserQuestion
 ---
 
 # specToProvenPR

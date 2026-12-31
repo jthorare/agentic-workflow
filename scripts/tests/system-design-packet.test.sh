@@ -648,6 +648,35 @@ JSON
   rc=0; out="$(python3 -I -B "$SD/lint_mission.py" "$NOTITLE/plan/tasks.json" --print-stages 2>&1)" || rc=$?
   [ "$rc" -eq 1 ] && ! has -F -e 'Traceback' <<<"$out" && has -F -e 'title' <<<"$out" || fail "missing title should exit 1 without Traceback: $out"
 
+  # 1f. >64 KiB card, colon in new: path, symlink escape, and unhashable JSON values are refused cleanly
+  local BIGCARD="$TMP/big_card"
+  mkdir -p "$BIGCARD/prs"
+  echo '<html><body><section id="roi"><h2>ROI</h2></section></body></html>' >"$BIGCARD/tdd.html"
+  python3 -I -B -c '
+import sys
+head = "---\ndeps:\nwrites: src/a.cs\nsize: S\n---\n# PR 1: Big\n\n## Proof of Completion\n### Objective\n- `dotnet test` passes\n\n"
+open(sys.argv[1], "w", encoding="utf-8").write(head + ("x" * 70000) + "\n")
+' "$BIGCARD/prs/pr-01.md"
+  rc=0; out="$(python3 -I -B "$SD/write_packet.py" "$BIGCARD" --slug big-card --title "Big card" 2>&1)" || rc=$?
+  [ "$rc" -ne 0 ] && has -F -e '64 KiB' <<<"$out" || fail ">64 KiB card should fail: $out"
+  [ ! -e "$BIGCARD/plan/mission.json" ] || fail ">64 KiB card must not write plan/mission.json"
+
+  local GUARDS="$TMP/lint_guards"
+  mkdir -p "$GUARDS/plan" "$GUARDS/prs"
+  printf 'secret\n' >"$TMP/outside.md"
+  ln -s "$TMP/outside.md" "$GUARDS/prs/pr-01.md"
+  cat >"$GUARDS/plan/tasks.json" <<'JSON'
+{"schemaVersion":1,"workstreams":[{"id":"W1","title":"Core"}],"tasks":[{"id":"S1","workstream":"W1","title":"Bad","deps":[],"size":[],"writeScope":["new: src/a:b.cs"],"readSeeds":[],"acceptance":[],"budget":{},"proofOfCompletion":{"objective":["dotnet test"]}}]}
+JSON
+  cat >"$GUARDS/plan/mission.json" <<'JSON'
+{"schemaVersion":1,"goal":"Check guards","cards":{"S1":"prs/pr-01.md"},"mergeSuggest":{"S1":["auto"]}}
+JSON
+  rc=0; out="$(python3 -I -B "$SD/lint_mission.py" "$GUARDS" 2>&1)" || rc=$?
+  [ "$rc" -eq 1 ] && ! has -F -e 'Traceback' <<<"$out" || fail "guard check crashed or passed: $out"
+  has -F -e 'new: path' <<<"$out" || fail "colon in new: path should fail: $out"
+  has -F -e 'resolves outside' <<<"$out" || fail "symlink escape should fail: $out"
+  has -F -e 'size' <<<"$out" && has -F -e 'mergeSuggest.S1' <<<"$out" || fail "unhashable size/mergeSuggest should fail cleanly: $out"
+
   # 2. Cycle is refused with both stage names and path
   local CYC="$TMP/mission_cycle"
   mkdir -p "$CYC/prs"
