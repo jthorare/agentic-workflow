@@ -1,7 +1,10 @@
 using Aw.Kernel;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.FocusRexSession;
 using Aw.Sindri.Testing;
@@ -18,6 +21,35 @@ public sealed class FocusRexSessionSecurityTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private FocusRexSessionService Service() => new(_h.Callers, _rex, _h.Held, _h.Store, _h.Events, _locator);
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Only_a_paired_device_can_open_a_live_session_remotely(bool paired)
+    {
+        _ = await _h.HoldLease();
+        _locator.Target = new TerminalTarget("sindri-launch", SocketIsPath: false, "snd-LCH-abc", "snd-LCH-abc", Foreign: false);
+        var caller = CallerContext.Remote(paired ? DeviceId.From("dev_" + new string('1', 32)) : null, new SequentialIdGenerator());
+        using var entered = _h.Callers.Enter(caller);
+
+        var result = await Service().Handle(new FocusRexSessionRequest(Session: "snd-LCH-abc"), Token);
+
+        if (paired)
+        {
+            Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+            Assert.Equal(["snd-LCH-abc@sindri-launch"], _rex.TmuxOpened);
+        }
+        else
+        {
+            Assert.Equal(SindriErrors.AuthRefused.Code, result.Error.Code);
+            Assert.Empty(_rex.TmuxOpened);
+        }
+
+        var audit = Assert.Single(_h.Store.Events);
+        Assert.Equal(caller.Actor, audit.Envelope.Actor);
+        Assert.Equal(new RexFocusAttempted(paired ? "blk_tmux_snd-LCH-abc" : "snd-LCH-abc", paired ? "ok" : SindriErrors.AuthRefused.Code),
+            _h.Events.Payload<RexFocusAttempted>(audit).Value);
+    }
 
     [Theory, Trait("Lane", "unit")]
     [InlineData("-S")]
