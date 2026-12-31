@@ -493,7 +493,8 @@ assert_eq "a dry run cannot certify checks" "2" "$rc"
 assert_eq "a dry run produces no gate input" "" "$(cat "$TMPROOT/plan.json")"
 
 # The stock command pins cwd and invokes the toolkit by absolute path.
-mkdir "$TMPROOT/broken-checkout"
+mkdir -p "$TMPROOT/broken-checkout" "$SCRATCH_REPO/scripts/ci"
+cp "$REPO/scripts/ci/affected-tests.sh" "$SCRATCH_REPO/scripts/ci/"
 cp "$SCRIPT" "$SCRATCH_REPO/scripts/verify-changed.sh"
 rc=0
 (cd "$TMPROOT/broken-checkout" && /bin/bash "$SCRATCH_REPO/scripts/verify-changed.sh" --base HEAD --json --report-only --roi-log "$metrics") \
@@ -518,8 +519,25 @@ rc=0
 /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --json >"$TMPROOT/ordinary.json" || rc=$?
 assert_eq "ordinary JSON retains its failed check exit" "1" "$rc"
 assert_eq "ordinary JSON retains the checker exit code" "2" "$(jq -r '.checks[0].exitCode' "$TMPROOT/ordinary.json")"
+rm "$SCRATCH_REPO/scripts/check-prose.sh"
+rc=0
+/bin/bash "$SCRIPT" "${report_args[@]}" >"$TMPROOT/missing.json" 2>"$TMPROOT/missing.err" || rc=$?
+assert_eq "a missing checker takes the command failure branch" "2" "$rc"
+assert_contains "the missing checker is named" "$(cat "$TMPROOT/missing.err")" "check-prose.sh not found"
+assert_eq "a missing checker produces no gate input" "" "$(cat "$TMPROOT/missing.json")"
 assert_eq "one metric per completed run" "[false,true]" "$(jq -sc 'map(.passed)' "$metrics")"
 assert_not_contains "metrics omit tool output" "$(cat "$metrics")" "Aw.Slop"
+
+make_scratch_repo "report-launch"
+echo "# changed" >> "$SCRATCH_REPO/deps.yaml"
+printf '%s\n' '#!/bin/bash' 'exit 127' > "$SCRATCH_BIN/node"
+chmod +x "$SCRATCH_BIN/node"
+rc=0
+PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --report-only \
+  >"$TMPROOT/launch.json" 2>"$TMPROOT/launch.err" || rc=$?
+assert_eq "a launch failure takes the command failure branch" "2" "$rc"
+assert_contains "the failed launch names the check" "$(cat "$TMPROOT/launch.err")" "deps could not run"
+assert_eq "a launch failure produces no gate input" "" "$(cat "$TMPROOT/launch.json")"
 
 echo "6. guards, regressions, delegation, precedence, interrupts, and FD=3"
 

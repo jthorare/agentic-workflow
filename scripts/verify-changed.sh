@@ -4,6 +4,7 @@
 # Usage: scripts/verify-changed.sh [--base REF] [--no-fetch] [--dry-run] [--json] [--root DIR]
 #                                 [--report-only] [--roi-log PATH]
 #   --report-only  Emit compact JSON for Sindri with the first failure and a private log of all failures.
+#                  Check the selected checkout only. A dry run or failed fetch cannot certify it.
 #                  Exit 0 for completed checks, including failures. Setup errors still exit 2.
 #   --roi-log PATH Append one JSON line of counts and timing per run. Failure logs go beside it
 #                  in report mode (otherwise in TMPDIR when no path is given).
@@ -87,6 +88,12 @@ validate_ref() {
   return 0
 }
 validate_ref "$base" || { echo "verify-changed: unsafe or invalid --base ref: $base" >&2; exit 2; }
+
+if [ "$report_only" -eq 1 ]; then
+  [ "$dry_run" -eq 0 ] || { echo "verify-changed: --report-only cannot certify a --dry-run" >&2; exit 2; }
+  # Never fall back to the toolkit when the workflow's pinned checkout is broken.
+  root_arg="${root_arg:-.}"
+fi
 
 if [ -n "$root_arg" ]; then
   [ -d "$root_arg" ] || { echo "verify-changed: --root is not a directory: $root_arg" >&2; exit 2; }
@@ -261,6 +268,10 @@ else
         fetch_attempted=true
         fetch_err_file="$tmp_dir/fetch.err"
         if ! git -C "$root" fetch --quiet --no-tags origin "$fetch_branch" >"$fetch_err_file" 2>&1; then
+          if [ "$report_only" -eq 1 ]; then
+            echo "verify-changed: could not refresh $base" >&2
+            exit 2
+          fi
           fetch_ok=false
           fetch_warning="$(tr '\n' ' ' < "$fetch_err_file" | sed -E 's/[[:space:]]+/ /g; s/^ //; s/ $//')"
           [ -n "$fetch_warning" ] || fetch_warning="git fetch origin $fetch_branch failed"
@@ -661,6 +672,13 @@ record_check() {
 
   if [ "$report_only" -eq 1 ]; then
     if [ "$status" = failed ]; then
+      # Exit 2 means setup failed for these checkers. Other tools use it for
+      # real findings (for example, a failing dotnet test).
+      case "$kind:$exit_code" in
+        prose:2|tool-examples:2|deps:2|*:126|*:127|dotnet-test:75|dotnet-format:75)
+          printf 'verify-changed: %s could not run (exit %s): %s\n' "$id" "$exit_code" "$excerpt" >&2
+          exit 2 ;;
+      esac
       save_failure "$id" "$excerpt" "${11:-}"
     fi
   elif [ "$json_out" -eq 1 ]; then
@@ -755,6 +773,10 @@ run_bash_suite_check() {
   fi
 
   if [ -z "$bash_tests_script" ]; then
+    if [ "$report_only" -eq 1 ]; then
+      echo "verify-changed: scripts/ci/bash-tests.sh not found" >&2
+      exit 2
+    fi
     record_check "$id" "bash-tests" "$suite" "failed" 2 0 "$cmd_str" 1 "" "scripts/ci/bash-tests.sh not found"
     return 0
   fi
