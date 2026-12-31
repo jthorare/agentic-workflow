@@ -19,6 +19,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { projectRefs } from "../deps/scan.mjs";
 import { Journal, ScaffoldError, UsageError, trapSignals, camel, kebab, list, parseArgs, withHeavyLock, isMain } from "./lib/common.mjs";
 import { builderRoot, byNamespace, usingsBlock } from "./lib/package-templates.mjs";
 import { nodeOf, packageShape, readDeps } from "./lib/repo.mjs";
@@ -111,7 +112,7 @@ export function resolveSlice(journal, input) {
   }
 
   const project = small ? `${app}/Aw.${pkg}.App.csproj` : `src/${pkg}/Aw.${pkg}.Features/Aw.${pkg}.Features.csproj`;
-  const generated = journal.exists(project) && /<ProjectReference\b[^>]*Aw\.Generators\.csproj"[^>]*OutputItemType="Analyzer"/.test(journal.read(project));
+  const generated = journal.exists(project) && projectRefs(journal.read(project)).some((ref) => ref.analyzer && ref.name === "Aw.Generators");
   return {
     generated,
     handler: generated && pkg === "Sindri" ? (method === "GET" ? "Query" : "Command") : null,

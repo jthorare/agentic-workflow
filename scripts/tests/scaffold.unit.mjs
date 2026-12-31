@@ -683,13 +683,24 @@ t("generated Sindri slices use query and command validators without a shared reg
   }
 });
 
+t("a commented generator reference leaves manual DI enabled", () => {
+  const d = tree();
+  demohttp(d);
+  const dir = path.join(d, "src/Demohttp/Aw.Demohttp.Features");
+  fs.appendFileSync(path.join(dir, "Aw.Demohttp.Features.csproj"),
+    '<!-- <ProjectReference Include="../../Aw.Generators/Aw.Generators.csproj" OutputItemType="Analyzer" /> -->');
+  const result = slice(d, { package: "Demohttp", slice: "GetJob", behavior: "gets_a_job", surface: "http", route: "GET /jobs" });
+  assert.equal(result.code, 0, result.err);
+  assert.match(fs.readFileSync(path.join(dir, "DemohttpFeaturesServiceCollectionExtensions.cs"), "utf8"), /AddScoped<GetJobService>/);
+});
+
 t("other generator-enabled projects register the validating wrapper as IService", () => {
   const d = tree();
   demohttp(d);
   const dir = path.join(d, "src/Demohttp/Aw.Demohttp.Features");
   const project = path.join(dir, "Aw.Demohttp.Features.csproj");
   fs.writeFileSync(project, fs.readFileSync(project, "utf8").replace("</Project>",
-    '<ItemGroup><ProjectReference Include="../../Aw.Generators/Aw.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" /></ItemGroup></Project>'));
+    '<ItemGroup><ProjectReference OutputItemType="Analyzer" Include="../../Aw.Generators/Aw.Generators.csproj" ReferenceOutputAssembly="false" /></ItemGroup></Project>'));
   const result = slice(d, { package: "Demohttp", slice: "GetJob", behavior: "gets_a_job", surface: "http", route: "GET /jobs" });
   assert.equal(result.code, 0, result.err);
   const wrapper = fs.readFileSync(path.join(dir, "GetJob/ValidatedGetJobService.cs"), "utf8");

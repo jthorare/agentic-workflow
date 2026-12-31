@@ -25,7 +25,7 @@ public sealed class DiRegistrationGeneratorTests
     {
         var driver = Driver().RunGeneratorsAndUpdateCompilation(Compile(""), out var output, out var diagnostics);
         Assert.Empty(diagnostics);
-        Assert.Empty(output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+        Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
         string text = Assert.Single(driver.GetRunResult().GeneratedTrees).ToString();
         Assert.Contains("AddSindriFeaturesGenerated(", text, StringComparison.Ordinal);
         Assert.Contains("return services;", text, StringComparison.Ordinal);
@@ -61,6 +61,7 @@ public sealed class DiRegistrationGeneratorTests
                 throw new System.NotImplementedException();
         }
         public class Write : ICommand<int>;
+        public class Change : ICommand<int>;
         public class Read : IQuery<int>;
         """;
 
@@ -70,17 +71,17 @@ public sealed class DiRegistrationGeneratorTests
         var compilation = Compile(Handlers + """
             internal class Check : Aw.Sindri.Features.Commands.AcceptAllValidator<Write>;
             [AwCommand(typeof(Check))] class Save : Handler<Write>;
-            [AwUngatedCommand] class Move : Handler<Write>;
+            [AwUngatedCommand] class Move : Handler<Change>;
             [AwQuery] class ListItems : Handler<Read>;
             [AwService(AwServiceLifetime.Singleton)] class @event;
             [AwService(AwServiceLifetime.Transient)] class Item;
             """);
         var driver = Driver().RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
         Assert.Empty(diagnostics);
-        Assert.Empty(output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+        Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
         string code = Assert.Single(driver.GetRunResult().GeneratedTrees).ToString();
         Assert.Contains(".AddCommand<global::Write, int, global::Save>", code, StringComparison.Ordinal);
-        Assert.Contains(".AddUngatedCommand<global::Write, int, global::Move>", code, StringComparison.Ordinal);
+        Assert.Contains(".AddUngatedCommand<global::Change, int, global::Move>", code, StringComparison.Ordinal);
         Assert.Contains(".AddQuery<global::Read, int, global::ListItems>", code, StringComparison.Ordinal);
         Assert.Contains("IValidator<global::Write>, global::Check>", code, StringComparison.Ordinal);
         Assert.Contains("global::Aw.Sindri.Features.Commands.AcceptAllValidator<global::Read>", code, StringComparison.Ordinal);
@@ -108,9 +109,9 @@ public sealed class DiRegistrationGeneratorTests
         var compilation = first.AddSyntaxTrees(second);
         var driver = Driver().RunGeneratorsAndUpdateCompilation(compilation, out var output, out var errors);
         Assert.Empty(errors);
-        Assert.Empty(output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+        Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
         string code = Assert.Single(driver.GetRunResult().GeneratedTrees).ToString();
-        Assert.Single(code.Split('\n').Where(line => line.Contains("AddScoped<global::Writer>", StringComparison.Ordinal)));
+        Assert.Single(code.Split('\n'), line => line.Contains("AddScoped<global::Writer>", StringComparison.Ordinal));
         Assert.Equal(2, code.Split('\n').Count(line => line.Contains("GetRequiredService<global::Writer>(sp)", StringComparison.Ordinal)));
         Assert.True(code.IndexOf("global::IA>", StringComparison.Ordinal) < code.IndexOf("global::IZ>", StringComparison.Ordinal));
         var reordered = compilation.RemoveAllSyntaxTrees().AddSyntaxTrees(compilation.SyntaxTrees.Reverse());
@@ -118,9 +119,22 @@ public sealed class DiRegistrationGeneratorTests
     }
 
     [Theory, Trait("Lane", "unit")]
+    [InlineData("[AwCommand] [AwUngatedCommand] class Both : Handler<Write>;")]
+    [InlineData("[AwCommand] class Save : Handler<Write>; [AwUngatedCommand] class Move : Handler<Write>;")]
+    public void Conflicting_handlers_cannot_bypass_the_command_gate(string source)
+    {
+        var result = Driver().RunGenerators(Compile(Handlers + source)).GetRunResult();
+        Assert.Equal("AWG004", Assert.Single(result.Diagnostics).Id);
+        string code = Assert.Single(result.GeneratedTrees).ToString();
+        Assert.DoesNotContain("AddCommand<", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("AddUngatedCommand<", code, StringComparison.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
     [InlineData("[AwService(AwServiceLifetime.Scoped)] abstract class Bad;", "AWG001")]
     [InlineData("[AwService(AwServiceLifetime.Scoped)] class Bad<T>;", "AWG001")]
     [InlineData("[AwService(AwServiceLifetime.Scoped, typeof(System.IDisposable))] class Bad;", "AWG002")]
+    [InlineData("[AwService(AwServiceLifetime.Transient, typeof(IService<Write, int>))] class Bad : Handler<Write>;", "AWG002")]
     [InlineData("[AwCommand(typeof(Read))] class Bad : Handler<Write>;", "AWG003")]
     [InlineData("[AwCommand] class Bad;", "AWG004")]
     [InlineData("[AwQuery] class Bad : Handler<Write>;", "AWG004")]
@@ -135,9 +149,26 @@ public sealed class DiRegistrationGeneratorTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void Sibling_assemblies_can_register_IService_directly()
+    {
+        const string Source = Handlers + "[AwService(AwServiceLifetime.Scoped, typeof(IService<Write, int>))] class Save : Handler<Write>;";
+        var compilation = Compile(Source.Replace("SindriCommandServiceCollectionExtensions", "OtherExtensions", StringComparison.Ordinal))
+            .WithAssemblyName("Aw.Other.Features");
+        var driver = Driver().RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
+        Assert.Empty(diagnostics);
+        Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        string code = Assert.Single(driver.GetRunResult().GeneratedTrees).ToString();
+        Assert.Contains("AddScoped<global::Aw.Kernel.Services.IService<global::Write, int>>", code, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void Command_requires_Sindri_extensions()
     {
-        var compilation = Compile("using Aw.Kernel.Registration; [AwCommand] class Bad;").WithAssemblyName("Aw.Other.Features");
-        Assert.Equal("AWG004", Assert.Single(Driver().RunGenerators(compilation).GetRunResult().Diagnostics).Id);
+        const string Source = Handlers + "[AwCommand] class Save : Handler<Write>;";
+        Assert.Empty(Driver().RunGenerators(Compile(Source)).GetRunResult().Diagnostics);
+        var outside = Compile(Source.Replace("SindriCommandServiceCollectionExtensions", "OtherExtensions", StringComparison.Ordinal))
+            .WithAssemblyName("Aw.Other.Features");
+        Assert.DoesNotContain(outside.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal("AWG004", Assert.Single(Driver().RunGenerators(outside).GetRunResult().Diagnostics).Id);
     }
 }

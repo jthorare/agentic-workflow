@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Registration = (string Code, string? Request);
 
 namespace Aw.Generators;
 
@@ -23,7 +24,7 @@ public sealed class DiRegistrationGenerator : IIncrementalGenerator
         "Aw.Registration", DiagnosticSeverity.Error, isEnabledByDefault: true);
     private static readonly DiagnosticDescriptor InvalidService = new(
         "AWG002", "Invalid service mapping", "measured: {0}, limit: implemented interfaces with one lifetime, "
-            + "fix: use interfaces implemented by the service and the same lifetime",
+            + "fix: use implemented interfaces and the same lifetime, and register Sindri requests through their handler markers",
         "Aw.Registration", DiagnosticSeverity.Error, isEnabledByDefault: true);
     private static readonly DiagnosticDescriptor InvalidValidator = new(
         "AWG003", "Invalid validator", "measured: {0}, limit: concrete IValidator<TRequest>, fix: provide a validator for this request or omit it",
@@ -47,7 +48,7 @@ public sealed class DiRegistrationGenerator : IIncrementalGenerator
             static (output, input) => Emit(output, input.Left, input.Right));
     }
 
-    private static IncrementalValuesProvider<string> Find(IncrementalGeneratorInitializationContext context, string kind)
+    private static IncrementalValuesProvider<Registration> Find(IncrementalGeneratorInitializationContext context, string kind)
     {
         var candidates = context.SyntaxProvider.ForAttributeWithMetadataName(Markers + kind + "Attribute",
             static (node, _) => node is TypeDeclarationSyntax,
@@ -59,17 +60,17 @@ public sealed class DiRegistrationGenerator : IIncrementalGenerator
                 output.ReportDiagnostic(error);
             }
         });
-        return candidates.Where(static c => c.Error is null).Select(static (c, _) => c.Code);
+        return candidates.Where(static c => c.Error is null).Select(static (c, _) => c.Entry);
     }
 
-    private static (string Code, Diagnostic? Error) Analyze(GeneratorAttributeSyntaxContext match, string kind)
+    private static (Registration Entry, Diagnostic? Error) Analyze(GeneratorAttributeSyntaxContext match, string kind)
     {
         var type = (INamedTypeSymbol)match.TargetSymbol;
         var compilation = match.SemanticModel.Compilation;
         string name = Display(type);
         if (!IsConcrete(compilation, type))
         {
-            return ("", Diagnostic.Create(InvalidType, match.TargetNode.GetLocation(), name));
+            return (default, Diagnostic.Create(InvalidType, match.TargetNode.GetLocation(), name));
         }
 
         if (kind == "Service")
@@ -77,21 +78,21 @@ public sealed class DiRegistrationGenerator : IIncrementalGenerator
             // Read every part of a partial class. Distinct at emission collapses repeats across syntax trees.
             var attributes = type.GetAttributes()
                 .Where(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, match.Attributes[0].AttributeClass));
-            var code = Service(type, name, attributes);
-            return code is null ? ("", Diagnostic.Create(InvalidService, match.TargetNode.GetLocation(), name)) : (code, null);
+            var code = Service(compilation, type, name, attributes);
+            return code is null ? (default, Diagnostic.Create(InvalidService, match.TargetNode.GetLocation(), name)) : ((code, null), null);
         }
 
         var service = compilation.GetTypeByMetadataName("Aw.Kernel.Services.IService`2");
         var contracts = type.AllInterfaces.Where(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, service)).ToArray();
         if (contracts.Length != 1 || !MatchesRequest(compilation, contracts[0], kind))
         {
-            return ("", Diagnostic.Create(InvalidHandler, match.TargetNode.GetLocation(), name));
+            return (default, Diagnostic.Create(InvalidHandler, match.TargetNode.GetLocation(), name));
         }
 
         return Handler(match, kind, contracts[0], name);
     }
 
-    private static (string Code, Diagnostic? Error) Handler(GeneratorAttributeSyntaxContext match, string kind, INamedTypeSymbol contract, string name)
+    private static (Registration Entry, Diagnostic? Error) Handler(GeneratorAttributeSyntaxContext match, string kind, INamedTypeSymbol contract, string name)
     {
         var compilation = match.SemanticModel.Compilation;
         var request = contract.TypeArguments[0];
@@ -102,15 +103,16 @@ public sealed class DiRegistrationGenerator : IIncrementalGenerator
             if (custom is not INamedTypeSymbol named || !IsConcrete(compilation, named)
                 || !named.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i, expected)))
             {
-                return ("", Diagnostic.Create(InvalidValidator, match.TargetNode.GetLocation(), Display(custom)));
+                return (default, Diagnostic.Create(InvalidValidator, match.TargetNode.GetLocation(), Display(custom)));
             }
 
             validator = Display(custom);
         }
 
         string arguments = Display(request) + ", " + Display(contract.TypeArguments[1]) + ", " + name;
-        return (Register + "Scoped<global::Aw.Kernel.Services.IValidator<" + Display(request) + ">, " + validator + ">(services);\n"
-            + "        global::" + Extensions + ".Add" + kind + "<" + arguments + ">(services);", null);
+        string code = Register + "Scoped<global::Aw.Kernel.Services.IValidator<" + Display(request) + ">, " + validator + ">(services);\n"
+            + "        global::" + Extensions + ".Add" + kind + "<" + arguments + ">(services);";
+        return ((code, Display(request)), null);
     }
 
     private static bool IsConcrete(Compilation compilation, INamedTypeSymbol type) =>
@@ -136,7 +138,13 @@ public sealed class DiRegistrationGenerator : IIncrementalGenerator
         return contract.TypeArguments[0].AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i, expected));
     }
 
-    private static string? Service(INamedTypeSymbol type, string name, IEnumerable<AttributeData> attributes)
+    // A direct IService mapping would let resolution skip authorization, validation and the command gate.
+    private static bool BypassesChain(Compilation compilation, ITypeSymbol service) =>
+        service is INamedTypeSymbol named
+        && SymbolEqualityComparer.Default.Equals(named.OriginalDefinition, compilation.GetTypeByMetadataName("Aw.Kernel.Services.IService`2"))
+        && (MatchesRequest(compilation, named, "Command") || MatchesRequest(compilation, named, "Query"));
+
+    private static string? Service(Compilation compilation, INamedTypeSymbol type, string name, IEnumerable<AttributeData> attributes)
     {
         var interfaces = new SortedSet<string>(StringComparer.Ordinal);
         string? lifetime = null;
@@ -158,7 +166,7 @@ public sealed class DiRegistrationGenerator : IIncrementalGenerator
             lifetime = current;
             if (args.Length > 1 && args[1].Value is ITypeSymbol service)
             {
-                if (!type.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i, service)))
+                if (!type.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i, service)) || BypassesChain(compilation, service))
                 {
                     return null;
                 }
@@ -180,7 +188,7 @@ public sealed class DiRegistrationGenerator : IIncrementalGenerator
 
     private static string Display(ITypeSymbol symbol) => symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 
-    private static void Emit(SourceProductionContext output, string assembly, ImmutableArray<string> registrations)
+    private static void Emit(SourceProductionContext output, string assembly, ImmutableArray<Registration> registrations)
     {
         string[] parts = assembly.Split('.');
         string suffix = string.Concat(parts.Skip(parts[0] == "Aw" ? 1 : 0));
@@ -198,12 +206,31 @@ public sealed class DiRegistrationGenerator : IIncrementalGenerator
             .Append(";\n\ninternal static class GeneratedServiceCollectionExtensions\n{\n    internal static ")
             .Append(Di).Append("IServiceCollection Add").Append(suffix).Append("Generated(this ")
             .Append(Di).Append("IServiceCollection services)\n    {\n");
-        foreach (string registration in registrations.Distinct(StringComparer.Ordinal).OrderBy(static s => s, StringComparer.Ordinal))
-        {
-            source.Append("        ").Append(registration).Append('\n');
-        }
-
+        AppendRegistrations(output, registrations, source);
         source.Append("        return services;\n    }\n}\n");
         output.AddSource("GeneratedServiceCollectionExtensions.g.cs", source.ToString());
+    }
+
+    private static void AppendRegistrations(SourceProductionContext output, ImmutableArray<Registration> registrations, StringBuilder source)
+    {
+        // A second handler for one request replaces the first chain in DI, potentially skipping the gate.
+        var entries = registrations.Distinct().OrderBy(static r => r.Code, StringComparer.Ordinal).ToArray();
+        var conflicts = entries.Where(static r => r.Request is not null)
+            .GroupBy(static r => r.Request, StringComparer.Ordinal)
+            .Where(static group => group.Count() > 1)
+            .Select(static group => group.Key)
+            .ToImmutableHashSet(StringComparer.Ordinal);
+        foreach (string? request in conflicts.OrderBy(static name => name, StringComparer.Ordinal))
+        {
+            output.ReportDiagnostic(Diagnostic.Create(InvalidHandler, Location.None, request));
+        }
+
+        foreach (var entry in entries)
+        {
+            if (entry.Request is null || !conflicts.Contains(entry.Request))
+            {
+                source.Append("        ").Append(entry.Code).Append('\n');
+            }
+        }
     }
 }

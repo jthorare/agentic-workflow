@@ -341,9 +341,9 @@ const projName = (p) => path.basename(p.replace(/\\/g, "/")).replace(/\.csproj$/
 // ProjectReferences in one file: { name, analyzer, buildOrder } where analyzer means OutputItemType="Analyzer"
 // (a build-time Roslyn reference, attribute or child element) and buildOrder means a non-analyzer
 // ReferenceOutputAssembly="false" (it orders the build and links nothing).
-function projectRefs(xml) {
+export function projectRefs(xml) {
   const refs = [];
-  for (const m of xml.matchAll(/<ProjectReference\b([^>]*?)(?:\/>|>([\s\S]*?)<\/ProjectReference>)/g)) {
+  for (const m of stripXmlComments(xml).matchAll(/<ProjectReference\b([^>]*?)(?:\/>|>([\s\S]*?)<\/ProjectReference>)/g)) {
     const inc = /\bInclude\s*=\s*(["'])(.*?)\1/.exec(m[1]);
     if (!inc) continue;
     const analyzer = /\bOutputItemType\s*=\s*(["'])Analyzer\1/i.test(m[1]) || /<OutputItemType>\s*Analyzer\s*<\/OutputItemType>/i.test(m[2] ?? "");
@@ -382,5 +382,5 @@ export function buildFiles(root) {
     ...["Directory.Build.props", "Directory.Build.targets"].map((f) => path.join(root, f)).filter((f) => fs.existsSync(f)),
     ...["src", "tests"].flatMap((d) => walk(path.join(root, d), SKIP_PROJECT_DIRS, (p) => /^Directory\.Build\.(props|targets)$/.test(path.basename(p)))),
   ];
-  return files.map((f) => ({ file: path.relative(root, f).split(path.sep).join("/"), refs: projectRefs(stripXmlComments(fs.readFileSync(f, "utf8"))) })).filter((f) => f.refs.length > 0);
+  return files.map((f) => ({ file: path.relative(root, f).split(path.sep).join("/"), refs: projectRefs(fs.readFileSync(f, "utf8")) })).filter((f) => f.refs.length > 0);
 }

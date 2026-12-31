@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using Aw.Kernel.Registration;
 using Aw.Context.Core.Trust;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;

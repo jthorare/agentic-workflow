@@ -1,6 +1,6 @@
-using Aw.Kernel.Registration;
 using Aw.Context.Core.Trust;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;

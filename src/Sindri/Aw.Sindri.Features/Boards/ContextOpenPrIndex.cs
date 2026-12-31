@@ -1,5 +1,4 @@
 using System.Globalization;
-using Aw.Kernel.Registration;
 using Aw.Context.Core.Audience;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Facade;
@@ -7,6 +6,7 @@ using Aw.Context.Core.Records;
 using Aw.Context.Core.Sources;
 using Aw.Context.Core.Sync;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Profile;
 
