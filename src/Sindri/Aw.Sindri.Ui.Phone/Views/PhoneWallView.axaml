@@ -69,7 +69,7 @@
                       <Path Width="16" Height="16" Data="{StaticResource Icon.Kind.Dialog}" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" StrokeJoin="Round" StrokeLineCap="Round" />
                     </Button>
                   </Panel>
-                  <ContentControl Content="{Binding Tools}" />
+                  <v:KeptHost Kept="{Binding Tools}" />
                 </l:NameAndTools>
                 <!-- One line for the wait, there with and without one, so that a question changes no rows of the computer's window. The space holds its
                      height. It goes while the terminal is typed in: the keyboard leaves few lines, and the terminal shows the question itself. -->
@@ -78,7 +78,7 @@
                   <TextBlock Classes="asks" FontSize="{DynamicResource Phone.Size.Banner}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{Binding Ask.Text}"
                              AutomationProperties.Name="{Binding Ask.Spoken}" IsVisible="{Binding Ask.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </Panel>
-                <ContentControl Classes="screen" Content="{Binding View}" Margin="12,0,8,0" />
+                <v:KeptHost Classes="screen" Kept="{Binding View}" Margin="12,0,8,0" />
               </DockPanel>
             </Border>
           </DataTemplate>
