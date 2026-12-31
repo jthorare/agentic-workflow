@@ -4,7 +4,7 @@ namespace Aw.Sindri.Infrastructure.Workflows.Activities;
 /// Where the adapter keeps its files under the Sindri home: the facts a start or a desk report stored, the nonces, and
 /// the event bridge's cursor.
 /// </summary>
-/// <param name="Home">The Sindri home, as <c>TemporalSettings</c> reads it.</param>
+/// <param name="Home">The Sindri home directory from the worker settings.</param>
 internal sealed record WorkflowsHome(string Home)
 {
     /// <summary>Facts by SHA-256, stored 0600 before the start or the completion that references them.</summary>
