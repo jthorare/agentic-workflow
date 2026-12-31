@@ -111,6 +111,34 @@ public sealed class StockWorkflowTemplatesWalkTests
         Assert.False(pending["isRed"]!.GetValue<bool>());
         Assert.False(pending["isGreen"]!.GetValue<bool>());
         Assert.Equal("pending", pending["state"]!.GetValue<string>());
+
+        const string cancelledSiblingOnLatest = """{"total_count":2,"workflow_runs":[{"id":502,"workflow_id":1,"name":"Main build","head_sha":"fff66669999","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/502","repository":{"full_name":"acme/app"}},{"id":501,"workflow_id":2,"name":"CI","head_sha":"fff66669999","status":"completed","conclusion":"cancelled","html_url":"https://github.com/acme/app/actions/runs/501","repository":{"full_name":"acme/app"}}]}""";
+        var cancelledSibling = RunCode(parseCode, cancelledSiblingOnLatest);
+        Assert.False(cancelledSibling["isRed"]!.GetValue<bool>());
+        Assert.False(cancelledSibling["isGreen"]!.GetValue<bool>());
+        Assert.Equal("pending", cancelledSibling["state"]!.GetValue<string>());
+
+        const string rerunAfterCancelledPasses = """{"total_count":3,"workflow_runs":[{"id":503,"workflow_id":2,"name":"CI","head_sha":"fff66669999","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/503","repository":{"full_name":"acme/app"}},{"id":502,"workflow_id":1,"name":"Main build","head_sha":"fff66669999","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/502","repository":{"full_name":"acme/app"}},{"id":501,"workflow_id":2,"name":"CI","head_sha":"fff66669999","status":"completed","conclusion":"cancelled","html_url":"https://github.com/acme/app/actions/runs/501","repository":{"full_name":"acme/app"}}]}""";
+        var rerunGreen = RunCode(parseCode, rerunAfterCancelledPasses);
+        Assert.False(rerunGreen["isRed"]!.GetValue<bool>());
+        Assert.True(rerunGreen["isGreen"]!.GetValue<bool>());
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public void The_main_health_watch_poll_does_not_filter_out_pending_runs_and_parser_fails_on_malformed_payloads()
+    {
+        var spec = Templates().Single(static t => t.Name == "main-health-watch-v1.yaml").Spec;
+        var pollArgs = spec["nodes"]!.AsArray()
+            .Select(static n => n!.AsObject())
+            .Single(static n => string.Equals(n["id"]!.GetValue<string>(), "poll", StringComparison.Ordinal))["config"]!["arguments"]!.AsObject();
+        Assert.False(pollArgs.ContainsKey("status"), "poll must not filter on status=completed or pending/in_progress sibling runs disappear from workflow_runs");
+
+        var parseCode = MainHealthWatchParseCode();
+        foreach (var bad in new[] { """{"message":"Not Found"}""", "\"gateway timeout\"", "null" })
+        {
+            var run = InProcessCodePort.Execute(parseCode, bad, TestContext.Current.CancellationToken);
+            Assert.True(run.IsError, $"expected malformed payload {bad} to fail parse");
+        }
     }
 
     private static string MainHealthWatchParseCode() =>
