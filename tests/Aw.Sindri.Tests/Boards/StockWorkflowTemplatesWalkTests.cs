@@ -71,6 +71,133 @@ public sealed class StockWorkflowTemplatesWalkTests
         Assert.Equal(1, result["remaining"]!.GetValue<int>());
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public void The_main_health_watch_parser_ignores_in_progress_runs_and_formats_a_deduplicated_red_card()
+    {
+        var parseCode = MainHealthWatchParseCode();
+
+        const string onlyInProgress = """{"total_count":2,"workflow_runs":[{"id":101,"workflow_id":1,"name":"CI","head_sha":"bbb22229999","status":"in_progress","conclusion":null,"html_url":"https://github.com/acme/app/actions/runs/101","repository":{"full_name":"acme/app"}},{"id":100,"workflow_id":2,"name":"Docs","head_sha":"bbb22229999","status":"queued","conclusion":null,"html_url":"https://github.com/acme/app/actions/runs/100","repository":{"full_name":"acme/app"}}]}""";
+        var noneCompleted = RunCode(parseCode, onlyInProgress);
+        Assert.False(noneCompleted["hasCompletedRun"]!.GetValue<bool>());
+        Assert.False(noneCompleted["isRed"]!.GetValue<bool>());
+        Assert.False(noneCompleted["isGreen"]!.GetValue<bool>());
+        Assert.Equal(string.Empty, noneCompleted["redTag"]!.GetValue<string>());
+
+        const string redWithNewerInProgress = """{"total_count":3,"workflow_runs":[{"id":203,"workflow_id":1,"name":"CI","head_sha":"ccc33339999","status":"in_progress","conclusion":null,"html_url":"https://github.com/acme/app/actions/runs/203","repository":{"full_name":"acme/app"}},{"id":202,"workflow_id":1,"name":"CI\nBuild","head_sha":"aaa11119999","status":"completed","conclusion":"failure","run_attempt":2,"html_url":"https://github.com/acme/app/actions/runs/202","repository":{"full_name":"acme/app"}},{"id":201,"workflow_id":2,"name":"Docs","head_sha":"aaa11119999","status":"completed","conclusion":"timed_out","run_attempt":1,"html_url":"https://github.com/acme/app/actions/runs/201","repository":{"full_name":"acme/app"}}]}""";
+        var red = RunCode(parseCode, redWithNewerInProgress);
+        Assert.True(red["isRed"]!.GetValue<bool>());
+        Assert.False(red["isGreen"]!.GetValue<bool>());
+        Assert.Equal("aaa1111", red["shortSha"]!.GetValue<string>());
+        Assert.Equal("main-ci-red:acme/app:aaa1111", red["localKey"]!.GetValue<string>());
+        Assert.Equal("main-ci-red-active:acme/app:main", red["redTag"]!.GetValue<string>());
+        Assert.Equal("main-ci-red:acme/app:aaa1111|CI Build=failure#202:2,Docs=timed_out#201:1", red["alertKey"]!.GetValue<string>());
+        Assert.Equal(2, red["failedCount"]!.GetValue<int>());
+        var title = red["cardTitle"]!.GetValue<string>();
+        Assert.Equal("Main CI red on aaa1111: CI Build, Docs (2 failed)", title);
+        Assert.DoesNotContain('\n', title);
+        Assert.DoesNotContain('{', title);
+
+        const string newFailingRunOnSameSha = """{"total_count":1,"workflow_runs":[{"id":299,"workflow_id":1,"name":"CI\nBuild","head_sha":"aaa11119999","status":"completed","conclusion":"failure","run_attempt":1,"html_url":"https://github.com/acme/app/actions/runs/299","repository":{"full_name":"acme/app"}}]}""";
+        var reFailed = RunCode(parseCode, newFailingRunOnSameSha);
+        Assert.Equal("main-ci-red:acme/app:aaa1111|CI Build=failure#299:1", reFailed["alertKey"]!.GetValue<string>());
+        Assert.NotEqual(red["alertKey"]!.GetValue<string>(), reFailed["alertKey"]!.GetValue<string>(), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public void The_main_health_watch_parser_marks_green_after_rerun_and_holds_recovery_while_sibling_runs()
+    {
+        var parseCode = MainHealthWatchParseCode();
+
+        const string rerunPassedOnSameSha = """{"total_count":2,"workflow_runs":[{"id":302,"workflow_id":1,"name":"CI","head_sha":"ddd44449999","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/302","repository":{"full_name":"acme/app"}},{"id":301,"workflow_id":1,"name":"CI","head_sha":"ddd44449999","status":"completed","conclusion":"failure","html_url":"https://github.com/acme/app/actions/runs/301","repository":{"full_name":"acme/app"}}]}""";
+        var recovered = RunCode(parseCode, rerunPassedOnSameSha);
+        Assert.False(recovered["isRed"]!.GetValue<bool>());
+        Assert.True(recovered["isGreen"]!.GetValue<bool>());
+        Assert.Equal("ddd4444", recovered["shortSha"]!.GetValue<string>());
+
+        const string partialGreenWhileOtherWorkflowRuns = """{"total_count":2,"workflow_runs":[{"id":402,"workflow_id":2,"name":"Tests","head_sha":"eee55559999","status":"in_progress","conclusion":null,"html_url":"https://github.com/acme/app/actions/runs/402","repository":{"full_name":"acme/app"}},{"id":401,"workflow_id":1,"name":"Lint","head_sha":"eee55559999","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/401","repository":{"full_name":"acme/app"}}]}""";
+        var pending = RunCode(parseCode, partialGreenWhileOtherWorkflowRuns);
+        Assert.False(pending["isRed"]!.GetValue<bool>());
+        Assert.False(pending["isGreen"]!.GetValue<bool>());
+        Assert.Equal("pending", pending["state"]!.GetValue<string>());
+
+        const string cancelledSiblingOnLatest = """{"total_count":2,"workflow_runs":[{"id":502,"workflow_id":1,"name":"Main build","head_sha":"fff66669999","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/502","repository":{"full_name":"acme/app"}},{"id":501,"workflow_id":2,"name":"CI","head_sha":"fff66669999","status":"completed","conclusion":"cancelled","html_url":"https://github.com/acme/app/actions/runs/501","repository":{"full_name":"acme/app"}}]}""";
+        var cancelledSibling = RunCode(parseCode, cancelledSiblingOnLatest);
+        Assert.False(cancelledSibling["isRed"]!.GetValue<bool>());
+        Assert.False(cancelledSibling["isGreen"]!.GetValue<bool>());
+        Assert.Equal("pending", cancelledSibling["state"]!.GetValue<string>());
+
+        const string rerunAfterCancelledPasses = """{"total_count":3,"workflow_runs":[{"id":503,"workflow_id":2,"name":"CI","head_sha":"fff66669999","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/503","repository":{"full_name":"acme/app"}},{"id":502,"workflow_id":1,"name":"Main build","head_sha":"fff66669999","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/502","repository":{"full_name":"acme/app"}},{"id":501,"workflow_id":2,"name":"CI","head_sha":"fff66669999","status":"completed","conclusion":"cancelled","html_url":"https://github.com/acme/app/actions/runs/501","repository":{"full_name":"acme/app"}}]}""";
+        var rerunGreen = RunCode(parseCode, rerunAfterCancelledPasses);
+        Assert.False(rerunGreen["isRed"]!.GetValue<bool>());
+        Assert.True(rerunGreen["isGreen"]!.GetValue<bool>());
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public void The_main_health_watch_parser_holds_stale_null_and_shadowed_skipped_runs_and_reports_a_passing_workflow()
+    {
+        var parseCode = MainHealthWatchParseCode();
+
+        const string staleSibling = """{"total_count":2,"workflow_runs":[{"id":602,"workflow_id":1,"name":"Main build","head_sha":"11122229999","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/602","repository":{"full_name":"acme/app"}},{"id":601,"workflow_id":2,"name":"CI","head_sha":"11122229999","status":"completed","conclusion":"stale","html_url":"https://github.com/acme/app/actions/runs/601","repository":{"full_name":"acme/app"}}]}""";
+        var stale = RunCode(parseCode, staleSibling);
+        Assert.False(stale["isGreen"]!.GetValue<bool>());
+        Assert.Equal("pending", stale["state"]!.GetValue<string>());
+
+        const string nullSibling = """{"total_count":2,"workflow_runs":[{"id":604,"workflow_id":1,"name":"Main build","head_sha":"22233339999","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/604","repository":{"full_name":"acme/app"}},{"id":603,"workflow_id":2,"name":"CI","head_sha":"22233339999","status":"completed","conclusion":null,"html_url":"https://github.com/acme/app/actions/runs/603","repository":{"full_name":"acme/app"}}]}""";
+        var nullConclusion = RunCode(parseCode, nullSibling);
+        Assert.False(nullConclusion["isGreen"]!.GetValue<bool>());
+        Assert.Equal("pending", nullConclusion["state"]!.GetValue<string>());
+
+        const string shadowedSkippedWithSibling = """{"total_count":3,"workflow_runs":[{"id":502,"workflow_id":2,"name":"CI","head_sha":"33344449999","head_branch":"release/2","status":"completed","conclusion":"skipped","html_url":"https://github.com/acme/app/actions/runs/502","repository":{"full_name":"acme/app"}},{"id":501,"workflow_id":2,"name":"CI","head_sha":"33344449999","head_branch":"release/2","status":"completed","conclusion":"failure","html_url":"https://github.com/acme/app/actions/runs/501","repository":{"full_name":"acme/app"}},{"id":500,"workflow_id":1,"name":"Main build","head_sha":"33344449999","head_branch":"release/2","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/500","repository":{"full_name":"acme/app"}}]}""";
+        var shadowedSkipped = RunCode(parseCode, shadowedSkippedWithSibling);
+        Assert.Equal("red", shadowedSkipped["state"]!.GetValue<string>());
+        Assert.True(shadowedSkipped["isRed"]!.GetValue<bool>());
+        Assert.False(shadowedSkipped["isGreen"]!.GetValue<bool>());
+        Assert.Equal("main-ci-red-active:acme/app:release/2", shadowedSkipped["redTag"]!.GetValue<string>());
+
+        const string shadowedNeutralWithSibling = """{"total_count":3,"workflow_runs":[{"id":505,"workflow_id":2,"name":"CI","head_sha":"33344449999","head_branch":"main","status":"completed","conclusion":"neutral","html_url":"https://github.com/acme/app/actions/runs/505","repository":{"full_name":"acme/app"}},{"id":504,"workflow_id":2,"name":"CI","head_sha":"33344449999","head_branch":"main","status":"completed","conclusion":"failure","html_url":"https://github.com/acme/app/actions/runs/504","repository":{"full_name":"acme/app"}},{"id":503,"workflow_id":1,"name":"Main build","head_sha":"33344449999","head_branch":"main","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/503","repository":{"full_name":"acme/app"}}]}""";
+        var shadowedNeutral = RunCode(parseCode, shadowedNeutralWithSibling);
+        Assert.Equal("red", shadowedNeutral["state"]!.GetValue<string>());
+        Assert.True(shadowedNeutral["isRed"]!.GetValue<bool>());
+        Assert.False(shadowedNeutral["isGreen"]!.GetValue<bool>());
+
+        const string skippedBeforeSuccess = """{"total_count":2,"workflow_runs":[{"id":702,"workflow_id":2,"name":"Docs","head_sha":"44455559999","head_branch":"main","status":"completed","conclusion":"skipped","html_url":"https://github.com/acme/app/actions/runs/702","repository":{"full_name":"acme/app"}},{"id":701,"workflow_id":1,"name":"CI","head_sha":"44455559999","head_branch":"main","status":"completed","conclusion":"success","html_url":"https://github.com/acme/app/actions/runs/701","repository":{"full_name":"acme/app"}}]}""";
+        var greenWithSkipped = RunCode(parseCode, skippedBeforeSuccess);
+        Assert.True(greenWithSkipped["isGreen"]!.GetValue<bool>());
+        Assert.Equal("CI", greenWithSkipped["workflowName"]!.GetValue<string>());
+        Assert.Equal("main-ci-red-active:acme/app:main", greenWithSkipped["redTag"]!.GetValue<string>());
+        Assert.Contains("(CI passed)", greenWithSkipped["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.DoesNotContain("Docs passed", greenWithSkipped["summary"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public void The_main_health_watch_poll_does_not_filter_out_pending_runs_and_parser_fails_on_malformed_payloads()
+    {
+        var spec = Templates().Single(static t => t.Name == "main-health-watch-v1.yaml").Spec;
+        var pollArgs = spec["nodes"]!.AsArray()
+            .Select(static n => n!.AsObject())
+            .Single(static n => string.Equals(n["id"]!.GetValue<string>(), "poll", StringComparison.Ordinal))["config"]!["arguments"]!.AsObject();
+        Assert.False(pollArgs.ContainsKey("status"), "poll must not filter on status=completed or pending/in_progress sibling runs disappear from workflow_runs");
+
+        var parseCode = MainHealthWatchParseCode();
+        foreach (var bad in new[] { """{"message":"Not Found"}""", "\"gateway timeout\"", "null" })
+        {
+            var run = InProcessCodePort.Execute(parseCode, bad, TestContext.Current.CancellationToken);
+            Assert.True(run.IsError, $"expected malformed payload {bad} to fail parse");
+        }
+    }
+
+    private static string MainHealthWatchParseCode() =>
+        Templates().Single(static t => t.Name == "main-health-watch-v1.yaml").Spec["nodes"]!.AsArray()
+            .Select(static n => n!.AsObject())
+            .Single(static n => string.Equals(n["id"]!.GetValue<string>(), "parse", StringComparison.Ordinal))["config"]!["code"]!.GetValue<string>();
+
+    private static JsonObject RunCode(string code, string jsonInput)
+    {
+        var run = InProcessCodePort.Execute(code, jsonInput, TestContext.Current.CancellationToken);
+        Assert.True(run.IsSuccess, run.IsError ? run.Error.ToString() : string.Empty);
+        return JsonNode.Parse(run.Value)!.AsObject();
+    }
+
     private static IEnumerable<(string Name, JsonObject Spec)> Templates()
     {
         var yaml = new YamlToJsonConverter();

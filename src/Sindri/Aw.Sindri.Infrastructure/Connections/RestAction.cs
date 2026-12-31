@@ -8,6 +8,7 @@ namespace Aw.Sindri.Infrastructure.Connections;
 /// <param name="Path">The path; '{name}' parts are filled from the arguments of the same name.</param>
 /// <param name="BareKey">True when the provider wants the key without 'Bearer '.</param>
 /// <param name="BodyDefaults">Default JSON string fields merged into a non-GET body when the caller omitted them.</param>
+/// <param name="ProjectResponse">Optional response projection that trims bulky provider payloads before they enter workflow node outputs.</param>
 internal sealed record RestAction(
     string Name,
     string Description,
@@ -15,4 +16,5 @@ internal sealed record RestAction(
     string Host,
     string Path,
     bool BareKey = false,
-    IReadOnlyDictionary<string, string>? BodyDefaults = null);
+    IReadOnlyDictionary<string, string>? BodyDefaults = null,
+    Func<string, string>? ProjectResponse = null);
