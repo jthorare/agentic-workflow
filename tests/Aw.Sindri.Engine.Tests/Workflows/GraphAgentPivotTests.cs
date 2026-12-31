@@ -8,6 +8,8 @@ namespace Aw.Sindri.Tests.Workflows;
 [Lane(TestLane.Integration)]
 public sealed class GraphAgentPivotTests
 {
+    private static readonly string[] _turnEvents = ["launch-returned", "close"];
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static AgentSessionState Limit => new(AgentSessionEnd.UsageLimit);
@@ -28,7 +30,7 @@ public sealed class GraphAgentPivotTests
         Assert.Equal(WorkflowRunStatus.Failed, final.Status);
         Assert.Contains("usage limit", (await AgentNodeRig.Row(rig, run)).Error, StringComparison.Ordinal);
         Assert.Equal([false, true, true, true, true], runtime.Launches.Select(static l => l.Pivot));
-        Assert.Equal(Enumerable.Repeat(new[] { "launch-returned", "close" }, 5).SelectMany(static pair => pair), runtime.Order);
+        Assert.Equal(Enumerable.Repeat(_turnEvents, 5).SelectMany(static pair => pair), runtime.Order, StringComparer.Ordinal);
         Assert.Equal(5, runtime.Closes.Select(static close => close.Launch).Distinct(StringComparer.Ordinal).Count());
         Assert.All(runtime.Closes, close => Assert.Equal(runtime.Closes[0].StartHead, close.StartHead));
     }

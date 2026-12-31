@@ -25,14 +25,14 @@ public sealed class GraphAgentLoopFailoverTests
         runtime.End(new(AgentSessionEnd.Stalled));
         await runtime.ContinuationWatching.WaitAsync(TimeSpan.FromSeconds(30), Token);
         var after = await handle.DescribeAsync();
-        Assert.NotEqual(before.RunId, after.RunId);
+        Assert.NotEqual(before.RunId, after.RunId, StringComparer.Ordinal);
         await rig.RestartWorker();
         runtime.EndContinuation(new(AgentSessionEnd.UsageLimit));
         Assert.Equal(WorkflowRunStatus.Failed, (await rig.Final(run)).Status);
 
         Assert.Equal([0, 1, 2, 3, 4], runtime.Launches.Select(static launch => launch.TurnIndex));
         Assert.All(runtime.Launches.Skip(1), launch => Assert.NotNull(launch.Brief));
-        Assert.Equal(runtime.Closes.Take(4).Select(static close => close.Launch), runtime.Launches.Skip(1).Select(static launch => launch.After));
+        Assert.Equal(runtime.Closes.Take(4).Select(static close => close.Launch), runtime.Launches.Skip(1).Select(static launch => launch.After), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -45,8 +45,8 @@ public sealed class GraphAgentLoopFailoverTests
 
         Assert.Equal(WorkflowRunStatus.Failed, (await rig.Final(run)).Status);
         Assert.Contains("SND-QUOTA-002", (await AgentNodeRig.Row(rig, run)).Error, StringComparison.Ordinal);
-        Assert.Single(runtime.Launches);
-        Assert.Single(runtime.Closes);
+        _ = Assert.Single(runtime.Launches);
+        _ = Assert.Single(runtime.Closes);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class GraphAgentLoopFailoverTests
         _ = await rig.Client.GetWorkflowHandle(run.Value).ExecuteUpdateAsync<string>("Answer", [answer],
             new WorkflowUpdateOptions { Rpc = new RpcOptions { CancellationToken = limit.Token } });
         Assert.Equal(WorkflowRunStatus.Failed, (await rig.Final(run)).Status);
-        Assert.Single(runtime.Launches);
+        _ = Assert.Single(runtime.Launches);
         Assert.Empty(runtime.Closes);
     }
 }

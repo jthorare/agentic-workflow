@@ -46,6 +46,12 @@ internal sealed partial class GraphRig : IAsyncDisposable
     /// <summary>What 'run_workflow' calls through: a test answers a wait itself to stand for a long one.</summary>
     public RigCalls Calls { get; }
 
+    private TemporalGraphRunLauncher Launcher(IAgentNodeRuntime? agents, int attempts) =>
+        new(_ => ValueTask.FromResult(Results.Success(Client)), _taskQueue, attempts)
+        {
+            HistoryLimit = (agents as FakeAgentNodeRuntime)?.HistoryLimit ?? 40_000,
+        };
+
     private GraphRig(SindriTimeSkippingServer server, RigLog log, IAgentNodeRuntime? agents, ForEachLimits? forEachLimits, int agentLaunchAttempts = 0, IReadOnlyList<IGraphBlock>? moreBlocks = null, Action<TemporalWorkerOptions>? moreActivities = null)
     {
         _server = server;
@@ -68,10 +74,7 @@ internal sealed partial class GraphRig : IAsyncDisposable
         held.Hold(_ledger.Acquire(probe.Self(), Token).AsTask().GetAwaiter().GetResult().Value);
         var ids = new SequentialIdGenerator();
         var mirror = new GraphMirror(_ledger, held, new EventFactory(EventScope.ControlPlane, clock, ids, SliceHarness.Json, new AsyncLocalCallerContextAccessor(ids)));
-        var launcher = new TemporalGraphRunLauncher(_ => ValueTask.FromResult(Results.Success(Client)), _taskQueue, agentLaunchAttempts)
-        {
-            HistoryLimit = (agents as FakeAgentNodeRuntime)?.HistoryLimit ?? 40_000,
-        };
+        var launcher = Launcher(agents, agentLaunchAttempts);
         var starter = _starter = new GraphRunStarter(RunFaults, launcher, mirror, clock, NullLogger<GraphRunStarter>.Instance);
         // why: the real wait polls on a clock; the fake one never moves while a node waits, so the caller gets the system clock
         var caller = new GraphWorkflowCaller(Workflows, Runs, starter, new InMemoryProfiles(), TimeProvider.System);
