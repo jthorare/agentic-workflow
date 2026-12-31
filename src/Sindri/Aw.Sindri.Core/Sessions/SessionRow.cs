@@ -34,6 +34,10 @@ public sealed record SessionRow(
     /// <summary>The workflow instance, Step and attempt of the Sindri launch this session belongs to; null when no launch of Sindri's is known for it.</summary>
     public LaunchStep? Launch { get; init; }
 
+    /// <summary>True for a card's own agent, outside the workflow and queue counts.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool BoardAgent { get; init; }
+
     /// <summary>The agent's process id (human callers only).</summary>
     public int? Pid { get; init; }
 

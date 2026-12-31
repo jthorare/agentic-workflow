@@ -1,4 +1,5 @@
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
 using Aw.Sindri.Ui.ViewModels.Queue;
@@ -84,6 +85,15 @@ internal sealed partial class ShellViewModel
         {
             Queue.ShowRuns(runs.Value);
         }
+
+        Recount();
+    }
+
+    // Working to idle does not emit an event. Refresh on the heartbeat independently of the queue.
+    private async Task ReadBoardAgents(Uri url, CancellationToken cancellationToken)
+    {
+        var agents = await _api.Sessions(url, new SessionQuery(State: "running"), cancellationToken).ConfigureAwait(true);
+        Queue.ShowBoardAgents(agents.IsSuccess ? agents.Value : null);
 
         Recount();
     }
