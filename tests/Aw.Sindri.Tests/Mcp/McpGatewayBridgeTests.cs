@@ -198,15 +198,25 @@ public sealed class McpGatewayBridgeTests
         session.Input.Send("{");
         session.Input.Send("""{"jsonrpc":"2.0","id":33,"id":34,"method":"ping"}""");
         session.Input.Send("""{"jsonrpc":"2.0","id":34,"method":123}""");
+        session.Input.Send("""{"jsonrpc":"2.0","id":35,"method":{}}""");
+        session.Input.Send("""{"jsonrpc":"2.0","id":36,"method":[]}""");
+        session.Input.Send("""{"jsonrpc":"2.0","id":37,"method":null}""");
+        session.Input.Send("""{"jsonrpc":"2.0","id":38,"result":{}}""");
         await Eventually(() => server.Requests.Count == 32);
         session.Input.Complete();
         Assert.Equal(0, await session.Run.WaitAsync(TimeSpan.FromSeconds(1), _fast.Clock, Token));
         var replies = Lines(session.Output.ToString());
-        Assert.Equal(4, replies.Length);
+        Assert.Equal(7, replies.Length);
         var busy = JsonNode.Parse(replies[0])!;
         Assert.Equal(-32700, (int)JsonNode.Parse(replies[1])!["error"]!["code"]!);
         Assert.Equal(-32700, (int)JsonNode.Parse(replies[2])!["error"]!["code"]!);
-        Assert.Equal(-32600, (int)JsonNode.Parse(replies[3])!["error"]!["code"]!);
+        for (var i = 3; i < replies.Length; i++)
+        {
+            var invalid = JsonNode.Parse(replies[i])!;
+            Assert.Equal(i + 31, (int)invalid["id"]!);
+            Assert.Equal(-32600, (int)invalid["error"]!["code"]!);
+        }
+
         Assert.Equal(33, (int)busy["id"]!);
         Assert.Equal(-32000, (int)busy["error"]!["code"]!);
         Assert.Equal(32, server.Requests.Count);
