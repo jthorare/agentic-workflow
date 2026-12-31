@@ -138,4 +138,51 @@ internal sealed partial class BoardCardsProjection
         BoardCardConflict[] left = [.. open.Where(c => !string.Equals(c.Target, target, StringComparison.Ordinal))];
         return card with { Conflicts = left.Length == 0 ? null : left };
     }
+
+    // why: green checks leave nothing to wait for, and no run asks about a green commit
+    private async ValueTask<Result<Unit>> Observed(Fold fold)
+    {
+        var payload = events.Payload<BoardPrObserved>(fold.Recorded);
+        if (payload.IsError)
+        {
+            return payload.Error;
+        }
+
+        var p = payload.Value;
+        var merged = p.HeadSha is not null && string.Equals(p.Kind, "merged", StringComparison.Ordinal);
+        if (!merged && !Green(p))
+        {
+            return Unit.Value;
+        }
+
+        var cards = await fold.Rows.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.PrimaryPr,
+            BoardPr.Format(p.Repo, p.Number), fold.Cancellation).ConfigureAwait(false);
+        if (cards.IsError)
+        {
+            return cards.Error;
+        }
+
+        foreach (var card in cards.Value)
+        {
+            var forgot = merged
+                ? await Merged(fold, card, p.HeadSha).ConfigureAwait(false)
+                : await ForgetBaseLine(fold, card).ConfigureAwait(false);
+            if (forgot.IsError)
+            {
+                return forgot.Error;
+            }
+        }
+
+        return Unit.Value;
+    }
+
+    private static bool Green(BoardPrObserved p) =>
+        string.Equals(p.Kind, "checks", StringComparison.Ordinal) && string.Equals(p.Outcome, "green", StringComparison.Ordinal);
+
+    private static ValueTask<Result<Unit>> Merged(Fold fold, BoardCardRow card, string? head)
+    {
+        var summary = card.ProofSummary?.Merged(head);
+        return summary == card.ProofSummary ? ValueTask.FromResult<Result<Unit>>(Unit.Value)
+            : fold.Rows.Put(ViewNames.BoardCards, card.Id.Value, card with { ProofSummary = summary }, fold.Cancellation);
+    }
 }
