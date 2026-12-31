@@ -4,9 +4,9 @@ using Aw.Context.Core.History;
 using Aw.Context.Core.Lenses;
 using Aw.Context.Core.Results;
 using Aw.Context.Core.Sources;
-using Aw.Sindri.Host.Commands.Context;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Host;
+using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Host.Commands.Context;
 
 namespace Aw.Sindri.Tests.ContextCalls;
 

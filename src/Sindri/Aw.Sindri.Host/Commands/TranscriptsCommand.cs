@@ -1,8 +1,8 @@
 using Aw.Sindri.Core;
 using Aw.Sindri.Host.Commands.Transcripts;
+using Aw.Transcripts.Core;
 using Aw.Transcripts.Core.Ports;
 using Aw.Transcripts.Core.Refs;
-using Aw.Transcripts.Core;
 
 namespace Aw.Sindri.Host.Commands;
 

@@ -1,6 +1,6 @@
 using Aw.Kernel.Services;
-using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.GetRepoStatus;
 
 namespace Aw.Sindri.Host.Commands;

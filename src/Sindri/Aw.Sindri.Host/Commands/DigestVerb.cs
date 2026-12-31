@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Home.Http;
-using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Text;
 using DigestEntry = Aw.Sindri.Contracts.Home.Http.DigestEntry;
 
 namespace Aw.Sindri.Host.Commands;

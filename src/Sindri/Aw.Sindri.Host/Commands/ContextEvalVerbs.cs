@@ -1,9 +1,9 @@
+using Aw.Context.Core;
 using Aw.Context.Core.Engine;
-using Aw.Context.Core.Eval.MapQuality;
 using Aw.Context.Core.Eval;
+using Aw.Context.Core.Eval.MapQuality;
 using Aw.Context.Core.Facade;
 using Aw.Context.Core.Results;
-using Aw.Context.Core;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Host.Text;

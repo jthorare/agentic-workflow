@@ -1,8 +1,8 @@
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Home.Http;
-using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Ids;
 using ColdSwitchBrief = Aw.Sindri.Contracts.Home.Http.ColdSwitchBrief;
 using HandoffLink = Aw.Sindri.Contracts.Home.Http.HandoffLink;
 

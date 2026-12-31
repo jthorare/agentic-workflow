@@ -1,5 +1,5 @@
-using Aw.Kernel.Testing;
 using Aw.Kernel;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Contracts.Sessions;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Start;

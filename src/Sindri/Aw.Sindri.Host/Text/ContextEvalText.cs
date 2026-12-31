@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text;
+using Aw.Context.Core.Eval;
 using Aw.Context.Core.Eval.Backtest;
 using Aw.Context.Core.Eval.MapQuality;
-using Aw.Context.Core.Eval;
 
 namespace Aw.Sindri.Host.Text;
 

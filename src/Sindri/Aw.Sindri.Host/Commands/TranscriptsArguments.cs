@@ -1,8 +1,8 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core;
-using Aw.Transcripts.Core.Sessions;
+using Aw.Sindri.Core.Text;
 using Aw.Transcripts.Core;
+using Aw.Transcripts.Core.Sessions;
 
 namespace Aw.Sindri.Host.Commands;
 

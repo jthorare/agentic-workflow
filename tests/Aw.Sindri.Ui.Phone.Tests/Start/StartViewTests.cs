@@ -1,10 +1,10 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Avalonia;
 using Aw.Kernel;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Contracts.Sessions;

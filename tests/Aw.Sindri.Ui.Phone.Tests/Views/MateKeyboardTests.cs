@@ -1,10 +1,10 @@
 using System.Globalization;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Avalonia;
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Boards;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;

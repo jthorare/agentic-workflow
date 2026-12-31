@@ -2,9 +2,9 @@ using System.Globalization;
 using System.Text;
 using Aw.Kernel.Text;
 using Aw.Sindri.Host.Commands.Transcripts;
+using Aw.Transcripts.Core;
 using Aw.Transcripts.Core.Sessions;
 using Aw.Transcripts.Core.Turns;
-using Aw.Transcripts.Core;
 
 namespace Aw.Sindri.Host.Commands;
 

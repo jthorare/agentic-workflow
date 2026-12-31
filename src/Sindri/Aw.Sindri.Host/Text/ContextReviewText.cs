@@ -1,6 +1,6 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using System.Text;
+using System.Text.RegularExpressions;
 using Aw.Kernel.Text;
 using Aw.Sindri.Contracts.Context.Http;
 using Aw.Sindri.Contracts.Reviews.Http;

@@ -2,9 +2,9 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Contracts.Setup.Http;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Jobs;
-using Aw.Sindri.Core;
 
 namespace Aw.Sindri.Host.Commands;
 

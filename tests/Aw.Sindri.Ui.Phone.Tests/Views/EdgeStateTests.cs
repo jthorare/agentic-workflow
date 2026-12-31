@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -5,7 +6,6 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Avalonia;
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Sessions;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;

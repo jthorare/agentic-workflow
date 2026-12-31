@@ -1,13 +1,13 @@
 using System.Globalization;
+using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Input.TextInput;
 using Avalonia.Input;
+using Avalonia.Input.TextInput;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Avalonia;
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Boards;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
