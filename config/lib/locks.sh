@@ -46,6 +46,26 @@ _lock_pid_alive() {
 # _lock_take <dir>: mkdir the mutex and record this shell's pid in it.
 _lock_take() {
   mkdir "$1" 2>/dev/null || return 1
+  # An outbox writer can pause after mkdir. A waiter may have removed the
+  # empty directory or replaced it with a new lease before we resume.
+  case "$1" in
+    *.jsonl.lock)
+      (
+        # Keep the directory fixed through publication, even if its name is reused.
+        [ ! -L "$1" ] && CDPATH= cd -P -- "$1" || exit 1
+        [ ! -e pid ] && [ ! -L pid ] || exit 1
+        set -C
+        printf '%s\n' "$$" > pid || exit 1
+        for marker in pid.reclaim.* owner.reclaim.*; do
+          if [ -e "$marker" ]; then
+            rm -f pid
+            exit 1
+          fi
+        done
+      ) 2>/dev/null
+      return $?
+      ;;
+  esac
   printf '%s\n' "$$" > "$1/pid" 2>/dev/null || true
   return 0
 }
@@ -64,6 +84,15 @@ _lock_reclaim_orphan() {
     [ -e "$f" ] || continue
     n="${f##*.reclaim.}"; n="${n%%[!0-9]*}"
     [ -n "$aged" ] || { [ -n "$n" ] && ! _lock_pid_alive "$n"; } || return 1
+    # A dead reclaimer may have moved a newer writer's pid before it died.
+    case "$dir" in
+      *.jsonl.lock)
+        local recorded
+        [ -f "$f" ] && [ ! -L "$f" ] || return 1
+        recorded="$(cat "$f" 2>/dev/null)" || return 1
+        _lock_pid_alive "${recorded%% *}" && return 1
+        ;;
+    esac
     left+=("$f")
   done
   [ "${#left[@]}" -gt 0 ] || return 1
