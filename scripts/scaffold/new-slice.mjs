@@ -200,8 +200,7 @@ export function writeSlice(journal, resolved, { sliceOnly = false } = {}) {
       if (!sliceCreatable(s, rel)) throw new ScaffoldError("NS-SLICE-ONLY", `${rel} is not one of the slice's own files, and --slice-only creates no shared file`, CONTRACT_UNIT_FIX);
     };
   }
-  journal.create(`${d.features}/${s.slice}Request.cs`, T.request(s));
-  journal.create(`${d.features}/${s.slice}Response.cs`, T.response(s));
+  journal.create(`${d.features}/${s.slice}Contracts.cs`, T.contracts(s));
   journal.create(`${d.features}/${s.slice}Service.cs`, T.service(s));
   journal.create(`${d.features}/${s.slice}Validator.cs`, T.validator(s));
 

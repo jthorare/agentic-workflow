@@ -42,7 +42,9 @@ internal sealed class FileSkillCatalog(string skillsFolder) : ISkillCatalogPort
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)   // boundary: a folder that can't be read
         {
-            return ValueTask.FromResult(Results.Failure<IReadOnlyList<SkillListing>>(SindriErrors.GraphBlockFailed.With($"the skills folder {skillsFolder} can't be read: {e.Message}")));
+            return ValueTask.FromResult(
+                Results.Failure<IReadOnlyList<SkillListing>>(
+                    SindriErrors.GraphBlockFailed.With($"the skills folder {skillsFolder} can't be read: {e.Message}")));
         }
     }
 

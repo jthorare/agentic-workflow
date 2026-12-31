@@ -26,25 +26,39 @@ internal static class HomeServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         return services
             .AddScoped<IValidator<ListHomeRequest>, AcceptAllValidator<ListHomeRequest>>().AddQuery<ListHomeRequest, ListHomeResponse, ListHomeService>()
-            .AddScoped<IValidator<GetHomeRowRequest>, AcceptAllValidator<GetHomeRowRequest>>().AddQuery<GetHomeRowRequest, GetHomeRowResponse, GetHomeRowService>()
-            .AddScoped<IValidator<ListHomeDoneRequest>, AcceptAllValidator<ListHomeDoneRequest>>().AddQuery<ListHomeDoneRequest, ListHomeDoneResponse, ListHomeDoneService>()
-            .AddScoped<IValidator<ListUsageLimits.ListUsageLimitsRequest>, AcceptAllValidator<ListUsageLimits.ListUsageLimitsRequest>>().AddQuery<ListUsageLimits.ListUsageLimitsRequest, ListUsageLimits.ListUsageLimitsResponse, ListUsageLimits.ListUsageLimitsService>()
-            .AddScoped<IValidator<GetHomeRankRequest>, AcceptAllValidator<GetHomeRankRequest>>().AddQuery<GetHomeRankRequest, GetHomeRankResponse, GetHomeRankService>()
+            .AddScoped<IValidator<GetHomeRowRequest>, AcceptAllValidator<GetHomeRowRequest>>()
+            .AddQuery<GetHomeRowRequest, GetHomeRowResponse, GetHomeRowService>()
+            .AddScoped<IValidator<ListHomeDoneRequest>, AcceptAllValidator<ListHomeDoneRequest>>()
+            .AddQuery<ListHomeDoneRequest, ListHomeDoneResponse, ListHomeDoneService>()
+            .AddScoped<IValidator<ListUsageLimits.ListUsageLimitsRequest>, AcceptAllValidator<ListUsageLimits.ListUsageLimitsRequest>>()
+            .AddQuery<ListUsageLimits.ListUsageLimitsRequest, ListUsageLimits.ListUsageLimitsResponse, ListUsageLimits.ListUsageLimitsService>()
+            .AddScoped<IValidator<GetHomeRankRequest>, AcceptAllValidator<GetHomeRankRequest>>()
+            .AddQuery<GetHomeRankRequest, GetHomeRankResponse, GetHomeRankService>()
             .AddScoped<HomeRowWriter>()
             .AddScoped<DecisionAsks>().AddScoped<IHomeAskReader>(static sp => sp.GetRequiredService<DecisionAsks>()).AddScoped<DecisionMarks>()
-            .AddScoped<MetaQuestionWriteBack>().AddScoped<IValidator<ActOnDecisionRequest>, AcceptAllValidator<ActOnDecisionRequest>>().AddCommand<ActOnDecisionRequest, ActOnDecisionResponse, ActOnDecisionService>()   // a decision settled from Home (issue 5251)
+            // a decision settled from Home (issue 5251)
+            .AddScoped<MetaQuestionWriteBack>()
+            .AddScoped<IValidator<ActOnDecisionRequest>, AcceptAllValidator<ActOnDecisionRequest>>()
+            .AddCommand<ActOnDecisionRequest, ActOnDecisionResponse, ActOnDecisionService>()
             .AddScoped<IScheduledService, HomeRunsService>().AddSingleton(HomeRunsService.BuiltIn)   // 'home-runs' (E1): failed runs the owner has not seen
-            .AddScoped<IScheduledService, HomeLanesService>().AddSingleton(HomeLanesService.BuiltIn)   // 'home-lanes' (E1): lanes, limits and the merge queue from aw-meta
+                                                                                                     // 'home-lanes' (E1): lanes, limits and the merge queue from aw-meta
+            .AddScoped<IScheduledService, HomeLanesService>().AddSingleton(HomeLanesService.BuiltIn)
             .AddSingleton(static sp => SourceBoard(sp.GetRequiredService<TimeProvider>()))
-            .AddScoped<IHomeDecisionSource, WorkflowQuestionSource>().AddScoped<IHomeDecisionSource, SkillSessionSource>().AddScoped<IHomeDecisionSource, ReviewWaitSource>().AddScoped<IHomeDecisionSource, MetaOwnerQueueSource>()   // the decision sources, in the order their words win (issue 5250)
-            .AddScoped<IScheduledService, HomeDecisionsService>().AddSingleton(HomeDecisionsService.BuiltIn);   // 'home-decisions' (issue 5250): one row per decision across its surfaces
+            // the decision sources, in the order their words win (issue 5250)
+            .AddScoped<IHomeDecisionSource, WorkflowQuestionSource>()
+            .AddScoped<IHomeDecisionSource, SkillSessionSource>()
+            .AddScoped<IHomeDecisionSource, ReviewWaitSource>()
+            .AddScoped<IHomeDecisionSource, MetaOwnerQueueSource>()
+            // 'home-decisions' (issue 5250): one row per decision across its surfaces
+            .AddScoped<IScheduledService, HomeDecisionsService>().AddSingleton(HomeDecisionsService.BuiltIn);
     }
 
     // Every source Home reads is named up front, so a source that has not been read yet shows as such and an empty Home never claims more than was read.
     private static HomeSourceBoard SourceBoard(TimeProvider clock)
     {
         var board = new HomeSourceBoard(clock);
-        foreach (var name in (string[])[HomeRunRows.SourceName, HomeLaneRows.SourceName, WorkflowQuestionSource.SourceName, SkillSessionSource.SourceName, ReviewWaitSource.SourceName, MetaOwnerQueueSource.SourceName])
+        foreach (var name in (string[])[HomeRunRows.SourceName, HomeLaneRows.SourceName, WorkflowQuestionSource.SourceName, SkillSessionSource.SourceName,
+            ReviewWaitSource.SourceName, MetaOwnerQueueSource.SourceName])
         {
             board.Expect(name);
         }

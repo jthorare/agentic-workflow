@@ -2,14 +2,17 @@ schemaVersion: 1
 id: engineering.csharp.file-name-matches-type
 kind: engineering
 section: "4b.6"
-text: "One top-level type per file, named after it."
-why: "Agents find a type by its file name."
+text: "One top-level type per file, named after it; slice *Contracts.cs files under Features may co-locate record, record struct, and enum DTOs (guarded by ARCH-CONTRACTS-001)."
+why: "Agents find a type by its file name while avoiding tiny single-record DTO sprawl."
 select:
   languages: [csharp]
   paths: ["src/**", "tests/**"]
 checks:
   - type: analyzer
     id: "MA0048"
+    status: active
+  - type: archunit
+    id: "ARCH-CONTRACTS-001"
     status: active
 gap: closed
 relatedIds: ["IDE0130"]

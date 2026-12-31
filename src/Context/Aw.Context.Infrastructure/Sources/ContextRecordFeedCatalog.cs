@@ -11,7 +11,8 @@ using Microsoft.Extensions.Logging;
 namespace Aw.Context.Infrastructure.Sources;
 
 /// <summary>The feeds of the sources inside Context, in a stable order: repo docs over the repos in scope, then the design-doc library (the 'aw' root and the vaults; it runs with no repo in scope), then Linear when the profile names a 'context.sources.linear' token, then the external feeds the Host adds (GitHub). No repo in scope gives only the library, as <see cref="ContextSourceCatalog"/> gives none.</summary>
-internal sealed class ContextRecordFeedCatalog(IRecordStore store, GitCli git, LinearSources linear, IEnumerable<IExternalRecordFeeds>? external = null, LibraryParts? library = null, ILogger<RepoDocsFeed>? repoDocsLog = null) : IRecordFeedCatalog
+internal sealed class ContextRecordFeedCatalog(IRecordStore store, GitCli git, LinearSources linear, IEnumerable<IExternalRecordFeeds>? external = null,
+    LibraryParts? library = null, ILogger<RepoDocsFeed>? repoDocsLog = null) : IRecordFeedCatalog
 {
     public IReadOnlyList<RecordFeed> For(ContextSettings settings, IReadOnlyList<ContextRepo> repos, Scrubbers scrubbers)
     {
@@ -53,7 +54,8 @@ internal sealed class ContextRecordFeedCatalog(IRecordStore store, GitCli git, L
         }
 
         var roots = LibraryPaths.Resolve(settings.Library ?? new LibrarySettings(), library.Host);
-        return roots.IsError   // why: a profile with no root left (the vault dropped, or stateDir: off) still gets the feed, so it can remove what those roots left behind
+        // why: a profile with no root left (the vault dropped, or stateDir: off) still gets the feed, so it can remove what those roots left behind
+        return roots.IsError
             ? null
             : new LibraryFeed(new LibrarySetup(roots.Value, settings.GitHub?.Repos ?? []), store, scrubbers, library.Status, library.Clock, library.Skips);
     }
