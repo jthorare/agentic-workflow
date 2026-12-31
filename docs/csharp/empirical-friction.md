@@ -30,12 +30,12 @@ The collector reads four local sources and enforces anchor gating so Wednesday r
 
 | Source | Input | Role |
 | --- | --- | --- |
-| Git churn | `git log --format=%H%x00%s --name-only` (no author emails) | Anchor: revert (`+2`) and hotfix (`+1`) commits grouped by area. |
+| Git churn | `git log --format=%H%x00%s --name-only` (no author emails) | Anchor: revert (`+2`) and explicit hotfix (`+1`, matching `hotfix`, `bugfix`, `rollback`, `backout`, or `workaround`) commits grouped by area. |
 | Workflow runs | `$AW_SINDRI_HOME/views.db` (`view_workflow_runs`) | Anchor: failed or timed-out runs (`+2`) grouped by workflow slug. |
 | Review archive | `$AW_DIR/reviews/*.json` | Corroboration only (`+1` per finding in a git-anchored area). |
 | Heavy waits | `$AW_STATE_DIR/locks/heavy-waited.log` (48h window) | Corroboration only (`+1` per matched wait, capped at `+3`, on anchored clusters). |
 
-Review findings and `heavy.sh` waits never open standalone clusters. The collector skips auxiliary review files (`*-deps.json`, `*-duplicates.json`, `*-lens-*.json`, `*-result-*.json`, `*-worklist.json`, `*-triage.json`, `*-verifier.json`, `*.post-comments.json`), malformed JSON files, and symlinks.
+Review findings and `heavy.sh` waits never open standalone clusters. The collector skips auxiliary review files (`*-deps.json`, `*-duplicates.json`, `*-dispositions.json`, `*-lens-*.json`, `*-result-*.json`, `*-worklist.json`, `*-triage.json`, `*-verifier.json`, `*-meta.json`, `*.pr.json`, `*.plan.json`, `*.post*.json`, `*.response.json`, `*.address-*.json`, `*.threads-all.json`, `*.architecture.json`), malformed JSON files, and symlinks. Unreadable sources degrade to `"skipped"` so other sources still report.
 
 ## WAL-safe SQLite snapshots
 

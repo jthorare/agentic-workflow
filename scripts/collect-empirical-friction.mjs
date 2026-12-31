@@ -41,24 +41,39 @@ const USAGE = [
 const AUX_REVIEW_SUFFIXES = [
   "-deps.json",
   "-duplicates.json",
+  "-dispositions.json",
   "-worklist.json",
   "-triage.json",
   "-verifier.json",
+  "-meta.json",
+  "-metadata.json",
+  "-duplicates-post.json",
+  "-address-duplicates.json",
+  "-fix-duplicates.json",
+  ".pr.json",
+  ".plan.json",
+  ".post.json",
+  ".response.json",
   ".post-comments.json",
+  ".post-threads.json",
+  ".address-comments.json",
+  ".address-threads.json",
+  ".threads-all.json",
+  ".architecture.json",
 ];
 
 const ERROR_CODE_RE = /\b(?:SND|GRAPH)-[A-Z0-9-]+\b/g;
 const REVERT_RE = /\brevert\b/i;
-const HOTFIX_RE = /^(?:fix|hotfix|bugfix)(?:\([^)]*\))?!?:\s|\b(?:hotfix|rollback|backout|workaround)\b/i;
+const HOTFIX_RE = /^(?:hotfix|bugfix)(?:\([^)]*\))?!?:\s|\b(?:hotfix|rollback|backout|workaround)\b/i;
 
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 const TOKEN_PATTERNS = [
-  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{8,}\b/g,
-  /\bgithub_pat_[A-Za-z0-9_]{12,}\b/g,
-  /\bsk-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{8,}\b/g,
-  /\bBearer\s+[A-Za-z0-9._~+/=-]{6,}/gi,
-  /\bAKIA[0-9A-Z]{12,}\b/g,
-  /\bxox[baprs]-[A-Za-z0-9-]{8,}\b/g,
+  /(?<![A-Za-z0-9])(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{8,}(?![A-Za-z0-9])/g,
+  /(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_]{12,}(?![A-Za-z0-9])/g,
+  /(?<![A-Za-z0-9])sk-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{8,}(?![A-Za-z0-9])/g,
+  /(?<![A-Za-z0-9])Bearer\s+[A-Za-z0-9._~+/=-]{6,}/gi,
+  /(?<![A-Za-z0-9])AKIA[0-9A-Z]{12,}(?![A-Za-z0-9])/g,
+  /(?<![A-Za-z0-9])xox[baprs]-[A-Za-z0-9-]{8,}(?![A-Za-z0-9])/g,
 ];
 
 function parsePositiveInt(raw, flag) {
@@ -377,8 +392,9 @@ function collectWorkflowSignals(sindriHome, days, nowMs, scrubText) {
     return { meta, failures };
   }
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aw-friction-db-"));
+  let tmpDir = null;
   try {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aw-friction-db-"));
     // WAL-safe snapshot via sqlite3 .backup (never raw file copy).
     execFileSync("sqlite3", ["-noinit", "-cmd", ".timeout 2000", viewsDbPath, ".backup snap.db"], {
       cwd: tmpDir,
@@ -421,8 +437,8 @@ function collectWorkflowSignals(sindriHome, days, nowMs, scrubText) {
       stdio: ["ignore", "pipe", "pipe"],
     }).trim();
 
-    meta.status = "ok";
     const rows = rawJson ? JSON.parse(rawJson) : [];
+    meta.status = "ok";
     const cutoffMs = nowMs - days * 86400 * 1000;
 
     for (const row of rows) {
@@ -471,11 +487,11 @@ function collectWorkflowSignals(sindriHome, days, nowMs, scrubText) {
       if (lastNode) bucket.nodes.add(lastNode);
     }
   } catch {
-    // Missing sqlite3 binary, unreadable DB, or schema mismatch: skip safely.
+    // Missing sqlite3 binary, unreadable DB, bad TMPDIR, or schema mismatch: skip safely.
     meta.status = "skipped";
     failures.clear();
   } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 
   return { meta, failures };
@@ -505,9 +521,15 @@ function collectReviewSignals(reviewsDir, repoDir, days, nowMs, scrubText) {
     return { meta, byArea };
   }
 
+  let entries;
+  try {
+    entries = fs.readdirSync(reviewsDir).sort();
+  } catch {
+    return { meta, byArea };
+  }
+
   meta.status = "ok";
   const cutoffMs = nowMs - days * 86400 * 1000;
-  const entries = fs.readdirSync(reviewsDir).sort();
 
   for (const name of entries) {
     if (isAuxiliaryReviewFile(name)) continue;
@@ -577,17 +599,17 @@ function collectHeavySignals(stateDir, repoDir, repoBasename, nowMs, scrubText) 
     return { meta, repoBasename: safeRepo };
   }
 
-  meta.status = "ok";
-  const nowSec = Math.floor(nowMs / 1000);
-  const cutoffSec = nowSec - HEAVY_WINDOW_SEC;
-  const resolvedRepo = path.resolve(repoDir);
-
   let content = "";
   try {
     content = fs.readFileSync(logPath, "utf8");
   } catch {
     return { meta, repoBasename: safeRepo };
   }
+
+  meta.status = "ok";
+  const nowSec = Math.floor(nowMs / 1000);
+  const cutoffSec = nowSec - HEAVY_WINDOW_SEC;
+  const resolvedRepo = path.resolve(repoDir);
 
   for (const rawLine of content.split("\n")) {
     const line = rawLine.trim();
@@ -659,7 +681,9 @@ function buildClusters(gitAreas, workflowFailures, reviewByArea, heavyMeta, minS
 
     const topicKind =
       reviewCount > 0
-        ? "reverts and review repeats"
+        ? gitBucket.reverts > 0
+          ? "reverts and review repeats"
+          : "hotfixes and review repeats"
         : gitBucket.reverts > 0
           ? "git revert churn"
           : "hotfix churn";
