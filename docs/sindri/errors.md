@@ -519,24 +519,6 @@ The message of each code carries ssh's own last line when ssh said something.
 | `SND-REMOTE-021` | The host's folder under `$AW_SINDRI_HOME/remote/hosts/` can't be read or written. | Check the folder's owner and mode (700). |
 | `SND-REMOTE-023` | The name now reaches another Sindri than the one this computer paired with, or the tunnel's far end isn't that host's Sindri. | `sindri remote disconnect <host> --forget`, then `sindri remote connect <host>`. |
 
-## Workshop chaos rules, Multiverse and personas
-
-| Code | Meaning | Fix |
-|---|---|---|
-| `SND-CHAOS-001` | A rule would change data on a Foreign or Preview origin. | Use a read-only rule or select an Owned origin. |
-| `SND-CHAOS-002` | The chaos rule is invalid. | Correct the rule settings and try again. |
-| `SND-CHAOS-003` | An active rule already uses this ID. | Choose a new ID or remove the old rule. |
-| `SND-CHAOS-004` | The schedule has no room for another rule. | Remove a rule before you add one. |
-| `SND-MV-001` | Multiverse needs two or three branch worlds. | Select two or three branches. |
-| `SND-MV-002` | Two worlds share an ID. | Give each world a unique ID. |
-| `SND-MV-003` | The session has no world with this ID. | Choose a world in the current session. |
-| `SND-MV-004` | Replay paused because it could not find a target. | Check the missing target and resume replay before sending another action. |
-| `SND-MV-005` | The target has no locator. | Supply a test ID, ARIA role or name, app key or CSS selector. |
-| `SND-PERSONA-001` | An active persona already uses this ID. | Give the new persona a unique ID. |
-| `SND-PERSONA-002` | Two personas share a storage partition key. | Assign a separate key to each persona. |
-| `SND-PERSONA-003` | No active persona has this ID. | Choose an active persona. |
-| `SND-PERSONA-004` | The persona has invalid settings or all panes are in use. | Check the persona fields and close an unused pane if necessary. |
-
 ## SND-WORKSHOP (how a repo's app starts)
 
 | Code | Meaning | Fix |
