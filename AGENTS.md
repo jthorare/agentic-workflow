@@ -47,7 +47,7 @@ The daily ones (`heavy` is explained below):
 heavy dotnet build -warnaserror                               # whole solution, zero warnings
 heavy dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=unit" --ignore-exit-code 8   # or Lane=integration
 heavy --light dotnet test --project tests/Aw.<Pkg>.Tests      # one package
-dotnet format --verify-no-changes                             # style and analyzer fixes are applied
+heavy dotnet format --verify-no-changes                       # style and analyzer fixes are applied
 bash scripts/ci/bash-tests.sh                                 # every bash suite (docs/testing/bash-suites.md)
 ./setup.sh --providers claude,codex,cursor,antigravity --dry-run   # print every change, write nothing
 ```

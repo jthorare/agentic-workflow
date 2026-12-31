@@ -42,6 +42,19 @@ out="$(cmd search sindri)"
 check "a broad search prints 10 entries" "$(grep -c '\]$' <<< "$out")" "10"
 check "...and counts the rest" "$(tail -1 <<< "$out" | grep -cE '^showing 10 of [0-9]+ matches$')" "1"
 
-check "each dotnet build or test entry goes through the heavy lock" \
-  "$(jq -r '[.entries[] | select((.run.argv | index("dotnet")) != null and (.run.argv[0:2] != ["bash", "scripts/heavy.sh"])) | .id] | join(",")' "$CAT")" ""
+# A script that runs dotnet itself has no dotnet in its argv: read each script an entry names. install-cs.sh and setup.sh take the
+# lock themselves (AGENTS.md).
+unlocked=""
+while IFS=$'\t' read -r id argv; do
+  case "$argv" in "bash scripts/heavy.sh "*) continue ;; esac
+  case "$id" in install-cs | setup-dry-run) continue ;; esac
+  hit=""
+  case " $argv " in *" dotnet "*) hit=1 ;; esac
+  for word in $argv; do
+    [ -f "$ROOT/$word" ] || continue
+    grep -vE '^[[:space:]]*(#|//|\*)' "$ROOT/$word" | grep -E '"dotnet"|\$\{?DOTNET([^_]|$)|(^|[;&|(])[[:space:]]*dotnet (build|test|restore|publish|format|run)' > /dev/null && hit=1
+  done
+  [ -z "$hit" ] || unlocked="$unlocked$id "
+done < <(jq -r '.entries[] | [.id, (.run.argv | join(" "))] | @tsv' "$CAT")
+check "each entry that runs dotnet, also through its script, goes through the heavy lock" "$unlocked" ""
 exit "$fail"

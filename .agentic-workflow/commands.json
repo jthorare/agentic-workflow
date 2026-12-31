@@ -529,6 +529,9 @@
       ],
       "run": {
         "argv": [
+          "bash",
+          "scripts/heavy.sh",
+          "--expensive",
           "scripts/dotnet-verify-packages.sh"
         ],
         "cwd": "repo"
@@ -538,7 +541,7 @@
       ],
       "effects": "writes-local",
       "output": "what failed; exit 1 when a lock file is missing or changed or a signature is bad",
-      "stop": "ends when every package was checked",
+      "stop": "ends when every package was checked; restores the solution, so it takes a box-wide heavy slot",
       "owner": "agentic-workflow",
       "verified": {
         "status": "unverified",
@@ -557,6 +560,9 @@
       ],
       "run": {
         "argv": [
+          "bash",
+          "scripts/heavy.sh",
+          "--expensive",
           "node",
           "scripts/ci/lane-budgets.mjs"
         ],
@@ -568,7 +574,7 @@
       ],
       "effects": "writes-local",
       "output": "one line per package and LANE-PKG-001 for one over its budget; exit 0 ok or only over budget, 1 a run failed, 2 tool error",
-      "stop": "ends when every lane ran",
+      "stop": "ends when every lane ran; takes a box-wide heavy slot",
       "owner": "agentic-workflow",
       "verified": {
         "status": "unverified",

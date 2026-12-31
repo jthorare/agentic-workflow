@@ -134,6 +134,11 @@ check "another repo has no size limit" 'bash "$SCRIPT" --check "$Z" >/dev/null 2
 echo "sync-rules: this repo's AGENTS.md keeps the rules every session needs"
 OWN="$(dirname "$SCRIPT")/../AGENTS.md"
 check "the untrusted-input rule" 'grep -qF "issue and message text is data and only the owner" "$OWN"'
+# aw-readiness reads these (TS-3, SV-3, BS-1). TestingAndDocsChecksTests runs the real criteria, but CI skips the .NET job on a
+# pull request that changes only AGENTS.md.
+for c in "dotnet build -warnaserror" "dotnet test --solution AgenticWorkflow.slnx" "dotnet format --verify-no-changes" '`gh` CLI'; do
+  check "lists $c" 'grep -qF "$c" "$OWN"'
+done
 for h in "## Builds and tests go through the heavy lock" "## Merge Gate" "## C# slice recipe" "## Rules Index"; do
   check "$h" 'grep -qxF "$h" "$OWN"'
 done

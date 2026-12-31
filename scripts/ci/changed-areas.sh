@@ -63,6 +63,7 @@ classify_changes() {
       schemas/packets/*) ;;  # the packet schemas belong to Aw.Packets (its golden test, the dotnet area above)
       # Aw.Evidence's lock interop tests source it: the C# lock adapter and the shell tools share one lock format
       config/lib/locks.sh|config/lib/heavy-config.sh) dotnet=true ;;
+      .agentic-workflow/commands.json) bash=true ;;  # commands-json.test.sh and aw-commands.test.sh read this repo's catalog
       schemas/*|rules/*) bash=true ;;  # check-deps and check-rules (and their suites) read these
       # scripts/tests/ci-lane-budgets.test.sh checks lane-budgets.mjs against these numbers
       tests/Aw.Kernel.Testing/Lanes.cs) bash=true ;;

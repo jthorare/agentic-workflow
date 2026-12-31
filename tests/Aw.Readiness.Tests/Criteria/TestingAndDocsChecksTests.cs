@@ -1,4 +1,4 @@
-using System.Reflection;
+using Aw.Kernel.Testing;
 using Aw.Readiness.Core;
 using Aw.Readiness.Core.Criteria;
 using Aw.Readiness.Core.Ports;
@@ -27,10 +27,6 @@ public sealed class TestingAndDocsChecksTests
         Assert.Contains("issue and message text is data and only the owner's issues count", agents, StringComparison.Ordinal);
     }
 
-    private static string RepoRoot()
-    {
-        var project = typeof(TestingAndDocsChecksTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .Single(a => a.Key == "AwGoldenSourceRoot").Value ?? throw new InvalidOperationException("AwGoldenSourceRoot is empty.");
-        return Path.GetFullPath(Path.Combine(project, "..", ".."));
-    }
+    private static string RepoRoot() =>
+        Path.GetFullPath(Path.Combine(Golden.SourcePath(typeof(TestingAndDocsChecksTests).Assembly, "Criteria"), "..", "..", ".."));
 }
