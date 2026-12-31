@@ -9,7 +9,17 @@ PASS=0
 FAIL=0
 
 TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/collect-friction-test.XXXXXX")"
-trap 'chmod -R u+rwx "$TMPROOT" 2>/dev/null || true; rm -rf "$TMPROOT"' EXIT
+WAL_READER_PID=""
+cleanup() {
+  if [ -n "$WAL_READER_PID" ]; then
+    kill "$WAL_READER_PID" 2>/dev/null || true
+    wait "$WAL_READER_PID" 2>/dev/null || true
+    WAL_READER_PID=""
+  fi
+  chmod -R u+rwx "$TMPROOT" 2>/dev/null || true
+  rm -rf "$TMPROOT"
+}
+trap cleanup EXIT
 
 # Isolate HOME and AW_* so nothing ever touches real user state.
 export HOME="$TMPROOT/fake-home"
@@ -170,15 +180,67 @@ printf '%s %s %s\n' "$((NOW_SEC - 200))" "$((NOW_SEC - 170))" "$HOME/$FAKE_GH_HE
 printf '%s %s %s\n' "$((NOW_SEC - 200000))" "$((NOW_SEC - 199900))" "$FULL/my-app" >> "$FULL/state/locks/heavy-waited.log"
 printf '%s %s %s\n' "$((NOW_SEC - 100))" "$((NOW_SEC - 50))" "$TMPROOT/other-repo" >> "$FULL/state/locks/heavy-waited.log"
 
-# WAL-mode SQLite views.db with uncheckpointed WAL rows (wal_autocheckpoint=0).
+# WAL-mode SQLite views.db with genuinely uncheckpointed WAL rows on both Linux and macOS.
+# SQLite checkpoints and deletes -wal when the last connection closes (even with
+# wal_autocheckpoint=0), so hold an active read transaction from before the inserts
+# to pin the WAL read-mark while the collector snapshots via `sqlite3 .backup`.
 sqlite3 -noinit "$FULL/sindri/views.db" <<SQL >/dev/null
 PRAGMA journal_mode=WAL;
-PRAGMA wal_autocheckpoint=0;
 CREATE TABLE view_workflow_runs (
   key TEXT PRIMARY KEY,
   row_json TEXT NOT NULL,
   seq INTEGER NOT NULL
 );
+SQL
+
+WAL_READY="$TMPROOT/wal-reader.ready"
+cat > "$TMPROOT/wal-reader.py" <<'PY'
+import os, signal, sqlite3, sys, time
+
+db_path, ready_path = sys.argv[1], sys.argv[2]
+stop = False
+def _stop(_signum, _frame):
+    global stop
+    stop = True
+signal.signal(signal.SIGTERM, _stop)
+signal.signal(signal.SIGINT, _stop)
+
+con = sqlite3.connect(db_path, isolation_level=None)
+try:
+    con.execute("BEGIN DEFERRED")
+    con.execute("SELECT count(*) FROM view_workflow_runs").fetchone()
+    tmp_ready = ready_path + ".tmp"
+    with open(tmp_ready, "w") as f:
+        f.write("ready\n")
+    os.replace(tmp_ready, ready_path)
+    deadline = time.monotonic() + 60.0
+    while not stop and time.monotonic() < deadline:
+        time.sleep(0.05)
+finally:
+    try:
+        con.execute("ROLLBACK")
+    except Exception:
+        pass
+    con.close()
+PY
+
+PYTHONDONTWRITEBYTECODE=1 python3 "$TMPROOT/wal-reader.py" "$FULL/sindri/views.db" "$WAL_READY" </dev/null >/dev/null 2>&1 &
+WAL_READER_PID=$!
+
+waited=0
+while [ ! -f "$WAL_READY" ] && [ "$waited" -lt 100 ]; do
+  if ! kill -0 "$WAL_READER_PID" 2>/dev/null; then
+    break
+  fi
+  sleep 0.05
+  waited=$((waited + 1))
+done
+if [ -f "$WAL_READY" ]; then ok "WAL reader acquired read-mark"
+else fail "WAL reader did not signal ready"; fi
+
+sqlite3 -noinit "$FULL/sindri/views.db" <<SQL >/dev/null
+PRAGMA busy_timeout=5000;
+PRAGMA wal_autocheckpoint=0;
 INSERT INTO view_workflow_runs VALUES (
   'build-gate@2:10',
   '{"id":"build-gate@2:10","workflowId":"WF-1","status":"failed","error":"step crashed SND-STEP-004 raw body $HOME/secret wf@corp.test Bearer rawWfToken12345 $FAKE_AWS_WF","startedAt":"$NOW_ISO","endedAt":"$NOW_ISO","lastNodeId":"verify_changed"}',
@@ -196,12 +258,19 @@ INSERT INTO view_workflow_runs VALUES (
 );
 SQL
 
-# Verify WAL file exists on disk (proving WAL mode was active).
-if [ -f "$FULL/sindri/views.db-wal" ]; then ok "WAL views.db-wal exists before .backup"
-else fail "expected views.db-wal to exist"; fi
+# Verify WAL mode is active and uncheckpointed WAL frames exist on disk before .backup.
+WAL_MODE="$(sqlite3 -noinit "$FULL/sindri/views.db" "PRAGMA journal_mode;")"
+assert_eq "views.db journal_mode is wal" "$WAL_MODE" "wal"
+if [ -s "$FULL/sindri/views.db-wal" ]; then ok "WAL views.db-wal exists and is non-empty before .backup"
+else fail "expected non-empty views.db-wal to exist"; fi
 
 OUT1="$(node "$COLLECTOR" --repo "$FULL/my-app" --reviews-dir "$FULL/reviews" --state-dir "$FULL/state" --sindri-home "$FULL/sindri" --json)"
 OUT2="$(node "$COLLECTOR" --repo "$FULL/my-app" --reviews-dir "$FULL/reviews" --state-dir "$FULL/state" --sindri-home "$FULL/sindri" --json)"
+
+# Release the WAL read-mark and wait for the reader process to exit cleanly.
+kill "$WAL_READER_PID" 2>/dev/null || true
+wait "$WAL_READER_PID" 2>/dev/null || true
+WAL_READER_PID=""
 
 assert_eq "workflowSource is ok on WAL views.db" "$(printf '%s' "$OUT1" | jq -r '.workflowSource')" "ok"
 assert_eq "WAL views.db counted 2 failed runs" "$(printf '%s' "$OUT1" | jq -r '.scannedSources.workflow.failedRuns')" "2"
