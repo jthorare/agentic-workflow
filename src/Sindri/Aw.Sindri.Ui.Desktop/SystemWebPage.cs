@@ -40,6 +40,9 @@ internal sealed partial class SystemWebPage : IWebPage, IMarkablePage
     public event EventHandler<WebPageEventArgs>? Changed;
 
     /// <inheritdoc />
+    public bool RequiresNativeOverlay => OperatingSystem.IsMacOS();
+
+    /// <inheritdoc />
     public void ShowIn(Decorator place) => place.Child = _view;
 
     private bool IsReady { get; set; }
