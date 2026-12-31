@@ -11,13 +11,21 @@ internal sealed class TransitiveWorkflow
     public async Task RunAsync()
 #pragma warning restore CA1822
     {
+        if (TransitiveStatics.Id == Guid.Empty)
+        {
+            return;
+        }
+
         await TransitiveHelper.StepAsync(CancellationToken.None).ConfigureAwait(true);
         await TransitiveHelper.Later(CancellationToken.None)().ConfigureAwait(true);
         await Through(new TransitiveWait()).ConfigureAwait(true);
+        await Paused(new DelayedStep()).ConfigureAwait(true);
         _ = await Workflow.ExecuteActivityAsync((TransitiveHelper h) => h.RecordAsync(TransitiveHelper.Argument()), new ActivityOptions { StartToCloseTimeout = TimeSpan.FromSeconds(1) }).ConfigureAwait(true);
     }
 
-#pragma warning disable CA1859 // why: the call has to name the interface; the rule must find the implementation itself
+#pragma warning disable CA1859 // why: each call has to name the interface or the base type; the rule must find the implementation itself
     private static Task Through(ITransitiveWait wait) => wait.PauseAsync(CancellationToken.None);
+
+    private static Task Paused(TransitiveStep step) => step.PauseAsync(CancellationToken.None);
 #pragma warning restore CA1859
 }

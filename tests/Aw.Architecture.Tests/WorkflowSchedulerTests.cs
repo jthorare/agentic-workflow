@@ -92,6 +92,8 @@ public sealed class WorkflowSchedulerTests
             "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveHelper.StepAsync -> TransitiveHelper.SleepAsync -> Task.Delay",
             "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveHelper.Later -> Task.Run",
             "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveWorkflow.Through -> TransitiveWait.PauseAsync -> Task.Delay",
+            "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveWorkflow.Paused -> DelayedStep.PauseAsync -> Task.Delay",
+            "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveStatics.cctor -> Guid.NewGuid",   // the field read is all that names the type
             "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveHelper.Argument -> Guid.NewGuid");   // an argument of an activity call is read on the workflow scheduler; the activity itself is not
 
     [Fact]
