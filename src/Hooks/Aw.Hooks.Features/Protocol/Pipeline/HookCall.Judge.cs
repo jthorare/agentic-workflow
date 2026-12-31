@@ -228,15 +228,7 @@ internal sealed partial class HookCall
             }
 
             args.Add("--edit");
-            var files = _fileFields.Select(k => Field(Args, k));
-            var paths = Args.SelectMany(k => (k.Value?.ToString() ?? "").Split('\n'))
-                .Where(line => Matches(line, @"^\*\*\* (Add File|Update File|Move to): "))
-                .Select(line => line[(line.IndexOf(':', StringComparison.Ordinal) + 2)..]);
-            foreach (var path in files.Concat(paths).Distinct(StringComparer.Ordinal).Where(p => p.Length is > 0 and < 4096))
-            {
-                args.AddRange(["--file", path]);
-            }
-
+            AddTraitFiles(args);
             if (args.Count == 2)
             {
                 return Allow;
@@ -258,4 +250,15 @@ internal sealed partial class HookCall
         };
     }
 
+    private void AddTraitFiles(List<string> args)
+    {
+        var files = _fileFields.Select(k => Field(Args, k));
+        var paths = Args.SelectMany(k => (k.Value?.ToString() ?? "").Split('\n'))
+            .Where(line => Matches(line, @"^\*\*\* (Add File|Update File|Move to): "))
+            .Select(line => line[(line.IndexOf(':', StringComparison.Ordinal) + 2)..]);
+        foreach (var path in files.Concat(paths).Distinct(StringComparer.Ordinal).Where(p => p.Length is > 0 and < 4096))
+        {
+            args.AddRange(["--file", path]);
+        }
+    }
 }
