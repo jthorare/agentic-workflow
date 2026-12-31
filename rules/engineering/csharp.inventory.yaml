@@ -105,6 +105,8 @@ records:
     section: "4b.5"
   - id: engineering.csharp.lane-budgets
     section: "4b.5"
+  - id: engineering.csharp.no-duplicate-test-fakes
+    section: "4b.5"
   - id: engineering.csharp.fakes-with-contract-tests
     section: "4b.5"
   - id: engineering.csharp.deterministic-test-data

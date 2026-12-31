@@ -89,6 +89,15 @@ internal static class AwDiagnostics
         "Line is {0} chars (limit {1}). Wrap onto multiple lines; comments, raw strings, and single-token URLs "
         + "are exempt, or justify a #pragma warning disable AW1011.");
 
+    internal static readonly DiagnosticDescriptor DuplicateTestFake = new(
+        "AW1012",
+        "Reuse the shared test fake",
+        "Fixed test double '{0}' duplicates Aw.Sindri.Testing.{1}. Use {1} instead.",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: "https://github.com/jthorare/agentic-workflow/blob/main/.agents/rules/csharp-testing.md");
+
     private static DiagnosticDescriptor Rule(string id, string title, string message) =>
         new(id, title, message, Category, DiagnosticSeverity.Error, isEnabledByDefault: true, helpLinkUri: HelpLink);
 }

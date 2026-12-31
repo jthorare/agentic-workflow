@@ -1,0 +1,18 @@
+schemaVersion: 1
+id: engineering.csharp.no-duplicate-test-fakes
+kind: engineering
+section: "4b.5"
+text: "Use InMemoryProfiles and FixedCallerContextAccessor for fixed answers in Sindri tests."
+why: "One shared fake keeps tests in sync when the port changes."
+select:
+  languages: [csharp]
+  paths: ["tests/**"]
+checks:
+  - type: analyzer
+    id: "AW1012"
+    status: active
+gap: closed
+source:
+  type: import
+  ref: ".agents/rules/csharp-testing.md"
+status: active

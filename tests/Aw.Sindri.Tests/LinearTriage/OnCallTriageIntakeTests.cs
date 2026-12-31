@@ -285,7 +285,11 @@ public sealed class OnCallTriageIntakeTests
             Store = store;
             _poller = poller;
             var escalator = new OnCallEscalator(Slice.Store, Slice.Events, Slice.Ids, new PassThroughScrubber());
-            var runtime = new OnCallIntakeRuntime(new FixedProfile(profile), store, workflows, Starter, clock, escalator);
+            var profiles = new InMemoryProfiles
+            {
+                Live = new LoadedProfile(profile, ProfileHash.From(new string('c', 64)), "/tmp/profile.yaml"),
+            };
+            var runtime = new OnCallIntakeRuntime(profiles, store, workflows, Starter, clock, escalator);
             Intake = new OnCallTriageIntake(connections, [_poller.Poller], Cursors, runtime);
         }
 
@@ -313,12 +317,6 @@ public sealed class OnCallTriageIntakeTests
                 Assignee: "usr-joi",
                 BugLabel: "lbl-bug",
                 DefaultRepo: "acme/api")));
-    }
-
-    private sealed class FixedProfile(SindriProfile profile) : IApprovedProfile
-    {
-        public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) =>
-            ValueTask.FromResult<Result<LoadedProfile?>>(new LoadedProfile(profile, ProfileHash.From(new string('c', 64)), "/tmp/profile.yaml"));
     }
 
     private sealed class FailOnceDeliveryStore(ILinearTriageStore inner) : ILinearTriageStore
