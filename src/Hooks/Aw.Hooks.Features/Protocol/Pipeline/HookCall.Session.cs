@@ -39,7 +39,7 @@ internal sealed partial class HookCall
 
     internal HookDecision Probe()
     {
-        var dir = Env("AW_PROBE_DIR", State + "/probe");
+        var dir = DirectoryFor("AW_PROBE_DIR", "probe");
         var eventName = Event;
         if (_event.Provider != ProviderKind.Claude)
         {
@@ -134,7 +134,7 @@ internal sealed partial class HookCall
 
     private HookDecision UpdateFleet(string provider)
     {
-        var dir = Env("AW_FLEET_DIR", State + "/fleet") + "/" + provider;
+        var dir = DirectoryFor("AW_FLEET_DIR", "fleet") + "/" + provider;
         var path = dir + "/" + Sid + ".json";
         if (provider == "codex" && !Files.Exists(path) && string.IsNullOrEmpty(_event.TranscriptPath))
         {

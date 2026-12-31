@@ -106,7 +106,9 @@ public sealed class FailOpenPolicy(IFailOpenLogWriter failOpen)
     {
         if (accumulated.Verdict == HookVerdict.Deny)
         {
-            return accumulated;
+            return next.Verdict == HookVerdict.Deny
+                ? accumulated with { Reason = MergeText(accumulated.Reason, next.Reason) }
+                : accumulated;
         }
 
         if (next.Verdict == HookVerdict.Deny)

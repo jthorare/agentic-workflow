@@ -9,21 +9,6 @@ namespace Aw.Hooks.Features.Protocol.Pipeline;
 internal sealed partial class HookCall
 {
 
-    private string JudgeDir => State + "/judge/limits";
-
-    private IDisposable? Slot()
-    {
-        for (var i = 0; i < 4; i++)
-        {
-            var slot = Files.Acquire(string.Create(CultureInfo.InvariantCulture, $"{JudgeDir}/slot-{i}.lock"), 0);
-            if (slot != null)
-            {
-                return slot;
-            }
-        }
-        return null;
-    }
-
     private async Task<ProcessRunResult> Judge(string[] args, JsonObject? data = null, int ms = 4000)
     {
         var unavailable = new ProcessRunResult(75, "", "", 0, 0);
@@ -32,19 +17,20 @@ internal sealed partial class HookCall
             return unavailable;
         }
 
-        using var slot = Slot();
+        using var slot = Slot(out var pending);
         var path = JudgeDir + "/breaker.json";
-        if (slot == null || CircuitOpen(Parse(Files.Read(path))))
+        if (slot == null || !DrainResults(path) || CircuitOpen(Parse(Files.Read(path))))
         {
             return unavailable;
         }
 
         var r = await Run(Env("AW_JUDGE_BIN", "judge"), args, data?.ToJsonString(), ms,
             new Dictionary<string, string?>(StringComparer.Ordinal) { ["AW_SESSION_ID"] = Sid }).ConfigureAwait(false);
-        using var writer = Files.Acquire(path + ".lock", 100);
-        if (writer != null)
+        // The slot stays leased through publication. A subsequent caller must drain it before reuse.
+        var result = string.Create(CultureInfo.InvariantCulture, $"{Now.UtcTicks:D19}:{r.TimedOut}");
+        if (Files.Save(pending, result))
         {
-            RecordTimeout(path, r.TimedOut);
+            _ = DrainResults(path);
         }
 
         if (r.TimedOut)
@@ -53,23 +39,6 @@ internal sealed partial class HookCall
         }
 
         return r;
-    }
-
-    private bool CircuitOpen(JsonObject? state) => long.TryParse(Field(state, "until"), CultureInfo.InvariantCulture, out var until)
-        && Now.ToUnixTimeSeconds() < until;
-
-    private void RecordTimeout(string path, bool timeout)
-    {
-        var prior = Parse(Files.Read(path));
-        if (CircuitOpen(prior))
-        {
-            return;
-        }
-
-        if (!timeout) { if (prior != null) { Files.Remove(path); } return; }
-        var count = Number(prior, "timeouts") + 1;
-        var row = new JsonObject { ["timeouts"] = count % 3, ["until"] = count >= 3 ? Now.ToUnixTimeSeconds() + 30 : 0 };
-        _ = Files.Save(path, row.ToJsonString());
     }
 
     private void Attach(JsonObject data, string text)

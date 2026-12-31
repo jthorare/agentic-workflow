@@ -12,8 +12,7 @@ internal static class StateRetentionGc
         }
 
         PruneCosts(root, now);
-        var fleet = settings.Get("AW_FLEET_DIR") ?? (root + "/fleet");
-        if (!SafeRegularFile.IsSymlink(fleet))
+        if (settings.ResolveEnvOrStateSubdir("AW_FLEET_DIR", "fleet") is { } fleet && !SafeRegularFile.IsSymlink(fleet))
         {
             foreach (var name in new[] { "claude-code", "codex", "cursor", "antigravity" })
             {
@@ -29,8 +28,11 @@ internal static class StateRetentionGc
             return;
         }
 
-        var sessions = settings.Get("AW_JUDGE_SESSIONS_DIR") ?? (root + "/judge/sessions");
-        Expire(sessions, "*.json", now.AddDays(-1));
+        if (settings.ResolveEnvOrStateSubdir("AW_JUDGE_SESSIONS_DIR", "judge/sessions") is { } sessions)
+        {
+            Expire(sessions, "*.json", now.AddDays(-1));
+        }
+
         Expire(root + "/retry-guard", "*.json", now.AddDays(-1));
         Expire(root + "/retry-guard", "*.synced", now.AddDays(-7));
         var feed = root + "/problem-feed";
@@ -57,7 +59,11 @@ internal static class StateRetentionGc
 
     internal static void PruneSeen(HooksSettings settings, DateTimeOffset now)
     {
-        var home = settings.Get("AW_SINDRI_HOME") ?? (settings.StateRoot() + "/sindri-app");
+        if (settings.ResolveEnvOrStateSubdir("AW_SINDRI_HOME", "sindri-app") is not { } home)
+        {
+            return;
+        }
+
         foreach (var file in Files(home + "/fix-tasks/seen", "*"))
         {
             if (now.UtcDateTime - file.LastWriteTimeUtc > TimeSpan.FromDays(7))

@@ -28,7 +28,7 @@ internal sealed partial class HookCall
             }
             else
             {
-                if (_name == "outbox-flush" || !Files.Append(Queue + ".bad", line))
+                if (!Files.Append(Queue + ".bad", line))
                 {
                     return null;
                 }
@@ -38,10 +38,12 @@ internal sealed partial class HookCall
         }
         if (bad)
         {
-            _ = Fail("outbox-broken-line"); if (!SaveQueue(rows))
+            if (!SaveQueue(rows) || (rows.Count == 0 && _name == "outbox-flush"))
             {
                 return null;
             }
+
+            _ = Fail("outbox-broken-line");
         }
         return rows;
     }

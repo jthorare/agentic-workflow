@@ -26,8 +26,9 @@ internal sealed partial class HookCall
     private string Env(string key, string fallback = "") => _runtime.Environment.GetVariable(key) is { Length: > 0 } v ? v : fallback;
     private string State => Env("AW_STATE_DIR", Home.Length == 0 ? "" : Home + "/.agentic-workflow");
     private string Home => Env("HOME");
-    private string Sindri => Env("AW_SINDRI_HOME", State + "/sindri-app");
-    private string Sessions => Env("AW_JUDGE_SESSIONS_DIR", State + "/judge/sessions");
+    private string DirectoryFor(string key, string subdir) => Files.ResolveEnvOrStateSubdir(key, subdir) ?? throw new InvalidOperationException();
+    private string Sindri => DirectoryFor("AW_SINDRI_HOME", "sindri-app");
+    private string Sessions => DirectoryFor("AW_JUDGE_SESSIONS_DIR", "judge/sessions");
     private string Sid => _event.SessionId?.Value ?? "";
     private string Cwd => _event.WorkingDirectory is { Length: > 0 } dir ? dir : ".";
     private string Command => _event.Command ?? "";
