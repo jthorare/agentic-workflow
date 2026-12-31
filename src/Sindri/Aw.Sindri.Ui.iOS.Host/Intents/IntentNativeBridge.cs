@@ -10,11 +10,9 @@ namespace Aw.Sindri.Ui.iOS.Host.Intents;
 internal static unsafe partial class IntentNativeBridge
 {
     // Only the main queue creates ports (UIKit) or touches the scene. A headless launch needs neither a window nor Avalonia.
-    private static PhoneIntentHost? _host;
+    private static PhoneIntentHost Host { get => field ??= new PhoneIntentHost(Composition.Ports()); }
 
     internal static PhoneApp CreateApp() => new(Host.Ports) { Intents = Host };
-
-    private static PhoneIntentHost Host => _host ??= new PhoneIntentHost(Composition.Ports());
 
     internal static void Register() => RegisterCallbacks(&Invoke, &Free);
 
@@ -73,7 +71,9 @@ internal static unsafe partial class IntentNativeBridge
         }
 
         // Only the dedicated native queue waits. The main thread stays free for the app lock and scene lifecycle.
-        return host.DispatchAsync(input, action => DispatchQueue.MainQueue.DispatchAsync(action)).GetAwaiter().GetResult();
+#pragma warning disable RS0030 // why: the synchronous C ABI must return bytes before Swift resumes its checked continuation on this dedicated queue
+        return host.DispatchAsync(input, DispatchQueue.MainQueue.DispatchAsync).GetAwaiter().GetResult();
+#pragma warning restore RS0030
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
