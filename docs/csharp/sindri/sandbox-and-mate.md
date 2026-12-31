@@ -41,11 +41,11 @@ Not yet proven on real providers: the argument order `codex -c … resume <id>` 
 
 **Which agent starts.** A start that resumes a conversation stays on the agent of that conversation. A new conversation starts on the agent that you picked with `sindri mate switch`. Without a pick it takes the first of this order that is installed, signed in and not out of usage:
 
-1. Antigravity, on its newest Neon model
+1. Antigravity, using the CLI default
 2. Claude Code, on Opus
 3. Codex, on its newest Astra model
 
-A model in `workflow.agent.pin.<agent>` wins over the family. When none of the three can start, the Mate starts on `workflow.agent.target`, or on Claude Code without that key.
+A model in `workflow.agent.pin.<agent>` wins over the family. For Antigravity, Sindri passes `--model` only for a model that you picked or pinned and `agy models` lists. If a saved model disappears, the next start uses the CLI default. When none of the three can start, the Mate starts on `workflow.agent.target`, or on Claude Code without that key.
 
 **At a usage limit.** `MateHost` looks at the Mate every 30 seconds. When the last turn ended at a usage limit, the next agent of the order goes on. Nobody is asked, and `note` in `GET /sindri/mate` says who answers now and why.
 

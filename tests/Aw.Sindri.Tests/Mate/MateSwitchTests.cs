@@ -42,6 +42,23 @@ public sealed class MateSwitchTests : IDisposable
         Assert.Equal(MateSwitchWorld.GeminiTalk, _world.Record.Conversation?.Value);
     }
 
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_verified_rex_agent_corrects_a_stale_provider_without_inheriting_its_model()
+    {
+        var chat = new MateChatWorld();
+        chat.Rex.Block = new MateRexBlock("session:mate", "block:mate");
+        chat.Observe(MateChatWorld.InRex("block:mate", provider: "antigravity"));
+        await _world.Runs("codex");
+        _world.Records.Record = _world.Record with { Model = "gemini-4-neon-high" };
+
+        var sight = new MateSight(chat.Snapshot, new Testing.FakeSindriHome("/home"), _world.Starts, chat.Seats());
+        var observed = await sight.Read(_world.Record, Token);
+
+        Assert.Equal("antigravity", observed.Record.Agent?.Value);
+        Assert.Null(observed.Record.Model);
+        Assert.Equal(MateChatWorld.Session, observed.Record.Conversation?.Value);
+    }
+
     [Theory, Trait("Lane", "unit")]
     [InlineData(false)]
     [InlineData(true)]

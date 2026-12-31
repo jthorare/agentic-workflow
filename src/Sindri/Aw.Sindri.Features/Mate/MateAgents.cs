@@ -9,7 +9,7 @@ namespace Aw.Sindri.Features.Mate;
 /// <summary>Which agent and model the Mate runs on (issue 5696): the ones a person picked, else the first of the agreed order that can start here and has usage left.</summary>
 internal sealed class MateAgents(IAgentCatalog catalog, IStartChecks checks, IModelCatalog models, IApprovedProfile profile, MateUsage usage, TimeProvider clock)
 {
-    // the agreed order: Gemini Neon, Claude Opus, Codex Astra. Cursor isn't in it
+    // the agreed order: Antigravity, Claude Opus, Codex Astra. Cursor isn't in it
     private static readonly string[] _order = [MateModels.Antigravity, MateModels.Claude, MateModels.Codex];
 
     /// <summary>The shared clock for Mate start and switch timing.</summary>
@@ -26,9 +26,25 @@ internal sealed class MateAgents(IAgentCatalog catalog, IStartChecks checks, IMo
     internal async ValueTask<MateChoice?> ForStart(MateRecord? resume, MateRecord? last, CancellationToken cancellationToken)
     {
         var kept = resume?.Agent is not null ? resume : last is { Picked: true, Agent: not null } ? last : null;
-        return kept?.Agent is { } agent
-            ? new MateChoice(agent, kept.Model, kept.Effort, kept.Picked)
-            : await First(last, leaving: null, cancellationToken).ConfigureAwait(false);
+        if (kept?.Agent is not { } agent)
+        {
+            return await First(last, leaving: null, cancellationToken).ConfigureAwait(false);
+        }
+
+        // Older starts saved an automatic Neon id. Let agy pick its default unless the owner chose a model.
+        if (string.Equals(agent.Value, MateModels.Antigravity, StringComparison.Ordinal) && !kept.Picked && catalog.Resolve(agent) is { } entry)
+        {
+            return new MateChoice(agent, await Model(entry, cancellationToken).ConfigureAwait(false));
+        }
+
+        var model = kept.Model;
+        if (model is not null && string.Equals(agent.Value, MateModels.Antigravity, StringComparison.Ordinal)
+            && !Listed(model, await models.ModelsOf(agent, cancellationToken).ConfigureAwait(false)))
+        {
+            model = null;
+        }
+
+        return new MateChoice(agent, model, kept.Effort, kept.Picked);
     }
 
     /// <summary>The first agent of the order that can start here, has usage left and is not left out in the record.</summary>
@@ -105,7 +121,7 @@ internal sealed class MateAgents(IAgentCatalog catalog, IStartChecks checks, IMo
     private async ValueTask<Result<MateChoice>> On(AgentId agent, SwitchMateRequest request, MateRecord? record, CancellationToken cancellationToken)
     {
         var listed = await models.ModelsOf(agent, cancellationToken).ConfigureAwait(false);
-        if (request.Model is { } asked && !IsListed(asked, listed))
+        if (request.Model is { } asked && !IsListed(agent, asked, listed))
         {
             return SindriErrors.RequestInvalid.With($"{MateWords.AgentName(agent.Value)} doesn't list that model; nothing was changed (fix: take one of GET /sindri/agent-choices)");
         }
@@ -142,8 +158,11 @@ internal sealed class MateAgents(IAgentCatalog catalog, IStartChecks checks, IMo
     };
 
     // why: an agent whose list can't be read still takes a model by name, but never one that reads as a flag
-    private static bool IsListed(string model, IReadOnlyList<ModelFacts> listed) => listed.Count > 0
-        ? listed.Any(m => string.Equals(m.Slug, model, StringComparison.Ordinal))
+    private static bool Listed(string model, IReadOnlyList<ModelFacts> listed) =>
+        listed.Any(m => string.Equals(m.Slug, model, StringComparison.Ordinal));
+
+    private static bool IsListed(AgentId agent, string model, IReadOnlyList<ModelFacts> listed) => listed.Count > 0 || string.Equals(agent.Value, MateModels.Antigravity, StringComparison.Ordinal)
+        ? Listed(model, listed)
         : model.Length is > 0 and <= 100 && model[0] != '-' && model.All(static c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_' or '/' or '[' or ']');
 
     // the profile's pin first, then the agent's family; none for an entry whose command takes no model
@@ -155,8 +174,14 @@ internal sealed class MateAgents(IAgentCatalog catalog, IStartChecks checks, IMo
         }
 
         var latest = await profile.Latest(cancellationToken).ConfigureAwait(false);
-        return latest.IsSuccess && latest.Value?.Profile.Workflow?.Agent?.Pin is { } pins && pins.TryGetValue(entry.Id.Value, out var pinned)
-            ? pinned
+        if (latest.IsSuccess && latest.Value?.Profile.Workflow?.Agent?.Pin is { } pins && pins.TryGetValue(entry.Id.Value, out var pinned))
+        {
+            return !string.Equals(entry.Id.Value, MateModels.Antigravity, StringComparison.Ordinal)
+                || Listed(pinned, await models.ModelsOf(entry.Id, cancellationToken).ConfigureAwait(false)) ? pinned : null;
+        }
+
+        return string.Equals(entry.Id.Value, MateModels.Antigravity, StringComparison.Ordinal)
+            ? null
             : MateModels.Of(entry.Id, await models.ModelsOf(entry.Id, cancellationToken).ConfigureAwait(false));
     }
 }
