@@ -114,12 +114,13 @@ internal sealed class RemoveAfterAnalyzer : DiagnosticAnalyzer
         }
 
         return false;
-
-        static bool IsTask(ReadOnlySpan<char> word) =>
-            Is(word, "TODO") || Is(word, "FIXME") || Is(word, "HACK") || Is(word, "TEMP");
-
-        static bool Is(ReadOnlySpan<char> word, string expected) => word.Equals(expected.AsSpan(), StringComparison.OrdinalIgnoreCase);
     }
+
+    private static bool IsTask(ReadOnlySpan<char> word) =>
+        Is(word, "TODO") || Is(word, "FIXME") || Is(word, "HACK") || Is(word, "TEMP");
+
+    private static bool Is(ReadOnlySpan<char> word, string expected) =>
+        word.Equals(expected.AsSpan(), StringComparison.OrdinalIgnoreCase);
 
     private static void Report(SyntaxTreeAnalysisContext context, int start, int length) =>
         context.ReportDiagnostic(Diagnostic.Create(AwDiagnostics.RemoveAfter, Location.Create(context.Tree, new TextSpan(start, length))));
