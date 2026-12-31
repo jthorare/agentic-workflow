@@ -47,7 +47,7 @@ public sealed partial class MateKeeperTests : IDisposable
     {
         var home = new FakeSindriHome(_home);
         var seat = new MateSeat(_host, _host, rex);
-        var starter = new MateStarter(new MateFolder(home), _launch, new FixedAgentCatalog(_claude), new FakeEnvironment(), _host);
+        var starter = new MateStarter(new MateFolder(home), _launch, new FixedAgentCatalog(_claude), new FakeEnvironment(), _host, rex);
         var runner = new MateRunner(seat, new FakeMateForwarder(port), starter, _records, _starts, MateServices.NoAgents()) { Settle = TimeSpan.Zero };
         return new MateKeeper(runner, seat, _records, _launch, new MateSight(_snapshot, home, _starts), MateServices.Switcher(runner, _records, _starts));
     }
