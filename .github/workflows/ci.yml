@@ -436,6 +436,10 @@ jobs:
       - name: dotnet restore (locked, signature-verified)
         if: env.CHANGED == 'true'
         run: bash scripts/dotnet-verify-packages.sh
+      - name: Build the DI generator for dotnet format
+        if: env.CHANGED == 'true'
+        # On a clean checkout the formatter needs the analyzer DLL to see generated references to board handlers (MA0182).
+        run: bash scripts/heavy.sh --light dotnet build src/Aw.Generators/Aw.Generators.csproj --no-restore -warnaserror
       - name: dotnet format
         if: env.CHANGED == 'true'
         # The same check as the meta gate's format step (~3 GB solution-wide, so one step and not parallel).
