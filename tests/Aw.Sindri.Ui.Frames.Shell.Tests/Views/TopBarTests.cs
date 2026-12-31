@@ -40,14 +40,17 @@ public sealed class TopBarTests : IDisposable
     public void Dispose() => _stop.Dispose();
 
     [Fact]
-    public Task Mate_button_names_the_shortcut_and_opens_the_drawer() => OnUi(async () =>
+    public Task Work_Mate_button_names_the_shortcut_and_opens_the_drawer() => OnUi(async () =>
     {
         _records.Write(A.Record());
         var (window, shell) = await Show(s => s.State == ShellState.Normal);
+        shell.GoTo(PageId.Work);
+        Settle(window);
         var button = Named<Button>(window, "MateButton");
         FrameFile.Save(window, "mate-bar");
         Assert.True(button.IsEffectivelyVisible && button.Bounds.Width > 0);
-        Assert.Equal("Mate", button.Content);
+        Assert.Equal(shell.Mate.Title, AutomationProperties.GetName(button));
+        Assert.Equal(shell.Mate.KeyHint, Named<TextBlock>(window, "MateShortcut").Text);
         Assert.Contains(shell.Mate.KeyHint, Assert.IsType<string>(ToolTip.GetTip(button)), StringComparison.Ordinal);
 
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

@@ -1070,7 +1070,7 @@ dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c De
 
 ### Centralized Mate drawer (Boards PR 8)
 
-Click **Mate** in the top bar or press `Cmd+Shift+M` (`Ctrl+Shift+M` off macOS) to toggle the drawer on any page. The tooltip shows the shortcut. It works inside the terminal too. On macOS, AppKit routes it through **Mate → Centralized Mate**.
+Click **Mate** on the Work page or press `Cmd+Shift+M` (`Ctrl+Shift+M` off macOS) to toggle the drawer on any page. The button shows the shortcut. It works inside the terminal too. On macOS, AppKit routes it through **Mate → Centralized Mate**.
 
 Opening `MateDrawer` in `ShellView` reads `GET /sindri/mate`. A stopped Mate offers **Start the Mate** (`POST /sindri/mate/restart`). A running Mate shows its `snd-mate` terminal. Scroll horizontally to see wide Rex rows. The header’s `ModelPickerButton` shows the active agent and model and switches them through `POST /sindri/mate/switch`. Page keys pause while the drawer is open. Esc goes to the terminal. Closing cancels the read and stream and leaves the Mate running. Tests cover `MateDrawerViewModel` in `MateDrawerTests` and `MateDrawerModelPickerTests`.
 

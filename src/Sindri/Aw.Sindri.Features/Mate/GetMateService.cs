@@ -24,10 +24,10 @@ internal sealed class GetMateService(
 
         var status = seat.Status(await seat.Find(cancellationToken).ConfigureAwait(false), forwarder.Port);
         var running = string.Equals(status.State, "running", StringComparison.Ordinal);
-        if (running && caller.RemoteDevice is null && records.Load() is { IsSuccess: true, Value: { } record })
+        if (running && records.Load() is { IsSuccess: true, Value: { } record })
         {
             var current = sight is null ? record : (await sight.Read(record, cancellationToken).ConfigureAwait(false)).Record;
-            return status.With(current);
+            status = status.With(current);
         }
 
         return status.SeenBy(caller);
