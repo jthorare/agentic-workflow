@@ -78,7 +78,6 @@ HomeFactStore
 IAgentNodeRuntime
 IStepOutputs
 ItemFact
-LaunchRequestsView
 ModelAsk
 ModelPickOutcome
 ModelPickStore

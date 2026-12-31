@@ -33,7 +33,7 @@ internal static partial class CommandTable
             return early;
         }
 
-        var skills = SkillsFlag.Apply(args, environment, Directory.GetCurrentDirectory());   // 'recipe validate|eval --skills <dir>' and 'wf validate --skills <dir>': the folder the in-process verbs read their blocks from
+        var skills = SkillsFlag.Apply(args, environment, Directory.GetCurrentDirectory());   // 'wf validate --skills <dir>': the folder the in-process verbs read their blocks from
         if (skills.IsError)
         {
             await Console.Error.WriteLineAsync($"{skills.Error.Code} {skills.Error.Message}").ConfigureAwait(false);
@@ -121,7 +121,7 @@ internal static partial class CommandTable
             ["sandbox", ..] => await Sandbox(args, client, output, services, ct).ConfigureAwait(false),
             ["mcp", .. var rest] => await new McpVerbs(services, output).Run(rest, ct).ConfigureAwait(false),
             ["context", ..] => await ContextOrPin(args, (client, output), (services, start), (ct, interrupt.Again)).ConfigureAwait(false),
-            ["workflow" or "wf" or "takeover" or "handback" or "answer", ..] => await Workflows(args, services, output, new RecipeDesk(client, Console.In, c => start.EnsureRunning(launch: true, c), environment), ct).ConfigureAwait(false),
+            ["workflow" or "wf" or "takeover" or "handback" or "answer", ..] => await Workflows(args, services, output, new WorkflowDesk(client, Console.In, c => start.EnsureRunning(launch: true, c), environment), ct).ConfigureAwait(false),
             _ => await UnknownVerb(args, output).ConfigureAwait(false),
         };
     }
@@ -142,7 +142,7 @@ internal static partial class CommandTable
         : new RestartCommand(cli.Client, cli.Probe, host.Services.GetRequiredService<IProcessProbe>(), host.Start, cli.Output, host.Services.GetRequiredService<TimeProvider>()).Run(args[1..], ct);
 
     /// <summary>'sindri workflow|wf|outbox|takeover|handback|answer …'.</summary>
-    private static async Task<int> Workflows(string[] args, IServiceProvider services, Output output, RecipeDesk desk, CancellationToken ct) => args switch
+    private static async Task<int> Workflows(string[] args, IServiceProvider services, Output output, WorkflowDesk desk, CancellationToken ct) => args switch
     {
         ["workflow", .. var rest] => await WorkflowCommandTable.Run(rest, services, output, desk, ct).ConfigureAwait(false),
         ["wf", "create", .. var rest] => await new WfWriteVerbs(desk, output, services.GetService<Core.Graph.IYamlToJson>()).Create(rest, ct).ConfigureAwait(false),

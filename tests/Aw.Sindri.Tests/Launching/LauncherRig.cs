@@ -45,8 +45,6 @@ internal sealed class LauncherRig
 
     public FakeTerminalViewer Viewer { get; set; } = new("warp", "Warp");
 
-    public FakeOpenRuntime Runtime { get; } = new();
-
     public LaunchLiveness Liveness { get; private set; } = new();
 
     public FixedLaunchSpend Spend { get; } = new();

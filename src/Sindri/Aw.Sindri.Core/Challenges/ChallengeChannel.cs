@@ -6,6 +6,6 @@ public enum ChallengeChannel
     /// <summary>A human at a terminal: POST /workflow/challenges.</summary>
     Terminal,
 
-    /// <summary>The Sindri app: POST /workflow/challenges/app.</summary>
+    /// <summary>The Sindri app. No route issues one now.</summary>
     App,
 }

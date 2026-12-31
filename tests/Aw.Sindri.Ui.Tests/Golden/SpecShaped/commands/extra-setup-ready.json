@@ -473,24 +473,6 @@
       "confirm": null
     },
     {
-      "action": "IssueAppChallenge",
-      "class": "desk",
-      "allowedCallers": [
-        "human+terminal",
-        "human",
-        "session"
-      ],
-      "terminal": false,
-      "method": "POST",
-      "route": "/sindri/workflow/challenges/app",
-      "cli": "sindri recipe approve <recipe>",
-      "ui": "ready",
-      "destructive": false,
-      "readsViews": false,
-      "shortcut": null,
-      "confirm": null
-    },
-    {
       "action": "IssueChallenge",
       "class": "issue",
       "allowedCallers": [
