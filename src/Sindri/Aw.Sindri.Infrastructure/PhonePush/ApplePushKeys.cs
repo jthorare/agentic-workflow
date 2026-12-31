@@ -110,6 +110,7 @@ internal sealed class ApplePushKeys(string folder, Func<string, SafeFileHandle>?
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
             return Member(root, "keyId") is { } id && Member(root, "teamId") is { } team && Member(root, "topic") is { } topic
+                && topic.All(static c => c is > ' ' and <= '~')
                 ? new ApplePushKey(id, team, topic, pem)
                 : null;
         }
@@ -119,10 +120,10 @@ internal sealed class ApplePushKeys(string folder, Func<string, SafeFileHandle>?
         }
     }
 
-    // why: these go into HTTP headers, so only printable ASCII without spaces is a value
+    // The topic goes straight into a header. AppleId checks both IDs separately so doctor can explain an invalid ID.
     private static string? Member(JsonElement root, string name) =>
         root.ValueKind == JsonValueKind.Object && root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
-        && value.GetString() is { Length: > 0 } text && text.All(static c => c is > ' ' and <= '~')
+        && value.GetString() is { Length: > 0 } text
             ? text
             : null;
 }
