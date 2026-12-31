@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Projects.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Projects;
@@ -8,11 +10,9 @@ using Aw.Sindri.Core.Projects.Cards;
 using Aw.Sindri.Core.Projects.Truth;
 using Aw.Sindri.Core.Projects.Vocabulary;
 using Aw.Sindri.Core.Views;
-using Aw.Sindri.Features.AttachProject;
-using Aw.Sindri.Features.GetProject;
-using Aw.Sindri.Features.HideProject;
-using Aw.Sindri.Features.ListProjects;
-using Aw.Sindri.Host.Endpoints;
+using ProjectAccepted = Aw.Sindri.Contracts.Projects.Http.ProjectAccepted;
+using ProjectState = Aw.Sindri.Contracts.Projects.Http.ProjectState;
+using ProjectTruth = Aw.Sindri.Contracts.Projects.Http.ProjectTruth;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -79,7 +79,7 @@ internal sealed class ProjectVerbs(ControlPlaneClient client, Output output, Fun
                 : await output.Text(RenderShow(one), shownCode).ConfigureAwait(false);
         }
 
-        var answer = await client.GetView<ListProjectsResponse>("/sindri/projects" + UrlQuery.Of([("all", command.All ? "true" : null)]), ct).ConfigureAwait(false);
+        var answer = await client.GetView<ListProjectsResponse>(SindriRoutes.ProjectRoot + UrlQuery.Of([("all", command.All ? "true" : null)]), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);
@@ -246,7 +246,7 @@ internal sealed class ProjectVerbs(ControlPlaneClient client, Output output, Fun
 
     private async Task<Result<ApiAnswer<ProjectAccepted>>> Send(ProjectVerbArguments.Parsed command, CancellationToken ct)
     {
-        const string Root = "/sindri/projects";
+        const string Root = SindriRoutes.ProjectRoot;
         if (command.Verb == ProjectVerbArguments.Verb.Add)
         {
             return await client.Post<AttachProjectRequest, ProjectAccepted>(Root, new AttachProjectRequest(command.Linear, command.Name, command.State, command.Links.Count == 0 ? null : command.Links, command.Notes, command.Target, ProjectVerbSources.Branches(command), ProjectVerbSources.Items(command)), ct).ConfigureAwait(false);

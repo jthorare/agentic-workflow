@@ -19,7 +19,8 @@ internal static class ListSessionsEndpoint
 
             var list = await service.Handle(filter.Value, ct).ConfigureAwait(false);
             return !list.IsError && BoardEndpoints.Fenced(callers, fence) ? fencing.List(list.Value) : list.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Sessions.SessionList>();
         return group;
     }
 }

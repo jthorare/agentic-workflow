@@ -137,7 +137,7 @@ public sealed class SandboxViewTests
     [Fact]
     public Task The_health_row_is_named_sandbox_and_its_state_wraps_with_the_state_as_a_word() => OnUi(async () =>
     {
-        _bed.Server.SandboxStatusAnswer = RouteAnswer.SpecShaped("sandbox-status", "blocked");
+        _bed.Server.SandboxStatusAnswer = RouteAnswer.UiScenarios("sandbox-status", "blocked");
         await _bed.Card.Refresh(SandboxTestBed.Api, Token);
         var window = Show(new SandboxHealthCard { DataContext = _bed.Card });
 
@@ -145,7 +145,7 @@ public sealed class SandboxViewTests
         Assert.Equal(("Sandbox: Sandboxed sessions can't start: bubblewrap isn't installed.", Avalonia.Media.TextWrapping.Wrap, "blocked"), (AutomationProperties.GetName(row), row.TextWrapping, Find<TextBlock>(window, "SandboxWord").Text));
         Assert.True(Find<Control>(window, "SandboxCheckSlot").IsEffectivelyVisible);
 
-        _bed.Server.SandboxStatusAnswer = RouteAnswer.SpecShaped("sandbox-status", "ready");
+        _bed.Server.SandboxStatusAnswer = RouteAnswer.UiScenarios("sandbox-status", "ready");
         await _bed.Card.Refresh(SandboxTestBed.Api, Token);
         Settle(window);
         Assert.Equal(("Sandbox: ready", false), (row.Text, Find<Control>(window, "SandboxCheckSlot").IsEffectivelyVisible));
@@ -155,7 +155,7 @@ public sealed class SandboxViewTests
     [Fact]
     public Task The_never_checked_card_has_a_state_mark_before_its_word_on_the_same_centre_line_8_px_apart() => OnUi(async () =>
     {
-        _bed.Server.SandboxStatusAnswer = RouteAnswer.SpecShaped("sandbox-status", "never-checked");
+        _bed.Server.SandboxStatusAnswer = RouteAnswer.UiScenarios("sandbox-status", "never-checked");
         await _bed.Card.Refresh(SandboxTestBed.Api, Token);
         // The card lives in the shell window, whose ShellStyles give a StateIcon its Size.Icon; a bare Window would leave the mark 0 x 0.
         var card = new SandboxHealthCard { DataContext = _bed.Card };
@@ -206,12 +206,12 @@ public sealed class SandboxViewTests
     [Fact]
     public Task The_check_button_says_check_now_before_any_check_and_check_again_after_one() => OnUi(async () =>
     {
-        _bed.Server.SandboxStatusAnswer = RouteAnswer.SpecShaped("sandbox-status", "never-checked");
+        _bed.Server.SandboxStatusAnswer = RouteAnswer.UiScenarios("sandbox-status", "never-checked");
         await _bed.Card.Refresh(SandboxTestBed.Api, Token);
         var window = Show(new SandboxHealthCard { DataContext = _bed.Card });
         var never = AutomationProperties.GetName(Find<Button>(window, "SandboxCheckButton"));
 
-        _bed.Server.SandboxStatusAnswer = RouteAnswer.SpecShaped("sandbox-status", "blocked");
+        _bed.Server.SandboxStatusAnswer = RouteAnswer.UiScenarios("sandbox-status", "blocked");
         await _bed.Card.Refresh(SandboxTestBed.Api, Token);
         Settle(window);
         var blocked = AutomationProperties.GetName(Find<Button>(window, "SandboxCheckButton"));
@@ -233,7 +233,7 @@ public sealed class SandboxViewTests
     [Fact]
     public Task The_settings_section_shows_the_fields_when_loaded_and_is_dimmed_when_serve_is_down() => OnUi(async () =>
     {
-        _bed.Server.SandboxStatusAnswer = RouteAnswer.SpecShaped("sandbox-status", "learning");
+        _bed.Server.SandboxStatusAnswer = RouteAnswer.UiScenarios("sandbox-status", "learning");
         var section = new SandboxSettingsViewModel(_bed.Card);
         await _bed.Card.Refresh(SandboxTestBed.Api, Token);
         using var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), _ => { }, setup: null, modelChoice: null, sandbox: section);

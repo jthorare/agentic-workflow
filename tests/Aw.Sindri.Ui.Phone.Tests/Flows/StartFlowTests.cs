@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Avalonia.Controls;
 using Aw.RemoteLink.Testing;
-using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Contracts.Sessions;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Sindri;
@@ -14,7 +14,6 @@ using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 
 #pragma warning disable MA0136 // why: the raw strings are JSON, where a line end changes nothing
-
 namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 
 /// <summary>From the plus button to the new session's terminal, against a computer that answers a paired phone.</summary>

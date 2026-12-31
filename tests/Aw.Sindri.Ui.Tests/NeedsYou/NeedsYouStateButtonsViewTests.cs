@@ -59,8 +59,8 @@ public sealed class NeedsYouStateButtonsViewTests : FrameHost
     [Fact]
     public Task Shell_wires_stalled_views_Rebuild_control_into_NeedsYouBannerRebuild() => OnUi(async () =>
     {
-        Server.ServiceView = RouteAnswer.SpecShaped("services", "stalled");
-        Server.QueueView = RouteAnswer.SpecShaped("queue", "stalled");
+        Server.ServiceView = RouteAnswer.UiScenarios("services", "stalled");
+        Server.QueueView = RouteAnswer.UiScenarios("queue", "stalled");
         Server.NeedsYouView = RouteAnswer.Api("needs-you", "stalled");
         var (window, shell) = await Connected(ready: s => s.Health.Banner.HasRebuild, width: 1200, height: 900);
         shell.OpenNeedsYouInbox();

@@ -36,7 +36,7 @@ public sealed class RowWholeClickTests : FrameHost
     {
         if (scenario is not null)
         {
-            Server.QueueView = RouteAnswer.SpecShaped("queue", scenario);
+            Server.QueueView = RouteAnswer.UiScenarios("queue", scenario);
         }
 
         var (window, shell) = await Connected(width: 1280, height: 900);

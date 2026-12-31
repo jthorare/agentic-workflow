@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Aw.Kernel.Json;
+using Aw.Sindri.Contracts.Json;
 
 namespace Aw.Sindri.Host;
 
@@ -17,7 +18,7 @@ internal static class SindriJson
         [SindriJsonContext.Default, SindriEngineJsonContext.Default, SindriBoardsJsonContext.Default, SindriRemoteJsonContext.Default];
 
     /// <summary>All the contexts as one resolver.</summary>
-    public static IJsonTypeInfoResolver Resolver { get; } = JsonTypeInfoResolver.Combine([.. Contexts]);
+    public static IJsonTypeInfoResolver Resolver { get; } = JsonTypeInfoResolver.Combine([.. Contexts, SindriContractsJson.Resolver]);
 
     /// <summary>The Kernel JSON profile (AwJson) over every context.</summary>
     /// <param name="indented">Two-space indentation with '\n' line breaks.</param>

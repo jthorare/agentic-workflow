@@ -130,7 +130,7 @@ public sealed class LaneAnchorTests
     {
         var files = new[]
         {
-            "src/Sindri/Aw.Sindri.Ui/Api/ISindriApi.cs", "src/Sindri/Aw.Sindri.Ui/Api/SindriApiClient.cs", "src/Sindri/Aw.Sindri.Ui/Api/SindriUiJsonContext.cs",
+            "src/Sindri/Aw.Sindri.Ui/Api/ISindriApi.cs", "src/Sindri/Aw.Sindri.Ui/Api/SindriApiClient.cs",
             "src/Sindri/Aw.Sindri.Ui/ViewModels/Shell/ShellViewModel.cs",
             "tests/Aw.Sindri.Ui.Testing/FakeSindriHandler.cs", "tests/Aw.Sindri.Ui.Testing/SindriApiContract.cs",
             "docs/csharp/sindri-ui.md",
@@ -178,7 +178,7 @@ public sealed class LaneAnchorTests
             Assert.Empty(u11a.Intersect(Kinds(SheetPath, other), StringComparer.Ordinal));
         }
 
-        string[] markered = [SheetPath, Window, "docs/csharp/sindri-ui.md", "src/Sindri/Aw.Sindri.Ui/Api/ISindriApi.cs", "src/Sindri/Aw.Sindri.Ui/Api/SindriUiJsonContext.cs", "tests/Aw.Sindri.Ui.Testing/FakeSindriHandler.cs"];
+        string[] markered = [SheetPath, Window, "docs/csharp/sindri-ui.md", "src/Sindri/Aw.Sindri.Ui/Api/ISindriApi.cs", "tests/Aw.Sindri.Ui.Testing/FakeSindriHandler.cs"];
         Assert.All(markered, f =>
         {
             var line = Lines(f).Single(l => l.Contains("LANE ANCHOR U11a", StringComparison.Ordinal));
@@ -223,10 +223,9 @@ public sealed class LaneAnchorTests
         Assert.All(markers, m => Assert.Equal(Kinds(SheetPath, m).Order(StringComparer.Ordinal), Kinds("src/Sindri/Aw.Sindri.Ui/Views/Shell/ShellView.axaml", m).Order(StringComparer.Ordinal)));
     }
 
-    // The API interface and the JSON context carry a U9 marker below U8's; the context calls and records are inserted at it.
+    // The API interface carries a U9 marker for new context calls.
     [Theory]
     [InlineData("src/Sindri/Aw.Sindri.Ui/Api/ISindriApi.cs")]
-    [InlineData("src/Sindri/Aw.Sindri.Ui/Api/SindriUiJsonContext.cs")]
     public void The_U9_marker_sits_below_U8s_and_says_where_to_insert(string path)
     {
         var lines = Lines(path);

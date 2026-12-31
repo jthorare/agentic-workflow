@@ -25,14 +25,16 @@ internal static class ProposalEndpoints
             return parsed.IsError
                 ? ((Result<ListProposalsResponse>)parsed.Error).ToHttpResult()
                 : Answer(await service.Handle(new ListProposalsRequest(parsed.Value), ct).ConfigureAwait(false), fence, callers, fencing);
-        });
+        })
+            .WithContract<Contracts.Home.Http.ListProposalsResponse>();
         _ = group.MapGet("/proposals/{id}", static async (string id, string? fence, IService<GetProposalRequest, GetProposalResponse> service, ICallerContextAccessor callers, IProposalFencing fencing, CancellationToken ct) =>
         {
             var parsed = Id(id);
             return parsed.IsError
                 ? ((Result<GetProposalResponse>)parsed.Error).ToHttpResult()
                 : Answer(await service.Handle(new GetProposalRequest(parsed.Value), ct).ConfigureAwait(false), fence, callers, fencing);
-        });
+        })
+            .WithContract<Contracts.Home.Http.GetProposalResponse>();
         return group;
     }
 
@@ -44,14 +46,16 @@ internal static class ProposalEndpoints
             return parsed.IsError
                 ? ((Result<RejectProposalResponse>)parsed.Error).ToHttpResult()
                 : Answer(await service.Handle(new RejectProposalRequest(parsed.Value), ct).ConfigureAwait(false), fence, callers, fencing);
-        });
+        })
+            .WithContract<Contracts.Home.Http.RejectProposalResponse>();
         _ = group.MapPost("/proposals/{id}/release", static async (string id, string? fence, IService<ReleaseProposalRequest, ReleaseProposalResponse> service, ICallerContextAccessor callers, IProposalFencing fencing, CancellationToken ct) =>
         {
             var parsed = Id(id);
             return parsed.IsError
                 ? ((Result<ReleaseProposalResponse>)parsed.Error).ToHttpResult()
                 : Answer(await service.Handle(new ReleaseProposalRequest(parsed.Value), ct).ConfigureAwait(false), fence, callers, fencing);
-        });
+        })
+            .WithContract<Contracts.Home.Http.ReleaseProposalResponse>();
         return group;
     }
 

@@ -1,5 +1,5 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Linear;
+using Aw.Sindri.Contracts.Linear;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
@@ -23,7 +23,7 @@ public sealed class ShellLinearTests
     // The golden queue with one row's primary action set to Decide, so Y has a command to copy.
     private static RouteAnswer WithCopyableRow()
     {
-        var root = System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.SpecShaped("queue", "extra-p4-waiting"))!;
+        var root = System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.UiScenarios("queue", "extra-p4-waiting"))!;
         foreach (var item in root["groups"]!.AsArray().SelectMany(g => g!["items"]!.AsArray()).Where(i => string.Equals(i!["id"]!.GetValue<string>(), QueueRow, StringComparison.Ordinal)))
         {
             item!["primaryAction"] = "Decide";

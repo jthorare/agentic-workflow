@@ -1,5 +1,6 @@
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Jobs;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.ContextCalls;
 using Aw.Sindri.Features.GetJob;

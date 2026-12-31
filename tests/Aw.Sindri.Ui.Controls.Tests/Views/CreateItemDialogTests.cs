@@ -301,7 +301,7 @@ public sealed class CreateItemDialogTests : IDisposable
     public Task Creating_an_item_closes_the_dialog_and_selects_the_new_row() => OnUi(async () =>
     {
         const string created = "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2e703";   // in extra-p11-running, not in the fixture the page starts with
-        var answer = RouteAnswer.SpecShaped("items", "created");
+        var answer = RouteAnswer.UiScenarios("items", "created");
         _server.Create = answer with { Body = answer.Body.Replace("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a306", created, StringComparison.Ordinal) };
         var (window, shell) = await Connected();
         _ = await OpenFromButton(window, shell);
@@ -312,7 +312,7 @@ public sealed class CreateItemDialogTests : IDisposable
         Settle(window);
 
         Assert.False(shell.Create.IsOpen);
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         _server.Push(A.Event(58, "item.created"));
         await Until(window, () => shell.Queue.Groups.SelectMany(g => g.Rows).Any(r => r.Id == created));
         await Until(window, () => shell.Queue.SelectedId == created, "the new row was never selected");

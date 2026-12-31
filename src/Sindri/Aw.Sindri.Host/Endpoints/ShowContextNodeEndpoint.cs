@@ -10,7 +10,8 @@ internal static class ShowContextNodeEndpoint
     internal static RouteGroupBuilder MapShowContextNode(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/context/node", static async (IService<ShowContextNodeRequest, NodeView> service, string? key, CancellationToken ct)
-            => (await service.Handle(new ShowContextNodeRequest(key ?? string.Empty), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new ShowContextNodeRequest(key ?? string.Empty), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Context.NodeView>();
         return group;
     }
 }

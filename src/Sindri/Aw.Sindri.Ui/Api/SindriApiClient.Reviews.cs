@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Kernel.Json;
+using Aw.Sindri.Contracts.Reviews;
 using Aw.Sindri.Ui.Api.Reviews;
 
 namespace Aw.Sindri.Ui.Api;
@@ -13,11 +13,11 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<ReviewLoginSaved>> SaveReviewLogin(Uri api, ReviewLoginSave save, CancellationToken cancellationToken) =>
-        Call<ReviewLoginSaved>(api, HttpMethod.Post, ReviewRoutes.Login, cancellationToken, new CallOptions(Content: AwJson.Serialize(save, Json)));
+        Call<ReviewLoginSaved>(api, HttpMethod.Post, ReviewRoutes.Login, cancellationToken, new CallOptions(Content: Payload.From(save, Json)));
 
     /// <inheritdoc />
     public Task<Result<ReadPullsSaved>> ReadPulls(Uri api, ReadPullsSend send, CancellationToken cancellationToken) =>
-        Call<ReadPullsSaved>(api, HttpMethod.Post, ReviewRoutes.Repos, cancellationToken, new CallOptions(Content: AwJson.Serialize(send, Json)));
+        Call<ReadPullsSaved>(api, HttpMethod.Post, ReviewRoutes.Repos, cancellationToken, new CallOptions(Content: Payload.From(send, Json)));
 
     /// <inheritdoc />
     public Task<Result<LibraryView>> Library(Uri api, CancellationToken cancellationToken) =>
@@ -29,11 +29,11 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<ReviewActionRan>> RunReviewAction(Uri api, string repo, int number, ReviewActionSend send, CancellationToken cancellationToken) =>
-        Call<ReviewActionRan>(api, HttpMethod.Post, ReviewRoutes.Action(repo, number), cancellationToken, new CallOptions(Content: AwJson.Serialize(send, Json)));
+        Call<ReviewActionRan>(api, HttpMethod.Post, ReviewRoutes.Action(repo, number), cancellationToken, new CallOptions(Content: Payload.From(send, Json)));
 
     /// <inheritdoc />
     public Task<Result<ReviewFindingPosted>> PostReviewFinding(Uri api, string repo, int number, ReviewFindingSend send, CancellationToken cancellationToken) =>
-        Call<ReviewFindingPosted>(api, HttpMethod.Post, ReviewRoutes.Comment(repo, number), cancellationToken, new CallOptions(Content: AwJson.Serialize(send, Json)));
+        Call<ReviewFindingPosted>(api, HttpMethod.Post, ReviewRoutes.Comment(repo, number), cancellationToken, new CallOptions(Content: Payload.From(send, Json)));
 
     /// <inheritdoc />
     public async Task<Result<SubmitPullReviewResult>> SubmitPullReview(
@@ -47,11 +47,11 @@ internal sealed partial class SindriApiClient
             HttpMethod.Post,
             ReviewRoutes.Submit(repo, number),
             cancellationToken,
-            new CallOptions(Content: AwJson.Serialize(send, Json))).ConfigureAwait(false));
+            new CallOptions(Content: Payload.From(send, Json))).ConfigureAwait(false));
 
     /// <inheritdoc />
     public Task<Result<ReviewFixSent>> SendReviewFix(Uri api, string repo, int number, ReviewFixSend send, CancellationToken cancellationToken) =>
-        Call<ReviewFixSent>(api, HttpMethod.Post, ReviewRoutes.Fix(repo, number), cancellationToken, new CallOptions(Content: AwJson.Serialize(send, Json)));
+        Call<ReviewFixSent>(api, HttpMethod.Post, ReviewRoutes.Fix(repo, number), cancellationToken, new CallOptions(Content: Payload.From(send, Json)));
 
     /// <inheritdoc />
     public Task<Result<ReviewSettingsRead>> GetReviewSettings(Uri api, string project, CancellationToken cancellationToken) =>
@@ -59,11 +59,11 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<ReviewSettingsSaved>> SaveReviewSettings(Uri api, ReviewSettingsSave request, CancellationToken cancellationToken) =>
-        Call<ReviewSettingsSaved>(api, HttpMethod.Put, ReviewRoutes.Settings, cancellationToken, new CallOptions(Content: AwJson.Serialize(request, Json)));
+        Call<ReviewSettingsSaved>(api, HttpMethod.Put, ReviewRoutes.Settings, cancellationToken, new CallOptions(Content: Payload.From(request, Json)));
 
     /// <inheritdoc />
     public Task<Result<LibraryRootChanged>> AddLibraryRoot(Uri api, LibraryRootAdd add, CancellationToken cancellationToken) =>
-        Call<LibraryRootChanged>(api, HttpMethod.Post, ReviewRoutes.LibraryRoots, cancellationToken, new CallOptions(Content: AwJson.Serialize(add, Json)));
+        Call<LibraryRootChanged>(api, HttpMethod.Post, ReviewRoutes.LibraryRoots, cancellationToken, new CallOptions(Content: Payload.From(add, Json)));
 
     /// <inheritdoc />
     public Task<Result<LibraryRootChanged>> RemoveLibraryRoot(Uri api, string name, bool approve, CancellationToken cancellationToken) =>
@@ -71,5 +71,5 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<LibraryRootChanged>> SetLibraryAw(Uri api, LibraryAwSwitch change, CancellationToken cancellationToken) =>
-        Call<LibraryRootChanged>(api, HttpMethod.Post, ReviewRoutes.LibraryAw, cancellationToken, new CallOptions(Content: AwJson.Serialize(change, Json)));
+        Call<LibraryRootChanged>(api, HttpMethod.Post, ReviewRoutes.LibraryAw, cancellationToken, new CallOptions(Content: Payload.From(change, Json)));
 }

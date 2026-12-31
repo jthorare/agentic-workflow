@@ -10,7 +10,8 @@ internal static class GetContextPinSuggestEndpoint
     internal static RouteGroupBuilder MapGetContextPinSuggest(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/context/pins/suggest", static async (string? concept, string? search, string[]? line, string[]? def, int? limit, string? repo, IService<GetContextPinSuggestRequest, PinSuggestView> service, CancellationToken ct)
-            => (await service.Handle(new GetContextPinSuggestRequest(concept, search, line, def, limit, repo), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new GetContextPinSuggestRequest(concept, search, line, def, limit, repo), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Context.PinSuggestView>();
         return group;
     }
 }

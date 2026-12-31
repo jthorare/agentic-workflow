@@ -1,8 +1,12 @@
 using Aw.Kernel.Services;
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Setup.Http;
+using Aw.Sindri.Contracts.Workflows.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Setup;
-using Aw.Sindri.Features.GetSetup;
-using Aw.Sindri.Features.SkipSetupStep;
+using SetupState = Aw.Sindri.Contracts.Setup.Http.SetupState;
+using SetupStep = Aw.Sindri.Contracts.Workflows.Http.SetupStep;
+using SetupStepId = Aw.Sindri.Contracts.Workflows.Http.SetupStepId;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -39,7 +43,7 @@ internal sealed class SetupVerbs(ControlPlaneClient client, Output output, IServ
             return await output.Error(SindriErrors.InvalidInput.With($"'setup' takes no argument but --json ({Usage})")).ConfigureAwait(false);
         }
 
-        var answer = await client.Get<GetSetupResponse>("/sindri/setup", ct).ConfigureAwait(false);
+        var answer = await client.Get<GetSetupResponse>(SindriRoutes.SetupRead, ct).ConfigureAwait(false);
         if (answer.IsError && answer.Error.Code == SindriErrors.NotRunning.Code)
         {
             return await Offline(answer.Error, json: args.Length > 0, ct).ConfigureAwait(false);

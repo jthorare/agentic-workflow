@@ -13,7 +13,8 @@ internal static class LinearCommentCreateEndpoints
         {
             var posted = await service.Handle(body.ToRequest(key), ct).ConfigureAwait(false);
             return !posted.IsError && callers.Current?.Class == CallerClass.Session ? fencing.Commented(posted.Value) : posted.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Linear.LinearCommentBody, Contracts.Linear.LinearCommentPosted>();
         _ = group.MapPost("/linear/issues", static async Task<IResult> (CreateLinearIssueRequest request, IService<CreateLinearIssueRequest, CreateLinearIssueResponse> service, ICallerContextAccessor callers, ILinearIssueFencing fencing, CancellationToken ct) =>
         {
             var created = await service.Handle(request, ct).ConfigureAwait(false);
@@ -26,7 +27,8 @@ internal static class LinearCommentCreateEndpoints
             return callers.Current?.Class == CallerClass.Session
                 ? fencing.Created(created.Value, location)
                 : TypedResults.Created(location, created.Value);
-        });
+        })
+            .WithContract<Contracts.Linear.LinearCreateBody, Contracts.Linear.LinearCreated>();
         return group;
     }
 }

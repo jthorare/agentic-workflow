@@ -1,4 +1,6 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Routes;
 
 namespace Aw.Sindri.Ui.Api;
 
@@ -7,5 +9,5 @@ internal sealed partial class SindriApiClient
 {
     /// <inheritdoc />
     public Task<Result<UsageLimitsView>> UsageLimits(Uri api, CancellationToken cancellationToken) =>
-        Get<UsageLimitsView>(api, "/sindri/usage-limits", cancellationToken, view: false);
+        Get<UsageLimitsView>(api, SindriRoutes.UsageLimits, cancellationToken, view: false);
 }

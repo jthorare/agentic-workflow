@@ -1,6 +1,5 @@
 using System.Text;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Features.ContextCalls;
 
 namespace Aw.Sindri.Host.Commands.Pins;
 

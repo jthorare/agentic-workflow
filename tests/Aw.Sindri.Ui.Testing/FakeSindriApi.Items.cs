@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Contracts;
 
 namespace Aw.Sindri.Ui.Testing;
 
@@ -15,20 +15,20 @@ internal sealed partial class FakeSindriApi
     public QueueView? QueueSame { get; set; }
 
     /// <summary>GET /sindri/queue's answer.</summary>
-    public RouteAnswer QueueView { get; set; } = RouteAnswer.SpecShaped("queue", "fixture");
+    public RouteAnswer QueueView { get; set; } = RouteAnswer.UiScenarios("queue", "fixture");
 
     /// <summary>GET /sindri/items/{id}'s answer per id; an id not here answers SND-ITEM-404.</summary>
     public Dictionary<string, RouteAnswer> Items { get; } = new(StringComparer.Ordinal)
     {
-        [A.NewItem] = RouteAnswer.SpecShaped("items-id", "new"),
-        [A.DecisionItem] = RouteAnswer.SpecShaped("items-id", "extra-p4-needs-decision"),
+        [A.NewItem] = RouteAnswer.UiScenarios("items-id", "new"),
+        [A.DecisionItem] = RouteAnswer.UiScenarios("items-id", "extra-p4-needs-decision"),
     };
 
     /// <summary>GET /sindri/items/{id}/timeline's page per 'after' (any item without its own page in <see cref="ItemTimelinePages"/>).</summary>
     public Dictionary<long, RouteAnswer> TimelinePages { get; } = new()
     {
-        [0] = RouteAnswer.SpecShaped("items-id-timeline", "fixture"),
-        [151] = RouteAnswer.SpecShaped("items-id-timeline", "page-2"),
+        [0] = RouteAnswer.UiScenarios("items-id-timeline", "fixture"),
+        [151] = RouteAnswer.UiScenarios("items-id-timeline", "page-2"),
     };
 
     /// <summary>Held open until set: the queue read waits for it (the skeleton shows until the first answer).</summary>
@@ -50,10 +50,10 @@ internal sealed partial class FakeSindriApi
     public bool IgnoreCancellation { get; set; }
 
     /// <summary>POST /sindri/items' answer.</summary>
-    public RouteAnswer Create { get; set; } = RouteAnswer.SpecShaped("items", "created");
+    public RouteAnswer Create { get; set; } = RouteAnswer.UiScenarios("items", "created");
 
     /// <summary>POST /sindri/items/{id}/close's answer.</summary>
-    public RouteAnswer Close { get; set; } = RouteAnswer.SpecShaped("items-id-close", "accepted");
+    public RouteAnswer Close { get; set; } = RouteAnswer.UiScenarios("items-id-close", "accepted");
 
     /// <summary>Held open until set, to see a command's sending phase.</summary>
     public TaskCompletionSource? CommandGate { get; set; }

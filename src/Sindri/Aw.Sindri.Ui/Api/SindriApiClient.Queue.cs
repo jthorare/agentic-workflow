@@ -1,4 +1,6 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Routes;
 
 namespace Aw.Sindri.Ui.Api;
 
@@ -17,7 +19,7 @@ internal sealed partial class SindriApiClient
     {
         var held = QueueHeldFor(api);
         var tagged = new Tagged(held?.Tag);
-        var read = await Call<QueueView>(api, HttpMethod.Get, "/sindri/queue", cancellationToken, new CallOptions(View: true, Tagged: tagged)).ConfigureAwait(false);
+        var read = await Call<QueueView>(api, HttpMethod.Get, SindriRoutes.Queue, cancellationToken, new CallOptions(View: true, Tagged: tagged)).ConfigureAwait(false);
         if (tagged.Unchanged && held is not null)
         {
             return held.View;

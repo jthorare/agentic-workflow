@@ -44,7 +44,7 @@ public sealed class ContextPlainWordsTests
     {
         const string item = "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a304";
         var api = new FakeSindriApi();
-        api.Items[item] = RouteAnswer.SpecShaped("items-id", "new");
+        api.Items[item] = RouteAnswer.UiScenarios("items-id", "new");
         var clipboard = new FakeClipboard();
         var clock = new FakeTimeProvider(A.Noon);
         var page = new ContextPageViewModel(new ContextPorts(api, () => new Uri("http://127.0.0.1:1/"), clipboard, clock, new CatalogViewModel(clipboard, clock), _ => { }));
@@ -86,7 +86,7 @@ public sealed class ContextPlainWordsTests
     {
         const string item = "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a304";
         var api = new FakeSindriApi();
-        api.Items[item] = RouteAnswer.SpecShaped("items-id", "new");
+        api.Items[item] = RouteAnswer.UiScenarios("items-id", "new");
         var clipboard = new FakeClipboard();
         var clock = new FakeTimeProvider(A.Noon);
         var page = new ContextPageViewModel(new ContextPorts(api, () => new Uri("http://127.0.0.1:1/"), clipboard, clock, new CatalogViewModel(clipboard, clock), _ => { }));

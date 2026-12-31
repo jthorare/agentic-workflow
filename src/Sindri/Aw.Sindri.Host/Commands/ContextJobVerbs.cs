@@ -1,9 +1,12 @@
 using System.Text;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Jobs.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Jobs;
-using Aw.Sindri.Features.ContextCalls;
-using Aw.Sindri.Features.GetJob;
 using Aw.Sindri.Host.Text;
+using JobId = Aw.Sindri.Contracts.Ids.JobId;
+using JobStartedResponse = Aw.Sindri.Contracts.Jobs.Http.JobStartedResponse;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -46,7 +49,7 @@ internal sealed class ContextJobVerbs(ControlPlaneClient client, Output output, 
         // Ctrl-C ends the start POST (as 'services run'; nothing else bounds a hung start): the job may already exist on the server, which `sindri jobs` shows
         var started = sync
             ? await client.Post<SyncContextSourcesRequest, JobStartedResponse>("/sindri/context/sources/sync", new SyncContextSourcesRequest(line.Words.Count == 1 ? line.Words[0] : null), interrupt).ConfigureAwait(false)
-            : await client.Post<BuildContextMapRequest, JobStartedResponse>("/sindri/context/map/build", new BuildContextMapRequest(), interrupt).ConfigureAwait(false);
+            : await client.Post<BuildContextMapRequest, JobStartedResponse>(SindriRoutes.JobBuildContextMap, new BuildContextMapRequest(), interrupt).ConfigureAwait(false);
         if (started.IsError)
         {
             return await output.Error(started.Error).ConfigureAwait(false);
@@ -60,7 +63,7 @@ internal sealed class ContextJobVerbs(ControlPlaneClient client, Output output, 
     /// <summary>'context map refresh [--detach] [--json]': the refresh job (owner F1).</summary>
     private async Task<int> Refresh((bool Detach, bool Json) flags, CancellationToken interrupt, CancellationToken again)
     {
-        var begun = await client.Post<RefreshContextMapRequest, JobStartedResponse>("/sindri/context/map/refresh", new RefreshContextMapRequest(), interrupt).ConfigureAwait(false);
+        var begun = await client.Post<RefreshContextMapRequest, JobStartedResponse>(SindriRoutes.JobRefreshContextMap, new RefreshContextMapRequest(), interrupt).ConfigureAwait(false);
         return begun.IsError
             ? await output.Error(begun.Error).ConfigureAwait(false)
             : await Followed(begun.Value, flags, interrupt, again, RefreshTable).ConfigureAwait(false);

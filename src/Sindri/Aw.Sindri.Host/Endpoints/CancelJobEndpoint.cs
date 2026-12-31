@@ -12,7 +12,8 @@ internal static class CancelJobEndpoint
         {
             var job = JobRoute.Job(jobId);
             return job.IsError ? job.ToHttpResult() : (await service.Handle(new CancelJobRequest(job.Value), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.CommandAcceptedView>();
         return group;
     }
 }

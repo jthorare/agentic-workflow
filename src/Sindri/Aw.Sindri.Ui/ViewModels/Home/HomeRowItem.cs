@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Text.RegularExpressions;
-using Aw.Sindri.Ui.Api.Home;
+using Aw.Sindri.Contracts.Home;
 using Aw.Sindri.Ui.ViewModels.Rows;
 
 namespace Aw.Sindri.Ui.ViewModels.Home;

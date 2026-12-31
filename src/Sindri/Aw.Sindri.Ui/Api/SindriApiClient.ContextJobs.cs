@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Kernel.Json;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Api.Jobs;
 
 namespace Aw.Sindri.Ui.Api;
@@ -16,10 +16,10 @@ internal sealed partial class SindriApiClient
         Call<JobStarted>(api, HttpMethod.Post, JobRoutes.BuildContextMap, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<JobStarted>> PinConcepts(Uri api, Context.PinConceptsBody request, CancellationToken cancellationToken) =>
-        Call<JobStarted>(api, HttpMethod.Post, JobRoutes.PinConcepts, cancellationToken, new CallOptions(Content: AwJson.Serialize(request, Json)));
+    public Task<Result<JobStarted>> PinConcepts(Uri api, Contracts.Context.PinConceptsBody request, CancellationToken cancellationToken) =>
+        Call<JobStarted>(api, HttpMethod.Post, JobRoutes.PinConcepts, cancellationToken, new CallOptions(Content: Payload.From(request, Json)));
 
     /// <inheritdoc />
-    public Task<Result<JobStarted>> SetContextPages(Uri api, Context.PagesSetBody request, CancellationToken cancellationToken) =>
-        Call<JobStarted>(api, HttpMethod.Post, JobRoutes.SetContextPages, cancellationToken, new CallOptions(Content: AwJson.Serialize(request, Json)));
+    public Task<Result<JobStarted>> SetContextPages(Uri api, Contracts.Context.PagesSetBody request, CancellationToken cancellationToken) =>
+        Call<JobStarted>(api, HttpMethod.Post, JobRoutes.SetContextPages, cancellationToken, new CallOptions(Content: Payload.From(request, Json)));
 }

@@ -1,8 +1,8 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards.Http;
+using Aw.Sindri.Contracts.Context.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -32,7 +32,7 @@ internal sealed class BoardBindingVerbs(ControlPlaneClient client, Output output
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var body = new BoardEndpoints.SaveBoardBindingBody(
+        var body = new SaveBoardBindingBody(
             command.Column,
             command.Event,
             Workflow: command.Workflow,
@@ -41,7 +41,7 @@ internal sealed class BoardBindingVerbs(ControlPlaneClient client, Output output
             MemoryLimit: command.MemoryLimit,
             ClearMemoryNames: command.ClearMemory);
         var route = "/sindri/boards/" + Uri.EscapeDataString(command.Board) + "/bindings";
-        var answer = await client.Post<BoardEndpoints.SaveBoardBindingBody, BoardBindingResponse>(route, body, ct).ConfigureAwait(false);
+        var answer = await client.Post<SaveBoardBindingBody, BoardBindingResponse>(route, body, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

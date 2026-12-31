@@ -6,7 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Contracts.Boards;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Tests.ReviewPage;
 using Aw.Sindri.Ui.Tests.Views;

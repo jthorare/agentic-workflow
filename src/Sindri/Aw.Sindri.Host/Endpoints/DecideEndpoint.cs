@@ -12,7 +12,8 @@ internal static class DecideEndpoint
         {
             var decision = RequestRoute.Decision(decisionId);
             return decision.IsError ? decision.ToHttpResult() : (await service.Handle(body.ToRequest(decision.Value), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.DecideRequest, Contracts.CommandAcceptedView>();
         return group;
     }
 }

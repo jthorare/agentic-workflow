@@ -1,10 +1,13 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Projects.Http;
+using Aw.Sindri.Contracts.Workflows.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Text;
-using Aw.Sindri.Features.GetWorkflowRun;
+using WorkflowRunId = Aw.Sindri.Contracts.Ids.WorkflowRunId;
 
 namespace Aw.Sindri.Host.Commands;
 

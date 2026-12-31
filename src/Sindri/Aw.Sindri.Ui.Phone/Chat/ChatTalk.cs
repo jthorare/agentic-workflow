@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Contracts.Boards;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
 

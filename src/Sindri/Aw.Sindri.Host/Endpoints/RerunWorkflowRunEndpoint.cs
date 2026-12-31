@@ -1,3 +1,4 @@
+using RerunWorkflowRunBody = Aw.Sindri.Contracts.Workflows.Http.RerunWorkflowRunBody;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
@@ -26,7 +27,8 @@ internal static class RerunWorkflowRunEndpoint
 
             var by = callers.Current?.Actor ?? "owner";
             return (await service.Handle(new RerunWorkflowRunRequest(parsed, body.FromNode, body.Input?.ToJsonString(), by, body.Continue), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Workflows.RerunRunBody, Contracts.Workflows.WorkflowRerunStarted>();
         return group;
     }
 }

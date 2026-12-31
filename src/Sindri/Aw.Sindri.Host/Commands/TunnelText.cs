@@ -1,8 +1,7 @@
 using System.Globalization;
 using System.Text;
+using Aw.Sindri.Contracts.Sessions.Http;
 using Aw.Sindri.Core.Tunnel;
-using Aw.Sindri.Features.DisconnectRemoteHost;
-using Aw.Sindri.Features.ListRemoteHosts;
 
 namespace Aw.Sindri.Host.Commands;
 

@@ -13,7 +13,8 @@ internal static class ListLinearProjectsEndpoint
         {
             var rows = await service.Handle(new ListLinearProjectsRequest(), ct).ConfigureAwait(false);
             return rows.IsError || callers.Current?.Class != CallerClass.Session ? rows.ToHttpResult() : fencing.Choices(rows.Value);
-        });
+        })
+            .WithContract<Contracts.Projects.ProjectLinearList>();
         return group;
     }
 }

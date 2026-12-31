@@ -1,5 +1,6 @@
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.GetSkills;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -21,7 +22,7 @@ internal sealed class SkillsVerbs(ControlPlaneClient client, Output output)
             return await output.Error(SindriErrors.InvalidInput.With($"'{string.Join(' ', args)}' isn't an argument of this command: {Usage}")).ConfigureAwait(false);
         }
 
-        var answer = await client.Get<GetSkillsResponse>("/sindri/skills", ct).ConfigureAwait(false);
+        var answer = await client.Get<GetSkillsResponse>(SindriRoutes.Skills, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

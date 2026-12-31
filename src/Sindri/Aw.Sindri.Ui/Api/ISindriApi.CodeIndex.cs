@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.CodeIndex;
+using Aw.Sindri.Contracts.CodeIndex;
 
 namespace Aw.Sindri.Ui.Api;
 

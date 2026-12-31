@@ -1,8 +1,8 @@
 using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Redaction;
-using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Reviews;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Reviews;
 using Aw.Sindri.Ui.Phone.Intents;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Intents;

@@ -1,12 +1,15 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using Aw.Context.Core;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Jobs.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Features.GetJob;
-using Aw.Sindri.Features.SetPages;
+using JobId = Aw.Sindri.Contracts.Ids.JobId;
+using JobStartedResponse = Aw.Sindri.Contracts.Jobs.Http.JobStartedResponse;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -44,7 +47,7 @@ internal sealed partial class ContextPageWriteVerbs(ControlPlaneClient client, O
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var started = await client.Post<SetPagesRequest, JobStartedResponse>("/sindri/context/pages", request.Value, interrupt).ConfigureAwait(false);
+        var started = await client.Post<SetPagesRequest, JobStartedResponse>(SindriRoutes.JobSetContextPages, request.Value, interrupt).ConfigureAwait(false);
         if (started.IsError)
         {
             return ContextExit.For(started.Error, await output.Error(started.Error).ConfigureAwait(false));

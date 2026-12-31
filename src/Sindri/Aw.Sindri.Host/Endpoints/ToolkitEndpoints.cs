@@ -19,9 +19,11 @@ internal static class ToolkitEndpoints
     internal static RouteGroupBuilder MapToolkitReads(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/toolkits", static async (IService<ListToolkitsRequest, ListToolkitsResponse> service, CancellationToken ct)
-            => (await service.Handle(new ListToolkitsRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new ListToolkitsRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Setup.Http.ListToolkitsResponse>();
         _ = group.MapGet("/toolkits/{name}/calls", static async (string name, int? limit, IService<ListToolkitCallsRequest, ListToolkitCallsResponse> service, CancellationToken ct)
-            => (await service.Handle(limit is { } n ? new ListToolkitCallsRequest(name, n) : new ListToolkitCallsRequest(name), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(limit is { } n ? new ListToolkitCallsRequest(name, n) : new ListToolkitCallsRequest(name), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Setup.Http.ListToolkitCallsResponse>();
         return group;
     }
 
@@ -29,13 +31,17 @@ internal static class ToolkitEndpoints
     {
         _ = group.MapJob<CreateToolkitRequest, CreateToolkitResult>("/toolkits").MapJob<BuildToolkitRequest, BuildToolkitResult>("/toolkits/build");
         _ = group.MapPost("/toolkits/{name}/start", static async (string name, IService<StartToolkitRequest, StartToolkitResponse> service, CancellationToken ct)
-            => (await service.Handle(new StartToolkitRequest(name), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new StartToolkitRequest(name), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Setup.Http.StartToolkitResponse>();
         _ = group.MapPost("/toolkits/{name}/stop", static async (string name, IService<StopToolkitRequest, StopToolkitResponse> service, CancellationToken ct)
-            => (await service.Handle(new StopToolkitRequest(name), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new StopToolkitRequest(name), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Setup.Http.StopToolkitResponse>();
         _ = group.MapPost("/toolkits/{name}/pause", static async (string name, IService<PauseToolkitRequest, PauseToolkitResponse> service, CancellationToken ct)
-            => (await service.Handle(new PauseToolkitRequest(name), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new PauseToolkitRequest(name), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Setup.Http.PauseToolkitResponse>();
         _ = group.MapPost("/toolkits/{name}/resume", static async (string name, IService<ResumeToolkitRequest, ResumeToolkitResponse> service, CancellationToken ct)
-            => (await service.Handle(new ResumeToolkitRequest(name), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new ResumeToolkitRequest(name), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Setup.Http.ResumeToolkitResponse>();
         return group;
     }
 }

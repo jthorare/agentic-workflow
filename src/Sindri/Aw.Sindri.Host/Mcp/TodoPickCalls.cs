@@ -3,6 +3,7 @@ using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.ImportTodoNote;
 using Aw.Sindri.Features.KeepTodo;
 using Aw.Sindri.Features.KeepTodoUndo;

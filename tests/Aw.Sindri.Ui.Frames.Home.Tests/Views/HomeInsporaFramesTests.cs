@@ -30,8 +30,8 @@ public sealed class HomeInsporaFramesTests : FrameHost
     {
         if (!typical)
         {
-            Server.NeedsYouView = RouteAnswer.SpecShaped("needs-you", "extra-nothing");
-            Server.QueueView = new RouteAnswer(HttpStatusCode.OK, GoldenFiles.SpecShaped("queue", "empty"));
+            Server.NeedsYouView = RouteAnswer.UiScenarios("needs-you", "extra-nothing");
+            Server.QueueView = new RouteAnswer(HttpStatusCode.OK, GoldenFiles.UiScenarios("queue", "empty"));
         }
 
         Motion.Set(reduce: false);   // why: an unseen row pulses only with motion on; reduced motion draws an outline instead

@@ -1,5 +1,5 @@
+using Aw.Sindri.Contracts.Reviews;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Reviews;
 
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
 

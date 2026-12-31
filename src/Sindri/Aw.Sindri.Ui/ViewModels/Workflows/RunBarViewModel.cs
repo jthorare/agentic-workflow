@@ -15,10 +15,10 @@ internal sealed class RunBarViewModel
     /// <param name="run">The served run.</param>
     /// <param name="clock">The clock the age and the date run on.</param>
     /// <returns>The bar.</returns>
-    internal static RunBarViewModel Of(Api.Workflows.WorkflowRecentRunView run, TimeProvider clock)
+    internal static RunBarViewModel Of(Aw.Sindri.Contracts.Workflows.WorkflowRecentRunView run, TimeProvider clock)
     {
         var status = run.Status.ToLowerInvariant();
-        var undone = Api.Workflows.RunOutcomeView.EndedWord(status, run.Outcome);
+        var undone = Aw.Sindri.Contracts.Workflows.RunOutcomeView.EndedWord(status, run.Outcome);
         var kind = string.Equals(status, "queued", StringComparison.Ordinal) || string.Equals(status, "waiting", StringComparison.Ordinal) ? "running" : undone is null ? status : "ended";
         var said = undone is null ? status : Labels.WfRunEnded(undone).Word.ToLowerInvariant();
         var number = run.Run[(run.Run.LastIndexOf(':') + 1)..];

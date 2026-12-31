@@ -19,31 +19,38 @@ internal static class BoardEndpoints
         {
             var read = await service.Handle(new GetBoardsRequest(), ct).ConfigureAwait(false);
             return !read.IsError && Fenced(callers, fence) ? fencing.Boards(read.Value) : read.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.BoardsView>();
         _ = group.MapGet("/boards/{board}", static async Task<IResult> (string board, string? fence, int? finished, IService<GetBoardsRequest, GetBoardsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var read = await service.Handle(new GetBoardsRequest(board, finished), ct).ConfigureAwait(false);
             return !read.IsError && Fenced(callers, fence) ? fencing.Boards(read.Value) : read.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.BoardsView>();
         _ = group.MapGet("/boards/{board}/bindings", static async Task<IResult> (string board, string? fence, IService<ListBoardBindingsRequest, ListBoardBindingsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var read = await service.Handle(new ListBoardBindingsRequest(board), ct).ConfigureAwait(false);
             return !read.IsError && Fenced(callers, fence) ? fencing.Bindings(read.Value) : read.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.BoardBindingsListView>();
         _ = group.MapGet("/boards/{board}/skills", static async (string board, IService<ListColumnSkillsRequest, ListColumnSkillsResponse> service, CancellationToken ct) =>
-            (await service.Handle(new ListColumnSkillsRequest(board), ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(new ListColumnSkillsRequest(board), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.ColumnSkillChoicesView>();
 
         // no fence: the answer holds agent ids, their names and Sindri's own words
         _ = group.MapGet("/boards/{board}/agents", static async (string board, IService<ListBoardAgentsRequest, ListBoardAgentsResponse> service, CancellationToken ct)
-            => (await service.Handle(new ListBoardAgentsRequest(board), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new ListBoardAgentsRequest(board), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.BoardAgentsView>();
         _ = group.MapBoardNumbers();
         _ = group.MapGet("/board-cards/{card}/merge", static async (string card, IService<GetCardMergeRequest, GetCardMergeResponse> service, CancellationToken ct)
-            => (await service.Handle(new GetCardMergeRequest(card), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new GetCardMergeRequest(card), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.CardMergeView>();
         _ = group.MapGet("/board-cards/{card}", static async Task<IResult> (string card, string? fence, long? beforeSeq, int? limit, IService<GetBoardCardRequest, GetBoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var read = await service.Handle(new GetBoardCardRequest(card) { BeforeSeq = beforeSeq, Limit = limit ?? 25 }, ct).ConfigureAwait(false);
             return !read.IsError && Fenced(callers, fence) ? fencing.Card(read.Value) : read.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.CardReplyDetailView>();
         return group;
     }
 
@@ -54,21 +61,26 @@ internal static class BoardEndpoints
         {
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.BoardCreated(written.Value) : written.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.CreateBoardBody, Contracts.Boards.BoardCreatedResult>();
         _ = group.MapPost("/boards/{board}/wall", static async (string board, SyncRexWallBody? body, IService<SyncRexWallRequest, SyncRexWallResponse> service, CancellationToken ct)
-            => (await service.Handle(new SyncRexWallRequest(board, body?.Rebuild ?? false), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new SyncRexWallRequest(board, body?.Rebuild ?? false), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.SyncRexWallBody, Contracts.Boards.SyncRexWallResult>();
         _ = group.MapPost("/boards/{board}/wall/restore", static async (string board, IService<RestoreRexWallRequest, RestoreRexWallResponse> service, CancellationToken ct)
-            => (await service.Handle(new RestoreRexWallRequest(board), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new RestoreRexWallRequest(board), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.RestoreRexWallResult>();
         _ = group.MapPost("/boards/{board}/sync-linear", static async Task<IResult> (string board, string? fence, IService<SyncBoardLinearRequest, SyncBoardLinearResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var synced = await service.Handle(new SyncBoardLinearRequest(board), ct).ConfigureAwait(false);
             return !synced.IsError && Fenced(callers, fence) ? fencing.LinearSynced(synced.Value) : synced.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.SyncBoardLinearResult>();
         _ = group.MapPost("/boards/{board}/assignee", static async Task<IResult> (string board, string? fence, IService<SetBoardAssigneeRequest, SyncBoardLinearResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var synced = await service.Handle(new SetBoardAssigneeRequest(board), ct).ConfigureAwait(false);
             return !synced.IsError && Fenced(callers, fence) ? fencing.LinearSynced(synced.Value) : synced.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.SyncBoardLinearResult>();
         return MapCardWrites(group);
     }
 
@@ -78,23 +90,27 @@ internal static class BoardEndpoints
         {
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.AddBoardCardBody, Contracts.Boards.BoardCardChangedResult>();
         _ = group.MapPost("/board-cards/finish-skill", static async (FinishColumnSkillRequest request, IService<FinishColumnSkillRequest, FinishColumnSkillResponse> service, CancellationToken ct)
             => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapPost("/board-cards/link", static async Task<IResult> (LinkBoardCardRequest request, string? fence, IService<LinkBoardCardRequest, BoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.LinkBoardCardBody, Contracts.Boards.BoardCardChangedResult>();
         return MapBoardBindingWrites(MapCardStateWrites(MapCardReplies(group)));
     }
 
     private static RouteGroupBuilder MapCardReplies(RouteGroupBuilder group)
     {
         _ = group.MapPost("/boards/cards/{card}/reply", static async (string card, ReplyToCardBody body, IService<ReplyToCardRequest, ReplyToCardResponse> service, CancellationToken ct)
-            => (await service.Handle(new ReplyToCardRequest(card, body.ReplyId, body.Text, body.ExpectedVersion, body.ExpectedTarget, body.Accepts), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new ReplyToCardRequest(card, body.ReplyId, body.Text, body.ExpectedVersion, body.ExpectedTarget, body.Accepts), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.CardReplyBody, Contracts.Boards.CardReplyResult>();
         _ = group.MapPost("/boards/cards/{card}/reply/release", static async (string card, ReleaseCardReplyBody body, IService<ReleaseCardReplyRequest, ReplyToCardResponse> service, CancellationToken ct)
-            => (await service.Handle(new ReleaseCardReplyRequest(card, body.ReplyId), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new ReleaseCardReplyRequest(card, body.ReplyId), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.CardReplyReleaseBody, Contracts.Boards.CardReplyResult>();
         return group;
     }
 
@@ -114,17 +130,20 @@ internal static class BoardEndpoints
             };
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.BindingWritten(written.Value) : written.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.SaveBoardBindingBody, Contracts.Boards.BoardBindingResult>();
         _ = group.MapPost("/boards/{board}/bindings/{binding}/state", static async Task<IResult> (string board, string binding, SetBoardBindingStateBody body, string? fence, IService<SetBoardBindingStateRequest, BoardBindingResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var written = await service.Handle(new SetBoardBindingStateRequest(board, binding, body.Paused, body.Disabled), ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.BindingWritten(written.Value) : written.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.SetBoardBindingStateBody, Contracts.Boards.BoardBindingResult>();
         _ = group.MapPost("/boards/{board}/settings", static async Task<IResult> (string board, SetBoardSettingsBody body, string? fence, IService<SetBoardSettingsRequest, BoardSettingsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var written = await service.Handle(new SetBoardSettingsRequest(board, body.AutoMove, body.MaxConcurrentAgents), ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.BoardSettings(written.Value) : written.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.SetBoardSettingsBody, Contracts.Boards.BoardSettingsResult>();
         return MapBoardArchiveWrites(group);
     }
 
@@ -134,12 +153,14 @@ internal static class BoardEndpoints
         {
             var written = await service.Handle(new ArchiveBoardRequest(board, body?.Archived ?? true), ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.BoardArchived(written.Value) : written.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.ArchiveBoardBody, Contracts.Boards.ArchiveBoardResult>();
         _ = group.MapDelete("/boards/{board}", static async Task<IResult> (string board, string? fence, IService<ArchiveBoardRequest, ArchiveBoardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var written = await service.Handle(new ArchiveBoardRequest(board, Archived: true), ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.BoardArchived(written.Value) : written.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.Http.ArchiveBoardResponse>();
         return group;
     }
 
@@ -149,22 +170,26 @@ internal static class BoardEndpoints
         {
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.SetBoardCardArchivedBody, Contracts.Boards.BoardCardChangedResult>();
         _ = group.MapPost("/board-cards/reopen", static async Task<IResult> (ReopenBoardCardRequest request, string? fence, IService<ReopenBoardCardRequest, BoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.Http.ReopenBoardCardRequest, Contracts.Boards.Http.BoardCardResponse>();
         _ = group.MapPost("/board-cards/hands-off", static async Task<IResult> (SetBoardCardHandsOffRequest request, string? fence, IService<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.CardHandsOff(written.Value) : written.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.SetBoardCardHandsOffBody, Contracts.Boards.BoardCardChangedResult>();
         _ = group.MapPost("/board-cards/move", static async Task<IResult> (MoveBoardCardRequest request, string? fence, IService<MoveBoardCardRequest, BoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.MoveBoardCardBody, Contracts.Boards.BoardCardChangedResult>();
         return MapCardDetailsWrite(group);
     }
 
@@ -174,7 +199,8 @@ internal static class BoardEndpoints
         {
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.CardWritten(written.Value) : written.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.SetBoardCardDetailsBody, Contracts.Boards.BoardCardChangedResult>();
         return group;
     }
 

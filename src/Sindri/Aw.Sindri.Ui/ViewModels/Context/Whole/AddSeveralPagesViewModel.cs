@@ -1,4 +1,4 @@
-using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Contracts;
 
 namespace Aw.Sindri.Ui.ViewModels.Context.Whole;
 
@@ -206,7 +206,7 @@ internal sealed partial class AddSeveralPagesViewModel : ObservableObject
     private static string Refusal(PagesPreviewRead read) =>
         read is { Code: { } code, Message: { Length: > 0 } message } && code.StartsWith("SND-CONTEXT-", StringComparison.Ordinal) ? message : Labels.AddSeveralPagesUnreadable;
 
-    private void Fill(Api.Context.PagesPreview preview, string text)
+    private void Fill(Aw.Sindri.Contracts.Context.PagesPreview preview, string text)
     {
         (_hash, _readText) = (preview.ProfileHash, text);
         SetRows([.. preview.Blocks.Select(b => new AddSeveralPagesRowViewModel(b, _known))]);

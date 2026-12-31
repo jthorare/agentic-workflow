@@ -21,12 +21,14 @@ internal static class MateEndpoints
     internal static RouteGroupBuilder MapMateRead(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/mate", static async (IService<GetMateRequest, MateStatus> service, CancellationToken ct) =>
-            (await service.Handle(new GetMateRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(new GetMateRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.MateStatusView>();
         _ = group.MapGet("/mate/messages", static async (IService<GetMateMessagesRequest, GetMateMessagesResponse> service, HttpContext context, long? after, string? conversation, long? before, CancellationToken ct) =>
         {
             context.Response.Headers.CacheControl = "no-store";
             return (await service.Handle(new GetMateMessagesRequest(after, conversation, before), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.MateMessagesView>();
         // one long wait (issue 5730): the client's disconnect and the control plane's stop both end it, and ending it acknowledges nothing
         _ = group.MapGet("/mate/events", static async (IService<WatchMateRequest, MateBatch> service, IHostApplicationLifetime lifetime, HttpContext context,
                 long? after, [Microsoft.AspNetCore.Mvc.FromQuery(Name = "for")] double? seconds) =>
@@ -47,7 +49,8 @@ internal static class MateEndpoints
             {
                 return ((Result<MateBatch>)SindriErrors.NotRunning.With("Sindri is stopping; watch again when it is back")).ToHttpResult();
             }
-        });
+        })
+            .WithContract<Contracts.Boards.Http.MateBatch>();
         return MapMateAsksRead(group);
     }
 
@@ -68,7 +71,8 @@ internal static class MateEndpoints
         {
             var read = await service.Handle(new GetMateAskRequest(id), ct).ConfigureAwait(false);
             return !read.IsError && (BoardEndpoints.Fenced(callers, fence) || callers.Current?.IsMate == true) ? fencing.MateAsk(read.Value) : read.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.MateAskView>();
         return group;
     }
 
@@ -76,22 +80,27 @@ internal static class MateEndpoints
     {
         // 'fresh=true' begins a new conversation; without it the Mate resumes its last one when it can (issue 5966)
         _ = group.MapPost("/mate/restart", static async (bool? onlyIfStopped, bool? fresh, IService<RestartMateRequest, MateStatus> service, CancellationToken ct) =>
-            (await service.Handle(new RestartMateRequest(OnlyIfStopped: onlyIfStopped ?? false, Fresh: fresh ?? false), ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(new RestartMateRequest(OnlyIfStopped: onlyIfStopped ?? false, Fresh: fresh ?? false), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.MateStatusView>();
         // another agent or model goes on as the Mate, at the end of the running answer (issue 5696)
         _ = group.MapPost("/mate/switch", static async (SwitchMateRequest body, IService<SwitchMateRequest, MateStatus> service, CancellationToken ct) =>
-            (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.SwitchMateBody, Contracts.Boards.MateStatusView>();
         _ = group.MapPost("/mate/messages", static async (MessageMateBody body, IService<MessageMateRequest, MessageMateResponse> service, CancellationToken ct) =>
-            (await service.Handle(new MessageMateRequest(body.Id, body.Text, body.Conversation), ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(new MessageMateRequest(body.Id, body.Text, body.Conversation), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.MateMessageBody, Contracts.Boards.MateMessageResult>();
         _ = group.MapPost("/mate/asks", static async Task<IResult> (AskMateBody body, string? fence, IService<AskMateRequest, MateAskView> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var asked = await service.Handle(new AskMateRequest(body.Id, body.Card, body.Question, body.TimeoutSeconds), ct).ConfigureAwait(false);
             return !asked.IsError && BoardEndpoints.Fenced(callers, fence) ? fencing.MateAsk(asked.Value) : asked.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.Http.AskMateBody, Contracts.Boards.Http.MateAskView>();
         _ = group.MapPost("/mate/asks/{id}/answer", static async Task<IResult> (string id, AnswerMateAskBody body, string? fence, IService<AnswerMateAskRequest, MateAskView> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var answered = await service.Handle(new AnswerMateAskRequest(id, body.Answer), ct).ConfigureAwait(false);
             return !answered.IsError && (BoardEndpoints.Fenced(callers, fence) || callers.Current?.IsMate == true) ? fencing.MateAsk(answered.Value) : answered.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.AnswerMateAskBody, Contracts.Boards.MateAskView>();
         return group;
     }
 

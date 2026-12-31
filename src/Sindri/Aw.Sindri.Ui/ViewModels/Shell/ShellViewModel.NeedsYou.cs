@@ -1,3 +1,4 @@
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
@@ -49,7 +50,7 @@ internal sealed partial class ShellViewModel
         }
     }
 
-    private async Task<string> ClearNotices(IReadOnlyList<Api.Notices.ShownNotice> shown)
+    private async Task<string> ClearNotices(IReadOnlyList<Aw.Sindri.Contracts.Notices.ShownNotice> shown)
     {
         if (Health.ApiUrl() is not { } url)
         {

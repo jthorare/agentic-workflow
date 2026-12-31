@@ -1,0 +1,28 @@
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using Aw.Sindri.Contracts.Ids;
+
+namespace Aw.Sindri.Contracts.Workflows.Http;
+
+/// <summary>One execution of one node.</summary>
+/// <param name="Node">The node.</param>
+/// <param name="ItemIndex">The item's position, 0 for a node that runs once.</param>
+/// <param name="Status">'running', 'waiting', 'succeeded', 'failed', 'skipped' or 'cancelled'.</param>
+/// <param name="Input">The interpolated config the block got, or null.</param>
+/// <param name="Output">What the block produced, or null.</param>
+/// <param name="Truncated">True when Sindri cut the output to fit its size limit; a cut input never sets it (#3896).</param>
+/// <param name="Error">Why it failed, or null.</param>
+/// <param name="Agent">Null unless the row is a 'run_agent' node the run waits on; then 'waiting' (a takeover applies) or 'taken_over' (a handback applies).</param>
+/// <param name="Raw">The scrubbed model text of a failed prompt step, cut at 64 KB, or null (P3e, spec §6.2).</param>
+/// <param name="Failure">A failed row's §6.1 sentence and fix, the step named by its title (#3304, spec §7.3); left out when the row did not fail or its code has no sentence.</param>
+public sealed record NodeRunView(NodeId Node, int ItemIndex, string Status, JsonNode? Input, JsonNode? Output, bool Truncated, string? Error, string? Agent = null, string? Raw = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] StepFailure? Failure = null)
+{
+    public double? Seconds { get; init; }
+    public DateTimeOffset? StartedAt { get; init; }
+    public double? RunningSeconds { get; init; }
+    public AgentActivity? Activity { get; init; }
+    public bool Restored { get; init; }
+    public StepQuestion? Question { get; init; }
+    public StepRecovery? Recovery { get; init; }
+}

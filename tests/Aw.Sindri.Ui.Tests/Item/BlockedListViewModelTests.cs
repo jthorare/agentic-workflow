@@ -1,6 +1,6 @@
 using System.Net;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Sandbox;
+using Aw.Sindri.Contracts.Sandbox;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Item;
 
@@ -19,7 +19,7 @@ public sealed class BlockedListViewModelTests
 
     private async Task<BlockedListViewModel> Read(string scenario)
     {
-        _server.SandboxDenialsAnswer = RouteAnswer.SpecShaped("sandbox-denials", scenario);
+        _server.SandboxDenialsAnswer = RouteAnswer.UiScenarios("sandbox-denials", scenario);
         var list = new BlockedListViewModel(_server);
         await list.Read(_api, Item, Token);
         return list;

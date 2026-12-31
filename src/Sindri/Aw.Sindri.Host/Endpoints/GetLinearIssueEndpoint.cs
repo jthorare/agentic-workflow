@@ -13,7 +13,8 @@ internal static class GetLinearIssueEndpoint
         {
             var issue = await service.Handle(new GetLinearIssueRequest(key), ct).ConfigureAwait(false);
             return !issue.IsError && (callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence)) ? fencing.One(issue.Value) : issue.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Linear.LinearIssueOne>();
         return group;
     }
 }

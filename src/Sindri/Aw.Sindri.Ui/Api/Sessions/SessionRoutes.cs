@@ -1,9 +1,12 @@
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Sessions;
+
 namespace Aw.Sindri.Ui.Api.Sessions;
 
 /// <summary>The paths of the session reads (collector spec CA-1, CA-2). Each path segment is escaped, so a slash in an id never becomes a segment.</summary>
 internal static class SessionRoutes
 {
-    private const string Root = "/sindri/sessions";
+    private const string Root = SindriRoutes.SessionRoot;
 
     /// <summary>POST /sindri/sessions: start a one-off agent session.</summary>
     internal const string Start = Root;

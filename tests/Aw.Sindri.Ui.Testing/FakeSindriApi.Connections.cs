@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Connections;
+using Aw.Sindri.Contracts.Connections;
 
 namespace Aw.Sindri.Ui.Testing;
 

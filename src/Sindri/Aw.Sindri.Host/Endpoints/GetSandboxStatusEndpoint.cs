@@ -9,7 +9,8 @@ internal static class GetSandboxStatusEndpoint
     internal static RouteGroupBuilder MapGetSandboxStatus(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/sandbox/status", static async (IService<GetSandboxStatusRequest, SandboxStatusResponse> service, CancellationToken ct) =>
-            (await service.Handle(new GetSandboxStatusRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(new GetSandboxStatusRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Sandbox.SandboxStatusView>();
         return group;
     }
 }

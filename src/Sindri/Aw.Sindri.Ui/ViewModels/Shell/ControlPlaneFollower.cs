@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using Aw.Kernel;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Platform;
 

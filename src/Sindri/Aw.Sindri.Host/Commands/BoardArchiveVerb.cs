@@ -1,7 +1,7 @@
+using ArchiveBoardBody = Aw.Sindri.Contracts.Boards.ArchiveBoardBody;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -26,7 +26,7 @@ internal sealed class BoardArchiveVerb(ControlPlaneClient client, Output output,
         }
 
         var route = "/sindri/boards/" + Uri.EscapeDataString(board) + "/archive";
-        var answer = await client.Post<BoardEndpoints.ArchiveBoardBody, ArchiveBoardResponse>(route, new BoardEndpoints.ArchiveBoardBody(Archived: !command.Restore), ct).ConfigureAwait(false);
+        var answer = await client.Post<ArchiveBoardBody, ArchiveBoardResponse>(route, new ArchiveBoardBody(Archived: !command.Restore), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

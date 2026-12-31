@@ -1,6 +1,7 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.Mate;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -28,7 +29,7 @@ internal sealed class MateSwitchVerb(ControlPlaneClient client, Output output, F
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var switched = await client.Post<SwitchMateRequest, MateStatus>("/sindri/mate/switch", request, ct).ConfigureAwait(false);
+        var switched = await client.Post<SwitchMateRequest, MateStatus>(SindriRoutes.BoardMateSwitch, request, ct).ConfigureAwait(false);
         if (switched.IsError)
         {
             return await output.Error(switched.Error).ConfigureAwait(false);

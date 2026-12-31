@@ -1,3 +1,4 @@
+using SandboxGhReadBody = Aw.Sindri.Contracts.Sandbox.Http.SandboxGhReadBody;
 using System.Text.Json.Serialization;
 using Aw.Context.Core.Code;
 using Aw.Context.Core.Concepts;
@@ -556,7 +557,6 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.SearchMemory.SearchMemoryResponse))]
 [JsonSerializable(typeof(Features.WriteMemoryFact.WriteMemoryFactRequest))]
 [JsonSerializable(typeof(Features.WriteMemoryFact.WriteMemoryFactResponse))]
-[JsonSerializable(typeof(WriteMemoryFactBody))]
 [JsonSerializable(typeof(Features.ForgetMemoryFact.ForgetMemoryFactRequest))]
 [JsonSerializable(typeof(Features.ForgetMemoryFact.ForgetMemoryFactResponse))]
 [JsonSerializable(typeof(Core.Memory.MemoryView))]
@@ -864,7 +864,6 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(EndLearnModeRequest))]
 [JsonSerializable(typeof(RecordLimitHitRequest))]
 [JsonSerializable(typeof(RecordLimitHitResponse))]
-[JsonSerializable(typeof(LimitHitBody))]
 [JsonSerializable(typeof(GetRunSuspensionRequest))]
 [JsonSerializable(typeof(RunSuspensionView))]
 [JsonSerializable(typeof(CodeIndexRow))]
@@ -890,9 +889,7 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.GetSandboxStatus.SandboxStatusResponse))]
 [JsonSerializable(typeof(Features.GetSandboxStatus.SandboxLearnLine))]
 // API P10a (U10)
-[JsonSerializable(typeof(SessionHeartbeatBody))]
 [JsonSerializable(typeof(SessionHeartbeatResponse))]
-[JsonSerializable(typeof(SessionExitBody))]
 [JsonSerializable(typeof(SessionExitResponse))]
 [JsonSerializable(typeof(CaptureRule))]
 // Two LaunchId types meet here: the collector's looser one (Core.Launch) and the engine's 'LCH-…' one the launch events carry (SYSLIB1031).

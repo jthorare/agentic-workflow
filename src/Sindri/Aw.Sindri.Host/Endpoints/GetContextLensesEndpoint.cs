@@ -15,12 +15,14 @@ internal static class GetContextLensesEndpoint
         {
             var answer = await lenses.Handle(new GetContextLensesAnswerRequest(anchor ?? [], draft ?? false, depth, mapVersion, hops, limit, offset), ct).ConfigureAwait(false);
             return answer.IsError ? HttpResults.Problem(answer.Error) : answer.Value.Many is { } many ? TypedResults.Ok(many) : TypedResults.Ok(answer.Value.One);
-        });
+        })
+            .WithContract<Contracts.Context.Http.LensesAnswer>();
         _ = group.MapGroup(string.Empty).WithMetadata(BodyQueryRouteMetadata.Instance).MapMethods("/context/lenses", [HttpMethods.Query], static async (GetContextLensesAnswerRequest request, IService<GetContextLensesAnswerRequest, LensesAnswer> lenses, CancellationToken ct) =>
         {
             var answer = await lenses.Handle(request with { Anchors = request.Anchors ?? [] }, ct).ConfigureAwait(false);
             return answer.IsError ? HttpResults.Problem(answer.Error) : answer.Value.Many is { } many ? TypedResults.Ok(many) : TypedResults.Ok(answer.Value.One);
-        });
+        })
+            .WithContract<Contracts.Context.LensesQuery, Contracts.Context.LensesView>();
         return group;
     }
 }

@@ -335,3 +335,12 @@ override Aw.Kernel.KeptAnswer<T>.GetHashCode() -> int
 override Aw.Kernel.KeptAnswer<T>.ToString() -> string!
 static Aw.Kernel.KeptAnswer<T>.operator !=(Aw.Kernel.KeptAnswer<T>? left, Aw.Kernel.KeptAnswer<T>? right) -> bool
 static Aw.Kernel.KeptAnswer<T>.operator ==(Aw.Kernel.KeptAnswer<T>? left, Aw.Kernel.KeptAnswer<T>? right) -> bool
+Aw.Kernel.Text.UntrustedFence
+const Aw.Kernel.Text.UntrustedFence.MaxTitle = 200 -> int
+static Aw.Kernel.Text.UntrustedFence.Cap(string! text, int max = 200) -> string!
+static Aw.Kernel.Text.UntrustedFence.CapOnWord(string! text, int max = 200) -> string!
+static Aw.Kernel.Text.UntrustedFence.Escape(string! text) -> string!
+static Aw.Kernel.Text.UntrustedFence.Holds(string! source, string! text) -> bool
+static Aw.Kernel.Text.UntrustedFence.Prefix(string! text, int length) -> string!
+static Aw.Kernel.Text.UntrustedFence.Unwrap(string! source, string! fenced) -> string?
+static Aw.Kernel.Text.UntrustedFence.Wrap(string! source, string? author, string! body) -> string!

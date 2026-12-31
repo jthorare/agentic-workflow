@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Net;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Shell;
@@ -128,7 +128,7 @@ public sealed class ContextIndexCardTests
     [Fact]
     public async Task A_server_that_sends_the_last_run_shows_it_from_the_spec_shaped_golden()
     {
-        _server.IndexStatusAnswer = RouteAnswer.SpecShaped("index-status", "concepts-last-run");
+        _server.IndexStatusAnswer = RouteAnswer.UiScenarios("index-status", "concepts-last-run");
         var card = new ContextIndexCardViewModel(_server, _clock);
 
         await card.Refresh(_api, Token);
@@ -287,7 +287,7 @@ public sealed class ContextIndexCardTests
     [Fact]
     public async Task Todays_server_without_the_new_fields_shows_the_phase_and_is_fine()
     {
-        _server.IndexStatusAnswer = RouteAnswer.SpecShaped("index-status", "today");
+        _server.IndexStatusAnswer = RouteAnswer.UiScenarios("index-status", "today");
         var card = new ContextIndexCardViewModel(_server, _clock);
 
         await card.Refresh(_api, Token);

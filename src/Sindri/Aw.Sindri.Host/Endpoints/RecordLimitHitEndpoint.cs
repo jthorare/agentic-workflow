@@ -9,14 +9,15 @@ internal static class RecordLimitHitEndpoint
 {
     internal static RouteGroupBuilder MapRecordLimitHit(this RouteGroupBuilder group)
     {
-        _ = group.MapPost("/launches/{launchId}/limit-hit", static async (string launchId, LimitHitBody body, HttpRequest http,
+        _ = group.MapPost("/launches/{launchId}/limit-hit", static async (string launchId, Contracts.Resources.Http.LimitHitBody body, HttpRequest http,
                 IService<RecordLimitHitRequest, RecordLimitHitResponse> service, CancellationToken ct) =>
         {
             var launch = LaunchRoute.Launch(launchId);
             return launch.IsError
                 ? launch.ToHttpResult()
-                : (await service.Handle(new RecordLimitHitRequest(launch.Value, new LaunchSecret(http.Headers[SindriHeaders.LaunchSecret].ToString()), body.Kind, body.Peak), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+                : (await service.Handle(new RecordLimitHitRequest(launch.Value, new LaunchSecret(http.Headers[SindriHeaders.LaunchSecret].ToString()), (Core.Events.LimitHitKind)body.Kind, body.Peak), ct).ConfigureAwait(false)).ToHttpResult();
+        })
+            .WithContract<Contracts.Resources.Http.LimitHitBody, Contracts.Resources.Http.RecordLimitHitResponse>();
         return group;
     }
 }

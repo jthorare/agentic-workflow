@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Workflows;
 using Aw.Sindri.Ui.Api.Workflows;
 
 namespace Aw.Sindri.Ui.Testing;
@@ -29,10 +30,10 @@ internal sealed partial class FakeSindriApi
     private readonly List<(string Slug, string Template)> _createdWorkflows = [];
 
     /// <summary>POST /sindri/workflows/{slug}/runs's answer: the started body by default (a refusal golden, such as workflows-slug-runs/not-active, to test a refusal).</summary>
-    public RouteAnswer StartWorkflowRunAnswer { get; set; } = RouteAnswer.SpecShaped("workflows-slug-runs", "started");
+    public RouteAnswer StartWorkflowRunAnswer { get; set; } = RouteAnswer.UiScenarios("workflows-slug-runs", "started");
 
     /// <summary>POST /sindri/workflow-runs/{run}/cancel's answer: the cancelled body by default.</summary>
-    public RouteAnswer CancelWorkflowRunAnswer { get; set; } = RouteAnswer.SpecShaped("workflow-runs-run-cancel", "cancelled");
+    public RouteAnswer CancelWorkflowRunAnswer { get; set; } = RouteAnswer.UiScenarios("workflow-runs-run-cancel", "cancelled");
 
     /// <summary>Holds POST /sindri/workflow-runs/{run}/cancel until a test releases it (the call is recorded first).</summary>
     public TaskCompletionSource? CancelWorkflowRunGate { get; set; }
@@ -304,12 +305,12 @@ internal sealed partial class FakeSindriApi
         return Task.FromResult(Answer<WorkflowRunSeen>(api, WorkflowRoutes.Seen(runId), MarkWorkflowRunSeenAnswer));
     }
 
-    internal List<IReadOnlyList<Api.Notices.ShownNotice>> ClearedNotices { get; } = [];
+    internal List<IReadOnlyList<Aw.Sindri.Contracts.Notices.ShownNotice>> ClearedNotices { get; } = [];
 
     /// <summary>When set, POST /sindri/needs-you/notices/clear answers this refusal.</summary>
     internal RouteAnswer? ClearNoticesRefusal { get; set; }
 
-    public Task<Result<Api.Notices.NoticesCleared>> ClearNotices(Uri api, IReadOnlyList<Api.Notices.ShownNotice> notices, CancellationToken cancellationToken)
+    public Task<Result<Aw.Sindri.Contracts.Notices.NoticesCleared>> ClearNotices(Uri api, IReadOnlyList<Aw.Sindri.Contracts.Notices.ShownNotice> notices, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
@@ -317,8 +318,8 @@ internal sealed partial class FakeSindriApi
         }
 
         return Task.FromResult(ClearNoticesRefusal is { } refusal
-            ? Answer<Api.Notices.NoticesCleared>(api, "/sindri/needs-you/notices/clear", refusal)
-            : new Api.Notices.NoticesCleared(notices.Count));
+            ? Answer<Aw.Sindri.Contracts.Notices.NoticesCleared>(api, "/sindri/needs-you/notices/clear", refusal)
+            : new Aw.Sindri.Contracts.Notices.NoticesCleared(notices.Count));
     }
 
     internal List<(string Run, string Node, AnswerStepBody Body)> AnsweredSteps { get; } = [];
@@ -413,7 +414,7 @@ internal sealed partial class FakeSindriApi
     public IReadOnlyList<string> DeletedWorkflows { get { lock (_gate) { return [.. _deletedWorkflows]; } } }
 
     /// <summary>POST /sindri/workflows/validate's answer: no findings unless a test serves some (#3803).</summary>
-    public RouteAnswer ValidateWorkflowAnswer { get; set; } = RouteAnswer.SpecShaped("workflows-validate", "passed");
+    public RouteAnswer ValidateWorkflowAnswer { get; set; } = RouteAnswer.UiScenarios("workflows-validate", "passed");
 
     /// <summary>The workflows validate was sent for, in order.</summary>
     public IReadOnlyList<string> ValidatedWorkflows { get { lock (_gate) { return [.. _validatedWorkflows]; } } }

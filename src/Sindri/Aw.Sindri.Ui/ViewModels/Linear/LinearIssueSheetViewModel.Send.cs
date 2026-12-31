@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Linear;
+using Aw.Sindri.Contracts.Linear;
 
 namespace Aw.Sindri.Ui.ViewModels.Linear;
 

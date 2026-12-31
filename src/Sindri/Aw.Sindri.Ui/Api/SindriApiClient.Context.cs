@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Kernel.Json;
+using Aw.Sindri.Contracts.Context;
 using Aw.Sindri.Ui.Api.Context;
 
 namespace Aw.Sindri.Ui.Api;
@@ -9,11 +9,11 @@ internal sealed partial class SindriApiClient
 {
     /// <inheritdoc />
     public Task<Result<LensesView>> Lenses(Uri api, LensesQuery query, CancellationToken cancellationToken) =>
-        Call<LensesView>(api, HttpMethod.Query, ContextRoutes.Lenses, cancellationToken, new CallOptions(Content: AwJson.Serialize(query, Json)));
+        Call<LensesView>(api, HttpMethod.Query, ContextRoutes.Lenses, cancellationToken, new CallOptions(Content: Payload.From(query, Json)));
 
     /// <inheritdoc />
     public Task<Result<CodeView>> Code(Uri api, CodeQuery query, CancellationToken cancellationToken) =>
-        Call<CodeView>(api, HttpMethod.Query, ContextRoutes.Code, cancellationToken, new CallOptions(Content: AwJson.Serialize(query, Json)));
+        Call<CodeView>(api, HttpMethod.Query, ContextRoutes.Code, cancellationToken, new CallOptions(Content: Payload.From(query, Json)));
 
     /// <inheritdoc />
     public Task<Result<WholeMapView>> WholeMap(Uri api, WholeMapQuery query, CancellationToken cancellationToken) =>
@@ -29,7 +29,7 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<ReviewDecisionResponse>> ReviewDecision(Uri api, ReviewDecisionRequest request, CancellationToken cancellationToken) =>
-        Call<ReviewDecisionResponse>(api, HttpMethod.Post, ContextRoutes.Review, cancellationToken, new CallOptions(Content: AwJson.Serialize(request, Json)));
+        Call<ReviewDecisionResponse>(api, HttpMethod.Post, ContextRoutes.Review, cancellationToken, new CallOptions(Content: Payload.From(request, Json)));
 
     /// <inheritdoc />
     public Task<Result<ReviewHistoryView>> ReviewHistory(Uri api, int? limit, CancellationToken cancellationToken) =>

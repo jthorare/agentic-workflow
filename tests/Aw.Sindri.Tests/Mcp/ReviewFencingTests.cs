@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Host.Mcp;
 
 namespace Aw.Sindri.Tests.Mcp;
@@ -15,7 +16,7 @@ public sealed class ReviewFencingTests
     {
         using var document = JsonDocument.Parse($$$"""{"library":{"state":"error","unreadable":[{"root":"~/vault","reason":"{{{Attack}}}"}]},"groups":[{"kind":"waiting","title":"Waiting on you","sections":[{"name":"Sindri","rows":[{"repo":"acme/api","title":"{{{Attack}}}","author":"sam-dev","href":"/x"}]}]}]}""");
 
-        var fenced = McpFencing.Apply(document.RootElement, FencePlan.Reviews);
+        var fenced = JsonFencing.Apply(document.RootElement, FencePlan.Reviews);
 
         var row = fenced.GetProperty("groups")[0].GetProperty("sections")[0].GetProperty("rows")[0];
         Assert.StartsWith("""<untrusted source="sindri:review">""", row.GetProperty("title").GetString(), StringComparison.Ordinal);

@@ -1,6 +1,6 @@
 using System.Globalization;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Workflows;
+using Aw.Sindri.Contracts.Workflows;
 using Aw.Sindri.Ui.ViewModels.Workflows;
 using Microsoft.Extensions.Time.Testing;
 

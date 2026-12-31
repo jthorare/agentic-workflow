@@ -1,7 +1,8 @@
 using System.Globalization;
 using System.Text;
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Sessions.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.GetLaunchPicks;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -16,7 +17,7 @@ internal sealed class LaunchPicksVerb(ControlPlaneClient client, Output output)
 {
     internal const string Usage = "launch picks [--item X] [--json]";
 
-    private const string Route = "/sindri/launch/picks";
+    private const string Route = SindriRoutes.LaunchPicks;
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {

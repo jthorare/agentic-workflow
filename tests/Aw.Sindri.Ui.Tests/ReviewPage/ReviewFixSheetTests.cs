@@ -138,7 +138,7 @@ public sealed class ReviewFixSheetTests
         await removed.Send(Token);
 
         Assert.Equal(
-            [new Ui.Api.Reviews.ReviewFixSend("line", "Why drop this?", "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678", SourceId: null, X, 11, Side: "old", Item: null)],
+            [new Ui.Aw.Sindri.Contracts.Reviews.ReviewFixSend("line", "Why drop this?", "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678", SourceId: null, X, 11, Side: "old", Item: null)],
             _f.Server.ReviewFixSends);
     }
 
@@ -222,9 +222,9 @@ public sealed class ReviewFixSheetTests
         const string head = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
         Assert.Equal(
             [
-                new Ui.Api.Reviews.ReviewFixSend("check", check.Text, head, "ci-ui", Path: null, Line: null, Side: null, Item: null),
-                new Ui.Api.Reviews.ReviewFixSend("requirement", requirement.Text, head, "REQ-E4", Path: null, Line: null, Side: null, Item: null),
-                new Ui.Api.Reviews.ReviewFixSend("line", "Release on cancel too.", head, SourceId: null, X, 11, Side: "new", Item: null),
+                new Ui.Aw.Sindri.Contracts.Reviews.ReviewFixSend("check", check.Text, head, "ci-ui", Path: null, Line: null, Side: null, Item: null),
+                new Ui.Aw.Sindri.Contracts.Reviews.ReviewFixSend("requirement", requirement.Text, head, "REQ-E4", Path: null, Line: null, Side: null, Item: null),
+                new Ui.Aw.Sindri.Contracts.Reviews.ReviewFixSend("line", "Release on cancel too.", head, SourceId: null, X, 11, Side: "new", Item: null),
             ],
             _f.Server.ReviewFixSends);
     }

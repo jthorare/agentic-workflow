@@ -1,7 +1,7 @@
 using System.Net;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Resources;
+using Aw.Sindri.Contracts.Resources;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Jobs;
 using Aw.Sindri.Ui.Tests.Memory;

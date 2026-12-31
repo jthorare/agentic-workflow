@@ -8,7 +8,11 @@
 | `Routes/` | `SindriRoutes`, the paths that more than one program names, and the attributes that name a request's endpoint and command |
 | `Json/` | One JSON context per area, and `SindriContractsJson.Resolver`, which combines them |
 
-The records the desktop app mirrors in `Aw.Sindri.Ui/Api` move here in the next change. Until then, add a record here only when two programs need it.
+The app and command line read the same HTTP routes. Some command responses include fields the app never displays, such as the session links in a board list. Domain folders hold the app projections and `Http/` holds the full command payloads. Keep UI helpers in the client, service validation in Features, and model IDs in Core. The contract IDs carry the spelling on the wire.
+
+Use `SindriContractsJson.App` for the app and `SindriContractsJson.Resolver` for the Host. A consumer that only decodes refusals, such as the phone terminal, can use `ErrorsJsonContext.Default` by itself. The app combines its resolver with the two records stored on disk.
+
+For a new route, attach `WithContract<TRequest, TResponse>()` to the Host route builder. Omit the first type for a bodyless request. The app keeps the types of the serialized body and decoded answer in local HTTP request options. The architecture test reads them through its fake message handler and compares them with the endpoint metadata. No extra header or field goes over the network.
 
 ## Add a record
 

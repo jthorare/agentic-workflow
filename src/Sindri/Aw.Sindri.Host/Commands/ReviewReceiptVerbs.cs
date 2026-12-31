@@ -1,6 +1,6 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Reviews.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.RecordReviewReceipt;
 
 namespace Aw.Sindri.Host.Commands;
 

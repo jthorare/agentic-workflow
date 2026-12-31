@@ -1,7 +1,9 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
-using Aw.Sindri.Features.GetStatus;
 using Aw.Sindri.Host.Daemon;
 
 namespace Aw.Sindri.Host.Commands;
@@ -35,7 +37,7 @@ internal sealed class StartCommand(IControlPlaneProbe probe, IControlPlaneLaunch
             return await output.Error(found.Error).ConfigureAwait(false);
         }
 
-        var status = await client.Get<GetStatusResponse>("/sindri/status", ct).ConfigureAwait(false);
+        var status = await client.Get<GetStatusResponse>(SindriRoutes.Status, ct).ConfigureAwait(false);
         if (status.IsError)
         {
             return await output.Error(status.Error).ConfigureAwait(false);

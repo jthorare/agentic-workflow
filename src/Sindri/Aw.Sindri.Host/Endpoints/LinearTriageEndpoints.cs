@@ -22,7 +22,8 @@ internal static class LinearTriageEndpoints
         {
             var queue = await service.Handle(new GetLinearTriageRequest(), ct).ConfigureAwait(false);
             return queue.IsError || callers.Current?.Class != CallerClass.Session ? queue.ToHttpResult() : fencing.Triage(queue.Value);
-        });
+        })
+            .WithContract<Contracts.Linear.LinearTriageQueue>();
         return group;
     }
 
@@ -33,13 +34,15 @@ internal static class LinearTriageEndpoints
             ActLinearTriageBody body,
             IService<ActLinearTriageRequest, ActLinearTriageResponse> service,
             CancellationToken ct) =>
-            (await service.Handle(body.ToRequest(key), ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(body.ToRequest(key), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Linear.LinearTriageActBody, Contracts.Linear.LinearTriageActResult>();
 
         _ = group.MapPost("/linear/triage/on-call", static async Task<IResult> (
             SetLinearTriageOnCallBody body,
             IService<SetLinearTriageOnCallRequest, SetLinearTriageOnCallResponse> service,
             CancellationToken ct) =>
-            (await service.Handle(body.ToRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(body.ToRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Linear.LinearTriageOnCallBody, Contracts.Linear.LinearTriageOnCallResult>();
 
         return group;
     }

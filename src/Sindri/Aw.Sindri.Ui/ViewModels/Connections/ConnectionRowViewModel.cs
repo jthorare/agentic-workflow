@@ -1,4 +1,4 @@
-using Aw.Sindri.Ui.Api.Connections;
+using Aw.Sindri.Contracts.Connections;
 using Aw.Sindri.Ui.Navigation;
 
 namespace Aw.Sindri.Ui.ViewModels.Connections;

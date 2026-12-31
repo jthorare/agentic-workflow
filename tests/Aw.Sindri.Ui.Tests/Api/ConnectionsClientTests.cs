@@ -1,8 +1,8 @@
 using System.Net;
 using System.Text;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts.Connections;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Connections;
 using Aw.Sindri.Ui.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Api;
@@ -135,7 +135,7 @@ public sealed class ConnectionsClientTests
 
         _ = await new SindriApiClient(new HttpClient(canned), new InMemoryHumanToken("tok"), TimeProvider.System, log).AddConnection(_api, body, Token);
 
-        Assert.Equal("AddConnectionBody(acme:key)", body.ToString());
+        Assert.Equal("AddConnectionBody(hidden)", body.ToString());
         var text = string.Join('\n', log.Entries.Select(l => l.Message));
         Assert.DoesNotContain("s3cret", text, StringComparison.Ordinal);
     }

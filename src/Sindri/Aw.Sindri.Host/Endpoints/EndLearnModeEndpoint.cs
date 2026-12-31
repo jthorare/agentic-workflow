@@ -10,7 +10,8 @@ internal static class EndLearnModeEndpoint
     internal static RouteGroupBuilder MapEndLearnMode(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/sandbox/learn-off", static async (EndLearnModeRequest request, IService<EndLearnModeRequest, CommandAccepted> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Home.Http.EndLearnModeRequest, Contracts.Home.Http.CommandAccepted>();
         return group;
     }
 }

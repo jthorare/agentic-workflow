@@ -14,7 +14,8 @@ internal static class MarkWorkflowRunSeenEndpoint
         _ = group.MapPost("/workflow-runs/{run}/seen", static async (string run, IService<MarkWorkflowRunSeenRequest, MarkWorkflowRunSeenResponse> service, CancellationToken ct) =>
             WorkflowRunId.TryFrom(run, out var parsed)
                 ? (await service.Handle(new MarkWorkflowRunSeenRequest(parsed), ct).ConfigureAwait(false)).ToHttpResult()
-                : ((Result<MarkWorkflowRunSeenResponse>)SindriErrors.InvalidInput.With($"'{run}' is not a run id ('<slug>@<revision>:<occurrence>')")).ToHttpResult());
+                : ((Result<MarkWorkflowRunSeenResponse>)SindriErrors.InvalidInput.With($"'{run}' is not a run id ('<slug>@<revision>:<occurrence>')")).ToHttpResult())
+            .WithContract<Contracts.Workflows.WorkflowRunSeen>();
         return group;
     }
 }

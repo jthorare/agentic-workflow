@@ -1,15 +1,12 @@
 using System.Text;
 using System.Text.Json;
-using Aw.Context.Core.Trust;
 using Aw.Kernel;
+using Aw.Kernel.Text;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Workflows.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.GetWorkflow;
-using Aw.Sindri.Features.GetWorkflowRun;
-using Aw.Sindri.Features.ListWorkflowBlocks;
-using Aw.Sindri.Features.ListWorkflowRuns;
-using Aw.Sindri.Features.ListWorkflows;
-using Aw.Sindri.Features.SearchWorkflowDocs;
-using Aw.Sindri.Host.Mcp;
+using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -41,7 +38,7 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func
             return await output.Error(bad.Error).ConfigureAwait(false);
         }
 
-        var answer = await client.Get<ListWorkflowsResponse>("/sindri/workflows", ct).ConfigureAwait(false);
+        var answer = await client.Get<ListWorkflowsResponse>(SindriRoutes.WorkflowRoot, ct).ConfigureAwait(false);
         return await Print(answer, args, WfReadText.List, ct).ConfigureAwait(false);
     }
 
@@ -149,8 +146,8 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func
     {
         using var document = JsonDocument.Parse(body);
         var root = document.RootElement;
-        return (root.TryGetProperty("outcome", out var outcome) && outcome.ValueKind == JsonValueKind.Object && outcome.TryGetProperty(McpFencing.TrustMember, out _))
-            || root.GetProperty("nodes").EnumerateArray().Any(static node => node.TryGetProperty(McpFencing.TrustMember, out _));
+        return (root.TryGetProperty("outcome", out var outcome) && outcome.ValueKind == JsonValueKind.Object && outcome.TryGetProperty(JsonFencing.TrustMember, out _))
+            || root.GetProperty("nodes").EnumerateArray().Any(static node => node.TryGetProperty(JsonFencing.TrustMember, out _));
     }
 
     private static bool HoldsAgentText(GetWorkflowRunResponse run) => run.Outcome is not null || run.Nodes.Any(static node => node.Raw is not null);
@@ -158,7 +155,7 @@ internal sealed class WfReadVerbs(ControlPlaneClient client, Output output, Func
     private static ApiAnswer<GetWorkflowRunResponse> Fenced(ApiAnswer<GetWorkflowRunResponse> answer)
     {
         using var document = JsonDocument.Parse(answer.Body);
-        var body = McpFencing.Apply(document.RootElement, _agentText);
+        var body = JsonFencing.Apply(document.RootElement, _agentText);
         var nodes = answer.Value.Nodes.Select(static node => node.Raw is { } raw ? node with { Raw = UntrustedFence.Wrap(_agentText.Source, author: null, raw) } : node);
         var outcome = answer.Value.Outcome is { } said ? said with { Text = UntrustedFence.Wrap(_agentText.Source, author: null, said.Text) } : null;
         return new ApiAnswer<GetWorkflowRunResponse>(answer.Value with { Nodes = [.. nodes], Outcome = outcome }, Encoding.UTF8.GetBytes(body.GetRawText()));

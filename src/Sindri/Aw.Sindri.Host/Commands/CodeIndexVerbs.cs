@@ -1,7 +1,6 @@
-using Aw.CodeIndex.Core;
-using Aw.CodeIndex.Core.Facade;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.CodeIndexReads;
 using Aw.Sindri.Host.Text;
 
 namespace Aw.Sindri.Host.Commands;
@@ -36,7 +35,7 @@ internal sealed class CodeIndexVerbs(ControlPlaneClient client, Output output)
 
     private async Task<int> Status(Options o, CancellationToken ct)
     {
-        var status = await client.Get<CodeIndexStatusView>("/sindri/code-index/status" + Query(("repo", o.Repo)), ct).ConfigureAwait(false);
+        var status = await client.Get<CodeIndexStatusView>(SindriRoutes.CodeIndexStatus + Query(("repo", o.Repo)), ct).ConfigureAwait(false);
         return status.IsError ? await Failed(status.Error).ConfigureAwait(false)
             : await Answer(status.Value.Body, CodeIndexText.Status(status.Value.Value), o.Json, status.Value.Value.Repos.All(r => CodeIndexText.Fine(status.Value.Value, r)) ? 0 : 1).ConfigureAwait(false);
     }

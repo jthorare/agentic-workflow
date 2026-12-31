@@ -1,45 +1,47 @@
+using Aw.Sindri.Contracts.Routes;
+
 namespace Aw.Sindri.Ui.Api.Boards;
 
 /// <summary>The paths of the board calls (boards spec D14, D6). The board's id is escaped, so a slash in it never becomes a segment.</summary>
 internal static class BoardRoutes
 {
     /// <summary>GET / POST /sindri/boards: list or create a board.</summary>
-    internal const string Root = "/sindri/boards";
+    internal const string Root = SindriRoutes.BoardRoot;
 
     /// <summary>POST /sindri/board-cards: add or update a card on a board.</summary>
-    internal const string Cards = "/sindri/board-cards";
+    internal const string Cards = SindriRoutes.BoardCards;
 
     /// <summary>POST /sindri/board-cards/move: move a card to another column.</summary>
-    internal const string CardMove = "/sindri/board-cards/move";
+    internal const string CardMove = SindriRoutes.BoardCardMove;
 
     /// <summary>POST /sindri/board-cards/link: link an issue or a PR to a card.</summary>
-    internal const string CardLink = "/sindri/board-cards/link";
+    internal const string CardLink = SindriRoutes.BoardCardLink;
 
     /// <summary>POST /sindri/board-cards/hands-off: toggle a card's hands-off flag.</summary>
-    internal const string CardHandsOff = "/sindri/board-cards/hands-off";
+    internal const string CardHandsOff = SindriRoutes.BoardCardHandsOff;
 
-    internal const string CardDetails = "/sindri/board-cards/details";
+    internal const string CardDetails = SindriRoutes.BoardCardDetails;
 
     /// <summary>POST /sindri/board-cards/archive: remove a card from its board, or restore it.</summary>
-    internal const string CardArchive = "/sindri/board-cards/archive";
+    internal const string CardArchive = SindriRoutes.BoardCardArchive;
 
     /// <summary>POST /sindri/rex/focus: Open in Rex.</summary>
-    internal const string RexFocus = "/sindri/rex/focus";
+    internal const string RexFocus = SindriRoutes.BoardRexFocus;
 
     /// <summary>GET /sindri/mate: where the Centralized Mate stands.</summary>
-    internal const string Mate = "/sindri/mate";
+    internal const string Mate = SindriRoutes.BoardMate;
 
     /// <summary>POST /sindri/mate/restart: starts the Centralized Mate or replaces the one that runs.</summary>
-    internal const string MateRestart = "/sindri/mate/restart";
+    internal const string MateRestart = SindriRoutes.BoardMateRestart;
 
     /// <summary>POST /sindri/mate/switch: another agent or model goes on as the Mate (issue 5696).</summary>
-    internal const string MateSwitch = "/sindri/mate/switch";
+    internal const string MateSwitch = SindriRoutes.BoardMateSwitch;
 
     /// <summary>GET and POST /sindri/mate/messages: the owner's chat with the Mate.</summary>
-    internal const string MateMessages = "/sindri/mate/messages";
+    internal const string MateMessages = SindriRoutes.BoardMateMessages;
 
     /// <summary>GET /sindri/mate/asks: open card-agent questions waiting on the Mate.</summary>
-    internal const string MateAsks = "/sindri/mate/asks";
+    internal const string MateAsks = SindriRoutes.BoardMateAsks;
 
     /// <summary>GET /sindri/mate/asks/{id}: one card-agent question to the Mate.</summary>
     internal static string MateAsk(string id) => $"{MateAsks}/{Uri.EscapeDataString(id)}";
@@ -48,7 +50,7 @@ internal static class BoardRoutes
     internal static string MateAskAnswer(string id) => $"{MateAsk(id)}/answer";
 
     /// <summary>GET and POST /sindri/instructions: the owner's standing instructions.</summary>
-    internal const string Instructions = "/sindri/instructions";
+    internal const string Instructions = SindriRoutes.BoardInstructions;
 
     /// <summary>GET /sindri/instructions[?board=]: standing instructions for all agents and optionally one board.</summary>
     internal static string InstructionsOf(string? board) =>
@@ -56,16 +58,16 @@ internal static class BoardRoutes
 
     internal static string CardDetail(string card) => $"{Cards}/{Uri.EscapeDataString(card)}";
 
-    internal const string CardMerge = "/sindri/board-cards/merge";
+    internal const string CardMerge = SindriRoutes.BoardCardMerge;
 
     internal static string CardMergeLook(string card) => $"{CardDetail(card)}/merge";
 
     /// <summary>POST /sindri/attachments: keeps a file for an agent.</summary>
-    internal const string Attachments = "/sindri/attachments";
+    internal const string Attachments = SindriRoutes.BoardAttachments;
 
-    internal const string Wake = "/sindri/agents/wake";
+    internal const string Wake = SindriRoutes.BoardWake;
 
-    internal const string WakeCancel = "/sindri/agents/wake/cancel";
+    internal const string WakeCancel = SindriRoutes.BoardWakeCancel;
 
     internal static string CardReply(string card) => $"{Root}/cards/{Uri.EscapeDataString(card)}/reply";
 

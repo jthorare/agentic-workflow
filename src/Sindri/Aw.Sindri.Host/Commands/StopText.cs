@@ -1,5 +1,5 @@
 using System.Globalization;
-using Aw.Sindri.Features.StopProcess;
+using Aw.Sindri.Contracts.Home.Http;
 
 namespace Aw.Sindri.Host.Commands;
 

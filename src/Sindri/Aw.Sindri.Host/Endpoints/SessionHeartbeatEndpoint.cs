@@ -9,14 +9,21 @@ internal static class SessionHeartbeatEndpoint
 {
     internal static RouteGroupBuilder MapSessionHeartbeat(this RouteGroupBuilder group)
     {
-        _ = group.MapPost("/sessions/{launchId}/heartbeat", static async (string launchId, SessionHeartbeatBody body, HttpRequest http,
+        _ = group.MapPost("/sessions/{launchId}/heartbeat", static async (string launchId, Contracts.Sessions.Http.SessionHeartbeatBody body, HttpRequest http,
                 IService<SessionHeartbeatRequest, SessionHeartbeatResponse> service, CancellationToken ct) =>
         {
+            if (body.SessionId is { } id && !Core.Ids.SessionId.TryFrom(id.Value, out _))
+            {
+                return HttpResults.Problem(Core.SindriErrors.InvalidInput.With("invalid session id"));
+            }
+
+            Core.Ids.SessionId? session = body.SessionId is { } value ? Core.Ids.SessionId.From(value.Value) : null;
             var launch = LaunchRoute.Launch(launchId);
             return launch.IsError
                 ? launch.ToHttpResult()
-                : (await service.Handle(new SessionHeartbeatRequest(launch.Value, new LaunchSecret(http.Headers[SindriHeaders.LaunchSecret].ToString()), body.SessionId), ct).ConfigureAwait(false)).ToHttpResult();
-        }).WithMetadata(OwnProofRoute.Instance);
+                : (await service.Handle(new SessionHeartbeatRequest(launch.Value, new LaunchSecret(http.Headers[SindriHeaders.LaunchSecret].ToString()), session), ct).ConfigureAwait(false)).ToHttpResult();
+        }).WithMetadata(OwnProofRoute.Instance)
+            .WithContract<Contracts.Sessions.Http.SessionHeartbeatBody, Contracts.Sessions.Http.SessionHeartbeatResponse>();
         return group;
     }
 }

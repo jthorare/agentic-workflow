@@ -1,5 +1,6 @@
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Workflows;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Workflows;
 using Aw.Sindri.Ui.Platform;
 
 namespace Aw.Sindri.Ui.ViewModels.Workflows;

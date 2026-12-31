@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Context.Core.Trust;
 using Aw.Kernel.Json;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetTodo;
 using Aw.Sindri.Features.ListTodos;
 using Aw.Sindri.Features.ReadLedger;
@@ -44,7 +45,7 @@ internal sealed class TodoFencing(JsonSerializerOptions json) : ITodoFencing
         if (@event["type"]?.GetValue<string>() is { } type && type.StartsWith("todo.", StringComparison.Ordinal) && @event["payload"] is JsonObject payload
             && FenceStrings(payload, payload["by"]?.GetValue<string>()))
         {
-            payload[McpFencing.TrustMember] = McpFencing.Untrusted;
+            payload[JsonFencing.TrustMember] = JsonFencing.Untrusted;
         }
     }
 
@@ -56,7 +57,7 @@ internal sealed class TodoFencing(JsonSerializerOptions json) : ITodoFencing
         var any = false;
         foreach (var (name, child) in owner.ToList())
         {
-            if (_plain.Contains(name) || McpFencing.TrustMember == name)
+            if (_plain.Contains(name) || JsonFencing.TrustMember == name)
             {
                 continue;
             }
@@ -109,6 +110,6 @@ internal sealed class TodoFencing(JsonSerializerOptions json) : ITodoFencing
     private static Microsoft.AspNetCore.Http.HttpResults.ContentHttpResult Fenced(byte[] body, FencePlan plan)
     {
         using var document = JsonDocument.Parse(body);
-        return TypedResults.Text(McpFencing.Apply(document.RootElement, plan).GetRawText(), "application/json", System.Text.Encoding.UTF8);
+        return TypedResults.Text(JsonFencing.Apply(document.RootElement, plan).GetRawText(), "application/json", System.Text.Encoding.UTF8);
     }
 }

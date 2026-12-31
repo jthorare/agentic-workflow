@@ -1,7 +1,7 @@
 namespace Aw.Sindri.Contracts.Routes;
 
 /// <summary>The paths of Sindri's HTTP API that more than one program names.</summary>
-public static class SindriRoutes
+public static partial class SindriRoutes
 {
     /// <summary>The name the remote port gives itself in the answer of <see cref="AppReady"/>.</summary>
     public const string RemoteService = "sindri-remote";

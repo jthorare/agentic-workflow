@@ -17,7 +17,8 @@ internal static class LinearConnectionEndpoints
         {
             var result = await service.Handle(new GetLinearConnectionRequest(), ct).ConfigureAwait(false);
             return result.IsSuccess && callers.Current?.Class == CallerClass.Session ? fencing.Connection(result.Value) : Refusal(result) ?? result.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Linear.LinearConnection>();
         return group;
     }
 
@@ -27,17 +28,20 @@ internal static class LinearConnectionEndpoints
         {
             var result = await service.Handle(request, ct).ConfigureAwait(false);
             return Refusal(result) ?? result.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Linear.LinearTeamsBody, Contracts.Linear.LinearTeamChoices>();
         _ = group.MapPost("/linear/connection", static async (SaveLinearConnectionRequest request, IService<SaveLinearConnectionRequest, SaveLinearConnectionResponse> service, CancellationToken ct) =>
         {
             var result = await service.Handle(request, ct).ConfigureAwait(false);
             return Refusal(result) ?? result.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Linear.LinearConnectBody, Contracts.Linear.LinearConnected>();
         _ = group.MapDelete("/linear/connection/write", static async (IService<RemoveLinearWriteKeyRequest, RemoveLinearWriteKeyResponse> service, CancellationToken ct) =>
         {
             var result = await service.Handle(new RemoveLinearWriteKeyRequest(), ct).ConfigureAwait(false);
             return Refusal(result) ?? result.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Linear.LinearDisconnected>();
         return group;
     }
 

@@ -18,7 +18,7 @@ internal sealed class RefusedTerminals(ITerminalConnector socket, HttpClient sin
     private const int RefusedWith503 = 4503;
     private const int NotYet = 4017;
     private static readonly TimeSpan _within = TimeSpan.FromSeconds(10);
-    private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(SindriContractsJson.Resolver);
+    private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(ErrorsJsonContext.Default);
 
     /// <inheritdoc />
     public async Task<ITerminalLink?> Connect(TerminalOpen open, CancellationToken cancellationToken)

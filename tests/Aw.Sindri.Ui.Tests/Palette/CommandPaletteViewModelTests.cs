@@ -1,6 +1,7 @@
 using System.Text;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
@@ -540,7 +541,7 @@ public sealed partial class CommandPaletteViewModelTests
 
         var rebuild = _palette.Selected;
         await _palette.Run(rebuild, Token);
-        _server.Rebuild = RouteAnswer.SpecShaped("views-rebuild", "accepted");
+        _server.Rebuild = RouteAnswer.UiScenarios("views-rebuild", "accepted");
         var spoken = new List<string>();
         _palette.PropertyChanged += (_, e) =>
         {

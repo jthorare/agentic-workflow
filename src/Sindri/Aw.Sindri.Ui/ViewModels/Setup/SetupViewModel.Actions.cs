@@ -1,4 +1,4 @@
-using Aw.Sindri.Ui.Api.Setup;
+using Aw.Sindri.Contracts.Setup;
 
 namespace Aw.Sindri.Ui.ViewModels.Setup;
 

@@ -1,6 +1,6 @@
 using System.Globalization;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
@@ -103,7 +103,7 @@ public sealed class ShellHomeNavCountsTests
     public Task Zero_counts_hide_every_counted_top_bar_tab_in_both_Home_layouts() => UiThread.Run(async () =>
     {
         _server.HomeFirstPage = RouteAnswer.Api("home", "empty");
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "empty");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "empty");
         _server.ReviewsAnswer = RouteAnswer.Api("reviews", "empty");
         _server.Current = A.Status() with { Sessions = new SessionCountsView(Live: 0, Asking: 0, Problems: 0) };
         var shell = await Connected();

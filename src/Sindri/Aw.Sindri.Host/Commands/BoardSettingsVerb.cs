@@ -1,8 +1,7 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -29,7 +28,7 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
         }
 
         var route = "/sindri/boards/" + Uri.EscapeDataString(board) + "/settings";
-        var answer = await client.Post<BoardEndpoints.SetBoardSettingsBody, BoardSettingsResponse>(route, new BoardEndpoints.SetBoardSettingsBody(command.AutoMove, command.MaxAgents), ct).ConfigureAwait(false);
+        var answer = await client.Post<SetBoardSettingsBody, BoardSettingsResponse>(route, new SetBoardSettingsBody(command.AutoMove, command.MaxAgents), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

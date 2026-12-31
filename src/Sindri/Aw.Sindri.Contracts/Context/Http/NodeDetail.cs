@@ -1,0 +1,31 @@
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Ids;
+
+namespace Aw.Sindri.Contracts.Context.Http;
+
+/// <summary>A node as 'context show' answers it: the <c>NodeFact</c> fields, where the node came from and a short description.</summary>
+/// <param name="Key">The key.</param>
+/// <param name="Kind">The kind.</param>
+/// <param name="Label">The label, scrubbed, one line, at most 200 characters; inside the untrusted fence when <paramref name="Trust"/> is untrusted.</param>
+/// <param name="Provenance">Who produced it (after overrides: an accepted node is human).</param>
+/// <param name="Confirmed">True when a human confirmed it.</param>
+/// <param name="Trust">Whether its text can be trusted.</param>
+/// <param name="Confidence">0 to 1.</param>
+/// <param name="Source">The record or file it came from, or null when the map stores none.</param>
+/// <param name="Description">A one-line summary of the stored text (a decision's quote), at most 280 characters cut on a word, fenced as untrusted like a quote; null when the map stores none.</param>
+public sealed record NodeDetail(
+    NodeKey Key,
+    NodeKind Kind,
+    string Label,
+    Results.Provenance Provenance,
+    bool Confirmed,
+    Results.Trust Trust,
+    double Confidence,
+    NodeSource? Source = null,
+    string? Description = null)
+{
+    public string? Repo { get; init; }
+
+    /// <inheritdoc />
+    public override string ToString() => "NodeDetail(hidden)";
+}

@@ -1,15 +1,22 @@
+using MapCounts = Aw.Sindri.Contracts.Context.MapCounts;
 using System.Buffers;
 using System.Globalization;
 using System.Text.Json;
-using Aw.Context.Core.Engine;
-using Aw.Context.Core.Map;
-using Aw.Sindri.Features.ContextCalls;
+using Aw.Sindri.Contracts.Context.Http;
+using ContextRepoName = Aw.Sindri.Contracts.Ids.ContextRepoName;
 
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>Plain text for the map verbs: words, never colour, so NO_COLOR and pipes read the same.</summary>
 internal static class ContextMapText
 {
+    // The number displayed alongside the server's over-cap count.
+    private const int SizeCap = 150;
+
+    private static string Percent(int permille) => permille % 10 == 0
+        ? string.Create(CultureInfo.InvariantCulture, $"{permille / 10}%")
+        : string.Create(CultureInfo.InvariantCulture, $"{permille / 10}.{permille % 10}%");
+
     internal static string Counts(MapCounts c) => string.Create(CultureInfo.InvariantCulture,
         $"{c.Nodes} nodes, {c.Edges} edges, {c.Aliases} aliases, {c.Decisions} decisions, {c.Overrides} overrides");
 
@@ -43,7 +50,7 @@ internal static class ContextMapText
             _ => throw new ArgumentOutOfRangeException(nameof(view), view.Source, "an unknown map source"),
         };
         var text = new System.Text.StringBuilder().Append(title).Append(" (context.checks.mode: ").Append(view.Mode == ChecksMode.Warn ? "warn" : "refuse").Append(")\n");
-        _ = text.Append(Measure(report.Isolated, "features with no link to another feature or a table")).Append(Measure(report.OverCap, string.Create(CultureInfo.InvariantCulture, $"features over {MapChecks.SizeCap} files")));
+        _ = text.Append(Measure(report.Isolated, "features with no link to another feature or a table")).Append(Measure(report.OverCap, string.Create(CultureInfo.InvariantCulture, $"features over {SizeCap} files")));
         if (report.NoFileEdges)
         {
             _ = text.Append("structure: no file edges (imports and data stores not extracted)\n");
@@ -59,7 +66,7 @@ internal static class ContextMapText
 
     private static string Measure(CheckMeasure m, string what) => m.Skipped is { } why
         ? $"{m.Name}: not measured ({why})\n"
-        : string.Create(CultureInfo.InvariantCulture, $"{m.Name}: {m.Count} of {m.Total} {what} = {MapChecksReport.Percent(m.Permille)}; degraded above {MapChecksReport.Percent(m.DegradedPermille)}, refused above {MapChecksReport.Percent(m.RefusePermille)}: {m.Verdict.ToString().ToLowerInvariant()}\n");
+        : string.Create(CultureInfo.InvariantCulture, $"{m.Name}: {m.Count} of {m.Total} {what} = {Percent(m.Permille)}; degraded above {Percent(m.DegradedPermille)}, refused above {Percent(m.RefusePermille)}: {m.Verdict.ToString().ToLowerInvariant()}\n");
 
     /// <summary>0 all pass, 1 degraded (or a would-be refusal under 'warn'), 3 would be refused.</summary>
     internal static int ChecksExit(MapChecksView view) => view.Report.Verdict switch
@@ -79,11 +86,11 @@ internal static class ContextMapText
         var at = p.Until?.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture);
         return p.State switch
         {
-            MapPublishStatusRules.Held => $"held: {version}, until {at}" + (p.WaitingOn is { Count: > 0 } on ? ", on " + string.Join(", ", on) : string.Empty),
-            MapPublishStatusRules.Overdue => $"overdue: {version}, was due {at}",
-            MapPublishStatusRules.PublishedWithoutWaiting => $"published: {version} without waiting ({WithoutWaiting(p.Reason)})",
-            MapPublishStatusRules.PublishedStale => $"published stale: {version} (reason {Kebab(p.Reason)}, {string.Join(", ", p.StaleRepos.Select(static r => r.Repo))} stale)",
-            MapPublishStatusRules.PublishedByHand => $"published by hand: {version}",
+            "held" => $"held: {version}, until {at}" + (p.WaitingOn is { Count: > 0 } on ? ", on " + string.Join(", ", on) : string.Empty),
+            "overdue" => $"overdue: {version}, was due {at}",
+            "published"WithoutWaiting => $"published: {version} without waiting ({WithoutWaiting(p.Reason)})",
+            "published"Stale => $"published stale: {version} (reason {Kebab(p.Reason)}, {string.Join(", ", p.StaleRepos.Select(static r => r.Repo))} stale)",
+            "published"ByHand => $"published by hand: {version}",
             _ => $"published: {version}",
         };
     }

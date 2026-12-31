@@ -21,7 +21,8 @@ internal static class GetReviewPageEndpoint
 
             var page = await service.Handle(new GetReviewPageRequest(owner, repo, n) { Cached = cached == true }, ct).ConfigureAwait(false);
             return page.IsError || callers.Current?.Class != CallerClass.Session ? page.ToHttpResult() : fencing.Page(page.Value);
-        });
+        })
+            .WithContract<Contracts.Reviews.ReviewPage>();
         return group;
     }
 }

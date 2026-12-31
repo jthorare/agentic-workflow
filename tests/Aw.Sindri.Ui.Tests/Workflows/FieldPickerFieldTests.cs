@@ -20,7 +20,7 @@ public sealed class FieldPickerFieldTests
     private async Task<WorkflowsPageViewModel> OnAgentSheet()
     {
         _f.Server.WorkflowBlocksAnswer = RouteAnswer.Api("workflows-blocks", "listed");
-        _f.Server.ValidateWorkflowAnswer = RouteAnswer.SpecShaped("workflows-validate", "prompt-reads-no-data");
+        _f.Server.ValidateWorkflowAnswer = RouteAnswer.UiScenarios("workflows-validate", "prompt-reads-no-data");
         var run = Golden("workflow-runs-run", "finished");
         run["id"] = NewestRun;
         run["nodes"]!.AsArray()[0]!["output"] = JsonNode.Parse("""{"payload":{"pr":7}}""");

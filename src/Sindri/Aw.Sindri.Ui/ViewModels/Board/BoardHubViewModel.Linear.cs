@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
-using Aw.Sindri.Ui.Api.Boards;
-using Aw.Sindri.Ui.Api.Projects;
+using Aw.Sindri.Contracts.Boards;
+using Aw.Sindri.Contracts.Projects;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 

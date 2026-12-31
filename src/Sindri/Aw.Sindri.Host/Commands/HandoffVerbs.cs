@@ -1,9 +1,12 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Handoff;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Features.CreateHandoffItem;
+using ColdSwitchBrief = Aw.Sindri.Contracts.Home.Http.ColdSwitchBrief;
+using HandoffLink = Aw.Sindri.Contracts.Home.Http.HandoffLink;
+using ItemId = Aw.Sindri.Contracts.Ids.ItemId;
 
 namespace Aw.Sindri.Host.Commands;
 

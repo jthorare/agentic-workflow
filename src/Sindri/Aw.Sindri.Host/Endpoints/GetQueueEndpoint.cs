@@ -21,7 +21,8 @@ internal static class GetQueueEndpoint
             }
 
             return result.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.QueueView>();
         return group;
     }
 }

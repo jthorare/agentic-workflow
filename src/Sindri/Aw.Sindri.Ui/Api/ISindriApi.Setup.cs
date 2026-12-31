@@ -1,5 +1,6 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Setup;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Setup;
 
 namespace Aw.Sindri.Ui.Api;
 

@@ -9,7 +9,8 @@ internal static class CheckSandboxEndpoint
     internal static RouteGroupBuilder MapCheckSandbox(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/sandbox/check", static async (IService<CheckSandboxRequest, CheckSandboxResponse> service, CancellationToken ct) =>
-            (await service.Handle(new CheckSandboxRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(new CheckSandboxRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Sandbox.SandboxCheckView>();
         return group;
     }
 }

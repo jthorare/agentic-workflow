@@ -1,9 +1,10 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Core.Workshop;
-using Aw.Sindri.Features.ListWorkshopRuns;
-using Aw.Sindri.Features.StartWorkshop;
+using WorkshopRun = Aw.Sindri.Contracts.Home.Http.WorkshopRun;
+using WorkshopRunState = Aw.Sindri.Contracts.Home.Http.WorkshopRunState;
 
 namespace Aw.Sindri.Host.Commands;
 

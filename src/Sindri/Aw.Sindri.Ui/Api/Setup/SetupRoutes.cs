@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Sindri.Contracts.Routes;
 
 namespace Aw.Sindri.Ui.Api.Setup;
 
@@ -6,13 +7,13 @@ namespace Aw.Sindri.Ui.Api.Setup;
 internal static class SetupRoutes
 {
     /// <summary>GET /sindri/setup.</summary>
-    internal const string Read = "/sindri/setup";
+    internal const string Read = SindriRoutes.SetupRead;
 
     /// <summary>POST /sindri/setup/repos (AddRepo).</summary>
-    internal const string Repos = "/sindri/setup/repos";
+    internal const string Repos = SindriRoutes.SetupRepos;
 
     /// <summary>POST /sindri/setup/mcp (RegisterMcp).</summary>
-    internal const string Mcp = "/sindri/setup/mcp";
+    internal const string Mcp = SindriRoutes.SetupMcp;
 
     internal static string Scan(string? root = null, int? depth = null)
     {

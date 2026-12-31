@@ -1,5 +1,6 @@
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Context;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Context;
 
 namespace Aw.Sindri.Ui.ViewModels.Context.Concepts;
 

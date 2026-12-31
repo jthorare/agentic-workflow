@@ -28,7 +28,7 @@ internal static class JobEndpoints
         where TRequest : class, IJob<TResult>
     {
         ArgumentNullException.ThrowIfNull(group);
-        var mapped = group.MapPost(route, async http =>
+        var mapped = group.MapPost(route, async Task<IResult> (HttpContext http) =>
         {
             var json = http.RequestServices.GetRequiredService<JsonSerializerOptions>();
             TRequest? request = null;
@@ -37,8 +37,7 @@ internal static class JobEndpoints
                 var bound = bind(http);
                 if (bound.IsError)
                 {
-                    await HttpResults.Problem(bound.Error).ExecuteAsync(http).ConfigureAwait(false);
-                    return;
+                    return HttpResults.Problem(bound.Error);
                 }
 
                 request = bound.Value;
@@ -52,17 +51,23 @@ internal static class JobEndpoints
             }
             catch (JsonException e)
             {
-                await HttpResults.Problem(SindriErrors.InvalidInput.With("the request body isn't valid: " + e.Message)).ExecuteAsync(http).ConfigureAwait(false);
-                return;
+                return HttpResults.Problem(SindriErrors.InvalidInput.With("the request body isn't valid: " + e.Message));
             }
 
             var service = http.RequestServices.GetRequiredService<IService<TRequest, JobStartedResponse>>();
-            var started = request is null
+            return request is null
                 ? HttpResults.Problem(SindriErrors.InvalidInput.With("the request body is empty"))
                 : (await service.Handle(request, http.RequestAborted).ConfigureAwait(false)).ToHttpResult();
-            await started.ExecuteAsync(http).ConfigureAwait(false);
         });
         _ = mapped.WithMetadata(new JobRouteMetadata(typeof(TRequest)));
+        _ = route switch
+        {
+            "/setup/repos" => mapped.WithContract<Contracts.Setup.AddRepoRequest, Contracts.JobStarted>(),
+            "/setup/mcp" => mapped.WithContract<Contracts.Setup.RegisterMcpRequest, Contracts.JobStarted>(),
+            "/context/pins" => mapped.WithContract<Contracts.Context.PinConceptsBody, Contracts.JobStarted>(),
+            "/context/pages" => mapped.WithContract<Contracts.Context.PagesSetBody, Contracts.JobStarted>(),
+            _ => mapped.WithContract<Contracts.JobStarted>(),
+        };
         return group;
     }
 

@@ -1,5 +1,6 @@
 using System.Text;
 using Aw.Kernel.Json;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
@@ -14,7 +15,7 @@ public sealed partial class CommandPaletteViewModelTests
     private CommandPaletteViewModel RankedPalette()
     {
         var controls = new CatalogViewModel(_clipboard, _clock);
-        controls.Show(_api, _server, AwJson.Deserialize<CommandList>(Encoding.UTF8.GetBytes(GoldenFiles.SpecShaped("commands", "extra-approve-all-ready")), SindriApiClient.Json).Value);
+        controls.Show(_api, _server, AwJson.Deserialize<CommandList>(Encoding.UTF8.GetBytes(GoldenFiles.UiScenarios("commands", "extra-approve-all-ready")), SindriApiClient.Json).Value);
         return new(controls, _pages.Add, _history.Add);
     }
 

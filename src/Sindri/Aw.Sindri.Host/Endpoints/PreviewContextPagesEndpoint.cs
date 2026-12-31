@@ -9,7 +9,8 @@ internal static class PreviewContextPagesEndpoint
     internal static RouteGroupBuilder MapPreviewContextPages(this RouteGroupBuilder group)
     {
         _ = group.MapGroup(string.Empty).WithMetadata(BodyQueryRouteMetadata.Instance).MapMethods("/context/pages/preview", [HttpMethods.Query], static async (PreviewPagesRequest request, IService<PreviewPagesRequest, PagesPreview> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Context.PagesPreviewBody, Contracts.Context.PagesPreview>();
         return group;
     }
 }

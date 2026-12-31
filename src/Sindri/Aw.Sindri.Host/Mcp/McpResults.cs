@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Json;
+using Aw.Sindri.Core.Text;
 using ModelContextProtocol.Protocol;
 
 namespace Aw.Sindri.Host.Mcp;
@@ -21,7 +22,7 @@ internal static class McpResults
     /// <returns>The tool result.</returns>
     internal static CallToolResult Success<T>(IServiceProvider services, T value, string summary, FencePlan? fence = null, McpWindow? page = null)
     {
-        var content = fence is null ? Element(services, value) : McpFencing.Apply(Element(services, value), fence);
+        var content = fence is null ? Element(services, value) : JsonFencing.Apply(Element(services, value), fence);
         return new CallToolResult
         {
             StructuredContent = page is { } window ? McpPages.Apply(content, window) : content,

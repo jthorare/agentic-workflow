@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Sandbox;
+using Aw.Sindri.Contracts.Sandbox;
 
 namespace Aw.Sindri.Ui.Testing;
 
@@ -9,7 +9,7 @@ public abstract partial class SindriApiContract
     [Fact]
     public async Task SandboxStatus_never_checked_has_no_time_and_no_verdict()
     {
-        var server = new FakeSindriApi { SandboxStatusAnswer = RouteAnswer.SpecShaped("sandbox-status", "never-checked") };
+        var server = new FakeSindriApi { SandboxStatusAnswer = RouteAnswer.UiScenarios("sandbox-status", "never-checked") };
 
         var status = (await Reach(server).SandboxStatus(_api, Token)).Value;
 
@@ -20,7 +20,7 @@ public abstract partial class SindriApiContract
     [Fact]
     public async Task SandboxStatus_blocked_carries_the_blocker_in_the_owners_words()
     {
-        var server = new FakeSindriApi { SandboxStatusAnswer = RouteAnswer.SpecShaped("sandbox-status", "blocked") };
+        var server = new FakeSindriApi { SandboxStatusAnswer = RouteAnswer.UiScenarios("sandbox-status", "blocked") };
 
         var status = (await Reach(server).SandboxStatus(_api, Token)).Value;
 
@@ -33,7 +33,7 @@ public abstract partial class SindriApiContract
     [Fact]
     public async Task SandboxStatus_learning_lists_the_open_window_and_the_limits()
     {
-        var server = new FakeSindriApi { SandboxStatusAnswer = RouteAnswer.SpecShaped("sandbox-status", "learning") };
+        var server = new FakeSindriApi { SandboxStatusAnswer = RouteAnswer.UiScenarios("sandbox-status", "learning") };
 
         var status = (await Reach(server).SandboxStatus(_api, Token)).Value;
 
@@ -57,7 +57,7 @@ public abstract partial class SindriApiContract
     [Fact]
     public async Task SandboxCheck_all_clear_lists_the_parked_steps_a_resume_would_start()
     {
-        var server = new FakeSindriApi { SandboxCheckAnswer = RouteAnswer.SpecShaped("sandbox-check", "all-clear-with-resume") };
+        var server = new FakeSindriApi { SandboxCheckAnswer = RouteAnswer.UiScenarios("sandbox-check", "all-clear-with-resume") };
 
         var check = (await Reach(server).SandboxCheck(_api, Token)).Value;
 
@@ -85,7 +85,7 @@ public abstract partial class SindriApiContract
     [Fact]
     public async Task SandboxDenials_many_keeps_every_entry_and_the_overflow_count()
     {
-        var server = new FakeSindriApi { SandboxDenialsAnswer = RouteAnswer.SpecShaped("sandbox-denials", "many") };
+        var server = new FakeSindriApi { SandboxDenialsAnswer = RouteAnswer.UiScenarios("sandbox-denials", "many") };
 
         var launch = (await Reach(server).SandboxDenials(_api, "ITM-0000000000000000000000000000000f", Token)).Value.Launches[0];
 

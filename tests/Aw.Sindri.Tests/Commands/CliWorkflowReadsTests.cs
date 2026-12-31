@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetWorkflow;
 using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Features.ListWorkflowRuns;
@@ -87,7 +88,7 @@ public sealed class CliWorkflowReadsTests : IDisposable
         var run = new GetWorkflowRunResponse(WorkflowRunId.Of(_slug, 1, 2), _slug, 1, "failed", Trigger: null, Outputs: null, "node 'agent' failed", ItemId: null, _at, _at.AddMinutes(1),
             [new NodeRunView(NodeId.From("agent"), 0, "failed", Input: null, Output: null, Truncated: false, "exit 1") { Raw = raw }], new RunTokens(Used: 0, Budget: null));
         using var plain = JsonDocument.Parse(Body(run));
-        var fenced = McpFencing.Apply(plain.RootElement, FencePlan.WorkflowRun).GetRawText();
+        var fenced = JsonFencing.Apply(plain.RootElement, FencePlan.WorkflowRun).GetRawText();
 
         var code = await Verbs(_up, new Api(HttpStatusCode.OK, fenced), terminal: false).RunShow(json ? ["morning-check@1:2", "--json"] : ["morning-check@1:2"], Token);
 

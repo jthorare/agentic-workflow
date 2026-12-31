@@ -1,5 +1,6 @@
 using Aw.Kernel;
-using Aw.Kernel.Json;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Projects;
 using Aw.Sindri.Ui.Api.Projects;
 
 namespace Aw.Sindri.Ui.Api;
@@ -21,17 +22,17 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<ProjectAcceptedView>> ChangeProject(Uri api, string id, ProjectChange change, CancellationToken cancellationToken) =>
-        Call<ProjectAcceptedView>(api, HttpMethod.Post, ProjectRoutes.Change(id), cancellationToken, new CallOptions(Content: AwJson.Serialize(change, Json)));
+        Call<ProjectAcceptedView>(api, HttpMethod.Post, ProjectRoutes.Change(id), cancellationToken, new CallOptions(Content: Payload.From(change, Json)));
 
     /// <inheritdoc />
     public Task<Result<ProjectAcceptedView>> DetachProject(Uri api, string id, ProjectDetach detach, CancellationToken cancellationToken) =>
-        Call<ProjectAcceptedView>(api, HttpMethod.Post, ProjectRoutes.Detach(id), cancellationToken, new CallOptions(Content: AwJson.Serialize(detach, Json)));
+        Call<ProjectAcceptedView>(api, HttpMethod.Post, ProjectRoutes.Detach(id), cancellationToken, new CallOptions(Content: Payload.From(detach, Json)));
 
     /// <inheritdoc />
     public Task<Result<ProjectAcceptedView>> HideProject(Uri api, ProjectHide hide, CancellationToken cancellationToken) =>
-        Call<ProjectAcceptedView>(api, HttpMethod.Post, ProjectRoutes.Hide, cancellationToken, new CallOptions(Content: AwJson.Serialize(hide, Json)));
+        Call<ProjectAcceptedView>(api, HttpMethod.Post, ProjectRoutes.Hide, cancellationToken, new CallOptions(Content: Payload.From(hide, Json)));
 
     /// <inheritdoc />
     public Task<Result<ProjectAcceptedView>> AttachProject(Uri api, ProjectAttach attach, CancellationToken cancellationToken) =>
-        Call<ProjectAcceptedView>(api, HttpMethod.Post, ProjectRoutes.Attach, cancellationToken, new CallOptions(Content: AwJson.Serialize(attach, Json)));
+        Call<ProjectAcceptedView>(api, HttpMethod.Post, ProjectRoutes.Attach, cancellationToken, new CallOptions(Content: Payload.From(attach, Json)));
 }

@@ -13,7 +13,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
@@ -272,7 +272,7 @@ public sealed class ShellWindowTests : IDisposable
     public Task Empty_Home_groups_show_their_quiet_caption_beside_the_title_in_one_row() => OnUi(async () =>
     {
         _records.Write(A.Record());
-        _server.NeedsYouView = RouteAnswer.SpecShaped("needs-you", "extra-nothing");
+        _server.NeedsYouView = RouteAnswer.UiScenarios("needs-you", "extra-nothing");
         var (window, _) = await Show(s => s.State == ShellState.Normal && !s.NeedsYou.IsLoading && s.Queue.QueuedRows.Count > 0);
 
         foreach (var (group, text) in (ReadOnlySpan<(string, string)>)[("NeedsYou", "Nothing needs you."), ("Running", "Nothing running.")])

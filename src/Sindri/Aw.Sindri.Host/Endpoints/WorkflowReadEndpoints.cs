@@ -8,8 +8,8 @@ using Aw.Sindri.Features.GetWorkflow;
 using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Features.ListWorkflowBlocks;
 using Aw.Sindri.Features.ListWorkflowRuns;
-using Aw.Sindri.Features.ListWorkflows;
 using Aw.Sindri.Features.ListWorkflowTemplates;
+using Aw.Sindri.Features.ListWorkflows;
 using Aw.Sindri.Features.PollConnections;
 using Aw.Sindri.Features.SearchWorkflowDocs;
 
@@ -24,7 +24,8 @@ internal static class WorkflowReadEndpoints
     internal static RouteGroupBuilder MapWorkflowReads(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/workflows", static async (bool? includeArchived, IService<ListWorkflowsRequest, ListWorkflowsResponse> service, CancellationToken ct)
-            => (await service.Handle(new ListWorkflowsRequest { IncludeArchived = includeArchived == true }, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new ListWorkflowsRequest { IncludeArchived = includeArchived == true }, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Workflows.WorkflowList>();
         // why: the literal routes below win over '/workflows/{slug}', so 'blocks', 'docs' and 'trigger-events' can't be slugs
         _ = group.MapGet("/workflows/trigger-events", static async (HttpRequest http, IService<ListTriggerEventsRequest, ListTriggerEventsResponse> service, CancellationToken ct) =>
         {
@@ -32,16 +33,20 @@ internal static class WorkflowReadEndpoints
             return request.IsError ? ((Result<ListTriggerEventsResponse>)request.Error).ToHttpResult() : (await service.Handle(request.Value, ct).ConfigureAwait(false)).ToHttpResult();
         });
         _ = group.MapGet("/workflows/blocks", static async (IService<ListWorkflowBlocksRequest, ListWorkflowBlocksResponse> service, CancellationToken ct)
-            => (await service.Handle(new ListWorkflowBlocksRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new ListWorkflowBlocksRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Workflows.WorkflowBlockList>();
         _ = group.MapGet("/workflows/templates", static async (IService<ListWorkflowTemplatesRequest, ListWorkflowTemplatesResponse> service, CancellationToken ct)
-            => (await service.Handle(new ListWorkflowTemplatesRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new ListWorkflowTemplatesRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Workflows.WorkflowTemplateList>();
         _ = group.MapGet("/workflows/docs", static async (string? question, string? page, IService<SearchWorkflowDocsRequest, SearchWorkflowDocsResponse> service, CancellationToken ct)
-            => (await service.Handle(new SearchWorkflowDocsRequest(question, page), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new SearchWorkflowDocsRequest(question, page), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Workflows.Http.SearchWorkflowDocsResponse>();
         _ = group.MapGet("/workflows/{slug}", static async (string slug, string? revision, IService<GetWorkflowRequest, GetWorkflowResponse> service, CancellationToken ct) =>
         {
             var parsed = Show(slug, revision);
             return parsed.IsError ? ((Result<GetWorkflowResponse>)parsed.Error).ToHttpResult() : (await service.Handle(parsed.Value, ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Workflows.WorkflowView>();
         return group.MapRunReads();
     }
 
@@ -58,7 +63,8 @@ internal static class WorkflowReadEndpoints
 
             var answer = await service.Handle(request.Value, ct).ConfigureAwait(false);
             return answer.IsError || callers.Current?.Class != CallerClass.Session ? answer.ToHttpResult() : fencing.Runs(answer.Value);
-        });
+        })
+            .WithContract<Contracts.Workflows.WorkflowRunList>();
         _ = group.MapGet("/workflow-runs/{run}", static async (string run, IService<GetWorkflowRunRequest, GetWorkflowRunResponse> service, ICallerContextAccessor callers, IRunFencing fencing, CancellationToken ct) =>
         {
             var parsed = Run(run);
@@ -69,7 +75,8 @@ internal static class WorkflowReadEndpoints
 
             var answer = await service.Handle(new GetWorkflowRunRequest(parsed.Value), ct).ConfigureAwait(false);
             return answer.IsError || callers.Current?.Class != CallerClass.Session ? answer.ToHttpResult() : fencing.Run(answer.Value);
-        });
+        })
+            .WithContract<Contracts.Workflows.WorkflowRunView>();
         return group;
     }
 

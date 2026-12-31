@@ -1,11 +1,9 @@
 using System.Globalization;
 using Aw.Kernel;
-using Aw.Sindri.Features.CreateMemory;
-using Aw.Sindri.Features.ForgetMemoryFact;
-using Aw.Sindri.Features.ListMemories;
-using Aw.Sindri.Features.SearchMemory;
-using Aw.Sindri.Features.WriteMemoryFact;
-using Aw.Sindri.Host.Endpoints;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Memory.Http;
+using Aw.Sindri.Contracts.Routes;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -39,8 +37,8 @@ internal sealed class MemoryVerbs(ControlPlaneClient client, Output output, Func
 
         return parsed.Value.Verb switch
         {
-            "list" => await Show(await _client.Get<ListMemoriesResponse>("/sindri/memories", ct).ConfigureAwait(false), parsed.Value.Json, Lines).ConfigureAwait(false),
-            "create" => await Show(await _client.Post<CreateMemoryRequest, CreateMemoryResponse>("/sindri/memories", new CreateMemoryRequest(parsed.Value.Name, parsed.Value.Description), ct).ConfigureAwait(false),
+            "list" => await Show(await _client.Get<ListMemoriesResponse>(SindriRoutes.MemoryRoot, ct).ConfigureAwait(false), parsed.Value.Json, Lines).ConfigureAwait(false),
+            "create" => await Show(await _client.Post<CreateMemoryRequest, CreateMemoryResponse>(SindriRoutes.MemoryRoot, new CreateMemoryRequest(parsed.Value.Name, parsed.Value.Description), ct).ConfigureAwait(false),
                 parsed.Value.Json, static a => $"made {a.Store.Name}\n").ConfigureAwait(false),
             "search" => await Show(await _client.Get<SearchMemoryResponse>(
                 $"/sindri/memories/{Uri.EscapeDataString(parsed.Value.Name)}/search" + UrlQuery.Of([("query", parsed.Value.Text), ("level", parsed.Value.Level), ("limit", parsed.Value.Limit)]), ct).ConfigureAwait(false), parsed.Value.Json, Lines).ConfigureAwait(false),

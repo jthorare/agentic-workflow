@@ -15,7 +15,8 @@ internal static class GetRunSuspensionEndpoint
             return launch.IsError
                 ? launch.ToHttpResult()
                 : (await service.Handle(new GetRunSuspensionRequest(launch.Value, new LaunchSecret(http.Headers[SindriHeaders.LaunchSecret].ToString())), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Home.Http.RunSuspensionView>();
         return group;
     }
 }

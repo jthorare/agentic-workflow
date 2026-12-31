@@ -1,4 +1,4 @@
-using Aw.Sindri.Ui.Api.Context;
+using Aw.Sindri.Contracts.Context;
 using Aw.Sindri.Ui.ViewModels.Controls;
 
 namespace Aw.Sindri.Ui.ViewModels.Context.Whole;

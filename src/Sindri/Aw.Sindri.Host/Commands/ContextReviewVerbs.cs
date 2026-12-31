@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Globalization;
-using Aw.Context.Core.Review;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Reviews.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.ContextCalls;
 using Aw.Sindri.Host.Text;
 
 namespace Aw.Sindri.Host.Commands;

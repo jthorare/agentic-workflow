@@ -2,22 +2,23 @@ using System.Text;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Boards;
+using Aw.Sindri.Contracts.CodeIndex;
+using Aw.Sindri.Contracts.Connections;
+using Aw.Sindri.Contracts.Context;
+using Aw.Sindri.Contracts.Home;
+using Aw.Sindri.Contracts.Jobs;
+using Aw.Sindri.Contracts.Linear;
+using Aw.Sindri.Contracts.Memory;
+using Aw.Sindri.Contracts.Projects;
+using Aw.Sindri.Contracts.Resources;
+using Aw.Sindri.Contracts.Reviews;
+using Aw.Sindri.Contracts.Sessions;
+using Aw.Sindri.Contracts.Setup;
+using Aw.Sindri.Contracts.Sources;
+using Aw.Sindri.Contracts.Workflows;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Boards;
-using Aw.Sindri.Ui.Api.CodeIndex;
-using Aw.Sindri.Ui.Api.Connections;
-using Aw.Sindri.Ui.Api.Context;
-using Aw.Sindri.Ui.Api.Home;
-using Aw.Sindri.Ui.Api.Jobs;
-using Aw.Sindri.Ui.Api.Linear;
-using Aw.Sindri.Ui.Api.Memory;
-using Aw.Sindri.Ui.Api.Projects;
-using Aw.Sindri.Ui.Api.Resources;
-using Aw.Sindri.Ui.Api.Reviews;
-using Aw.Sindri.Ui.Api.Sessions;
-using Aw.Sindri.Ui.Api.Setup;
-using Aw.Sindri.Ui.Api.Sources;
-using Aw.Sindri.Ui.Api.Workflows;
 using Aw.Sindri.Ui.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Api;
@@ -26,7 +27,7 @@ namespace Aw.Sindri.Ui.Tests.Api;
 /// UI spec E-17: every API golden reads through the app's own JSON context, so a wire change in Sindri fails this unit
 /// lane, not a prover run. A golden is a record the app reads, a ProblemDetails refusal, or a route the app never calls.
 /// The goldens are Sindri's own (tests/Aw.Sindri.Tests/Golden/Api, linked into this test output as Golden/Api), plus
-/// U1's spec-shaped stand-ins for P2's routes (Golden/SpecShaped) until P2 writes them.
+/// additional UI examples in Golden/UiScenarios.
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed partial class GoldenContractTests
@@ -104,7 +105,7 @@ public sealed partial class GoldenContractTests
         ["reviews-repos"] = As<ReadPullsSaved>,   // POST /reviews/repos: the board's and Reviews' "Read pull requests of owner/name"; the refusals are ProblemDetails
         ["reviews-fix"] = As<ReviewFixSent>,   // POST /reviews/{owner}/{repo}/{number}/fix: Send as fix task (review page spec §8.2); the 403, 404, 409 refusals are ProblemDetails
         ["reviews-action"] = As<ReviewActionRan>,   // POST /reviews/{owner}/{repo}/{number}/action: a custom shell action of the review bar (#5525 R3); the 403 and 400 refusals are ProblemDetails
-        ["reviews-pr"] = As<Ui.Api.Reviews.ReviewPage>,   // GET /reviews/{owner}/{repo}/{number}: the review page (review page spec §6.2); the 404, 409 refusals are ProblemDetails
+        ["reviews-pr"] = As<Ui.Aw.Sindri.Contracts.Reviews.ReviewPage>,   // GET /reviews/{owner}/{repo}/{number}: the review page (review page spec §6.2); the 404, 409 refusals are ProblemDetails
         ["review-settings"] = As<ReviewSettingsRead>,   // GET /reviews/settings?project=: the project sheet's Review settings (Ph9, hand-written until the route lands)
         ["review-settings-save"] = As<ReviewSettingsSaved>,   // PUT /reviews/settings: Save and approve (Ph9); the 400 SND-REVIEW-001/002 and 403 refusals are ProblemDetails
         ["library-roots"] = As<LibraryRootChanged>,   // POST /library/roots, DELETE /library/roots/{name}, POST /library/aw: Settings -> Library's three writes (review page spec §6.3); the refusals are ProblemDetails
@@ -127,7 +128,7 @@ public sealed partial class GoldenContractTests
         ["projects-id-change"] = As<ProjectAcceptedView>,   // POST /projects/{id}/change's accepted answers (a prj_ id, or a led project's key for its notes); the stale 409 is ProblemDetails
         ["projects-id-detach"] = As<ProjectAcceptedView>,   // POST /projects/{id}/detach's accepted answer
         ["projects-hide"] = As<ProjectAcceptedView>,   // POST /projects/hide's accepted answer
-        ["setup"] = As<SetupView>,   // GET /setup (setup-once spec §7, api #458): the Setup card and page; the "extra-" scenarios are the app's own (SpecShaped)
+        ["setup"] = As<SetupView>,   // GET /setup (setup-once spec §7, api #458): the Setup card and page; the "extra-" scenarios are the app's own (UiScenarios)
         ["index-status"] = As<IndexStatusView>,   // GET /index/status (#1597, spec-shaped until the context lane's PR lands): the Health Context index card
         ["context-map-refresh"] = As<JobStarted>,   // POST /context/map/refresh's 202 (the setup map row's Retry); the 409 is ProblemDetails
         ["setup-repos"] = As<JobStarted>,   // POST /setup/repos' 200 (api #528, AddRepo); the 400/409/403 bodies are ProblemDetails
@@ -136,10 +137,10 @@ public sealed partial class GoldenContractTests
         ["launch-picks"] = As<LaunchPicksView>,   // GET /launch/picks: the model picks of the runs (model-pick spec §6.1)
         ["launches-id"] = As<LaunchView>,   // GET /launches/{id}: the launch an Open started (Attach, the run line)
         ["profile"] = As<ProfileRead>,   // GET /profile: the approval's plain-words summary is the part the Setup profile step reads (api #782)
-        ["sandbox-status"] = As<Ui.Api.Sandbox.SandboxStatusView>,   // GET /sandbox/status: Health and Settings (SB-6; spec-shaped until the server's golden is recorded)
-        ["sandbox-check"] = As<Ui.Api.Sandbox.SandboxCheckView>,   // GET /sandbox/check: Check again and the resume list (SB-6, spec-shaped)
-        ["sandbox-denials"] = As<Ui.Api.Sandbox.DenialsView>,   // GET /sandbox/denials?item=: the item sheet's Blocked list (SB-6, spec-shaped)
-        ["sandbox-allow"] = As<Ui.Api.Sandbox.AllowView>,   // POST /sandbox/allow's allowed answer (it applies on save); the refusals are ProblemDetails (SB-6, spec-shaped)
+        ["sandbox-status"] = As<Ui.Aw.Sindri.Contracts.Sandbox.SandboxStatusView>,   // GET /sandbox/status: Health and Settings (SB-6; spec-shaped until the server's golden is recorded)
+        ["sandbox-check"] = As<Ui.Aw.Sindri.Contracts.Sandbox.SandboxCheckView>,   // GET /sandbox/check: Check again and the resume list (SB-6, spec-shaped)
+        ["sandbox-denials"] = As<Ui.Aw.Sindri.Contracts.Sandbox.DenialsView>,   // GET /sandbox/denials?item=: the item sheet's Blocked list (SB-6, spec-shaped)
+        ["sandbox-allow"] = As<Ui.Aw.Sindri.Contracts.Sandbox.AllowView>,   // POST /sandbox/allow's allowed answer (it applies on save); the refusals are ProblemDetails (SB-6, spec-shaped)
         ["todos"] = As<TodoListView>,   // GET /todos: the todo panel's list (todo spec Ph2)
         ["todos-add"] = As<TodoAcceptedView>,   // POST /todos' 200 (api Ph1a records it); the refusals are ProblemDetails
         ["todos-change"] = As<TodoAcceptedView>,   // POST /todos/{id}/change's 200, e.g. clear-due (api Ph1a)
@@ -166,13 +167,13 @@ public sealed partial class GoldenContractTests
         ["memories-id-facts"] = As<MemoryFactWritten>,   // POST /sindri/memories/{name}/facts; the forgot* scenarios are DELETE's MemoryForgotten (_readByScenario)
         ["resources"] = As<ResourceList>,   // GET /sindri/resources: the Resources page's rows (#2258 PR18b); bad-owner is a ProblemDetails
         ["resources-purge"] = As<PurgeResourcesResult>,   // POST /sindri/resources/purge: the purged count; the 409 SND-RES-003 and 400 SND-RES-006 bodies are ProblemDetails
-        ["worktrees"] = As<Ui.Api.Worktrees.WorktreeList>,   // GET /sindri/worktrees: the Worktrees page's rows and cap (#5042)
-        ["workshop"] = As<Ui.Api.Workshop.WorkshopView>,   // GET /sindri/workshop: how a checkout's app starts (issue 7047)
-        ["workshop-approve"] = As<Ui.Api.Workshop.WorkshopApprovalView>,   // POST /sindri/workshop/approve
-        ["workshop-start"] = As<Ui.Api.Workshop.WorkshopRunView>,   // POST /sindri/workshop/start
-        ["workshop-runs"] = As<Ui.Api.Workshop.WorkshopRunList>,   // GET /sindri/workshop/runs
-        ["workshop-runs-id"] = As<Ui.Api.Workshop.WorkshopRunView>,   // GET /sindri/workshop/runs/{run}
-        ["workshop-runs-id-stop"] = As<Ui.Api.Workshop.WorkshopRunView>,   // POST /sindri/workshop/runs/{run}/stop
+        ["worktrees"] = As<Ui.Aw.Sindri.Contracts.Worktrees.WorktreeList>,   // GET /sindri/worktrees: the Worktrees page's rows and cap (#5042)
+        ["workshop"] = As<Ui.Aw.Sindri.Contracts.Workshop.WorkshopView>,   // GET /sindri/workshop: how a checkout's app starts (issue 7047)
+        ["workshop-approve"] = As<Ui.Aw.Sindri.Contracts.Workshop.WorkshopApprovalView>,   // POST /sindri/workshop/approve
+        ["workshop-start"] = As<Ui.Aw.Sindri.Contracts.Workshop.WorkshopRunView>,   // POST /sindri/workshop/start
+        ["workshop-runs"] = As<Ui.Aw.Sindri.Contracts.Workshop.WorkshopRunList>,   // GET /sindri/workshop/runs
+        ["workshop-runs-id"] = As<Ui.Aw.Sindri.Contracts.Workshop.WorkshopRunView>,   // GET /sindri/workshop/runs/{run}
+        ["workshop-runs-id-stop"] = As<Ui.Aw.Sindri.Contracts.Workshop.WorkshopRunView>,   // POST /sindri/workshop/runs/{run}/stop
         ["usage-limits"] = As<UsageLimitsView>,   // GET /sindri/usage-limits: what is left of each provider, on the phone's usage cards (#6062)
     };
 
@@ -237,7 +238,7 @@ public sealed partial class GoldenContractTests
     {
         var goldens = GoldenFiles.All().ToList();
         Assert.Contains(goldens, g => g.Kind == "Api" && g.Slug == "status");
-        Assert.Contains(goldens, g => g.Kind == "SpecShaped");
+        Assert.Contains(goldens, g => g.Kind == "UiScenarios");
 
         foreach (var (kind, slug, scenario, body) in goldens)
         {

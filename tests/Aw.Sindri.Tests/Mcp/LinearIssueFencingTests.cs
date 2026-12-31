@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Host.Mcp;
 
 namespace Aw.Sindri.Tests.Mcp;
@@ -15,7 +16,7 @@ public sealed class LinearIssueFencingTests
         var one = $$$"""{"key":"ENG-1","record":"linear:issue/x","url":"https://linear.app/acme/issue/ENG-1","title":"{{{Attack}}}","team":{"id":"t1","key":"ENG"},"state":{"id":"s1","name":"{{{Attack}}}","type":"started"},"priority":1,"assignee":{"id":"u1","name":"{{{Attack}}}"},"project":{"id":"p1","name":"{{{Attack}}}"},"cycle":{"id":"c1","number":14,"name":"{{{Attack}}}"},"labels":[{"id":"l1","name":"{{{Attack}}}","color":"#eb5757"}],"updatedAt":"2026-01-01T00:00:00Z","link":null,"pr":null}""";
         using var document = JsonDocument.Parse($$$"""{"viewer":{"id":"u1","name":"{{{Attack}}}"},"rows":[{{{one}}}]}""");
 
-        var fenced = McpFencing.Apply(document.RootElement, FencePlan.LinearIssues);
+        var fenced = JsonFencing.Apply(document.RootElement, FencePlan.LinearIssues);
 
         var viewer = fenced.GetProperty("viewer");
         Assert.StartsWith(Fence, viewer.GetProperty("name").GetString(), StringComparison.Ordinal);
@@ -39,7 +40,7 @@ public sealed class LinearIssueFencingTests
     {
         using var document = JsonDocument.Parse("""{"viewer":null,"rows":[{"key":"ENG-1","title":"t","project":null,"assignee":null,"cycle":null,"labels":[],"state":{"id":"s","name":"Todo","type":"unstarted"}}]}""");
 
-        var fenced = McpFencing.Apply(document.RootElement, FencePlan.LinearIssues);
+        var fenced = JsonFencing.Apply(document.RootElement, FencePlan.LinearIssues);
 
         Assert.Equal(JsonValueKind.Null, fenced.GetProperty("viewer").ValueKind);
         Assert.Equal(JsonValueKind.Null, fenced.GetProperty("rows")[0].GetProperty("project").ValueKind);
@@ -51,7 +52,7 @@ public sealed class LinearIssueFencingTests
         var comment = $$$"""{"id":"c1","author":{"id":"u2","name":"{{{Attack}}}"},"createdAt":"2026-01-01T00:00:00Z","body":"{{{Attack}}}","sindri":false}""";
         using var document = JsonDocument.Parse($$$"""{"key":"ENG-1","title":"{{{Attack}}}","state":{"id":"s","name":"Todo","type":"unstarted"},"viewer":null,"description":"{{{Attack}}}","comments":[{{{comment}}}],"removed":false,"write":{"allowed":true,"code":null}}""");
 
-        var fenced = McpFencing.Apply(document.RootElement, FencePlan.LinearIssue);
+        var fenced = JsonFencing.Apply(document.RootElement, FencePlan.LinearIssue);
 
         Assert.StartsWith(Fence, fenced.GetProperty("title").GetString(), StringComparison.Ordinal);
         Assert.StartsWith(Fence, fenced.GetProperty("description").GetString(), StringComparison.Ordinal);

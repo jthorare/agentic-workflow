@@ -23,7 +23,8 @@ internal static class StepMessageEndpoint
 
             var answer = await service.Handle(asked.Value, ct).ConfigureAwait(false);
             return answer.IsSuccess && callers.Current is { Class: CallerClass.Session } or { IsMate: true } ? fencing.Message(answer.Value) : answer.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Workflows.StepMessageView>();
         return group;
     }
 

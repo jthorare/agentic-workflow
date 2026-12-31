@@ -16,19 +16,23 @@ internal static class ProjectEndpoints
         {
             var request = body.ToRequest();
             return request.IsError ? request.ToHttpResult() : (await service.Handle(request.Value, ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Projects.ProjectAttach, Contracts.ProjectAcceptedView>();
         _ = group.MapPost("/projects/hide", static async (HideProjectRequest request, IService<HideProjectRequest, ProjectAccepted> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Projects.ProjectHide, Contracts.ProjectAcceptedView>();
         _ = group.MapPost("/projects/{projectId}/change", static async (string projectId, ChangeProjectBody body, IService<ChangeProjectRequest, ProjectAccepted> service, CancellationToken ct) =>
         {
             var request = body.ToRequest(ProjectRoute.Segment(projectId));
             return request.IsError ? request.ToHttpResult() : (await service.Handle(request.Value, ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Projects.ProjectChange, Contracts.ProjectAcceptedView>();
         _ = group.MapPost("/projects/{projectId}/detach", static async (string projectId, DetachProjectBody body, IService<DetachProjectRequest, ProjectAccepted> service, CancellationToken ct) =>
         {
             var project = ProjectRoute.Project(projectId);
             return project.IsError ? project.ToHttpResult() : (await service.Handle(body.ToRequest(project.Value), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Projects.ProjectDetach, Contracts.ProjectAcceptedView>();
         return group;
     }
 }

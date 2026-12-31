@@ -1,7 +1,7 @@
 using Aw.Kernel;
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Contracts.Boards;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.SessionPage;
 using Aw.Sindri.Ui.Phone.ViewModels;

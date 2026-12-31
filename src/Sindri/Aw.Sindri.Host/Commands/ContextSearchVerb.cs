@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.Text;
-using Aw.Context.Core;
-using Aw.Context.Core.Search;
-using Aw.Sindri.Features.ContextCalls;
+using Aw.Sindri.Contracts.Context.Http;
 
 namespace Aw.Sindri.Host.Commands;
 

@@ -18,7 +18,7 @@ public sealed class QueueViewModelTests
     private static readonly Uri _api = new("http://127.0.0.1:7410/");
     private readonly FakeTimeProvider _clock = new(A.Noon);
     // P3 serves no waitingOnYou rows; the P4 extra adds the needs-decision row (a pending Decide) these behaviours need.
-    private readonly FakeSindriApi _server = new() { Catalog = RouteAnswer.Api("commands", "catalog"), QueueView = RouteAnswer.SpecShaped("queue", "extra-p4-waiting") };
+    private readonly FakeSindriApi _server = new() { Catalog = RouteAnswer.Api("commands", "catalog"), QueueView = RouteAnswer.UiScenarios("queue", "extra-p4-waiting") };
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -50,7 +50,7 @@ public sealed class QueueViewModelTests
     [Fact]
     public async Task P3s_queue_shows_only_the_queued_group()
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "fixture");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "fixture");
         var queue = await Queue();
 
         await queue.Refresh(_api, Token);
@@ -93,7 +93,7 @@ public sealed class QueueViewModelTests
     [Fact]
     public async Task A_parked_item_carries_a_parked_badge_in_waiting_on_you()
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-parked");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-parked");
         var queue = await Queue();
 
         await queue.Refresh(_api, Token);
@@ -108,7 +108,7 @@ public sealed class QueueViewModelTests
     [Fact]
     public async Task An_empty_queue_shows_the_views_sentence()
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "empty");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "empty");
         var queue = await Queue();
 
         await queue.Refresh(_api, Token);
@@ -135,7 +135,7 @@ public sealed class QueueViewModelTests
     [Fact]
     public async Task Homes_panels_cap_at_five_rows_with_you_first()
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         var queue = await Queue();
 
         await queue.Refresh(_api, Token);
@@ -145,7 +145,7 @@ public sealed class QueueViewModelTests
         Assert.Equal((true, "Show all 7 in Queue"), (queue.HasMoreRunning, queue.ShowAllRunning));
         Assert.Equal(string.Empty, queue.RunningEmpty);
 
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "large");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "large");
         await queue.Refresh(_api, Token);
         Assert.Equal((5, true, "Show all 30 in Queue"), (queue.QueuedRows.Count, queue.HasMoreQueued, queue.ShowAllQueued));
     }
@@ -180,7 +180,7 @@ public sealed class QueueViewModelTests
         Assert.Equal((false, Labels.Sindri), (queue.IsAnnouncing, queue.Announcement));
 
         // The selected row cleared; another took its place in the group.
-        _server.QueueView = new RouteAnswer(HttpStatusCode.OK, GoldenFiles.SpecShaped("queue", "fixture").Replace("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a302", "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff", StringComparison.Ordinal));
+        _server.QueueView = new RouteAnswer(HttpStatusCode.OK, GoldenFiles.UiScenarios("queue", "fixture").Replace("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a302", "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff", StringComparison.Ordinal));
         await queue.Refresh(_api, Token);
 
         Assert.Equal("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff", queue.SelectedId);
@@ -205,7 +205,7 @@ public sealed class QueueViewModelTests
             }
         };
 
-        _server.QueueView = new RouteAnswer(HttpStatusCode.OK, GoldenFiles.SpecShaped("queue", "fixture").Replace("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a302", "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff", StringComparison.Ordinal));
+        _server.QueueView = new RouteAnswer(HttpStatusCode.OK, GoldenFiles.UiScenarios("queue", "fixture").Replace("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a302", "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff", StringComparison.Ordinal));
         await queue.Refresh(_api, Token);
         var cleared = Labels.Cleared("Retry storm in outbox dispatcher");
 
@@ -225,7 +225,7 @@ public sealed class QueueViewModelTests
         await queue.Refresh(_api, Token);
         queue.Select(A.DecisionItem, QueueScope.Page);
 
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "fixture");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "fixture");
         await queue.Refresh(_api, Token);
 
         Assert.Equal(("ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a301", Labels.Cleared("Re-scope: drop the iOS head")), (queue.SelectedId, queue.Announcement));
@@ -239,7 +239,7 @@ public sealed class QueueViewModelTests
         await queue.Refresh(_api, Token);
         queue.Select(A.NewItem, QueueScope.Page);
 
-        var view = System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.SpecShaped("queue", "extra-p4-waiting"))!;
+        var view = System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.UiScenarios("queue", "extra-p4-waiting"))!;
         var queued = view["groups"]!.AsArray().Single(g => (string?)g!["group"] == "queued")!["items"]!.AsArray();
         _ = queued.Remove(queued.Single(i => (string?)i!["id"] == A.NewItem));
         _server.QueueView = new RouteAnswer(HttpStatusCode.OK, view.ToJsonString());
@@ -276,7 +276,7 @@ public sealed class QueueViewModelTests
         var (groups, queued, row) = (queue.Groups, queue.Groups[3], queue.Groups[3].Rows[3]);
         queued.IsExpanded = false;
 
-        _server.QueueView = new RouteAnswer(HttpStatusCode.OK, GoldenFiles.SpecShaped("queue", "extra-p4-waiting").Replace("Try the queue", "Renamed item", StringComparison.Ordinal));
+        _server.QueueView = new RouteAnswer(HttpStatusCode.OK, GoldenFiles.UiScenarios("queue", "extra-p4-waiting").Replace("Try the queue", "Renamed item", StringComparison.Ordinal));
         await queue.Refresh(_api, Token);
 
         Assert.Same(groups, queue.Groups);
@@ -370,7 +370,7 @@ public sealed class QueueViewModelTests
 
         Assert.Equal((false, true, "SND-API-011", "The views didn't catch up within 2 s (fix: retry)", false), (queue.IsLoading, queue.HasProblem, queue.ProblemCode, queue.ProblemDetail, queue.IsStale));
 
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p4-waiting");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p4-waiting");
         await queue.Refresh(_api, Token);
 
         Assert.Equal((false, false, 5), (queue.HasProblem, queue.IsLoading, queue.Total));
@@ -384,8 +384,8 @@ public sealed class QueueViewModelTests
         var queue = await Queue();
         await queue.Refresh(_api, Token);
         _server.Lag = ViewsLag.Behind;
-        _ = await _server.CloseItem(_api, A.NewItem, new Ui.Api.CloseItemRequest("done", 1), Token);
-        _server.QueueView = new RouteAnswer(HttpStatusCode.OK, GoldenFiles.SpecShaped("queue", "extra-p4-waiting").Replace("Try the queue", "Renamed item", StringComparison.Ordinal));
+        _ = await _server.CloseItem(_api, A.NewItem, new Ui.Aw.Sindri.Contracts.CloseItemRequest("done", 1), Token);
+        _server.QueueView = new RouteAnswer(HttpStatusCode.OK, GoldenFiles.UiScenarios("queue", "extra-p4-waiting").Replace("Try the queue", "Renamed item", StringComparison.Ordinal));
 
         await queue.Refresh(_api, Token);
 

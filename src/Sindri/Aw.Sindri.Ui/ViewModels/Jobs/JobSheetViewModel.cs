@@ -1,6 +1,7 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Jobs;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Jobs;
 using Aw.Sindri.Ui.ViewModels.Controls;
 
 namespace Aw.Sindri.Ui.ViewModels.Jobs;

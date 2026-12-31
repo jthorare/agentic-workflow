@@ -1,5 +1,6 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Jobs;
 using Aw.Sindri.Ui.Api.Jobs;
 
 namespace Aw.Sindri.Ui.Testing;

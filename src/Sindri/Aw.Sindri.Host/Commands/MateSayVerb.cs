@@ -1,7 +1,7 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards.Http;
+using Aw.Sindri.Contracts.Context.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.Mate;
-using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -57,8 +57,8 @@ internal sealed class MateSayVerb(ControlPlaneClient client, Output output, Func
             return SindriErrors.MateChatUnavailable.With("nothing was typed (fix: sindri mate status)");
         }
 
-        var body = new MateEndpoints.MessageMateBody(Guid.CreateVersion7().ToString("D"), text, conversation);
-        var sent = await client.Post<MateEndpoints.MessageMateBody, MessageMateResponse>(MateEndpoints.Messages, body, ct).ConfigureAwait(false);
+        var body = new MessageMateBody(Guid.CreateVersion7().ToString("D"), text, conversation);
+        var sent = await client.Post<MessageMateBody, MessageMateResponse>(MateEndpoints.Messages, body, ct).ConfigureAwait(false);
         var lost = sent.IsError && (string.Equals(sent.Error.Code, SindriErrors.NotRunning.Code, StringComparison.Ordinal) || string.Equals(sent.Error.Code, SindriErrors.ApiTimeout.Code, StringComparison.Ordinal));
         return lost ? sent.Error with { Message = $"{sent.Error.Message}; {LookFirst}" } : sent;
     }

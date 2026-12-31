@@ -1,6 +1,7 @@
+using Aw.Sindri.Contracts.Sessions.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Jobs;
-using Aw.Sindri.Features.ProbeLaunchTargets;
+using JobId = Aw.Sindri.Contracts.Ids.JobId;
 
 namespace Aw.Sindri.Host.Commands;
 

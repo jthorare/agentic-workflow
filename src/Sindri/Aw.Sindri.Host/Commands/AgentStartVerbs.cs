@@ -1,11 +1,13 @@
 using System.Security.Cryptography;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Sessions.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
-using Aw.Sindri.Features.RemoveSessionWorktree;
-using Aw.Sindri.Features.StartSession;
+using ActId = Aw.Sindri.Contracts.Ids.ActId;
+using AgentId = Aw.Sindri.Contracts.Ids.AgentId;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -30,7 +32,7 @@ internal sealed class AgentStartVerbs(ControlPlaneClient client, Output output)
             return 2;
         }
 
-        var answer = await client.Post<StartSessionRequest, StartedSession>("/sindri/sessions", parsed.Value, ct).ConfigureAwait(false);
+        var answer = await client.Post<StartSessionRequest, StartedSession>(SindriRoutes.SessionRoot, parsed.Value, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await Refused(answer.Error).ConfigureAwait(false);

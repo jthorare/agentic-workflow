@@ -1,5 +1,5 @@
 using System.Globalization;
-using Aw.Sindri.Ui.Api.Context;
+using Aw.Sindri.Contracts.Context;
 
 namespace Aw.Sindri.Ui.ViewModels.Context.Layout;
 

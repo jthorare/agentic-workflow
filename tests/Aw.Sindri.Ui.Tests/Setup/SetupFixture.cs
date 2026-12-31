@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Json;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Controls;
@@ -40,13 +41,13 @@ internal sealed class SetupFixture
         Catalog.Show(Url, Server, AwJson.Deserialize<CommandList>(System.Text.Encoding.UTF8.GetBytes(json), SindriApiClient.Json).Value);
     }
 
-    /// <summary>The served catalog of a scenario ("extra-" ones are the app's own, SpecShaped, for a catalog the API has no golden for), with some actions listed as cli-only.</summary>
+    /// <summary>The served catalog of a scenario ("extra-" ones are the app's own, UiScenarios, for a catalog the API has no golden for), with some actions listed as cli-only.</summary>
     /// <param name="catalog">The catalog scenario.</param>
     /// <param name="cliOnly">The actions to list as cli-only.</param>
     /// <returns>The catalog as JSON.</returns>
     internal static string CatalogJson(string catalog, params string[] cliOnly)
     {
-        var node = JsonNode.Parse(IsExtra(catalog) ? GoldenFiles.SpecShaped("commands", catalog) : GoldenFiles.Api("commands", catalog))!;   // why: the golden is a JSON document
+        var node = JsonNode.Parse(IsExtra(catalog) ? GoldenFiles.UiScenarios("commands", catalog) : GoldenFiles.Api("commands", catalog))!;   // why: the golden is a JSON document
         foreach (var row in node["rows"]!.AsArray().Where(r => cliOnly.Contains((string?)r!["action"], StringComparer.Ordinal)))   // why: the catalog has rows
         {
             row!["ui"] = "cli-only:local";   // why: a row of the catalog
@@ -78,9 +79,9 @@ internal sealed class SetupFixture
     internal void Serve(JsonNode list) => Server.SetupAnswer = new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
 
     /// <summary>The route answer for a setup scenario: Sindri'"'"'s own golden, or for an "extra-" one the app'"'"'s own (a shape the API has no golden for, such as three running steps and a failed one).</summary>
-    internal static RouteAnswer Answer(string scenario) => IsExtra(scenario) ? RouteAnswer.SpecShaped("setup", scenario) : RouteAnswer.Api("setup", scenario);
+    internal static RouteAnswer Answer(string scenario) => IsExtra(scenario) ? RouteAnswer.UiScenarios("setup", scenario) : RouteAnswer.Api("setup", scenario);
 
-    internal static JsonNode Golden(string scenario) => JsonNode.Parse(IsExtra(scenario) ? GoldenFiles.SpecShaped("setup", scenario) : GoldenFiles.Api("setup", scenario))!; // why: the golden is a JSON document
+    internal static JsonNode Golden(string scenario) => JsonNode.Parse(IsExtra(scenario) ? GoldenFiles.UiScenarios("setup", scenario) : GoldenFiles.Api("setup", scenario))!; // why: the golden is a JSON document
 
     private static bool IsExtra(string scenario) => scenario.StartsWith("extra-", StringComparison.Ordinal);
 

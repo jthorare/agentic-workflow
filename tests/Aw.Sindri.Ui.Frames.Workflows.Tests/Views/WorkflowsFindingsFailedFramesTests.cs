@@ -51,7 +51,7 @@ public sealed class WorkflowsFindingsFailedFramesTests : FrameHost
     public Task The_failed_check_line_has_a_Retry_button_that_asks_validate_again() => OnUi(async () =>
     {
         var window = await OnTheWorkflowWithAFailedCheck();
-        Server.ValidateWorkflowAnswer = RouteAnswer.SpecShaped("workflows-validate", "passed");
+        Server.ValidateWorkflowAnswer = RouteAnswer.UiScenarios("workflows-validate", "passed");
 
         var retry = Named<Button>(window, "FindingsRetry");
         Assert.True(retry.IsEffectivelyVisible);

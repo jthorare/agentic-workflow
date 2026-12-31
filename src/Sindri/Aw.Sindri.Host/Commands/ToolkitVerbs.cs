@@ -1,16 +1,12 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards.Http;
+using Aw.Sindri.Contracts.Setup.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Toolkits;
-using Aw.Sindri.Features.BuildToolkit;
-using Aw.Sindri.Features.CreateToolkit;
-using Aw.Sindri.Features.ListToolkitCalls;
-using Aw.Sindri.Features.ListToolkits;
-using Aw.Sindri.Features.PauseToolkit;
-using Aw.Sindri.Features.ResumeToolkit;
-using Aw.Sindri.Features.StartToolkit;
-using Aw.Sindri.Features.StopToolkit;
+using JobId = Aw.Sindri.Contracts.Ids.JobId;
+using ToolkitState = Aw.Sindri.Contracts.Setup.Http.ToolkitState;
 
 namespace Aw.Sindri.Host.Commands;
 

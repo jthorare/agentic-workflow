@@ -2,12 +2,12 @@ using System.Buffers;
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Workshop;
-using Aw.Sindri.Features.ApproveWorkshop;
-using Aw.Sindri.Features.DraftWorkshop;
-using Aw.Sindri.Features.GetWorkshop;
-using Aw.Sindri.Features.WriteWorkshopDraft;
+using WorkshopApproval = Aw.Sindri.Contracts.Home.Http.WorkshopApproval;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -56,7 +56,7 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
 
     private async Task<int> ShowOrApprove(WorkshopVerbLine line, string? worktree, CancellationToken ct)
     {
-        var read = await client.Get<GetWorkshopResponse>("/sindri/workshop" + Query(line.Repo, worktree), ct).ConfigureAwait(false);
+        var read = await client.Get<GetWorkshopResponse>(SindriRoutes.WorkshopRoot + Query(line.Repo, worktree), ct).ConfigureAwait(false);
         return line.Operand is { } hash && !read.IsError ? await Approve(read.Value.Value, hash, line.Json, ct).ConfigureAwait(false) : await Show(read, line.Json, Text).ConfigureAwait(false);
     }
 

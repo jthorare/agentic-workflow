@@ -4,6 +4,7 @@ using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Linear;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.LinearConnection;
 using Aw.Sindri.Features.LinearIssues;
 using Aw.Sindri.Host.Endpoints;
@@ -121,7 +122,7 @@ internal sealed class LinearIssueFencing(JsonSerializerOptions json) : ILinearIs
         }
     }
 
-    private JsonElement Apply<T>(T answer, FencePlan plan) => McpFencing.Apply(Plain(answer), plan);
+    private JsonElement Apply<T>(T answer, FencePlan plan) => JsonFencing.Apply(Plain(answer), plan);
 
     private JsonElement Plain<T>(T answer)
     {

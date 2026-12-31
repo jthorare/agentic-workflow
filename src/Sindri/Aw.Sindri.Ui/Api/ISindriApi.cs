@@ -1,7 +1,9 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Context;
+using Aw.Sindri.Contracts.Jobs;
+using Aw.Sindri.Contracts.Sessions;
 using Aw.Sindri.Ui.Api.Context;
-using Aw.Sindri.Ui.Api.Jobs;
-using Aw.Sindri.Ui.Api.Sessions;
 
 namespace Aw.Sindri.Ui.Api;
 
@@ -212,7 +214,7 @@ internal partial interface ISindriApi
     /// <param name="id">The session id as served.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The message or why there is none, SND-SESSION-404 when the session left the recently ended list, or SND-UI-002/003.</returns>
-    public Task<Result<Workflows.StepMessageView>> EndedSessionMessage(Uri api, string provider, string id, CancellationToken cancellationToken);
+    public Task<Result<Contracts.Workflows.StepMessageView>> EndedSessionMessage(Uri api, string provider, string id, CancellationToken cancellationToken);
 
     // LANE ANCHOR L1: the agent run's reads and the Attach send (the client's are in SindriApiClient.Launch.cs). Insert immediately below this marker, never between the markers.
 

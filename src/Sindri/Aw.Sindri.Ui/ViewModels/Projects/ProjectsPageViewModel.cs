@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Projects;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Projects;
 using Aw.Sindri.Ui.Navigation;
 
 namespace Aw.Sindri.Ui.ViewModels.Projects;

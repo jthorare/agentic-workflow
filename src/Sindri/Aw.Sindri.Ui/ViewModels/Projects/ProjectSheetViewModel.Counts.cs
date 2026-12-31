@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using Aw.Sindri.Ui.Api.Projects;
+using Aw.Sindri.Contracts.Projects;
 
 namespace Aw.Sindri.Ui.ViewModels.Projects;
 

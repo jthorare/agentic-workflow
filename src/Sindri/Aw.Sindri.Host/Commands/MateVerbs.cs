@@ -1,6 +1,8 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards.Http;
+using Aw.Sindri.Contracts.Projects.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.Mate;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -46,8 +48,8 @@ internal sealed class MateVerbs(ControlPlaneClient client, Output output, Func<b
         }
 
         var answer = restart
-            ? await client.Post<object, MateStatus>(fresh ? "/sindri/mate/restart?fresh=true" : "/sindri/mate/restart", body: null, ct).ConfigureAwait(false)
-            : await client.Get<MateStatus>("/sindri/mate", ct).ConfigureAwait(false);
+            ? await client.Post<object, MateStatus>(fresh ? "/sindri/mate/restart?fresh=true" : SindriRoutes.BoardMateRestart, body: null, ct).ConfigureAwait(false)
+            : await client.Get<MateStatus>(SindriRoutes.BoardMate, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

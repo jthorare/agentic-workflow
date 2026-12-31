@@ -1,10 +1,12 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Projects.Http;
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Setup.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.GetSetup;
-using Aw.Sindri.Features.ScanRepos;
 using Aw.Sindri.Host.Commands.SetupApply;
+using JobId = Aw.Sindri.Contracts.Ids.JobId;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -30,7 +32,7 @@ internal sealed class SetupApplyVerb(ControlPlaneClient client, Output output, F
             return await output.Error(SindriErrors.InvalidInput.With($"'setup {string.Join(' ', args)}' isn't this command ({Usage})")).ConfigureAwait(false);
         }
 
-        var before = await client.Get<GetSetupResponse>("/sindri/setup", ct).ConfigureAwait(false);   // the cheap look: with serve down it answers SND-API-001 without a call
+        var before = await client.Get<GetSetupResponse>(SindriRoutes.SetupRead, ct).ConfigureAwait(false);   // the cheap look: with serve down it answers SND-API-001 without a call
         var serveStarted = before.IsError && string.Equals(before.Error.Code, SindriErrors.NotRunning.Code, StringComparison.Ordinal);
         if (await ensureRunning(true, ct).ConfigureAwait(false) is { } down)
         {
@@ -47,7 +49,7 @@ internal sealed class SetupApplyVerb(ControlPlaneClient client, Output output, F
         var jobs = new SetupApplyJobs(client, clock);
         var (added, already, failed) = await AddAll(jobs, repos.Value, ct).ConfigureAwait(false);
         var pass = await jobs.Pass(line.Timeout, ct).ConfigureAwait(false);
-        var steps = await client.Get<GetSetupResponse>("/sindri/setup", ct).ConfigureAwait(false);
+        var steps = await client.Get<GetSetupResponse>(SindriRoutes.SetupRead, ct).ConfigureAwait(false);
         var document = new SetupApplyDocument(added, already, failed, serveStarted, pass, steps.IsSuccess ? steps.Value.Value.Steps : []);
         await PassLine(pass, line.Timeout).ConfigureAwait(false);
         var code = failed.Count > 0 || pass.Bad ? 1 : 0;
@@ -64,7 +66,7 @@ internal sealed class SetupApplyVerb(ControlPlaneClient client, Output output, F
 
         List<string> add = [];
         List<string> already = [];
-        await foreach (var text in client.Lines("/sindri/setup/repos", ct).ConfigureAwait(false))
+        await foreach (var text in client.Lines(SindriRoutes.SetupRepos, ct).ConfigureAwait(false))
         {
             if (text.IsError)
             {

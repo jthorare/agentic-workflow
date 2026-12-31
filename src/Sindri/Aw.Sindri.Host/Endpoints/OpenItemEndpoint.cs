@@ -11,7 +11,8 @@ internal static class OpenItemEndpoint
         {
             var item = ItemRoute.Item(itemId);
             return item.IsError ? item.ToHttpResult() : (await service.Handle(body.ToRequest(item.Value), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.OpenItemRequest, Contracts.OpenAcceptedView>();
         return group;
     }
 }

@@ -63,15 +63,20 @@ public sealed class UiClientRoutesTests : IDisposable
         Assert.True(mapped.Count >= MinMappedRoutes, $"The host's endpoint table holds {mapped.Count} routes (fewer than {MinMappedRoutes}); it was read empty, so no route result below means anything.");
 
         var unmatched = calls
-            .Where(c => !mapped.Exists(m => m.Matches(c.Method, c.Path)) && !Pending().Exists(m => m.Matches(c.Method, c.Path)))
-            .Select(c => $"{c.Method} {c.Path}  (client method {c.Client}; the dummy id is x)")
+            .Where(c => !mapped.Exists(m => m.Matches(c.Method, c.Path) && m.Request == c.Request && m.Response == c.Response
+                && c.Request is not null && c.Response is not null) && !Pending().Exists(m => m.Matches(c.Method, c.Path)))
+            .Select(c =>
+            {
+                var route = mapped.Find(m => m.Matches(c.Method, c.Path));
+                return $"{c.Method} {c.Path} ({c.Client}) expects {c.Request} -> {c.Response}, host maps {route?.Request} -> {route?.Response}";
+            })
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
         Assert.NotEmpty(calls);
         Assert.True(
             silent.Count == 0 && unmatched.Count == 0,
-            (unmatched.Count == 0 ? string.Empty : "The client calls routes the host doesn't map:" + Environment.NewLine + string.Join(Environment.NewLine, unmatched) + Environment.NewLine)
+            (unmatched.Count == 0 ? string.Empty : "Client and Host contracts differ:" + Environment.NewLine + string.Join(Environment.NewLine, unmatched) + Environment.NewLine)
             + (silent.Count == 0 ? string.Empty : "These client methods sent no request with dummy arguments; fix the dummy or list them in _skipped with a reason: " + string.Join(", ", silent)));
     }
 
@@ -112,16 +117,17 @@ public sealed class UiClientRoutesTests : IDisposable
     private static Regex PathRegex(string template) =>
         new("^" + Template(template) + "/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
-    private static async Task<(List<(string Method, string Path, string Client)> Calls, List<string> Silent)> RecordClientCalls(CancellationToken token)
+    private static async Task<(List<(string Method, string Path, string Client, Type Request, Type Response)> Calls, List<string> Silent)> RecordClientCalls(CancellationToken token)
     {
         var recorder = new Recorder();
         using var http = new HttpClient(recorder);
         var clientType = typeof(IHumanTokenSource).Assembly.GetType(ClientType, throwOnError: true)!;
         var client = Activator.CreateInstance(clientType, http, new FixedToken(), TimeProvider.System, null)!;
-        var calls = new List<(string Method, string Path, string Client)>();
+        var calls = new List<(string Method, string Path, string Client, Type Request, Type Response)>();
         var silent = new List<string>();
 
-        var methods = clientType.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+        var api = clientType.GetInterfaces().Single(i => i.FullName == "Aw.Sindri.Ui.Api.ISindriApi");
+        var methods = api.GetMethods(BindingFlags.Public | BindingFlags.Instance)
             .Where(m => !m.IsSpecialName && IsCall(m.ReturnType))
             .OrderBy(m => m.Name, StringComparer.Ordinal);
         foreach (var method in methods)
@@ -148,7 +154,7 @@ public sealed class UiClientRoutesTests : IDisposable
                 silent.Add(method.Name);
             }
 
-            calls.AddRange(sent.Select(s => (s.Method, s.Path, method.Name)));
+            calls.AddRange(sent.Select(s => (s.Method, s.Path, method.Name, s.Request, s.Response)));
         }
 
         return (calls, silent);
@@ -285,14 +291,23 @@ public sealed class UiClientRoutesTests : IDisposable
         [.. new CompositeEndpointDataSource(((IEndpointRouteBuilder)app).DataSources).Endpoints.OfType<RouteEndpoint>()
             .Select(e => new MappedRoute(
                 e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [],
-                PathRegex(e.RoutePattern.RawText ?? string.Empty)))];
+                PathRegex(e.RoutePattern.RawText ?? string.Empty),
+                e.RoutePattern.RawText,
+                ContractType(e, "Request"),
+                ContractType(e, "Response")))];
+
+    private static Type? ContractType(RouteEndpoint endpoint, string property)
+    {
+        var metadata = endpoint.Metadata.SingleOrDefault(m => m.GetType().Name == "ContractEndpointMetadata");
+        return metadata?.GetType().GetProperty(property)?.GetValue(metadata) as Type;
+    }
 
     // {param} and {param:constraint} are one path segment; {*rest} and {**rest} are the remainder.
     private static string Template(string raw) =>
         string.Concat(Regex.Split(raw.TrimEnd('/'), @"(?<param>\{[^}]*\})", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1))
             .Select(part => part.StartsWith('{') ? (part.StartsWith("{*", StringComparison.Ordinal) ? ".+" : "[^/]+") : Regex.Escape(part)));
 
-    private sealed record MappedRoute(IReadOnlyList<string> Methods, Regex Path)
+    private sealed record MappedRoute(IReadOnlyList<string> Methods, Regex Path, string? Template = null, Type? Request = null, Type? Response = null)
     {
         public bool Matches(string method, string path) =>
             (Methods.Count == 0 || Methods.Contains(method, StringComparer.OrdinalIgnoreCase)) && Path.IsMatch(path);
@@ -307,12 +322,14 @@ public sealed class UiClientRoutesTests : IDisposable
 
     private sealed class Recorder : HttpMessageHandler
     {
-        public List<(string Method, string Path)> Seen { get; } = [];
+        public List<(string Method, string Path, Type Request, Type Response)> Seen { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = request.RequestUri!.AbsolutePath;
-            Seen.Add((request.Method.Method, path));
+            _ = request.Options.TryGetValue(new HttpRequestOptionsKey<Type>("Sindri.Request"), out var body);
+            _ = request.Options.TryGetValue(new HttpRequestOptionsKey<Type>("Sindri.Response"), out var result);
+            Seen.Add((request.Method.Method, path, body!, result!));
             var stream = path.EndsWith("/events", StringComparison.Ordinal);
             return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
             {

@@ -1,7 +1,6 @@
 using System.Text;
-using Aw.Context.Core;
-using Aw.Context.Core.Pages;
-using Aw.Sindri.Features.ContextCalls;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Routes;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -24,7 +23,7 @@ internal sealed class ContextPageVerbs(ControlPlaneClient client, Output output)
         }
 
         var o = parsed.Value;
-        var answer = await client.Get<PagesView>("/sindri/context/pages" + o.Query, ct).ConfigureAwait(false);
+        var answer = await client.Get<PagesView>(SindriRoutes.JobSetContextPages + o.Query, ct).ConfigureAwait(false);
         return answer.IsError ? ContextExit.For(answer.Error, await output.Error(answer.Error).ConfigureAwait(false))
             : o.Json ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
             : await output.Text(Text(answer.Value.Value, o.Suggested), 0).ConfigureAwait(false);

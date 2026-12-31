@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Kernel.Json;
+using Aw.Sindri.Contracts;
 
 namespace Aw.Sindri.Ui.Api;
 
@@ -12,6 +12,6 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<OpenAcceptedView>> OpenItem(Uri api, string itemId, OpenItemRequest request, CancellationToken cancellationToken) =>
-        Call<OpenAcceptedView>(api, HttpMethod.Post, "/sindri/items/" + Uri.EscapeDataString(itemId) + "/open", cancellationToken, new CallOptions(Content: AwJson.Serialize(request, Json)));
+        Call<OpenAcceptedView>(api, HttpMethod.Post, "/sindri/items/" + Uri.EscapeDataString(itemId) + "/open", cancellationToken, new CallOptions(Content: Payload.From(request, Json)));
 
 }

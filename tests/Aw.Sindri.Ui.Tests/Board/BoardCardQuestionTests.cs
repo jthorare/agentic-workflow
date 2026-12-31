@@ -1,8 +1,8 @@
 using System.Net;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Boards;
-using Aw.Sindri.Ui.Api.Workflows;
+using Aw.Sindri.Contracts.Boards;
+using Aw.Sindri.Contracts.Workflows;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Board;

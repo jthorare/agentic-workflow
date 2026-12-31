@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Aw.Sindri.Contracts.CodeIndex;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.CodeIndex;
 
 namespace Aw.Sindri.Ui.ViewModels.Shell;
 

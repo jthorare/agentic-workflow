@@ -14,7 +14,8 @@ internal static class GetLinearSinceEndpoint
         {
             var read = await service.Handle(new GetLinearSinceRequest(after), ct).ConfigureAwait(false);
             return read.IsError || callers.Current?.Class != CallerClass.Session ? read.ToHttpResult() : fencing.Since(read.Value);
-        });
+        })
+            .WithContract<Contracts.Linear.LinearSince>();
         return group;
     }
 }

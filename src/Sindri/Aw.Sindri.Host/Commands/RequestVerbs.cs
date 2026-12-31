@@ -1,13 +1,14 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Features.FileRequest;
-using Aw.Sindri.Features.GetNeedsYou;
-using Aw.Sindri.Features.ListDecisions;
-using Aw.Sindri.Features.ListRequests;
-using Aw.Sindri.Host.Endpoints;
+using CommandAccepted = Aw.Sindri.Contracts.Home.Http.CommandAccepted;
+using DecisionId = Aw.Sindri.Contracts.Ids.DecisionId;
+using ItemRef = Aw.Sindri.Contracts.Home.Http.ItemRef;
+using RequestId = Aw.Sindri.Contracts.Ids.RequestId;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -53,7 +54,7 @@ internal sealed class RequestVerbs(ControlPlaneClient client, Output output, Fun
     {
         _ = ItemRef.TryParse(command.Item, out var item);   // the arguments already checked it
         var body = new FileRequestRequest(command.Kind, command.Text, command.Item is null ? null : item);
-        var filed = await client.Post<FileRequestRequest, RequestFiledResponse>("/sindri/requests", body, ct).ConfigureAwait(false);
+        var filed = await client.Post<FileRequestRequest, RequestFiledResponse>(SindriRoutes.NeedsYouRequests, body, ct).ConfigureAwait(false);
         if (filed.IsError)
         {
             return await output.Error(filed.Error).ConfigureAwait(false);
@@ -69,7 +70,7 @@ internal sealed class RequestVerbs(ControlPlaneClient client, Output output, Fun
     {
         var query = UrlQuery.Of([("state", command.State), ("item", command.Item)]);
 
-        var answer = await client.GetView<ListRequestsResponse>("/sindri/requests" + query, ct).ConfigureAwait(false);
+        var answer = await client.GetView<ListRequestsResponse>(SindriRoutes.NeedsYouRequests + query, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);
@@ -116,7 +117,7 @@ internal sealed class RequestVerbs(ControlPlaneClient client, Output output, Fun
 
     private async Task<int> NeedsYou(RequestVerbArguments.Parsed command, CancellationToken ct)
     {
-        var answer = await client.GetView<GetNeedsYouResponse>("/sindri/needs-you", ct).ConfigureAwait(false);
+        var answer = await client.GetView<GetNeedsYouResponse>(SindriRoutes.NeedsYouNeedsYou, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

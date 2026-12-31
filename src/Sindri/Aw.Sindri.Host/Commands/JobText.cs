@@ -1,8 +1,7 @@
 using System.Globalization;
 using System.Text;
+using Aw.Sindri.Contracts.Jobs.Http;
 using Aw.Sindri.Core.Jobs;
-using Aw.Sindri.Features.GetJob;
-using Aw.Sindri.Features.ListJobs;
 
 namespace Aw.Sindri.Host.Commands;
 

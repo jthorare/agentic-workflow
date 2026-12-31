@@ -1,9 +1,13 @@
 using System.Globalization;
 using System.Text;
+using Aw.Sindri.Contracts.Sessions.Http;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sessions;
-using Aw.Sindri.Features.GetSession;
-using Aw.Sindri.Features.ListSessions;
+using SessionRow = Aw.Sindri.Contracts.Sessions.Http.SessionRow;
+using SessionSandbox = Aw.Sindri.Contracts.Sessions.Http.SessionSandbox;
+using SessionSandboxState = Aw.Sindri.Contracts.Sessions.Http.SessionSandboxState;
+using SessionState = Aw.Sindri.Contracts.Sessions.Http.SessionState;
+using StateSource = Aw.Sindri.Contracts.Sessions.Http.StateSource;
 
 namespace Aw.Sindri.Host.Commands;
 

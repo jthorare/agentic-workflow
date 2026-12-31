@@ -37,12 +37,12 @@
   </ItemGroup>
 
   <!-- The API goldens the fake serves (UI spec E-17): Sindri's own, recorded by its tests, and the spec-shaped stand-ins
-       for routes whose API phase isn't built yet (Golden/SpecShaped). -->
+       for client-specific cases (Golden/UiScenarios). -->
   <ItemGroup>
     <None Include="../Aw.Sindri.Tests/Golden/Api/**/*.json" Link="Golden/Api/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Aw.Sindri.Tests/Layout/Golden/instance-summary-*.json" Link="Golden/Layout/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Aw.Sindri.Tests/Golden/ledger/workflow.transition-*.json" Link="Golden/Ledger/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Golden/SpecShaped/**/*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Golden/UiScenarios/**/*.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The sandbox goldens (sandbox spec §8, SB-0): the owner-voice copy, the states and the accessibility rows SB-6 builds its views over. -->
     <None Include="../fixtures/terminal-ws/*.jsonl" Link="Fixtures/terminal-ws/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../Aw.Sindri.Tests/Golden/FreshHome/*.json" Link="Golden/FreshHome/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

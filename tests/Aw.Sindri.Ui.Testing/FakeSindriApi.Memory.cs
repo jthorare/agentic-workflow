@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Memory;
+using Aw.Sindri.Contracts.Memory;
 
 namespace Aw.Sindri.Ui.Testing;
 

@@ -1,8 +1,8 @@
 using System.Net;
 using System.Text;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts.Setup;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Setup;
 using Aw.Sindri.Ui.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Api;
@@ -18,7 +18,7 @@ public sealed class SindriApiClientSetupWritesTests
     [Fact]
     public async Task AddRepo_posts_the_path_to_the_repos_route_as_the_human_from_the_ui_and_never_as_a_terminal()
     {
-        var canned = new Canned(HttpStatusCode.OK, GoldenFiles.SpecShaped("setup-repos", "started"));
+        var canned = new Canned(HttpStatusCode.OK, GoldenFiles.Api("setup-repos", "started"));
         var client = new SindriApiClient(new HttpClient(canned), new InMemoryHumanToken("tok-1"), TimeProvider.System);
 
         var started = await client.AddRepo(_api, new AddRepoRequest("/work/demo"), Token);
@@ -31,7 +31,7 @@ public sealed class SindriApiClientSetupWritesTests
     [Fact]
     public async Task RegisterMcp_posts_to_the_mcp_route()
     {
-        var canned = new Canned(HttpStatusCode.OK, GoldenFiles.SpecShaped("setup-mcp", "started"));
+        var canned = new Canned(HttpStatusCode.OK, GoldenFiles.UiScenarios("setup-mcp", "started"));
         var client = new SindriApiClient(new HttpClient(canned), new InMemoryHumanToken("tok-1"), TimeProvider.System);
 
         var started = await client.RegisterMcp(_api, new RegisterMcpRequest(), Token);

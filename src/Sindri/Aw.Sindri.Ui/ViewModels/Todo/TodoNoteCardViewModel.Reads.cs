@@ -1,6 +1,6 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Reviews;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Reviews;
 using Aw.Sindri.Ui.ViewModels.Linear;
 
 namespace Aw.Sindri.Ui.ViewModels.Todo;

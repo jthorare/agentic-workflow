@@ -23,7 +23,8 @@ internal static class WorkflowWaitEndpoint
             var request = new WaitForWorkflowRunRequest(parsed.Value, timeoutSeconds, after);
             var answer = await WorkflowWaits.UntilStop(token => service.Handle(request, token), lifetime, parsed.Value, context.RequestAborted).ConfigureAwait(false);
             return answer.IsError || callers.Current?.Class != CallerClass.Session ? answer.ToHttpResult() : fencing.Answer(answer.Value);
-        });
+        })
+            .WithContract<Contracts.Workflows.Http.WaitForWorkflowRunResponse>();
         return group;
     }
 }

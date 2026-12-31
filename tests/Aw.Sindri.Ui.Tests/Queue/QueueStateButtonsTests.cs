@@ -49,7 +49,7 @@ public sealed class QueueStateButtonsTests
         Assert.DoesNotContain("The views didn't catch up within 2 s", shell.Queue.ProblemText, StringComparison.Ordinal);
         Assert.DoesNotContain("SND-API-011", shell.Queue.ProblemText, StringComparison.Ordinal);
 
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "fixture");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "fixture");
         await shell.RetryQueue();
 
         Assert.False(shell.Queue.HasProblem);

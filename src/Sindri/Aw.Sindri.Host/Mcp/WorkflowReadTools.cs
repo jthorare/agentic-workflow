@@ -6,6 +6,7 @@ using Aw.Context.Core;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetWorkflow;
 using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Features.ListWorkflowRuns;

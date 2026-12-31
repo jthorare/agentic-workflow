@@ -1,6 +1,6 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Workshop;
-using Aw.Sindri.Ui.Api.Worktrees;
+using Aw.Sindri.Contracts.Workshop;
+using Aw.Sindri.Contracts.Worktrees;
 
 namespace Aw.Sindri.Ui.ViewModels.Workshop;
 

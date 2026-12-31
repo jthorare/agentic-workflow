@@ -1,5 +1,6 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.CodeIndex;
+using Aw.Sindri.Contracts.CodeIndex;
+using Aw.Sindri.Contracts.Routes;
 
 namespace Aw.Sindri.Ui.Api;
 
@@ -8,5 +9,5 @@ internal sealed partial class SindriApiClient
 {
     /// <inheritdoc />
     public Task<Result<CodeIndexStatusView>> CodeIndexStatus(Uri api, CancellationToken cancellationToken) =>
-        Get<CodeIndexStatusView>(api, "/sindri/code-index/status", cancellationToken);
+        Get<CodeIndexStatusView>(api, SindriRoutes.CodeIndexStatus, cancellationToken);
 }

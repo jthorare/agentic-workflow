@@ -1,6 +1,6 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Boards;
-using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Contracts.Boards;
+using Aw.Sindri.Contracts.Sessions;
 
 namespace Aw.Sindri.Ui.Api;
 

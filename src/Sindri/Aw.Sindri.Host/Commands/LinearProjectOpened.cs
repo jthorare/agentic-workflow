@@ -1,6 +1,5 @@
 using System.Text.Json;
-using Aw.Sindri.Features.LinearIssues;
-using Aw.Sindri.Host.Endpoints;
+using Aw.Sindri.Contracts.Linear.Http;
 
 namespace Aw.Sindri.Host.Commands;
 

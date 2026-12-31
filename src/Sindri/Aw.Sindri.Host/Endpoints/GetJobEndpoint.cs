@@ -11,7 +11,8 @@ internal static class GetJobEndpoint
         {
             var job = JobRoute.Job(jobId);
             return job.IsError ? job.ToHttpResult() : (await service.Handle(new GetJobRequest(job.Value), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Jobs.JobView>();
         return group;
     }
 }

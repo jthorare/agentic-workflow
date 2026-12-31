@@ -1,7 +1,8 @@
 using System.Net;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Context;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Context;
 using Aw.Sindri.Ui.Testing;
 using Microsoft.Extensions.Time.Testing;
 

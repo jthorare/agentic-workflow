@@ -1,8 +1,11 @@
 using System.Text;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Jobs.Http;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Jobs;
-using Aw.Sindri.Features.GetJob;
+using JobId = Aw.Sindri.Contracts.Ids.JobId;
+using JobState = Aw.Sindri.Contracts.Jobs.Http.JobState;
 
 namespace Aw.Sindri.Host.Commands;
 

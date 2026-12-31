@@ -11,7 +11,8 @@ internal static class QueryContextEndpoint
     {
         _ = group.MapGet("/context/query", static async (IService<QueryContextRequest, ContextResult> service, string? q, string? node, string? item,
                 string? symbol, string? depth, string? budget, bool? draft, string? diff, string? repo, string? mapVersion, string? hops, string? concept, string? limit, string? offset, CancellationToken ct)
-            => (await service.Handle(new QueryContextRequest(q, node, item, symbol, depth, budget, draft ?? false, diff, repo, mapVersion, hops) { Concept = concept, Limit = limit, Offset = offset }, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new QueryContextRequest(q, node, item, symbol, depth, budget, draft ?? false, diff, repo, mapVersion, hops) { Concept = concept, Limit = limit, Offset = offset }, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Context.QueryAnchorsView>();
         return group;
     }
 }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Aw.Kernel.Json;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetLibraryDoc;
 using Aw.Sindri.Host.Endpoints;
 
@@ -12,6 +13,6 @@ internal sealed class LibraryDocFencing(JsonSerializerOptions json) : ILibraryDo
     public IResult Doc(GetLibraryDocResponse doc)
     {
         using var document = JsonDocument.Parse(AwJson.Serialize(doc, json));
-        return TypedResults.Text(McpFencing.Apply(document.RootElement, FencePlan.LibraryDoc).GetRawText(), "application/json", System.Text.Encoding.UTF8);
+        return TypedResults.Text(JsonFencing.Apply(document.RootElement, FencePlan.LibraryDoc).GetRawText(), "application/json", System.Text.Encoding.UTF8);
     }
 }

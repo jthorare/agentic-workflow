@@ -1,7 +1,9 @@
+using AnswerMateAskBody = Aw.Sindri.Contracts.Boards.AnswerMateAskBody;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards.Http;
+using Aw.Sindri.Contracts.Projects.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.Mate;
-using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -27,15 +29,15 @@ internal sealed class MateAskVerb(ControlPlaneClient client, Output output, Func
             return await Refuse(AskUsage).ConfigureAwait(false);
         }
 
-        var body = new MateEndpoints.AskMateBody(id ?? Guid.CreateVersion7().ToString("D"), card, question);
-        return await Send("/sindri/mate/asks", body, json, ct).ConfigureAwait(false);
+        var body = new AskMateBody(id ?? Guid.CreateVersion7().ToString("D"), card, question);
+        return await Send(SindriRoutes.BoardMateAsks, body, json, ct).ConfigureAwait(false);
     }
 
     internal async Task<int> Answer(string[] args, CancellationToken ct)
     {
         var (words, json) = Split(args);
         return words is [var id, var answer]
-            ? await Send("/sindri/mate/asks/" + Uri.EscapeDataString(id) + "/answer", new MateEndpoints.AnswerMateAskBody(answer), json, ct).ConfigureAwait(false)
+            ? await Send("/sindri/mate/asks/" + Uri.EscapeDataString(id) + "/answer", new AnswerMateAskBody(answer), json, ct).ConfigureAwait(false)
             : await Refuse(AnswerUsage).ConfigureAwait(false);
     }
 

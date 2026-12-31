@@ -1,10 +1,14 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Workflows.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Workflow.Engine;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Core.Workflow.Ids;
-using Aw.Sindri.Features.CompleteStep;
+using CommandNonce = Aw.Sindri.Contracts.Ids.CommandNonce;
+using OutcomeName = Aw.Sindri.Contracts.Ids.OutcomeName;
+using RunToken = Aw.Sindri.Contracts.Ids.RunToken;
 
 namespace Aw.Sindri.Host.Commands;
 

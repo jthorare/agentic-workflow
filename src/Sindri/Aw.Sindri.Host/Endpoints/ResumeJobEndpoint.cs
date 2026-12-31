@@ -12,7 +12,8 @@ internal static class ResumeJobEndpoint
         {
             var job = JobRoute.Job(jobId);
             return job.IsError ? job.ToHttpResult() : (await service.Handle(new ResumeJobRequest(job.Value), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Jobs.JobResumedView>();
         return group;
     }
 }

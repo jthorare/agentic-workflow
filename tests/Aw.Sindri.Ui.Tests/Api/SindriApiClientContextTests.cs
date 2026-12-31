@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts.Context;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Context;
 using Aw.Sindri.Ui.Testing;
@@ -274,7 +275,7 @@ public sealed class SindriApiClientContextTests
     public async Task IndexStatus_reads_todays_shape_with_every_new_field_absent()
     {
         var (client, server, _) = Reach();
-        server.IndexStatusAnswer = RouteAnswer.SpecShaped("index-status", "today");
+        server.IndexStatusAnswer = RouteAnswer.UiScenarios("index-status", "today");
 
         var status = await client.IndexStatus(_api, Token);
 

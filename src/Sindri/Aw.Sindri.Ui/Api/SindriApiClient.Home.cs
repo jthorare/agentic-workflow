@@ -1,6 +1,7 @@
 using Aw.Kernel;
-using Aw.Kernel.Json;
-using Aw.Sindri.Ui.Api.Home;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Home;
+using Aw.Sindri.Contracts.Routes;
 
 namespace Aw.Sindri.Ui.Api;
 
@@ -8,7 +9,7 @@ namespace Aw.Sindri.Ui.Api;
 internal sealed partial class SindriApiClient
 {
     /// <summary>The path of GET /sindri/home.</summary>
-    internal const string HomePath = "/sindri/home";
+    internal const string HomePath = SindriRoutes.Home;
 
     /// <inheritdoc />
     public Task<Result<HomeView>> Home(Uri api, string? after, CancellationToken cancellationToken) =>
@@ -24,5 +25,5 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<DecisionActedView>> ActOnDecision(Uri api, string id, DecisionActBody body, CancellationToken cancellationToken) =>
-        Call<DecisionActedView>(api, HttpMethod.Post, HomePath + "/rows/" + Uri.EscapeDataString(id) + "/act", cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+        Call<DecisionActedView>(api, HttpMethod.Post, HomePath + "/rows/" + Uri.EscapeDataString(id) + "/act", cancellationToken, new CallOptions(Content: Payload.From(body, Json)));
 }

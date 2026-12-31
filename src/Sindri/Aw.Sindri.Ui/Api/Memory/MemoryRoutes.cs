@@ -1,10 +1,13 @@
+using Aw.Sindri.Contracts.Memory;
+using Aw.Sindri.Contracts.Routes;
+
 namespace Aw.Sindri.Ui.Api.Memory;
 
 /// <summary>The paths of the memory calls. The name is escaped as one segment.</summary>
 internal static class MemoryRoutes
 {
     /// <summary>The list and the create.</summary>
-    internal const string Root = "/sindri/memories";
+    internal const string Root = SindriRoutes.MemoryRoot;
 
     internal static string Facts(string name) => $"{Root}/{Uri.EscapeDataString(name)}/facts";
 

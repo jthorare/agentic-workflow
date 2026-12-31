@@ -1,10 +1,8 @@
 using System.Text;
 using System.Text.Json;
-using Aw.Context.Core.Linear;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Linear.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.LinearIssues;
-using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Commands;
 

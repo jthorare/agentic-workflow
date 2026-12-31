@@ -3,11 +3,12 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Json;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Boards;
+using Aw.Sindri.Contracts.CodeIndex;
+using Aw.Sindri.Contracts.Context;
+using Aw.Sindri.Contracts.Reviews;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Boards;
-using Aw.Sindri.Ui.Api.CodeIndex;
-using Aw.Sindri.Ui.Api.Context;
-using Aw.Sindri.Ui.Api.Reviews;
 using Aw.Sindri.Ui.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Api;
@@ -104,7 +105,7 @@ public sealed partial class GoldenContractTests
     [InlineData("running-stalled", "stalled", 41L, 42L, false, true, 42L, "service.ran", 1)]
     public void The_spec_shaped_status_goldens_are_read_in_full(string scenario, string word, long cursor, long head, bool rebuilding, bool stalled, long? stalledAt, string? stalledType, int problems)
     {
-        var status = AwJson.Deserialize<StatusView>(Encoding.UTF8.GetBytes(GoldenFiles.SpecShaped("status", scenario)), SindriApiClient.Json).Value;
+        var status = AwJson.Deserialize<StatusView>(Encoding.UTF8.GetBytes(GoldenFiles.UiScenarios("status", scenario)), SindriApiClient.Json).Value;
 
         Assert.Equal(1, status.ApiVersion);
         Assert.Equal((word, problems), (status.Health!.Word, status.Health.Problems.Count));
@@ -120,7 +121,7 @@ public sealed partial class GoldenContractTests
     [InlineData("running-stalled")]
     public void The_fake_handler_writes_the_spec_shaped_status_goldens(string scenario)
     {
-        var golden = GoldenFiles.SpecShaped("status", scenario);
+        var golden = GoldenFiles.UiScenarios("status", scenario);
         var status = AwJson.Deserialize<StatusView>(Encoding.UTF8.GetBytes(golden), SindriApiClient.Json).Value;
 
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(golden), JsonNode.Parse(FakeSindriHandler.Status(status))), scenario);
@@ -183,7 +184,7 @@ public sealed partial class GoldenContractTests
     [Fact]
     public void The_worktrees_golden_carries_the_cap_and_each_rows_size_pr_state_and_session()
     {
-        var list = Read<Ui.Api.Worktrees.WorktreeList>("worktrees", "listed");
+        var list = Read<Ui.Aw.Sindri.Contracts.Worktrees.WorktreeList>("worktrees", "listed");
 
         Assert.Equal(64, list.Cap);
         Assert.Equal(["wt_00000000000a", "wt_00000000000b", null], list.Worktrees.Select(static w => w.WorktreeId), StringComparer.Ordinal);

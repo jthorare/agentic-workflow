@@ -1,3 +1,5 @@
+using Aw.Sindri.Contracts.Context;
+
 namespace Aw.Sindri.Ui.Api.Context;
 
 /// <summary>The values of <see cref="MapRebuildView.Phase"/>.</summary>

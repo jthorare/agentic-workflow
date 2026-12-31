@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using Aw.Sindri.Ui.Api.Workshop;
+using Aw.Sindri.Contracts.Workshop;
 
 namespace Aw.Sindri.Ui.ViewModels.Workshop;
 

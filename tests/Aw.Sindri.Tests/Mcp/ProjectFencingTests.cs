@@ -2,6 +2,7 @@ using System.Text.Json;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core.Projects.Cards;
 using Aw.Sindri.Core.Projects.Facts;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.GetProject;
 using Aw.Sindri.Host.Mcp;
@@ -24,7 +25,7 @@ public sealed class ProjectFencingTests
     {
         var body = Json($$$"""{"viewer":"Ada","projects":[{"id":"linear:project/1","name":"{{{Attack}}}","description":"d","lead":{"you":false,"name":"Bob"},"notes":"mine"}],"finished":[{"id":"linear:project/2","name":"f","description":null,"lead":null}],"hidden":[{"id":"linear:project/3","name":"h","description":"x","lead":{"you":true,"name":null}}]}""");
 
-        var fenced = McpFencing.Apply(body, FencePlan.Projects);
+        var fenced = JsonFencing.Apply(body, FencePlan.Projects);
 
         var card = fenced.GetProperty("projects")[0];
         Assert.StartsWith("""<untrusted source="sindri:project">""", card.GetProperty("name").GetString(), StringComparison.Ordinal);
@@ -45,7 +46,7 @@ public sealed class ProjectFencingTests
     {
         var body = Json($$$"""{"viewer":null,"hidden":false,"project":{"id":"prj_1","name":"{{{Attack}}}","description":"d","lead":{"you":false,"name":"Bob"},"notes":"mine"}}""");
 
-        var fenced = McpFencing.Apply(body, FencePlan.OneProject);
+        var fenced = JsonFencing.Apply(body, FencePlan.OneProject);
 
         var card = fenced.GetProperty("project");
         Assert.Contains(Attack, card.GetProperty("name").GetString(), StringComparison.Ordinal);
@@ -61,7 +62,7 @@ public sealed class ProjectFencingTests
     {
         var body = Json($$$"""{"viewer":null,"hidden":false,"project":{"id":"prj_1","name":"n","description":null,"lead":null,"notes":null},"updates":[{"id":"u1","health":"atRisk","body":"{{{Attack}}}","authorId":"linear:user/usr1","createdAt":"2026-12-15T10:00:00Z"}]}""");
 
-        var fenced = McpFencing.Apply(body, FencePlan.OneProject);
+        var fenced = JsonFencing.Apply(body, FencePlan.OneProject);
 
         var update = fenced.GetProperty("updates")[0];
         Assert.StartsWith("""<untrusted source="sindri:project">""", update.GetProperty("body").GetString(), StringComparison.Ordinal);
@@ -79,7 +80,7 @@ public sealed class ProjectFencingTests
         var answer = new GetProjectResponse(new AsOf(7, 7, ProjectedAt: null, Rebuilding: false, Stalled: false), Viewer: null, [], card, Hidden: false, [update]);
         using var served = JsonDocument.Parse(AwJson.Serialize(answer, SliceHarness.Json));
 
-        var fenced = McpFencing.Apply(served.RootElement, FencePlan.OneProject);
+        var fenced = JsonFencing.Apply(served.RootElement, FencePlan.OneProject);
 
         var body = fenced.GetProperty("updates")[0].GetProperty("body").GetString();
         Assert.StartsWith("""<untrusted source="sindri:project">""", body, StringComparison.Ordinal);

@@ -11,7 +11,8 @@ internal static class GetItemTimelineEndpoint
         {
             var item = ItemRoute.Item(itemId);
             return item.IsError ? item.ToHttpResult() : (await service.Handle(new GetItemTimelineRequest(item.Value, after), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.TimelineView>();
         return group;
     }
 }

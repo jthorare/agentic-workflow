@@ -40,7 +40,8 @@ internal static class ReadLedgerEndpoint
             }
 
             return fencing.Ledger(shown);   // a todo event's text is fenced for a session and for a piped CLI (todo spec §4.4)
-        });
+        })
+            .WithContract<Contracts.Home.Http.LedgerPage>();
         return group;
     }
 }

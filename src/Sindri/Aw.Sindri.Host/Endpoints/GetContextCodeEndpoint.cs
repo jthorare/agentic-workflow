@@ -13,12 +13,14 @@ internal static class GetContextCodeEndpoint
         {
             var answer = await code.Handle(new GetContextCodeRequest(anchor ?? [], draft ?? false, mapVersion), ct).ConfigureAwait(false);
             return answer.IsError ? HttpResults.Problem(answer.Error) : TypedResults.Ok(answer.Value);
-        });
+        })
+            .WithContract<Contracts.Context.Http.CodeView>();
         _ = group.MapGroup(string.Empty).WithMetadata(BodyQueryRouteMetadata.Instance).MapMethods("/context/code", [HttpMethods.Query], static async (GetContextCodeRequest request, IService<GetContextCodeRequest, CodeView> code, CancellationToken ct) =>
         {
             var answer = await code.Handle(request with { Anchors = request.Anchors ?? [] }, ct).ConfigureAwait(false);
             return answer.IsError ? HttpResults.Problem(answer.Error) : TypedResults.Ok(answer.Value);
-        });
+        })
+            .WithContract<Contracts.Context.CodeQuery, Contracts.Context.CodeView>();
         return group;
     }
 }

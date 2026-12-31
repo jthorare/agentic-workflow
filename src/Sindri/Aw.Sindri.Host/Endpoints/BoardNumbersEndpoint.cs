@@ -22,7 +22,8 @@ internal static class BoardNumbersEndpoint
 
             var read = await service.Handle(new GetBoardNumbersRequest(board, since ?? "7d", string.Equals(numbersOnly, "1", StringComparison.Ordinal)), ct).ConfigureAwait(false);
             return !read.IsError && BoardEndpoints.Fenced(callers, fence) ? fencing.Numbers(read.Value) : read.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.Http.GetBoardNumbersResponse>();
         return group;
     }
 }

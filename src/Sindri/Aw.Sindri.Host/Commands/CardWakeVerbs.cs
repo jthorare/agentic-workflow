@@ -1,8 +1,11 @@
 using System.Globalization;
+using Aw.Sindri.Contracts.Boards.Http;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Sessions;
-using Aw.Sindri.Features.WakeCardAgent;
+using CardAgentSeat = Aw.Sindri.Contracts.Boards.Http.CardAgentSeat;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -109,7 +112,7 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
         var text = parsed.Value("--text") ?? (await (stdin?.Invoke() ?? Console.In).ReadToEndAsync(ct).ConfigureAwait(false)).TrimEnd('\r', '\n');
         var id = parsed.Value("--request-id") ?? Guid.NewGuid().ToString("D");
         var request = new WakeCardAgentRequest(id, await Source(ct).ConfigureAwait(false), text, parsed.Words.Count == 0 ? null : parsed.Words[0], parsed.Value("--pr")) { Repo = parsed.Value("--repo"), Provider = parsed.Value("--agent"), ExpectSeat = seat.Value };
-        var sent = await client.Post<WakeCardAgentRequest, WakeCardAgentResponse>("/sindri/agents/wake", request, ct).ConfigureAwait(false);
+        var sent = await client.Post<WakeCardAgentRequest, WakeCardAgentResponse>(SindriRoutes.BoardWake, request, ct).ConfigureAwait(false);
         if (sent.IsError)
         {
             return await output.Error(Again(sent.Error, id, seat.Value)).ConfigureAwait(false);
@@ -132,7 +135,7 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
 
     private async Task<int> Cancel(string requestId, BoardCardArgs parsed, CancellationToken ct)
     {
-        var answer = await client.Post<CancelCardWakeRequest, CancelCardWakeResponse>("/sindri/agents/wake/cancel", new CancelCardWakeRequest(requestId), ct).ConfigureAwait(false);
+        var answer = await client.Post<CancelCardWakeRequest, CancelCardWakeResponse>(SindriRoutes.BoardWakeCancel, new CancelCardWakeRequest(requestId), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

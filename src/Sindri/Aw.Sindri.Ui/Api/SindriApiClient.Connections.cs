@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Kernel.Json;
+using Aw.Sindri.Contracts.Connections;
 using Aw.Sindri.Ui.Api.Connections;
 
 namespace Aw.Sindri.Ui.Api;
@@ -17,7 +17,7 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<ConnectionAdded>> AddConnection(Uri api, AddConnectionBody body, CancellationToken cancellationToken) =>
-        Call<ConnectionAdded>(api, HttpMethod.Post, ConnectionRoutes.Root, cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+        Call<ConnectionAdded>(api, HttpMethod.Post, ConnectionRoutes.Root, cancellationToken, new CallOptions(Content: Payload.From(body, Json)));
 
     /// <inheritdoc />
     public Task<Result<ConnectionTested>> TestConnection(Uri api, string name, CancellationToken cancellationToken) =>
@@ -29,11 +29,11 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<ConnectionRenamed>> RenameConnection(Uri api, string name, RenameConnectionBody body, CancellationToken cancellationToken) =>
-        Call<ConnectionRenamed>(api, HttpMethod.Post, ConnectionRoutes.Rename(name), cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+        Call<ConnectionRenamed>(api, HttpMethod.Post, ConnectionRoutes.Rename(name), cancellationToken, new CallOptions(Content: Payload.From(body, Json)));
 
     /// <inheritdoc />
     public Task<Result<ConnectionKeyReplaced>> ReplaceConnectionKey(Uri api, string name, ReplaceConnectionKeyBody body, CancellationToken cancellationToken) =>
-        Call<ConnectionKeyReplaced>(api, HttpMethod.Put, ConnectionRoutes.Key(name), cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+        Call<ConnectionKeyReplaced>(api, HttpMethod.Put, ConnectionRoutes.Key(name), cancellationToken, new CallOptions(Content: Payload.From(body, Json)));
 
     /// <inheritdoc />
     public Task<Result<ConnectionRemoved>> RemoveConnection(Uri api, string name, CancellationToken cancellationToken) =>

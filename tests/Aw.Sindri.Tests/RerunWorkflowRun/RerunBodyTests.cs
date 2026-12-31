@@ -1,3 +1,4 @@
+using RerunWorkflowRunBody = Aw.Sindri.Contracts.Workflows.Http.RerunWorkflowRunBody;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;

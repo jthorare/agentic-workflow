@@ -1,6 +1,6 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Sources;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Sources;
 
 namespace Aw.Sindri.Ui.ViewModels.Shell;
 

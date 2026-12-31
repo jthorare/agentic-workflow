@@ -1,8 +1,9 @@
 using System.Text;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Sessions;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Api;
@@ -13,7 +14,7 @@ public sealed class SandboxGoldenReadTests
 {
     private static T Read<T>(string slug, string scenario)
         where T : class =>
-        AwJson.Deserialize<T>(Encoding.UTF8.GetBytes(GoldenFiles.SpecShaped(slug, scenario)), SindriApiClient.Json).Value;
+        AwJson.Deserialize<T>(Encoding.UTF8.GetBytes(GoldenFiles.UiScenarios(slug, scenario)), SindriApiClient.Json).Value;
 
     [Fact]
     public void A_session_row_carries_a_Step_an_attended_and_an_unavailable_sandbox()

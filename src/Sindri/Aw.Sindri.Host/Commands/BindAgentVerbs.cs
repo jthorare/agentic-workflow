@@ -1,6 +1,6 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Sessions.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.BindAgent;
 
 namespace Aw.Sindri.Host.Commands;
 

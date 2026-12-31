@@ -1,12 +1,12 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Aw.Context.Core.Sync;
-using Aw.Context.Core.Trust;
 using Aw.Kernel;
+using Aw.Kernel.Text;
 using Aw.Redaction;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Linear.Http;
 using Aw.Sindri.Core.Text;
-using Aw.Sindri.Features.LinearIssues;
 
 namespace Aw.Sindri.Host.Commands;
 

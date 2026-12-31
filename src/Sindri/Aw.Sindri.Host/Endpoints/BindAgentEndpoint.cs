@@ -9,7 +9,8 @@ internal static class BindAgentEndpoint
     internal static RouteGroupBuilder MapBindAgent(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/agents/bind", static async (BindAgentRequest body, IService<BindAgentRequest, BindAgentResponse> service, CancellationToken ct) =>
-            (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Sessions.Http.BindAgentRequest, Contracts.Sessions.Http.BindAgentResponse>();
         return group;
     }
 }

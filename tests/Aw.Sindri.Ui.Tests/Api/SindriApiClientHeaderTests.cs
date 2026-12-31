@@ -1,9 +1,11 @@
 using System.Net;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Context;
+using Aw.Sindri.Contracts.Projects;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Context;
-using Aw.Sindri.Ui.Api.Projects;
 using Aw.Sindri.Ui.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Api;
@@ -370,11 +372,11 @@ public sealed class SindriApiClientHeaderTests
             var path = request.RequestUri!.AbsolutePath;
             if (path == "/sindri/views/rebuild")
             {
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(RouteAnswer.SpecShaped("views-rebuild", "accepted").Body) };
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(RouteAnswer.UiScenarios("views-rebuild", "accepted").Body) };
             }
 
             await _release.Task.WaitAsync(cancellationToken);
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(RouteAnswer.SpecShaped("services", "fixture").Body) };
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(RouteAnswer.UiScenarios("services", "fixture").Body) };
         }
     }
 

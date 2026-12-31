@@ -1,3 +1,4 @@
+using ArmWorkflowTimerBody = Aw.Sindri.Contracts.Workflows.Http.ArmWorkflowTimerBody;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
@@ -20,7 +21,8 @@ internal static class ArmWorkflowTimerEndpoint
             }
 
             return (await service.Handle(Request(parsed, body, callers.Current), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Workflows.Http.ArmWorkflowTimerResponse>();
         return group;
     }
 

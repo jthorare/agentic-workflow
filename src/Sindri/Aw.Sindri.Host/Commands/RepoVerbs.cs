@@ -1,8 +1,10 @@
+using Aw.Sindri.Contracts.Jobs.Http;
+using Aw.Sindri.Contracts.Projects.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Jobs;
-using Aw.Sindri.Features.AddRepo;
-using Aw.Sindri.Features.GetJob;
-using Aw.Sindri.Features.OnboardRepo;
+using JobId = Aw.Sindri.Contracts.Ids.JobId;
+using JobStartedResponse = Aw.Sindri.Contracts.Jobs.Http.JobStartedResponse;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -29,7 +31,7 @@ internal sealed class RepoVerbs(ControlPlaneClient client, Output output, JobFol
 
         var started = line.Onboard
             ? await client.Post<OnboardRepoRequest, JobStartedResponse>("/sindri/setup/repos/onboard", new OnboardRepoRequest(line.Path), interrupt).ConfigureAwait(false)
-            : await client.Post<AddRepoRequest, JobStartedResponse>("/sindri/setup/repos", new AddRepoRequest(line.Path, line.Name), interrupt).ConfigureAwait(false);
+            : await client.Post<AddRepoRequest, JobStartedResponse>(SindriRoutes.SetupRepos, new AddRepoRequest(line.Path, line.Name), interrupt).ConfigureAwait(false);
         if (started.IsError)
         {
             return await output.Error(started.Error).ConfigureAwait(false);

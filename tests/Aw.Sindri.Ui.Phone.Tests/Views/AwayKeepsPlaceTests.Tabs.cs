@@ -10,7 +10,7 @@ using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Contracts.Boards;
 using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Platform;
@@ -21,7 +21,6 @@ using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.ViewModels;
 
 #pragma warning disable MA0136 // why: the raw strings are JSON, where a line end changes nothing
-
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
 public sealed partial class AwayKeepsPlaceTests

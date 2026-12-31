@@ -1,13 +1,12 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Projects.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Core.Worktrees;
-using Aw.Sindri.Features.CreateWorktree;
-using Aw.Sindri.Features.ListWorktrees;
-using Aw.Sindri.Features.RemoveWorktree;
-using Aw.Sindri.Features.SweepWorktrees;
+using WorktreeView = Aw.Sindri.Contracts.Projects.Http.WorktreeView;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -43,7 +42,7 @@ internal sealed class WorktreeVerbs(ControlPlaneClient client, Output output, Fu
         return verb switch
         {
             "create" => await Create(new CreateWorktreeRequest(operands[0], repo, values.GetValueOrDefault("--issue"), values.GetValueOrDefault("--base"), flags.Contains("--reuse-clean")), json, ct).ConfigureAwait(false),
-            "list" => await Show(await client.Get<ListWorktreesResponse>("/sindri/worktrees" + Query(repo, flags.Contains("--stale")), ct).ConfigureAwait(false), json, Lines).ConfigureAwait(false),
+            "list" => await Show(await client.Get<ListWorktreesResponse>(SindriRoutes.WorktreeRoot + Query(repo, flags.Contains("--stale")), ct).ConfigureAwait(false), json, Lines).ConfigureAwait(false),
             "remove" => await Show(await client.Delete<RemovedManagedWorktree>("/sindri/worktrees/" + Uri.EscapeDataString(operands[0]), ct).ConfigureAwait(false), json, static r => $"removed {r.WorktreeId} ({r.Path})\n").ConfigureAwait(false),
             _ => await Show(await client.Post<SweepWorktreesRequest, SweepWorktreesResponse>("/sindri/worktrees/sweep", new SweepWorktreesRequest(repo, flags.Contains("--apply")), ct).ConfigureAwait(false), json, Sweep).ConfigureAwait(false),
         };
@@ -51,7 +50,7 @@ internal sealed class WorktreeVerbs(ControlPlaneClient client, Output output, Fu
 
     private async Task<int> Create(CreateWorktreeRequest request, bool json, CancellationToken ct)
     {
-        var answer = await client.Post<CreateWorktreeRequest, WorktreeView>("/sindri/worktrees", request, ct).ConfigureAwait(false);
+        var answer = await client.Post<CreateWorktreeRequest, WorktreeView>(SindriRoutes.WorktreeRoot, request, ct).ConfigureAwait(false);
         return request.Base is { } named && answer.IsSuccess && answer.Value.Value.BaseCommit is null
             ? await output.Error(BaseDropped(answer.Value.Value, named)).ConfigureAwait(false)
             : await Show(answer, json, static w => "created " + One(w) + "\n").ConfigureAwait(false);

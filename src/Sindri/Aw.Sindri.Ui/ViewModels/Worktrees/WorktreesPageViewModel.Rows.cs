@@ -1,4 +1,4 @@
-using Aw.Sindri.Ui.Api.Worktrees;
+using Aw.Sindri.Contracts.Worktrees;
 
 namespace Aw.Sindri.Ui.ViewModels.Worktrees;
 

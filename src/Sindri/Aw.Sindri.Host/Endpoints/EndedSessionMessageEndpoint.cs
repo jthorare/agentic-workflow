@@ -14,7 +14,8 @@ internal static class EndedSessionMessageEndpoint
             return session.IsError
                 ? session.ToHttpResult()
                 : (await service.Handle(new GetEndedSessionMessageRequest(session.Value), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Workflows.StepMessageView>();
         return group;
     }
 }

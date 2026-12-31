@@ -16,7 +16,8 @@ internal static class GetLiveLinearProjectEndpoint
         {
             var live = await service.Handle(new GetLiveLinearProjectRequest(project), ct).ConfigureAwait(false);
             return !live.IsError && (callers.Current?.Class == CallerClass.Session || TodoWire.Piped(fence)) ? fencing.Project(live.Value) : live.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Linear.Http.LinearProjectWriteView>();
         return group;
     }
 }

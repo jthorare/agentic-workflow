@@ -1,6 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
-using Aw.Kernel.Json;
+using Aw.Sindri.Contracts.Boards;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.Api;
@@ -18,7 +18,7 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<MateMessageResult>> MessageMate(Uri api, MateMessageBody body, CancellationToken cancellationToken) =>
-        Call<MateMessageResult>(api, HttpMethod.Post, BoardRoutes.MateMessages, cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+        Call<MateMessageResult>(api, HttpMethod.Post, BoardRoutes.MateMessages, cancellationToken, new CallOptions(Content: Payload.From(body, Json)));
 
     /// <inheritdoc />
     public Task<Result<MateAskView[]>> ListMateAsks(Uri api, CancellationToken cancellationToken) =>
@@ -30,7 +30,7 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<MateAskView>> AnswerMateAsk(Uri api, string id, AnswerMateAskBody body, CancellationToken cancellationToken) =>
-        Call<MateAskView>(api, HttpMethod.Post, BoardRoutes.MateAskAnswer(id), cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+        Call<MateAskView>(api, HttpMethod.Post, BoardRoutes.MateAskAnswer(id), cancellationToken, new CallOptions(Content: Payload.From(body, Json)));
 
     /// <inheritdoc />
     public Task<Result<StandingInstructionsView>> GetStandingInstructions(Uri api, string? board, CancellationToken cancellationToken) =>
@@ -46,5 +46,5 @@ internal sealed partial class SindriApiClient
             HttpMethod.Post,
             BoardRoutes.Instructions,
             cancellationToken,
-            new CallOptions(Content: AwJson.Serialize(body, Json)));
+            new CallOptions(Content: Payload.From(body, Json)));
 }

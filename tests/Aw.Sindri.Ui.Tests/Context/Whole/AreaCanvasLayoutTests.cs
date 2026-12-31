@@ -1,6 +1,6 @@
 using System.Globalization;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Context;
+using Aw.Sindri.Contracts.Context;
 using Aw.Sindri.Ui.ViewModels.Context.Whole;
 
 namespace Aw.Sindri.Ui.Tests.Context.Whole;

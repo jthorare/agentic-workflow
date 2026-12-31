@@ -1,14 +1,16 @@
 using System.Globalization;
 using System.Text;
-using Aw.Context.Core;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Jobs.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Setup;
-using Aw.Sindri.Features.GetJob;
-using Aw.Sindri.Features.PinConcepts;
 using Aw.Sindri.Host.Commands.Pins;
+using JobId = Aw.Sindri.Contracts.Ids.JobId;
+using JobStartedResponse = Aw.Sindri.Contracts.Jobs.Http.JobStartedResponse;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -53,7 +55,7 @@ internal sealed class ContextPinVerbs(ControlPlaneClient client, Output output, 
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var started = await client.Post<PinConceptsRequest, JobStartedResponse>("/sindri/context/pins", request.Value, interrupt).ConfigureAwait(false);
+        var started = await client.Post<PinConceptsRequest, JobStartedResponse>(SindriRoutes.JobPinConcepts, request.Value, interrupt).ConfigureAwait(false);
         if (started.IsError)
         {
             return ContextExit.For(started.Error, await output.Error(started.Error).ConfigureAwait(false));

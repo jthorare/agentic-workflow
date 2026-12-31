@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Toolkits;
 using ModelContextProtocol.Protocol;
 
@@ -41,7 +42,7 @@ internal static partial class ToolkitTools
         using var document = JsonDocument.Parse(body.ToJsonString());
         return new CallToolResult
         {
-            StructuredContent = McpFencing.Apply(document.RootElement, _answer),
+            StructuredContent = JsonFencing.Apply(document.RootElement, _answer),
             Content = [new TextContentBlock { Text = $"{name} answered" }],
         };
     }

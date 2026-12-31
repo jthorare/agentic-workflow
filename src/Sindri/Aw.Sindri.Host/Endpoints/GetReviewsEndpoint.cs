@@ -13,7 +13,8 @@ internal static class GetReviewsEndpoint
         {
             var list = await service.Handle(new ListReviewsRequest(), ct).ConfigureAwait(false);
             return list.IsError || callers.Current?.Class != CallerClass.Session ? list.ToHttpResult() : fencing.List(list.Value);
-        });
+        })
+            .WithContract<Contracts.Reviews.ReviewList>();
         return group;
     }
 }

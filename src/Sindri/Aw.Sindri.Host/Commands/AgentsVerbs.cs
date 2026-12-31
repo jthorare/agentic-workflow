@@ -1,10 +1,10 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Sessions.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Features.GetSession;
-using Aw.Sindri.Features.ListSessions;
-using Aw.Sindri.Features.ReviveSession;
+using LaunchId = Aw.Sindri.Contracts.Ids.LaunchId;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -43,7 +43,7 @@ internal sealed class AgentsVerbs(ControlPlaneClient client, Output output)
             return await output.Error(query.Error).ConfigureAwait(false);
         }
 
-        var answer = await client.Get<SessionList>("/sindri/sessions" + query.Value, ct).ConfigureAwait(false);
+        var answer = await client.Get<SessionList>(SindriRoutes.SessionRoot + query.Value, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

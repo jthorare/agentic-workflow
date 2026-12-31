@@ -17,7 +17,7 @@ public sealed class ShellSetupFixTests
     private readonly InMemoryEndpointRecords _records = new();
     private readonly FakeSindriApi _server = new()
     {
-        Catalog = RouteAnswer.SpecShaped("commands", "extra-approve-all-ready"),
+        Catalog = RouteAnswer.UiScenarios("commands", "extra-approve-all-ready"),
         NeedsYouView = RouteAnswer.Api("needs-you", "empty"),
         SetupAnswer = SetupFixture.Answer("first-run"),
     };

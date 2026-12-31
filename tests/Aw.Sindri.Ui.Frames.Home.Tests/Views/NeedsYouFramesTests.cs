@@ -20,7 +20,7 @@ namespace Aw.Sindri.Ui.Frames.Home.Tests.Views;
 [Lane(TestLane.Integration)]
 public sealed class NeedsYouFramesTests : FrameHost
 {
-    private static System.Text.Json.Nodes.JsonNode Nothing() => System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.SpecShaped("needs-you", "extra-nothing"))!;
+    private static System.Text.Json.Nodes.JsonNode Nothing() => System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.UiScenarios("needs-you", "extra-nothing"))!;
 
     private static List<NeedsYouRow> Rows(Window window) =>
         [.. Named<Control>(window, "NeedsYouPanel").GetVisualDescendants().OfType<NeedsYouRow>().Where(r => r.IsEffectivelyVisible)];
@@ -127,7 +127,7 @@ public sealed class NeedsYouFramesTests : FrameHost
     [Fact]
     public Task An_empty_list_shows_the_served_sentence() => OnUi(async () =>
     {
-        Server.NeedsYouView = RouteAnswer.SpecShaped("needs-you", "extra-nothing");   // the API's empty golden holds the setup:mcp row now
+        Server.NeedsYouView = RouteAnswer.UiScenarios("needs-you", "extra-nothing");   // the API's empty golden holds the setup:mcp row now
         var (window, _) = await Connected();
 
         var served = (string)Nothing()["empty"]!;   // #2548: Home shows only its first sentence; the running and queued counts have their own cards
@@ -285,7 +285,7 @@ public sealed class NeedsYouFramesTests : FrameHost
     [Fact]
     public Task An_empty_inbox_says_the_served_sentence_in_the_detail_column() => OnUi(async () =>
     {
-        Server.NeedsYouView = RouteAnswer.SpecShaped("needs-you", "extra-nothing");
+        Server.NeedsYouView = RouteAnswer.UiScenarios("needs-you", "extra-nothing");
         var (window, shell) = await Connected();
         shell.OpenNeedsYouInbox();
         Settle(window);

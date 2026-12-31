@@ -1,7 +1,7 @@
 using System.Buffers;
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Sessions;
-using Aw.Sindri.Ui.Api.Workflows;
+using Aw.Sindri.Contracts.Sessions;
+using Aw.Sindri.Contracts.Workflows;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.ViewModels.Controls;
 

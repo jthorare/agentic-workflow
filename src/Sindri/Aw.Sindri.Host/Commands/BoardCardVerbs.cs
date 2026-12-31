@@ -1,11 +1,16 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards.Http;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Host.Endpoints;
+using BoardCardChange = Aw.Sindri.Contracts.Boards.Http.BoardCardChange;
+using BoardCardHistoryRow = Aw.Sindri.Contracts.Boards.Http.BoardCardHistoryRow;
+using BoardCardLinkKind = Aw.Sindri.Contracts.Boards.Http.BoardCardLinkKind;
+using BoardCardRow = Aw.Sindri.Contracts.Boards.Http.BoardCardRow;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -54,14 +59,14 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
 
         return verb switch
         {
-            "add" => await Write("/sindri/board-cards", new UpsertBoardCardRequest(parsed.Words[0], parsed.Value("--title") ?? string.Empty, parsed.Value("--linear-issue"), parsed.Value("--key"),
+            "add" => await Write(SindriRoutes.BoardCards, new UpsertBoardCardRequest(parsed.Words[0], parsed.Value("--title") ?? string.Empty, parsed.Value("--linear-issue"), parsed.Value("--key"),
                 parsed.Value("--workspace"), parsed.Value("--local-key"), parsed.Value("--column")), parsed, ct).ConfigureAwait(false),
-            "link" => await Write("/sindri/board-cards/link", Link(parsed), parsed, ct).ConfigureAwait(false),
+            "link" => await Write(SindriRoutes.BoardCardLink, Link(parsed), parsed, ct).ConfigureAwait(false),
             "reopen" => await Write("/sindri/board-cards/reopen", new ReopenBoardCardRequest(parsed.Words[0], parsed.Value("--reason") ?? string.Empty, parsed.Value("--revert-pr"), Version(parsed)), parsed, ct).ConfigureAwait(false),
-            "details" => await Write("/sindri/board-cards/details", new SetBoardCardDetailsRequest(parsed.Words[0], parsed.Value("--notes"), parsed.Value("--priority"), parsed.Value("--due"), parsed.Value("--labels")), parsed, ct).ConfigureAwait(false),
+            "details" => await Write(SindriRoutes.BoardCardDetails, new SetBoardCardDetailsRequest(parsed.Words[0], parsed.Value("--notes"), parsed.Value("--priority"), parsed.Value("--due"), parsed.Value("--labels")), parsed, ct).ConfigureAwait(false),
             "hands-off" => await HandsOff(parsed, ct).ConfigureAwait(false),
-            "move" => await Write("/sindri/board-cards/move", new MoveBoardCardRequest(parsed.Words[0], parsed.Value("--column") ?? string.Empty, Version(parsed)), parsed, ct).ConfigureAwait(false),
-            "remove" or "restore" => await Write("/sindri/board-cards/archive", new ArchiveBoardCardRequest(parsed.Words[0], string.Equals(verb, "remove", StringComparison.Ordinal), Version(parsed)), parsed, ct).ConfigureAwait(false),
+            "move" => await Write(SindriRoutes.BoardCardMove, new MoveBoardCardRequest(parsed.Words[0], parsed.Value("--column") ?? string.Empty, Version(parsed)), parsed, ct).ConfigureAwait(false),
+            "remove" or "restore" => await Write(SindriRoutes.BoardCardArchive, new ArchiveBoardCardRequest(parsed.Words[0], string.Equals(verb, "remove", StringComparison.Ordinal), Version(parsed)), parsed, ct).ConfigureAwait(false),
             "reply" => await Reply(parsed, ct).ConfigureAwait(false),
             _ => await Show(parsed, ct).ConfigureAwait(false),
         };
@@ -124,7 +129,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
     // hands-off on also cancels the card's runs: the line says how many, and a run it could not cancel is exit 1 with the way to finish
     private async Task<int> HandsOff(BoardCardArgs parsed, CancellationToken ct)
     {
-        var answer = await client.Post<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse>("/sindri/board-cards/hands-off", new SetBoardCardHandsOffRequest(parsed.Words[0], parsed.Has("--on"), Version(parsed)), ct).ConfigureAwait(false);
+        var answer = await client.Post<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse>(SindriRoutes.BoardCardHandsOff, new SetBoardCardHandsOffRequest(parsed.Words[0], parsed.Has("--on"), Version(parsed)), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);
@@ -168,7 +173,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         var card = "/sindri/boards/cards/" + Uri.EscapeDataString(parsed.Words[0]) + "/reply";
         if (parsed.Value("--release") is { } outstanding)
         {
-            var released = await client.Post<BoardEndpoints.ReleaseCardReplyBody, ReplyToCardResponse>(card + "/release", new BoardEndpoints.ReleaseCardReplyBody(outstanding), ct).ConfigureAwait(false);
+            var released = await client.Post<ReleaseCardReplyBody, ReplyToCardResponse>(card + "/release", new ReleaseCardReplyBody(outstanding), ct).ConfigureAwait(false);
             return released.IsError
                 ? await output.Error(released.Error).ConfigureAwait(false)
                 : await Sent(released.Value.Body, released.Value.Value, parsed).ConfigureAwait(false);
@@ -195,7 +200,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
             return await output.Error(NoDestination(detail)).ConfigureAwait(false);
         }
 
-        var sent = await client.Post<BoardEndpoints.ReplyToCardBody, ReplyToCardResponse>(card, new BoardEndpoints.ReplyToCardBody(id, text, detail.Card.Version, target), ct).ConfigureAwait(false);
+        var sent = await client.Post<ReplyToCardBody, ReplyToCardResponse>(card, new ReplyToCardBody(id, text, detail.Card.Version, target), ct).ConfigureAwait(false);
         return sent.IsError
             ? await output.Error(sent.Error with { Message = sent.Error.Message + BoardCardReplyAdvice.For(sent.Error, id) }).ConfigureAwait(false)
             : await Sent(sent.Value.Body, sent.Value.Value, parsed).ConfigureAwait(false);

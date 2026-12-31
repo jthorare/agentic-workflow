@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Kernel.Json;
+using Aw.Sindri.Contracts;
 
 namespace Aw.Sindri.Ui.Api;
 
@@ -46,9 +46,9 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<CommandAcceptedView>> Decide(Uri api, string decisionId, DecideRequest request, CancellationToken cancellationToken) =>
-        Call<CommandAcceptedView>(api, HttpMethod.Post, NeedsYouRoutes.Decide(decisionId), cancellationToken, new CallOptions(Content: AwJson.Serialize(request, Json)));
+        Call<CommandAcceptedView>(api, HttpMethod.Post, NeedsYouRoutes.Decide(decisionId), cancellationToken, new CallOptions(Content: Payload.From(request, Json)));
 
     /// <inheritdoc />
     public Task<Result<RequestFiledView>> FileRequest(Uri api, FileRequestRequest request, CancellationToken cancellationToken) =>
-        Call<RequestFiledView>(api, HttpMethod.Post, NeedsYouRoutes.Requests, cancellationToken, new CallOptions(Content: AwJson.Serialize(request, Json)));
+        Call<RequestFiledView>(api, HttpMethod.Post, NeedsYouRoutes.Requests, cancellationToken, new CallOptions(Content: Payload.From(request, Json)));
 }

@@ -1,7 +1,5 @@
 using System.Globalization;
-using Aw.Context.Core;
-using Aw.Context.Core.Engine;
-using Aw.Context.Core.Results;
+using Aw.Sindri.Contracts.Context.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Host.Text;
 

@@ -1,4 +1,4 @@
-using Aw.Sindri.Ui.Api.Memory;
+using Aw.Sindri.Contracts.Memory;
 
 namespace Aw.Sindri.Ui.ViewModels.Memory;
 

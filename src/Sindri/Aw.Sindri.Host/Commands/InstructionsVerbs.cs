@@ -1,6 +1,7 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.Instructions;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -50,7 +51,7 @@ internal sealed class InstructionsVerbs(ControlPlaneClient client, Output output
     {
         var board = line.Value("--board");
         var text = line.Has("--stdin") ? await input.ReadToEndAsync(ct).ConfigureAwait(false) : line.Value("--text")!;   // why: Parse takes 'set' only with one source of text
-        var answer = await client.Post<SetStandingInstructionsRequest, SetStandingInstructionsResponse>("/sindri/instructions", new SetStandingInstructionsRequest(text, board), ct).ConfigureAwait(false);
+        var answer = await client.Post<SetStandingInstructionsRequest, SetStandingInstructionsResponse>(SindriRoutes.BoardInstructions, new SetStandingInstructionsRequest(text, board), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);
@@ -69,7 +70,7 @@ internal sealed class InstructionsVerbs(ControlPlaneClient client, Output output
     private async Task<int> Show(BoardCardArgs line, CancellationToken ct)
     {
         var board = line.Value("--board");
-        var path = board is null ? "/sindri/instructions" : "/sindri/instructions?board=" + Uri.EscapeDataString(board);
+        var path = board is null ? SindriRoutes.BoardInstructions : "/sindri/instructions?board=" + Uri.EscapeDataString(board);
         var answer = await client.Get<GetStandingInstructionsResponse>(path, ct).ConfigureAwait(false);
         if (answer.IsError)
         {

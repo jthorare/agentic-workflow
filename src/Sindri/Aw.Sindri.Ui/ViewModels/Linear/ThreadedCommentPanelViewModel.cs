@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
+using Aw.Sindri.Contracts.Linear;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Linear;
 
 namespace Aw.Sindri.Ui.ViewModels.Linear;
 

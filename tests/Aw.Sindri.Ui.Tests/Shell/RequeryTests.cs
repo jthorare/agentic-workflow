@@ -16,7 +16,7 @@ namespace Aw.Sindri.Ui.Tests.Shell;
 public sealed class RequeryTests
 {
     private readonly InMemoryEndpointRecords _records = new();
-    private readonly FakeSindriApi _server = new() { Catalog = RouteAnswer.Api("commands", "catalog"), QueueView = RouteAnswer.SpecShaped("queue", "extra-p4-waiting") };
+    private readonly FakeSindriApi _server = new() { Catalog = RouteAnswer.Api("commands", "catalog"), QueueView = RouteAnswer.UiScenarios("queue", "extra-p4-waiting") };
     private readonly FakeTimeProvider _clock = new(A.Noon);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -66,7 +66,7 @@ public sealed class RequeryTests
         await ShellWait.Until(shell, () => shell.Item.HasItem, Token);
         var (needsYou, decisions, items, reads) = (_server.NeedsYouCalls, _server.DecisionQueries.Count, _server.ItemCalls, shell.Health.ViewReads);
         _server.NeedsYouView = RouteAnswer.Api("needs-you", "after-decide");
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
 
         _server.Push(A.Event(61, type));
 
@@ -121,8 +121,8 @@ public sealed class RequeryTests
         var shell = await Connected();
         var queue = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _server.QueueGate = queue;
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
-        _server.NeedsYouView = RouteAnswer.SpecShaped("needs-you", "extra-nothing");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
+        _server.NeedsYouView = RouteAnswer.UiScenarios("needs-you", "extra-nothing");
         var reads = shell.Health.ViewReads;
 
         _server.Push(A.Event(65, "item.state-changed"));

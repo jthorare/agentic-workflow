@@ -102,7 +102,7 @@ public sealed class WorkflowsDeleteRunWaitTests
     {
         var page = await WaitingForm();
         ServeRunAs("cancelled");
-        _f.Server.StartWorkflowRunAnswer = RouteAnswer.SpecShaped("workflows-slug-runs", "queued");   // a queued run stays on the runs level, so the form stays open
+        _f.Server.StartWorkflowRunAnswer = RouteAnswer.UiScenarios("workflows-slug-runs", "queued");   // a queued run stays on the runs level, so the form stays open
 
         await page.RunNow(Token);
 

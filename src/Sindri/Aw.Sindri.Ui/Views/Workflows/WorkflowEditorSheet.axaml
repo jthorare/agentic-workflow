@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:wf="using:Aw.Sindri.Ui.ViewModels.Workflows"
-             xmlns:api="using:Aw.Sindri.Ui.Api.Workflows"
+             xmlns:api="using:Aw.Sindri.Contracts.Workflows"
              xmlns:wv="using:Aw.Sindri.Ui.Views.Workflows"
              xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"

@@ -1,6 +1,6 @@
 using System.Globalization;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Reviews;
+using Aw.Sindri.Contracts.Reviews;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Reviews;
 

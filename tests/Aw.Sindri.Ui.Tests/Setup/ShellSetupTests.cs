@@ -1,5 +1,5 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
@@ -15,7 +15,7 @@ public sealed class ShellSetupTests
     private readonly InMemoryEndpointRecords _records = new();
     private readonly FakeSindriApi _server = new()
     {
-        Catalog = RouteAnswer.SpecShaped("commands", "extra-approve-all-ready"),
+        Catalog = RouteAnswer.UiScenarios("commands", "extra-approve-all-ready"),
         NeedsYouView = RouteAnswer.Api("needs-you", "empty"),
         SetupAnswer = SetupFixture.Answer("extra-priority-mix"),
     };
@@ -101,7 +101,7 @@ public sealed class ShellSetupTests
     [Fact]
     public Task Home_hides_only_the_setup_row_the_line_names_and_shows_them_all_again_when_setup_is_finished() => UiThread.Run(async () =>
     {
-        _server.NeedsYouView = RouteAnswer.SpecShaped("needs-you", "extra-setup-rows");
+        _server.NeedsYouView = RouteAnswer.UiScenarios("needs-you", "extra-setup-rows");
         var shell = await Connected();
         await ShellWait.Until(shell, () => shell.Setup.IsHomeLineShown, Token);
         var named = shell.Setup.HomeStepText;
@@ -119,7 +119,7 @@ public sealed class ShellSetupTests
     [Fact]
     public Task Home_keeps_the_other_setup_rows_while_the_line_names_the_repo_step() => UiThread.Run(async () =>
     {
-        _server.NeedsYouView = RouteAnswer.SpecShaped("needs-you", "extra-setup-rows-with-repo");
+        _server.NeedsYouView = RouteAnswer.UiScenarios("needs-you", "extra-setup-rows-with-repo");
         _server.SetupAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, SetupFixture.With("extra-priority-mix", "repo", "todo").ToJsonString());
         var shell = await Connected();
         await ShellWait.Until(shell, () => shell.Setup.IsHomeLineShown, Token);

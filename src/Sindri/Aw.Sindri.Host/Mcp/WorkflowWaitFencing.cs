@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Host.Endpoints;
 

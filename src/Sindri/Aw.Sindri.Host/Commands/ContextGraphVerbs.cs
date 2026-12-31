@@ -1,5 +1,4 @@
-using Aw.Context.Core;
-using Aw.Context.Core.Graph;
+using Aw.Sindri.Contracts.Context.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Host.Text;
 

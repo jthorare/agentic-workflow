@@ -1,6 +1,6 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Context;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Context;
 using Aw.Sindri.Ui.Api.Jobs;
 
 namespace Aw.Sindri.Ui.Testing;
@@ -14,7 +14,7 @@ internal sealed partial class FakeSindriApi
     private readonly List<PagesSetBody> _pagesSet = [];
 
     /// <summary>POST /sindri/context/map/refresh's answer: the started job by default.</summary>
-    public RouteAnswer RefreshContextMapAnswer { get; set; } = RouteAnswer.SpecShaped("context-map-refresh", "started");
+    public RouteAnswer RefreshContextMapAnswer { get; set; } = RouteAnswer.UiScenarios("context-map-refresh", "started");
 
     /// <summary>How many times the map refresh was started.</summary>
     public int RefreshContextMapCalls => Volatile.Read(ref _refreshMapCalls);
@@ -31,7 +31,7 @@ internal sealed partial class FakeSindriApi
     }
 
     /// <summary>POST /sindri/context/map/build's answer: the started job by default (the refresh's spec-shaped golden; the API's start answer has the same shape).</summary>
-    public RouteAnswer BuildContextMapAnswer { get; set; } = RouteAnswer.SpecShaped("context-map-refresh", "started");
+    public RouteAnswer BuildContextMapAnswer { get; set; } = RouteAnswer.UiScenarios("context-map-refresh", "started");
 
     /// <summary>How many times the map build was started.</summary>
     public int BuildContextMapCalls => Volatile.Read(ref _buildMapCalls);
@@ -48,7 +48,7 @@ internal sealed partial class FakeSindriApi
     }
 
     /// <summary>POST /sindri/context/pins' answer: the started job by default (the refresh's spec-shaped golden; the API's start answer has the same shape).</summary>
-    public RouteAnswer PinConceptsAnswer { get; set; } = RouteAnswer.SpecShaped("context-map-refresh", "started");
+    public RouteAnswer PinConceptsAnswer { get; set; } = RouteAnswer.UiScenarios("context-map-refresh", "started");
 
     /// <summary>Every PinConcepts body received, in order.</summary>
     public IReadOnlyList<PinConceptsBody> PinnedConcepts { get { lock (_gate) { return [.. _pinned]; } } }
@@ -65,7 +65,7 @@ internal sealed partial class FakeSindriApi
     }
 
     /// <summary>POST /sindri/context/pages' answer: the started job by default.</summary>
-    public RouteAnswer SetContextPagesAnswer { get; set; } = RouteAnswer.SpecShaped("context-map-refresh", "started");
+    public RouteAnswer SetContextPagesAnswer { get; set; } = RouteAnswer.UiScenarios("context-map-refresh", "started");
 
     /// <summary>Every SetPages body received, in order.</summary>
     public IReadOnlyList<PagesSetBody> PagesSet { get { lock (_gate) { return [.. _pagesSet]; } } }

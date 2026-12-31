@@ -1,15 +1,13 @@
+using RenameConnectionBody = Aw.Sindri.Contracts.Connections.RenameConnectionBody;
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Connections.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections;
-using Aw.Sindri.Features.AddConnection;
-using Aw.Sindri.Features.GetConnection;
-using Aw.Sindri.Features.ListConnections;
-using Aw.Sindri.Features.RemoveConnection;
-using Aw.Sindri.Features.RenameConnection;
-using Aw.Sindri.Features.TestConnection;
-using Aw.Sindri.Host.Endpoints;
+using Connection = Aw.Sindri.Contracts.Connections.Http.Connection;
+using ConnectionView = Aw.Sindri.Contracts.Connections.ConnectionView;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -23,7 +21,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="environment">Reads --key-env and --client-secret-env from the CLI's own environment; null reads this process's.</param>
 internal sealed partial class ConnectionVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<string, string?>? environment = null)
 {
-    private const string Root = "/sindri/connections";
+    private const string Root = SindriRoutes.ConnectionRoot;
     private static readonly TimeSpan _signInWait = TimeSpan.FromMinutes(5.5);   // the sign-in's own limit is 5 minutes
     private static readonly TimeSpan _pollEvery = TimeSpan.FromSeconds(1);
 

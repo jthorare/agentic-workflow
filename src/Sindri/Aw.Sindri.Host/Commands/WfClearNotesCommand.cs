@@ -1,8 +1,11 @@
+using ShownNotice = Aw.Sindri.Contracts.Notices.ShownNotice;
 using System.Globalization;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Workflows.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.NeedsYou;
-using Aw.Sindri.Features.GetNeedsYou;
-using Aw.Sindri.Features.MarkWorkflowRunSeen;
+using NeedsYouKind = Aw.Sindri.Contracts.Home.Http.NeedsYouKind;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -25,14 +28,14 @@ internal static class WfClearNotesCommand
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var list = await desk.Client.Get<GetNeedsYouResponse>("/sindri/needs-you", ct).ConfigureAwait(false);
+        var list = await desk.Client.Get<GetNeedsYouResponse>(SindriRoutes.NeedsYouNeedsYou, ct).ConfigureAwait(false);
         if (list.IsError)
         {
             return await output.Error(list.Error).ConfigureAwait(false);
         }
 
         var shown = list.Value.Value.Rows.Where(static r => r.Kind == NeedsYouKind.WorkflowNotify).Select(static r => new ShownNotice(r.Id.Value, r.Since)).ToList();
-        var cleared = await desk.Client.Post<ClearNoticesRequest, ClearNoticesResponse>("/sindri/needs-you/notices/clear", new ClearNoticesRequest(shown), ct).ConfigureAwait(false);
+        var cleared = await desk.Client.Post<ClearNoticesRequest, ClearNoticesResponse>(SindriRoutes.NeedsYouNoticesClear, new ClearNoticesRequest(shown), ct).ConfigureAwait(false);
         if (cleared.IsError)
         {
             return await output.Error(cleared.Error).ConfigureAwait(false);

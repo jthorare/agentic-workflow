@@ -2,6 +2,8 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using Aw.Kernel;
 using Aw.Kernel.Json;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Setup;
 using Aw.Sindri.Ui.Api.Setup;
 
 namespace Aw.Sindri.Ui.Api;
@@ -14,11 +16,11 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<JobStarted>> AddRepo(Uri api, AddRepoRequest request, CancellationToken cancellationToken) =>
-        Call<JobStarted>(api, HttpMethod.Post, SetupRoutes.Repos, cancellationToken, new CallOptions(Content: AwJson.Serialize(request, Json)));
+        Call<JobStarted>(api, HttpMethod.Post, SetupRoutes.Repos, cancellationToken, new CallOptions(Content: Payload.From(request, Json)));
 
     /// <inheritdoc />
     public Task<Result<JobStarted>> RegisterMcp(Uri api, RegisterMcpRequest request, CancellationToken cancellationToken) =>
-        Call<JobStarted>(api, HttpMethod.Post, SetupRoutes.Mcp, cancellationToken, new CallOptions(Content: AwJson.Serialize(request, Json)));
+        Call<JobStarted>(api, HttpMethod.Post, SetupRoutes.Mcp, cancellationToken, new CallOptions(Content: Payload.From(request, Json)));
 
     /// <inheritdoc />
     public async IAsyncEnumerable<Result<RepoScanLineView>> ScanRepos(Uri api, string? root, int? depth, [EnumeratorCancellation] CancellationToken cancellationToken)

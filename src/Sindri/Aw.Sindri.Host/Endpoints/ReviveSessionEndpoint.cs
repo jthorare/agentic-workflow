@@ -14,7 +14,8 @@ internal static class ReviveSessionEndpoint
         _ = group.MapPost("/launches/{launchId}/revive", static async (string launchId, IService<ReviveSessionRequest, CommandAccepted> service, CancellationToken ct) =>
             LaunchId.TryParse(launchId, provider: null, out var launch)
                 ? (await service.Handle(new ReviveSessionRequest(launch), ct).ConfigureAwait(false)).ToHttpResult()
-                : ((Result<CommandAccepted>)SindriErrors.InvalidInput.With("the launch id is 'LCH-' and 32 hex digits")).ToHttpResult());
+                : ((Result<CommandAccepted>)SindriErrors.InvalidInput.With("the launch id is 'LCH-' and 32 hex digits")).ToHttpResult())
+            .WithContract<Contracts.CommandAcceptedView>();
         return group;
     }
 }

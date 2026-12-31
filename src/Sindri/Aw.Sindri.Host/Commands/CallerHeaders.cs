@@ -1,3 +1,4 @@
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
@@ -134,8 +135,8 @@ internal sealed class CallerHeaders
     private static bool NeedsProof(Uri? target) =>
         target is { IsAbsoluteUri: true, IsLoopback: true }
         && (string.Equals(target.AbsolutePath, "/sindri/remote/pair-codes", StringComparison.Ordinal)
-            || string.Equals(target.AbsolutePath, "/sindri/remote/on", StringComparison.Ordinal)
-            || string.Equals(target.AbsolutePath, "/sindri/remote", StringComparison.Ordinal));
+            || string.Equals(target.AbsolutePath, SindriRoutes.RemoteOn, StringComparison.Ordinal)
+            || string.Equals(target.AbsolutePath, SindriRoutes.RemoteStatus, StringComparison.Ordinal));
 
     private async ValueTask<HumanToken?> Stored(CancellationToken cancellationToken)
     {

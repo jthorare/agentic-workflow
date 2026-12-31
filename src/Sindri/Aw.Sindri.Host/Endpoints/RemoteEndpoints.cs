@@ -18,22 +18,27 @@ internal static class RemoteEndpoints
     internal static RouteGroupBuilder MapRemoteReads(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/remote", static async (IService<GetRemoteStatusRequest, RemoteStatusResponse> service, CancellationToken ct) =>
-            (await service.Handle(new GetRemoteStatusRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(new GetRemoteStatusRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.RemoteStatusView>();
         return group;
     }
 
     internal static RouteGroupBuilder MapRemoteWrites(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/remote/on", static async (IService<TurnRemoteOnRequest, RemoteStatusResponse> service, CancellationToken ct) =>
-            (await service.Handle(new TurnRemoteOnRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(new TurnRemoteOnRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.RemoteStatusView>();
         _ = group.MapPost("/remote/off", static async (IService<TurnRemoteOffRequest, RemoteStatusResponse> service, CancellationToken ct) =>
-            (await service.Handle(new TurnRemoteOffRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(new TurnRemoteOffRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Sessions.Http.RemoteStatusResponse>();
         _ = group.MapPost("/remote/pair-codes", static async (IService<MintPairCodeRequest, MintPairCodeResponse> service, CancellationToken ct) =>
-            (await service.Handle(new MintPairCodeRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(new MintPairCodeRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Sessions.Http.MintPairCodeResponse>();
         _ = group.MapPost("/remote/devices/{id}/revoke", static async (string id, IService<RevokeDeviceRequest, RevokeDeviceResponse> service, CancellationToken ct) =>
             DeviceId.TryFrom(id, out var device)
                 ? (await service.Handle(new RevokeDeviceRequest(device), ct).ConfigureAwait(false)).ToHttpResult()
-                : ((Result<RevokeDeviceResponse>)SindriErrors.InvalidInput.With("'" + SafeText.Line(SafeText.Escape(id), 80) + "' isn't a device id (dev_…)")).ToHttpResult());
+                : ((Result<RevokeDeviceResponse>)SindriErrors.InvalidInput.With("'" + SafeText.Line(SafeText.Escape(id), 80) + "' isn't a device id (dev_…)")).ToHttpResult())
+            .WithContract<Contracts.RemoteRevokedView>();
         return group;
     }
 }

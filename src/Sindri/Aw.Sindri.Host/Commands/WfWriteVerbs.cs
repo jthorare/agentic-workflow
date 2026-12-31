@@ -1,16 +1,10 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Workflows.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
-using Aw.Sindri.Features.ActivateWorkflow;
-using Aw.Sindri.Features.ApplyWorkflowOps;
-using Aw.Sindri.Features.CreateWorkflow;
-using Aw.Sindri.Features.DeleteWorkflow;
-using Aw.Sindri.Features.PauseWorkflow;
-using Aw.Sindri.Features.ReplaceWorkflow;
-using Aw.Sindri.Features.ValidateWorkflow;
-using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -52,7 +46,7 @@ internal sealed class WfWriteVerbs(WorkflowDesk desk, Output output, IYamlToJson
         }
 
         var body = new CreateWorkflowBody(slug, flags.Value("--template"), spec.Value);
-        return await Send(new Call<CreateWorkflowBody, CreateWorkflowResponse>(HttpMethod.Post, "/sindri/workflows", body, static r => r.Slug.Value + " created at revision " + r.Revision.ToString(CultureInfo.InvariantCulture) + " (off)\n"), flags.Json, ct).ConfigureAwait(false);
+        return await Send(new Call<CreateWorkflowBody, CreateWorkflowResponse>(HttpMethod.Post, SindriRoutes.WorkflowRoot, body, static r => r.Slug.Value + " created at revision " + r.Revision.ToString(CultureInfo.InvariantCulture) + " (off)\n"), flags.Json, ct).ConfigureAwait(false);
     }
 
     internal async Task<int> Edit(string[] args, CancellationToken ct)

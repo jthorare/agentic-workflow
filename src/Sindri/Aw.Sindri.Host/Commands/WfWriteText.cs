@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using Aw.Sindri.Features.ValidateWorkflow;
+using Aw.Sindri.Contracts.Workflows.Http;
 
 namespace Aw.Sindri.Host.Commands;
 

@@ -1,4 +1,6 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Routes;
 
 namespace Aw.Sindri.Ui.Api;
 
@@ -6,7 +8,7 @@ namespace Aw.Sindri.Ui.Api;
 internal sealed partial class SindriApiClient
 {
     /// <summary>The path of GET /sindri/launch/picks.</summary>
-    internal const string LaunchPicksPath = "/sindri/launch/picks";
+    internal const string LaunchPicksPath = SindriRoutes.LaunchPicks;
 
     /// <inheritdoc />
     public Task<Result<LaunchPicksView>> LaunchPicks(Uri api, string? item, string? instance, CancellationToken cancellationToken) =>

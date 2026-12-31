@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Kernel.Json;
+using Aw.Sindri.Contracts.Resources;
 using Aw.Sindri.Ui.Api.Resources;
 
 namespace Aw.Sindri.Ui.Api;
@@ -13,5 +13,5 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<PurgeResourcesResult>> PurgeResources(Uri api, string owner, CancellationToken cancellationToken) =>
-        Call<PurgeResourcesResult>(api, HttpMethod.Post, ResourceRoutes.Purge, cancellationToken, new CallOptions(Content: AwJson.Serialize(new PurgeResourcesBody(owner), Json)));
+        Call<PurgeResourcesResult>(api, HttpMethod.Post, ResourceRoutes.Purge, cancellationToken, new CallOptions(Content: Payload.From(new PurgeResourcesBody(owner), Json)));
 }

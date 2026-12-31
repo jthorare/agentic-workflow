@@ -4,7 +4,7 @@
              xmlns:shell="using:Aw.Sindri.Ui.ViewModels.Shell"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              xmlns:controls="using:Aw.Sindri.Ui.ViewModels.Controls"
-             xmlns:api="using:Aw.Sindri.Ui.Api"
+             xmlns:api="using:Aw.Sindri.Contracts"
              xmlns:ccontrols="using:Aw.Sindri.Ui.Views.Controls"
              xmlns:sandbox="using:Aw.Sindri.Ui.Views.Sandbox"
              xmlns:views="using:Aw.Sindri.Ui.Views.Shell"

@@ -103,8 +103,8 @@ public sealed class ItemSheetViewModelTests
     [Fact]
     public async Task Actors_are_shown_exactly_as_served()
     {
-        _server.Items[A.NewItem] = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.SpecShaped("items-id", "new").Replace("\"human:cli\"", "\"human:ada\"", StringComparison.Ordinal));
-        _server.TimelinePages[0] = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.SpecShaped("items-id-timeline", "fixture").Replace("\"human:cli\"", "\"human:ada@laptop\"", StringComparison.Ordinal));
+        _server.Items[A.NewItem] = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.UiScenarios("items-id", "new").Replace("\"human:cli\"", "\"human:ada\"", StringComparison.Ordinal));
+        _server.TimelinePages[0] = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.UiScenarios("items-id-timeline", "fixture").Replace("\"human:cli\"", "\"human:ada@laptop\"", StringComparison.Ordinal));
         var sheet = await Sheet();
 
         await sheet.Open(_api, A.NewItem, Token);
@@ -149,10 +149,10 @@ public sealed class ItemSheetViewModelTests
 
         await close.Press(Token);
         await close.Confirm(Token);
-        _server.Items[A.NewItem] = RouteAnswer.SpecShaped("items-id", "after-close");
+        _server.Items[A.NewItem] = RouteAnswer.UiScenarios("items-id", "after-close");
         await sheet.Refresh(_api, Token);
 
-        Assert.Equal([(A.NewItem, new Ui.Api.CloseItemRequest("done", 1))], _server.Closed);
+        Assert.Equal([(A.NewItem, new Ui.Aw.Sindri.Contracts.CloseItemRequest("done", 1))], _server.Closed);
         Assert.Equal(("Done", "2", 1), (sheet.StateWord, sheet.VersionText, sheet.Actions.Count));   // L8: the control shows its outcome first
         _clock.Advance(ControlViewModel.AcceptedFor);
         Assert.Empty(sheet.Actions);
@@ -165,14 +165,14 @@ public sealed class ItemSheetViewModelTests
         var sheet = await Sheet();
         await sheet.Open(_api, A.NewItem, Token);
         _server.Close = RouteAnswer.Problem("items-id-close", "stale-version");
-        _server.Items[A.NewItem] = RouteAnswer.SpecShaped("items-id", "after-close");   // closed elsewhere since
+        _server.Items[A.NewItem] = RouteAnswer.UiScenarios("items-id", "after-close");   // closed elsewhere since
         var cancel = sheet.Actions[1];
 
         await cancel.Press(Token);
         Assert.True(cancel.IsConfirming);
         await cancel.Confirm(Token);
 
-        Assert.Equal([(A.NewItem, new Ui.Api.CloseItemRequest("cancelled", 1))], _server.Closed);
+        Assert.Equal([(A.NewItem, new Ui.Aw.Sindri.Contracts.CloseItemRequest("cancelled", 1))], _server.Closed);
         Assert.Equal(("SND-ITEM-409", A.Detail("items-id-close", "stale-version"), true), (sheet.ProblemCode, sheet.ProblemDetail, sheet.HasProblem));
         Assert.Equal(("Done", "2"), (sheet.StateWord, sheet.VersionText));
         Assert.Equal(2, _server.ItemCalls);
@@ -278,7 +278,7 @@ public sealed class ItemSheetViewModelTests
     {
         var sheet = await Sheet();
         _server.IgnoreCancellation = true;
-        _server.ItemTimelinePages[(A.DecisionItem, 0)] = RouteAnswer.SpecShaped("items-id-timeline", "page-2");
+        _server.ItemTimelinePages[(A.DecisionItem, 0)] = RouteAnswer.UiScenarios("items-id-timeline", "page-2");
         var gate = _server.TimelineGates[(A.NewItem, 0)] = Gate();
         try
         {
@@ -398,7 +398,7 @@ public sealed class ItemSheetViewModelTests
         try
         {
             var more = sheet.LoadMore(Token);
-            _server.TimelinePages[0] = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.SpecShaped("items-id-timeline", "fixture").Replace("\"next\": 151", "\"next\": 200", StringComparison.Ordinal));
+            _server.TimelinePages[0] = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.UiScenarios("items-id-timeline", "fixture").Replace("\"next\": 151", "\"next\": 200", StringComparison.Ordinal));
             await Within(sheet.Refresh(_other, Token));
             gate.SetResult();
             appended = await WithinResult(more);
@@ -423,7 +423,7 @@ public sealed class ItemSheetViewModelTests
 
         Assert.Equal((false, false, true, "SND-API-011", "The views didn't catch up within 2 s (fix: retry)"), (sheet.IsLoading, sheet.HasItem, sheet.HasProblem, sheet.ProblemCode, sheet.ProblemDetail));
 
-        _server.Items[A.NewItem] = RouteAnswer.SpecShaped("items-id", "new");
+        _server.Items[A.NewItem] = RouteAnswer.UiScenarios("items-id", "new");
         await sheet.Refresh(_api, Token);
 
         Assert.Equal((true, false), (sheet.HasItem, sheet.HasProblem));
@@ -438,8 +438,8 @@ public sealed class ItemSheetViewModelTests
         await sheet.Open(_api, A.NewItem, Token);
         var before = (sheet.StateWord, sheet.VersionText, sheet.Timeline.Count);
         _server.Lag = ViewsLag.Behind;
-        _ = await _server.CloseItem(_api, A.NewItem, new Ui.Api.CloseItemRequest("done", 1), Token);
-        _server.Items[A.NewItem] = RouteAnswer.SpecShaped("items-id", "after-close");
+        _ = await _server.CloseItem(_api, A.NewItem, new Ui.Aw.Sindri.Contracts.CloseItemRequest("done", 1), Token);
+        _server.Items[A.NewItem] = RouteAnswer.UiScenarios("items-id", "after-close");
 
         await sheet.Refresh(_api, Token);
 

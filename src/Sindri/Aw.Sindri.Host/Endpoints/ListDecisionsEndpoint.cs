@@ -11,7 +11,8 @@ internal static class ListDecisionsEndpoint
         {
             var filter = RequestRoute.Pending(pending).Bind(p => RequestRoute.Item(item).Map(i => new ListDecisionsRequest(p, i)));
             return filter.IsError ? filter.ToHttpResult() : (await service.Handle(filter.Value, ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.DecisionList>();
         return group;
     }
 }

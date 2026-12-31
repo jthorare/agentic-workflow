@@ -3,8 +3,9 @@ using System.Net;
 using System.Security.Cryptography;
 using Aw.Kernel;
 using Aw.Kernel.Json;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Jobs;
 using Aw.Sindri.Ui.Api.Context;
-using Aw.Sindri.Ui.Api.Jobs;
 
 namespace Aw.Sindri.Ui.Api;
 
@@ -28,7 +29,7 @@ internal sealed partial class SindriApiClient
 
     // How a call differs from a plain one: a view query waits on the pending sequence; a command carries a JSON body; a
     // conditional read carries the tag it has.
-    private readonly record struct CallOptions(bool View = false, byte[]? Content = null, Tagged? Tagged = null);
+    private readonly record struct CallOptions(bool View = false, Payload? Content = null, Tagged? Tagged = null);
 
     // A conditional read: the tag sent as If-None-Match, the answer's own tag, and whether the answer was 304.
     private sealed class Tagged(string? sent)
@@ -63,7 +64,7 @@ internal sealed partial class SindriApiClient
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
         try
         {
-            var (code, body) = await Exchange(method, new Uri(api, path), options, deadline.Token).ConfigureAwait(false);
+            var (code, body) = await Exchange<T>(method, new Uri(api, path), options, deadline.Token).ConfigureAwait(false);
             if (Refusal(code, body) is { } refused)
             {
                 return refused;
@@ -159,8 +160,8 @@ internal sealed partial class SindriApiClient
         ProjectAcceptedView p => p.Accepted.Sequence,
         OpenAcceptedView o => o.Accepted.Sequence,
         TodoAcceptedView t => t.Accepted.Sequence,
-        Boards.BoardCreatedResult b => b.Accepted?.Sequence,
-        Boards.SyncBoardLinearResult s => s.Sequence,
+        Contracts.Boards.BoardCreatedResult b => b.Accepted?.Sequence,
+        Contracts.Boards.SyncBoardLinearResult s => s.Sequence,
         _ => null,
     };
 
@@ -168,13 +169,13 @@ internal sealed partial class SindriApiClient
     // A view query carries the pending sequence on both tries, and has used it once it got any answer, SND-API-011
     // included: read-your-writes is best effort (API §2.4), so the next read goes without it and shows what Sindri says
     // (a stalled projection would otherwise answer "behind" for ever).
-    private async Task<(HttpStatusCode Code, byte[] Body)> Exchange(HttpMethod method, Uri url, CallOptions options, CancellationToken cancellationToken)
+    private async Task<(HttpStatusCode Code, byte[] Body)> Exchange<T>(HttpMethod method, Uri url, CallOptions options, CancellationToken cancellationToken)
     {
         var after = options.View ? Volatile.Read(ref _after) : 0;
-        var answer = await Send(method, url, after, options, cancellationToken).ConfigureAwait(false);
+        var answer = await Send<T>(method, url, after, options, cancellationToken).ConfigureAwait(false);
         if (StaleToken(answer.Code, answer.Body))
         {
-            answer = await Send(method, url, after, options, cancellationToken).ConfigureAwait(false);
+            answer = await Send<T>(method, url, after, options, cancellationToken).ConfigureAwait(false);
         }
 
         if (after > 0 && ViewsBehindAnswer(answer.Code, answer.Body))
@@ -192,14 +193,15 @@ internal sealed partial class SindriApiClient
     }
 
     // One call: the request with the token as it is now, and the answer's status and body.
-    private async Task<(HttpStatusCode Code, byte[] Body)> Send(HttpMethod method, Uri url, long after, CallOptions options, CancellationToken cancellationToken)
+    private async Task<(HttpStatusCode Code, byte[] Body)> Send<T>(HttpMethod method, Uri url, long after, CallOptions options, CancellationToken cancellationToken)
     {
         var (_, content, tagged) = options;
         using var request = await Request(method, url, after, cancellationToken).ConfigureAwait(false);
-        if (content is not null)
+        SetContract<T>(request, content?.Type);
+        if (content is { } payload)
         {
             // A command's JSON body (CreateItem, CloseItem); a retry after a stale token sends it again, unchanged.
-            request.Content = new ByteArrayContent(content) { Headers = { ContentType = new("application/json") } };
+            request.Content = new ByteArrayContent(payload.Bytes) { Headers = { ContentType = new("application/json") } };
         }
 
         if (tagged?.Sent is { } tag)

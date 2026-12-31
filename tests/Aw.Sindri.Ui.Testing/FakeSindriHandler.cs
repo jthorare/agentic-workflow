@@ -1,11 +1,12 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Context;
+using Aw.Sindri.Contracts.Jobs;
+using Aw.Sindri.Contracts.Sessions;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Context;
-using Aw.Sindri.Ui.Api.Jobs;
 using Aw.Sindri.Ui.Api.Reviews;
-using Aw.Sindri.Ui.Api.Sessions;
 
 namespace Aw.Sindri.Ui.Testing;
 

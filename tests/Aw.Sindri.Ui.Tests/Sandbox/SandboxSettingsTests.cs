@@ -13,7 +13,7 @@ public sealed class SandboxSettingsTests
 
     private async Task<SandboxSettingsViewModel> Read(string scenario)
     {
-        _bed.Server.SandboxStatusAnswer = RouteAnswer.SpecShaped("sandbox-status", scenario);
+        _bed.Server.SandboxStatusAnswer = RouteAnswer.UiScenarios("sandbox-status", scenario);
         var section = new SandboxSettingsViewModel(_bed.Card);
         await _bed.Card.Refresh(SandboxTestBed.Api, SandboxTestBed.Token);
         return section;

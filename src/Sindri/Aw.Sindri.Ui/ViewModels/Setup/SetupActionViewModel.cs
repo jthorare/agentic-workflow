@@ -1,5 +1,5 @@
-using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Setup;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Setup;
 using Aw.Sindri.Ui.ViewModels.Controls;
 
 namespace Aw.Sindri.Ui.ViewModels.Setup;

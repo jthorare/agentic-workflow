@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Kernel.Json;
+using Aw.Sindri.Contracts.Worktrees;
 using Aw.Sindri.Ui.Api.Worktrees;
 
 namespace Aw.Sindri.Ui.Api;
@@ -17,7 +17,7 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<SweepWorktreesResult>> SweepWorktrees(Uri api, bool apply, CancellationToken cancellationToken) =>
-        Call<SweepWorktreesResult>(api, HttpMethod.Post, WorktreeRoutes.Sweep, cancellationToken, new CallOptions(Content: AwJson.Serialize(new SweepWorktreesBody(Repo: null, apply), Json)));
+        Call<SweepWorktreesResult>(api, HttpMethod.Post, WorktreeRoutes.Sweep, cancellationToken, new CallOptions(Content: Payload.From(new SweepWorktreesBody(Repo: null, apply), Json)));
 
     /// <inheritdoc />
     public Task<Result<RemovedWorktree>> RemoveWorktree(Uri api, string worktreeId, CancellationToken cancellationToken) =>

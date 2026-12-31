@@ -21,7 +21,7 @@ public sealed class ItemSheetActionsTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static RouteAnswer NewAtVersion(int version) =>
-        new(System.Net.HttpStatusCode.OK, GoldenFiles.SpecShaped("items-id", "new").Replace("\"version\": 1,", "\"version\": " + version.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",", StringComparison.Ordinal));
+        new(System.Net.HttpStatusCode.OK, GoldenFiles.UiScenarios("items-id", "new").Replace("\"version\": 1,", "\"version\": " + version.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",", StringComparison.Ordinal));
 
     private async Task<ItemSheetViewModel> Sheet()
     {
@@ -71,7 +71,7 @@ public sealed class ItemSheetActionsTests
 
         await close.Confirm(Token);
 
-        Assert.Equal([(A.NewItem, new Ui.Api.CloseItemRequest("done", 1))], _server.Closed);
+        Assert.Equal([(A.NewItem, new Ui.Aw.Sindri.Contracts.CloseItemRequest("done", 1))], _server.Closed);
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public sealed class ItemSheetActionsTests
     [Fact]
     public async Task A_control_in_flight_stays_until_it_settles_even_when_the_item_no_longer_allows_it()
     {
-        _server.OnClosed = (_, _) => _server.Items[A.NewItem] = RouteAnswer.SpecShaped("items-id", "after-close");
+        _server.OnClosed = (_, _) => _server.Items[A.NewItem] = RouteAnswer.UiScenarios("items-id", "after-close");
         var sheet = await Sheet();
         await sheet.Open(_api, A.NewItem, Token);
         var close = sheet.Actions[0];
@@ -115,7 +115,7 @@ public sealed class ItemSheetActionsTests
         var sheet = await Sheet();
         await sheet.Open(_api, A.NewItem, Token);
         _server.Close = RouteAnswer.Problem("items-id-close", "stale-version");
-        _server.Items[A.NewItem] = RouteAnswer.SpecShaped("items-id", "after-close");
+        _server.Items[A.NewItem] = RouteAnswer.UiScenarios("items-id", "after-close");
         var cancel = sheet.Actions[1];
         var sheetSpoken = Spoken(sheet);
         var controlSpoken = Spoken(cancel);
@@ -160,11 +160,11 @@ public sealed class ItemSheetActionsTests
         Assert.Equal("2", sheet.VersionText);
         Assert.Contains(close, sheet.Actions);
 
-        _server.Close = RouteAnswer.SpecShaped("items-id-close", "accepted");
+        _server.Close = RouteAnswer.UiScenarios("items-id-close", "accepted");
         await close.Press(Token);
         await close.Confirm(Token);
 
-        Assert.Equal([(A.NewItem, new Ui.Api.CloseItemRequest("done", 1)), (A.NewItem, new Ui.Api.CloseItemRequest("done", 2))], _server.Closed);
+        Assert.Equal([(A.NewItem, new Ui.Aw.Sindri.Contracts.CloseItemRequest("done", 1)), (A.NewItem, new Ui.Aw.Sindri.Contracts.CloseItemRequest("done", 2))], _server.Closed);
     }
 
     // corr-9: the human answers the question they were asked; when the item moved to another version meanwhile, the question goes.
@@ -216,7 +216,7 @@ public sealed class ItemSheetActionsTests
         var sheet = await Sheet();
         await sheet.Open(_api, A.NewItem, Token);
         _server.Close = RouteAnswer.Problem("items-id-close", "stale-version");
-        _server.Items[A.NewItem] = RouteAnswer.SpecShaped("items-id", "after-close");
+        _server.Items[A.NewItem] = RouteAnswer.UiScenarios("items-id", "after-close");
         var gate = _server.ItemGates[A.NewItem] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var spoken = Spoken(sheet);
         var calls = _server.ItemCalls;
@@ -249,7 +249,7 @@ public sealed class ItemSheetActionsTests
         var sheet = await Sheet();
         await sheet.Open(_api, A.NewItem, Token);
         _server.Close = RouteAnswer.Problem("items-id-close", "stale-version");
-        _server.Items[A.NewItem] = RouteAnswer.SpecShaped("items-id", "after-close");
+        _server.Items[A.NewItem] = RouteAnswer.UiScenarios("items-id", "after-close");
         var gate = _server.ItemGates[A.NewItem] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var close = sheet.Actions[0];
         var spoken = Spoken(sheet);
@@ -282,7 +282,7 @@ public sealed class ItemSheetActionsTests
         var sheet = await Sheet();
         await sheet.Open(_api, A.NewItem, Token);
         _server.Close = RouteAnswer.Problem("items-id-close", "stale-version");
-        _server.Items[A.DecisionItem] = RouteAnswer.SpecShaped("items-id", "after-close");
+        _server.Items[A.DecisionItem] = RouteAnswer.UiScenarios("items-id", "after-close");
         var gate = _server.CommandGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var spoken = Spoken(sheet);
         try
@@ -310,7 +310,7 @@ public sealed class ItemSheetActionsTests
         var sheet = await Sheet();
         await sheet.Open(_api, A.NewItem, Token);
         _server.Close = RouteAnswer.Problem("items-id-close", "stale-version");
-        _server.Items[A.NewItem] = RouteAnswer.SpecShaped("items-id", "after-close");
+        _server.Items[A.NewItem] = RouteAnswer.UiScenarios("items-id", "after-close");
         await sheet.Actions[0].Press(Token);
         await sheet.Actions[0].Confirm(Token);
         Assert.True(sheet.HasProblem);
@@ -331,16 +331,16 @@ public sealed class ItemSheetActionsTests
         var sheet = await Sheet();
         await sheet.Open(_api, A.NewItem, Token);
         _server.Close = RouteAnswer.Problem("items-id-close", "stale-version");
-        _server.Items[A.NewItem] = RouteAnswer.SpecShaped("items-id", "after-close");   // version 2, Close not allowed
+        _server.Items[A.NewItem] = RouteAnswer.UiScenarios("items-id", "after-close");   // version 2, Close not allowed
         await sheet.Actions[0].Press(Token);
         await sheet.Actions[0].Confirm(Token);
         Assert.True(sheet.HasProblem);
 
         _server.Items[A.NewItem] = arm switch
         {
-            "version" => new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.SpecShaped("items-id", "after-close").Replace("\"version\": 2,", "\"version\": 3,", StringComparison.Ordinal)),   // the version moved, the action is still not allowed
+            "version" => new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.UiScenarios("items-id", "after-close").Replace("\"version\": 2,", "\"version\": 3,", StringComparison.Ordinal)),   // the version moved, the action is still not allowed
             "action" => NewAtVersion(2),   // the same version, the action allowed again
-            _ => RouteAnswer.SpecShaped("items-id", "after-close"),
+            _ => RouteAnswer.UiScenarios("items-id", "after-close"),
         };
         await sheet.Refresh(_api, Token);
 
@@ -353,7 +353,7 @@ public sealed class ItemSheetActionsTests
         var sheet = await Sheet();
         await sheet.Open(_api, A.NewItem, Token);
         _server.Close = RouteAnswer.Problem("items-id-close", "stale-version");
-        _server.Items[A.NewItem] = RouteAnswer.SpecShaped("items-id", "after-close");
+        _server.Items[A.NewItem] = RouteAnswer.UiScenarios("items-id", "after-close");
         var gate = _server.ItemGates[A.NewItem] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var close = sheet.Actions[0];
         var calls = _server.ItemCalls;
@@ -397,7 +397,7 @@ public sealed class ItemSheetActionsTests
         UiThread.Run(async () =>
     {
         var (sheet, _, gate, press, refreshing) = await Waiting();
-        _server.Items[A.DecisionItem] = RouteAnswer.SpecShaped("items-id", "after-close");
+        _server.Items[A.DecisionItem] = RouteAnswer.UiScenarios("items-id", "after-close");
         var spoken = Spoken(sheet);
         try
         {

@@ -1,13 +1,15 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Todos;
 using Aw.Sindri.Core.Views;
-using Aw.Sindri.Features.GetTodo;
-using Aw.Sindri.Features.GetTodoNote;
-using Aw.Sindri.Features.ListTodos;
-using Aw.Sindri.Host.Endpoints;
+using AsOf = Aw.Sindri.Contracts.Home.Http.AsOf;
+using TodoId = Aw.Sindri.Contracts.Ids.TodoId;
+using TodoItem = Aw.Sindri.Contracts.Home.Http.TodoItem;
+using TodoListState = Aw.Sindri.Contracts.Home.Http.TodoListState;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -24,7 +26,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="noteKey">Reads the live profile's 'todo.obsidian' for 'todo note import'; null: the import verb answers SND-TODO-002.</param>
 internal sealed partial class TodoVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null, Func<DateOnly>? today = null, Func<CancellationToken, Task<Result<TodoNoteTarget>>>? noteKey = null)
 {
-    private const string Root = "/sindri/todos";
+    private const string Root = SindriRoutes.TodoRoot;
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {

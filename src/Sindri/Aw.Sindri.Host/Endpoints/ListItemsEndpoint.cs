@@ -11,7 +11,8 @@ internal static class ListItemsEndpoint
         {
             var filter = ItemRoute.State(state).Bind(s => ItemRoute.Repo(repo).Map(r => new ListItemsRequest(s, r)));
             return filter.IsError ? filter.ToHttpResult() : (await service.Handle(filter.Value, ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.ItemListView>();
         return group;
     }
 }

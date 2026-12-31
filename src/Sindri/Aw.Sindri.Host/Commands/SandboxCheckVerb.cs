@@ -1,6 +1,8 @@
 using System.Text;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Sandbox.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.CheckSandbox;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -21,7 +23,7 @@ internal sealed class SandboxCheckVerb(ControlPlaneClient client, Output output)
             return await output.Error(SindriErrors.InvalidInput.With($"'{args.First(static a => a != "--json")}' isn't an argument of this command ({Usage})")).ConfigureAwait(false);
         }
 
-        var answer = await client.Get<CheckSandboxResponse>("/sindri/sandbox/check", ct).ConfigureAwait(false);
+        var answer = await client.Get<CheckSandboxResponse>(SindriRoutes.SandboxCheck, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

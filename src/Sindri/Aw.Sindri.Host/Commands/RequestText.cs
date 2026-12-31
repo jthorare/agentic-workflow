@@ -1,9 +1,10 @@
 using System.Globalization;
 using System.Text;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Workflows.Http;
 using Aw.Sindri.Core.Decisions;
-using Aw.Sindri.Features.GetNeedsYou;
-using Aw.Sindri.Features.ListDecisions;
-using Aw.Sindri.Features.ListRequests;
+using DecisionId = Aw.Sindri.Contracts.Ids.DecisionId;
+using DecisionState = Aw.Sindri.Contracts.Home.Http.DecisionState;
 
 namespace Aw.Sindri.Host.Commands;
 

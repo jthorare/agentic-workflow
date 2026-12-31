@@ -10,7 +10,8 @@ internal static class StopProcessEndpoint
     {
         // '?agents=true' ends the agent sessions with the stop (sindri stop --agents); without it they go on (issue 6025)
         _ = group.MapPost("/stop", static async (bool? agents, IService<StopProcessRequest, StopProcessResponse> service, CancellationToken ct)
-            => (await service.Handle(new StopProcessRequest(StopReason.Stop, agents ?? false), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new StopProcessRequest(StopReason.Stop, agents ?? false), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.StopAcceptedView>();
         return group;
     }
 }

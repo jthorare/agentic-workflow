@@ -23,7 +23,7 @@ public sealed class NeedsYouEmptyLayoutTests : FrameHost
     [InlineData(1000)]
     public Task The_empty_line_starts_on_the_cards_24_column(double width) => OnUi(async () =>
     {
-        Server.NeedsYouView = RouteAnswer.SpecShaped("needs-you", "extra-nothing");
+        Server.NeedsYouView = RouteAnswer.UiScenarios("needs-you", "extra-nothing");
 
         var (window, shell) = await Connected(width: width, height: 900);
         shell.GoTo(PageId.Home);

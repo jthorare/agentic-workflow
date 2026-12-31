@@ -1,3 +1,9 @@
+using ActivateWorkflowBody = Aw.Sindri.Contracts.Workflows.Http.ActivateWorkflowBody;
+using ApplyWorkflowOpsBody = Aw.Sindri.Contracts.Workflows.Http.ApplyWorkflowOpsBody;
+using CreateWorkflowBody = Aw.Sindri.Contracts.Workflows.Http.CreateWorkflowBody;
+using ReplaceWorkflowBody = Aw.Sindri.Contracts.Workflows.Http.ReplaceWorkflowBody;
+using TestWorkflowBody = Aw.Sindri.Contracts.Workflows.Http.TestWorkflowBody;
+using ValidateWorkflowBody = Aw.Sindri.Contracts.Workflows.Http.ValidateWorkflowBody;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
@@ -43,7 +49,8 @@ internal static class WorkflowWriteEndpoints
             return slug.IsError
                 ? ((Result<CreateWorkflowResponse>)slug.Error).ToHttpResult()
                 : (await service.Handle(new CreateWorkflowRequest(slug.Value, body!.Template, body.Spec?.ToJsonString(), By(callers)), ct).ConfigureAwait(false)).ToHttpResult();   // why: a slug was read from body, so body is not null
-        });
+        })
+            .WithContract<Contracts.Workflows.CreateWorkflowBody, Contracts.Workflows.WorkflowCreated>();
     }
 
     private static void MapValidate(RouteGroupBuilder group)
@@ -63,7 +70,8 @@ internal static class WorkflowWriteEndpoints
             }
 
             return (await service.Handle(new ValidateWorkflowRequest(stored, body?.Revision, body?.Spec?.ToJsonString()), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Workflows.ValidateWorkflowBody, Contracts.Workflows.WorkflowValidated>();
     }
 
     private static void MapOps(RouteGroupBuilder group)
@@ -77,7 +85,8 @@ internal static class WorkflowWriteEndpoints
             }
 
             return (await service.Handle(new ApplyWorkflowOpsRequest(parsed.Value, baseRevision, body.Ops.ToJsonString(), By(callers)), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Workflows.ApplyWorkflowOpsBody, Contracts.Workflows.WorkflowOpsApplied>();
     }
 
     private static void MapReplace(RouteGroupBuilder group)
@@ -91,7 +100,8 @@ internal static class WorkflowWriteEndpoints
             }
 
             return (await service.Handle(new ReplaceWorkflowRequest(parsed.Value, baseRevision, body.Spec.ToJsonString(), By(callers)), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Workflows.ReplaceWorkflowBody, Contracts.Workflows.WorkflowOpsApplied>();
     }
 
     private static void MapActivate(RouteGroupBuilder group)
@@ -102,7 +112,8 @@ internal static class WorkflowWriteEndpoints
             return parsed.IsError
                 ? ((Result<ActivateWorkflowResponse>)parsed.Error).ToHttpResult()
                 : (await service.Handle(new ActivateWorkflowRequest(parsed.Value, body?.Revision, By(callers), body?.IfLatest == true, body?.UntestedOk == true), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Workflows.ActivateWorkflowBody, Contracts.Workflows.WorkflowActivated>();
     }
 
     private static void MapPause(RouteGroupBuilder group)
@@ -113,7 +124,8 @@ internal static class WorkflowWriteEndpoints
             return parsed.IsError
                 ? ((Result<PauseWorkflowResponse>)parsed.Error).ToHttpResult()
                 : (await service.Handle(new PauseWorkflowRequest(parsed.Value, By(callers)), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Workflows.WorkflowPaused>();
     }
 
     private static void MapDelete(RouteGroupBuilder group)
@@ -124,7 +136,8 @@ internal static class WorkflowWriteEndpoints
             return parsed.IsError
                 ? ((Result<DeleteWorkflowResponse>)parsed.Error).ToHttpResult()
                 : (await service.Handle(new DeleteWorkflowRequest(parsed.Value, By(callers)), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Workflows.WorkflowArchived>();
     }
 
     private static void MapTest(RouteGroupBuilder group)
@@ -138,7 +151,8 @@ internal static class WorkflowWriteEndpoints
             }
 
             return (await service.Handle(new TestWorkflowRequest(parsed.Value, body?.Revision, body?.Trigger?.ToJsonString(), body?.TriggerEvent, Pins(body), body?.WithModel == true, body?.WithAgents == true, By(callers)), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Workflows.Http.TestWorkflowResponse>();
     }
 
     private static List<TestPin>? Pins(TestWorkflowBody? body) =>

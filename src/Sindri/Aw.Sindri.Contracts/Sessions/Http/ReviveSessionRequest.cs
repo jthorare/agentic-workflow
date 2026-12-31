@@ -1,0 +1,7 @@
+using Aw.Sindri.Contracts.Ids;
+
+namespace Aw.Sindri.Contracts.Sessions.Http;
+
+/// <summary>'POST /sindri/launches/{launchId}/revive' (issue 6385): a person brings a lost agent that reports again back to live.</summary>
+/// <param name="Launch">The launch.</param>
+public sealed record ReviveSessionRequest(LaunchId Launch);

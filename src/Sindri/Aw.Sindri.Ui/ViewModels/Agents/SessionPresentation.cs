@@ -1,5 +1,5 @@
 using System.Globalization;
-using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Contracts.Sessions;
 
 namespace Aw.Sindri.Ui.ViewModels.Agents;
 

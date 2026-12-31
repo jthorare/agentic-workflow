@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
+using Aw.Sindri.Contracts.Memory;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Memory;
 
 namespace Aw.Sindri.Ui.ViewModels.Memory;
 

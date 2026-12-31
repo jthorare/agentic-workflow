@@ -1,6 +1,7 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.Boards;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -27,7 +28,7 @@ internal sealed class BoardCreateVerb(ControlPlaneClient client, Output output, 
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var answer = await client.Post<CreateBoardRequest, CreateBoardResponse>("/sindri/boards", new CreateBoardRequest(name, command.Repo, command.Project, command.Mine, command.Columns), ct).ConfigureAwait(false);
+        var answer = await client.Post<CreateBoardRequest, CreateBoardResponse>(SindriRoutes.BoardRoot, new CreateBoardRequest(name, command.Repo, command.Project, command.Mine, command.Columns), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

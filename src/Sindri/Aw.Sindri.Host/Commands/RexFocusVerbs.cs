@@ -1,7 +1,8 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Sessions;
-using Aw.Sindri.Features.FocusRexSession;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -32,7 +33,7 @@ internal sealed class RexFocusVerbs(ControlPlaneClient client, Output output, Fu
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var sent = await client.Post<FocusRexSessionRequest, FocusRexSessionResponse>("/sindri/rex/focus", new FocusRexSessionRequest(words[0]), ct).ConfigureAwait(false);
+        var sent = await client.Post<FocusRexSessionRequest, FocusRexSessionResponse>(SindriRoutes.BoardRexFocus, new FocusRexSessionRequest(words[0]), ct).ConfigureAwait(false);
         if (sent.IsError)
         {
             return await output.Error(sent.Error).ConfigureAwait(false);

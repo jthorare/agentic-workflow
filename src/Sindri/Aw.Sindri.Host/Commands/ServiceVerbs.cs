@@ -1,12 +1,11 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Setup.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Jobs;
-using Aw.Sindri.Features.ListServices;
-using Aw.Sindri.Features.PauseService;
-using Aw.Sindri.Features.ResumeService;
-using Aw.Sindri.Features.RunService;
+using JobId = Aw.Sindri.Contracts.Ids.JobId;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -55,7 +54,7 @@ internal sealed class ServiceVerbs(ControlPlaneClient client, Output output, Job
 
     private async Task<int> List(ServiceCommandLine command, CancellationToken ct)
     {
-        var answer = await client.GetView<ListServicesResponse>("/sindri/services", ct).ConfigureAwait(false);
+        var answer = await client.GetView<ListServicesResponse>(SindriRoutes.Services, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

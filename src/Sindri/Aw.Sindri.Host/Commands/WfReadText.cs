@@ -1,13 +1,9 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Workflows.Http;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Features.GetWorkflow;
-using Aw.Sindri.Features.GetWorkflowRun;
-using Aw.Sindri.Features.ListWorkflowBlocks;
-using Aw.Sindri.Features.ListWorkflowRuns;
-using Aw.Sindri.Features.ListWorkflows;
-using Aw.Sindri.Features.SearchWorkflowDocs;
 
 namespace Aw.Sindri.Host.Commands;
 

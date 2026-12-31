@@ -1,11 +1,13 @@
 using System.Globalization;
+using Aw.Sindri.Contracts.Linear;
+using Aw.Sindri.Contracts.Routes;
 
 namespace Aw.Sindri.Ui.Api.Linear;
 
 /// <summary>The paths of the Linear reads (Linear hub spec §3).</summary>
 internal static class LinearRoutes
 {
-    internal const string Issues = "/sindri/linear/issues";
+    internal const string Issues = SindriRoutes.LinearIssues;
 
     /// <summary>GET: the list for <paramref name="query"/>, only the filters it sets, each escaped.</summary>
     internal static string IssueList(LinearIssueQuery query)
@@ -39,7 +41,7 @@ internal static class LinearRoutes
     internal static string Comments(string key) => Issue(key) + "/comments";
 
     /// <summary>GET the connection, POST a key to save.</summary>
-    internal const string Connection = "/sindri/linear/connection";
+    internal const string Connection = SindriRoutes.LinearConnection;
 
     /// <summary>POST: the teams a pasted read key can see.</summary>
     internal const string ConnectionTeams = Connection + "/teams";
@@ -48,7 +50,7 @@ internal static class LinearRoutes
     internal const string ConnectionWrite = Connection + "/write";
 
     /// <summary>GET: the Linear triage queue and on-call status (#5249).</summary>
-    internal const string Triage = "/sindri/linear/triage";
+    internal const string Triage = SindriRoutes.LinearTriage;
 
     /// <summary>POST: toggle on-call auto-triage (#5249).</summary>
     internal const string TriageOnCall = Triage + "/on-call";

@@ -1,10 +1,13 @@
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Jobs.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Jobs;
-using Aw.Sindri.Features.ContextCalls;
-using Aw.Sindri.Features.GetJob;
 using Aw.Sindri.Host.Text;
+using JobId = Aw.Sindri.Contracts.Ids.JobId;
+using JobStartedResponse = Aw.Sindri.Contracts.Jobs.Http.JobStartedResponse;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -25,7 +28,7 @@ internal sealed class IndexVerbs(ControlPlaneClient client, Output output, JobFo
 {
     internal const string Usage = "index sync [<source>] [--detach] [--json] [--no-start] | index status [--json] | index purge <source>";
 
-    private const string StatusRoute = "/sindri/index/status";
+    private const string StatusRoute = SindriRoutes.IndexStatus;
     private const string SyncRoute = "/sindri/index/sync";
     private const string PurgeRoute = "/sindri/index/purge";
 

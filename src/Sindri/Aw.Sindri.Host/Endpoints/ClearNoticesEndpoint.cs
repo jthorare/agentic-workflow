@@ -9,7 +9,8 @@ internal static class ClearNoticesEndpoint
     internal static RouteGroupBuilder MapClearNotices(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/needs-you/notices/clear", static async (ClearNoticesRequest body, IService<ClearNoticesRequest, ClearNoticesResponse> service, CancellationToken ct) =>
-            (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Notices.ClearNoticesBody, Contracts.Notices.NoticesCleared>();
         return group;
     }
 }

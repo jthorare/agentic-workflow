@@ -124,7 +124,7 @@ internal sealed partial class ReviewChatViewModel
     }
 
     // Every session linked to a card, "Board / card"; the PR's own chat session is left out.
-    private static IEnumerable<ReviewAskTarget> TargetsOf(string board, IReadOnlyList<Api.Boards.BoardCardView> cards, string own) =>
+    private static IEnumerable<ReviewAskTarget> TargetsOf(string board, IReadOnlyList<Aw.Sindri.Contracts.Boards.BoardCardView> cards, string own) =>
         cards.SelectMany(card => (card.Sessions ?? []).Where(s => own.Length == 0 || !s.EndsWith(own, StringComparison.Ordinal)).Select(s => Target(s, board + " / " + card.Card.Title)));
 
     private static ReviewAskTarget Target(string session, string name)

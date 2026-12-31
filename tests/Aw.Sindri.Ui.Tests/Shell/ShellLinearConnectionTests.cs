@@ -21,7 +21,7 @@ public sealed class ShellLinearConnectionTests
         var server = new FakeSindriApi
         {
             Catalog = RouteAnswer.Api("commands", "catalog"),
-            QueueView = RouteAnswer.SpecShaped("queue", "extra-p4-waiting"),
+            QueueView = RouteAnswer.UiScenarios("queue", "extra-p4-waiting"),
             NeedsYouView = RouteAnswer.Api("needs-you", "empty"),
             LinearConnectAnswer = RouteAnswer.Api("linear-connect", "write-scope-unknown"),
             LinearConnectionAnswer = RouteAnswer.Api("linear-connection", "scope-unknown"),

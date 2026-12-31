@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Setup;
 using Aw.Sindri.Ui.Api.Setup;
 
 namespace Aw.Sindri.Ui.Testing;

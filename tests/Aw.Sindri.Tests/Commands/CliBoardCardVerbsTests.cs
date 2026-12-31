@@ -9,6 +9,7 @@ using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Commands;
@@ -204,7 +205,7 @@ public sealed class CliBoardCardVerbsTests : IDisposable
         ];
         var detail = BoardCardDetail.Of(_row, history);
         using var plain = JsonDocument.Parse(Json(new GetBoardCardResponse(new AsOf(5, 5, KnownInstants.Epoch, Rebuilding: false, Stalled: false), _row, detail.Links, detail.History)));
-        var fenced = McpFencing.Apply(plain.RootElement, FencePlan.BoardCard).GetRawText();
+        var fenced = JsonFencing.Apply(plain.RootElement, FencePlan.BoardCard).GetRawText();
         var api = new RoutedApi().OnRaw("/sindri/board-cards/" + Card, HttpStatusCode.OK, fenced);
 
         var code = await Run(api, terminal: false, "card", "show", Card);

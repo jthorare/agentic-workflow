@@ -1,0 +1,12 @@
+using Aw.Sindri.Contracts.Ids;
+namespace Aw.Sindri.Contracts.Home.Http;
+
+/// <summary>Create a work item (POST /sindri/items, 'sindri item add'; API spec §3.2): desk class, appends 'item.created'.</summary>
+/// <param name="Title">The title: 1–200 characters after trimming.</param>
+/// <param name="Repo">The repo it belongs to; null takes the caller's X-Sindri-Repo.</param>
+/// <param name="Body">The body, or null: at most 4,000 characters, never public.</param>
+/// <param name="Link">The tracker record it comes from, or null.</param>
+public sealed record CreateItemRequest(string Title, RepoName? Repo = null, string? Body = null, RecordKey? Link = null)
+{
+    public RecordKey? RunRecord { get; init; }
+}

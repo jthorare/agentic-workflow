@@ -6,6 +6,7 @@ using Aw.Kernel.Json;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Host.Mcp;
@@ -74,7 +75,7 @@ public sealed class CliWorkflowRunOutcomeTests : IDisposable
     public async Task Wf_run_show_keeps_one_fence_around_a_sentence_the_server_fenced(bool json)
     {
         using var plain = JsonDocument.Parse(Body(Run(new RunOutcome("stopped", "Nothing was built.", "session"))));
-        var fenced = McpFencing.Apply(plain.RootElement, FencePlan.WorkflowRun).GetRawText();
+        var fenced = JsonFencing.Apply(plain.RootElement, FencePlan.WorkflowRun).GetRawText();
 
         var code = await Show(fenced, terminal: false, json);
 

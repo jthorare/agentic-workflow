@@ -1,14 +1,12 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Home.Http;
+using Resources = Aw.Sindri.Contracts.Resources.Http;
+using Aw.Sindri.Contracts.Sessions.Http;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
-using Aw.Sindri.Features.GetRunSuspension;
-using Aw.Sindri.Features.RecordLimitHit;
-using Aw.Sindri.Features.SessionExit;
-using Aw.Sindri.Features.SessionHeartbeat;
 using Aw.Sindri.Host.Commands.SessionWrap;
-using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -18,7 +16,7 @@ internal sealed class ControlPlaneWrapCalls(ControlPlaneClient client) : IWrapCa
 {
     public async ValueTask<Result<Unit>> Heartbeat(LaunchId launch, LaunchSecret proof, SessionId? session, CancellationToken cancellationToken)
     {
-        var sent = await client.PostProven<SessionHeartbeatBody, SessionHeartbeatResponse>($"/sindri/sessions/{launch.Value}/heartbeat", new SessionHeartbeatBody(session), proof.Value, cancellationToken).ConfigureAwait(false);
+        var sent = await client.PostProven<SessionHeartbeatBody, SessionHeartbeatResponse>($"/sindri/sessions/{launch.Value}/heartbeat", new SessionHeartbeatBody(Session(session)), proof.Value, cancellationToken).ConfigureAwait(false);
         return sent.IsError ? sent.Error : Unit.Value;
     }
 
@@ -26,7 +24,7 @@ internal sealed class ControlPlaneWrapCalls(ControlPlaneClient client) : IWrapCa
 
     public async ValueTask<Result<Unit>> Exit(LaunchId launch, LaunchSecret proof, WrapExit ended, CancellationToken cancellationToken)
     {
-        var sent = await client.PostProven<SessionExitBody, SessionExitResponse>($"/sindri/sessions/{launch.Value}/exit", new SessionExitBody(ended.ExitCode, ended.Session, ended.Limit), proof.Value, cancellationToken).ConfigureAwait(false);
+        var sent = await client.PostProven<SessionExitBody, SessionExitResponse>($"/sindri/sessions/{launch.Value}/exit", new SessionExitBody(ended.ExitCode, Session(ended.Session), Limit(ended.Limit)), proof.Value, cancellationToken).ConfigureAwait(false);
         return sent.IsError ? sent.Error : Unit.Value;
     }
 
@@ -38,7 +36,14 @@ internal sealed class ControlPlaneWrapCalls(ControlPlaneClient client) : IWrapCa
 
     public async ValueTask<Result<Unit>> LimitHit(LaunchId launch, LaunchSecret proof, LimitHitKind kind, long peak, CancellationToken cancellationToken)
     {
-        var sent = await client.PostProven<LimitHitBody, RecordLimitHitResponse>($"/sindri/launches/{launch.Value}/limit-hit", new LimitHitBody(kind, peak), proof.Value, cancellationToken).ConfigureAwait(false);
+        var sent = await client.PostProven<Resources.LimitHitBody, Resources.RecordLimitHitResponse>($"/sindri/launches/{launch.Value}/limit-hit", new Resources.LimitHitBody((Resources.LimitHitKind)kind, peak), proof.Value, cancellationToken).ConfigureAwait(false);
         return sent.IsError ? sent.Error : Unit.Value;
     }
+
+    private static Contracts.Ids.SessionId? Session(SessionId? id) =>
+        id is { } value ? Contracts.Ids.SessionId.From(value.Value) : null;
+
+    private static Resources.LimitEnd? Limit(LimitEnd? limit) =>
+        limit is null ? null : new((Resources.LimitKind)limit.Kind, limit.Limit, limit.Peak,
+            limit.Peaks is { } p ? new Resources.LimitPeaks(p.MemoryBytes, p.CpuPercent, p.Tasks, p.WallSeconds) : null);
 }

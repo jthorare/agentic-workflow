@@ -17,7 +17,8 @@ internal static class ListLinearIssuesEndpoint
         {
             var list = await service.Handle(new ListLinearIssuesRequest(group, team, project, cycle, state, assignee, priority, label, after, limit), ct).ConfigureAwait(false);
             return list.IsError || callers.Current?.Class != CallerClass.Session ? list.ToHttpResult() : fencing.List(list.Value);
-        });
+        })
+            .WithContract<Contracts.Linear.LinearIssueList>();
         return group;
     }
 }

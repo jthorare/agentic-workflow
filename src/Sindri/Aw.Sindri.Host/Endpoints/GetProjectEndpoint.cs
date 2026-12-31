@@ -13,7 +13,8 @@ internal static class GetProjectEndpoint
         {
             var answer = await service.Handle(new GetProjectRequest(ProjectRoute.Segment(project)), ct).ConfigureAwait(false);
             return answer.IsError || callers.Current?.Class != CallerClass.Session ? answer.ToHttpResult() : fencing.One(answer.Value);
-        });
+        })
+            .WithContract<Contracts.Projects.ProjectOne>();
         return group;
     }
 }

@@ -1,7 +1,8 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.GetStatus;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -197,12 +198,12 @@ internal sealed class FollowVerbs(ControlPlaneClient client, Core.Control.IContr
     {
         if (afterSequence is not { } sequence)
         {
-            return await client.Get<GetStatusResponse>("/sindri/status", ct).ConfigureAwait(false);
+            return await client.Get<GetStatusResponse>(SindriRoutes.Status, ct).ConfigureAwait(false);
         }
 
-        var reflected = await client.GetAfter<GetStatusResponse>("/sindri/status", sequence, ct).ConfigureAwait(false);
+        var reflected = await client.GetAfter<GetStatusResponse>(SindriRoutes.Status, sequence, ct).ConfigureAwait(false);
         return reflected.IsError && reflected.Error.Code == SindriErrors.ViewsBehind.Code
-            ? await client.Get<GetStatusResponse>("/sindri/status", ct).ConfigureAwait(false)
+            ? await client.Get<GetStatusResponse>(SindriRoutes.Status, ct).ConfigureAwait(false)
             : reflected;
     }
 

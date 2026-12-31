@@ -1,8 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts.Context;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Context;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Context.Concepts;
 using Aw.Sindri.Ui.ViewModels;

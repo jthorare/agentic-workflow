@@ -1,6 +1,6 @@
 using System.Net;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
@@ -26,7 +26,7 @@ public sealed class ItemSheetPresentationTests
     private readonly FakeSindriApi _server = new()
     {
         Catalog = RouteAnswer.Api("commands", "catalog"),
-        QueueView = RouteAnswer.SpecShaped("queue", "extra-p4-waiting"),
+        QueueView = RouteAnswer.UiScenarios("queue", "extra-p4-waiting"),
         NeedsYouView = RouteAnswer.Api("needs-you", "empty"),
     };
 
@@ -77,7 +77,7 @@ public sealed class ItemSheetPresentationTests
     [Fact]
     public Task Opening_an_item_not_in_the_queue_leads_with_its_title_once_read_and_notifies_the_sheet_header() => UiThread.Run(async () =>
     {
-        _server.Items[UnlistedItem] = RouteAnswer.SpecShaped("items-id", "new");
+        _server.Items[UnlistedItem] = RouteAnswer.UiScenarios("items-id", "new");
         var (shell, run) = await Connected();
         var gate = _server.ItemGates[UnlistedItem] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var changed = new List<string>();

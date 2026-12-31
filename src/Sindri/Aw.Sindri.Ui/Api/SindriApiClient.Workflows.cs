@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Aw.Kernel;
-using Aw.Kernel.Json;
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Workflows;
 using Aw.Sindri.Ui.Api.Workflows;
 
 namespace Aw.Sindri.Ui.Api;
@@ -21,7 +22,7 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<WorkflowCreated>> CreateWorkflow(Uri api, string slug, string template, CancellationToken cancellationToken) =>
-        Call<WorkflowCreated>(api, HttpMethod.Post, WorkflowRoutes.Create(), cancellationToken, new CallOptions(Content: AwJson.Serialize(new CreateWorkflowBody(slug, template), Json)));
+        Call<WorkflowCreated>(api, HttpMethod.Post, WorkflowRoutes.Create(), cancellationToken, new CallOptions(Content: Payload.From(new CreateWorkflowBody(slug, template), Json)));
 
     /// <inheritdoc />
     public Task<Result<WorkflowView>> Workflow(Uri api, string slug, CancellationToken cancellationToken) =>
@@ -65,11 +66,11 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<WorkflowRunStarted>> StartWorkflowRun(Uri api, string slug, string? payloadJson, CancellationToken cancellationToken) =>
-        Call<WorkflowRunStarted>(api, HttpMethod.Post, WorkflowRoutes.Runs(slug), cancellationToken, new CallOptions(Content: AwJson.Serialize(new RunWorkflowBody(payloadJson), Json)));
+        Call<WorkflowRunStarted>(api, HttpMethod.Post, WorkflowRoutes.Runs(slug), cancellationToken, new CallOptions(Content: Payload.From(new RunWorkflowBody(payloadJson), Json)));
 
     /// <inheritdoc />
     public Task<Result<WorkflowRunStarted>> StartWorkflowRevisionRun(Uri api, string slug, int revision, string? payloadJson, CancellationToken cancellationToken) =>
-        Call<WorkflowRunStarted>(api, HttpMethod.Post, WorkflowRoutes.Runs(slug), cancellationToken, new CallOptions(Content: AwJson.Serialize(new RunRevisionBody(payloadJson, revision), Json)));
+        Call<WorkflowRunStarted>(api, HttpMethod.Post, WorkflowRoutes.Runs(slug), cancellationToken, new CallOptions(Content: Payload.From(new RunWorkflowBody(payloadJson, revision), Json)));
 
     /// <inheritdoc />
     public Task<Result<WorkflowRunCancelled>> CancelWorkflowRun(Uri api, string runId, CancellationToken cancellationToken) =>
@@ -77,27 +78,27 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<WorkflowRerunStarted>> RerunWorkflowRun(Uri api, string runId, string fromNode, bool carryOn, CancellationToken cancellationToken) =>
-        Call<WorkflowRerunStarted>(api, HttpMethod.Post, WorkflowRoutes.Rerun(runId), cancellationToken, new CallOptions(Content: AwJson.Serialize(new RerunRunBody(fromNode, carryOn), Json)));
+        Call<WorkflowRerunStarted>(api, HttpMethod.Post, WorkflowRoutes.Rerun(runId), cancellationToken, new CallOptions(Content: Payload.From(new RerunRunBody(fromNode, carryOn), Json)));
 
     /// <inheritdoc />
     public Task<Result<WorkflowRunSeen>> MarkWorkflowRunSeen(Uri api, string runId, CancellationToken cancellationToken) =>
         Call<WorkflowRunSeen>(api, HttpMethod.Post, WorkflowRoutes.Seen(runId), cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<Notices.NoticesCleared>> ClearNotices(Uri api, IReadOnlyList<Notices.ShownNotice> notices, CancellationToken cancellationToken) =>
-        Call<Notices.NoticesCleared>(api, HttpMethod.Post, "/sindri/needs-you/notices/clear", cancellationToken, new CallOptions(Content: AwJson.Serialize(new Notices.ClearNoticesBody(notices), Json)));
+    public Task<Result<Contracts.Notices.NoticesCleared>> ClearNotices(Uri api, IReadOnlyList<Contracts.Notices.ShownNotice> notices, CancellationToken cancellationToken) =>
+        Call<Contracts.Notices.NoticesCleared>(api, HttpMethod.Post, SindriRoutes.NeedsYouNoticesClear, cancellationToken, new CallOptions(Content: Payload.From(new Contracts.Notices.ClearNoticesBody(notices), Json)));
 
     /// <inheritdoc />
     public Task<Result<AgentNodeControlled>> TakeOverAgentNode(Uri api, string runId, string node, int itemIndex, CancellationToken cancellationToken) =>
-        Call<AgentNodeControlled>(api, HttpMethod.Post, WorkflowRoutes.TakeOver(runId, node), cancellationToken, new CallOptions(Content: AwJson.Serialize(new AgentNodeBody(itemIndex), Json)));
+        Call<AgentNodeControlled>(api, HttpMethod.Post, WorkflowRoutes.TakeOver(runId, node), cancellationToken, new CallOptions(Content: Payload.From(new AgentNodeBody(itemIndex), Json)));
 
     /// <inheritdoc />
     public Task<Result<StepAnswered>> AnswerStep(Uri api, string runId, string node, AnswerStepBody answer, CancellationToken cancellationToken) =>
-        Call<StepAnswered>(api, HttpMethod.Post, WorkflowRoutes.Answer(runId, node), cancellationToken, new CallOptions(Content: AwJson.Serialize(answer, Json)));
+        Call<StepAnswered>(api, HttpMethod.Post, WorkflowRoutes.Answer(runId, node), cancellationToken, new CallOptions(Content: Payload.From(answer, Json)));
 
     /// <inheritdoc />
     public Task<Result<AgentNodeControlled>> HandBackAgentNode(Uri api, string runId, string node, int itemIndex, CancellationToken cancellationToken) =>
-        Call<AgentNodeControlled>(api, HttpMethod.Post, WorkflowRoutes.HandBack(runId, node), cancellationToken, new CallOptions(Content: AwJson.Serialize(new AgentNodeBody(itemIndex), Json)));
+        Call<AgentNodeControlled>(api, HttpMethod.Post, WorkflowRoutes.HandBack(runId, node), cancellationToken, new CallOptions(Content: Payload.From(new AgentNodeBody(itemIndex), Json)));
 
     public Task<Result<WorkflowTemplateList>> WorkflowTemplates(Uri api, CancellationToken cancellationToken) =>
         Get<WorkflowTemplateList>(api, WorkflowRoutes.Templates(), cancellationToken);
@@ -119,7 +120,7 @@ internal sealed partial class SindriApiClient
             return SindriUiErrors.BadAnswer.With("the edits are not JSON");
         }
 
-        var content = AwJson.Serialize(new ApplyWorkflowOpsBody(baseRevision, ops), Json);
+        var content = Payload.From(new ApplyWorkflowOpsBody(baseRevision, ops), Json);
         return await Call<WorkflowOpsApplied>(api, HttpMethod.Post, WorkflowRoutes.Ops(slug), cancellationToken, new CallOptions(Content: content)).ConfigureAwait(false);
     }
 
@@ -137,13 +138,13 @@ internal sealed partial class SindriApiClient
             return SindriUiErrors.BadAnswer.With("the graph is not JSON");
         }
 
-        var content = AwJson.Serialize(new ReplaceWorkflowBody(baseRevision, spec), Json);
+        var content = Payload.From(new ReplaceWorkflowBody(baseRevision, spec), Json);
         return await Call<WorkflowOpsApplied>(api, HttpMethod.Put, WorkflowRoutes.One(slug), cancellationToken, new CallOptions(Content: content)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public Task<Result<WorkflowActivated>> ActivateWorkflow(Uri api, string slug, CancellationToken cancellationToken) =>
-        Call<WorkflowActivated>(api, HttpMethod.Post, WorkflowRoutes.Activate(slug), cancellationToken, new CallOptions(Content: AwJson.Serialize(new ActivateWorkflowBody(Revision: null), Json)));
+        Call<WorkflowActivated>(api, HttpMethod.Post, WorkflowRoutes.Activate(slug), cancellationToken, new CallOptions(Content: Payload.From(new ActivateWorkflowBody(Revision: null), Json)));
 
     /// <inheritdoc />
     public Task<Result<WorkflowPaused>> PauseWorkflow(Uri api, string slug, CancellationToken cancellationToken) =>
@@ -154,5 +155,5 @@ internal sealed partial class SindriApiClient
         Call<WorkflowArchived>(api, HttpMethod.Delete, WorkflowRoutes.One(slug), cancellationToken);
 
     public Task<Result<WorkflowValidated>> ValidateWorkflow(Uri api, string slug, int? revision, CancellationToken cancellationToken) =>
-        Call<WorkflowValidated>(api, HttpMethod.Post, WorkflowRoutes.Validate(), cancellationToken, new CallOptions(Content: AwJson.Serialize(new ValidateWorkflowBody(slug, revision, Spec: null), Json)));
+        Call<WorkflowValidated>(api, HttpMethod.Post, WorkflowRoutes.Validate(), cancellationToken, new CallOptions(Content: Payload.From(new ValidateWorkflowBody(slug, revision, Spec: null), Json)));
 }

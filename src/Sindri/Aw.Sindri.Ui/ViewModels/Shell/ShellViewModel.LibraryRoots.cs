@@ -1,6 +1,6 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Reviews;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Reviews;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.ViewModels.Reviews;

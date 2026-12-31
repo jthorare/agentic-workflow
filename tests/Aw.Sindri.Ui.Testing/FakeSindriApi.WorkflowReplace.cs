@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Workflows;
 using Aw.Sindri.Ui.Api.Workflows;
 
 namespace Aw.Sindri.Ui.Testing;

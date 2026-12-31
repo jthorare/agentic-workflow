@@ -1,12 +1,14 @@
 using System.Text;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Routes;
 
 namespace Aw.Sindri.Ui.Api;
 
 /// <summary>The routes of the Needs you reads (API P4), with their query strings: only the filters asked for are sent.</summary>
 internal static class NeedsYouRoutes
 {
-    internal const string NeedsYou = "/sindri/needs-you";
-    internal const string Requests = "/sindri/requests";
+    internal const string NeedsYou = SindriRoutes.NeedsYouNeedsYou;
+    internal const string Requests = SindriRoutes.NeedsYouRequests;
 
     /// <summary>GET /sindri/decisions with its filters.</summary>
     /// <param name="pending">True, false, or null for no filter.</param>

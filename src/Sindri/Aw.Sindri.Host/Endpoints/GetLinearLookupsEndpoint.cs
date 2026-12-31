@@ -14,7 +14,8 @@ internal static class GetLinearLookupsEndpoint
         {
             var read = await service.Handle(new GetLinearLookupsRequest(team), ct).ConfigureAwait(false);
             return read.IsError || callers.Current?.Class != CallerClass.Session ? read.ToHttpResult() : fencing.Lookups(read.Value);
-        });
+        })
+            .WithContract<Contracts.Linear.LinearLookups>();
         return group;
     }
 }

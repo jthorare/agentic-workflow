@@ -1,13 +1,17 @@
 using System.Text.RegularExpressions;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Jobs.Http;
+using Aw.Sindri.Contracts.Projects.Http;
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Setup.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Text;
-using Aw.Sindri.Features.AddRepo;
-using Aw.Sindri.Features.GetJob;
-using Aw.Sindri.Features.RunService;
 using Aw.Sindri.Host.Commands.SetupApply;
+using JobId = Aw.Sindri.Contracts.Ids.JobId;
+using JobStartedResponse = Aw.Sindri.Contracts.Jobs.Http.JobStartedResponse;
+using JobState = Aw.Sindri.Contracts.Jobs.Http.JobState;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -28,7 +32,7 @@ internal sealed partial class SetupApplyJobs(ControlPlaneClient client, TimeProv
     /// <returns>Null for added, the error otherwise.</returns>
     internal async Task<Error?> Add(string path, CancellationToken ct)
     {
-        var started = await client.Post<AddRepoRequest, JobStartedResponse>("/sindri/setup/repos", new AddRepoRequest(path), ct).ConfigureAwait(false);
+        var started = await client.Post<AddRepoRequest, JobStartedResponse>(SindriRoutes.SetupRepos, new AddRepoRequest(path), ct).ConfigureAwait(false);
         var id = started.IsSuccess ? started.Value.Value.JobId : RunningJob(started.Error);
         if (id is not { } job)
         {

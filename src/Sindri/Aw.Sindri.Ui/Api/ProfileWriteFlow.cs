@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Jobs;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Jobs;
 
 namespace Aw.Sindri.Ui.Api;
 

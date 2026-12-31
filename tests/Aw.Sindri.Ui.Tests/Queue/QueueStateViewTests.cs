@@ -27,7 +27,7 @@ public sealed class QueueStateViewTests : FrameHost
         Assert.True(Visible(window, "QueueProblemRetry"));
         Assert.DoesNotContain("SND-API-011", Named<TextBlock>(window, "QueueProblemText").Text, StringComparison.Ordinal);
 
-        Server.QueueView = RouteAnswer.SpecShaped("queue", "fixture");
+        Server.QueueView = RouteAnswer.UiScenarios("queue", "fixture");
         Click(window, "QueueProblemRetry");
         await Until(window, () => !shell.Queue.HasProblem && shell.Queue.Total > 0);
 
@@ -37,7 +37,7 @@ public sealed class QueueStateViewTests : FrameHost
         Assert.True(Visible(window, "QueueStale"));
         Assert.True(Visible(window, "QueueStaleRetry"));
 
-        Server.QueueView = RouteAnswer.SpecShaped("queue", "fixture");
+        Server.QueueView = RouteAnswer.UiScenarios("queue", "fixture");
         Click(window, "QueueStaleRetry");
         await Until(window, () => !shell.Queue.IsStale);
     });

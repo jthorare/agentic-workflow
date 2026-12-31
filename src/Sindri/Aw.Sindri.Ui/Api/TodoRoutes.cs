@@ -1,9 +1,11 @@
+using Aw.Sindri.Contracts.Routes;
+
 namespace Aw.Sindri.Ui.Api;
 
 /// <summary>The paths of the todo calls (todo spec §4.4). The id is escaped as one segment.</summary>
 internal static class TodoRoutes
 {
-    private const string Root = "/sindri/todos";
+    private const string Root = SindriRoutes.TodoRoot;
 
     internal static string List(string state) => $"{Root}?state={Uri.EscapeDataString(state)}";
 
