@@ -1,8 +1,7 @@
 using System.Globalization;
 using System.Text;
-using Aw.CodeIndex.Core.Facade;
-using Aw.CodeIndex.Core.Model;
-using Aw.Sindri.Features.CodeIndexReads;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Projects.Http;
 
 namespace Aw.Sindri.Host.Text;
 

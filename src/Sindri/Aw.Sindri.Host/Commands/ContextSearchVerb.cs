@@ -1,7 +1,8 @@
-using Aw.Sindri.Host.Commands.Context;
 using System.Globalization;
 using System.Text;
 using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Host.Commands.Context;
+using ContextErrors = Aw.Context.Core.ContextErrors;
 
 namespace Aw.Sindri.Host.Commands;
 

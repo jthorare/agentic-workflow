@@ -20,7 +20,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verb writes.</param>
 /// <param name="offline">The setup list without the control plane: what 'sindri setup' prints while Sindri isn't running (first-run spec decision 8).</param>
-internal sealed class SetupVerbs(ControlPlaneClient client, Output output, IService<GetSetupOfflineRequest, GetSetupResponse> offline)
+internal sealed class SetupVerbs(ControlPlaneClient client, Output output, IService<Features.GetSetup.GetSetupOfflineRequest, Features.GetSetup.GetSetupResponse> offline)
 {
     internal const string Usage = "setup [--json] | " + SetupApplyVerb.Usage + " | setup scan [--root DIR] [--depth N] [--json] | setup skip accounts|first-workflow [--undo] [--json]";
 
@@ -63,7 +63,7 @@ internal sealed class SetupVerbs(ControlPlaneClient client, Output output, IServ
     private async Task<int> Offline(Kernel.Error notRunning, bool json, CancellationToken ct)
     {
         _ = await output.Error(notRunning).ConfigureAwait(false);
-        var steps = await offline.Handle(new GetSetupOfflineRequest(), ct).ConfigureAwait(false);
+        var steps = await offline.Handle(new Features.GetSetup.GetSetupOfflineRequest(), ct).ConfigureAwait(false);
         if (steps.IsError)
         {
             return await output.Error(steps.Error).ConfigureAwait(false);

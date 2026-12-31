@@ -1,6 +1,6 @@
 using System.Net.Http.Headers;
-using Aw.Kernel;
 using Aw.Kernel.Json;
+using Aw.Kernel;
 
 namespace Aw.Sindri.Host.Commands;
 

@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Boards.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 
 namespace Aw.Sindri.Host.Commands;
@@ -45,7 +46,7 @@ internal sealed class MateSayVerb(ControlPlaneClient client, Output output, Func
 
     private async Task<Result<ApiAnswer<MessageMateResponse>>> Say(string text, CancellationToken ct)
     {
-        var chat = await client.Get<GetMateMessagesResponse>(MateEndpoints.Messages, ct).ConfigureAwait(false);
+        var chat = await client.Get<GetMateMessagesResponse>(SindriRoutes.BoardMateMessages, ct).ConfigureAwait(false);
         if (chat.IsError)
         {
             return chat.Error;
@@ -57,7 +58,7 @@ internal sealed class MateSayVerb(ControlPlaneClient client, Output output, Func
         }
 
         var body = new MessageMateBody(Guid.CreateVersion7().ToString("D"), text, conversation);
-        var sent = await client.Post<MessageMateBody, MessageMateResponse>(MateEndpoints.Messages, body, ct).ConfigureAwait(false);
+        var sent = await client.Post<MessageMateBody, MessageMateResponse>(SindriRoutes.BoardMateMessages, body, ct).ConfigureAwait(false);
         var lost = sent.IsError && (string.Equals(sent.Error.Code, SindriErrors.NotRunning.Code, StringComparison.Ordinal) || string.Equals(sent.Error.Code, SindriErrors.ApiTimeout.Code, StringComparison.Ordinal));
         return lost ? sent.Error with { Message = $"{sent.Error.Message}; {LookFirst}" } : sent;
     }

@@ -16,7 +16,7 @@ internal sealed class CodeIndexVerbs(ControlPlaneClient client, Output output)
 {
     private const string Form = "code-index status [--repo R] [--json] | symbols <query> [--repo R] [--prefix] [--concept C] [--json] | callers|callees <ref> [--depth 1..8] [--repo R] [--json]";
 
-    private static readonly string[] _attention = [CodeIndexErrors.IndexNotBuilt.Code, CodeIndexErrors.SymbolNotFound.Code, "SND-API-001", "SND-AUTH-002"];
+    private static readonly string[] _attention = ["SND-CODEIDX-013", "SND-CODEIDX-011", "SND-API-001", "SND-AUTH-002"];
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {

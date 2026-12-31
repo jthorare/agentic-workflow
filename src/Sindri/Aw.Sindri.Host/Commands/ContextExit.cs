@@ -1,3 +1,5 @@
+using ContextErrors = Aw.Context.Core.ContextErrors;
+
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>The exit codes of the context verbs (context spec §8.6): 0 ok, 1 attention, 2 a tool error, 75 the heavy-job lock stayed busy.</summary>

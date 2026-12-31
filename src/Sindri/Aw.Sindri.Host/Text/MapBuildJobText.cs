@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using Aw.Sindri.Features.ContextCalls;
+using Aw.Sindri.Contracts.Context.Http;
 
 namespace Aw.Sindri.Host.Text;
 

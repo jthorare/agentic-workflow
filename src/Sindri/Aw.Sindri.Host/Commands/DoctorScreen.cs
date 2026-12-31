@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Doctor;
+using Aw.Sindri.Features.RunDoctor;
 
 namespace Aw.Sindri.Host.Commands;
 

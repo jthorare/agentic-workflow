@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text;
 using Aw.Kernel.Text;
 using Aw.Sindri.Contracts.Context.Http;
@@ -57,7 +58,7 @@ internal static class ContextLensText
         Code(text, bands.Code);
         foreach (var edge in edges)
         {
-            _ = text.AppendLine(Invariant($"edge {edge.From.Value} {EdgeRules.Name(edge.Type)} {edge.To.Value}  {edge.Provenance.ToString().ToLowerInvariant()} {(edge.Confirmed ? "confirmed" : "suggested")} {edge.Confidence:0.00}  {edge.Link.Value}"));
+            _ = text.AppendLine(Invariant($"edge {edge.From.Value} {JsonNamingPolicy.KebabCaseLower.ConvertName(edge.Type.ToString())} {edge.To.Value}  {edge.Provenance.ToString().ToLowerInvariant()} {(edge.Confirmed ? "confirmed" : "suggested")} {edge.Confidence:0.00}  {edge.Link.Value}"));
         }
 
         foreach (var conflict in conflicts)

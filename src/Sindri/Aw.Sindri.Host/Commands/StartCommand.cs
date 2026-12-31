@@ -1,8 +1,8 @@
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Contracts.Routes;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core;
 using Aw.Sindri.Host.Daemon;
 
 namespace Aw.Sindri.Host.Commands;

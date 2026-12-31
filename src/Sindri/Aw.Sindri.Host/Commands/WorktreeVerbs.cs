@@ -3,8 +3,8 @@ using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Projects.Http;
 using Aw.Sindri.Contracts.Routes;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Sandbox.Plan;
+using Aw.Sindri.Core;
 using WorktreeView = Aw.Sindri.Contracts.Projects.Http.WorktreeView;
 
 namespace Aw.Sindri.Host.Commands;

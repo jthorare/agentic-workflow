@@ -1,5 +1,5 @@
-using System.Text;
 using System.Text.Json;
+using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Linear.Http;
 using Aw.Sindri.Core;
@@ -153,7 +153,7 @@ internal sealed class LinearVerbs(ControlPlaneClient client, Output output, Func
     {
         if (warning is not null)
         {
-            var missed = string.Equals(warning, LinearHubErrors.NotStored.Code, StringComparison.Ordinal) ? "store" : "record";
+            var missed = string.Equals(warning, "SND-LINEAR-013", StringComparison.Ordinal) ? "store" : "record";
             await output.Notice($"warning {warning}: Linear has it, but Sindri didn't {missed} it; don't send it again").ConfigureAwait(false);
         }
     }

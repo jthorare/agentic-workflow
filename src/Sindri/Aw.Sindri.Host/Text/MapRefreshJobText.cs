@@ -1,5 +1,5 @@
 using System.Globalization;
-using Aw.Sindri.Features.ContextCalls;
+using Aw.Sindri.Contracts.Context.Http;
 
 namespace Aw.Sindri.Host.Text;
 

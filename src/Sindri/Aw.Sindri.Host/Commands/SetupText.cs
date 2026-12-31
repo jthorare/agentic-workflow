@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Aw.Sindri.Contracts.Setup.Http;
-using Aw.Sindri.Core.Setup;
+using Aw.Sindri.Contracts.Workflows.Http;
 using SetupState = Aw.Sindri.Contracts.Setup.Http.SetupState;
 
 namespace Aw.Sindri.Host.Commands;
@@ -9,11 +9,24 @@ namespace Aw.Sindri.Host.Commands;
 /// <summary>The setup list as 'sindri setup' prints it: one line per step with its plain title, its state and what is true now, then how many are done.</summary>
 internal static class SetupText
 {
+    internal static string Render(Features.GetSetup.GetSetupResponse setup)
+    {
+        ArgumentNullException.ThrowIfNull(setup);
+        return Render(setup.Steps.Select(static step => new SetupStep(
+            (SetupStepId)step.Id, step.Title, (SetupState)step.State, step.Why, step.Detail, Error: null, Action: null,
+            step.Progress is { } progress ? new SetupProgress(progress.Done, progress.Total, progress.Unit) : null)).ToList());
+    }
+
     internal static string Render(GetSetupResponse setup)
     {
         ArgumentNullException.ThrowIfNull(setup);
+        return Render(setup.Steps);
+    }
+
+    private static string Render(IReadOnlyList<SetupStep> steps)
+    {
         var text = new StringBuilder();
-        foreach (var step in setup.Steps)
+        foreach (var step in steps)
         {
             _ = text.Append(State(step.State).PadRight(9)).Append(' ').Append(step.Title).Append(": ").Append(Say(step));
             if (step.Progress is { } progress && step.State != SetupState.Done)
@@ -24,8 +37,8 @@ internal static class SetupText
             _ = text.Append('\n');
         }
 
-        var done = setup.Steps.Count(static s => s.State is SetupState.Done or SetupState.Skipped);
-        return text.Append(string.Create(CultureInfo.InvariantCulture, $"{done} of {setup.Steps.Count} steps done.\n")).ToString();
+        var done = steps.Count(static s => s.State is SetupState.Done or SetupState.Skipped);
+        return text.Append(string.Create(CultureInfo.InvariantCulture, $"{done} of {steps.Count} steps done.\n")).ToString();
     }
 
     // A finished step says what it did; one that is open says why; a skipped one says why and what to do about it.

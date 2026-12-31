@@ -1,7 +1,7 @@
 using System.Text;
 using Aw.Kernel;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core;
 
 namespace Aw.Sindri.Host.Commands;
 

@@ -1,8 +1,9 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text;
-using Aw.Context.Core.Graph;
-using Aw.Context.Core.Results;
-using Aw.Context.Core.Trust;
+using Aw.Kernel.Text;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Ids;
 
 namespace Aw.Sindri.Host.Text;
 
@@ -16,10 +17,10 @@ internal static class ContextGraphText
     internal static string Node(NodeView view, bool fence)
     {
         var text = new StringBuilder(Invariant($"node {view.Node.Key.Value} · map {view.MapVersion}\n"));
-        _ = text.AppendLine(Invariant($"  {Fenced(view.Node.Label, view.Node.Trust, fence)} · {Kind(view.Node.Key)} · {Facts(view.Node.ToFact())}"));
+        _ = text.AppendLine(Invariant($"  {Fenced(view.Node.Label, view.Node.Trust, fence)} · {Kind(view.Node.Key)} · {Facts(view.Node)}"));
         _ = text.AppendLine(view.Aliases.Count == 0 ? "aliases: none" : "aliases: " + string.Join(", ", view.Aliases.Select(a => a.Value)));
-        Edges(text, "out", [.. view.Out.Select(e => e.ToFact())], e => Invariant($"{EdgeRules.Name(e.Type)} {e.To.Value}"));
-        Edges(text, "in", [.. view.In.Select(e => e.ToFact())], e => Invariant($"{e.From.Value} {EdgeRules.Name(e.Type)} this"));
+        Edges(text, "out", [.. view.Out.Select(static e => new EdgeFact(e.From, e.Type, e.To, e.Provenance, e.Confirmed, e.Trust, e.Order))], e => Invariant($"{JsonNamingPolicy.KebabCaseLower.ConvertName(e.Type.ToString())} {e.To.Value}"));
+        Edges(text, "in", [.. view.In.Select(static e => new EdgeFact(e.From, e.Type, e.To, e.Provenance, e.Confirmed, e.Trust, e.Order))], e => Invariant($"{e.From.Value} {JsonNamingPolicy.KebabCaseLower.ConvertName(e.Type.ToString())} this"));
         return text.ToString();
     }
 
@@ -36,7 +37,7 @@ internal static class ContextGraphText
             _ = text.AppendLine(Invariant($"  depth {n.Depth}  {n.Node.Key.Value}  {Fenced(n.Node.Label, n.Node.Trust, fence)}  {TrustWord(n.Node.Trust)}{Draft(n.Node.Confirmed)}"));
         }
 
-        Edges(text, "edges", view.Edges, e => Invariant($"{e.From.Value} {EdgeRules.Name(e.Type)} {e.To.Value}"));
+        Edges(text, "edges", view.Edges, e => Invariant($"{e.From.Value} {JsonNamingPolicy.KebabCaseLower.ConvertName(e.Type.ToString())} {e.To.Value}"));
         return text.ToString();
     }
 
@@ -51,7 +52,7 @@ internal static class ContextGraphText
         var i = 0;
         foreach (var step in view.Steps)
         {
-            var name = EdgeRules.Name(step.Edge.Type);
+            var name = JsonNamingPolicy.KebabCaseLower.ConvertName(step.Edge.Type.ToString());
             var arrow = step.Forward ? name + " →" : "← " + name;
             _ = text.AppendLine(Invariant($"  {++i}. {arrow} {step.Node.Key.Value}  {Fenced(step.Node.Label, step.Node.Trust, fence)}  {TrustWord(step.Node.Trust)}{Draft(step.Edge.Confirmed && step.Node.Confirmed)}"));
         }
@@ -68,7 +69,7 @@ internal static class ContextGraphText
         }
     }
 
-    private static string Facts(NodeFact node) =>
+    private static string Facts(NodeDetail node) =>
         $"{Word(node.Provenance)}, {(node.Confirmed ? "confirmed" : "draft")}, {TrustWord(node.Trust)}";
 
     private static string TrustWord(Trust trust) => trust == Trust.Trusted ? "trusted" : "untrusted";

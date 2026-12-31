@@ -90,11 +90,11 @@ internal sealed class LinearProjectVerbs(ControlPlaneClient client, Output outpu
         {
             if (command.One("--" + flag) is { } value)
             {
-                set[field] = LinearChangeFields.Json(value);
+                set[field] = LinearProjectOpened.Json(value);
             }
             else if (command.Switches.Contains("--clear-" + flag))
             {
-                set[field] = LinearChangeFields.Json(value: null);
+                set[field] = LinearProjectOpened.Json(value: null);
             }
         }
 

@@ -1,4 +1,6 @@
 using Aw.Kernel;
+using ContextErrors = Aw.Context.Core.ContextErrors;
+using QueryRules = Aw.Context.Core.Engine.QueryRules;
 
 namespace Aw.Sindri.Host.Commands;
 

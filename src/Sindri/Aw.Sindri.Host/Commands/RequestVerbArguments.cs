@@ -1,8 +1,8 @@
 using Aw.Kernel;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Requests;
 using Aw.Sindri.Core.Text;
+using Aw.Sindri.Core;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -192,10 +192,9 @@ internal static class RequestVerbArguments
             return SindriErrors.InvalidInput.With("decide needs a decision and a choice: sindri decide <decisionId> <choice> [--note <note>]");
         }
 
-        var decision = RequestRoute.Decision(words[0]);
-        if (decision.IsError)
+        if (!DecisionId.TryParse(words[0], provider: null, out var decision))
         {
-            return decision.Error;
+            return SindriErrors.InvalidInput.With("'" + SafeText.Line(SafeText.Escape(words[0]), 80) + "' isn't a decision id (DEC-…)");
         }
 
         if (!DecisionOption.TryFrom(words[1], out var choice))
@@ -203,7 +202,7 @@ internal static class RequestVerbArguments
             return SindriErrors.InvalidInput.With($"'{SafeText.Line(SafeText.Escape(words[1]), 80)}' isn't a choice (lower-case letters and '-')");
         }
 
-        parsed.Decision = decision.Value;
+        parsed.Decision = decision;
         parsed.Choice = choice;
         return null;
     }

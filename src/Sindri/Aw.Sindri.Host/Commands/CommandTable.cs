@@ -1,12 +1,12 @@
 using System.Text.Json;
 using Aw.Context.Core.Facade;
 using Aw.Kernel.Telemetry;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core;
 using Aw.Sindri.Host.Commands.Probe;
 using Aw.Sindri.Host.Daemon;
 

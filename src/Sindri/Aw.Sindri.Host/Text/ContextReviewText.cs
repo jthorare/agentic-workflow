@@ -1,11 +1,9 @@
 using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
-using Aw.Context.Core.Proposals;
-using Aw.Context.Core.Results;
-using Aw.Context.Core.Review;
-using Aw.Context.Core.Trust;
-using Aw.Sindri.Features.ContextCalls;
+using System.Text;
+using Aw.Kernel.Text;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Reviews.Http;
 
 namespace Aw.Sindri.Host.Text;
 

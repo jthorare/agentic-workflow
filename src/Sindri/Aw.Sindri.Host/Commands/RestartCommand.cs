@@ -2,9 +2,9 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Contracts.Routes;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Lease;
+using Aw.Sindri.Core;
 
 namespace Aw.Sindri.Host.Commands;
 

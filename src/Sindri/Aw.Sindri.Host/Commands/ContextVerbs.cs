@@ -2,6 +2,8 @@ using System.Globalization;
 using Aw.Sindri.Contracts.Context.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Host.Text;
+using ContextErrors = Aw.Context.Core.ContextErrors;
+using QueryRules = Aw.Context.Core.Engine.QueryRules;
 
 namespace Aw.Sindri.Host.Commands;
 

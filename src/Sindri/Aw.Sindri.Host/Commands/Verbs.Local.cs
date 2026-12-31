@@ -1,6 +1,6 @@
 using Aw.Kernel.Services;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Doctor;
+using Aw.Sindri.Core;
 using Aw.Sindri.Features.InitProfile;
 using Aw.Sindri.Features.RunDoctor;
 using Aw.Sindri.Features.SetProfileKey;

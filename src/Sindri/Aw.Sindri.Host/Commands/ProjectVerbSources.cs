@@ -1,8 +1,8 @@
 using System.Text;
 using Aw.Kernel;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Projects.Cards;
 using Aw.Sindri.Core.Projects.Sources;
+using Aw.Sindri.Core;
 
 namespace Aw.Sindri.Host.Commands;
 

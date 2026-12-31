@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
-using Aw.Kernel;
+using System.Text;
 using Aw.Kernel.Text;
+using Aw.Kernel;
 using Aw.Redaction;
 using Aw.Sindri.Contracts.Linear.Http;
 using Aw.Sindri.Core.Text;
@@ -24,7 +24,7 @@ internal static class LinearEditConflict
     /// <returns>Whether Linear's text must be neither printed nor replaced.</returns>
     public static bool Hidden(GetLinearIssueResponse read, IReadOnlyDictionary<string, JsonElement> opened) =>
         read.Title.Contains(read.Record, StringComparison.Ordinal)   // why: a withheld record is stored with its key as the title
-        || opened.Values.Any(static v => v.GetString() is { } text && (text.Contains("[REDACTED:", StringComparison.Ordinal) || text.Contains(RecordBatches.WithheldComment, StringComparison.Ordinal)));
+        || opened.Values.Any(static v => v.GetString() is { } text && (text.Contains("[REDACTED:", StringComparison.Ordinal) || text.Contains("[withheld by the scrubber]", StringComparison.Ordinal)));
 
     /// <summary>Whether a refusal carries a title or a description of Linear's.</summary>
     /// <param name="error">The route's refusal.</param>
