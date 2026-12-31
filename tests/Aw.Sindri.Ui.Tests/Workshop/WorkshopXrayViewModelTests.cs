@@ -77,6 +77,36 @@ public sealed class WorkshopXrayViewModelTests
     }
 
     [Fact]
+    public void Fenced_trace_fields_render_as_plain_text_without_decoding_unfenced_values()
+    {
+        static string Fence(string value) => $"<untrusted source=\"sindri:workshop\">{value}</untrusted>";
+        var entry = new WorkshopXrayEntryView(Fence("GET"), Fence("/orders?a=1&amp;b=2"), 200, 14, null,
+            Fence("src/orders.cs"), 42, Fence("List\n"), [Fence("SELECT ? WHERE id &lt; ?"), "SELECT '&amp;'"]);
+
+        var row = WorkshopXrayRow.From(entry);
+
+        Assert.Equal("GET /orders?a=1&b=2 · 200 · 14 ms", row.HeaderText);
+        Assert.Equal("src/orders.cs:42 · List", row.HandlerText);
+        Assert.Equal(["SELECT ? WHERE id < ?", "SELECT '&amp;'"], row.SqlQueries);
+    }
+
+    [Fact]
+    public async Task Front_door_requests_without_otlp_spans_show_the_http_count()
+    {
+        var api = new FakeSindriApi
+        {
+            WorkshopRuns = [new WorkshopRunView("run-1", "demo", "/work/demo", "ready", null, null, A.Noon, null, [])],
+            WorkshopXray = new WorkshopXrayView("run-1", "http://localhost:4101", "http://127.0.0.1:54102", SpanCount: 0,
+                [new WorkshopXrayEntryView("GET", "/orders", 200, 14, null, null, null, null, [])]),
+        };
+        var vm = new WorkshopXrayViewModel(api, static () => _apiUrl);
+
+        await vm.Toggle(TestContext.Current.CancellationToken);
+
+        Assert.Equal("1 HTTP request", vm.StatusText);
+    }
+
+    [Fact]
     public async Task Correlated_entries_format_http_handler_sql_and_strip_untrusted_control_chars()
     {
         var api = new FakeSindriApi
