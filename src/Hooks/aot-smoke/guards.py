@@ -1,0 +1,113 @@
+"""Exercise public Claude dispatch against a published aw-hook and private judge."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+binary = str(Path(sys.argv.pop(1)).resolve())
+
+
+class Guards(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name).resolve()
+        self.repo = self.home / "repo"
+        (self.repo / ".git").mkdir(parents=True)
+        self.state = self.home / "state"
+        self.transcript = self.home / "chat.jsonl"
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("AW_", "GIT_", "GH_"))}
+        self.env.update(HOME=str(self.home), AW_STATE_DIR=str(self.state), AW_LOG_LEVEL="none",
+                        PATH=str(self.home) + os.pathsep + self.env["PATH"], AW_JUDGE_BIN=str(self.home / "judge"))
+        self.stub("judge", 'case "$1" in ask-check|prompt-sort) cat > "$HOME/$1"; echo "{}";; esac')
+
+    def stub(self, name, body):
+        tool = self.home / name
+        tool.write_text("#!/bin/sh\n" + body + "\n")
+        tool.chmod(0o700)
+
+    def invoke(self, event, name, **fields):
+        data = dict(session_id="s1", cwd=str(self.repo), **fields)
+        return subprocess.run([binary, event, "--provider", "claude", "--only", name],
+                              cwd=self.repo, env=self.env, input=json.dumps(data), text=True,
+                              capture_output=True, timeout=15)
+
+    def shell(self, command, hook="block-push-main"):
+        return self.invoke("pre-tool-use", hook, tool_name="Bash", tool_input=dict(command=command))
+
+    def test_here_string(self):
+        for value in ('"$value"', "''", "'two words'"):
+            with self.subTest(value=value):
+                result = self.shell(f"cat <<< {value}\ngit push origin main")
+                self.assertEqual(result.returncode, 2, result)
+        self.assertEqual(self.shell("cat <<'END'\ngit push origin main\nEND").returncode, 0)
+
+    def test_remote_timeout(self):
+        sessions = self.state / "judge/sessions"
+        sessions.mkdir(parents=True)
+        (sessions / "s1.json").write_text('{"auto_continued_at":"2026-01-01"}')
+        self.stub("git", 'touch "$HOME/started"; exec sleep 10')
+        result = self.shell("gh pr merge 123 --squash -R owner/name", "external-write-guard")
+        self.assertTrue((self.home / "started").exists(), result)
+        self.assertEqual(result.returncode, 2, result)
+        self.assertIn("auto-continued", result.stderr)
+
+    def test_large_transcript(self):
+        with self.transcript.open("w") as stream:
+            stream.seek(17 * 1024 * 1024)
+            stream.write('\n{"type":"assistant","message":{"content":"Done.","usage":{"input_tokens":250000}}}\n')
+        with self.subTest("completion"):
+            result = self.invoke("stop", "done-gate", transcript_path=str(self.transcript))
+            self.assertIn("no evidence", result.stderr, result)
+        result = self.invoke("post-tool-use", "context-guard", tool_name="Read", transcript_path=str(self.transcript))
+        self.assertIn("250000", result.stdout, result)
+        self.assertEqual(int((self.state / "context-guard/state/s1.size").read_text()), self.transcript.stat().st_size)
+        link = self.home / "link"
+        link.symlink_to(self.transcript)
+        self.assertEqual(self.invoke("stop", "done-gate", transcript_path=str(link)).returncode, 0)
+
+    def test_read_images(self):
+        def read(name):
+            path = self.repo / name
+            path.touch()
+            return dict(type="tool_use", name="Read", input=dict(file_path=str(path)))
+
+        def line(role, content):
+            return json.dumps(dict(type=role, message=dict(content=content)))
+
+        mentioned = self.repo / "mentioned.png"
+        mentioned.touch()
+        self.transcript.write_text("\n".join([
+            line("assistant", [read("previous.png")]), line("user", "next"),
+            line("assistant", [read("first.png"), read("more recent.JPG"), read("notes.txt")]),
+            line("user", [dict(type="tool_result", content=str(mentioned))]),
+            line("assistant", [dict(type="text", text=f"Should I open {mentioned}?")])]))
+        result = self.invoke("stop", "done-gate", transcript_path=str(self.transcript))
+        self.assertEqual(result.returncode, 0, result)
+        request = json.loads((self.home / "ask-check").read_text())
+        self.assertEqual(request.get("images"), [str(self.repo / s) for s in ("more recent.JPG", "first.png")])
+        self.assertTrue(request["imagesBestEffort"])
+
+    def test_prompt_limits(self):
+        images = [self.repo / f"{i}.png" for i in range(5)]
+        for path in images:
+            path.touch()
+        secret = self.home / "outside.jpg"
+        secret.touch()
+        link = self.repo / "link.jpg"
+        link.symlink_to(secret)
+        large = self.repo / "large.png"
+        with large.open("wb") as image:
+            image.truncate(4194305)
+        prompt = "Consider " + " ".join(map(str, [*images, link, large, images[-1]]))
+        result = self.invoke("user-prompt-submit", "prompt-sort", prompt=prompt)
+        self.assertEqual(result.returncode, 0, result)
+        request = json.loads((self.home / "prompt-sort").read_text())
+        self.assertEqual(request["images"], list(map(str, images[:0:-1])))
+        self.assertTrue(request["imagesBestEffort"])
+
+
+unittest.main(verbosity=2)

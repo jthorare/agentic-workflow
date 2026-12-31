@@ -30,6 +30,28 @@ internal static partial class SafeRegularFile
         return null;
     }
 
+    internal static (string Text, long Length)? ReadTranscript(string path)
+    {
+        const int TailBytes = 1_048_576;
+        try
+        {
+            using var handle = OpenRead(path);
+            if (handle == null)
+            {
+                return null;
+            }
+
+            using var stream = new FileStream(handle, FileAccess.Read);
+            var length = stream.Length;
+            var buffer = new byte[Math.Min(length, TailBytes)];
+            stream.Position = length - buffer.Length;
+            var count = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+            return (System.Text.Encoding.UTF8.GetString(buffer, 0, count), length);
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
+
     internal static string? ReadText(string path)
     {
         try

@@ -12,7 +12,6 @@ namespace Aw.Hooks.Infrastructure;
 /// </summary>
 internal sealed class HookFilesystem(HooksSettings settings, IHookJsonEngine json, TimeProvider clock) : IHookFilesystem
 {
-    private const int TranscriptTailBytes = 1_048_576;
 
     private readonly HooksSettings _settings = settings;
     private readonly IHookJsonEngine _json = json;
@@ -60,7 +59,11 @@ internal sealed class HookFilesystem(HooksSettings settings, IHookJsonEngine jso
 
         try
         {
-            var tail = ReadTailText(transcriptPath, TranscriptTailBytes);
+            if (SafeRegularFile.ReadTranscript(transcriptPath) is not { Text: var tail })
+            {
+                return null;
+            }
+
             var lines = tail.Split('\n');
             for (var i = lines.Length - 1; i >= 0; i--)
             {
@@ -185,18 +188,6 @@ internal sealed class HookFilesystem(HooksSettings settings, IHookJsonEngine jso
         }
 
         return item.TryGetProperty("text", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString() : null;
-    }
-
-    private static string ReadTailText(string path, int maxBytes)
-    {
-        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        if (fs.Length > maxBytes)
-        {
-            _ = fs.Seek(-maxBytes, SeekOrigin.End);
-        }
-
-        using var reader = new StreamReader(fs, Encoding.UTF8);
-        return reader.ReadToEnd();
     }
 
     private static string ResolveCanonicalPath(string path)

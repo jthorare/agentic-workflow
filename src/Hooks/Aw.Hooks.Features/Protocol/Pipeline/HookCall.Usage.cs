@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json.Nodes;
 using Aw.Hooks.Core.Model;
 
@@ -11,15 +10,15 @@ internal sealed partial class HookCall
 
     internal async Task<HookDecision> Context()
     {
-        if (Sid.Length == 0 || _event.TranscriptPath is not { Length: > 0 } path || Files.Read(path) is not { } text)
+        if (Sid.Length == 0 || _event.TranscriptPath is not { Length: > 0 } path
+            || Files.ReadTranscript(path) is not (var text, var bytes))
         {
             return Allow;
         }
 
         var dir = Env("AW_CONTEXT_GUARD_DIR", State + "/context-guard");
         var size = Env("AW_CONTEXT_GUARD_STATE_DIR", State + "/context-guard/state") + "/" + Sid + ".size";
-        _ = int.TryParse(Files.Read(size), CultureInfo.InvariantCulture, out var last);
-        var bytes = Encoding.UTF8.GetByteCount(text);
+        _ = long.TryParse(Files.Read(size), CultureInfo.InvariantCulture, out var last);
         if (bytes - last < Budget("AW_CONTEXT_GUARD_GROWTH_GATE_BYTES", 20000))
         {
             return Allow;

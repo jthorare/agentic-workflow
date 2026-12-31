@@ -12,25 +12,36 @@ binary = str(Path(sys.argv[1]).resolve())
 with tempfile.TemporaryDirectory() as temp:
     root = Path(temp)
     state = root / "state"
-    env = dict(os.environ, HOME=temp, AW_STATE_DIR=str(state), AW_LOG_LEVEL="none",
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("AW_", "GIT_"))}
+    env.update(HOME=temp, AW_STATE_DIR=str(state), AW_LOG_LEVEL="none",
                PATH=temp + os.pathsep + os.environ["PATH"])
-    for key in ("AW_JUDGE_CHILD", "AW_JUDGE_BIN", "AW_HOOK_LEGACY", "AW_HOOK_COST_DISABLE"):
-        env.pop(key, None)
 
     def invoke(event, data, *args):
         return subprocess.run([binary, event, "--provider", "claude", *args],
                               cwd=root, env=env, input=json.dumps(data), text=True,
                               timeout=10, capture_output=True, check=True)
 
-    subprocess.run(["git", "init", "-q", "-b", "feature"], cwd=root, check=True)
+    subprocess.run(["git", "init", "-q", "-b", "feature"], cwd=root, env=env, check=True)
+    (root / "sub").mkdir()
     over_budget = []
-    for command, maximum in (("ls -la", 25), ("git push origin HEAD", 60)):
+    for command, maximum in (("ls -la", 25), ("git -C sub push origin HEAD", 60)):
+        # Prove which path we are timing without writing a trace during the sample.
+        trace = root / "git.trace"
+        env["GIT_TRACE"] = str(trace)
+        data = dict(session_id="bench", tool_name="Bash", tool_input=dict(command=command))
+        probe = invoke("pre-tool-use", data)
+        del env["GIT_TRACE"]
+        assert not probe.stdout and not probe.stderr, probe
+        if command.startswith("git "):
+            assert "branch --show-current" in trace.read_text()
+        else:
+            assert not trace.exists()
         times = []
         for _ in range(100):
             start = time.monotonic()
-            invoke("pre-tool-use", dict(session_id="bench", tool_name="Bash",
-                                       tool_input=dict(command=command)))
+            result = invoke("pre-tool-use", data)
             times.append((time.monotonic() - start) * 1000)
+            assert not result.stdout and not result.stderr, result
         p95 = sorted(times)[94]
         print(f"{command} p95 {p95:.1f} ms", flush=True)
         if p95 >= maximum:

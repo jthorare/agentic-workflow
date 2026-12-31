@@ -11,6 +11,7 @@ internal sealed class ShellWords(bool blankQuotes)
     private char _quote;
     private bool _started;
     private string? _heredoc;
+    private bool _hereString;
 
     internal static IEnumerable<(string[] Words, string End)> Commands(string text, bool blankQuotes = false)
     {
@@ -67,6 +68,14 @@ internal sealed class ShellWords(bool blankQuotes)
     {
         if (_word.Length > 0 && _word.ToString().All(char.IsAsciiDigit)) { _started = false; _word.Clear(); }
         Finish();
+        // A here-string consumes one shell word, including its quotes, and no later lines.
+        if (line.AsSpan(i).StartsWith("<<<", StringComparison.Ordinal))
+        {
+            i += 2;
+            _hereString = true;
+            return;
+        }
+
         var m = Regex.Match(line[i..], @"^(?<op><<-?|>>?|<)(?:&)?[ \t]*['""\\]?(?<tag>[^ \t;'""&|\n]+)['""]?",
             RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(100));
         if (!m.Success)
@@ -123,7 +132,11 @@ internal sealed class ShellWords(bool blankQuotes)
     private void Append(char c) { _started = true; _word.Append(c); }
     private void Finish()
     {
-        if (_started)
+        if (_started && _hereString)
+        {
+            _hereString = false;
+        }
+        else if (_started)
         {
             _words.Add(_word.ToString());
         }

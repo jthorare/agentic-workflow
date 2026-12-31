@@ -54,7 +54,17 @@ internal sealed partial class HookCall
             return Block(Reason);
         }
 
-        var why = await ExceptionReason().ConfigureAwait(false);
+        string why;
+        try
+        {
+            why = await ExceptionReason().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!_ct.IsCancellationRequested && !HostTerminated)
+        {
+            _ = Fail("timeout");
+            return Block($"{Reason} Git timed out before it could verify the exception.");
+        }
+
         return why.Length == 0 ? Allow : Block($"{Reason} The repo's exception (.agentic-workflow/hooks.json) doesn't cover this command: {why}. "
             + "The right form: gh pr merge 123 --squash -R owner/name.");
     }

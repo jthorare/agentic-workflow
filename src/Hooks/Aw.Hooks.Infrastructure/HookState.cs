@@ -31,6 +31,9 @@ internal sealed partial class HookState(HooksSettings settings, TimeProvider clo
 
     public string? Read(string path) => SafeRegularFile.ReadText(path);
 
+    public (string Text, long Length)? ReadTranscript(string path) => SafeRegularFile.ReadTranscript(path);
+    public string? ResolveEnvOrStateSubdir(string envVar, string subDir) => settings.ResolveEnvOrStateSubdir(envVar, subDir);
+
     public bool Save(string path, string text)
     {
         if (!Prepare(path))
@@ -134,5 +137,6 @@ internal sealed partial class HookState(HooksSettings settings, TimeProvider clo
     public void Notify() => WinchNotifier.Notify(settings);
     public bool OwnAgent() => Ancestors.OwnAgent(settings);
     public (int? Pid, long? Start) Agent(string provider) => Ancestors.Agent(provider);
+    public IReadOnlyList<string> Images(string cwd, IReadOnlyList<string> paths) => ImagePathCollector.Collect(this, settings, cwd, paths);
     public IReadOnlyList<string> Images(string cwd, string text) => ImagePathCollector.Collect(this, settings, cwd, text);
 }

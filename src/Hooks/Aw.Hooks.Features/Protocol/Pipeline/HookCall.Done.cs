@@ -46,34 +46,79 @@ internal sealed partial class HookCall
             : Note($"Brief acceptance criteria NOT clearly addressed in the final message: \"{quote}\". Verify before treating this as done.");
     }
 
-    private (string Text, string? Transcript) LastMessage()
+    private (string Text, List<string> Images) LastMessage()
     {
-        var text = _event.LastAssistantMessage ?? "";
-        var transcript = _event.TranscriptPath is { Length: > 0 } path ? Files.Read(path) : null;
-        if (transcript == null)
+        var fallback = _event.LastAssistantMessage ?? "";
+        if (_event.TranscriptPath is not { Length: > 0 } path)
         {
-            if (!string.IsNullOrEmpty(_event.TranscriptPath))
+            return (fallback, []);
+        }
+
+        if (Files.ReadTranscript(path) is not { Text: var transcript })
+        {
+            _ = Fail("transcript-unreadable");
+            return (fallback, []);
+        }
+
+        var images = new List<string>();
+        JsonNode? content = null;
+        var found = false;
+        foreach (var line in transcript.Split('\n'))
+        {
+            var row = Parse(line);
+            if (row == null && Matches(line, @"""type""\s*:\s*""assistant"""))
             {
-                _ = Fail("transcript-unreadable");
+                found = true;
+                content = null;
+                continue;
             }
 
-            return (text, null);
+            var parts = (row?["message"] as JsonObject)?["content"];
+            CollectReads(Field(row, "type"), parts, images);
+            if (Field(row, "type") == "assistant")
+            {
+                found = true;
+                content = parts;
+            }
         }
 
-        var line = transcript.Split('\n').LastOrDefault(s => Matches(s, @"""type""\s*:\s*""assistant"""));
-        if (line == null)
+        var text = MessageText(content);
+        if (text == null)
         {
-            _ = Fail("no-assistant-line");
+            _ = Fail(found ? "transcript-line-unparsable" : "no-assistant-line");
         }
-        else if (Parse(line)?["message"]?["content"] is JsonArray parts)
+
+        return (text ?? fallback, images);
+    }
+
+    private static string? MessageText(JsonNode? content) => content switch
+    {
+        JsonArray parts => string.Join('\n', parts.Where(p => Field(p, "type") == "text").Select(p => Field(p, "text"))),
+        JsonValue value when value.TryGetValue<string>(out var text) => text,
+        _ => null,
+    };
+
+    private static void CollectReads(string role, JsonNode? content, List<string> images)
+    {
+        if (role == "user" && (content is not JsonArray items || !items.Any(p => Field(p, "type") == "tool_result")))
         {
-            text = string.Join('\n', parts.Select(p => Field(p, "text")));
+            images.Clear();
         }
-        else
+
+        if (role != "assistant" || content is not JsonArray parts)
         {
-            _ = Fail("transcript-line-unparsable");
+            return;
         }
-        return (text, transcript);
+
+        foreach (var part in parts.OfType<JsonObject>())
+        {
+            if (Field(part, "type") == "tool_use" && Field(part, "name") == "Read"
+                && (part["input"] as JsonObject)?["file_path"] is JsonValue value && value.TryGetValue<string>(out var path)
+                && path.StartsWith('/') && Matches(path, @"(?i)\.(png|jpe?g)\z"))
+            {
+                images.Add(path);
+            }
+        }
     }
 
     internal async Task<HookDecision> Done()
@@ -83,7 +128,7 @@ internal sealed partial class HookCall
             return Allow;
         }
 
-        var (text, transcript) = LastMessage();
+        var (text, images) = LastMessage();
         if (text.Length == 0)
         {
             return Allow;
@@ -95,10 +140,10 @@ internal sealed partial class HookCall
             return Allow;
         }
 
-        return await CheckCompletion(text, transcript, done).ConfigureAwait(false);
+        return await CheckCompletion(text, images, done).ConfigureAwait(false);
     }
 
-    private async Task<HookDecision> CheckCompletion(string text, string? transcript, bool done)
+    private async Task<HookDecision> CheckCompletion(string text, IReadOnlyList<string> images, bool done)
     {
         var budget = Budget("AW_DONE_GATE_BUDGET_MS", 10000);
         var start = _runtime.Clock.GetTimestamp();
@@ -121,7 +166,11 @@ internal sealed partial class HookCall
             data["brief"] = (row["brief"] ?? row).ToString();
         }
 
-        Attach(data, transcript ?? text);
+        if (images.Count > 0)
+        {
+            Attach(data, Files.Images(Cwd, images));
+        }
+
         budget -= (int)_runtime.Clock.GetElapsedTime(start).TotalMilliseconds;
         if (budget <= 0)
         {

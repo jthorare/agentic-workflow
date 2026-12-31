@@ -45,7 +45,7 @@ internal sealed class HooksSettings
 
     internal string? InstalledHooksDirectory() => ResolveEnvOrStateSubdir("AW_HOOKS_DIR", "hooks");
 
-    private string? ResolveEnvOrStateSubdir(string envVar, string subDir)
+    internal string? ResolveEnvOrStateSubdir(string envVar, string subDir)
     {
         var explicitDir = _env(envVar);
         if (!string.IsNullOrEmpty(explicitDir))

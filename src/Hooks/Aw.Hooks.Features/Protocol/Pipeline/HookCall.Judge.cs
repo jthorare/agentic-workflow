@@ -79,7 +79,11 @@ internal sealed partial class HookCall
             return;
         }
 
-        var images = Files.Images(Cwd, text);
+        Attach(data, Files.Images(Cwd, text));
+    }
+
+    private static void Attach(JsonObject data, IReadOnlyList<string> images)
+    {
         if (images.Count == 0)
         {
             return;

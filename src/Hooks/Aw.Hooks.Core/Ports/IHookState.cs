@@ -7,6 +7,10 @@ public interface IHookState
     public string Physical(string path);
     /// <summary>Reads a bounded regular file without following a symlink.</summary>
     public string? Read(string path);
+    /// <summary>Returns the transcript tail and original size in bytes from one file handle.</summary>
+    public (string Text, long Length)? ReadTranscript(string path);
+    /// <summary>Resolves an override or a directory below the state root.</summary>
+    public string? ResolveEnvOrStateSubdir(string envVar, string subDir);
     /// <summary>Replaces a file atomically with owner-only permissions.</summary>
     public bool Save(string path, string text);
     /// <summary>Appends one private record.</summary>
@@ -37,4 +41,6 @@ public interface IHookState
     public (int? Pid, long? Start) Agent(string provider);
     /// <summary>Collects checkout-local images mentioned in a prompt.</summary>
     public IReadOnlyList<string> Images(string cwd, string text);
+    /// <summary>Validates literal Read paths from a single assistant turn.</summary>
+    public IReadOnlyList<string> Images(string cwd, IReadOnlyList<string> paths);
 }
