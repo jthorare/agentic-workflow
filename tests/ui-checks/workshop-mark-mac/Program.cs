@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -44,7 +45,12 @@ static async Task CheckMark(string tag, CancellationToken token)
     var served = Serve(listener, tag, token);
     var page = new SystemWebPage(uri => uri == url);
     var marking = new FaultMarkViewModel(new FakeSindriApi(), () => url, () => page, TimeProvider.System);
-    var form = new FaultForm { DataContext = marking, Margin = new Thickness(12) };
+    // WorkshopPage shows the form column only while Marking.IsOpen.
+    var form = new FaultForm { DataContext = marking, Margin = new Thickness(12), IsVisible = marking.IsOpen };
+    marking.PropertyChanged += (_, e) =>
+    {
+        if (e.PropertyName == nameof(marking.IsOpen)) form.IsVisible = marking.IsOpen;
+    };
     Grid.SetColumn(form, 1);
     var layer = new MarkLayer { DataContext = marking };
     var surface = new WebSurface { Page = page };
@@ -67,24 +73,45 @@ static async Task CheckMark(string tag, CancellationToken token)
         Require(await Clicks() == "0", "The local test page did not load.");
         var owner = Handle(window);
         var outline = layer.GetControl<Border>("MarkOutline");
-        await marking.Start(token);
-        await Until(() => Input.Target(owner) != 0 && Input.Target(owner) != owner, "No window above WKWebView", token);
-        var target = Input.Target(owner);
-        Require(Input.Hover(owner, target) == 1, "No active mouse tracking area over the page.");
-        await Until(() => outline.IsEffectivelyVisible && outline.Bounds.Width > 0, "No hover outline", token);
-        CheckOutline(outline, target);
+        async Task<nint> StartAndHover()
+        {
+            Require(!form.IsEffectivelyVisible, "The form was already open.");
+            await marking.Start(token);
+            await Until(() => Input.Target(owner) != 0 && Input.Target(owner) != owner, "No window above WKWebView", token);
+            var overlay = Input.Target(owner);
+            Require(Input.Hover(owner, overlay) == 1, "No active mouse tracking area over the page.");
+            await Until(() => outline.IsEffectivelyVisible && outline.Bounds.Width > 0, "No hover outline", token);
+            CheckOutline(outline, overlay);
+            return overlay;
+        }
 
+        async Task CheckRestored(string action, string before, string after)
+        {
+            await Until(() => !marking.IsMarking && !form.IsEffectivelyVisible && !outline.IsEffectivelyVisible &&
+                marking.Outline is null && !window.OwnedWindows.Any() && Input.Target(owner) == owner,
+                $"{action} did not remove the overlay and restore WKWebView", token);
+            Require(await Clicks() == before, $"{action} triggered a page action.");
+            Input.Click(owner, owner);
+            for (var i = 0; i < 40 && await Clicks() == before; i++) await Task.Delay(100, token);
+            Require(await Clicks() == after, $"The normal click after {action} did not run the page action exactly once.");
+        }
+
+        var target = await StartAndHover();
         Require(Input.Target(owner) == target, "The outline moved behind the page.");
         Input.Click(owner, target);
         await Until(() => marking.Picture is { IsBlank: false }, "No nonblank WKWebView picture", token);
         Require(marking.Part?.Tag == tag && form.IsEffectivelyVisible, $"Wrong selection or missing form: {marking.PartText}");
         Require(await Clicks() == "0", "The marking click also ran the page action.");
         Input.Escape(owner);
-        await Until(() => !marking.IsMarking && Input.Target(owner) == owner, "Esc did not restore WKWebView", token);
-        Input.Click(owner, owner);
-        for (var i = 0; i < 40 && await Clicks() == "0"; i++) await Task.Delay(100, token);
-        Require(await Clicks() == "1", "The normal click did not run the page action exactly once.");
+        await CheckRestored("Esc", "0", "1");
         Console.WriteLine($"PASS {tag}: native overlay, red hover outline, selected part, nonblank picture, form, 0 page clicks, Esc, 1 page click");
+
+        await StartAndHover();
+        var stop = form.GetControl<Button>("FaultStopButton");
+        Require(!marking.HasPart && stop.IsEffectivelyVisible && stop.IsEffectivelyEnabled, "Cannot stop while hovering.");
+        stop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await CheckRestored("Stop marking", "1", "2");
+        Console.WriteLine($"PASS {tag}: Stop marking during hover removed the outline and window, next click reached the page once");
     }
     finally
     {
