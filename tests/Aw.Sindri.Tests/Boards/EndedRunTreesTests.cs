@@ -69,7 +69,7 @@ public sealed class EndedRunTreesTests
     [Fact]
     public async Task A_tree_that_a_process_works_in_stays_until_the_process_ends()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "the process scan reads /proc");
+        Assert.SkipUnless(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS(), "the process look is Linux's and macOS's");
         using var rig = await BoardSettleRig.Start();
         var (path, _) = await rig.RunTree(Trigger());
         var kept = new EndedRunKept();

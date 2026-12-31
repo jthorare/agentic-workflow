@@ -286,6 +286,20 @@ public sealed class WorktreeReuseCleanTests
         Assert.False(string.Equals(view.Path, merged.Path, StringComparison.Ordinal));
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_tree_nobody_can_be_ruled_out_of_is_never_reused()
+    {
+        using var rig = await WorktreeRig.Create();
+        var human = WorktreeRig.Human();
+        var old = await MergedTree(rig, human, "feat/old");
+        var spy = new SpyInspector(rig.Inspector) { Holder = WorktreeHolders.Unknown };
+        rig.DecorateInspector = _ => spy;
+
+        var view = (await rig.Create(human, "feat/new", reuseClean: true)).Value;
+
+        Assert.False(string.Equals(old.Path, view.Path, StringComparison.Ordinal));
+    }
+
     private sealed class SpyInspector(IWorktreeInspector inner) : IWorktreeInspector
     {
         internal int Inspected { get; private set; }
