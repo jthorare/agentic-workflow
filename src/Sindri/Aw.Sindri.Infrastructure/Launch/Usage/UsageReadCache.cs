@@ -7,18 +7,12 @@ namespace Aw.Sindri.Infrastructure.Launch.Usage;
 
 /// <summary>
 /// Keeps a usage reader's per-transcript read state on disk (#3420), so a restarted serve resumes each transcript where the last run stopped
-/// instead of reading today's files from byte 0. One SQLite file per reader, 'directory/reader.db'. It is a cache: a file with another
-/// version, or one that can't be read, is deleted and the reader starts empty; it never stops a read.
+/// instead of reading today's files from byte 0. One SQLite file per reader, 'directory/reader.db'. A file of version 1 is migrated in place
+/// and keeps its rows. It is a cache: a file of a newer version, or one that can't be read, is moved to '.corrupt.&lt;time&gt;' and the reader starts empty; it never stops a read.
 /// </summary>
 /// <param name="directory">The directory the state files live in.</param>
-internal sealed class UsageReadCache(string directory)
+internal sealed partial class UsageReadCache(string directory)
 {
-    private const int Version = 1;
-    private const string Stamp = "PRAGMA user_version = 1";
-    private const string Schema =
-        "CREATE TABLE IF NOT EXISTS files (path TEXT NOT NULL PRIMARY KEY, offset INTEGER NOT NULL);" +
-        "CREATE TABLE IF NOT EXISTS messages (path TEXT NOT NULL, id TEXT NOT NULL, at TEXT, model TEXT NOT NULL, input INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, output INTEGER NOT NULL, PRIMARY KEY (path, id));";
-
     /// <summary>The directory the state files live in.</summary>
     public string Directory { get; } = directory;
 
@@ -27,7 +21,7 @@ internal sealed class UsageReadCache(string directory)
 
     /// <summary>The saved state of <paramref name="reader"/>, per transcript path.</summary>
     /// <param name="reader">The reader's name.</param>
-    /// <returns>The saved states; empty when there are none, or when the file was unusable (it is deleted then).</returns>
+    /// <returns>The saved states; empty when there are none, or when the file was unusable (it is moved aside then).</returns>
     public IReadOnlyDictionary<string, FileState> Load(string reader)
     {
         ArgumentException.ThrowIfNullOrEmpty(reader);
@@ -52,11 +46,51 @@ internal sealed class UsageReadCache(string directory)
         }
     }
 
+    /// <summary>On a reader's first call after a start, takes up the read state the last run saved.</summary>
+    /// <param name="cache">The cache, or null for a reader that keeps its state in memory only.</param>
+    /// <param name="reader">The reader's name.</param>
+    /// <param name="files">The reader's state per transcript path; filled when it is empty.</param>
+    public static void Resume(UsageReadCache? cache, string reader, Dictionary<string, FileState> files)
+    {
+        if (files.Count != 0 || cache is null)
+        {
+            return;
+        }
+
+        foreach (var (path, saved) in cache.Load(reader))
+        {
+            files[path] = saved;
+        }
+    }
+
+    /// <summary>Saves what changed; a save that fails keeps the state in memory and writes it whole on the next pass (the cache file was moved aside by then).</summary>
+    /// <param name="cache">The cache, or null: then nothing is saved, so nothing may pile up in the changed ids either.</param>
+    /// <param name="reader">The reader's name.</param>
+    /// <param name="files">The reader's state per transcript path.</param>
+    public static void Persist(UsageReadCache? cache, string reader, Dictionary<string, FileState> files)
+    {
+        try
+        {
+            cache?.Save(reader, files);
+            foreach (var state in files.Values)
+            {
+                state.MarkSaved();
+            }
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            foreach (var state in files.Values)
+            {
+                state.MarkUnsaved();
+            }
+        }
+    }
+
     /// <summary>Writes what changed: for each transcript marked dirty only the messages added or changed since the last save (the whole transcript when it is new or was read again from byte 0), and the removal of the ones no longer in <paramref name="files"/>. Nothing is written when nothing changed.</summary>
     /// <param name="reader">The reader's name.</param>
     /// <param name="files">The state per transcript path.</param>
     /// <remarks>A failure that is not a SQLite one (an <see cref="IOException"/>) leaves the file as it is and the exception reaches the caller, which writes every transcript whole on the next pass: one full rewrite.</remarks>
-    /// <exception cref="InvalidDataException">The file was unusable (unreadable, or another version); it has been deleted and the caller should write everything again.</exception>
+    /// <exception cref="InvalidDataException">The file was unusable (unreadable, or a newer version); it has been moved aside and the caller should write everything again.</exception>
     public void Save(string reader, IReadOnlyDictionary<string, FileState> files)
     {
         ArgumentException.ThrowIfNullOrEmpty(reader);
@@ -108,62 +142,14 @@ internal sealed class UsageReadCache(string directory)
         }
     }
 
-    private string PathOf(string reader) => Path.Combine(Directory, reader + ".db");
-
-    private static SqliteConnection Open(string path, bool create)
-    {
-        if (create)
-        {
-            _ = System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");
-        }
-
-        var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = create ? SqliteOpenMode.ReadWriteCreate : SqliteOpenMode.ReadWrite, Pooling = false }.ToString());
-        try
-        {
-            connection.Open();
-            if (create)
-            {
-                _ = Run(connection, "PRAGMA journal_mode = WAL");
-                _ = Run(connection, "PRAGMA synchronous = NORMAL");
-            }
-
-            var version = Convert.ToInt32(Run(connection, "PRAGMA user_version"), CultureInfo.InvariantCulture);
-            if (version == 0 && create)
-            {
-                _ = Run(connection, Schema + Stamp);
-            }
-            else if (version != Version)
-            {
-                throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture, $"The usage read cache {path} has version {version}, this build reads {Version}"));
-            }
-
-            return connection;
-        }
-        catch
-        {
-            connection.Dispose();
-            throw;
-        }
-    }
-
-    // only string constants of this class reach it
-#pragma warning disable CA2100
-    private static object? Run(SqliteConnection connection, string sql)
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = sql;
-        return command.ExecuteScalar();
-    }
-#pragma warning restore CA2100
-
     private static void ReadFiles(SqliteConnection connection, Dictionary<string, FileState> states)
     {
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT path, offset FROM files";
+        command.CommandText = "SELECT path, offset, model, previous FROM files";
         using var rows = command.ExecuteReader();
         while (rows.Read())
         {
-            states[rows.GetString(0)] = new FileState { Offset = rows.GetInt64(1) };
+            states[rows.GetString(0)] = new FileState { Offset = rows.GetInt64(1), Model = rows.GetString(2), Previous = rows.GetInt64(3) };
         }
     }
 
@@ -215,8 +201,8 @@ internal sealed class UsageReadCache(string directory)
     {
         using var upsert = connection.CreateCommand();
         upsert.Transaction = transaction;
-        upsert.CommandText = "INSERT INTO files (path, offset) VALUES ($path, $offset)";
-        _ = upsert.Bind("$path", file).Bind("$offset", state.Offset);
+        upsert.CommandText = "INSERT INTO files (path, offset, model, previous) VALUES ($path, $offset, $model, $previous)";
+        _ = upsert.Bind("$path", file).Bind("$offset", state.Offset).Bind("$model", state.Model).Bind("$previous", state.Previous);
         _ = upsert.ExecuteNonQuery();
         InsertMessages(connection, transaction, file, state.Messages);
     }
@@ -226,8 +212,8 @@ internal sealed class UsageReadCache(string directory)
     {
         using var move = connection.CreateCommand();
         move.Transaction = transaction;
-        move.CommandText = "UPDATE files SET offset = $offset WHERE path = $path";
-        _ = move.Bind("$path", file).Bind("$offset", state.Offset);
+        move.CommandText = "UPDATE files SET offset = $offset, model = $model, previous = $previous WHERE path = $path";
+        _ = move.Bind("$path", file).Bind("$offset", state.Offset).Bind("$model", state.Model).Bind("$previous", state.Previous);
         _ = move.ExecuteNonQuery();
         InsertMessages(connection, transaction, file, state.ChangedIds.Where(state.Messages.ContainsKey).Select(id => KeyValuePair.Create(id, state.Messages[id])));
     }
@@ -243,25 +229,6 @@ internal sealed class UsageReadCache(string directory)
             _ = insert.Bind("$path", file).Bind("$id", id).Bind("$at", at?.ToString("O", CultureInfo.InvariantCulture)).Bind("$model", tokens.Model)
                 .Bind("$input", tokens.Input).Bind("$read", tokens.CacheRead).Bind("$write", tokens.CacheWrite).Bind("$output", tokens.Output);
             _ = insert.ExecuteNonQuery();
-        }
-    }
-
-    private static void Quarantine(string path)
-    {
-        var stamp = DateTimeOffset.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
-        foreach (var file in new[] { path, path + "-wal", path + "-shm" })
-        {
-            try
-            {
-                if (File.Exists(file))
-                {
-                    File.Move(file, $"{file}.corrupt.{stamp}", overwrite: true);
-                }
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // a cache file that can't be moved is left; the reader goes on without it
-            }
         }
     }
 }
