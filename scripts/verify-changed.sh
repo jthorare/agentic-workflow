@@ -10,15 +10,17 @@
 #   2. prose         : scripts/check-prose.sh --base <merge-base> on touched docs/skills Markdown
 #   3. tool-examples : node scripts/check-tool-examples.mjs when skills/tool-examples/golden change
 #   4. deps          : node scripts/check-deps.mjs when deps.yaml or *.csproj change
-#   5. bash-tests    : affected scripts/tests/*.test.sh (each in an isolated temp sandbox)
+#   5. bash-tests    : affected scripts/tests/*.test.sh (via scripts/ci/bash-tests.sh --run-one)
 #   6. dotnet-test   : targeted `dotnet build <proj> -m:2 -warnaserror` followed by
 #                      `dotnet test --project <proj> --no-build --filter-not-trait Lane=heavy --ignore-exit-code 8`,
-#                      both routed through scripts/heavy.sh --light (never passing -m:2 to MTP dotnet test)
+#                      both routed through heavy --light (never passing -m:2 to MTP dotnet test)
 #
 # Exit codes:
-#   0  all selected checks passed (or --dry-run succeeded, or no checks were affected)
-#   1  one or more checks failed
-#   2  usage error, invalid --base ref, unsafe changed path, or missing prerequisite
+#   0   all selected checks passed (or --dry-run succeeded, or no checks were affected)
+#   1   one or more checks failed
+#   2   usage error, invalid --base ref, unsafe changed path, or missing prerequisite
+#   130 interrupted by SIGINT
+#   143 interrupted by SIGTERM
 #
 # Bash 3.2 compatible (macOS /bin/bash and Linux bash). Needs git and jq.
 set -uo pipefail
@@ -103,31 +105,6 @@ validate_repo_path() {
   return 0
 }
 
-# Pure-bash portable path normalizer (replaces GNU `realpath -m`, works on macOS and Linux).
-# Folds `.` and `x/..` segments and turns `\` into `/`. Returns 1 if path climbs above root.
-norm_rel_path() {
-  local raw="$1" seg n
-  raw="${raw//\\//}"
-  local segs=() out=()
-  IFS=/ read -r -a segs <<< "$raw"
-  for seg in "${segs[@]+"${segs[@]}"}"; do
-    case "$seg" in
-      ''|.) ;;
-      ..)
-        n=${#out[@]}
-        if [ "$n" -eq 0 ]; then return 1; fi
-        unset "out[$((n - 1))]"
-        out=("${out[@]+"${out[@]}"}") ;;
-      *) out+=("$seg") ;;
-    esac
-  done
-  local joined=""
-  for seg in "${out[@]+"${out[@]}"}"; do
-    joined="${joined:+$joined/}$seg"
-  done
-  printf '%s' "$joined"
-}
-
 has_perl_hires=0
 if command -v perl >/dev/null 2>&1 && perl -MTime::HiRes=time -e 'exit 0' 2>/dev/null; then
   has_perl_hires=1
@@ -143,8 +120,40 @@ now_ms() {
 tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/verify-changed.XXXXXX")" || {
   echo "verify-changed: cannot create temp directory" >&2; exit 2
 }
-cleanup() { rm -rf "$tmp_dir"; }
+active_pid=""
+interrupted=""
+cleanup() {
+  trap "" INT TERM
+  if [ -n "${tmp_dir:-}" ] && [ -d "$tmp_dir" ]; then
+    chmod -R u+w "$tmp_dir" 2>/dev/null || true
+    rm -rf "$tmp_dir" 2>/dev/null || true
+  fi
+}
+on_interrupt() {
+  local sig_rc="$1" i=0
+  if [ -n "$interrupted" ]; then
+    exit "$sig_rc"
+  fi
+  interrupted="$sig_rc"
+  trap "" INT TERM
+  if [ -n "$active_pid" ] && kill -0 "$active_pid" 2>/dev/null; then
+    kill -TERM "$active_pid" 2>/dev/null || true
+    while [ "$i" -lt 200 ] && kill -0 "$active_pid" 2>/dev/null; do
+      sleep 0.05
+      i=$((i + 1))
+    done
+    if kill -0 "$active_pid" 2>/dev/null; then
+      kill -KILL "$active_pid" 2>/dev/null || true
+    fi
+    wait "$active_pid" 2>/dev/null || true
+  fi
+  active_pid=""
+  echo "verify-changed: interrupted" >&2
+  exit "$sig_rc"
+}
 trap cleanup EXIT
+trap 'on_interrupt 130' INT
+trap 'on_interrupt 143' TERM
 
 run_start_ms="$(now_ms)"
 
@@ -244,21 +253,22 @@ resolve_script() {
   fi
 }
 
-# Resolve heavy wrapper: AW_HEAVY > repo scripts/heavy.sh > ~/.agentic-workflow/bin-r1b/heavy.
+# Resolve heavy wrapper: AW_HEAVY > $AW_STATE_DIR/bin-r1b/heavy > repo scripts/heavy.sh > toolkit scripts/heavy.sh.
 heavy_bin=""
+installed_heavy="${AW_STATE_DIR:-$HOME/.agentic-workflow}/bin-r1b/heavy"
 if [ -n "${AW_HEAVY:-}" ]; then
-  if [ -f "$AW_HEAVY" ]; then
+  if [ -f "$AW_HEAVY" ] && [ -x "$AW_HEAVY" ]; then
     heavy_bin="$AW_HEAVY"
   else
-    echo "verify-changed: AW_HEAVY does not exist: $AW_HEAVY" >&2
+    echo "verify-changed: AW_HEAVY does not exist or is not executable: $AW_HEAVY" >&2
     exit 2
   fi
+elif [ -f "$installed_heavy" ]; then
+  heavy_bin="$installed_heavy"
 elif [ -f "$root/scripts/heavy.sh" ]; then
   heavy_bin="$root/scripts/heavy.sh"
 elif [ -f "$script_dir/heavy.sh" ]; then
   heavy_bin="$script_dir/heavy.sh"
-elif [ -f "${AW_STATE_DIR:-$HOME/.agentic-workflow}/bin-r1b/heavy" ]; then
-  heavy_bin="${AW_STATE_DIR:-$HOME/.agentic-workflow}/bin-r1b/heavy"
 fi
 
 heavy_prefix=()
@@ -269,6 +279,15 @@ if [ -n "$heavy_bin" ]; then
     heavy_prefix=(bash "$heavy_bin" --light)
   fi
 fi
+
+# Source the single owner for affected C# test project discovery.
+affected_script="$(resolve_script ci/affected-tests.sh)"
+if [ -z "$affected_script" ]; then
+  echo "verify-changed: scripts/ci/affected-tests.sh not found" >&2
+  exit 2
+fi
+# shellcheck source=ci/affected-tests.sh
+. "$affected_script"
 
 # Helper: find nearest ancestor directory containing exactly one *.csproj (repo-relative), or empty.
 find_owning_csproj_dir() {
@@ -293,73 +312,6 @@ find_owning_csproj_dir() {
   return 1
 }
 
-# Helper: portable affected C# test project discovery (same graph semantics as scripts/ci/affected-tests.sh,
-# without GNU realpath -m so it runs identically on macOS and Linux).
-project_files_of() {
-  local pdir="$1" proj imp norm_imp
-  for proj in "$root/$pdir"/*.csproj; do
-    [ -f "$proj" ] || continue
-    printf '%s\n' "$proj"
-    while IFS= read -r imp; do
-      [ -n "$imp" ] || continue
-      norm_imp="$(norm_rel_path "$pdir/$imp")" || continue
-      [ -f "$root/$norm_imp" ] && printf '%s\n' "$root/$norm_imp"
-    done <<EOF
-$(sed -n 's/.*<Import Project="\([^"$]*\)".*/\1/p' "$proj")
-EOF
-  done
-}
-
-links_changed_for() {
-  local pdir="$1" proj="$2" inc prefix norm_link cf
-  while IFS= read -r inc; do
-    [ -n "$inc" ] || continue
-    prefix="${inc%%[*%]*}"
-    norm_link="$(norm_rel_path "$pdir/$prefix")" || continue
-    for cf in "${changed_files[@]+"${changed_files[@]}"}"; do
-      case "$cf" in
-        "$norm_link"|"$norm_link"/*) return 0 ;;
-      esac
-    done
-  done <<EOF
-$(grep -v '<ProjectReference' "$proj" | sed -n 's/.* Include="\(\.\.[^"]*\)".*/\1/p')
-EOF
-  return 1
-}
-
-reaches_changed_proj() {
-  local start_dir="$1" changed_dirs_nl="$2"
-  local queue=("$start_dir") seen=$'\n' d proj ref norm_ref ref_dir
-  while [ "${#queue[@]}" -gt 0 ]; do
-    d="${queue[0]}"
-    if [ "${#queue[@]}" -gt 1 ]; then
-      queue=("${queue[@]:1}")
-    else
-      queue=()
-    fi
-    case "$seen" in *$'\n'"$d"$'\n'*) continue ;; esac
-    seen="${seen}${d}"$'\n'
-    case "$changed_dirs_nl" in *$'\n'"$d"$'\n'*) return 0 ;; esac
-    while IFS= read -r proj; do
-      [ -n "$proj" ] || continue
-      if links_changed_for "$d" "$proj"; then
-        return 0
-      fi
-      while IFS= read -r ref; do
-        [ -n "$ref" ] || continue
-        norm_ref="$(norm_rel_path "$d/$ref")" || continue
-        ref_dir="$(dirname "$norm_ref")"
-        [ -n "$ref_dir" ] && [ "$ref_dir" != "." ] && queue+=("$ref_dir")
-      done <<EOF
-$(sed -n 's/.*<ProjectReference Include="\([^"]*\)".*/\1/p' "$proj" 2>/dev/null || true)
-EOF
-    done <<EOF
-$(project_files_of "$d")
-EOF
-  done
-  return 1
-}
-
 # Step 3: Classify changed files into the 6 check categories.
 cs_files=()
 prose_files=()
@@ -367,10 +319,8 @@ need_tool_examples=0
 need_deps=0
 bash_suites_file="$tmp_dir/bash_suites.txt"
 : > "$bash_suites_file"
-
-dotnet_all=0
-dotnet_changed_dirs=$'\n'
-dotnet_touched=0
+dotnet_changed_file="$tmp_dir/changed.for_dotnet"
+: > "$dotnet_changed_file"
 
 add_bash_suite() {
   local s="$1"
@@ -500,68 +450,49 @@ for f in "${changed_files[@]+"${changed_files[@]}"}"; do
       ;;
   esac
 
-  # 6. dotnet-test: track affected C# project dirs and repo-wide triggers.
+  # 6. dotnet-test: pass every non-spike changed file to affected-tests.sh so linked assets outside src/ and tests/ count.
   if [ "$is_spike" -eq 0 ]; then
-    case "$f" in
-      Directory.*|global.json|nuget.config|.editorconfig|BannedSymbols*|*.slnx|tests/fixtures/*|tests/*.props|src/*.props|src/Aw.Analyzers/*)
-        dotnet_all=1
-        dotnet_touched=1
-        ;;
-      src/*|tests/*)
-        proj_dir="$(find_owning_csproj_dir "$f" 2>/dev/null || true)"
-        if [ -n "$proj_dir" ]; then
-          dotnet_changed_dirs="${dotnet_changed_dirs}${proj_dir}"$'\n'
-          dotnet_touched=1
-        else
-          case "$f" in
-            *.cs|*.csproj|*.props|*.targets)
-              dotnet_all=1
-              dotnet_touched=1
-              ;;
-          esac
-        fi
-        ;;
-    esac
+    printf '%s\n' "$f" >> "$dotnet_changed_file"
   fi
 done
 
+bash_tests_script="$(resolve_script ci/bash-tests.sh)"
 bash_suites=()
 if [ -s "$bash_suites_file" ]; then
+  excluded_file="$tmp_dir/bash_excluded.txt"
+  : > "$excluded_file"
+  if [ -n "$bash_tests_script" ]; then
+    BASH_TESTS_ROOT="$root" bash "$bash_tests_script" --excluded 2>/dev/null | cut -f1 > "$excluded_file" || true
+  fi
   LC_ALL=C sort -u "$bash_suites_file" > "$tmp_dir/bash_suites.sorted"
   while IFS= read -r s; do
     [ -n "$s" ] || continue
+    if [ -s "$excluded_file" ] && grep -qxF -- "$s" "$excluded_file"; then
+      continue
+    fi
     bash_suites+=("$s")
   done < "$tmp_dir/bash_suites.sorted"
 fi
 
 dotnet_test_projects=()
-if [ "$dotnet_touched" -eq 1 ] && [ -d "$root/tests" ]; then
-  dotnet_projects_file="$tmp_dir/dotnet_projects.txt"
-  : > "$dotnet_projects_file"
-  for t in "$root/tests"/*.Tests; do
-    [ -d "$t" ] || continue
-    has_csproj=0
-    for cp in "$t"/*.csproj; do
-      [ -f "$cp" ] && { has_csproj=1; break; }
-    done
-    [ "$has_csproj" -eq 1 ] || continue
-    t_rel="${t#"$root"/}"
-    if [ "$dotnet_all" -eq 1 ] || reaches_changed_proj "$t_rel" "$dotnet_changed_dirs"; then
-      printf '%s\n' "$t_rel" >> "$dotnet_projects_file"
-    fi
-  done
-  if [ -s "$dotnet_projects_file" ]; then
-    LC_ALL=C sort -u "$dotnet_projects_file" > "$tmp_dir/dotnet_projects.sorted"
-    while IFS= read -r p; do
-      [ -n "$p" ] || continue
-      dotnet_test_projects+=("$p")
-    done < "$tmp_dir/dotnet_projects.sorted"
-  fi
+if [ -s "$dotnet_changed_file" ] && [ -d "$root/tests" ]; then
+  # shellcheck disable=SC2034  # affected-tests.sh reads TREE
+  TREE="$root"
+  affected_out="$tmp_dir/dotnet_projects.sorted"
+  affected_from_files "$dotnet_changed_file" > "$affected_out" || {
+    echo "verify-changed: affected-tests.sh failed" >&2
+    exit 2
+  }
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    dotnet_test_projects+=("$p")
+  done < "$affected_out"
 fi
 
-# Step 4: Execution helpers, JSON check recorder, and concise failure excerpts.
-checks_jsonl="$tmp_dir/checks.jsonl"
-: > "$checks_jsonl"
+# Step 4: Execution helpers, check recorder (batched into one jq call at Step 6), and concise failure excerpts.
+checks_rec="$tmp_dir/checks.rec"
+cmd_rec_tmp="$tmp_dir/cmd.rec"
+: > "$checks_rec"
 total_checks=0
 passed_checks=0
 failed_checks=0
@@ -603,17 +534,14 @@ join_cmd() {
   printf '%s' "$out"
 }
 
-# Encode an argv array as a JSON array string via jq.
-argv_to_json() {
-  if [ $# -eq 0 ]; then
-    printf '[]'
-  else
-    jq -Rn '$ARGS.positional' --args -- "$@"
-  fi
+# Append one argv array to cmd_rec_tmp as NUL-delimited count + args.
+append_cmd_rec() {
+  printf '%s\0' "$#" >> "$cmd_rec_tmp"
+  [ $# -eq 0 ] || printf '%s\0' "$@" >> "$cmd_rec_tmp"
 }
 
 record_check() {
-  local id="$1" kind="$2" target="$3" status="$4" exit_code="$5" duration_ms="$6" cmd_str="$7" cmds_json="$8" phase_failed="$9" excerpt="${10}"
+  local id="$1" kind="$2" target="$3" status="$4" exit_code="$5" duration_ms="$6" cmd_str="$7" cmd_count="$8" phase_failed="$9" excerpt="${10}"
   total_checks=$((total_checks + 1))
   case "$status" in
     passed) passed_checks=$((passed_checks + 1)) ;;
@@ -621,24 +549,14 @@ record_check() {
     planned) planned_checks=$((planned_checks + 1)) ;;
   esac
 
-  local rc_json="null" phase_json="null" excerpt_json="null"
-  [ -n "$exit_code" ] && rc_json="$exit_code"
-  [ -n "$phase_failed" ] && phase_json="$(jq -Rn --arg v "$phase_failed" '$v')"
-  [ -n "$excerpt" ] && excerpt_json="$(jq -Rn --arg v "$excerpt" '$v')"
-
-  jq -nc \
-    --arg id "$id" \
-    --arg kind "$kind" \
-    --arg target "$target" \
-    --arg status "$status" \
-    --argjson exitCode "$rc_json" \
-    --argjson durationMs "$duration_ms" \
-    --arg command "$cmd_str" \
-    --argjson commands "$cmds_json" \
-    --argjson phaseFailed "$phase_json" \
-    --argjson excerpt "$excerpt_json" \
-    '{id: $id, kind: $kind, target: $target, status: $status, exitCode: $exitCode, durationMs: $durationMs, command: $command, commands: $commands, phaseFailed: $phaseFailed, excerpt: $excerpt}' \
-    >> "$checks_jsonl"
+  if [ "$json_out" -eq 1 ]; then
+    printf '%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s\0' \
+      "$id" "$kind" "$target" "$status" "$exit_code" "$duration_ms" "$cmd_str" "$phase_failed" "$excerpt" "$cmd_count" >> "$checks_rec"
+    if [ "$cmd_count" -gt 0 ] && [ -s "$cmd_rec_tmp" ]; then
+      cat "$cmd_rec_tmp" >> "$checks_rec"
+    fi
+  fi
+  : > "$cmd_rec_tmp"
 
   if [ "$json_out" -eq 0 ]; then
     case "$status" in
@@ -658,80 +576,122 @@ record_check() {
   fi
 }
 
+# Run a logged command with AW_HEAVY_STATUS_FD=3 wired live to stderr (or /dev/null under --json),
+# tracking active_pid so SIGINT/SIGTERM stops it cleanly and propagating 130/143 immediately.
+run_logged_cmd() {
+  local log_file="$1"; shift
+  local rc=0
+  if [ "$json_out" -eq 0 ]; then
+    (cd "$root" && export AW_HEAVY_STATUS_FD=3 && exec "$@") 3>&2 >"$log_file" 2>&1 < /dev/null &
+  else
+    (cd "$root" && export AW_HEAVY_STATUS_FD=3 && exec "$@") 3>/dev/null >"$log_file" 2>&1 < /dev/null &
+  fi
+  active_pid=$!
+  wait "$active_pid" || rc=$?
+  active_pid=""
+  if [ "$rc" -eq 130 ] || [ "$rc" -eq 143 ]; then
+    on_interrupt "$rc"
+  fi
+  return "$rc"
+}
+
 run_single_check() {
   local id="$1" kind="$2" target="$3"; shift 3
-  local cmd_str cmds_json
+  local cmd_str
   cmd_str="$(join_cmd "$@")"
-  cmds_json="[$(argv_to_json "$@")]"
+  : > "$cmd_rec_tmp"
+  [ "$json_out" -eq 1 ] && append_cmd_rec "$@"
 
   if [ "$dry_run" -eq 1 ]; then
-    record_check "$id" "$kind" "$target" "planned" "" 0 "$cmd_str" "$cmds_json" "" ""
+    record_check "$id" "$kind" "$target" "planned" "" 0 "$cmd_str" 1 "" ""
     return 0
   fi
 
   local log_file="$tmp_dir/check_${total_checks}.log"
   local t0 t1 dur rc=0
   t0="$(now_ms)"
-  (cd "$root" && "$@") >"$log_file" 2>&1 < /dev/null || rc=$?
+  run_logged_cmd "$log_file" "$@" || rc=$?
   t1="$(now_ms)"
   dur=$((t1 - t0))
   [ "$dur" -ge 0 ] || dur=0
 
   if [ "$rc" -eq 0 ]; then
-    record_check "$id" "$kind" "$target" "passed" 0 "$dur" "$cmd_str" "$cmds_json" "" ""
+    record_check "$id" "$kind" "$target" "passed" 0 "$dur" "$cmd_str" 1 "" ""
   else
     local excerpt
     excerpt="$(make_excerpt "$log_file")"
-    record_check "$id" "$kind" "$target" "failed" "$rc" "$dur" "$cmd_str" "$cmds_json" "" "$excerpt"
+    record_check "$id" "$kind" "$target" "failed" "$rc" "$dur" "$cmd_str" 1 "" "$excerpt"
   fi
 }
 
-# Run one bash test suite inside an isolated temp HOME/AW_STATE_DIR/TMPDIR sandbox (matching bash-tests.sh).
+# Run one bash test suite via scripts/ci/bash-tests.sh --run-one so sandbox setup and leak checks have one owner.
+bash_run_out="$tmp_dir/bash_run"
 run_bash_suite_check() {
   local suite="$1"
   local id="bash-tests:$suite"
   local cmd=(bash -- "$suite")
-  local cmd_str cmds_json
+  local cmd_str
   cmd_str="$(join_cmd "${cmd[@]}")"
-  cmds_json="[$(argv_to_json "${cmd[@]}")]"
+  : > "$cmd_rec_tmp"
+  [ "$json_out" -eq 1 ] && append_cmd_rec "${cmd[@]}"
 
   if [ "$dry_run" -eq 1 ]; then
-    record_check "$id" "bash-tests" "$suite" "planned" "" 0 "$cmd_str" "$cmds_json" "" ""
+    record_check "$id" "bash-tests" "$suite" "planned" "" 0 "$cmd_str" 1 "" ""
     return 0
   fi
 
-  local sandbox="$tmp_dir/sandbox_${total_checks}"
-  mkdir -p "$sandbox/home" "$sandbox/state" "$sandbox/tmp"
-  local log_file="$tmp_dir/check_${total_checks}.log"
+  if [ -z "$bash_tests_script" ]; then
+    record_check "$id" "bash-tests" "$suite" "failed" 2 0 "$cmd_str" 1 "" "scripts/ci/bash-tests.sh not found"
+    return 0
+  fi
 
-  local unset_flags=() v
-  for v in CLAUDE_SETTINGS_FILE CLAUDE_HOOKS_DIR CLAUDE_DIR CODEX_HOOKS_FILE CODEX_HOME CURSOR_HOOKS_FILE \
-    AW_HOOKS_DIR AW_HOOK_ADAPTER_FLAGS AW_HOOK_CAPTURE_DIR AW_META_CONFIG AW_SINDRI_HOME CLAUDE_LOCAL_BIN \
-    AW_SINDRI_APP_DIR AW_DESKTOP_APP_OS AW_CS_SKIP_DESKTOP_REGISTER XDG_DATA_HOME AW_META_TEAM AW_META_DIR \
-    AW_META_LANE AW_META_LANE_PID AW_META_LANE_AGENT AW_META_LANE_PROC AW_SINDRI_CHILD AW_SINDRI_LAUNCH \
-    AW_LAUNCHER_CONFIG TMUX TMUX_PANE AW_TMP_LEAK_SUITES; do
-    unset_flags+=(-u "$v")
-  done
-
-  local env_pairs=("HOME=$sandbox/home" "AW_STATE_DIR=$sandbox/state" "TMPDIR=$sandbox/tmp")
-  [ ! -f "$HOME/.gitconfig" ] || env_pairs+=("GIT_CONFIG_GLOBAL=${GIT_CONFIG_GLOBAL:-$HOME/.gitconfig}")
-  [ ! -d "$HOME/.dotnet" ] || env_pairs+=("DOTNET_ROOT=${DOTNET_ROOT:-$HOME/.dotnet}")
-  env_pairs+=("NUGET_PACKAGES=${NUGET_PACKAGES:-$HOME/.nuget/packages}")
-
-  local t0 t1 dur rc=0
+  mkdir -p "$bash_run_out"
+  local idx="$total_checks"
+  local runner_log="$bash_run_out/$idx.runner.log"
+  local log_file="$bash_run_out/$idx.log"
+  local t0 t1 dur runner_rc=0 rc=""
   t0="$(now_ms)"
-  (cd "$root" && env "${unset_flags[@]}" "${env_pairs[@]}" bash -- "$suite") >"$log_file" 2>&1 < /dev/null || rc=$?
+  (cd "$root" && exec env -u AW_HEAVY_STATUS_FD bash "$bash_tests_script" --run-one ser "$suite" "$bash_run_out" "$idx") >"$runner_log" 2>&1 < /dev/null &
+  active_pid=$!
+  wait "$active_pid" || runner_rc=$?
+  active_pid=""
+  if [ "$runner_rc" -eq 130 ] || [ "$runner_rc" -eq 143 ]; then
+    on_interrupt "$runner_rc"
+  fi
   t1="$(now_ms)"
   dur=$((t1 - t0))
   [ "$dur" -ge 0 ] || dur=0
-  rm -rf "$sandbox"
 
-  if [ "$rc" -eq 0 ]; then
-    record_check "$id" "bash-tests" "$suite" "passed" 0 "$dur" "$cmd_str" "$cmds_json" "" ""
+  rc="$(cat "$bash_run_out/$idx.rc" 2>/dev/null || echo missing)"
+  if [ "$rc" = "130" ] || [ "$rc" = "143" ]; then
+    on_interrupt "$rc"
+  fi
+  if [ ! -f "$log_file" ] && [ -s "$runner_log" ]; then
+    cp "$runner_log" "$log_file"
+  fi
+
+  local sandbox inside
+  sandbox="$(cat "$bash_run_out/$idx.sandbox" 2>/dev/null || true)"
+  if [ -n "$sandbox" ] && [ -e "$sandbox" ]; then
+    inside="$(cd "$sandbox" 2>/dev/null && find . -mindepth 1 2>/dev/null | LC_ALL=C sort | head -10 | sed 's|^\./||' | tr '\n' ' ')"
+    if [ -s "$bash_run_out/$idx.delete" ]; then
+      printf 'bash-tests: the sandbox of %s could not be deleted: %s (%s): %s\n' "$suite" "$sandbox" "${inside% }" "$(head -1 "$bash_run_out/$idx.delete")" >> "$log_file"
+    else
+      printf 'bash-tests: %s left a process that wrote to its sandbox after it ended: %s (%s)\n' "$suite" "$sandbox" "${inside% }" >> "$log_file"
+    fi
+    [ "$rc" = "0" ] && rc="1"
+  fi
+
+  if [ "$rc" = "0" ]; then
+    record_check "$id" "bash-tests" "$suite" "passed" 0 "$dur" "$cmd_str" 1 "" ""
   else
-    local excerpt
+    local excerpt rc_num="1"
+    case "$rc" in
+      ''|*[!0-9]*) rc_num="1" ;;
+      *) rc_num="$rc" ;;
+    esac
     excerpt="$(make_excerpt "$log_file")"
-    record_check "$id" "bash-tests" "$suite" "failed" "$rc" "$dur" "$cmd_str" "$cmds_json" "" "$excerpt"
+    record_check "$id" "bash-tests" "$suite" "failed" "$rc_num" "$dur" "$cmd_str" 1 "" "$excerpt"
   fi
 }
 
@@ -741,12 +701,16 @@ run_dotnet_test_check() {
   local id="dotnet-test:$proj"
   local build_cmd=("${heavy_prefix[@]+"${heavy_prefix[@]}"}" dotnet build "$proj" -m:2 -warnaserror)
   local test_cmd=("${heavy_prefix[@]+"${heavy_prefix[@]}"}" dotnet test --project "$proj" --no-build --filter-not-trait "Lane=heavy" --ignore-exit-code 8)
-  local cmd_str cmds_json
+  local cmd_str
   cmd_str="$(join_cmd "${build_cmd[@]}") && $(join_cmd "${test_cmd[@]}")"
-  cmds_json="[$(argv_to_json "${build_cmd[@]}"),$(argv_to_json "${test_cmd[@]}")]"
+  : > "$cmd_rec_tmp"
+  if [ "$json_out" -eq 1 ]; then
+    append_cmd_rec "${build_cmd[@]}"
+    append_cmd_rec "${test_cmd[@]}"
+  fi
 
   if [ "$dry_run" -eq 1 ]; then
-    record_check "$id" "dotnet-test" "$proj" "planned" "" 0 "$cmd_str" "$cmds_json" "" ""
+    record_check "$id" "dotnet-test" "$proj" "planned" "" 0 "$cmd_str" 2 "" ""
     return 0
   fi
 
@@ -755,25 +719,25 @@ run_dotnet_test_check() {
   local t0 t1 dur rc=0
   t0="$(now_ms)"
 
-  (cd "$root" && "${build_cmd[@]}") >"$build_log" 2>&1 < /dev/null || rc=$?
+  run_logged_cmd "$build_log" "${build_cmd[@]}" || rc=$?
   if [ "$rc" -ne 0 ]; then
     t1="$(now_ms)"; dur=$((t1 - t0)); [ "$dur" -ge 0 ] || dur=0
     local excerpt
     excerpt="$(make_excerpt "$build_log")"
-    record_check "$id" "dotnet-test" "$proj" "failed" "$rc" "$dur" "$cmd_str" "$cmds_json" "build" "$excerpt"
+    record_check "$id" "dotnet-test" "$proj" "failed" "$rc" "$dur" "$cmd_str" 2 "build" "$excerpt"
     return 0
   fi
 
   rc=0
-  (cd "$root" && "${test_cmd[@]}") >"$test_log" 2>&1 < /dev/null || rc=$?
+  run_logged_cmd "$test_log" "${test_cmd[@]}" || rc=$?
   t1="$(now_ms)"; dur=$((t1 - t0)); [ "$dur" -ge 0 ] || dur=0
 
   if [ "$rc" -eq 0 ]; then
-    record_check "$id" "dotnet-test" "$proj" "passed" 0 "$dur" "$cmd_str" "$cmds_json" "" ""
+    record_check "$id" "dotnet-test" "$proj" "passed" 0 "$dur" "$cmd_str" 2 "" ""
   else
     local excerpt
     excerpt="$(make_excerpt "$test_log")"
-    record_check "$id" "dotnet-test" "$proj" "failed" "$rc" "$dur" "$cmd_str" "$cmds_json" "test" "$excerpt"
+    record_check "$id" "dotnet-test" "$proj" "failed" "$rc" "$dur" "$cmd_str" 2 "test" "$excerpt"
   fi
 }
 
@@ -807,15 +771,16 @@ if [ "${#cs_files[@]}" -gt 0 ]; then
   fi
 fi
 
-# 2. prose
+# 2. prose (must come from --root; never fall back to toolkit check-prose.sh which cds to its own checkout)
 if [ "${#prose_files[@]}" -gt 0 ]; then
-  prose_script="$(resolve_script check-prose.sh)"
+  prose_script=""
+  [ -f "$root/scripts/check-prose.sh" ] && prose_script="$root/scripts/check-prose.sh"
   if [ -n "$prose_script" ]; then
     run_single_check "prose" "prose" "${#prose_files[@]} file(s)" \
       bash "$prose_script" --base "$merge_base" -- "${prose_files[@]}"
   else
     record_check "prose" "prose" "${#prose_files[@]} file(s)" "failed" 2 0 \
-      "scripts/check-prose.sh --base $merge_base" "[]" "" "scripts/check-prose.sh not found"
+      "scripts/check-prose.sh --base $merge_base" 0 "" "scripts/check-prose.sh not found in $root"
   fi
 fi
 
@@ -827,7 +792,7 @@ if [ "$need_tool_examples" -eq 1 ]; then
       node "$te_script" --root "$root"
   else
     record_check "tool-examples" "tool-examples" "skills/tool-examples" "failed" 2 0 \
-      "node scripts/check-tool-examples.mjs --root $root" "[]" "" "scripts/check-tool-examples.mjs not found"
+      "node scripts/check-tool-examples.mjs --root $root" 0 "" "scripts/check-tool-examples.mjs not found"
   fi
 fi
 
@@ -839,7 +804,7 @@ if [ "$need_deps" -eq 1 ]; then
       node "$deps_script" --root "$root"
   else
     record_check "deps" "deps" "deps.yaml" "failed" 2 0 \
-      "node scripts/check-deps.mjs --root $root" "[]" "" "scripts/check-deps.mjs not found"
+      "node scripts/check-deps.mjs --root $root" 0 "" "scripts/check-deps.mjs not found"
   fi
 fi
 
@@ -860,32 +825,61 @@ total_dur_ms=$((run_end_ms - run_start_ms))
 overall_ok=true
 [ "$failed_checks" -eq 0 ] || overall_ok=false
 
-# Step 6: Emit final report.
+# Step 6: Emit final report (one jq process for all checks and changedFiles).
 if [ "$json_out" -eq 1 ]; then
-  changed_json="$(jq -R . < "$tmp_dir/changed.sorted" | jq -s .)"
-  checks_json="$(jq -s . < "$checks_jsonl")"
-  skipped_json="null"
-  [ -n "$fetch_skipped_reason" ] && skipped_json="$(jq -Rn --arg v "$fetch_skipped_reason" '$v')"
-  warning_json="null"
-  [ -n "$fetch_warning" ] && warning_json="$(jq -Rn --arg v "$fetch_warning" '$v')"
+  warning_json="$fetch_warning"
 
   jq -n \
+    --rawfile changedRaw "$tmp_dir/changed.sorted" \
+    --rawfile checksRaw "$checks_rec" \
     --argjson ok "$overall_ok" \
     --argjson dryRun "$([ "$dry_run" -eq 1 ] && echo true || echo false)" \
     --arg base "$base" \
     --arg mergeBase "$merge_base" \
     --argjson fetchAttempted "$fetch_attempted" \
     --argjson fetchOk "$fetch_ok" \
-    --argjson fetchSkipped "$skipped_json" \
-    --argjson fetchWarning "$warning_json" \
-    --argjson changedFiles "$changed_json" \
+    --arg fetchSkipped "$fetch_skipped_reason" \
+    --arg fetchWarning "$warning_json" \
     --argjson total "$total_checks" \
     --argjson passed "$passed_checks" \
     --argjson failed "$failed_checks" \
     --argjson planned "$planned_checks" \
     --argjson durationMs "$total_dur_ms" \
-    --argjson checks "$checks_json" \
-    '{
+    '
+    def decode_checks($f):
+      if ($f | length) == 0 then []
+      else
+        ($f | split("\u0000")[:-1]) as $t
+        | {i: 0, out: []}
+        | until(.i >= ($t | length);
+            . as $st
+            | .i as $i
+            | ($t[$i + 9] | tonumber) as $nc
+            | ({j: ($i + 10), cmds: []}
+              | until((.cmds | length) >= $nc;
+                  .j as $j
+                  | ($t[$j] | tonumber) as $na
+                  | {j: ($j + 1 + $na), cmds: (.cmds + [$t[($j + 1):($j + 1 + $na)]])}
+                )) as $c
+            | {
+                i: $c.j,
+                out: ($st.out + [{
+                  id: $t[$i],
+                  kind: $t[$i + 1],
+                  target: $t[$i + 2],
+                  status: $t[$i + 3],
+                  exitCode: (if $t[$i + 4] == "" then null else ($t[$i + 4] | tonumber) end),
+                  durationMs: ($t[$i + 5] | tonumber),
+                  command: $t[$i + 6],
+                  commands: $c.cmds,
+                  phaseFailed: (if $t[$i + 7] == "" then null else $t[$i + 7] end),
+                  excerpt: (if $t[$i + 8] == "" then null else $t[$i + 8] end)
+                }])
+              }
+          )
+        | .out
+      end;
+    {
       ok: $ok,
       dryRun: $dryRun,
       base: $base,
@@ -893,10 +887,10 @@ if [ "$json_out" -eq 1 ]; then
       fetch: {
         attempted: $fetchAttempted,
         ok: $fetchOk,
-        skippedReason: $fetchSkipped,
-        warning: $fetchWarning
+        skippedReason: (if $fetchSkipped == "" then null else $fetchSkipped end),
+        warning: (if $fetchWarning == "" then null else $fetchWarning end)
       },
-      changedFiles: $changedFiles,
+      changedFiles: ($changedRaw | split("\n") | map(select(length > 0))),
       summary: {
         total: $total,
         passed: $passed,
@@ -904,7 +898,7 @@ if [ "$json_out" -eq 1 ]; then
         planned: $planned,
         durationMs: $durationMs
       },
-      checks: $checks
+      checks: decode_checks($checksRaw)
     }'
 else
   if [ "$total_checks" -eq 0 ]; then

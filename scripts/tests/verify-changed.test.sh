@@ -461,7 +461,280 @@ else
   fail "JSON excerpt length out of bounds: ${excerpt_len}"
 fi
 
-echo "6. clean repo (no changes) and real repo dry-run smoke"
+echo "6. guards, regressions, delegation, precedence, interrupts, and FD=3"
+
+# Guard 1: validate_repo_path refuses unsafe changed path (literal tab character) with exit 2.
+make_scratch_repo "guard-unsafe-path"
+tab_char="$(printf '\t')"
+echo "bad path" > "$SCRATCH_REPO/docs/bad${tab_char}name.md"
+set +e
+out="$(PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --json 2>&1)"; rc=$?
+set -e
+assert_eq "unsafe tab path exits 2" "2" "$rc"
+assert_contains "unsafe tab path error message" "$out" "refusing unsafe changed path"
+
+# Guard 2: nonexistent and non-executable AW_HEAVY overrides exit 2.
+make_scratch_repo "guard-aw-heavy"
+echo "doc" >> "$SCRATCH_REPO/docs/guide.md"
+set +e
+out="$(AW_HEAVY="$TMPROOT/no-such-heavy" PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --json 2>&1)"; rc=$?
+set -e
+assert_eq "nonexistent AW_HEAVY exits 2" "2" "$rc"
+assert_contains "nonexistent AW_HEAVY error message" "$out" "AW_HEAVY does not exist"
+
+nonexec_heavy="$TMPROOT/nonexec-heavy"
+echo '#!/usr/bin/env bash' > "$nonexec_heavy"
+chmod -x "$nonexec_heavy"
+set +e
+out="$(AW_HEAVY="$nonexec_heavy" PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --json 2>&1)"; rc=$?
+set -e
+assert_eq "non-executable AW_HEAVY exits 2" "2" "$rc"
+assert_contains "non-executable AW_HEAVY error message" "$out" "not executable"
+
+# Guard 3: spikes/* excluded from dotnet-format, deps, and dotnet-test.
+make_scratch_repo "guard-spikes"
+mkdir -p "$SCRATCH_REPO/spikes/demo"
+echo '<Project Sdk="Microsoft.NET.Sdk"></Project>' > "$SCRATCH_REPO/spikes/demo/Demo.csproj"
+echo 'namespace Demo; public class Program {}' > "$SCRATCH_REPO/spikes/demo/Program.cs"
+set +e
+out="$(PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --json)"; rc=$?
+set -e
+assert_eq "spikes-only change exits 0" "0" "$rc"
+assert_eq "spikes-only change triggers zero checks" "0" "$(printf '%s' "$out" | jq -r '.summary.total')"
+
+# Guard 4: repo-wide trigger (Directory.Build.props) selects both Alpha.Tests and Beta.Tests.
+make_scratch_repo "guard-dotnet-all"
+echo '<Project></Project>' > "$SCRATCH_REPO/Directory.Build.props"
+set +e
+out="$(PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --dry-run --json)"; rc=$?
+set -e
+assert_eq "Directory.Build.props exits 0" "0" "$rc"
+targets="$(printf '%s' "$out" | jq -r '[.checks[] | select(.kind=="dotnet-test") | .target] | join(",")')"
+assert_eq "Directory.Build.props selects all test projects" "tests/Alpha.Tests,tests/Beta.Tests" "$targets"
+
+# Parity with affected-tests.sh: non-.cs file under tests/ with no ancestor .csproj triggers all test projects.
+make_scratch_repo "parity-tests-shared"
+mkdir -p "$SCRATCH_REPO/tests/SharedData"
+echo '{}' > "$SCRATCH_REPO/tests/SharedData/fixture.json"
+set +e
+out="$(PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --dry-run --json)"; rc=$?
+set -e
+assert_eq "tests/SharedData/fixture.json exits 0" "0" "$rc"
+targets="$(printf '%s' "$out" | jq -r '[.checks[] | select(.kind=="dotnet-test") | .target] | join(",")')"
+assert_eq "tests/SharedData/fixture.json selects all test projects" "tests/Alpha.Tests,tests/Beta.Tests" "$targets"
+
+# Regression: linked external asset outside src/ and tests/ selects dependent test project.
+make_scratch_repo "linked-external-asset"
+mkdir -p "$SCRATCH_REPO/config/launcher"
+echo '{"builtins":[]}' > "$SCRATCH_REPO/config/launcher/builtins.json"
+cat > "$SCRATCH_REPO/src/Alpha/Alpha.csproj" <<'EOF'
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Core/Core.csproj" />
+    <EmbeddedResource Include="../../config/launcher/builtins.json" />
+  </ItemGroup>
+</Project>
+EOF
+git -C "$SCRATCH_REPO" add -A
+git -C "$SCRATCH_REPO" commit --quiet -m "embed builtins.json"
+echo '{"builtins":["x"]}' > "$SCRATCH_REPO/config/launcher/builtins.json"
+set +e
+out="$(PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --base HEAD --no-fetch --dry-run --json)"; rc=$?
+set -e
+assert_eq "linked external asset exits 0" "0" "$rc"
+targets="$(printf '%s' "$out" | jq -r '[.checks[] | select(.kind=="dotnet-test") | .target] | join(",")')"
+assert_eq "config/launcher/builtins.json selects only Alpha.Tests" "tests/Alpha.Tests" "$targets"
+
+# Regression: wildcard filename prefix link (item-*.json) matches item-default.json, not other.json.
+make_scratch_repo "linked-prefix-glob"
+mkdir -p "$SCRATCH_REPO/tests/Alpha.Tests/Golden"
+echo '{}' > "$SCRATCH_REPO/tests/Alpha.Tests/Golden/item-default.json"
+echo '{}' > "$SCRATCH_REPO/tests/Alpha.Tests/Golden/other.json"
+cat > "$SCRATCH_REPO/tests/Beta.Tests/Beta.Tests.csproj" <<'EOF'
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Beta/Beta.csproj" />
+    <None Include="../Alpha.Tests/Golden/item-*.json" />
+  </ItemGroup>
+</Project>
+EOF
+git -C "$SCRATCH_REPO" add -A
+git -C "$SCRATCH_REPO" commit --quiet -m "add prefix glob link"
+echo '{"changed":1}' > "$SCRATCH_REPO/tests/Alpha.Tests/Golden/item-default.json"
+set +e
+out="$(PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --base HEAD --no-fetch --dry-run --json)"; rc=$?
+set -e
+assert_eq "prefix glob match exits 0" "0" "$rc"
+targets="$(printf '%s' "$out" | jq -r '[.checks[] | select(.kind=="dotnet-test") | .target] | join(",")')"
+assert_eq "item-default.json selects both Alpha.Tests and Beta.Tests" "tests/Alpha.Tests,tests/Beta.Tests" "$targets"
+
+git -C "$SCRATCH_REPO" checkout --quiet -- tests/Alpha.Tests/Golden/item-default.json
+echo '{"changed":1}' > "$SCRATCH_REPO/tests/Alpha.Tests/Golden/other.json"
+set +e
+out="$(PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --base HEAD --no-fetch --dry-run --json)"; rc=$?
+set -e
+targets="$(printf '%s' "$out" | jq -r '[.checks[] | select(.kind=="dotnet-test") | .target] | join(",")')"
+assert_eq "other.json does not select Beta.Tests" "tests/Alpha.Tests" "$targets"
+
+# Regression: $AW_STATE_DIR/bin-r1b/heavy takes precedence over $SCRATCH_REPO/scripts/heavy.sh.
+make_scratch_repo "heavy-precedence"
+prec_state="$TMPROOT/prec-state"
+mkdir -p "$prec_state/bin-r1b"
+cat > "$prec_state/bin-r1b/heavy" <<EOF
+#!/usr/bin/env bash
+printf 'installed-hv:%s\n' "\$*" >> "$SCRATCH_CALLS"
+if [ "\${1:-}" = "--light" ] || [ "\${1:-}" = "--expensive" ]; then shift; fi
+exec "\$@"
+EOF
+chmod +x "$prec_state/bin-r1b/heavy"
+echo "// edit" >> "$SCRATCH_REPO/src/Alpha/Foo.cs"
+set +e
+out="$(AW_STATE_DIR="$prec_state" PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --json)"; rc=$?
+set -e
+assert_eq "heavy precedence run exits 0" "0" "$rc"
+calls="$(cat "$SCRATCH_CALLS")"
+assert_contains "bin-r1b/heavy ran for dotnet-test" "$calls" "installed-hv:--light dotnet build tests/Alpha.Tests"
+assert_contains "bin-r1b/heavy passed as AW_HEAVY to format-touched.sh" "$calls" "format-touched:AW_HEAVY=$prec_state/bin-r1b/heavy:"
+assert_not_contains "repo scripts/heavy.sh did not run when bin-r1b/heavy exists" "$calls" "heavy:--light"
+
+# Regression: AW_HEAVY_STATUS_FD=3 surfaces lock-wait notices live on stderr in text mode, silent in --json mode.
+make_scratch_repo "heavy-status-fd"
+fd_state="$TMPROOT/fd-state"
+mkdir -p "$fd_state/bin-r1b"
+cat > "$fd_state/bin-r1b/heavy" <<'EOF'
+#!/usr/bin/env bash
+if [ -n "${AW_HEAVY_STATUS_FD:-}" ]; then
+  eval "echo 'heavy: waiting for the light lock (stub)' >&${AW_HEAVY_STATUS_FD}"
+fi
+if [ "${1:-}" = "--light" ] || [ "${1:-}" = "--expensive" ]; then shift; fi
+exec "$@"
+EOF
+chmod +x "$fd_state/bin-r1b/heavy"
+echo "// edit" >> "$SCRATCH_REPO/src/Alpha/Foo.cs"
+set +e
+AW_STATE_DIR="$fd_state" PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch \
+  >"$TMPROOT/fd-text.out" 2>"$TMPROOT/fd-text.err"; rc=$?
+set -e
+assert_eq "status-fd text mode exits 0" "0" "$rc"
+assert_contains "status-fd text mode shows wait notice on stderr" "$(cat "$TMPROOT/fd-text.err")" "heavy: waiting for the light lock (stub)"
+
+set +e
+AW_STATE_DIR="$fd_state" PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --json \
+  >"$TMPROOT/fd-json.out" 2>"$TMPROOT/fd-json.err"; rc=$?
+set -e
+assert_eq "status-fd json mode exits 0" "0" "$rc"
+assert_eq "status-fd json mode stderr empty" "" "$(cat "$TMPROOT/fd-json.err")"
+if jq -e '.ok == true' "$TMPROOT/fd-json.out" >/dev/null 2>&1; then
+  ok "status-fd json mode stdout valid"
+else
+  fail "status-fd json mode stdout invalid: $(cat "$TMPROOT/fd-json.out")"
+fi
+
+# Regression: exit 130 from format-touched.sh aborts immediately without running check-prose.sh.
+make_scratch_repo "interrupt-130"
+cat > "$SCRATCH_REPO/scripts/format-touched.sh" <<EOF
+#!/usr/bin/env bash
+printf 'format-interrupted\n' >> "$SCRATCH_CALLS"
+exit 130
+EOF
+chmod +x "$SCRATCH_REPO/scripts/format-touched.sh"
+echo "// edit" >> "$SCRATCH_REPO/src/Alpha/Foo.cs"
+echo "doc edit" >> "$SCRATCH_REPO/docs/guide.md"
+set +e
+PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --json \
+  >"$TMPROOT/int130.out" 2>"$TMPROOT/int130.err"; rc=$?
+set -e
+assert_eq "child exit 130 propagates as 130" "130" "$rc"
+assert_contains "child exit 130 prints interrupted message" "$(cat "$TMPROOT/int130.err")" "verify-changed: interrupted"
+assert_not_contains "check-prose did not run after exit 130" "$(cat "$SCRATCH_CALLS")" "check-prose:"
+
+# Regression: direct SIGTERM stops active child immediately, exits 143, and skips check-prose.sh.
+make_scratch_repo "interrupt-term"
+term_pid_file="$TMPROOT/term-child.pid"
+cat > "$SCRATCH_REPO/scripts/format-touched.sh" <<EOF
+#!/usr/bin/env bash
+echo "\$\$" > "$term_pid_file"
+sleep 30
+EOF
+chmod +x "$SCRATCH_REPO/scripts/format-touched.sh"
+echo "// edit" >> "$SCRATCH_REPO/src/Alpha/Foo.cs"
+echo "doc edit" >> "$SCRATCH_REPO/docs/guide.md"
+PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch \
+  >"$TMPROOT/term.out" 2>"$TMPROOT/term.err" &
+vc_pid=$!
+for _i in $(seq 1 60); do
+  [ -s "$term_pid_file" ] && break
+  sleep 0.05
+done
+child_pid="$(cat "$term_pid_file" 2>/dev/null || true)"
+if [ -n "$child_pid" ]; then
+  ok "SIGTERM test observed active child pid"
+else
+  fail "SIGTERM test child never started"
+fi
+kill -TERM "$vc_pid" 2>/dev/null || true
+set +e
+wait "$vc_pid"; term_rc=$?
+set -e
+assert_eq "direct SIGTERM exits 143" "143" "$term_rc"
+assert_contains "direct SIGTERM prints interrupted message" "$(cat "$TMPROOT/term.err")" "verify-changed: interrupted"
+if [ -n "$child_pid" ] && kill -0 "$child_pid" 2>/dev/null; then
+  kill -KILL "$child_pid" 2>/dev/null || true
+  fail "direct SIGTERM left active child alive"
+else
+  ok "direct SIGTERM stopped active child"
+fi
+assert_not_contains "check-prose did not run after SIGTERM" "$(cat "$SCRATCH_CALLS")" "check-prose:"
+
+# Regression: missing scripts/check-prose.sh in --root fails cleanly instead of falling back to toolkit root.
+make_scratch_repo "missing-prose"
+rm -f "$SCRATCH_REPO/scripts/check-prose.sh"
+git -C "$SCRATCH_REPO" add -A
+git -C "$SCRATCH_REPO" commit --quiet -m "remove check-prose"
+echo "doc edit" >> "$SCRATCH_REPO/docs/guide.md"
+set +e
+out="$(PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --json)"; rc=$?
+set -e
+assert_eq "missing check-prose in --root exits 1" "1" "$rc"
+assert_eq "missing check-prose check exitCode is 2" "2" "$(printf '%s' "$out" | jq -r '.checks[0].exitCode')"
+want_root="$(cd "$SCRATCH_REPO" && pwd -P)"
+assert_contains "missing check-prose names target root" "$(printf '%s' "$out" | jq -r '.checks[0].excerpt')" "not found in $want_root"
+
+# Regression: bash-tests.sh --run-one delegation enforces TMPDIR leak, HOME write, and EXCLUDED list.
+make_scratch_repo "bash-delegation"
+cat > "$SCRATCH_REPO/scripts/tests/foo.test.sh" <<'EOF'
+#!/usr/bin/env bash
+touch "$TMPDIR/stray-file"
+exit 0
+EOF
+cat > "$SCRATCH_REPO/scripts/tests/foo-extra.test.sh" <<'EOF'
+#!/usr/bin/env bash
+touch "$HOME/stray-home-file"
+exit 0
+EOF
+chmod +x "$SCRATCH_REPO/scripts/tests/foo.test.sh" "$SCRATCH_REPO/scripts/tests/foo-extra.test.sh"
+echo "# tweak" >> "$SCRATCH_REPO/scripts/foo.sh"
+set +e
+out="$(PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --json)"; rc=$?
+set -e
+assert_eq "bash-tests leaks fail verify-changed (exit 1)" "1" "$rc"
+assert_contains "TMPDIR leak reported" "$(printf '%s' "$out" | jq -r '.checks[] | select(.target=="scripts/tests/foo.test.sh") | .excerpt')" "left in TMPDIR: stray-file"
+assert_contains "HOME write leak reported" "$(printf '%s' "$out" | jq -r '.checks[] | select(.target=="scripts/tests/foo-extra.test.sh") | .excerpt')" "wrote into HOME or the state dir"
+
+make_scratch_repo "bash-excluded"
+cat > "$SCRATCH_REPO/scripts/tests/lane-cap-sindri.test.sh" <<'EOF'
+#!/usr/bin/env bash
+echo "should not run" >&2
+exit 1
+EOF
+chmod +x "$SCRATCH_REPO/scripts/tests/lane-cap-sindri.test.sh"
+set +e
+out="$(PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --json)"; rc=$?
+set -e
+assert_eq "excluded bash suite is skipped (exit 0)" "0" "$rc"
+assert_eq "excluded bash suite runs 0 checks" "0" "$(printf '%s' "$out" | jq -r '.summary.total')"
+
+echo "7. clean repo (no changes) and real repo dry-run smoke"
 
 make_scratch_repo "no-changes"
 set +e
