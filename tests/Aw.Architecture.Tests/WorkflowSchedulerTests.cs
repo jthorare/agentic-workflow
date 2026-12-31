@@ -81,7 +81,31 @@ public sealed class WorkflowSchedulerTests
     public void A_partial_part_without_the_attribute_is_checked_with_its_type() =>
         Assert.Contains(WorkflowSchedulerRules.WorkflowTypes([typeof(PlantedWorkflow)]), static t => t == typeof(PlantedWorkflow));
 
+    [Fact]
+    public void WorkflowScheduler_TransitiveHelperAndClosure_RejectsBannedCall() =>
+        Verify.Exactly(WorkflowSchedulerRules.Check([typeof(TransitiveWorkflow)]), WorkflowSchedulerRules.Id,
+            "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveHelper.StepAsync -> TransitiveHelper.SleepAsync -> Task.Delay",
+            "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveHelper.Later -> Task.Run",
+            "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveWorkflow.Through -> TransitiveWait.PauseAsync -> Task.Delay",
+            "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveHelper.Argument -> Guid.NewGuid");   // an argument of an activity call is read on the workflow scheduler; the activity itself is not
+
+    [Fact]
+    public void WorkflowScheduler_MarkedType_RejectsBannedCall() =>
+        Verify.Exactly(WorkflowSchedulerRules.Check([typeof(MarkedHelper)]), WorkflowSchedulerRules.Id, "[WorkflowSchedulerCode] MarkedHelper.PauseAsync -> Task.Delay");
+
+    [Fact]
+    public void WorkflowScheduler_ConfigureAwaitVariableAndOptions_Rejected() =>
+        Verify.Exactly(WorkflowSchedulerRules.Check([typeof(ConfigureAwaitWorkflow)]), WorkflowSchedulerRules.Id,
+            "ConfigureAwaitWorkflow.Variable -> ConfigureAwait(variable)",
+            "ConfigureAwaitWorkflow.VariableOfT -> ConfigureAwait(variable)",
+            "ConfigureAwaitWorkflow.Branch -> ConfigureAwait(variable)",
+            "ConfigureAwaitWorkflow.ValueTaskFalse -> ConfigureAwait(false)",
+            "ConfigureAwaitWorkflow.DisposeFalse -> ConfigureAwait(false)",
+            "ConfigureAwaitWorkflow.OptionsNone -> ConfigureAwait without ContinueOnCapturedContext",
+            "ConfigureAwaitWorkflow.OptionsSuppress -> ConfigureAwait without ContinueOnCapturedContext",
+            "ConfigureAwaitWorkflow.OptionsVariable -> ConfigureAwait(variable)");
+
     private static IEnumerable<Type> RealTypes() => Production.Assemblies.SelectMany(static a => a.GetTypes());
 
-    private static string Planted(string member, string api) => $"{member} ({typeof(PlantedWorkflow).FullName}) calls {api}";
+    private static string Planted(string member, string api) => $"[Workflow] PlantedWorkflow.{member} -> {api}";
 }

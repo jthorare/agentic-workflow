@@ -257,7 +257,7 @@ public sealed partial class GoldenContractTests
                 continue;
             }
 
-            if (_notRead.Contains(slug) && !(slug == "items" && scenario.StartsWith("created", StringComparison.Ordinal)))
+            if (Skipped(slug, scenario))
             {
                 continue;
             }
@@ -268,6 +268,41 @@ public sealed partial class GoldenContractTests
             Assert.True(value.IsSuccess, $"{kind}/{slug}/{scenario}: {(value.IsError ? value.Error.Message : string.Empty)}");
         }
     }
+
+    [Fact]
+    public void GoldenContract_ReadAndNotReadAreDisjoint()
+    {
+        // why: only 'items' is in both on purpose (its GET is not read, its POST goldens are); any other slug in both would be skipped without a word
+        Assert.Equal(["items"], _read.Keys.Intersect(_notRead, StringComparer.Ordinal), StringComparer.Ordinal);
+        var scenarios = _readByScenario.Keys.Where(k => _notRead.Contains(k.Slug)).Select(k => $"{k.Slug}/{k.Scenario}");
+        Assert.Empty(scenarios);
+    }
+
+    [Theory]
+    [InlineData("setup-repos")]
+    [InlineData("sandbox-status")]
+    [InlineData("sandbox-check")]
+    [InlineData("sandbox-denials")]
+    [InlineData("sandbox-allow")]
+    public void GoldenContract_SandboxAndSetupRepos_DeserializeCleanly(string slug)
+    {
+        Assert.False(Skipped(slug, "any"), $"{slug} is listed as not read, so no golden of it is checked");
+        var bodies = GoldenFiles.All().Where(g => string.Equals(g.Slug, slug, StringComparison.Ordinal))
+            .Select(g => (Name: $"{g.Kind}/{g.Scenario}", Bytes: Encoding.UTF8.GetBytes(g.Body))).Where(g => Problem(g.Bytes) is null).ToList();
+        Assert.NotEmpty(bodies);
+        Assert.All(bodies, g => Assert.True(_read[slug](g.Bytes).IsSuccess, g.Name));
+    }
+
+    [Fact]
+    public void GoldenContract_WorkflowsSlugArchived_UsesTypedView()
+    {
+        var read = _readByScenario[("workflows-slug", "archived")](Encoding.UTF8.GetBytes(GoldenFiles.Api("workflows-slug", "archived")));
+        var archived = Assert.IsType<WorkflowArchived>(read.Value);
+        Assert.Equal((string)GoldenFiles.Node("workflows-slug", "archived")["slug"]!, archived.Slug);
+    }
+
+    private static bool Skipped(string slug, string scenario) =>
+        _notRead.Contains(slug) && !(slug == "items" && scenario.StartsWith("created", StringComparison.Ordinal));
 
     [Fact]
     public void Requests_slug_reads_list_scenarios_as_RequestList_and_others_as_RequestFiled()
