@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run in a logged-in Mac session. The app sends events only to its own windows.
 # No Accessibility or Screen Recording permission is needed. See workshop-mark.sh for GTK.
+# Set CTXUX_OUT to keep cropped test-only ScreenCaptureKit images before and during marking.
 set -euo pipefail
 if [ "$(uname -s)" != Darwin ]; then
   echo "SKIP: the native Workshop marking check needs macOS"
@@ -39,7 +40,15 @@ ln -s "$root/tests/Aw.Sindri.Tests/Golden/Api" "$out/Golden/Api"
 ln -s "$root/tests/Aw.Sindri.Tests/Layout/Golden" "$out/Golden/Layout"
 ln -s "$root/tests/Aw.Sindri.Tests/Golden/ledger" "$out/Golden/Ledger"
 ln -s "$root/tests/Aw.Sindri.Ui.Tests/Golden/SpecShaped" "$out/Golden/SpecShaped"
-clang -fobjc-arc -dynamiclib -framework Cocoa -framework WebKit "$src/Input.m" -o "$out/libInput.dylib"
+clang -fobjc-arc -dynamiclib -framework Cocoa -framework WebKit -framework ScreenCaptureKit "$src/Input.m" -o "$out/libInput.dylib"
 for tag in button a; do
-  dotnet "$out/Aw.Sindri.Ui.Tests.dll" "$tag"
+  rc=0
+  (cd "$tmp" && dotnet "$out/Aw.Sindri.Ui.Tests.dll" "$tag") || rc=$?
+  if [ -n "${CTXUX_OUT:-}" ]; then
+    mkdir -p "$CTXUX_OUT"
+    for frame in page overlay; do
+      [ ! -f "$tmp/$frame.png" ] || mv "$tmp/$frame.png" "$CTXUX_OUT/workshop-mark-$tag-$frame.png"
+    done
+  fi
+  [ "$rc" -eq 0 ] || exit "$rc"
 done

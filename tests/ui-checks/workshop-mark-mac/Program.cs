@@ -82,6 +82,7 @@ static async Task CheckMark(string tag, CancellationToken token)
             Require(Input.Hover(owner, overlay) == 1, "No active mouse tracking area over the page.");
             await Until(() => outline.IsEffectivelyVisible && outline.Bounds.Width > 0, "No hover outline", token);
             CheckOutline(outline, overlay);
+            await Until(() => Input.AbovePage(owner, overlay) == 1, "The red edges are obscured above WKWebView", token);
             return overlay;
         }
 
@@ -96,7 +97,13 @@ static async Task CheckMark(string tag, CancellationToken token)
             Require(await Clicks() == after, $"The normal click after {action} did not run the page action exactly once.");
         }
 
+        await Until(() => Input.Target(owner) == owner, "WKWebView is not visible", token);
+        var pageVisible = await CheckComposition(owner, 0, token);
         var target = await StartAndHover();
+        var marked = await CheckComposition(owner, target, token);
+        Console.WriteLine(pageVisible && marked
+            ? "PASS ScreenCaptureKit: all four red edges over the blue page control and light background"
+            : "SKIP ScreenCaptureKit: test-window capture unavailable. Verified native window order at all four edges.");
         Require(Input.Target(owner) == target, "The outline moved behind the page.");
         Input.Click(owner, target);
         await Until(() => marking.Picture is { IsBlank: false }, "No nonblank WKWebView picture", token);
@@ -118,6 +125,24 @@ static async Task CheckMark(string tag, CancellationToken token)
         window.Close();
         await page.Close();
     }
+}
+
+// WKWebView can execute script before its first frame reaches the window server.
+// Wait for real page pixels first, then for the same page under all four red edges.
+static async Task<bool> CheckComposition(nint owner, nint overlay, CancellationToken token)
+{
+    for (var attempt = 0; attempt < 12; attempt++)
+    {
+        Input.Capture(owner, overlay);
+        await Until(() => Input.CaptureResult() != 0, "Timed out capturing test windows", token);
+        if (Input.CaptureResult() == 1) return true;
+        if (Input.CaptureResult() == -1 && attempt == 0) return false;
+        await Task.Delay(100, token);
+    }
+
+    throw new InvalidOperationException(overlay == 0
+        ? "WKWebView did not paint the blue control on a light background."
+        : "The composed page lacks a red edge, blue control or clear background.");
 }
 
 static async Task Serve(TcpListener listener, string tag, CancellationToken token)
@@ -169,6 +194,9 @@ internal static class Input
 {
     [DllImport("libInput.dylib")] internal static extern nint Owner(nint handle);
     [DllImport("libInput.dylib")] internal static extern nint Target(nint owner);
+    [DllImport("libInput.dylib")] internal static extern int AbovePage(nint owner, nint overlay);
+    [DllImport("libInput.dylib")] internal static extern void Capture(nint owner, nint overlay);
+    [DllImport("libInput.dylib")] internal static extern int CaptureResult();
     [DllImport("libInput.dylib")] internal static extern int Hover(nint owner, nint window);
     [DllImport("libInput.dylib")] internal static extern void Click(nint owner, nint window);
     [DllImport("libInput.dylib")] internal static extern void Escape(nint owner);
