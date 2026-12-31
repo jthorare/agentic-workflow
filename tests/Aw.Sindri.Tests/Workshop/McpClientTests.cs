@@ -244,9 +244,9 @@ public sealed class McpClientTests
         public async ValueTask DisposeAsync()
         {
             await _stop.CancelAsync();
-            _listener.Stop();
-            await _loop;
+            // Close once. Calling Close after Stop can try to bind the released port again.
             _listener.Close();
+            await _loop;
             _stop.Dispose();
         }
 
