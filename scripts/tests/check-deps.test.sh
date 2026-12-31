@@ -451,9 +451,9 @@ expect "a tier-1 package's tests may not reference a tier-2 package" 1 "DEPS-PRO
 csproj "$d" tests/Aw.Alpha.Tests/Aw.Alpha.Tests.csproj ../../src/Alpha/Aw.Alpha.Core/Aw.Alpha.Core.csproj
 csproj "$d" tests/Aw.Architecture.Tests/Aw.Architecture.Tests.csproj ../../src/Alpha/Aw.Alpha.Core/Aw.Alpha.Core.csproj ../../src/Beta/Aw.Beta.Core/Aw.Beta.Core.csproj; run "$d"
 expect "an unowned cross-cutting test assembly may reference every package" 0 "deps: ok"
-d="$(fixture tests-fanout)"; perl -pi -e 's/^  projectFanOut: 4\n/  projectFanOut: 1\n/' "$d/deps.yaml"
-csproj "$d" src/Aw.Kernel/Aw.Kernel.csproj; csproj "$d" src/Beta/Aw.Beta.Core/Aw.Beta.Core.csproj
-csproj "$d" tests/Aw.Beta.Testing/Aw.Beta.Testing.csproj ../../src/Beta/Aw.Beta.Core/Aw.Beta.Core.csproj ../../src/Aw.Kernel/Aw.Kernel.csproj; run "$d"
+d="$(fixture tests-fanout)"; perl -pi -e 's/^  projectFanOut: 4\n/  projectFanOut: 1\n/; s/^  tier0FanOut: 6\n/  tier0FanOut: 1\n/' "$d/deps.yaml"
+csproj "$d" src/Aw.Kernel/Aw.Kernel.csproj; csproj "$d" src/Beta/Aw.Beta.Core/Aw.Beta.Core.csproj; csproj "$d" src/Beta/Aw.Beta.Features/Aw.Beta.Features.csproj
+csproj "$d" tests/Aw.Beta.Testing/Aw.Beta.Testing.csproj ../../src/Beta/Aw.Beta.Core/Aw.Beta.Core.csproj ../../src/Beta/Aw.Beta.Features/Aw.Beta.Features.csproj ../../src/Aw.Kernel/Aw.Kernel.csproj; run "$d"
 expect "*.Testing projects are exempt from fan-out and don't make edges current" 0 "deps: ok"
 
 d="$(fixture scaffold-shape)"; perl -pi -e 's/thirdPartyFanOut: 6/thirdPartyFanOut: 1/' "$d/deps.yaml"
@@ -469,7 +469,7 @@ expect "a scaffold-shaped package (Core -> Kernel current, Tests and Testing wit
 
 # ---- analyzers ----
 d="$(fixture analyzers)"; perl -0pi -e 's/(  - id: Alpha\n)/  - id: Analyzers\n    kind: package\n    tier: 0\n    analyzer: true\n    projectPrefix: Aw.Analyzers\n    src: src\/Aw.Analyzers\n    note: build-time Roslyn rules\n$1/' "$d/deps.yaml"
-perl -pi -e 's/^  projectFanOut: 4\n/  projectFanOut: 1\n/' "$d/deps.yaml"
+perl -pi -e 's/^  projectFanOut: 4\n/  projectFanOut: 1\n/; s/^  tier0FanOut: 6\n/  tier0FanOut: 1\n/' "$d/deps.yaml"
 perl -0pi -e 's/kind: project\n    status: planned/kind: project\n    status: current/' "$d/deps.yaml"
 csproj "$d" src/Aw.Analyzers/Aw.Analyzers.csproj; csproj "$d" src/Aw.Kernel/Aw.Kernel.csproj
 mkdir -p "$d/src/Beta/Aw.Beta.Core"
@@ -490,7 +490,7 @@ csproj "$d" tests/Aw.Architecture.Tests/Aw.Architecture.Tests.csproj ../../src/A
 expect "test code may reference an analyzer normally" 0 "deps: ok"
 
 d="$(fixture tests-dir)"; perl -0pi -e 's/(  - id: Alpha\n)/  - id: KTest\n    kind: package\n    tier: 0\n    test: true\n    projectPrefix: Aw.KTest\n    src: src\/KTest\n    note: test support\n$1/' "$d/deps.yaml"
-perl -pi -e 's/^  projectFanOut: 4\n/  projectFanOut: 1\n/' "$d/deps.yaml"
+perl -pi -e 's/^  projectFanOut: 4\n/  projectFanOut: 1\n/; s/^  tier0FanOut: 6\n/  tier0FanOut: 1\n/' "$d/deps.yaml"
 csproj "$d" src/KTest/Aw.KTest/Aw.KTest.csproj; csproj "$d" src/Aw.Kernel/Aw.Kernel.csproj
 csproj "$d" tests/Aw.Beta.Tests.Integration/Aw.Beta.Tests.Integration.csproj ../../src/KTest/Aw.KTest/Aw.KTest.csproj ../../src/Aw.Kernel/Aw.Kernel.csproj
 csproj "$d" tests/Aw.Beta.Benchmarks/Aw.Beta.Benchmarks.csproj ../../src/KTest/Aw.KTest/Aw.KTest.csproj ../../src/Aw.Kernel/Aw.Kernel.csproj; run "$d"
