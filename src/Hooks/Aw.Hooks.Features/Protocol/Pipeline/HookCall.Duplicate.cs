@@ -8,8 +8,7 @@ namespace Aw.Hooks.Features.Protocol.Pipeline;
 internal sealed partial class HookCall
 {
 
-    private string DuplicateMode() => Env("AW_POLICY_DUPLICATE_SCRIPT_1_MODE",
-        Files.Read(State + "/policy/duplicate-script-1.mode")?.Trim() ?? "advisory");
+    private string DuplicateMode() => PolicyMode("duplicate-script/1");
 
     internal HookDecision Duplicate()
     {

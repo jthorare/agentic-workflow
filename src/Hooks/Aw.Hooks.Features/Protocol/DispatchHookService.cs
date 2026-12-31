@@ -46,8 +46,9 @@ public sealed class DispatchHookService : IService<DispatchHookRequest, EncodedH
         var codec = _codecs.Get(request.Options.Provider);
         _files.CaptureRawPayload(request.Options.Provider, request.RawStdin);
 
-        // Standalone git-context has always accepted an empty stdin.
-        var emptyContext = request.RawStdin.Length == 0 && request.Options.Only is { Count: 1 } selected && selected.Contains("git-context");
+        // Standalone session-start commands can run without a host payload.
+        var emptyContext = request.RawStdin.Length == 0 && request.Options.Only is { Count: 1 } selected
+            && (selected.Contains("git-context") || selected.Contains("judge-health") || selected.Contains("sindri-nudge"));
         var envelope = codec.Decode(emptyContext ? "{}" : request.RawStdin, request.Options);
         if (envelope.ShortCircuit)
         {

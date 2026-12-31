@@ -52,11 +52,14 @@ internal sealed partial class HookCall
         _ = Fail(attempt == 5 ? "problem-sync-gave-up-" + why : "problem-sync-" + why);
     }
 
-    private Task<ProcessRunResult> Sync(bool resolve)
+    private async Task<ProcessRunResult> Sync(bool resolve)
     {
         string[] args = ["problem-sync", "--session", Sid];
-        var budget = Budget("AW_META_PROBLEM_SYNC_BUDGET_MS", 10000);
-        return Run(MetaBin, resolve ? [.. args, "--json"] : args, ms: budget,
-            env: new Dictionary<string, string?>(StringComparer.Ordinal) { ["AW_LOG_LEVEL"] = "none" });
+        var value = Env("AW_META_PROBLEM_SYNC_BUDGET_MS");
+        var budget = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var ms) && ms > 0 ? ms : 10000;
+        var result = await Run(MetaBin, resolve ? [.. args, "--json"] : args, ms: budget,
+            env: new Dictionary<string, string?>(StringComparer.Ordinal) { ["AW_LOG_LEVEL"] = "none" }).ConfigureAwait(false);
+        // Legacy logs distinguish the shell watchdog's SIGKILL from timeout(1)'s status.
+        return result.TimedOut && !Files.Executable("timeout") ? result with { ExitCode = 137 } : result;
     }
 }

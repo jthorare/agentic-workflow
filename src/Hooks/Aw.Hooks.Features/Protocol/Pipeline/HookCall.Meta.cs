@@ -115,17 +115,19 @@ internal sealed partial class HookCall
 
     private async Task<HookDecision> MetaStop()
     {
-        if (Sid.Length == 0 || _event.TranscriptPath is not { Length: > 0 } transcript)
+        // Only a validated id may become a filename. stop-check takes the original id as an argument.
+        var session = Field(Input, "session_id");
+        if (session.Length == 0 || _event.TranscriptPath is not { Length: > 0 } transcript)
         {
             return Fail("field-missing");
         }
 
-        if (char.IsAsciiLetterOrDigit(Sid[0]))
+        if (Sid.Length > 0)
         {
             await SyncProblems().ConfigureAwait(false);
         }
 
-        string[] args = ["stop-check", "--session", Sid, "--transcript", transcript];
+        string[] args = ["stop-check", "--session", session, "--transcript", transcript];
         var stop = await MetaRun(_event.StopHookActive ? [.. args, "--hook-active"] : args).ConfigureAwait(false);
         return StopResult(stop, "meta");
     }

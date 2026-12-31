@@ -64,6 +64,31 @@ internal sealed partial class HookCall
         return HookDecision.FailOpen(cause);
     }
 
+    private string PolicyMode(string id)
+    {
+        var stem = id.Replace('/', '-');
+        var key = "AW_POLICY_" + stem.Replace('-', '_').ToUpperInvariant() + "_MODE";
+        var value = Env(key).Trim();
+        if (value.Length == 0)
+        {
+            value = Files.Read(State + "/policy/" + stem + ".mode")?.Trim() ?? "";
+        }
+
+        if (value.Length == 0)
+        {
+            var folder = Env("AW_HOOKS_DIR", Home + "/.claude/hooks");
+            var policies = Parse(Files.Read(folder + "/policy/interventions.json"))?["policies"] as JsonObject;
+            var policy = policies?[id] as JsonObject;
+            value = Field(policy, "mode");
+            if (value == "block" && policy?["evidence"] == null)
+            {
+                return "advisory";
+            }
+        }
+
+        return Tokens.OneOf(value, "off", "block") ? value : "advisory";
+    }
+
     private int Budget(string key, int fallback) => int.TryParse(Env(key), CultureInfo.InvariantCulture, out var value) && value >= 0
         ? Math.Clamp(value, 1, 60000) : fallback;
 

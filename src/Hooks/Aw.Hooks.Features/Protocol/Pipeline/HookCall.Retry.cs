@@ -205,8 +205,7 @@ internal sealed partial class HookCall
         return ApplyGate(row, counters, deny, message, marker);
     }
 
-    private string RetryMode() => Env("AW_POLICY_RETRY_GUARD_1_MODE",
-        Files.Read(State + "/policy/retry-guard-1.mode")?.Trim() ?? "advisory");
+    private string RetryMode() => PolicyMode("retry-guard/1");
 
     private HookDecision ApplyGate(JsonObject row, JsonObject counters, bool deny, string message, bool marker)
     {
