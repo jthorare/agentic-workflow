@@ -199,6 +199,15 @@ public sealed class HookLifecycleGuardsTests
         Assert.Equal("done\n", res.Stdout);
         Assert.Equal("err\n", res.Stderr);
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5), "Post-exit drain hung.");
+
+        var infSw = System.Diagnostics.Stopwatch.StartNew();
+        var infRes = await runner.RunAsync(
+            new ProcessRunRequest { FileName = "bash", Arguments = ["-c", "echo inf; sleep 10 &"], Timeout = Timeout.InfiniteTimeSpan },
+            TestContext.Current.CancellationToken);
+        infSw.Stop();
+        Assert.Equal(0, infRes.ExitCode);
+        Assert.Equal("inf\n", infRes.Stdout);
+        Assert.True(infSw.Elapsed < TimeSpan.FromSeconds(5), "InfiniteTimeout bypassed 2s post-exit drain cap.");
     }
 
     private static void RegisterRecordingHandlers(IServiceCollection services, List<string> executed)
