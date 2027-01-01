@@ -81,25 +81,24 @@ internal sealed partial class WorkshopPageViewModel
     // The second page only reports what stops it: the address bar and the buttons follow the first.
     private void OnSecondChanged(object? sender, WebPageEventArgs e)
     {
-        switch (e.Step)
+        if (e.Step == WebPageStep.Refused)
         {
-            case WebPageStep.Refused:
-                Say(Refusal(SanitizeAddress(e.Address)));
-                break;
-            case WebPageStep.BoxRefused:
-                Say(Labels.WorkshopBox);
-                break;
-            case WebPageStep.Failed:
-                Say(Labels.WorkshopSecondFailed(e.Reason));
-                break;
-            case WebPageStep.Crashed:
-                _wantsTwo = false;
-                TakeOutSecond();
-                Say(Labels.WorkshopSecondStopped);
-                ShowAll();
-                break;
-            default:
-                break;
+            Say(Refusal(SanitizeAddress(e.Address)));
+        }
+        else if (e.Step == WebPageStep.BoxRefused)
+        {
+            Say(Labels.WorkshopBox);
+        }
+        else if (e.Step == WebPageStep.Failed)
+        {
+            Say(Labels.WorkshopSecondFailed(e.Reason));
+        }
+        else if (e.Step == WebPageStep.Crashed)
+        {
+            _wantsTwo = false;
+            TakeOutSecond();
+            Say(Labels.WorkshopSecondStopped);
+            ShowAll();
         }
     }
 }

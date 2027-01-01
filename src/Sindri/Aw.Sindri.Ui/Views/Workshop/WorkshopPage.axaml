@@ -48,19 +48,13 @@
     <wsv:TryBar x:Name="WorkshopTryBar" Grid.Row="2" DataContext="{Binding TryIt}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
 
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto">
-    <Border Classes="card" Padding="0" ClipToBounds="True">
+    <!-- With two sign-ins the two cards share the width; a hidden one takes none. -->
+    <UniformGrid Rows="1">
+    <Grid RowDefinitions="Auto,*">
+    <TextBlock x:Name="WorkshopSignInA" Classes="caption muted" Text="{x:Static vm:Labels.WorkshopSignInA}" IsVisible="{Binding IsTwo}" Margin="{StaticResource Space.XS.Thickness}" />
+    <Border Grid.Row="1" Classes="card" Padding="0" ClipToBounds="True">
       <Panel>
-        <!-- With two sign-ins the pages share the width; with one the second column takes none. -->
-        <UniformGrid Rows="1">
-          <DockPanel>
-            <TextBlock x:Name="WorkshopSignInA" DockPanel.Dock="Top" Classes="caption muted" Text="{x:Static vm:Labels.WorkshopSignInA}" IsVisible="{Binding IsTwo}" Margin="{StaticResource Space.XS.Thickness}" />
-            <wsv:WebSurface x:Name="WorkshopSurface" Page="{Binding Page}" IsVisible="{Binding IsPageShown}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopSurface}" />
-          </DockPanel>
-          <DockPanel x:Name="WorkshopSecond" IsVisible="{Binding IsTwo}">
-            <TextBlock x:Name="WorkshopSignInB" DockPanel.Dock="Top" Classes="caption muted" Text="{x:Static vm:Labels.WorkshopSignInB}" Margin="{StaticResource Space.XS.Thickness}" />
-            <wsv:WebSurface x:Name="WorkshopSecondSurface" Page="{Binding Second}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopSignInB}" />
-          </DockPanel>
-        </UniformGrid>
+        <wsv:WebSurface x:Name="WorkshopSurface" Page="{Binding Page}" IsVisible="{Binding IsPageShown}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopSurface}" />
         <wsv:MarkLayer x:Name="WorkshopMarkLayer" DataContext="{Binding Marking}" />
         <wsv:TryPanel x:Name="WorkshopTry" DataContext="{Binding TryIt}" IsVisible="{Binding IsPanelShown, FallbackValue=False}" />
 
@@ -81,6 +75,14 @@
         </StackPanel>
       </Panel>
     </Border>
+    </Grid>
+    <Grid x:Name="WorkshopSecond" RowDefinitions="Auto,*" Margin="12,0,0,0" IsVisible="{Binding IsTwo}">
+      <TextBlock x:Name="WorkshopSignInB" Classes="caption muted" Text="{x:Static vm:Labels.WorkshopSignInB}" Margin="{StaticResource Space.XS.Thickness}" />
+      <Border Grid.Row="1" Classes="card" Padding="0" ClipToBounds="True">
+        <wsv:WebSurface x:Name="WorkshopSecondSurface" Page="{Binding Second}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopSignInB}" />
+      </Border>
+    </Grid>
+    </UniformGrid>
 
     <!-- Beside the page, never over it: on macOS native WKWebView renders above Avalonia's Metal layer and would hide an overlay (issue 7461). -->
     <wsv:WorkshopXrayOverlay Grid.Column="1" x:Name="WorkshopXrayOverlay" DataContext="{Binding Xray}" Width="320" Margin="12,0,0,0" />
