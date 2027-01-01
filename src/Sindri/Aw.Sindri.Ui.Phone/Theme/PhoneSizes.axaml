@@ -16,6 +16,8 @@
   <x:Double x:Key="Phone.Size.Banner">13.5</x:Double>
   <x:Double x:Key="Phone.Size.BannerButton">16</x:Double>
   <x:Double x:Key="Phone.Size.Notice">14</x:Double>
+  <!-- The smallest size of a live terminal's own text. -->
+  <x:Double x:Key="Phone.Size.Terminal">11</x:Double>
   <!-- What a finger needs, and the gaps and edges of a form. -->
   <x:Double x:Key="Phone.Tap">44</x:Double>
   <x:Double x:Key="Phone.Icon">14</x:Double>

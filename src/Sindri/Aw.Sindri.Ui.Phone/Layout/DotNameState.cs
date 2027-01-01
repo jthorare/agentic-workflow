@@ -31,6 +31,7 @@ internal sealed class DotNameState : Panel
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
+        InvalidateArrange();   // why: Avalonia keeps the old arrange when a new height alone measures this again and the row's own place stays
         var (dot, name, state) = (Children[0], Children[1], Children[2]);
         dot.Measure(Size.Infinity);
         state.Measure(Size.Infinity);

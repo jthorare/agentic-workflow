@@ -32,6 +32,7 @@ internal sealed partial class HomeView : UserControl
         AttachedToVisualTree += (_, _) => Watch(DataContext as HomeViewModel);
         DetachedFromVisualTree += (_, _) => Watch(home: null);
         DataContextChanged += (_, _) => Watch(TopLevel.GetTopLevel(this) is null ? null : DataContext as HomeViewModel);
+        DataContextChanged += (_, _) => (DataContext as HomeViewModel)?.LayOut = UpdateLayout;
     }
 
     private void ResizeTabs() => _home?.IsWide = Bounds.Width >= 700;
@@ -79,7 +80,7 @@ internal sealed partial class HomeView : UserControl
         }
 
         _live = home.IsLive;
-        if (_live)
+        if (_live && !home.IsComingUp)
         {
             Hold(home.Clock);
         }
