@@ -580,4 +580,8 @@
     <Setter Property="Focusable" Value="False" />
     <Setter Property="IsTabStop" Value="False" />
   </Style>
+  <!-- A scrollbar is drawn over what scrolls (issue 7232): a column of fields keeps free room for it, or it lies on the fields' right edges. -->
+  <Style Selector="ScrollViewer.form-scroll">
+    <Setter Property="Padding" Value="0,0,16,0" />
+  </Style>
 </Styles>

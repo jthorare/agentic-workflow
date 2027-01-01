@@ -197,7 +197,7 @@
         <!-- No screen is known: an empty terminal, with Start or Resume in it (issue 6774) -->
         <Border x:Name="DetailRailEmpty" Grid.Row="2" IsVisible="{Binding ShowRailEmpty}" Background="{DynamicResource Brush.Canvas}"
                 BorderBrush="{DynamicResource Brush.HairlineStrong}" BorderThickness="1" CornerRadius="6" Padding="16">
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <ScrollViewer Classes="form-scroll" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="8" MaxWidth="360" HorizontalAlignment="Center" VerticalAlignment="Center">
               <TextBlock x:Name="DetailRailTitle" Classes="body-strong" Text="{Binding RailTitle}" TextWrapping="Wrap" TextAlignment="Center" />
               <TextBlock x:Name="DetailRailBody" Classes="caption subtle" Text="{Binding RailBody}" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding ShowRailBody}" />
@@ -225,7 +225,7 @@
       </Grid>
 
       <!-- Main Body: Card Metadata, Hands-off, Notes, and Agent/PR Summary -->
-      <ScrollViewer x:Name="DetailPropertiesSection" Grid.Row="1" IsVisible="{Binding ShowDetailProperties}"
+      <ScrollViewer x:Name="DetailPropertiesSection" Classes="form-scroll" Grid.Row="1" IsVisible="{Binding ShowDetailProperties}"
                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="12" DataContext="{Binding SelectedCard}" x:DataType="board:BoardCardViewModel">
           <!-- The subtasks of its issue: here, where they scroll, so a long list never pushes the terminal out of the panel -->

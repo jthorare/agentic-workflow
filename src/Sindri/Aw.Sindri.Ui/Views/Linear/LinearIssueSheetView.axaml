@@ -12,7 +12,7 @@
        gives this sheet a fixed height, so the footer stays in view at 520 px); otherwise the sheet reads as text. Comments are in: a box above the list posts one. Every named line is a Border
        the screen reader reads as one text. -->
   <Grid x:Name="IssueSheet" RowDefinitions="*,Auto">
-   <ScrollViewer x:Name="IssueFormScroll" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <ScrollViewer x:Name="IssueFormScroll" Classes="form-scroll" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="{StaticResource Space.MD}">
     <TextBlock x:Name="IssueLoading" Classes="body muted" Text="{Binding LoadingText}" IsVisible="{Binding IsLoading}" AutomationProperties.Name="{Binding LoadingText}" />
 

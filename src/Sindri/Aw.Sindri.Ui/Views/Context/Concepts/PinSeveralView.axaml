@@ -4,7 +4,7 @@
              x:Class="Aw.Sindri.Ui.Views.Context.Concepts.PinSeveralView"
              x:DataType="vm:PinSeveralViewModel">
   <!-- The Add several sheet (concept pins spec §3.6, mockup several B): the box and the rows on one screen, a wrong split fixed in its row. Tab runs each row's tick, its match picker, then its words. -->
-  <ScrollViewer>
+  <ScrollViewer Classes="form-scroll">
     <StackPanel Spacing="10" Margin="0,0,0,8">
       <TextBlock Classes="body-strong" Text="{Binding Title}" />
       <TextBox x:Name="PinSeveralBox" Text="{Binding Text, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="120" MaxHeight="240"

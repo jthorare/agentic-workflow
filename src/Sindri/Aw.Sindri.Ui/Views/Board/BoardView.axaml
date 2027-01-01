@@ -13,7 +13,7 @@
     <!-- 1. Left Sidebar (auto-collapses under 1200 px) -->
     <Border x:Name="BoardSidebar" Grid.Column="0" Classes="board-sidebar" IsVisible="{Binding IsSidebarVisible}"
             AutomationProperties.Name="{Binding SidebarBoardsTitle}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
-      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <ScrollViewer Classes="form-scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="16">
           <!-- Boards Section -->
           <StackPanel Spacing="6">
