@@ -69,7 +69,7 @@ public sealed class CollectorSourceTimeoutTests
         table.Release();
 
         var kept = Assert.Single(c.Snapshot.Current.Sessions);
-        Assert.Equal(("lane-a", "t1"), (kept.Lane, kept.Team));
+        Assert.Equal(($"claude-code/{id}", 10, "lane-a", "t1"), (kept.Ref.ToString(), kept.Pid, kept.Lane, kept.Team));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -78,7 +78,7 @@ public sealed class CollectorSourceTimeoutTests
         var fake = new FakeProcessTable();
         using var table = new StuckTable(fake);
         var c = new CollectorHarness(processes: table);
-        _ = fake.With(Proc(10, 1, "claude", argv0: "claude"), cwd: "/w/api");
+        _ = fake.With(Proc(10, 1, "claude", argv0: "claude"), Env(("AW_META_LANE", "lane-a")), cwd: "/w/api");
         _ = c.Records.With(new ClaudeRecord(10, "100") { Session = SessionId.From("aaaaaaaa-0000-4000-8000-000000000010"), Kind = "interactive", Cwd = "/w/api", Status = "busy", StatusUpdatedAt = c.Now });
         table.StickEnvironment(10);
 
@@ -89,6 +89,11 @@ public sealed class CollectorSourceTimeoutTests
         table.Release();
 
         Assert.Empty(c.Snapshot.Current!.Sessions);
+        await c.Discovery.AbandonedSettled();   // the released read has returned
+        _ = await c.After(TimeSpan.FromSeconds(2));
+
+        var session = Assert.Single(c.Snapshot.Current.Sessions);
+        Assert.Equal(("claude-code/aaaaaaaa-0000-4000-8000-000000000010", "lane-a"), (session.Ref.ToString(), session.Lane));
     }
 
     [Fact, Trait("Lane", "unit")]

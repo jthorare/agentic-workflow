@@ -49,7 +49,10 @@ internal sealed partial class MateDrawer : UserControl
     {
         _wired?.DrawFrame = null;
         _wired = Vm;
-        _wired?.DrawFrame = grid => MateTerminal.PaneDrawing.Draw(grid);
+        if (_wired is { } drawer)
+        {
+            drawer.DrawFrame = grid => MateTerminal.DrawWithColumns(grid, drawer.CanOpenInRex);
+        }
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
