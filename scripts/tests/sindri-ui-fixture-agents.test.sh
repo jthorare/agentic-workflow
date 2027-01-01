@@ -131,6 +131,20 @@ port="$(jev_env | sed 's/.*127.0.0.1:\([0-9]*\).*/\1/')"
 gone=no; for _ in $(seq 50); do (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null || { gone=yes; break; }; sleep 0.1; done
 check "down ends the stand-in for Jev" "$gone" "yes"
 unset AW_JUDGE_JEV_URL AW_JUDGE_JEV_REGION TYPESAFE_API_KEY
+# A Mac runner with slow DNS took longer to name 127.0.0.1 than the fixture waits, so every verb failed (#7593). This python3 hangs on that lookup.
+mkdir -p "$WORK/slow-dns"
+cat > "$WORK/slow-dns/python3" <<EOF
+#!/usr/bin/env bash
+[ "\$2" = -c ] || exec "$(command -v python3)" "\$@"
+code="\$3"; shift 3
+exec "$(command -v python3)" -I -c "import socket, time
+socket.getfqdn = lambda *a: time.sleep(60) or str()
+\$code" "\$@"
+EOF
+chmod +x "$WORK/slow-dns/python3"
+D="$TMPDIR/slow-dns"; mkdir -p "$D"
+PATH="$WORK/slow-dns:$PATH" fixture "$D" up >/dev/null 2>&1; check "the stand-in for Jev starts on a box that can't look up a host name" "$?" "0"
+fixture "$D" down >/dev/null 2>&1
 : > "$WORK/keychain"
 "$J/ui-fixture-agents/bin/security" find-generic-password -s agentic-workflow-typesafe -a TYPESAFE_API_KEY -w >/dev/null 2>&1
 check "the keychain gives no Jev key (exit 44, as for no entry)" "$?" "44"
