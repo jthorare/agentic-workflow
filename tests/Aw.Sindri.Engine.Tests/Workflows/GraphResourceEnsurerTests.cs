@@ -4,7 +4,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Resources;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
 using Aw.Sindri.Testing.Workflow;
 using Microsoft.Extensions.Time.Testing;
 

@@ -28,7 +28,7 @@ internal sealed partial class CardWakeDelivery
             return read.IsError ? read.Error : Unit.Value;
         }
 
-        var ready = await Ready(detail, wake, cancellationToken).ConfigureAwait(false);
+        var ready = await Ready(detail, wake, [], cancellationToken).ConfigureAwait(false);
         if (ready.IsError || ready.Value is not { } at || !string.Equals(at.Launch.Value, wake.Launch, StringComparison.Ordinal))
         {
             return ready.IsError ? ready.Error : Unit.Value;

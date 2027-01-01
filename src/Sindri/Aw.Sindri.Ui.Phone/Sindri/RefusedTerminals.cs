@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text.Json;
 using Aw.Kernel.Json;
-using Aw.Sindri.Ui.Phone.Http;
+using Aw.Sindri.Contracts.Errors;
+using Aw.Sindri.Contracts.Json;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Phone.Sindri;
@@ -15,9 +17,8 @@ internal sealed class RefusedTerminals(ITerminalConnector socket, HttpClient sin
 {
     private const int RefusedWith503 = 4503;
     private const int NotYet = 4017;
-    private const string RemoteOff = "SND-REMOTE-004";
     private static readonly TimeSpan _within = TimeSpan.FromSeconds(10);
-    private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(ForwardedJsonContext.Default);
+    private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(SindriContractsJson.Resolver);
 
     /// <inheritdoc />
     public async Task<ITerminalLink?> Connect(TerminalOpen open, CancellationToken cancellationToken)
@@ -40,11 +41,11 @@ internal sealed class RefusedTerminals(ITerminalConnector socket, HttpClient sin
         using var ends = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, late.Token);
         try
         {
-            using var answer = await sindri.GetAsync(new Uri(api, "/app/ready"), ends.Token).ConfigureAwait(false);
+            using var answer = await sindri.GetAsync(new Uri(api, SindriRoutes.AppReady), ends.Token).ConfigureAwait(false);
             var body = await answer.Content.ReadAsByteArrayAsync(ends.Token).ConfigureAwait(false);
             return answer.StatusCode == HttpStatusCode.ServiceUnavailable
                 && AwJson.Deserialize<ProblemWire>(body, _json) is { IsSuccess: true } read
-                && string.Equals(read.Value.Title, RemoteOff, StringComparison.Ordinal);
+                && string.Equals(read.Value.Title, SindriErrorCodes.RemoteOff, StringComparison.Ordinal);
         }
         catch (Exception e) when ((e is HttpRequestException or IOException or OperationCanceledException) && !cancellationToken.IsCancellationRequested)
         {

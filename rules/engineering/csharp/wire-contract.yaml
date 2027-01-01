@@ -1,0 +1,19 @@
+schemaVersion: 1
+id: engineering.csharp.wire-contract
+kind: engineering
+section: "4b.1"
+text: "Aw.Sindri.Contracts holds what goes over Sindri's wire and nothing else: it uses the BCL, Aw.Kernel and Vogen only, does no file or network I/O, hides secret properties in ToString and reads JSON with fields it doesn't know. No src/ project's source is compiled into another project."
+why: "One compiled contract replaces records mirrored by hand and source files compiled twice, and stays small enough for the phone and the NativeAOT command line."
+select:
+  languages: [csharp]
+  paths: ["src/Sindri/Aw.Sindri.Contracts/**", "src/**/*.csproj", "tests/**/*.csproj"]
+checks:
+  - type: archunit
+    id: "ARCH-CONTRACT-001"
+    status: active
+gap: partial
+gapNote: "Test projects may still compile each other's helper files, and the phone's tests compile the made-up screens of the iPhone head, which builds only on a Mac. A secret under a name that the rule doesn't look for (Token, Secret, Key, Code, Password, Credential) is found in review."
+source:
+  type: import
+  ref: ".agents/rules/csharp-architecture.md"
+status: active

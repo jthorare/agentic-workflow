@@ -17,6 +17,7 @@ internal static class FixProofServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         return services
             .AddScoped<CardWorkplaces>()
+            .AddScoped<ProofRecorder>()
             .AddScoped<ProofRunner>()
             .AddScoped<ProofPulls>()
             .AddScoped<ProofCommitPairs>()

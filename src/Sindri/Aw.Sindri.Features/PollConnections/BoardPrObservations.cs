@@ -22,7 +22,9 @@ internal sealed partial class BoardPrObservations(IViewReader views, IConnection
     private const string Preset = "github";
     private const string Other = "other";
 
-    private static readonly EventKind[] _kinds = [EventKind.GitHubPrMerged, EventKind.GitHubPrReviewSubmitted, EventKind.GitHubPrChecks, EventKind.GitHubPrConflict];
+    private static readonly EventKind[] _kinds =
+        [EventKind.GitHubPrUpdated, EventKind.GitHubPrMerged, EventKind.GitHubPrReviewSubmitted,
+            EventKind.GitHubPrChecks, EventKind.GitHubPrConflict];
 
     /// <summary>Whether polls of a kind record changes.</summary>
     /// <param name="kind">The event kind.</param>
@@ -36,13 +38,14 @@ internal sealed partial class BoardPrObservations(IViewReader views, IConnection
     internal static BoardPrObserved? Of(PolledEvent polled, IReadOnlySet<string> repos)
     {
         var (kind, outcome) = polled.Kind == EventKind.GitHubPrMerged ? ("merged", "merged")
+            : polled.Kind == EventKind.GitHubPrUpdated ? ("updated", "updated")
             : polled.Kind == EventKind.GitHubPrReviewSubmitted ? ("review", Code(polled.Fields.GetValueOrDefault("state")))
             : polled.Kind == EventKind.GitHubPrChecks ? ("checks", Code(polled.Fields.GetValueOrDefault("conclusion")))
             : polled.Kind == EventKind.GitHubPrConflict ? ("conflict", "conflicting")
             : default((string?, string));
         var text = string.Concat(polled.Fields.GetValueOrDefault("repo"), "#", polled.Fields.GetValueOrDefault("number"));
         return kind is not null && BoardPr.TryParse(text, out var repo, out var number) && repos.Contains(repo)
-            ? new BoardPrObserved(repo, number, kind, polled.DeliveryKey, outcome)
+            ? new BoardPrObserved(repo, number, kind, polled.DeliveryKey, outcome, polled.Fields.GetValueOrDefault("headSha"))
             : null;
     }
 

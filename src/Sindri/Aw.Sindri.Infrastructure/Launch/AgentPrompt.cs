@@ -32,7 +32,8 @@ internal static class AgentPrompt
 
         if (screen.Typed is not { } draft)
         {
-            return new(Hindrance: null, Boxed: false);
+            var occupied = AgentInputBox.HoldsCodexDraft(screen.Text, PromptScreen.Undimmed(styled));
+            return new(occupied ? CardReplySend.Draft : null, Boxed: false);
         }
 
         return new(draft.Length > 0 ? CardReplySend.Draft : await TakesLetters(terminal, screen.Mode).ConfigureAwait(false), Boxed: true);
