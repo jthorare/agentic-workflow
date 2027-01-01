@@ -1,6 +1,6 @@
-# The phone app: Projects, Wall and terminal
+# Phone pages
 
-The rest of the phone app is in [sindri-ui.md](sindri-ui.md).
+Pages of the phone app that need more than a line in [sindri-ui.md](sindri-ui.md).
 
 ## The line above a Wall pane
 
