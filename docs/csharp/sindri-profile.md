@@ -1,14 +1,12 @@
 # Sindri profile reference
 
-The profile of the C# Sindri app (`src/Sindri`), schema version 1. It documents the keys of `SindriProfile`
-(`src/Sindri/Aw.Sindri.Core/Profile/`), read through `AwJson`. It replaced the TypeScript profile
-reference (`sindri/src/profile/schema.ts`, gone), and `docs/sindri/profile.md` points here. Unknown keys are errors;
-new optional keys join version 1, renames and removals bump it. `node scripts/check-profile-doc.mjs` fails when a
-`SindriProfile` key is missing from this page.
+Sindri reads schema version 1 from `$AW_SINDRI_HOME/profile/profile.yaml` or the file named by `AW_SINDRI_PROFILE`.
+`AwJson` rejects unknown keys. Optional keys keep the version. Renames and removals bump it.
+`node scripts/check-profile-doc.mjs` checks this page against `src/Sindri/Aw.Sindri.Core/Profile/SindriProfile.cs`.
 
-The profile is a YAML file, by default `$AW_SINDRI_HOME/profile/profile.yaml` (`AW_SINDRI_PROFILE`). Edits apply on
-save: Sindri reads the live file, so a valid change takes effect at once. There is no approval step (`sindri profile approve` only prints `removed: edits apply on save`); `--if-hash` on the write verbs stays as a check that the file has not moved since you read it (`SND-PROFILE-003`). An invalid live file fails loudly and there is no last-good fallback: a typo stops reads until it is fixed; `sindri doctor` and `sindri status` name the file and the error (`SND-PROFILE-002`). The machine's terminal and extra agent entries are
-not in the profile: they live in `launcher.json` (`docs/csharp/sindri-launcher.md`).
+Edits apply on save. Write commands accept `--if-hash` to catch concurrent edits (`SND-PROFILE-003`).
+An invalid file stops reads until fixed. `sindri doctor` and `sindri status` name the file and error (`SND-PROFILE-002`).
+The terminal and extra agents live in [launcher.json](sindri-launcher.md).
 
 ## profile.yaml
 
@@ -36,6 +34,7 @@ not in the profile: they live in `launcher.json` (`docs/csharp/sindri-launcher.m
 | `harness` | `HarnessProfileSettings` | no | none | Agent-harness runtime settings. `harness.gateway` (`{ enabled }`; `harness.gateway.enabled: true`) turns on the tokenized gateway: `POST /sindri/gateway/tokens` (the owner's; `sindri gateway token`) mints a one-hour bearer token scoped to the profiled repo that holds the caller's directory, and `/sindri/gateway/mcp` serves the same tools as `/sindri/mcp` to a caller that sends it as `Authorization: Bearer <token>`. The repo comes from the token, never from a header. Off by default (`SND-GATEWAY-001`); a missing, unknown or expired token is 401 `SND-GATEWAY-003`. Tokens live in memory, only their SHA-256 is kept, and a restart ends them. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `remote` | `RemoteSettings` | no | none | `remote.stayAwake` (bool, default true): Sindri keeps the computer from idle sleep while the remote port is open and the computer is on power. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `notifications` | `NotificationSettings` | no | none | `notifications.banners` (bool, default true): whether a banner says that something waits for you (issue 3026). Left out of the canonical JSON when absent, so a profile without it keeps its hash |
+| `quota` | `QuotaSettings` | no | none | Set `autoPivotEnabled` to `false` to stop automatic agent switches on stalls and usage limits. It defaults to `true`. Manual switches still work. |
 
 ### `repos[]`
 
@@ -102,7 +101,7 @@ Which model an agent step runs on (model-pick spec `2026-10-26-sindri-model-pick
 | `agent.cap` | object: agent id to a model id | no | none | No pick goes above this model |
 | `agent.pick` | `on` or `off` | no | absent = `off` | `off` is the privacy switch and the old behaviour: nothing is picked and nothing is sent to Jev. `on` takes effect on save: writing it is the consent to send candidate names to Jev |
 | `agent.switchOnLimit` | `off` or `on` | no | absent = `on` | `off` stops Sindri continuing a node on another agent when its agent runs out of usage, and changing the Mate's agent then (issue 5696); absent or `on` continues |
-| `agent.minFreeMemory` | a size such as `2GiB`, or `0` | no | `2GiB` | a workflow's start waits while less memory than this is available; `0` turns the brake off. It is not a limit on agents. |
+| `agent.minFreeMemory` | a size such as `2GiB`, or `0` | no | `2GiB` | a workflow or column start waits while less is free; `0` is off |
 
 Edit one scalar key without opening the file: `sindri profile set <dotted.key> <value>` (for example `sindri profile set context.models.labeling.pick jev`) changes that line only, checks the result with the same rules as `profile validate`, and the change applies on save. See `docs/csharp/sindri.md`.
 
@@ -426,7 +425,7 @@ In the spec's terms tightening needs no re-approval and loosening (a longer limi
 | `memory` | `auto` or a size (`12GiB`) | `auto` | Per-session memory: 20% of RAM, at most 12 GiB |
 | `cpu` | percent, `1%` to `100%` | `50%` | Per-session CPU share of all cores |
 | `tasks` | integer, at least 1 | `2048` | Processes per session |
-| `sessions` | integer | none | Retired: accepted with any number, and it does nothing. Sindri doesn't count agents; a new start waits only for memory (`workflow.agent.minFreeMemory`) or disk. `sindri profile validate` and `sindri doctor` (row `profile:retired`) say so in one line |
+| `sessions` | integer | none | Retired: any number is accepted and does nothing; `sindri profile validate` and `sindri doctor` (`profile:retired`) say so |
 | `total` | percent or a size | `60%` | The parent slice's memory cap, of RAM |
 | `wallGrace` | duration (`m`, `h`, `d`) | `10m` | Added to the Step's `timeout` for the wall limit |
 | `homeTmpfs` | size | `256MiB` | The size of the `$HOME` tmpfs (counts against the scope's memory) |
@@ -496,13 +495,16 @@ error. The earlier `sandbox.agentHome` key is retired.
 
 | Key | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `maxConcurrentAgents` | whole number | no | `0` (no limit) | How many agents of board cards run at a time. See [the limit](sindri/boards-and-scheduler.md#limiting-agents-at-a-time). |
-| `prSync` | `{ filter, authors, staleHours }` | no | none | Which open PRs a board's open-PR radar shows. They come from the GitHub source's stored records (`context.sources.github.repos`). |
+| `maxConcurrentAgents`, `maxOpenAgents`, `hostPressure` | see link | no | no limit; on | [Limits on agents](sindri/boards-and-scheduler.md#limiting-agents-at-a-time). |
+| `maxSwapOutMiB` | integer | no | `32` | `hostPressure`: MiB/s to swap; `0` is off. |
+| `maxLoadPercent` | integer | no | `200` | `hostPressure`: load per CPU; `0` is off. |
+| `maxHeavyWaiting` | integer | no | `6` | `hostPressure`: waiting builds; `0` is off. |
+| `prSync` | `{ filter, authors, staleHours }` | no | none | Which open PRs a board's open-PR radar shows. From the GitHub source's stored records (`context.sources.github.repos`). |
 | `filter` | `mine` or `all` | no | `mine` | Under `boards.prSync`. `mine`: PRs whose author is `review.login` or one of `authors`, plus PRs a tracked worktree, session or card is bound to. `all`: every open PR of the synced repos. An unknown value is a profile error. |
 | `authors` | list of strings | no | none | Under `boards.prSync`: more GitHub logins whose PRs count as mine, such as a bot account. |
-| `staleHours` | whole number | no | `24` | Under `boards.prSync`: hours without activity before an open PR counts as stale (`stale_idle`). A value of 0 or less reads as 24. |
+| `staleHours` | whole number | no | `24` | Under `boards.prSync`: hours without activity before an open PR counts as stale (`stale_idle`); 0 or less reads as 24. |
 | `babysitter` | `{ allowedReviewers }` | no | none | Guardrails for the PR babysitter workflow templates (`pr-babysitter-*`). |
-| `allowedReviewers` | list of strings | no | none | Under `boards.babysitter`: GitHub logins whose PR review comments may trigger automated `address-review` runs. Other logins' comments are ignored. |
+| `allowedReviewers` | list of strings | no | none | Under `boards.babysitter`: GitHub logins whose PR review comments may trigger automated `address-review` runs. |
 | `trustedIssueAuthors` | list of strings | no | none | GitHub logins, besides the repo's writers, whose issue text a workflow may read (`board_card` with `issueText`). A GitHub App is named `name[bot]`. Case is ignored. An edited text also needs its last editor to be a writer or in this list. |
 | `triage` | `{ enabled, connection, assigneeId, bugLabelId, allowedStateIds, allowedStateTypes, workflowSlug, defaultRepo, teamRepos, boardId }` | no | none | On-call Linear triage and assignee auto-start settings (`boards.triage`). |
 | `enabled` | `true` or `false` | no | `false` | Under `boards.triage`: whether incoming on-call Linear bug assignments auto-start the configured workflow (`bug-to-pr` by default). Disabling preserves existing cards, decisions and history. |

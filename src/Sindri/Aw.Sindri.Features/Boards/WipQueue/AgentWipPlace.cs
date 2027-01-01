@@ -8,6 +8,9 @@ namespace Aw.Sindri.Features.Boards.WipQueue;
 /// <param name="Since">Since when it waits.</param>
 internal sealed record AgentWipPlace(int Place, int Of, DateTimeOffset Since)
 {
+    /// <summary>What the computer is short of, when that holds the card.</summary>
+    internal string? Reason { get; init; }
+
     /// <summary>The card's status line.</summary>
-    internal string Line => string.Create(CultureInfo.InvariantCulture, $"Queued (slot {Place} of {Of})");
+    internal string Line => string.Create(CultureInfo.InvariantCulture, $"{Reason ?? "Queued"} (slot {Place} of {Of})");
 }

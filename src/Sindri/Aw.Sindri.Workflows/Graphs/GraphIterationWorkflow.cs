@@ -47,7 +47,8 @@ internal sealed partial class GraphIterationWorkflow
         _run = input.Run;
         (_budget, _used) = (input.Budget, input.Used);
         _agentLaunchAttempts = input.AgentLaunchAttempts > 0 ? input.AgentLaunchAttempts : GraphAgentLoop.DefaultAgentLaunchAttempts;
-        _agents = new GraphAgentLoop(_run, _agentLaunchAttempts, Announce);
+        _agents = new GraphAgentLoop(_run, _agentLaunchAttempts, Announce) { PivotCount = input.Pivots, AskQuota = AskQuota };
+        RestoreBatch(input);
         try
         {
             var spec = await Workflow.ExecuteActivityAsync((GraphRunActivities a) => a.LoadAsync(_run, keep: false), _write).ConfigureAwait(true);
@@ -59,15 +60,15 @@ internal sealed partial class GraphIterationWorkflow
 
             _shape = found.Value;
             _last = input.First + input.Count - 1;
-            for (var item = input.First; item < input.First + input.Count; item++)
+            for (var item = input.Checkpoint?.Agents.Turn.PendingSwitch.ItemIndex ?? input.First; item < input.First + input.Count; item++)
             {
-                if (await Walk(spec, found.Value, item).ConfigureAwait(true) is { } failure)
+                if (await Walk(spec, found.Value, item, input).ConfigureAwait(true) is { } failure)
                 {
-                    return new GraphIterationResult(failure, Tokens: _spent);
+                    return new GraphIterationResult(failure, Tokens: _spent) { Pivots = Agents.PivotCount };
                 }
             }
 
-            return new GraphIterationResult(Failure: null, _skipped, _spent);
+            return new GraphIterationResult(Failure: null, _skipped, _spent) { Pivots = Agents.PivotCount };
         }
         catch (Exception e) when (TemporalException.IsCanceledException(e))
         {
@@ -92,11 +93,12 @@ internal sealed partial class GraphIterationWorkflow
         await SkipUnfinished().ConfigureAwait(true);
     }
 
-    private async Task<string?> Walk(GraphSpec spec, LoopShape shape, int item)
+    private async Task<string?> Walk(GraphSpec spec, LoopShape shape, int item, GraphIterationInput input)
     {
         var decided = new HashSet<NodeId> { shape.ForEach.Id };
         var taken = new Dictionary<NodeId, IReadOnlyList<string>> { [shape.ForEach.Id] = ["out"] };
-        var pending = shape.PerItem.ToList();
+        RestoreItem(input, item, decided, taken);
+        var pending = shape.PerItem.Where(node => !decided.Contains(node.Id)).ToList();
         _left = pending;
         _item = item;
         string? failure = null;
@@ -157,7 +159,11 @@ internal sealed partial class GraphIterationWorkflow
     {
         _current = node;
         _item = item;
-        await Record(Row(node, item, NodeRunStatus.Running)).ConfigureAwait(true);
+        if (Agents.PendingTurn is null)
+        {
+            await Record(Row(node, item, NodeRunStatus.Running)).ConfigureAwait(true);
+        }
+
         var outcome = OverBudget(node) ?? await RunBlock(node, item).ConfigureAwait(true);
         outcome = GraphWalkRules.Routed(spec, node, await ParkWithPr(node, outcome).ConfigureAwait(true));
         _spent += NodeRunUsage.Counted(outcome.Tokens);
