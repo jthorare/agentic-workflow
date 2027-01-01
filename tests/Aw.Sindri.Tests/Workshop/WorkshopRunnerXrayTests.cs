@@ -56,6 +56,10 @@ public sealed class WorkshopRunnerXrayTests
         var stopped = (await runner.Stop(started.Id, ct)).Value;
         Assert.Null(stopped.FrontDoorUrl);
         Assert.Null(stopped.OtelEndpoint);
+
+        // why: once the run gave its ports back, another test can take them; a stranger hangs up so a probe never waits on a silent port
+        using var front = new WorkshopListenerProbe.Stranger(new Uri(ready.FrontDoorUrl!).Port);
+        using var traces = new WorkshopListenerProbe.Stranger(new Uri(ready.OtelEndpoint!).Port);
         await AssertHeardAsync(proxy, otel, heard: false, ct);
     }
 
