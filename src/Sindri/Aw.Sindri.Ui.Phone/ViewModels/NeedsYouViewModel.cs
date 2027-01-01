@@ -124,13 +124,17 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         WasRead = true;
         Head = rows.Value.AsOf.Cursor;
         Problem = null;
-        var previous = _questions;
+        var (previous, badge) = (_questions, Badge);
         _questions = new(StringComparer.Ordinal);
         _list.Follow([.. rows.Value.Rows.Select(row => Question(row, previous) ?? Card(row, row.Decision ?? (row.Subject is { } subject ? listed.Value.GetValueOrDefault(subject.Id) : null)))]);
         Unseat(rows.Value.Rows);
         Panes.Update();
         OnChanged(nameof(IsEmpty));
-        OnChanged(nameof(Badge));
+        if (!string.Equals(Badge, badge, StringComparison.Ordinal))
+        {
+            OnChanged(nameof(Badge));
+        }
+
         await Settle(rows.Value.Rows, generation).ConfigureAwait(true);
     }
 

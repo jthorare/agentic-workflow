@@ -10,7 +10,8 @@ internal sealed partial class HomeViewModel
             if (field != value)
             {
                 field = value;
-                TabsChanged();
+                OnChanged(nameof(Tabs));
+                OnChanged(nameof(HasMore));
             }
         }
     }
@@ -26,7 +27,7 @@ internal sealed partial class HomeViewModel
 
     public string? NavigationNotice { get; internal set => Set(ref field, value); }
 
-    public PhoneCommand ClearNotice => new(() => NavigationNotice = null);
+    public PhoneCommand ClearNotice => field ??= new(() => NavigationNotice = null);
 
     /// <summary>Gets a value indicating whether an answer is typed in Needs You and not sent. It is kept nowhere else.</summary>
     internal bool HoldsAnswer => Pages.Any(static p => p.Model is NeedsYouViewModel { HoldsText: true });
@@ -34,16 +35,22 @@ internal sealed partial class HomeViewModel
     /// <summary>Whether a tab is what the person sees.</summary>
     internal bool Shows(PhoneTabId tab) => Sheet is null && Shown?.Id == tab;
 
-    public IReadOnlyList<TabItem> Tabs => [.. Pages.Where(p => IsWide || !p.IsSecondary).Select(Item)];
+    /// <summary>Gets the tabs. Both lists hold the same objects, so only opening or closing the phone makes a button.</summary>
+    public IReadOnlyList<TabItem> Tabs => IsWide ? AllTabs : ClosedTabs;
+
+    private IReadOnlyList<TabItem> AllTabs => field ??= [.. Pages.Select(p => new TabItem(p.Label, p.Icon, new PhoneCommand(() => Open(p))))];
+
+    private IReadOnlyList<TabItem> ClosedTabs => field ??= [.. AllTabs.Zip(Pages).Where(static t => !t.Second.IsSecondary).Select(static t => t.First)];
 
     internal IEnumerable<PhonePage> Secondary => Pages.Where(static p => p.IsSecondary);
 
-    private TabItem Item(PhonePage page) => new(page.Label, page.IsShown, new PhoneCommand(() => Open(page)), page.Model.Badge, page.Icon);
-
     private void TabsChanged()
     {
-        OnChanged(nameof(Tabs));
-        OnChanged(nameof(HasMore));
+        foreach (var (tab, page) in AllTabs.Zip(Pages))
+        {
+            tab.Show(page);
+        }
+
         OnChanged(nameof(MoreName));
         OnChanged(nameof(MoreSelected));
         OnChanged(nameof(MoreBadge));
