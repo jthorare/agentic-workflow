@@ -107,7 +107,8 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
         LateReads.Mark(problems, detected, pass);
         NameUnopened(claudeRecords, byPid, problems);
         detected = [.. detected.Select(c => WithoutOldState(c, pass.Recalled("claude-records"), pass.Recalled("fleet-states")))];
-        return new Discovered([.. detected.Where(c => SessionScopeRules.Lists(settings.Scope, c.Host, c.Environment, settings.OwnTmuxDirectory, ownLaunches))], problems, Good: true)
+        var listed = detected.Where(c => SessionScopeRules.Lists(settings.Scope, c.Host, c.Environment, settings.OwnTmuxDirectory, ownLaunches));
+        return new Discovered([.. listed], problems, Good: true)
         {
             Unknown = unknown,
             Pidless = [.. hooks.Where(static h => h.AgentPid is null)],

@@ -14,7 +14,7 @@ internal sealed class LaunchSessions(ILaunchViews views)
 {
     private readonly ConcurrentDictionary<LaunchId, (AgentId Agent, SessionId Session)> _known = new();
 
-    /// <summary>The pass's candidates, each joined launch with its session's id and state file. Two processes of one launch can't be told apart, so neither joins.</summary>
+    /// <summary>The pass's candidates, each joined launch with its session's id and state file. Two unnamed processes of one launch can't be told apart, so neither joins.</summary>
     /// <param name="found">The pass.</param>
     /// <param name="cancellationToken">Cancels the reads of the launch rows.</param>
     /// <returns>The candidates.</returns>
@@ -26,7 +26,7 @@ internal sealed class LaunchSessions(ILaunchViews views)
         }
 
         var joined = found.Candidates.ToList();
-        foreach (var (at, launch) in Alone(joined))
+        foreach (var (at, launch) in Alone(joined, found.OldHooks))
         {
             var candidate = joined[at];
             if (await Of(launch, candidate.Agent.Id, cancellationToken).ConfigureAwait(false) is { } session && !Held(joined, candidate, session))
@@ -38,16 +38,17 @@ internal sealed class LaunchSessions(ILaunchViews views)
         return joined;
     }
 
-    // the places of the processes that are the only one of their launch and agent, and that nothing named yet
-    private static List<(int At, LaunchId Launch)> Alone(List<Candidate> candidates) =>
+    // the places of the processes that nothing named and that are the only such one of their launch and agent, the newest start first: where an old and a resumed
+    // process of one session overlap, the resumed one takes it. With old state files, a process that has its id was named by one of them
+    private static List<(int At, LaunchId Launch)> Alone(List<Candidate> candidates, bool oldHooks) =>
     [
         .. candidates
             .Select(static (c, at) => (Candidate: c, At: at, Launch: LaunchOf(c.Environment)))
-            .Where(static p => p.Launch is not null)
+            .Where(p => p.Launch is not null && p.Candidate is { Record: null, Hook: null, Process.StartedAt: not null } && !(oldHooks && p.Candidate.IdKnown))
             .GroupBy(static p => (Launch: p.Launch.GetValueOrDefault(), p.Candidate.Agent.Id))
             .Where(static g => g.Take(2).Count() == 1)
             .Select(static g => (g.First().At, g.Key.Launch))
-            .Where(p => candidates[p.At] is { Record: null, Hook: null, Process.StartedAt: not null }),
+            .OrderByDescending(p => candidates[p.At].Process.StartedAt),
     ];
 
     // true when another process is already listed under that session

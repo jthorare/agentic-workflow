@@ -36,7 +36,8 @@ public static class SessionLiveness
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(process);
         return process.StartedAt is { } started
-            ? files.FirstOrDefault(f => f.Session.Equals(session) && f.AgentPid is null && f.AgentStartTicks is null && f.State != HookState.Ended && f.At >= started)
+            ? files.FirstOrDefault(f =>
+                f.Session.Equals(session) && f.AgentPid is null && f.AgentStartTicks is null && f.State != HookState.Ended && f.At >= started)
             : null;
     }
 

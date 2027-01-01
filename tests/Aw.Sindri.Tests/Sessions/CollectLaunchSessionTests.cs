@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Features.Sessions;
 using static Aw.Sindri.Tests.Sessions.SessionData;
 using static Aw.Sindri.Tests.Sessions.SessionHostData;
 
@@ -15,11 +16,11 @@ public sealed class CollectLaunchSessionTests
     private readonly CollectorHarness _c = new();
 
     [Theory]
-    [InlineData(LaunchMode.Open)]
-    [InlineData(LaunchMode.Resume)]
-    public async Task A_launch_whose_state_file_has_no_pid_is_its_session_and_asks(LaunchMode mode)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_launch_whose_state_file_has_no_pid_is_its_session_and_asks(bool reported)
     {
-        _c.Launches.Started(LaunchId.From(Launch), Chosen, mode);
+        _c.Launches.Started(LaunchId.From(Launch), Chosen, reported: reported);
         Process(10);
         File();
 
@@ -52,7 +53,7 @@ public sealed class CollectLaunchSessionTests
     [Fact]
     public async Task A_state_file_written_before_the_process_started_is_an_earlier_runs()
     {
-        _c.Launches.Started(LaunchId.From(Launch), Chosen, LaunchMode.Resume);
+        _c.Launches.Started(LaunchId.From(Launch), Chosen);
         Process(10);
         File(f => f with { At = _c.Now.AddHours(-1) });
 
@@ -81,6 +82,63 @@ public sealed class CollectLaunchSessionTests
     }
 
     [Fact]
+    public async Task An_identified_second_process_of_the_launch_does_not_hide_the_asking_one()
+    {
+        _c.Launches.Started(LaunchId.From(Launch), Chosen);
+        Process(10);
+        Process(11);
+        File();
+        _ = _c.Fleet.With(Hook(HookState.Running, _c.Now) with { AgentPid = 11, AgentStartTicks = 100 });
+
+        var asking = Assert.Single(await Sessions(), static s => s.Pid == 10);
+
+        Assert.Equal(("claude-code/" + Chosen, SessionState.Asking), (asking.Ref.ToString(), asking.State));
+    }
+
+    [Fact]
+    public async Task A_process_already_listed_under_the_launchs_session_keeps_it()
+    {
+        _c.Launches.Started(LaunchId.From(Launch), Chosen);
+        Process(10);
+        Process(11);
+        File();
+        _ = _c.Records.With(Record("busy", _c.Now, pid: 11) with { Session = Core.Ids.SessionId.From(Chosen), Kind = "interactive" });
+
+        var other = Assert.Single(await Sessions(), static s => s.Pid == 10);
+
+        Assert.False(other.IdKnown);
+    }
+
+    [Fact]
+    public async Task An_old_and_a_resumed_process_of_one_session_give_it_to_the_newest()
+    {
+        const string resumed = "LCH-00000000000000000000000000000002";
+        _c.Launches.Started(LaunchId.From(Launch), Chosen);
+        _c.Launches.Started(LaunchId.From(resumed), Chosen);
+        Process(10, started: TimeSpan.FromMinutes(10));
+        Process(11, resumed);
+        File();
+
+        var named = Assert.Single(await Sessions(), static s => s.IdKnown);
+
+        Assert.Equal(11, named.Pid);
+    }
+
+    [Fact]
+    public async Task A_state_file_that_was_not_read_again_gives_the_name_and_no_state()
+    {
+        _c.Launches.Started(LaunchId.From(Launch), Chosen);
+        var environment = Env(("AW_SINDRI_LAUNCH", Launch));
+        var unnamed = new Candidate(Agent(10) with { StartedAt = _c.Now.AddMinutes(-5) }, Claude, Core.Ids.SessionId.OfProcess(10, 100), IdKnown: false, environment);
+        var other = new Candidate(Agent(11), Claude, Core.Ids.SessionId.From("s1"), IdKnown: true, environment);   // its own file was not read again either
+        var file = Hook(HookState.Asking, _c.Now) with { Session = Core.Ids.SessionId.From(Chosen) };
+
+        var joined = await _c.LaunchSessions.Join(new Discovered([unnamed, other], [], Good: true) { Pidless = [file], OldHooks = true }, TestContext.Current.CancellationToken);
+
+        Assert.Equal((Chosen, true, null), (joined[0].Session.Value, joined[0].IdKnown, joined[0].Hook));
+    }
+
+    [Fact]
     public async Task Another_agents_process_in_a_launch_does_not_take_the_launchs_session()
     {
         _c.Launches.Started(LaunchId.From(Launch), Chosen, agent: "codex");
@@ -102,7 +160,8 @@ public sealed class CollectLaunchSessionTests
 
     private static ProcessEntry Agent(int pid) => Proc(pid, 1, "claude", argv0: "claude");
 
-    private void Process(int pid) => _ = _c.Fake.With(Agent(pid) with { StartedAt = _c.Now.AddMinutes(-5) }, Env(("AW_SINDRI_LAUNCH", Launch)));
+    private void Process(int pid, string launch = Launch, TimeSpan? started = null) =>
+        _ = _c.Fake.With(Agent(pid) with { StartedAt = _c.Now - (started ?? TimeSpan.FromMinutes(5)) }, Env(("AW_SINDRI_LAUNCH", launch)));
 
     private void File(Func<FleetStateFile, FleetStateFile>? with = null)
     {
