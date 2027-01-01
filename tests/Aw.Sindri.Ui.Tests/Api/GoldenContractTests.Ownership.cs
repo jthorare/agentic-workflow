@@ -37,6 +37,15 @@ public sealed partial class GoldenContractTests
     }
 
     [Fact]
+    public void Client_json_resolves_both_local_files_and_the_shared_status_response()
+    {
+        var options = SindriApiClient.Json;
+        Assert.True(options.TryGetTypeInfo(typeof(PreferencesFile), out _));
+        Assert.True(options.TryGetTypeInfo(typeof(ControlRecord), out _));
+        Assert.True(options.TryGetTypeInfo(typeof(Aw.Sindri.Contracts.StatusView), out _));
+    }
+
+    [Fact]
     public void Api_records_belong_to_contracts_except_for_local_files()
     {
         var local = typeof(ISindriApi).Assembly.GetTypes()

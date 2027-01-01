@@ -9,6 +9,7 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(ControlRecord))]
 internal sealed partial class SindriUiJsonContext : JsonSerializerContext
 {
-    internal static IJsonTypeInfoResolver Resolver { get; } =
+    // Read Default after the generated partial class has initialized its static fields.
+    internal static IJsonTypeInfoResolver Resolver =>
         JsonTypeInfoResolver.Combine(Default, SindriContractsJson.App);
 }
