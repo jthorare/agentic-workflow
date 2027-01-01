@@ -23,12 +23,26 @@ internal sealed class FileWorkshopApprovals(string home) : IWorkshopApprovals, I
     public async ValueTask<Result<WorkshopApproval?>> Find(WorkshopTarget target, string hash, WorkshopOrigin origin, CancellationToken cancellationToken)
     {
         var all = await Load(cancellationToken).ConfigureAwait(false);
-        return all.IsError ? all.Error : all.Value.FirstOrDefault(a => a.Covers(target, hash, origin));
+        return all.IsError ? all.Error : Approvals(all.Value).FirstOrDefault(a => a.Covers(target, hash, origin));
     }
 
-    public async ValueTask<Result<WorkshopApproval>> Keep(WorkshopApproval approval, CancellationToken cancellationToken)
+    public async ValueTask<Result<IReadOnlyList<WorkshopStep>?>> Previous(WorkshopTarget target, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        var all = await Load(cancellationToken).ConfigureAwait(false);
+        if (all.IsError)
+        {
+            return all.Error;
+        }
+
+        var newest = Approvals(all.Value).LastOrDefault(a => string.Equals(a.Repo, target.Repo, StringComparison.Ordinal) && string.Equals(a.Root, target.Root, StringComparison.Ordinal));
+        return Results.Success(all.Value.Steps?.FirstOrDefault(s => string.Equals(s?.Hash, newest?.Hash, StringComparison.Ordinal))?.Steps);
+    }
+
+    public async ValueTask<Result<WorkshopApproval>> Keep(WorkshopApproval approval, IReadOnlyList<WorkshopStep> steps, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(approval);
+        ArgumentNullException.ThrowIfNull(steps);
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -38,13 +52,15 @@ internal sealed class FileWorkshopApprovals(string home) : IWorkshopApprovals, I
                 return all.Error;
             }
 
-            if (all.Value.FirstOrDefault(a => a with { At = approval.At, By = approval.By } == approval) is { } first)
+            if (Approvals(all.Value).FirstOrDefault(a => a with { At = approval.At, By = approval.By } == approval) is { } first)
             {
                 return first;
             }
 
             OwnerOnly.EnsureDirectory(Path.GetDirectoryName(_file) ?? home);
-            OwnerOnly.WriteAtomically(_file, AwJson.Serialize(new WorkshopApprovalsFile([.. all.Value, approval]), _json));
+            OwnerOnly.WriteAtomically(_file, AwJson.Serialize(new WorkshopApprovalsFile(
+                [.. all.Value.Approvals, approval],
+                [.. (all.Value.Steps ?? []).Where(s => !string.Equals(s?.Hash, approval.Hash, StringComparison.Ordinal)), new WorkshopKeptSteps(approval.Hash, steps)]), _json));
             return approval;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -57,7 +73,9 @@ internal sealed class FileWorkshopApprovals(string home) : IWorkshopApprovals, I
         }
     }
 
-    private async ValueTask<Result<IReadOnlyList<WorkshopApproval>>> Load(CancellationToken cancellationToken)
+    private static IEnumerable<WorkshopApproval> Approvals(WorkshopApprovalsFile file) => file.Approvals.OfType<WorkshopApproval>();
+
+    private async ValueTask<Result<WorkshopApprovalsFile>> Load(CancellationToken cancellationToken)
     {
         byte[] bytes;
         try
@@ -66,7 +84,7 @@ internal sealed class FileWorkshopApprovals(string home) : IWorkshopApprovals, I
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
         {
-            return Results.Success<IReadOnlyList<WorkshopApproval>>([]);
+            return new WorkshopApprovalsFile([]);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -76,6 +94,6 @@ internal sealed class FileWorkshopApprovals(string home) : IWorkshopApprovals, I
         var read = AwJson.Deserialize<WorkshopApprovalsFile>(bytes, _json);
         return read.IsError || read.Value.Approvals.Any(static a => a is null)
             ? SindriErrors.WorkshopApprovalsUnusable.With($"{_file} is damaged and was left as it is")
-            : Results.Success<IReadOnlyList<WorkshopApproval>>([.. read.Value.Approvals.OfType<WorkshopApproval>()]);
+            : read.Value;
     }
 }

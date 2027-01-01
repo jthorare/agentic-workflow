@@ -52,6 +52,6 @@ internal sealed class ApproveWorkshopService(ICallerContextAccessor callers, Wor
             yes = yes with { Worktree = found.Value.Worktree, Commit = origin.Commit };
         }
 
-        return await approvals.Keep(yes, cancellationToken).ConfigureAwait(false);
+        return await approvals.Keep(yes, plan.Value.Steps, cancellationToken).ConfigureAwait(false);
     }
 }

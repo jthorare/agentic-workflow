@@ -29,7 +29,15 @@ internal sealed class GetWorkshopService(WorkshopWorktrees worktrees, IWorkshopF
 
         var origin = await origins.Of(target, cancellationToken).ConfigureAwait(false);
         var approval = await approvals.Find(target, plan.Value.Hash, origin, cancellationToken).ConfigureAwait(false);
-        return approval.IsError ? approval.Error : new GetWorkshopResponse(target.Repo, target.Worktree, plan.Value.Hash, approval.Value is not null, approval.Value, origin.Commit, origin.Doubt, plan.Value.Steps,
-            [.. plan.Value.SettingsFiles.Select(static f => new WorkshopSettingsView(f.Path, f.Found, f.Names))]);
+        if (approval.IsError)
+        {
+            return approval.Error;
+        }
+
+        var previous = approval.Value is null ? await approvals.Previous(target, cancellationToken).ConfigureAwait(false) : Results.Success<IReadOnlyList<WorkshopStep>?>(value: null);
+        return previous.IsError
+            ? previous.Error
+            : new GetWorkshopResponse(target.Repo, target.Worktree, plan.Value.Hash, approval.Value is not null, approval.Value, origin.Commit, origin.Doubt, plan.Value.Steps,
+                [.. plan.Value.SettingsFiles.Select(static f => new WorkshopSettingsView(f.Path, f.Found, f.Names))], previous.Value);
     }
 }

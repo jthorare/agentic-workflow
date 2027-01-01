@@ -36,7 +36,7 @@ public sealed class WorkshopProofAppsTests
 
         Assert.Equal(SindriErrors.WorkshopNotApproved.Code, (await apps.Start(folder, before, Token)).Error.Code);
         var plan = (await files.Read(folder, Token)).Value;
-        _ = (await approvals.Keep(new WorkshopApproval("demo", files.Normal(folder), plan.Hash, KnownInstants.Epoch, "human:cli"), Token)).Value;
+        _ = (await approvals.Keep(new WorkshopApproval("demo", files.Normal(folder), plan.Hash, KnownInstants.Epoch, "human:cli"), plan.Steps, Token)).Value;
         using var client = new HttpClient();
         foreach (var (commit, page) in new[] { (before, "broken"), (after, "fixed") })
         {
