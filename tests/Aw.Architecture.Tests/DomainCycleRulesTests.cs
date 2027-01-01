@@ -6,8 +6,11 @@ namespace Aw.Architecture.Tests;
 public sealed class DomainCycleRulesTests
 {
     [Fact]
-    public void Sandbox_Launch_and_Boards_have_zero_cross_domain_cycles() =>
-        Assert.Empty(DomainCycleRules.Violations(Production.Edges));
+    public void Sandbox_Launch_and_Boards_have_zero_cross_domain_cycles()
+    {
+        var violations = DomainCycleRules.Violations(Production.Edges).ToList();
+        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
+    }
 
     [Theory]
     [InlineData("Core.Sandbox.Plan", "Core.Launch", "LaunchRequest")]

@@ -1,9 +1,9 @@
 using System.Text.Json.Nodes;
-using Aw.Sindri.Core.Connections.Polling;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Json;
 
-namespace Aw.Sindri.Core.CardContracts;
+namespace Aw.Sindri.Core.Connections.Polling;
 
 /// <summary>
 /// Whether a run's stored trigger ties it to one card, for 'board_settle'. It stands in for the workflow-to-board binding, which Sindri does not record yet (issue 5248). Only fields Sindri itself writes

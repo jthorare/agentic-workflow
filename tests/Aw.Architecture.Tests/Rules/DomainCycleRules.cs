@@ -50,7 +50,7 @@ internal static class DomainCycleRules
 
     private static bool RegistersBoards(string from, string origin) =>
         (from == "Aw.Sindri.Core.Registration" && origin == "SindriCoreServiceCollectionExtensions")
-        || (from == "Aw.Sindri.Features" && (origin == "BoardsServiceCollectionExtensions" || origin == "WorktreeServiceCollectionExtensions"));
+        || (from == "Aw.Sindri.Features" && (origin == "BoardsServiceCollectionExtensions" || origin == "WorktreeServiceCollectionExtensions" || origin == "FixProofServiceCollectionExtensions"));
 
     private static string Domain(string name) => name.Split('.').ElementAtOrDefault(3) ?? string.Empty;
 
