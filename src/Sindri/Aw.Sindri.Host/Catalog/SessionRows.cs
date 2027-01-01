@@ -20,7 +20,7 @@ internal static class SessionRows
         // The command gate admits sessions only. The runner then checks the active launch proof before inspecting the arguments.
         new(ActionId.From("SandboxGhRead"), typeof(Sandbox.SandboxGhReadRequest), Variant: null, ActionClass.StepReport,
             ServiceGrants: [], NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/sandbox/gh-read", ShellRows.Form("sindri sandbox gh-read -- <args>"), "ready"),
+            "POST", "/sindri/sandbox/gh-read", ShellRows.Form("sindri sandbox gh-read <args>"), "ready"),
     ];
 
     private static CommandRow Issue(string action, Type type, string route) =>
