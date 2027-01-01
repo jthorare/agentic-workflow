@@ -15,6 +15,7 @@ using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.GetNeedsYou;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Sessions;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.NeedsYou;
@@ -44,6 +45,26 @@ public sealed class AgentAsksRowsTests
         Assert.Equal(("card/brd-1/crd-1", "demo"), (row.Open.Route, row.Repo?.Value));
         Assert.Null(row.PrimaryAction);
         Assert.Empty(row.Actions);
+    }
+
+    [Fact]
+    public async Task A_launch_whose_hook_could_not_read_its_pid_is_still_a_row()
+    {
+        const string launch = "LCH-00000000000000000000000000000001";
+        const string chosen = "3970893f-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
+        await Card("crd-1", "Print the delivery list");
+        await _views.Fold(EventTypes.SessionLinked, new SessionLinked(SessionId.From(chosen), ProjectId: null, IssueKey: null, PrimaryPr: null, BoardCardId.From("crd-1")));
+        var collector = new CollectorHarness();
+        collector.Launches.Started(LaunchId.From(launch), chosen);
+        var now = _views.Slice.Clock.GetUtcNow();
+        _ = collector.Fake.With(SessionData.Proc(10, 1, "claude", argv0: "claude") with { StartedAt = now.AddMinutes(-5) }, SessionHostData.Env(("AW_SINDRI_LAUNCH", launch)));
+        _ = collector.Fleet.With(SessionData.Hook(HookState.Asking, now, AskingReason.Approval, "AskUserQuestion") with { Session = SessionId.From(chosen), AgentPid = null, AgentStartTicks = null });
+        _ = await collector.Pass();
+        _observed.AddRange(collector.Snapshot.Current!.Sessions);
+
+        var row = Assert.Single((await Query()).Rows);
+
+        Assert.Equal(("agent-asks:crd-1", "The agent asked you a question."), (row.Id.Value, row.Reason));
     }
 
     [Theory]

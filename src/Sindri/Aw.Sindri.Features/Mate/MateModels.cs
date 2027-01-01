@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Features.Mate;
 
-/// <summary>The model each agent is the Mate on when nobody named one (issue 5696): Gemini Neon, Claude Opus, Codex Astra. No id is written here: the agent's own list has it.</summary>
+/// <summary>The model each agent is the Mate on when nobody named one (issue 5696): the agy default, Claude Opus, Codex Astra. No id is written here: the agent's own list has it.</summary>
 internal static class MateModels
 {
     internal const string Antigravity = "antigravity";
@@ -25,7 +25,6 @@ internal static class MateModels
     internal static string? Of(AgentId agent, IReadOnlyList<ModelFacts> listed) => agent.Value switch
     {
         Claude => "opus",   // Claude Code turns the name into its newest Opus itself
-        Antigravity => Best(listed, "neon"),
         Codex => Best(listed, "astra"),
         _ => null,
     };
@@ -40,6 +39,7 @@ internal static class MateModels
     {
         if (string.Equals(agent.Value, Antigravity, StringComparison.Ordinal))
         {
+            model ??= Best(listed, "neon");
             var wanted = model is null ? null : $"{Base(model)}-{effort}";
             return listed.Any(m => string.Equals(m.Slug, wanted, StringComparison.Ordinal)) ? (wanted, null) : null;
         }

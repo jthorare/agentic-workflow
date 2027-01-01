@@ -36,6 +36,9 @@ public static class FailOpenCauses
     /// <summary>An internal handler threw an unhandled exception.</summary>
     public const string HandlerFault = "handler-fault";
 
+    /// <summary>The host signalled an active hook.</summary>
+    public const string HostTerm = "host-term";
+
     /// <summary>A hook watchdog terminated the call.</summary>
     public const string Timeout = "timeout";
 
@@ -54,8 +57,21 @@ public static class FailOpenCauses
     private static readonly HashSet<string> _allowed = new(StringComparer.Ordinal)
     {
         EmptyInput, InputUnparsable, PayloadUnparsable, PayloadTooDeep, ResultUnparsable,
-        ArgsInvalid, HookScriptMissing, ScriptOutsideHooksDir, HandlerFault, Timeout,
+        ArgsInvalid, HookScriptMissing, ScriptOutsideHooksDir, HandlerFault, Timeout, HostTerm,
         BudgetSkip, StdinUnreadable, FieldMissing, Unknown,
+        "id-invalid", "launch-id-invalid", "lane-name-invalid", "write-failed", "state-write",
+        "state-unreadable", "no-catalog", "session-id-missing", "session-state-unreadable",
+        "problem-sync-not-run", "problem-sync-gave-up-not-run", "problem-sync-marker-stuck",
+        "transcript-unreadable", "no-assistant-line", "transcript-line-unparsable",
+        "outbox-broken-line", "outbox-unreadable", "outbox-unwritable", "outbox-lock-timeout",
+        "judge-missing", "jev-unavailable", "judge-output-unparsable", "judge-decision-missing", "judge-decision-unknown",
+    };
+
+    private static readonly HashSet<string> _exitPrefixes = new(StringComparer.Ordinal)
+    {
+        "problem-sync-exit", "problem-sync-gave-up-exit",
+        "hook-exit", "judge-exit", "meta-exit", "board-line-exit", "role-set-exit",
+        "inbox-exit", "lane-reply-exit", "lane-stop-check-exit", "lane-inbox-exit", "judge-brief-exit", "judge-ask-check-exit",
     };
 
     /// <summary>Formats a non-zero non-blocking hook exit cause ('hook-exit-&lt;N&gt;').</summary>
@@ -79,14 +95,26 @@ public static class FailOpenCauses
             return cause;
         }
 
-        if (cause.StartsWith("hook-exit-", StringComparison.Ordinal)
-            && int.TryParse(cause.AsSpan("hook-exit-".Length), NumberStyles.None, CultureInfo.InvariantCulture, out var code)
+        var suffix = MetaSuffix(cause);
+        cause = cause[..^suffix.Length];
+        var split = cause.LastIndexOf('-');
+        if (split > 0 && _exitPrefixes.Contains(cause[..split])
+            && int.TryParse(cause.AsSpan(split + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var code)
             && code is >= 0 and <= 255)
         {
-            return HookExit(code);
+            return cause[..split] + "-" + code.ToString(CultureInfo.InvariantCulture) + suffix;
         }
 
         return Unknown;
+    }
+
+    private static string MetaSuffix(string cause)
+    {
+        const int length = 12; // -AW-META-NNN
+        return cause.Length > length && cause.StartsWith("lane-", StringComparison.Ordinal)
+            && cause.AsSpan(^length).StartsWith("-AW-META-", StringComparison.Ordinal)
+            && cause.AsSpan(^3).IndexOfAnyExceptInRange('0', '9') < 0
+            ? cause[^length..] : "";
     }
 
     /// <summary>Reduces a hook or provider label to '[A-Za-z0-9._:-]' with a length cap.</summary>

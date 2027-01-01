@@ -13,16 +13,32 @@
 // Exit codes: 0 ok (including empty inputs), 2 usage error.
 
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {
+  MAX_TEXT_LEN,
+  RUN_ORIGIN_COLUMNS,
+  areaOfPath,
+  buildScrubber,
+  currentRevisions,
+  deriveRepoBasename,
+  deriveRepoSlug,
+  extractErrorCodes,
+  isFailedRun,
+  isSymlinkOrUnreadable,
+  normalizeRepoPath,
+  parsePositiveInt,
+  readReviews,
+  shaPrefix,
+  withSqliteSnapshot,
+  workflowSlugOf,
+} from "./lib/local-signals.mjs";
 
 const DEFAULT_DAYS = 14;
 const DEFAULT_MIN_SCORE = 3;
 const HEAVY_WINDOW_SEC = 48 * 3600;
 const MAX_CLUSTERS = 5;
-const MAX_TEXT_LEN = 200;
 const MAX_TOPIC_LEN = 120;
 const MAX_PATHS_PER_CLUSTER = 10;
 
@@ -38,54 +54,8 @@ const USAGE = [
   "  -h, --help          show this help",
 ].join("\n");
 
-const AUX_REVIEW_SUFFIXES = [
-  "-deps.json",
-  "-duplicates.json",
-  "-dispositions.json",
-  "-worklist.json",
-  "-triage.json",
-  "-verifier.json",
-  "-meta.json",
-  "-metadata.json",
-  "-duplicates-post.json",
-  "-address-duplicates.json",
-  "-fix-duplicates.json",
-  ".pr.json",
-  ".plan.json",
-  ".post.json",
-  ".response.json",
-  ".post-comments.json",
-  ".post-threads.json",
-  ".address-comments.json",
-  ".address-threads.json",
-  ".threads-all.json",
-  ".architecture.json",
-];
-
-const ERROR_CODE_RE = /\b(?:SND|GRAPH)-[A-Z0-9-]+\b/g;
 const REVERT_RE = /\brevert\b/i;
 const HOTFIX_RE = /^(?:hotfix|bugfix)(?:\([^)]*\))?!?:\s|\b(?:hotfix|rollback|backout|workaround)\b/i;
-
-const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
-const TOKEN_PATTERNS = [
-  /(?<![A-Za-z0-9])(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{8,}(?![A-Za-z0-9])/g,
-  /(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_]{12,}(?![A-Za-z0-9])/g,
-  /(?<![A-Za-z0-9])sk-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{8,}(?![A-Za-z0-9])/g,
-  /(?<![A-Za-z0-9])Bearer\s+[A-Za-z0-9._~+/=-]{6,}/gi,
-  /(?<![A-Za-z0-9])AKIA[0-9A-Z]{12,}(?![A-Za-z0-9])/g,
-  /(?<![A-Za-z0-9])xox[baprs]-[A-Za-z0-9-]{8,}(?![A-Za-z0-9])/g,
-];
-
-function parsePositiveInt(raw, flag) {
-  if (!/^[1-9]\d*$/.test(String(raw))) {
-    throw new Error(`${flag} must be a positive integer, got '${raw}'`);
-  }
-  const n = Number.parseInt(raw, 10);
-  if (!Number.isSafeInteger(n) || n <= 0) {
-    throw new Error(`${flag} must be a positive integer, got '${raw}'`);
-  }
-  return n;
-}
 
 function parseArgs(argv) {
   const opts = {
@@ -128,170 +98,6 @@ function parseArgs(argv) {
     opts.reviewsDir = path.resolve(opts.reviewsDir);
   }
   return opts;
-}
-
-function deriveRepoSlug(repoDir) {
-  try {
-    const url = execFileSync("git", ["-C", repoDir, "remote", "get-url", "origin"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    if (url) {
-      const m = /[:/]([^/]+\/[^/]+?)(?:\.git)?$/.exec(url);
-      if (m) return m[1].replace("/", "-");
-    }
-  } catch {
-    // Non-git directory or no origin remote: fall back to basename.
-  }
-  return path.basename(repoDir) || "repo";
-}
-
-function deriveRepoBasename(repoDir) {
-  try {
-    const common = execFileSync("git", ["-C", repoDir, "rev-parse", "--git-common-dir"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    if (common) {
-      const resolvedCommon = path.resolve(repoDir, common);
-      if (path.basename(resolvedCommon) === ".git") {
-        const parentName = path.basename(path.dirname(resolvedCommon));
-        if (parentName) return parentName;
-      }
-    }
-  } catch {
-    // Fall back to toplevel or repoDir basename.
-  }
-  try {
-    const top = execFileSync("git", ["-C", repoDir, "rev-parse", "--show-toplevel"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    if (top) return path.basename(top);
-  } catch {
-    // Fall back to resolved repoDir basename.
-  }
-  return path.basename(repoDir) || "repo";
-}
-
-function buildScrubber(opts) {
-  const candidates = new Set();
-  for (const p of [
-    opts.repo,
-    opts.reviewsDir,
-    opts.stateDir,
-    opts.sindriHome,
-    process.cwd(),
-    process.env.HOME,
-    os.homedir(),
-  ]) {
-    if (!p || typeof p !== "string") continue;
-    const trimmed = p.replace(/\/+$/, "");
-    if (trimmed.length > 1) {
-      candidates.add(trimmed);
-      try {
-        const real = fs.realpathSync(trimmed).replace(/\/+$/, "");
-        if (real.length > 1) candidates.add(real);
-      } catch {
-        // Path may not exist on disk.
-      }
-    }
-  }
-
-  const hostPaths = [...candidates].sort((a, b) => b.length - a.length);
-
-  return function scrubText(raw, maxLen = MAX_TEXT_LEN) {
-    if (raw === null || raw === undefined) return "";
-    let s = String(raw);
-
-    for (const p of hostPaths) {
-      if (s.includes(p)) {
-        s = s.split(p).join("[path]");
-      }
-    }
-
-    // Scrub remaining absolute user home prefixes even if they belong to another user/host.
-    s = s.replace(/(?:\/Users|\/home)\/[A-Za-z0-9._-]+/g, "[path]");
-    s = s.replace(EMAIL_RE, "[email]");
-    for (const re of TOKEN_PATTERNS) {
-      s = s.replace(re, "[redacted]");
-    }
-
-    // Strip XML tags and any leftover angle brackets so untrusted text cannot break prompt fences.
-    s = s.replace(/<[^>]*>/g, " ").replace(/[<>]/g, "");
-
-    // Normalize whitespace controls to spaces and drop all other ASCII control characters.
-    s = s
-      .replace(/[\r\n\t]+/g, " ")
-      .replace(/[\u0000-\u001f\u007f]/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
-
-    if (s.length > maxLen) {
-      s = s.slice(0, maxLen).trimEnd();
-    }
-    return s;
-  };
-}
-
-function isSymlinkOrUnreadable(filePath) {
-  try {
-    return fs.lstatSync(filePath).isSymbolicLink();
-  } catch {
-    return true;
-  }
-}
-
-function normalizeRepoPath(rawPath, repoDir) {
-  if (typeof rawPath !== "string") return null;
-  let p = rawPath.trim().replace(/\\/g, "/");
-  if (!p || p.includes("\0") || /[\u0000-\u001f\u007f<>]/.test(p)) return null;
-  if (p.startsWith("/") || /^[A-Za-z]:\//.test(p)) return null;
-  while (p.startsWith("./")) p = p.slice(2);
-  if (!p) return null;
-
-  const segments = p.split("/");
-  if (segments.some((seg) => !seg || seg === "." || seg === "..")) return null;
-  const normalized = segments.join("/");
-  if (EMAIL_RE.test(normalized)) {
-    EMAIL_RE.lastIndex = 0;
-    return null;
-  }
-  EMAIL_RE.lastIndex = 0;
-  for (const re of TOKEN_PATTERNS) {
-    const matched = re.test(normalized);
-    re.lastIndex = 0;
-    if (matched) return null;
-  }
-
-  const resolved = path.resolve(repoDir, normalized);
-  const repoPrefix = repoDir.endsWith(path.sep) ? repoDir : repoDir + path.sep;
-  if (resolved !== repoDir && !resolved.startsWith(repoPrefix)) return null;
-
-  // Reject if any existing component along the path inside repoDir is a symlink.
-  let cur = repoDir;
-  for (const seg of segments) {
-    cur = path.join(cur, seg);
-    try {
-      if (fs.lstatSync(cur).isSymbolicLink()) return null;
-    } catch {
-      // File or parent may have been deleted since an older commit; lexical validation already passed.
-      break;
-    }
-  }
-
-  return normalized;
-}
-
-function areaOfPath(relPath) {
-  const parts = relPath.split("/");
-  if (parts.length <= 1) return "(root)";
-  if (parts.length === 2) return parts[0];
-  return `${parts[0]}/${parts[1]}`;
-}
-
-function shaPrefix(input) {
-  return createHash("sha256").update(input).digest("hex").slice(0, 12);
 }
 
 function collectGitSignals(repoDir, days, nowMs, scrubText) {
@@ -371,34 +177,6 @@ function collectGitSignals(repoDir, days, nowMs, scrubText) {
   return { meta, areas };
 }
 
-function extractErrorCodes(errorText) {
-  if (typeof errorText !== "string" || !errorText) return [];
-  const matches = errorText.match(ERROR_CODE_RE);
-  if (!matches) return [];
-  return [...new Set(matches)].sort();
-}
-
-function workflowSlugOf(row, scrubText) {
-  const keyStr = typeof row.key === "string" ? row.key : "";
-  const rawSlug = keyStr.includes("@") ? keyStr.split("@")[0] : String(row.workflowId || keyStr || "workflow");
-  return scrubText(rawSlug, 80).replace(/[^A-Za-z0-9._:/-]/g, "-") || "workflow";
-}
-
-// The revision of each workflow's last started run. Not the highest number: a rollback runs an older one again.
-// A test run may use a draft and a rerun repeats an old revision, so they decide only when nothing else ran.
-function currentRevisions(rows, scrubText) {
-  const latest = new Map();
-  for (const row of rows) {
-    const startedMs = Date.parse(row.startedAt) || 0;
-    const decides = row.mode !== "test" && row.triggerKind !== "rerun";
-    const slug = workflowSlugOf(row, scrubText);
-    const seen = latest.get(slug);
-    const newer = !seen || (decides === seen.decides ? startedMs > seen.startedMs : decides);
-    if (newer) latest.set(slug, { startedMs, decides, revision: row.revision });
-  }
-  return latest;
-}
-
 function collectWorkflowSignals(sindriHome, days, nowMs, scrubText) {
   const meta = { status: "skipped", runsScanned: 0, failedRuns: 0 };
   const failures = new Map();
@@ -413,56 +191,28 @@ function collectWorkflowSignals(sindriHome, days, nowMs, scrubText) {
     return { meta, failures };
   }
 
-  let tmpDir = null;
   try {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aw-friction-db-"));
-    // WAL-safe snapshot via sqlite3 .backup (never raw file copy).
-    execFileSync("sqlite3", ["-noinit", "-cmd", ".timeout 2000", viewsDbPath, ".backup snap.db"], {
-      cwd: tmpDir,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
+    const rows = withSqliteSnapshot(viewsDbPath, (query) => {
+      if (query("SELECT name FROM sqlite_master WHERE type='table' AND name='view_workflow_runs';").length === 0) {
+        return null;
+      }
+      return query(
+        [
+          "SELECT",
+          "  key,",
+          "  json_extract(row_json, '$.workflowId') AS workflowId,",
+          "  json_extract(row_json, '$.revision') AS revision,",
+          `  ${RUN_ORIGIN_COLUMNS},`,
+          "  json_extract(row_json, '$.status') AS status,",
+          "  json_extract(row_json, '$.error') AS error,",
+          "  json_extract(row_json, '$.startedAt') AS startedAt,",
+          "  json_extract(row_json, '$.endedAt') AS endedAt,",
+          "  json_extract(row_json, '$.lastNodeId') AS lastNodeId",
+          "FROM view_workflow_runs;",
+        ].join(" "),
+      );
     });
-
-    const snapPath = path.join(tmpDir, "snap.db");
-    const hasTable = execFileSync(
-      "sqlite3",
-      [
-        "-noinit",
-        "-json",
-        snapPath,
-        "PRAGMA query_only = ON; SELECT name FROM sqlite_master WHERE type='table' AND name='view_workflow_runs';",
-      ],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
-    ).trim();
-
-    if (!hasTable || JSON.parse(hasTable).length === 0) {
-      return { meta, failures };
-    }
-
-    const sql = [
-      "PRAGMA query_only = ON;",
-      "SELECT",
-      "  key,",
-      "  json_extract(row_json, '$.workflowId') AS workflowId,",
-      "  json_extract(row_json, '$.revision') AS revision,",
-      "  json_extract(row_json, '$.mode') AS mode,",
-      "  CASE WHEN json_valid(json_extract(row_json, '$.trigger'))",
-      "    THEN json_extract(json_extract(row_json, '$.trigger'), '$.kind') END AS triggerKind,",
-      "  json_extract(row_json, '$.status') AS status,",
-      "  json_extract(row_json, '$.error') AS error,",
-      "  json_extract(row_json, '$.startedAt') AS startedAt,",
-      "  json_extract(row_json, '$.endedAt') AS endedAt,",
-      "  json_extract(row_json, '$.lastNodeId') AS lastNodeId",
-      "FROM view_workflow_runs;",
-    ].join(" ");
-
-    const rawJson = execFileSync("sqlite3", ["-noinit", "-json", snapPath, sql], {
-      encoding: "utf8",
-      maxBuffer: 16 * 1024 * 1024,
-      stdio: ["ignore", "pipe", "pipe"],
-    }).trim();
-
-    const rows = rawJson ? JSON.parse(rawJson) : [];
+    if (rows === null) return { meta, failures };
     meta.status = "ok";
     const cutoffMs = nowMs - days * 86400 * 1000;
     const current = currentRevisions(rows, scrubText);
@@ -475,20 +225,12 @@ function collectWorkflowSignals(sindriHome, days, nowMs, scrubText) {
       meta.runsScanned += 1;
       const status = String(row.status || "").toLowerCase();
       const rawError = typeof row.error === "string" ? row.error : "";
-      const isFailure =
-        status === "failed" ||
-        status === "timeout" ||
-        status === "timed_out" ||
-        status === "timed-out" ||
-        status === "error" ||
-        (status === "cancelled" && /timeout|timed[_ -]?out/i.test(rawError));
-
-      if (!isFailure) continue;
+      if (!isFailedRun(status, rawError)) continue;
       meta.failedRuns += 1;
 
       // Never retain raw error bodies; scrub secrets first, then keep only structured codes.
       const codes = extractErrorCodes(scrubText(rawError, 4096));
-      const workflowSlug = workflowSlugOf(row, scrubText);
+      const workflowSlug = workflowSlugOf(row.key, row.workflowId, scrubText);
       const lastNode = row.lastNodeId ? scrubText(String(row.lastNodeId), 60) : "";
 
       const groupKey = workflowSlug;
@@ -520,73 +262,20 @@ function collectWorkflowSignals(sindriHome, days, nowMs, scrubText) {
     // Missing sqlite3 binary, unreadable DB, bad TMPDIR, or schema mismatch: skip safely.
     meta.status = "skipped";
     failures.clear();
-  } finally {
-    if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 
   return { meta, failures };
-}
-
-function isAuxiliaryReviewFile(name) {
-  if (!name.endsWith(".json")) return true;
-  for (const suffix of AUX_REVIEW_SUFFIXES) {
-    if (name.endsWith(suffix)) return true;
-  }
-  if (/-lens-[^/]+\.json$/.test(name) || /-result-[^/]+\.json$/.test(name)) {
-    return true;
-  }
-  return false;
 }
 
 function collectReviewSignals(reviewsDir, repoDir, days, nowMs, scrubText) {
   const meta = { status: "skipped", filesScanned: 0, findingsScanned: 0 };
   const byArea = new Map();
 
-  let realReviewsDir;
-  try {
-    const stat = fs.lstatSync(reviewsDir);
-    if (!stat.isDirectory() || stat.isSymbolicLink()) return { meta, byArea };
-    realReviewsDir = fs.realpathSync(reviewsDir);
-  } catch {
-    return { meta, byArea };
-  }
-
-  let entries;
-  try {
-    entries = fs.readdirSync(reviewsDir).sort();
-  } catch {
-    return { meta, byArea };
-  }
-
+  const docs = readReviews(reviewsDir, nowMs - days * 86400 * 1000);
+  if (docs === null) return { meta, byArea };
   meta.status = "ok";
-  const cutoffMs = nowMs - days * 86400 * 1000;
 
-  for (const name of entries) {
-    if (isAuxiliaryReviewFile(name)) continue;
-    const fullPath = path.join(reviewsDir, name);
-
-    let stat;
-    try {
-      stat = fs.lstatSync(fullPath);
-      if (!stat.isFile() || stat.isSymbolicLink()) continue;
-      const realFile = fs.realpathSync(fullPath);
-      if (!realFile.startsWith(realReviewsDir + path.sep)) continue;
-    } catch {
-      continue;
-    }
-
-    let doc;
-    try {
-      doc = JSON.parse(fs.readFileSync(fullPath, "utf8"));
-    } catch {
-      continue;
-    }
-    if (!doc || typeof doc !== "object" || !Array.isArray(doc.reviewers)) continue;
-
-    const tsMs = typeof doc.reviewed_at === "string" ? Date.parse(doc.reviewed_at) : Number.NaN;
-    const effectiveMs = Number.isNaN(tsMs) ? stat.mtimeMs : tsMs;
-    if (effectiveMs < cutoffMs) continue;
-
+  for (const { doc } of docs) {
     meta.filesScanned += 1;
 
     for (const reviewer of doc.reviewers) {

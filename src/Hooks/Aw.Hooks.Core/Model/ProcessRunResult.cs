@@ -13,4 +13,8 @@ public sealed record ProcessRunResult(
     string Stderr,
     long OutputBytes,
     long ErrorBytes,
-    bool TimedOut = false);
+    bool TimedOut = false)
+{
+    /// <summary>The host interrupted the child before the hook deadline.</summary>
+    public bool HostTerminated { get; init; }
+}

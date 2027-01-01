@@ -18,6 +18,7 @@ public static class HooksInfrastructureServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(environment);
 
         _ = services.AddSingleton(new HooksSettings(environment));
+        _ = services.AddSingleton<IHookState, HookState>();
         _ = services.AddSingleton<IHookEnvironment, HookEnvironment>();
         _ = services.AddSingleton<IHookJsonEngine, HookJsonEngine>();
         _ = services.AddSingleton<IFailOpenLogWriter, FailOpenLogWriter>();

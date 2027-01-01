@@ -7,6 +7,18 @@ namespace Aw.Sindri.Ui.Tests.Terminal;
 [Lane(TestLane.Unit)]
 public sealed class TerminalFrameParserTests
 {
+    [Fact]
+    public void A_scrollable_capture_keeps_the_last_cell_without_changing_fixed_width_panes()
+    {
+        var line = new string('a', 119) + "Z";
+        var status = TerminalStatus.Parse(Status(w: 60, h: 1));
+        var capture = TerminalFrameParser.Parse([line], status, preserveColumns: true);
+
+        Assert.Equal(line, capture.RowText(0));
+        Assert.Equal(60, TerminalFrameParser.Parse([line], status).Width);
+        Assert.Equal(TerminalStatus.MaxColumns, TerminalFrameParser.Parse([new string('a', 600)], status, preserveColumns: true).Width);
+    }
+
     private const string Esc = "\u001b";
 
     // cursor_x cursor_y width height in_mode alternate_on dead dead_status

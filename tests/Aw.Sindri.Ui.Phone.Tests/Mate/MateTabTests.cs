@@ -1,5 +1,8 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
@@ -8,6 +11,7 @@ using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.Phone.Views;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Mate;
@@ -55,6 +59,33 @@ public sealed class MateTabTests
         Assert.Equal((true, true, 1), (tab.ShowsChat, tab.ShowsTerminal, _streams));
         tab.IsWide = false;
         Assert.Equal((false, true, 1), (tab.ShowsChat, tab.ShowsTerminal, _streams));
+    });
+
+    [Fact]
+    public Task Closing_the_phone_while_typing_to_the_Mate_keeps_the_box_and_opening_brings_the_terminal_back() => OnUi(async () =>
+    {
+        using var tab = await Open();
+        var view = new PhoneMateView { DataContext = tab };
+        var window = new Window { Width = 866, Height = 669, Content = view };
+        window.Show();
+        await tab.OpenTerminal.Run();
+        Dispatcher.UIThread.RunJobs();
+        var box = view.GetVisualDescendants().OfType<TextBox>()
+            .Single(static b => b.IsEffectivelyVisible && string.Equals(AutomationProperties.GetName(b), "Message Mate", StringComparison.Ordinal));
+        Assert.True(box.Focus());
+        Dispatcher.UIThread.RunJobs();
+
+        window.Width = 381;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal((true, false, true), (tab.ShowsChat, tab.ShowsTerminal, tab.OffersTerminal));
+        Assert.Equal((true, 0), (box.IsFocused, _streams));
+
+        window.Width = 866;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal((true, true, 1), (tab.ShowsChat, tab.ShowsTerminal, _streams));
+        window.Close();
     });
 
     [Fact]

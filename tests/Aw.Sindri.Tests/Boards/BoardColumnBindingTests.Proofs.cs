@@ -9,6 +9,18 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed partial class BoardColumnBindingTests
 {
     [Fact, Trait("Lane", "unit")]
+    public async Task A_paired_phone_can_change_auto_move_but_not_proof_settings()
+    {
+        var rig = await Rig.Start();
+        var service = new SetBoardSettingsService(rig.Bindings, rig.Harness.Boards.Slice.Callers);
+        var board = BoardCardsHarness.Bugs.Value;
+        using var phone = Phone(rig)();
+
+        Assert.True((await service.Handle(new SetBoardSettingsRequest(board, AutoMove: true), Token)).IsSuccess);
+        Assert.Equal("SND-AUTH-002", (await service.Handle(new SetBoardSettingsRequest(board, AutoMergeProven: true), Token)).Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Only_the_owner_can_set_proof_policy_and_auto_move_preserves_it()
     {
         var rig = await Rig.Start();
