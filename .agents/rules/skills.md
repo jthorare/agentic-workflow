@@ -156,7 +156,7 @@ Result: `org-repo` (e.g., `myorg-myrepo`). All output paths use `$AW_DIR/<domain
 | Performance | `/deep-performance` | `deep-performance/<slug>/` (baseline.json, ceiling.md, swarm/, parity.md, report.md) |
 | Workflow harvesting | `/harvest-workflow` | `harvest/` (harvest records and offline draft specs) |
 | Agent instructions | `/intent-layer-lint` | `intent-layer/` (lint reports) |
-| Empirical research | `/empirical-research` | `research/` (verified evolution proposals) |
+| Empirical research | `/empirical-research`, `/first-principles-audit` | `research/` (verified evolution proposals; the audit writes `strategic-<theme id>.md`) |
 
 Skills that output files always write to `$AW_DIR/<domain>/` — never to the project directory.
 
@@ -219,7 +219,7 @@ Every skill name and description a provider loads costs tokens in every session,
 | `scaffolds` | `--with-scaffolds` | The C# generators: `new-package`, `new-slice`, `new-toolkit` (3) |
 | `design` | `--with-design` (also turns on `external`) | The web and desktop design pipeline: `design-analyze`, `design-language`, `design-mockup`, `design-implement`, `design-refine`, `design-shotgun`, `design-verify` and their web members, plus `clickable-prototype` (13) |
 | `ios` | `--with-ios` | `design-*-ios` (4). The pack also carries the `xcodebuildmcp` MCP server (macOS) and Claude's `swift-lsp` plugin, both on macOS only: off means setup removes that MCP registration from every provider |
-| `extra` | `--with-extra` | Rarely used skills: `bugReport`, `meta`, `judge`, `bugFixOrchestrator`, `testAudit`, `syncDocs`, `weeklyRetro`, `deep-performance`, `harvest-workflow`, `deslop`, `intent-layer-lint`, `prune-prose` (12). `--with-meta` links `meta` alone |
+| `extra` | `--with-extra` | Rarely used skills: `bugReport`, `meta`, `judge`, `bugFixOrchestrator`, `testAudit`, `syncDocs`, `weeklyRetro`, `deep-performance`, `harvest-workflow`, `deslop`, `intent-layer-lint`, `prune-prose`, `first-principles-audit` (13). `--with-meta` links `meta` alone |
 | `external` | `--with-external`, `--with-design` | The fetched packs: impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk. Off means they are not fetched either |
 
 ### Retired Skills Migration

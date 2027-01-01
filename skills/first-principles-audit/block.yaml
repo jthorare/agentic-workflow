@@ -1,0 +1,26 @@
+schema: 1
+blocks:
+  - id: first-principles-audit
+    sentence: Audits one long-running trend signal through four first-principles lenses and writes one measured proposal without pushing code.
+    inputs:
+      theme: { type: text, label: "Trend signal JSON", required: false }
+      report: { type: text, label: "Longitudinal trend report JSON", required: false }
+      recent: { type: text, label: "Themes audited in the last 14 days", required: false }
+    args:
+      - "{theme}"
+      - { flag: --report, input: report }
+      - { flag: --recent, input: recent }
+    outputs:
+      proposalPath: { type: path, from: proposal_path }
+      themeId: { type: text, from: theme_id }
+      lens: { type: text, from: lens }
+      title: { type: text, from: title }
+    outcomes:
+      from: verdict
+      map:
+        PROPOSED: proposed
+        DUPLICATE: duplicate
+        CLEAN: clean
+      success: proposed
+    pushes: false
+    maxDuration: 45m

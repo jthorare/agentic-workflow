@@ -73,6 +73,7 @@ Read after `_preamble.md`, only when `${AW_PREAMBLE:-off}` is `on`.
 > | `/prune-prose` | Remove warnings in AGENTS.md and scoped rules after proving a live check enforces each one |
 > | `/intent-layer-lint` | Check AGENTS.md files and scoped rules for size, dead paths and contradictions; reports only |
 > | `/empirical-research` | Verify one ranked friction cluster against `main` and write an evidence-backed evolution proposal without pushing code |
+> | `/first-principles-audit` | Audit one 30-day trend signal through four lenses (speed, deletion, guidance, autonomy) and write one measured proposal without pushing code |
 >
 > ### Meta-Orchestration Convention
 >

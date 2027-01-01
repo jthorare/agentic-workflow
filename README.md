@@ -218,7 +218,7 @@ A plain `./setup.sh` links the 20 core skills: `simplify`, `split-to-prs`, `atta
 | Review | `review`, `postReview`, `addressReview`, `deslop`, `cso` |
 | Debug & QA | `rootCause`, `bugHunt`, `bugReport`, `bugFixOrchestrator`, `testAudit` |
 | Maintain rules | `prune-prose` (manual audit, `./setup.sh --with-extra`) |
-| Ship & operate | `shipRelease`, `landAndDeploy`, `canary`, `syncDocs`, `weeklyRetro`, `harvest-workflow`, `intent-layer-lint`, `empirical-research`, `judge`, `meta` (opt-in: `./setup.sh --with-meta`; Linux and macOS) |
+| Ship & operate | `shipRelease`, `landAndDeploy`, `canary`, `syncDocs`, `weeklyRetro`, `harvest-workflow`, `intent-layer-lint`, `empirical-research`, `first-principles-audit`, `judge`, `meta` (opt-in: `./setup.sh --with-meta`; Linux and macOS) |
 | Repo setup | `bootstrap` |
 
 Skills write their artifacts to `~/.agentic-workflow/<repo-slug>/<domain>/`, and downstream skills discover them from there.
