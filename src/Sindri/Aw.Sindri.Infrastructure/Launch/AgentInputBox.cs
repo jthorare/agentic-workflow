@@ -187,7 +187,8 @@ internal static partial class AgentInputBox
     private static string Unframed(string text) => Squeeze(text).Replace("\u2502", string.Empty, StringComparison.Ordinal);
 
     // why: the same rule ends with the session's name, which every launch of Sindri has; a narrow pane shortens the name and leaves out the line before it
-    [GeneratedRegex(@"^\u2500+\s+\u2191\s+[0-9]+\s+more(?:\s+\u2500+|(?:\s+\u2500+\s|\s{2}).*\s\u2500+)?\s*$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^\u2500+\s+\u2191\s+[0-9]+\s+more(?:\s+\u2500+|(?:\s+\u2500+\s|\s{2}).*\s\u2500+)?\s*$",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ScrolledRule { get; }
 
     [GeneratedRegex(@"^[ \u2502]*[0-9]+\. ", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]

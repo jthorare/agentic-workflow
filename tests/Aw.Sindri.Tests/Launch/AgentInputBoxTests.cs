@@ -18,12 +18,21 @@ public sealed class AgentInputBoxTests
     [InlineData("─── ↑ 12 more ───   ", "  merge main, strict build and your own classes, push once and\n  send me the head.")]
     [InlineData("─ ↑ 1 more ─", "sses, push once and\nsend me the head.")]
     [InlineData("─── ↑ 4 more", "  merge main, strict build and your own classes, push once and\n  send me the head.")]
-    [InlineData("─── ↑ 2 more ──────────────────────── snd-LCH-ffa2edfaad4f370390219938d961eb06 ─", "  merge main, strict build and your own classes, push once and\n  send me the head.")]
-    [InlineData("─── ↑ 2 more ──── fix the login page ─", "  merge main, strict build and your own classes, push once and\n  send me the head.")]
-    [InlineData("─── ↑ 10 more  snd-LCH-ffa2edfaad4f370390… ─", "  merge main, strict build and your own classes, push once and\n  send me the head.")]
     public void A_scrolled_box_without_a_prompt_mark_holds_the_end_of_a_long_message(string topRule, string body)
     {
         var screen = "Done.\n" + topRule + "\n" + body + "\n" + BottomRule;
+
+        Assert.True(AgentInputBox.Holds(screen, LongMessage));
+    }
+
+    // as Claude Code 2.1.358 draws it; a narrow pane shortens the name and leaves out the line before it
+    [Theory]
+    [InlineData("─── ↑ 2 more ──────────────────────── snd-LCH-ffa2edfaad4f370390219938d961eb06 ─")]
+    [InlineData("─── ↑ 2 more ──── fix the login page ─")]
+    [InlineData("─── ↑ 10 more  snd-LCH-ffa2edfaad4f370390… ─")]
+    public void A_scrolled_box_of_a_named_session_holds_the_end_of_a_long_message(string topRule)
+    {
+        var screen = "Done.\n" + topRule + "\n  merge main, strict build and your own classes, push once and\n  send me the head.\n" + BottomRule;
 
         Assert.True(AgentInputBox.Holds(screen, LongMessage));
     }

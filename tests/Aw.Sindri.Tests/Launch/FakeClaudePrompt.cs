@@ -21,7 +21,9 @@ internal sealed class FakeClaudePrompt : IDisposable
     /// <param name="late">How many reads after the first key still show the empty box, and no mode.</param>
     /// <param name="unread">How many reads after the first key fail.</param>
     /// <param name="name">The session's name in the rule above the box. Every launch of Sindri has one.</param>
-    internal FakeClaudePrompt(string mode, string box = "", bool hidden = false, string suggestion = "", string next = "", int late = 0, int unread = 0, string name = "snd-LCH-ffa2edfaad4f370390219938d961eb06")
+    internal FakeClaudePrompt(
+        string mode, string box = "", bool hidden = false, string suggestion = "", string next = "", int late = 0, int unread = 0,
+        string name = "snd-LCH-ffa2edfaad4f370390219938d961eb06")
     {
         File.WriteAllText(At("next"), next);
         File.WriteAllText(At("unread"), unread.ToString(CultureInfo.InvariantCulture));
