@@ -1002,8 +1002,10 @@ shell_rows() { # name: the lane runs through <name> -lc with the caller's PATH f
   rm -f "$WORK/lane-env"
   env "${envs[@]}" PATH="$WORK/callerbin:$ORIG_PATH" SHELL="$sh" bash "$DIR/meta-launch.sh" --no-open --lanes api > /dev/null 2>&1
   waitfor '[ -s "$WORK/lane-env" ]'
-  waitfor '[ "$(tmux display-message -p -t =t1-api: "#{pane_current_command}" 2> /dev/null)" = "$(basename "$sh")" ]'
-  check "$1: when the agent exits the pane is in $1" "$(tmux display-message -p -t =t1-api: '#{pane_current_command}' 2> /dev/null)" "$(basename "$sh")"
+  # Two reads in a row: while it starts, an interactive shell runs short commands of its own (a pane read as "clear" on GitHub's runner).
+  pane_cmd() { GOT="$(tmux display-message -p -t =t1-api: '#{pane_current_command}' 2> /dev/null)"; [ "$GOT" = "$(basename "$sh")" ]; }
+  waitfor 'pane_cmd && sleep 0.3 && pane_cmd'
+  check "$1: when the agent exits the pane is in $1" "$GOT" "$(basename "$sh")"
   tmux set-environment -g AW_META_NO_SHELL 1; tmux kill-session -t t1-api 2> /dev/null
 }
 shell_rows zsh
