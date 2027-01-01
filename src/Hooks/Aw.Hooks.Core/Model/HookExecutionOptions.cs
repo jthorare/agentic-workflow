@@ -30,6 +30,12 @@ public sealed record HookExecutionOptions
     /// <summary>Handler names excluded via '--exclude' or sandbox mode.</summary>
     public IReadOnlySet<string> ExcludedHandlers { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Explicit list of installed handlers when supplied by the provider.</summary>
+    public IReadOnlySet<string>? Only { get; init; }
+
+    /// <summary>Preserve the child exit code and both output streams for the hook-run wrapper.</summary>
+    public bool CostWrapper { get; init; }
+
     /// <summary>Optional hook tag parsed from a trailing '# aw:&lt;name&gt;' owner marker.</summary>
     public string? HookTag { get; init; }
 
