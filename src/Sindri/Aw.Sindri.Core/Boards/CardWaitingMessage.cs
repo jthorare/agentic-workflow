@@ -13,6 +13,6 @@ public sealed record CardWaitingMessage([property: JsonPropertyName("requestId")
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Note { get; init; }
 
-    /// <summary>Sindri has stopped trying to send it. It stays, and holds back what comes after it, until a person takes it back.</summary>
+    /// <summary>Sindri has stopped trying to send it. It stays on the card until a person takes it back.</summary>
     public bool GivenUp { get; init; }
 }

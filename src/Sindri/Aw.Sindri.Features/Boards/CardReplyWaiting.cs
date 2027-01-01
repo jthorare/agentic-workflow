@@ -9,6 +9,6 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="From">'owner', 'phone' or the sender's caller id.</param>
 public sealed record CardReplyWaiting(BoardReplyId ReplyId, string Note, string Text, string From)
 {
-    /// <summary>Sindri has stopped trying to send it. It stays, and holds back what comes after it, until a person takes it back.</summary>
+    /// <summary>Sindri has stopped trying to send it. It stays on the card until a person takes it back.</summary>
     public bool GivenUp { get; init; }
 }
