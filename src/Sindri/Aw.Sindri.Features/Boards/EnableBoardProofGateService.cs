@@ -125,7 +125,9 @@ internal sealed class EnableBoardProofGateService(ICallerContextAccessor callers
 
         foreach (var off in made.Where(static w => !w.On))
         {
-            yield return $"{off.Slug} starts agents and is off. Turn it on with: sindri wf activate {off.Slug}";
+            yield return off.Problem is { } problem
+                ? $"{off.Slug} was not made: {problem} (correct it and run this command again)"
+                : $"{off.Slug} starts agents and is off. Turn it on with: sindri wf activate {off.Slug}";
         }
     }
 }

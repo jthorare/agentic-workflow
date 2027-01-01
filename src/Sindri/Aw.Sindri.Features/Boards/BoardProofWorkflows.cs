@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Registration;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Templates;
@@ -53,7 +54,10 @@ internal sealed class BoardProofWorkflows(IWorkflowStore workflows, IWorkflowMak
             var made = await maker.Make(slug, template.Spec, by, cancellationToken).ConfigureAwait(false);
             if (made.IsError)
             {
-                return made.Error;
+                // why not a refusal: the review skill may not be installed here, and the gate works without the workflow that starts it
+                return !template.TurnsOn && string.Equals(made.Error.Code, SindriErrors.GraphFindings.Code, StringComparison.Ordinal)
+                    ? new BoardProofWorkflow(slug.Value, Made: false, On: false, made.Error.Message)
+                    : made.Error;
             }
         }
 

@@ -38,7 +38,7 @@ internal sealed class BoardProofGateVerb(ControlPlaneClient client, Output outpu
     private static string Text(EnableBoardProofGateResponse done) => string.Concat(
     [
         $"proof gate on {done.Board.Id.Value} autoMergeProven={(done.Board.AutoMergeProven ? "on" : "off")}\n",
-        .. done.Workflows.Select(static w => $"workflow {w.Slug} {(w.Made ? "made" : "kept")} {(w.On ? "on" : "off")}\n"),
+        .. done.Workflows.Select(static w => $"workflow {w.Slug} {(w.Made ? "made" : w.Problem is null ? "kept" : "missing")} {(w.On ? "on" : "off")}\n"),
         .. done.Rules.Select(static r => $"column {r.Column}: {(r.Saved ? "runs " + r.Workflow : "kept its rule")}\n"),
         .. done.Notes.Select(static n => n + "\n"),
     ]);

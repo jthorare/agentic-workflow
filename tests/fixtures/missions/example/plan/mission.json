@@ -8,5 +8,13 @@
   "cards": {
     "S1": "prs/pr-01.md",
     "S2": "prs/pr-02.md"
-  }
+  },
+  "proofCriteria": [
+    {
+      "metric": "Missions shown in the list",
+      "baseline": "0",
+      "target": "every imported one",
+      "kind": "objective"
+    }
+  ]
 }

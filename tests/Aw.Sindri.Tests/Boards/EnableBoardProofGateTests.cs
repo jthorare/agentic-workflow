@@ -16,6 +16,7 @@ using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Jobs;
+using Aw.Sindri.Tests.Missions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
@@ -30,6 +31,8 @@ public sealed class EnableBoardProofGateTests
     private const string Repo = "acme/shop";
     private const string Body = """{"autoMergeProven":true,"requireSweeps":true,"requireLiveAppPack":true,"proofRunner":{"command":["bash","prove.sh"],"mode":"cliStdout"}}""";
     private static readonly BoardId _board = BoardId.From("brd_0123456789abcdef0123456789abcdef");
+
+    private static readonly Dictionary<string, string> _skills = new(StringComparer.Ordinal) { ["AW_SINDRI_SKILLS_DIR"] = Path.Combine(MissionExampleTests.RepoRoot(), "skills") };
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -88,6 +91,18 @@ public sealed class EnableBoardProofGateTests
     }
 
     [Fact(Timeout = 120_000)]
+    public async Task Without_the_review_skill_the_gate_is_on_and_a_note_says_what_is_missing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await Start(["Build", "Done"], skills: false);
+
+        using var done = JsonDocument.Parse(await Enable(host));
+
+        Assert.Contains(done.RootElement.GetProperty("notes").EnumerateArray(), static n => n.GetString()!.StartsWith("review-2x-01234567 was not made", StringComparison.Ordinal));   // why: a note is always text
+        Assert.Contains((await host.App.Services.GetRequiredService<IWorkflowStore>().List(includeArchived: false, ct)).Value, static w => w.Slug.Value == "proof-gate-01234567" && w.ActiveRevision is not null);
+    }
+
+    [Fact(Timeout = 120_000)]
     public async Task An_agent_session_and_the_mate_are_refused_and_nothing_is_written()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -96,6 +111,7 @@ public sealed class EnableBoardProofGateTests
         var head = (await ledger.Head(ct)).Value;
 
         Assert.Equal(SindriErrors.AuthRefused.Code, (await host.Http.Ask(Post(Route, Body, ItemScenarios.Session("agent")))).Code);
+        await ViewScenarios.CatchUp(host, ct);   // the refused call is in the ledger, and the next command waits for the views
         await using (var scope = host.App.Services.CreateAsyncScope())
         {
             using var entered = scope.ServiceProvider.GetRequiredService<ICallerContextAccessor>().Enter(A.Caller().Mate().Build());
@@ -119,9 +135,9 @@ public sealed class EnableBoardProofGateTests
 
     private static string Route => $"/sindri/boards/{_board.Value}/proof-gate";
 
-    private static async Task<GoldenHost> Start(IReadOnlyList<string> columns, string repo = Repo)
+    private static async Task<GoldenHost> Start(IReadOnlyList<string> columns, string repo = Repo, bool skills = true)
     {
-        var host = await GoldenHost.Start(temporary: true, Token, ItemScenarios.ProfileYaml, extra: static services =>
+        var host = await GoldenHost.Start(temporary: true, Token, ItemScenarios.ProfileYaml, skills ? _skills : null, extra: static services =>
             _ = services.Replace(ServiceDescriptor.Singleton<IRepoScanTree>(new FakeRepoScanTree("/work").Checkout("/work/demo", $"https://github.com/{Repo}.git"))));
         await ViewScenarios.Append(host, EventTypes.BoardCreated, new BoardCreated(_board, "Shop", columns, repo), "board.created:" + _board.Value, Token);
         await ViewScenarios.CatchUp(host, Token);
@@ -130,7 +146,15 @@ public sealed class EnableBoardProofGateTests
 
     private static async Task<string> Enable(GoldenHost host)
     {
-        var answer = await host.Http.Ask(Post(Route, Body, JobHost.Human(host)));
+        // the command waits for the views between its steps, and this host moves them only when asked
+        var asked = host.Http.Ask(Post(Route, Body, JobHost.Human(host)));
+        while (!asked.IsCompleted)
+        {
+            await ViewScenarios.CatchUp(host, Token);
+            _ = await Task.WhenAny(asked, Task.Delay(20, Token));
+        }
+
+        var answer = await asked;
         Assert.True(answer.Status == HttpStatusCode.OK, answer.Body);
         await ViewScenarios.CatchUp(host, Token);
         return answer.Body;
