@@ -24,5 +24,5 @@ public sealed record SandboxBlockerLine(
 
     /// <summary>Whether this line describes a note instead of a blocker.</summary>
     [JsonIgnore]
-    public bool Quiet => State is "gray" or "wait";
+    public bool Quiet => string.Equals(State, "gray", StringComparison.Ordinal) || string.Equals(State, "wait", StringComparison.Ordinal);
 }
