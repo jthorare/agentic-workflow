@@ -58,7 +58,7 @@ internal sealed partial class TryItViewModel(ISindriApi api, Func<Uri?> url, Tim
     /// <summary>The steps.</summary>
     public IReadOnlyList<TryStepRow> Steps { get; private set; } = [];
 
-    /// <summary>What differs from the steps approved before.</summary>
+    /// <summary>What differs from the steps approved before, or what to check in a draft.</summary>
     public IReadOnlyList<string> Changes { get; private set; } = [];
 
     /// <summary>The last lines of the step that runs or failed.</summary>

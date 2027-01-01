@@ -413,4 +413,88 @@ public sealed class TryItViewModelTests
         Assert.Equal((TryStage.Error, "Only the owner may do this"), (trying.Stage, trying.Text));
         Assert.Empty(_targets);
     }
+
+    private async Task<TryItViewModel> NoFile()
+    {
+        var trying = Trying();
+        _api.Workshop = new Error("SND-WORKSHOP-001", ErrorKind.NotFound, "no file");
+        await trying.Open(Card());
+        return trying;
+    }
+
+    private static WorkshopDraftView Draft(string hash) =>
+        new("demo-app", Tree, hash, Exists: false, ["package.json"], ["Check that 'web' reads PORT."], [Server("npm", "run", "dev")]);
+
+    private bool Called(string call) => _api.WorkshopCallLog.Any(c => c.StartsWith(call, StringComparison.Ordinal));
+
+    [Fact]
+    public async Task A_draft_shows_its_steps_and_writes_nothing()
+    {
+        var trying = await NoFile();
+        _api.WorkshopDraft = Draft("d1");
+
+        await trying.DraftFile();
+
+        Assert.Equal((TryStage.Draft, "Read from package.json. Nothing is written yet."), (trying.Stage, trying.Text));
+        Assert.Equal("npm run dev · ready at / · its page opens", Assert.Single(trying.Steps).Text);
+        Assert.Equal("Check that 'web' reads PORT.", Assert.Single(trying.Changes));
+        Assert.False(Called("write"));
+    }
+
+    [Fact]
+    public async Task Save_writes_the_draft_that_was_read_and_starts_nothing()
+    {
+        var trying = await NoFile();
+        _api.WorkshopDraft = Draft("d1");
+        await trying.DraftFile();
+        _api.WrittenWorkshopDraft = new WrittenWorkshopDraftView("demo-app", Tree + "/.agentic-workflow/workshop.json", "d1");
+        Workshop(approved: true);
+
+        await trying.SaveDraft();
+
+        Assert.True(Called("write d1"));
+        Assert.Equal((TryStage.Ask, "Saved. Nothing has run."), (trying.Stage, trying.Note));
+        Assert.False(Called("start"));
+    }
+
+    [Fact]
+    public async Task A_draft_that_changed_is_shown_again_before_it_can_be_saved()
+    {
+        var trying = await NoFile();
+        _api.WorkshopDraft = Draft("d1");
+        await trying.DraftFile();
+        _api.WorkshopDraft = Draft("d2");
+        _api.WrittenWorkshopDraft = new Error("SND-WORKSHOP-003", ErrorKind.Conflict, "changed");
+
+        await trying.SaveDraft();
+
+        Assert.Equal((TryStage.Draft, "The repo's files changed, so the draft changed. Read it again."), (trying.Stage, trying.Note));
+        Assert.False(trying.IsBusy);
+    }
+
+    [Fact]
+    public async Task A_repo_with_nothing_to_draft_from_says_so()
+    {
+        var trying = await NoFile();
+        _api.WorkshopDraft = new Error("SND-WORKSHOP-009", ErrorKind.NotFound, "nothing");
+
+        await trying.DraftFile();
+
+        Assert.Equal((TryStage.NoFile, "Nothing in this repo says how its app starts, so there is no draft."), (trying.Stage, trying.Note));
+        Assert.False(trying.IsBusy);
+    }
+
+    [Fact]
+    public async Task Dont_save_goes_back_and_writes_nothing()
+    {
+        var trying = await NoFile();
+        _api.WorkshopDraft = Draft("d1");
+        await trying.DraftFile();
+
+        trying.DropDraft();
+
+        Assert.Equal(TryStage.NoFile, trying.Stage);
+        Assert.Empty(trying.Steps);
+        Assert.False(Called("write"));
+    }
 }

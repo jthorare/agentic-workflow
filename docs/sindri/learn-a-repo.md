@@ -38,6 +38,8 @@ Static discovery reads files only. It starts no processes, sends no requests and
 3. Sindri writes the file. It never replaces a file that is there.
 4. The written file is not approved. [`sindri workshop approve`](workshop.md#the-approval) still applies.
 
+In the app, press `Try it` on a card whose repo has no workshop file, then `Draft it from the repo's files`. The page shows the steps, the files they come from and what to check. `Save the file` writes it into the card's worktree. Then the page asks for the approval. Nothing runs before that.
+
 If the drafted steps change between reads, Sindri refuses the write. The draft hash covers the steps. A script body, a process command or a route observation can change without changing those steps.
 
 ## Which routes answered

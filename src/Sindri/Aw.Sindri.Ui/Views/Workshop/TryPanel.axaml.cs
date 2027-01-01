@@ -40,7 +40,7 @@ internal sealed partial class TryPanel : UserControl
 
     private void FocusNext()
     {
-        Button[] order = [TryAskAgentButton, TryOpenWorkButton, TryOpenCardButton, TryApproveButton, TryStopAgainButton, TryStartAgainButton, TryLookAgainButton, TryRetryButton, TryCancelButton];
+        Button[] order = [TryAskAgentButton, TryOpenWorkButton, TryOpenCardButton, TrySaveDraftButton, TryApproveButton, TryStopAgainButton, TryStartAgainButton, TryLookAgainButton, TryRetryButton, TryCancelButton];
         _ = order.FirstOrDefault(static b => b is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true })?.Focus(NavigationMethod.Tab);
     }
 
@@ -49,6 +49,12 @@ internal sealed partial class TryPanel : UserControl
     private void OnOpenCard(object? sender, RoutedEventArgs e) => Trying?.OpenSetupCard();
 
     private void OnOpenWork(object? sender, RoutedEventArgs e) => Trying?.Back();
+
+    private void OnDraft(object? sender, RoutedEventArgs e) => _ = Trying?.DraftFile();
+
+    private void OnSaveDraft(object? sender, RoutedEventArgs e) => _ = Trying?.SaveDraft();
+
+    private void OnDropDraft(object? sender, RoutedEventArgs e) => Trying?.DropDraft();
 
     private void OnApprove(object? sender, RoutedEventArgs e) => _ = Trying?.Approve();
 

@@ -2,6 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Styling;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Workshop;
 using Aw.Sindri.Ui.Api.Worktrees;
@@ -175,6 +177,46 @@ public sealed class TryItViewTests : FrameHost
         Page.Load("http://localhost:4101/");
         Settle(window);
         Assert.Equal("http://localhost:4101/", shell.Workshop.CurrentAddress);
+        return Task.CompletedTask;
+    });
+
+    private static void Both(ShellWindow window, string name)
+    {
+        Frame(window, name, "try-");
+        window.RequestedThemeVariant = ThemeVariant.Light;
+        Frame(window, name + "-light", "try-");
+        window.RequestedThemeVariant = ThemeVariant.Dark;
+        Settle(window);
+    }
+
+    [Fact]
+    public Task A_repo_without_the_file_previews_a_draft_and_saves_it_from_the_keyboard() => OnBoardWithWorktree((window, shell) =>
+    {
+        var approval = Server.Workshop;
+        Server.Workshop = new Error("SND-WORKSHOP-001", ErrorKind.NotFound, "no file");
+        Server.WorkshopDraft = new WorkshopDraftView("demo-app", Tree, "d1", Exists: false, ["package.json"], ["Check that 'web' reads PORT."],
+            [new WorkshopStepView("web", "server", ["npm", "run", "dev"], Dir: null, Ready: "/", Settings: null, Open: true)]);
+        var card = shell.Board.Columns.SelectMany(static c => c.Cards).Single(static c => string.Equals(c.Id, "crd_wt", StringComparison.Ordinal));
+        shell.Board.SelectCard(card);
+        Settle(window);
+        Named<Button>(window, "DetailTryItButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        Assert.True(Visible(window, "TryDraftButton"));
+        Both(window, "learn-no-file");
+
+        Named<Button>(window, "TryDraftButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        Assert.Equal(TryStage.Draft, shell.Workshop.TryIt!.Stage);
+        Assert.True(Named<Button>(window, "TrySaveDraftButton").IsFocused);
+        Both(window, "learn-draft");
+
+        Server.Workshop = approval;
+        Server.WrittenWorkshopDraft = new WrittenWorkshopDraftView("demo-app", Tree + "/.agentic-workflow/workshop.json", "d1");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, keySymbol: null);
+        window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, keySymbol: null);
+        Settle(window);
+        Assert.Equal(TryStage.Ask, shell.Workshop.TryIt.Stage);
+        Both(window, "learn-saved");
         return Task.CompletedTask;
     });
 }

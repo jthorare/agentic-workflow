@@ -15,6 +15,9 @@ internal enum TryStage
     /// <summary>An agent was asked to write the workshop file.</summary>
     Asked,
 
+    /// <summary>A draft of the workshop file shows, unsaved.</summary>
+    Draft,
+
     /// <summary>A person has to read and approve the steps.</summary>
     Ask,
 
