@@ -63,10 +63,15 @@ internal sealed partial class HomeViewModel : ObservableObject
             return;
         }
 
-        NavigationNotice = target.Note is { } note ? page.Arrive?.Invoke(note) : null;
+        NavigationNotice = null;
+        if (target.Note is { } note)
+        {
+            page.Arrive?.Invoke(note);
 
-        // why: the page's next read takes the notification to its thing, so what it holds is not good enough, however new
-        page.IsStale |= target.Note is not null;
+            // why: the page's next read takes the notification to its thing, so what it holds is not good enough, however new
+            page.IsStale = true;
+        }
+
         Open(page);
     }
 

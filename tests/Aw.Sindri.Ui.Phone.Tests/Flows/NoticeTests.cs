@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Phone.Intents;
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Reviews;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -160,8 +161,19 @@ public sealed class NoticeTests : IDisposable
         var home = await OpenApp();
 
         Assert.Equal((PhoneRig.Work.Id, tab), (home.Computer.Id, home.Tab));
-        Assert.Equal(string.Equals(category, NoticeCategories.PrReady, StringComparison.Ordinal), home.NavigationNotice?.Contains("demo/app #7", StringComparison.Ordinal) == true);
+        Assert.Null(home.NavigationNotice);
         Assert.True(await _host.Covers(note(category, arg2: null)));
+    });
+
+    [Fact]
+    public void A_tap_on_a_ready_pull_request_opens_it_in_Reviews() => OnPhone(async note =>
+    {
+        await _host.Tapped(note(NoticeCategories.PrReady, arg2: null));
+
+        var home = await OpenApp();
+
+        var tab = Assert.IsType<ReviewsViewModel>(home.Pages.Single(static p => p.Id == PhoneTabId.Reviews).Model);
+        Assert.Equal(("Reviews", ReviewWords.Ref("demo/app", 7)), (home.Tab, tab.Panes.Picked?.Id));
     });
 
     [Fact]

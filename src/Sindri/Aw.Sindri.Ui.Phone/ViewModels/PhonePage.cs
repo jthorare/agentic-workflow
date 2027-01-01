@@ -11,8 +11,8 @@ internal sealed class PhonePage(string label, IPhoneTab model, Func<object> view
 {
     internal PhoneTabId Id { get; init; }
 
-    /// <summary>Gets or sets what takes a notification to this page; it returns a line to show, or null.</summary>
-    internal Func<PhoneNote, string?>? Arrive { get; set; }
+    /// <summary>Gets or sets what takes a notification to its thing on this page, or null.</summary>
+    internal Action<PhoneNote>? Arrive { get; set; }
 
     internal bool IsSecondary => Id is PhoneTabId.Wall or PhoneTabId.Usage;
 

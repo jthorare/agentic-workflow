@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Phone.Platform;
 
@@ -36,10 +35,6 @@ internal static partial class PhoneLabels
 
     /// <summary>No saved computer sent the notification.</summary>
     internal const string NoticeUnknown = "That notification is from a computer this phone isn't paired with.";
-
-    /// <summary>A pull request's notification, while the phone has no page for it.</summary>
-    internal static string PullReady(string repo, int number) =>
-        string.Create(CultureInfo.InvariantCulture, $"{repo} #{number} is ready. Review it on your computer.");
 
     /// <summary>The question a kept reply was for is gone, or its box holds other text. The reply is shown, so it can be copied.</summary>
     internal static string ReplyHasNoPlace(string reply) => $"Your reply wasn't placed, because its question changed or has other text. You wrote: {reply}";
