@@ -91,6 +91,47 @@ public sealed class CardMateServerTests : IDisposable
         Assert.Equal(Working, _talk.Status);
     }
 
+    // why: the next read is seconds away, and until then the reply call's target is the destination seen last
+    [Fact]
+    public async Task Text_typed_into_an_emptied_box_before_a_read_goes_to_the_same_agent_by_the_wake_call()
+    {
+        Holds(SeatJson.Terminal, Live);
+        _sindri.On(SeatJson.Wake, SeatJson.Refusal("SND-WAKE-099"), HttpStatusCode.ServiceUnavailable);
+        await _talk.Read();
+        _talk.Draft = Typed;
+        await Send();
+        _sindri.On(SeatJson.Wake, SeatJson.Woke("delivered"));
+
+        _talk.Draft = string.Empty;
+        _talk.Draft = "run it again";
+        await Send();
+
+        Assert.Equal((string[])[SeatJson.Wake, SeatJson.Wake], _sindri.Calls.Where(static c => c.StartsWith("POST", StringComparison.Ordinal)), StringComparer.Ordinal);
+        Assert.Empty(_talk.Draft);
+    }
+
+    [Fact]
+    public async Task Text_typed_while_the_reply_call_runs_goes_next_by_the_wake_call_with_one_tap()
+    {
+        Holds(SeatJson.Terminal, Live);
+        _sindri.On(SeatJson.Wake, SeatJson.Refusal("SND-WAKE-099"), HttpStatusCode.ServiceUnavailable);
+        await _talk.Read();
+        _talk.Draft = Typed;
+        await Send();
+        await Send();
+        _sindri.On(SeatJson.Wake, SeatJson.Woke("delivered"));
+
+        var held = _sindri.Hold(SeatJson.Reply);
+        var sending = Send();
+        _talk.Draft = "and push it";
+        held.SetResult();
+        await sending;
+        await Send();
+
+        Assert.Equal((string[])[SeatJson.Wake, SeatJson.Reply, SeatJson.Wake], _sindri.Calls.Where(static c => c.StartsWith("POST", StringComparison.Ordinal)), StringComparer.Ordinal);
+        Assert.Empty(_talk.Draft);
+    }
+
     [Fact]
     public async Task The_seat_as_Sindri_writes_it_for_a_running_agent_sends_by_the_wake_call()
     {

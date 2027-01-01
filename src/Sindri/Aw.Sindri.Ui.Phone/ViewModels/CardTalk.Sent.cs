@@ -182,9 +182,9 @@ internal sealed partial class CardTalk
     // What was typed since is another reply, and stays.
     private void Arrived(string text, string? note)
     {
-        _wakeOff = false;
         Note = note;
         Draft = Is(Draft, text) ? string.Empty : Draft;
+        ForgetNotBuilt();
         Unkeep(text);
     }
 

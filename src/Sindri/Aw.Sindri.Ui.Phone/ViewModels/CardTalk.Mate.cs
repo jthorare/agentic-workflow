@@ -35,6 +35,23 @@ internal sealed partial class CardTalk
     // the seat doesn't tell whether a new session goes on with the same conversation.
     private string? Aimed => Seat.Wakes ? "seat:" + Seat.Generation.ToString(CultureInfo.InvariantCulture) : Seat.Blocks ? null : Place.Destination;
 
+    // Send goes back to the wake call. That moves where the text goes but not the agent, so what was typed for the reply call's target stays for this agent.
+    private void ForgetNotBuilt()
+    {
+        if (!_wakeOff)
+        {
+            return;
+        }
+
+        var same = !IsForAnother;
+        _wakeOff = false;
+        _aim.Shows(Aimed, Draft.Length > 0);
+        if (same && Draft.Length > 0 && Aimed is { } aimed)
+        {
+            _aim.GivesBack(aimed);
+        }
+    }
+
     // The messages of the seat join the waiting replies, so they show, count as taken and can be taken back in one place.
     private CardReplyDetailView Seated(CardReplyDetailView read)
     {

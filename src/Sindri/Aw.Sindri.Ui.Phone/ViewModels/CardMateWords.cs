@@ -3,7 +3,8 @@ using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
-/// <summary>The words of a card's page about the card's own agent. A code picks each sentence, never Sindri's wording (docs/teams/linux/seams.md sections 1, 2 and 4).</summary>
+/// <summary>The words of a card's page about the card's own agent. A code picks each sentence. Only a not-built refusal and a
+/// code the app doesn't know add Sindri's wording (docs/teams/linux/seams.md sections 1, 2 and 4).</summary>
 internal static class CardMateWords
 {
     /// <summary>The contract is there and the engine is not: Sindri wakes nobody yet.</summary>

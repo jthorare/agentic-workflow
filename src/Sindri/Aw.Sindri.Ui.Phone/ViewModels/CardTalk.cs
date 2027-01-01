@@ -62,7 +62,11 @@ internal sealed partial class CardTalk : ObservableObject
         set
         {
             Set(ref field, value ?? string.Empty);
-            _wakeOff &= Draft.Length > 0;
+            if (Draft.Length == 0)
+            {
+                ForgetNotBuilt();
+            }
+
             _aim.Types(Draft.Length > 0);
             DropStaleAsk();
             // The last reply arrived: its line goes once the next one is typed. Anything that went wrong stays.
