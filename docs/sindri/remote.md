@@ -160,13 +160,14 @@ The request takes no device ID. Sindri uses the authenticated caller's pairing.
 Use `sandbox` for development and `production` for TestFlight. Each switch defaults to true.
 Omitting `categories` or an individual switch preserves the stored value, including when the phone renews its address.
 The `needsYou` switch covers both ordinary and high-risk questions. Silent widget refreshes are independent of the three alert switches.
+
 DELETE removes the address and stops all sends. Revoking the pairing or running `sindri remote off` also resets the switches.
 
 Sindri stores the address even when `canSend` is false. The flag reports whether the host can read a usable key, without contacting Apple.
 Check `sindri doctor` on the host for details. The ledger stores the address and registration time on `paired_devices`.
 Only the on/off state appears in `sindri remote status`. The address stays out of logs and ledger events.
 
-**A ledger backup keeps the address.** Before an upgrade, Sindri copies the ledger to `ledger.db.bak-vN`. A copy made after a phone gave its address holds it, also after a revoke. It holds it until the copy is removed.
+**A ledger backup keeps the address.** Before an upgrade, Sindri copies the ledger to `ledger.db.bak-vN`. If a backup contains the address, revoking a phone leaves that backup intact.
 
 ## A lost or stolen laptop or phone
 
@@ -255,6 +256,7 @@ Newer alerts replace older ones for the same computer and category.
 Apple receives the actual work title and summary after the host scrubs credentials. Alerts include the opaque install key
 in `open` and, where applicable, a target or a repository and pull request number. Treat this as work data when choosing
 which computers to enable. The phone controls locked-screen previews.
+
 Count changes trigger at most one silent widget refresh per minute per phone. It contains only `aps.content-available` and `open`.
 The phone reads the current counts from Sindri. A revoked phone or one unused for 30 days receives nothing.
 
@@ -279,7 +281,7 @@ The `remote:push` row in `sindri doctor` reports the current state and correctiv
 - why the last notification did not get through, with the fix.
 - on, with the count of phone addresses for each of Apple's two services (sandbox and production).
 
-Doctor asks Apple nothing. A wrong or revoked key shows only after a notification was tried.
+Doctor never contacts Apple. Apple can report a wrong or revoked key only when Sindri tries to send a notification.
 
 The iPhone app is not signed with the Push Notifications capability yet. Apple gives an app without it no address, so no notification arrives on a real iPhone.
 
