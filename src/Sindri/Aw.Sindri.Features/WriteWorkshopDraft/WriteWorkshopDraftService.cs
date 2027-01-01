@@ -10,7 +10,8 @@ namespace Aw.Sindri.Features.WriteWorkshopDraft;
 /// <param name="callers">The caller.</param>
 /// <param name="worktrees">Finds the checkout.</param>
 /// <param name="drafts">Drafts and writes.</param>
-internal sealed class WriteWorkshopDraftService(ICallerContextAccessor callers, WorkshopWorktrees worktrees, IWorkshopDrafts drafts) : IService<WriteWorkshopDraftRequest, WriteWorkshopDraftResponse>
+/// <param name="files">Reads the written file, whose hash counts the settings files too.</param>
+internal sealed class WriteWorkshopDraftService(ICallerContextAccessor callers, WorkshopWorktrees worktrees, IWorkshopDrafts drafts, IWorkshopFiles files) : IService<WriteWorkshopDraftRequest, WriteWorkshopDraftResponse>
 {
     /// <inheritdoc />
     public async ValueTask<Result<WriteWorkshopDraftResponse>> Handle(WriteWorkshopDraftRequest request, CancellationToken cancellationToken)
@@ -39,6 +40,13 @@ internal sealed class WriteWorkshopDraftService(ICallerContextAccessor callers, 
         }
 
         var written = await drafts.Write(found.Value.Worktree, draft.Value.Plan, cancellationToken).ConfigureAwait(false);
-        return written.IsError ? written.Error : new WriteWorkshopDraftResponse(found.Value.Repo, written.Value, draft.Value.Plan.Hash);
+        if (written.IsError)
+        {
+            return written.Error;
+        }
+
+        // why: the hash that approval takes is the one of the file and the settings it names, not the draft's
+        var kept = await files.Read(found.Value.Worktree, cancellationToken).ConfigureAwait(false);
+        return kept.IsError ? kept.Error : new WriteWorkshopDraftResponse(found.Value.Repo, written.Value, kept.Value.Hash);
     }
 }

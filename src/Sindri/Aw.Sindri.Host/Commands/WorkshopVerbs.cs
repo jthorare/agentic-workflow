@@ -104,7 +104,7 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
     }
 
     // why: a path comes from the repo, so it is quoted like a word of a step; a note holds only names that passed a rule
-    private static string Drafted(DraftWorkshopResponse draft) => Steps(draft.Repo, draft.Worktree, draft.Steps)
+    private static string Drafted(DraftWorkshopResponse draft) => Steps(draft.Repo, draft.Worktree, draft.Steps, [])
         + string.Concat(draft.From.Select(static f => $"  from   {Quoted(f)}\n"))
         + string.Concat(draft.Notes.Select(static n => $"  check  {n}\n"));
 
@@ -118,23 +118,23 @@ internal sealed class WorkshopVerbs(ControlPlaneClient client, Output output, st
         ? string.Create(CultureInfo.InvariantCulture, $"approved by {yes.By} at {yes.At.UtcDateTime:yyyy-MM-dd HH:mm} UTC\n")
         : $"not approved. A person approves exactly these steps and settings files with: sindri workshop approve {workshop.Hash}\n");
 
-    private static string Steps(GetWorkshopResponse workshop) => Steps(workshop.Repo, workshop.Worktree, workshop.Steps);
+    private static string Steps(GetWorkshopResponse workshop) => Steps(workshop.Repo, workshop.Worktree, workshop.Steps, workshop.SettingsFiles);
 
-    private static string Steps(string repo, string worktree, IReadOnlyList<WorkshopStep> steps)
+    private static string Steps(string repo, string worktree, IReadOnlyList<WorkshopStep> steps, IReadOnlyList<WorkshopSettingsView> settings)
     {
         var text = new StringBuilder().Append(CultureInfo.InvariantCulture, $"{repo}  {Quoted(worktree)}\n");
         foreach (var (at, step) in steps.Index())
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"  {at + 1}. {step.Name}  {(step.Kind == WorkshopStepKind.Server ? "server" : "command")}\n")
                 .Append(Field("run", string.Join(' ', step.Run.Select(Word))))
-                .Append(Field("dir", Quoted(step.Dir))).Append(Field("settings", Quoted(step.Settings))).Append(Field("sets", Sets(workshop, step))).Append(Field("ready", Quoted(step.Ready)))
+                .Append(Field("dir", Quoted(step.Dir))).Append(Field("settings", Quoted(step.Settings))).Append(Field("sets", Sets(settings, step))).Append(Field("ready", Quoted(step.Ready)))
                 .Append(step.Open ? "       opens\n" : string.Empty);
         }
 
         return text.ToString();
     }
 
-    private static string? Sets(GetWorkshopResponse workshop, WorkshopStep step) => workshop.SettingsFiles.FirstOrDefault(f => string.Equals(f.Path, step.Settings, StringComparison.Ordinal)) switch
+    private static string? Sets(IReadOnlyList<WorkshopSettingsView> settings, WorkshopStep step) => settings.FirstOrDefault(f => string.Equals(f.Path, step.Settings, StringComparison.Ordinal)) switch
     {
         null => null,
         { Found: false } => "nothing yet, the file isn't there",

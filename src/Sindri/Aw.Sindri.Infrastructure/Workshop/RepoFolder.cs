@@ -14,6 +14,10 @@ internal sealed class RepoFolder(string root)
     /// <param name="relative">The path from the checkout.</param>
     internal bool Has(string relative) => Place(relative) is { } file && File.Exists(file);
 
+    /// <summary>A settings file a step may name: there, inside the checkout, and one Sindri reads when it starts the app.</summary>
+    /// <param name="relative">The path from the checkout.</param>
+    internal string? Settings(string relative) => Has(relative) && !WorkshopSettings.Read(Root, relative).IsError ? relative : null;
+
     /// <summary>The bytes of a file, or null.</summary>
     /// <param name="relative">The path from the checkout.</param>
     internal byte[]? Read(string relative)
@@ -71,5 +75,5 @@ internal sealed class RepoFolder(string root)
     }
 
     private string? Place(string relative) =>
-        RealPath.Of(Path.Combine(Root, relative)) is { } real && (string.Equals(real, Root, StringComparison.Ordinal) || real.StartsWith(Root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) ? real : null;
+        !relative.Contains('\0', StringComparison.Ordinal) && RealPath.Of(Path.Combine(Root, relative)) is { } real && (string.Equals(real, Root, StringComparison.Ordinal) || real.StartsWith(Root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) ? real : null;
 }

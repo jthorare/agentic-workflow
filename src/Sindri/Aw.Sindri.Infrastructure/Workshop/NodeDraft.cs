@@ -19,7 +19,10 @@ internal static class NodeDraft
         // why: in a monorepo the script at the top starts all of its apps at once, on ports of their own choice
         if (apps.Exists(static p => p.folder.Length > 0))
         {
-            _ = apps.RemoveAll(static p => p.folder.Length == 0);
+            if (apps.RemoveAll(static p => p.folder.Length == 0) > 0)
+            {
+                parts.Note("The top package's script is left out, because workspaces have scripts of their own.");
+            }
         }
 
         if (apps.Count == 0)
@@ -49,9 +52,8 @@ internal static class NodeDraft
         var words = script.Text.Split([' ', '\t', '&', ';', '|'], StringSplitOptions.RemoveEmptyEntries);
         var page = words.Contains("vite", StringComparer.Ordinal) || words.Contains("next", StringComparer.Ordinal);
         var own = words.Any(static w => string.Equals(w, "-p", StringComparison.Ordinal) || w.StartsWith("--port", StringComparison.Ordinal));
-        var env = RepoFolder.Under(folder, ".env");
         var wanted = Path.GetFileName(folder.Length == 0 ? repo.Root : folder);
-        if (parts.Server(wanted, Words(tool, script.Name, page && !own), folder.Length == 0 ? null : folder, repo.Has(env) ? env : null) is not { } name)
+        if (parts.Server(wanted, Words(tool, script.Name, page && !own), folder.Length == 0 ? null : folder, repo.Settings(RepoFolder.Under(folder, ".env"))) is not { } name)
         {
             return;
         }
@@ -114,14 +116,14 @@ internal static class NodeDraft
     {
         var folders = new SortedSet<string>(StringComparer.Ordinal);
         var left = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var pattern in Patterns(repo))
+        foreach (var pattern in Patterns(repo).Distinct(StringComparer.Ordinal).Take(MaxPackages))
         {
             var out_ = pattern.StartsWith('!');
             var clean = pattern.TrimStart('!');
             clean = clean.StartsWith("./", StringComparison.Ordinal) ? clean[2..] : clean;
             var deep = clean.EndsWith("/*", StringComparison.Ordinal) || clean.EndsWith("/**", StringComparison.Ordinal);
             var at = clean.TrimEnd('*').TrimEnd('/');
-            if (at.Length == 0 || at.Contains('*', StringComparison.Ordinal) || at.Split('/').Contains("..", StringComparer.Ordinal))
+            if (at.Length == 0 || string.Equals(at, ".", StringComparison.Ordinal) || at.Contains('*', StringComparison.Ordinal) || at.Split('/').Contains("..", StringComparer.Ordinal))
             {
                 continue;
             }
@@ -155,6 +157,30 @@ internal static class NodeDraft
 
     internal static JsonElement? Property(JsonElement? of, string name) => of is { ValueKind: JsonValueKind.Object } map && map.TryGetProperty(name, out var value) ? value : null;
 
+    // why: half a surrogate pair parses, and throws only when the string is asked for; the file counts as not there
+    private static void Decode(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in element.EnumerateObject())
+            {
+                _ = property.Name;
+                Decode(property.Value);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in element.EnumerateArray())
+            {
+                Decode(item);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.String)
+        {
+            _ = element.GetString();
+        }
+    }
+
     internal static JsonDocument? Json(byte[]? bytes)
     {
         if (bytes is null)
@@ -165,9 +191,11 @@ internal static class NodeDraft
         try
         {
             var text = bytes.AsMemory(bytes.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]) ? 3 : 0);
-            return JsonDocument.Parse(text, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            var json = JsonDocument.Parse(text, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            Decode(json.RootElement);
+            return json;
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
         {
             return null;
         }

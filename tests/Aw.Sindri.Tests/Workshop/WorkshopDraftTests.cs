@@ -142,6 +142,34 @@ public sealed class WorkshopDraftTests : IDisposable
         Assert.Equal(hash, (await rig.WriteDraft(hash, WorkshopRig.Human())).Value.Hash);
     }
 
+    [Fact]
+    public async Task The_written_drafts_hash_is_the_one_approval_takes_also_with_a_settings_file()
+    {
+        using var rig = await WorkshopRig.Create();
+        File.Delete(Path.Combine(rig.Repo.Path, WorkshopPlan.RelativePath));
+        await File.WriteAllTextAsync(Path.Combine(rig.Repo.Path, "package.json"), """{ "scripts": { "dev": "vite" } }""", Token);
+        await File.WriteAllTextAsync(Path.Combine(rig.Repo.Path, ".env"), "SHOP_MODE=" + Marker, Token);
+        var draft = (await _drafts.Draft(rig.Repo.Path, Token)).Value;
+
+        var written = (await rig.WriteDraft(draft.Plan.Hash, WorkshopRig.Human())).Value;
+
+        Assert.Equal(".env", draft.Plan.Steps[^1].Settings);
+        Assert.False((await rig.Approve(written.Hash)).IsError);
+    }
+
+    [Theory]
+    [InlineData("""{ "workspaces": ["a\u0000b"], "scripts": { "start": "node b.js" } }""", true)]
+    [InlineData("""{ "scripts": { "dev": "\uD800" } }""", false)]
+    public async Task A_file_with_text_that_cannot_be_used_does_not_stop_the_draft(string package, bool drafts)
+    {
+        using var rig = await WorkshopRig.Create();
+        await File.WriteAllTextAsync(Path.Combine(rig.Repo.Path, "package.json"), package, Token);
+
+        var draft = await _drafts.Draft(rig.Repo.Path, Token);
+
+        Assert.Equal(drafts, !draft.IsError);
+    }
+
     private static string Line(WorkshopStep step) =>
         $"{step.Name}{(step.Open ? "*" : string.Empty)}: {string.Join(' ', step.Run)}{(step.Settings is { } file ? $" [{file}]" : string.Empty)}";
 

@@ -93,7 +93,7 @@ internal sealed class WorkshopRig : IDisposable
     internal async Task<Result<WriteWorkshopDraftResponse>> WriteDraft(string hash, CallerContext caller)
     {
         var worktrees = Worktrees(caller);
-        return await new WriteWorkshopDraftService(new FixedCallerContextAccessor(caller), worktrees, new FileWorkshopDrafts())
+        return await new WriteWorkshopDraftService(new FixedCallerContextAccessor(caller), worktrees, new FileWorkshopDrafts(), _files)
             .Handle(new WriteWorkshopDraftRequest(hash), TestContext.Current.CancellationToken);
     }
 

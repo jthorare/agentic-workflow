@@ -38,7 +38,7 @@ internal static class DotnetDraft
         }
 
         var path = RepoFolder.Under(folder, project);
-        var env = repo.Has(RepoFolder.Under(folder, ".env")) ? RepoFolder.Under(folder, ".env") : null;
+        var env = repo.Settings(RepoFolder.Under(folder, ".env"));
         string[] run = ["dotnet", "run", "--project", path, "--launch-profile", profile, "--", "--urls", "http://127.0.0.1:{port}"];
         if (parts.Server(Path.GetFileNameWithoutExtension(project), run, dir: null, env) is null)
         {
