@@ -54,7 +54,8 @@ When a tab reads, and for how long: `docs/ios/tab-reads.md`.
 A PR that changes a phone screen shows it closed and open on the iPhone Duo simulator, from a Mac. A builder on Linux writes "not seen on the Duo" and the fixture names in the PR, and the Mac session adds the pictures.
 
 - The Duo has two displays. `xcrun simctl io <udid> enumerate` lists them; pass the lit one to `screenshot --display=<port uuid>`. Without it, simctl shoots the inner screen, which is black when the phone is closed.
-- `simctl` can't fold the phone. Use the fold and unfold buttons of Device Hub.
+- `ui-evidence ios-run docs/sindri/ui-evidence/ios-screens.json <run-dir>` shoots every screen in its manifest closed and open and fails on a layout or pixel regression (`docs/csharp/evidence-ios.md`). Add each new screen to that manifest.
+- `simctl` can't fold the phone. `scripts/ios-capture.sh` does it with a UI test; by hand, use the fold and unfold buttons of Device Hub.
 - Open and close the phone once with the changed screen showing. Don't only start the app in each pose.
 
 ## Building

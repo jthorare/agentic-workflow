@@ -33,13 +33,7 @@ internal static class DbRunCommand
         }
 
         var summary = result.Value.Summary;
-        Console.Out.Write(result.Value.Document);
-        if ((summary.Refusal ?? summary.Error) is { } coded)
-        {
-            CommandOutput.Message($"{coded.Code} {coded.Message}");
-        }
-
-        return summary.ExitCode();
+        return CommandOutput.Summary(result.Value.Document, summary.Refusal ?? summary.Error, summary.ExitCode());
     }
 
     private static DataRunAt? AtOf(string? value) => value switch

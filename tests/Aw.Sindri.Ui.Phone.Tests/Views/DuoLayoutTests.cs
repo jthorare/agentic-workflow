@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Layout;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
@@ -196,16 +197,17 @@ public sealed class DuoLayoutTests
     [InlineData("8g-terminal-ended", "This session ended.")]
     [InlineData("8h-terminal-full-screen", "This program fills the screen. Scroll it on the computer.")]
     [InlineData("8i-terminal-view-only", "View only. Type into this one on the computer.")]
-    public Task A_terminal_fixture_shows_its_words(string name, string words) => OnUi(1, () =>
+    public Task A_terminal_fixture_shows_its_words(string name, string words) => WallScreen.OnUi(1, async () =>
     {
         var window = Show(name, Closed);
         // why: a window left open after a failed assert keeps its terminal alive under the tests that follow
         try
         {
-            for (var i = 0; i < 20 && !Shows(window, words); i++)
+            for (var i = 0; i < 500 && !Shows(window, words); i++)
             {
                 AvaloniaHeadlessPlatform.ForceRenderTimerTick();
                 Dispatcher.UIThread.RunJobs();
+                await Task.Delay(2, TestContext.Current.CancellationToken);   // a worker thread reads the picture
             }
 
             FrameFile.Save(window, "layout-words-" + name);

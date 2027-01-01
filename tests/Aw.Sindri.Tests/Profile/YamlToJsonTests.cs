@@ -1,5 +1,4 @@
 using System.Text;
-using Aw.Sindri.Infrastructure.Profile;
 
 namespace Aw.Sindri.Tests.Profile;
 

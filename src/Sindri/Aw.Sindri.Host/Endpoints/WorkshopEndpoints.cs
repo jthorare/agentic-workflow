@@ -1,9 +1,9 @@
 using Aw.Kernel.Services;
-using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Features.ApproveWorkshop;
 using Aw.Sindri.Features.DraftWorkshop;
 using Aw.Sindri.Features.GetWorkshop;
 using Aw.Sindri.Features.WriteWorkshopDraft;
+using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Host.Endpoints;
 

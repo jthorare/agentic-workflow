@@ -49,6 +49,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../Aw.Sindri.Core/Aw.Sindri.Core.csproj" />
+    <ProjectReference Include="../../Aw.Kernel.Platform/Aw.Kernel.Platform.csproj" />
     <ProjectReference Include="../../Aw.Kernel/Aw.Kernel.csproj" />
     <ProjectReference Include="../../Aw.Kernel.Data/Aw.Kernel.Data.csproj" />
     <ProjectReference Include="../../Redaction/Aw.Redaction/Aw.Redaction.csproj" />
@@ -59,5 +60,8 @@
     <InternalsVisibleTo Include="Aw.Sindri.Engine.Tests" />
     <InternalsVisibleTo Include="Aw.Sindri.Testing" />
     <InternalsVisibleTo Include="sindri" />   <!-- the Host (assembly name sindri): UiLauncher and the wrap launcher start their children through it -->
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Aw.Kernel.Platform" />
   </ItemGroup>
 </Project>

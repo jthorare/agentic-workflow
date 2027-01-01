@@ -18,6 +18,15 @@ internal interface IPhoneTab : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// Says, before each <see cref="Shown"/> and at each change, whether the link is up and the app is in front, also while another page shows. A page that
+    /// was left a moment ago may stay connected only while this is true.
+    /// </summary>
+    /// <param name="on">Whether the computer can be reached from the screen.</param>
+    public void Reachable(bool on)
+    {
+    }
+
+    /// <summary>
     /// Says, before each <see cref="Shown"/> and at each change, whether what was last drawn stays: true while this is the page a person looks at
     /// and the link is being made again. A page that turns off then still ends what streams, and keeps only the picture.
     /// </summary>

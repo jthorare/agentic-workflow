@@ -127,6 +127,12 @@
           "Microsoft.Data.Sqlite": "[10.0.12, 10.0.12]"
         }
       },
+      "aw.kernel.platform": {
+        "type": "Project",
+        "dependencies": {
+          "YamlDotNet": "[18.1.2, 18.1.2]"
+        }
+      },
       "aw.redaction": {
         "type": "Project"
       },
