@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:r="using:Aw.Sindri.Ui.Phone.Reviews"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.ReviewFixSheet"
+             x:DataType="r:ReviewFixSheetViewModel"
+             Classes="column">
+  <StackPanel Spacing="8" Margin="0,8,0,16">
+    <Border Classes="phone-card" Padding="12" IsVisible="{Binding IsAskingDiscard}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-text" Text="Close without sending? What you typed is lost." AutomationProperties.LiveSetting="Assertive" />
+        <Button Classes="phone small primary" Content="Keep editing" Command="{Binding KeepEditing}" />
+        <Border Height="1" Background="{DynamicResource Brush.HairlineStrong}" Margin="0,4" />
+        <Button Classes="phone small danger" Content="Discard" Command="{Binding Discard}" />
+      </StackPanel>
+    </Border>
+    <v:TitleText Classes="phone-strong" Text="{Binding About}" />
+    <StackPanel Spacing="8" IsVisible="{Binding IsLine}">
+      <Border Classes="phone-code">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="phone-caption" Text="{Binding LineName}" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock FontFamily="{DynamicResource Font.Mono}" FontSize="{DynamicResource Phone.Size.Caption}" TextWrapping="Wrap" Text="{Binding LineText}" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+      </Border>
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button Classes="phone small" Content="Previous line" Command="{Binding Previous}" IsEnabled="{Binding HasPrevious}" />
+        <Button Classes="phone small" Content="Next line" Command="{Binding Next}" IsEnabled="{Binding HasNext}" />
+      </WrapPanel>
+    </StackPanel>
+    <StackPanel Spacing="8" IsVisible="{Binding !IsSent}">
+      <TextBlock Classes="phone-label" Text="{Binding BodyLabel}" />
+      <TextBox x:Name="BodyBox" Classes="phone" Text="{Binding Text}" AutomationProperties.Name="{Binding BodyLabel}" AcceptsReturn="True" TextInputOptions.ReturnKeyType="Return" TextWrapping="Wrap" MaxLength="2000"
+               MinHeight="{DynamicResource Phone.Prose.MinHeight}" MaxHeight="{DynamicResource Phone.Prose.MaxHeight}" IsReadOnly="{Binding IsBusy}" />
+      <TextBlock Classes="phone-caption" Text="{Binding Counter}" />
+    </StackPanel>
+    <TextBlock Classes="phone-problem" Margin="0" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+    <TextBlock Classes="phone-text" Text="{Binding Said}" IsVisible="{Binding Said, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+    <StackPanel Spacing="8" IsVisible="{Binding !IsSent}">
+      <Button Classes="phone primary" Content="Send as fix task" Command="{Binding SendTask}" IsEnabled="{Binding CanSend}" />
+      <TextBlock Classes="phone-caption" Text="{Binding GoesTo}" />
+      <StackPanel Spacing="8" IsVisible="{Binding IsLine}">
+        <Button Classes="phone" Content="Comment on GitHub" Command="{Binding Post}" IsEnabled="{Binding CanPost}" />
+        <TextBlock Classes="phone-caption" Text="{Binding OwnerHint}" />
+      </StackPanel>
+    </StackPanel>
+  </StackPanel>
+</UserControl>
