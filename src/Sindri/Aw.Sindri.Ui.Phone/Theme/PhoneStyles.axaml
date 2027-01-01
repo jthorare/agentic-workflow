@@ -247,6 +247,23 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
   </Style>
+  <!-- A phone has no desktop scroll bar: a finger moves the page, and the fade under a list says that it goes on. A page that turns scrolling off says so itself. -->
+  <Style Selector="ScrollViewer"><Setter Property="VerticalScrollBarVisibility" Value="Hidden" /></Style>
+  <!-- Over the foot of a tab's list, so that the tab bar never cuts a line of text in two. The list ends this high above the bar, so its last card is never
+       dimmed. While a person types, the bar is away and the room is the box's. -->
+  <Style Selector="Border.list-fade">
+    <Setter Property="Height" Value="24" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Canvas}" />
+    <Setter Property="OpacityMask">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0" Color="#00000000" />
+        <GradientStop Offset="1" Color="#FF000000" />
+      </LinearGradientBrush>
+    </Setter>
+  </Style>
+  <Style Selector="v|PhoneView.typing Border.list-fade"><Setter Property="IsVisible" Value="False" /></Style>
 
   <Style Selector="TextBox.phone">
     <Setter Property="v:CaretInView.OnFold" Value="True" />

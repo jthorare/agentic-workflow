@@ -216,7 +216,7 @@ public sealed class OpenDuoTests : IDisposable
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(200, side.Offset.Y);
 
-        Tap(RowButtons(window)[1]);
+        Tap(ScrollTo(window, () => RowButtons(window).Find(static b => IsRow(b, 2))));
         Assert.Equal(0, side.Offset.Y);
         window.Close();
     });
@@ -260,10 +260,9 @@ public sealed class OpenDuoTests : IDisposable
     public Task Opening_the_phone_picks_the_question_that_was_scrolled_to_and_shows_its_row() => OnUi(async () =>
     {
         var (window, _) = await NeedsYou(Closed, [.. Enumerable.Range(1, 20).Select(static n => Asked(n))]);
-        Shown<TextBox>(window)[17].BringIntoView();
-        Dispatcher.UIThread.RunJobs();
+        _ = ScrollTo(window, () => Box(window, 18));
         var top = TopCard(window);
-        Assert.NotSame(Shown<TextBox>(window)[0].DataContext, top);
+        Assert.NotEqual("Ship 1?", top.Title, StringComparer.Ordinal);
 
         Resize(window, Open);
 
@@ -280,9 +279,7 @@ public sealed class OpenDuoTests : IDisposable
     public Task Opening_the_phone_keeps_the_question_in_front_of_you_with_long_ones_above(bool typing) => OnUi(async () =>
     {
         var (window, _) = await NeedsYou(Closed, [.. Enumerable.Range(1, 8).Select(static n => Asked(n, _long))]);
-        var box = Shown<TextBox>(window)[3];
-        box.BringIntoView();
-        Dispatcher.UIThread.RunJobs();
+        var box = ScrollTo(window, () => Box(window, 4));
         if (typing)
         {
             Assert.True(box.Focus());
@@ -293,7 +290,7 @@ public sealed class OpenDuoTests : IDisposable
         for (var time = 0; time < 2; time++)
         {
             Resize(window, Open);
-            Assert.Equal(3, RowButtons(window).FindIndex(static b => b.Classes.Contains("on")));
+            Assert.True(IsRow(Assert.Single(RowButtons(window), static b => b.Classes.Contains("on")), 4));
             Assert.Same(question, Assert.Single(Shown<TextBox>(window)).DataContext);
             Assert.Same(question.SendReply, Assert.Single(Shown<Button>(window), static b => string.Equals(b.Content as string, "Send answer", StringComparison.Ordinal)).Command);
             Resize(window, Closed);
@@ -307,7 +304,7 @@ public sealed class OpenDuoTests : IDisposable
     {
         _sindri.On("GET /sindri/decisions", $$"""{"decisions":[{{Waits.Decision("DEC-9")}}],"empty":null,"asOf":{{AsOf}}}""");
         var (window, _) = await NeedsYou(Closed, Asked(1, _long), Asked(2, _long), Waits.Row("DEC-9", risky: false), Asked(3, _long));
-        var approve = Approve(window);
+        var approve = ScrollTo(window, () => AnswerButtons.Named(window, "Approve").FirstOrDefault());
         var command = approve.Command; // why: read before opening; a button that left the screen has no command any more
         Assert.NotNull(command);
         var list = approve.FindAncestorOfType<ScrollViewer>()!;
@@ -329,8 +326,7 @@ public sealed class OpenDuoTests : IDisposable
     public Task A_row_picked_on_the_open_phone_wins_over_what_was_scrolled_to_before() => OnUi(async () =>
     {
         var (window, _) = await NeedsYou(Closed, Asked(1), Asked(2), Asked(3), Asked(4), Asked(5), Asked(6), Asked(7), Asked(8));
-        Shown<TextBox>(window)[7].BringIntoView();
-        Dispatcher.UIThread.RunJobs();
+        _ = ScrollTo(window, () => Box(window, 8));
         Resize(window, Open);
         Tap(RowButtons(window)[6]);
 
@@ -448,6 +444,28 @@ public sealed class OpenDuoTests : IDisposable
     private static List<string?> Texts(Window window) => [.. Shown<TextBlock>(window).Where(static t => t.FindAncestorOfType<Button>() is null).Select(static t => t.Text)];
 
     private static double Left(Control control, Window window) => control.TranslatePoint(default, window)!.Value.X;
+
+    private static bool IsRow(Button row, int n) => row.DataContext is ListRow { Title: var title } && string.Equals(title, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Ship {n}?"), StringComparison.Ordinal);
+
+    private static TextBox? Box(Window window, int n) => Shown<TextBox>(window)
+        .Find(b => b.DataContext is NeedsYouCard { Id: var id } && string.Equals(id, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"question:nightly@3:{n}:ask"), StringComparison.Ordinal));
+
+    // Scrolls the list down as a finger does: a long list makes only what is near the screen.
+    private static T ScrollTo<T>(Window window, Func<T?> find)
+        where T : Control
+    {
+        var list = window.GetVisualDescendants().OfType<ItemsControl>().First(static i => i is { IsEffectivelyVisible: true, ItemsPanelRoot: VirtualizingStackPanel, ItemCount: > 0 }).FindAncestorOfType<ScrollViewer>()!;
+        for (var step = 0; find() is null && step < 100; step++)
+        {
+            list.Offset += new Vector(0, 300);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        var found = Assert.IsType<T>(find(), exactMatch: false);
+        found.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        return found;
+    }
 
     private static Button Approve(Window window) => Assert.Single(AnswerButtons.Named(window, "Approve"));
 

@@ -73,15 +73,18 @@ internal sealed class SteadyCards(TimeProvider clock)
     {
         if (_held)
         {
-            _shown.Follow([.. _shown, .. _read.Where(c => Shows(c.Id) is null)], static c => c.Key);
+            var ids = _shown.Select(static c => c.Id).ToHashSet(StringComparer.Ordinal);
+            _shown.Follow([.. _shown, .. _read.Where(c => !ids.Contains(c.Id))], static c => c.Key);
             return;
         }
 
         var before = _shown.ToList();
-        foreach (var card in _read.Where(c => !_shown.Contains(c, ReferenceEqualityComparer.Instance)))
+        var same = new HashSet<NeedsYouCard>(before, ReferenceEqualityComparer.Instance);
+        var rows = before.ToLookup(static c => c.Id, StringComparer.Ordinal);
+        foreach (var card in _read.Where(c => !same.Contains(c)))
         {
             // What was typed stays with the row. The card knows whether it still asks what it was typed for.
-            if (Shows(card.Id) is { } was)
+            if (rows[card.Id].FirstOrDefault() is { } was)
             {
                 card.TakeDraft(was);
             }
@@ -95,6 +98,4 @@ internal sealed class SteadyCards(TimeProvider clock)
             _moved = clock.GetTimestamp();
         }
     }
-
-    private NeedsYouCard? Shows(string id) => _shown.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.Ordinal));
 }

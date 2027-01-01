@@ -50,6 +50,17 @@ internal sealed class PhonePage(string label, IPhoneTab model, Func<object> view
     public bool IsShown
     {
         get;
-        set => Set(ref field, value);
+        set
+        {
+            if (value)
+            {
+                Opened = this;
+            }
+
+            Set(ref field, value);
+        }
     }
+
+    /// <summary>Gets this page once it was on the screen, else null: its view is made when it first shows, and stays.</summary>
+    public PhonePage? Opened { get; private set => Set(ref field, value); }
 }

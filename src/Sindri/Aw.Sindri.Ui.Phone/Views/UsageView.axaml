@@ -9,8 +9,9 @@
       <Setter Property="Opacity" Value="0.6" />
     </Style>
   </UserControl.Styles>
+  <Panel>
   <ScrollViewer>
-    <StackPanel Margin="16,0,16,16" Spacing="12">
+    <StackPanel Margin="16,0,16,24" Spacing="12">
       <Border Classes="phone-card alarm" Padding="12" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
           <TextBlock Classes="phone-text" Text="{Binding Problem}" />
@@ -58,4 +59,6 @@
       </ItemsControl>
     </StackPanel>
   </ScrollViewer>
+  <Border Classes="list-fade" />
+  </Panel>
 </UserControl>
