@@ -105,7 +105,7 @@ internal sealed partial class ReviewPageViewModel
         var current = page.Offline is null;
         _behind = !current;
         var sendable = current && !page.Pr.Yours;
-        (ApproveEnabled, RequestChangesEnabled) = (sendable, sendable);
+        (ApproveEnabled, RequestChangesEnabled, CommentEnabled) = (sendable, sendable, current);
         FixTarget = current ? FixTargetOf(page) : null;
         Hold(!current);
     }
@@ -137,8 +137,9 @@ internal sealed partial class ReviewPageViewModel
     {
         _behind = true;
         OfflineText = note;
-        (ApproveEnabled, RequestChangesEnabled) = (false, false);
+        (ApproveEnabled, RequestChangesEnabled, CommentEnabled) = (false, false, false);
         FixTarget = null;
+        BindSubmit(page: null);
         Hold(held: true);
     }
 

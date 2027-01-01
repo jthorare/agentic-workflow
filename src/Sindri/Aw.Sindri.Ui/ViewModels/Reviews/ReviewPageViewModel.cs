@@ -27,6 +27,8 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         Actions = new ReviewActionsViewModel(api, preferences);
         Login = new ReviewLoginViewModel(api);
         Diff = new ReviewDiffViewModel();
+        Submit = new ReviewSubmitViewModel(api, preferences);
+        Submit.Sent += (_, _) => _ = Reload(CancellationToken.None);
         Findings = new ReviewFindingsViewModel(api, Diff, Clock, preferences);
         Diff.ViewedChanged += (_, _) => RememberViewed();
         ShowLoading();
@@ -100,7 +102,6 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
     /// <summary>"The PR is moving; reload when it settles." when the head moved twice during the read; null otherwise.</summary>
     public string? MovingText { get; private set => Set(ref field, value); }
 
-
     /// <summary>The summary strip: four placeholders while loading, then the served parts.</summary>
     public ObservableCollection<ReviewStripSegmentViewModel> Strip { get; } = [];
 
@@ -145,9 +146,6 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
 
     /// <summary>"You can't approve or request changes on your own PR: GitHub takes a comment only" on the owner's own PR; empty otherwise.</summary>
     public string OwnPrText { get; private set => Set(ref field, value); } = string.Empty;
-
-    /// <summary>Where the review buttons go: the PR's review box on GitHub.</summary>
-    public string ReviewUrl { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>Where focus goes next (review page spec §6.4 "Focus after"); the view moves it there.</summary>
     public ReviewFocus Focus
@@ -284,7 +282,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         (OfflineText, MovingText) = (OfflineNote(page.Offline), page.Moving?.Text);
         AllowSending(page);
         OwnPrText = pr.Yours ? Labels.ReviewOwnPr : string.Empty;
-        ReviewUrl = pr.Url + "/files";
+        BindSubmit(page);
         ShowPanels(page);
         ShowGuide(page.Guide);
         ShowDiff(page, viewed);

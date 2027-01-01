@@ -58,10 +58,11 @@ internal sealed partial class ReviewPageViewModel
     {
         (Title, Author, HeadText, Branch, Ref, SettingsText) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
         PrUrl = _repo.Length > 0 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"https://github.com/{_repo}/pull/{_number}") : string.Empty;
-        (ReviewUrl, OwnPrText) = (string.Empty, string.Empty);
+        OwnPrText = string.Empty;
         (IssueKeys, IsDraft, IsYours) = ([], false, false);
         (OfflineText, MovingText) = (null, null);
-        (ApproveEnabled, RequestChangesEnabled) = (false, false);
+        (ApproveEnabled, RequestChangesEnabled, CommentEnabled) = (false, false, false);
+        BindSubmit(page: null);
         FixTarget = null;
         _behind = false;
         Hold(held: true);

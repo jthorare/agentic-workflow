@@ -213,8 +213,6 @@ internal sealed partial class ReviewPageView : UserControl
 
     private void OnOpenGitHub(object? sender, RoutedEventArgs e) => Launch(this, Page?.PrUrl);
 
-    private void OnOpenReviewBox(object? sender, RoutedEventArgs e) => Launch(this, Page?.ReviewUrl);
-
     private void OnStripSegment(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: ReviewStripSegmentViewModel segment })

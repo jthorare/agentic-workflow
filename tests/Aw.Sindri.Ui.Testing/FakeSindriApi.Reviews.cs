@@ -274,14 +274,22 @@ internal sealed partial class FakeSindriApi
     /// <summary>What SubmitPullReview answers.</summary>
     public RouteAnswer SubmitPullReviewAnswer { get; set; } = new(System.Net.HttpStatusCode.OK, """{"already":false}""");
 
-    public Task<Result<SubmitPullReviewResult>> SubmitPullReview(Uri api, string repo, int number, SubmitPullReviewSend send, CancellationToken cancellationToken)
+    /// <summary>Holds each SubmitPullReview until it is set.</summary>
+    public TaskCompletionSource? SubmitPullReviewGate { get; set; }
+
+    public async Task<Result<SubmitPullReviewResult>> SubmitPullReview(Uri api, string repo, int number, SubmitPullReviewSend send, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
             _reviewSubmits.Add((repo, number, send));
         }
 
-        return Task.FromResult(Answer<SubmitPullReviewResult>(api, ReviewRoutes.Submit(repo, number), SubmitPullReviewAnswer));
+        if (SubmitPullReviewGate is { } gate)
+        {
+            await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return Answer<SubmitPullReviewResult>(api, ReviewRoutes.Submit(repo, number), SubmitPullReviewAnswer);
     }
 
     public async Task<Result<ReviewFixSent>> SendReviewFix(Uri api, string repo, int number, ReviewFixSend send, CancellationToken cancellationToken)

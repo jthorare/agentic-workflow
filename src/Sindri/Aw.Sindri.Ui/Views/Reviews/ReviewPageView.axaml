@@ -322,7 +322,7 @@
 
       <Border BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="0,1,0,0" Padding="0,8">
         <StackPanel Spacing="{StaticResource Space.XS}">
-          <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto">
             <TextBlock x:Name="ReviewActionNote" Classes="caption subtle" TextWrapping="Wrap" Text="{Binding ActionNote}" />
             <TextBlock x:Name="ReviewOwnPr" Grid.Column="1" Classes="caption" Margin="8,0" Text="{Binding OwnPrText}" IsVisible="{Binding OwnPrText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <ItemsControl Grid.Column="2" ItemsSource="{Binding Actions.Buttons}">
@@ -333,9 +333,19 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Button x:Name="ReviewRequestChanges" Grid.Column="3" Margin="4,0" Click="OnOpenReviewBox" IsEnabled="{Binding RequestChangesEnabled}" Content="Request changes on GitHub ↗" AutomationProperties.Name="Request changes on GitHub" />
-            <Button x:Name="ReviewApprove" Grid.Column="4" Click="OnOpenReviewBox" IsEnabled="{Binding ApproveEnabled}" Content="Approve on GitHub ↗" AutomationProperties.Name="Approve on GitHub" />
+            <Button x:Name="ReviewComment" Grid.Column="3" Margin="4,0,0,0" Tag="comment" Click="OnOpenReview" IsEnabled="{Binding CommentEnabled}" Content="{Binding CommentText}" />
+            <Button x:Name="ReviewRequestChanges" Grid.Column="4" Margin="4,0" Tag="request_changes" Click="OnOpenReview" IsEnabled="{Binding RequestChangesEnabled}" Content="{Binding RequestChangesText}" />
+            <Button x:Name="ReviewApprove" Grid.Column="5" Tag="approve" Click="OnOpenReview" IsEnabled="{Binding ApproveEnabled}" Content="{Binding ApproveText}" />
           </Grid>
+          <StackPanel x:Name="ReviewSubmitBox" Spacing="{StaticResource Space.XS}" IsVisible="{Binding IsOpen}" DataContext="{Binding Submit}" x:DataType="rvm:ReviewSubmitViewModel">
+            <TextBlock x:Name="ReviewSubmitHeading" Classes="body" Text="{Binding Heading}" />
+            <TextBox x:Name="ReviewSubmitBody" Text="{Binding Body, Mode=TwoWay}" IsReadOnly="{Binding IsSending}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" MaxHeight="240" PlaceholderText="{Binding Hint}" KeyDown="OnSubmitKey" AutomationProperties.Name="{Binding Heading}" />
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.XS}" HorizontalAlignment="Right">
+              <Button x:Name="ReviewSubmitCancel" Click="OnCancelReview" Content="{Binding CancelText}" />
+              <Button x:Name="ReviewSubmitSend" Classes="accent" Click="OnSendReview" IsEnabled="{Binding CanSend}" Content="{Binding SendText}" />
+            </StackPanel>
+          </StackPanel>
+          <TextBlock x:Name="ReviewSubmitStatus" Classes="caption" TextWrapping="Wrap" Text="{Binding Submit.Status}" IsVisible="{Binding Submit.HasStatus}" />
           <TextBlock x:Name="ReviewActionRunning" Classes="caption muted" Text="Running…" IsVisible="{Binding Actions.IsRunning}" />
           <TextBlock x:Name="ReviewActionOutcome" Classes="caption" TextWrapping="Wrap" Text="{Binding Actions.Outcome}" IsVisible="{Binding Actions.Outcome, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock x:Name="ReviewActionOutput" Classes="caption mono subtle" TextWrapping="Wrap" Text="{Binding Actions.Output}" IsVisible="{Binding Actions.Output, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

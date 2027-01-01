@@ -132,12 +132,11 @@ public sealed class ReviewPageStateTests
     }
 
     [Fact]
-    public async Task On_someone_elses_PR_both_review_buttons_are_on_and_open_the_PRs_review_box_on_GitHub()
+    public async Task On_someone_elses_PR_every_review_button_is_on()
     {
         var page = await _f.Opened(Token);
 
-        Assert.Equal((true, true, string.Empty), (page.ApproveEnabled, page.RequestChangesEnabled, page.OwnPrText));
-        Assert.StartsWith("https://github.com/acme/api/pull/2071", page.ReviewUrl, StringComparison.Ordinal);
+        Assert.Equal((true, true, true, string.Empty), (page.ApproveEnabled, page.RequestChangesEnabled, page.CommentEnabled, page.OwnPrText));
     }
 
     [Fact]
@@ -148,7 +147,7 @@ public sealed class ReviewPageStateTests
         var page = await _f.Opened(Token);
 
         Assert.True(page.IsYours);
-        Assert.Equal((false, false, "You can't approve or request changes on your own PR: GitHub takes a comment only"), (page.ApproveEnabled, page.RequestChangesEnabled, page.OwnPrText));
+        Assert.Equal((false, false, true, "You can't approve or request changes on your own PR: GitHub takes a comment only"), (page.ApproveEnabled, page.RequestChangesEnabled, page.CommentEnabled, page.OwnPrText));
     }
 
     [Fact]
@@ -170,7 +169,7 @@ public sealed class ReviewPageStateTests
 
         var open = page.Open(ReviewPageFixture.Url, "acme/web", 9, Token);
 
-        Assert.Equal((ReviewPageState.Loading, string.Empty, string.Empty, string.Empty, string.Empty), (page.State, page.Title, page.Author, page.ReviewUrl, page.Ref));
+        Assert.Equal((ReviewPageState.Loading, string.Empty, string.Empty, string.Empty), (page.State, page.Title, page.Author, page.Ref));
         Assert.Equal((false, false, "https://github.com/acme/web/pull/9"), (page.ApproveEnabled, page.RequestChangesEnabled, page.PrUrl));
         Assert.Empty(page.IssueKeys);
         Assert.Null(page.FixTarget);

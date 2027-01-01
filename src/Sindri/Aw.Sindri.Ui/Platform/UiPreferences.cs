@@ -157,7 +157,7 @@ internal sealed partial record UiPreferences(
     /// <see cref="DefaultPage"/>, blank and repeated ids are dropped and the lists keep their newest entries.
     /// </summary>
     /// <returns>The clamped preferences.</returns>
-    internal UiPreferences Clamp() => new(
+    internal UiPreferences Clamp() => new UiPreferences(
         CurrentVersion,
         ClampWindow(Window),
         double.IsFinite(SheetWidth) ? Math.Clamp(SheetWidth, MinSheetWidth, MaxSheetWidth) : DefaultSheetWidth,
@@ -184,7 +184,7 @@ internal sealed partial record UiPreferences(
         (ReviewsChat ?? new ReviewChatPrefs()).Clamp(),
         TourDone,
         ClampTheme(Theme),
-        ClampViewed(ReviewsFindings));
+        ClampViewed(ReviewsFindings)).WithClampedDrafts(ReviewsDrafts);
 
     private static WindowBounds? ClampWindow(WindowBounds? window) =>
         window is { } w && double.IsFinite(w.X) && double.IsFinite(w.Y) && double.IsFinite(w.Width) && double.IsFinite(w.Height)
@@ -269,7 +269,7 @@ internal sealed partial record UiPreferences(
         && (ReviewsFoldedRepos ?? []).SequenceEqual(other.ReviewsFoldedRepos ?? [], StringComparer.Ordinal)
         && (ReviewsHiddenRepos ?? []).SequenceEqual(other.ReviewsHiddenRepos ?? [], StringComparer.Ordinal);
 
-    private bool SameViewing(UiPreferences other) => TourDone == other.TourDone && SameViewed(ReviewsViewed, other.ReviewsViewed) && SameViewed(ReviewsFindings, other.ReviewsFindings) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat);
+    private bool SameViewing(UiPreferences other) => TourDone == other.TourDone && SameViewed(ReviewsViewed, other.ReviewsViewed) && SameDrafts(other) && SameViewed(ReviewsFindings, other.ReviewsFindings) && SameMap(ReviewsSeenHeads, other.ReviewsSeenHeads) && ReviewChatPrefs.Same(ReviewsChat, other.ReviewsChat);
 
     private static bool SameMap(IReadOnlyDictionary<string, string>? a, IReadOnlyDictionary<string, string>? b) =>
         (a?.Count ?? 0) == (b?.Count ?? 0) && (a ?? new Dictionary<string, string>(StringComparer.Ordinal)).All(e => b is not null && b.TryGetValue(e.Key, out var v) && string.Equals(e.Value, v, StringComparison.Ordinal));
