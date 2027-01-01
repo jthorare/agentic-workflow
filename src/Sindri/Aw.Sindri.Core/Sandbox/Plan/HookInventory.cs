@@ -3,6 +3,11 @@ namespace Aw.Sindri.Core.Sandbox.Plan;
 /// <summary>The closed inventory of the hooks that run in a session and the state paths they need (sandbox spec §3.1).</summary>
 public static class HookInventory
 {
+    /// <summary>The dispatcher drops the same handlers as the script filter, even for an explicit selection.</summary>
+    internal static string NativeExclusions => string.Join(',', Scripts
+        .Where(static s => s.Treatment == HookTreatment.Drop)
+        .Select(static s => s.Name).Order(StringComparer.Ordinal));
+
     /// <summary>The state-directory exceptions, taken from the installed hooks (config/hooks, lib/failopen.sh, the judge wrapper and bin-r1b/heavy).</summary>
     public static IReadOnlyList<StatePathEntry> StatePaths { get; } =
     [
@@ -81,7 +86,7 @@ public static class HookInventory
         Keep("subagent-start-map", "SubagentStart", "maps a subagent to its brief; answers nothing"),
         Keep("trait-check", "PostToolUse Edit/Write, Stop", "feeds trait violations back (exit 2) or blocks a stop once; answers no permission"),
         Keep("turn-origin", "UserPromptSubmit", "marks the turn's origin; answers nothing"),
-        new("winch", "config/settings.json", "PreToolUse *, Stop (inline)", AnswersPermissions: false, RewritesInput: false, HookTreatment.Keep,
+        new("winch", "config/settings.json", "PreToolUse *, Stop (native)", AnswersPermissions: false, RewritesInput: false, HookTreatment.Keep,
             "asks the owner's terminal to redraw; answers nothing"),
     ];
 
