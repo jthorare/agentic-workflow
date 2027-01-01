@@ -6,6 +6,9 @@ internal enum NewAgentField
     /// <summary>The prompt; focus starts here.</summary>
     Prompt,
 
+    /// <summary>The ticket the agent is to work on.</summary>
+    Ticket,
+
     /// <summary>The repo choice.</summary>
     Repo,
 

@@ -25,6 +25,7 @@ internal sealed partial class ShellViewModel
             Agents.SelectStarted(e.Started.Id);
             AgentPaneRequested?.Invoke(this, e);
         };
+        WireSimilar(form);
         return form;
     }
 
