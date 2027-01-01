@@ -29,6 +29,7 @@
 #     macOS: tmux
 #
 #   bubblewrap and socat are SOFT until SB-5a wires the Sindri sandbox into a launch: installed when missing, but a failure to install them only warns (SOFT_PKGS below).
+#   sqlite3 (Linux; macOS ships it) is SOFT too: the metrics and friction reports and the UI fixtures read databases with it.
 #
 # Exit: 0 everything present or installed, 1 something could not be installed (system package, AppArmor fix, user-level tool).
 # Bash 3.2 compatible (macOS /bin/bash).
@@ -68,6 +69,7 @@ check_system() {
     need tmux tmux "Sindri sessions"
     need curl curl "downloads"
     need git git
+    need sqlite3 sqlite3 "metrics and friction reports"
   elif [ "$OS" = "Darwin" ]; then
     need tmux tmux "Sindri sessions"
     need terminal-notifier terminal-notifier "clickable Sindri banners; without it Sindri shows none, since an osascript banner opens Script Editor"
@@ -97,8 +99,9 @@ probe_systemd_run() {
   fi
 }
 
-# Installed when missing, but a failure to install them only warns until SB-5a wires the Sindri sandbox into a launch (flip this list then).
-SOFT_PKGS="bubblewrap socat"
+# Installed when missing, but a failure to install them only warns. sqlite3: only reports and fixtures read it. bubblewrap and
+# socat: until SB-5a wires the Sindri sandbox into a launch (take them off this list then).
+SOFT_PKGS="bubblewrap socat sqlite3"
 hard_missing() {   # the packages in $MISSING_PKGS that setup cannot go on without
   local p hard=""
   for p in $MISSING_PKGS; do case " $SOFT_PKGS " in *" $p "*) ;; *) hard="$hard $p" ;; esac; done
@@ -115,10 +118,10 @@ if [ -n "$MISSING_PKGS" ]; then
     check_system
     if [ -n "$MISSING_PKGS" ]; then
       echo "  WARN: still missing after the install:$MISSING_PKGS"
-      if [ -n "$(hard_missing)" ]; then FAILED=1; else echo "  (only $SOFT_PKGS: nothing needs them until the Sindri sandbox is wired in, so setup goes on)"; fi
+      if [ -n "$(hard_missing)" ]; then FAILED=1; else echo "  (only $SOFT_PKGS: none of them is required, so setup goes on)"; fi
     fi
   elif ! dry; then
-    if [ -n "$INITIAL_HARD" ]; then FAILED=1; else echo "  WARN: could not install$MISSING_PKGS (nothing needs them until the Sindri sandbox is wired in, so setup goes on)"; fi
+    if [ -n "$INITIAL_HARD" ]; then FAILED=1; else echo "  WARN: could not install$MISSING_PKGS (none of them is required, so setup goes on)"; fi
   fi
 fi
 probe_bwrap

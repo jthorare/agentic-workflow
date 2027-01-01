@@ -151,6 +151,7 @@ public sealed class ContextJobsApiTests : IDisposable
         var (first, _) = await Start(host, "/sindri/context/sources/sync", "{}");
 
         var second = await host.Http.Ask(Post("/sindri/context/sources/sync", """{"source":"linear"}""", Human(host.Token.Value)));
+        await JobHost.Settle(host, Token);
 
         Assert.Equal((HttpStatusCode.Conflict, "SND-JOB-409"), (second.Status, second.Code));
         Assert.Equal(first, Json(second.Body).GetProperty("runningJob").GetString());   // one key for every sync: the docs promise one sync job at a time

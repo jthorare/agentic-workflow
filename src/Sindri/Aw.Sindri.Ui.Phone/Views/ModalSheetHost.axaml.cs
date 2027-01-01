@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -25,6 +26,9 @@ internal sealed partial class ModalSheetHost : UserControl
         _canDismiss = canDismiss;
         Heading.Text = title;
         Body.Content = content;
+
+        // why: such a page scrolls by itself and keeps its main button above the keyboard
+        Scroll.VerticalScrollBarVisibility = content.Classes.Contains("fills") ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
         IsVisible = true;
         Dispatcher.UIThread.Post(() =>
         {
