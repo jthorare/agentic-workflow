@@ -256,7 +256,8 @@ for x in PlugIns/Share.appex PlugIns/notes; do
 done
 with_widget; rm "$F/app-widget"; rel; expect "a build that lost the widget stops" 1 "has no PlugIns/SindriWidget.appex"; none "lost widget"
 fresh; : >"$F/app-widget"; rel; expect "a widget without the app's rights stops before the build" 1 "names no entitlements"; none "no app rights"
-plutil -replace aps-environment -string production "$WT"; with_widget; rel; expect "a widget that asks for notifications stops before the build" 1 "widget's entitlements" "aps-environment"; none "widget aps"
+# python3, not plutil: the Linux stand-in for plutil only reads
+python3 -I -c 'import plistlib,sys; p=sys.argv[1]; d=plistlib.load(open(p,"rb")); d["aps-environment"]="production"; plistlib.dump(d,open(p,"wb"))' "$WT"; with_widget; rel; expect "a widget that asks for notifications stops before the build" 1 "widget's entitlements" "aps-environment"; none "widget aps"
 check_not "nothing is built" grep -q "^build " "$MAC/calls/dotnet"
 rm "$WT"; git -C "$W" add -A; git -C "$W" commit -qm "no widget"; git -C "$W" push -q "$G" main
 fresh; : >"$F/app-widget"; rel; expect "a widget nobody declared stops it" 1 "doesn't know"; none "undeclared widget"
