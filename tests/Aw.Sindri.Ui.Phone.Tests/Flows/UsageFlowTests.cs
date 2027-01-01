@@ -203,6 +203,26 @@ public sealed class UsageFlowTests : IDisposable
         Assert.Equal(0, _walls);
     }
 
+    [Fact]
+    public async Task In_the_app_a_tap_puts_the_agents_page_over_the_tabs_and_else_brings_up_the_Wall()
+    {
+        Home(Row("lane:limited:api", "agent-limited", "api: stopped at its usage limit, reset time unknown"), Row("lane:limited:ui", "agent-limited", "ui: stopped at its usage limit, reset time unknown"));
+        _sindri.On("GET /sindri/sessions", SessionsJson.Of(SessionsJson.Row("s2", "idle", "api")));
+        var shown = new List<PhonePage>();
+        var selected = new List<PhoneTabId>();
+        var secrets = new InMemoryLinkSecrets(new FakeStepGate());
+        var computer = new Computer(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev");
+        var context = new PhoneTabContext(computer, RemoteSindri.Client(_http, secrets, computer.Id, _clock), static () => RemoteSindri.Address(5000), new FakeAppLock(), secrets, _clock, shown.Add) { Select = selected.Add };
+        var tab = Assert.IsType<UsageViewModel>(Views.PhoneTabs.All.Single(static k => k.Id == PhoneTabId.Usage).Page(context, null).Model);
+
+        await tab.Load();
+        await tab.Stops[0].Open.Run();
+        await tab.Stops[1].Open.Run();
+
+        Assert.Equal("api", Assert.Single(shown).Label);
+        Assert.Equal([PhoneTabId.Wall], selected);
+    }
+
     [Theory]
     [InlineData]
     [InlineData("s1", "s2")]
