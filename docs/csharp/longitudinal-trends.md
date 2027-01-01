@@ -32,7 +32,7 @@ Each `delta` holds `{current, previous, change}`: the last `--delta-hours` again
 | `guidance.rules` | Review findings in files that match each rule's globs, per 100 file changes. `stillHigh` needs 10 findings in the second half and a rate at or above the repo's |
 | `structuralDrag.directories`, `.files` | Commits, fixes, reverts and review findings, ranked by `log2(1 + commits) * (1 + reverts) * (1 + log2(1 + findings))` |
 | `structuralDrag.recurringFailures` | A workflow and error code that failed over a span of more than 7 days and again in the last 7. A workflow whose newer revision replaced the failing one is left out |
-| `structuralDrag.heavyWaits` | `heavy-waited.log`: wait times, the most jobs waiting at once, the busiest hour and the worktrees that waited most |
+| `structuralDrag.heavyWaits` | `heavy-waited.log`: wait times, the most jobs waiting at once, the busiest hour and the worktrees that waited most. `commands` splits the waits by slot pool and kind of command (`solution-build`, `project-test`). Both are `null` for a line of an older `heavy.sh` |
 
 `signals` lists at most 12 findings, high severity first. `signalCount` counts all of them. A signal keeps its `id` between runs, so a workflow can use it for a cooldown.
 
