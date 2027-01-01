@@ -75,18 +75,15 @@ const PACKAGE_BUDGETS = {
 // #2841: Home, Pages, Shell and Workflows also run on independent headless UI threads.
 // #5561: Panels reached 141 s and Pages 91 s in CI, so the System page suites moved to Aw.Sindri.Ui.Frames.SystemPage.Tests and the
 // Services card suites to Aw.Sindri.Ui.Frames.Services.Tests.
-// Every frame assembly keeps the same 90 s integration limit.
+// The eight frame assemblies became four (Home joined Pages, Services joined Panels, SystemPage joined Shell, Frames.Tests joined
+// Workflows): a CI runner has four cores and each assembly has one UI thread. Each row holds two of the old 90 s rows: 180 s.
 const PROJECT_BUDGETS = {
   "Aw.Sindri.Engine.Tests": { integration: 110 },
   "Aw.Sindri.Ui.Controls.Tests": { integration: 60 },
-  "Aw.Sindri.Ui.Frames.Tests": { integration: 90 },
-  "Aw.Sindri.Ui.Frames.Home.Tests": { integration: 90 },
-  "Aw.Sindri.Ui.Frames.Pages.Tests": { integration: 90 },
-  "Aw.Sindri.Ui.Frames.Panels.Tests": { integration: 90 },
-  "Aw.Sindri.Ui.Frames.Services.Tests": { integration: 90 },
-  "Aw.Sindri.Ui.Frames.Shell.Tests": { integration: 90 },
-  "Aw.Sindri.Ui.Frames.SystemPage.Tests": { integration: 90 },
-  "Aw.Sindri.Ui.Frames.Workflows.Tests": { integration: 90 },
+  "Aw.Sindri.Ui.Frames.Pages.Tests": { integration: 180 },
+  "Aw.Sindri.Ui.Frames.Panels.Tests": { integration: 180 },
+  "Aw.Sindri.Ui.Frames.Shell.Tests": { integration: 180 },
+  "Aw.Sindri.Ui.Frames.Workflows.Tests": { integration: 180 },
 };
 const SOLUTION = "AgenticWorkflow.slnx";
 

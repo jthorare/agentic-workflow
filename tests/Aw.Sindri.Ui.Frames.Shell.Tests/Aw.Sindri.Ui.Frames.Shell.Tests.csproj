@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The shell window, top bar and tab navigation. -->
+  <!-- The shell window, top bar, tab navigation, and the System page: actions, publication, layout and card heights. -->
   <Import Project="../Aw.Sindri.Ui.Frames.props" />
 </Project>

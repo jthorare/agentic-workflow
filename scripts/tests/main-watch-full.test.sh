@@ -20,7 +20,7 @@ check "every part is a project, a command or the build, with a time and needs_li
   "$(jq '[.parts[] | select(((.project // .run) == null and .name != "build") or (has("seconds") | not) or (.needs_linux | type) != "boolean")] | length' "$ROOT/scripts/ci/full-run.json")" "0"
 
 check "full-run.json runs the checks of CI that this computer can" \
-  "$(jq -r '.parts[].name' "$ROOT/scripts/ci/full-run.json" | grep -cxE 'binaries|packages|build|gate-checks|lane-cap|aot-smokes|cutover-prove|scaffold-e2e|tla|bash-suites|hook-contract-judge|hook-contract-sindri|format')" "13"
+  "$(jq -r '.parts[].name' "$ROOT/scripts/ci/full-run.json" | grep -cxE 'binaries|packages|build|gate-checks|lane-cap|aot-smokes|cutover-prove|scaffold-e2e|tla|bash-suites|bash-suites-dotnet|hook-contract-judge|hook-contract-sindri|format')" "14"
 # #6254: the style check of the whole solution held the slot for big builds for up to 90 minutes
 check "the format part checks one project per heavy entry, outside the slot for big builds" \
   "$(jq -r '.parts[] | select(.name == "format") | "\(.each | type) \(.slot // "light") \(.run | test("AgenticWorkflow.slnx") | not) \(.minutes <= 20)"' "$ROOT/scripts/ci/full-run.json")" \
