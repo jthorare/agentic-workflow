@@ -96,7 +96,7 @@ review() { # <file> <hours ago> <pr> <issues json>
 twelve=$(node -e 'console.log(JSON.stringify(Array.from({length:12},(_,i)=>({id:"f"+i,path:"src/Auth/Login.cs",severity:i<3?"blocking":"issue",summary:"s"+i}))))')
 review 1.json 5 1 "$twelve"
 review 1-again.json 3 1 "$twelve"      # the same findings reviewed again
-review 2.json 500 2 '[{"id":"old","path":"docs/a.md","summary":"old"},{"id":"x","path":"../../etc/passwd","summary":"out"}]'
+review 2.json 600 2 '[{"id":"old","path":"docs/a.md","summary":"old"},{"id":"x","path":"../../etc/passwd","summary":"out"}]'
 review 3.json 2000 3 '[{"id":"ancient","path":"src/Auth/Login.cs","summary":"outside the window"}]'
 review 1-deps.json 1 1 "$twelve"       # auxiliary
 echo '{"reviewers":' > "$work/reviews/broken.json"
@@ -196,6 +196,12 @@ check "high severity first" "$out" '[.signals[].severity | {high:0,medium:1,low:
 check "signals are counted and the first one is named" "$out" '(.signals | length) == 12 and .signalCount == 12 and .topSignalId == .signals[0].id'
 again=$(collect --days 30 --delta-hours 24)
 if [ "$(printf '%s' "$out" | jq -c '[.signals[].id]')" = "$(printf '%s' "$again" | jq -c '[.signals[].id]')" ]; then ok "a second run gives the same ids"; else bad "ids changed between runs"; fi
+
+sed "s/\"reviewed_at\":\"[^\"]*\"/\"reviewed_at\":\"$(epoch_iso 370)\"/" "$work/reviews/2.json" > "$work/reviews/late.json"
+mv "$work/reviews/2.json" "$work/2.json"
+short=$(collect --days 30 --delta-hours 24)
+check "an archive that starts at the end of the first half says nothing about it" "$short" 'all(.guidance.rules[]; .firstHalf == null) and (.signals[] | select(.kind == "rule-not-holding") | .severity) == "medium"' .guidance.rules
+mv "$work/2.json" "$work/reviews/2.json"; rm "$work/reviews/late.json"
 
 echo "-- no leaks"
 for text in "$work" secret-client secret-author corp.internal "$AKIA_FAKE" /etc/passwd; do

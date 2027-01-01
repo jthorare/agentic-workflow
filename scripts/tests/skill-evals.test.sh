@@ -169,7 +169,9 @@ expect "a changed skill is picked" 0 'skills: alpha'
 git -C "$REPO" checkout -q -- skills/alpha/SKILL.md
 printf 'edit\n' >>"$REPO/skills/_shared/repo-slug.sh"
 run --changed --dry-run
-expect "a _shared change picks every skill with evals" 0 'skills: alpha '
+expect "shared edits alone do not schedule a paid full run" 0 'no skills changed'
+run --changed --selftest
+expect "shared edits still test all graders for free" 0 'selftest: 3 case'
 
 echo "--dry-run and the staged rewrite"
 mkrepo
@@ -264,8 +266,11 @@ run --skills alpha --selftest
 expect "a fixture that deletes outside \$PWD is caught" 1 'SELFTEST-FIXTURE'
 git -C "$REPO" checkout -q -- evals
 printf 'exit 3\n' >>"$REPO/evals/alpha/fixture.sh"
+run --selftest --all
+expect "selftest never executes a fixture" 0 '0 problem'
+printf 'if true; then\n' >>"$REPO/evals/alpha/fixture.sh"
 run --skills alpha --selftest
-expect "a fixture that fails is caught" 1 'SELFTEST-FIXTURE.*exit 3'
+expect "selftest still checks fixture syntax" 1 'SELFTEST-FIXTURE.*invalid syntax'
 git -C "$REPO" checkout -q -- evals
 rm -rf "$REPO/evals/alpha/behaviour/alpha-forced/graders"
 mkdir "$REPO/evals/alpha/behaviour/alpha-forced/graders"
@@ -312,6 +317,63 @@ printf -- '---\nname: beta\ndescription: %s\n---\nbody\n' "$long" >"$REPO/skills
 run --skills alpha --selftest
 expect "--selftest --skills alpha does not lint beta" 0 'selftest: 3 case'
 lacks "no beta lint line" 'skills/beta'
+
+echo "coverage and weekly plan"
+mkrepo
+mkdir -p "$REPO/providers"
+printf 'aw_pack_skills() { [ "$1" = core ] || return 1; echo alpha; }\n' >"$REPO/providers/skill-packs.sh"
+run --check-coverage --packs core --skills beta
+expect "pack and explicit skills both count" 1 'beta: missing graded routing and behaviour'
+run --check-coverage --packs typo
+expect "an unknown pack cannot pass an empty check" 64 'unknown pack'
+run --check-coverage --skills alpha
+expect "a missing run warns without blocking case coverage" 0 'warning: alpha: missing or invalid last_run'
+run --strict-freshness --check-coverage --skills alpha
+expect "a missing run fails strict freshness" 1 'invalid last_run'
+run --strict-freshness --skills alpha
+expect "strict freshness alone cannot start a paid run" 64 'needs --check-coverage'
+run --weekly-plan --strict-freshness --skills alpha
+expect "strict freshness requires the coverage action" 64 'needs --check-coverage'
+run --weekly-plan --packs core --skills alpha
+expect "an unmeasured skill is budgeted only once" 0 'Day 1 \(\$8\): alpha'
+[ ! -e "$STATE/skill-evals/spend.jsonl" ] && ok "planning never reserves spend" || fail "planning touched the tally"
+run --weekly-plan --skills alpha --max-cost-usd 60
+expect "a plan at the daily cap is refused" 2 'Cannot schedule'
+for age in 30 31 -1; do
+  day="$(node -e 'const d = new Date(process.argv[1]); d.setUTCDate(d.getUTCDate() - Number(process.argv[2])); console.log(d.toISOString().slice(0,10))' -- "$(date +%F)" "$age")"
+  printf 'last_run: %s\nfire_rate: 2/3\ndelta: 0\n' "$day" >"$REPO/evals/alpha/status.md"
+  run --check-coverage --packs core --skills alpha
+  expect "day $age does not block case coverage" 0 '1/1 routing'
+  if [ "$age" = 30 ]; then
+    lacks "day 30 is still fresh" 'warning:'
+  else
+    expect "day $age warns and counts as unmeasured" 0 'warning: alpha:'
+    expect "day $age is excluded from the current count" 0 '0/1 recorded'
+  fi
+  run --check-coverage --strict-freshness --packs core --skills alpha
+  case "$age" in
+    30)
+      expect "day 30 and a measured zero delta count" 0 '1/1 recorded'
+      run --weekly-plan --skills alpha
+      expect "day 30 needs a refresh today" 0 'Day 1 .*alpha' ;;
+    31) expect "day 31 expires" 1 'exceeds 30 days' ;;
+    -1) expect "a future run is invalid" 1 'invalid last_run' ;;
+  esac
+done
+printf 'last_run: %s\nfire_rate: 2/3\ndelta: pending\n' "$(date +%F)" >"$REPO/evals/alpha/status.md"
+run --check-coverage --skills alpha
+expect "an incomplete record warns by default" 0 'warning: alpha: missing or invalid fire_rate or delta'
+run --check-coverage --strict-freshness --skills alpha
+expect "a date alone cannot replace a behaviour run" 1 'invalid fire_rate or delta'
+rm "$REPO/evals/alpha/behaviour/alpha-forced/graders/has-done.md"
+run --check-coverage --skills alpha
+expect "a behaviour directory alone cannot count" 1 'missing graded behaviour'
+run --check-coverage --strict-freshness --skills alpha
+expect "missing behaviour also fails strict coverage" 1 'missing graded behaviour'
+git -C "$REPO" checkout -q -- evals
+mv "$REPO/evals/alpha/routing" "$REPO/held-routing"
+run --check-coverage --skills alpha
+expect "missing routing blocks even in advisory mode" 1 'missing graded routing'
 
 echo "--status"
 mkrepo
@@ -703,6 +765,11 @@ expect "a family set where every call ran no case fails the run, exit 3" 3
 echo "regex graders are JavaScript"
 mkrepo
 G="$REPO/evals/alpha/behaviour/alpha-forced/graders"
+printf -- '---\ntype: regex\n---\n^(a+)+$\n' >"$G/has-done.md"
+printf '%040da!\n' 0 | tr 0 a >"$G/_selftest/has-done.fail.txt"
+run --skills alpha --selftest
+expect "a pathological pattern times out even on the expected failure sample" 1 'timed out after 500ms'
+git -C "$REPO" checkout -q -- evals
 printf -- '---\ntype: regex\n---\n(?i)alpha-done\n' >"$G/has-done.md"
 run --skills alpha --selftest
 expect "a Perl-only (?i) is reported as invalid in JavaScript" 1 'SELFTEST-REGEX: .*has-done.md: pattern does not compile in JavaScript'
