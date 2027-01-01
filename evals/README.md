@@ -35,13 +35,20 @@ These commands read local files and spend nothing.
 targets=(--packs core,planning --skills bugReport,bugFixOrchestrator,syncDocs,testAudit,deslop,intent-layer-lint)
 bash scripts/skill-evals.sh --selftest --all
 bash scripts/skill-evals.sh --check-coverage "${targets[@]}"
+bash scripts/skill-evals.sh --check-coverage --strict-freshness "${targets[@]}"
 bash scripts/skill-evals.sh --weekly-plan "${targets[@]}"
 ```
 
 Self-test parses fixtures without running them. It checks JavaScript patterns and tool inputs in a VM
-with a 500 ms deadline per sample. Coverage needs a graded prompt of each kind, a measured
-`fire_rate` (hits/attempts), a numeric behaviour `delta` and a valid `last_run` within 30 calendar days.
-Day 30 counts. Future dates and placeholders fail. A passing self-test never updates a baseline.
+with a 500 ms deadline per sample. A passing self-test never updates a baseline.
+
+`--check-coverage` exits 1 if any selected skill lacks a graded routing or behaviour case.
+Missing, incomplete or expired measurements warn on PRs and leave the exit code at 0 when all cases exist.
+A current result needs a measured `fire_rate` (hits/attempts), a numeric behaviour `delta` and a valid
+`last_run` within 30 calendar days. Day 30 counts. Future dates and placeholders do not.
+
+The weekly [freshness check](../.github/workflows/skill-eval-freshness.yml) adds `--strict-freshness`
+so any outstanding measurement exits 1. It only reads recorded results and never starts a paid run.
 
 The plan schedules results that expire this week by their last valid day, then spreads missing and stale
 runs across seven days. Use one invocation per skill. Save the plan once

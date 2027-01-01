@@ -327,7 +327,13 @@ expect "pack and explicit skills both count" 1 'beta: missing graded routing and
 run --check-coverage --packs typo
 expect "an unknown pack cannot pass an empty check" 64 'unknown pack'
 run --check-coverage --skills alpha
-expect "a missing run fails coverage" 1 'invalid last_run'
+expect "a missing run warns without blocking case coverage" 0 'warning: alpha: missing or invalid last_run'
+run --strict-freshness --check-coverage --skills alpha
+expect "a missing run fails strict freshness" 1 'invalid last_run'
+run --strict-freshness --skills alpha
+expect "strict freshness alone cannot start a paid run" 64 'needs --check-coverage'
+run --weekly-plan --strict-freshness --skills alpha
+expect "strict freshness requires the coverage action" 64 'needs --check-coverage'
 run --weekly-plan --packs core --skills alpha
 expect "an unmeasured skill is budgeted only once" 0 'Day 1 \(\$8\): alpha'
 [ ! -e "$STATE/skill-evals/spend.jsonl" ] && ok "planning never reserves spend" || fail "planning touched the tally"
@@ -337,6 +343,14 @@ for age in 30 31 -1; do
   day="$(node -e 'const d = new Date(process.argv[1]); d.setUTCDate(d.getUTCDate() - Number(process.argv[2])); console.log(d.toISOString().slice(0,10))' -- "$(date +%F)" "$age")"
   printf 'last_run: %s\nfire_rate: 2/3\ndelta: 0\n' "$day" >"$REPO/evals/alpha/status.md"
   run --check-coverage --packs core --skills alpha
+  expect "day $age does not block case coverage" 0 '1/1 routing'
+  if [ "$age" = 30 ]; then
+    lacks "day 30 is still fresh" 'warning:'
+  else
+    expect "day $age warns and counts as unmeasured" 0 'warning: alpha:'
+    expect "day $age is excluded from the current count" 0 '0/1 recorded'
+  fi
+  run --check-coverage --strict-freshness --packs core --skills alpha
   case "$age" in
     30)
       expect "day 30 and a measured zero delta count" 0 '1/1 recorded'
@@ -348,10 +362,18 @@ for age in 30 31 -1; do
 done
 printf 'last_run: %s\nfire_rate: 2/3\ndelta: pending\n' "$(date +%F)" >"$REPO/evals/alpha/status.md"
 run --check-coverage --skills alpha
+expect "an incomplete record warns by default" 0 'warning: alpha: missing or invalid fire_rate or delta'
+run --check-coverage --strict-freshness --skills alpha
 expect "a date alone cannot replace a behaviour run" 1 'invalid fire_rate or delta'
 rm "$REPO/evals/alpha/behaviour/alpha-forced/graders/has-done.md"
 run --check-coverage --skills alpha
 expect "a behaviour directory alone cannot count" 1 'missing graded behaviour'
+run --check-coverage --strict-freshness --skills alpha
+expect "missing behaviour also fails strict coverage" 1 'missing graded behaviour'
+git -C "$REPO" checkout -q -- evals
+mv "$REPO/evals/alpha/routing" "$REPO/held-routing"
+run --check-coverage --skills alpha
+expect "missing routing blocks even in advisory mode" 1 'missing graded routing'
 
 echo "--status"
 mkrepo

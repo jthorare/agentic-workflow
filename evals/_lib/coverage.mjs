@@ -50,12 +50,17 @@ for (const skill of skills) {
   const problem = statusProblem(path.join(base, 'status.md'), skill)
   if (problem) {
     pending.push(skill)
-    if (mode === 'coverage') console.error(skill + ': ' + problem)
+    if (mode === 'coverage') console.warn('warning: ' + skill + ': ' + problem)
+    if (mode === 'strict') console.error(skill + ': ' + problem)
   } else current++
 }
 console.log('Skill coverage: ' + suites + '/' + skills.length + ' routing + behaviour, ' +
   current + '/' + skills.length + ' recorded within 30 days')
-if (!skills.length || suites !== skills.length || (mode === 'coverage' && pending.length)) process.exit(1)
+if (mode === 'coverage' && pending.length && process.env.GITHUB_ACTIONS === 'true') {
+  console.warn('::warning::' + pending.length + ' skills need fresh eval results. Run --weekly-plan to schedule them.')
+}
+if (!skills.length || suites !== skills.length) process.exit(1)
+if (mode === 'strict' && pending.length) process.exit(1)
 
 if (mode === 'weekly') {
   // One skill per invocation keeps held-out cases distinct. Use the runner's shared tally at execution.

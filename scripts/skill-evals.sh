@@ -7,7 +7,7 @@
 #                          [--threshold T] [--max-cost-usd N] [--jobs N] [--gate warn|block]
 #                          [--family a,b] [--family-max-cost-usd N] [--preamble on|off] [--lane NAME] [--keep-temp] [--root DIR]
 #                          [--dry-run | --selftest | --lint-descriptions | --status]
-#   scripts/skill-evals.sh --check-coverage [--packs core,planning] [--skills a,b]
+#   scripts/skill-evals.sh --check-coverage [--strict-freshness] [--packs core,planning] [--skills a,b]
 #   scripts/skill-evals.sh --weekly-plan [--packs core,planning] [--skills a,b]   # print only, no spend
 #   scripts/skill-evals.sh --matrix-plan PLAN | --matrix-check PLAN LEDGER
 #
@@ -61,6 +61,8 @@
 # fire_rate, delta, last_run YYYY-MM-DD, pr). --lint-descriptions reads the total-bytes baseline from
 # evals/_lib/description-bytes.baseline (one number) when that file exists.
 #
+# --check-coverage always fails on missing graded cases. Missing, invalid or expired measurements warn
+# unless --strict-freshness is set, in which case they also exit 1. Both modes are read-only.
 # Exit: 0 pass (also "no skills changed"), 1 below threshold (or a failed --selftest/--lint-descriptions), 2 budget refused
 # or the ceiling left a case (or the CLI left a run) unrun, 3 environment (claude, jq, perl or rsync missing, not logged in, dirty or detached tree, a
 # staged path outside the repo, an unreadable result), 4 routing gate missed (--gate block), 64 usage.
@@ -91,7 +93,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CAP_USD=60
 RESERVE_TTL=10800
 
-PACKS_ARG="" COVERAGE=""
+PACKS_ARG="" COVERAGE="" STRICT_FRESHNESS=0
 SKILLS_ARG="" SELECT="" KIND=both RUNS="" ABLATION="" MODEL=claude-sonnet-5-5 JUDGE=sonnet THRESHOLD=0.8 MAX_COST=8 JOBS="" GATE=warn
 FAMILY_ARG="" FAMILY_MAX=12 PREAMBLE=off
 ACTION=run KEEP=0 LANE="" STAGE_LIST=""
@@ -106,6 +108,7 @@ note() { echo "skill-evals: $*" >&2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --check-coverage) COVERAGE=coverage; shift ;;
+    --strict-freshness) STRICT_FRESHNESS=1; shift ;;
     --weekly-plan) COVERAGE=weekly; shift ;;
     --packs) PACKS_ARG="${2:?--packs needs a list}"; shift 2 ;;
     --skills) SKILLS_ARG="${2:?--skills needs a list}"; SELECT=skills; shift 2 ;;
@@ -138,6 +141,10 @@ while [ $# -gt 0 ]; do
     *) echo "skill-evals: unknown argument: $1" >&2; usage; exit 64 ;;
   esac
 done
+if [ "$STRICT_FRESHNESS" = 1 ]; then
+  [ "$COVERAGE" = coverage ] || die 64 "--strict-freshness needs --check-coverage"
+  COVERAGE=strict
+fi
 if [ -n "$COVERAGE" ]; then
   [ "$ACTION" = run ] && { [ -z "$SELECT" ] || [ "$SELECT" = skills ]; } || die 64 "coverage accepts --packs and --skills only"
   ACTION=coverage
