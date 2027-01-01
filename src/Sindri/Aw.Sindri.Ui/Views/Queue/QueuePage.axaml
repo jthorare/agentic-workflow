@@ -33,6 +33,13 @@
                 AutomationProperties.Name="{Binding Board.WallTabText}" AutomationProperties.ControlTypeOverride="TabItem" />
       </StackPanel>
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Button x:Name="MateButton" Classes="command-control" Click="OnMate" AutomationProperties.Name="{Binding Mate.Title}"
+                ToolTip.Tip="{Binding Mate.KeyHint, StringFormat='Centralized Mate ({0})'}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="button" Text="Mate" VerticalAlignment="Center" />
+            <Border Classes="kbd" VerticalAlignment="Center"><TextBlock x:Name="MateShortcut" Classes="kbd" Text="{Binding Mate.KeyHint}" /></Border>
+          </StackPanel>
+        </Button>
         <Button x:Name="CreateButton" Classes="command-control" Click="OnCreate" IsEnabled="{Binding CanWorkCreate}" ToolTip.Tip="{Binding WorkCreateTip}" AutomationProperties.Name="{Binding WorkCreateText}">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Classes="button" Text="{Binding WorkCreateText}" VerticalAlignment="Center" />

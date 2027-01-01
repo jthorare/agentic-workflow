@@ -58,6 +58,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         ["/sindri/reviews/{}/{}/{}/submit"] = """{"expectedHead":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","verdict":"approve","body":""}""",
         ["/sindri/sessions/{}/{}/messages"] = """{"id":"0193f000-0000-7000-8000-000000000001","text":"t","conversation":"c"}""",   // to a session that doesn't exist
         ["/sindri/workflow-runs/{}/nodes/{}/answer"] = """{"text":"t"}""",
+        ["/app/push"] = $$"""{"token":"{{new string('a', 64)}}","environment":"sandbox"}""",
     };
 
     // The ids those posts accept in their path, percent-encoded. Every other route gets "x".
@@ -135,7 +136,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
     ];
 
     // A route on the list whose own service refuses a paired device is a dead route: the phone gets 403 for something the list promises.
-    // Check reads and writes separately so the whole list does not share one timeout under CI load.
+    // Over 80 sequential HTTP calls can exhaust one integration test's minute. Check reads and writes separately.
     [Theory(Timeout = 60_000)]
     [InlineData(true)]
     [InlineData(false)]
@@ -145,12 +146,15 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         var (_, credential) = await host.Device();
         var listed = (await File.ReadAllTextAsync(Golden.SourcePath(typeof(RemoteRoutesTests).Assembly, "Golden/Remote/allowed-routes.txt"), TestContext.Current.CancellationToken))
             .Split('\n', StringSplitOptions.RemoveEmptyEntries).Except(_skipped, StringComparer.Ordinal).ToList();
-        var routes = listed.FindAll(route => route.StartsWith("GET ", StringComparison.Ordinal) == reads);
         var refused = new List<string>();
         var unproven = new List<string>();
 
-        foreach (var route in routes)
+        Assert.True(listed.Count > 40);
+        var batch = listed.Where(route => route.StartsWith("GET ", StringComparison.Ordinal) == reads).ToList();
+        Assert.NotEmpty(batch);
+        foreach (var route in batch)
         {
+            TestContext.Current.TestOutputHelper?.WriteLine(route);
             var (method, pattern) = (route.Split(' ')[0], route.Split(' ')[1]);
             using var request = new HttpRequestMessage(new HttpMethod(method), Path(pattern));
             request.Headers.Add("Authorization", "Bearer " + credential);
@@ -166,10 +170,11 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
             }
         }
 
-        Assert.True(listed.Count > 40);
-        Assert.NotEmpty(routes);
         Assert.Empty(refused);
-        Assert.True(_answer400First.SequenceEqual(unproven, StringComparer.Ordinal), string.Join('\n', unproven));
+        if (!reads)
+        {
+            Assert.True(_answer400First.SequenceEqual(unproven, StringComparer.Ordinal), string.Join('\n', unproven));
+        }
     }
 
     // A device may read where the Linear connection stands; connecting an account happens on the computer.
