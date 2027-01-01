@@ -73,7 +73,7 @@
   </Panel>
   <Panel Grid.Row="1" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsRows}">
   <ScrollViewer>
-    <StackPanel Margin="16,0,16,24" Spacing="12">
+    <StackPanel Margin="16,0,16,32" Spacing="12">
       <!-- "alone" gives the same room above the empty screen on both tabs, so switching tabs does not move it. -->
       <ContentControl Classes.alone="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalContentAlignment="Top" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding !Panes.IsSplit}" />
       <Border Classes="phone-card alarm" Padding="12" Classes.shown="{Binding ProblemOver, Converter={x:Static ObjectConverters.IsNotNull}}">

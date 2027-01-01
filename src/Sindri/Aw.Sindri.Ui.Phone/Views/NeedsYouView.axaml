@@ -50,7 +50,7 @@
   <Grid ColumnDefinitions="2*,3*" ColumnSpacing="8">
   <Panel Grid.ColumnSpan="{Binding Panes.ListSpan}">
   <ScrollViewer>
-    <StackPanel Margin="16,0,16,24" Spacing="12">
+    <StackPanel Margin="16,0,16,32" Spacing="12">
       <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
       <Panel MinHeight="120" IsVisible="{Binding IsEmpty}" />
       <StackPanel Margin="8,24,8,0" Spacing="10" IsVisible="{Binding IsEmpty}">
@@ -68,7 +68,7 @@
   </Panel>
   <Panel Grid.Column="1" IsVisible="{Binding Panes.IsSplit}">
   <ScrollViewer x:Name="Side">
-    <StackPanel Margin="0,0,16,24">
+    <StackPanel Margin="0,0,16,32">
       <TextBlock Classes="phone-text" Margin="12" Text="This one no longer waits. Pick another from the list." TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" AutomationProperties.LiveSetting="Polite" />
       <ItemsControl x:Name="Beside" ItemsSource="{Binding Panes.Beside}" ItemTemplate="{StaticResource Card}" />
     </StackPanel>

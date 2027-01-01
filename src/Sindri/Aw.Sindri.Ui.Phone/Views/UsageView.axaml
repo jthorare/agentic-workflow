@@ -11,7 +11,7 @@
   </UserControl.Styles>
   <Panel>
   <ScrollViewer>
-    <StackPanel Margin="16,0,16,24" Spacing="12">
+    <StackPanel Margin="16,0,16,32" Spacing="12">
       <Border Classes="phone-card alarm" Padding="12" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
           <TextBlock Classes="phone-text" Text="{Binding Problem}" />

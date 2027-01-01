@@ -169,7 +169,7 @@ public sealed class LongListTests : IDisposable
             Assert.InRange(fade.TranslatePoint(new Point(0, fade.Bounds.Height), window)!.Value.Y, foot - 0.5, foot + 0.5);
             var stops = Assert.IsType<IGradientBrush>(fade.OpacityMask, exactMatch: false).GradientStops;
             Assert.Equal(255, Alpha(fade.Background));
-            Assert.Equal((0, 255), (stops[0].Color.A, stops[^1].Color.A));
+            Assert.Equal([0, 255, 255], stops.Select(static s => (int)s.Color.A));
             // At its end the list stands clear of the fade, so nothing stays dimmed.
             var list = fade.GetVisualParent()!.GetVisualChildren().OfType<ScrollViewer>().First();
             Assert.True(((Control)list.Content!).Margin.Bottom >= fade.Bounds.Height);
