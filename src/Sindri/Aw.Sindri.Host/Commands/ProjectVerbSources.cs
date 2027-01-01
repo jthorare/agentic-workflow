@@ -1,8 +1,8 @@
 using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Projects.Cards;
 using Aw.Sindri.Core.Projects.Sources;
+using ProjectCard = Aw.Sindri.Contracts.Boards.Http.ProjectCard;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -53,7 +53,9 @@ internal static class ProjectVerbSources
     /// <summary>The branches a write sends: an empty list for a clear flag, the typed ones, or null (the project keeps its own).</summary>
     /// <param name="command">The arguments.</param>
     /// <returns>The list, or null.</returns>
-    internal static List<BranchSource>? Branches(ProjectVerbArguments.Parsed command) => command.ClearBranches ? [] : command.Branches.Count == 0 ? null : command.Branches;
+    internal static List<Contracts.Context.Http.BranchSource>? Branches(ProjectVerbArguments.Parsed command) =>
+        command.ClearBranches ? [] : command.Branches.Count == 0 ? null
+            : [.. command.Branches.Select(static b => new Contracts.Context.Http.BranchSource(b.Repo, b.Name, b.IsPrefix))];
 
     /// <summary>The item ids a write sends, as <see cref="Branches"/> does.</summary>
     /// <param name="command">The arguments.</param>

@@ -12,9 +12,9 @@ internal static class SetupText
     internal static string Render(Features.GetSetup.GetSetupResponse setup)
     {
         ArgumentNullException.ThrowIfNull(setup);
-        return Render(setup.Steps.Select(static step => new SetupStep(
+        return Render([.. setup.Steps.Select(static step => new SetupStep(
             (SetupStepId)step.Id, step.Title, (SetupState)step.State, step.Why, step.Detail, Error: null, Action: null,
-            step.Progress is { } progress ? new SetupProgress(progress.Done, progress.Total, progress.Unit) : null)).ToList());
+            step.Progress is { } progress ? new SetupProgress(progress.Done, progress.Total, progress.Unit) : null))]);
     }
 
     internal static string Render(GetSetupResponse setup)

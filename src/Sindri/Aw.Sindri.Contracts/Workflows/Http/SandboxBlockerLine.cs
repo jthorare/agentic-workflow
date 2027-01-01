@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 
 namespace Aw.Sindri.Contracts.Workflows.Http;
 
@@ -20,4 +21,8 @@ public sealed record SandboxBlockerLine(
 {
     /// <inheritdoc />
     public override string ToString() => "SandboxBlockerLine(hidden)";
+
+    /// <summary>Whether this line describes a note instead of a blocker.</summary>
+    [JsonIgnore]
+    public bool Quiet => State is "gray" or "wait";
 }

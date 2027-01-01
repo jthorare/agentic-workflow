@@ -73,7 +73,9 @@ internal sealed class HandoffVerbs(ControlPlaneClient client, Output output, Fun
             return repo.IsError ? repo.Error : prompt.Error;
         }
 
-        var request = new CreateHandoffItemRequest(string.Join(' ', flags.Title), flags.Values.GetValueOrDefault("--source", "local"), flags.Values.GetValueOrDefault("--offer"), repo.Value,
+        var request = new CreateHandoffItemRequest(string.Join(' ', flags.Title), flags.Values.GetValueOrDefault("--source",
+            "local"), flags.Values.GetValueOrDefault("--offer"),
+            repo.Value is { } repoName ? Contracts.Ids.RepoName.From(repoName.Value) : null,
             flags.Values.GetValueOrDefault("--branch"), prompt.Value, flags.Links.Count == 0 ? null : flags.Links.ConvertAll(LinkOf), flags.Labels.Count == 0 ? null : flags.Labels, BriefOf(flags));
         return (request, flags.Json, flags.NoStart);
     }

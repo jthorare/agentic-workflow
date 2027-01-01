@@ -26,7 +26,8 @@ internal sealed class SandboxLearnVerbs(ControlPlaneClient client, Output output
         }
 
         var (repo, json) = parsed.Value;
-        var answer = await client.Post<EndLearnModeRequest, CommandAccepted>("/sindri/sandbox/learn-off", new EndLearnModeRequest(repo), ct).ConfigureAwait(false);
+        var answer = await client.Post<EndLearnModeRequest, CommandAccepted>("/sindri/sandbox/learn-off", new EndLearnModeRequest(
+            repo is { } name ? Contracts.Ids.RepoName.From(name.Value) : null), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);

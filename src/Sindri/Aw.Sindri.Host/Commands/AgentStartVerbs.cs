@@ -121,7 +121,7 @@ internal sealed class AgentStartVerbs(ControlPlaneClient client, Output output)
 
         var actText = values.GetValueOrDefault("--act-id") ?? Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6));
         return ActId.TryFrom(actText, out var act)
-            ? new StartSessionRequest(repoName, agentId, values.GetValueOrDefault("--prompt"), worktree, act)
+            ? new StartSessionRequest(Contracts.Ids.RepoName.From(repoName.Value), agentId, values.GetValueOrDefault("--prompt"), worktree, act)
             : SindriErrors.InvalidInput.With($"'{actText}' is not an act id");
     }
 }

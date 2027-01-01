@@ -4,7 +4,7 @@ using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Contracts.Setup.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Core.Jobs;
+using JobStartedResponse = Aw.Sindri.Contracts.Jobs.Http.JobStartedResponse;
 
 namespace Aw.Sindri.Host.Commands;
 

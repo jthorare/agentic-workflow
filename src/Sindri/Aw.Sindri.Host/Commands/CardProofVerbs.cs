@@ -85,7 +85,7 @@ internal sealed class CardProofVerbs(ControlPlaneClient client, Output output, F
         }
 
         var read = answer.Value.Value;
-        var code = read.Status == ProofStatus.Proven ? 0 : 1;
+        var code = read is { Age: ProofAge.Current, Proof.Verdict: ProofVerdict.Fixed } ? 0 : 1;
         return parsed.Has("--json") ? await output.Raw(answer.Value.Body, code).ConfigureAwait(false) : await output.Text(Text(read), code).ConfigureAwait(false);
     }
 

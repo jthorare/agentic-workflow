@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Aw.Sindri.Contracts.Context.Http;
+using static Aw.Sindri.Host.Commands.Context.ContextLensText;
 
 namespace Aw.Sindri.Host.Commands.Context;
 

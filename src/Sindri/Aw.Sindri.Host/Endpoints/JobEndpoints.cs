@@ -60,6 +60,12 @@ internal static class JobEndpoints
                 : (await service.Handle(request, http.RequestAborted).ConfigureAwait(false)).ToHttpResult();
         });
         _ = mapped.WithMetadata(new JobRouteMetadata(typeof(TRequest)));
+        DescribeJob(mapped, route);
+        return group;
+    }
+
+    private static void DescribeJob(RouteHandlerBuilder mapped, string route)
+    {
         _ = route switch
         {
             "/setup/repos" => mapped.WithContract<Contracts.Setup.AddRepoRequest, Contracts.JobStarted>(),
@@ -68,7 +74,6 @@ internal static class JobEndpoints
             "/context/pages" => mapped.WithContract<Contracts.Context.PagesSetBody, Contracts.JobStarted>(),
             _ => mapped.WithContract<Contracts.JobStarted>(),
         };
-        return group;
     }
 
     /// <summary>A call that sent no body (an explicit zero length, or a request the server knows can't have one).</summary>

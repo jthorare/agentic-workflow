@@ -145,7 +145,7 @@ internal sealed class ContextSearchVerb(ControlPlaneClient client, Output output
 
         return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
             ? parsed
-            : Invalid($"'--limit' is a whole number from 1 to {MapSearchRules.MaxLimit}");
+            : Invalid($"'--limit' is a whole number from 1 to 200");
     }
 
     private static Kernel.Error Invalid(string reason) => ContextErrors.QueryInvalid.With(reason + " (fix: sindri context search <words> [--limit N] [--area KEY] [--repo R] [--map-version V | --draft] [--json])");

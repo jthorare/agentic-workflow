@@ -53,7 +53,8 @@ internal sealed class OpenCommand(ControlPlaneClient client, Output output, Func
             version = read.Value.Value.Version;
         }
 
-        var asked = await client.Post<OpenItemBody, LaunchRequested>(route + "/open", new OpenItemBody(open.Mode, version.Value, open.Agent), ct).ConfigureAwait(false);
+        var asked = await client.Post<OpenItemBody, LaunchRequested>(route + "/open", new OpenItemBody(
+            (LaunchMode)open.Mode, version.Value, open.Agent is { } agent ? Contracts.Ids.AgentId.From(agent.Value) : null), ct).ConfigureAwait(false);
         if (asked.IsError)
         {
             return await output.Error(asked.Error).ConfigureAwait(false);

@@ -96,7 +96,7 @@ internal sealed class ItemVerbs(ControlPlaneClient client, Output output, Func<b
         }
 
         var created = await client.Post<CreateItemRequest, ItemCreatedResponse>(SindriRoutes.Items, new CreateItemRequest(command.Text,
-            repo), ct).ConfigureAwait(false);
+            repo is { } repoName ? Contracts.Ids.RepoName.From(repoName.Value) : null), ct).ConfigureAwait(false);
         return created.IsError
             ? await output.Error(created.Error).ConfigureAwait(false)
             : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{created.Value.Value.ItemId.Value} created (sequence {created.Value.Value.Accepted.Sequence})\n"), 0).ConfigureAwait(false);
@@ -152,7 +152,9 @@ internal sealed class ItemVerbs(ControlPlaneClient client, Output output, Func<b
             _ = text.AppendLine(GroupName(group.Group));
             _ = group.Items.Count > 0
                 ? text.Append(Lines(group.Items, indent: "  "))
-                : group.Empty is { } said && said == queue.Empty ? text : text.Append("  ").AppendLine(group.Empty ?? EmptyText.Group(group.Group));   // the stall sentence is said once, at the top
+                // the stall sentence is said once, at the top
+                : group.Empty is { } said && said == queue.Empty ? text : text.Append("  ").AppendLine(group.Empty ?? EmptyText.Group(
+                    (Core.Items.Vocabulary.QueueGroup)group.Group));
         }
 
         return text.ToString();
@@ -165,7 +167,8 @@ internal sealed class ItemVerbs(ControlPlaneClient client, Output output, Func<b
         {
             var repo = item.Repo is { } r ? $"  [{r.Value}]" : string.Empty;
             _ = text.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                $"{indent}{item.Id.Value}  {item.Title}{repo}  {ItemStateNames.Of(item.State)}  since {item.Since.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}"));
+                $"{indent}{item.Id.Value}  {item.Title}{repo}  {ItemStateNames.Of((Core.Items.Vocabulary.ItemState)item.State)}"
+                + $"  since {item.Since.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}"));
         }
 
         return text.ToString();

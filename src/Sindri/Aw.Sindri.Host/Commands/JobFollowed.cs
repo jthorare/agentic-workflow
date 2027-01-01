@@ -1,4 +1,4 @@
-using Aw.Sindri.Core.Jobs;
+using JobStartedResponse = Aw.Sindri.Contracts.Jobs.Http.JobStartedResponse;
 
 namespace Aw.Sindri.Host.Commands;
 

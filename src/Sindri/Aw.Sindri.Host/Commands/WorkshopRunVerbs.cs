@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Home.Http;
-using Aw.Sindri.Core.Workshop;
+using Aw.Sindri.Contracts.Workflows.Http;
 using WorkshopRun = Aw.Sindri.Contracts.Home.Http.WorkshopRun;
 using WorkshopRunState = Aw.Sindri.Contracts.Home.Http.WorkshopRunState;
 

@@ -2,7 +2,6 @@ using Aw.Kernel;
 using Aw.Sindri.Contracts.Jobs.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
-using JobId = Aw.Sindri.Contracts.Ids.JobId;
 using JobStartedResponse = Aw.Sindri.Contracts.Jobs.Http.JobStartedResponse;
 
 namespace Aw.Sindri.Host.Commands;

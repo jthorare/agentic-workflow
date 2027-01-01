@@ -1,10 +1,9 @@
 using System.Globalization;
 using System.Text;
 using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Projects.Http;
 using Aw.Sindri.Contracts.Setup.Http;
 using Aw.Sindri.Core.Control;
-using Aw.Sindri.Core.Health;
-using LastRun = Aw.Sindri.Contracts.Home.Http.LastRun;
 using ViewsStatus = Aw.Sindri.Contracts.Home.Http.ViewsStatus;
 
 namespace Aw.Sindri.Host.Commands;
@@ -44,10 +43,14 @@ internal static class SummaryText
 
     private static string Views(ViewsStatus v) => v switch
     {
-        { Stalled: true } => $"{v.StalledPhrase()}: run `{v.StalledFix()}`",
+        { Stalled: true } => $"{StalledPhrase(v)}: run `{Core.Views.EmptyText.FixFor(v.StalledType)}`",
         { Rebuilding: true } => string.Create(CultureInfo.InvariantCulture, $"rebuilding (cursor {v.Cursor} of {v.LedgerHead})"),
         _ => string.Create(CultureInfo.InvariantCulture, $"cursor {v.Cursor} of {v.LedgerHead}"),
     };
+
+    private static string StalledPhrase(ViewsStatus views) => views.StalledAt is { } at
+        ? string.Create(CultureInfo.InvariantCulture, $"stalled at {at} ({views.StalledType})")
+        : $"can't be updated ({views.StalledType})";
 
     private static void Health(StringBuilder lines, HealthReport health)
     {
@@ -63,7 +66,7 @@ internal static class SummaryText
         { ProblemKind: "missing" } => "not set up yet: finish setup in the app (or 'sindri setup' to see the steps)",
         { Problem: { } problem } => $"{problem}",
         { Live: null } => $"{p.Source} (no hash)",
-        _ => $"{p.Source} (hash {p.Live.Value.Abbreviated})",
+        _ => $"{p.Source} (hash {p.Live.Value.Value[..6]})",
     };
 
     private static string Ready(ProfileStatus p) => p switch

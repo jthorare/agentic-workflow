@@ -49,8 +49,7 @@ internal static class ListDenialsEndpoint
             }
 
             return (await service.Handle(new ListDenialsRequest(id, from, forItem), ct).ConfigureAwait(false)).ToHttpResult();
-        })
-            .WithContract<Contracts.Sandbox.DenialsView>();
+        }).WithContract<Contracts.Sandbox.DenialsView>();
         return group;
     }
 }

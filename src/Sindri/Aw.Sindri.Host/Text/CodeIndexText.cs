@@ -32,7 +32,8 @@ internal static class CodeIndexText
 
     // why: the JSON of a server that sends no health leaves the list null
     private static bool Off(CodeIndexStatusView view, RepoStatus repo) =>
-        view.Health is { } health && health.Any(h => string.Equals(h.State, RepoHealth.OffState, StringComparison.Ordinal) && string.Equals(h.Repo, repo.Repo.Value, StringComparison.Ordinal));
+        view.Health is { } health && health.Any(h => string.Equals(h.State, "off", StringComparison.Ordinal)
+            && string.Equals(h.Repo, repo.Repo.Value, StringComparison.Ordinal));
 
     internal static string Symbols(FindSymbolsAnswer answer)
     {

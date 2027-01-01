@@ -54,13 +54,16 @@ internal static class JobFrames
     }
 
     private static JobSignal? Progress(Kernel.Result<JobProgress> read, JobId job) =>
-        read.IsSuccess && read.Value.Job == job ? new JobSignal(read.Value.Round, read.Value.Line, Exit: 0, Ended: false) : null;
+        read.IsSuccess && string.Equals(read.Value.Job.Value, job.Value, StringComparison.Ordinal) ? new JobSignal(read.Value.Round,
+            read.Value.Line, Exit: 0, Ended: false) : null;
 
     private static JobSignal? Finished(Kernel.Result<JobFinishedPublic> read, JobId job) =>
-        read.IsSuccess && read.Value.Job == job ? End(read.Value.Outcome, read.Value.Summary, read.Value.Code) : null;
+        read.IsSuccess && string.Equals(read.Value.Job.Value, job.Value, StringComparison.Ordinal) ? End(read.Value.Outcome,
+            read.Value.Summary, read.Value.Code) : null;
 
     private static JobSignal? Cancelled(Kernel.Result<JobCancelled> read, JobId job) =>
-        read.IsSuccess && read.Value.Job == job ? new JobSignal(Round: 0, "cancelled", Exit: 1, Ended: true) : null;
+        read.IsSuccess && string.Equals(read.Value.Job.Value, job.Value, StringComparison.Ordinal) ? new JobSignal(Round: 0,
+            "cancelled", Exit: 1, Ended: true) : null;
 
     private static JobSignal End(JobOutcome outcome, string summary, string? code) => outcome == JobOutcome.Succeeded
         ? new JobSignal(Round: 0, "succeeded: " + summary, Exit: 0, Ended: true)

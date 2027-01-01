@@ -2,8 +2,7 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Setup.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Jobs;
-using JobId = Aw.Sindri.Contracts.Ids.JobId;
+using JobStartedResponse = Aw.Sindri.Contracts.Jobs.Http.JobStartedResponse;
 using ToolkitState = Aw.Sindri.Contracts.Setup.Http.ToolkitState;
 
 namespace Aw.Sindri.Host.Commands;

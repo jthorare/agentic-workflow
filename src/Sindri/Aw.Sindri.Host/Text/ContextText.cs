@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using Aw.Sindri.Contracts.Context.Http;
-using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Contracts.Ids;
 
 namespace Aw.Sindri.Host.Text;
@@ -91,11 +90,11 @@ internal static class ContextText
     {
         var text = new StringBuilder(Invariant($"sessions: {(sessionsEnabled ? "on" : "off")} (context.sessions.enabled)\n"));
         var any = false;
-        foreach (var row in sources)
+        foreach (var (source, repo, state, detail, lastSync) in sources)
         {
             any = true;
-            var sync = row.LastSync is { } at ? Invariant($", last sync {at:O}") : string.Empty;
-            _ = text.AppendLine(Invariant($"{row.Source,-10} {row.Repo ?? "-",-16} {Word(row.State),-11} {row.Detail}{sync}"));
+            var sync = lastSync is { } at ? Invariant($", last sync {at:O}") : string.Empty;
+            _ = text.AppendLine(Invariant($"{source,-10} {repo ?? "-",-16} {Word(state),-11} {detail}{sync}"));
         }
 
         return any ? text.ToString() : text.AppendLine("no sources: the profile maps no repo").ToString();

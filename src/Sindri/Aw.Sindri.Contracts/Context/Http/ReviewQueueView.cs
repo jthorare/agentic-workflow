@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Aw.Sindri.Contracts.Context.Http;
 
 /// <summary>'context map review' (listing): what is left to decide in the latest draft.</summary>
@@ -17,4 +19,9 @@ public sealed record ReviewQueueView(
     int Proposals,
     QueueCounts Counts,
     IReadOnlyDictionary<string, int> ByKind,
-    ReviewTruncated Truncated);
+    ReviewTruncated Truncated)
+{
+    /// <summary>Proposals still waiting for a decision across all groups.</summary>
+    [JsonIgnore]
+    public int Undecided => Counts.Deterministic + Counts.Model + Counts.Orphaned;
+}

@@ -6,10 +6,9 @@ using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Projects;
-using Aw.Sindri.Core.Projects.Cards;
-using Aw.Sindri.Core.Projects.Vocabulary;
-using Aw.Sindri.Core.Views;
+using AsOf = Aw.Sindri.Contracts.Home.Http.AsOf;
 using ProjectAccepted = Aw.Sindri.Contracts.Projects.Http.ProjectAccepted;
+using ProjectCard = Aw.Sindri.Contracts.Boards.Http.ProjectCard;
 using ProjectState = Aw.Sindri.Contracts.Projects.Http.ProjectState;
 using ProjectTruth = Aw.Sindri.Contracts.Projects.Http.ProjectTruth;
 
@@ -249,7 +248,9 @@ internal sealed class ProjectVerbs(ControlPlaneClient client, Output output, Fun
         const string Root = SindriRoutes.ProjectRoot;
         if (command.Verb == ProjectVerbArguments.Verb.Add)
         {
-            return await client.Post<AttachProjectRequest, ProjectAccepted>(Root, new AttachProjectRequest(command.Linear, command.Name, command.State, command.Links.Count == 0 ? null : command.Links, command.Notes, command.Target, ProjectVerbSources.Branches(command), ProjectVerbSources.Items(command)), ct).ConfigureAwait(false);
+            return await client.Post<AttachProjectRequest, ProjectAccepted>(Root, new AttachProjectRequest(command.Linear,
+                command.Name, (ProjectState?)command.State, command.Links.Count == 0 ? null : command.Links, command.Notes,
+                command.Target, ProjectVerbSources.Branches(command), ProjectVerbSources.Items(command)), ct).ConfigureAwait(false);
         }
 
         var version = await Version(command, ct).ConfigureAwait(false);
@@ -277,7 +278,9 @@ internal sealed class ProjectVerbs(ControlPlaneClient client, Output output, Fun
     }
 
     private static ChangeProjectBody ChangeBody(ProjectVerbArguments.Parsed command, long version) =>
-        new(version, command.Name, command.State, command.ClearState, command.Links.Count == 0 ? null : command.Links, command.Target, command.ClearTarget, command.Notes, command.ClearNotes, Branches: ProjectVerbSources.Branches(command), Items: ProjectVerbSources.Items(command));
+        new(version, command.Name, (ProjectState?)command.State, command.ClearState, command.Links.Count == 0 ? null : command.Links,
+            command.Target, command.ClearTarget, command.Notes, command.ClearNotes, Branches: ProjectVerbSources.Branches(command),
+            Items: ProjectVerbSources.Items(command));
 
     /// <summary>The version a write sends: the one typed, or the card's own, read now (as 'item close' does).</summary>
     private async Task<Result<long>> Version(ProjectVerbArguments.Parsed command, CancellationToken ct)

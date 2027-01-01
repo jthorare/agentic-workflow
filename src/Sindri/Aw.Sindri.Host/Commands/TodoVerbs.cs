@@ -171,7 +171,8 @@ internal sealed partial class TodoVerbs(ControlPlaneClient client, Output output
     private async Task<Result<TodoId>> Resolve(string typed, TodoCliVerb verb, CancellationToken ct)
     {
         var all = await client.GetView<ListTodosResponse>(Root + "?state=all", ct).ConfigureAwait(false);
-        return all.IsError ? all.Error : TodoPrefix.Resolve(typed, verb, [.. all.Value.Value.Todos.Select(static t => new TodoCandidate(t.Id, t.DoneAt is not null, t.Removed))]);
+        return all.IsError ? all.Error : TodoPrefix.Resolve(typed, verb, [.. all.Value.Value.Todos.Select(static t =>
+            new TodoCandidate(Core.Ids.TodoId.From(t.Id.Value), t.DoneAt is not null, t.Removed))]);
     }
 
     /// <summary>The version a write sends: the one typed, or the todo's own, read now (as 'item close' does).</summary>
@@ -272,7 +273,7 @@ internal sealed partial class TodoVerbs(ControlPlaneClient client, Output output
         return text.ToString();
     }
 
-    private static string Side(Core.Events.TodoSide side) =>
+    private static string Side(Contracts.Home.Http.TodoSide side) =>
         side.Removed ? "removed" : $"{(side.Done ? "[done] " : string.Empty)}{side.Text}{(side.Due is { } due ? " due " + due.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : string.Empty)}";
 
     private static string Instant(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);

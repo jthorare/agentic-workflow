@@ -37,7 +37,7 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
 
         return command.Json
             ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text(answer.Value.Value.Line() + "\n", 0).ConfigureAwait(false);
+            : await output.Text(Line(answer.Value.Value.Board) + "\n", 0).ConfigureAwait(false);
     }
 
     private static Parsed? Parse(string[] args)
@@ -74,4 +74,11 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
     };
 
     private sealed record Parsed(string? Board, bool? AutoMove, int? MaxAgents, bool Json, bool NoStart);
+
+    private static string Line(Contracts.Boards.Http.BoardRow board)
+    {
+        var limit = board.MaxConcurrentAgents is { } most ? " maxConcurrentAgents="
+            + most.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
+        return $"board {board.Id.Value} autoMove={(board.AutoMove ? "on" : "off")}{limit}";
+    }
 }

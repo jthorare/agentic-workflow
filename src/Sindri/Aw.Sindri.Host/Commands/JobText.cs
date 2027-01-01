@@ -24,7 +24,8 @@ internal static class JobText
         {
             var end = string.Join(' ', new[] { j.Summary, j.Code }.Where(static p => p is not null));
             _ = text.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                $"{j.Id.Value}  {JobStateNames.Of(j.State)}  {j.Kind.Value}  {j.Service?.Value ?? j.Key.Value}  {Time(j.StartedAt)}  {j.Rounds} line{(j.Rounds == 1 ? string.Empty : "s")}{(end.Length == 0 ? string.Empty : "  " + end)}"));
+                $"{j.Id.Value}  {JobStateNames.Of((Core.Jobs.JobState)j.State)}  {j.Kind.Value}  {j.Service?.Value ?? j.Key.Value}"
+                + $"  {Time(j.StartedAt)}  {j.Rounds} line{(j.Rounds == 1 ? string.Empty : "s")}{(end.Length == 0 ? string.Empty : "  " + end)}"));
         }
 
         return text.ToString();
@@ -44,7 +45,7 @@ internal static class JobText
         ArgumentNullException.ThrowIfNull(job);
         ArgumentNullException.ThrowIfNull(clock);
         var text = new StringBuilder(ModelCallText.Waiting(job));
-        _ = text.AppendLine($"{job.Id.Value}  {JobStateNames.Of(job.State)}  {job.Kind.Value}  {job.Service?.Value ?? job.Key.Value}");
+        _ = text.AppendLine($"{job.Id.Value}  {JobStateNames.Of((Core.Jobs.JobState)job.State)}  {job.Kind.Value}  {job.Service?.Value ?? job.Key.Value}");
         _ = text.AppendLine($"started by {job.StartedBy} at {Time(job.StartedAt)}");
         foreach (var line in job.Progress)
         {

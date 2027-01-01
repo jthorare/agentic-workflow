@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Aw.Sindri.Contracts.Home.Http;
-using Aw.Sindri.Core.Reviews;
+using Aw.Sindri.Contracts.Reviews.Http;
 
 namespace Aw.Sindri.Host.Commands;
 

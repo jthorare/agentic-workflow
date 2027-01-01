@@ -133,9 +133,9 @@ internal sealed class ContextVerbs(ControlPlaneClient client, Output output)
         private static Kernel.Error? Misspelled(List<(string Key, string Value)> pairs)
         {
             var range = pairs.Find(p => p.Key == "diff").Value;
-            if (range is not null && DiffRange.Parse(range).IsError)
+            if (range is not null && Aw.Context.Core.Engine.DiffRange.Parse(range).IsError)
             {
-                return DiffRange.Parse(range).Error;
+                return Aw.Context.Core.Engine.DiffRange.Parse(range).Error;
             }
 
             return range is null && pairs.Exists(p => p.Key == "repo") ? ContextErrors.QueryInvalid.With(QueryRules.RepoMessage + " (CLI: --diff BASE..HEAD --repo R)") : null;

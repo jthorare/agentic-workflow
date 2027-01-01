@@ -59,7 +59,8 @@ internal static class LinearProjectArguments
         }
 
         var read = LinearProjectRefs.Parse(typed);
-        return read.IsError ? read.Error : read.Value.Slug ?? read.Value.Key![LinearProjectWriteView.KeyPrefix.Length..];   // why: a ref has a slug or a key, and Parse gives a key only with this prefix
+        // why: a ref has a slug or a key, and Parse gives a key only with this prefix
+        return read.IsError ? read.Error : read.Value.Slug ?? read.Value.Key!["linear:project/".Length..];
     }
 
     private static bool Shaped(Parsed parsed) => parsed.Verb switch

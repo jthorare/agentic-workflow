@@ -1,4 +1,4 @@
-using Aw.Sindri.Core.Setup;
+using Aw.Sindri.Contracts.Workflows.Http;
 
 namespace Aw.Sindri.Host.Commands.SetupApply;
 

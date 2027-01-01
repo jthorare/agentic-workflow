@@ -3,9 +3,7 @@ using Aw.Kernel;
 using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Ids;
 using CommandAccepted = Aw.Sindri.Contracts.Home.Http.CommandAccepted;
-using ItemRef = Aw.Sindri.Contracts.Home.Http.ItemRef;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -49,8 +47,7 @@ internal sealed class RequestVerbs(ControlPlaneClient client, Output output, Fun
 
     private async Task<int> File(RequestVerbArguments.Parsed command, CancellationToken ct)
     {
-        _ = ItemRef.TryParse(command.Item, out var item);   // the arguments already checked it
-        var body = new FileRequestRequest(command.Kind, command.Text, command.Item is null ? null : item);
+        var body = new FileRequestRequest((RequestKind)command.Kind, command.Text, command.Item);
         var filed = await client.Post<FileRequestRequest, RequestFiledResponse>(SindriRoutes.NeedsYouRequests, body, ct).ConfigureAwait(false);
         if (filed.IsError)
         {
@@ -101,7 +98,8 @@ internal sealed class RequestVerbs(ControlPlaneClient client, Output output, Fun
     private async Task<int> Decide(RequestVerbArguments.Parsed command, CancellationToken ct)
     {
         var (decision, choice) = (command.Decision!.Value, command.Choice!.Value);   // why: Parse sets both for 'decide'
-        var decided = await client.Post<DecideBody, CommandAccepted>("/sindri/decisions/" + decision.Value, new DecideBody(choice, command.Note), ct).ConfigureAwait(false);
+        var decided = await client.Post<DecideBody, CommandAccepted>("/sindri/decisions/" + decision.Value,
+            new DecideBody(Contracts.Ids.DecisionOption.From(choice.Value), command.Note), ct).ConfigureAwait(false);
         if (decided.IsError)
         {
             return await output.Error(decided.Error).ConfigureAwait(false);

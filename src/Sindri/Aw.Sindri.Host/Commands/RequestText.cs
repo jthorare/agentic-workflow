@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text;
 using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Contracts.Workflows.Http;
-using DecisionId = Aw.Sindri.Contracts.Ids.DecisionId;
 using DecisionState = Aw.Sindri.Contracts.Home.Http.DecisionState;
 
 namespace Aw.Sindri.Host.Commands;
@@ -26,7 +25,9 @@ internal static class RequestText
             var repo = request.Repo is { } r ? $"  [{r.Value}]" : string.Empty;
             var item = request.Item is { } i ? $"  {i.Value}" : string.Empty;
             _ = text.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                $"{request.Id.Value}  {RequestVerbArguments.KindName(request.Kind)}  {RequestVerbArguments.StateName(request.State)}{repo}{item}  by {request.Actor}  since {request.FiledAt.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}  decision {request.DecisionId.Value}"));
+                $"{request.Id.Value}  {RequestVerbArguments.KindName((Core.Requests.RequestKind)request.Kind)}"
+                + $"  {RequestVerbArguments.StateName((Core.Requests.RequestState)request.State)}{repo}{item}  by {request.Actor}"
+                + $"  since {request.FiledAt.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}  decision {request.DecisionId.Value}"));
             Indented(text, request.Text);
         }
 

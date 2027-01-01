@@ -1,4 +1,4 @@
-using Aw.Sindri.Core.Projects.Truth;
+using Aw.Sindri.Contracts.Projects.Http;
 
 namespace Aw.Sindri.Host.Commands;
 

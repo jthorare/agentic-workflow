@@ -1,7 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Workflows.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Workflow.Engine;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Core.Workflow.Ids;
 using CommandNonce = Aw.Sindri.Contracts.Ids.CommandNonce;
@@ -110,7 +109,7 @@ internal static class CompleteCommand
             return (null, json, fields.Error);
         }
 
-        var outputs = new Dictionary<FactKey, ReadOnlyMemory<byte>>();
+        var outputs = new Dictionary<string, ReadOnlyMemory<byte>>(StringComparer.Ordinal);
         foreach (var value in flags.Where(static o => o.Flag == "--output").Select(static o => o.Value))
         {
             var read = await Output(value, ct).ConfigureAwait(false);
@@ -119,7 +118,7 @@ internal static class CompleteCommand
                 return (null, json, read.Error);
             }
 
-            outputs[read.Value.Key] = read.Value.Content;
+            outputs[read.Value.Key.Value] = read.Value.Content;
         }
 
         var (run, outcome, nonce) = fields.Value;
