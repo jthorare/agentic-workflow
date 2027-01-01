@@ -30,7 +30,7 @@ The tech stack, how the C# build came about, and what each folder holds. `AGENTS
 
 ```
 agentic-workflow/
-├── skills/        # 62 provider-neutral skills (linked into each provider's skills dir by pack: providers/skill-packs.sh; retired verify-*/design-verify-*/ui-before-after migrated to verify-app/design-verify/ui-evidence)
+├── skills/        # 63 provider-neutral skills (linked into each provider's skills dir by pack: providers/skill-packs.sh; retired verify-*/design-verify-*/ui-before-after migrated to verify-app/design-verify/ui-evidence)
 ├── bootstrap/     # /bootstrap skill — repo documentation generator
 ├── config/        # Settings, MCP config, statusline, safety hooks, heavy-nudge PreToolUse hook, sindri-nudge SessionStart hook, sindri-tasks UserPromptSubmit hook, meta Stop/outbox hooks, non-Claude lane hooks (meta-lane-gate, session-id-report), the default-on aw:fleet session-state hook for all four providers (fleet-state, `--no-fleet` skips it), the reply voice (`voice/`, inlined into each provider's global instructions) (+ hooks/adapters/ per provider)
 ├── providers/     # Per-provider installers (claude, codex, cursor, antigravity)

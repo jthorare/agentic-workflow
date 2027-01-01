@@ -33,6 +33,32 @@ To move a card, open **Move to** and tap a column.
 
 **PRs left behind** appears beside the columns when there are such pull requests.
 
+## Follow your projects
+
+1. Tap **Projects**. The number on the tab counts the projects with a PR that waits on you.
+2. Tap **Needs Me**, **My Work** or **All**. In **All**, **Finished** and **Hidden** open with a tap.
+3. Tap a project.
+
+Type in **Search** to narrow the list. Tap **Sort** to change the order and the groups.
+
+On a project's page you can:
+
+- start an agent in its repo, ask the Mate about it, or make a board from it
+- tap a PR to go to it in **Reviews**
+- edit the notes. When the project changed on the computer meanwhile, the page shows the newer notes first. Your text stays
+- hide a project that you lead in Linear, or remove any other project from the page
+
+**Add project** takes one from Linear or one you write by hand. Adding and removing ask for Touch ID or your passcode.
+
+## Triage Linear issues
+
+1. Tap **Projects**, then **Triage**.
+2. On an issue, tap **Send to board**, **Accept** or **Snooze**. **Decline…** asks once more.
+
+When a tap fails, tap the same button again. Sindri does it only once.
+
+**Turn on auto-triage** lets Sindri start on new bugs by itself. It asks for Touch ID or your passcode.
+
 ## Review a pull request
 
 1. Tap **Reviews**. The number on the tab counts the pull requests that wait on you.
@@ -142,7 +168,7 @@ When the app is locked, tap **Unlock with Face ID**. Tap **Use passcode** if Fac
 
 | Page | Closed | Open |
 |---|---|---|
-| **Boards**, **Reviews** and **Needs You** | A list, then one item | The list and one item side by side |
+| **Boards**, **Projects**, **Reviews** and **Needs You** | A list, then one item | The list and one item side by side |
 | **Wall** | One session | Two sessions side by side |
 | **Mate** and a session | The chat or the terminal | The chat and the terminal side by side |
 
