@@ -44,6 +44,7 @@
     {"name": "Aw.Transcripts.Tests", "project": "tests/Aw.Transcripts.Tests", "seconds": 1, "needs_linux": false},
     {"name": "Aw.UiDriver.Avalonia.Tests", "project": "tests/Aw.UiDriver.Avalonia.Tests", "seconds": 4, "needs_linux": false},
     {"name": "Aw.UiDriver.Tests", "project": "tests/Aw.UiDriver.Tests", "seconds": 2, "needs_linux": false},
+    {"name": "Aw.Workshop.Tests", "project": "tests/Aw.Workshop.Tests", "seconds": 3, "needs_linux": false},
     {"name": "npm-ci", "run": "npm ci --prefix scripts", "seconds": 0, "needs_linux": false},
     {"name": "bash-suites", "minutes": 90, "run": "bash scripts/ci/tmp-leak-check.sh -- bash scripts/ci/bash-tests.sh", "seconds": 1474, "note": "measured at a90b88a0cd; ci-runner-parity.test.sh is 538 s of it", "needs_linux": false},
     {"name": "hook-contract-judge", "run": "bash src/Judge/aot-smoke/run.sh && AW_JUDGE_CS_BIN=artifacts/aot-judge-smoke/bin/judge bash config/lib/tests/judge-cs-hook-surface.test.sh", "slot": "expensive", "seconds": 102, "needs_linux": false},
