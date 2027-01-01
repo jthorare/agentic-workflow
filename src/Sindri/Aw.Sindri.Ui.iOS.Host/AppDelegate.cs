@@ -19,7 +19,7 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
     /// <inheritdoc />
     protected override AppBuilder CreateAppBuilder()
     {
-        var app = new PhoneApp(Composition.Ports());
+        var app = Intents.IntentNativeBridge.CreateApp();
         _app = app;
         _cover = new SwitcherCover(new CoverViews(() => app.Canvas), app.Drawn);
         Watch();
