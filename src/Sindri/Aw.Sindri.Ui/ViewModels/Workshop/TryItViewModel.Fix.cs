@@ -6,13 +6,40 @@ internal sealed partial class TryItViewModel
     private bool _isFileBad;
     private bool _isFixAsked;
 
-    /// <summary>True when the card's agent can be asked to repair the workshop file.</summary>
-    public bool CanAskFix => !_isFixAsked && (Stage == TryStage.Failed || (Stage == TryStage.Error && _isFileBad));
+    /// <summary>The exact text the agent would get, while the person reads it; else empty.</summary>
+    public string FixDraft { get; private set; } = string.Empty;
 
-    /// <summary>Tells the card's agent why the app didn't start.</summary>
-    internal async Task AskFix()
+    public bool HasFixDraft => FixDraft.Length > 0;
+
+    /// <summary>True when the card's agent can be asked to repair the workshop file.</summary>
+    public bool CanAskFix => !_isFixAsked && !HasFixDraft && (Stage == TryStage.Failed || (Stage == TryStage.Error && _isFileBad));
+
+    /// <summary>Shows what the card's agent would be told. Nothing is sent.</summary>
+    internal void AskFix()
     {
-        if (!CanAskFix || IsBusy || _target is not { } target || url() is not { } address)
+        if (CanAskFix && !IsBusy)
+        {
+            SetNote(string.Empty);
+            FixDraft = RecipeAsk.Fix(Text, Lines);
+            ShowAll();
+        }
+    }
+
+    /// <summary>Takes the text back.</summary>
+    internal void CancelFix()
+    {
+        if (HasFixDraft && !IsBusy)
+        {
+            FixDraft = string.Empty;
+            SetNote(string.Empty);
+            ShowAll();
+        }
+    }
+
+    /// <summary>Sends the text the person read to the card's agent.</summary>
+    internal async Task SendFix()
+    {
+        if (!HasFixDraft || IsBusy || _target is not { } target || url() is not { } address)
         {
             return;
         }
@@ -21,15 +48,21 @@ internal sealed partial class TryItViewModel
         var again = Stage == TryStage.Failed ? Labels.TryStartAgain : Labels.WorkshopTryAgain;
         Busy(busy: true);
         SetNote(string.Empty);
-        var woke = await Wake(address, target.Card, RecipeAsk.Fix(Text, Lines), token).ConfigureAwait(true);
+        var woke = await Wake(address, target.Card, FixDraft, token).ConfigureAwait(true);
         if (token.IsCancellationRequested)
         {
             return;
         }
 
         Busy(busy: false);
-        _isFixAsked = !woke.IsError;
-        SetNote(woke.IsError ? Labels.RecipeFixNotAsked(woke.Error) : Labels.RecipeFixAsked(woke.Value.Outcome, again));
+        if (woke.IsError)
+        {
+            SetNote(Labels.RecipeFixNotSent(woke.Error));
+            return;
+        }
+
+        (_isFixAsked, FixDraft) = (true, string.Empty);
+        SetNote(Labels.RecipeFixAsked(woke.Value.Outcome, again));
         ShowAll();
     }
 }

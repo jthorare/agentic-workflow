@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.Views.Workshop;
 internal sealed partial class TryPanel : UserControl
 {
     private TryItViewModel? _followed;
-    private TryStage _focused;
+    private (TryStage Stage, bool Draft) _focused;
 
     public TryPanel()
     {
@@ -31,16 +31,16 @@ internal sealed partial class TryPanel : UserControl
 
     private void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (_followed is { } trying && trying.Stage != _focused)
+        if (_followed is { } trying && (trying.Stage, trying.HasFixDraft) != _focused)
         {
-            _focused = trying.Stage;
+            _focused = (trying.Stage, trying.HasFixDraft);
             Dispatcher.UIThread.Post(FocusNext, DispatcherPriority.Loaded);
         }
     }
 
     private void FocusNext()
     {
-        Button[] order = [TryAskAgentButton, TryOpenWorkButton, TryOpenCardButton, TryApproveButton, TryStopAgainButton, TryStartAgainButton, TryLookAgainButton, TryRetryButton, TryAskFixButton, TryCancelButton];
+        Button[] order = [TrySendFixButton, TryAskAgentButton, TryOpenWorkButton, TryOpenCardButton, TryApproveButton, TryStopAgainButton, TryStartAgainButton, TryLookAgainButton, TryRetryButton, TryAskFixButton, TryCancelButton];
         _ = order.FirstOrDefault(static b => b is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true })?.Focus(NavigationMethod.Tab);
     }
 
@@ -50,7 +50,11 @@ internal sealed partial class TryPanel : UserControl
 
     private void OnOpenWork(object? sender, RoutedEventArgs e) => Trying?.Back();
 
-    private void OnAskFix(object? sender, RoutedEventArgs e) => _ = Trying?.AskFix();
+    private void OnAskFix(object? sender, RoutedEventArgs e) => Trying?.AskFix();
+
+    private void OnSendFix(object? sender, RoutedEventArgs e) => _ = Trying?.SendFix();
+
+    private void OnCancelFix(object? sender, RoutedEventArgs e) => Trying?.CancelFix();
 
     private void OnApprove(object? sender, RoutedEventArgs e) => _ = Trying?.Approve();
 

@@ -17,6 +17,12 @@ internal static partial class Labels
 
     public const string RecipeFix = "Ask the agent to fix it";
 
+    public const string RecipeFixSend = "Send to the agent";
+
+    public const string RecipeFixCancel = "Don't send";
+
+    public const string RecipeFixRead = "The agent gets exactly this:";
+
     internal const string RecipeAskedTitle = "An agent is setting this up";
 
     internal const string RecipeAskedText = "Open its card to see how far it is. When it is done, press Try it on that card.";
@@ -46,9 +52,9 @@ internal static partial class Labels
         _ => "Sindri can't tell if the agent got the output. Open the card and look.",
     };
 
-    internal static string RecipeFixNotAsked(Error error) =>
+    internal static string RecipeFixNotSent(Error error) =>
         IsStartUnanswered(error)
-            ? "No answer came from Sindri, so the agent may have the output. Press Ask the agent to fix it: it asks with the same request."
+            ? "No answer came from Sindri, so the agent may have the output. Press Send to the agent: it asks with the same request."
             : CardStartFailed(error, resumes: false);
 
     internal static string RecipeCardTitle(string repo) => $"Set up how {repo} starts";

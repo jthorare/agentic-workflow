@@ -10,7 +10,7 @@ namespace Aw.Sindri.Ui.ViewModels.Workshop;
 /// </summary>
 internal static class RecipeAsk
 {
-    private const int MaxOutput = 2000;
+    private const int MaxOutput = 1500;
 
     /// <summary>The notes of the setup card. They are its agent's first message, and the person reads them on the card.</summary>
     internal static string Brief { get; } = string.Join('\n',
