@@ -45,6 +45,19 @@ public sealed class CardWakeTests : IDisposable
         Assert.Null(await Take());
     }
 
+    // why: after a restart the first card that asks for a free agent slot is the first in the queue
+    [Fact]
+    public async Task The_waiting_cards_come_in_the_order_their_messages_were_kept()
+    {
+        foreach (var (card, request) in new[] { ("crd-9", "r1"), ("crd-2", "r2"), ("crd-5", "r3"), ("crd-9", "r4") })
+        {
+            _ = await _queue.Add(new NewCardWake(BoardCardId.From(card), request, "h", "{}", "column"), Token);
+        }
+
+        BoardCardId[] kept = [BoardCardId.From("crd-9"), BoardCardId.From("crd-2"), BoardCardId.From("crd-5")];
+        Assert.Equal(kept, (await _queue.WaitingCards(Token)).Value);
+    }
+
     [Fact]
     public async Task One_event_key_keeps_one_message_per_card()
     {

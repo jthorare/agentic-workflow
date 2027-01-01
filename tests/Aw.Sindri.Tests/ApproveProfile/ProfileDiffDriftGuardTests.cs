@@ -43,7 +43,7 @@ public sealed class ProfileDiffDriftGuardTests
         (typeof(TodoSettings), ["Obsidian"]),
         (typeof(TodoObsidianSettings), ["Vault", "Note"]),
         (typeof(WorktreeSettings), ["Strategy", "Root", "KeepAfterRun"]),
-        (typeof(BoardSettings), ["Babysitter", "PrSync", "Triage", "TrustedIssueAuthors"]),
+        (typeof(BoardSettings), ["Babysitter", "MaxConcurrentAgents", "PrSync", "Triage", "TrustedIssueAuthors"]),
         (typeof(BoardBabysitterSettings), ["AllowedReviewers"]),
         (typeof(BoardPrSyncSettings), ["Filter", "Authors", "StaleHours", "Stale"]),
         (typeof(BoardTriageSettings), ["Enabled", "Connection", "Assignee", "BugLabel", "AllowedStates", "AllowedStateTypes", "WorkflowSlug", "DefaultRepo", "TeamRepos", "Board", "IsEnabled", "EffectiveWorkflowSlug"]),

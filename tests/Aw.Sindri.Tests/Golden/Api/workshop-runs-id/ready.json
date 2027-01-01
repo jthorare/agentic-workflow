@@ -1,0 +1,40 @@
+{
+  "id": "00000000000000000000000000000007",
+  "repo": "demo",
+  "worktree": "/work/demo",
+  "state": "ready",
+  "detail": null,
+  "url": "http://127.0.0.1:4002/",
+  "startedAt": "2026-01-01T00:00:00.0000000Z",
+  "endedAt": null,
+  "steps": [
+    {
+      "name": "install",
+      "kind": "command",
+      "state": "done",
+      "port": null,
+      "exitCode": 0,
+      "lines": [
+        "added 3 packages"
+      ]
+    },
+    {
+      "name": "api",
+      "kind": "server",
+      "state": "ready",
+      "port": 4001,
+      "exitCode": null,
+      "lines": [
+        "listening"
+      ]
+    },
+    {
+      "name": "web",
+      "kind": "server",
+      "state": "ready",
+      "port": 4002,
+      "exitCode": null,
+      "lines": []
+    }
+  ]
+}

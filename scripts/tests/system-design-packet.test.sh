@@ -436,6 +436,310 @@ EOF
   echo "PASS: test_packet_cards"
 }
 
+test_write_packet_mission_stages() {
+  local M="$TMP/mission3"
+  mkdir -p "$M/prs"
+  cat >"$M/tdd.html" <<'HTML'
+<html><body>
+<section id="roi"><h2>ROI and data-analysis plan</h2></section>
+<section id="scope"><h2>Scope</h2><ul><li>When approved, the system shall start wave 1 stages.</li></ul></section>
+</body></html>
+HTML
+  cat >"$M/status.md" <<'MD'
+# Status
+
+Goal: Build three-stage mission plan
+
+## Decisions
+| Id | Decision |
+|---|---|
+| D1 | Only the last 12 months are shown. |
+| D2 | Merges wait for green CI. |
+MD
+  cat >"$M/prs/pr-01.md" <<'MD'
+---
+milestone: "M1 · Model"
+deps:
+writes: src/a.cs, new: src/new_a.cs
+size: S
+merge_suggest: me
+---
+# PR 1: Add model
+
+## Summary
+Adds the model. Rollback: revert.
+
+## Tests
+- Model stores entries.
+
+## Proof of Completion
+### Objective
+- `heavy --light dotnet test --project tests/Aw.Sindri.Tests` passes
+MD
+  cat >"$M/prs/pr-02.md" <<'MD'
+---
+milestone: "M2 · Service"
+deps: 1
+writes:
+  - src/b.cs
+size: S
+merge_suggest: auto
+---
+# PR 2: Read service
+
+## Summary
+Adds the read service. Rollback: revert.
+
+## Tests
+- Service reads entries.
+
+## Proof of Completion
+### Objective
+- `heavy --light dotnet test --project tests/Aw.Sindri.Tests` passes
+MD
+  cat >"$M/prs/pr-03.md" <<'MD'
+---
+milestone: "M2 · UI"
+deps: 1
+writes: src/c.cs
+size: M
+---
+# PR 3: View panel
+
+## Summary
+Shows the panel. Rollback: hide panel.
+
+## Tests
+- Panel renders rows.
+
+## Proof of Completion
+### Objective
+- `verification/<run-id>/pack.json` at HEAD has verdict PASS
+### Subjective
+- HIG spacing polish on macOS overlay
+MD
+
+  python3 -I -B "$SD/write_packet.py" "$M" --slug three-stages --title "Three stages" >/dev/null || fail "write_packet mission stages failed"
+  [ -f "$M/plan/tasks.json" ] && [ -f "$M/plan/mission.json" ] && [ -f "$M/plan/decisions.json" ] || fail "plan/*.json files not generated"
+
+  python3 -I -B - "$M" <<'PY' || fail "mission plan JSON content wrong"
+import json, os, sys
+root = sys.argv[1]
+pkt = json.load(open(os.path.join(root, "packet.json")))
+assert pkt["tasks"] == "plan/tasks.json", pkt
+assert pkt["mission"] == "plan/mission.json", pkt
+assert pkt["decisions"] == "plan/decisions.json", pkt
+
+tasks = json.load(open(os.path.join(root, "plan/tasks.json")))
+assert tasks["schemaVersion"] == 1
+assert [w["id"] for w in tasks["workstreams"]] == ["W1", "W2", "W3"], tasks["workstreams"]
+by_id = {t["id"]: t for t in tasks["tasks"]}
+assert list(by_id.keys()) == ["S1", "S2", "S3"], by_id
+assert by_id["S1"]["deps"] == [] and by_id["S2"]["deps"] == ["S1"] and by_id["S3"]["deps"] == ["S1"]
+assert by_id["S1"]["writeScope"] == ["src/a.cs", "new: src/new_a.cs"]
+assert by_id["S2"]["writeScope"] == ["src/b.cs"]
+assert by_id["S1"]["readSeeds"] == [] and by_id["S1"]["budget"] == {}
+assert by_id["S1"]["acceptance"] == [{"id": "S1.A1", "text": "Model stores entries.", "evidence": ["test"]}]
+assert "merge_suggest" not in by_id["S2"] and "mergeSuggest" not in by_id["S2"]
+assert len(by_id["S1"]["proofOfCompletion"]["objective"]) == 1
+assert "subjective" not in by_id["S1"]["proofOfCompletion"]
+assert len(by_id["S3"]["proofOfCompletion"]["subjective"]) == 1
+
+mission = json.load(open(os.path.join(root, "plan/mission.json")))
+assert mission["schemaVersion"] == 1
+assert mission["goal"] == "Build three-stage mission plan", mission
+assert mission["cards"] == {"S1": "prs/pr-01.md", "S2": "prs/pr-02.md", "S3": "prs/pr-03.md"}
+assert mission["mergeSuggest"] == {"S1": "me", "S2": "auto", "S3": "me"}
+
+decisions = json.load(open(os.path.join(root, "plan/decisions.json")))
+assert decisions == {
+    "schemaVersion": 1,
+    "decisions": [
+        {"id": "D1", "text": "Only the last 12 months are shown."},
+        {"id": "D2", "text": "Merges wait for green CI."},
+    ],
+}, decisions
+PY
+
+  local lint_out
+  lint_out="$(python3 -I -B "$SD/lint_mission.py" "$M" --print-stages)" || fail "lint_mission failed on valid packet"
+  has -F -e 'wave 1  S1' <<<"$lint_out" || fail "lint_mission --print-stages missing wave 1 S1: $lint_out"
+  has -F -e 'wave 2  S2' <<<"$lint_out" || fail "lint_mission --print-stages missing wave 2 S2: $lint_out"
+  has -F -e 'wave 2  S3' <<<"$lint_out" || fail "lint_mission --print-stages missing wave 2 S3: $lint_out"
+
+  local AJV="$DIR/../node_modules/ajv/dist/2020.js"
+  if command -v node >/dev/null 2>&1 && [ -f "$AJV" ]; then
+    node -e '
+const fs = require("fs");
+const Ajv = require(process.argv[1]).default || require(process.argv[1]);
+const ajv = new Ajv({ strict: false, allErrors: true });
+for (const [schemaPath, dataPath] of [
+  [process.argv[2], process.argv[5]],
+  [process.argv[3], process.argv[6]],
+  [process.argv[4], process.argv[7]],
+]) {
+  const v = ajv.compile(JSON.parse(fs.readFileSync(schemaPath, "utf8")));
+  const ok = v(JSON.parse(fs.readFileSync(dataPath, "utf8")));
+  if (!ok) { console.error(dataPath, JSON.stringify(v.errors)); process.exit(1); }
+}' "$AJV" \
+      "$DIR/../../schemas/packets/tasks.schema.json" \
+      "$DIR/../../schemas/packets/mission.schema.json" \
+      "$DIR/../../schemas/packets/mission-decisions.schema.json" \
+      "$M/plan/tasks.json" "$M/plan/mission.json" "$M/plan/decisions.json" \
+      || fail "generated plan/*.json failed JSON Schema validation"
+  fi
+  echo "PASS: test_write_packet_mission_stages"
+}
+
+test_write_packet_mission_refusals() {
+  local rc=0 out=""
+
+  # 1. Old design without mission stage fields (including legacy size: M) still builds and writes no plan/tasks.json
+  local OLD="$TMP/old_design"
+  mkdir -p "$OLD/prs"
+  echo '<html><body><section id="roi"><h2>ROI</h2></section></body></html>' >"$OLD/tdd.html"
+  printf -- '---\nsize: M\n---\n# PR 1: Legacy card\n\n## Summary\nNo mission stage fields.\n' >"$OLD/prs/pr-01.md"
+  python3 -I -B "$SD/write_packet.py" "$OLD" --slug old-design --title "Old" >/dev/null || fail "old design with legacy size should build"
+  [ ! -e "$OLD/plan/tasks.json" ] || fail "old design must not write plan/tasks.json"
+
+  # 1b. Committed convergence packets (which carry legacy size:) still build with exit 0 and no plan/tasks.json
+  local conv_dir
+  for conv_dir in "$DIR/../../docs/sindri/convergence"/*; do
+    [ -f "$conv_dir/tdd.html" ] || continue
+    local copy="$TMP/conv_$(basename "$conv_dir")"
+    cp -R "$conv_dir" "$copy"
+    python3 -I -B "$SD/write_packet.py" "$copy" --slug "$(basename "$conv_dir")" --title "$(basename "$conv_dir")" >/dev/null 2>&1 \
+      || fail "committed convergence packet $(basename "$conv_dir") regressed under write_packet.py"
+    [ ! -e "$copy/plan/tasks.json" ] || fail "legacy convergence packet $(basename "$conv_dir") must not write plan/tasks.json"
+  done
+
+  # 1c. deps: none, bold **D1:** decisions, and stale plan/ cleanup on legacy rerun
+  local STALE="$TMP/stale_plan"
+  mkdir -p "$STALE/prs"
+  echo '<html><body><section id="roi"><h2>ROI</h2></section></body></html>' >"$STALE/tdd.html"
+  printf '# Status\n\n- **D1:** Keep it deterministic.\n' >"$STALE/status.md"
+  printf -- '---\ndeps: none\nwrites: src/a.cs\nsize: S\n---\n# PR 1: Base\n\n## Proof of Completion\n### Objective\n- `dotnet test` passes\n' >"$STALE/prs/pr-01.md"
+  python3 -I -B "$SD/write_packet.py" "$STALE" --slug stale-demo --title "Stale demo" >/dev/null || fail "deps: none should succeed"
+  python3 -I -B - "$STALE/plan/decisions.json" <<'PY' || fail "bold **D1:** leaked asterisks"
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["decisions"] == [{"id": "D1", "text": "Keep it deterministic."}], d
+PY
+  printf '# PR 1: Legacy again\n\n## Summary\nRemoved mission keys.\n' >"$STALE/prs/pr-01.md"
+  python3 -I -B "$SD/write_packet.py" "$STALE" --slug stale-demo --title "Stale demo" >/dev/null || fail "legacy rerun failed"
+  [ ! -e "$STALE/plan/tasks.json" ] && [ ! -e "$STALE/plan/mission.json" ] && [ ! -e "$STALE/plan/decisions.json" ] \
+    || fail "stale plan/*.json files were left behind after switching back to legacy cards"
+
+  # 1d. Blank goal and >64 KiB card are refused before writing plan/*.json
+  local BADMETA="$TMP/bad_meta"
+  mkdir -p "$BADMETA/prs"
+  echo '<html><body><section id="roi"><h2>ROI</h2></section></body></html>' >"$BADMETA/tdd.html"
+  printf -- '---\ndeps:\nwrites: src/a.cs\nsize: S\n---\n# PR 1: Base\n\n## Proof of Completion\n### Objective\n- `dotnet test` passes\n' >"$BADMETA/prs/pr-01.md"
+  rc=0; out="$(python3 -I -B "$SD/write_packet.py" "$BADMETA" --slug bad-meta --title "   " 2>&1)" || rc=$?
+  [ "$rc" -ne 0 ] && has -F -e 'goal' <<<"$out" || fail "blank goal should fail: $out"
+  [ ! -e "$BADMETA/plan/mission.json" ] || fail "blank goal must not write plan/mission.json"
+
+  # 1e. lint_mission.py --print-stages refuses missing required keys (e.g. title) without crashing
+  local NOTITLE="$TMP/no_title"
+  mkdir -p "$NOTITLE/plan"
+  cat >"$NOTITLE/plan/tasks.json" <<'JSON'
+{"schemaVersion":1,"workstreams":[{"id":"W1","title":"Core"}],"tasks":[{"id":"S1","workstream":"W1","deps":[],"size":"S","writeScope":["src/a.cs"],"readSeeds":[],"acceptance":[],"budget":{},"proofOfCompletion":{"objective":["dotnet test"]}}]}
+JSON
+  rc=0; out="$(python3 -I -B "$SD/lint_mission.py" "$NOTITLE/plan/tasks.json" --print-stages 2>&1)" || rc=$?
+  [ "$rc" -eq 1 ] && ! has -F -e 'Traceback' <<<"$out" && has -F -e 'title' <<<"$out" || fail "missing title should exit 1 without Traceback: $out"
+
+  # 1f. >64 KiB card, colon in new: path, symlink escape, and unhashable JSON values are refused cleanly
+  local BIGCARD="$TMP/big_card"
+  mkdir -p "$BIGCARD/prs"
+  echo '<html><body><section id="roi"><h2>ROI</h2></section></body></html>' >"$BIGCARD/tdd.html"
+  python3 -I -B -c '
+import sys
+head = "---\ndeps:\nwrites: src/a.cs\nsize: S\n---\n# PR 1: Big\n\n## Proof of Completion\n### Objective\n- `dotnet test` passes\n\n"
+open(sys.argv[1], "w", encoding="utf-8").write(head + ("x" * 70000) + "\n")
+' "$BIGCARD/prs/pr-01.md"
+  rc=0; out="$(python3 -I -B "$SD/write_packet.py" "$BIGCARD" --slug big-card --title "Big card" 2>&1)" || rc=$?
+  [ "$rc" -ne 0 ] && has -F -e '64 KiB' <<<"$out" || fail ">64 KiB card should fail: $out"
+  [ ! -e "$BIGCARD/plan/mission.json" ] || fail ">64 KiB card must not write plan/mission.json"
+
+  local GUARDS="$TMP/lint_guards"
+  mkdir -p "$GUARDS/plan" "$GUARDS/prs"
+  printf 'secret\n' >"$TMP/outside.md"
+  ln -s "$TMP/outside.md" "$GUARDS/prs/pr-01.md"
+  cat >"$GUARDS/plan/tasks.json" <<'JSON'
+{"schemaVersion":1,"workstreams":[{"id":"W1","title":"Core"}],"tasks":[{"id":"S1","workstream":"W1","title":"Bad","deps":[],"size":[],"writeScope":["new: src/a:b.cs"],"readSeeds":[],"acceptance":[],"budget":{},"proofOfCompletion":{"objective":["dotnet test"]}}]}
+JSON
+  cat >"$GUARDS/plan/mission.json" <<'JSON'
+{"schemaVersion":1,"goal":"Check guards","cards":{"S1":"prs/pr-01.md"},"mergeSuggest":{"S1":["auto"]}}
+JSON
+  rc=0; out="$(python3 -I -B "$SD/lint_mission.py" "$GUARDS" 2>&1)" || rc=$?
+  [ "$rc" -eq 1 ] && ! has -F -e 'Traceback' <<<"$out" || fail "guard check crashed or passed: $out"
+  has -F -e 'new: path' <<<"$out" || fail "colon in new: path should fail: $out"
+  has -F -e 'resolves outside' <<<"$out" || fail "symlink escape should fail: $out"
+  has -F -e 'size' <<<"$out" && has -F -e 'mergeSuggest.S1' <<<"$out" || fail "unhashable size/mergeSuggest should fail cleanly: $out"
+
+  # 2. Cycle is refused with both stage names and path
+  local CYC="$TMP/mission_cycle"
+  mkdir -p "$CYC/prs"
+  echo '<html><body><section id="roi"><h2>ROI</h2></section></body></html>' >"$CYC/tdd.html"
+  printf -- '---\ndeps: 2\nwrites: src/a.cs\nsize: S\n---\n# PR 1: Alpha\n\n## Proof of Completion\n### Objective\n- `dotnet test` passes\n' >"$CYC/prs/pr-01.md"
+  printf -- '---\ndeps: 1\nwrites: src/b.cs\nsize: S\n---\n# PR 2: Beta\n\n## Proof of Completion\n### Objective\n- `dotnet test` passes\n' >"$CYC/prs/pr-02.md"
+  rc=0; out="$(python3 -I -B "$SD/write_packet.py" "$CYC" --slug cyc --title "Cycle" 2>&1)" || rc=$?
+  [ "$rc" -ne 0 ] || fail "cycle should fail"
+  has -F -e 'S1' <<<"$out" && has -F -e 'S2' <<<"$out" && has -F -e 'S1 -> S2 -> S1' <<<"$out" || fail "cycle error should name both stages and path: $out"
+  [ ! -e "$CYC/plan/tasks.json" ] || fail "cycle must not write plan/tasks.json"
+
+  # 3. Shared file in one wave is named (and allowed when passed via --shared-file)
+  local OVL="$TMP/mission_overlap"
+  mkdir -p "$OVL/prs"
+  echo '<html><body><section id="roi"><h2>ROI</h2></section></body></html>' >"$OVL/tdd.html"
+  printf -- '---\ndeps:\nwrites: src/base.cs\nsize: S\n---\n# PR 1: Base\n\n## Proof of Completion\n### Objective\n- `dotnet test` passes\n' >"$OVL/prs/pr-01.md"
+  printf -- '---\ndeps: 1\nwrites: src/shared.cs\nsize: S\n---\n# PR 2: Left\n\n## Proof of Completion\n### Objective\n- `dotnet test` passes\n' >"$OVL/prs/pr-02.md"
+  printf -- '---\ndeps: 1\nwrites: src/shared.cs\nsize: S\n---\n# PR 3: Right\n\n## Proof of Completion\n### Objective\n- `dotnet test` passes\n' >"$OVL/prs/pr-03.md"
+  rc=0; out="$(python3 -I -B "$SD/write_packet.py" "$OVL" --slug ovl --title "Overlap" 2>&1)" || rc=$?
+  [ "$rc" -ne 0 ] || fail "shared file in one wave should fail"
+  has -F -e 'S2' <<<"$out" && has -F -e 'S3' <<<"$out" && has -F -e 'src/shared.cs' <<<"$out" || fail "overlap error should name both stages and file: $out"
+  [ ! -e "$OVL/plan/tasks.json" ] || fail "overlap must not write plan/tasks.json"
+  python3 -I -B "$SD/write_packet.py" "$OVL" --slug ovl --title "Overlap" --shared-file "src/shared.cs" >/dev/null || fail "--shared-file should allow listed shared file"
+
+  # 4. Mixed cards (some missing stage keys) writes no stage files and names incomplete cards
+  local MIX="$TMP/mission_mixed"
+  mkdir -p "$MIX/prs"
+  echo '<html><body><section id="roi"><h2>ROI</h2></section></body></html>' >"$MIX/tdd.html"
+  printf -- '---\ndeps:\nwrites: src/a.cs\nsize: S\n---\n# PR 1: Complete\n\n## Proof of Completion\n### Objective\n- `dotnet test` passes\n' >"$MIX/prs/pr-01.md"
+  printf -- '# PR 2: Incomplete\n\n## Summary\nMissing stage keys.\n' >"$MIX/prs/pr-02.md"
+  rc=0; out="$(python3 -I -B "$SD/write_packet.py" "$MIX" --slug mix --title "Mixed" 2>&1)" || rc=$?
+  [ "$rc" -ne 0 ] || fail "mixed cards should fail"
+  has -F -e 'prs/pr-02.md' <<<"$out" && has -F -e 'deps' <<<"$out" && has -F -e 'writes' <<<"$out" && has -F -e 'size' <<<"$out" || fail "mixed error should name incomplete card and missing keys: $out"
+  [ ! -e "$MIX/plan/tasks.json" ] || fail "mixed cards must not write plan/tasks.json"
+
+  # 5. Missing objective Proof of Completion is refused by write_packet.py and lint_mission.py
+  local NOPROOF="$TMP/mission_noproof"
+  mkdir -p "$NOPROOF/prs"
+  echo '<html><body><section id="roi"><h2>ROI</h2></section></body></html>' >"$NOPROOF/tdd.html"
+  printf -- '---\ndeps:\nwrites: src/a.cs\nsize: S\n---\n# PR 1: Subjective only\n\n## Proof of Completion\n### Subjective\n- Looks nice\n' >"$NOPROOF/prs/pr-01.md"
+  rc=0; out="$(python3 -I -B "$SD/write_packet.py" "$NOPROOF" --slug noproof --title "NoProof" 2>&1)" || rc=$?
+  [ "$rc" -ne 0 ] || fail "stage without objective proof should fail"
+  has -F -e 'prs/pr-01.md' <<<"$out" && has -F -e 'Proof of Completion (objective)' <<<"$out" || fail "missing objective proof error wrong: $out"
+  [ ! -e "$NOPROOF/plan/tasks.json" ] || fail "missing objective proof must not write plan/tasks.json"
+
+  mkdir -p "$NOPROOF/plan"
+  cat >"$NOPROOF/plan/tasks.json" <<'JSON'
+{
+  "schemaVersion": 1,
+  "workstreams": [{"id": "W1", "title": "Core"}],
+  "tasks": [{
+    "id": "S1", "workstream": "W1", "title": "No proof", "deps": [], "size": "S",
+    "writeScope": ["src/a.cs"], "readSeeds": [], "acceptance": [], "budget": {}
+  }]
+}
+JSON
+  rc=0; out="$(python3 -I -B "$SD/lint_mission.py" "$NOPROOF/plan/tasks.json" 2>&1)" || rc=$?
+  [ "$rc" -ne 0 ] || fail "lint_mission should fail when proofOfCompletion is missing"
+  has -F -e 'MISSION-PROOF-001' <<<"$out" && has -F -e 'S1' <<<"$out" || fail "lint_mission error should cite MISSION-PROOF-001 and S1: $out"
+
+  echo "PASS: test_write_packet_mission_refusals"
+}
+
 test_build_prs_cards_and_idempotent
 test_build_prs_refusals
 test_write_packet_manifest
@@ -446,3 +750,5 @@ test_write_packet_doc_md_schema
 test_storyboard_layout
 test_write_packet_waves
 test_packet_cards
+test_write_packet_mission_stages
+test_write_packet_mission_refusals

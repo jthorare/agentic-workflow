@@ -11,6 +11,8 @@ internal sealed partial class LaunchFileStore
 
     public DateTimeOffset? TurnFailedAt(LaunchId launch) => Noted(launch, MarkAt(LaunchFiles.TurnFailedName(launch)));
 
+    public bool BriefWaits(LaunchId launch) => MarkAt(launch.Value + LaunchFiles.BriefSuffix) is not null;
+
     public bool HadTurn(LaunchId launch) =>
         MarkAt(launch.Value + HadTurnSuffix) is not null || MarkAt(LaunchFiles.TurnEndedName(launch)) is not null || MarkAt(LaunchFiles.TurnFailedName(launch)) is not null;
 

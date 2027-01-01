@@ -47,6 +47,9 @@ internal sealed class GetSessionService(ISessionSnapshot snapshot, IAgentCatalog
         var names = await launchFacts.Names(steps, cancellationToken).ConfigureAwait(false);
         var row = SessionRows.Of(checkouts.Resolved(session), catalog.Resolve(session.Ref.Provider), path, session.LaunchId is { } launch ? steps.GetValueOrDefault(launch) : null,
             session.LaunchId is { } sandboxLaunch ? sandboxed.GetValueOrDefault(sandboxLaunch) : null);
-        return launchFacts.WithOwnWork(LaunchNames.Named(row, names));
+        var named = launchFacts.WithOwnWork(LaunchNames.Named(row, names));
+        return callers.Current?.Class is CallerClass.Human or CallerClass.RemoteHuman
+            ? await launchFacts.WithCard(named, cancellationToken).ConfigureAwait(false)
+            : named;
     }
 }

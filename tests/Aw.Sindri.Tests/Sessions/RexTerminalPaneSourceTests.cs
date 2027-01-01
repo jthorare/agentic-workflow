@@ -14,7 +14,7 @@ namespace Aw.Sindri.Tests.Sessions;
 /// </summary>
 [Lane(TestLane.Integration)]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-public sealed class RexTerminalPaneSourceTests : IDisposable
+public sealed partial class RexTerminalPaneSourceTests : IDisposable
 {
 #pragma warning disable MA0136 // a raw string with line ends is the readable form of this script
     private const string Stub = """
@@ -24,6 +24,7 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         [ -e "$dir/dead" ] && exit 1
         case "$1" in
           version) echo "rex 1.0.2-preview.2" ;;
+          api) /bin/cat "$dir/status.json" ;;
           block) /bin/cat "$dir/inspect.json" ;;
           capture) /bin/cat "$dir/screen" ;;
           send) /bin/cat > "$dir/typed" ;;
@@ -62,7 +63,7 @@ public sealed class RexTerminalPaneSourceTests : IDisposable
         var frame = await First(pane);
         Assert.Equal(["claude> ready", "line two"], frame.Rows);
         Assert.Equal((1L, 100, 2, false), (frame.Seq, frame.Width, frame.Height, frame.Dead));
-        Assert.Equal(["version", "block inspect blk_1 --json", "capture -s sess-9 -b blk_1 --format=vt --trim"], Calls);
+        Assert.Equal(["version", "block inspect blk_1 --json", "api call server.status", "capture -s sess-9 -b blk_1 --format=vt --trim"], Calls);
     }
 
     [Fact]

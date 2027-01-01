@@ -7,7 +7,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Ledger;
 using Aw.Sindri.Infrastructure.Workflow;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.Time.Testing;
 using Temporalio.Testing;

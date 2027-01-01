@@ -4,12 +4,12 @@
 //
 //   node scripts/check-rules.mjs [--root DIR] [--json]
 //
-// Reads rules/engineering/csharp.inventory.yaml (the §4b rule list, plus rules csharp.md adds under a §4b heading) and rules/engineering/csharp/*.yaml (one
+// Reads rules/engineering/csharp.inventory.yaml (the §4b rule list, plus rules the csharp*.md files add under a §4b heading) and rules/engineering/csharp/*.yaml (one
 // record per rule), validates each record against schemas/rule-record.schema.json, and checks that:
 // every check a record calls active really exists in the tree; a pending check (in an open PR) doesn't yet
 // (it warns once it does, so the record gets flipped); the gap status agrees with the checks; every inventory
 // rule has a record and every record is in the inventory; every inventory section is a heading in the spec;
-// and every check id the C# rules docs name is named by some record. docs/csharp/rule-records.md explains
+// and every check id the C# rules docs (.agents/rules/csharp*.md) name is named by some record. docs/csharp/rule-records.md explains
 // the format. Exit codes: 0 ok (warnings allowed), 1 a rule failed, 2 a tool error. Node builtins only.
 
 import fs from "node:fs";
@@ -26,7 +26,7 @@ const RERUN = "node scripts/check-rules.mjs";
 const INVENTORY = "rules/engineering/csharp.inventory.yaml";
 const RECORDS = "rules/engineering/csharp";
 const SCHEMA = "schemas/rule-record.schema.json";
-const RULES_DOCS = [".agents/rules/csharp.md", ".agents/rules/csharp-testing.md"];
+const RULES_DIR = ".agents/rules";
 // The check-id families the rules docs name: analyzer, compiler, trim, NuGet and xUnit diagnostics, build-target
 // ids, and the check-deps, ArchUnitNET, lane and rule-record ids.
 const DOC_ID = /\b(?:CA|MA|RS|RCS|IDE|AW|CS|IL|NU|SYSLIB)[0-9]{4}\b|\bxUnit[0-9]{4}\b|\b(?:DEPS|ARCH|LANE|RULE)-[A-Z]+-[0-9]{3}\b/g;
@@ -54,6 +54,15 @@ function inventoryErrors(inv) {
   return errs;
 }
 
+// Every C# rules doc. None is a tool error: with no doc to read, RULE-COVER-002 would pass without checking anything.
+function rulesDocs(root) {
+  let names = [];
+  try { names = fs.readdirSync(path.join(root, RULES_DIR)); } catch { /* reported below */ }
+  const docs = names.filter((n) => /^csharp.*\.md$/.test(n)).sort().map((n) => `${RULES_DIR}/${n}`);
+  if (docs.length === 0) throw new ToolError(`no C# rules doc matches ${RULES_DIR}/csharp*.md under ${root}`);
+  return docs;
+}
+
 function load(root, rel) {
   const text = readText(path.join(root, rel));
   if (text === null) throw new ToolError(`can't read ${rel}`);
@@ -65,6 +74,7 @@ export function check(root, { strict = false } = {}) {
   const warns = [];
   const fail = (rule, title, measured, limit, fix) => fails.push({ rule, title, measured, limit, fix });
   if (!fs.existsSync(path.join(root, RECORDS))) throw new ToolError(`no ${RECORDS}/ under ${root}`);
+  const docs = rulesDocs(root);
   const schema = JSON.parse(load(root, SCHEMA));
   let inventory;
   try { inventory = parseYaml(load(root, INVENTORY)); } catch (e) {
@@ -141,9 +151,8 @@ export function check(root, { strict = false } = {}) {
   }
   for (const { rec, rel } of records) if (!wanted.has(rec.id)) fail("RULE-COVER-003", "record isn't in the inventory", `${rec.id} (${rel})`, `listed in ${INVENTORY}`, `add it to ${INVENTORY} with its section, or delete the record`);
   const named = new Set([...brokenNamed, ...records.flatMap(({ rec }) => [...rec.checks.map((c) => c.id), ...(rec.relatedIds ?? [])])]);
-  for (const doc of RULES_DOCS) {
-    const text = readText(path.join(root, doc));
-    if (text === null) continue;
+  for (const doc of docs) {
+    const text = load(root, doc);
     for (const id of new Set(text.match(DOC_ID) ?? [])) {
       if (!named.has(id)) fail("RULE-COVER-002", "check id in the rules docs has no record", `${id} (${doc})`, "every check id the rules docs name is a record's check or relatedId", `add ${id} to the record of the rule it enforces`);
     }

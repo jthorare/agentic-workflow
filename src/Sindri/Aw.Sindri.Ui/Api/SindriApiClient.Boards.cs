@@ -39,7 +39,15 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken) =>
-        Call<MateStatusView>(api, HttpMethod.Post, BoardRoutes.MateRestart, cancellationToken, new CallOptions());
+        RestartMate(api, fresh: false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<MateStatusView>> RestartMate(Uri api, bool fresh, CancellationToken cancellationToken) =>
+        Call<MateStatusView>(api, HttpMethod.Post, BoardRoutes.MateRestart + (fresh ? "?fresh=true" : string.Empty), cancellationToken, new CallOptions());
+
+    /// <inheritdoc />
+    public Task<Result<MateStatusView>> SwitchMate(Uri api, SwitchMateBody body, CancellationToken cancellationToken) =>
+        Call<MateStatusView>(api, HttpMethod.Post, BoardRoutes.MateSwitch, cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
 
     /// <inheritdoc />
     public Task<Result<RestoreRexWallResult>> RestoreRexWall(Uri api, string board, CancellationToken cancellationToken) =>
@@ -49,18 +57,18 @@ internal sealed partial class SindriApiClient
         Call<SyncRexWallResult>(api, HttpMethod.Post, BoardRoutes.Wall(board), cancellationToken, new CallOptions(Content: AwJson.Serialize(new SyncRexWallBody(board, rebuild), Json)));
 
     /// <inheritdoc />
-    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, string? projectKey, CancellationToken cancellationToken) =>
-        Call<BoardCreatedResult>(api, HttpMethod.Post, BoardRoutes.Root, cancellationToken, new CallOptions(Content: AwJson.Serialize(Body(name, repo, projectKey), Json)));
+    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, CreateBoardBody body, CancellationToken cancellationToken) =>
+        Call<BoardCreatedResult>(api, HttpMethod.Post, BoardRoutes.Root, cancellationToken, new CallOptions(Content: AwJson.Serialize(Body(body), Json)));
 
     /// <inheritdoc />
     public Task<Result<SyncBoardLinearResult>> AssignBoard(Uri api, string board, CancellationToken cancellationToken) =>
         Call<SyncBoardLinearResult>(api, HttpMethod.Post, BoardRoutes.Assignee(board), cancellationToken, new CallOptions());
 
     // the picker's "Assigned to me" choice travels as a flag, never as a project key
-    private static CreateBoardBody Body(string name, string? repo, string? projectKey) =>
-        string.Equals(projectKey, BoardProjectChoice.AssignedKey, StringComparison.Ordinal)
-            ? new CreateBoardBody(name, repo, AssignedToMe: true)
-            : new CreateBoardBody(name, repo, projectKey);
+    private static CreateBoardBody Body(CreateBoardBody body) =>
+        string.Equals(body.ProjectKey, BoardProjectChoice.AssignedKey, StringComparison.Ordinal)
+            ? body with { ProjectKey = null, AssignedToMe = true }
+            : body;
 
     public Task<Result<SyncBoardLinearResult>> SyncBoardLinear(Uri api, string board, CancellationToken cancellationToken) =>
         Call<SyncBoardLinearResult>(api, HttpMethod.Post, BoardRoutes.SyncLinear(board), cancellationToken, new CallOptions());
@@ -134,6 +142,9 @@ internal sealed partial class SindriApiClient
         Get<BoardBindingsListView>(api, BoardRoutes.Bindings(board), cancellationToken, view: true);
 
     /// <inheritdoc />
+    public Task<Result<ColumnSkillChoicesView>> ColumnSkills(Uri api, string board, CancellationToken cancellationToken) =>
+        Get<ColumnSkillChoicesView>(api, BoardRoutes.Skills(board), cancellationToken);
+
     public Task<Result<BoardAgentsView>> ListBoardAgents(Uri api, string board, CancellationToken cancellationToken) =>
         Get<BoardAgentsView>(api, BoardRoutes.Agents(board), cancellationToken, view: true);
 

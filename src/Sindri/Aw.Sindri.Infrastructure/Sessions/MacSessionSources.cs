@@ -8,8 +8,9 @@ internal static class MacSessionSources
     private static readonly MacToolRunner _tools = new(MacToolRunner.CallBudget);
 
     /// <summary>The process table over the real ps, lsof and argument block.</summary>
+    /// <param name="clock">Ages what is remembered about a process.</param>
     /// <returns>The table.</returns>
-    internal static MacProcessTable Table() => new(_tools, new SysctlProcessArguments(), OwnUid.Read());
+    internal static MacProcessTable Table(TimeProvider clock) => new(_tools, new SysctlProcessArguments(), OwnUid.Read(), clock);
 
     /// <summary>The socket table over the real lsof.</summary>
     /// <returns>The table.</returns>

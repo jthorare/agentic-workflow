@@ -32,8 +32,27 @@ internal static class BoardRoutes
     /// <summary>POST /sindri/mate/restart: starts the Centralized Mate or replaces the one that runs.</summary>
     internal const string MateRestart = "/sindri/mate/restart";
 
+    /// <summary>POST /sindri/mate/switch: another agent or model goes on as the Mate (issue 5696).</summary>
+    internal const string MateSwitch = "/sindri/mate/switch";
+
     /// <summary>GET and POST /sindri/mate/messages: the owner's chat with the Mate.</summary>
     internal const string MateMessages = "/sindri/mate/messages";
+
+    /// <summary>GET /sindri/mate/asks: open card-agent questions waiting on the Mate.</summary>
+    internal const string MateAsks = "/sindri/mate/asks";
+
+    /// <summary>GET /sindri/mate/asks/{id}: one card-agent question to the Mate.</summary>
+    internal static string MateAsk(string id) => $"{MateAsks}/{Uri.EscapeDataString(id)}";
+
+    /// <summary>POST /sindri/mate/asks/{id}/answer: answers one card-agent question.</summary>
+    internal static string MateAskAnswer(string id) => $"{MateAsk(id)}/answer";
+
+    /// <summary>GET and POST /sindri/instructions: the owner's standing instructions.</summary>
+    internal const string Instructions = "/sindri/instructions";
+
+    /// <summary>GET /sindri/instructions[?board=]: standing instructions for all agents and optionally one board.</summary>
+    internal static string InstructionsOf(string? board) =>
+        string.IsNullOrEmpty(board) ? Instructions : $"{Instructions}?board={Uri.EscapeDataString(board)}";
 
     internal static string CardDetail(string card) => $"{Cards}/{Uri.EscapeDataString(card)}";
 
@@ -54,6 +73,9 @@ internal static class BoardRoutes
 
     internal static string CardReply(string card) => $"{Root}/cards/{Uri.EscapeDataString(card)}/reply";
 
+    /// <summary>GET /sindri/board-cards/{card}/proof: the card's check and its newest proof.</summary>
+    internal static string Proof(string card) => $"{Cards}/{Uri.EscapeDataString(card)}/proof";
+
     internal static string One(string board) => $"{Root}/{Uri.EscapeDataString(board)}";
 
     internal static string Wall(string board) => $"{One(board)}/wall";
@@ -66,6 +88,7 @@ internal static class BoardRoutes
 
     internal static string Bindings(string board) => $"{One(board)}/bindings";
 
+    internal static string Skills(string board) => $"{One(board)}/skills";
     internal static string Agents(string board) => $"{One(board)}/agents";
 
     internal static string BindingState(string board, string binding) => $"{Bindings(board)}/{Uri.EscapeDataString(binding)}/state";

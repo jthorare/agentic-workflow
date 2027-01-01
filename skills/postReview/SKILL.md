@@ -1,13 +1,13 @@
 ---
 name: postReview
-description: "Use when you have a finished review saved locally and want its findings on the pull request: put the reviewers' comments on GitHub, publish the review, push the comments up. Posts one GitHub review with every new finding on its changed line. Not for running a review (use review) or fixing its findings (use addressReview)."
+description: "Publish saved local review findings to GitHub as one review with inline comments on changed lines. Not for running (review) or fixing (addressReview) reviews."
 argument-hint: "[pr-number] [--request-changes]"
 allowed-tools: Bash(gh *), Bash(git *), Bash(jq *), Bash(ls *), Bash(SHARED_DIR=*), Bash(S=*), Bash(bash *), Read, Write, AskUserQuestion
 ---
 <!-- MEMORY: SKIP -->
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 # Post Review to GitHub
 

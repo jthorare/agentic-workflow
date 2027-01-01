@@ -1,0 +1,1 @@
+{"skill":"intent-layer-lint","verdict":"needsChanges","errors":0,"advice":0,"artifacts":[],"summary":"Two folders are named routes","waiting":"Which folder: admin/routes or app/routes? (app/routes, admin/routes)"}

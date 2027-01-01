@@ -6,17 +6,19 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.NeedsYou;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Reviews.Readiness;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.CodeIndexReads;
 using Aw.Sindri.Features.ContextCalls;
+using Aw.Sindri.Features.GetReviewReadiness;
 using Aw.Sindri.Features.SweepLostSessions;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Registration;
 using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Host.Server;
 using Aw.Sindri.Infrastructure.Ledger;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
 using Aw.Sindri.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -83,6 +85,17 @@ public sealed class HostTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void The_hosts_composition_registers_ProjectProofReader_for_readiness()
+    {
+        using var provider = Compose().BuildServiceProvider(
+            new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        _ = provider.GetRequiredService<TelemetryRuntime>();
+        using var scope = provider.CreateScope();
+
+        _ = Assert.IsType<ProjectProofReader>(scope.ServiceProvider.GetRequiredService<IProjectProofReader>());
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void The_serve_composition_validates_and_resolves_its_background_services()
     {
         using var provider = Compose().AddSindriServe().AddOptions().BuildServiceProvider(   // AddOptions: the web host's options (Kestrel's, for ServePort)
@@ -91,7 +104,7 @@ public sealed class HostTests : IDisposable
 
         var hosted = provider.GetServices<IHostedService>().ToList();
 
-        Assert.Equal(33, hosted.Count);   // the Mate forwarder (Boards PR 8) is the 23rd, BoardRunOutcomesHost (#5567) the 24th, ExecutorService (#5510) the 25th, RemoteStart (issue 5561) the 26th, StayAwakeHost the 27th, ReviewHeadHost (#5996) the 28th, MateHost (issue 5966) the 29th, WaitingNoticeHost (#3026) the 30th, AnswerRerunHost (#6370) the 31st, CardWakeDeliveryHost (issue 6030) the 32nd, WorktreeStateHost (issue 6005) the 33rd
+        Assert.Equal(33, hosted.Count);   // the Mate forwarder (Boards PR 8) is the 23rd, BoardRunOutcomesHost (#5567) the 24th, RemoteStart (issue 5561) the 25th, StayAwakeHost the 26th, ReviewHeadHost (#5996) the 27th, MateHost (issue 5966) the 28th, WaitingNoticeHost (#3026) the 29th, AnswerRerunHost (#6370) the 30th, CardWakeDeliveryHost (issue 6030) the 31st, WorktreeStateHost (issue 6005) the 32nd, WorkshopHost (issue 7047) the 33rd
         _ = Assert.Single(hosted.OfType<ServeListenerCheck>());
         _ = Assert.Single(hosted.OfType<StayAwakeHost>());
         _ = Assert.Single(hosted.OfType<MateHost>());
@@ -111,6 +124,7 @@ public sealed class HostTests : IDisposable
         _ = Assert.Single(hosted.OfType<LauncherHost>());
         _ = Assert.Single(hosted.OfType<LeaseRenewer>());
         _ = Assert.Single(hosted.OfType<JobRecoveryHost>());
+        _ = Assert.Single(hosted.OfType<WorkshopHost>());
         _ = Assert.Single(hosted.OfType<ToolkitRecoveryHost>());
         _ = Assert.Single(hosted.OfType<ToolkitAdoptionHost>());
         _ = Assert.Single(hosted.OfType<InboxTriageDispatchHost>());

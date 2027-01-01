@@ -41,6 +41,7 @@ internal sealed partial class SqliteRecordStore
         return row with
         {
             OpenPrs = list.Count(static p => p.State is RecordState.Open or RecordState.Draft),
+            OpenPrKeys = [.. list.Where(static p => p.State is RecordState.Open or RecordState.Draft).Select(static p => p.Pr)],
             PrRepos = [.. list.Select(static p => RepoOf(p.Pr)).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
             NewestPrAt = list.Count == 0 ? null : list.Max(static p => p.UpdatedAt),
         };

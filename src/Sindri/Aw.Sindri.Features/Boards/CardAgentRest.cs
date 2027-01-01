@@ -42,6 +42,72 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
         return Results.Success(row.Live || !Gone(row) ? Working(row) : null);
     }
 
+    /// <summary>
+    /// What keeps a person's own press from ending the agent (issue 5696), and whether a command of it runs in the background. The person is there, so an open
+    /// terminal and a prompt of a moment ago are no reason to wait; a turn, a question and unsent text still are.
+    /// </summary>
+    /// <param name="card">The card.</param>
+    /// <param name="row">The agent's launch.</param>
+    /// <param name="request">The press's own request, which may wait from an earlier try.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    internal async ValueTask<Result<(string? Waits, bool Background)>> Press(BoardCardId card, LaunchRow row, string request, CancellationToken cancellationToken)
+    {
+        var open = await wakes.Open(card, cancellationToken).ConfigureAwait(false);
+        if (open.IsError)
+        {
+            return open.Error;
+        }
+
+        if (open.Value.Any(w => !string.Equals(w.Request, request, StringComparison.Ordinal) && Unsettled(w, row.Live)))
+        {
+            return (CardWaits.Text, false);
+        }
+
+        // why: an end that was recorded as idle or lost stops nothing, so that agent is looked at like one that runs, unless a scan shows that it is gone
+        if (proof.Over(row) || (!row.Live && Gone(row)))
+        {
+            return (null, false);
+        }
+
+        return (Pressed(row, Scanned()?.Sessions.FirstOrDefault(s => CardAgentProof.Is(s, row))), files.BackgroundRunning(row.Id));
+    }
+
+    // why: what waits for an ended agent goes into the first message of the new one
+    private static bool Unsettled(CardWake wake, bool live) =>
+        wake.State is CardWakeState.Uncertain or CardWakeState.Dispatched || (live && wake is { State: CardWakeState.Waiting, Failed: false, Payload.Length: > 0 });
+
+    private string? Pressed(LaunchRow row, ObservedSession? seen)
+    {
+        if (files.TakenOver(row.Id))
+        {
+            return CardWaits.Held;
+        }
+
+        if (files.OwnerWaiting(row.Id) || seen?.State == SessionState.Asking)
+        {
+            return CardWaits.Asking;
+        }
+
+        return files.ReportsTurnEnds(row.Id) ? Unsent(row, seen) ?? Turn(row, seen) : ByScan(row, seen);
+    }
+
+    // why: only Claude Code reports the end of its turn; of another agent the scan alone says it, and a guess from its transcript's age says nothing
+    private string? ByScan(LaunchRow row, ObservedSession? seen)
+    {
+        if (seen?.State == SessionState.Running || files.ToolRunning(row.Id))
+        {
+            return CardWaits.Turn;
+        }
+
+        if (seen is not { State: SessionState.Idle, Estimated: false })
+        {
+            return CardWaits.Unknown;
+        }
+
+        // why: the agent became idle after the last key, so that line was sent
+        return input.At(seen.Ref, row.Id) is { } at && at > seen.Since && proof.Now - at < _unsent ? CardWaits.Unsent : null;
+    }
+
     // why: a start with no words is kept too, and nothing of it is ever typed. A waiting message can be typed only into
     // a live agent, and a column's line only when no run of the card is open; a step that waited for one of those would wait for ever.
     private async ValueTask<Result<bool>> TextWaits(BoardCardId card, bool live, CancellationToken cancellationToken)
@@ -83,9 +149,11 @@ internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILau
             return CardWaits.Held;
         }
 
-        var unsent = seen is not null && input.At(seen.Ref, launch) is { } at && at > (files.OwnerPromptedAt(launch) ?? DateTimeOffset.MinValue) && proof.Now - at < _unsent;
-        return unsent ? CardWaits.Unsent : null;
+        return Unsent(row, seen);
     }
+
+    private string? Unsent(LaunchRow row, ObservedSession? seen) =>
+        seen is not null && input.At(seen.Ref, row.Id) is { } at && at > (files.OwnerPromptedAt(row.Id) ?? DateTimeOffset.MinValue) && proof.Now - at < _unsent ? CardWaits.Unsent : null;
 
     private string? Turn(LaunchRow row, ObservedSession? seen)
     {

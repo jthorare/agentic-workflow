@@ -3,5 +3,7 @@
   "root": "/work/demo",
   "hash": "04613e3821550063c833f1cc3d78e140db584669549c8ff4129c26606306a68d",
   "at": "2026-01-01T00:00:00.0000000Z",
-  "by": "human:cli"
+  "by": "human:cli",
+  "worktree": null,
+  "commit": null
 }

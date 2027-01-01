@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Billing;
 using Aw.Sindri.Infrastructure.Telemetry;
 using Aw.Sindri.Tests.Sandbox.Egress;
 
@@ -111,6 +112,65 @@ public sealed class QuotaLedgerPersistenceTests
 
         Assert.True(result.IsError);
         Assert.Equal(SindriErrors.QuotaUnknown.Code, result.Error.Code);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_new_utc_day_starts_with_the_whole_cap()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var temp = new TempDirectory();
+        var lateEvening = new DateTimeOffset(2026, 12, 20, 23, 59, 0, TimeSpan.Zero);
+        await using var db = new TelemetryDatabase(Path.Combine(temp.Path, TelemetryDatabase.FileName), 5m);
+        Assert.True((await db.InitializeAsync(lateEvening, ct)).IsSuccess);
+        Assert.True((await db.ReserveAsync("run-1", 5_000_000, lateEvening, ct)).IsSuccess);
+
+        var sameDay = await db.ReserveAsync("run-2", 1, lateEvening.AddSeconds(59), ct);
+        var nextDay = await db.ReserveAsync("run-3", 5_000_000, lateEvening.AddMinutes(1), ct);
+
+        Assert.Equal(SindriErrors.QuotaCapReached.Code, sameDay.Error.Code);
+        Assert.True(nextDay.IsSuccess);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Calls_older_than_30_days_go_with_the_first_reservation_of_a_day_and_a_repeated_request_is_one_row()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var temp = new TempDirectory();
+        var start = new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
+        var path = Path.Combine(temp.Path, TelemetryDatabase.FileName);
+        await using var db = new TelemetryDatabase(path, 5m);
+        Assert.True((await db.InitializeAsync(start, ct)).IsSuccess);
+        await Settle(db, "req-old", start, ct);
+        await Settle(db, "req-kept", start.AddDays(2), ct);
+        await Settle(db, "req-kept", start.AddDays(2), ct);
+        Assert.Equal(["req-kept", "req-old"], await RequestIds(path, ct));
+
+        Assert.True((await db.ReserveAsync("run", 1, start.AddDays(31), ct)).IsSuccess);
+
+        Assert.Equal(["req-kept"], await RequestIds(path, ct));
+    }
+
+    private static async Task Settle(TelemetryDatabase db, string request, DateTimeOffset at, CancellationToken ct)
+    {
+        var held = await db.ReserveAsync("run", 10, at, ct);
+        var call = new ProxyCallRecord(request, "LCH-1", "openai", "gpt-5", 1, 1, 0, 0, 10, held.Value.Id.Value, ErrorSummary: null, at);
+        Assert.True(await db.SettleCallAsync(held.Value.Id, call, ct));
+    }
+
+    private static async Task<IReadOnlyList<string>> RequestIds(string path, CancellationToken ct)
+    {
+        await using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Pooling=false");
+        await connection.OpenAsync(ct);
+        await using var query = connection.CreateCommand();
+        query.CommandText = "SELECT request_id FROM proxy_calls ORDER BY request_id";
+        await using var rows = await query.ExecuteReaderAsync(ct);
+        var ids = new List<string>();
+        while (await rows.ReadAsync(ct))
+        {
+            ids.Add(rows.GetString(0));
+        }
+
+        return ids;
     }
 
     private static void DeleteSqliteFiles(string dbPath)

@@ -30,7 +30,7 @@ internal sealed partial class SchedulerHost
             "context-sync-gaps" => 300,
             "evolution" => 600,
             "index-embed" or "code-index-embed" => 240,
-            "index-decisions" or "context-docs-refresh" or "context-upkeep" => 270,
+            "index-decisions" or "context-docs-refresh" or "context-upkeep" or "context-purge" => 270,
             _ => 0,
         };
         var earliest = _started.AddSeconds(seconds);

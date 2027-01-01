@@ -13,6 +13,9 @@ internal static class OpenFailures
         (_, SshAuthenticationException) => new SshOpenFailure(methods.Refused, thrown.Message),
         (_, SshOperationTimeoutException) => new SshOpenFailure(SshOpenFailureKind.TimedOut, thrown.Message),
         (_, SocketException socket) => new SshOpenFailure(OfSocket(socket.SocketErrorCode), thrown.Message),
+
+        // why: a server with a low MaxAuthTries says goodbye instead of refusing the key, and trying again can't change that (OpenSsh/SshTalk does the same)
+        (_, SshConnectionException) when thrown.Message.Contains("Too many authentication failures", StringComparison.OrdinalIgnoreCase) => new SshOpenFailure(methods.Refused, thrown.Message),
         _ => new SshOpenFailure(SshOpenFailureKind.Other, thrown.Message),
     };
 

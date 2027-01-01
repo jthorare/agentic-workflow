@@ -56,6 +56,9 @@ public sealed record LinkState
     /// <summary>Gets what the last try met, in <see cref="LinkPhase.Reconnecting"/> and after <see cref="LinkFailure.ConnectionLost"/>; null before a try failed, and when the phone's own key was refused.</summary>
     public LinkFailure? LastTry { get; internal init; }
 
+    /// <summary>Gets when the next try dials, in <see cref="LinkPhase.Reconnecting"/> of a link with <see cref="LinkEnvironment.KeepTrying"/>; null when a try is made at once.</summary>
+    public DateTimeOffset? NextTry { get; init; }
+
     /// <summary>Gets a value indicating whether this phone couldn't use its own saved key, so no try reached the computer: in <see cref="LinkPhase.Reconnecting"/> and <see cref="LinkPhase.Failed"/>.</summary>
     public bool KeyUnusable { get; internal init; }
 

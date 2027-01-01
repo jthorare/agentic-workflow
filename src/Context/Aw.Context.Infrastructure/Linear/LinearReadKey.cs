@@ -17,4 +17,7 @@ internal sealed class LinearReadKey(string? pointer, Func<string, string?> envir
     /// <param name="cancellationToken">Stops the wait.</param>
     /// <returns>The secret or null.</returns>
     public Task<string?> Get(CancellationToken cancellationToken) => _cache.Get(cancellationToken);
+
+    /// <summary>Drops the kept secret, so the next call resolves again (Linear refused it; it may have been rotated).</summary>
+    public void Forget() => _cache.Forget();
 }

@@ -12,6 +12,8 @@ internal static class EngineServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         return services
-            .AddScoped<IValidator<GetLaunchPicksRequest>, AcceptAllValidator<GetLaunchPicksRequest>>().AddQuery<GetLaunchPicksRequest, LaunchPicks, GetLaunchPicksService>();   // model-pick spec §6.1
+            // model-pick spec §6.1
+            .AddScoped<IValidator<GetLaunchPicksRequest>, AcceptAllValidator<GetLaunchPicksRequest>>()
+            .AddQuery<GetLaunchPicksRequest, LaunchPicks, GetLaunchPicksService>();
     }
 }

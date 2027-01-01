@@ -220,24 +220,6 @@
       "confirm": null
     },
     {
-      "action": "ApproveMission",
-      "class": "desk",
-      "allowedCallers": [
-        "human+terminal",
-        "human",
-        "session"
-      ],
-      "terminal": false,
-      "method": "POST",
-      "route": "/sindri/missions/{id}/approve",
-      "cli": "sindri mission approve <id> --version <n>",
-      "ui": "pending:W26",
-      "destructive": false,
-      "readsViews": false,
-      "shortcut": null,
-      "confirm": null
-    },
-    {
       "action": "ApproveWorkshop",
       "class": "desk",
       "allowedCallers": [
@@ -511,24 +493,6 @@
       "confirm": null
     },
     {
-      "action": "CancelMission",
-      "class": "desk",
-      "allowedCallers": [
-        "human+terminal",
-        "human",
-        "session"
-      ],
-      "terminal": false,
-      "method": "POST",
-      "route": "/sindri/missions/{id}/cancel",
-      "cli": "sindri mission cancel <id> --version <n>",
-      "ui": "pending:W26",
-      "destructive": true,
-      "readsViews": false,
-      "shortcut": null,
-      "confirm": null
-    },
-    {
       "action": "CancelWorkflowRun",
       "class": "desk",
       "allowedCallers": [
@@ -668,6 +632,23 @@
       "method": "POST",
       "route": "/sindri/needs-you/notices/clear",
       "cli": "sindri wf clear-notes",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "ClearPushAddress",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "DELETE",
+      "route": "/app/push",
+      "cli": "sindri remote status",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
@@ -823,7 +804,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/boards",
-      "cli": "sindri board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me]",
+      "cli": "sindri board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me] [--columns <names>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
@@ -1172,7 +1153,25 @@
       "cli": "sindri memory forget <name> [--fact <id>] [--tag <tag>] [--expired]",
       "ui": "ready",
       "destructive": true,
-      "readsViews": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "FreezeProofCheck",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/proof-check",
+      "cli": "sindri board card proof-check <card> --file <path>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },
@@ -1277,24 +1276,6 @@
       "route": null,
       "cli": "sindri profile init",
       "ui": "cli-only:local",
-      "destructive": false,
-      "readsViews": false,
-      "shortcut": null,
-      "confirm": null
-    },
-    {
-      "action": "IssueAppChallenge",
-      "class": "desk",
-      "allowedCallers": [
-        "human+terminal",
-        "human",
-        "session"
-      ],
-      "terminal": false,
-      "method": "POST",
-      "route": "/sindri/workflow/challenges/app",
-      "cli": "sindri profile approve <hash>",
-      "ui": "ready",
       "destructive": false,
       "readsViews": false,
       "shortcut": null,
@@ -1819,24 +1800,6 @@
       "confirm": null
     },
     {
-      "action": "PauseMission",
-      "class": "desk",
-      "allowedCallers": [
-        "human+terminal",
-        "human",
-        "session"
-      ],
-      "terminal": false,
-      "method": "POST",
-      "route": "/sindri/missions/{id}/pause",
-      "cli": "sindri mission pause <id> --version <n>",
-      "ui": "pending:W26",
-      "destructive": false,
-      "readsViews": false,
-      "shortcut": null,
-      "confirm": null
-    },
-    {
       "action": "PauseService",
       "class": "desk",
       "allowedCallers": [
@@ -2050,6 +2013,25 @@
       "method": "POST",
       "route": "/sindri/context/map/proposals",
       "cli": "sindri context map propose <file>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "ProveFix",
+      "class": "job",
+      "allowedCallers": [
+        "human+terminal",
+        "human",
+        "session",
+        "service"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/prove",
+      "cli": "sindri board card prove <card> [--old <commit>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
@@ -2565,24 +2547,6 @@
       "confirm": null
     },
     {
-      "action": "ResumeMission",
-      "class": "desk",
-      "allowedCallers": [
-        "human+terminal",
-        "human",
-        "session"
-      ],
-      "terminal": false,
-      "method": "POST",
-      "route": "/sindri/missions/{id}/resume",
-      "cli": "sindri mission resume <id> --version <n>",
-      "ui": "pending:W26",
-      "destructive": false,
-      "readsViews": false,
-      "shortcut": null,
-      "confirm": null
-    },
-    {
       "action": "ResumeService",
       "class": "desk",
       "allowedCallers": [
@@ -2633,24 +2597,6 @@
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
-      "shortcut": null,
-      "confirm": null
-    },
-    {
-      "action": "RetryMissionStage",
-      "class": "desk",
-      "allowedCallers": [
-        "human+terminal",
-        "human",
-        "session"
-      ],
-      "terminal": false,
-      "method": "POST",
-      "route": "/sindri/missions/{id}/retry",
-      "cli": "sindri mission retry <id> --stage <stage> --version <n>",
-      "ui": "pending:W26",
-      "destructive": false,
-      "readsViews": false,
       "shortcut": null,
       "confirm": null
     },
@@ -3006,7 +2952,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/boards/{board}/bindings",
-      "cli": "sindri board binding save <board> --column <column> --event <event> --workflow <slug> [--outcome <column>]",
+      "cli": "sindri board binding save <board> --column <column> --event <event> [--workflow <slug>] [--outcome <column>] [--memory <name>] [--memory-limit <n>] [--clear-memory]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
@@ -3222,7 +3168,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/boards/{board}/settings",
-      "cli": "sindri board settings <board> --auto-move <enabled>",
+      "cli": "sindri board settings <board> [--auto-move <enabled>] [--max-agents <n>] [--json] [--no-start]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
@@ -3265,24 +3211,6 @@
       "confirm": null
     },
     {
-      "action": "SetMissionMerge",
-      "class": "desk",
-      "allowedCallers": [
-        "human+terminal",
-        "human",
-        "session"
-      ],
-      "terminal": false,
-      "method": "PUT",
-      "route": "/sindri/missions/{id}/merge",
-      "cli": "sindri mission merge <id> [--stage <stage>] [--wave <n>] [--on-its-own] [--needs-me] --version <n>",
-      "ui": "pending:W26",
-      "destructive": false,
-      "readsViews": false,
-      "shortcut": null,
-      "confirm": null
-    },
-    {
       "action": "SetPages",
       "class": "job",
       "allowedCallers": [
@@ -3316,12 +3244,28 @@
       "confirm": null
     },
     {
+      "action": "SetPushAddress",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "PUT",
+      "route": "/app/push",
+      "cli": "sindri remote status",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SetReviewLogin",
       "class": "desk",
       "allowedCallers": [
         "human+terminal",
-        "human",
-        "session"
+        "human"
       ],
       "terminal": false,
       "method": "POST",
@@ -3442,6 +3386,23 @@
       "confirm": null
     },
     {
+      "action": "StartWorkshop",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/workshop/start",
+      "cli": "sindri workshop start",
+      "ui": "pending:Workshop",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "StopProcess",
       "class": "desk",
       "allowedCallers": [
@@ -3498,6 +3459,40 @@
       "confirm": null
     },
     {
+      "action": "StopWorkshop",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/workshop/runs/{run}/stop",
+      "cli": "sindri workshop stop <run>",
+      "ui": "pending:Workshop",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SubmitPullReview",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/reviews/{owner}/{repo}/{number}/submit",
+      "cli": "sindri",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SweepWorktrees",
       "class": "desk",
       "allowedCallers": [
@@ -3511,6 +3506,23 @@
       "cli": "sindri worktree sweep [--repo <r>] [--apply]",
       "ui": "ready",
       "destructive": true,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SwitchMate",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/mate/switch",
+      "cli": "sindri mate switch [<agent>] [--model <id>] [--effort <effort>] [--json] [--no-start]",
+      "ui": "pending:L25",
+      "destructive": false,
       "readsViews": false,
       "shortcut": null,
       "confirm": null
@@ -3779,6 +3791,23 @@
       "route": "/sindri/memories/{name}/facts",
       "cli": "sindri memory write <name> <text> [--tag <tag>] [--expires-at <time>]",
       "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "WriteWorkshopDraft",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/workshop/draft/write",
+      "cli": "sindri workshop draft <hash>",
+      "ui": "pending:Workshop",
       "destructive": false,
       "readsViews": false,
       "shortcut": null,

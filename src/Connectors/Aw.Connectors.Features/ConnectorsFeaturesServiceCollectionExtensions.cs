@@ -20,13 +20,15 @@ public static class ConnectorsFeaturesServiceCollectionExtensions
             .AddScoped<IValidator<PullGitHubRequest>, PullGitHubValidator>()
             .AddScoped<IService<PullGitHubRequest, PullGitHubResponse>>(static sp =>
                 new ValidatingService<PullGitHubRequest, PullGitHubResponse>(
-                    new PullGitHubService(sp.GetRequiredService<IGitHubReader>()),   // a factory registration: the reader is the caller's to add, so a host that builds readers per token registers none
+                    // a factory registration: the reader is the caller's to add, so a host that builds readers per token registers none
+                    new PullGitHubService(sp.GetRequiredService<IGitHubReader>()),
                     sp.GetRequiredService<IValidator<PullGitHubRequest>>()))
             .AddScoped<IValidator<PullSlackRequest>, PullSlackValidator>()
             .AddSingleton<ISlackConnectorFactory>(static sp => new SlackConnectorFactory(sp.GetService<TimeProvider>() ?? TimeProvider.System))
             .AddScoped<IService<PullSlackRequest, PullSlackResponse>>(static sp =>
                 new ValidatingService<PullSlackRequest, PullSlackResponse>(
-                    new PullSlackService(sp.GetRequiredService<ISlackReader>()),   // a factory registration: the reader is the caller's to add, so a host that builds readers per token registers none
+                    // a factory registration: the reader is the caller's to add, so a host that builds readers per token registers none
+                    new PullSlackService(sp.GetRequiredService<ISlackReader>()),
                     sp.GetRequiredService<IValidator<PullSlackRequest>>()))
             .AddSingleton<IGitHubConnectorFactory>(static sp => new GitHubConnectorFactory(sp.GetService<TimeProvider>() ?? TimeProvider.System));
         return services;

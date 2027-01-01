@@ -13,7 +13,8 @@ namespace Aw.Sindri.Infrastructure.Secrets;
 /// <param name="runner">Runs `security` and `secret-tool`.</param>
 /// <param name="home">The Sindri home the file fallback lives under.</param>
 /// <param name="platform">Which store to use; null takes this machine's.</param>
-internal sealed class KeychainSecretWriter(IToolRunner runner, ISindriHome home, KeychainPlatform? platform = null) : ISecretWriter
+/// <param name="remembered">The resolver whose remembered values a write or a delete makes stale; null for none.</param>
+internal sealed class KeychainSecretWriter(IToolRunner runner, ISindriHome home, KeychainPlatform? platform = null, ISecretPointers? remembered = null) : ISecretWriter
 {
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(15);   // a locked keychain's unlock prompt may need the owner a moment
 
@@ -70,6 +71,8 @@ internal sealed class KeychainSecretWriter(IToolRunner runner, ISindriHome home,
             _ => throw new ArgumentOutOfRangeException(nameof(service), _platform, "unknown platform"),
         };
 
+        remembered?.Forget();
+
         // why: `security` exits 44 for an entry that is not there, which is the state asked for; `secret-tool clear` exits 0 either way
         return run is { Outcome: ToolOutcome.Exited } && (run.ExitCode == 0 || (run.ExitCode == 44 && _platform == KeychainPlatform.MacOS))
             ? Unit.Value
@@ -88,6 +91,7 @@ internal sealed class KeychainSecretWriter(IToolRunner runner, ISindriHome home,
             KeychainPlatform.Unsupported => ToolRun.Missing,
             _ => throw new ArgumentOutOfRangeException(nameof(service), _platform, "unknown platform"),
         };
+        remembered?.Forget();   // also after a failure: `security` may have written before it failed or timed out
         return run is { Outcome: ToolOutcome.Exited, ExitCode: 0 };
     }
 

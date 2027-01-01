@@ -47,7 +47,7 @@ public static class BoardBindingRules
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(draft);
         var normalizedEvent = draft.Event?.Trim().ToLowerInvariant() ?? string.Empty;
-        if ((draft.HasSkills ? ValidateSkillsDraft(normalizedEvent, draft) : ValidateEvent(normalizedEvent, draft)) is { } badEvent)
+        if (((draft.HasSkills ? ValidateSkillsDraft(normalizedEvent, draft) : ValidateEvent(normalizedEvent, draft)) ?? ValidateLimit(normalizedEvent, draft)) is { } badEvent)
         {
             return badEvent;
         }
@@ -69,12 +69,7 @@ public static class BoardBindingRules
     /// <param name="transition">The card transition or explicit action.</param>
     /// <param name="workflowState">The live workflow record and active spec hash.</param>
     /// <returns>The dispatch decision.</returns>
-    public static BoardBindingDecision Evaluate(
-        BoardBindingRow binding,
-        BoardCardRow card,
-        BoardRow board,
-        BoardBindingTransition transition,
-        BoardBindingWorkflowState workflowState)
+    public static BoardBindingDecision Evaluate(BoardBindingRow binding, BoardCardRow card, BoardRow board, BoardBindingTransition transition, BoardBindingWorkflowState workflowState)
     {
         ArgumentNullException.ThrowIfNull(binding);
         ArgumentNullException.ThrowIfNull(card);
@@ -155,10 +150,10 @@ public static class BoardBindingRules
         return rendered;
     }
 
-    // why: a column's skills go when a card enters and start no run, so there is nothing to pin, to name or to move afterwards
+    // why: a column's skills go when a card enters and start no run, so there is nothing to pin or to name
     private static Error? ValidateSkillsDraft(string normalizedEvent, BoardBindingDraft draft) =>
-        !string.Equals(normalizedEvent, EventEnter, StringComparison.Ordinal) || !string.IsNullOrWhiteSpace(draft.ActionName) || !string.IsNullOrWhiteSpace(draft.OutcomeDestination)
-            ? SindriErrors.InvalidInput.With("a column's skills are sent when a card enters it: use the event 'enter' with no actionName and no outcomeDestination")
+        !string.Equals(normalizedEvent, EventEnter, StringComparison.Ordinal) || !string.IsNullOrWhiteSpace(draft.ActionName)
+            ? SindriErrors.InvalidInput.With("a column's skills are sent when a card enters it: use the event 'enter' with no actionName")
             : null;
 
     private static Error? ValidateEvent(string normalizedEvent, BoardBindingDraft draft)
@@ -177,6 +172,11 @@ public static class BoardBindingRules
             ? SindriErrors.InvalidInput.With("a board binding must pin an approved workflow spec hash ('sha256:...')")
             : null;
     }
+
+    private static Error? ValidateLimit(string normalizedEvent, BoardBindingDraft draft) =>
+        draft.MaxAutoEntries is null || (draft.MaxAutoEntries is >= 1 and <= BoardAutoChain.MostEntries && string.Equals(normalizedEvent, EventEnter, StringComparison.Ordinal))
+            ? null
+            : SindriErrors.InvalidInput.With("maxAutoEntries is 1 to 5 and goes with the event 'enter': how many times a card may enter the column on its own before a person has to move it");
 
     private static Result<string?> ValidateDestination(BoardRow board, string matchedColumn, string normalizedEvent, string? outcomeDestination)
     {
@@ -242,6 +242,20 @@ public static class BoardBindingRules
         return binding.Repo is not null && !string.Equals(binding.Repo, board.Repo, StringComparison.OrdinalIgnoreCase)
             ? new(ShouldDispatch: false, SindriErrors.BoardBindingStale.Code, $"Pinned repo '{binding.Repo}' does not match board repo '{board.Repo}'.")
             : null;
+    }
+
+    /// <summary>Whether <paramref name="rule"/> is a column's own rule, is on, and holds for a card that stands in its column.</summary>
+    /// <param name="rule">The rule.</param>
+    /// <param name="card">The card.</param>
+    /// <returns>True when it does.</returns>
+    public static bool HoldsFor(BoardBindingRow rule, BoardCardRow card)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        ArgumentNullException.ThrowIfNull(card);
+        return rule is { Skills: not null, Paused: false, Disabled: false }
+            && string.Equals(rule.Event, EventEnter, StringComparison.Ordinal)
+            && string.Equals(rule.Column, card.Column, StringComparison.OrdinalIgnoreCase)
+            && (rule.Filter is not { } filter || MatchesFilter(filter, card));
     }
 
     private static bool MatchesFilter(BoardBindingFilter filter, BoardCardRow card) =>

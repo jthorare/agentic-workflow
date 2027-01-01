@@ -29,6 +29,9 @@ internal sealed partial class PhoneWallView : UserControl
         WallPane.AddHandler(GotFocusEvent, OnKeyboard);
     }
 
+    /// <summary>Gets where the line about the sessions stands, from how many panes show.</summary>
+    public static IValueConverter MessageSide { get; } = new FuncValueConverter<int, Dock>(static panes => panes > 0 ? Dock.Bottom : Dock.Top);
+
     public static IValueConverter IsOk { get; } = new FuncValueConverter<object, bool>(static tone => tone is PhoneTone.Ok);
 
     public static IValueConverter IsWarning { get; } = new FuncValueConverter<object, bool>(static tone => tone is PhoneTone.Warning);

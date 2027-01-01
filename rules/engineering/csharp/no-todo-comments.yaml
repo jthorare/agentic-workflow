@@ -14,5 +14,5 @@ checks:
 gap: closed
 source:
   type: import
-  ref: ".agents/rules/csharp.md"
+  ref: ".agents/rules/csharp-aot-di.md"
 status: active

@@ -57,8 +57,8 @@ internal sealed partial class SnapshotTerminalPaneLocator(ISessionSnapshot snaps
 
     // why: a pass that could not read tmux, its socket (unix-sockets, open-files) or the processes, or had no collector at all, lists too few sessions, so a missing one is not proven gone (#6261)
     private static bool CouldNotLook(SessionSnapshot pass) =>
-        pass.Problems.Any(static p => string.Equals(p.Code, SindriErrors.SessionsUnavailable.Code, StringComparison.Ordinal)
-            || string.Equals(p.Source, "tmux", StringComparison.Ordinal) || string.Equals(p.Source, "processes", StringComparison.Ordinal) || IsSocketRead(p.Source));
+        pass.Problems.Any(static p => !p.HidesNoSession && (string.Equals(p.Code, SindriErrors.SessionsUnavailable.Code, StringComparison.Ordinal)
+            || string.Equals(p.Source, "tmux", StringComparison.Ordinal) || string.Equals(p.Source, "processes", StringComparison.Ordinal) || IsSocketRead(p.Source)));
 
     private static bool IsSocketRead(string source) => string.Equals(source, "unix-sockets", StringComparison.Ordinal) || string.Equals(source, "open-files", StringComparison.Ordinal);
 

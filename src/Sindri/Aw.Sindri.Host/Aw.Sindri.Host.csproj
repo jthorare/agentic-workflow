@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <!-- Aw.Sindri.Host (scaffolded by /new-package): the composition root and the minimal API endpoints
-       (one per slice). Framework-dependent entry point 'sindri' (.agents/rules/csharp.md "AOT scope"; owner,
+       (one per slice). Framework-dependent entry point 'sindri' (.agents/rules/csharp-aot-di.md "AOT scope"; owner,
        2026-10-11, README X54): it hosts the Temporal worker through Aw.Sindri.Workflows, and the Temporal .NET SDK has
        no trimming or NativeAOT support (temporalio/sdk-dotnet#286), so this host is not an AwAotEntryPoint and never
        sets PublishAot. The only project that uses Infrastructure, in Composition. -->
@@ -28,6 +28,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../Aw.Sindri.Contracts/Aw.Sindri.Contracts.csproj" />
     <ProjectReference Include="../Aw.Sindri.Core/Aw.Sindri.Core.csproj" />
     <ProjectReference Include="../Aw.Sindri.Features/Aw.Sindri.Features.csproj" />
     <ProjectReference Include="../Aw.Sindri.Infrastructure/Aw.Sindri.Infrastructure.csproj" />
@@ -63,10 +64,6 @@
   <ItemGroup>
     <!-- /sindri/mcp (Host/Mcp): context spec §8.5, API spec §8 -->
     <PackageReference Include="ModelContextProtocol.AspNetCore" />
-    <!-- Sindri never scales images (the judge's scaler does): without these, judge's SkiaSharp natives would add about 440 MB to every stamp. -->
-    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" ExcludeAssets="native" />
-    <PackageReference Include="SkiaSharp.NativeAssets.Win32" ExcludeAssets="native" />
-    <PackageReference Include="SkiaSharp.NativeAssets.macOS" ExcludeAssets="native" />
   </ItemGroup>
 
   <ItemGroup>
@@ -74,11 +71,6 @@
     <!-- the answer and header types live below the root namespace, so Mcp can use them without a cycle back to it (#5757) -->
     <Using Include="Aw.Sindri.Host.Wire" />
     <InternalsVisibleTo Include="Aw.Sindri.Engine.Tests" />
-  </ItemGroup>
-  <!-- The HTTP calls of the ssh link to another computer's Sindri: one source, compiled by the phone app and by this program. A shared
-       package would point the link library and Sindri at each other (deps.yaml). -->
-  <ItemGroup>
-    <Compile Include="../Aw.Sindri.Ui.Phone/Http/*.cs" Link="PhoneHttp/%(Filename).cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- The paired phone's browser page (Remote/BuiltInRemoteApp) -->

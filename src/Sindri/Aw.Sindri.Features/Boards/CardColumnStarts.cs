@@ -38,12 +38,11 @@ internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts
             return trust.IsError ? trust.Error : string.Empty;
         }
 
-        return await Ask(card, wake, cancellationToken).ConfigureAwait(false);
+        return Noted(wake, await starts.TellWaiting(card, wake, Message(card, wake), cancellationToken).ConfigureAwait(false));
     }
 
-    private async ValueTask<Result<string>> Ask(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
+    private Result<string> Noted(CardWake wake, Result<CardAgentTold?> told)
     {
-        var told = await starts.Tell(card, Message(card, wake), cancellationToken).ConfigureAwait(false);
         if (told.IsError)
         {
             turns.Failed(wake.Request);
@@ -52,7 +51,12 @@ internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts
 
         // why: a column's line whose launch was asked for is not asked again, the column repeats its key. Any other message is looked at again after a
         // pause, so a launch that is refused later does not leave it waiting for ever; the ledger keeps a second look from asking twice
-        turns.Asked(wake.Request, refused: told.Value.Held || !CardColumnLines.Is(wake));
+        // why: a card without a free slot asks again at the next pass, so it is not noted as asked
+        if (told.Value is { } asked)
+        {
+            turns.Asked(wake.Request, refused: asked.Held || !CardColumnLines.Is(wake));
+        }
+
         return string.Empty;
     }
 

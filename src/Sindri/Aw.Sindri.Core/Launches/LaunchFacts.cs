@@ -37,6 +37,10 @@ public sealed class LaunchFacts(ILaunchViews launches, ISessionSandboxes sandbox
     public ValueTask<IReadOnlyDictionary<LaunchId, SessionSandbox>> Sandboxes(IEnumerable<LaunchId> ids, CancellationToken cancellationToken) =>
         LaunchSandboxes.Of(launches, sandboxes, ids, cancellationToken);
 
+    /// <summary>Resolves the card of a directly launched or linked session.</summary>
+    public ValueTask<SessionRow> WithCard(SessionRow row, CancellationToken cancellationToken) =>
+        LaunchNames.WithCard(views, scrubber, row, cancellationToken);
+
     /// <summary><see cref="LaunchNames.Of"/>.</summary>
     /// <param name="steps">The steps of those launches.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>

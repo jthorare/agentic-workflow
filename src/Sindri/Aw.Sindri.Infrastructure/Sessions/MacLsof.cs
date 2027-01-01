@@ -7,18 +7,37 @@ internal static class MacLsof
 {
     private const string SocketPrefix = "socket:[";
 
-    /// <summary>The working directory in "lsof -a -p PID -d cwd -F n".</summary>
+    /// <summary>The working directory in the lines of one process of "lsof -nP -a -p PIDS -d cwd -F pftdn".</summary>
     /// <param name="output">lsof's output.</param>
     /// <returns>The absolute path, or null.</returns>
     internal static string? Cwd(string output) =>
         Records(output).Select(static r => r.Name).FirstOrDefault(static n => n is { Length: > 0 } && n[0] == '/');
 
-    /// <summary>The targets of the descriptors in "lsof -a -p PID -d 0-65535 -F ftdn": a file's path, and 'socket:[key]' for a unix socket (see <see cref="SocketKey"/>), the form a Linux descriptor link has.</summary>
+    /// <summary>The targets of the descriptors in the lines of one process of "lsof -nP -a -p PIDS -d 0-65535 -F pftdn": a file's path, and 'socket:[key]' for a unix socket (see <see cref="SocketKey"/>), the form a Linux descriptor link has.</summary>
     /// <param name="output">lsof's output.</param>
     /// <param name="limit">The most targets to keep.</param>
     /// <returns>The targets in descriptor order.</returns>
     internal static IReadOnlyList<string> OpenFiles(string output, int limit) =>
         [.. Records(output).Select(Target).OfType<string>().Take(limit)];
+
+    /// <summary>The part of the output about each process: lsof starts it with a p line.</summary>
+    /// <param name="output">The output of an lsof that was asked about several processes.</param>
+    /// <returns>Each process id with its lines.</returns>
+    internal static IReadOnlyDictionary<int, string> ByProcess(string output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        var parts = new Dictionary<int, string>();
+        foreach (var part in ("\n" + output.ReplaceLineEndings("\n")).Split("\np", StringSplitOptions.RemoveEmptyEntries))
+        {
+            var end = part.IndexOf('\n', StringComparison.Ordinal);
+            if (end > 0 && int.TryParse(part.AsSpan(0, end), NumberStyles.None, CultureInfo.InvariantCulture, out var pid))
+            {
+                parts[pid] = part[(end + 1)..];
+            }
+        }
+
+        return parts;
+    }
 
     /// <summary>Key to path for every unix socket in "lsof -a -U -u UID -F pftdn" that is bound to a path.</summary>
     /// <param name="output">lsof's output.</param>

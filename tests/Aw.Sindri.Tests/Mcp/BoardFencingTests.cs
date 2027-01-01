@@ -103,6 +103,29 @@ public sealed class BoardFencingTests
         }
     }
 
+    // why: a rule's arguments may be plain words, and every card that entered the column carries them
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_fixed_arguments_of_a_columns_skills_are_fenced_on_a_card_and_on_a_board()
+    {
+        var at = DateTimeOffset.UnixEpoch;
+        var board = new BoardRow(BoardId.From("brd-1"), "Board", ["Todo"], Repo: null, at);
+        var run = new ColumnSequence(1, [new BoardColumnSkill("review"), new BoardColumnSkill("rootCause") { Args = Attack }]);
+        var card = SampleRow(board.Id, at) with { ColumnRun = run };
+        var composed = new ComposedBoard(board, [], [], 0, Github: null) { Saved = [card] };
+        var answer = new GetBoardsResponse(new AsOf(0, 0, ProjectedAt: null, Rebuilding: false, Stalled: false), [board], composed, []);
+        var sample = SampleCard();
+
+        using var all = await Render(new BoardFencing(SliceHarness.Json).Boards(answer));
+        using var one = await Render(new BoardFencing(SliceHarness.Json).Card(sample with { Card = sample.Card with { ColumnRun = run } }));
+
+        foreach (var shown in new[] { all.RootElement.GetProperty("board").GetProperty("saved")[0], one.RootElement.GetProperty("card") })
+        {
+            var skills = shown.GetProperty("columnRun").GetProperty("skills");
+            AssertFenced(skills[1].GetProperty("args").GetString());
+            Assert.Equal("rootCause", skills[1].GetProperty("skill").GetString());
+        }
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task BoardCard_wraps_every_free_text_field_and_leaves_ids_and_metadata_plain()
     {

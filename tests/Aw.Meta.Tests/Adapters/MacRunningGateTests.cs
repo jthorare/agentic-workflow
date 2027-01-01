@@ -126,10 +126,10 @@ public sealed class MacRunningGateTests
 
         var result = await Inspect();
 
-        Assert.True(result.IsError, "three scans in doubt must fail, so a sweep removes nothing");
+        Assert.True(result.IsError, "ten scans in doubt must fail, so a sweep removes nothing");
         Assert.Equal(MetaErrors.HostUnreadable.Code, result.Error.Code);
         Assert.Contains("unavailable on macOS: ps gave no command line for a process that lsof named aw-meta", result.Error.Message, StringComparison.Ordinal);
-        Assert.Equal((3, 3), (Runs("/usr/sbin/lsof"), Runs("/bin/ps")));
+        Assert.Equal((10, 10), (Runs("/usr/sbin/lsof"), Runs("/bin/ps")));
     }
 
     [Fact, Trait("Lane", "unit")]

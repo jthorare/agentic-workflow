@@ -12,7 +12,7 @@ internal static class WfAnswerCommand
 {
     private const string Usage = "usage: sindri answer <run>/<node> (--text T | --choice C) [--note N] [--item N] [--json]";
 
-    internal static async Task<int> Run(string[] args, RecipeDesk desk, Output output, CancellationToken ct)
+    internal static async Task<int> Run(string[] args, WorkflowDesk desk, Output output, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(args);
         var (target, body, json, bad) = Parse(args);

@@ -1,0 +1,19 @@
+schema: 1
+blocks:
+  - id: intent-layer-lint
+    sentence: Checks a repo's AGENTS.md files, CLAUDE.md links and scoped rules for size, dead paths and statements the code disproves.
+    inputs:
+      target: { type: path, label: "Folder to check (default: the whole repo)", required: false }
+    args:
+      - "{target}"
+    outputs:
+      summary: { type: text, from: summary }
+      errors:  { type: text, from: errors }
+    outcomes:
+      from: verdict
+      map:
+        pass: pass
+        needsChanges: needsChanges
+      success: pass
+    pushes: false
+    maxDuration: 30m

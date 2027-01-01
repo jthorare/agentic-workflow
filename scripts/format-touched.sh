@@ -39,13 +39,15 @@
 # every project, a dir with two csproj, files from two repos).
 set -uo pipefail
 
-usage() { echo "usage: format-touched.sh [--fix] <file.cs>..." >&2; exit 2; }
+usage() { echo "usage: format-touched.sh [--fix] [--preserve-tool-errors] <file.cs>..." >&2; exit 2; }
 
 fix=0
+preserve_tool_errors=0
 files=()
 for a in "$@"; do
   case "$a" in
     --fix) fix=1 ;;
+    --preserve-tool-errors) preserve_tool_errors=1 ;;
     -h|--help) usage ;;
     *) files+=("$a") ;;
   esac
@@ -255,10 +257,30 @@ $pairs
 EOF
   mode=(--verify-no-changes)
   [ "$fix" = 1 ] && mode=()
-  AW_HEAVY_STATUS_FD=3 "${runner[@]}" format "$csproj" ${mode[@]+"${mode[@]}"} --include "${inc[@]}" 3>&2 > "$out_file" 2>&1 < /dev/null
+  # Preserve caller AW_HEAVY_STATUS_FD only when it is an integer > 2 and open for writing (matching heavy.sh).
+  keep_status_fd=0
+  case "${AW_HEAVY_STATUS_FD:-}" in
+    ''|0*|*[!0-9]*|1|2) ;;
+    *)
+      if { : >&"$AW_HEAVY_STATUS_FD"; } 2>/dev/null; then
+        if ! command -v perl >/dev/null 2>&1 || perl -MFcntl -e 'open my $fh, ">&=", $ARGV[0] or exit 1; my $fl = fcntl($fh, F_GETFL, 0); exit((defined($fl) && (($fl & O_ACCMODE) == O_WRONLY || ($fl & O_ACCMODE) == O_RDWR)) ? 0 : 1)' "$AW_HEAVY_STATUS_FD" 2>/dev/null; then
+          keep_status_fd=1
+        fi
+      fi
+      ;;
+  esac
+  if [ "$keep_status_fd" = 1 ]; then
+    AW_HEAVY_STATUS_FD="$AW_HEAVY_STATUS_FD" "${runner[@]}" format "$csproj" ${mode[@]+"${mode[@]}"} --include "${inc[@]}" > "$out_file" 2>&1 < /dev/null
+  else
+    AW_HEAVY_STATUS_FD=3 "${runner[@]}" format "$csproj" ${mode[@]+"${mode[@]}"} --include "${inc[@]}" 3>&2 > "$out_file" 2>&1 < /dev/null
+  fi
   rc=$?
   if [ "$rc" = 130 ] || [ "$rc" = 143 ]; then on_interrupt "$rc"; fi
   cat "$out_file"
+  # The verifier distinguishes tool failures from normal dotnet format findings.
+  if [ "$preserve_tool_errors" = 1 ]; then
+    case "$rc" in 75|124|126|127) exit "$rc" ;; esac
+  fi
   errs="$(grep -c ' error ' "$out_file" || true)"
   echo "format $csproj: ${#inc[@]} files checked, $errs errors"
   if [ "$rc" != 0 ] || [ "$errs" != 0 ]; then status=1; fi

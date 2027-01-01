@@ -140,6 +140,7 @@ internal sealed class KeychainConnectionSecrets(ISecretWriter writer, ISecretPoi
             KeychainPlatform.Unsupported => ToolRun.Missing,
             _ => ToolRun.Missing,
         };
+        _pointers.Forget();
 
         // why: the same exit codes as KeychainSecretWriter.DeleteFromKeychain: 0, and 44 on macOS ("not there"). secret-tool exits 1 for no D-Bus or a locked keyring too, which must not drop the row and orphan the secret
         return run is { Outcome: ToolOutcome.Exited } && (run.ExitCode == 0 || (run.ExitCode == 44 && _platform == KeychainPlatform.MacOS))

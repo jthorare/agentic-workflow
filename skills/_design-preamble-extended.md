@@ -1,6 +1,6 @@
 # Shared Design Preamble (extended)
 
-Read after `_design-preamble.md`, only by skills that build or restyle UI, and only when `${AW_PREAMBLE:-on}` is not `off`.
+Read after `_design-preamble.md`, only by skills that build or restyle UI, and only when `${AW_PREAMBLE:-off}` is `on`.
 
 ## Block 2: Dynamic component inventory
 

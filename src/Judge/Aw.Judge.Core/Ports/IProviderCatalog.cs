@@ -46,7 +46,8 @@ public interface IProviderCatalog
     /// <param name="allowed">The allowlist, or null for every provider.</param>
     /// <param name="config">The providers block, or null.</param>
     /// <returns>As the overload without the switch.</returns>
-    public Result<IModelProvider> ProviderWithImagesOn(ProviderName name, IReadOnlyCollection<ProviderName>? allowed, ProvidersConfig? config) => Provider(name, allowed, config);
+    public Result<IModelProvider> ProviderWithImagesOn(ProviderName name, IReadOnlyCollection<ProviderName>? allowed, ProvidersConfig? config) =>
+        Provider(name, allowed, config);
 
     /// <summary>
     /// The stronger model 'judge adjudicate' asks: the claude CLI on opus at high effort, in a locked-down child (no tools,

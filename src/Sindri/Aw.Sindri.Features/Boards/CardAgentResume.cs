@@ -238,7 +238,7 @@ internal sealed partial class CardAgentResume(IViewReader views, ILedgerStore le
         }
 
         // why: the card shows the sessions it links, and the new one is the card's agent now
-        var linked = await cards.Link(new BoardCardLinking(card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(launch)), cancellationToken).ConfigureAwait(false);
+        var linked = await cards.Link(new BoardCardLinking(card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(last.Target, launch)), cancellationToken).ConfigureAwait(false);
         if (linked.IsError)
         {
             return linked.Error;

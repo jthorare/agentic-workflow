@@ -19,10 +19,15 @@ internal static class WakeCardAgentServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddScoped<ICardMateBrief, DefaultCardMateBrief>();
         return services.AddScoped<WakeRights>()
-            .AddScoped<IValidator<WakeCardAgentRequest>, AcceptAllValidator<WakeCardAgentRequest>>().AddCommand<WakeCardAgentRequest, WakeCardAgentResponse, WakeCardAgentService>()
-            .AddScoped<IValidator<CancelCardWakeRequest>, AcceptAllValidator<CancelCardWakeRequest>>().AddCommand<CancelCardWakeRequest, CancelCardWakeResponse, CancelCardWakeService>()
-            .AddScoped<IValidator<GetEndedAgentsRequest>, AcceptAllValidator<GetEndedAgentsRequest>>().AddQuery<GetEndedAgentsRequest, GetEndedAgentsResponse, GetEndedAgentsService>()
-            .AddScoped<IValidator<BringAgentsBackRequest>, AcceptAllValidator<BringAgentsBackRequest>>().AddCommand<BringAgentsBackRequest, BringAgentsBackResponse, BringAgentsBackService>()
-            .AddScoped<IValidator<GetCardAgentRequest>, AcceptAllValidator<GetCardAgentRequest>>().AddQuery<GetCardAgentRequest, CardAgentSeat, GetCardAgentService>();
+            .AddScoped<IValidator<WakeCardAgentRequest>, AcceptAllValidator<WakeCardAgentRequest>>()
+            .AddCommand<WakeCardAgentRequest, WakeCardAgentResponse, WakeCardAgentService>()
+            .AddScoped<IValidator<CancelCardWakeRequest>, AcceptAllValidator<CancelCardWakeRequest>>()
+            .AddCommand<CancelCardWakeRequest, CancelCardWakeResponse, CancelCardWakeService>()
+            .AddScoped<IValidator<GetEndedAgentsRequest>, AcceptAllValidator<GetEndedAgentsRequest>>()
+            .AddQuery<GetEndedAgentsRequest, GetEndedAgentsResponse, GetEndedAgentsService>()
+            .AddScoped<IValidator<BringAgentsBackRequest>, AcceptAllValidator<BringAgentsBackRequest>>()
+            .AddCommand<BringAgentsBackRequest, BringAgentsBackResponse, BringAgentsBackService>()
+            .AddScoped<IValidator<GetCardAgentRequest>, AcceptAllValidator<GetCardAgentRequest>>()
+            .AddQuery<GetCardAgentRequest, CardAgentSeat, GetCardAgentService>();
     }
 }

@@ -10,13 +10,8 @@ dotnet_diagnostic.CA1707.severity = none
 # covers test methods only, not *.Testing code.
 dotnet_diagnostic.CA2007.severity = none
 # xUnit needs public test classes, and xUnit v3 test projects are Exe, which CA1515 analyzes. (*.Testing
-# libraries aren't analyzed by CA1515; RS0016 is what would hit their public types, turned off below.)
+# libraries aren't analyzed by CA1515.)
 dotnet_diagnostic.CA1515.severity = none
-# Test code has no tracked public API (PublicAPI.*.txt are for library projects).
-dotnet_diagnostic.RS0016.severity = none
-dotnet_diagnostic.RS0017.severity = none
-dotnet_diagnostic.RS0036.severity = none
-dotnet_diagnostic.RS0037.severity = none
 # No XML docs required in tests. GenerateDocumentationFile stays on (Directory.Build.props) so IDE0005 runs.
 dotnet_diagnostic.CS1591.severity = none
 # Forward the CancellationToken — owner: MA0040 (root .editorconfig). xUnit1051 reports the same call with
@@ -31,8 +26,7 @@ dotnet_diagnostic.CA2100.severity = none
 # CA1508 (dead-condition) guards production flow. Tests assert deliberately redundant conditions in contracts and
 # build values from fakes that flow analysis can't see through.
 dotnet_diagnostic.CA1508.severity = none
-# The repo's own rules are for production code (Directory.Build.targets loads them there only). Aw.Sindri.Ui.Phone.Tests loads
-# them too, for the iPhone head's files it compiles from src/: the root .editorconfig applies to those, this one to the tests.
+# Keep the removal date check and enable the test fake check. Linked phone sources still use the production rules under src/.
 dotnet_diagnostic.AW1001.severity = none
 dotnet_diagnostic.AW1002.severity = none
 dotnet_diagnostic.AW1003.severity = none
@@ -42,3 +36,5 @@ dotnet_diagnostic.AW1006.severity = none
 dotnet_diagnostic.AW1007.severity = none
 dotnet_diagnostic.AW1008.severity = none
 dotnet_diagnostic.AW1009.severity = none
+dotnet_diagnostic.AW1011.severity = none
+dotnet_diagnostic.AW1012.severity = error

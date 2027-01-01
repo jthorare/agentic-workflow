@@ -154,6 +154,10 @@ out="$(cd "$WORK/many" && AW_COMMANDS_TOOLKIT="$WORK/none.json" bash "$CLI" list
 check "list: at most 50 entries by default" "$(grep -c '^e[0-9]' <<< "$out")" "50"
 has "list: ...with a line saying how to see more" "$out" "--max"
 check "search: at most 10 hits" "$(cd "$WORK/many" && AW_COMMANDS_TOOLKIT="$WORK/none.json" bash "$CLI" search checks | grep -c '^e[0-9]')" "10"
+check "search: ...with a line counting all matches" "$(cd "$WORK/many" && AW_COMMANDS_TOOLKIT="$WORK/none.json" bash "$CLI" search checks | tail -1)" "showing 10 of 80 matches"
+check "search --json: stdout stays one array" "$(cd "$WORK/many" && AW_COMMANDS_TOOLKIT="$WORK/none.json" bash "$CLI" search checks --json 2> "$WORK/search.err" | jq length)" "10"
+check "search --json: ...the count goes to stderr" "$(cat "$WORK/search.err")" "showing 10 of 80 matches"
+lacks "search: no count line when every match is shown" "$(cmd search prose)" "showing"
 
 # --- this repo's own catalogs ---
 out="$(cd "$ROOT" && AW_COMMANDS_TOOLKIT="$ROOT/config/commands.toolkit.json" bash "$CLI" validate 2>&1)"; rc=$?

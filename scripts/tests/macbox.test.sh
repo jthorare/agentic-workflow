@@ -85,8 +85,10 @@ echo "== a green job"
 fresh; issue 1 "[validate] #7 $SHA" owner; box once
 check "label and close" test "$(labels 1)" = "CLOSED for:mac mac:pass"
 check "the order is comment, label, close" test "$(grep -oE '^issue (comment|edit|close)' "$MAC/calls/gh" | tr '\n' ' ')" = "issue comment issue edit issue close "
-OUT=$(cat "$F/gh/posted/1"); CODE=0; expect "the report" 0 "Mac validation: pass" "$SHA" "1 passed, 0 skipped, 0 failed" "2 screenshots"
-check "a shot per screen, on the Mac only" test "$(ls "$B/runs/$SHA/shots" | tr '\n' ' ')" = "home.png settings.png "
+OUT=$(cat "$F/gh/posted/1"); CODE=0; expect "the report" 0 "Mac validation: pass" "$SHA" "1 passed, 0 skipped, 0 failed" "4 screenshots"
+check "a shot per screen in each appearance, on the Mac only" test "$(ls "$B/runs/$SHA/shots" | tr '\n' ' ')" = "home-dark.png home-light.png settings-dark.png settings-light.png "
+check "switch to light" called xcrun "simctl ui BOX-SIM appearance light"
+check "switch to dark" called xcrun "simctl ui BOX-SIM appearance dark"
 check_not "nothing is pushed" grep -rq push "$MAC/calls/git" 2>/dev/null
 check "its own simulator, erased first" called xcrun "simctl erase BOX-SIM"
 check "made from the newest Pro" called xcrun "simctl create aw-macbox type.iPhone-18-Pro"
@@ -107,7 +109,9 @@ port() { printf 'Port:\n    UUID: %s\n    Class: Display\n    Port Identifier: c
 { port TV 1; port DARK 0; port LIT 0; } >"$F/displays"
 fresh; issue 1 "[validate] #7 $SHA" owner; box once
 check "it looks at the dark one first" called xcrun "screenshot --display=DARK"
-check "the picture is of the lit one" cmp -s "$F/shot.png" "$B/runs/$SHA/shots/home.png"
+for look in light dark; do
+  check "the $look picture is of the lit one" cmp -s "$F/shot.png" "$B/runs/$SHA/shots/home-$look.png"
+done
 check_not "never of the TV output" called xcrun "--display=TV"
 rm "$F/displays" "$F/shot.png" "$F/dark.png"
 

@@ -87,7 +87,7 @@ public sealed class MateStartUnknownTests : IDisposable
     {
         public int Starts { get; private set; }
 
-        public ValueTask<Result<MateRecord>> Start(int forwarderPort, MateRecord? resume, CancellationToken cancellationToken)
+        public ValueTask<Result<MateRecord>> Start(int forwarderPort, MateRecord? resume, MateChoice? choice, CancellationToken cancellationToken)
         {
             Starts++;
             return ValueTask.FromResult<Result<MateRecord>>(new MateRecord(Wanted: true));

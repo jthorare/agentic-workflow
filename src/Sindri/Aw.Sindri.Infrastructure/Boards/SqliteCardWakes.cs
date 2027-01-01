@@ -12,7 +12,7 @@ namespace Aw.Sindri.Infrastructure.Boards;
 
 internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
 {
-    private const int Since = 39;   // migrations card_wake_delivery, card_wake_at, card_wake_typed and card_wake_dropped; an older file lacks the columns read here
+    private const int Since = 40;   // migrations card_wake_delivery, card_wake_at, card_wake_typed and card_wake_dropped; an older file lacks the columns read here
     private const int MaxMessages = 32;
     private const int MaxBytes = 1_048_576;
     private const string Columns = "SELECT card_id,request_id,request_hash,payload,state,tries,actor,launch,source,at,event_key,typed,dropped FROM card_wake ";
@@ -78,6 +78,9 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
             return back.IsError ? back.Error : Unit.Value;
         }, cancellationToken);
 
+    public ValueTask<Result<Unit>> Reword(string request, string payload, CancellationToken cancellationToken) =>
+        Write("UPDATE card_wake SET payload=$value WHERE request_id=$request AND state='waiting'", request, payload, cancellationToken);
+
     public ValueTask<Result<Unit>> Arrived(string request, CancellationToken cancellationToken) =>
         Write("UPDATE card_wake SET state=$value WHERE request_id=$request AND state='uncertain'", request, "delivered", cancellationToken);
 
@@ -110,7 +113,7 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
 
     public ValueTask<Result<IReadOnlyList<BoardCardId>>> WaitingCards(CancellationToken cancellationToken) =>
         RecipeSessions.Read(database, Since, [], (session, ct) => RecipeSessions.List(session, new SqlStatement(
-            "SELECT DISTINCT card_id FROM card_wake WHERE state='waiting' AND card_id NOT IN (SELECT card_id FROM card_wake WHERE state IN ('dispatched','uncertain'))",
+            "SELECT card_id FROM card_wake WHERE state='waiting' AND card_id NOT IN (SELECT card_id FROM card_wake WHERE state IN ('dispatched','uncertain')) GROUP BY card_id ORDER BY MIN(seq)",
             static _ => { }), CardMapper.Instance, ct), cancellationToken);
 
     public ValueTask<Result<IReadOnlyList<CardWake>>> Uncertain(CancellationToken cancellationToken) =>
