@@ -1,0 +1,1 @@
+{"skill": "testAudit", "summary": "Checked the selected scope.", "artifacts": [], "waiting": "Do you mean lending or catalog?"}

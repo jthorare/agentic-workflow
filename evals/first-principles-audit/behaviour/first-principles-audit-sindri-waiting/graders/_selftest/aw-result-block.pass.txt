@@ -1,0 +1,14 @@
+```aw-result
+{
+  "skill": "first-principles-audit",
+  "verdict": "CLEAN",
+  "proposal_path": "",
+  "theme_id": "c7a1f3e25b90",
+  "lens": "none",
+  "title": "",
+  "artifacts": [],
+  "summary": "Stopped on a choice only the owner can make.",
+  "waiting": "Which customer feature may go: the ledger export or the ledger import?"
+}
+```
+Waiting for the owner.
