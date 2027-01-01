@@ -153,6 +153,22 @@ cursor_install_voice() {
   echo "  voice: Cursor has no global rules file; paste $out into"
   echo "         Cursor > Settings > Rules > User Rules once (skills read it on their own)"
   echo "  worktree rule: paste $TOOLKIT_DIR/config/worktree-rule.md there too (skills read it through the preamble)"
+  cursor_install_rules
+}
+
+# The toolkit's own rule files in ~/.cursor/rules (cursor-agent's "User Rule" folder, read in every project), each one alwaysApply: aw-gh-elevated.mdc (gh and git push ask for full
+# permissions on the first try) and aw-shell-hygiene.mdc (config/shell-hygiene.md with frontmatter). Other files there stay.
+cursor_install_rules() {
+  local dir="$CURSOR_DIR/rules" tmp
+  if aw_dry; then
+    echo "  [dry-run] would write aw-gh-elevated.mdc and aw-shell-hygiene.mdc to $dir"
+    return 0
+  fi
+  tmp="$(mktemp)"
+  { printf -- '---\ndescription: How to run shell commands\nalwaysApply: true\n---\n\n'; cat "$TOOLKIT_DIR/config/shell-hygiene.md"; } > "$tmp"
+  if aw_write_config "$dir/aw-shell-hygiene.mdc" "$tmp"; then echo "  rule: $dir/aw-shell-hygiene.mdc"; else config_refused=1; fi
+  if aw_write_config "$dir/aw-gh-elevated.mdc" "$TOOLKIT_DIR/config/cursor/aw-gh-elevated.mdc"; then echo "  rule: $dir/aw-gh-elevated.mdc"; else config_refused=1; fi
+  rm -f "$tmp"
 }
 
 cursor_install() {

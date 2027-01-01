@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Aw.Sindri.Core.Mcp;
 using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Core.Sandbox.Plan;
@@ -58,7 +59,7 @@ public static partial class McpHostExtractor
         var table = string.Empty;
         foreach (var raw in toml.Split('\n'))
         {
-            var line = Uncommented(raw).Trim();
+            var line = CodexToml.Uncommented(raw).Trim();
             if (line.Length == 0)
             {
                 continue;
@@ -263,29 +264,6 @@ public static partial class McpHostExtractor
         text.Replace("\\\"", "\"", StringComparison.Ordinal).Replace("\\\\", "\\", StringComparison.Ordinal);
 
     private static string Key(string key) => string.Join('.', key.Split('.').Select(static part => part.Trim().Trim('"', '\'')));
-
-    private static string Uncommented(string line)
-    {
-        var quote = '\0';
-        for (var i = 0; i < line.Length; i++)
-        {
-            var c = line[i];
-            if (quote == '\0' && c == '#')
-            {
-                return line[..i];
-            }
-
-            if (quote == '"' && c == '\\' && i + 1 < line.Length)
-            {
-                i++;
-                continue;
-            }
-
-            quote = quote == '\0' && c is '"' or '\'' ? c : quote == c ? '\0' : quote;
-        }
-
-        return line;
-    }
 
     [GeneratedRegex("""(?:^|[{,\s])(?:url|server_url|http_url)\s*=\s*(?:"(?<dq>(?:[^"\\]|\\.)*)"|'(?<sq>[^']*)')""", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex InlineUrl { get; }

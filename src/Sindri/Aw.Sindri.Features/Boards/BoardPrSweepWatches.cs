@@ -1,8 +1,11 @@
 using Aw.Kernel;
 
+using Aw.Kernel.Registration;
+
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Groups the scheduled watches run on every 'board-pr-sweep' tick.</summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed record BoardPrSweepWatches(
     BoardRevertWatch Reverts,
     BoardWorktreeWatch Worktrees,

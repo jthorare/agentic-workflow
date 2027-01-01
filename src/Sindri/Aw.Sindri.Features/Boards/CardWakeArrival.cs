@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
@@ -13,6 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="targets">The launches.</param>
 /// <param name="turns">What this process knows about each message it typed.</param>
 /// <param name="transcript">The conversations; without them nothing is decided.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardWakeArrival(CardWakePorts ports, CardReplyTargets targets, CardWakeTurns turns, IMateTranscript? transcript = null)
 {
     private const int Lines = 200;

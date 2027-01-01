@@ -1,0 +1,14 @@
+---
+description: gh, git push and git fetch need full permissions on the first try
+alwaysApply: true
+---
+
+# gh and git network commands
+
+Cursor's sandbox blocks the network and the keychain, so these commands fail in it:
+
+- every `gh` command
+- `git push` and `git fetch`
+
+Pass `required_permissions: ["all"]` on the first call. Don't try them in the sandbox first.
+Use it for these commands only. It changes how the command runs, not what you may push, merge or delete.
