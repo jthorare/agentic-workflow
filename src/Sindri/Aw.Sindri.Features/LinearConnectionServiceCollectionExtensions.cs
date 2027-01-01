@@ -15,10 +15,14 @@ internal static class LinearConnectionServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         return services
-            .AddScoped<IValidator<GetLinearConnectionRequest>, AcceptAllValidator<GetLinearConnectionRequest>>().AddQuery<GetLinearConnectionRequest, LinearConnectionView, GetLinearConnectionService>()
-            .AddScoped<IValidator<ListLinearTeamsRequest>, AcceptAllValidator<ListLinearTeamsRequest>>().AddCommand<ListLinearTeamsRequest, ListLinearTeamsResponse, ListLinearTeamsService>()
-            .AddScoped<IValidator<SaveLinearConnectionRequest>, AcceptAllValidator<SaveLinearConnectionRequest>>().AddCommand<SaveLinearConnectionRequest, SaveLinearConnectionResponse, SaveLinearConnectionService>()
-            .AddScoped<IValidator<RemoveLinearWriteKeyRequest>, AcceptAllValidator<RemoveLinearWriteKeyRequest>>().AddCommand<RemoveLinearWriteKeyRequest, RemoveLinearWriteKeyResponse, RemoveLinearWriteKeyService>()
+            .AddScoped<IValidator<GetLinearConnectionRequest>, AcceptAllValidator<GetLinearConnectionRequest>>()
+            .AddQuery<GetLinearConnectionRequest, LinearConnectionView, GetLinearConnectionService>()
+            .AddScoped<IValidator<ListLinearTeamsRequest>, AcceptAllValidator<ListLinearTeamsRequest>>()
+            .AddCommand<ListLinearTeamsRequest, ListLinearTeamsResponse, ListLinearTeamsService>()
+            .AddScoped<IValidator<SaveLinearConnectionRequest>, AcceptAllValidator<SaveLinearConnectionRequest>>()
+            .AddCommand<SaveLinearConnectionRequest, SaveLinearConnectionResponse, SaveLinearConnectionService>()
+            .AddScoped<IValidator<RemoveLinearWriteKeyRequest>, AcceptAllValidator<RemoveLinearWriteKeyRequest>>()
+            .AddCommand<RemoveLinearWriteKeyRequest, RemoveLinearWriteKeyResponse, RemoveLinearWriteKeyService>()
             .AddScoped<ILinearConnectionFacts, ContextLinearConnectionFacts>()
             .AddScoped<ILinearConnectionStore, CoreLinearConnectionStore>();
     }

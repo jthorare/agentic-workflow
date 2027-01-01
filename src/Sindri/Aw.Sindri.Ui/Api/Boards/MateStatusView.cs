@@ -8,7 +8,18 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="Attach">The command that attaches a terminal to the session, or null when it is stopped.</param>
 /// <param name="RexBlock">The live Rex terminal block id when hosted natively in Rex, or null.</param>
 /// <param name="Note">Why the running Mate began a new conversation instead of resuming its last one, or null (issue 5966).</param>
-internal sealed record MateStatusView(string State, string Session, int? ForwarderPort = null, string? Socket = null, string? Attach = null, string? RexBlock = null, string? Note = null)
+/// <param name="Provider">The wire id of the agent running as the Mate (issue 5696), or null when stopped or unknown.</param>
+/// <param name="Model">The model the running Mate was started on (issue 5696), or null for its default or when stopped.</param>
+internal sealed record MateStatusView(
+    string State,
+    string Session,
+    int? ForwarderPort = null,
+    string? Socket = null,
+    string? Attach = null,
+    string? RexBlock = null,
+    string? Note = null,
+    string? Provider = null,
+    string? Model = null)
 {
     /// <summary>True when the session exists but its forwarder is gone, so its tools fail until a restart.</summary>
     public bool IsStale => string.Equals(State, "stale", StringComparison.Ordinal);

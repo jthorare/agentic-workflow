@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Views;
 using Microsoft.Extensions.Time.Testing;
@@ -418,10 +419,10 @@ public sealed class MateStateTests
 
         var tab = new MateTab(
             new PhoneMateViewModel(Status, _ => Start(), _ => Start(), static _ => throw new NotSupportedException("No test here opens the terminal."), _clock),
-            new MateChat(
+            new ChatTalk(
                 (_, _, _) => Task.FromResult(_readFails is { } failed ? failed : (Result<MateMessagesView>)new MateMessagesView(_conversation, "idle", _messages)),
                 (body, _) => Task.FromResult(_sendFails is { } refused ? refused : (Result<MateMessageResult>)new MateMessageResult(body.Id, "delivered")),
-                _clock));
+                _clock, MateChatWords.Subject));
         // as HomeView has them: the computer's row, then the tab
         var row = new MateRowView { DataContext = tab };
         DockPanel.SetDock(row, Dock.Top);
@@ -459,7 +460,7 @@ public sealed class MateStateTests
     // The words outside buttons and the chat's own lines: the title and the sentence, in that order.
     private static List<string> Texts(Window window) =>
         [.. window.GetVisualDescendants().OfType<TextBlock>()
-            .Where(static t => t.IsEffectivelyVisible && t.FindAncestorOfType<Button>() is null && t.FindAncestorOfType<MateChatView>() is null && t.Text is { Length: > 0 })
+            .Where(static t => t.IsEffectivelyVisible && t.FindAncestorOfType<Button>() is null && t.FindAncestorOfType<ChatView>() is null && t.Text is { Length: > 0 })
             .Select(static t => t.Text!)];
 
     private static List<string> Filled(Window window) =>

@@ -120,12 +120,21 @@ fi
 ROOT="${BASH_TESTS_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 cd "$ROOT" || exit 2
 
+# Never allow another Git event to run code from the tracked hook directory.
+# The runner's synthetic test checkouts may have no hooks at all.
+hooks="$(git ls-files -- .githooks)" || exit 2
+if [ -n "$hooks" ] || [ -z "${BASH_TESTS_ROOT:-}" ]; then
+  if [ "$hooks" != .githooks/pre-commit ] || [ -L .githooks/pre-commit ] || [ ! -f .githooks/pre-commit ] || [ ! -x .githooks/pre-commit ]; then
+    echo "FAIL: .githooks must contain only the executable pre-commit file. Remove any extra tracked hooks." >&2
+    exit 1
+  fi
+fi
+
 # path<TAB>reason. Keep this short: every entry is a suite CI does not run.
 EXCLUDED=(
   "config/lib/tests/judge-cs-hook-surface.test.sh	needs the .NET SDK to build the C# judge; CI runs it in the dotnet job (step: Hook contract), which changed-areas.sh also selects for a hook, statusline or hook-library change; the local gate runs it directly"
   "config/lib/tests/sindri-cs-hook-surface.test.sh	needs the .NET SDK to build the C# sindri; CI runs it in the dotnet job (step: Hook contract, sindri), which changed-areas.sh also selects for a hook change; the local gate runs it directly"
   "scripts/tests/lane-cap-sindri.test.sh	runs dotnet test on three heavy Sindri test classes (40 shards and ConnectionRefresh) and checks their per-test lane cap; the dotnet job's lane-cap check covers it on CI; run it by hand under heavy (#2534)"
-  "config/tests/statusline-judge.test.sh	stale on main: it extracts only judge_segment() from statusline.sh, which now calls judge_health(), so all 3 cases fail; config/lib/tests/statusline.test.sh covers the judge column"
 )
 
 # path<TAB>reason. Suites that measure wall time or race signals, or that watch state outside
@@ -134,7 +143,6 @@ EXCLUDED=(
 # Everything else must be safe to run beside any other suite (its own mktemp dirs, its
 # own HOME or AW_STATE_DIR, stubs on PATH, no fixed ports: scripts/ci/test-ports.sh checks it).
 SERIAL=(
-  "scripts/tests/executor-stdio.test.sh	dotnet-builds src/Executor in the shared checkout (obj dirs) and binds the fixed port 4312, so it can't run beside another build or another copy of itself"
   "scripts/tests/agent-token.test.sh	starts a fake HTTP server under a 30 s start budget and sends signals mid-request, asserting the script exits before the fake answers and its curl is gone"
   "scripts/tests/formal-verify-tlc.test.sh	SIGHUPs and TERMs tlc.sh while a real TLC java run is going and asserts the signal exit code (129) and that java and the temp dir are gone; a loaded box lets the run finish first or exit 2"
   "scripts/tests/signal-suites-ignored-hup.test.sh	runs agent-token.test.sh, formal-verify-tlc.test.sh and meta-launch.test.sh again with SIGHUP ignored, so it carries all three timing budgets (#2377, #2566)"
@@ -167,8 +175,8 @@ SERIAL=(
   "scripts/tests/heavy-wrappers-sigint.test.sh	spawns background process groups across heavy.sh and four wrapper scripts, polls heavy-wait with a 10 s deadline, sends SIGINT/SIGTERM and bounds stop/exit windows; CPU contention can turn a pass into a timeout"
   "scripts/tests/install-cs-heavy-sigint.test.sh	spawns install-cs.sh in its own process group, polls heavy-wait with a 10 s deadline, sends SIGINT and enforces a 10 s exit deadline; CPU contention can turn a pass into a timeout"
   "scripts/tests/ci-runner-parity.test.sh	runs heavy-cap-reserve.test.sh (timing-bound, see its row) under a stripped PATH and without /proc/meminfo; in the parallel pool its wrapper row timed out once in 6 runs (#2584)"
-  "scripts/tests/readiness-baseline.test.sh	asserts a 200 ms gh timeout (READINESS_GH_TIMEOUT_MS) fires against a 3 s stub and is reported as the timeout, not a parse error"
   "scripts/tests/aw-pr-watch.test.sh	sends INT and TERM to a polling watcher and asserts a 2 s deadline stops it within 6 s; a loaded machine shifts both"
+  "scripts/tests/verify-changed.test.sh	runs a real heavy.sh SIGINT test with a 6 s lock poll and 4..24 s wall-clock stop window; CPU contention can shift the window"
 )
 
 if [ "${BASH_TESTS_EXCLUDED+set}" = set ]; then

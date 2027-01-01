@@ -53,8 +53,20 @@ internal sealed partial class GraphWrites(SqliteUnitOfWorkFactory sessions, int 
     /// <summary>Deletes retained versions (never a current or building one); their graphs go with them (ON DELETE CASCADE).</summary>
     public async ValueTask<Result<int>> Delete(IReadOnlyList<int> versions, CancellationToken cancellationToken)
     {
-        var deleted = await Run([.. versions.Select(v => new SqlStatement(GraphSql.DeleteRetained, c => c.Bind("$v", (long)v)))], returnsId: false, cancellationToken).ConfigureAwait(false);
-        return deleted.IsError ? deleted.Error : (int)deleted.Value;
+        // one transaction a version: the log then holds one graph at a time, not every graph being deleted (#7277)
+        var total = 0;
+        foreach (var version in versions)
+        {
+            var deleted = await Run([new SqlStatement(GraphSql.DeleteRetained, c => c.Bind("$v", (long)version))], returnsId: false, cancellationToken).ConfigureAwait(false);
+            if (deleted.IsError)
+            {
+                return deleted.Error;
+            }
+
+            total += (int)deleted.Value;
+        }
+
+        return total;
     }
 
     private async ValueTask<Result<long>> Write(MapImport map, long version, bool draft, int? replacing, CancellationToken cancellationToken)

@@ -75,7 +75,7 @@ public sealed partial class SqliteIndexStoreFilesTests
 
         await using (var stopped = (await store.BeginBuild(_repo, incremental: true, _none)).Value)
         {
-            var candidate = Assert.Single((await stopped.EmbedCandidates(1, _none)).Value);
+            var candidate = Assert.Single((await stopped.EmbedCandidates(after: null, 1, _none)).Value);
             Assert.True((await stopped.WriteEmbeddings([Vector(candidate.Symbol)], _none)).IsSuccess);
         }
 
@@ -159,12 +159,12 @@ public sealed partial class SqliteIndexStoreFilesTests
         Assert.True((await build.Publish(new IndexMeta(CommitSha.From(new string('a', 40)), "main", _now, CodeIndexRules.SchemaVersion, "parser-1", LockSha: null, new IndexCounts(0, 0, 0)), _none)).IsSuccess);
     }
 
-    // One batch, as the embed slice does it: copy the live index, write vectors, publish.
+    // One publish of an embed run: copy the live index, write vectors, swap the pointer.
     private async Task EmbedOne(SqliteIndexStore store)
     {
         _time.Advance(TimeSpan.FromMilliseconds(1));
         await using var build = (await store.BeginBuild(_repo, incremental: true, _none)).Value;
-        var candidate = Assert.Single((await build.EmbedCandidates(1, _none)).Value);
+        var candidate = Assert.Single((await build.EmbedCandidates(after: null, 1, _none)).Value);
         Assert.True((await build.WriteEmbeddings([Vector(candidate.Symbol)], _none)).IsSuccess);
         Assert.True((await build.Publish(build.Previous!.Meta, _none)).IsSuccess);
     }

@@ -17,27 +17,7 @@ internal sealed partial class ShellView
             return false;
         }
 
-        if (EscapeOverlay(shell) || EscapeNewAgent(shell))
-        {
-            return true;
-        }
-
-        if (EscapeItemLayer(shell))
-        {
-            return true;
-        }
-
-        if (EscapeReviewPage(shell))
-        {
-            return true;
-        }
-
-        if (EscapeTodoPanel(shell))
-        {
-            return true;
-        }
-
-        if (EscapeSheetOrInbox(shell))
+        if (EscapeAnyLayer(shell))
         {
             return true;
         }
@@ -50,6 +30,11 @@ internal sealed partial class ShellView
         Dispatcher.UIThread.Post(KeepFocus, DispatcherPriority.Loaded);
         return true;
     }
+
+    private bool EscapeAnyLayer(ShellViewModel shell) =>
+        EscapeOverlay(shell) || EscapeNewAgent(shell) || EscapeItemLayer(shell)
+        || EscapeReviewPage(shell) || EscapeTodoPanel(shell) || EscapeSheetOrInbox(shell)
+        || EscapeWorkshop(shell);
 
     // The New agent form closes and keeps what was typed (agents spec §15.4).
     private static bool EscapeNewAgent(ShellViewModel shell)
@@ -106,6 +91,35 @@ internal sealed partial class ShellView
         if (shell.IsWallShown && shell.Wall.IsZoomed && !shell.IsSheetOpen)
         {
             _ = shell.Wall.ToggleZoom();
+            return true;
+        }
+
+        return false;
+    }
+
+    // Esc on the Workshop leaves fault marking or its form first; otherwise leaves "Try it" back to the card (issue 7050).
+    private static bool EscapeWorkshop(ShellViewModel shell)
+    {
+        if (!shell.IsWorkshop || shell.IsSheetOpen)
+        {
+            return false;
+        }
+
+        if (shell.Workshop.Marking is { IsMarking: true } marking)
+        {
+            marking.Leave();
+            return true;
+        }
+
+        if (shell.Workshop.Marking is { IsOpen: true } open)
+        {
+            open.Dismiss();
+            return true;
+        }
+
+        if (shell.Workshop.TryIt is { IsOpen: true } trying)
+        {
+            trying.Back();
             return true;
         }
 

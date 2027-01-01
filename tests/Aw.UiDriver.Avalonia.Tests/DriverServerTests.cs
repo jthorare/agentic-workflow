@@ -1,4 +1,7 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using Aw.UiDriver.Cli;
 using Aw.UiDriver.Core.Protocol;
@@ -150,6 +153,85 @@ public sealed class DriverServerTests : IAsyncLifetime
             await server.DisposeAsync();
             files.Remove();
         }
+    }
+
+    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
+    public async Task Starting_a_fresh_server_publishes_driver_json_and_answers_ping_without_stalling()
+    {
+        var screen = await TestScreen.OpenAsync();
+        var folder = _directory.CreateSubdirectory("startup").FullName;
+        var files = DriverFiles.Create(folder);
+        var elapsed = Stopwatch.StartNew();
+        var server = DriverServer.Start(new DriverHost(() => screen.Window, TimeProvider.System), files.Secret);
+        Assert.NotNull(server);
+        var port = new Uri(server.Origin).Port;
+        try
+        {
+            files.PublishEndpoint(server.Origin);
+            var opened = await DriverClient.OpenAsync(folder, TestContext.Current.CancellationToken);
+            Assert.True(opened.IsSuccess, opened.IsError ? opened.Error.Message : string.Empty);
+            using var client = opened.Value;
+            Assert.True(await client.PingAsync(TestContext.Current.CancellationToken));
+            elapsed.Stop();
+            Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(2), string.Create(CultureInfo.InvariantCulture, $"Driver startup + ping took {elapsed.Elapsed.TotalMilliseconds:F0} ms"));
+        }
+        finally
+        {
+            await server.DisposeAsync();
+            await server.DisposeAsync();
+            files.Remove();
+        }
+
+        _ = await Assert.ThrowsAnyAsync<SocketException>(async () =>
+        {
+            using var probe = new TcpClient();
+            await probe.ConnectAsync(IPAddress.Loopback, port, TestContext.Current.CancellationToken);
+        });
+    }
+
+    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
+    public async Task Server_handles_chunked_post_expect_continue_and_survives_malformed_requests()
+    {
+        var port = new Uri(_server!.Origin).Port;
+        var malformed = await SendRawHttpAsync(port, "NOT_HTTP\r\n\r\n");
+        var smuggled = await SendRawHttpAsync(port, $"POST /v1/tree HTTP/1.1\r\nHost: 127.0.0.1:{port.ToString(CultureInfo.InvariantCulture)}\r\n{DriverEndpoint.TokenHeader}: {_files!.Secret}\r\nTransfer-Encoding: chunked\r\nContent-Length: 2\r\n\r\n0\r\n\r\n");
+        var (gotContinue, chunkedStatus) = await SendChunkedWithContinueAsync(port, _files.Secret, "{}");
+        using (var empty = new TcpClient())
+        {
+            await empty.ConnectAsync(IPAddress.Loopback, port, TestContext.Current.CancellationToken);
+        }
+
+        using var ping = await PingAsync();
+        Assert.Equal((400, 400, true, 200, HttpStatusCode.OK), (malformed, smuggled, gotContinue, chunkedStatus, ping.StatusCode));
+    }
+
+    private static async Task<int> SendRawHttpAsync(int port, string rawRequest)
+    {
+        using var tcp = new TcpClient();
+        await tcp.ConnectAsync(IPAddress.Loopback, port, TestContext.Current.CancellationToken);
+        await using var stream = tcp.GetStream();
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(rawRequest), TestContext.Current.CancellationToken);
+        using var reader = new StreamReader(stream, Encoding.ASCII);
+        var statusLine = await reader.ReadLineAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(statusLine);
+        return int.Parse(statusLine.Split(' ')[1], CultureInfo.InvariantCulture);
+    }
+
+    private static async Task<(bool GotContinue, int Status)> SendChunkedWithContinueAsync(int port, string secret, string json)
+    {
+        using var tcp = new TcpClient();
+        await tcp.ConnectAsync(IPAddress.Loopback, port, TestContext.Current.CancellationToken);
+        await using var stream = tcp.GetStream();
+        var head = $"POST /v1/tree?from=test HTTP/1.1\r\nHost: 127.0.0.1:{port.ToString(CultureInfo.InvariantCulture)}\r\n{DriverEndpoint.TokenHeader}: {secret}\r\nExpect: 100-continue\r\nTransfer-Encoding: chunked\r\n\r\n";
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(head), TestContext.Current.CancellationToken);
+        using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
+        var interim = await reader.ReadLineAsync(TestContext.Current.CancellationToken);
+        var blank = await reader.ReadLineAsync(TestContext.Current.CancellationToken);
+        var chunk = $"{json.Length.ToString("x", CultureInfo.InvariantCulture)}\r\n{json}\r\n0\r\n\r\n";
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(chunk), TestContext.Current.CancellationToken);
+        var final = await reader.ReadLineAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(final);
+        return (string.Equals(interim, "HTTP/1.1 100 Continue", StringComparison.Ordinal) && blank is { Length: 0 }, int.Parse(final.Split(' ')[1], CultureInfo.InvariantCulture));
     }
 
     private static async Task<HttpResponseMessage> PostAs(HttpClient http, string secret)

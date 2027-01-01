@@ -1,0 +1,6 @@
+```aw-result
+{
+  "skill": "intent-layer-lint",
+  "verdict": "needsChanges"
+}
+```

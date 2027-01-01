@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Microsoft.Extensions.Time.Testing;
@@ -14,12 +15,12 @@ public sealed class MateChatResumeTests
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly List<(long? After, string? Conversation)> _reads = [];
     private readonly List<MateMessageBody> _sent = [];
-    private readonly MateChat _chat;
+    private readonly ChatTalk _chat;
     private MateMessagesView _view = new("a", "idle", [new MateMessageView(7, "mate", KnownInstants.Epoch, "Hello.")]);
 
     public MateChatResumeTests()
     {
-        _chat = new MateChat(
+        _chat = new ChatTalk(
             (after, conversation, _) =>
             {
                 _reads.Add((after, conversation));
@@ -30,7 +31,7 @@ public sealed class MateChatResumeTests
                 _sent.Add(body);
                 return Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered"));
             },
-            _clock);
+            _clock, MateChatWords.Subject);
     }
 
     [Fact]
@@ -74,7 +75,7 @@ public sealed class MateChatResumeTests
 
     private static MateMessagesView Resumed(params MateMessageView[] messages) => new("b", "idle", messages, Continues: true);
 
-    private IEnumerable<string> Texts() => _chat.Lines.Select(static l => l is MateBubble b ? b.Text : ((MateDivider)l).Text);
+    private IEnumerable<string> Texts() => _chat.Lines.Select(static l => l is ChatBubble b ? b.Text : ((ChatDivider)l).Text);
 
     private async Task Open()
     {

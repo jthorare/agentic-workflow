@@ -1,6 +1,6 @@
 # Evidence Pack (shared)
 
-Canonical verification-evidence layout (CD5) and `pack.json` schema. Producers: verify-web, verify-ios, verify-desktop (every run). Consumers: verify-app, specToProvenPR, shipRelease, review, postReview, weeklyRetro.
+Canonical verification-evidence layout (CD5) and `pack.json` schema. Producer: `verify-app` (`web`, `ios`, `desktop` sub-guides, every run). Consumers: `specToProvenPR`, `shipRelease`, `review`, `postReview`, `weeklyRetro`.
 Referenced via: SHARED_DIR pattern (CD2).
 
 ## Layout (CD5)
@@ -91,7 +91,7 @@ A deliberate empty state passes: a fixture with `"expected": 0` and `"observed":
 {
   "schema": "evidence-pack/v1",
   "run_id": "20260727-153000-login-flow",
-  "skill": "verify-web",
+  "skill": "verify-app",
   "verdict": "PASS | WARN | FAIL",
   "platform": "web | ios | desktop",
   "pr": 12,
@@ -124,10 +124,9 @@ A deliberate empty state passes: a fixture with `"expected": 0` and `"observed":
 
 | Role | Skill | Obligation |
 |---|---|---|
-| Producer | verify-web | writes `pack.json` + `report.md` on every run, with `pr`, `branch` and `head` from `stamp` |
-| Producer | verify-ios | writes `pack.json` + `report.md` on every run, with `pr`, `branch` and `head` from `stamp` |
-| Producer | verify-desktop | writes `pack.json` + `report.md` on every run, with `pr`, `branch` and `head` from `stamp` and the desktop run's `summary.json` and images beside them |
-| Consumer | verify-app | returns `{verdict, evidence_path}` from the sub-skill's pack |
+| Producer | verify-app (`references/web.md`) | writes `pack.json` + `report.md` on every run, with `pr`, `branch`, `head`, and `base` from `stamp` |
+| Producer | verify-app (`references/ios.md`) | writes `pack.json` + `report.md` on every run, with `pr`, `branch`, `head`, and `base` from `stamp` |
+| Producer | verify-app (`references/desktop.md`) | writes `pack.json` + `report.md` on every run, with `pr`, `branch`, `head`, and `base` from `stamp` and the desktop run's `summary.json` and images beside them |
 | Consumer | specToProvenPR | stage proof links the pack's run-id dir (CD6) |
 | Consumer | shipRelease | embeds the branch's pack (`pick --cwd .`) in the PR `## Evidence` section |
 | Consumer | review | injects the PR's pack (`pick`) as reviewer `{evidence}` |

@@ -16,6 +16,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
@@ -387,7 +388,7 @@ public sealed class MateLargestTextTests
         else if (!open)
         {
             Assert.True(button.Top >= within.Bottom, $"Send is at {button}, the box at {within}");
-            Assert.Equal(box.FindAncestorOfType<MateChatView>()!.Bounds.Width - 32, within.Width, 0.5);
+            Assert.Equal(box.FindAncestorOfType<ChatView>()!.Bounds.Width - 32, within.Width, 0.5);
         }
     }
 
@@ -531,10 +532,10 @@ public sealed class MateLargestTextTests
                     static _ => new TaskCompletionSource<Result<MateStatusView>>().Task,
                     static _ => throw new NotSupportedException("No test here opens the terminal."),
                     _clock),
-                new MateChat(
+                new ChatTalk(
                     static (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView(Conversation: null, "idle", [])),
                     static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
-                    _clock));
+                    _clock, MateChatWords.Subject));
             View.GetVisualDescendants().OfType<PhoneMateView>().Single().DataContext = tab;
             tab.Shown(on: true);
             _ = tab.Reload.Run();

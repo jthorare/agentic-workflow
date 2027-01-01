@@ -26,7 +26,7 @@ internal sealed partial class SlackWebClient
         {
             200 => await Parse(method, response, cancellationToken).ConfigureAwait(false),
             429 => Hold(method, RetryAfter(response)),
-            401 => SindriErrors.MessagesTokenInvalid.With(Said(method, "HTTP 401") + " Make a new token, then sindri messages connect."),
+            401 => SindriErrors.MessagesTokenInvalid.With(Said(method, "HTTP 401") + " Make a new Slack User OAuth Token and reconnect."),
             >= 300 and < 400 => SindriErrors.ConnectionProviderChanged.With(Said(method, Http(status)) + " Redirects are never followed."),
             _ => SindriErrors.ConnectionProviderChanged.With(Said(method, Http(status))),
         };
@@ -60,7 +60,7 @@ internal sealed partial class SlackWebClient
         return slug switch
         {
             _ when _rateLimited.Contains(slug) => Hold(method, RetryAfter(response)),
-            _ when _tokenInvalid.Contains(slug) => SindriErrors.MessagesTokenInvalid.With(said + " Make a new token, then sindri messages connect."),
+            _ when _tokenInvalid.Contains(slug) => SindriErrors.MessagesTokenInvalid.With(said + " Make a new Slack User OAuth Token and reconnect."),
             "missing_scope" => SindriErrors.MessagesScopeMissing.With(
                 $"{said} The token needs the scope {Word(root, "needed") ?? "Slack did not name"}: add it in the Slack app, reinstall, reconnect."),
             _ when _appBlocked.Contains(slug) => SindriErrors.MessagesAppBlocked.With(said + " Ask the workspace admin to approve the app."),

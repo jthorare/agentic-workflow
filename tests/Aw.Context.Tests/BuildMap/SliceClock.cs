@@ -4,7 +4,8 @@ using Microsoft.Extensions.Time.Testing;
 namespace Aw.Context.Tests.BuildMap;
 
 /// <summary>A fake clock that knows when a waiter has caught up with it: it counts the timers it handed out, and which of them fired and were not yet disposed. The gate's waiter reacts to a fired 5-min slice on a pool thread, so a test that moves the clock again before that reaction starts the next slice late.</summary>
-internal sealed class SliceClock : TimeProvider
+/// <param name="arming">Runs on the thread that creates a timer, before the fake clock has it; a test stalls the waiter there.</param>
+internal sealed class SliceClock(Action? arming = null) : TimeProvider
 {
     private readonly FakeTimeProvider _inner = new();
     private readonly Lock _gate = new();
@@ -24,11 +25,7 @@ internal sealed class SliceClock : TimeProvider
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         var timer = new CountedTimer(this);
-        lock (_gate)
-        {
-            _armed++;
-        }
-
+        arming?.Invoke();
         timer.Inner = _inner.CreateTimer(
             s =>
             {
@@ -38,6 +35,13 @@ internal sealed class SliceClock : TimeProvider
             state,
             dueTime,
             period);
+
+        // why: counted only now. Settle lets the test move the clock on a counted timer, so the fake clock must have it.
+        lock (_gate)
+        {
+            _armed++;
+        }
+
         return timer;
     }
 

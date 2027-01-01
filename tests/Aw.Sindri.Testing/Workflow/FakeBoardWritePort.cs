@@ -13,6 +13,7 @@ public sealed class FakeBoardWritePort : IBoardWritePort
     private readonly List<BoardToCreate> _boards = [];
     private readonly List<BoardCardToUpsert> _cardCalls = [];
     private readonly List<BoardCardToLink> _linkCalls = [];
+    private readonly List<BoardCardToMove> _moveCalls = [];
     private readonly List<BoardMade> _created = [];
     private readonly Dictionary<BoardCardId, CardState> _cards = [];
     private readonly HashSet<BoardCardId> _handsOff = [];
@@ -26,6 +27,9 @@ public sealed class FakeBoardWritePort : IBoardWritePort
 
     /// <summary>Recorded LinkCard calls that succeeded.</summary>
     public IReadOnlyList<BoardCardToLink> Links => _linkCalls;
+
+    /// <summary>Recorded MoveCard calls that succeeded.</summary>
+    public IReadOnlyList<BoardCardToMove> Moves => _moveCalls;
 
     /// <summary>Optional injected failure returned by every call while non-null.</summary>
     public Error? Fail { get; set; }
@@ -108,6 +112,41 @@ public sealed class FakeBoardWritePort : IBoardWritePort
         return ValueTask.FromResult(Results.Success(new BoardCardLinkedResult(link.Card, nextVersion, primaryPr, Changed: true)));
     }
 
+    /// <inheritdoc />
+    public ValueTask<Result<BoardCardMovedResult>> MoveCard(BoardCardToMove move, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(move);
+        if (Fail is not null)
+        {
+            return ValueTask.FromResult(Results.Failure<BoardCardMovedResult>(Fail));
+        }
+
+        if (!_cards.TryGetValue(move.Card, out var existing))
+        {
+            return ValueTask.FromResult(Results.Failure<BoardCardMovedResult>(SindriErrors.CardNotFound.With($"No card {move.Card.Value}")));
+        }
+
+        if (_handsOff.Contains(move.Card))
+        {
+            return ValueTask.FromResult(Results.Failure<BoardCardMovedResult>(SindriErrors.CardHandsOff.With($"The card {move.Card.Value} is hands-off")));
+        }
+
+        if (DefaultBoard.Columns.FirstOrDefault(c => string.Equals(c, move.Column.Trim(), StringComparison.OrdinalIgnoreCase)) is not { } column)
+        {
+            return ValueTask.FromResult(Results.Failure<BoardCardMovedResult>(SindriErrors.InvalidInput.With($"no column '{move.Column}'")));
+        }
+
+        var changed = !string.Equals(existing.Column, column, StringComparison.Ordinal);
+        if (changed)
+        {
+            existing = existing with { Column = column, Version = existing.Version + 1 };
+            _cards[move.Card] = existing;
+        }
+
+        _moveCalls.Add(move);
+        return ValueTask.FromResult(Results.Success(new BoardCardMovedResult(move.Card, column, existing.Version, changed)));
+    }
+
     private Error? ValidateCard(BoardCardToUpsert card)
     {
         if (Fail is not null)
@@ -140,10 +179,12 @@ public sealed class FakeBoardWritePort : IBoardWritePort
         var issueKey = card.IssueKey?.Trim();
         if (_cards.TryGetValue(id, out var existing))
         {
-            var changed = !string.Equals(existing.Title, title, StringComparison.Ordinal) || !string.Equals(existing.IssueKey, issueKey, StringComparison.Ordinal);
+            var changed = !string.Equals(existing.Title, title, StringComparison.Ordinal)
+                || !string.Equals(existing.IssueKey, issueKey, StringComparison.Ordinal)
+                || (card.Notes is not null && !string.Equals(existing.Notes, card.Notes, StringComparison.Ordinal));
             if (changed)
             {
-                existing = existing with { Title = title, IssueKey = issueKey };
+                existing = existing with { Title = title, IssueKey = issueKey, Notes = card.Notes ?? existing.Notes };
                 _cards[id] = existing;
             }
 
@@ -157,11 +198,11 @@ public sealed class FakeBoardWritePort : IBoardWritePort
             return Results.Failure<BoardCardMade>(SindriErrors.InvalidInput.With($"no column '{card.Column}'"));
         }
 
-        var created = new CardState(column, title, issueKey, Version: 1);
+        var created = new CardState(column, title, issueKey, Version: 1, Notes: card.Notes);
         _cards[id] = created;
         _cardCalls.Add(card);
         return Results.Success(new BoardCardMade(id, card.Board, column, created.Version, Changed: true));
     }
 
-    private sealed record CardState(string Column, string Title, string? IssueKey, long Version, string? PrimaryPr = null);
+    private sealed record CardState(string Column, string Title, string? IssueKey, long Version, string? PrimaryPr = null, string? Notes = null);
 }

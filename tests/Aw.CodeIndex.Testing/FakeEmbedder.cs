@@ -62,6 +62,9 @@ public sealed class FakeEmbedder : IEmbedder
     }
 
     /// <inheritdoc />
+    public string IdentityFor(EmbeddingsSettings settings) => ModelFor(settings);
+
+    /// <inheritdoc />
     public ValueTask<Result<Unit>> Probe(EmbeddingsSettings settings, CancellationToken cancellationToken)
     {
         Probes++;

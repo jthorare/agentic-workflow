@@ -1,5 +1,8 @@
+using System.Diagnostics;
 using System.Runtime.Versioning;
+using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
 using Microsoft.Extensions.Time.Testing;
@@ -17,13 +20,19 @@ public sealed class TmuxCliTests : IDisposable
 
     private string Log => Path.Combine(_directory, "calls.log");
 
+    private string Entered => Path.Combine(_directory, "entered");
+
+    private string Go => Path.Combine(_directory, "go");
+
     private TmuxCli Cli()
     {
         var script = Path.Combine(_directory, "tmux");
         var lines = new[]
         {
             $"if [ -f '{_directory}/hang' ]; then : > '{_directory}/started'; exec sleep 30; fi",
-            $"{{ printf 'ARGS'; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; echo; env | grep '^TMUX' | sed 's/^/ENV /'; }} >> '{Log}'",
+            $"{{ printf 'ARGS'; for a in \"$@\"; do printf ' [%s]' \"$a\"; done; echo; env | grep -E '^TMUX(_PANE)?=' | sed 's/^/ENV /'; }} >> '{Log}'",
+            $"if [ -f '{_directory}/orphan' ]; then (read _ < '{Go}') & echo > '{Entered}'; [ -f '{_directory}/exits' ] && exit 0; wait; fi",
+            $"if [ -p '{Go}' ] && {{ [ \"$4\" = list-panes ] || [ -f '{_directory}/hold-clients' ]; }}; then echo > '{Entered}'; read _ < '{Go}'; fi",
             "case \"$4\" in",
             "  list-panes) printf '4242\\tapi\\t0\\t1\\t%%5\\nbroken row\\n' ;;",
             "  list-clients) printf '777\\t/dev/pts/3\\tapi\\n999000111\\t\\tapi\\n' ;;",
@@ -102,6 +111,79 @@ public sealed class TmuxCliTests : IDisposable
         Assert.True(later.IsSuccess);
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task TmuxCli_keeps_the_answer_of_a_read_whose_caller_gave_up()
+    {
+        await using var entered = await Fifo(Entered);
+        await using var go = await Fifo(Go);
+        var cli = Cli();
+        using var caller = new CancellationTokenSource();
+        var slow = Task.Run(() => cli.Read("/s", caller.Token), TestContext.Current.CancellationToken);
+        await Signal(entered);
+
+        await caller.CancelAsync();   // the pass ends at 100 ms, long before tmux answers
+        await Release(go);
+        _ = await Ended(slow);
+        var next = cli.Read("/s", TestContext.Current.CancellationToken);
+
+        Assert.True(next.IsSuccess);
+        Assert.Equal("%5", Assert.Single(next.Value.Panes).Pane);
+        _ = Assert.Single(Calls(), static call => call.Contains("[list-panes]", StringComparison.Ordinal));
+    }
+
+    [Theory, Trait("Lane", "integration")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TmuxCli_read_ends_at_its_budget_while_a_grandchild_holds_the_output_open(bool childExits)
+    {
+        await using var entered = await Fifo(Entered);
+        await using var go = await Fifo(Go);
+        await Orphan(childExits);
+        var cli = Cli();
+        using var caller = new CancellationTokenSource();
+        var stuck = Task.Run(() => cli.Read("/s", caller.Token), TestContext.Current.CancellationToken);
+        await Signal(entered);
+        try
+        {
+            await caller.CancelAsync();
+            _clock.Advance(_budget + TimeSpan.FromMilliseconds(1));
+
+            var view = await Ended(stuck);
+
+            Assert.Equal(ErrorKind.Timeout, view.Error.Kind);
+            Assert.Equal(ErrorKind.Timeout, cli.Read("/s", TestContext.Current.CancellationToken).Error.Kind);
+            _ = Assert.Single(Calls());   // the socket is skipped for 10 s
+        }
+        finally
+        {
+            await Release(go);   // the grandchild ends
+        }
+    }
+
+    [Theory, Trait("Lane", "integration")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TmuxCli_preview_ends_at_its_callers_cancel_while_a_grandchild_holds_the_output_open(bool childExits)
+    {
+        await using var entered = await Fifo(Entered);
+        await using var go = await Fifo(Go);
+        await Orphan(childExits);
+        var cli = Cli();
+        using var caller = new CancellationTokenSource();
+        var stuck = Task.Run(() => cli.Read("/s", "%5", caller.Token), TestContext.Current.CancellationToken);
+        await Signal(entered);
+        try
+        {
+            await caller.CancelAsync();
+
+            Assert.Equal(PaneReadKind.Gone, (await Ended(stuck)).Kind);
+        }
+        finally
+        {
+            await Release(go);
+        }
+    }
+
     [Fact, Trait("Lane", "unit")]
     public void TmuxCli_production_budget_is_one_second() =>
         Assert.Equal(TimeSpan.FromSeconds(1), TmuxCli.CallBudget);   // collector spec CO9
@@ -124,6 +206,49 @@ public sealed class TmuxCliTests : IDisposable
 
         Assert.False(cli.Read("/s", TestContext.Current.CancellationToken).IsSuccess);
     }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task TmuxCli_one_budget_covers_both_calls_of_a_read()
+    {
+        await using var entered = await Fifo(Entered);
+        await using var go = await Fifo(Go);
+        await File.WriteAllTextAsync(Path.Combine(_directory, "hold-clients"), string.Empty, TestContext.Current.CancellationToken);
+        var cli = Cli();
+        var read = Task.Run(() => cli.Read("/s", TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+        await Signal(entered);
+
+        _clock.Advance(_budget - TimeSpan.FromMilliseconds(100));   // list-panes used all but 100 ms
+        await go.WriteAsync("\n"u8.ToArray(), TestContext.Current.CancellationToken);
+        await Signal(entered);   // list-clients runs
+        _clock.Advance(TimeSpan.FromMilliseconds(200));
+
+        Assert.Equal(ErrorKind.Timeout, (await Ended(read)).Error.Kind);
+    }
+
+    private async Task Orphan(bool childExits)
+    {
+        await File.WriteAllTextAsync(Path.Combine(_directory, "orphan"), string.Empty, TestContext.Current.CancellationToken);
+        if (childExits)
+        {
+            await File.WriteAllTextAsync(Path.Combine(_directory, "exits"), string.Empty, TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>A named pipe, open for both ends here: no open of it waits, on either side.</summary>
+    private static async Task<FileStream> Fifo(string path)
+    {
+        using var made = Process.Start("mkfifo", [path]);
+        await made.WaitForExitAsync(TestContext.Current.CancellationToken);
+        return new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite, bufferSize: 0);
+    }
+
+    private static async Task Signal(FileStream fifo) => _ = await Ended(Task.Run(fifo.ReadByte, TestContext.Current.CancellationToken));
+
+    /// <summary>One line for each of two waiting stand-ins: a second one must not wait either, so a wrong second call fails the count and not the clock.</summary>
+    private static async Task Release(FileStream fifo) => await fifo.WriteAsync("\n\n"u8.ToArray(), CancellationToken.None);
+
+    /// <summary>The bound is real time and only a failing test meets it.</summary>
+    private static Task<T> Ended<T>(Task<T> task) => task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
     private async Task WaitFor(string marker, CancellationToken token)
     {

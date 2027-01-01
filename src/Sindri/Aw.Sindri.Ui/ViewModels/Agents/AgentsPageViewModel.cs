@@ -216,6 +216,11 @@ internal sealed partial class AgentsPageViewModel(ISindriApi api, IClipboard cli
         OnChanged(nameof(HasColumns));
         Ended.Clear();
         _ended.Clear();
+        if (IsTerminalOpen)
+        {
+            Terminal.ActsChanged();   // why: its buttons came from the ended rows, and one of them may have the keys
+        }
+
         (SelectedKey, IsEmpty, EmptyText) = (null, false, string.Empty);
         OnChanged(nameof(ShowsClearFilters));
         OnChanged(nameof(ShowsStartAgent));

@@ -4,7 +4,8 @@
 # This app is the owner's own. It asks for user scopes only: every scope of the §5.1 table, because the probe's
 # line 6 posts, reacts, marks, schedules and uploads. Release 1 of Messages uses a smaller manifest with the first
 # three rows of that table. scripts/slack-probe.sh reads the scope list below (oauth_config.scopes.user), so this
-# file is the one list.
+# file was the one list. That script is deleted: to run the steps
+# below again, take it from git history.
 #
 # By-hand steps (the owner, once per workspace):
 #  1. Open https://api.slack.com/apps and choose Create New App, then From a manifest. Pick the workspace.

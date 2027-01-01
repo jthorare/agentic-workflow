@@ -2,7 +2,7 @@ schemaVersion: 1
 id: engineering.csharp.file-length
 kind: engineering
 section: "4b.6"
-text: "A file is at most 300 lines."
+text: "A file is at most 300 lines, except audited declarative registries (*JsonContext*.cs, *ServiceCollectionExtensions*.cs, *Errors.cs, *Labels.cs, *Catalog.cs, *CommandTable.cs, Usage.cs, SandboxCopy.cs, RecordSql.cs) which stay unpacked under AW1011."
 why: "Small files are read whole by agents."
 select:
   languages: [csharp]

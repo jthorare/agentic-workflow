@@ -1,12 +1,12 @@
 ---
 name: enhancePrompt
-description: "Use when the user wants a request rewritten, or a standalone prompt written for a fresh session, with project context first: what the docs say, constraints, scope and done-criteria, so another agent can run it. It only writes the prompt; it does not do the task or interview the user (that is withInterview)."
+description: "Rewrite a request or draft a standalone prompt grounded in project docs, constraints, and done-criteria. Writes the prompt only; does not execute or interview (withInterview)."
 argument-hint: [prompt-to-enhance]
 allowed-tools: Agent, Read, Write, Glob, Grep, AskUserQuestion, Bash(git *), Bash(ls *), Bash(mkdir *), Bash(date *), Bash(SHARED_DIR=*)
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 # enhancePrompt
 

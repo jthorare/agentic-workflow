@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Sindri;
@@ -58,14 +59,19 @@ public sealed class PhoneTerminalFitTests
 
     // why: a "p", a "g" and a "y" reach below their row's cell, so the pixels are read, not the cell's box
     [Theory]
-    [InlineData(1)]
-    [InlineData(53d / 17)]
-    public Task The_tails_of_the_last_row_end_above_the_scroll_bar(double text) => OnUi(async () =>
+    [InlineData(1, false)]
+    [InlineData(1, true)]
+    [InlineData(53d / 17, false)]
+    [InlineData(53d / 17, true)]
+    public Task The_tails_of_the_last_row_end_above_the_scroll_bar(double text, bool light) => OnUi(async () =>
     {
         Assert.SkipUnless(string.Equals(Environment.GetEnvironmentVariable("AW_UI_FRAMES"), "1", StringComparison.Ordinal), "pixels are drawn only with AW_UI_FRAMES=1");
-        PhoneTextScale.Apply(Application.Current!.Resources, text);
+        var app = Application.Current!;
+        var previous = app.RequestedThemeVariant;
         try
         {
+            app.RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
+            PhoneTextScale.Apply(app.Resources, text);
             var link = _terminals.Add();
             using var terminal = Open();
             var (window, scroll, _) = await Drawn(terminal, link, 500, Tails);
@@ -73,7 +79,7 @@ public sealed class PhoneTerminalFitTests
             var thumb = scroll.GetVisualDescendants().OfType<ScrollBar>().Single(static b => b.Orientation == Avalonia.Layout.Orientation.Horizontal)
                 .GetVisualDescendants().OfType<Thumb>().Single();
             var bar = new Rect(thumb.Bounds.Size).TransformToAABB(thumb.TransformToVisual(window)!.Value);
-            FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"phone-terminal-tails-{text:0}"));
+            FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"phone-terminal-tails-{(light ? "light-" : "")}{text:0}"));
 
             scroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden;   // the ink alone, where the bar would lie over it
             Dispatcher.UIThread.RunJobs();
@@ -84,7 +90,8 @@ public sealed class PhoneTerminalFitTests
         }
         finally
         {
-            PhoneTextScale.Apply(Application.Current!.Resources, 1);
+            PhoneTextScale.Apply(app.Resources, 1);
+            app.RequestedThemeVariant = previous;
         }
     });
 

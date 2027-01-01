@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.ViewModels;
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>The frame of a connected computer: its tabs, and the banner that dims them whenever the link isn't up. Old content is never shown as live.</summary>
-internal sealed class HomeViewModel : ObservableObject
+internal sealed partial class HomeViewModel : ObservableObject
 {
     private readonly LiveReads? _live;
     private readonly AwayBanner _banner;
@@ -26,37 +26,45 @@ internal sealed class HomeViewModel : ObservableObject
         _live = live?.Invoke(ReadAll);
         foreach (var page in Pages)
         {
-            // The badge counts what the tab holds; it asks Sindri nothing of its own.
-            page.Model.PropertyChanged += (_, e) =>
-            {
-                if (string.Equals(e.PropertyName, nameof(IPhoneTab.Badge), StringComparison.Ordinal))
-                {
-                    OnChanged(nameof(Tabs));
-                }
-
-                if (string.Equals(e.PropertyName, nameof(IPhoneTab.Tools), StringComparison.Ordinal))
-                {
-                    OnChanged(nameof(HasTools));
-                }
-            };
+            WatchPage(page);
         }
 
         Tab = Pages.Count > 0 ? Pages[0].Label : string.Empty;
         (Computer, OpenComputers, CloseSheet) = (computer, new PhoneCommand(computers), new PhoneCommand(() => Sheet = null));
-        Retry = new PhoneCommand(() =>
-        {
-            // why: a link that is being made again has its own loop; a second call beside it would be refused, so it is told to try now
-            if (CanRetry)
-            {
-                return retry();
-            }
-
-            return _banner.TryNow();
-        });
+        Retry = new PhoneCommand(() => RunRetry(retry));
         Retry.CanExecuteChanged += (_, _) => Redraw();
     }
 
+    private void WatchPage(PhonePage page) => page.Model.PropertyChanged += (_, e) =>
+    {
+        // The badge counts what the tab holds; it asks Sindri nothing of its own.
+        if (string.Equals(e.PropertyName, nameof(IPhoneTab.Badge), StringComparison.Ordinal))
+        {
+            TabsChanged();
+        }
+
+        if (string.Equals(e.PropertyName, nameof(IPhoneTab.Tools), StringComparison.Ordinal))
+        {
+            OnChanged(nameof(HasTools));
+        }
+    };
+
+    // why: a link that is being made again has its own loop; a second call beside it would be refused, so it is told to try now
+    private Task RunRetry(Func<Task> retry) => CanRetry ? retry() : _banner.OffersStart ? _banner.Start() : _banner.TryNow();
+
     // One of the tabs comes up as the tab it is; any other page lies over them.
+    internal void Navigate(PhoneTabId id)
+    {
+        if (Pages.FirstOrDefault(p => p.Id == id) is not { } page)
+        {
+            NavigationNotice = "That page is no longer available.";
+            return;
+        }
+
+        NavigationNotice = null;
+        Open(page);
+    }
+
     private void Open(PhonePage page)
     {
         if (Pages.Contains(page))
@@ -71,6 +79,12 @@ internal sealed class HomeViewModel : ObservableObject
 
     /// <summary>Gets the computer.</summary>
     internal Computer Computer { get; }
+
+    /// <summary>Gets the clock the link's time away is read from.</summary>
+    internal TimeProvider Clock => _banner.Clock;
+
+    /// <summary>Gets or sets what measures the tabs' views now; the view sets it. A page learns the screen's width from its view, so this runs before one comes up.</summary>
+    internal Action LayOut { get; set; } = static () => { };
 
     /// <summary>Gets the tabs' pages; one of them shows.</summary>
     public IReadOnlyList<PhonePage> Pages { get; }
@@ -120,16 +134,13 @@ internal sealed class HomeViewModel : ObservableObject
                 page.IsShown = string.Equals(page.Label, value, StringComparison.Ordinal);
             }
 
-            OnChanged(nameof(Tabs));
+            TabsChanged();
             OnChanged(nameof(Title));
             OnChanged(nameof(HasTools));
             Tell();
             Refresh();
         }
     } = string.Empty;
-
-    /// <summary>Gets the tabs.</summary>
-    public IReadOnlyList<TabItem> Tabs => [.. Pages.Select(p => new TabItem(p.Label, p.IsShown, new PhoneCommand(() => Tab = p.Label), p.Model.Badge, p.Icon))];
 
     /// <summary>Gets the tab's title.</summary>
     public string Title => Tab;
@@ -143,6 +154,9 @@ internal sealed class HomeViewModel : ObservableObject
     /// <summary>Gets the banner, or null while the link is up.</summary>
     public string? Banner => _banner.Words(Name);
 
+    /// <summary>Gets when the next try is, or null. Apart from the banner's words, so that a screen reader is not told each second.</summary>
+    public string? NextTry => _banner.NextTry();
+
     /// <summary>Gets the banner's colour.</summary>
     public PhoneTone BannerTone => CanRetry ? PhoneTone.Error : PhoneTone.Warning;
 
@@ -153,7 +167,7 @@ internal sealed class HomeViewModel : ObservableObject
     public bool OffersRetry => CanRetry || (_banner.Late && !IsLive);
 
     /// <summary>Gets the button's words.</summary>
-    public string RetryLabel => IsTrying ? PhoneLabels.Trying : CanRetry ? "Retry" : "Try again";
+    public string RetryLabel => IsTrying ? PhoneLabels.Trying : CanRetry ? "Retry" : _banner.OffersStart ? "Start Sindri" : "Try again";
 
     /// <summary>Gets a value indicating whether a tap's try, or a call of the link, is running: the button waits for it.</summary>
     public bool IsTrying => !Retry.CanExecute(parameter: null)
@@ -203,25 +217,10 @@ internal sealed class HomeViewModel : ObservableObject
     /// <summary>Tells the view to read the link's words again.</summary>
     internal void Redraw()
     {
-        foreach (var name in (string[])[nameof(IsLive), nameof(Banner), nameof(BannerTone), nameof(CanRetry), nameof(OffersRetry), nameof(RetryLabel), nameof(IsTrying)])
+        foreach (var name in (string[])[nameof(IsLive), nameof(Banner), nameof(NextTry), nameof(BannerTone), nameof(CanRetry), nameof(OffersRetry), nameof(RetryLabel), nameof(IsTrying)])
         {
             OnChanged(name);
         }
-    }
-
-    // A sheet covers the tabs, so the tab under it is not seen.
-    private void Tell()
-    {
-        var live = IsLive && !_away;
-        var waiting = !IsLive && !_away && _state.Phase != LinkPhase.Idle;
-        foreach (var page in Pages)
-        {
-            var seen = Sheet is null && page.IsShown;
-            page.Model.Keep(waiting && seen);
-            page.Tell(live && seen);
-        }
-
-        Sheet?.Tell(live);
     }
 
     private void Listen()
@@ -255,7 +254,8 @@ internal sealed class HomeViewModel : ObservableObject
             }
         }
 
-        return followed.Model.Head ?? 0;
+        // why: after a failed read the head is an older read's: the stream would open behind a page that nothing reads again until an event comes
+        return followed.Model.Problem is null ? followed.Model.Head ?? 0 : LiveReads.NotRead;
     }
 
     private PhonePage? Shown => Pages.FirstOrDefault(static p => p.IsShown);

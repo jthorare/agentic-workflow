@@ -13,12 +13,17 @@ internal static partial class WorkshopStepRules
     private static readonly (int First, int Last)[] _blank =
         [(0x034F, 0x034F), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F), (0x2800, 0x2800), (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFFA0, 0xFFA0), (0xE0100, 0xE01EF)];
 
+    /// <summary>Gets whether a step needs an allocated port.</summary>
+    /// <param name="step">The step.</param>
+    /// <returns>True for a server or a native app with a readiness probe.</returns>
+    internal static bool NeedsPort(WorkshopStep step) => step.Kind == WorkshopStepKind.Server || (step.Kind == WorkshopStepKind.App && step.Ready is not null);
+
     /// <summary>The first rule the step breaks, as the end of a sentence that starts with its name.</summary>
     /// <param name="step">The step.</param>
     /// <param name="servers">The names of the servers before it.</param>
     /// <returns>The problem, or null.</returns>
     internal static string? Problem(WorkshopStep step, IReadOnlySet<string> servers) =>
-        Named(step) ?? Words(step) ?? Folder(step.Dir, "dir") ?? Folder(step.Settings, "settings") ?? Kind(step) ?? Ports(step, servers);
+        Named(step) ?? Words(step) ?? Folder(step.Dir, "dir") ?? Folder(step.Settings, "settings") ?? Kind(step) ?? Env(step) ?? Depends(step) ?? Timeout(step) ?? Ports(step, servers);
 
     /// <summary>A name for a message: itself, or a fixed word when it isn't a plain name.</summary>
     /// <param name="name">The name.</param>
@@ -52,14 +57,30 @@ internal static partial class WorkshopStepRules
     {
         WorkshopStepKind.Server => step.Ready is { } ready && ReadyPath.IsMatch(ready) ? null : "is a server and needs \"ready\", a path that starts with one '/'",
         WorkshopStepKind.Command => step.Ready is null && !step.Open ? null : "is a command, so it has no \"ready\" and no \"open\"",
-        _ => "needs \"kind\": command or server",
+        WorkshopStepKind.App => !step.Open && (step.Ready is null || ReadyPath.IsMatch(step.Ready)) ? null : "is an app, so it has no \"open\" and any \"ready\" starts with one '/'",
+        _ => "needs \"kind\": command, server or app",
     };
+
+    private static string? Env(WorkshopStep step) =>
+        step.Env is null || step.Env.All(static p => p.Key.Length > 0 && Seen(p.Key) && Seen(p.Value))
+            ? null
+            : "has an environment variable that is empty, too long or holds a character that isn't seen";
+
+    private static string? Depends(WorkshopStep step) =>
+        step.DependsOn is null || step.DependsOn.All(static d => d.Length > 0 && Seen(d))
+            ? null
+            : "has a depends_on name that is empty, too long or holds a character that isn't seen";
+
+    private static string? Timeout(WorkshopStep step) =>
+        step.ReadyTimeout is null || step.ReadyTimeout.Value >= TimeSpan.Zero
+            ? null
+            : "needs a non-negative ready timeout";
 
     private static string? Ports(WorkshopStep step, IReadOnlySet<string> servers)
     {
         foreach (var match in step.Run.SelectMany(static word => WorkshopPorts.Find(word)))
         {
-            if (match.Length == 0 && step.Kind != WorkshopStepKind.Server)
+            if (match.Length == 0 && !NeedsPort(step))
             {
                 return "is a command and has no port of its own for {port}";
             }

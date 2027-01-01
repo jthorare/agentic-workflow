@@ -20,7 +20,7 @@ The first run on a new Mac needs three things:
 
 1. Xcode, opened once. The .NET iOS workload builds with exactly one Xcode version. `--check` compares the two.
 2. The .NET SDK that `global.json` pins.
-3. The iOS workload: `dotnet workload install ios --version 10.0.403`, the version in `global.json`. It builds with Xcode 27.1.
+3. The iOS workload for your Xcode version. Run `dotnet workload install ios --version 10.0.405.2` for Xcode 27.3 or use `--version 10.0.403` for Xcode 27.1.
 
 The app opens on an iPhone Duo simulator when there is one. The box makes its own simulator from the Duo too, and its pictures show the screen that is on.
 

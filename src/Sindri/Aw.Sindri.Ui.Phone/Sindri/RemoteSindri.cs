@@ -21,6 +21,8 @@ internal static class RemoteSindri
     /// <summary>The one client the app calls Sindri with.</summary>
     internal static HttpMessageHandler Shared { get; } = Handler();
 
+    private static HttpClient Asks { get; } = new(Shared, disposeHandler: false) { MaxResponseContentBufferSize = 64 * 1024 };
+
     // The client sends a call without a token when it can't be read. This phone's call would only be refused then, for a reason that isn't true, so it stays here
     // and gets the true one, in the shape of a refusal by Sindri.
     private const string KeyUnread = """{"title":"PHONE-KEY-UNREAD","detail":"This phone couldn't read its key for this computer, so nothing was sent. Unlock the phone and try again."}""";
@@ -39,12 +41,21 @@ internal static class RemoteSindri
 
     // why: only a call that reached nothing or passed its deadline is worded here, told by its code, because its own text names an address and a port.
     // What Sindri itself refused stays as it said it.
-    private static Error Away(Error error, string? computer) => string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal)
-        ? SindriUiErrors.Unreachable.With($"{computer ?? "Your computer"} can't be reached right now.")
-        : error;
+    // A passed deadline reads the same and stays told apart by its kind: a start that passed it may still be going.
+    private static Error Away(Error error, string? computer)
+    {
+        if (!string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal))
+        {
+            return error;
+        }
+
+        var away = SindriUiErrors.Unreachable.With($"{computer ?? "Your computer"} can't be reached right now.");
+        return SindriUiErrors.IsDeadline(error) ? new Error(away.Code, ErrorKind.Timeout, away.Message) : away;
+    }
 
     /// <summary>The live terminal's socket, with this phone's credential on the upgrade.</summary>
-    internal static ITerminalConnector Terminals(ILinkSecrets secrets, ComputerId computer) => new WebSocketTerminalConnector(new Credential(secrets, computer, unreadIsIo: false), onUpgrade: true);
+    internal static ITerminalConnector Terminals(ILinkSecrets secrets, ComputerId computer) =>
+        new RefusedTerminals(new WebSocketTerminalConnector(new Credential(secrets, computer, unreadIsIo: false), onUpgrade: true), Asks, TimeProvider.System);
 
     private sealed class Refusals(HttpMessageHandler sindri, Action refused) : DelegatingHandler(sindri)
     {

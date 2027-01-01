@@ -18,7 +18,7 @@ internal sealed class FirstThenRest : Panel
     public static readonly StyledProperty<object?> LeadsProperty = AvaloniaProperty.Register<FirstThenRest, object?>(nameof(Leads));
 
     // why: less than three buttons' height of a list or a chat is of no use
-    private const double Least = 132;
+    internal const double Least = 132;
 
     // why: what stays of the first part at the end of a page of two, so that a finger finds the way back beside the list's own scroll
     private const double Handle = 44;

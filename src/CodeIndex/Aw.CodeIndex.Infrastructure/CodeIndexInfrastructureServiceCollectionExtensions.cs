@@ -33,11 +33,13 @@ public static class CodeIndexInfrastructureServiceCollectionExtensions
             .AddSingleton<IEmbedder, OllamaEmbedder>()
             .AddSingleton<ICodeIndexPins>(new FileCodeIndexPins(environment))
             .AddSingleton<IParseQuarantine>(_ => new FileParseQuarantine(settings.IndexDirectory))
-            .AddSingleton<IGraphRunner>(provider => new GraphifyRunner(GraphifyOptions.FromEnvironment(environment), provider.GetRequiredService<IBodyScrubber>()))
+            .AddSingleton<IGraphRunner>(provider =>
+                new GraphifyRunner(GraphifyOptions.FromEnvironment(environment), provider.GetRequiredService<IBodyScrubber>()))
             .AddSingleton<IManifestReader, PackageJsonReader>()
             .AddSingleton<IManifestReader, CsprojReader>()
             .AddSingleton<IManifestReader, CentralPackagesReader>()
             .AddSingleton<IRepoIndexLock, InProcessRepoIndexLock>()
-            .AddSingleton<IIndexStore>(provider => new SqliteIndexStore(settings.IndexDirectory, provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<IRepoIndexLock>()));
+            .AddSingleton<IIndexStore>(provider =>
+                new SqliteIndexStore(settings.IndexDirectory, provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<IRepoIndexLock>()));
     }
 }

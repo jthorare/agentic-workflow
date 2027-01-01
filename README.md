@@ -1,6 +1,6 @@
 # Agentic Workflow
 
-A portable, provider-agnostic workflow toolkit for AI coding agents. It works the same way in **Claude Code**, **Codex**, and **Cursor**: 62 native skills plus 5 fetched external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk), a repo bootstrapper, safety hooks, a cheap-decision judge, Sindri (the C# control plane and workflow engine), and a token-efficiency tool (the rtk command rewriter).
+Agentic Workflow gives AI coding agents the same 62 native skills in **Claude Code**, **Codex**, and **Cursor**. Setup can fetch five external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk). The toolkit includes a repo bootstrapper, safety hooks, a judge for cheap decisions, and the rtk command rewriter to save tokens. Sindri provides the C# control plane and workflow engine.
 
 There is one canonical core: skills, hook logic, MCP servers, and judge. Each provider gets a thin adapter on top. Skills describe *capabilities* ("ask the user", "spawn a subagent", "call an MCP tool"), and each provider maps those to its own tools. See [Providers](#providers) and [`planning/PROVIDERS.md`](planning/PROVIDERS.md).
 
@@ -100,7 +100,6 @@ The toolkit treats Claude Code, Codex, Cursor and the Antigravity CLI (`agy`) as
 | Safety hooks (`config/hooks/`) | Native | Via adapter (`config/hooks/adapters/codex.sh`); trust with `/hooks` | Via adapter (`config/hooks/adapters/cursor.sh`) | Via adapter (`config/hooks/adapters/antigravity.sh`); base hooks only, no lever hooks yet |
 | MCP servers (serena, …) | `claude mcp add --scope user` | `codex mcp add` | merged into `~/.cursor/mcp.json` (may need `cursor-agent mcp enable <name>`) | merged into `~/.gemini/config/mcp_config.json` |
 | Judge model provider | `claude-cli` | `codex-cli` | `cursor-cli` | — |
-| Scorer transcript source | Yes | Yes | Involvement only (no token/cost data) | — |
 | Statusline + shell integration | Yes | — | — | — |
 | Plugin marketplaces | Yes | — | — | — |
 
@@ -208,17 +207,18 @@ The reference files must match the parent commit. Collection checks that both wo
 
 62 native skills, installed as symlinks into each provider's skills directory. Every skill uses the same text for every provider: steps name a capability, and the running agent uses its host's tool for it (see `skills/_shared/capabilities.md`).
 
-A plain `./setup.sh` links the 18 core skills: `simplify`, `split-to-prs`, `attach-diagram-to-pr`, `rootCause`, `bugHunt`, `officeHours`, `withInterview`, `enhancePrompt`, `review`, `postReview`, `addressReview`, `prChampion`, `specToProvenPR`, `shipRelease`, `landAndDeploy`, `canary`, `verify-app` and `ui-evidence`, plus `bootstrap`. Each other skill comes with its pack's flag: `--with-planning`, `--with-scaffolds`, `--with-design`, `--with-ios` or `--with-extra`, or `--with-all` for every pack. The pack lists are in `providers/skill-packs.sh`.
+A plain `./setup.sh` links the 20 core skills: `simplify`, `split-to-prs`, `attach-diagram-to-pr`, `rootCause`, `bugHunt`, `officeHours`, `withInterview`, `enhancePrompt`, `review`, `postReview`, `addressReview`, `prChampion`, `specToProvenPR`, `shipRelease`, `landAndDeploy`, `canary`, `verify-changed`, `verify-app`, `ui-evidence` and `empirical-research`, plus `bootstrap`. Each other skill comes with its pack's flag: `--with-planning`, `--with-scaffolds`, `--with-design`, `--with-ios` or `--with-extra`, or `--with-all` for every pack. The pack lists are in `providers/skill-packs.sh`.
 
 | Stage | Skills |
 |-------|--------|
 | Ideation & planning | `withInterview`, `enhancePrompt`, `officeHours`, `autoplan`, `productReview`, `archReview`, `planDesignReview`, `planDevexReview`, `system-design`, `system-design-video`, `tdd-artifact` (external pack) |
 | Design | `design-analyze`, `design-language`, `design-evolve`, `design-shotgun`, `clickable-prototype`, `design-mockup`, `design-implement`, `design-refine`, `design-verify` (dispatchers auto-detect web/iOS and route to their `-web` / `-ios` sub-skills) |
-| Build & verify | `specToProvenPR`, `verify-app` (→ `verify-web`, `verify-ios`, `verify-desktop`), `ui-evidence`, `ui-before-after`, `formal-verify` |
+| Build & verify | `specToProvenPR`, `verify-changed`, `verify-app`, `ui-evidence`, `formal-verify` |
 | C# scaffolds | `new-package`, `new-slice`, `new-toolkit` |
-| Review | `review`, `postReview`, `addressReview`, `cso` |
+| Review | `review`, `postReview`, `addressReview`, `deslop`, `cso` |
 | Debug & QA | `rootCause`, `bugHunt`, `bugReport`, `bugFixOrchestrator`, `testAudit` |
-| Ship & operate | `shipRelease`, `landAndDeploy`, `canary`, `syncDocs`, `weeklyRetro`, `judge`, `meta` (opt-in: `./setup.sh --with-meta`; Linux and macOS) |
+| Maintain rules | `prune-prose` (manual audit, `./setup.sh --with-extra`) |
+| Ship & operate | `shipRelease`, `landAndDeploy`, `canary`, `syncDocs`, `weeklyRetro`, `harvest-workflow`, `intent-layer-lint`, `empirical-research`, `judge`, `meta` (opt-in: `./setup.sh --with-meta`; Linux and macOS) |
 | Repo setup | `bootstrap` |
 
 Skills write their artifacts to `~/.agentic-workflow/<repo-slug>/<domain>/`, and downstream skills discover them from there.
@@ -288,7 +288,7 @@ bash config/hooks/tests/probe-log.test.sh
 scripts/sync-rules.sh --check
 ```
 
-The full list is under Commands in [`AGENTS.md`](AGENTS.md).
+The full list is in [`docs/reference/commands.md`](docs/reference/commands.md). `aw-commands search <words>` finds one.
 
 ## Repository Layout
 

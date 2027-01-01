@@ -14,14 +14,14 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     [
         nameof(HasIssue), nameof(DisplayIssueTag), nameof(DisplayTitle), nameof(DisplayHeading), nameof(HasPr), nameof(ShowMergeButton), nameof(MergeUnreadNote), nameof(HasMergeUnreadNote), nameof(ShowsPr), nameof(PrStateNote), nameof(HasPrStateNote), nameof(PrText), nameof(PrNumberText), nameof(PrTitle), nameof(PrDiffText), nameof(HasPrDiff), nameof(PrReviewLabel), nameof(HasPrReview), nameof(PrCiLabel), nameof(IsPrCiOk),
         nameof(IsLeftBehind), nameof(IsFailed), nameof(IsWaiting), nameof(IsActive), nameof(IsDoneColumn),
-        nameof(WorkText), nameof(HasWork), nameof(CanOpenLink), nameof(CanOpenInRex), nameof(RexTip),
+        nameof(WorkText), nameof(HasWork), nameof(CanOpenLink), nameof(CanOpenIssue), nameof(ShowsIssueText), nameof(HasCornerLink), nameof(CornerLinkText), nameof(IssueLinkText), nameof(OpenIssueName), nameof(ShowsCardIssueLink), nameof(CardIssueTag), nameof(ShowsPrLine), nameof(CanOpenInRex), nameof(RexTip),
         nameof(StartLine), nameof(HasStartLine), nameof(CanPeek), nameof(ShowMoveMenu), nameof(ShowsReview), nameof(ReviewText), nameof(ReviewName),
         nameof(StatusLine), nameof(HasStatusLine), nameof(IsStatusActive), nameof(IsStatusWaiting), nameof(IsStatusFailed), nameof(IsStatusOk), nameof(IsStatusDone),
         nameof(HasLatestRun), nameof(IsRunChipRunning), nameof(IsRunChipWaiting), nameof(IsRunChipFailed), nameof(IsRunChipSucceeded),
         nameof(RunChipLabel), nameof(LatestRunText), nameof(LatestRunTooltip),
         nameof(StopReasonText), nameof(StopNextStep), nameof(HasStopReason), nameof(HasCardStopReason), nameof(StopDetail), nameof(HasStopDetail),
         nameof(WaitingQuestion), nameof(HasWaitingQuestion), nameof(HasLiveChatSession), nameof(HasAutoMoveNote), nameof(AutoMoveWaits),
-        nameof(BranchText), nameof(HasBranch), nameof(PullRequestsHeadText), nameof(DetailAgentStatus),
+        nameof(BranchText), nameof(HasBranch), nameof(HasLinkedBranch), nameof(PullRequestsHeadText), nameof(DetailAgentStatus),
         nameof(HasServedStatus), nameof(StatusWord), nameof(CardLine), nameof(IsLineQuiet), nameof(IsToneActive), nameof(ShowsRunChip), nameof(ShowsStatusText),
     ];
 
@@ -205,8 +205,8 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     /// <summary>True when there is a sessions or worktrees line.</summary>
     public bool HasWork => SessionCount > 0 || WorktreeCount > 0;
 
-    /// <summary>The first worktree or branch name for the Detail Panel.</summary>
-    public string BranchText => _worktrees.Count > 0 ? BoardText.Clean(_worktrees[0]) : string.Empty;
+    /// <summary>The linked branch or first worktree name for the Detail Panel.</summary>
+    public string BranchText => LinkedBranch.Length > 0 ? LinkedBranch : _worktrees.Count > 0 ? BoardText.Clean(_worktrees[0]) : string.Empty;
 
     /// <summary>True when a worktree/branch name is known.</summary>
     public bool HasBranch => BranchText.Length > 0;

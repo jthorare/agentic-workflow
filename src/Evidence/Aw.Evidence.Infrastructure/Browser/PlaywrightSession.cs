@@ -25,6 +25,7 @@ internal sealed partial class PlaywrightSession : IBrowserSession
     private readonly IPage _page;
     private readonly ResolvedHost _host;
     private readonly bool _recording;
+    private readonly PageWatch _watch;
     private string? _leftFor;
 
     internal PlaywrightSession(IBrowserContext context, IPage page, ResolvedHost host, bool recording, string browserVersion)
@@ -37,6 +38,7 @@ internal sealed partial class PlaywrightSession : IBrowserSession
                 Note(frame.Url);
             }
         };
+        _watch = new PageWatch(page);
     }
 
     /// <inheritdoc/>
@@ -177,6 +179,13 @@ internal sealed partial class PlaywrightSession : IBrowserSession
         {
             // Already closed (StopRecordingAsync), the browser is gone, or it didn't close in time; nothing more to do here.
         }
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask<PageState> PageStateAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return await _watch.LookAsync().ConfigureAwait(false);
     }
 
     private async Task GotoCheckedAsync(string path, TimeSpan timeout)

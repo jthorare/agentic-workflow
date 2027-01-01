@@ -75,14 +75,14 @@ public abstract partial class IndexStoreContract
         {
             Succeeds(await build.WriteFiles([FileOf("src/A.cs", run, stop, type, bare)], _none), "writing");
 
-            var first = Ok(await build.EmbedCandidates(10, _none), "candidates");
+            var first = Ok(await build.EmbedCandidates(after: null, 10, _none), "candidates");
             Expect.That(first.Select(c => (c.Symbol.Value, c.Body)).SequenceEqual([(type.Ref.Value, "class body"), (run.Ref.Value, "run body"), (stop.Ref.Value, "stop body")]), "bodied symbols in ref order, with their text, a type among them");
-            Expect.That(Ok(await build.EmbedCandidates(1, _none), "one candidate").Count == 1, "the limit caps the list");
+            Expect.That(Ok(await build.EmbedCandidates(after: null, 1, _none), "one candidate").Count == 1, "the limit caps the list");
             Expect.That(Ok(await build.CountEmbeddings(_none), "counting") == new EmbeddingProgress(0, 3), "none embedded; the three bodied symbols should be");
 
             Succeeds(await build.WriteEmbeddings([new EmbeddingRecord(run.Ref, "model-1", new float[] { 1, 0 })], _none), "writing a vector");
 
-            Expect.That(Ok(await build.EmbedCandidates(10, _none), "candidates").Select(c => c.Symbol).SequenceEqual([type.Ref, stop.Ref]), "an embedded symbol is no longer a candidate");
+            Expect.That(Ok(await build.EmbedCandidates(after: null, 10, _none), "candidates").Select(c => c.Symbol).SequenceEqual([type.Ref, stop.Ref]), "an embedded symbol is no longer a candidate");
             Expect.That(Ok(await build.CountEmbeddings(_none), "counting") == new EmbeddingProgress(1, 3), "one of three is embedded");
         }
     }
@@ -120,7 +120,7 @@ public abstract partial class IndexStoreContract
             Succeeds(await build.WriteFiles([FileOf("src/A.cs", refused, fine)], _none), "writing");
             Succeeds(await build.WriteEmbeddings([new EmbeddingRecord(refused.Ref, "m", ReadOnlyMemory<float>.Empty), new EmbeddingRecord(fine.Ref, "m", new float[] { 1, 0 })], _none), "writing a marker and a vector");
 
-            Expect.That(Ok(await build.EmbedCandidates(10, _none), "candidates").Count == 0, "a refused symbol is not picked up again");
+            Expect.That(Ok(await build.EmbedCandidates(after: null, 10, _none), "candidates").Count == 0, "a refused symbol is not picked up again");
             Expect.That(Ok(await build.CountEmbeddings(_none), "counting") == new EmbeddingProgress(1, 2) { Refused = 1 }, "one embedded, one refused, both embeddable");
             Succeeds(await build.Publish(Meta(), _none), "publishing");
         }
@@ -128,7 +128,7 @@ public abstract partial class IndexStoreContract
         var next = await Begin(store, incremental: true);
         await using (next)
         {
-            Expect.That(Ok(await next.EmbedCandidates(10, _none), "candidates").Count == 0, "the marker is carried into the next build");
+            Expect.That(Ok(await next.EmbedCandidates(after: null, 10, _none), "candidates").Count == 0, "the marker is carried into the next build");
             Expect.That(Ok(await next.CountEmbeddings(_none), "counting") == new EmbeddingProgress(1, 2) { Refused = 1 }, "and still counted as refused");
         }
     }

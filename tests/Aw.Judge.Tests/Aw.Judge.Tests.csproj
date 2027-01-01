@@ -15,6 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Judge/Aw.Judge.Core/Aw.Judge.Core.csproj" />
     <ProjectReference Include="../../src/Judge/Aw.Judge.Features/Aw.Judge.Features.csproj" />
+    <ProjectReference Include="../../src/Judge/Aw.Judge.Imaging/Aw.Judge.Imaging.csproj" />
     <ProjectReference Include="../../src/Judge/Aw.Judge.Infrastructure/Aw.Judge.Infrastructure.csproj" />
     <ProjectReference Include="../../src/Judge/Aw.Judge.Host/Aw.Judge.Host.csproj" />
     <ProjectReference Include="../Aw.Judge.Testing/Aw.Judge.Testing.csproj" />

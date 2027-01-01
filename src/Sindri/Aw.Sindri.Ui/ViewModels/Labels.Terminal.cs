@@ -76,6 +76,10 @@ internal static partial class Labels
 
     internal const string TerminalRemoveWorktree = "Remove worktree";
 
+    internal const string TerminalRemovingWorktree = "Removing the worktree…";
+
+    internal const string TerminalWorktreeRemoved = "Worktree removed.";
+
     internal const string TerminalDiscardSession = "Discard session";
 
     /// <summary>The footer while Reconnecting: no button, so F6 does nothing.</summary>

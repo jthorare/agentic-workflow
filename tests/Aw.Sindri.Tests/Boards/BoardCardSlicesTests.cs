@@ -49,7 +49,7 @@ public sealed class BoardCardSlicesTests
         var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Slice.Events, none, new FakeLaunchFiles());
         var composer = new OpenPrBoardComposer(views, new FakeReviewFacts(), new NoSummaries(), h.Boards.Slice.Profiles, h.Boards.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), new InMemorySessionSnapshot()));
         var boards = new BoardReading(views, composer, new CardStatuses(new InMemorySessionSnapshot(), h.Boards.Slice.Clock));
-        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid(), wakes ?? new NoWakes()), boards, seats ?? new NoCardSeat(), Microsoft.Extensions.Logging.Abstractions.NullLogger<GetBoardCardService>.Instance);
+        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid(), wakes ?? new NoWakes()), boards, new CardExtras(seats ?? new NoCardSeat(), new CardReplyServiceTests.SaidBrief(), Microsoft.Extensions.Logging.Abstractions.NullLogger<CardExtras>.Instance));
     }
 
     [Fact, Trait("Lane", "integration")]
@@ -212,6 +212,7 @@ public sealed class BoardCardSlicesTests
     [Theory, Trait("Lane", "unit")]
     [InlineData("#5230 some title", "GH-5230")]
     [InlineData("https://github.com/acme/api/issues/41 login times out", "GH-41")]
+    [InlineData("https://github.com/acme/api/issues/41#issuecomment-345 login times out", "GH-41")]
     [InlineData("Fix the #2 crash", null)]
     public async Task A_typed_title_that_names_an_issue_gives_the_card_its_key(string title, string? key)
     {
@@ -243,8 +244,9 @@ public sealed class BoardCardSlicesTests
     {
         var rows = BoardRows.All.Where(static r => r.Route?.StartsWith("/sindri/board-cards", StringComparison.Ordinal) == true && string.Equals(r.Ui, "ready", StringComparison.Ordinal) && !r.OwnerOnly).ToList();
 
-        Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard", "ArchiveBoardCard:remove", "ArchiveBoardCard:restore", "SetBoardCardDetails", "SetBoardCardHandsOff", "MoveBoardCard", "FinishColumnSkill"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
-        Assert.All(rows, static r => Assert.Equal((ActionClass.Desk, true, true), (r.Class, r.SessionOk, r.ReadsViews)));
+        Assert.Equal(["UpsertBoardCard", "LinkBoardCard", "ReopenBoardCard", "ArchiveBoardCard:remove", "ArchiveBoardCard:restore", "SetBoardCardDetails", "SetBoardCardHandsOff", "FreezeProofCheck", "ProveFix", "MoveBoardCard", "FinishColumnSkill"], rows.Select(static r => r.Action.Value), StringComparer.Ordinal);
+        // 'prove' runs for minutes, so it is a job
+        Assert.All(rows, static r => Assert.Equal(string.Equals(r.Action.Value, "ProveFix", StringComparison.Ordinal) ? (ActionClass.Job, true, false) : (ActionClass.Desk, true, true), (r.Class, r.SessionOk, r.ReadsViews)));
     }
 
     [Fact, Trait("Lane", "unit")]

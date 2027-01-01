@@ -40,6 +40,7 @@ internal sealed partial class PhoneScreens
             return PhoneLabels.NotForgotten(computer, refused.Message);
         }
 
+        _link.Drop(computer.Id);
         _book.Remove(computer.Id);
         ShowComputers();
         return null;

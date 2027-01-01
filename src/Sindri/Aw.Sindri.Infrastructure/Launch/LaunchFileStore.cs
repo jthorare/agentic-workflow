@@ -105,6 +105,8 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         OwnerOnly.WriteAtomically(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SindriLineSuffix), Encoding.UTF8.GetBytes(line));
     }
 
+    public bool Brief(LaunchId launch, string prompt, string? context) => ColumnBriefFile.Put(options.LaunchesDirectory, launch, prompt, context);
+
     // why: '.prompted' stands in for a session whose hooks mark no owner; once Sindri typed a line itself, it must not
     public DateTimeOffset? OwnerPromptedAt(LaunchId launch) =>
         MarkAt(LaunchFiles.OwnerPromptedName(launch)) ?? (MarkAt(launch.Value + LaunchFiles.SindriPromptedSuffix) is null ? PromptedAt(launch) : null);
@@ -272,6 +274,7 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SessionNoteSuffix));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SindriLineSuffix));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SindriPromptedSuffix));
+        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.BriefSuffix));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.PromptedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.OwnerPromptedName(launch)));   // why: after '.prompted', which stands in for it when it is absent
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.TakenOverName(launch)));
@@ -291,6 +294,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         }
     }
 
-    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|started|tool-running|background-work|background-since|waiting-noted|nudged|reminded|prompted|owner-prompted|sindri-line|sindri-prompted|switch|session-note|lock-wait|wrap\\.log)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("^(?<launch>LCH-[0-9a-f]{32})\\.(?:capture\\.json|session-id|turn-ended|turn-failed|started|tool-running|background-work|background-since|waiting-noted|nudged|reminded|prompted|owner-prompted|sindri-line|sindri-prompted|brief|switch|session-note|lock-wait|wrap\\.log)\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PerLaunch { get; }
 }

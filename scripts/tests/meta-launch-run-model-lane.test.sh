@@ -17,7 +17,7 @@ stop_pids() {
   [ -n "$hp" ] && wait "$hp" 2> /dev/null
   return 0
 }
-cleanup() { stop_pids; rm -r "$WORK"; }
+cleanup() { stop_pids; rm -rf "$WORK"; }
 trap cleanup EXIT
 
 sed -n '/^run_model_lane() {/,/^}/p' "$DIR/tests/meta-launch.test.sh" > "$WORK/fn.sh"

@@ -14,14 +14,12 @@ internal sealed class FileSystemRepoTree(string root) : IRepoTree
     /// <summary>The largest file a criterion reads; a bigger one reads as missing.</summary>
     internal const long MaxReadBytes = 1024 * 1024;
 
-    public string? ReadText(string path)
+    public long? ByteLength(string path)
     {
         try
         {
             var file = new FileInfo(Full(path));
-            return Unlinked(path) && file.Exists && file.Length <= MaxReadBytes && Inside(file.FullName)
-                ? File.ReadAllText(file.FullName)
-                : null;
+            return Inside(file.FullName) && Unlinked(path) && file.Exists ? file.Length : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -29,34 +27,52 @@ internal sealed class FileSystemRepoTree(string root) : IRepoTree
         }
     }
 
-    public IReadOnlyList<string> Files(string directory, string suffix)
+    public string? ReadText(string path)
     {
-        var start = Full(directory);
-        var found = new List<string>();
-        if (Unlinked(directory) && Directory.Exists(start))
+        try
         {
-            Walk(start, suffix, found);
+            return ByteLength(path) is <= MaxReadBytes ? File.ReadAllText(Full(path)) : null;
         }
-
-        found.Sort(StringComparer.Ordinal);
-        return found;
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
-    private void Walk(string directory, string suffix, List<string> found)
+    public IReadOnlyList<string> Files(string directory, string suffix) => ListFiles(directory, suffix).Paths;
+
+    public IReadOnlyList<string>? TryFiles(string directory, string suffix)
+    {
+        var (paths, complete) = ListFiles(directory, suffix);
+        return complete ? paths : null;
+    }
+
+    private (List<string> Paths, bool Complete) ListFiles(string directory, string suffix)
+    {
+        var found = new List<string>();
+        var complete = Unlinked(directory) && Walk(Full(directory), suffix, found);
+        found.Sort(StringComparer.Ordinal);
+        return (found, complete);
+    }
+
+    private bool Walk(string directory, string suffix, List<string> found)
     {
         try
         {
             found.AddRange(Directory.EnumerateFiles(directory)
                 .Where(f => Path.GetFileName(f).EndsWith(suffix, StringComparison.Ordinal) && new FileInfo(f).LinkTarget is null)
                 .Select(Relative));
+            var complete = true;
             foreach (var child in Directory.EnumerateDirectories(directory).Where(IsWalked))
             {
-                Walk(child, suffix, found);
+                complete &= Walk(child, suffix, found);
             }
+
+            return complete;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // why: an unreadable directory contributes nothing, like a missing one
+            return false;
         }
     }
 

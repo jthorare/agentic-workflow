@@ -16,8 +16,10 @@ internal static class LinearServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         return services
-            .AddScoped<IValidator<ListLinearIssuesRequest>, AcceptAllValidator<ListLinearIssuesRequest>>().AddQuery<ListLinearIssuesRequest, ListLinearIssuesResponse, ListLinearIssuesService>()
-            .AddScoped<IValidator<GetLinearIssueRequest>, AcceptAllValidator<GetLinearIssueRequest>>().AddQuery<GetLinearIssueRequest, GetLinearIssueResponse, GetLinearIssueService>()
+            .AddScoped<IValidator<ListLinearIssuesRequest>, AcceptAllValidator<ListLinearIssuesRequest>>()
+            .AddQuery<ListLinearIssuesRequest, ListLinearIssuesResponse, ListLinearIssuesService>()
+            .AddScoped<IValidator<GetLinearIssueRequest>, AcceptAllValidator<GetLinearIssueRequest>>()
+            .AddQuery<GetLinearIssueRequest, GetLinearIssueResponse, GetLinearIssueService>()
             .AddScoped<LinearScopes>()
             .AddScoped<ILinearWriteGate, ContextLinearWriteGate>()
             .AddScoped<ILinearIssueFacts, ContextLinearIssueFacts>()
@@ -33,7 +35,8 @@ internal static class LinearServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         return services
-            .AddScoped<IValidator<ChangeLinearIssueRequest>, AcceptAllValidator<ChangeLinearIssueRequest>>().AddCommand<ChangeLinearIssueRequest, LinearChangeResult, ChangeLinearIssueService>()
+            .AddScoped<IValidator<ChangeLinearIssueRequest>, AcceptAllValidator<ChangeLinearIssueRequest>>()
+            .AddCommand<ChangeLinearIssueRequest, LinearChangeResult, ChangeLinearIssueService>()
             .AddScoped<ILinearWriteScope, ContextLinearWriteScope>()
             .AddScoped<ILinearWriteRecorder, LedgerLinearWriteRecorder>();
     }

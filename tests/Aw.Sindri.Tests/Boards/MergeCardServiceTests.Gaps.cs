@@ -1,7 +1,6 @@
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Forge;
-using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Core.Reviews.Readiness;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Testing;
@@ -29,13 +28,13 @@ public sealed partial class MergeCardServiceTests
     }
 
     [Fact]
-    public async Task A_paired_device_is_refused_at_the_service()
+    public async Task An_unpaired_remote_caller_is_refused_at_the_service()
     {
         var card = await Card(Green(1));
         using var entered = _rig.H.Boards.Slice.Callers.Enter(A.Caller().Human().Build() with
         {
             Class = CallerClass.RemoteHuman,
-            RemoteDevice = DeviceId.From("dev_" + new string('1', 32)),
+            RemoteDevice = null,
         });
         var service = new MergeCardService(_rig.H.Boards.Slice.Callers, _rig.H.Cards(), _rig.Gate, _forge, new InMemoryProfiles(), _rig.H.Boards.Slice.Clock, Look());
 

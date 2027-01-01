@@ -80,7 +80,7 @@ internal sealed partial class SpendWarmHost(IAgentCatalog catalog, ILaunchSpend 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Spend warm pass started for {Agents} agents")]
     private static partial void LogStarted(ILogger logger, int agents);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Spend warm pass ended for {Agents} agents in {ElapsedMs} ms")]
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Spend warm pass ended for {Agents} agents in {ElapsedMs} ms")]
     private static partial void LogEnded(ILogger logger, int agents, long elapsedMs);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The spend warm pass threw {Type}: {Detail}; trying on the next pass")]

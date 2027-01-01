@@ -35,6 +35,9 @@ internal sealed class OsSessionProcesses : ISessionProcesses
         return string.IsNullOrWhiteSpace(line) ? null : line.Trim();
     }
 
+    public IReadOnlySet<int>? StartedWith(string name, string value, CancellationToken cancellationToken) =>
+        OperatingSystem.IsLinux() ? ProcStartedWith(name, value, cancellationToken) : PsStartedWith(name, value, cancellationToken);
+
     public void Signal(int pid, int signal) => _ = Libc.Signal(pid, signal);   // a process that just ended is what was wanted
 
     private static string Text(int number) => number.ToString(CultureInfo.InvariantCulture);
@@ -44,14 +47,57 @@ internal sealed class OsSessionProcesses : ISessionProcesses
             ? [.. PsOutput.Parse(output, _ownUid).Select(static row => new SessionProcess(row.Pid, row.ParentPid, row.StartTicks))]
             : null;
 
+    private IReadOnlySet<int>? PsStartedWith(string name, string value, CancellationToken cancellationToken) =>
+        _tools.Run(PsOutput.Tool, PsEnvironment.WithEnvironment, cancellationToken) is { } shown
+        && _tools.Run(PsOutput.Tool, PsEnvironment.WithoutEnvironment, cancellationToken) is { } plain
+            ? PsEnvironment.StartedWith(name, value, shown, plain)
+            : null;
+
+    private static HashSet<int>? ProcStartedWith(string name, string value, CancellationToken cancellationToken)
+    {
+        HashSet<int> pids = [];
+        try
+        {
+            foreach (var pid in ProcPids())
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return null;
+                }
+
+                if (ProcFiles.Environ("/proc/" + Text(pid) + "/environ").Contains(KeyValuePair.Create(name, value)))
+                {
+                    _ = pids.Add(pid);
+                }
+            }
+
+            return pids;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static IEnumerable<int> ProcPids()
+    {
+        foreach (var directory in Directory.EnumerateDirectories("/proc"))
+        {
+            if (int.TryParse(Path.GetFileName(directory), NumberStyles.None, CultureInfo.InvariantCulture, out var pid))
+            {
+                yield return pid;
+            }
+        }
+    }
+
     private List<SessionProcess>? ProcTable()
     {
         try
         {
             List<SessionProcess> rows = [];
-            foreach (var directory in Directory.EnumerateDirectories("/proc"))
+            foreach (var pid in ProcPids())
             {
-                if (int.TryParse(Path.GetFileName(directory), NumberStyles.None, CultureInfo.InvariantCulture, out var pid) && ProcRow(pid) is { } row)
+                if (ProcRow(pid) is { } row)
                 {
                     rows.Add(row);
                 }

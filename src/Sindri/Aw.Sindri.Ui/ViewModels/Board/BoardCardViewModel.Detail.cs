@@ -120,9 +120,11 @@ internal sealed partial class BoardCardViewModel
     /// <summary>The popover's link button: opens the PR in the browser, only when its link is https; a second call before the answer does nothing.</summary>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>True when the system took the link.</returns>
-    internal async Task<bool> OpenLink(CancellationToken cancellationToken)
+    internal Task<bool> OpenLink(CancellationToken cancellationToken) => Open(Link, cancellationToken);
+
+    private async Task<bool> Open(Uri? page, CancellationToken cancellationToken)
     {
-        if (_openingLink || Link is not { } link)
+        if (_openingLink || page is not { } link)
         {
             return false;
         }

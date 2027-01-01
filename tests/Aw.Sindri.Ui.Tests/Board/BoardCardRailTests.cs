@@ -649,8 +649,7 @@ public sealed partial class BoardCardRailTests
             hub.SelectCard(card);
             var dialled = _connector.Connected.Count;
             hub.DetailTerminal.RetryNow();
-            await Until(window, () => _connector.Connected.Count > dialled);
-            Settle(window);
+            await Until(window, () => _connector.Connected.Count > dialled && hub.DetailTerminal.State == TerminalState.Starting);
 
             Assert.Contains(session, _connector.Connected[^1], StringComparison.Ordinal);
             Assert.Equal((TerminalState.Starting, false), (hub.DetailTerminal.State, Named<Border>(panel, "DetailRailBar").IsEffectivelyVisible));
@@ -684,7 +683,12 @@ public sealed partial class BoardCardRailTests
         var card = hub.SelectedCard!;
         hub.CloseDetail();
         Settle(window);
-        Answer(outcome, Session);
+        _server.Wake = body =>
+        {
+            // why: an agent that already runs, or that a message waits for, has the seat; a seat with nobody on it would take the line away
+            _server.CardReplies = string.Equals(outcome, "uncertain", StringComparison.Ordinal) ? _server.CardReplies : Starting(Session);
+            return Task.FromResult<Result<CardWakeResult>>(new CardWakeResult(body.RequestId, outcome, Session: Session));
+        };
 
         await card.RunPrimaryQuickActionAsync(Token);
 
@@ -1250,15 +1254,18 @@ public sealed partial class BoardCardRailTests
             return true;
         }, Token);
 
-    private static async Task Until(Window window, Func<bool> done)
+    // A socket that closes by itself is read on the pool: the wait also ends only when the terminal has heard of the close.
+    private async Task Until(Window window, Func<bool> done)
     {
-        for (var tries = 0; tries < 100 && !done(); tries++)
+        bool Settled() => done() && (_connector.StaysOpen || _connector.Live == 0);
+        for (var tries = 0; tries < 100 && !Settled(); tries++)
         {
             await Task.Delay(20, Token);
             Settle(window);
         }
 
-        Assert.True(done());
+        Settle(window);
+        Assert.True(Settled());
     }
 
     private static void Press(Button button) => button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));

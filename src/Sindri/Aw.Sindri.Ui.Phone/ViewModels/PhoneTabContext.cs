@@ -15,6 +15,52 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed record PhoneTabContext(
     Computer Computer, SindriApiClient Api, Func<Uri> Address, IAppLock Owner, ILinkSecrets Secrets, TimeProvider Clock, Action<PhonePage> Show)
 {
+    internal string? FeatureMismatch(System.Net.HttpStatusCode? status, string? code, string feature) =>
+        RemoteFeatureMismatch.Message(status, code, Computer.Name, feature);
+
+    internal BiometricGate BiometricGate { get; } = new(Owner);
+
+    internal Action<PhoneTabId> Select { get; set; } = static _ => { };
+
+    internal Action<string, string?>? BoardRequested { get; set; }
+
+    internal Action<string, int>? ReviewRequested { get; set; }
+
+    internal Action<MatePromptContext>? MateRequested { get; set; }
+
+    internal Action<string?, string?>? StartRequested { get; set; }
+
+    internal void OpenBoard(string boardId, string? cardId = null)
+    {
+        BoardRequested?.Invoke(boardId, cardId);
+        Select(PhoneTabId.Boards);
+    }
+
+    internal void OpenReview(string repo, int number)
+    {
+        ReviewRequested?.Invoke(repo, number);
+        Select(PhoneTabId.Reviews);
+    }
+
+    internal void OpenMateWithPrompt(MatePromptContext context)
+    {
+        MateRequested?.Invoke(context);
+        Select(PhoneTabId.Mate);
+    }
+
+    internal void OpenStartAgent(string? repo = null, string? prompt = null) => StartRequested?.Invoke(repo, prompt);
+
+    internal static int ExternalOpenTaps => LinkNote.ExternalOpenTaps;
+
+    /// <summary>Gets the folder that keeps what was typed into chats and not sent, or null on a phone that keeps none.</summary>
+    public string? ChatFolder { get; init; }
+
     /// <summary>Gets the way to a question in Needs You.</summary>
     public NeedsYouDoor NeedsYou { get; } = new();
+
+    /// <summary>Gets what takes a page off that lies over the tabs and brings a tab up, by that tab's view model.</summary>
+    public Action<IPhoneTab> BringUp { get; set; } = static _ => { };
+
+    /// <summary>Gets where the start form's prompt is kept.</summary>
+    public KeptPrompt Prompt { get; init; } = KeptPrompt.InMemory();
 }

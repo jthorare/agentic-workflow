@@ -51,9 +51,21 @@ internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatal
         var sandboxed = await launchFacts.Sandboxes(matching.Concat(endedVisible.Select(static e => e.Session)).Select(static s => s.LaunchId).OfType<LaunchId>(), cancellationToken).ConfigureAwait(false);
         var names = await launchFacts.Names(steps, cancellationToken).ConfigureAwait(false);
         var shown = matching.Select(s => launchFacts.WithOwnWork(LaunchNames.Named(Row(s, paths, steps, sandboxed), names))).ToList();
+        await NameCardAgents(shown, cancellationToken).ConfigureAwait(false);
         var ended = endedVisible.Select(e => Ended(e, paths, steps, sandboxed)).Select(e => e with { Session = LaunchNames.Named(e.Session, names) }).ToList();
         var counts = new SessionCounts(visible.Count, visible.Count(static s => s.State == SessionState.Asking), visible.Count(static s => s.LaunchId is null));
         return new SessionList(shown, ended, current.Problems, counts, shown.Count == 0 ? EmptyText : null, current.ObservedAt);
+    }
+
+    private async ValueTask NameCardAgents(List<SessionRow> shown, CancellationToken cancellationToken)
+    {
+        if (callers.Current?.Class is CallerClass.Human or CallerClass.RemoteHuman)
+        {
+            for (var i = 0; i < shown.Count; i++)
+            {
+                shown[i] = await launchFacts.WithCard(shown[i], cancellationToken).ConfigureAwait(false);
+            }
+        }
     }
 
     private static bool Matches(ListSessionsRequest request, ObservedSession s) =>

@@ -1,17 +1,15 @@
+using System.Text;
 using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Workshop;
-using Aw.Sindri.Infrastructure.Locks;
 
 namespace Aw.Sindri.Infrastructure.Workshop;
 
-/// <summary><see cref="IWorkshopFiles"/> on disk. The file and each path in it are judged by their real place: one that leads out of the repo is refused.</summary>
+/// <summary><see cref="IWorkshopFiles"/> on disk. Checks 'process-compose.yaml' / '.yml' before '.agentic-workflow/workshop.json'. Paths leaving the repo are refused.</summary>
 internal sealed class FileWorkshopFiles : IWorkshopFiles
 {
-    private const int MaxBytes = 64 * 1024;
-
     private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(WorkshopJsonContext.Default);
 
     public string Normal(string path) => RealPath.Normal(path);
@@ -24,27 +22,107 @@ internal sealed class FileWorkshopFiles : IWorkshopFiles
 
     private static Result<WorkshopPlan> Load(string root)
     {
-        if (Place(root, WorkshopPlan.RelativePath) is not { } file)
+        var compose = TryLoadCompose(root);
+        if (compose.IsError)
+        {
+            return compose.Error;
+        }
+
+        if (compose.Value is { } composeSteps)
+        {
+            return Finalize(root, composeSteps);
+        }
+
+        return LoadJson(root);
+    }
+
+    private static Result<IReadOnlyList<WorkshopStep>?> TryLoadCompose(string root)
+    {
+        foreach (var name in ProcessComposeParser.FileNames)
+        {
+            if (WorkshopPlace.Of(root, name) is not { } file)
+            {
+                return SindriErrors.WorkshopFileInvalid.With(name + " leads out of the repo");
+            }
+
+            var bytes = Bytes(root, file, name);
+            if (bytes.IsError)
+            {
+                if (string.Equals(bytes.Error.Code, SindriErrors.WorkshopFileMissing.Code, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                return bytes.Error;
+            }
+
+            var text = Encoding.UTF8.GetString(bytes.Value);
+            if (text.Length > 0 && text[0] == '\uFEFF')
+            {
+                text = text[1..];
+            }
+
+            var parsed = ProcessComposeParser.Parse(text);
+            if (parsed.IsError || parsed.Value is not null)
+            {
+                return parsed;
+            }
+        }
+
+        return Results.Success<IReadOnlyList<WorkshopStep>?>(value: null);
+    }
+
+    private static Result<WorkshopPlan> LoadJson(string root)
+    {
+        if (WorkshopPlace.Of(root, WorkshopPlan.RelativePath) is not { } file)
         {
             return SindriErrors.WorkshopFileInvalid.With(WorkshopPlan.RelativePath + " leads out of the repo");
         }
 
-        var bytes = Bytes(root, file);
+        var bytes = Bytes(root, file, WorkshopPlan.RelativePath);
         if (bytes.IsError)
         {
             return bytes.Error;
         }
 
         var read = AwJson.Deserialize<WorkshopFile>(bytes.Value, _json);
-        var plan = read.IsError ? SindriErrors.WorkshopFileInvalid.With(read.Error.Message) : Checked(read.Value);
-        return plan.IsError ? plan : Leaving(root, plan.Value) ?? plan;
+        var steps = read.IsError ? SindriErrors.WorkshopFileInvalid.With(read.Error.Message) : CheckedSteps(read.Value);
+        return steps.IsError ? steps.Error : Finalize(root, steps.Value);
+    }
+
+    private static Result<WorkshopPlan> Finalize(string root, IReadOnlyList<WorkshopStep> steps)
+    {
+        var plan = WorkshopPlan.Create(steps);
+        if (plan.IsError)
+        {
+            return plan;
+        }
+
+        if (Leaving(root, plan.Value) is { } leaving)
+        {
+            return leaving;
+        }
+
+        var settings = new List<WorkshopSettingsFile>();
+        foreach (var named in plan.Value.SettingsFiles)
+        {
+            var one = WorkshopSettings.Read(root, named.Path);
+            if (one.IsError)
+            {
+                return one.Error;
+            }
+
+            settings.Add(one.Value);
+        }
+
+        return WorkshopPlan.Create(plan.Value.Steps, settings);
     }
 
     private static Error? Leaving(string root, WorkshopPlan plan)
     {
         foreach (var step in plan.Steps)
         {
-            var field = step.Dir is { } dir && Place(root, dir) is null ? "dir" : step.Settings is { } settings && Place(root, settings) is null ? "settings" : null;
+            var field = step.Dir is { } dir && WorkshopPlace.Of(root, dir) is null ? "dir" : step.Settings is { } settings && WorkshopPlace.Of(root, settings) is null ? "settings" : null;
             if (field is not null)
             {
                 return SindriErrors.WorkshopFileInvalid.With($"step '{step.Name}' has a \"{field}\" that leads out of the repo");
@@ -54,32 +132,18 @@ internal sealed class FileWorkshopFiles : IWorkshopFiles
         return null;
     }
 
-    /// <summary>Where a path of the repo really is, or null when that is outside the repo or can't be found out. A part that isn't there yet counts as written.</summary>
-    private static string? Place(string root, string path) =>
-        RealPath.Of(Path.Combine(root, path)) is { } real && (string.Equals(real, root, StringComparison.Ordinal) || real.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) ? real : null;
-
-    private static Result<byte[]> Bytes(string root, string file)
+    private static Result<byte[]> Bytes(string root, string file, string relative)
     {
         try
         {
-            using var handle = Libc.OpenWithoutWaiting(file);
-            if (RandomAccess.GetLength(handle) == 0)
-            {
-                return SindriErrors.WorkshopFileInvalid.With("the file is empty or isn't a plain file");
-            }
-
-            var bytes = new byte[MaxBytes + 1];   // one more than fits, so a file that is too large is seen without reading the rest
-            var count = 0;
-            while (count < bytes.Length && RandomAccess.Read(handle, bytes.AsSpan(count), count) is > 0 and var more)
-            {
-                count += more;
-            }
-
-            return count > MaxBytes ? SindriErrors.WorkshopFileInvalid.With("the file is larger than 64 KB") : Results.Success(bytes[..count]);
+            var bytes = WorkshopPlace.Bytes(file);
+            return bytes.Length == 0 ? SindriErrors.WorkshopFileInvalid.With("the file is empty or isn't a plain file")
+                : bytes.Length > WorkshopPlace.MaxBytes ? SindriErrors.WorkshopFileInvalid.With("the file is larger than 64 KB")
+                : Results.Success(bytes);
         }
         catch (FileNotFoundException)
         {
-            return SindriErrors.WorkshopFileMissing.With("no " + WorkshopPlan.RelativePath + " in " + root);
+            return SindriErrors.WorkshopFileMissing.With("no " + relative + " in " + root);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -87,7 +151,7 @@ internal sealed class FileWorkshopFiles : IWorkshopFiles
         }
     }
 
-    private static Result<WorkshopPlan> Checked(WorkshopFile file)
+    private static Result<IReadOnlyList<WorkshopStep>> CheckedSteps(WorkshopFile file)
     {
         if (file.Version != 1)
         {
@@ -105,6 +169,6 @@ internal sealed class FileWorkshopFiles : IWorkshopFiles
             steps.Add(new WorkshopStep(step.Name, step.Kind, [.. step.Run.OfType<string>()], step.Dir, step.Ready, step.Settings, step.Open));
         }
 
-        return WorkshopPlan.Create(steps);
+        return steps;
     }
 }

@@ -75,8 +75,19 @@ public static class ContextInfrastructureServiceCollectionExtensions
             .AddSingleton<IIntentStore, SqliteIntentStore>()
             .AddSingleton<IRecordStore, SqliteRecordStore>()
             .AddSingleton<ISourceIdentityStore, SqliteSourceIdentityStore>().AddSingleton<ILibraryStore, SqliteLibraryStore>()
-            .AddSingleton<ISourceViewers, LinearViewers>().AddSingleton<ILinearLookups, LinearLookups>().AddSingleton<ILinearLookupStore, SqliteLinearLookupStore>().AddSingleton<ILinearProjectUpdateStore, SqliteLinearProjectUpdateStore>().AddSingleton<ILinearProjectUpdates, LinearProjectUpdates>().AddSingleton<ILinearIssueStore, SqliteLinearIssueStore>().AddSingleton<ILinearIssueReads, LinearIssueReads>().AddSingleton<ILinearLiveReads, LinearLiveReads>().AddSingleton<ILinearAssignments, LinearAssignments>()
-            .AddSingleton(static sp => sp.GetRequiredService<LinearSources>().CreateWrites()).AddSingleton<ILinearWrites>(static sp => sp.GetRequiredService<LinearWriteClient>()).AddSingleton<ILinearProjectWrites>(static sp => sp.GetRequiredService<LinearWriteClient>()).AddSingleton<ILinearProjectLiveReads, LinearProjectLiveReads>()
+            .AddSingleton<ISourceViewers, LinearViewers>()
+            .AddSingleton<ILinearLookups, LinearLookups>()
+            .AddSingleton<ILinearLookupStore, SqliteLinearLookupStore>()
+            .AddSingleton<ILinearProjectUpdateStore, SqliteLinearProjectUpdateStore>()
+            .AddSingleton<ILinearProjectUpdates, LinearProjectUpdates>()
+            .AddSingleton<ILinearIssueStore, SqliteLinearIssueStore>()
+            .AddSingleton<ILinearIssueReads, LinearIssueReads>()
+            .AddSingleton<ILinearLiveReads, LinearLiveReads>()
+            .AddSingleton<ILinearAssignments, LinearAssignments>()
+            .AddSingleton(static sp => sp.GetRequiredService<LinearSources>().CreateWrites())
+            .AddSingleton<ILinearWrites>(static sp => sp.GetRequiredService<LinearWriteClient>())
+            .AddSingleton<ILinearProjectWrites>(static sp => sp.GetRequiredService<LinearWriteClient>())
+            .AddSingleton<ILinearProjectLiveReads, LinearProjectLiveReads>()
             .AddLibrarySources(environment)
             .AddSingleton<ILexicalLeg, SqliteLexicalLeg>()
             .AddSingleton<IRecordFeedCatalog, ContextRecordFeedCatalog>()
@@ -121,8 +132,11 @@ public static class ContextInfrastructureServiceCollectionExtensions
             .AddSingleton<ILabelCache>(sp => new SqliteLabelCache(sp.GetRequiredService<ContextDatabase>(), sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<Core.Surfaces.ISurfacePickStore>(sp => new Surfaces.SqliteSurfacePickStore(sp.GetRequiredService<ContextDatabase>()))
             .AddSingleton<ILabeler>(sp => new CachingLabeler(
-                new ModelLabeler(sp.GetRequiredService<Core.Models.IModelPort>(), sp.GetRequiredService<IScrubberFactory>(), sp.GetService<Core.Models.IChoicePort>(), sp.GetService<Core.Models.IModelPromptBudget>()),
+                new ModelLabeler(sp.GetRequiredService<Core.Models.IModelPort>(), sp.GetRequiredService<IScrubberFactory>(),
+                    sp.GetService<Core.Models.IChoicePort>(), sp.GetService<Core.Models.IModelPromptBudget>()),
                 sp.GetRequiredService<ILabelCache>(), sp.GetRequiredService<IScrubberFactory>(), sp.GetService<Core.Models.IChoicePort>()))
-            .AddSingleton<Core.Surfaces.ISurfacePicker>(sp => new Surfaces.SurfacePicker(sp.GetService<Core.Models.IChoicePort>(), sp.GetRequiredService<IScrubberFactory>()))
-            .AddSingleton<IConceptNamer>(sp => new ModelConceptNamer(sp.GetRequiredService<Core.Models.IModelPort>(), sp.GetRequiredService<IScrubberFactory>()));
+            .AddSingleton<Core.Surfaces.ISurfacePicker>(sp =>
+                new Surfaces.SurfacePicker(sp.GetService<Core.Models.IChoicePort>(), sp.GetRequiredService<IScrubberFactory>()))
+            .AddSingleton<IConceptNamer>(sp =>
+                new ModelConceptNamer(sp.GetRequiredService<Core.Models.IModelPort>(), sp.GetRequiredService<IScrubberFactory>()));
 }

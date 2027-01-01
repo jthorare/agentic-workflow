@@ -1,4 +1,5 @@
 using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.LiveWall;
@@ -6,7 +7,7 @@ namespace Aw.Sindri.Ui.Phone.LiveWall;
 // What shows of the sessions: the pills and the panes.
 internal sealed partial class PhoneWallViewModel
 {
-    // why: new pill buttons every few seconds would throw away how far the row is scrolled
+    // why: a new button for a pill would take a finger's tap and VoiceOver's place with it, so a pill lives as long as its session and only its words change
     private void Label(List<SessionRowView> wanted)
     {
         // lit: the panes on the screen, or the picked one while the tab is away
@@ -14,18 +15,11 @@ internal sealed partial class PhoneWallViewModel
             ? wanted.Exists(w => string.Equals(w.Ref, s.Ref, StringComparison.Ordinal))
             : string.Equals(s.Ref, _selected, StringComparison.Ordinal);
 
-        var pilled = string.Join('\n', _sessions.Select(s => string.Join('\t', s.Ref, s.Title, ToneOf(s.State), Lit(s) ? "on" : string.Empty)));
-        if (string.Equals(pilled, _pilled, StringComparison.Ordinal))
+        _pills.Follow([.. _sessions.Select(s => new WallPill(s.Ref, new PhoneCommand(() => Select(s.Ref))))], static p => p.Session);
+        foreach (var (pill, session) in _pills.Zip(_sessions))
         {
-            return;
+            pill.Say(NameOf(session), Said(session.State), ToneOf(session.State), Lit(session));
         }
-
-        _pilled = pilled;
-        Pills = [.. _sessions.Select(s => new WallPill(
-            NameOf(s),
-            ToneOf(s.State),
-            Lit(s),
-            new PhoneCommand(() => Select(s.Ref))))];
     }
 
     private void Sync()
@@ -49,18 +43,29 @@ internal sealed partial class PhoneWallViewModel
                 continue;
             }
 
-            var terminal = _open(new WallTarget(wanted[i].Provider, wanted[i].Id));
+            var target = new WallTarget(wanted[i].Provider, wanted[i].Id);
+            var terminal = _open(target);
             _terminals.Insert(i, (wanted[i].Ref, terminal));
-            Panes.Insert(i, new WallPane(terminal.View, terminal.TakeTools(), terminal.TakeKeys()));
+            Panes.Insert(i, PaneOf(terminal, target));
         }
 
         for (var i = 0; i < wanted.Count; i++)
         {
-            // why: no word claims anything about a session nobody is hearing from
-            Panes[i].Say(NameOf(wanted[i]), _shown ? WordOf(wanted[i].State) : string.Empty, ToneOf(wanted[i].State));
+            Panes[i].Say(NameOf(wanted[i]), Said(wanted[i].State), ToneOf(wanted[i].State), _shown ? PaneAsk.Of(wanted[i]) : PaneAsk.None);
         }
 
         Mark();
+    }
+
+    private WallPane PaneOf(IWallTerminal terminal, WallTarget target)
+    {
+        var pane = new WallPane(terminal.View, terminal.TakeTools(), terminal.TakeKeys());
+        if (_chat is { } chat && target.KeepsTalk)
+        {
+            pane.Chat = new PhoneCommand(() => chat(pane.Name, target));
+        }
+
+        return pane;
     }
 
     // takes the panes off that no longer show, and closes their terminals; a picture's was closed already
@@ -110,6 +115,9 @@ internal sealed partial class PhoneWallViewModel
         "asking" => PhoneTone.Warning,
         _ => PhoneTone.Neutral,
     };
+
+    // why: no word claims anything about a session nobody is hearing from
+    private string Said(string state) => _shown ? WordOf(state) : string.Empty;
 
     private static string WordOf(string state) => state.Length == 0 ? state : string.Concat(char.ToUpperInvariant(state[0]).ToString(), state.AsSpan(1));
 

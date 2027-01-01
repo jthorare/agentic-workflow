@@ -1,0 +1,1 @@
+AGENTS.md:4 [error] scripts/lint.sh does not exist.

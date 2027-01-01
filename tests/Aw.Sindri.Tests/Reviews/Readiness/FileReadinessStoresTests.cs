@@ -102,4 +102,39 @@ public sealed class FileReadinessStoresTests : IDisposable
 
         Assert.Equal(SindriErrors.ReadyProofUnavailable.Code, proof.Error.Code);
     }
+
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("not json")]
+    [InlineData("{\"scopeDigest\":\"\",\"amendmentDigest\":\"s1\",\"approvedSourceDigest\":\"s1\",\"requirements\":[{\"requirement\":\"REQ-1\",\"owner\":\"src/app.cs\"}]}")]
+    [InlineData("{\"scopeDigest\":\"s1\",\"amendmentDigest\":\"s1\",\"approvedSourceDigest\":\"s1\",\"requirements\":[]}")]
+    [InlineData("{\"scopeDigest\":\"s1\",\"amendmentDigest\":\"s1\",\"approvedSourceDigest\":\"s1\",\"requirements\":[null]}")]
+    public async Task An_invalid_brief_file_returns_SND_READY_002(string json)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var path = Path.Combine(_home.Path, "reviews", "briefs", "4242", "7.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);   // why: the path always has a directory
+        await File.WriteAllTextAsync(path, json, ct);
+
+        var result = await new FileProjectBriefSource(new FakeSindriHome(_home.Path)).Read(new ProjectProofRequest(4242, 7, "b", "c", "a", "d"), ct);
+
+        Assert.Equal(SindriErrors.ReadyProofUnavailable.Code, result.Error.Code);
+    }
+
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("not json")]
+    [InlineData("[null]")]
+    [InlineData("[{\"requirement\":\"REQ-1\",\"origin\":99,\"pullLink\":\"acme/widgets#7\",\"head\":\"a\",\"mergeBase\":\"c\",\"scopeDigest\":\"s1\",\"artifactDigests\":[\"sha256:abc\"],\"readable\":true,\"passed\":true}]")]
+    [InlineData("[{\"requirement\":\"REQ-1\",\"origin\":\"ThisPull\",\"pullLink\":\"acme/widgets#7\",\"head\":\"a\",\"mergeBase\":\"c\",\"scopeDigest\":\"s1\",\"artifactDigests\":[null],\"readable\":true,\"passed\":true}]")]
+    [InlineData("[{\"requirement\":\"REQ-1\",\"origin\":\"ThisPull\",\"pullLink\":\"acme/widgets#7\",\"head\":\"a\",\"mergeBase\":\"c\",\"scopeDigest\":\"s1\",\"artifactDigests\":[\"  \"],\"readable\":true,\"passed\":true}]")]
+    public async Task An_invalid_proof_file_returns_SND_READY_002(string json)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var path = Path.Combine(_home.Path, "reviews", "proofs", "4242", "7.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);   // why: the path always has a directory
+        await File.WriteAllTextAsync(path, json, ct);
+
+        var result = await new FileProjectProofSource(new FakeSindriHome(_home.Path)).Read(new ProjectProofRequest(4242, 7, "b", "c", "a", "d"), ct);
+
+        Assert.Equal(SindriErrors.ReadyProofUnavailable.Code, result.Error.Code);
+    }
 }

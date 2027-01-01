@@ -1,6 +1,7 @@
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Host.Server;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Auth;
 using Aw.Sindri.Infrastructure.Control;
@@ -127,6 +128,63 @@ public sealed class ServeStopTests : IDisposable
         Assert.Equal(0, code);   // why: a worker fault is the worker's to log; it must not throw past serve's stop
         Assert.Null(temporal.Running);
         Assert.False(File.Exists(Path.Combine(_home.Path, "control.json")));
+    }
+
+    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
+    public async Task The_last_resort_is_armed_by_a_stop_only_and_after_the_record_and_token_are_removed()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var ended = new TaskCompletionSource<(int Code, bool Record, bool Token)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var record = Path.Combine(_home.Path, "control.json");
+        var tokens = new FileHumanToken(Settings);
+        using var log = new StringWriter();
+        // no budget: armed at any point of serving, it would have fired by the time the request below is answered
+        var lastResort = new ShutdownDeadline(TimeSpan.Zero,
+            code => ended.TrySetResult((code, File.Exists(record), tokens.Read(CancellationToken.None).AsTask().GetAwaiter().GetResult().Value is not null)), log);
+        var serve = ServeCommand.Run(n => n switch { "AW_SINDRI_HOME" => _home.Path, "AW_SINDRI_PORT" => "0", _ => null }, TimeProvider.System, TextWriter.Null,
+            services => NoTemporal.Use(services), lastResort);
+        var recorded = await Endpoint(ct);
+        using var http = new HttpClient { BaseAddress = recorded.Url, Timeout = TimeSpan.FromSeconds(10) };
+        var token = (await tokens.Read(ct)).Value;
+        Assert.NotNull(token);
+        using var ping = await http.GetAsync(new Uri("/sindri/ping", UriKind.Relative), ct);
+        var whileServing = ended.Task.IsCompleted;
+
+        using var stopRequest = CallerRequests.Post("/sindri/stop", json: null, CallerRequests.Human(token.Value));
+        using var stop = await http.SendAsync(stopRequest, ct);
+        var code = await serve.WaitAsync(_prompt, ct);
+        var fired = await ended.Task.WaitAsync(_prompt, ct);
+
+        Assert.False(whileServing);
+        Assert.True(stop.IsSuccessStatusCode);
+        Assert.Equal((code, false, false), fired);
+    }
+
+    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
+    public async Task The_last_resort_keeps_an_unsuccessful_code_so_launchd_starts_serve_again()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var exit = new FakeExitCode();
+        exit.Set(1);   // what a lost lease records
+        var ended = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var log = new StringWriter();
+        var lastResort = new ShutdownDeadline(TimeSpan.Zero, code => ended.TrySetResult(code), log);
+        var serve = ServeCommand.Run(n => n switch { "AW_SINDRI_HOME" => _home.Path, "AW_SINDRI_PORT" => "0", _ => null }, TimeProvider.System, TextWriter.Null,
+            services =>
+            {
+                NoTemporal.Use(services);
+                _ = services.AddSingleton<IExitCode>(exit);
+            }, lastResort);
+        var recorded = await Endpoint(ct);
+        using var http = new HttpClient { BaseAddress = recorded.Url, Timeout = TimeSpan.FromSeconds(10) };
+        var token = (await new FileHumanToken(Settings).Read(ct)).Value;
+        Assert.NotNull(token);
+
+        using var stopRequest = CallerRequests.Post("/sindri/stop", json: null, CallerRequests.Human(token.Value));
+        using var stop = await http.SendAsync(stopRequest, ct);
+        var code = await serve.WaitAsync(_prompt, ct);
+
+        Assert.Equal((1, 1), (code, await ended.Task.WaitAsync(_prompt, ct)));
     }
 
     /// <summary>The endpoint serve recorded once it listens.</summary>

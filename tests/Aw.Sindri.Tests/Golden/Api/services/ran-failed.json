@@ -85,6 +85,18 @@
       "description": "Builds the context map again so it stays current."
     },
     {
+      "name": "context-purge",
+      "every": "24h",
+      "paused": false,
+      "lastRun": null,
+      "nextSlot": null,
+      "job": null,
+      "actions": [
+        "run"
+      ],
+      "description": "Deletes old map versions, map exports and eval reports."
+    },
+    {
       "name": "context-sync-gaps",
       "every": "1m",
       "paused": false,

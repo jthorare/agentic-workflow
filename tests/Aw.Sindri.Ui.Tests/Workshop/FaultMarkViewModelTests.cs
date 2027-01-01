@@ -248,6 +248,20 @@ public sealed class FaultMarkViewModelTests
     }
 
     [Fact]
+    public async Task The_link_of_a_comment_makes_its_issues_card_and_stays_in_the_notes()
+    {
+        await MarkPart();
+        var link = $"https://github.com/{BoardSamples.Row.Repo}/issues/7";
+        _marking.Sentence = link + "#issuecomment-345 the button is dead";
+
+        await _marking.Send(start: true, Token);
+
+        var asked = Assert.Single(_server.AddedCards);
+        Assert.Equal((link, true, null), (asked.Title, asked.TitleMayNameIssue, asked.LocalKey));
+        Assert.Contains(link + "#issuecomment-345 the button is dead", Assert.Single(_server.DetailSaves).Notes, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_picture_that_never_arrives_is_given_up_after_two_seconds()
     {
         await _marking.Start(Token);

@@ -3,6 +3,7 @@
              xmlns:wf="using:Aw.Sindri.Ui.ViewModels.Workflows"
              xmlns:api="using:Aw.Sindri.Ui.Api.Workflows"
              xmlns:wv="using:Aw.Sindri.Ui.Views.Workflows"
+             xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              x:Class="Aw.Sindri.Ui.Views.Workflows.WorkflowEditorSheet"
              x:DataType="wf:WorkflowsPageViewModel">
@@ -25,6 +26,12 @@
           <TextBlock Classes="body" Text="{Binding Editor.ReloadPromptText}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
         </Border>
         <Button x:Name="EditorReloadButton" Content="{Binding Editor.ReloadText}" Click="OnReload" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Editor.ReloadText}" />
+      </StackPanel>
+
+      <!-- The run_agent step's visual agent and model picker (issue 5696 L25): updates the agent and model fields below and saves with Save. -->
+      <StackPanel x:Name="EditorStepAgent" Spacing="2" IsVisible="{Binding StepAgent.IsShown}">
+        <TextBlock Classes="caption subtle" Text="{Binding StepAgentCaption}" AutomationProperties.AccessibilityView="Raw" />
+        <controls:ModelPickerButton x:Name="EditorAgentPicker" DataContext="{Binding StepAgent}" HorizontalAlignment="Left" TextMaxWidth="320" FlyoutPlacement="BottomEdgeAlignedLeft" />
       </StackPanel>
 
       <ItemsControl x:Name="EditorFields" ItemsSource="{Binding Editor.Fields}">

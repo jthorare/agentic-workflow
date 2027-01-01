@@ -65,6 +65,25 @@ internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthorit
             return pr.Error;
         }
 
+        if (!BoardSettleTrigger.StartedByOwner(trigger.Value))
+        {
+            var autoMoveOff = await lookup.AutoMoveIsOff(card, cancellationToken).ConfigureAwait(false);
+            if (autoMoveOff.IsError)
+            {
+                return autoMoveOff.Error;
+            }
+
+            if (autoMoveOff.Value)
+            {
+                return new BoardSettled(card.Id, card.Column, [], Changed: false) { Note = "Auto-move is off" };
+            }
+        }
+
+        return await SettleCard(run, card, pr.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<Result<BoardSettled>> SettleCard(WorkflowRunId run, BoardCardRow card, (string Pr, string? HeadSha) pr, CancellationToken cancellationToken)
+    {
         var column = await lookup.LastColumn(card, cancellationToken).ConfigureAwait(false);
         if (column.IsError)
         {
@@ -76,7 +95,7 @@ internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthorit
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
-        var cleaned = await trees.Remove(run, card, pr.Value.Pr, pr.Value.HeadSha, cancellationToken).ConfigureAwait(false);
+        var cleaned = await trees.Remove(run, card, pr.Pr, pr.HeadSha, cancellationToken).ConfigureAwait(false);
         if (cleaned.IsError)
         {
             return cleaned.Error;

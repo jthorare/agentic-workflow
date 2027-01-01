@@ -8,7 +8,7 @@ allowed-tools: Bash(git *), Bash(gh *), Bash(npm *), Bash(npx *), Bash(pytest *)
 # Test Audit
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 Three modes, one value bar. **Authoring mode** gates every new or changed test at
 write time. **Audit mode** runs focused sweeps of tests that re-assert source,
@@ -21,6 +21,15 @@ owns); before starting one, read [CAMPAIGN.md](CAMPAIGN.md) in this skill's dire
 Adapted from OpenClaw's `test-audit` skill (MIT). See [NOTICE.md](NOTICE.md).
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
+
+## Under Sindri (`AW_RESULT_SKILL=testAudit`)
+
+Use audit mode on `scope`. Report only. Skip edits, commits and pushes.
+If multiple paths match the requested scope, return `waiting` with the candidate paths.
+Write the audit to `$AW_DIR/qa/test-audit/<YYYY-MM-DD>-<scope-slug>.md` and put its absolute path in `report`.
+Use `pass` for a clean audit and `needsChanges` when the audit identifies actionable problems.
+
+For any question, use the [Result block](#result-block) `waiting` field and stop. Skip interactive prompts.
 
 ## Step 0: Pick the mode
 
@@ -260,13 +269,33 @@ End the response with a `## Next steps` block listing 1–3 of:
 
 ```bash
 [ "${AW_RESULT:-0}" = 1 ] && echo "AW_RESULT=1" || echo "AW_RESULT=0"
+echo "AW_RESULT_SKILL=${AW_RESULT_SKILL:-}"
+echo "AW_RESULT_FILE=${AW_RESULT_FILE:-}"
 f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; [ -f "$f" ] && . "$f" 2>/dev/null; echo "AW_DIR=${AW_DIR:-}"
 [ "${AW_RESULT:-0}" = 1 ] && [ -z "${AW_DIR:-}" ] && echo "AW_DIR is empty: source skills/_shared/repo-slug.sh, then write the result file; never skip it" || true
 ```
 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write `$AW_DIR/results/testAudit-<timestamp>.json` with the Write tool (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front) first, along with every other file the run writes; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`.
 
+When the gate prints `AW_RESULT_SKILL=testAudit`, use `AW_RESULT_FILE` instead of the timestamped file.
+Write the same JSON keys and values as the reply. For a question include `"waiting"` with a non-empty,
+one-line question and the result so far. Do not ask the user interactively in this mode. Omit `waiting` on completion.
+
 Keys: `skill` (`testAudit`), `artifacts` (absolute paths: `$AW_DIR/qa/test-audit/<YYYY-MM-DD>-<scope-slug>.md` and the tests it changed), `summary` (one line),
 plus `scope` (audit scope); `mode` (`gate | audit | sweep`, the mode it ran in).
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.
+
+```aw-result
+{
+  "skill": "testAudit",
+  "verdict": "needsChanges",
+  "mode": "audit",
+  "scope": "tests/catalog",
+  "report": "/abs/qa/test-audit/2026-12-31-catalog.md",
+  "artifacts": [
+    "/abs/qa/test-audit/2026-12-31-catalog.md"
+  ],
+  "summary": "Two tests repeat the same search assertion."
+}
+```

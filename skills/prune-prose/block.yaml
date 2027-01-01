@@ -1,0 +1,16 @@
+schema: 1
+blocks:
+  - id: prune-prose
+    sentence: Deletes prose rules in AGENTS.md and .agents/rules that live mechanical checks already enforce.
+    inputs:
+      scope: { type: text, label: Files or folder to audit, required: false }
+    args: ["{scope}"]
+    outputs:
+      removedLines: { type: text, from: removed_lines }
+      proofRefs: { type: text, from: proof_refs }
+    outcomes:
+      from: verdict
+      map: { PRUNED: pruned, CLEAN: clean }
+      success: pruned
+    pushes: false
+    maxDuration: 45m

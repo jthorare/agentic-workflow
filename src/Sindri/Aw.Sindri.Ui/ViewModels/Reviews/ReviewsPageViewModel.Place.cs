@@ -18,10 +18,10 @@ internal sealed partial class ReviewsPageViewModel
     {
         var shown = QueueOrder().ToHashSet();
         var at = Math.Max(0, trail.ToList().IndexOf((repo, number)));
-        var still = trail.Skip(at).Concat(trail.Take(at).Reverse()).Prepend((Repo: repo, Number: number)).FirstOrDefault(shown.Contains);
-        if (still.Repo is { } place)
+        var (place, shownNumber) = trail.Skip(at).Concat(trail.Take(at).Reverse()).Prepend((Repo: repo, Number: number)).FirstOrDefault(shown.Contains);
+        if (place is not null)
         {
-            PlaceAsked?.Invoke(this, new ReviewPlaceEventArgs(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{place}#{still.Number}")));
+            PlaceAsked?.Invoke(this, new ReviewPlaceEventArgs(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{place}#{shownNumber}")));
         }
     }
 }

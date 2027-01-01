@@ -8,7 +8,7 @@ using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Views.Shell;
 
-/// <summary>The workflow runs in Home's Running panel (<see cref="HomePage"/>, continued; #6180): a click anywhere on a row, Enter or Space opens the run.</summary>
+/// <summary>A click, Enter or Space opens a running workflow or board agent from Home.</summary>
 internal sealed partial class HomePage
 {
     private void OnOpenRun(object? sender, RoutedEventArgs e) => OpenRun(sender);
@@ -33,7 +33,7 @@ internal sealed partial class HomePage
 
     private void OpenRun(object? sender)
     {
-        if (sender is Control { DataContext: HomeRunViewModel run } && DataContext is ShellViewModel shell && DeepLink.TryParse("workflow-run/" + run.Run, out var link))
+        if (sender is Control { DataContext: HomeRunViewModel run } && DataContext is ShellViewModel shell && DeepLink.TryParse(run.Route, out var link))
         {
             shell.Navigate(link);
         }

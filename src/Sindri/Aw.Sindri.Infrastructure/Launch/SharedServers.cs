@@ -49,7 +49,7 @@ internal static class SharedServers
             : 0;
     }
 
-    private static string Named(string word)
+    internal static string Named(string word)
     {
         var file = word[(word.LastIndexOf('/') + 1)..];
         return file.EndsWith(".dll", StringComparison.Ordinal) ? file[..^".dll".Length] : file;

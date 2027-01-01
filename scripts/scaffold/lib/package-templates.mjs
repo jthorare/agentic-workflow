@@ -27,6 +27,10 @@ ${groups.join("\n\n")}
 `;
 };
 
+/** The opt-in line of a library whose public surface is a contract (/new-package --public-sdk; Directory.Build.targets). */
+export const TRACK_PUBLIC_API = "<AwTrackPublicApi>true</AwTrackPublicApi>";
+const tracked = (p) => (p.publicSdk ? [TRACK_PUBLIC_API] : []);
+
 const kernel = "../../Aw.Kernel/Aw.Kernel.csproj";
 /** Only the host (full: Host; small: the App exe) references telemetry; it starts it in Compose (spec §4b.4). */
 const kernelTelemetry = "../../Aw.Kernel.Telemetry/Aw.Kernel.Telemetry.csproj";
@@ -45,7 +49,7 @@ export const coreCsproj = (p) =>
   csproj({
     comment: `Aw.${p.name}.Core (scaffolded by /new-package): domain types, typed ids, value objects, pure logic, port
        interfaces and errors. No I/O, clock or random ids (BannedSymbols.txt, spec §4b.1). ${p.note}`,
-    props: [`<RootNamespace>Aw.${p.name}.Core</RootNamespace>`],
+    props: [`<RootNamespace>Aw.${p.name}.Core</RootNamespace>`, ...tracked(p)],
     packages: ["Microsoft.Extensions.DependencyInjection.Abstractions", "Vogen"],
     projects: [kernel],
     visibleTo: [`Aw.${p.name}.Tests`, `Aw.${p.name}.Testing`],
@@ -99,7 +103,7 @@ export const featuresCsproj = (p) =>
   csproj({
     comment: `Aw.${p.name}.Features (scaffolded by /new-package): one folder per use case (slice): request and response
        records, the service and its validator (spec §4b.2). Another package only through its Core.`,
-    props: [`<RootNamespace>Aw.${p.name}.Features</RootNamespace>`],
+    props: [`<RootNamespace>Aw.${p.name}.Features</RootNamespace>`, ...tracked(p)],
     packages: ["Microsoft.Extensions.DependencyInjection.Abstractions"],
     projects: ["../Aw." + p.name + ".Core/Aw." + p.name + ".Core.csproj", kernel, ...dependsCores(p)],
     visibleTo: [`Aw.${p.name}.Tests`, `Aw.${p.name}.Testing`],
@@ -129,8 +133,8 @@ export const infrastructureCsproj = (p) =>
   csproj({
     comment: `Aw.${p.name}.Infrastructure (scaffolded by /new-package): the adapters behind Core's ports (SQL repositories,
        processes, HTTP, files) and this package's settings, read from the environment Composition passes (spec §4b.1,
-       .agents/rules/csharp.md Seams). Its row and DTO types stay internal (ARCH-INFRA-001).`,
-    props: [`<RootNamespace>Aw.${p.name}.Infrastructure</RootNamespace>`],
+       .agents/rules/csharp-aot-di.md Seams). Its row and DTO types stay internal (ARCH-INFRA-001).`,
+    props: [`<RootNamespace>Aw.${p.name}.Infrastructure</RootNamespace>`, ...tracked(p)],
     packages: ["Microsoft.Extensions.DependencyInjection.Abstractions"],
     projects: ["../Aw." + p.name + ".Core/Aw." + p.name + ".Core.csproj", kernel],
     visibleTo: [`Aw.${p.name}.Tests`, `Aw.${p.name}.Testing`],
@@ -138,7 +142,7 @@ export const infrastructureCsproj = (p) =>
 
 export const boundaryEditorconfig = (what) => `root = false
 
-# ${what}: catching every exception is allowed here (CA1031, .agents/rules/csharp.md "Types and errors").
+# ${what}: catching every exception is allowed here (CA1031, .agents/rules/csharp-types-errors.md "Types and errors").
 [*.cs]
 dotnet_diagnostic.CA1031.severity = none
 `;
@@ -146,7 +150,7 @@ dotnet_diagnostic.CA1031.severity = none
 export const smallEditorconfig = () => `root = false
 
 # The boundary folders of a small package's App: catching every exception is allowed only here (CA1031,
-# .agents/rules/csharp.md "Types and errors").
+# .agents/rules/csharp-types-errors.md "Types and errors").
 [{Infrastructure/**.cs,Commands/**.cs,Program.cs,Composition.cs}]
 dotnet_diagnostic.CA1031.severity = none
 `;
@@ -389,10 +393,7 @@ internal static class LoopbackBinding
             throw new ArgumentException("This host takes no command-line arguments: its address is fixed to loopback.", nameof(args));
         }
 
-        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [] });
-        builder.Configuration.Sources.Clear();   // drops the ASPNETCORE_/DOTNET_ environment and command-line sources
-        _ = builder.Configuration.AddInMemoryCollection();   // the host still writes its own settings somewhere
-        _ = builder.WebHost.PreferHostingUrls(preferHostingUrls: false);
+        var builder = CreateBuilder();
         _ = builder.WebHost.UseKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, PortFrom(environment)));
         _ = builder.Logging.ClearProviders();   // Kernel telemetry (AddKernelTelemetry in Compose) is the only logger: scrubbed JSON lines
         _ = Composition.Compose(builder.Services, environment, clock);
@@ -401,6 +402,26 @@ internal static class LoopbackBinding
         var app = builder.Build();
         _ = app.Services.GetRequiredService<TelemetryRuntime>();   // resolved here, so the container disposes it with the app (Program.cs and every test)
         return app;
+    }
+
+    /// <summary>The one place this package makes a web host's builder: it reads no file, no environment variable and no argument, and watches no folder.</summary>
+    private static WebApplicationBuilder CreateBuilder()
+    {
+        // The content root is the build folder, never the working directory: without these options the builder watches every
+        // folder under the working directory for appsettings changes, which takes minutes in a large one. The argument turns that watcher off.
+        var options = new WebApplicationOptions
+        {
+            Args = ["--hostBuilder:reloadConfigOnChange=false"],
+            EnvironmentName = Environments.Production,
+            ContentRootPath = AppContext.BaseDirectory,
+        };
+#pragma warning disable RS0030 // this is the package's one shared builder: its options set the content root and turn the reload watcher off
+        var builder = WebApplication.CreateSlimBuilder(options);
+#pragma warning restore RS0030
+        builder.Configuration.Sources.Clear();   // drops the ASPNETCORE_/DOTNET_ environment and command-line sources
+        _ = builder.Configuration.AddInMemoryCollection();   // the host still writes its own settings somewhere
+        _ = builder.WebHost.PreferHostingUrls(preferHostingUrls: false);
+        return builder;
     }
 
     private static int PortFrom(Func<string, string?> environment)
@@ -692,6 +713,25 @@ public sealed class LoopbackBindingTests
             () => LoopbackBinding.Build([option, value], _ => null, new FakeTimeProvider()));
 
         Assert.Equal("args", refused.ParamName);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task The_content_root_is_the_build_folder_and_not_the_working_directory()
+    {
+        var before = Environment.CurrentDirectory;
+        Environment.CurrentDirectory = Path.GetTempPath();
+        try
+        {
+            var app = LoopbackBinding.Build([], _ => null, new FakeTimeProvider());
+            await using (app)
+            {
+                Assert.Equal(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), Path.TrimEndingDirectorySeparator(app.Environment.ContentRootPath), StringComparer.Ordinal);
+            }
+        }
+        finally
+        {
+            Environment.CurrentDirectory = before;
+        }
     }
 
     // WebApplicationBuilder registers its own ILoggerFactory before Compose runs, so the http host's guarantee is the

@@ -14,6 +14,11 @@ internal static class PhoneSeatFixtures
 
     private const string Waits = ""","queued":2,"waiting":[{"requestId":"w1","text":"Rebase on main first and tell me which of the export tests are still slow after it","source":"owner","at":"2026-01-02T10:41:00Z"},{"requestId":"w2","text":"Then fix the red check","source":"phone","at":"2026-01-02T10:43:00Z"}]""";
 
+    private const string Chats = ""","session":"claude-code/snd-L7","queued":1,"waiting":[{"requestId":"w1","text":"Then fix the red check","source":"phone","at":"2026-01-01T08:41:00Z","note":"Written for an agent that no longer runs, so it is not sent to this one. Take it back, or send it again."}]""";
+
+    /// <summary>The running agent of the card "7e-card-mate-chat", as Sindri lists it.</summary>
+    internal const string Listed = """{"sessions":[{"ref":"claude-code/s7","provider":"claude-code","providerLabel":"Claude Code","id":"s7","idKnown":true,"state":"running","asking":null,"stateSource":"hook","estimated":false,"repo":null,"worktree":null,"host":{"kind":"tmux","label":"tmux","socketKind":"sindri","attachedClients":0,"terminal":null,"session":"snd-L7","pane":null,"socket":null},"lane":null,"launchId":"L7","startedAt":"2026-01-01T08:00:00Z","since":"2026-01-01T08:00:00Z","focus":{"method":"none","possible":false,"why":null},"title":null,"pid":null}],"recentlyEnded":[],"problems":[],"counts":{"live":1,"asking":0,"outsideWorkflow":0},"empty":null,"asOf":"2026-01-01T09:30:00Z"}""";
+
     private const string Asks = ""","question":{"id":"q1","choices":["Go on","Stop"]}""";
 
     private const string Unreachable = ""","refusal":{"code":"SND-WAKE-001","detail":"The card already has an agent that Sindri can't type into","fix":"look at its terminal"}""";
@@ -33,6 +38,7 @@ internal static class PhoneSeatFixtures
         ("6z-card-mate-paused", "wake", "paused", "step", true, Recovery("failed", "null")),
         ("7a-card-mate-closed", "none", "working", "step", false, Unreachable),
         ("7b-card-mate-unknown", "wake", "dreaming", "mate", false, string.Empty),
+        ("7e-card-mate-chat", "wake", "working", "mate", true, Chats),
     ];
 
     /// <summary>Adds the pages of the cards with a seat to the screens.</summary>

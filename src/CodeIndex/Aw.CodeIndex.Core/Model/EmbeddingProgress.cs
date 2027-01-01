@@ -8,7 +8,7 @@ public sealed record EmbeddingProgress(int Embedded, int Embeddable)
     /// <summary>Of <see cref="Embedded"/>, the vectors already in the index when an embed run began (nought outside a run).</summary>
     public int Carried { get; init; }
 
-    /// <summary>The vectors this run wrote (nought outside a run).</summary>
+    /// <summary>The vectors this run wrote into the index, the ones a stopped run had made included (nought outside a run).</summary>
     public int Made { get; init; }
 
     /// <summary>Symbols the model refused even alone (#3128): each has a marker row (an empty vector), so it is no candidate again, it is not in <see cref="Embedded"/> and it still counts in <see cref="Embeddable"/>.</summary>
