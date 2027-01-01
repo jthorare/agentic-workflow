@@ -53,12 +53,14 @@ internal sealed class PastCardsSheet : BoardSheet
 
     private PastCard Past(BoardCardRowView card) => new(
         BoardText.Clean(card.Title),
-        string.Join(" · ", new[] { BoardText.Clean(card.IssueKey), BoardText.Clean(card.PrimaryPr), BoardText.Clean(card.Column) }.Where(static t => t.Length > 0)),
+        string.Join(" · ", new[] { BoardText.Clean(card.IssueKey), BoardText.Clean(card.PrimaryPr), BoardText.Clean(card.Column) }
+            .Where(static t => t.Length > 0)),
         new PhoneCommand(() => Busy(() => Restore(card))));
 
     private async Task Restore(BoardCardRowView card)
     {
-        if (await Send(() => Api.SetBoardCardArchived(Address, card.Id, archived: false, card.Version > 0 ? card.Version : null, CancellationToken.None)).ConfigureAwait(true) is null)
+        if (await Send(() => Api.SetBoardCardArchived(Address, card.Id, archived: false, card.Version > 0 ? card.Version : null, CancellationToken.None))
+            .ConfigureAwait(true) is null)
         {
             return;
         }

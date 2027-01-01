@@ -81,14 +81,17 @@ internal sealed record CardLook
     }
 
     internal static CardLook Of(BoardPrOnlyCardView card, TimeProvider clock) =>
-        Seen(new BoardCardViewModel(card, _noActions with { Clock = clock }), card.Status) with { Pull = PullOf(card.Pr, reference: null, string.Empty, merged: false) };
+        Seen(new BoardCardViewModel(card, _noActions with { Clock = clock }), card.Status)
+            with { Pull = PullOf(card.Pr, reference: null, string.Empty, merged: false) };
 
-    internal static CardLook Of(BoardSessionOnlyCardView card, TimeProvider clock) => Seen(new BoardCardViewModel(card, _noActions with { Clock = clock }), served: null);
+    internal static CardLook Of(BoardSessionOnlyCardView card, TimeProvider clock) =>
+        Seen(new BoardCardViewModel(card, _noActions with { Clock = clock }), served: null);
 
     // why: the lists compare by what they hold, or every read of the board would draw every card again
     public bool Equals(CardLook? other) =>
         other is not null
-        && (Status, NeedsYou, IsRunning, Stop, AutoMove, Pull, Family, Work) == (other.Status, other.NeedsYou, other.IsRunning, other.Stop, other.AutoMove, other.Pull, other.Family, other.Work)
+        && (Status, NeedsYou, IsRunning, Stop, AutoMove, Pull, Family, Work)
+            == (other.Status, other.NeedsYou, other.IsRunning, other.Stop, other.AutoMove, other.Pull, other.Family, other.Work)
         && Rail.SequenceEqual(other.Rail) && Steps.SequenceEqual(other.Steps) && Badges.SequenceEqual(other.Badges) && Subtasks.SequenceEqual(other.Subtasks);
 
     public override int GetHashCode() => HashCode.Combine(Status, NeedsYou, IsRunning, Stop, AutoMove, Pull, Family, Work);
@@ -101,7 +104,8 @@ internal sealed record CardLook
         IsRunning = card.IsToneActive,
     };
 
-    private static List<BoardRunStepViewModel> StepsOf(BoardCardRunSummaryView? run, TimeProvider clock) => BoardRunFormatting.BuildSteps(run, clock.GetUtcNow(), stale: false);
+    private static List<BoardRunStepViewModel> StepsOf(BoardCardRunSummaryView? run, TimeProvider clock) =>
+        BoardRunFormatting.BuildSteps(run, clock.GetUtcNow(), stale: false);
 
     private static string? StopOf(BoardCardViewModel card, BoardCardRunSummaryView? run)
     {
@@ -123,7 +127,8 @@ internal sealed record CardLook
         .. card.HandsOff ? (PhoneChip[])[new("hands off", PhoneTone.Warning)] : [],
         .. Said(card.Priority) is { } priority ? (PhoneChip[])[new($"priority {priority}", PhoneTone.Neutral)] : [],
         .. Said(card.Due) is { } due ? (PhoneChip[])[new($"due {due}", PhoneTone.Neutral)] : [],
-        .. BoardText.Clean(card.Labels).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(static l => new PhoneChip(l, PhoneTone.Neutral)),
+        .. BoardText.Clean(card.Labels).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(static l => new PhoneChip(l, PhoneTone.Neutral)),
     ];
 
     private static CardPull? PullOf(BoardPrStatusView? open, string? reference, string state, bool merged)
@@ -150,8 +155,12 @@ internal sealed record CardLook
 
     private static string? WorkOf(BoardCardView card, bool ended) => Said(string.Join(' ', new[]
     {
-        card.Worktrees is { Count: > 0 } trees ? string.Create(CultureInfo.InvariantCulture, $"{trees.Count} {(trees.Count == 1 ? "worktree" : "worktrees")}.") : string.Empty,
-        !ended ? string.Empty : card.ResumeRefusal is { } refused ? $"Its agent ended. {BoardText.Refusal(refused)}" : "Its agent ended and can be resumed with a message.",
+        card.Worktrees is { Count: > 0 } trees
+            ? string.Create(CultureInfo.InvariantCulture, $"{trees.Count} {(trees.Count == 1 ? "worktree" : "worktrees")}.")
+            : string.Empty,
+        !ended ? string.Empty
+            : card.ResumeRefusal is { } refused ? $"Its agent ended. {BoardText.Refusal(refused)}"
+            : "Its agent ended and can be resumed with a message.",
     }.Where(static t => t.Length > 0)));
 
     private static string? Said(string? text) => BoardText.Clean(text) is { Length: > 0 } clean ? clean : null;

@@ -30,7 +30,8 @@ internal sealed class ListRow(string id, PhoneCommand open) : ObservableObject
     internal void Show(IListed item, bool isOn)
     {
         (Title, Summary, Detail, IsOn, Problem) = (item.Title, item.Summary, item.Detail, isOn, ProblemOf(item));
-        Spoken = string.Join(", ", new[] { Title, Summary, item.DetailSpoken ?? string.Empty, Problem ?? string.Empty, isOn ? "selected" : string.Empty }.Where(static t => t.Length > 0));
+        Spoken = string.Join(", ", new[] { Title, Summary, item.DetailSpoken ?? string.Empty, Problem ?? string.Empty, isOn ? "selected" : string.Empty }
+            .Where(static t => t.Length > 0));
     }
 
     private static string? ProblemOf(IListed item) =>

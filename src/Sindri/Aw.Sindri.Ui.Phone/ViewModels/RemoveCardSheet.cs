@@ -26,7 +26,8 @@ internal sealed class RemoveCardSheet : BoardSheet
             return;
         }
 
-        if (await Send<BoardCardChangedResult>(() => Api.SetBoardCardArchived(Address, _card.Id, archived: true, version, CancellationToken.None)).ConfigureAwait(true) is not null)
+        if (await Send<BoardCardChangedResult>(() => Api.SetBoardCardArchived(Address, _card.Id, archived: true, version, CancellationToken.None))
+            .ConfigureAwait(true) is not null)
         {
             Leave();
         }

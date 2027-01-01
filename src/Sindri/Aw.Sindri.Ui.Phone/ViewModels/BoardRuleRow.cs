@@ -11,7 +11,10 @@ internal sealed record BoardRuleRow(BoardBindingRowView Rule, PhoneCommand Toggl
 {
     public string Title => BoardRules.Runs(Rule);
 
-    public string Line => $"{BoardText.Clean(Rule.Column)} · {BoardRules.When(Rule)}{(BoardText.Clean(Rule.OutcomeDestination) is { Length: > 0 } to ? $" · then to {to}" : string.Empty)}{(Rule.Paused ? " · paused" : string.Empty)}";
+    public string Line => string.Concat(
+        $"{BoardText.Clean(Rule.Column)} · {BoardRules.When(Rule)}",
+        BoardText.Clean(Rule.OutcomeDestination) is { Length: > 0 } to ? $" · then to {to}" : string.Empty,
+        Rule.Paused ? " · paused" : string.Empty);
 
     public string ToggleLabel => Rule.Paused ? "Resume" : "Pause";
 

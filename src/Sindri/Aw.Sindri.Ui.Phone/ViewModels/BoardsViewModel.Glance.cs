@@ -72,7 +72,8 @@ internal sealed partial class BoardsViewModel
         Words(card).Any(text => text.Contains(word, StringComparison.OrdinalIgnoreCase)));
 
     private static IEnumerable<string> Words(CardFacts card) =>
-        [card.Title, card.Issue ?? string.Empty, card.Look.Pull?.Reference ?? string.Empty, card.Look.Pull?.Title ?? string.Empty, .. card.Chips.Select(static c => c.Text), .. card.Look.Badges.Select(static c => c.Text)];
+        [card.Title, card.Issue ?? string.Empty, card.Look.Pull?.Reference ?? string.Empty, card.Look.Pull?.Title ?? string.Empty,
+            .. card.Chips.Select(static c => c.Text), .. card.Look.Badges.Select(static c => c.Text)];
 
     // A search looks through every column, so each card says which one it is in.
     private List<CardFacts> Found() => [.. (_board?.Board.Columns ?? []).SelectMany(column => In(column).Where(Matches).Select(card => At(column, card)))];
@@ -92,9 +93,13 @@ internal sealed partial class BoardsViewModel
         ShowBuckets();
     }
 
-    private static string StatsOf(IReadOnlyList<BoardCardView> cards, IReadOnlyList<BoardPrOnlyCardView> pulls, int sessions, int running) => string.Create(
-        CultureInfo.InvariantCulture,
-        $"{Many(cards.Count + pulls.Count + sessions, "card")} · {running + sessions} running · {Many(cards.Count(static c => c.Pr is not null) + pulls.Count, "open PR")}");
+    private static string StatsOf(IReadOnlyList<BoardCardView> cards, IReadOnlyList<BoardPrOnlyCardView> pulls, int sessions, int running)
+    {
+        var open = cards.Count(static c => c.Pr is not null) + pulls.Count;
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{Many(cards.Count + pulls.Count + sessions, "card")} · {running + sessions} running · {Many(open, "open PR")}");
+    }
 
     private static string Many(int count, string word) => string.Create(CultureInfo.InvariantCulture, $"{count} {word}{(count == 1 ? string.Empty : "s")}");
 
@@ -104,7 +109,9 @@ internal sealed partial class BoardsViewModel
         _bucket = reasons.Contains(_bucket, StringComparer.Ordinal) ? _bucket : null;
         Buckets = reasons.Count == 0 ? [] :
         [
-            .. reasons.Distinct(StringComparer.Ordinal).Select(static r => BoardBucket.Of(r)).OfType<BoardBucket>().OrderBy(static b => Order(b)).Select(b => new PhoneChoice(
+            .. reasons.Distinct(StringComparer.Ordinal).Select(static r => BoardBucket.Of(r)).OfType<BoardBucket>()
+                .OrderBy(static b => Order(b))
+                .Select(b => new PhoneChoice(
                 string.Create(CultureInfo.InvariantCulture, $"{b.Label} {reasons.Count(r => string.Equals(r, b.Key, StringComparison.Ordinal))}"),
                 string.Equals(b.Key, _bucket, StringComparison.Ordinal),
                 new PhoneCommand(() => TurnBucket(b.Key)))),

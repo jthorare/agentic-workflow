@@ -132,7 +132,9 @@ internal sealed class BoardSettingsSheet : BoardSheet
     {
         var what = $"{BoardRules.Runs(rule)} in {BoardText.Clean(rule.Column)}";
         if (await Confirmed(About(what, summary)).ConfigureAwait(true)
-            && await Send(() => Api.SetBoardBindingState(Address, _board.Id, rule.Id, new SetBoardBindingStateBody(paused, disabled), CancellationToken.None)).ConfigureAwait(true) is not null)
+            && await Send(() => Api.SetBoardBindingState(Address, _board.Id,
+                rule.Id, new SetBoardBindingStateBody(paused, disabled), CancellationToken.None))
+                .ConfigureAwait(true) is not null)
         {
             await Done(disabled ? $"Removed {what}." : paused ? $"Paused {what}." : $"Resumed {what}.").ConfigureAwait(true);
         }

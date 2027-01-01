@@ -201,7 +201,9 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         ShowPill(_board);
         _column = columns.Contains(_column, StringComparer.Ordinal) ? _column : FirstOf(columns);
         Columns = [.. columns.Select(c => new PhoneChoice(
-            string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), !_radar && !IsFiltered && string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
+            string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"),
+                !_radar && !IsFiltered && string.Equals(c, _column, StringComparison.Ordinal),
+                new PhoneCommand(() => Turn(c))))];
         ShowGlance(_board);
         Pills = LeftBehind is null ? Columns : [.. Columns, LeftBehind];
         ShowCards(Listed());
@@ -216,7 +218,10 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         BackLabel = IsFiltered ? "Back to results" : _radar ? CardLabels.BackToLeftBehind : $"Back to {_column}";
         Gone = Panes.IsGone ? Gone : GoneNow;
         IsNoMatch = IsFiltered && Cards.Count == 0;
-        (Empty, EmptyHint) = Cards.Count > 0 ? (null, null) : IsNoMatch ? ($"No card matches \u201c{Query.Trim()}\u201d", "The search looks at titles, issues, pull requests and labels in every column.") : _radar ? (Labels.BoardRadarEmpty, null) : ($"{_column} is empty", "Cards show here when they move to this column.");
+        (Empty, EmptyHint) = Cards.Count > 0 ? (null, null)
+            : IsNoMatch ? ($"No card matches \u201c{Query.Trim()}\u201d", "The search looks at titles, issues, pull requests and labels in every column.")
+            : _radar ? (Labels.BoardRadarEmpty, null)
+            : ($"{_column} is empty", "Cards show here when they move to this column.");
         Place();
     }
 

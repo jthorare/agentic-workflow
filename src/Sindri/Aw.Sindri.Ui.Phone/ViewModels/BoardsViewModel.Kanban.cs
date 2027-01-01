@@ -140,7 +140,9 @@ internal sealed partial class BoardsViewModel
     {
         foreach (var column in Kanban)
         {
-            column.ShowRules([.. _rules.Where(r => string.Equals(r.Board, _boardId, StringComparison.Ordinal) && string.Equals(r.Column, column.Name, StringComparison.Ordinal)).Select(BoardRules.Line)]);
+            column.ShowRules([.. _rules
+                .Where(r => string.Equals(r.Board, _boardId, StringComparison.Ordinal) && string.Equals(r.Column, column.Name, StringComparison.Ordinal))
+                .Select(BoardRules.Line)]);
         }
     }
 }

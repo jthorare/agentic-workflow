@@ -67,7 +67,9 @@ internal static partial class PhoneFixtures
     private sealed partial class Canned
     {
         // a card that has left is no longer on the board
-        private string Now(string path) => sample.Busy is { } busy && BusyBoard.Answer(path, busy) is { } said ? said : sample.CardLeft && string.Equals(path, "/sindri/boards/brd_1", StringComparison.Ordinal)
+        private string Now(string path) =>
+            sample.Busy is { } busy && BusyBoard.Answer(path, busy) is { } said ? said
+            : sample.CardLeft && string.Equals(path, "/sindri/boards/brd_1", StringComparison.Ordinal)
             ? Answer(path).Replace("\"id\":\"card_1\"", "\"id\":\"card_9\"", StringComparison.Ordinal)
             : Answer(path);
     }

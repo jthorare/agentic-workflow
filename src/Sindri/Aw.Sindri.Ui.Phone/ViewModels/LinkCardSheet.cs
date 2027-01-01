@@ -65,7 +65,9 @@ internal sealed class LinkCardSheet : BoardSheet
     {
         if (BoardText.HttpsLink(typed) is { } link && string.Equals(link.Host, "github.com", StringComparison.Ordinal))
         {
-            return link.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries) is [var owner, var name, "pull", var number, ..] ? Known($"{owner}/{name}#{number}") : null;
+            return link.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries) is [var owner, var name, "pull", var number, ..]
+                ? Known($"{owner}/{name}#{number}")
+                : null;
         }
 
         return Known(typed) ?? (repo is null ? null : Known($"{repo}#{typed.TrimStart('#')}"));
@@ -76,7 +78,9 @@ internal sealed class LinkCardSheet : BoardSheet
     private static string? BranchOf(string typed, string? repo)
     {
         var whole = typed.Contains(':', StringComparison.Ordinal) ? typed : repo is null ? string.Empty : $"{repo}:{typed}";
-        return whole.Split(':') is [var at, { Length: > 0 } branch] && at.Split('/') is [{ Length: > 0 }, { Length: > 0 }] && !branch.Any(char.IsWhiteSpace) ? whole : null;
+        return whole.Split(':') is [var at, { Length: > 0 } branch]
+            && at.Split('/') is [{ Length: > 0 }, { Length: > 0 }] && !branch.Any(char.IsWhiteSpace)
+            ? whole : null;
     }
 
     private async Task Send()
@@ -88,7 +92,8 @@ internal sealed class LinkCardSheet : BoardSheet
         }
 
         // why: the version is the one the card has now, which a refusal's read of the board brings up to date
-        var body = new LinkBoardCardBody(_card.Id, link.Kind, link.Reference, Primary: string.Equals(link.Kind, "pr", StringComparison.Ordinal), _card.Facts.Stored?.Version);
+        var body = new LinkBoardCardBody(
+            _card.Id, link.Kind, link.Reference, Primary: string.Equals(link.Kind, "pr", StringComparison.Ordinal), _card.Facts.Stored?.Version);
         if (await Send(() => Api.LinkBoardCard(Address, body, CancellationToken.None)).ConfigureAwait(true) is not null)
         {
             Reference = string.Empty;

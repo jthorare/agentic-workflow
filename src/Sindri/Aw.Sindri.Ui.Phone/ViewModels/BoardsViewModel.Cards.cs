@@ -28,7 +28,8 @@ internal sealed partial class BoardsViewModel
         .. (_board?.PrOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
             .Select(PullRequestOnly),
         .. (_board?.SessionOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
-            .Select(c => new CardFacts(c.Id, BoardText.Clean(c.Title), [.. Plain(Some(c.IssueKey)), .. Agent(c.State)]) { Issue = c.IssueKey, Sessions = c.Sessions ?? [], Look = LookOf(c, CardLook.Of) }),
+            .Select(c => new CardFacts(c.Id, BoardText.Clean(c.Title), [.. Plain(Some(c.IssueKey)), .. Agent(c.State)])
+                { Issue = c.IssueKey, Sessions = c.Sessions ?? [], Look = LookOf(c, CardLook.Of) }),
     ];
 
     private CardFacts Stored(BoardCardView card) => WithRun(
@@ -46,7 +47,8 @@ internal sealed partial class BoardsViewModel
         card.LatestRun);
 
     private CardFacts PullRequestOnly(BoardPrOnlyCardView card) =>
-        new("pr:" + card.Pr.Pr, BoardText.Clean(card.Pr.Title), PrChips(card.Pr)) { PullRequest = CardRefs.PullRequest(card.Pr.Url, card.Pr.Pr), Sessions = card.Sessions ?? [], Look = LookOf(card, CardLook.Of) };
+        new("pr:" + card.Pr.Pr, BoardText.Clean(card.Pr.Title), PrChips(card.Pr))
+            { PullRequest = CardRefs.PullRequest(card.Pr.Url, card.Pr.Pr), Sessions = card.Sessions ?? [], Look = LookOf(card, CardLook.Of) };
 
     private static CardFacts WithRun(CardFacts card, BoardCardRunSummaryView? run) => run is null
         ? card

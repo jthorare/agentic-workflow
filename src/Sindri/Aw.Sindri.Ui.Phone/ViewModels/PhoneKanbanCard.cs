@@ -32,7 +32,9 @@ internal sealed class PhoneKanbanCard : ObservableObject
     }
 
     /// <summary>Gets what VoiceOver reads: everything the card shows, in its order.</summary>
-    public string Spoken => string.Join(", ", new[] { Card.Title, Card.Face.Status ?? string.Empty, Card.Face.RailSpoken, ((IListed)Card).Summary, IsOn ? "selected" : string.Empty }.Where(static t => t.Length > 0));
+    public string Spoken => string.Join(", ",
+        new[] { Card.Title, Card.Face.Status ?? string.Empty, Card.Face.RailSpoken, ((IListed)Card).Summary, IsOn ? "selected" : string.Empty }
+        .Where(static t => t.Length > 0));
 
     private void OnCard(object? sender, PropertyChangedEventArgs e) => OnChanged(nameof(Spoken));
 }

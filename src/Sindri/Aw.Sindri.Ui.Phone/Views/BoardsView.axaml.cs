@@ -83,7 +83,10 @@ internal sealed partial class BoardsView : UserControl
         _trigger = _shown is null ? _pressed ?? this : _trigger;
         _shown = sheet;
         _over ??= Host();
-        _over.Present(_trigger ?? this, sheet.Title, new BoardSheetView { DataContext = sheet }, MayClose, () => this.GetVisualDescendants().OfType<Button>().FirstOrDefault(static b => b.IsEffectivelyVisible));
+        _over.Present(
+            _trigger ?? this, sheet.Title, new BoardSheetView { DataContext = sheet }, MayClose,
+            () => this.GetVisualDescendants().OfType<Button>()
+            .FirstOrDefault(static b => b.IsEffectivelyVisible));
     }
 
     // The home page's own, which covers the tab bar too. A board that stands alone brings one.

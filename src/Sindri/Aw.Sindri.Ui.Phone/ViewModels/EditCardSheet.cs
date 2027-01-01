@@ -44,7 +44,8 @@ internal sealed class EditCardSheet : BoardSheet
 
         var typed = (Notes, Priority, Due, Labels);
         var body = new SetBoardCardDetailsBody(
-            _card, Changed(typed.Notes, _saved.Notes), Changed(typed.Priority, _saved.Priority), Changed(typed.Due, _saved.Due), Changed(typed.Labels, _saved.Labels));
+            _card, Changed(typed.Notes, _saved.Notes), Changed(typed.Priority, _saved.Priority),
+                Changed(typed.Due, _saved.Due), Changed(typed.Labels, _saved.Labels));
         if (await Send(() => Api.SetBoardCardDetails(Address, body, CancellationToken.None)).ConfigureAwait(true) is not null)
         {
             _saved = typed;

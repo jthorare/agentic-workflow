@@ -41,11 +41,13 @@ internal sealed partial class BoardsViewModel
     // Every column's PRs with a radar reason. A card the owner took out of automation stays out, as in the served count.
     private List<(string Reason, CardFacts Card)> Behind() =>
     [
-        .. (_board?.Cards ?? []).Where(static c => !c.Card.HandsOff && c.Pr?.Radar is not null).Select(c => (c.Pr?.Radar ?? string.Empty, At(c.Card.Column, Stored(c)))),
+        .. (_board?.Cards ?? []).Where(static c => !c.Card.HandsOff && c.Pr?.Radar is not null)
+            .Select(c => (c.Pr?.Radar ?? string.Empty, At(c.Card.Column, Stored(c)))),
         .. (_board?.PrOnly ?? []).Where(static c => c.Pr.Radar is not null).Select(c => (c.Pr.Radar ?? string.Empty, At(c.Column, PullRequestOnly(c)))),
     ];
 
-    private List<CardFacts> Left() => [.. Behind().Where(c => _bucket is null || string.Equals(c.Reason, _bucket, StringComparison.Ordinal)).Select(static c => c.Card)];
+    private List<CardFacts> Left() =>
+        [.. Behind().Where(c => _bucket is null || string.Equals(c.Reason, _bucket, StringComparison.Ordinal)).Select(static c => c.Card)];
 
     // The list mixes every column, so each card says which one it is in.
     private static CardFacts At(string column, CardFacts card) => card with { Chips = [new(column, PhoneTone.Neutral), .. card.Chips] };

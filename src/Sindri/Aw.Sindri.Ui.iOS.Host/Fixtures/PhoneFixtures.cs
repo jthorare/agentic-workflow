@@ -15,7 +15,12 @@ internal static partial class PhoneFixtures
     private static readonly Computer _studio = new(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev");
     private static readonly HostKeySeen _first = new("ssh-ed25519", "nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8", 256, IsChanged: false);
 
-    private static readonly Dictionary<string, Func<object>> _all = new(StartFixtures.Screens(Over, PhoneCardFixtures.Screens(Opened, MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample))))).Concat(SessionFixtures.Screens(Over)).Concat(States()).Concat(Boards()).Concat(BoardSheets()), StringComparer.Ordinal)
+    private static readonly Dictionary<string, Func<object>> _all = new(
+        StartFixtures.Screens(Over,
+        PhoneCardFixtures.Screens(Opened,
+        MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample)))))
+        .Concat(SessionFixtures.Screens(Over)).Concat(States()).Concat(Boards()).Concat(BoardSheets()),
+        StringComparer.Ordinal)
     {
         ["1-computers"] = () => List(
             new ComputerRow("studio-mac", "dev@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
