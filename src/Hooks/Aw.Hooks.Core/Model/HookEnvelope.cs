@@ -16,6 +16,9 @@ public sealed record HookEnvelope
     /// <summary>Original event name reported by the provider (used for provider-specific output encoding).</summary>
     public required string RawEventName { get; init; }
 
+    /// <summary>Unmodified Claude payload for forwarding to the outbox recorder.</summary>
+    public string? OriginalClaudePayload { get; init; }
+
     /// <summary>Canonical Claude-protocol JSON payload (with 'session_id' and 'hook_event_name' first).</summary>
     public required string CanonicalJson { get; init; }
 
