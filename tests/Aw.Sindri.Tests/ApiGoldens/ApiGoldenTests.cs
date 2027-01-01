@@ -132,6 +132,7 @@ public sealed class ApiGoldenTests
         "reviews-login",   // why: only a person (owner or paired device) saves review.login; the golden reviews-login/session holds the refusal (iOS parity D3)
         "sessions-id-last-message",   // why: only the owner reads what an ended session said (issue 7009)
         "workflow-runs-run-last-message",   // why: a session reads the steps of its own repo only, and these sessions name none (issue 6762)
+        "agents-bring-back",   // why: only a person's press brings back agents that ended together (issue 7063)
         "workshop-approve",   // why: a person approves the steps that start an app; the golden workshop-approve/session holds the refusal (issue 7047)
         "workshop-draft-write",   // why: a person writes the drafted file; the golden workshop-draft-write/session holds the refusal (issue 6114)
         "workshop-start",   // why: a person starts an app; the golden workshop-start/session holds the refusal (issue 7047)

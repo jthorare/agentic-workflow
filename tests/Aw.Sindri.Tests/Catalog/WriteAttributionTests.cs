@@ -59,6 +59,7 @@ public sealed partial class WriteAttributionTests
         ["POST /sindri/notifications"] = "edits the live profile file (notifications.banners) through the profile key writer, like /setup/skip: writes no ledger event",
         ["POST /sindri/agents/wake"] = "keeps the message in the card's queue and types it or starts the card's agent (WakeCardAgentService.cs); no golden scenario makes it append an event as a launched session",
         ["POST /sindri/agents/wake/cancel"] = "takes a waiting message back from the card's queue (CancelCardWakeService.cs); no golden scenario makes it append an event as a launched session",
+        ["POST /sindri/agents/bring-back"] = "only a person brings agents back: BringAgentsBackService refuses every agent session, so none appends an event",
         ["POST /sindri/setup/skip"] = "edits the live profile file (setup.skipAccounts, setup.skipFirstWorkflow) through the profile key writer, like todos/note/set: writes no ledger event",
         ["POST /sindri/restart"] = "it stops the host, so the ledger can't be read after it",
         ["POST /sindri/setup/accounts/{provider}"] = "no golden scenario makes it append an event as a launched session; ConnectAccountTests covers the owner's connect",

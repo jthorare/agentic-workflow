@@ -45,7 +45,7 @@ internal sealed class MemoryHold(Func<CancellationToken, ValueTask<long?>> avail
             }
 
             Note(place, launch, now);
-            return SindriErrors.LaunchSessionWait.With($"{MemoryWaits.Sentence}{Gigabytes(free ?? 0)} available, {Gigabytes(least)} needed. It starts by itself.");
+            return SindriErrors.LaunchSessionWait.With(Sentence(free ?? 0, least));
         }
     }
 
@@ -73,6 +73,9 @@ internal sealed class MemoryHold(Func<CancellationToken, ValueTask<long?>> avail
             _waiting[place] = (launch, now);
         }
     }
+
+    /// <summary>What a start waits for.</summary>
+    internal static string Sentence(long free, long least) => $"{MemoryWaits.Sentence}{Gigabytes(free)} available, {Gigabytes(least)} needed. It starts by itself.";
 
     private static string Gigabytes(long bytes) => (bytes / (1024d * 1024 * 1024)).ToString("0.#", CultureInfo.InvariantCulture) + " GB";
 }

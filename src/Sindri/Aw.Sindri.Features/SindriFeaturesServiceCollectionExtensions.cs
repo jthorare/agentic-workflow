@@ -295,7 +295,7 @@ public static class SindriFeaturesServiceCollectionExtensions
             .AddScoped<IValidator<ReviveSessionRequest>, AcceptAllValidator<ReviveSessionRequest>>()
             .AddCommand<ReviveSessionRequest, CommandAccepted, ReviveSessionService>();
         // API P10a U10: 'session wrap' says the session is alive and when it exited (issues, proven by the launch secret)
-        _ = services.AddScoped<ILostSessions, LostSessions>()
+        _ = services.AddScoped<ILoginCopySweep, LoginCopySweep>().AddScoped<ILostSessions, LostSessions>()
             .AddScoped<IValidator<SessionHeartbeatRequest>, AcceptAllValidator<SessionHeartbeatRequest>>()
             .AddSessionIssue<SessionHeartbeatRequest, SessionHeartbeatResponse, SessionHeartbeatService>()
             .AddScoped<IValidator<SessionExitRequest>, AcceptAllValidator<SessionExitRequest>>()

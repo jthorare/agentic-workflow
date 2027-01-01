@@ -1,6 +1,8 @@
+using Aw.Context.Core.Engine;
 using Aw.Context.Core.Eval.Backtest;
 using Aw.Context.Core.Extract;
 using Aw.Context.Core.Graph;
+using Aw.Context.Core.Map;
 using Aw.Context.Core.Overrides;
 using Aw.Context.Features.RunBacktest;
 using Aw.Kernel;
@@ -42,6 +44,52 @@ public sealed class AsOfMapTests
         var later = (await Graph(world, await SampleOf(world, "SPL-105"))).Graph;   // cut after merge #3
         Assert.DoesNotContain(early.Nodes, n => n.Key.Value == "feature:layout.split-pane");
         Assert.Contains(later.Nodes, n => n.Key.Value == "feature:layout.split-pane");
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Backtest_reads_the_same_map_before_and_after_a_purge()
+    {
+        await using var world = await BacktestWorld.Start(BacktestWorld.BeforeAllCuts);
+        var sample = await SampleOf(world, "SPL-105");
+        _ = await Save(world, "early", sample.CreatedAt.AddSeconds(-1));
+        for (var i = 1; i <= MapRetention.RetainedVersions + 1; i++)
+        {
+            _ = await Save(world, "later", sample.CreatedAt.AddSeconds(i));   // the same day, so "early" is not the day's last
+        }
+
+        var before = (await Graph(world, sample)).Graph;
+        var purged = (await world.Map.PurgeExpired(TestContext.Current.CancellationToken)).Value;
+        var after = (await Graph(world, sample)).Graph;
+
+        Assert.Equal(1, purged.Versions);
+        Assert.DoesNotContain(before.Nodes, n => n.Key.Value == "feature:as-of.early");
+        Assert.Equal(before.Nodes.Select(n => n.Key.Value), after.Nodes.Select(n => n.Key.Value), StringComparer.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Backtest_reads_again_when_the_version_it_chose_is_deleted_under_it()
+    {
+        await using var world = await BacktestWorld.Start(BacktestWorld.BeforeAllCuts);
+        var sample = await SampleOf(world, "SPL-105");
+        _ = await Save(world, "older", sample.CreatedAt.AddDays(-2));
+        var chosen = await Save(world, "chosen", sample.CreatedAt.AddSeconds(-1));
+        _ = await Save(world, "newer", sample.CreatedAt.AddDays(1));
+        world.Store.BeforeNextRead = () =>
+        {
+            var deletion = world.Store.Delete([chosen], TestContext.Current.CancellationToken);
+            Assert.True(deletion.IsCompletedSuccessfully);
+        };
+
+        var graph = (await Graph(world, sample)).Graph;
+
+        Assert.Contains(graph.Nodes, n => n.Key.Value == "feature:as-of.older");
+    }
+
+    private static async Task<int> Save(BacktestWorld world, string name, DateTimeOffset created)
+    {
+        var map = new MapImport(ContextRepoName.From("aw-split-panes"), "a41b07d",
+            new GraphSnapshot([new GraphNode(NodeKey.From("feature:as-of." + name), name)], [], [], []), []);
+        return (await world.Store.SaveCurrent(map, created, TestContext.Current.CancellationToken)).Value.Number;
     }
 
     [Fact, Trait("Lane", "integration")]

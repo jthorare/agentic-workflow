@@ -16,10 +16,11 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 /// <param name="stdin">Where '--stdin' reads the text from; the default is the console.</param>
 /// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console. Piped, 'board card agent' asks for the fenced seat.</param>
-internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Kernel.Error?>>? ensureRunning = null, Func<TextReader>? stdin = null, Func<bool>? stdoutIsTerminal = null)
+internal sealed partial class CardWakeVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Kernel.Error?>>? ensureRunning = null, Func<TextReader>? stdin = null, Func<bool>? stdoutIsTerminal = null)
 {
     internal const string Usage = "board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--agent <claude-code|codex|antigravity> [--seat <n>]] [--request-id <uuid>] [--json] [--no-start]"
         + " | board card wake --cancel <uuid> [--json] [--no-start]"
+        + " | board card wake --together [--json] [--no-start]"
         + " | board card agent <card> [--json] [--no-start]";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
@@ -42,6 +43,11 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
             return await Seat(parsed, ct).ConfigureAwait(false);
         }
 
+        if (parsed.Has("--together"))
+        {
+            return await Together(parsed, ct).ConfigureAwait(false);
+        }
+
         return parsed.Value("--cancel") is { } waiting
             ? await Cancel(waiting, parsed, ct).ConfigureAwait(false)
             : await Wake(parsed, ct).ConfigureAwait(false);
@@ -54,16 +60,21 @@ internal sealed class CardWakeVerbs(ControlPlaneClient client, Output output, Fu
             return parsed.Words.Count == 1 && parsed.Only("--json", "--no-start");
         }
 
-        if (parsed.Value("--cancel") is not null)
+        // why: these two forms take no card and no text, only their own flag
+        if (parsed.Has("--together") || parsed.Value("--cancel") is not null)
         {
-            return parsed.Words.Count == 0 && parsed.Only("--cancel", "--json", "--no-start");
+            var flag = parsed.Has("--together") ? "--together" : "--cancel";
+            return parsed.Words.Count == 0 && parsed.Only(flag, "--json", "--no-start");
         }
 
-        return parsed.Only("--pr", "--text", "--stdin", "--request-id", "--repo", "--agent", "--seat", "--json", "--no-start")
+        return Sends(parsed);
+    }
+
+    private static bool Sends(BoardCardArgs parsed) =>
+        parsed.Only("--pr", "--text", "--stdin", "--request-id", "--repo", "--agent", "--seat", "--json", "--no-start")
             && Chooses(parsed)
             && parsed.Words.Count == (parsed.Value("--pr") is null ? 1 : 0)
             && ((parsed.Value("--text") is null) == parsed.Has("--stdin"));
-    }
 
     // why: a chosen agent goes with the number of the seat it was chosen for; for a pull request the verb knows no card to read it from
     private static bool Chooses(BoardCardArgs parsed) => parsed.Value("--seat") is { } seat

@@ -92,6 +92,10 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Core.Boards.CardAgentSeat))]
 // give an agent a file (issue 6083)
 [JsonSerializable(typeof(Features.KeepAttachment.KeepAttachmentRequest)), JsonSerializable(typeof(Features.KeepAttachment.KeepAttachmentResponse))]
+// agents that ended together (issue 7063)
+[JsonSerializable(typeof(Features.Boards.GetEndedAgentsResponse))]
+[JsonSerializable(typeof(Features.Boards.BringAgentsBackRequest))]
+[JsonSerializable(typeof(Features.Boards.BringAgentsBackResponse))]
 [JsonSerializable(typeof(WaitForWorkflowRunRequest)), JsonSerializable(typeof(WaitForWorkflowRunResponse))]   // issue 6379: workflow_wait
 [JsonSerializable(typeof(Mcp.WorkflowCallAnswer))]   // issue 6774: workflow_call
 [JsonSerializable(typeof(BoardCardAgentStopped))]   // issue 6086: the card's agent stopped for a workflow step

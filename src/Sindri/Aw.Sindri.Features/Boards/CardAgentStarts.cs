@@ -231,7 +231,7 @@ internal sealed partial class CardAgentStarts(CardAgentResume resume, ICardWakes
             return null;
         }
 
-        var hold = await CardResumeGate.Holds(gate, last, CardWakeSentences.IsPress(message), cancellationToken).ConfigureAwait(false);
+        var hold = await Hold(last, message, cancellationToken).ConfigureAwait(false);
         if (hold.IsError)
         {
             return hold.Error;
@@ -249,6 +249,13 @@ internal sealed partial class CardAgentStarts(CardAgentResume resume, ICardWakes
 
         var kept = await wakes.Add(message, cancellationToken).ConfigureAwait(false);
         return kept.IsError ? kept.Error : new CardAgentTold(kept.Value.Wake, message.Launch, Run: null, Node: null, held.Note) { Held = true, Provider = last.Target.Value };
+    }
+
+    // what holds a resume back; the agents of the one button also take a place, so they come back a few at a time
+    private async ValueTask<Result<CardResumeHold?>> Hold(LaunchRow last, NewCardWake message, CancellationToken cancellationToken)
+    {
+        var hold = await CardResumeGate.Holds(gate, last, CardWakeSentences.IsPress(message), cancellationToken).ConfigureAwait(false);
+        return hold.IsError || hold.Value is not null || places?.Pace is not { } pace || !TogetherPace.Holds(message.Source) ? hold : Results.Success(await pace.Take(cancellationToken).ConfigureAwait(false));
     }
 
     private async ValueTask<Result<Unit>> Ask(BoardCardDetail card, LaunchRow last, (LaunchId Launch, bool Asked) next, NewCardWake message, CancellationToken cancellationToken)

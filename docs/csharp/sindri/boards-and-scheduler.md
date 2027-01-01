@@ -47,6 +47,7 @@ MCP gives an agent the same card work as a person, apart from the one removal ab
 | `sindri board card proof <card>` | `GET /sindri/board-cards/{card}/proof` | Prints the newest verdict. |
 | `sindri board card wake <card> --text <text>` | `POST /sindri/agents/wake` | Sends text to the agent that runs for the card. See "Waking a card's agent". |
 | `sindri board card wake --cancel <uuid>` | `POST /sindri/agents/wake/cancel` | Takes a waiting message back. |
+| `sindri board card wake --together` | `POST /sindri/agents/bring-back` | Brings back the agents that ended at the same moment. See "Agents that ended together". |
 | `sindri board card agent <card>` | `GET /sindri/boards/cards/{card}/agent` | Prints who works on the card and where typed text goes. |
 | `sindri board card show <card>` | `GET /sindri/board-cards/{card}` | Prints the card, its links and its history. |
 

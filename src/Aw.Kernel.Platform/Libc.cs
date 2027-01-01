@@ -35,6 +35,12 @@ public static partial class Libc
         NativeLibrary.SetDllImportResolver(typeof(Libc).Assembly, Resolve);
     }
 
+    /// <summary>Makes sure "libc" resolves for this assembly's other native calls.</summary>
+    internal static void EnsureResolver()
+    {
+        // the static constructor does the work
+    }
+
     /// <summary>
     /// Ends this process at once with <paramref name="code"/> ('_exit'): no exit handler, finalizer or other thread can hold it up, and whoever watches
     /// the process (launchd restarts a serve that ends unsuccessfully) sees the code. Elsewhere than macOS and Linux the process is killed.
