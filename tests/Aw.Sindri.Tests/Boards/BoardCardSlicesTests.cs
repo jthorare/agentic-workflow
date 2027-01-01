@@ -4,6 +4,8 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Catalog;
@@ -168,6 +170,38 @@ public sealed class BoardCardSlicesTests
         Assert.All(h.Boards.Slice.Store.Events.Where(static e => e.Envelope.Type.StartsWith("board.card.", StringComparison.Ordinal)),
             static e => Assert.StartsWith("session:", e.Envelope.Actor, StringComparison.Ordinal));
         Assert.Equal(SindriErrors.CardNotFound.Code, missing.Error.Code);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("proof-passed:")]
+    [InlineData("reviewed-sha:")]
+    public async Task Only_a_workflow_links_a_proof_or_review_mark(string prefix)
+    {
+        var h = await BoardCardsHarness.Start();
+        BoardCardId card;
+        using (h.Boards.Human())
+        {
+            card = (await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "marked"), Token)).Value.Card.Id;
+        }
+
+        await h.Boards.CatchUp();
+        var gate = h.Gate();
+        var callers = h.Boards.Slice.Callers;
+        var request = new LinkBoardCardRequest(card.Value, BoardCardLinkKind.Evidence, prefix + "0123456789abcdef0123456789abcdef01234567@run");
+        var service = new LinkBoardCardService(h.Cards(gate), gate, h.Boards.Views.Views, callers);
+
+        using (h.Boards.Session())
+        {
+            Assert.Equal(SindriErrors.AuthRefused.Code, (await service.Handle(request, Token)).Error.Code);
+        }
+
+        using (callers.EnterService("host"))
+        {
+            Assert.Equal(SindriErrors.AuthRefused.Code, (await service.Handle(request, Token)).Error.Code);
+        }
+
+        var byWorkflow = await new WorkflowBoardCardLinker(h.Cards(gate), callers, gate).Link(new BoardCardToLink(card, BoardCardLinkKind.Evidence, request.Reference, Primary: false, From: null), Token);
+        Assert.True(byWorkflow.IsSuccess, byWorkflow.IsError ? byWorkflow.Error.ToString() : null);
     }
 
     [Fact, Trait("Lane", "unit")]

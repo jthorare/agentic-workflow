@@ -208,7 +208,7 @@ public sealed partial class BoardColumnBindingTests
     [Theory, Trait("Lane", "unit")]
     [InlineData(null, "enter", "two words")]
     [InlineData(null, "exit", "review")]
-    [InlineData("bug-to-pr", "enter", "review")]
+    [InlineData("bug-to-pr", "exit", "review")]
     public async Task A_skills_rule_that_cannot_work_is_not_saved(string? workflow, string on, string skill)
     {
         var rig = await Rig.Start();

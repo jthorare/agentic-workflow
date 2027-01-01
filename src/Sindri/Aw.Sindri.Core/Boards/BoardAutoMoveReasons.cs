@@ -78,6 +78,9 @@ public static class BoardAutoMoveReasons
     /// <summary>The agent's word on its column's skill leads to no other column, so the card waits; the decision's detail says why.</summary>
     public const string OutcomeStays = "column-outcome";
 
+    /// <summary>The column's workflow asked for its skills, so the first one went out. It shows nothing: the skill's own line says it.</summary>
+    public const string NeedsSkill = "needs-skill";
+
     /// <summary>What the card shows for a decision, or null when there is nothing a person waits for (it moved, Auto-move is off, the card is gone or already there).</summary>
     /// <param name="reason">The decision.</param>
     /// <param name="column">The column the card would have moved to, or entered.</param>

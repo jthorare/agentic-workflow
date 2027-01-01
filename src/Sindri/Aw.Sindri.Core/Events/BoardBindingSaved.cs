@@ -60,4 +60,8 @@ public sealed record BoardBindingSaved(
     /// <summary>Maximum facts recalled into the column's brief (1 to 15; null is 5), on a column's rule only. Only a person writes it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? MemoryLimit { get; init; }
+
+    /// <summary>When the rule's workflow runs, on a column's rule that pins a workflow only; null on every other rule.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EnterWorkflowOrder? WorkflowOrder { get; init; }
 }

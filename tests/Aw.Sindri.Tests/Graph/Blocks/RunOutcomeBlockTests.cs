@@ -28,6 +28,7 @@ public sealed class RunOutcomeBlockTests
     [InlineData("done", true)]
     [InlineData("stopped", true)]
     [InlineData("nothing", true)]
+    [InlineData("needs_skill", true)]
     [InlineData("failed", false)]
     [InlineData("{{work.summary}}", false)]
     public void An_unknown_kind_is_refused_when_the_workflow_is_saved(string kind, bool accepted)
