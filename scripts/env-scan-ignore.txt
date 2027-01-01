@@ -81,6 +81,9 @@ AW_HEAVY_LOCK_HELD # set to 1 by a caller that already holds a heavy-job lock sl
 LAUNCHER_KEEP_EMPTY_SEED # a shell variable meta-lane.sh sets for launcher_expand (1: an existing but empty prompt file still passes ""); not user configuration
 TMUX # set by tmux inside a client; scripts/test-tmux.sh unsets it so tests can never reach the box's own server
 TMUX_TMPDIR # tmux's socket directory; tests point it at a temp dir (scripts/test-tmux.sh)
+BASE # scripts/ci/run-gate-checks.sh: the commit CI's gate job compares with
+HEAD # scripts/ci/run-gate-checks.sh: the pull request's head commit, from CI's gate job
+EVENT_NAME # scripts/ci/run-gate-checks.sh: the GitHub event, from CI's gate job
 NUGET_PACKAGES # NuGet's own variable; scripts/ci/bash-tests.sh keeps the real package cache reachable from a suite's temp HOME
 PPID # the shell sets it (the aw:fleet hook walks up from it)
 EPOCHREALTIME # the shell sets it (bash 5; the aw:fleet hook timestamps with it)

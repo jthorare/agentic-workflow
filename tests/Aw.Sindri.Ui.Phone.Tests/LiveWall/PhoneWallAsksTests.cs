@@ -24,7 +24,7 @@ public sealed class PhoneWallAsksTests
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
-    // why: the line's place is always there, or each question would give the computer's window other rows
+    // why: a program on the computer redraws on every size. Two panes keep the line's place free; a lone one lends it points, and the computer isn't told
     [Theory]
     [InlineData(381, 678, 1)]
     [InlineData(381, 678, Largest)]
@@ -40,16 +40,16 @@ public sealed class PhoneWallAsksTests
 
         wall.Sessions = [Waiting(quiet[0]), quiet[1]];
         await wall.Read();
-        _ = Assert.Single(Lines(wall.Window));
-        Assert.Equal(room, Room(wall));
-        Assert.Equal([size], Sizes(wall), StringComparer.Ordinal);
+        var line = wall.Area(Assert.Single(Lines(wall.Window)));
+        Assert.Equal(wall.Panes().Count == 1 ? room - line.Height : room, Room(wall), 0.5);
+        Assert.Equal([size], Sizes(wall));
         FrameFile.Save(wall.Window, string.Create(CultureInfo.InvariantCulture, $"phone-wall-asks-{width}-{text * 10:0}"));
 
         wall.Sessions = quiet;
         await wall.Read();
         Assert.Empty(Lines(wall.Window));
         Assert.Equal(room, Room(wall));
-        Assert.Equal([size], Sizes(wall), StringComparer.Ordinal);
+        Assert.Equal([size], Sizes(wall));
     });
 
     [Theory]
@@ -67,7 +67,27 @@ public sealed class PhoneWallAsksTests
 
         Fit(asking);
 
-        Assert.Equal(Sizes(quiet), Sizes(asking), StringComparer.Ordinal);
+        _ = Assert.Single(Sizes(quiet));
+        Assert.Equal(Sizes(quiet), Sizes(asking));
+    });
+
+    // why: a lone pane that opens under a question counts its rows without the line's place, and must not keep the smaller window
+    [Fact]
+    public Task A_lone_pane_opened_during_a_question_gets_its_rows_when_it_is_answered() => WallScreen.OnUi(1, async () =>
+    {
+        using var wall = await WallScreen.Show(40, 381);
+        var whole = Assert.Single(Sizes(wall));
+        var quiet = wall.Sessions;
+        wall.Sessions = [quiet[0], Waiting(quiet[1])];
+        await wall.Read();
+        wall.Window.GetVisualDescendants().OfType<Button>().Single(static b => b.Classes.Contains("pill") && AutomationProperties.GetName(b)!.Contains("session b", StringComparison.Ordinal)).Command!.Execute(parameter: null);
+        await wall.Settle();
+        Assert.True(Assert.Single(wall.Computers["b"].Sizes).Rows < whole.Rows, "the line takes no rows");
+
+        wall.Sessions = quiet;
+        await wall.Read();
+
+        Assert.Equal(whole, wall.Computers["b"].Sizes[^1]);
     });
 
     // why: what the terminal says about itself, and its "Retry", stand at its top
@@ -176,7 +196,7 @@ public sealed class PhoneWallAsksTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static List<string> Sizes(WallScreen wall) => [.. wall.Computers["a"].Sent.Where(static m => m.StartsWith("""{"t":"size",""", StringComparison.Ordinal))];
+    private static List<(int Cols, int Rows)> Sizes(WallScreen wall) => wall.Computers["a"].Sizes;
 
     // the height the first pane's terminal has, which is what its rows are counted from
     private static double Room(WallScreen wall) => wall.Panes()[0].FindAncestorOfType<ScrollViewer>()!.Viewport.Height;

@@ -21,8 +21,10 @@ public sealed class PhoneWallTabFoldTests
     private const double Closed = 381;
     private const double Open = 866;
 
-    [Fact]
-    public Task Coming_to_the_wall_after_closing_the_phone_on_another_tab_dials_one_terminal() => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneWallTabFoldTests).Assembly).Dispatch(
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]   // the terminal still waits in the pool
+    public Task Coming_to_the_wall_after_closing_the_phone_on_another_tab_dials_one_terminal(bool waits, int dialled) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(PhoneWallTabFoldTests).Assembly).Dispatch(
         async () =>
         {
             var dials = new List<SilentTerminal>();
@@ -34,6 +36,7 @@ public sealed class PhoneWallTabFoldTests
             Assert.Equal(2, wall.Panes.Count);
             home.Tab = "First";
             Dispatcher.UIThread.RunJobs();
+            Forget(wall, waits);
             (window.Width, window.Height) = (Closed, 678);
             Dispatcher.UIThread.RunJobs();
             var before = dials.Count;
@@ -41,7 +44,7 @@ public sealed class PhoneWallTabFoldTests
             home.Tab = "Wall";
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal((1, 0, 1), Since(dials, before, wall));
+            Assert.Equal((dialled, 0, 1), Since(dials, before, wall));
             window.Close();
             return true;
         },
@@ -60,6 +63,7 @@ public sealed class PhoneWallTabFoldTests
             Dispatcher.UIThread.RunJobs();
             home.Tab = "First";
             Dispatcher.UIThread.RunJobs();
+            Forget(wall);
             var before = dials.Count;
 
             ((PhoneView)window.Content!).Width = Closed;
@@ -86,6 +90,7 @@ public sealed class PhoneWallTabFoldTests
             Dispatcher.UIThread.RunJobs();
             home.Tab = "First";
             Dispatcher.UIThread.RunJobs();
+            Forget(wall);
             var before = dials.Count;
 
             foreach (var width in widths)
@@ -228,6 +233,13 @@ public sealed class PhoneWallTabFoldTests
         home.Tab = "Wall";
         Dispatcher.UIThread.RunJobs();
         return (rig, window, home);
+    }
+
+    // the warm terminals end, unless they wait, so that what comes next has to dial
+    private static void Forget(PhoneWallViewModel wall, bool waits = false)
+    {
+        wall.Reachable(waits);
+        wall.Reachable(on: true);
     }
 
     // the terminals dialled since, how many of those are closed again, and the panes that show

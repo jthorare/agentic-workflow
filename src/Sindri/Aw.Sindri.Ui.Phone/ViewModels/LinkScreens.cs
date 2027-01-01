@@ -167,7 +167,14 @@ internal sealed class LinkScreens
             _home?.Drop();
             // The port is read at each call: a reconnect may forward another one.
             Uri Forward() => RemoteSindri.Address(_session.StateOf(computer.Id).LocalPort ?? 0);
-            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers, show => _taps.Pages(computer, Forward, show), readAll => _taps.Live(computer, Forward, readAll), new AwayBanner(_taps.HasNetwork, _taps.Clock, () => _session.DialNow(computer.Id), () => StartLost(computer.Id)));
+            var calls = _taps.Calls(computer);
+            _home = new HomeViewModel(
+                computer,
+                _taps.Retry,
+                _taps.Computers,
+                show => _taps.Pages(computer, calls, Forward, show),
+                readAll => _taps.Live(calls, Forward, readAll),
+                new AwayBanner(_taps.HasNetwork, _taps.Clock, () => _session.DialNow(computer.Id), () => StartLost(computer.Id)));
             _off = false;
         }
 
@@ -184,12 +191,9 @@ internal sealed class LinkScreens
             Screen = _home;
             shown?.Invoke();
             _home.IsCovered = false;   // before the state: the tabs are up again, and measured
-            _home.ComeUp(state);
         }
-        else
-        {
-            _home.Follow(state);
-        }
+
+        _home.Follow(state);
 
         if (!off)
         {

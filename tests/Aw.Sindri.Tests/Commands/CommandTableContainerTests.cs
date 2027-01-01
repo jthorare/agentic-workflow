@@ -59,6 +59,17 @@ public sealed class CommandTableContainerTests : IDisposable
         Assert.Null(_built);   // no profile, no provider CLI and no launcher exists without a container
     }
 
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("--surface other")]
+    [InlineData("--repo alpha --repo beta")]
+    public async Task Gateway_rejects_invalid_arguments_before_reading_stdin(string flags)
+    {
+        var code = await Run(["gateway", "stdio", .. flags.Split(' ')]);
+        Assert.Equal(2, code);
+        Assert.Empty(_out.ToString());
+        Assert.Contains(GatewayVerbs.Usage, _error.ToString(), StringComparison.Ordinal);
+    }
+
     [Fact, Trait("Lane", "integration")]
     public async Task Wf_list_with_serve_down_runs_in_the_client_container_without_the_ledger()
     {

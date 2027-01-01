@@ -1,4 +1,3 @@
-using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Home;
 using Aw.Sindri.Ui.Api.Sessions;
@@ -23,6 +22,8 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     private readonly Action _wall;
     private bool _read;
     private UsageLimitsView? _limits;
+    private List<HomeRowView> _stopped = [];
+    private SessionList? _sessions;
 
     /// <summary>The tab.</summary>
     /// <param name="api">Sindri.</param>
@@ -75,15 +76,55 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets what reads again.</summary>
     public PhoneCommand Reload { get; }
 
-    /// <summary>Reads who is out.</summary>
+    /// <inheritdoc />
+    public bool Follows(string type) => EventReach.Usage(type);
+
+    /// <inheritdoc />
+    public TimeSpan GoodFor => ReadPace.GoodFor;
+
+    /// <summary>Reads what is left and who is out, side by side: the one waits for nothing of the other.</summary>
     /// <returns>The task.</returns>
     internal async Task Load()
     {
         IsLoading = !_read;
         var listing = _api.Sessions(_address(), new SessionQuery(), CancellationToken.None);
-        var limitsProblem = await ReadLimits(listing).ConfigureAwait(true);
-        var sessions = await Live(listing).ConfigureAwait(true);
-        var stops = new List<UsageStop>();
+        var limits = ReadLimits();
+        var failed = await ReadStops().ConfigureAwait(true);
+        var limitsProblem = await limits.ConfigureAwait(true);
+        Problem = failed ?? limitsProblem;
+        // why: the rows and the figures stand without the sessions, so they don't wait for them, and a failed read of them is no problem to tell
+        _sessions = await listing.ConfigureAwait(true) is { IsError: false } live ? live.Value : null;
+        Fill();
+        ShowsProviders = failed is not null || Unseen is null || AnyKnown;
+        if (Problem is null)
+        {
+            Updated = "Updated " + PhoneTime.Of(Clock).Past(Clock.GetUtcNow());
+        }
+    }
+
+    // Says the rows and the figures with the sessions that were last read.
+    private void Fill()
+    {
+        FillStops();
+        Providers = _limits is null ? [] : UsageCards.From(_limits, _sessions, Clock);
+    }
+
+    // why: rows that say and open the same stay as they are, so that a read never takes a button from under a finger
+    private void FillStops()
+    {
+        List<UsageStop> stops = [.. _stopped.Select(r => UsageStops.From(r, _sessions, PhoneTime.Of(Clock), _open, _wall))];
+        if (!stops.Select(static s => (s.Name, s.Line, s.Session)).SequenceEqual(Stops.Select(static s => (s.Name, s.Line, s.Session))))
+        {
+            Stops = stops;
+        }
+    }
+
+    private bool AnyKnown => Providers.Any(static p => p.Unknown is null || p.Sessions is not null);
+
+    // Home gives its pages one after the other: each names the next.
+    private async Task<string?> ReadStops()
+    {
+        var stops = new List<HomeRowView>();
         HomeSourceHealthView? lanes = null;
         string? after = null;
         for (var page = 0; page < MaxPages && (page == 0 || after is not null); page++)
@@ -91,58 +132,49 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
             var home = await _api.Home(_address(), after, CancellationToken.None).ConfigureAwait(true);
             if (home.IsError)
             {
-                (IsLoading, IsEmpty, Problem) = (false, false, home.Error.Message);
-                ShowsProviders = true;
-                return;
+                (IsLoading, IsEmpty) = (false, false);
+                return home.Error.Message;
             }
 
             stops.AddRange(home.Value.NeedsYou.Concat(home.Value.Moving)
-                .Where(static r => string.Equals(r.Kind, Kind, StringComparison.Ordinal))
-                .Select(r => UsageStops.From(r, sessions, PhoneTime.Of(Clock), _open, _wall)));
+                .Where(static r => string.Equals(r.Kind, Kind, StringComparison.Ordinal)));
             lanes = home.Value.Sources?.FirstOrDefault(static s => string.Equals(s.Name, Source, StringComparison.Ordinal));
             after = home.Value.Cursor;
         }
 
         _read = true;
         Show(stops, lanes, partial: after is not null);
-        Problem = limitsProblem;
-        ShowsProviders = Unseen is null || Providers.Any(static p => p.Unknown is null || p.Sessions is not null);
-        if (limitsProblem is null)
-        {
-            Updated = "Updated " + PhoneTime.Of(Clock).Past(Clock.GetUtcNow());
-        }
+        return null;
     }
 
-    // why: without the sessions the rows and the figures still stand, so a failed read of them is no problem to tell
-    private static async Task<SessionList?> Live(Task<Result<SessionList>> listing) => await listing.ConfigureAwait(true) is { IsError: false } read ? read.Value : null;
-
     // why: the last figures stay on the screen through a failed read, with their age worked out again; a Sindri with no such route knows nothing, which is no error
-    private async Task<string?> ReadLimits(Task<Result<SessionList>> listing)
+    private async Task<string?> ReadLimits()
     {
         var read = await _api.UsageLimits(_address(), CancellationToken.None).ConfigureAwait(true);
-        var sessions = await Live(listing).ConfigureAwait(true);
         if (read.IsError && !read.Error.IsNotFound())
         {
-            Providers = _limits is null ? [] : UsageCards.From(_limits, sessions, Clock);
+            Providers = _limits is null ? [] : UsageCards.From(_limits, _sessions, Clock);
             return read.Error.Message;
         }
 
         _limits = read.IsError ? new([]) : read.Value;
-        Providers = UsageCards.From(_limits, sessions, Clock);
+        Providers = UsageCards.From(_limits, _sessions, Clock);
+        ShowsProviders |= AnyKnown;   // the figures needn't wait for the agents
         return null;
     }
 
     // why: the rows come from one source; only a current read of it can say that nobody is out
-    private void Show(List<UsageStop> stops, HomeSourceHealthView? lanes, bool partial)
+    private void Show(List<HomeRowView> stops, HomeSourceHealthView? lanes, bool partial)
     {
-        Stops = stops;
+        _stopped = stops;
+        FillStops();
         // why: Sindri keeps rows that it hasn't read anew, and no headline may say "none" or "can't see" over them
         var current = Is(lanes, "ok") || Is(lanes, "stale");
         var kept = !current && stops.Count > 0;
         Old = kept ? Kept(lanes) : Is(lanes, "stale") ? Since(lanes?.LastGoodRead) : null;
         (Unseen, UnseenNext) = kept ? (null, null) : Unseeable(lanes);
         Partial = partial ? "Only the first five pages of Home were checked. More agents may be out of usage." : null;
-        (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && stops.Count == 0, null);
+        (IsLoading, IsEmpty) = (false, Is(lanes, "ok") && !partial && stops.Count == 0);
     }
 
     private static bool Is(HomeSourceHealthView? lanes, string state) => string.Equals(lanes?.State, state, StringComparison.Ordinal);
