@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Ledger;
 
 namespace Aw.Sindri.Features.Mate;
@@ -7,6 +8,7 @@ namespace Aw.Sindri.Features.Mate;
 /// <param name="ledger">The ledger.</param>
 /// <param name="signal">Wakes on every append.</param>
 /// <param name="clock">The deadline and the window.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class MateLiveWait(ILedgerReader ledger, ILedgerSignal signal, TimeProvider clock)
 {
     private static readonly TimeSpan _window = TimeSpan.FromMilliseconds(500);

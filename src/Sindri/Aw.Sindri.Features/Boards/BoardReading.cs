@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
@@ -14,6 +15,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="launchFiles">The launch marker files for live skill waiting state, when wired.</param>
 /// <param name="runProgress">Loads live workflow step progress and launch heartbeats, when wired.</param>
 /// <param name="subtasks">Counts each card's subtasks, when wired.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BoardReading(IViewReader views, OpenPrBoardComposer composer, CardStatuses statuses, ILaunchFiles? launchFiles = null, CardRunProgressReader? runProgress = null, CardSubtasks? subtasks = null)
 {
     /// <summary>The board with that id, or null when the views hold none.</summary>

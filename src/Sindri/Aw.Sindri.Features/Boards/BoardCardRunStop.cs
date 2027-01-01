@@ -1,3 +1,4 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
@@ -10,6 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// card is hands-off already when it runs: what it could not do is in the answer, and the next pass (the owner repeating hands-off on, or the 'board-pr-sweep' tick) does it.
 /// </summary>
 /// <param name="runs">The card's runs and their cancel.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BoardCardRunStop(ICardRuns runs)
 {
     /// <summary>Cancels every run in flight on <paramref name="card"/>.</summary>

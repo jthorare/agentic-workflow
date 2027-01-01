@@ -1,3 +1,4 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
@@ -15,6 +16,7 @@ namespace Aw.Sindri.Features.BindAgent;
 /// real tracker title (<see cref="IIssueTitleLookup"/>), the explicit <c lang="text">--title</c>, or a clean
 /// tracker key fallback ('Issue #5430' / 'Issue FRN-8949') — never an agent harness title.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BindAgentCardResolver(IViewReader views, IBoardCards cards, ICardAutomationGate gate, ISessionSnapshot snapshot, IIssueTitleLookup? issueLookup = null, IApprovedProfile? approvals = null, IRepoOrigins? origins = null)
 {
     internal async ValueTask<BoardCardId?> ResolveOrCreateAsync(BindCardLookup lookup, CancellationToken cancellationToken)

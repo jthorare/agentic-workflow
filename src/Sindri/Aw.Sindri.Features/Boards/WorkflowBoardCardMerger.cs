@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
@@ -19,6 +20,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="callers">The merge is recorded as the workflow service's.</param>
 /// <param name="merges">Looks at the pull request and merges it.</param>
 /// <param name="clock">When it was allowed.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class WorkflowBoardCardMerger(
     OwnerWorkflowAuthority authority, WorkflowMergeApproval approval, IViewReader views,
     ICallerContextAccessor callers, MergeCardService merges, TimeProvider clock)

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
@@ -17,6 +18,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="workflows">The workflows.</param>
 /// <param name="ledger">Who turned a revision on.</param>
 /// <param name="events">Reads the events.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class OwnerWorkflowAuthority(IWorkflowRunStore runs, IWorkflowStore workflows, ILedgerReader ledger, EventFactory events)
 {
     /// <summary>Checks a run.</summary>
