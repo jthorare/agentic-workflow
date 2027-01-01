@@ -137,7 +137,11 @@ case "${1:-}" in
     echo "probe: off. Logs are kept in $LOG_DIR."
     ;;
   status)
-    if [ -f "$SETTINGS_FILE" ] && hook_owners "$SETTINGS_FILE" | awk -F'\t' '$3=="aw:probe"{found=1; print $1} END{exit !found}'; then :; else echo "probe: off"; fi
+    if [ -f "$SETTINGS_FILE" ] && hook_owners "$SETTINGS_FILE" | awk -F'\t' '
+      $3=="aw:probe" || ($3=="aw:native" && $4 ~ / --provider claude --only ([a-z0-9-]+,)*probe-log(,| )/) {
+        found=1; print $1
+      }
+      END{exit !found}'; then :; else echo "probe: off"; fi
     ;;
   *)
     echo "usage: scripts/probe.sh [--provider claude|codex|cursor] on|off|status" >&2
