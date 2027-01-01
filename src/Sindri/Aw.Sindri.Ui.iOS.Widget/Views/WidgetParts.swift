@@ -65,6 +65,7 @@ struct WorkRow: View {
     let item: WidgetSnapshot.Item
     let list: WidgetList
     let computer: WidgetSnapshot.Computer
+    @ScaledMetric(relativeTo: .footnote) private var iconWidth = 20
 
     var body: some View {
         switch list {
@@ -83,7 +84,7 @@ struct WorkRow: View {
                 .font(.footnote)
                 .foregroundStyle(isUrgent ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                 .widgetAccentable(isUrgent)
-                .frame(minWidth: 20)
+                .frame(width: iconWidth)
             Text(item.title).font(.subheadline).lineLimit(1).privacySensitive()
             Spacer(minLength: 0)
             if computer.isAll, let name = item.computerName {
