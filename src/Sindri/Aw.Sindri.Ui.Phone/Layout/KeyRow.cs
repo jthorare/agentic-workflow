@@ -73,8 +73,15 @@ internal sealed class KeyRow : ScrollViewer
             var left = Room - (needed * Children.Count);
             _gap = Apart is null ? 0 : left < 0 ? MostApart : Math.Min(left, MostApart);   // a row that is swiped has room for all of it
             var share = (Room - _gap) / Children.Count;
-            _each = needed <= share ? share : Cut(Room, needed) is var (seen, each) && seen < Children.Count - 1 ? each : Cut(Room - _gap, needed).Each;   // the gap counts where it shows
+            _each = needed <= share ? share : Halved(needed);
             return new Size((_each * Children.Count) + _gap, height);
+        }
+
+        // the gap counts only where it shows, which is when the last key is the one the edge cuts
+        private double Halved(double needed)
+        {
+            var (seen, each) = Cut(Room, needed);
+            return seen < Children.Count - 1 ? each : Cut(Room - _gap, needed).Each;
         }
 
         // how many keys show whole, and how wide each is so that the edge halves the next one
@@ -91,7 +98,8 @@ internal sealed class KeyRow : ScrollViewer
             {
                 apart += ReferenceEquals(Children[i], Apart) ? _gap : 0;
                 var left = Math.Floor((i * _each) + apart);
-                Children[i].Arrange(new Rect(left, 0, Math.Floor(((i + 1) * _each) + apart) - left, finalSize.Height));   // why: rounded up, the last key hangs off the phone
+                var right = Math.Floor(((i + 1) * _each) + apart);   // why: rounded up, the last key hangs off the phone
+                Children[i].Arrange(new Rect(left, 0, right - left, finalSize.Height));
             }
 
             return finalSize;

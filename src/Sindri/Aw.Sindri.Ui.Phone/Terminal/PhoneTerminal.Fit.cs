@@ -40,7 +40,9 @@ internal sealed partial class PhoneTerminal
             return;
         }
 
-        var size = (Cols: Math.Clamp((int)(_scroll.Viewport.Width / cell.Width), 20, 400), Rows: Math.Clamp((int)((_scroll.Viewport.Height - UnderLastRow) / cell.Height), 5, 200));
+        var size = (
+            Cols: Math.Clamp((int)(_scroll.Viewport.Width / cell.Width), 20, 400),
+            Rows: Math.Clamp((int)((_scroll.Viewport.Height - UnderLastRow) / cell.Height), 5, 200));
 
         // why: the keyboard coming up only takes rows away, and a program on the computer redraws on every size. Rows that come back are asked for
         if (size.Cols != _fitted.Cols || size.Rows > _fitted.Rows)

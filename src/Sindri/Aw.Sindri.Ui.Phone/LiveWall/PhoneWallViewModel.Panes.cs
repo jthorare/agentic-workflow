@@ -15,7 +15,8 @@ internal sealed partial class PhoneWallViewModel
             ? wanted.Exists(w => string.Equals(w.Ref, s.Ref, StringComparison.Ordinal))
             : string.Equals(s.Ref, _selected, StringComparison.Ordinal);
 
-        var pilled = string.Join('\n', _sessions.Select(s => string.Join('\t', s.Ref, s.Title, _shown ? s.State : string.Empty, ToneOf(s.State), Lit(s) ? "on" : string.Empty)));
+        var pilled = string.Join('\n', _sessions.Select(s =>
+            string.Join('\t', s.Ref, s.Title, _shown ? s.State : string.Empty, ToneOf(s.State), Lit(s) ? "on" : string.Empty)));
         if (string.Equals(pilled, _pilled, StringComparison.Ordinal))
         {
             return;

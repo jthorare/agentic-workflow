@@ -40,7 +40,16 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private readonly TerminalTyping _typing;
     private readonly TerminalHistory _history;
     private readonly Button _type;
-    private readonly ToggleButton _fit = new() { Content = "Fit to phone", Classes = { "phone", "tool" }, Margin = new(0, 0, 16, 8), MinHeight = 44, MinWidth = 44, IsEnabled = false };
+    private readonly ToggleButton _fit = new()
+    {
+        Content = "Fit to phone",
+        Classes = { "phone", "tool" },
+        Margin = new(0, 0, 16, 8),
+        MinHeight = 44,
+        MinWidth = 44,
+        IsEnabled = false,
+    };
+
     private readonly WrapPanel _buttons;
     private readonly Panel _said = new() { VerticalAlignment = VerticalAlignment.Top };
     private readonly Panel _keys = new();
@@ -150,7 +159,8 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         _hangUp = stream.Cancel;
         try
         {
-            var end = await LiveStream.Run(_connector, Dial, new LiveEvents(Draw, Live, Stale, Waiting, _clock), drawnBefore: _grid is not null, stream.Token).ConfigureAwait(true);
+            var events = new LiveEvents(Draw, Live, Stale, Waiting, _clock);
+            var end = await LiveStream.Run(_connector, Dial, events, drawnBefore: _grid is not null, stream.Token).ConfigureAwait(true);
             Ended(end.Words(), retry: end != LiveEnd.AccessEnded);
         }
         catch (OperationCanceledException)
