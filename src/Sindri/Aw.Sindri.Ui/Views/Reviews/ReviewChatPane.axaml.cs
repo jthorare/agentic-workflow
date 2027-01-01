@@ -99,6 +99,8 @@ internal sealed partial class ReviewChatPane : UserControl
 
     private void OnResetWidth(object? sender, TappedEventArgs e) => Chat?.ResetWidth();
 
+    private void OnLeaveBehind(object? sender, RoutedEventArgs e) => (DataContext as ReviewChatViewModel)?.LeaveBehind();
+
     private void OnStart(object? sender, RoutedEventArgs e) => _ = Chat?.Start(CancellationToken.None);
 
     private void OnSend(object? sender, RoutedEventArgs e) => _ = Chat?.Send(CancellationToken.None);

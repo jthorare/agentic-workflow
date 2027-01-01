@@ -1101,6 +1101,10 @@ Opening `MateDrawer` in `ShellView` reads `GET /sindri/mate`. A stopped Mate off
 
 The review page shows its place in the list it was opened from (`2 of 7`) and the button **Next pull request** (`]`). The next one of the same list opens, and the list keeps its place. On the last one the button reads **Back to the list**.
 
+### Reviews: the chat goes along (#2980)
+
+With a review chat running, **Next pull request** takes it along. The next message you send starts with a line that names the new pull request. **Start a new chat instead** leaves the old one behind.
+
 ### The Workshop: a local app's page inside Sindri (#7046)
 
 The palette and System's Workshop link open the page. You type an address, and the app's page shows under it.
