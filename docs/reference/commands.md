@@ -142,7 +142,7 @@ scripts/skills-toolkit-rewrite.sh [--dry-run]   # The scripted fix for that drif
 # Label scheme: .github/labels.yml (type:, area:, size:, ring:). Applying it to the repo is an owner settings change; until then
 # the issue forms' labels don't exist and GitHub drops them silently
 
-# Bash tests: `bash scripts/ci/bash-tests.sh` runs every suite (CI's "Bash tests" job). The list, with what each suite covers, is
+# Bash tests: `bash scripts/ci/bash-tests.sh` runs every suite (CI splits them over a Linux and a macOS job with `--platform`). The list, with what each suite covers, is
 # docs/testing/bash-suites.md: read it when you gate a change to a script or hook, or add a suite.
 bash scripts/ci/bash-tests.sh
 

@@ -62,16 +62,14 @@ jobs:
           bash scripts/ci/changed-areas.sh "$EVENT_NAME" "${BASE_SHA:-}" "${BASE_REF:-}" "${DEFAULT_BRANCH:-}"
           >> "$GITHUB_OUTPUT"
 
-  bash-tests:
-    name: Bash tests
+  bash-tests-linux:
+    name: Bash tests (Linux)
     needs: changes
     if: ${{ !github.event.pull_request.draft }}
-    # The hooks and installers target the owner's macOS boxes (launchd, BSD userland).
-    # macos-15 is a moving image label: BSD tool updates on it are accepted churn,
-    # and they're what this job exists to catch.
-    runs-on: macos-15
-    # A normal run takes 33 to 35 min. On a slow Mac run 52087633293 passed every suite and hit the old limit of 45 (#6868).
-    timeout-minutes: 70
+    # Every suite that scripts/ci/bash-tests.sh doesn't list under MACOS. No .NET here: the suites that build a .NET tool run in
+    # the dotnet job.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     env:
       CHANGED: ${{ needs.changes.outputs.bash }}
     steps:
@@ -88,24 +86,55 @@ jobs:
         with:
           # Node stays for the Ajv-based schema checks (scripts/package.json) and the .mjs gates.
           node-version-file: .nvmrc
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      - name: sqlite3, tmux and zsh
         if: env.CHANGED == 'true'
-        # The SDK stays for the suites that dotnet-build a tool themselves: forge-fixture and cutover-clean-ts (#4276).
-        with:
-          global-json-file: global.json
-      - name: NuGet package cache
+        # A suite that misses tmux or zsh skips, and a skip would pass here without testing anything.
+        run: |
+          missing=()
+          for tool in sqlite3 tmux zsh; do command -v "$tool" >/dev/null || missing+=("$tool"); done
+          [ "${#missing[@]}" -eq 0 ] || { sudo apt-get update -qq && sudo apt-get install -y -qq "${missing[@]}"; }
+      - name: Run the Linux bash test suites
         if: env.CHANGED == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        # why: a step of its own, not setup-dotnet's `cache: true`. That one runs `dotnet nuget locals` after the last step and
-        # turns the job red when it is killed (#6868). continue-on-error covers the save after the job too.
-        continue-on-error: true
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
-      - name: Run every tracked bash test suite
-        if: env.CHANGED == 'true'
+        env:
+          # The runner has 4 cores, and the suites in the pool mostly wait. The timing-sensitive ones still run one at a time.
+          BASH_TESTS_JOBS: "6"
         # The leak check fails the step when the run leaves a new aw-* or tmp.* entry in $TMPDIR (#3262); it deletes nothing.
-        run: bash scripts/ci/tmp-leak-check.sh -- bash scripts/ci/bash-tests.sh
+        run: bash scripts/ci/tmp-leak-check.sh -- bash scripts/ci/bash-tests.sh --platform linux
+
+  bash-tests-macos:
+    name: Bash tests (macOS)
+    needs: changes
+    if: ${{ !github.event.pull_request.draft }}
+    # The hooks and installers target the owner's macOS boxes (launchd, BSD userland): the MACOS list in scripts/ci/bash-tests.sh.
+    # macos-15 is a moving image label: BSD tool updates on it are accepted churn,
+    # and they're what this job exists to catch.
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      CHANGED: ${{ needs.changes.outputs.bash }}
+    steps:
+      - name: No-op when unchanged
+        if: env.CHANGED != 'true'
+        run: |
+          echo "no-op: no hook, script, installer or package change — bash tests not needed"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.CHANGED == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: env.CHANGED == 'true'
+        with:
+          node-version-file: .nvmrc
+      - name: Every tracked script parses with macOS bash 3.2
+        if: env.CHANGED == 'true'
+        # Most suites run on Linux with bash 5, and this is what is left of bash 3.2 for the scripts they test.
+        run: git ls-files -z '*.sh' | xargs -0 -n 1 /bin/bash -n
+      - name: Run the macOS bash test suites
+        if: env.CHANGED == 'true'
+        env:
+          # The runner has 3 cores, and the suites in the pool mostly wait. The timing-sensitive ones still run one at a time.
+          BASH_TESTS_JOBS: "5"
+        run: bash scripts/ci/tmp-leak-check.sh -- bash scripts/ci/bash-tests.sh --platform macos
       - name: setup.sh dry run on macOS (every provider)
         if: env.CHANGED == 'true'
         run: ./setup.sh --providers claude,codex,cursor --dry-run
@@ -378,6 +407,12 @@ jobs:
         # The SessionStart nudge (config/hooks/sindri-nudge.sh) against the C# sindri: one line, silence, exit 0, read-only, bounded.
         # Sindri is framework-dependent (no NativeAOT), so the test builds it itself.
         run: bash config/lib/tests/sindri-cs-hook-surface.test.sh
+      - name: Bash suites that build a .NET tool
+        if: steps.sln.outputs.run == 'true'
+        # forge-fixture builds src/Forge and cutover-clean-ts builds src/BugFix. The bash jobs have no SDK and leave them out.
+        run: |
+          bash scripts/tests/forge-fixture.test.sh
+          bash scripts/tests/cutover-clean-ts.test.sh
       - name: Install bubblewrap and socat
         if: steps.sln.outputs.run == 'true'
         # Once, and only here: the steps above run on the runner as it ships. With bwrap present and the hooks missing, the
@@ -575,7 +610,7 @@ jobs:
   ci-result:
     # Quoted: the colon in the draft's name would otherwise end the YAML value, and GitHub then starts no job at all.
     name: "${{ github.event.pull_request.draft && 'CI result (skipped: draft)' || 'CI result' }}"
-    needs: [changes, bash-tests, gate, dotnet, dotnet-format, scaffold, tla, pr-description]
+    needs: [changes, bash-tests-linux, bash-tests-macos, gate, dotnet, dotnet-format, scaffold, tla, pr-description]
     # It must run (and fail) even when a need
     # failed or was skipped, since GitHub counts a skipped required check as passing.
     if: always()
@@ -593,7 +628,7 @@ jobs:
           # Skipped on purpose: the long jobs on a draft, and on a pull request the scaffold job when the changes job
           # said it has nothing to check. Every other result must be success.
           bad="$(echo "$NEEDS" | jq -r --arg draft "$DRAFT" --arg event "$EVENT" --arg scaffold "$SCAFFOLD" '
-            ["bash-tests","dotnet","dotnet-format","scaffold","tla"] as $long
+            ["bash-tests-linux","bash-tests-macos","dotnet","dotnet-format","scaffold","tla"] as $long
             | [to_entries[] | .key as $k
               | select(.value.result != "success" and ((.value.result == "skipped" and (
                   ($draft == "true" and ($long | index($k)))
