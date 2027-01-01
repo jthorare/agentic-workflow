@@ -2,7 +2,7 @@
 
 Read after `_preamble.md`, only when `${AW_PREAMBLE:-off}` is `on`.
 
-> **Agentic Workflow** — 62 native skills + 5 fetched external packs (impeccable, emil-design-eng, taste-skill family, tdd-artifact, ui-sdk). Works in Claude Code, Codex, and Cursor. Run any as `/<name>` (Claude Code, Cursor) or `$<name>` (Codex).
+> **Agentic Workflow** — 63 native skills + 5 fetched external packs (impeccable, emil-design-eng, taste-skill family, tdd-artifact, ui-sdk). Works in Claude Code, Codex, and Cursor. Run any as `/<name>` (Claude Code, Cursor) or `$<name>` (Codex).
 >
 > Setup links the 20 core skills and bootstrap by default. Add packs with `--with-planning`, `--with-scaffolds`, `--with-design`, `--with-ios`, `--with-extra` or `--with-all`. Use `--with-meta` for `meta` alone. Check `$AW_STATE_DIR/installed-packs` for linked packs.
 >
