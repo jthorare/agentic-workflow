@@ -34,7 +34,7 @@ push_payload() {
     needs-you) category=SINDRI_NEEDS_YOU title="Fix the login timeout" body="Push the branch?" extra='"target":"crd_sample",' ;;
     high-risk) category=SINDRI_NEEDS_YOU_HIGH_RISK title="Fix the login timeout" body="Delete the old table?" extra='"target":"crd_sample",' ;;
     pr-ready) category=SINDRI_PR_READY title="Fix the login timeout" body="Ready for review" extra='"repo":"demo/app","pr":7,' ;;
-    mate) category=SINDRI_MATE_UPDATE title="Fix the login timeout" body="Which branch is the base?" extra='"target":"01900000-0000-7000-8000-000000000000",' ;;
+    mate) category=SINDRI_MATE_UPDATE title="Fix the login timeout" body="Which branch is the base?" extra='' ;;
     *) return 1 ;;
   esac
   printf '{"aps":{"category":"%s","alert":{"title":"%s","body":"%s"},"sound":"default"},%s"category":"%s","open":"%s"}\n' \

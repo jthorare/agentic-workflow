@@ -41,7 +41,6 @@
       "aw.kernel": {
         "type": "Project"
       }
-    },
-    "net10.0/iossimulator-arm64": {}
+    }
   }
 }
