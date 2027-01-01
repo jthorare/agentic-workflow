@@ -17,7 +17,7 @@ internal sealed class NoForgePullRequests : IPullRequests
 
     public ValueTask<Result<IReadOnlyList<BranchCommitChecks>>> RecentChecks(string link, string branch, CancellationToken cancellationToken) => None<IReadOnlyList<BranchCommitChecks>>();
 
-    public ValueTask<Result<int>> RerunChecks(string link, string sha, CancellationToken cancellationToken) => None<int>();
+    public ValueTask<Result<PullRerun>> RerunChecks(string link, string sha, CancellationToken cancellationToken) => None<PullRerun>();
 
     public ValueTask<Result<string>> Self(CancellationToken cancellationToken) => None<string>();
 

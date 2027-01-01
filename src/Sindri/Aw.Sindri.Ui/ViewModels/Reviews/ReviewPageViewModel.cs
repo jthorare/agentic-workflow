@@ -222,6 +222,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         Strip.Clear();
         Panels.Clear();
         ClearGuide();
+        ClearRerun();
         Hold(held: true);
         (StateHeading, StateText) = error.Code switch
         {
@@ -247,6 +248,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         State = ReviewPageState.Loading;
         (StateHeading, StateText) = (string.Empty, string.Empty);
         ClearHeader();
+        ClearRerun();
         Patch(Strip, [
             new ReviewStripSegmentViewModel(string.Empty, Labels.ReviewStripReadingChecks, StateGlyph.None, isLoading: true),
             new ReviewStripSegmentViewModel(string.Empty, Labels.ReviewStripReadingClaim, StateGlyph.None, isLoading: true),
@@ -286,6 +288,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         OwnPrText = pr.Yours ? Labels.ReviewOwnPr : string.Empty;
         ReviewUrl = pr.Url + "/files";
         ShowPanels(page);
+        ShowRerun(page);
         ShowGuide(page.Guide);
         ShowDiff(page, viewed);
         BindSide(pr);   // after the diff: a new diff has no finding rows yet

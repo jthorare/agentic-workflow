@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Aw.Forge.Core;
 using Aw.Forge.Core.Pulls;
@@ -153,7 +154,7 @@ internal sealed partial class GitHubForge
         };
     }
 
-    public async ValueTask<Result<int>> RerunChecks(ForgeRef pull, string sha, CancellationToken cancellationToken)
+    public async ValueTask<Result<CheckRerun>> RerunChecks(ForgeRef pull, string sha, CancellationToken cancellationToken)
     {
         if (_api.Guard(pull.Host) is { } refused)
         {
@@ -166,19 +167,50 @@ internal sealed partial class GitHubForge
             return runs.Error;
         }
 
+        return await Rerun(pull, [.. runs.Value.Where(r => Summarise(sha, [AsRun(r, sha)]).State == ChecksState.Failing)], cancellationToken).ConfigureAwait(false);
+    }
+
+    // why: GitHub Actions runs again through its own run ('rerun-failed-jobs'); a check run's 'rerequest' only tells the app that made it. A second job of a
+    // run that already runs again is refused, so one call covers every failed job of a run.
+    private async ValueTask<Result<CheckRerun>> Rerun(ForgeRef pull, IReadOnlyList<JsonElement> failed, CancellationToken cancellationToken)
+    {
         var rerun = 0;
-        foreach (var run in runs.Value.Where(r => Summarise(sha, [AsRun(r, sha)]).State == ChecksState.Failing))
+        var left = new List<RefusedCheck>();
+        GitHubReply? refused = null;
+        foreach (var group in failed.GroupBy(r => RerunPath(pull, r), StringComparer.Ordinal))
         {
-            var reply = await _api.Call(pull.Host, HttpMethod.Post, Inv.S($"{RepoPath(pull)}/check-runs/{run.Long("id")}/rerequest"), body: null, cancellationToken).ConfigureAwait(false);
+            var reply = await _api.Call(pull.Host, HttpMethod.Post, group.Key, body: null, cancellationToken).ConfigureAwait(false);
             if (reply.IsError)
             {
                 return reply.Error;
             }
 
-            rerun += reply.Value.Ok ? 1 : 0;
+            rerun += reply.Value.Ok ? group.Count() : 0;
+            if (!reply.Value.Ok)
+            {
+                refused = reply.Value;
+                left.AddRange(group.Select(r => new RefusedCheck(r.Str("name"), reply.Value.Body.Str("message"))));
+            }
         }
 
-        return rerun;
+        // why: some checks taken is a success; none taken and a "no" says GitHub's own reason
+        return rerun == 0 && refused is { } no ? GitHubApi.Fail(no) : new CheckRerun(rerun, left);
+    }
+
+    private static string RerunPath(ForgeRef pull, JsonElement run)
+    {
+        var url = run.Str("details_url");
+        var from = url.IndexOf("/actions/runs/", StringComparison.Ordinal);
+        if (string.Equals(run.Str("app", "slug"), "github-actions", StringComparison.Ordinal) && from >= 0)
+        {
+            var id = url[(from + "/actions/runs/".Length)..].Split('/')[0];
+            if (long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
+            {
+                return Inv.S($"{RepoPath(pull)}/actions/runs/{number}/rerun-failed-jobs");
+            }
+        }
+
+        return Inv.S($"{RepoPath(pull)}/check-runs/{run.Long("id")}/rerequest");
     }
 
     private async ValueTask<Result<Unit>> Patch(ForgeRef pull, byte[] body, CancellationToken cancellationToken)

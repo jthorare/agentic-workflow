@@ -231,6 +231,8 @@ internal sealed partial class ReviewPageView : UserControl
         }
     }
 
+    private void OnRerunChecks(object? sender, RoutedEventArgs e) => _ = Page?.RerunFailedChecks(CancellationToken.None);
+
     private void OnCheckFix(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: ReviewCheckRowViewModel check })

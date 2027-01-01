@@ -97,6 +97,8 @@ internal sealed partial class ReviewPageViewModel
     internal void Cancel()
     {
         _reads++;
+        StopRerunWait();
+        _waiting = false;
         Dispose();
         // why: the read that would have brought the newer page is gone, so the page offers Reload instead of saying that it reads
         if (State == ReviewPageState.Ready && _behind && !ShowsRetry)
@@ -117,6 +119,7 @@ internal sealed partial class ReviewPageViewModel
     {
         _load?.Cancel();
         _load?.Dispose();
+        _rerunWait?.Dispose();
         _load = null;
     }
 }

@@ -46,6 +46,9 @@ public static partial class SindriErrors
         ErrorKind.Unavailable,
         "GitHub did not answer the review submission");
 
+    /// <summary>SND-REVIEW-016: the forge refused to run failed checks again.</summary>
+    public static readonly ErrorDefinition ReviewChecksNotRerun = new("SND-REVIEW-016", ErrorKind.Conflict, "The checks weren't run again");
+
     /// <summary>SND-REVIEW-007: a review route before 'review.login' is set.</summary>
     public static readonly ErrorDefinition ReviewNoLogin = new("SND-REVIEW-007", ErrorKind.Conflict, "Set your GitHub login on the Reviews tab first.");
 

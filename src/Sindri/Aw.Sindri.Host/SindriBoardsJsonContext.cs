@@ -123,4 +123,8 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Core.Workshop.WorkshopCapsuleResult))]
 [JsonSerializable(typeof(Core.Workshop.WorkshopCompareSnapshot))]
 [JsonSerializable(typeof(Core.Workshop.WorkshopRunOperation))]
+// #2980: run failed checks again
+[JsonSerializable(typeof(Features.RerunReviewChecks.RerunReviewChecksRequest))]
+[JsonSerializable(typeof(Features.RerunReviewChecks.RerunReviewChecksResponse))]
+[JsonSerializable(typeof(ReviewRerunBody))]
 internal sealed partial class SindriBoardsJsonContext : JsonSerializerContext;

@@ -45,24 +45,31 @@ internal partial class WorldForge
     public ValueTask<Result<MergeOutcome>> Merge(MergeRequest request, CancellationToken cancellationToken) =>
         Done(Guard(request.Pull.Host) ?? Write(request.Pull, (_, p) => MergePull(p, request)));
 
-    public ValueTask<Result<int>> RerunChecks(ForgeRef pull, string sha, CancellationToken cancellationToken) =>
+    public ValueTask<Result<CheckRerun>> RerunChecks(ForgeRef pull, string sha, CancellationToken cancellationToken) =>
         Done(Guard(pull.Host) ?? Write(pull, (_, p) =>
         {
             if (!string.Equals(p.ChecksSha, sha, StringComparison.Ordinal))
             {
-                return Results.Success(0);
+                return Results.Success(new CheckRerun(0, []));
             }
 
             var rerun = p.Failing.Count;
             if (rerun > 0)
             {
                 p.Checks = ChecksState.Pending;
+
+                // why: a run that runs again reads as pending, as GitHub's adapter reports a run that has not ended
+                foreach (var run in (p.Runs ?? []).Where(r => p.Failing.Contains(r.Name, StringComparer.Ordinal)))
+                {
+                    run.Conclusion = "pending";
+                }
+
                 p.Failing = [];
                 p.PendingChecks += rerun;
                 p.Reruns += rerun;
             }
 
-            return Results.Success(rerun);
+            return Results.Success(new CheckRerun(rerun, []));
         }));
 
     private ForgeRef Open(WorldState state, OpenPullRequest request)

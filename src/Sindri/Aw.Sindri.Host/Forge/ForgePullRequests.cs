@@ -130,7 +130,7 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         return delivery.IsError ? PullErrors.From(delivery.Error) : Delivered(delivery.Value);
     }
 
-    public async ValueTask<Result<int>> RerunChecks(string link, string sha, CancellationToken cancellationToken)
+    public async ValueTask<Result<PullRerun>> RerunChecks(string link, string sha, CancellationToken cancellationToken)
     {
         var pull = forge.Parse(link);
         if (pull.IsError)
@@ -139,7 +139,9 @@ internal sealed partial class ForgePullRequests(IForge forge) : IPullRequests
         }
 
         var count = await forge.RerunChecks(pull.Value, sha, cancellationToken).ConfigureAwait(false);
-        return count.IsError ? PullErrors.From(count.Error) : count.Value;
+        return count.IsError
+            ? PullErrors.From(count.Error)
+            : new PullRerun(count.Value.Taken, [.. count.Value.Refused.Select(static r => new PullRefusedCheck(r.Name, r.Why))]);
     }
 
     public async ValueTask<Result<IReadOnlyList<BranchCommitChecks>>> RecentChecks(string link, string branch, CancellationToken cancellationToken)

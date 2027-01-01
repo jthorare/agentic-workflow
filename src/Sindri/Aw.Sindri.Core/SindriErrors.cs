@@ -315,7 +315,7 @@ public static partial class SindriErrors
         SkillResultUnreadable, SkillResultWrongSkill, SkillVerdictUnmapped, SkillOutputInvalid, SkillRequirementMissing, SkillPrInputInvalid,
         SkillAgentCopyDiffers, SkillPrFetchFailed,
         ReviewInvalid, ReviewProjectUnknown, ReviewCommandCheck, ReviewNotSynced, ReviewFixNotPosted, ReviewCommentNotPosted, ReviewHeadMoved,
-        ReviewSubmitInvalid, ReviewSecretRefused, ReviewRejected, ReviewSubmitUnavailable, ReviewRepoUnsynced, ReviewNoLogin,
+        ReviewSubmitInvalid, ReviewSecretRefused, ReviewRejected, ReviewSubmitUnavailable, ReviewChecksNotRerun, ReviewRepoUnsynced, ReviewNoLogin,
         ReviewNoConnection, ReviewSignInAgain, ReviewPrNotFound, ReviewOfflineUncached,
         ReadyPolicyInvalid, ReadyProofUnavailable, ReadyReceiptsUnavailable, ReadyRecordFailed, ReadyProofNotRead, ReadyReceiptRefused,
         ReadyReceiptKeysUnreadable,

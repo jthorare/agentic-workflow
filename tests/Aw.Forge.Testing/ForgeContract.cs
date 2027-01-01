@@ -160,7 +160,7 @@ public abstract partial class ForgeContract : ForgeObserveContract
     {
         var (run, pull) = await Open();
         var log = new string('x', ForgeLimits.LogExcerptCharacters + 500) + "TAIL";
-        var seed = new SeedChecksRequest(pull, ChecksState.Failing, ["build"], new Dictionary<string, string>(StringComparer.Ordinal) { ["build"] = log });
+        var seed = new SeedChecksRequest(pull, ChecksState.Failing, ["build"], new Dictionary<string, string>(StringComparer.Ordinal) { ["build"] = log }, Runs: [new CheckRun("build", "github-actions", "failure", Sha('a'))]);
 
         _ = Expect.Ok(run.Seed!.SeedChecks(seed), "SeedChecks");
         var failing = Expect.Ok(await run.Forge.GetPull(pull, Ct), "GetPull").Checks;
@@ -172,8 +172,9 @@ public abstract partial class ForgeContract : ForgeObserveContract
 
         Expect.That(failing.State == ChecksState.Failing && failing.Failing.Contains("build", StringComparer.Ordinal) && failing.Sha == Sha('a'), "the failing check shows with its commit");
         Expect.That(excerpt.Lines.Length <= ForgeLimits.LogExcerptCharacters && excerpt.Lines.EndsWith("TAIL", StringComparison.Ordinal), "the log is the capped tail");
-        Expect.That(stale == 0 && rerun == 1, "only the failed checks of that commit are re-run");
+        Expect.That(stale.Taken == 0 && rerun.Taken == 1, "only the failed checks of that commit are re-run");
         Expect.That(after.State == ChecksState.Pending && after.Failing.Count == 0, "re-run checks are pending");
+        Expect.That(after.Runs is [{ Conclusion: "pending" }], "the run that runs again reads as pending");
     }
 
     /// <summary>Seeded check counts show on the pull request; a re-run turns the failed checks into pending ones and a new head clears them.</summary>

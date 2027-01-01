@@ -385,6 +385,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-REVIEW-013` | The review body held text that looks like a secret. Nothing was submitted. | Remove the secret or token from the review body and submit again. |
 | `SND-REVIEW-014` | GitHub refused the review submission (for example, approving your own pull request). | Read the message from GitHub and adjust the review or submit on GitHub. |
 | `SND-REVIEW-015` | GitHub did not answer the review submission, so it may or may not have landed (`unsure: true`). | Check the pull request on GitHub before retrying; retrying with the same idempotency key is safe. |
+| `SND-REVIEW-016` | The failed checks were not run again: the pull request has newer commits, or GitHub refused. The message says which. | Reload the pull request, or run the checks from GitHub. |
 | `SND-REVIEW-404` | The forge has no such pull request, or Sindri has not synced it. | Check the repository and the number. For a new pull request, run `sindri index sync`, then try again. |
 | `SND-REVIEW-503` | Sindri can't reach the forge and has no saved copy of this pull request. | Try again when you are online. If the message names a refusal, fix that first. |
 | `SND-SCOPE-001` | No allowed provider can run scoping. | add anthropic to providers.allowed |

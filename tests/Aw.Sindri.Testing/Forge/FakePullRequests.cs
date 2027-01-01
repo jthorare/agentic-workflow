@@ -261,12 +261,21 @@ public sealed class FakePullRequests(IEnumerable<string> hosts) : IPullRequests
         return Done(Locate(link).Map(_ => BranchChecks.TryGetValue(branch, out var commits) ? commits : []));
     }
 
+    /// <summary>Gets or sets how many failed checks a re-run takes.</summary>
+    public int RerunTaken { get; set; }
+
+    /// <summary>Gets the failed checks a re-run leaves out.</summary>
+    public IList<PullRefusedCheck> RerunLeft { get; } = [];
+
+    /// <summary>Gets or sets what a re-run is refused with; null takes it.</summary>
+    public Error? RerunRefusal { get; set; }
+
     /// <inheritdoc />
-    public ValueTask<Result<int>> RerunChecks(string link, string sha, CancellationToken cancellationToken)
+    public ValueTask<Result<PullRerun>> RerunChecks(string link, string sha, CancellationToken cancellationToken)
     {
         Calls.Add("RerunChecks");
         Reruns.Add((link, sha));
-        return Done(Locate(link).Map(_ => 0));
+        return RerunRefusal is { } refusal ? Done<PullRerun>(refusal) : Done(Locate(link).Map(_ => new PullRerun(RerunTaken, [.. RerunLeft])));
     }
 
     /// <summary>Plays the reviewer: adds an inline thread to the pull request at a link.</summary>
