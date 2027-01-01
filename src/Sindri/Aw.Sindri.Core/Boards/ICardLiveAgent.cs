@@ -17,17 +17,22 @@ public interface ICardLiveAgent
     public ValueTask<Result<CardAgentTold>> Tell(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken);
 
     /// <summary>What became of a message that was kept before. Nothing is sent.</summary>
-    /// <param name="card">The card that holds the message.</param>
     /// <param name="wake">The message.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The message with its launch.</returns>
-    public ValueTask<Result<CardAgentTold>> Told(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken);
+    public ValueTask<Result<CardAgentTold>> Told(CardWake wake, CancellationToken cancellationToken);
 
     /// <summary>Whether the card never had an agent and none starts, so a caller may start one on a card that is not its own.</summary>
     /// <param name="card">The card.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>True when it did not.</returns>
     public ValueTask<Result<bool>> Never(BoardCardDetail card, CancellationToken cancellationToken);
+
+    /// <summary>The number of the card's seat: how many agents Sindri has started for the card, 0 for none.</summary>
+    /// <param name="card">The card.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The number.</returns>
+    public ValueTask<Result<long>> Number(BoardCardDetail card, CancellationToken cancellationToken);
 
     /// <summary>Whether a launch belongs to the card: the card links its session, or a run of the card started it.</summary>
     /// <param name="card">The card.</param>

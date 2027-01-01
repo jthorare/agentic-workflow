@@ -19,7 +19,7 @@ internal static partial class StyleAndBuildChecks
         yield return CatalogueEntry.Of(new("SV-3", Pillar.StyleAndValidation, 1), "Code formatter (dotnet format over .editorconfig)",
             "keep .editorconfig at the root and list 'dotnet format --verify-no-changes' in AGENTS.md", Formatter);
         yield return CatalogueEntry.Of(new("SV-4", Pillar.StyleAndValidation, 2), "Pre-commit hooks (tracked config)",
-            "commit a hook config (.pre-commit-config.yaml, .githooks/, lefthook.yml or .husky/) that runs format and the scrubber", PreCommit);
+            "commit a hook config (.pre-commit-config.yaml, .githooks/pre-commit, lefthook.yml or .husky/) that runs format and the scrubber", PreCommit);
         yield return CatalogueEntry.Of(new("BS-1", Pillar.BuildSystem, 2), "Build command documented",
             "list 'dotnet build -warnaserror' in AGENTS.md", c => Documented(c, "dotnet build"));
         yield return CatalogueEntry.Of(new("BS-2", Pillar.BuildSystem, 2), "Dependencies pinned (central versions, lock files)",
@@ -49,9 +49,10 @@ internal static partial class StyleAndBuildChecks
 
     private static Verdict PreCommit(RepoContext c)
     {
-        var config = c.FirstExisting(".pre-commit-config.yaml", ".githooks", "lefthook.yml", ".husky");
+        string[] files = [".pre-commit-config.yaml", ".githooks/pre-commit", "lefthook.yml"];
+        var config = files.FirstOrDefault(path => c.Tree.ByteLength(path) is not null) ?? c.FirstExisting(".husky");
         return Verdict.When(config is not null, $"tracked hook config: {config}",
-            "no tracked hook config (.pre-commit-config.yaml, .githooks/, lefthook.yml, .husky/); hooks installed per clone are not reproducible");
+            "no tracked hook config (.pre-commit-config.yaml, .githooks/pre-commit, lefthook.yml, .husky/); hooks installed per clone are not reproducible");
     }
 
     private static Verdict Documented(RepoContext c, string command) => Verdict.When(

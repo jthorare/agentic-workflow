@@ -65,11 +65,27 @@ public sealed class TempGitRepo : IDisposable
     private static async Task<(int Exit, string Output, string Error)> RunIn(string directory, string[] args)
     {
         var start = new ProcessStartInfo("git", ["-C", directory, .. args]) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var name in start.Environment.Keys.Where(static k => k.StartsWith("GIT_", StringComparison.Ordinal)).ToList())
+        {
+            _ = start.Environment.Remove(name);
+        }
+
+        _ = start.Environment.Remove("EMAIL");
         start.Environment["GIT_CONFIG_GLOBAL"] = "/dev/null";
         start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
-        start.Environment["GIT_CONFIG_COUNT"] = "1";   // why: since git 2.47 a commit leaves a detached 'git maintenance run --auto' behind that works in the tree for a moment, and a worktree remove refuses a tree a process works in (SND-WT-007)
+        // why: maintenance.auto=false stops detached 'git maintenance run --auto' from blocking worktree remove (SND-WT-007);
+        // user.useConfigOnly=true with a default test identity keeps commits independent of host OS GECOS (macOS vs Linux CI) without writing to .git/config
+        start.Environment["GIT_CONFIG_COUNT"] = "5";
         start.Environment["GIT_CONFIG_KEY_0"] = "maintenance.auto";
         start.Environment["GIT_CONFIG_VALUE_0"] = "false";
+        start.Environment["GIT_CONFIG_KEY_1"] = "user.useConfigOnly";
+        start.Environment["GIT_CONFIG_VALUE_1"] = "true";
+        start.Environment["GIT_CONFIG_KEY_2"] = "user.name";
+        start.Environment["GIT_CONFIG_VALUE_2"] = "test";
+        start.Environment["GIT_CONFIG_KEY_3"] = "user.email";
+        start.Environment["GIT_CONFIG_VALUE_3"] = "test@example.invalid";
+        start.Environment["GIT_CONFIG_KEY_4"] = "commit.gpgsign";
+        start.Environment["GIT_CONFIG_VALUE_4"] = "false";
         using var git = Process.Start(start)!;   // why: Start returns a process for a command it found
         var output = git.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
         var error = git.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);

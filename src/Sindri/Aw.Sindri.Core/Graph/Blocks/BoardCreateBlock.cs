@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 
@@ -32,6 +33,7 @@ public sealed class BoardCreateBlock(IBoardWritePort boards) : IGraphBlock
         new("name", BlockFieldType.Text, Caption: "Name"),
         new("repo", BlockFieldType.Text, Required: false, Caption: "Repository"),
         new("projectKey", BlockFieldType.Text, Required: false, Caption: "Linear project"),
+        new("columns", BlockFieldType.TextList, Required: false, Caption: "Columns"),
     ]);
 
     /// <inheritdoc />
@@ -52,11 +54,18 @@ public sealed class BoardCreateBlock(IBoardWritePort boards) : IGraphBlock
 
         var repo = ConfigValues.Text(context.Config["repo"]);
         var projectKey = ConfigValues.Text(context.Config["projectKey"]);
+        var columns = ReadColumns(context.Config["columns"]);
+        if (columns.IsError)
+        {
+            return columns.Error;
+        }
+
         var made = await boards.CreateBoard(
             new BoardToCreate(
                 name,
                 string.IsNullOrWhiteSpace(repo) ? null : repo.Trim(),
-                string.IsNullOrWhiteSpace(projectKey) ? null : projectKey.Trim()),
+                string.IsNullOrWhiteSpace(projectKey) ? null : projectKey.Trim(),
+                columns.Value),
             cancellationToken).ConfigureAwait(false);
         if (made.IsError)
         {
@@ -70,5 +79,21 @@ public sealed class BoardCreateBlock(IBoardWritePort boards) : IGraphBlock
             ["repo"] = made.Value.Repo,
             ["projectKey"] = made.Value.ProjectKey,
         });
+    }
+
+    private static Result<string[]?> ReadColumns(JsonNode? node)
+    {
+        if (node is null)
+        {
+            return Results.Success<string[]?>(value: null);
+        }
+
+        if (node is not JsonArray list || list.Any(static item => item?.GetValueKind() != JsonValueKind.String))
+        {
+            return SindriErrors.GraphBlockFailed.With("board_create 'columns' must be a list of text");
+        }
+
+        string[] columns = [.. list.Select(static item => item!.GetValue<string>())];   // why: every item was checked to be a JSON string
+        return Results.Success<string[]?>(columns);
     }
 }

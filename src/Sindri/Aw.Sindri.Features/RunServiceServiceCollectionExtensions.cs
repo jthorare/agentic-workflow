@@ -30,7 +30,8 @@ internal static class RunServiceServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         return services
             .AddScoped<RecordServiceRunService>()
-            .AddScoped<Kernel.Services.IService<RecordServiceRunRequest, RecordServiceRunResponse>>(static sp => sp.GetRequiredService<RecordServiceRunService>())
+            .AddScoped<Kernel.Services.IService<RecordServiceRunRequest, RecordServiceRunResponse>>(static sp =>
+                sp.GetRequiredService<RecordServiceRunService>())
             .AddScoped<IServiceRunRecorder>(static sp => sp.GetRequiredService<RecordServiceRunService>());
     }
 }

@@ -33,11 +33,31 @@ internal sealed class DecisionPass(IIntentStore store, IModelPort model, Labelin
     /// <summary>True once the pass asks the model nothing more (the cap, or a failure): what is queued waits for the next run.</summary>
     public bool Stopped { get; private set; }
 
+    /// <summary>
+    /// True when the extraction of a record that is already queued no longer fits what this run has left of the cap: the pass stops there, and the caller writes nothing about the record.
+    /// A prompt that is over the whole cap returns false, so <see cref="Run"/> gives the record up.
+    /// </summary>
+    public bool StopsBefore(PendingRecord record)
+    {
+        var linked = Decidable(record);
+        if (!labeling.Enabled || linked.Count == 0)
+        {
+            return false;
+        }
+
+        var cost = Cost(DecisionExtractor.Prompt(record.Record.Key, record.Text, linked), ExtractAnswerTokens);
+        return cost <= labeling.MaxTokensPerSync && StopsAtCap(cost);
+    }
+
+    /// <summary>The nodes a decision of this record could be about; none means there is nothing to ask.</summary>
+    private static List<NodeKey> Decidable(PendingRecord record) =>
+        [.. record.Links.Select(l => l.Target).Where(k => k.Kind is not (NodeKind.Record or NodeKind.Decision)).Distinct()];
+
     public async ValueTask Run(IReadOnlyList<PendingRecord> pending, CancellationToken cancellationToken)
     {
         foreach (var record in pending)
         {
-            var linked = record.Links.Select(l => l.Target).Where(k => k.Kind is not (NodeKind.Record or NodeKind.Decision)).Distinct().ToList();
+            var linked = Decidable(record);
             if (linked.Count == 0)
             {
                 _ = await store.SaveDecisions(new DecisionBatch(record.Record.Key, record.Record.Version, [], []), cancellationToken).ConfigureAwait(false);   // nothing it could decide: not queued
@@ -230,13 +250,24 @@ internal sealed class DecisionPass(IIntentStore store, IModelPort model, Labelin
 
     private static int Cost(string prompt, int answerTokens) => ((prompt.Length + 3) / 4) + answerTokens;
 
+    /// <summary>True when the pass has stopped, or stops now because a call of this cost would go over the cap.</summary>
+    private bool StopsAtCap(int cost)
+    {
+        if (!Stopped && Tokens + cost <= labeling.MaxTokensPerSync)
+        {
+            return false;
+        }
+
+        HeldBack = true;
+        _capped |= !Stopped;   // the cap stopped it, not an earlier failure
+        Stopped = true;
+        return true;
+    }
+
     private async ValueTask<string?> Ask(ModelPurpose purpose, string prompt, int answerTokens, CancellationToken cancellationToken)
     {
-        if (Stopped || Tokens + Cost(prompt, answerTokens) > labeling.MaxTokensPerSync)
+        if (StopsAtCap(Cost(prompt, answerTokens)))
         {
-            HeldBack = true;
-            _capped |= !Stopped;   // the cap stopped it, not an earlier failure
-            Stopped = true;
             return null;
         }
 

@@ -16,5 +16,5 @@ gap: open
 gapNote: "No analyzer requires the Justification yet."
 source:
   type: import
-  ref: ".agents/rules/csharp.md"
+  ref: ".agents/rules/csharp-aot-di.md"
 status: active

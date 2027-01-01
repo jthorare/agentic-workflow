@@ -14,4 +14,26 @@ internal sealed record SaveBoardBindingRequest(
     IReadOnlyDictionary<string, string>? InputMap = null,
     string? OutcomeDestination = null,
     string? Id = null,
-    IReadOnlyList<BoardColumnSkill>? Skills = null) : ICommand<BoardBindingResponse>;
+    IReadOnlyList<BoardColumnSkill>? Skills = null,
+    int? MaxAutoEntries = null,
+    IReadOnlyDictionary<string, string>? OutcomeRoutes = null) : ICommand<BoardBindingResponse>
+{
+    /// <summary>A person's words for the agent of a card in the column: null leaves them as they are, an empty text clears them.</summary>
+    public string? Guidance { get; init; }
+
+    /// <summary>The slugs of the workflows the column offers its agent: null leaves the list as it is, an empty one clears it.</summary>
+    public IReadOnlyList<string>? Workflows { get; init; }
+
+    /// <summary>Memory names recalled into the column's brief (at most 5): null leaves them as they are, an empty list clears both names and limit.</summary>
+    public IReadOnlyList<string>? MemoryNames { get; init; }
+
+    /// <summary>Maximum facts recalled into the column's brief (1 to 15): null leaves it as it is (default 5 at recall time).</summary>
+    public int? MemoryLimit { get; init; }
+
+    /// <summary>When true, explicitly clears both <see cref="MemoryNames"/> and <see cref="MemoryLimit"/>.</summary>
+    public bool ClearMemoryNames { get; init; }
+
+    /// <summary>Whether this saves the column's own rule and no workflow binding.</summary>
+    internal bool IsColumnRule => Skills is not null || Guidance is not null || Workflows is not null
+        || MemoryNames is not null || MemoryLimit is not null || ClearMemoryNames;
+}

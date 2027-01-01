@@ -32,7 +32,7 @@ public sealed class SnapshotHostsTests
             new FleetStateFiles(fleet.Root, providers, pruning: false), catalog, SessionSettings.Defaults, hosts, clock);
         var observer = new SessionObserver(new TranscriptFiles("/nonexistent-fixture-root/home"), new PassThroughScrubber(), new SessionRepos(new FakeRepoLocator(), new InMemoryProfiles(), clock));
         var snapshot = new SessionSnapshotStore();
-        var service = new CollectSessionsService(discovery, observer, new CollectorMemory(), snapshot, clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<CollectSessionsService>.Instance);
+        var service = new CollectSessionsService(discovery, new LaunchSessions(new FakeLaunches()), observer, new CollectorMemory(), snapshot, clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<CollectSessionsService>.Instance);
 
         _ = await service.Handle(new CollectSessionsRequest(TimeSpan.FromSeconds(30)), Token);
 

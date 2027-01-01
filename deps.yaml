@@ -10,7 +10,8 @@
 #           db, files and namespace are relative to the state root (${AW_STATE_DIR:-~/.agentic-workflow}),
 #           and `namespace` owns every path under that directory, listed or not. `routes` lists the HTTP
 #           route prefixes a package serves (e.g. /sindri/). Shell nodes own nothing: they only
-#           consume.
+#           consume. `routeContractFor` names the server whose route constants a contract package holds (<Id>Routes,
+#           e.g. SindriRoutes): its own literals of that server's routes are no http edge.
 # edges     kind: project (a C# ProjectReference), cli (runs the other's binary), db (opens the other's
 #           SQLite file, read-only), file (shared state files), http (calls the other's HTTP API, which
 #           it declares as `routes`) or compose (a Host references a lower-tier
@@ -26,8 +27,9 @@
 #           orders the kernel family inside tier 0 and is allowed on tier 0 only. db and file edges point
 #           down or across, never up; cli and http edges may point anywhere (a contract, §4b.1a). No cycles across
 #           any kind, unless a DEPS-CYCLE-001 exception excuses the one cli or http edge that closes it. Fan-out (§4b.1a): once C# projects exist, each project may reference at most
-#           limits.projectFanOut in-repo projects and limits.thirdPartyFanOut third-party packages (analyzers
-#           excluded; *.Host and *.Tests exempt). There is no cap on the packages one package declares project
+#           limits.projectFanOut non-tier-0 (domain) in-repo projects (DEPS-FANOUT-002), limits.tier0FanOut tier-0
+#           building-block projects (DEPS-FANOUT-004), and limits.thirdPartyFanOut third-party packages
+#           (DEPS-FANOUT-003; analyzers excluded; *.Host and *.Tests exempt). There is no cap on the packages one package declares project
 #           edges to (the owner removed DEPS-FANOUT-001, 2026-10-12). Only the fan-out rules and the cycle rule
 #           take exceptions, each with a reason, at most limits.exceptionMaxDays long, and an exception that
 #           suppresses nothing fails. A DEPS-CYCLE-001 exception names the edge it excuses (`excuses:` from, to,
@@ -71,7 +73,8 @@
 #           echo, printf or log (separators inside quotes don't start a new command) and heredoc bodies
 #           are skipped. C# projects (production only, owned by the longest projectPrefix, so a client inside
 #           the server's src directory is told apart): an http edge is a string literal ("…", $"…", @"…",
-#           """…""") whose text starts with another package's route prefix; a file or db edge is one .cs file
+#           """…""") whose text starts with another package's route prefix, or a use of the server's
+#           route constants (SindriRoutes.Ping, or a using static of SindriRoutes); a file or db edge is one .cs file
 #           holding another package's files/db path in one literal ("sindri-app/control.json") or every segment
 #           as literals ("sindri-app", "control.json"). Whole-line // comments are skipped (/* */ blocks are not).
 #           Not seen: a route after a base ($"{url}/sindri/x", an absolute
@@ -90,6 +93,7 @@ version: 1
 
 limits:
   projectFanOut: 4
+  tier0FanOut: 6
   thirdPartyFanOut: 6
   exceptionMaxDays: 183
 
@@ -149,7 +153,7 @@ packages:
     db: [judge/decisions.sqlite, judge/trait-check/verdicts.sqlite]
     files: [judge/outbox, judge/sessions]
     namespace: judge
-    note: "decisions, health, briefs, the prompt sorter (`prompt-sort`, `prompt-sort scaffold`, `config set prompt-sort`: tables prompt_sort_axes and prompt_sort_runs in decisions.sqlite, session state judge/sessions/<sid>.sort.json) and trait-check (`trait-check --edit|--stop|--scan`: the repo's traits in <repo>/.agents/traits read as YAML, diffs from the `git` runner (a system binary run through IProcessRunner, not a package, so no edge), judge/trait-check/log.jsonl, and judge/trait-check/sessions/<sid>.repos, the repos a session's edits touched, read at Stop); both ask Jev in batches (IBatchClassifier, one POST /v1/systemone). `label`, `adjudicate`, `eval` and `prompt-sort why|import|outcomes|adjudicate|eval|promote` answer `judge: <verb> is not in this build yet` (exit 1) until they land; then they read the Claude transcripts under ~/.claude/projects and write judge/evals, which is outside the state root the `files` edges are relative to, so it is named here and not declared (as the provider folders of the fleet note below); called by hooks and tier-2 packages through its CLI"
+    note: "decisions, health, briefs, the prompt sorter (`prompt-sort`, `prompt-sort scaffold`, `config set prompt-sort`: tables prompt_sort_axes and prompt_sort_runs in decisions.sqlite, session state judge/sessions/<sid>.sort.json) and trait-check (`trait-check --edit|--stop|--scan`: the repo's traits in <repo>/.agents/traits read as YAML, diffs from the `git` runner (a system binary run through IProcessRunner, not a package, so no edge), judge/trait-check/log.jsonl, and judge/trait-check/sessions/<sid>.repos, the repos a session's edits touched, read at Stop); both ask Jev in batches (IBatchClassifier, one POST /v1/systemone). Aw.Judge.Imaging is the SkiaSharp image-scaling Infrastructure project (namespace Aw.Judge.Infrastructure.Imaging), composed only by Aw.Judge.Host so Sindri composes Aw.Judge.Infrastructure without SkiaSharp native assets. `label`, `adjudicate`, `eval` and `prompt-sort why|import|outcomes|adjudicate|eval|promote` answer `judge: <verb> is not in this build yet` (exit 1) until they land; then they read the Claude transcripts under ~/.claude/projects and write judge/evals, which is outside the state root the `files` edges are relative to, so it is named here and not declared (as the provider folders of the fleet note below); called by hooks and tier-2 packages through its CLI"
   # Packets and Readiness are standalone (§10 R1b, §4c): they depend on tier 0 only and Sindri (tier 3)
   # consumes both. Tier 1 rather than tier 0, because they carry domain (packet schema, readiness criteria)
   # and tier 0 stays domain-free.
@@ -161,6 +165,14 @@ packages:
     bins: [aw-packets]
     namespace: packets
     note: "packet schema, validate, freeze (§4c); a standalone NativeAOT CLI before the switch, writing only under packets/"
+  - id: SindriContracts
+    kind: package
+    tier: 1
+    projectPrefix: Aw.Sindri.Contracts
+    exports: [Aw.Sindri.Contracts]
+    src: src/Sindri/Aw.Sindri.Contracts
+    routeContractFor: Sindri
+    note: "what goes over Sindri's wire: records, route and error-code constants and their JSON contexts, with no logic and no I/O (ARCH-CONTRACT-001, docs/csharp/sindri-contracts.md). The server's Host and its clients reference it, so no client mirrors a record or compiles another project's source. `exports` lists the one project: it has no Core"
   - id: UiDriver
     kind: package
     tier: 1
@@ -205,16 +217,14 @@ packages:
     namespace: bugfix
     note: "bugfix-state CLI for /bugFixOrchestrator; its state lives under the --state directory the skill passes, bugfix/<repo-slug>/<ticket-slug> after the switch (spec §4c)"
 
-  - id: Executor
-    kind: package
-    tier: 2
-    projectPrefix: Aw.Executor
-    src: src/Executor
-    bins: [aw-executor-stdio]
-    namespace: executor
-    note: "One stdio transport for all four providers. Requests a session grant over a private broker socket after verifying the loopback listener."
-
   # ---- tier 3 ----
+  - id: AwHooks
+    kind: package
+    tier: 3
+    projectPrefix: Aw.Hooks
+    src: src/Hooks
+    bins: [aw-hook]
+    note: "Tier-3 NativeAOT hook runtime (aw-hook, WS4 PR 1): unified 4-provider protocol adapter (Claude, Codex, Cursor, Antigravity), fault-isolated handler pipeline, failopen.log, and hook-costs/budget-skip; reaches Judge, Meta, and Sindri via cli and declared file edges only, keeping e_sqlite3 and SkiaSharp out of the hot path"
   - id: Sindri
     kind: package
     tier: 3
@@ -235,7 +245,7 @@ packages:
     src: src/Sindri/Aw.Sindri.Ui
     bins: [sindri-ui]
     files: [sindri-app/ui/preferences.json, sindri-app/ui/instance.sock, sindri-app/ui/instance.lock, sindri-app/ui/instance.pid]
-    note: "the Avalonia desktop app (readiness spec §4a UI): Aw.Sindri.Ui (views, view models, the typed API client, platform ports) and the thin Aw.Sindri.Ui.Desktop head (NativeAOT, binary sindri-ui). It references no Sindri project and holds no logic: Sindri's HTTP API and two files under AW_SINDRI_HOME, the endpoint record (control.json) and the per-start human token (auth/human.token), are its only contract (docs/csharp/sindri-ui.md). It owns its own files in a ui/ directory (0700) of Sindri's home: the local preferences and the single-instance lock and socket (instance.sock falls back to an owner-only temp directory when its path is too long for sun_path). Bare `sindri` starts sindri-ui: that Sindri -> SindriUi launch is declared as a cli edge (status planned only because check-deps does not scan C# for cli edges) and closes a cycle with the http edge, so it carries a DEPS-CYCLE-001 exception (owner decision 2026-10-12): the launch only spawns a separate process, shares no code or data, and the HTTP API (with control.json and auth/human.token) stays the app's only contract"
+    note: "the Avalonia desktop app (readiness spec §4a UI): Aw.Sindri.Ui (views, view models, the typed API client, platform ports) and the thin Aw.Sindri.Ui.Desktop head (NativeAOT, binary sindri-ui). Of Sindri it references only the wire contract (SindriContracts) and holds no logic: Sindri's HTTP API and two files under AW_SINDRI_HOME, the endpoint record (control.json) and the per-start human token (auth/human.token), are its only contract (docs/csharp/sindri-ui.md). It owns its own files in a ui/ directory (0700) of Sindri's home: the local preferences and the single-instance lock and socket (instance.sock falls back to an owner-only temp directory when its path is too long for sun_path). Bare `sindri` starts sindri-ui: that Sindri -> SindriUi launch is declared as a cli edge (status planned only because check-deps does not scan C# for cli edges) and closes a cycle with the http edge, so it carries a DEPS-CYCLE-001 exception (owner decision 2026-10-12): the launch only spawns a separate process, shares no code or data, and the HTTP API (with control.json and auth/human.token) stays the app's only contract"
 
   # ---- outside the tiers: code that stays bash and calls the CLIs (§4a) ----
   - id: Hooks
@@ -429,6 +439,21 @@ edges:
     kind: project
     status: current
     note: "Result, JSON (the in-app server and the client)"
+  - from: SindriContracts
+    to: Kernel
+    kind: project
+    status: current
+    note: "the JSON profile (AwJson) and the typed-id contract the wire records follow"
+  - from: Sindri
+    to: SindriContracts
+    kind: project
+    status: current
+    note: "Host only: the routes it hands the ssh link, its MCP path and the wire records of its endpoints; Core and Infrastructure never see them (DEPS-PROJ-008)"
+  - from: SindriUi
+    to: SindriContracts
+    kind: project
+    status: current
+    note: "the app's and the phone's shared wire records, routes and error codes"
   - from: SindriUi
     to: Redaction
     kind: project
@@ -723,7 +748,7 @@ edges:
     to: RemoteLink
     kind: compose
     status: current
-    note: "Sindri's Host calls AddRemoteLinkAnswers and AddRemoteLinkOpenSshInfrastructure (and nothing else from those projects) in Composition"
+    note: "Sindri's Host calls AddRemoteLinkAnswers, AddRemoteLinkForwardedHttp and AddRemoteLinkOpenSshInfrastructure (and nothing else from those projects) in Composition"
   # ---- the Sindri-owned index (spec 2026-10-27-sindri-owned-index-design.md §9.2) ----
   - from: Embeddings
     to: Kernel
@@ -748,8 +773,8 @@ edges:
   - from: CodeIndex
     to: Embeddings
     kind: project
-    status: planned
-    note: "phase I6, blocked: Aw.CodeIndex.Infrastructure already has 4 project references, so this needs a time-boxed fan-out exception or a dropped reference; until then CodeIndex keeps its own copy and the two diverge by design"
+    status: current
+    note: "Aw.CodeIndex.Infrastructure delegates Ollama HTTP transport and float32 vector encoding to Aw.Embeddings through a thin adapter that preserves lockfile pins, loopback checks, 2,500-char pre-truncation, and per-item empty-vector refusal markers"
   - from: Sindri
     to: Embeddings
     kind: project
@@ -790,6 +815,51 @@ edges:
     kind: project
     status: current
     note: "Result, IService, ports (scaffolded by /new-package)"
+  - from: AwHooks
+    to: Kernel
+    kind: project
+    status: current
+    note: "Result, Error, IService, AwJson, ITypedId"
+  - from: AwHooks
+    to: KernelTelemetry
+    kind: project
+    status: current
+    note: "the aw-hook host starts Kernel telemetry in Compose (§4b.4)"
+  - from: AwHooks
+    to: Redaction
+    kind: project
+    status: current
+    note: "the text scrubber adapter behind ITextScrubber (Aw.Hooks.Infrastructure only)"
+  - from: AwHooks
+    to: Judge
+    kind: cli
+    status: planned
+    note: "hook handlers call judge through IProcessRunner (check-deps does not scan C# for cli edges)"
+  - from: AwHooks
+    to: Meta
+    kind: cli
+    status: planned
+    note: "meta hook handlers call aw-meta through IProcessRunner (check-deps does not scan C# for cli edges)"
+  - from: AwHooks
+    to: Sindri
+    kind: cli
+    status: planned
+    note: "sindri hook handlers call sindri through IProcessRunner (check-deps does not scan C# for cli edges)"
+  - from: AwHooks
+    to: Meta
+    kind: file
+    status: planned
+    note: "HookBudgetGate reads Meta's $AW_STATE_DIR/meta/hook-costs/over/<sid>.<hook> skip flags (status: planned until Meta lists meta/hook-costs/over under files in deps.yaml)"
+  - from: AwHooks
+    to: Judge
+    kind: file
+    status: current
+    note: "PR 2 hook handlers read/write judge/sessions, judge/outbox, and judge/teammate-names.jsonl"
+  - from: AwHooks
+    to: Sindri
+    kind: file
+    status: current
+    note: "PR 2 fleet-state handler writes session state under $AW_STATE_DIR/fleet"
 
 exceptions:
   - rule: DEPS-CYCLE-001

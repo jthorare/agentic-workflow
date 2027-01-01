@@ -32,14 +32,20 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
     /// <summary>The agent the person chose, or null.</summary>
     internal string? Agent { get; init; }
 
+    /// <summary>The model the person chose, or null.</summary>
+    internal string? Model { get; init; }
+
+    /// <summary>The effort the person chose, or null.</summary>
+    internal string? Effort { get; init; }
+
+    /// <summary>The seat's number the caller saw, or null.</summary>
+    internal long? Seat { get; init; }
+
     /// <summary>The repo the caller named for a card that has none, or null.</summary>
     internal string? Repo { get; init; }
 
     /// <summary>True when the text had line breaks, which the answer's note says.</summary>
     internal bool Joined { get; init; }
-
-    /// <summary>The seat's number the sender saw, or null.</summary>
-    internal long? Expect { get; init; }
 
     internal static Result<WakeAsk> From(WakeCardAgentRequest request, WakeSpeaker speaker)
     {
@@ -60,7 +66,7 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return SindriErrors.InvalidInput.With("that is not a card id (sindri board show <board> --json lists a board's cards)");
         }
 
-        return line.IsError ? line.Error : new WakeAsk(card, request.Request, source, line.Value, request.EventKey, Same(request)) { Agent = request.Provider, Repo = request.Repo, Expect = request.ExpectSeat, Joined = request.Text.AsSpan().Trim().IndexOfAny(_breaks) >= 0 };
+        return line.IsError ? line.Error : new WakeAsk(card, request.Request, source, line.Value, request.EventKey, Same(request)) { Agent = request.Provider, Model = request.Model, Effort = request.Effort, Seat = request.ExpectSeat, Repo = request.Repo, Joined = request.Text.AsSpan().Trim().IndexOfAny(_breaks) >= 0 };
     }
 
     /// <summary>True for 'now' and 'interrupt', which only a person may ask for.</summary>
@@ -102,13 +108,33 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return "a pr-event needs an eventKey";
         }
 
+        if (ChoiceKey(request) is { } badChoice)
+        {
+            return badChoice;
+        }
+
+        return request.EventKey is { Length: > KeyMax } ? "eventKey has 200 characters at most" : null;
+    }
+
+    private static string? ChoiceKey(WakeCardAgentRequest request)
+    {
         if (request.Provider is { } agent && (request.ExpectSeat is null || !AgentId.TryFrom(agent, out _)))
         {
             return "another agent needs an agent's id as 'provider' and the 'expectSeat' you saw";
         }
 
-        return request.EventKey is { Length: > KeyMax } ? "eventKey has 200 characters at most" : null;
+        if (request.Model is { } model && (request.ExpectSeat is null || InvalidChoiceToken(model)))
+        {
+            return "another model needs a model id as 'model' and the 'expectSeat' you saw";
+        }
+
+        return request.Effort is { } effort && (request.ExpectSeat is null || !EffortLevels.IsValidToken(effort))
+            ? "another effort needs a level as 'effort' and the 'expectSeat' you saw"
+            : null;
     }
+
+    private static bool InvalidChoiceToken(string value) =>
+        string.IsNullOrWhiteSpace(value) || !string.Equals(value, value.Trim(), StringComparison.Ordinal) || value.StartsWith('-');
 
     // the parts of seam 1 that come with later pull requests of issue 6030
     private static string? NotBuilt(WakeCardAgentRequest request)
@@ -118,13 +144,13 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return "Finding the card of a pull request";
         }
 
-        if (InTheTurn(request.When) || (request is { ExpectSeat: not null, Provider: null } && !WakeSpeaker.IsPersonWord(request.Source)))
+        if (InTheTurn(request.When))
         {
-            return "'when' now or interrupt, and 'expectSeat' from a sender that is no person,";
+            return "'when' now or interrupt";
         }
 
-        return request.Model is not null || request.Effort is not null || request.Attachments is { Count: > 0 }
-            ? "Another model or effort, and attachments,"
+        return request.Attachments is { Count: > 0 }
+            ? "Attachments"
             : null;
     }
 

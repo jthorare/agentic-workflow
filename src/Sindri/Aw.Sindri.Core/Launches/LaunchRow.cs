@@ -92,10 +92,11 @@ public sealed record LaunchRow(
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Folder { get; init; }
 
-    /// <summary>The ledger sequence of the launch's latest start, end or revival: when it last took or left a seat. 0 for a launch that never started.</summary>
-    public long Turned { get; init; }
-
     /// <summary>The launch whose conversation a wake continued, from 'item.open-requested'; null for every other launch.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public LaunchId? Resumes { get; init; }
+
+    /// <summary>The launch whose card stay a provider handover replaced, from 'item.open-requested'; null for every other launch.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public LaunchId? TakesOverFrom { get; init; }
 }

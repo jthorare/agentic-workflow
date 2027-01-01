@@ -1,0 +1,2 @@
+# Authentication
+Never disable authentication in beacon.conf.

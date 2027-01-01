@@ -20,8 +20,8 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, ICardMerg
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // why: before every read, so nobody but the owner at this computer (a paired device is refused too) learns or moves anything through this call
-        if (callers.Current is not { Class: CallerClass.Human, IsMate: false } caller)
+        // why: before every read, so nobody but the owner (at this computer or on a paired device) learns or moves anything through this call
+        if (callers.Current is not { } caller || !OwnerCaller.IsPerson(caller))
         {
             return SindriErrors.MergeNeedsOwner.With("Only the owner merges a pull request from Sindri; nothing was merged (fix: press Merge on the card in the app)");
         }

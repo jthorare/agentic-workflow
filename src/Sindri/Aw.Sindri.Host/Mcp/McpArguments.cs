@@ -103,6 +103,27 @@ internal static class McpArguments
             : ContextErrors.McpArgumentsInvalid.With($"'{name}' must be a string, got {Kind(raw)} (fix: see {tool}'s input schema)");
     }
 
+    /// <summary>An optional array of strings; null counts as absent.</summary>
+    /// <param name="tool">The tool's name.</param>
+    /// <param name="arguments">The call's arguments.</param>
+    /// <param name="name">The argument's name.</param>
+    /// <returns>The strings, null when absent, or the refusal.</returns>
+    internal static Result<string[]?> OptionalStringArray(string tool, IDictionary<string, JsonElement>? arguments, string name)
+    {
+        if (arguments is null || !arguments.TryGetValue(name, out var raw) || raw.ValueKind == JsonValueKind.Null)
+        {
+            return (string[]?)null;
+        }
+
+        if (raw.ValueKind != JsonValueKind.Array || raw.EnumerateArray().Any(static e => e.ValueKind != JsonValueKind.String))
+        {
+            return ContextErrors.McpArgumentsInvalid.With($"'{name}' must be an array of strings (fix: see {tool}'s input schema)");
+        }
+
+        string[] items = [.. raw.EnumerateArray().Select(static e => e.GetString()!)];   // why: every element is a String kind
+        return items;
+    }
+
     /// <summary>An optional whole number from <paramref name="min"/> to <paramref name="max"/>; null counts as absent.</summary>
     /// <param name="tool">The tool's name.</param>
     /// <param name="arguments">The call's arguments.</param>

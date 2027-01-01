@@ -135,6 +135,38 @@ public sealed class ImportMissionTests
         await Refused(With("prs/pr-01.md", atLimit + "a"), "SND-MISSION-015", "cards.S1", "64 KiB");
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("""{"objective":[]}""")]
+    [InlineData("""{"objective":["  "]}""")]
+    [InlineData("""{"objective":[],"subjective":["HIG polish"]}""")]
+    public async Task Stage_without_objective_proof_is_refused(string? proof)
+    {
+        var request = Request(Task("S1", "", "\"src/a.cs\"", proof), Task("S2", "\"S1\"", "\"src/b.cs\""));
+
+        await Refused(request, "SND-MISSION-015", "S1", "proofOfCompletion.objective");
+    }
+
+    [Fact]
+    public async Task Stage_with_objective_and_subjective_proof_imports()
+    {
+        const string Proof = """{"objective":["heavy --light dotnet test --project tests/Aw.Sindri.Tests"],"subjective":["Verify overlay spacing at 390px"]}""";
+
+        var result = await Import(Request(Task("S1", "", "\"src/a.cs\"", Proof), Task("S2", "\"S1\"", "\"src/b.cs\"")));
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Theory]
+    [InlineData("""{"objective":[null]}""")]
+    [InlineData("""{"objective":["dotnet test"],"subjective":[null]}""")]
+    public async Task Null_proof_entry_is_refused(string proof)
+    {
+        var request = Request(Task("S1", "", "\"src/a.cs\"", proof), Task("S2", "\"S1\"", "\"src/b.cs\""));
+
+        await Refused(request, "SND-MISSION-015", "plan/tasks.json");
+    }
+
     private static ImportMissionRequest Valid() => Request(Task("S1", "", "\"src/a.cs\""), Task("S2", "", "\"src/b.cs\""));
 
     private static ImportMissionRequest With(string file, string text)

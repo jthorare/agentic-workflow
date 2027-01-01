@@ -1,0 +1,11 @@
+```aw-result
+{
+  "skill": "harvest-workflow",
+  "verdict": "dry-run",
+  "action": "dry-run",
+  "harvested_count": 0,
+  "workflows": ["verify-migrations"],
+  "artifacts": [],
+  "summary": "Previewed verify-migrations in dry-run mode."
+}
+```

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../../schemas/repo-config/workshop.schema.json",
+  "version": 1,
+  "steps": [
+    { "name": "prepare", "kind": "command", "run": ["python3", "prepare.py"] },
+    { "name": "api", "kind": "server", "run": ["python3", "api.py", "{port}"], "ready": "/health", "settings": "api.settings" },
+    { "name": "web", "kind": "server", "run": ["python3", "web.py", "{port}", "{port:api}"], "ready": "/", "open": true }
+  ]
+}

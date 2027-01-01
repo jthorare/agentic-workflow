@@ -5,7 +5,7 @@
 # CI's AOT step runs it (the src/*/*.AotSmoke/run.sh glob). Output goes to artifacts/aot-sindri-ui/ (gitignored); the
 # publish runs on a copy, like src/Sindri/aot-smoke/run.sh, so the RID's ILCompiler
 # packs never reach the checkout's lock files. Pass a directory to also copy sindri-ui there: the publish directory of a
-# sindri (NativeAOT today, framework-dependent from engine rev 8's Temporal adapter; csharp.md "AOT scope"), where
+# sindri (NativeAOT today, framework-dependent from engine rev 8's Temporal adapter; csharp-aot-di.md "AOT scope"), where
 # bare `sindri` looks for it.
 set -euo pipefail
 
@@ -21,7 +21,7 @@ mkdir -p "$tree"
 bin="$out/bin"
 [ ! -d "$bin" ] || find "$bin" -delete
 git -C "$root" ls-files -z --cached --others --exclude-standard -- global.json nuget.config .editorconfig 'Directory.*' 'BannedSymbols*.txt' CodeMetricsConfig.txt \
-  src/Aw.Kernel src/Aw.Kernel.Telemetry src/Redaction/Aw.Redaction src/Aw.Analyzers src/Sindri/Aw.Sindri.Ui src/Sindri/Aw.Sindri.Ui.Desktop src/UiDriver/Aw.UiDriver.Core src/UiDriver/Aw.UiDriver.Avalonia | (cd "$root" && tar --null -T - -cf -) | tar -xf - -C "$tree"
+  src/Aw.Kernel src/Aw.Kernel.Telemetry src/Redaction/Aw.Redaction src/Aw.Analyzers src/Sindri/Aw.Sindri.Contracts src/Sindri/Aw.Sindri.Ui src/Sindri/Aw.Sindri.Ui.Desktop src/UiDriver/Aw.UiDriver.Core src/UiDriver/Aw.UiDriver.Avalonia | (cd "$root" && tar --null -T - -cf -) | tar -xf - -C "$tree"
 rid="$(dotnet --info | awk '/^ *RID:/ {print $2; exit}')"
 dotnet publish "$tree/src/Sindri/Aw.Sindri.Ui.Desktop/Aw.Sindri.Ui.Desktop.csproj" -c Release -r "$rid" -p:RestoreLockedMode=false \
   -o "$bin" </dev/null >"$out/publish.log" 2>&1 || { tail -20 "$out/publish.log" >&2; exit 1; }

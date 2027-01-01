@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Commands;
@@ -7,6 +8,8 @@ using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.ApproveWorkshop;
 using Aw.Sindri.Features.GetWorkshop;
+using Aw.Sindri.Features.StartWorkshop;
+using Aw.Sindri.Features.WriteWorkshopDraft;
 using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Testing;
@@ -30,7 +33,9 @@ internal sealed class WorkshopRig : IDisposable
     private readonly TempHome _home = new();
     private readonly FileWorktreeRegistry _registry;
     private readonly FileWorkshopFiles _files = new();
+    private readonly GitWorkshopOrigins _origins = new();
     private readonly InMemoryProfiles _profiles = new();
+    private int _foreign;
 
     private WorkshopRig(TempGitRepo repo, TempGitRepo other)
     {
@@ -74,19 +79,50 @@ internal sealed class WorkshopRig : IDisposable
         return path;
     }
 
+    /// <summary>Puts a commit into a worktree that nobody made or pushed here, as a fetch of a fork's branch does. It has the owner's own author name.</summary>
+    internal async Task<string> Foreign(string worktree)
+    {
+        var commit = (await Repo.Git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", string.Create(CultureInfo.InvariantCulture, $"from a fork {++_foreign}"))).Trim();
+        _ = await Repo.Git("-C", worktree, "reset", "-q", "--hard", commit);
+        return commit;
+    }
+
     internal async Task<Result<GetWorkshopResponse>> Get(CallerContext? caller = null, string? repo = null, string? worktree = null)
     {
         using var approvals = new FileWorkshopApprovals(_home.Path);
-        return await new GetWorkshopService(Worktrees(caller ?? Human()), _files, approvals).Handle(new GetWorkshopRequest(repo, worktree), TestContext.Current.CancellationToken);
+        return await new GetWorkshopService(Worktrees(caller ?? Human()), _files, _origins, approvals).Handle(new GetWorkshopRequest(repo, worktree), TestContext.Current.CancellationToken);
     }
 
     /// <summary>Approves with a store of its own, so each call is what a new start of Sindri would do.</summary>
-    internal async Task<Result<WorkshopApproval>> Approve(string hash, CallerContext? caller = null, string? repo = null, string? worktree = null)
+    internal async Task<Result<WorkshopApproval>> Approve(string hash, CallerContext? caller = null, string? repo = null, string? worktree = null, string? commit = null)
     {
         var who = caller ?? Human();
         using var approvals = new FileWorkshopApprovals(_home.Path);
-        return await new ApproveWorkshopService(new FixedCallerContextAccessor(who), Worktrees(who), _files, approvals, new FakeTimeProvider(KnownInstants.Epoch))
-            .Handle(new ApproveWorkshopRequest(hash, repo, worktree), TestContext.Current.CancellationToken);
+        return await new ApproveWorkshopService(new FixedCallerContextAccessor(who), Worktrees(who), _files, _origins, approvals, new FakeTimeProvider(KnownInstants.Epoch))
+            .Handle(new ApproveWorkshopRequest(hash, repo, worktree, commit), TestContext.Current.CancellationToken);
+    }
+
+    internal async Task<Result<WriteWorkshopDraftResponse>> WriteDraft(string hash, CallerContext caller)
+    {
+        var worktrees = Worktrees(caller);
+        return await new WriteWorkshopDraftService(new FixedCallerContextAccessor(caller), worktrees, new FileWorkshopDrafts())
+            .Handle(new WriteWorkshopDraftRequest(hash), TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Starts a checkout's app, so the approval decides.</summary>
+    internal async Task<Result<WorkshopRun>> Start(IWorkshopRunner runner, string worktree)
+    {
+        using var approvals = new FileWorkshopApprovals(_home.Path);
+        var target = await Worktrees(Human()).Find(repo: null, worktree, TestContext.Current.CancellationToken);
+        return await new WorkshopStarts(_files, _origins, approvals, runner).Start(target.Value, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Asks the start service, so the caller decides too.</summary>
+    internal async Task<Result<WorkshopRun>> StartAs(CallerContext caller, IWorkshopRunner runner)
+    {
+        using var approvals = new FileWorkshopApprovals(_home.Path);
+        return await new StartWorkshopService(new FixedCallerContextAccessor(caller), Worktrees(caller), new WorkshopStarts(_files, _origins, approvals, runner))
+            .Handle(new StartWorkshopRequest("demo"), TestContext.Current.CancellationToken);
     }
 
     public void Dispose()
@@ -97,5 +133,5 @@ internal sealed class WorkshopRig : IDisposable
         Other.Dispose();
     }
 
-    private WorkshopWorktrees Worktrees(CallerContext caller) => new(new WorktreeAccess(new FixedCallerContextAccessor(caller), _profiles), new GitWorktreeInspector(), _registry, _files);
+    internal WorkshopWorktrees Worktrees(CallerContext caller) => new(new WorktreeAccess(new FixedCallerContextAccessor(caller), _profiles), new GitWorktreeInspector(), _registry, _files);
 }

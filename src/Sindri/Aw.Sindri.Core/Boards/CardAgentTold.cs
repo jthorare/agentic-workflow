@@ -8,9 +8,6 @@ namespace Aw.Sindri.Core.Boards;
 /// <param name="Note">A sentence for the person who sent it, or null.</param>
 public sealed record CardAgentTold(CardWake Wake, string? Launch, string? Run, string? Node, string? Note)
 {
-    /// <summary>The seat's number after the call.</summary>
-    public long Generation { get; init; }
-
     /// <summary>True when this call started the session that the message waits for.</summary>
     public bool Resumed { get; init; }
 
@@ -19,4 +16,7 @@ public sealed record CardAgentTold(CardWake Wake, string? Launch, string? Run, s
 
     /// <summary>True when the message is kept and no agent is asked for, until what holds it changes.</summary>
     public bool Held { get; init; }
+
+    /// <summary>The agent provider of <see cref="Launch"/> (e.g. 'claude-code', 'antigravity', 'codex'), or null when unknown.</summary>
+    public string? Provider { get; init; }
 }

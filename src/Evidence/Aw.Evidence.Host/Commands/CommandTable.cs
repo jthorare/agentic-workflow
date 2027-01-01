@@ -15,7 +15,8 @@ internal static class CommandTable
     private static readonly string _commands = string.Join(
         '|',
         RunScriptCommand.Name, ParityCommand.Name, ParityPlanCommand.Name, ParityCommentCommand.Name, ParityStaleCommand.Name,
-        ParityPutCommand.Name, PublishPlanCommand.Name, DoctorCommand.Name, CheckProvenanceCommand.Name, InstallBrowserCommand.Name, ApiRunCommand.Name, DbRunCommand.Name,
+        ParityPutCommand.Name, PublishPlanCommand.Name, DoctorCommand.Name, CheckProvenanceCommand.Name, InstallBrowserCommand.Name, ApiRunCommand.Name,
+            DbRunCommand.Name,
         DesktopRunCommand.Name, GhPublishCommand.Name, VersionCommand.Name);
 
     internal static async Task<int> Run(string[] args, IServiceProvider provider)
@@ -52,7 +53,8 @@ internal static class CommandTable
         }
     }
 
-    private static Task<int> Dispatch(string command, string[] rest, IServiceProvider services, JsonSerializerOptions json, CancellationToken cancellationToken) =>
+    private static Task<int> Dispatch(string command, string[] rest, IServiceProvider services, JsonSerializerOptions json,
+        CancellationToken cancellationToken) =>
         command switch
         {
             RunScriptCommand.Name => RunScriptCommand.Run(rest, services, json, cancellationToken),

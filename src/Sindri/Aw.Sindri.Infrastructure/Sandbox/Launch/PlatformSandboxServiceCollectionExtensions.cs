@@ -36,7 +36,8 @@ public static class PlatformSandboxServiceCollectionExtensions
     public static IServiceCollection AddSindriPlatformSandbox(this IServiceCollection services, Func<string, string?> environment)
         => services.AddSindriPlatformSandbox(environment, OperatingSystem.IsLinux(), OwnUid.Read(), OperatingSystem.IsMacOS());
 
-    internal static IServiceCollection AddSindriPlatformSandbox(this IServiceCollection services, Func<string, string?> environment, bool linux, int uid, bool mac = false)
+    internal static IServiceCollection AddSindriPlatformSandbox(this IServiceCollection services, Func<string, string?> environment, bool linux, int uid,
+        bool mac = false)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(environment);
@@ -50,28 +51,49 @@ public static class PlatformSandboxServiceCollectionExtensions
             return services.AddSingleton<ISandboxLaunch, UnavailableSandboxLaunch>();
         }
 
-        _ = services.RemoveAll<ISandbox>().RemoveAll<ISandboxFixture>().AddSingleton<IAgentTokenSource>(sp => new GitHubAppTokenSource(environment, GitHubAppTokenSource.CreateClient(), sp.GetRequiredService<TimeProvider>()));   // the fixture-plan self-check replaces Features' NoSandboxFixture; the agent-app token mint
+        // the fixture-plan self-check replaces Features' NoSandboxFixture; the agent-app token mint
+        _ = services
+            .RemoveAll<ISandbox>()
+            .RemoveAll<ISandboxFixture>()
+            .AddSingleton<IAgentTokenSource>(sp =>
+                new GitHubAppTokenSource(environment, GitHubAppTokenSource.CreateClient(), sp.GetRequiredService<TimeProvider>()));
         return services
             .AddSindriBubblewrapSandbox(environment)
             .AddSingleton<ISliceScopes>(new CgroupSliceScopes(SliceDirectory(uid)))
-            .AddSingleton<ISandboxFixture>(sp => new LinuxSandboxFixture(sp.GetRequiredService<SindriSettings>().Home, environment, sp.GetRequiredService<ISandboxProcesses>(), sp.GetRequiredService<ISandboxMachine>()))
+            .AddSingleton<ISandboxFixture>(sp =>
+                new LinuxSandboxFixture(sp.GetRequiredService<SindriSettings>().Home, environment, sp.GetRequiredService<ISandboxProcesses>(),
+                    sp.GetRequiredService<ISandboxMachine>()))
             .AddSingleton<SystemEgressNetwork>()
             .AddSingleton(sp => new EgressService(
-                sp.GetRequiredService<SystemEgressNetwork>(), sp.GetRequiredService<SystemEgressNetwork>(), environment, EgressLogDirectory(sp.GetRequiredService<SindriSettings>().Home)))
+                sp.GetRequiredService<SystemEgressNetwork>(), sp.GetRequiredService<SystemEgressNetwork>(), environment,
+                    EgressLogDirectory(sp.GetRequiredService<SindriSettings>().Home)))
             .AddSingleton<LaunchSandboxRegistry>()
             .AddSingleton<ISandboxLaunchStages>(StagesFor)
             .AddLaunchInputs(environment)
             .AddSandboxVerbs(environment)
-            .AddSingleton<ISandboxLaunch>(sp => new SandboxLaunch(sp.GetRequiredService<ISandbox>(), sp.GetRequiredService<ISandboxLaunchStages>(), LaunchOptions(sp, environment), sp.GetRequiredService<LaunchSecretRegistry>()));
+            .AddSingleton<ISandboxLaunch>(sp =>
+                new SandboxLaunch(sp.GetRequiredService<ISandbox>(), sp.GetRequiredService<ISandboxLaunchStages>(), LaunchOptions(sp, environment),
+                    sp.GetRequiredService<LaunchSecretRegistry>()));
     }
 
     private static SandboxLaunchStages StagesFor(IServiceProvider sp) =>
         new(
-                sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<ILearnHistory>(), [.. sp.GetServices<IModelCredentialSource>()], sp.GetRequiredService<ISandboxLaunchInputs>(),
-                sp.GetRequiredService<LaunchSandboxRegistry>(), sp.GetRequiredService<TimeProvider>(), new AgentTokenRenewal(sp.GetRequiredService<IAgentTokenSource>(), sp.GetRequiredService<TimeProvider>(), static message => Console.Error.WriteLine("{\"level\":\"warn\",\"source\":\"sindri.agent-token\",\"message\":\"" + System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(message) + "\"}"), sp.GetService<ISecretPointers>()))
+                sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<ILearnHistory>(), [.. sp.GetServices<IModelCredentialSource>()],
+                    sp.GetRequiredService<ISandboxLaunchInputs>(),
+                sp.GetRequiredService<LaunchSandboxRegistry>(), sp.GetRequiredService<TimeProvider>(),
+                    new AgentTokenRenewal(sp.GetRequiredService<IAgentTokenSource>(),
+                    sp.GetRequiredService<TimeProvider>(), static message =>
+                        Console.Error.WriteLine("{\"level\":\"warn\",\"source\":\"sindri.agent-token\",\"message\":\""
+                            + System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(message) + "\"}"),
+                            sp.GetService<ISecretPointers>()))
         {
-            Attachments = async (launch, ct) => await LaunchAttachments.Folder(new LaunchAttachmentSources(sp.GetService<IAttachmentStore>(), sp.GetService<IWorkflowRunStore>(), sp.GetService<IViewReader>(), sp.GetService<IBoardCards>()), launch, ct).ConfigureAwait(false),
-            WorktreeRoot = async (repo, ct) => sp.GetService<ILaunchWorktrees>() is { } worktrees && await worktrees.Root(repo, ct).ConfigureAwait(false) is { IsSuccess: true } root ? root.Value : null,
+            Attachments = async (launch, ct) =>
+                await LaunchAttachments.Folder(new LaunchAttachmentSources(sp.GetService<IAttachmentStore>(), sp.GetService<IWorkflowRunStore>(),
+                    sp.GetService<IViewReader>(), sp.GetService<IBoardCards>()),
+                    launch, ct)
+                .ConfigureAwait(false),
+            WorktreeRoot = async (repo, ct) => sp.GetService<ILaunchWorktrees>() is { } worktrees && await worktrees.Root(repo, ct)
+                .ConfigureAwait(false) is { IsSuccess: true } root ? root.Value : null,
         };   // the JSON line serve's stderr carries, as the egress warns
 
     private static LinuxSandboxLaunchInputs InputsFor(IServiceProvider sp, Func<string, string?> environment) =>
@@ -84,33 +106,41 @@ public static class PlatformSandboxServiceCollectionExtensions
                         var scope = sp.CreateAsyncScope();   // LaunchSessionEvents is scoped (it holds the lease), as the launcher's EndLive
                         try
                         {
-                            return await scope.ServiceProvider.GetRequiredService<LaunchSessionEvents>().Append(denied, cancellationToken).ConfigureAwait(false);
+                            return await scope.ServiceProvider.GetRequiredService<LaunchSessionEvents>().Append(denied, cancellationToken)
+                                .ConfigureAwait(false);
                         }
                         finally
                         {
                             await scope.DisposeAsync().ConfigureAwait(false);
                         }
                     }),
-                    sp.GetRequiredService<System.Text.Json.JsonSerializerOptions>(), sp.GetRequiredService<ITextScrubber>(), sp.GetRequiredService<TimeProvider>()),
+                    sp.GetRequiredService<System.Text.Json.JsonSerializerOptions>(), sp.GetRequiredService<ITextScrubber>(),
+                        sp.GetRequiredService<TimeProvider>()),
                 () => sp.GetService<Core.Remote.IRemoteListener>()?.Port ?? Core.Remote.RemotePorts.From(environment));
 
     /// <summary>Registers the macOS sandbox (SB-9c): Seatbelt, the same login sources, a session that is its own process group (the group id file is the scope), the cap over the live groups and the loopback egress. Exec and login are registered too (#1936); the fixture self-check stays Core's refusing default.</summary>
     private static IServiceCollection AddSindriSeatbeltSandbox(this IServiceCollection services, Func<string, string?> environment)
     {
-        _ = services.RemoveAll<ISandbox>().AddSingleton<IAgentTokenSource>(sp => new GitHubAppTokenSource(environment, GitHubAppTokenSource.CreateClient(), sp.GetRequiredService<TimeProvider>()));
+        _ = services
+            .RemoveAll<ISandbox>()
+            .AddSingleton<IAgentTokenSource>(sp =>
+                new GitHubAppTokenSource(environment, GitHubAppTokenSource.CreateClient(), sp.GetRequiredService<TimeProvider>()));
         return services
             .AddSandboxParts(environment)
             .AddSingleton<ISandbox>(sp =>
             {
                 var registry = sp.GetRequiredService<LaunchSandboxRegistry>();
                 return new SeatbeltSandbox(
-                    SeatbeltOptions.From(environment), sp.GetRequiredService<ISandboxProcesses>(), sp.GetRequiredService<ILaunchSecrets>(), sp.GetRequiredService<TimeProvider>(),
+                    SeatbeltOptions.From(environment), sp.GetRequiredService<ISandboxProcesses>(), sp.GetRequiredService<ILaunchSecrets>(),
+                        sp.GetRequiredService<TimeProvider>(),
                     launch => registry.Get(launch)?.ProxyPort, SandboxPaths.SeatbeltTemp);
             })
-            .AddSingleton<ISliceScopes>(sp => new ProcessGroupSliceScopes(ProcessGroupFiles.Directory(sp.GetRequiredService<LauncherOptions>().LaunchDirectory)))
+            .AddSingleton<ISliceScopes>(sp =>
+                new ProcessGroupSliceScopes(ProcessGroupFiles.Directory(sp.GetRequiredService<LauncherOptions>().LaunchDirectory)))
             .AddSingleton<SystemEgressNetwork>()
             .AddSingleton(sp => new EgressService(
-                sp.GetRequiredService<SystemEgressNetwork>(), sp.GetRequiredService<SystemEgressNetwork>(), environment, EgressLogDirectory(sp.GetRequiredService<SindriSettings>().Home)))
+                sp.GetRequiredService<SystemEgressNetwork>(), sp.GetRequiredService<SystemEgressNetwork>(), environment,
+                    EgressLogDirectory(sp.GetRequiredService<SindriSettings>().Home)))
             .AddSingleton(sp => new LaunchSandboxRegistry(sp.GetRequiredService<EgressService>(), loopback: true))
             .AddSingleton<ISandboxLaunchStages>(StagesFor)
             .AddLaunchInputs(environment)
@@ -137,7 +167,8 @@ public static class PlatformSandboxServiceCollectionExtensions
         .AddSingleton<ISandboxExec>(sp => ExecFor(sp, environment))
         .AddSingleton<ISandboxLogin>(sp => new SandboxLoginRunner(sp.GetRequiredService<SindriSettings>().Home, environment));
 
-    private static SandboxExec ExecFor(IServiceProvider sp, Func<string, string?> environment) => ExecWith(sp, new ExecPlatform(ExecScope.Linux(environment("AW_SANDBOX_SYSTEMD_RUN") is { Length: > 0 } run ? run : "systemd-run")));
+    private static SandboxExec ExecFor(IServiceProvider sp, Func<string, string?> environment) =>
+        ExecWith(sp, new ExecPlatform(ExecScope.Linux(environment("AW_SANDBOX_SYSTEMD_RUN") is { Length: > 0 } run ? run : "systemd-run")));
 
     private static SandboxExec ExecWith(IServiceProvider sp, ExecPlatform platform)
     {

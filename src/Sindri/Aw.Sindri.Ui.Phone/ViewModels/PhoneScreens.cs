@@ -61,7 +61,8 @@ internal sealed partial class PhoneScreens
                 sent => _book.NoteStartSent(computer.Id, sent)),
             ChatFolder = _ports.Store.ChatFolder,
         };
-        List<PhonePage> pages = [.. _tabs.Select(kind => new PhonePage(kind.Label, kind.Make(context), kind.View) { Icon = kind.Icon, Beside = kind.Beside })];
+        List<PhonePage> pages = [.. _tabs.Select(kind => kind.Page(context))];
+        context.Select = id => show(pages.Single(p => p.Id == id));
         context.BringUp = model => pages.Where(p => ReferenceEquals(p.Model, model)).ToList().ForEach(show);
         context.NeedsYou.Show = () => pages.Where(p => ReferenceEquals(p.Model, context.NeedsYou.Tab)).ToList().ForEach(show);
         return pages;
@@ -86,7 +87,7 @@ internal sealed partial class PhoneScreens
     internal void Open(ObservableObject screen)
     {
         _opened = screen;
-        Listener?.Invoke();
+        Changed();
     }
 
     /// <summary>The app left: a password that is typed or under way is gone. A sign-in that was using it is stopped, and its form waits with the other fields filled.</summary>
@@ -121,7 +122,7 @@ internal sealed partial class PhoneScreens
 
     private ComputerRow Row(SavedComputer saved)
     {
-        var (line, tone) = ComputerLine.For(saved, _session.StateOf(saved.Computer.Id), _ports.Clock.GetLocalNow());
+        var (line, tone) = ComputerLine.For(saved, _session.StateOf(saved.Computer.Id), _ports.Clock.GetLocalNow(), _ports.System.DayBeforeMonth);
         return new ComputerRow(saved.Computer.Name, line, tone, new PhoneCommand(() => Tap(saved)));
     }
 
@@ -141,6 +142,10 @@ internal sealed partial class PhoneScreens
 
         return Start(saved.Computer, _session.Connect);
     }
+
+    internal Task ConnectForNavigation(ComputerId id) => _book.Find(id) is { HasKey: true } saved
+        ? Start(saved.Computer, _session.Connect)
+        : Task.CompletedTask;
 
     private Task Start(Computer computer, Func<Task> call)
     {
@@ -164,7 +169,14 @@ internal sealed partial class PhoneScreens
 
     private void Follow()
     {
-        _link.Follow();
+        _link.Follow(Listener);
+        Changed();
+    }
+
+    // why: a page that was opened over the computer's tabs hides them, and they read on until they are told
+    private void Changed()
+    {
+        _link.Cover(_opened is not null);
         Listener?.Invoke();
     }
 

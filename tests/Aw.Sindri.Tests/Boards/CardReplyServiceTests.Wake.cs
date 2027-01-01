@@ -295,18 +295,18 @@ public sealed partial class CardReplyServiceTests
     private static WakeCardAgentRequest Wake(string id, string source = "owner", string text = Line, string? key = null, string? when = null) =>
         new(id, source, text, _card.Value, EventKey: key, When: when);
 
-    private static WakeCardAgentService Waker(World w, bool handsOff = false, string? session = null)
+    private static WakeCardAgentService Waker(World w, bool handsOff = false)
     {
         var gate = new FakeCardAutomationGate();
         gate.Put(new BoardCardRow(_card, BoardId.From("brd-1"), "Todo", "Test", IssueKey: null, PrimaryPr: null, HandsOff: handsOff, Version: 1, KnownInstants.Epoch));
-        var live = new CardLiveAgent(w.Targets, w.Wakes, w.Delivery, new OneLaunch(over: w.Views), w.Files, new PassThroughScrubber(), new CardAgentStarts(new CardAgentResume(new OneLaunch(), w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old), w.Wakes, new PassThroughScrubber()));
-        return new WakeCardAgentService(new OneCard(session), gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live);
+        var live = new CardLiveAgent(w.Targets, w.Wakes, w.Delivery, new OneLaunch(), w.Files, new PassThroughScrubber(), new CardAgentStarts(new CardAgentResume(new OneLaunch(), w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old), w.Wakes, new PassThroughScrubber()));
+        return new WakeCardAgentService(new OneCard(), gate, w.Wakes, new WakeRights(w.Slice.Callers, live), live);
     }
 
     /// <summary>The views of <see cref="LiveLaunch"/>, which also find its one launch by id.</summary>
-    private sealed class OneLaunch(bool live = true, LiveLaunch? over = null) : IViewReader
+    private sealed class OneLaunch(bool live = true) : IViewReader
     {
-        private readonly LiveLaunch _views = over ?? new();
+        private readonly LiveLaunch _views = new();
 
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class => live ? _views.List<TRow>(view, cancellationToken) : ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([]));

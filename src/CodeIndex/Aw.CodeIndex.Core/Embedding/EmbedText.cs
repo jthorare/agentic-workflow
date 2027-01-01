@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Aw.CodeIndex.Core.Model;
 
 namespace Aw.CodeIndex.Core.Embedding;
@@ -14,4 +16,9 @@ public static class EmbedText
         var text = string.Join('\n', candidate.Name, candidate.Signature, candidate.Body);
         return text.Length <= CodeIndexRules.EmbedTextMaxCharacters ? text : text[..CodeIndexRules.EmbedTextMaxCharacters];
     }
+
+    /// <summary>The name a text's vector is kept under until it is published: the same text always gives the same one.</summary>
+    /// <param name="text">The text, from <see cref="Of"/>.</param>
+    /// <returns>Its SHA-256, in lowercase hex.</returns>
+    public static string HashOf(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }

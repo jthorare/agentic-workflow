@@ -11,7 +11,4 @@ public sealed record CardReplyWaiting(BoardReplyId ReplyId, string Note, string 
 {
     /// <summary>Sindri has stopped trying to send it. It stays, and holds back what comes after it, until a person takes it back.</summary>
     public bool GivenUp { get; init; }
-
-    /// <summary>When it was sent, as 'agent.waiting[].at' says.</summary>
-    public DateTimeOffset At { get; init; }
 }

@@ -27,7 +27,7 @@ public static class BoardAutoMoveReasons
     /// <summary>The card is hands-off, or was for a while during the run.</summary>
     public const string HandsOff = "hands-off";
 
-    /// <summary>The card already entered the column on its own since a person last moved it.</summary>
+    /// <summary>The card already entered the column on its own as often as it may (once, or the rule's maxAutoEntries) since a person last moved it.</summary>
     public const string ChainStopped = "chain-stopped";
 
     /// <summary>The card is already in the outcome column.</summary>
@@ -72,10 +72,16 @@ public static class BoardAutoMoveReasons
     /// <summary>A column's skill was refused; the decision's detail says why.</summary>
     public const string SkillNotSent = "skill-not-sent";
 
+    /// <summary>Not a decision: where the card stands in its column's skills.</summary>
+    public const string ColumnSkill = "column-skill";
+
+    /// <summary>The agent's word on its column's skill leads to no other column, so the card waits; the decision's detail says why.</summary>
+    public const string OutcomeStays = "column-outcome";
+
     /// <summary>What the card shows for a decision, or null when there is nothing a person waits for (it moved, Auto-move is off, the card is gone or already there).</summary>
     /// <param name="reason">The decision.</param>
     /// <param name="column">The column the card would have moved to, or entered.</param>
-    /// <param name="detail">Why a column's skill was not sent.</param>
+    /// <param name="detail">Why a column's skill was not sent, the commit of the base branch that fails the same checks, or how often the card went through a column that lets it in more than once.</param>
     /// <returns>One sentence, or null.</returns>
     public static string? Text(string reason, string? column, string? detail = null) => reason switch
     {
@@ -92,10 +98,11 @@ public static class BoardAutoMoveReasons
         MainRed => detail is null ? "The base branch fails the same checks, so this waits for it." : $"The base branch fails the same checks (commit {detail}), so this waits for it.",
         MainRedGaveUp => "The checks are red and the base branch fails the same ones; nobody was told for this commit.",
         MainRedOver => "The base branch no longer fails the same checks, so the card's agent was told.",
-        ChainStopped => $"Auto-move stopped: this card already went through {column} on its own since a person last moved it. Move it by hand to start again.",
+        ChainStopped => $"Auto-move stopped: this card already went through {column} {(detail is null ? string.Empty : detail + " times ")}on its own since a person last moved it. Move it by hand to start again.",
         RuleStopped => $"Not started: this column's rule was paused or changed while the card waited. When the rule is on, move this card out of {column} and back.",
         WorkflowBusy => $"Not started: this column's workflow is busy with another card. When it is done, move this card out of {column} and back.",
         SkillNotSent => detail is null ? null : $"The column's skill was not sent. {detail}",
+        OutcomeStays => detail,
         _ => null,
     };
 

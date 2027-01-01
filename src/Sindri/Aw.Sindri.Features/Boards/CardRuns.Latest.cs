@@ -21,7 +21,7 @@ internal static partial class CardRuns
         }
 
         var byCard = IndexLatest(cards, runs.Value);
-        if (await ReadWaiting(byCard, cards, progress, cancellationToken).ConfigureAwait(false) is { } unread)
+        if (await ReadWaiting(byCard, cards, runs.Value, progress, cancellationToken).ConfigureAwait(false) is { } unread)
         {
             return unread;
         }
@@ -32,6 +32,7 @@ internal static partial class CardRuns
     private static async ValueTask<Error?> ReadWaiting(
         Dictionary<string, WorkflowRunRow> latestByCard,
         IReadOnlyList<BoardCardView> cards,
+        CardRunLookup runs,
         CardRunProgressReader? progress,
         CancellationToken cancellationToken)
     {
@@ -46,20 +47,25 @@ internal static partial class CardRuns
             return waiting.Error;
         }
 
-        AddWaiting(latestByCard, cards, waiting.Value);
+        AddWaiting(latestByCard, cards, runs, waiting.Value);
         return null;
     }
 
     // why: a card whose run works shows that run; one that only waits shows the wait
-    private static void AddWaiting(Dictionary<string, WorkflowRunRow> latestByCard, IReadOnlyList<BoardCardView> cards, IReadOnlyList<WorkflowRunRow> waiting)
+    private static void AddWaiting(Dictionary<string, WorkflowRunRow> latestByCard, IReadOnlyList<BoardCardView> cards, CardRunLookup runs, IReadOnlyList<WorkflowRunRow> waiting)
     {
         var onBoard = cards.Select(static c => c.Card.Id.Value).ToHashSet(StringComparer.Ordinal);
         foreach (var run in waiting)
         {
-            if (CardBoundRun.CardOf(run.Trigger) is { } card && onBoard.Contains(card.Value)
-                && !(latestByCard.TryGetValue(card.Value, out var shown) && RunWords.IsActive(shown.Status)))
+            var targets = CardBoundRun.CardOf(run.Trigger) is { } card
+                ? runs.LinkedCardsOf(run.Id.Value).Append(card.Value).Distinct(StringComparer.Ordinal)
+                : runs.LinkedCardsOf(run.Id.Value);
+            foreach (var id in targets)
             {
-                latestByCard[card.Value] = run;
+                if (onBoard.Contains(id) && !(latestByCard.TryGetValue(id, out var shown) && RunWords.IsActive(shown.Status)))
+                {
+                    latestByCard[id] = run;
+                }
             }
         }
     }

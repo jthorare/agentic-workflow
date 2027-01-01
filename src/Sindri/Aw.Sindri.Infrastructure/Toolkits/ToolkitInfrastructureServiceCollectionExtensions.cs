@@ -18,12 +18,16 @@ internal static class ToolkitInfrastructureServiceCollectionExtensions
         return services
             .AddSingleton<IToolkitStore, SqliteToolkitStore>()
             .AddSingleton<IToolkitWorkspace, FileToolkitWorkspace>()
-            .AddSingleton<IToolkitFolders>(sp => new FileToolkitFolders(sp.GetRequiredService<ISindriHome>().Path, environment ?? (static _ => null), new ProcessToolRunner()))
+            .AddSingleton<IToolkitFolders>(sp =>
+                new FileToolkitFolders(sp.GetRequiredService<ISindriHome>().Path, environment ?? (static _ => null), new ProcessToolRunner()))
             .AddSingleton<IToolkitCommands>(static _ => new ProcessToolkitCommands(new ProcessToolRunner()))
             .AddSingleton<IToolkitProcessLauncher, ToolkitProcess>()
-            .AddSingleton(static sp => new ToolkitSupervisor(sp.GetRequiredService<IToolkitProcessLauncher>(), sp.GetRequiredService<IToolkitStore>(), sp.GetRequiredService<TimeProvider>()))
+            .AddSingleton(static sp =>
+                new ToolkitSupervisor(sp.GetRequiredService<IToolkitProcessLauncher>(), sp.GetRequiredService<IToolkitStore>(),
+                    sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<IToolkitRuntime>(static sp => sp.GetRequiredService<ToolkitSupervisor>())
             .AddSingleton<RunningToolkits>()
-            .AddSingleton<IRunningToolkits>(static sp => sp.GetRequiredService<RunningToolkits>());   // what the MCP endpoint and call_tool resolve (agent-first PR 16); the workflow registry falls back to NoToolkits when absent
+            // what the MCP endpoint and call_tool resolve (agent-first PR 16); the workflow registry falls back to NoToolkits when absent
+            .AddSingleton<IRunningToolkits>(static sp => sp.GetRequiredService<RunningToolkits>());
     }
 }

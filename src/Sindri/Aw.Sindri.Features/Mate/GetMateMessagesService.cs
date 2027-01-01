@@ -42,7 +42,7 @@ internal sealed class GetMateMessagesService(MateSeats seats, IMateTranscript tr
         }
 
         var part = read.Value;
-        var said = ChatPage.Messages(part.Lines.Where(static l => l is not { Yours: true, Text: MateSession.WatchTask or MateSession.WatchAgainTask }), "mate");
+        var said = ChatPage.Messages(part.Lines.Where(static l => !(l.Yours && MateSession.IsTask(l.Text))), "mate");
         return new GetMateMessagesResponse(seat.Conversation, ChatAgents.Doing(seat.Session.State), said, part.Earlier, part.More, continues)
         {
             Before = ChatPage.Before(part, said.Count),

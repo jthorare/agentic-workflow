@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels;
@@ -18,6 +19,8 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     private IReadOnlyList<BoardRowView> _all = [];
     private ComposedBoardView? _board;
     private string? _boardId;
+    private string? _requestedCard;
+    private bool _requestedBoard;
     private string? _column;
     private int _generation;
     private bool _moving;
@@ -60,7 +63,21 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     public string? EmptyHint { get; private set => Set(ref field, value); }
 
     /// <summary>Gets why the last read failed, or null.</summary>
-    public string? Problem { get; private set => Set(ref field, value); }
+    public string? Problem
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            Place();
+        }
+    }
+
+    /// <summary>Gets <see cref="Problem"/> while no card shows: it stands where the board would.</summary>
+    public string? ProblemOver => ProblemUnder is null ? Problem : null;
+
+    /// <summary>Gets <see cref="Problem"/> while a card or its page shows: it stands under them, so that none moves under a finger.</summary>
+    public string? ProblemUnder => Cards.Count > 0 || Panes.IsGone ? Problem : null;
 
     /// <summary>Gets what the button that closes a card's page says.</summary>
     public string BackLabel { get; private set => Set(ref field, value); } = "Back";
@@ -80,7 +97,9 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     {
         var generation = ++_generation;
         IsLoading = _board is null;
-        var listed = await _api.ListBoards(_address(), CancellationToken.None).ConfigureAwait(true);
+        var listing = _api.ListBoards(_address(), CancellationToken.None);
+        var early = Early();   // beside the list, not after it: one round trip less on every read but the first
+        var listed = await listing.ConfigureAwait(true);
         if (generation != _generation)
         {
             return;
@@ -93,6 +112,14 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         }
 
         _all = listed.Value.Boards ?? [];
+        if (_requestedBoard && !_all.Any(b => string.Equals(b.Id, _boardId, StringComparison.Ordinal)))
+        {
+            (_requestedBoard, _requestedCard, IsLoading) = (false, null, false);
+            Problem = "That board is no longer available.";
+            return;
+        }
+
+        _requestedBoard = false;
         _boardId = _all.FirstOrDefault(b => string.Equals(b.Id, _boardId, StringComparison.Ordinal))?.Id ?? (_all.Count > 0 ? _all[0].Id : null);
         if (_boardId is null)
         {
@@ -101,12 +128,18 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
             return;
         }
 
-        await ReadBoard(_boardId, generation).ConfigureAwait(true);
+        await ReadBoard(_boardId, generation, early).ConfigureAwait(true);
+        OpenRequestedCard(generation);
     }
 
-    private async Task ReadBoard(string board, int generation)
+    // The board that shows, asked for before the list says that it is still there.
+    private (string Id, Task<Result<BoardsView>> Read)? Early() =>
+        _boardId is { } shown ? (shown, _api.GetBoard(_address(), shown, CancellationToken.None)) : null;
+
+    private async Task ReadBoard(string board, int generation, (string Id, Task<Result<BoardsView>> Read)? early = null)
     {
-        var read = await _api.GetBoard(_address(), board, CancellationToken.None).ConfigureAwait(true);
+        var asked = early is { } sent && string.Equals(sent.Id, board, StringComparison.Ordinal) ? sent.Read : _api.GetBoard(_address(), board, CancellationToken.None);
+        var read = await asked.ConfigureAwait(true);
         if (generation != _generation)
         {
             return;
@@ -156,6 +189,13 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         BackLabel = _radar ? CardLabels.BackToLeftBehind : $"Back to {_column}";
         Gone = Panes.IsGone ? Gone : GoneNow;
         (Empty, EmptyHint) = Cards.Count > 0 ? (null, null) : _radar ? (Labels.BoardRadarEmpty, null) : ($"{_column} is empty", "Cards show here when they move to this column.");
+        Place();
+    }
+
+    private void Place()
+    {
+        OnChanged(nameof(ProblemOver));
+        OnChanged(nameof(ProblemUnder));
     }
 
     private List<CardFacts> Listed() => _radar ? Left() : _column is null ? [] : In(_column);
@@ -176,6 +216,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
 
     private Task Pick(string board)
     {
+        _requestedCard = null;
         (_boardId, _radar, Gone) = (board, false, CardLabels.Gone);
         Panes.Forget();
         return Load();

@@ -23,11 +23,13 @@ internal static class HostAdapterServiceCollectionExtensions
         {
             case HostKind.Mac:
                 return services
-                    .AddSingleton(sp => new MacHostReader(stateDirectory, sp.GetRequiredService<ICommandRunner>(), sp.GetRequiredService<MacToolPaths>(), DiskSpace.Free))
+                    .AddSingleton(sp =>
+                        new MacHostReader(stateDirectory, sp.GetRequiredService<ICommandRunner>(), sp.GetRequiredService<MacToolPaths>(), DiskSpace.Free))
                     .AddSingleton<IProcessLiveness>(sp => new MacProcessLiveness(sp.GetRequiredService<MacHostReader>(), sp.GetRequiredService<TimeProvider>()))
                     .AddSingleton<IProcessTable>(sp => new MacProcessTable(sp.GetRequiredService<MacHostReader>()))
                     .AddSingleton<IProcessLocations>(sp => new MacProcessLocations(sp.GetRequiredService<MacHostReader>(), Environment.ProcessId))
-                    .AddSingleton<IHostResources>(sp => new MacHostResources(sp.GetRequiredService<MacHostReader>(), heavyLock, sp.GetRequiredService<IProcessLiveness>()));
+                    .AddSingleton<IHostResources>(sp =>
+                        new MacHostResources(sp.GetRequiredService<MacHostReader>(), heavyLock, sp.GetRequiredService<IProcessLiveness>()));
             case HostKind.Linux:
                 return services
                     .AddSingleton<IProcessLiveness>(sp => new ProcProcessLiveness(sp.GetRequiredService<TimeProvider>()))
@@ -37,7 +39,11 @@ internal static class HostAdapterServiceCollectionExtensions
             case HostKind.Unsupported:
             default:
                 var unsupported = new UnsupportedHost(platform.Name);
-                return services.AddSingleton<IProcessLiveness>(unsupported).AddSingleton<IProcessTable>(unsupported).AddSingleton<IHostResources>(unsupported).AddSingleton<IProcessLocations>(unsupported);
+                return services
+                    .AddSingleton<IProcessLiveness>(unsupported)
+                    .AddSingleton<IProcessTable>(unsupported)
+                    .AddSingleton<IHostResources>(unsupported)
+                    .AddSingleton<IProcessLocations>(unsupported);
         }
     }
 }

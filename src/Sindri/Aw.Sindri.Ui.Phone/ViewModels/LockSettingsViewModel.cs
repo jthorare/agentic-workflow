@@ -46,6 +46,8 @@ internal sealed class LockSettingsViewModel : ObservableObject
 
     private async Task Change(bool on, TimeSpan after)
     {
+        // why: the same refusal twice must be seen to go and come back
+        Problem = null;
         Problem = await _change(on, after).ConfigureAwait(true);
         if (Problem is null)
         {

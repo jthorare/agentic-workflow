@@ -15,7 +15,7 @@ using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Host.Models;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
@@ -204,6 +204,23 @@ public sealed class AgentStepRebuildTests
         Assert.False(request.ByPerson);
         Assert.Equal(TimeSpan.FromMinutes(45), request.StepTimeout);
         Assert.Equal([Docs], request.Step.Policy!.ReadOnlyPaths);
+    }
+
+    [Fact]
+    public async Task A_timers_resume_after_a_move_to_the_second_agent_never_takes_the_model_the_step_names()
+    {
+        var config = Config();
+        _ = config.Remove("readOnlyRepos");
+        config["agent"] = "claude-code";
+        config["model"] = "a-model";
+        var (launching, node) = await Setup("run_agent", """{"kind":"manual"}""", config);
+
+        _ = await launching.Resume(node with { Pivot = true, From = "claude-code" }, _next, (_session, Model: null), "go on", Token);
+
+        var request = Assert.Single(_launcher.Requests);
+        Assert.Equal("codex", request.Agent.Value);
+        Assert.Null(request.Step!.Model);
+        Assert.Null(request.Task!.Model);
     }
 
     private static LaunchRow Row(LaunchId launch, string target) => new(

@@ -24,8 +24,12 @@ internal static class ContextJobServiceCollectionExtensions
         return services
             .AddScoped<MapEventSource>()
             .AddScoped<MapJobStarts>()
-            .AddScoped(static sp => new MapRebuildState(sp.GetRequiredService<ContextScopes>(), () => sp.GetRequiredService<IContextEngine>(), sp.GetRequiredService<IJobViews>(), sp.GetRequiredService<TimeProvider>()))   // the pins read takes the concrete state: a Sindri type takes no Context port
-            .AddScoped<Context.Core.Map.IMapRebuildState>(static sp => sp.GetRequiredService<MapRebuildState>())   // replaces Context's NoMapRebuild (the last registration wins); the engine resolved on use, since its query path asks this state
+            // the pins read takes the concrete state: a Sindri type takes no Context port
+            .AddScoped(static sp =>
+                new MapRebuildState(sp.GetRequiredService<ContextScopes>(), () =>
+                    sp.GetRequiredService<IContextEngine>(), sp.GetRequiredService<IJobViews>(), sp.GetRequiredService<TimeProvider>()))
+            // replaces Context's NoMapRebuild (the last registration wins); the engine resolved on use, since its query path asks this state
+            .AddScoped<Context.Core.Map.IMapRebuildState>(static sp => sp.GetRequiredService<MapRebuildState>())
             .AddJob<SyncContextSourcesRequest, SyncContextSourcesResult, SyncContextSourcesService>(
                 static _ => JobKey.From("sync"), static r => SyncSummary(r), PrecheckSync)
             .AddJob<SyncIndexSourceRequest, SyncIndexSourceResult, SyncIndexSourceService>(
@@ -35,7 +39,9 @@ internal static class ContextJobServiceCollectionExtensions
             .AddJob<RefreshContextMapRequest, RefreshContextMapResult, RefreshContextMapService>(
                 static _ => JobKey.From("refresh"), static r => RefreshSummary(r))
             .AddJob<RelinkPinAliasesRequest, RelinkPinAliasesJobResult, RelinkPinAliasesService>(
-                static _ => JobKey.From("relink"), static r => string.Create(CultureInfo.InvariantCulture, $"{r.Changed} of {r.Records} records relinked to pin aliases"))
+                static _ =>
+                    JobKey.From("relink"), static r =>
+                        string.Create(CultureInfo.InvariantCulture, $"{r.Changed} of {r.Records} records relinked to pin aliases"))
             .AddJob<PublishContextMapRequest, PublishContextMapResult, PublishContextMapService>(
                 static _ => JobKey.From("map-publish"), static r => PublishSummary(r))
             .AddJob<ScanContextConceptsRequest, ScanContextConceptsResult, ScanContextConceptsService>(
@@ -48,7 +54,8 @@ internal static class ContextJobServiceCollectionExtensions
     {
         var failed = result.Sources.Count(static s => s.Links.Code is not null);
         var linked = result.Sources.Sum(static s => s.Links.Linked);
-        return string.Create(CultureInfo.InvariantCulture, $"{result.Sources.Count} source(s) synced, {linked} linked{(failed > 0 ? $", {failed} with a code" : string.Empty)}");
+        return string.Create(CultureInfo.InvariantCulture,
+            $"{result.Sources.Count} source(s) synced, {linked} linked{(failed > 0 ? $", {failed} with a code" : string.Empty)}");
     }
 
     internal static string IndexSyncSummary(SyncIndexSourceResult result) =>
@@ -56,13 +63,16 @@ internal static class ContextJobServiceCollectionExtensions
 
     private static string RefreshSummary(RefreshContextMapResult result) => result.Held
         ? MapJobSummaries.Held(result.Version)
-        : string.Create(CultureInfo.InvariantCulture, $"map v{result.Version}: {result.Accepted} kept, {result.Removed} removed{(result.Cleanup == "unavailable" ? ", cleanup unavailable" : string.Empty)}");
+        : string.Create(CultureInfo.InvariantCulture,
+            $"map v{result.Version}: {result.Accepted} kept, {result.Removed} "
+                + $"removed{(result.Cleanup == "unavailable" ? ", cleanup unavailable" : string.Empty)}");
 
     private static string PublishSummary(PublishContextMapResult result) => result switch
     {
         { Code: not null } => string.Create(CultureInfo.InvariantCulture, $"map v{result.Version} was replaced before it could be published ({result.Code})"),
         { Reason: "NotHeld" } => "no map is held",
-        { Reason: "Rebuild" } => string.Create(CultureInfo.InvariantCulture, $"map v{result.Version} was built before its code index and is built again, not published"),
+        { Reason: "Rebuild" } =>
+            string.Create(CultureInfo.InvariantCulture, $"map v{result.Version} was built before its code index and is built again, not published"),
         { Reason: "Waiting" } => string.Create(CultureInfo.InvariantCulture, $"map v{result.Version} still waits for the code index"),
         { Reason: "Gone" or "AlreadyCurrent" } => string.Create(CultureInfo.InvariantCulture, $"hold on map v{result.Version} dropped ({result.Reason})"),
         _ => MapJobSummaries.Promoted(result.Version, result.Reason ?? string.Empty),
@@ -71,7 +81,8 @@ internal static class ContextJobServiceCollectionExtensions
     private static string BacktestSummary(RunContextBacktestResult result)
     {
         var ran = string.Join('+', result.Arms.Where(static a => a.NotAvailable is null).Select(static a => a.Arm));
-        return string.Create(CultureInfo.InvariantCulture, $"{result.Samples} samples, {(ran.Length == 0 ? "no arm" : ran)}, {result.PassLine ?? "no pass line"}");
+        return string.Create(CultureInfo.InvariantCulture,
+            $"{result.Samples} samples, {(ran.Length == 0 ? "no arm" : ran)}, {result.PassLine ?? "no pass line"}");
     }
 
     /// <summary>An unknown arm is SND-CONTEXT-082, a limit of zero or less or a window that ends before it starts is SND-CLI-003, each before any job exists.</summary>

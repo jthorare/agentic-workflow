@@ -77,9 +77,10 @@ public sealed class PreviewTmuxCliTests : IDisposable
         var cli = Cli();
         var verbs = Enum.GetValues<TmuxVerb>();
 
+        using var budget = new CancellationTokenSource();
         foreach (var verb in verbs)
         {
-            _ = cli.Run("/tmp/tmux-1000/t1", verb, [], TestContext.Current.CancellationToken);
+            _ = cli.Run("/tmp/tmux-1000/t1", verb, [], budget);
         }
 
         Assert.Equal(5, verbs.Length);

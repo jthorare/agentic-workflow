@@ -35,7 +35,7 @@ why() { bash "$GR" "$1" "$2" 2>&1 | awk -F'\t' -v id="$3" '$1 == id { print $3 }
 # clears `fix_commit` turns the rows below red.
 reopened() { # review file: prints the first entry
   local gone
-  gone="$(sed -n '/^   - `reopen`: /,/takes it up again/p' "$SKILLS/review/SKILL.md" | sed 's/takes it up again.*//' | grep -oE '`[a-z_]+(: null)?`' | tr -d '`' | sed 's/: null//' | grep -vx reopen || true)"
+  gone="$(sed -n '/^   - `reopen`: /,/takes it up again/p' "$SKILLS/review/references/state-file.md" | sed 's/takes it up again.*//' | grep -oE '`[a-z_]+(: null)?`' | tr -d '`' | sed 's/: null//' | grep -vx reopen || true)"
   jq -c --arg gone "$gone" '.reviewers[0].issues[0] | reduce ($gone | split("\n")[]) as $f (.; del(.[$f])) | .addressed = false' "$1"
 }
 
@@ -481,10 +481,10 @@ same "a file that is not JSON is exit 2" "$rc" 2
 
 # --- the skill text uses the script and keeps the fields it reads -------------------------------------------------------
 doc_has "/review Step 3 writes the lines with the script" review/SKILL.md 'gate-reopen.sh" --lines "$R/{number}.json" "{head_sha}"'
-doc_has "/review Step 8 decides with the script" review/SKILL.md 'gate-reopen.sh" "$AW_DIR/reviews/{number}.json" "{head_sha}"'
-doc_has "/review keeps fix_commit on a reopen" review/SKILL.md 'Keep `fix_commit`:'
+doc_has "/review Step 8 decides with the script" review/references/state-file.md 'gate-reopen.sh" "$AW_DIR/reviews/{number}.json" "{head_sha}"'
+doc_has "/review keeps fix_commit on a reopen" review/references/state-file.md 'Keep `fix_commit`:'
 doc_has "/addressReview saves the head of the close" addressReview/SKILL.md '`closed_head_sha`'
-doc_has "/review Step 7.3 gives a closed id back" review/SKILL.md 'gate-reopen.sh" --ids "$R/{number}.json" "{head_sha}" "<path>" <gate> <slug> <id@line ...>'
+doc_has "/review Step 7.3 gives a closed id back" review/references/sprawl-and-merge.md 'gate-reopen.sh" --ids "$R/{number}.json" "{head_sha}" "<path>" <gate> <slug> <id@line ...>'
 doc_has "/addressReview Step 8 reads the head with the script" addressReview/SKILL.md 'gate-close.sh" head {branch}'
 doc_has "/addressReview Step 7.3 passes the saved commit" addressReview/SKILL.md '--fix-commit "$C"'
 doc_has "/addressReview Step 4.3 asks the script" addressReview/SKILL.md 'gate-items.sh" --evidence-only "$AW_DIR/reviews/{N}.json"'
@@ -493,7 +493,7 @@ doc_has "the implementer says when a gate item needed no code" addressReview/imp
 doc_has "a group commit is not the fix of an evidence-only item" addressReview/SKILL.md 'never into one with `evidence_only: true`'
 doc_has "the review file names the field" _shared/review-file.md '| `closed_head_sha` |'
 # A reopened finding goes up on GitHub again: /review writes the time, post-review.sh reads it (#5341).
-doc_has "/review stamps a reopen" review/SKILL.md 'Set `reopened_at` to the time now (`date -u +%Y-%m-%dT%H:%M:%SZ`)'
+doc_has "/review stamps a reopen" review/references/state-file.md 'Set `reopened_at` to the time now (`date -u +%Y-%m-%dT%H:%M:%SZ`)'
 doc_has "the review file names the reopen time" _shared/review-file.md '| `reopened_at` |'
 doc_has "the review file names the orchestrator's result file" _shared/review-file.md '| `{n}-result-orchestrator.json` |'
 doc_has "CLOSED_GATE wins over FALSE_POSITIVE" review/reviewer-prompt.md 'the `CLOSED_GATE` line wins'
@@ -503,7 +503,7 @@ doc_lacks "the review file's outcome row holds for fixed too" _shared/review-fil
 doc_lacks "an n/a set before dispatch needs no verdict" addressReview/SKILL.md 'Never mark an item addressed without a passing verdict'
 doc_has "the review file's re-run list names the reopen" _shared/review-file.md 'A closed gate finding is the exception'
 doc_has "the gates doc says what an old file starts at" _shared/review-proof-gates.md '**An entry with no `closed_head_sha`**'
-for f in review/lenses/proof-and-performance.md review/reviewer-prompt.md review/verifier-prompt.md review/SKILL.md _shared/review-proof-gates.md; do
+for f in review/lenses/proof-and-performance.md review/reviewer-prompt.md review/verifier-prompt.md review/SKILL.md review/references/sprawl-and-merge.md review/references/state-file.md _shared/review-proof-gates.md; do
   if grep -qE 'unless this diff changed|only when this diff changed|diff did not change the path|changed since the last' <<< "$(tr '\n' ' ' < "$SKILLS/$f" | tr -s ' ')"; then bad "$f still goes by the diff of this review"; else ok; fi
 done
 for f in review/lenses/proof-and-performance.md review/reviewer-prompt.md review/verifier-prompt.md; do

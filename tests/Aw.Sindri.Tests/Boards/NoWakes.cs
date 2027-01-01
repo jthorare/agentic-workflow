@@ -15,11 +15,11 @@ internal sealed class NoWakes : ICardWakes
     /// <summary>What a read by card fails with, or null.</summary>
     public Error? Unopenable { get; set; }
 
-    /// <summary>What a read by launch fails with, or null for an empty queue.</summary>
+    /// <summary>What a read by launch fails with, or null for the messages in Waiting that name the launch.</summary>
     public Error? Unreadable { get; init; }
 
     public ValueTask<Result<IReadOnlyList<CardWake>>> OpenFor(string launch, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(Unreadable is { } error ? error : Results.Success<IReadOnlyList<CardWake>>([]));
+        ValueTask.FromResult(Unreadable is { } error ? error : Results.Success<IReadOnlyList<CardWake>>([.. Waiting.Where(w => string.Equals(w.Launch, launch, StringComparison.Ordinal))]));
 
     public ValueTask<Result<CardWakeAdded>> Add(NewCardWake wake, CancellationToken cancellationToken) => throw new NotSupportedException();
 
@@ -30,6 +30,8 @@ internal sealed class NoWakes : ICardWakes
     public ValueTask<Result<Unit>> Settle(string request, bool proven, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public ValueTask<Result<Unit>> Requeue(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public ValueTask<Result<Unit>> Reword(string request, string payload, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public ValueTask<Result<Unit>> Arrived(string request, CancellationToken cancellationToken) => throw new NotSupportedException();
 

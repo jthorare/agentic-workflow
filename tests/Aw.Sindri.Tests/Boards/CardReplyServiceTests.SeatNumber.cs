@@ -1,187 +1,132 @@
-using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
 
-/// <summary>
-/// The seat's number (issue 6030, seams 1 and 2): 0 for a card that never had an agent, higher after each change of who can sit there, and a wake that says
-/// which number its sender saw reaches no other agent.
-/// </summary>
+/// <summary>The seat's number grows with each agent of the card, and a choice of an agent is checked against it (issue 5696).</summary>
 public sealed partial class CardReplyServiceTests
 {
     [Fact]
-    public async Task A_phones_wake_with_the_seat_it_saw_reaches_the_agent()
+    public async Task The_seat_of_a_card_with_two_agents_reads_2_and_the_model_of_the_one_that_runs()
     {
         var w = await World.Start(_home.Path);
-        using var caller = w.Slice.Callers.Enter(Caller("phone"));
-        _ = w.Files.Reporting.Add(_launch);
-        w.EndTurn();
-        var seen = (await Seat(w)).Value.Generation;
+        var first = await Never.Start(w);
+        _ = first.Waker();
+        var (old, now) = (Ended(SessionEndReason.Exit) with { Model = "model-old" }, Ended(SessionEndReason.Exit) with { Id = _other, Ended = null, Sequence = 2, Model = "model-now" });
+        first.Views.Launches.AddRange([old, now]);
+        await LinkTo(first, old.Id);
+        await LinkTo(first, now.Id);
 
-        var sent = await Waker(w).Handle(Wake(First) with { ExpectSeat = seen }, Token);
+        var seat = (await first.Seat()).Value;
 
-        Assert.True(seen > 0, "a card with an agent has a number above 0");
-        Assert.True(sent.IsSuccess, sent.IsError ? sent.Error.ToString() : null);
-        Assert.Equal(("delivered", seen), (sent.Value.Outcome, sent.Value.Generation));
-        Assert.Equal([Line], w.Terminal.Sent);
+        Assert.Equal((2L, _other.Value, "model-now"), (seat.Generation, seat.Launch, seat.Model));
     }
 
     [Fact]
-    public async Task A_wake_that_saw_the_card_before_its_newest_agent_is_refused_with_the_new_number()
+    public async Task A_resumed_agent_counts_and_an_opened_terminal_does_not()
     {
         var w = await World.Start(_home.Path);
-        using var caller = w.Slice.Callers.Enter(Caller("phone"));
-        _ = w.Views.Unborn.Add(_runLaunch);
-        var seen = (await Seat(w)).Value.Generation;
-        w.Views.Unborn.Clear();
+        var first = await Never.Start(w);
+        _ = first.Waker();
+        var old = Ended(SessionEndReason.Exit);
+        first.Views.Launches.AddRange([old, old with { Id = _other, Mode = LaunchMode.Resume, Ended = null, Sequence = 2 }, old with { Id = _laterStep, Mode = LaunchMode.Attach, Ended = null, Sequence = 3 }]);
+        await LinkTo(first, old.Id);
+        await LinkTo(first, _other);
 
-        var refused = await Waker(w).Handle(Wake(First) with { ExpectSeat = seen }, Token);
+        Assert.Equal(2L, (await first.Seat()).Value.Generation);
+    }
+
+    // a start that failed ran no agent, and a session that Sindri did not launch is not one of its own
+    [Fact]
+    public async Task A_failed_start_and_a_foreign_session_leave_the_seat_at_0()
+    {
+        var w = await World.Start(_home.Path);
+        var first = await Never.Start(w);
+        _ = first.Waker();
+        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { State = LaunchState.Failed, Code = "SND-LAUNCH-004", SessionId = null, Ended = null });
+        await LinkTo(first, _launch);
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, "claude-code/" + Third), Token);
+
+        var seat = (await first.Seat()).Value;
+
+        Assert.Equal((0L, null), (seat.Generation, seat.Model));
+    }
+
+    [Fact]
+    public async Task A_choice_with_an_old_seat_number_starts_nothing_and_names_the_new_one()
+    {
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, waker, asked) = await Ran(w, "codex");
+        first.Views.Launches.Add(LostCodex(asked));
+
+        var refused = await waker.Handle(Choose(Second, "antigravity", seat: 0), Token);
 
         Assert.Equal("SND-WAKE-004", refused.Error.Code);
-        var members = refused.Error.Extensions?.ToDictionary(static m => m.Key, static m => m.Value.ToString(), StringComparer.Ordinal);
-        Assert.True(long.Parse(members!["generation"], System.Globalization.CultureInfo.InvariantCulture) > seen, "the refusal holds the new number");
-        Assert.Equal("False", members["kept"]);
-        Assert.Null((await w.Wakes.Find(First, Token)).Value);
-        Assert.Empty(w.Terminal.Sent);
+        Assert.Equal(1L, Assert.Single(refused.Error.Extensions!, static m => string.Equals(m.Key, "generation", StringComparison.Ordinal)).Value.GetInt64());
+        Assert.False(Assert.Single(refused.Error.Extensions!, static m => string.Equals(m.Key, "kept", StringComparison.Ordinal)).Value.GetBoolean());
+        _ = Assert.Single(await Requests(w));
     }
 
     [Fact]
-    public async Task A_waiting_wake_is_not_typed_into_the_agent_that_replaced_the_one_its_sender_saw()
+    public async Task A_choice_with_the_current_seat_number_starts_the_chosen_agent()
     {
         var w = await World.Start(_home.Path);
-        using var caller = w.Slice.Callers.Enter(Caller("phone"));
-        _ = w.Files.Reporting.Add(_launch);
-        var seen = (await Seat(w)).Value.Generation;
-        var queued = await Waker(w).Handle(Wake(First) with { ExpectSeat = seen }, Token);
-        _ = w.Views.Ended.Add(_launch);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, waker, asked) = await Ran(w, "codex");
+        first.Views.Launches.Add(LostCodex(asked));
 
-        Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
+        var told = await waker.Handle(Choose(Second, "antigravity", seat: 1), Token);
 
-        Assert.Equal("queued", queued.Value.Outcome);
-        Assert.Empty(w.Terminal.Sent);
+        Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
+        Assert.Equal(("started", 1L), (told.Value.Outcome, told.Value.Generation));   // the new agent has not started its process yet
+        Assert.Equal("antigravity", (await Requests(w))[1].Target.Value);
     }
 
     [Fact]
-    public async Task A_waiting_wake_reaches_the_resumed_conversation_of_the_agent_its_sender_saw()
+    public async Task The_same_request_gets_its_answer_again_after_its_own_agent_raised_the_number()
     {
-        var w = await World.Start(_home.Path, session: "claude-code/talk-1");
-        using var caller = w.Slice.Callers.Enter(Caller("phone"));
-        w.Views.Session = SessionId.From("talk-1");
-        _ = w.Views.Unborn.Add(_runLaunch);
-        _ = w.Files.Reporting.Add(_launch);
-        var seen = (await Seat(w, session: "claude-code/talk-1")).Value.Generation;
-        var queued = await Waker(w, session: "claude-code/talk-1").Handle(Wake(First) with { ExpectSeat = seen }, Token);
-        _ = w.Views.Ended.Add(_launch);
-        w.Views.Unborn.Clear();
+        var w = await World.Start(_home.Path);
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var (first, waker, asked) = await Ran(w, "codex");
+        first.Views.Launches.Add(Running(asked) with { Target = AgentId.From("codex") });
 
-        Assert.True((await w.Delivery.Pass(Token)).IsSuccess);
+        var again = await waker.Handle(Choose(First, "codex", seat: 0), Token);
 
-        Assert.Equal("queued", queued.Value.Outcome);
-        Assert.Equal([Line], w.Terminal.Sent);
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.Equal(1L, again.Value.Generation);
+        _ = Assert.Single(await Requests(w));
     }
 
+    // the request is known and its start reached nobody: it is asked again, though another agent raised the number meanwhile
     [Fact]
-    public async Task A_resumed_conversation_raises_the_number_and_it_is_the_same_when_read_again()
-    {
-        var w = await World.Start(_home.Path, session: "claude-code/talk-1");
-        w.Views.Session = SessionId.From("talk-1");
-        _ = w.Views.Unborn.Add(_runLaunch);
-        var first = (await Seat(w, session: "claude-code/talk-1")).Value.Generation;
-        w.Views.Unborn.Clear();
-        _ = w.Views.Ended.Add(_launch);
-
-        var resumed = (await Seat(w, session: "claude-code/talk-1")).Value.Generation;
-        var again = (await Seat(w, session: "claude-code/talk-1")).Value.Generation;
-
-        Assert.True(resumed > first, "a resumed conversation is a change of the seat");
-        Assert.Equal(resumed, again);
-    }
-
-    [Fact]
-    public async Task A_seat_number_from_a_sender_that_is_no_person_is_not_built_yet()
+    public async Task A_known_request_whose_start_failed_is_asked_again_with_its_old_number()
     {
         var w = await World.Start(_home.Path);
-        using var caller = w.Slice.Callers.Enter(Caller("mate"));
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var first = await Never.Start(w);
+        var waker = first.Waker();
+        var ask = Choose(First, "codex") with { Text = Typed };
+        _ = await waker.Handle(ask, Token);
+        var asked = Assert.Single(await Requests(w));
+        first.Views.Launches.Add(Failed(asked) with { Target = AgentId.From("codex") });
+        first.Views.Launches.Add(LostCodex(asked) with { Id = _other });
+        await LinkTo(first, _other);
 
-        var refused = await Waker(w).Handle(Wake(First, "mate") with { ExpectSeat = 2 }, Token);
+        var again = await waker.Handle(ask, Token);
 
-        Assert.Equal("SND-WAKE-099", refused.Error.Code);
-        Assert.Null((await w.Wakes.Find(First, Token)).Value);
+        Assert.True(again.IsSuccess, again.IsError ? again.Error.Message : null);
+        Assert.Equal(2, (await Requests(w)).Count);
     }
 
-    // one agent ends and the next one is there, between any two reads of the launches: the number must never be newer than the agent beside it
-    [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    [InlineData(4)]
-    [InlineData(5)]
-    public async Task A_seat_read_while_the_agent_is_replaced_never_gives_the_old_agent_the_new_number(int after)
-    {
-        var w = await World.Start(_home.Path);
-        _ = w.Views.Unborn.Add(_runLaunch);
-        var before = (await Seat(w)).Value.Generation;
-        ReplacedAfter(w, after);
+    private static async Task LinkTo(Never first, LaunchId launch) =>
+        _ = await first.Cards.Link(new BoardCardLinking(_card, BoardCardLinkKind.Session, CardSessionLinks.RefOf(CardAgents.Claude, launch)), Token);
 
-        var seat = (await Seat(w)).Value;
-
-        Assert.True(seat.Generation == before || (seat.Launch is not null && !string.Equals(seat.Launch, _launch.Value, StringComparison.Ordinal)), "the old agent has the new number: " + seat.Launch);
-    }
-
-    [Theory]
-    [InlineData(true, 1)]
-    [InlineData(true, 2)]
-    [InlineData(true, 3)]
-    [InlineData(true, 4)]
-    [InlineData(true, 5)]
-    [InlineData(false, 1)]
-    [InlineData(false, 2)]
-    [InlineData(false, 3)]
-    [InlineData(false, 4)]
-    [InlineData(false, 5)]
-    public async Task A_wake_while_the_agent_is_replaced_is_never_kept_for_the_agent_its_sender_did_not_see(bool takesALine, int after)
-    {
-        var w = await World.Start(_home.Path);
-        using var caller = w.Slice.Callers.Enter(Caller("phone"));
-        _ = w.Files.Reporting.Add(_launch);
-        _ = w.Views.Unborn.Add(_runLaunch);
-        var seen = (await Seat(w)).Value.Generation;
-        ReplacedAfter(w, after);
-        var waker = takesALine ? Waker(w) : DeafWaker(w);
-
-        _ = await waker.Handle(Wake(First) with { ExpectSeat = seen }, Token);
-
-        var kept = (await w.Wakes.Find(First, Token)).Value;
-        Assert.True(kept is null || string.Equals(kept.Launch, _launch.Value, StringComparison.Ordinal), "the message is kept for " + kept?.Launch);
-    }
-
-    // both agents run; the one in the seat ends, the other takes it, and no session is new
-    [Fact]
-    public async Task A_seat_that_passes_to_an_older_running_agent_gets_a_new_number_and_refuses_the_old_one()
-    {
-        var w = await World.Start(_home.Path);
-        using var caller = w.Slice.Callers.Enter(Caller("phone"));
-        var first = (await Seat(w)).Value;
-
-        _ = w.Views.Ended.Add(LaunchId.From(first.Launch!));
-        var then = (await Seat(w)).Value;
-        var refused = await Waker(w).Handle(Wake(First) with { ExpectSeat = first.Generation }, Token);
-
-        Assert.NotEqual(first.Launch, then.Launch, StringComparer.Ordinal);
-        Assert.True(then.Generation > first.Generation, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the number stayed at {then.Generation}"));
-        Assert.Equal("SND-WAKE-004", refused.Error.Code);
-        Assert.Empty(w.Terminal.Sent);
-    }
-
-    // the card has one agent; after that many reads of the launches it has ended and a second one runs
-    private static void ReplacedAfter(World w, int reads)
-    {
-        void Replace()
-        {
-            _ = w.Views.Ended.Add(_launch);
-            w.Views.Unborn.Clear();
-        }
-
-        w.Views.Change = (reads, Replace);
-    }
+    // an ended agent whose conversation can't go on, so the card offers a choice
+    private static LaunchRow LostCodex(ItemOpenRequested asked) =>
+        Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Target = AgentId.From("codex"), SessionId = null };
 }

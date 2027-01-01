@@ -20,7 +20,7 @@ internal sealed class UiEvidenceDoctorChecks(Func<string, string?> environment, 
 
     public ValueTask<IReadOnlyList<DoctorCheck>> Run(CancellationToken cancellationToken)
     {
-        var binary = Locate();
+        var binary = UiEvidenceBinary.Locate(environment, sindriPath);
         if (binary is null || !File.Exists(binary))
         {
             return Done(new DoctorCheck(Name, CheckState.Warn, $"ui-evidence not found ({binary ?? "no AW_UI_EVIDENCE_BIN and no sindri path to look beside"})", Fix));
@@ -37,9 +37,4 @@ internal sealed class UiEvidenceDoctorChecks(Func<string, string?> environment, 
     }
 
     private static ValueTask<IReadOnlyList<DoctorCheck>> Done(DoctorCheck check) => ValueTask.FromResult<IReadOnlyList<DoctorCheck>>([check]);
-
-    private string? Locate() =>
-        environment("AW_UI_EVIDENCE_BIN") is { Length: > 0 } given ? given
-        : Path.GetDirectoryName(sindriPath) is { Length: > 0 } folder ? Path.Combine(folder, "ui-evidence")
-        : null;
 }

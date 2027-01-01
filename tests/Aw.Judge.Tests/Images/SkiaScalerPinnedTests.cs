@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Aw.Judge.Core.Images;
-using Aw.Judge.Infrastructure.Images;
+using Aw.Judge.Infrastructure.Imaging;
 using Aw.Judge.Tests.Providers;
 using Aw.Kernel.Testing;
 

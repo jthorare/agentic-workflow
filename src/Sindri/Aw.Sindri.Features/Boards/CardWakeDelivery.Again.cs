@@ -28,14 +28,15 @@ internal sealed partial class CardWakeDelivery
             return read.IsError ? read.Error : Unit.Value;
         }
 
-        var ready = await Ready(detail, wake, cancellationToken).ConfigureAwait(false);
+        var ready = await Ready(detail, wake, [], cancellationToken).ConfigureAwait(false);
         if (ready.IsError || ready.Value is not { } at || !string.Equals(at.Launch.Value, wake.Launch, StringComparison.Ordinal))
         {
             return ready.IsError ? ready.Error : Unit.Value;
         }
 
+        var brief = await BriefFor(detail, wake, at.Launch, cancellationToken).ConfigureAwait(false);
         var marked = await ports.Wakes.Again(wake.Request, CancellationToken.None).ConfigureAwait(false);
-        return marked.IsError ? marked.Error : marked.Value ? await Type(wake, at, again: true).ConfigureAwait(false) : Unit.Value;
+        return marked.IsError ? marked.Error : marked.Value ? await Type(wake, at, brief, again: true).ConfigureAwait(false) : Unit.Value;
     }
 
     // nothing was typed: a first send waits again, a second one stays uncertain and is not counted

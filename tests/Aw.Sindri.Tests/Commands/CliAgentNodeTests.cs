@@ -7,7 +7,6 @@ using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Features.AgentNodeControl;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.Commands;
 
@@ -74,7 +73,7 @@ public sealed class CliAgentNodeTests : IDisposable
     {
         var api = new Recorder(HttpStatusCode.OK, Answer("waiting", 0));
 
-        var code = await Run(api, ensure: null, c => WorkflowCommandTable.RunShort([verb, _run.Value, "agent"], new ServiceCollection().BuildServiceProvider(), c.Output, c.Desk, Token));
+        var code = await Run(api, ensure: null, c => WorkflowCommandTable.RunShort([verb, _run.Value, "agent"], c.Output, c.Desk, Token));
 
         Assert.Equal(0, code);
         Assert.Equal($"{_run.Value} agent {said}\n", Text);
@@ -88,7 +87,7 @@ public sealed class CliAgentNodeTests : IDisposable
     {
         var api = new Recorder(HttpStatusCode.OK, Answer("waiting", 0));
 
-        var code = await Run(api, ensure: null, c => WorkflowCommandTable.RunShort([verb, "ITM-1"], new ServiceCollection().BuildServiceProvider(), c.Output, c.Desk, Token));
+        var code = await Run(api, ensure: null, c => WorkflowCommandTable.RunShort([verb, "ITM-1"], c.Output, c.Desk, Token));
 
         Assert.Equal(2, code);
         Assert.Contains($"sindri wf {verb} <run> <node>", _error.ToString(), StringComparison.Ordinal);
@@ -164,11 +163,11 @@ public sealed class CliAgentNodeTests : IDisposable
     private static string Answer(string agent, int item) =>
         Encoding.UTF8.GetString(AwJson.Serialize(new AgentNodeControlled(_run, NodeId.From("agent"), item, agent), SliceHarness.Json));
 
-    private async Task<int> Run(Recorder api, Kernel.Error? ensure, Func<(RecipeDesk Desk, Output Output), Task<int>> call, bool human = true)
+    private async Task<int> Run(Recorder api, Kernel.Error? ensure, Func<(WorkflowDesk Desk, Output Output), Task<int>> call, bool human = true)
     {
         var client = new ControlPlaneClient(_up, SliceHarness.Json,
             CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), human ? InMemoryHumanTokenStore.WithToken() : new InMemoryHumanTokenStore(), _ => ValueTask.FromResult((Core.Ids.RepoName?)null)), handler: api);
-        var desk = new RecipeDesk(client, TextReader.Null, _ => Task.FromResult(ensure));
+        var desk = new WorkflowDesk(client, TextReader.Null, _ => Task.FromResult(ensure));
         return await call((desk, new Output(_out, _error, SliceHarness.Json)));
     }
 

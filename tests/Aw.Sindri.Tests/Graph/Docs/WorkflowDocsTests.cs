@@ -35,6 +35,7 @@ public sealed class WorkflowDocsTests
             .. GraphBlockRegistry.PrReviewBlocks(null!, new FakePullRequests(["github.com"]), null!),
             .. GraphBlockRegistry.MemoryBlocks(new BlockFakes.RecordingMemoryPort()),
             new BoardCardBlock(views: null!, ledger: null!, progress: null!),
+            new BoardListCardsBlock(views: null!, ledger: null!, progress: null!),
             .. GraphBlockRegistry.BoardWriteBlocks(new FakeBoardWritePort()),
             new CallToolBlock(new FakeRunningToolkits([]), new NoConnections()),
             .. GraphBlockRegistry.CodeBlocks(new FlowFakes.ScriptedCodePort()),
@@ -152,6 +153,10 @@ public sealed class WorkflowDocsTests
     [Fact]
     public void A_question_about_overlapping_runs_finds_the_concurrency_page()
         => Assert.Equal("concurrency", Top("what happens when a second run starts while one is in flight, queue or unlimited"));
+
+    [Fact]
+    public void A_question_about_auto_filling_a_board_finds_the_board_auto_fill_page()
+        => Assert.Equal("board-auto-fill", Top("auto-fill board backlog concurrency hands-off"));
 
     [Fact]
     public void A_question_with_no_matching_word_finds_nothing_and_the_hit_count_is_capped()

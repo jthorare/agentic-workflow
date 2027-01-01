@@ -27,13 +27,14 @@ public sealed partial class CodeIndexFacade
 
         await using (opened.Value.ConfigureAwait(false))
         {
-            var model = embedder.ModelFor(scope.Repos.First(r => r.Name == repo).Settings.Embeddings);
+            var settings = scope.Repos.First(r => r.Name == repo).Settings.Embeddings;
             var layer = opened.Value.Header.Layers.FirstOrDefault(l => l.Layer == LayerName.Embeddings);
-            if (LayerError(layer, model) is { } unusable)
+            if (LayerError(opened.Value.Header.Layers, layer, settings) is { } unusable)
             {
                 return unusable;
             }
 
+            var model = embedder.ModelFor(settings);
             var paths = query.Paths.Distinct(StringComparer.Ordinal).ToList();
             var found = await opened.Value.SymbolVectors(paths, model, cancellationToken).ConfigureAwait(false);
             if (found.IsError)

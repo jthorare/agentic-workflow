@@ -234,6 +234,17 @@ public sealed partial class TitleRowTests
 
     private static void Choose(Window window, string tab)
     {
+        var secondary = string.Equals(tab, "Wall", StringComparison.Ordinal) || string.Equals(tab, "Usage", StringComparison.Ordinal);
+        if (secondary && Buttons(window).FirstOrDefault(static b => string.Equals(b.Name, "More", StringComparison.Ordinal)) is { } more)
+        {
+            more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var row = Buttons(window).Single(b => b.Content is string label && label.StartsWith(tab, StringComparison.Ordinal));
+            row.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            return;
+        }
+
         var button = Buttons(window).Single(b => b.Classes.Contains("tab") && string.Equals(AutomationProperties.GetName(b), tab, StringComparison.Ordinal));
         button.Command!.Execute(button.CommandParameter);
         Dispatcher.UIThread.RunJobs();

@@ -4,7 +4,7 @@ using Microsoft.Data.Sqlite;
 namespace Aw.Sindri.Infrastructure.Ledger;
 
 /// <summary>
-/// The checkpoint of ledger.db and views.db (#2221): wal_checkpoint(TRUNCATE) on a non-pooled connection of its own, waiting up to two seconds for a
+/// The checkpoint of ledger.db, views.db and telemetry.db (#2221): wal_checkpoint(TRUNCATE) on a non-pooled connection of its own, waiting up to two seconds for a
 /// reader. A store a reader still holds after that is reported as not truncated, never as an error; a store that can't be opened is skipped until the next tick.
 /// </summary>
 /// <param name="paths">The store files to checkpoint.</param>

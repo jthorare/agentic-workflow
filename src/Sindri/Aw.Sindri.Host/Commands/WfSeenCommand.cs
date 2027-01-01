@@ -9,7 +9,7 @@ internal static class WfSeenCommand
 {
     private const string Usage = "usage: sindri wf seen <run> [--json]";
 
-    internal static async Task<int> Run(string[] args, RecipeDesk desk, Output output, CancellationToken ct)
+    internal static async Task<int> Run(string[] args, WorkflowDesk desk, Output output, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(args);
         var json = args.Contains("--json", StringComparer.Ordinal);

@@ -30,7 +30,7 @@ public static class StepForms
         return policy.IsError ? policy.Error : Results.Success<IReadOnlyList<string>>([.. model.Value, .. policy.Value]);
     }
 
-    private static Result<IReadOnlyList<string>> Model(AgentEntry entry, string model)
+    internal static Result<IReadOnlyList<string>> Model(AgentEntry entry, string model)
     {
         if (model.Length == 0 || model.StartsWith('-'))
         {
@@ -46,6 +46,29 @@ public static class StepForms
             _ => Unsupported(entry, "model", "its model form is unknown"),
         };
     }
+
+    internal static Result<IReadOnlyList<string>> Effort(AgentEntry entry, string effort)
+    {
+        if (!EffortLevels.IsValidToken(effort))
+        {
+            return SindriErrors.RequestInvalid.With("the effort level is empty, starts with '-', or holds invalid characters (fix: pass a listed effort level)");
+        }
+
+        return entry.ModelForm switch
+        {
+            ModelForm.ClaudeFlag => ListedEffort(EffortLevels.Claude, effort, entry),
+            ModelForm.Antigravity => ListedEffort(EffortLevels.Antigravity, effort, entry),
+            ModelForm.CodexFlag => Results.Success<IReadOnlyList<string>>(["-c", $"model_reasoning_effort={Toml(effort)}"]),
+            ModelForm.CursorFlag => Unsupported(entry, "effort", "cursor-flag does not take an effort"),
+            ModelForm.None => Unsupported(entry, "effort", "its model form is none"),
+            _ => Unsupported(entry, "effort", "its model form is unknown"),
+        };
+    }
+
+    private static Result<IReadOnlyList<string>> ListedEffort(IReadOnlyList<string> allowed, string effort, AgentEntry entry) =>
+        allowed.Contains(effort, StringComparer.Ordinal)
+            ? Results.Success<IReadOnlyList<string>>(["--effort", effort])
+            : SindriErrors.RequestInvalid.With($"{entry.Id.Value} does not accept effort '{effort}' (fix: pass one of: {string.Join(", ", allowed)})");
 
     private static Result<IReadOnlyList<string>> Policy(AgentEntry entry, StepPolicy policy, string? settingsPath, string? workDir)
     {

@@ -208,15 +208,15 @@ expect "a stacked pack checks ok against review's base" \
 printf '%s' "$good" | jq --arg h "$sh_head" --arg b "$main_base" '.head = $h | .base = $b | .regression = []' > "$d/pack.json"
 expect "a pack made against the default branch holds for a stacked PR" \
   "$(bash "$SEL" check --dir "$d" --head "$sh_head" --base "$want_base" | sed -n 's/^reasons=//p')" "stale-base"
-grep -q 'merge-base origin/HEAD HEAD' "$ROOT/skills/verify-web/SKILL.md" && bad "verify-web still computes the base itself" ||
-  ok "verify-web takes the base from stamp"
+grep -q 'merge-base origin/HEAD HEAD' "$ROOT/skills/verify-app/references/web.md" && bad "verify-app web sub-guide still computes the base itself" ||
+  ok "verify-app web sub-guide takes the base from stamp"
 
-# The consumers run check after pick, and verify-web records what check reads.
+# The consumers run check after pick, and verify-app records what check reads.
 grep -q 'evidence-select.sh" check' "$ROOT/skills/review/SKILL.md" && ok "review runs check" || bad "review does not run check"
 grep -q '"preconditions"' "$ROOT/skills/_shared/evidence-pack.md" && ok "evidence-pack.md documents preconditions" ||
   bad "evidence-pack.md does not document preconditions"
-grep -q 'preconditions' "$ROOT/skills/verify-web/SKILL.md" && ok "verify-web records preconditions" ||
-  bad "verify-web does not record preconditions"
+grep -q 'preconditions' "$ROOT/skills/verify-app/references/web.md" && ok "verify-app web sub-guide records preconditions" ||
+  bad "verify-app web sub-guide does not record preconditions"
 
 echo "evidence-check: $passes passed, $fails failed"
 [ "$fails" -eq 0 ]
