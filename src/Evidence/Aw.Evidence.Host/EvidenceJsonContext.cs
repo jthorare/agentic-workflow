@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Aw.Evidence.Core.Data;
 using Aw.Evidence.Core.Design;
 using Aw.Evidence.Core.Desktop;
+using Aw.Evidence.Core.Ios;
 using Aw.Evidence.Core.Publishing;
 using Aw.Evidence.Core.Runs;
 using Aw.Evidence.Core.Scripts;
@@ -26,6 +27,9 @@ namespace Aw.Evidence.Host;
 [JsonSerializable(typeof(DesignManifest))]
 [JsonSerializable(typeof(DesktopManifest))]
 [JsonSerializable(typeof(DesktopSummary))]
+[JsonSerializable(typeof(IosManifest))]
+[JsonSerializable(typeof(IosSummary))]
+[JsonSerializable(typeof(PhoneTree))]
 [JsonSerializable(typeof(RunSummary))]
 [JsonSerializable(typeof(ParitySummary))]
 [JsonSerializable(typeof(VerdictCache))]

@@ -54,6 +54,9 @@ sim --device "iPhone 3"; expect "an unknown device lists the known ones" 1 "iPho
 calls_reset; sim --screen "home"; expect "--screen passes the fixture screen" 0; check "as SIMCTL_CHILD_AW_PHONE_FIXTURE" grep -qx "SIMCTL_CHILD_AW_PHONE_FIXTURE=home" "$MAC/env/xcrun"
 echo x86_64 >"$F/arch"; calls_reset; sim; check "an Intel Mac builds x64" called dotnet "iossimulator-x64"; echo arm64 >"$F/arch"
 
+calls_reset; sim --install; expect "--install prints what it installed and where" 0 "OLD-PRO	iPhone 17 Pro	com.example.fixture"
+check_not "--install opens no app" called xcrun "simctl launch"; check_not "nor the simulator's window" test -s "$MAC/calls/open"
+
 echo "== a failed build"
 echo 1 >"$F/build.exit"; echo "/x/A.cs(3,4): error CS1002: ; expected [/x/p.csproj]" >"$F/build.out"
 calls_reset; sim; expect "names the error and the log" 1 "error CS1002" "log:"

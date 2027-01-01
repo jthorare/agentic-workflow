@@ -54,7 +54,7 @@ public static class EvidenceComment
         _ => "unknown",
     };
 
-    private static string VerdictName(Verdict verdict) => verdict switch
+    internal static string VerdictName(Verdict verdict) => verdict switch
     {
         Verdict.Unchecked => "unchecked",
         Verdict.Unchanged => "unchanged",

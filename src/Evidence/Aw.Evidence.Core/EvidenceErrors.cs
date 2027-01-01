@@ -83,12 +83,15 @@ public static class EvidenceErrors
     /// <summary>AW-EVIDENCE-026: a desktop screens manifest is malformed, has an unknown key or breaks a manifest rule.</summary>
     public static readonly ErrorDefinition DesktopManifestInvalid = new("AW-EVIDENCE-026", ErrorKind.Invalid, "Desktop screens manifest is invalid");
 
+    /// <summary>AW-EVIDENCE-027: a phone screens manifest is malformed, has an unknown key or breaks a manifest rule.</summary>
+    public static readonly ErrorDefinition IosManifestInvalid = new("AW-EVIDENCE-027", ErrorKind.Invalid, "Phone screens manifest is invalid");
+
     /// <summary>Every Evidence error, for ErrorCatalogue.Validate.</summary>
     public static IReadOnlyList<ErrorDefinition> All { get; } =
     [
         Invalid, ScriptInvalid, ManifestInvalid, HostRefused, StepsRefused, CredentialsMissing, RegionOutside,
         SizeMismatch, LockBusy, FileNotFound, FileUnavailable, ImageInvalid, BrowserFailed, ProbeFailed, RunFailed, PublishRefused,
         ApiScriptInvalid, DbScriptInvalid, CliRefused, DatabaseRefused, IdentityMismatch, TargetsInvalid, RequestFailed, DatabaseUnavailable, GhPublishFailed,
-            DesktopManifestInvalid,
+            DesktopManifestInvalid, IosManifestInvalid,
     ];
 }

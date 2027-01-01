@@ -37,4 +37,24 @@ public enum LintRule
     /// <summary>A colour outside the allowed design-token values.</summary>
     [JsonStringEnumMemberName("non-token-color")]
     NonTokenColor,
+
+    /// <summary>A control to tap is smaller than 44 points (ios-run).</summary>
+    [JsonStringEnumMemberName("touch-target")]
+    TouchTarget,
+
+    /// <summary>A text's contrast with what is behind it is under 4.5:1 (ios-run).</summary>
+    [JsonStringEnumMemberName("low-contrast")]
+    LowContrast,
+
+    /// <summary>The bottom of a text's letters is cut off (ios-run).</summary>
+    [JsonStringEnumMemberName("sliced-text")]
+    SlicedText,
+
+    /// <summary>The first card of a list starts lower than the manifest allows, or there is none (ios-run).</summary>
+    [JsonStringEnumMemberName("first-card")]
+    FirstCard,
+
+    /// <summary>The app isn't drawn at the pose's size (ios-run).</summary>
+    [JsonStringEnumMemberName("screen-size")]
+    ScreenSize,
 }

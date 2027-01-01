@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls.ApplicationLifetimes;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.UiDriver.Avalonia;
@@ -19,6 +20,8 @@ internal static class DebugStart
         {
             var view = new PhoneView();
             view.Slot.Content = PhoneFixtures.Make(name);
+            // ios-capture.sh waits for this id, so a name that no screen has fails there and isn't pictured as the app's first page
+            AutomationProperties.SetAutomationId(view, name);
             single.MainView = view;
         }
     }

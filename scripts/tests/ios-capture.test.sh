@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# scripts/ios-capture.sh against stub Mac tools: what each verb calls, the display it shoots per pose, and which failures are the app's (exit 2).
+# No Xcode, no simulator, no real dotnet. Run: bash scripts/tests/ios-capture.test.sh
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+# shellcheck source=scripts/tests/mac-stubs.sh
+. "$ROOT/scripts/tests/mac-stubs.sh"
+. "$ROOT/scripts/mac/common.sh"
+T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+mac_stubs "$T/mac"; F=$MAC/fake
+
+R="$T/re po"; P=$IOS_PROJECT_DEFAULT; export AW_IOS_CAPTURE_DIR="$T/run"
+mkdir -p "$R/scripts" "$R/$(dirname "$P")" "$AW_IOS_CAPTURE_DIR" "$R/artifacts/ios-hinge/Build/Products"
+cp "$ROOT/scripts/ios-sim.sh" "$ROOT/scripts/ios-capture.sh" "$R/scripts/"; cp -R "$ROOT/scripts/mac" "$R/scripts/"
+echo '{"sdk":{"version":"10.0.403"}}' >"$R/global.json"; echo '<Project/>' >"$R/$P"; : >"$R/artifacts/ios-hinge/Build/Products/H.xctestrun"
+# the driver: records its arguments, and fails the verb named in $F/driver-fails
+cat >"$R/scripts/aw-ui-driver.sh" <<S
+#!/bin/bash
+echo "\$* dir=\${AW_UI_DRIVER_DIR:-}" >>"$MAC/calls/driver"
+case " \$* " in *" \$(cat "$F/driver-fails" 2>/dev/null || echo none) "*) echo "AW-UIDRIVER-004 no" >&2; exit 2 ;; *" tree "*) echo '{"id":"0"}' ;; esac
+S
+chmod +x "$R/scripts/aw-ui-driver.sh"
+# the folding test: answers each pose until its folder is gone
+mac_stub xcodebuild <<'S'
+case " $* " in
+  *" -version "*) echo "Xcode $(cat "$F/xcode")" ;;
+  *" build-for-testing "*) exit "$(cat "$F/hinge.exit" 2>/dev/null || echo 0)" ;;
+  *" test-without-building "*) [ ! -f "$F/no-fold" ] || { [ "$(cat "$F/no-fold")" != once ] || rm "$F/no-fold"; echo "error: no hinge"; exit 65; }
+    H=$TEST_RUNNER_AW_HINGE_DIR; while [ -d "$H" ]; do cp "$H/pose" "$H/posed" 2>/dev/null; sleep 0.1; done ;;
+esac
+exit 0
+S
+mac_stub md5 <<'S'
+for last; do :; done; cksum <"$last"
+S
+mac_stub ps <<'S'
+[ ! -f "$F/app-gone" ]
+S
+sed -i.bak 's/{"name":"iPhone 18",/{"name":"iPhone Duo","udid":"DUO","deviceTypeIdentifier":"x.iPhone-Duo","state":"Shutdown","isAvailable":true},&/' "$F/devices.json"
+printf 'Port:\n  UUID: TV\n  Default width: 7680\nPort:\n  UUID: INNER\n  Default width: 2007\nPort:\n  UUID: OUTER\n  Default width: 1398\n' >"$F/displays"
+cap() { mac_run "$MAC_BASH" "$R/scripts/ios-capture.sh" "$@"; }
+
+echo "== prepare"
+cap; expect "no verb is usage" 1 "usage"
+cap prepare; expect "names the simulator last" 0 "iPhone Duo, Xcode 27.0"
+check "installs, and opens no window" called xcrun "simctl install DUO"; check_not "no app is opened" called xcrun "simctl launch"; check_not "no simulator window" test -s "$MAC/calls/open"
+check "the clock stands still" called xcrun "simctl status_bar DUO override --time 9:41"
+cap prepare --device "iPhone 18"; expect "another iPhone is refused" 1 "is no iPhone Duo"
+echo 1 >"$F/build.exit"; echo "/x/A.cs(3,4): error CS1002: ; expected" >"$F/build.out"; cap prepare; expect "a failed build says why" 1 "error CS1002"; echo 0 >"$F/build.exit"
+echo 1 >"$F/hinge.exit"; cap prepare; expect "a folding test that does not build" 1 "folding test did not build"; rm "$F/hinge.exit"
+cap prepare
+
+echo "== pose and shoot"
+cap shoot 6-home "$T/a.png" "$T/a.json"; expect "no picture while nothing holds the phone" 1 "nothing holds the phone"
+touch "$F/no-fold"; cap pose closed; expect "a phone that does not fold" 1 "the folding test ended 3 times" "no hinge"
+cap pose sideways; expect "an unknown pose" 1 "closed or open"
+echo once >"$F/no-fold"; cap pose closed; expect "folds, also when the test is killed once" 0; p=$(cat "$AW_IOS_CAPTURE_DIR/hinge.pid")
+calls_reset; cap shoot 6-home "$T/a.png" "$T/a.json"; expect "shoots a screen" 0
+check "the outer screen when closed" called xcrun "screenshot --display=OUTER $T/a.png"
+check "with its made-up data and the driver on" grep -qx "SIMCTL_CHILD_AW_PHONE_FIXTURE=6-home" "$MAC/env/xcrun.launch"
+check "waits for the screen that was asked for" called driver "wait-for --automation-id 6-home --state visible"
+check "saves the tree" grep -q '"id":"0"' "$T/a.json"
+cap pose open; cap shoot 6-home "$T/b.png" "$T/b.json"; check "the inner screen when open" called xcrun "screenshot --display=INNER $T/b.png"
+check "one folding test for both poses" test "$(cat "$AW_IOS_CAPTURE_DIR/hinge.pid")" = "$p"
+echo wait-for >"$F/driver-fails"; cap shoot nope "$T/c.png" "$T/c.json"; expect "a name no screen has is the frame's failure" 2 "no screen named nope"
+echo ready >"$F/driver-fails"; cap shoot 6-home "$T/c.png" "$T/c.json"; expect "a silent app is the frame's failure" 2 "driver did not answer"; rm "$F/driver-fails"
+echo 7 >"$F/launch.exit"; cap shoot 6-home "$T/c.png" "$T/c.json"; expect "an app that does not open is the frame's failure" 2 "did not open"; rm "$F/launch.exit"
+touch "$F/app-gone"; cap shoot 6-home "$T/c.png" "$T/c.json"; expect "an app that closes is the frame's failure" 2 "closed by itself"; rm "$F/app-gone"
+echo c.png >"$F/shot-fails"; cap shoot 6-home "$T/c.png" "$T/c.json"; expect "no picture is the run's failure" 1 "no picture"; rm "$F/shot-fails"
+
+echo "== done"
+cap done; expect "lets the phone go" 0
+check_not "no folding test is left" kill -0 "$p"; check "the real clock is back" called xcrun "simctl status_bar DUO clear"
+cap done; expect "a second time too" 0
+finish

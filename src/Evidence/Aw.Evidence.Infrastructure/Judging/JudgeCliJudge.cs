@@ -11,7 +11,7 @@ namespace Aw.Evidence.Infrastructure.Judging;
 /// stdout (docs/csharp/judge.md, 'Questions'). Exit 0 is a decision; anything else (an escalation, invalid input, a program that
 /// would not start, an answer out of contract) is null, so callers fail closed: no repair, a visual left unchecked. The binary is
 /// AW_JUDGE_BIN (an absolute path, or a name looked up on PATH), else "judge" on PATH. The runner clears the environment, so
-/// only the judge's own settings, provider credentials and DOTNET_ROOT (a framework-dependent build) are passed on.
+/// only PATH, HOME, USER, the judge's own settings, provider credentials and DOTNET_ROOT (a framework-dependent build) are passed on.
 /// </summary>
 internal sealed class JudgeCliJudge(ICliRunner runner, IExecutableLocator locator, Func<string, string?>? environment = null) : IJudge
 {

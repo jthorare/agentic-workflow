@@ -3,6 +3,7 @@
 #
 #   scripts/ios-sim.sh                    check the tools, build (unsigned, Debug), open the app, print what to try
 #   scripts/ios-sim.sh --check            only check: print what is missing, each with the command that installs it
+#   scripts/ios-sim.sh --install          build and install, open nothing; the last line is "udid<TAB>simulator<TAB>bundle id"
 #   scripts/ios-sim.sh --device "NAME"    a simulator by its exact name (default: an iPhone Duo, else the open one, else the newest iPhone Pro)
 #   scripts/ios-sim.sh --screen NAME      open on that screen with made-up data (the app reads AW_PHONE_FIXTURE, Debug only)
 #   --project PATH                        another iOS project, from the repo root
@@ -14,11 +15,12 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 # shellcheck source=scripts/mac/common.sh
 . "$ROOT/scripts/mac/common.sh"
 
-usage() { sed -n '4,8p' "$0" | sed 's/^# *//' >&2; echo "usage: scripts/ios-sim.sh [--check] [--device NAME] [--screen NAME] [--project PATH]" >&2; exit 2; }
-project=$IOS_PROJECT_DEFAULT check="" device="" screen=""
+usage() { sed -n '4,9p' "$0" | sed 's/^# *//' >&2; echo "usage: scripts/ios-sim.sh [--check | --install] [--device NAME] [--screen NAME] [--project PATH]" >&2; exit 2; }
+project=$IOS_PROJECT_DEFAULT check="" install="" device="" screen=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --check) check=1; shift ;;
+    --install) install=1; shift ;;
     --device | --screen | --project)
       [ -n "${2:-}" ] || usage
       case "$1" in --device) device=$2 ;; --screen) screen=$2 ;; *) project=$2 ;; esac
@@ -50,13 +52,14 @@ app=$(aw_built_app "$ROOT" "$project" Debug "$rid")
 bundle=$(aw_plist_value "$app/Info.plist" CFBundleIdentifier)
 [ -n "$bundle" ] || { echo "The built app has no bundle id in its Info.plist: $app"; exit 1; }
 
-echo "Opening it on $name."
+[ -n "$install" ] || echo "Opening it on $name."
 xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || { echo "The simulator $name did not start."; exit 1; }
 dev=$(xcode-select -p)
-for sim in "$dev/Applications/Simulator.app" "$dev/../Applications/DeviceHub.app"; do   # the window moved in later Xcodes
+[ -n "$install" ] || for sim in "$dev/Applications/Simulator.app" "$dev/../Applications/DeviceHub.app"; do   # the window moved in later Xcodes
   if [ -d "$sim" ]; then open "$sim"; break; fi
 done
 xcrun simctl install "$udid" "$app" || { echo "The simulator refused the app: $app"; exit 1; }
+if [ -n "$install" ]; then printf '%s\t%s\t%s\n' "$udid" "$name" "$bundle"; exit 0; fi
 if [ -n "$screen" ]; then export SIMCTL_CHILD_AW_PHONE_FIXTURE="$screen"; fi
 xcrun simctl launch --terminate-running-process "$udid" "$bundle" >/dev/null || { echo "The app did not open. Crash reports: ~/Library/Logs/DiagnosticReports"; exit 1; }
 

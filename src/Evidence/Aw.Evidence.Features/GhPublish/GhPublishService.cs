@@ -4,6 +4,7 @@ using System.Text.Json;
 using Aw.Evidence.Core;
 using Aw.Evidence.Core.Files;
 using Aw.Evidence.Core.Guard;
+using Aw.Evidence.Core.Ios;
 using Aw.Evidence.Core.Publishing;
 using Aw.Evidence.Core.Runs;
 using Aw.Kernel;
@@ -100,6 +101,14 @@ internal sealed class GhPublishService(IRunFiles files, IGhRunner gh, JsonSerial
         }
 
         var script = await files.ReadAsync(RunPath.Combine(request.RunDirectory, RunSummary.FileName), cancellationToken).ConfigureAwait(false);
+        var phone = script.Bind(b => RunFileReader.Ios(b, json));
+        if (phone is { IsSuccess: true, Value: { } ios })
+        {
+            // the fixtures are made up, so a phone run holds no one's data; a frame that was never taken has no picture
+            return (ProvenanceRules.For(HostKind.Local, request.Provenance), [.. ios.Frames.Where(static f => f.Problem is null).Select(static f => f.Files.Frame)],
+                urls => IosComment.Render(ios, path => urls.TryGetValue(path, out var url) ? $"<img src=\"{url}\" width=\"360\" alt=\"{RunPath.NameOf(path)}\">" : path));
+        }
+
         return script.Bind(b => RunFileReader.Summary(b, json)).Map(s => (
             ClaimedProvenance(s, request.Provenance),
             s.Steps.Select(static x => x.Screenshot).Distinct(StringComparer.Ordinal).ToArray(),

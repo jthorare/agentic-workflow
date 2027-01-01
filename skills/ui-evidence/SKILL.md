@@ -98,6 +98,16 @@ ui-evidence desktop-run <screens.json> <run-dir> [--repo <dir>] [--app-build $(g
 
 `desktop-run` is a verb of the Evidence binary and takes its own locks, so there is no stack-lock wrapper. Exit 0 every screen passed, 2 a screen failed, 1 usage or a refusal, 4 the run errored. `<run-dir>/summary.json` (`ui-evidence.desktop/1`), `report.md` and each screen's `app`, `design`, `diff` and `side-by-side` images are the evidence; attach them to `evidence.md` like a web run's. Any unexpected mismatch against a mockup fails the run. The publish step (Publishing to the PR) applies to these images unchanged, and a desktop run has no DB-provenance check: its data is the fixture the config names.
 
+## Phone mode (iPhone Duo simulator)
+
+On a Mac with Xcode, `ios-run` opens each screen of the repo's phone screens manifest folded and unfolded, checks the layout without a model and compares each frame with the approved one:
+
+```bash
+ui-evidence ios-run docs/sindri/ui-evidence/ios-screens.json <run-dir> [--device <name>] [--app-build $(git rev-parse HEAD)] [--poses closed,open] [--screens a,b]
+```
+
+Exit 0 only when every frame shows, breaks no layout rule and is `unchanged` or `looks-right`. Exit 2: `report.md` names each failed frame and why. Exit 4 is the Mac's problem, not the app's. Publish with `gh-publish` as usual; the comment shows closed beside open. Details: `docs/csharp/evidence.md` "Phone evidence".
+
 ## Design-parity mode (Figma pixel diff)
 
 Compares the implementation with a design export instead of with a main-branch screenshot. Existing usage is unchanged. Run it with `ui-evidence parity <manifest.json> <run-dir>`:

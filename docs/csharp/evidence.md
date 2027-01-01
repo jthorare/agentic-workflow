@@ -23,13 +23,14 @@ every path it writes into a run file is absolute.
 | `api-run <script.json> <run-dir> --at base\|head [--repo dir] [--app-build sha] [--host url] [--allow-preview-host] [--config file] [--lock-timeout s]` | Deletes `<run-dir>/summary.json`; vets the script (host, redirects, CLI targets, write verbs, environment) before any lock; once both locks are held, runs the HTTP requests, then the CLI calls, in order; writes `summary.json` (`evidence.api.summary/1`) and prints it | 0 every expectation held · 2 one did not · 1 · 4 · 75 |
 | `db-run <script.json> <run-dir> --at base\|head [--repo dir] [--app-build sha] [--config file] [--lock-timeout s]` | Deletes `<run-dir>/summary.json`; vets the script (the database target, the pre-run write refusal) before any lock; once both locks are held, opens the database read-only (SQLite: a copy in the run directory; Postgres: after the identity and role checks), runs each query, checks its rows; writes `summary.json` (`evidence.db.summary/1`) and prints it | 0 every expectation held · 2 one did not · 1 · 4 · 75 |
 | `desktop-run <screens.json> <run-dir> [--repo dir] [--app-build sha] [--config file] [--screens a,b] [--lock-timeout s]` | Deletes `<run-dir>/summary.json`; reads the screens manifest and the repo's `desktop` config (a problem with either is a refusal); under both locks it makes a scratch directory (passed to every command in the variable `desktop.homeEnv`), runs the fixture steps, then for every screen at every window size starts the app with the UI driver on (`AW_UI_DRIVER=1`, its own `AW_UI_DRIVER_DIR`) and runs the screen's script through `aw-ui-driver`, stops the app, runs `fixture down` (always), then renders each screen's mockup in the browser at the same size and compares the two frames (section "Desktop evidence"). Writes `summary.json`, `report.md` and four images per screen and size; stdout is the summary | 0 every screen within its limit · 2 a screen over its limit, whose script failed or not comparable · 1 refused (usage, manifest, config) · 4 errored (a fixture command, the app or its driver, the browser) · 75 lock busy |
+| `ios-run <screens.json> <run-dir> [--repo dir] [--device name] [--app-build sha] [--poses closed,open] [--screens a,b] [--lock-timeout s]` | Deletes `<run-dir>/summary.json`; reads the phone screens manifest (a problem is a refusal); under both locks runs the manifest's capture program (build, install, fold, one picture and element tree per screen and pose, let go), then checks each frame's layout and decides its visual verdict (section "Phone evidence"). Writes `summary.json` and `report.md`; stdout is the summary | 0 every frame was captured, broke no layout rule and is `unchanged` or `looks-right` · 2 a frame failed (`looks-off`, `sloppy` and `unchecked` fail too) · 1 refused (usage, manifest) · 4 errored (the build, the simulator, the fold) · 75 lock busy |
 | `parity <manifest.json> <run-dir> [--host url] [--allow-preview-host] [--allow-writes] [--app-build sha] [--db-provenance seeded\|unknown] [--lock-timeout s]` | Once both locks are held, deletes `<run-dir>/parity.json`; measures each design frame, writes `parity.json` and prints it; each failed box check is also a stderr line `ui-evidence: geometry: <frame> <target>: <failure>` | 0 every geometry check passed · 2 one failed · 1 · 4 · 75 |
 | `parity-plan <run-dir> [--reviewed file,file]` | Prints the Linear attachment plan (one side-by-side image per frame) | 0 every image reviewed · 3 an image is unreviewed · 1 invalid or missing input |
 | `parity-comment <run-dir> --for linear\|github` | Prints the comment as markdown (Linear: a table with geometry; GitHub: a table, images stay on Linear) | 0 · 1 |
 | `parity-stale --attachments <file.json> --keep id,id` | Prints the JSON array of `Pixel diff: ` attachments not kept, from a JSON array of `{id, title}` (other fields ignored) | 0 · 1 |
 | `parity-put --upload <file.json> --file <png>` | Prints the JSON argv of the signed PUT (`curl … -H "<name>: <value>"` for every signed header, verbatim; run it within a minute of signing) from `{url, headers}` | 0 · 1 |
 | `publish-plan <run-dir> --provenance seeded\|unknown [--linear-issue id]` | Prints the publish plan for `summary.json` (below) | 0 · 1 |
-| `gh-publish <run-dir> --repo owner/name --pr N [--provenance seeded\|unknown] [--reviewed file,file]` | Pushes a run's images (the step screenshots of `summary.json`, else the side-by-side image of each `parity.json` frame) to the PR's evidence branch `ui-evidence/pr-<n>` through `gh api` (the git data API: no checkout, never force-pushed, on top of earlier runs) under `pr-<n>/<run-id>/`, writes `<run-dir>/pr-comment.md` with each image embedded by a commit-pinned `https://github.com/<repo>/blob/<sha>/…?raw=true` URL, and prints `{provenance, branch, commit, urls, commentFile, post}` (`post` is the `gh pr comment` argv). `--provenance` is optional and never blocks publishing (local and preview runs use seeded or scrubbed data); every image must be in `--reviewed` first | 0 pushed · 1 bad usage or input (nothing pushed) · 3 an image is not in `--reviewed` (nothing pushed; `unreviewed` lists them) · 4 `gh` failed (AW-EVIDENCE-025) |
+| `gh-publish <run-dir> --repo owner/name --pr N [--provenance seeded\|unknown] [--reviewed file,file]` | Pushes a run's images (the step screenshots of `summary.json`, the frames of an `ios-run`, else the side-by-side image of each `parity.json` frame) to the PR's evidence branch `ui-evidence/pr-<n>` through `gh api` (the git data API: no checkout, never force-pushed, on top of earlier runs) under `pr-<n>/<run-id>/`, writes `<run-dir>/pr-comment.md` with each image embedded by a commit-pinned `https://github.com/<repo>/blob/<sha>/…?raw=true` URL, and prints `{provenance, branch, commit, urls, commentFile, post}` (`post` is the `gh pr comment` argv). `--provenance` is optional and never blocks publishing (local and preview runs use seeded or scrubbed data); every image must be in `--reviewed` first | 0 pushed · 1 bad usage or input (nothing pushed) · 3 an image is not in `--reviewed` (nothing pushed; `unreviewed` lists them) · 4 `gh` failed (AW-EVIDENCE-025) |
 | `version` | **Contract only (cutover unit 1.4 builds it).** Prints the build stamp on one line, `ui-evidence commit <sha>, built <time>` (Sindri's stamp: the binary ships in Sindri's install) | 0 · 1 usage |
 | `doctor` | Prints `{healthy, failures[]}` for the local stack; each failure is also a stderr line `ui-evidence: doctor: <failure>` | 0 healthy · 2 not · 1 usage |
 | `provenance` | Prints `{provenance: seeded\|unknown, reason}` for the local database: the worktree slot's database (`psql -d`) when `doctor` would check that slot, else psql's default; a named worktree without a usable slot is `unknown` with doctor's reason | 0 |
@@ -322,6 +323,48 @@ label mismatches from the side-by-side image) is the `step.evidence.desktop-revi
 (`ListBoxItem` named for the page); the screens behind a row click the row by its name, so a screen whose element is not found fails with the driver's `AW-UIDRIVER-002`
 line, which names the step to fix in `docs/sindri/ui-evidence/screens.json` (all eleven mockups of the screens design).
 
+## Phone evidence
+
+`ios-run` proves the phone app on the iPhone Duo simulator, folded and unfolded. It needs a Mac with Xcode 27.1 or newer. Sindri's manifest is
+`docs/sindri/ui-evidence/ios-screens.json`.
+
+**Phone screens manifest** (`schema: "ui-evidence.ios-screens/1"`, unknown keys refused, AW-EVIDENCE-027):
+
+| Field | Holds |
+|---|---|
+| `capture` | the repo's capture program and its arguments (`["scripts/ios-capture.sh"]`) |
+| `screens[]` | `name` (the app's name of the screen, a `PhoneFixtures` key), `poses` (`closed`, `open`; both when absent), `firstCard` (`within`: the list's name; `maxTop`: the lowest top edge of its first card, in points; `poses`) |
+| `baselines` | the folder of approved frames, `<screen>-<pose>.png`, below the manifest's folder; absent: nothing is compared |
+| `timeoutSeconds` | the limit of one call of the capture program; 1800 when absent (the first call builds the app) |
+
+**The capture program** is called as `prepare [--device NAME]` (the last line of its output names the simulator), `pose closed|open`, `shoot <screen> <png> <tree.json>` and
+`done`, with a folder for its own state in `AW_IOS_CAPTURE_DIR`. Exit 2 of `shoot` says that the app didn't show the screen: that frame fails and the others go on.
+Any other failure is an errored run. `done` is called after a failure too. `scripts/ios-capture.sh` builds and installs with `scripts/ios-sim.sh --install`.
+`simctl` can't fold the phone, so the one UI test in `scripts/mac/hinge` sets `XCUIHinge.angle` (0 closed, pi open) and keeps running: the outer screen goes dark when the test
+ends. The clock, the battery, the light look and the text size are fixed, so that only the app changes a picture.
+
+**Layout rules** (`PhoneLayout`), over the element tree of `aw-ui-driver tree` and the picture of the same moment. No model takes part, and any finding fails the frame:
+
+| `lint[].rule` | Fails when |
+|---|---|
+| `screen-size` | the app or the picture hasn't the pose's size: 466x678 or 951x669 points |
+| `touch-target` | a control is under 44 points wide or high |
+| `low-contrast` | the strongest pixel of an enabled text has under 4.5:1 contrast with the most common colour behind it |
+| `sliced-text` | letters reach the last row of pixels of their text |
+| `first-card` | the first card starts lower than `maxTop`, or the list shows none |
+| `overlap`, `phone-overflow`, `unresolved-placeholder` | the page lint of `run` finds it |
+
+A control or text that a scrolling list shows only in part has no size or last row to judge. `misaligned-edge` findings are in `advice[]` and fail nothing.
+
+**The visual verdict** is the gate of `run`, per frame: the same pixels as the approved frame are `unchanged`, without a model. Different pixels, or no approved frame, go to
+one `judge visual-critique`. Without an answer the verdict is `unchecked`, and the frame fails.
+
+**To approve frames**, look at each one, then copy it: `cp <run-dir>/*/*-closed.png <run-dir>/*/*-open.png docs/sindri/ui-evidence/ios-baselines/`. The pull request shows the change.
+
+**Run files**: `summary.json` (`schema: "ui-evidence.ios/1"`, `kind: "ios"`, `runId`, `startedAt`, `finishedAt`, `appBuild`, `device`, `manifestSha256`, `poses`, `outcome`, `headline`,
+`frames[]` with `name`, `pose`, `size`, `passed`, `problem`, `lint`, `advice`, `verdict`, `reasons`, `diffPercent`, `files` {`frame`, `tree`, `baseline`, `diff`}, then `invocations`, `refusal`, `error`), `report.md`, and per
+frame a folder `<screen>-<pose>/`. `gh-publish` puts the frames in a table, closed beside open.
+
 ## Run files
 
 Scorer and bugfix-state read these files after their own ports; the fields they read are marked †.
@@ -589,8 +632,8 @@ failed (timed out, errored or answered out of contract); that call is recorded w
 fails closed: no repair (the step stays `broken`), and the verdict stays `unchecked`. A recorded call carries null
 token counts when the answer reports none. The CLI adapter over the C# `judge` binary (`JudgeCliJudge`, cutover unit 1.3) runs
 `judge <question>` with the input record on stdin and parses the envelope (`docs/csharp/judge.md`, 'Questions': `ui-element-repair`,
-`visual-critique`); until it lands the composition registers its stub, which reports `IsAvailable` false (every answer null), so a run
-records no `selector-repair` or `visual-critique` invocation and the verdict stays `unchecked`. `UnavailableJudge` stays in the tree as
+`visual-critique`). The judge gets the caller's `PATH`, `HOME` and `USER`, because it finds the model CLIs and their logins there; nothing else of the
+environment is passed on but its own settings and the providers' keys. `UnavailableJudge` stays in the tree as
 the contract's reference for an unwired judge.
 
 ## Host guard

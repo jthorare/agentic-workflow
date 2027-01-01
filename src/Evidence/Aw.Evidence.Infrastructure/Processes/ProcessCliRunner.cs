@@ -6,11 +6,17 @@ namespace Aw.Evidence.Infrastructure.Processes;
 
 /// <summary>
 /// Runs a program in a fresh temporary directory (its working directory, HOME and TMPDIR) with a cleared environment: a fixed
-/// PATH plus the given variables. The program is an absolute path, never looked up on PATH.
+/// PATH plus the given variables. The program is an absolute path, never looked up on PATH. With <paramref name="caller"/> the program is our own and not one
+/// under test: it gets the caller's PATH, HOME and USER, since the judge finds the model CLIs and their logins only there.
 /// </summary>
-internal sealed class ProcessCliRunner(TimeSpan timeout, string? tempRoot = null) : ICliRunner
+/// <param name="timeout">How long a call may run.</param>
+/// <param name="tempRoot">Where the temporary directories are made; the system's when null.</param>
+/// <param name="caller">Reads the caller's environment; null for a program under test.</param>
+internal sealed class ProcessCliRunner(TimeSpan timeout, string? tempRoot = null, Func<string, string?>? caller = null) : ICliRunner
 {
     private const string FixedPath = "/usr/local/bin:/usr/bin:/bin";
+
+    private static readonly string[] _callers = ["PATH", "HOME", "USER"];   // macOS finds a login in the keychain by USER
 
     /// <inheritdoc/>
     public async ValueTask<Result<CliOutcome>> RunAsync(CliInvocation invocation, CancellationToken cancellationToken)
@@ -35,6 +41,14 @@ internal sealed class ProcessCliRunner(TimeSpan timeout, string? tempRoot = null
                 ["HOME"] = directory.FullName,
                 ["TMPDIR"] = directory.FullName,
             };
+            foreach (var name in caller is null ? [] : _callers)
+            {
+                if (caller?.Invoke(name) is { Length: > 0 } value)
+                {
+                    environment[name] = value;
+                }
+            }
+
             var spec = new ProcessSpec([invocation.Executable, .. invocation.Args], invocation.Stdin ?? string.Empty, environment, directory.FullName);
             var outcome = await ProcessRunner.RunAsync(spec, timeout, EvidenceErrors.RunFailed, cancellationToken).ConfigureAwait(false);
             return outcome.Map(static o => new CliOutcome(o.ExitCode, o.StandardOutput, o.StandardError));

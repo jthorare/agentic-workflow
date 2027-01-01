@@ -1,0 +1,117 @@
+#!/bin/bash
+# scripts/ios-capture.sh VERB: the iPhone Duo simulator for `ui-evidence ios-run`, which calls the verbs in this order.
+#
+#   prepare [--device NAME]        build the app, the UI driver and the folding test, install the app; the last line names the simulator
+#   pose closed|open               fold or unfold the phone and wait until the right screen is lit
+#   shoot SCREEN FILE.png TREE     open the app on SCREEN (made-up data), then save the picture and the app's element tree
+#   done                           let the phone go: end the folding test and the app, give the status bar back
+#
+# AW_IOS_CAPTURE_DIR is a folder for this run only; what one verb finds out and the next one needs is in it.
+# Exit: 0 done, 2 the app didn't show SCREEN (shoot only), 1 anything else: the reason is the last line of stderr. macOS /bin/bash is 3.2.
+set -uo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+# shellcheck source=scripts/mac/common.sh
+. "$ROOT/scripts/mac/common.sh"
+S=${AW_IOS_CAPTURE_DIR:?names a folder for this run}
+HINGE=$ROOT/scripts/mac/hinge/Hinge.xcodeproj
+BUILT=$ROOT/artifacts/ios-hinge
+die() { echo "$1" >&2; exit "${2:-1}"; }
+got() { cat "$S/$1" 2>/dev/null; }
+driver() { AW_UI_DRIVER_DIR="$(got driver-dir)" "$ROOT/scripts/aw-ui-driver.sh" --timeout-ms 40000 "$@"; }
+
+prepare() {
+  local device="" line u log=$S/prepare.log
+  if [ "${1:-}" = --device ]; then device=${2:?a name}; fi
+  "$ROOT/scripts/ios-sim.sh" --install ${device:+--device "$device"} >"$log" 2>&1 || { tail -n 30 "$log" >&2; die "the app did not build or install: $(tail -n 1 "$log")"; }
+  line=$(tail -n 1 "$log"); u=$(echo "$line" | cut -f1)
+  echo "$u" >"$S/udid"; echo "$line" | cut -f3 >"$S/bundle"
+  xcrun simctl list devices -j | python3 -I -c '
+import json, sys
+sys.exit(0 if any(d["udid"] == sys.argv[1] and "iPhone-Duo" in d.get("deviceTypeIdentifier", "") for v in json.load(sys.stdin)["devices"].values() for d in v) else 1)' "$u" ||
+    die "$(echo "$line" | cut -f2) is no iPhone Duo. Make one: xcrun simctl create \"iPhone Duo\" com.apple.CoreSimulator.SimDeviceType.iPhone-Duo"
+  xcodebuild build-for-testing -project "$HINGE" -scheme HingeTests -destination "platform=iOS Simulator,id=$u" -derivedDataPath "$BUILT" -quiet >"$S/hinge.log" 2>&1 ||
+    die "the folding test did not build: $(grep error "$S/hinge.log" | head -n 1)"
+  # built here and not inside the first shoot, where a failed build would read as the app's fault
+  ! "$ROOT/scripts/aw-ui-driver.sh" 2>&1 | grep -q "publishing aw-ui-driver failed" || die "the UI driver did not build: scripts/aw-ui-driver.sh"
+  # the same clock, battery, look and text size each time, so that only the app can change a picture
+  xcrun simctl status_bar "$u" override --time 9:41 --dataNetwork wifi --wifiBars 3 --batteryState charged --batteryLevel 100 || die "the status bar did not take the fixed clock"
+  xcrun simctl ui "$u" appearance light; xcrun simctl ui "$u" content_size large
+  echo "$(echo "$line" | cut -f2), Xcode $(aw_xcode_version)"
+}
+
+folding() { kill -0 "$(got hinge.pid)" 2>/dev/null; }
+# The folding test holds the pose for as long as $S/hinge is there (scripts/mac/hinge/HingeTests.swift).
+start_folding() {
+  local runs
+  runs=$(find "$BUILT/Build/Products" -name '*.xctestrun' -exec ls -t {} + | head -n 1)
+  TEST_RUNNER_AW_HINGE_DIR="$S/hinge" nohup xcodebuild test-without-building -xctestrun "$runs" -destination "platform=iOS Simulator,id=$(got udid)" >"$S/fold.log" 2>&1 </dev/null &
+  echo $! >"$S/hinge.pid"
+}
+
+pose() {
+  local want=$1 i=0 starts=1
+  case "$want" in closed | open) ;; *) die "a pose is closed or open" ;; esac
+  mkdir -p "$S/hinge"; rm -f "$S/hinge/posed"; echo "$want" >"$S/hinge/asked"; mv "$S/hinge/asked" "$S/hinge/pose"
+  folding || start_folding
+  while [ "$(got hinge/posed)" != "$want" ]; do
+    i=$((i + 1))
+    if ! folding; then
+      # a busy Mac kills the test now and then before Xcode reaches it
+      [ $starts -lt 3 ] || die "the folding test ended $starts times: $(grep -E 'error' "$S/fold.log" | tail -n 1)"
+      starts=$((starts + 1)); start_folding
+    fi
+    [ $i -lt 900 ] || die "the phone was not $want after 3 minutes"
+    sleep 0.2
+  done
+  echo "$want" >"$S/pose"
+  # simctl shoots the inner screen unless it is told the display; the outer one is 1398 pixels wide, the inner one 2007
+  xcrun simctl io "$(got udid)" enumerate | awk -v w="$([ "$want" = closed ] && echo 1398 || echo 2007)" '/UUID:/ { u = $2 } /Default width:/ && $3 == w { print u; exit }' >"$S/display"
+  [ -s "$S/display" ] || die "the simulator lists no screen for the pose $want"
+}
+
+shoot() {
+  local screen=$1 picture=$2 tree=$3 u bundle pid data i before=""
+  u=$(got udid); bundle=$(got bundle)
+  # the folding test can end early; then the outer screen is dark and a picture proves nothing
+  folding || die "nothing holds the phone $(got pose) any more: $(grep -E 'error' "$S/fold.log" | tail -n 1)"
+  data=$(xcrun simctl get_app_container "$u" "$bundle" data) || die "the app is not installed"
+  echo "$data/tmp/aw-ui-driver" >"$S/driver-dir"; rm -rf "$data/tmp/aw-ui-driver"
+  pid=$(SIMCTL_CHILD_AW_PHONE_FIXTURE="$screen" SIMCTL_CHILD_AW_UI_DRIVER=1 SIMCTL_CHILD_AW_UI_DRIVER_DIR="$data/tmp/aw-ui-driver" \
+    xcrun simctl launch --terminate-running-process "$u" "$bundle" 2>"$S/launch.err" | sed -n 's/^.*: \([0-9][0-9]*\)$/\1/p')
+  [ -n "$pid" ] || die "the app did not open: $(tail -n 1 "$S/launch.err")" 2
+  driver ready >/dev/null 2>"$S/driver.err" || die "the app opened and its driver did not answer: $(tail -n 1 "$S/driver.err")" 2
+  driver wait-for --automation-id "$screen" --state visible --wait-ms 10000 >/dev/null 2>"$S/driver.err" || die "the app has no screen named $screen" 2
+  # until two pictures in a row are the same; a screen that always moves (a spinner) is shot as it is after the last try
+  i=0
+  while [ $i -lt 8 ]; do
+    sleep 0.4
+    xcrun simctl io "$u" screenshot --display="$(got display)" "$picture" >/dev/null 2>"$S/shot.err" || die "no picture: $(tail -n 1 "$S/shot.err")"
+    [ "$(md5 -q "$picture")" != "$before" ] || break
+    before=$(md5 -q "$picture"); i=$((i + 1))
+  done
+  driver tree --depth 64 >"$tree" 2>"$S/driver.err" || die "no element tree: $(tail -n 1 "$S/driver.err")"
+  # a simulator app is a process of this Mac
+  ps -p "$pid" >/dev/null 2>&1 || die "the app closed by itself on $screen" 2
+}
+
+finish() {
+  local u pid i=0
+  u=$(got udid); pid=$(got hinge.pid)
+  rm -rf "$S/hinge"
+  while [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; do
+    i=$((i + 1)); [ $i -lt 50 ] || { kill "$pid" 2>/dev/null; break; }
+    sleep 0.2
+  done
+  [ -n "$u" ] || return 0
+  xcrun simctl terminate "$u" "$(got bundle)" >/dev/null 2>&1; xcrun simctl status_bar "$u" clear >/dev/null 2>&1
+  return 0
+}
+
+verb=${1:-}; [ $# = 0 ] || shift
+case "$verb:$#" in
+  prepare:0 | prepare:2) prepare "$@" ;;
+  pose:1) pose "$@" ;;
+  shoot:3) shoot "$@" ;;
+  done:0) finish ;;
+  *) sed -n '4,7p' "$0" | sed 's/^# *//' >&2; die "usage: scripts/ios-capture.sh prepare|pose|shoot|done" ;;
+esac

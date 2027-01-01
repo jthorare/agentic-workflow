@@ -64,7 +64,9 @@ public static class EvidenceInfrastructureServiceCollectionExtensions
             .AddSingleton<IEvidenceSettings>(new EnvironmentEvidenceSettings(layered))
             .AddSingleton<IBrowser, PlaywrightBrowser>()
             .AddSingleton<IBrowserInstaller, PlaywrightInstaller>()
-            .AddSingleton<IJudge, JudgeCliJudge>()
+            .AddSingleton<IJudge>(sp => new JudgeCliJudge(
+                new ProcessCliRunner(TimeSpan.FromMinutes(2), caller: environment),
+                sp.GetRequiredService<IExecutableLocator>()))
             .AddSingleton<IApiTransport>(static _ => new HttpApiTransport(TimeSpan.FromSeconds(30)))
             .AddSingleton<ICliRunner>(new ProcessCliRunner(TimeSpan.FromMinutes(2)))
             .AddSingleton<IGhRunner, ProcessGhRunner>()

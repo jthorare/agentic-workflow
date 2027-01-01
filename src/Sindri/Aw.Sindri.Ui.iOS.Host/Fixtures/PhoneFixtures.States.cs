@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Platform;
@@ -10,6 +11,7 @@ internal static partial class PhoneFixtures
     private static Dictionary<string, Func<object>> States() => new(StringComparer.Ordinal)
     {
         ["2e-use-a-key-copy-refused"] = CopyRefused,
+        ["6c-boards-nineteen"] = static () => Home(LinkState.Connected(7415), sample: new Sample { BoardCount = 19 }),
         ["6q-boards-card-gone"] = CardGone,
         ["6r-card-link-failed"] = LinkFailed,
         ["L3b-lock-settings-refused"] = LockRefused,
@@ -57,6 +59,9 @@ internal static partial class PhoneFixtures
     {
         // set once the card is open, so that the next read no longer has it
         public bool CardLeft { get; set; }
+
+        // how many boards the computer has; the first is the one with the cards
+        public int BoardCount { get; init; }
     }
 
     private sealed class RefusingClipboard : IClipboard
@@ -69,6 +74,9 @@ internal static partial class PhoneFixtures
         // a card that has left is no longer on the board
         private string Now(string path) => sample.CardLeft && string.Equals(path, "/sindri/boards/brd_1", StringComparison.Ordinal)
             ? Answer(path).Replace("\"id\":\"card_1\"", "\"id\":\"card_9\"", StringComparison.Ordinal)
-            : Answer(path);
+            : sample.BoardCount > 0 && string.Equals(path, "/sindri/boards", StringComparison.Ordinal) ? Many(sample.BoardCount) : Answer(path);
+
+        private static string Many(int count) =>
+            $$"""{"boards":[{{Row}},{{string.Join(',', Enumerable.Range(2, count - 1).Select(static n => string.Create(CultureInfo.InvariantCulture, $$"""{"id":"brd_{{n}}","name":"Release {{n}}","columns":["To Do"],"autoMove":false}""")))}}]}""";
     }
 }

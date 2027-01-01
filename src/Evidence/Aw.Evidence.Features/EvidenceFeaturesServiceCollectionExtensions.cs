@@ -5,6 +5,7 @@ using Aw.Evidence.Features.DesktopRun;
 using Aw.Evidence.Features.Doctor;
 using Aw.Evidence.Features.GhPublish;
 using Aw.Evidence.Features.InstallBrowser;
+using Aw.Evidence.Features.IosRun;
 using Aw.Evidence.Features.Parity;
 using Aw.Evidence.Features.ParityComment;
 using Aw.Evidence.Features.ParityPlan;
@@ -25,7 +26,7 @@ public static class EvidenceFeaturesServiceCollectionExtensions
     /// <returns>The same collection.</returns>
     public static IServiceCollection AddEvidenceFeatures(this IServiceCollection services) =>
         services.AddBrowserSlices().AddPublishSlices().AddStackSlices().AddApiSlices()
-            .AddDbSlices().AddDesktopSlices();
+            .AddDbSlices().AddDesktopSlices().AddIosSlices();
 
     private static IServiceCollection AddBrowserSlices(this IServiceCollection services) =>
         services
@@ -131,6 +132,17 @@ public static class EvidenceFeaturesServiceCollectionExtensions
                 new ValidatingService<DbRunRequest, DbRunResponse>(
                     sp.GetRequiredService<DbRunService>(),
                     sp.GetRequiredService<IValidator<DbRunRequest>>()));
+
+    private static IServiceCollection AddIosSlices(this IServiceCollection services) =>
+        services
+            .AddScoped<IosCapture>()
+            .AddScoped<IosJudging>()
+            .AddScoped<IosRunService>()
+            .AddScoped<IValidator<IosRunRequest>, IosRunValidator>()
+            .AddScoped<IService<IosRunRequest, IosRunResponse>>(static sp =>
+                new ValidatingService<IosRunRequest, IosRunResponse>(
+                    sp.GetRequiredService<IosRunService>(),
+                    sp.GetRequiredService<IValidator<IosRunRequest>>()));
 
     private static IServiceCollection AddDesktopSlices(this IServiceCollection services) =>
         services
