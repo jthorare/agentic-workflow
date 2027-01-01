@@ -134,6 +134,22 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
         run: bash scripts/ci/run-gate-checks.sh
+      - name: The list of quarantined flaky tests
+        # docs/testing/quarantine.md: the list is valid, holds no security test and no more than its places. A pull request may take tests
+        # out of it; only the publisher App may put one in, from ci/quarantine-sync and with no other file. Compared with main itself, so a
+        # pull request on top of another branch can't bring that branch's list.
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          ACTOR: ${{ github.actor }}
+          APP: ${{ vars.QUARANTINE_APP_LOGIN }}
+        run: |
+          if [ -z "$PR" ]; then node scripts/ci/quarantine.mjs guard; exit; fi
+          node scripts/ci/quarantine.mjs guard --base origin/main --head "$HEAD" --author "$AUTHOR" --actor "$ACTOR" --app "$APP" \
+            --repo "$GITHUB_REPOSITORY" --head-repo "$HEAD_REPO" --head-ref "$HEAD_REF"
       - name: Rules links and index are current
         run: scripts/sync-rules.sh --check
       - name: The docs agents load agree with the tree
@@ -253,6 +269,10 @@ jobs:
         # Asks each built test program for the tests that no lane selects, and runs none. A test without a lane fails here,
         # in under a minute, and not in the lane cap after the whole test run, where it skipped every step after it.
         run: bash scripts/ci/check-test-lanes.sh
+      - name: The quarantine's filter leaves out the named test and nothing else
+        if: steps.sln.outputs.run == 'true'
+        # The real runner on one small built project: a wrong option name would either run the flaky test again or skip more than it says.
+        run: bash scripts/tests/ci-quarantine.test.sh --real-filter Release
       - name: An empty commit compiles nothing again
         if: steps.sln.outputs.run == 'true'
         # The commit id in every assembly made each commit and merge recompile the whole solution (#6399). Three small projects, in a clone.
@@ -282,6 +302,18 @@ jobs:
         if: steps.sln.outputs.run == 'true'
         with:
           node-version-file: .nvmrc
+      - name: Flaky tests to leave out (pull requests only)
+        if: steps.sln.outputs.run == 'true' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+        # The list comes from main, never from the pull request. Main runs every test, so a listed one can earn its way out. No list, or one
+        # that can't be read, leaves nothing out. docs/testing/quarantine.md
+        run: |
+          list="$RUNNER_TEMP/quarantine.json"
+          if git fetch --quiet --depth=1 origin refs/heads/main; then
+            git show FETCH_HEAD:.github/quarantine.json > "$list" 2>/dev/null || : > "$list"
+          else
+            echo "::warning title=Quarantine list not read::main could not be fetched. Every test runs."; : > "$list"
+          fi
+          node scripts/ci/quarantine.mjs filter-args --manifest "$list" > "$RUNNER_TEMP/quarantine-args"
       - name: dotnet test
         id: test
         if: steps.sln.outputs.run == 'true'
@@ -297,7 +329,18 @@ jobs:
         # whose every test is heavy. tmp-leak-check fails the step when a test leaves an aw-* or tmp.* entry in $TMPDIR
         # (#3262); it keeps dotnet test's own exit code when that fails.
         # shm-tmp puts $TMPDIR in memory, so no test waits for a disk flush (#5561).
-        run: bash scripts/ci/shm-tmp.sh -- bash scripts/ci/tmp-leak-check.sh -- dotnet test --solution "$SLN" --no-build --configuration Release --results-directory TestResults --report-xunit-ctrf --filter-not-trait "Lane=heavy" --ignore-exit-code 8
+        run: |
+          leave_out=()
+          [ ! -s "$RUNNER_TEMP/quarantine-args" ] || mapfile -t leave_out < "$RUNNER_TEMP/quarantine-args"
+          bash scripts/ci/shm-tmp.sh -- bash scripts/ci/tmp-leak-check.sh -- dotnet test --solution "$SLN" --no-build --configuration Release --results-directory TestResults --report-xunit-ctrf --filter-not-trait "Lane=heavy" --ignore-exit-code 8 "${leave_out[@]}"
+      - name: Test reports lost to a name clash
+        if: steps.sln.outputs.run == 'true'
+        # xUnit names a report after the microsecond its test program started. Two programs that start together write one file, and the
+        # first report is gone (run 53157554106). This runs only such a project again. It comes after a green run only, so it hides no crash.
+        run: |
+          leave_out=()
+          [ ! -s "$RUNNER_TEMP/quarantine-args" ] || mapfile -t leave_out < "$RUNNER_TEMP/quarantine-args"
+          bash scripts/ci/lost-reports.sh TestResults Release "${leave_out[@]}"
       - name: Per-test lane cap (LANE-TEST-001/002)
         if: steps.sln.outputs.run == 'true'
         # Each test's own time against its lane's budget (unit 10 s, integration 60 s), and exactly one
@@ -481,7 +524,8 @@ jobs:
     needs: changes
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Eight runs took 16 to 20 min, and two were stopped at the old limit of 20 (runs 53151974509 and 53157554106).
+    timeout-minutes: 30
     env:
       CHANGED: ${{ needs.changes.outputs.tla }}
     steps:

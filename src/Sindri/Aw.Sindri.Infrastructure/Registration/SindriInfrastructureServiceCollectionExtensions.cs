@@ -334,7 +334,6 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IHeavySlots, DirectoryHeavySlots>()
             // issue 3787: the evolve proposals in the ledger
             .AddToolkitInfrastructure(environment)
-            .AddWorkshopInfrastructure(environment)
             .AddTunnelInfrastructure(environment)
             .AddSingleton<IProposalStore, SqliteProposalStore>()
             // boards PR 13: paired devices

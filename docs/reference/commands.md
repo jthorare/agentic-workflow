@@ -18,6 +18,8 @@ dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=integration" --
 dotnet test --solution AgenticWorkflow.slnx --filter-not-trait "Lane=heavy" --ignore-exit-code 8     # Everything except containers, browsers and index builds
 node scripts/ci/lane-budgets.mjs        # After a Release build: each package's unit/integration lane wall clock vs its budget (LANE-PKG-001)
 node scripts/ci/lane-budgets.mjs --from-results TestResults   # The same from the CTRF reports of a finished test run, as CI does; runs no test
+node scripts/ci/quarantine.mjs evaluate --repo jthorare/agentic-workflow   # Which flaky tests enter or leave the quarantine now, from main's reports; writes nothing (docs/testing/quarantine.md)
+scripts/check-docs-assets.sh --base origin/main   # Pictures, pages and PDFs this branch adds or changes: 256 KB a file, 1000 KB together
 bash scripts/ci/run-gate-checks.sh      # Every check in scripts/ci/gate-checks.json side by side, as CI's gate job does (npm ci --prefix scripts first)
 dotnet format --verify-no-changes       # Style and analyzer fixes are applied (CI and the meta gate; no pre-commit hook runs it)
 scripts/dotnet-verify-packages.sh       # Lock files present and unchanged, signature-verified locked restore, dotnet nuget verify --all

@@ -15,14 +15,21 @@ summary, and `sandbox.denied` and `sandbox.limit-hit` are public events that inv
 
 ## Centralized Mate (Boards PR 8)
 
-The Mate is one persistent, repo-less coordinator agent. It reads boards, the PR radar, the queue, items, jobs, workflows and memory, and changes nothing.
+The Mate is one persistent, repo-less coordinator agent. It has the owner's rights on every board and repo: it moves cards, runs workflows and starts agents (`agents_start`). The ledger names it `human:mate`. A few actions stay with the owner in person, such as `sindri mate switch` and merge permissions (`OwnerCaller`).
 
-1. `sindri mate restart [--fresh]` (or Start in the drawer, `POST /sindri/mate/restart`) starts the **Mate forwarder**, stops the old `snd-mate` tmux session, mints a fresh launch secret and starts `claude` in `<home>/mate/` with `--strict-mcp-config --tools ""` and a clean environment (no Sindri tokens, no `GH_TOKEN`, `AW_SINDRI_ONEOFF=1`).
-2. The forwarder (`MateForwarderService`) is a second loopback listener on a free port. It answers only `POST /sindri/mate/mcp`, adds the Mate's launch id and secret itself and forwards to the control plane. The Mate's `mcp.json` names the forwarder's URL and holds no secret.
+1. `sindri mate restart [--fresh]` (or Start in the drawer, `POST /sindri/mate/restart`) starts the **Mate forwarder**, stops the old `snd-mate` tmux session, mints a fresh launch secret and starts the agent in `<home>/mate/`. Each agent gets Sindri's tools its own way (`MateArguments`, `MateFolder`), see the table below. In tmux its environment is a fixed list of variables, without Sindri's tokens and `GH_TOKEN`.
+2. The forwarder (`MateForwarderService`) is a second loopback listener on a free port. It answers only `POST /sindri/mate/mcp`, adds the Mate's launch id and secret itself and forwards to the control plane. The Mate's config names the forwarder's URL and holds no secret.
 3. The control plane's `/sindri/mate/mcp` route is guarded by `MateLaunchAuthMiddleware`, which runs before `UseMcpCaller` (that middleware strips the secret header). It needs the Mate launch id and the secret that matches the stored hash. Anything else is `403 SND-AUTH-003` and never reaches MCP. Another launch's secret is refused too.
-4. On that route `tools/list` shows only the allowlist in `MateToolPolicy` (every tool is read-only), and `tools/call` for any other name is `SND-AUTH-002` before dispatch. Toolkit tools never show.
+4. On that route `tools/list` shows every Sindri tool and the tools of running toolkits (`MateToolPolicy`). The verified call is a person with `IsMate` set. Only this route sets `IsMate`, so an agent that the Mate starts is an ordinary session.
 5. `sindri mate status [--json]` (`GET /sindri/mate`) reads the session and the forwarder port and starts nothing. The terminal route `GET /sindri/sessions/claude-code/snd-mate/terminal` streams the session. The state is `running`, `stale` (the agent runs but this control plane has no forwarder for it) or `stopped`. A Mate whose agent ended reads `stopped` and keeps its `attach` command, so its last output stays readable (issue 5955).
 6. The forwarder port and the secret live in memory, so a control plane restart leaves the Mate without tools. Sindri brings it back by itself (issue 5966, below).
+
+| Agent | Sindri's tools | Instructions | Your own MCP servers |
+|---|---|---|---|
+| Claude Code | `--mcp-config <home>/mate/mcp.json --strict-mcp-config` | `--append-system-prompt` | not loaded |
+| Codex | `-c mcp_servers.sindri.url=…` | `AGENTS.md` | loaded |
+| Antigravity | the workspace plugin `sindri-mate` | `AGENTS.md` | loaded |
+| Any other, such as Cursor | refused with `SND-MATE-002` before a folder, a secret or a session is made | | |
 
 ### Across a control plane restart (issue 5966)
 
@@ -118,7 +125,7 @@ The owner reads and writes a session with `GET` and `POST /sindri/sessions/{prov
 
 `board_pr_radar` (MCP, read-only) lists the open PRs on the boards with CI and conflict state, oldest first; `FencePlan.BoardPrRadar` puts each PR title, author, ref and board name inside the untrusted fence.
 
-Limit: the Mate session is a plain tmux session with a cleaned environment and no tools. It is not inside the Step sandbox, because the sandbox plan needs a repo and git paths and the Mate has none.
+Limit: the Mate session is a plain Rex or tmux session. It is not inside the Step sandbox, because the sandbox plan needs a repo and git paths and the Mate has none.
 
 ## Self-heal (Boards spec PR 9, REQ-13)
 
