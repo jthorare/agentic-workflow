@@ -18,6 +18,7 @@
      "note": "clawban-watch.md is a how-to and linear.md has tables without the numbered rows the check reads; every other file there is a ledger"},
     {"name": "profile-doc", "run": "node scripts/check-profile-doc.mjs"},
     {"name": "prose", "run": "AW_VALE_BIN=\"$(scripts/binaries-lock.sh fetch vale)\" scripts/check-prose.sh --base \"$BASE\"", "needs": "base"},
+    {"name": "review-deps", "run": "scripts/check-review-deps.sh"},
     {"name": "rules", "run": "node scripts/check-rules.mjs"},
     {"name": "serena-config", "run": "scripts/check-serena-config.sh"},
     {"name": "skill-blocks", "run": "node scripts/check-skill-blocks.mjs"},
