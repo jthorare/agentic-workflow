@@ -55,7 +55,7 @@ refuses --days 9999
 refuses --days 1 --delta-hours 24
 refuses --delta-hours x
 refuses --nope
-if collect --help | grep -q '^usage:'; then ok "--help"; else bad "--help"; fi
+if grep -q '^usage:' <<< "$(collect --help)"; then ok "--help"; else bad "--help"; fi
 
 echo "== full fixture =="
 rm -rf "$repo/.git"; git -C "$repo" init -q
