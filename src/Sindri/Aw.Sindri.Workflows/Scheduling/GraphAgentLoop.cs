@@ -39,33 +39,23 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
     /// <returns>The node's outcome.</returns>
     public async Task<GraphBlockOutcome> Run(GraphNode node, int itemIndex)
     {
-        var reference = new AgentNodeRef(_run, node.Id, itemIndex);
+        var resume = PendingTurn;
+        PendingTurn = null;
+        var reference = resume?.PendingSwitch ?? new AgentNodeRef(_run, node.Id, itemIndex);
         var address = NodeRunAddress.Of(_run, node.Id, itemIndex);
-        var launch = new LaunchBox(address.Launch().Value);   // why: a continuation on another agent replaces it, and a cancel must stop the one that runs
+        var first = reference.Pivot ? address.PivotLaunch(reference.PivotNumber) : address.Launch();
+        var launch = new LaunchBox(first.Value);   // why: a continuation on another agent replaces it, and a cancel must stop the one that runs
         var events = CreateRecorder(node, itemIndex);
-        events.Launched(address.Launch(), address.WorkBranch);
+        events.Sequence = resume?.Sequence ?? 0;
+        events.Launched(first, address.WorkBranch);
         try
         {
-            AgentNodeLaunched started;
-            try
+            if (resume is not null)
             {
-                started = await Launch(reference, events).ConfigureAwait(true);
-            }
-            catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
-            {
-                await events.Record(NodeAgentStates.EndedFailed).ConfigureAwait(true);
-                return Failed(input: null, e.InnerException?.Message ?? e.Message);   // why: the last attempt's error, as a node whose block threw ends (RunBlock); the node's on_failure then applies as for any failed node (#2578)
+                return await Supervise(launch, address, events, resume).ConfigureAwait(true);
             }
 
-            if (started.Launched.Failure is { } failure)
-            {
-                await events.Record(NodeAgentStates.EndedFailed).ConfigureAwait(true);
-                return Failed(started.Input, failure.Text);
-            }
-
-            return started.TestOutput is { } stand
-                ? new GraphBlockOutcome(NodeRunStatus.Succeeded, started.Input, stand, ["out"], Error: null)
-                : await Supervise(launch, started, address, reference, events).ConfigureAwait(true);
+            return await StartTurn(launch, address, reference, events).ConfigureAwait(true);
         }
         catch (Exception e) when (TemporalException.IsCanceledException(e))
         {
@@ -78,6 +68,35 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
         {
             await Announce(wait: null).ConfigureAwait(true);
         }
+    }
+
+    private async Task<GraphBlockOutcome> StartTurn(LaunchBox launch, NodeRunAddress address, AgentNodeRef reference, NodeAgentRecorder events)
+    {
+        AgentNodeLaunched started;
+        try
+        {
+            started = await Launch(reference, events).ConfigureAwait(true);
+        }
+        catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
+        {
+            await events.Record(NodeAgentStates.EndedFailed).ConfigureAwait(true);
+            // Apply the node's on_failure to the last attempt's error (#2578).
+            return Failed(input: null, e.InnerException?.Message ?? e.Message);
+        }
+
+        if (started.Launched.Failure is { } failure)
+        {
+            await events.Record(NodeAgentStates.EndedFailed).ConfigureAwait(true);
+            return Failed(started.Input, failure.Text);
+        }
+
+        if (started.TestOutput is { } stand)
+        {
+            return new GraphBlockOutcome(NodeRunStatus.Succeeded, started.Input, stand, ["out"], Error: null);
+        }
+
+        var turn = new TurnCheckpoint(reference, started, Reason: null, started.Timeout, started.Launched.StartHead, Spent: 0, events.Sequence);
+        return await Supervise(launch, address, events, turn).ConfigureAwait(true);
     }
 
     private NodeAgentRecorder CreateRecorder(GraphNode node, int itemIndex)
@@ -159,43 +178,55 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
         }
     }
 
-    private async Task<GraphBlockOutcome> Supervise(LaunchBox launch, AgentNodeLaunched started, NodeRunAddress address, AgentNodeRef reference, NodeAgentRecorder events)
+    private async Task<GraphBlockOutcome> Supervise(LaunchBox launch, NodeRunAddress address, NodeAgentRecorder events, TurnCheckpoint turn)
     {
-        var wait = new AgentWait(reference.Node, reference.ItemIndex, launch);
-        var startHead = started.Launched.StartHead;
-        var (ending, closed) = await WatchSession(wait, started, reference, events).ConfigureAwait(true);
-        var spent = 0;
-
-        // why: one continuation per node run. Patched is read only for an ending an older history can't hold.
-        // @removeAfter 2027-03-31: Older agents stop after the first sub-turn.
-        if (MayContinue(wait, ending, reference) && Workflow.Patched("multi-sub-turn-1"))
+        var spent = turn.Spent;
+        var started = turn.Previous;
+        while (true)
         {
-            spent = closed.Tokens;
-            await Announce(wait: null).ConfigureAwait(true);   // a report has no session to come from until the next one is up
-            reference = reference with { Pivot = true, From = started.Launched.Agent, After = wait.Launch };
-            launch.Value = address.PivotLaunch().Value;
-            events.Launched(address.PivotLaunch(), address.WorkBranch);
-            var (stopped, next) = await Continue(reference, started, ending.Failure, events).ConfigureAwait(true);
-            if (stopped is not null)
+            var reference = turn.PendingSwitch;
+            if (reference.Pivot)
             {
-                return stopped with { Tokens = spent };
+                var (stopped, next) = await Continue(reference, started, turn.Reason, events).ConfigureAwait(true);
+                if (stopped is not null)
+                {
+                    return stopped with { Tokens = spent };
+                }
+
+                started = next with { Timeout = turn.Left };
             }
 
-            started = next;
-            wait = new AgentWait(reference.Node, reference.ItemIndex, launch);
-            started = started with { Timeout = ending.Left };   // why: the switch does not restart the node's clock
-            (ending, closed) = await WatchSession(wait, started, reference, events, startHead).ConfigureAwait(true);
-        }
+            var wait = new AgentWait(reference.Node, reference.ItemIndex, launch);
+            var (ending, closed) = await WatchSession(wait, started, reference, events, turn.StartHead).ConfigureAwait(true);
+            spent += closed.Tokens;
+            if (!CanPivot(wait, ending, reference))
+            {
+                await events.Record(NodeAgentRecorder.EndState(ending.Failure)).ConfigureAwait(true);
+                return ending.Failure is { } reason
+                    ? Failed(started.Input, reason, ending.FailureOutput) with { Tokens = spent, Raw = TerminalText(ending.Terminal) }
+                    : Succeeded(started.Input, ending.Outputs, started.Branch ?? address.WorkBranch, closed with { Tokens = spent });
+            }
 
-        await events.Record(NodeAgentRecorder.EndState(ending.Failure)).ConfigureAwait(true);
-        var tokens = spent + closed.Tokens;
-        if (ending.Failure is { } reason)
-        {
-            return Failed(started.Input, reason, ending.FailureOutput) with { Tokens = tokens, Raw = TerminalText(ending.Terminal) };   // why: a failed session spent its tokens too (#3805)
+            await Announce(wait: null).ConfigureAwait(true);
+            PivotCount++;
+            reference = NextTurn(reference, started, wait.Launch);
+            var id = address.PivotLaunch(reference.PivotNumber);
+            launch.Value = id.Value;
+            events.Launched(id, address.WorkBranch);
+            turn = new TurnCheckpoint(reference, started, ending.Failure, ending.Left, turn.StartHead, spent, events.Sequence);
+            CheckHistory(turn);
         }
-
-        return Succeeded(started.Input, ending.Outputs, started.Branch ?? address.WorkBranch, closed) with { Tokens = tokens };
     }
+
+    private static AgentNodeRef NextTurn(AgentNodeRef reference, AgentNodeLaunched started, string after) =>
+        reference with
+        {
+            Pivot = true,
+            From = started.Launched.Agent,
+            After = after,
+            TurnIndex = reference.TurnIndex + 1,
+            Brief = reference.Handoff(),
+        };
 
     // Launches the continuation. A node that can't start it fails with 'why' the first agent stopped too, and 'Started' then stays the earlier launch.
     private async Task<(GraphBlockOutcome? Stopped, AgentNodeLaunched Started)> Continue(AgentNodeRef reference, AgentNodeLaunched earlier, string? why, NodeAgentRecorder events)
@@ -237,6 +268,9 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
         // why: Fit keeps an output over 64 KB as parseable JSON; the walk then records the node with 'Truncated' set (#3419)
         var fitted = StoredJson.Fit(output.ToJsonString());
         var fitInput = StoredJson.Fit(input);
-        return new GraphBlockOutcome(NodeRunStatus.Succeeded, fitInput.Text, fitted.Text, result.Taken, Error: null, Truncated: fitted.Cut);
+        return new GraphBlockOutcome(NodeRunStatus.Succeeded, fitInput.Text, fitted.Text, result.Taken, Error: null, Truncated: fitted.Cut)
+        {
+            Tokens = closed.Tokens,
+        };
     }
 }

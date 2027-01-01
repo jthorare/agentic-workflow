@@ -12,6 +12,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Views;
 using Microsoft.Extensions.Time.Testing;
 
@@ -422,7 +423,7 @@ public sealed class MateStateTests
             new ChatTalk(
                 (_, _, _) => Task.FromResult(_readFails is { } failed ? failed : (Result<MateMessagesView>)new MateMessagesView(_conversation, "idle", _messages)),
                 (body, _) => Task.FromResult(_sendFails is { } refused ? refused : (Result<MateMessageResult>)new MateMessageResult(body.Id, "delivered")),
-                _clock, MateChatWords.Subject));
+                _clock, MateChatWords.Subject), SampleMatePorts.Of(_clock));
         // as HomeView has them: the computer's row, then the tab
         var row = new MateRowView { DataContext = tab };
         DockPanel.SetDock(row, Dock.Top);

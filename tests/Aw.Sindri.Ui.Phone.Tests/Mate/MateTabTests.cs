@@ -10,6 +10,7 @@ using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Terminal;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 using Microsoft.Extensions.Time.Testing;
@@ -155,7 +156,7 @@ public sealed class MateTabTests
                     return Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "idle", []));
                 },
                 static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
-                _clock, MateChatWords.Subject));
+                _clock, MateChatWords.Subject), SampleMatePorts.Of(_clock));
         tab.Shown(on: true);
         await tab.Reload.Run();
         return tab;

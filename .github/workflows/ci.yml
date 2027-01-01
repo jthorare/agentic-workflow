@@ -5,7 +5,8 @@
 # - every action pinned to a full commit SHA (tag in the trailing comment)
 # - no pull_request_target, no workflow_run, no secrets
 # - path filtering happens inside each job (step-level `if:`), so a job whose
-#   area didn't change still reports success with a no-op line, never "skipped"
+#   area didn't change still reports success with a no-op line, never "skipped". Two jobs are skipped as a whole to
+#   save a runner: lane budgets on every pull_request, and the scaffold job on one that changed nothing it reads
 # - `CI result` is the one check to require: it fails unless every job succeeded,
 #   so a job skipped because `changes` failed can't pass for it
 # - a draft PR runs only the quick jobs (changes, gate, PR description): the long ones are skipped and come with
@@ -43,6 +44,7 @@ jobs:
       bash: ${{ steps.detect.outputs.bash }}
       dotnet: ${{ steps.detect.outputs.dotnet }}
       tla: ${{ steps.detect.outputs.tla }}
+      scaffold: ${{ steps.detect.outputs.scaffold }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -176,6 +178,18 @@ jobs:
         run: |
           npm ci --prefix scripts --ignore-scripts --no-audit --no-fund
           node scripts/check-tool-examples.mjs
+      - name: Check skill cases and Sindri blocks without calling a model
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if git rev-parse --verify -q "$BASE^{commit}" >/dev/null &&
+             git diff --quiet "$BASE" HEAD -- skills evals bootstrap providers/skill-packs.sh scripts/skill-evals.sh scripts/check-skill-blocks.mjs schemas/skill-block.schema.json; then
+            echo "No skill changes"
+            exit 0
+          fi
+          node scripts/check-skill-blocks.mjs
+          bash scripts/skill-evals.sh --selftest --all
+          bash scripts/skill-evals.sh --check-coverage --packs core,planning --skills bugReport,bugFixOrchestrator,syncDocs,testAudit,deslop,intent-layer-lint
       - name: Prose on the changed Markdown (Vale, scripts/check-prose.sh)
         # Only hits on added lines fail, so a PR never inherits an old file's slop (issue 2919). The base is the PR's
         # base, the merge group's base, or the pushed range's start; a run with no base (a dispatch, a new branch)
@@ -444,7 +458,9 @@ jobs:
   dotnet-budgets:
     name: .NET lane budgets
     needs: changes
-    if: ${{ !github.event.pull_request.draft }}
+    # Not on pull requests: it builds and tests the whole solution a second time (44 min), and a package over its budget
+    # is a warning. On main and on a hand-started run it still times the lanes; the warnings are on that run's page.
+    if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     # A job of its own, so the lanes are timed on a runner that does nothing else. Run 50571446809 with temp files
     # in memory: build 6 min, budgets 14 min. Run 51189034313, on a slow runner: 38 min.
@@ -516,42 +532,31 @@ jobs:
   scaffold:
     name: C# scaffold generators
     needs: changes
-    if: ${{ !github.event.pull_request.draft }}
+    # On a pull request only when something scripts/scaffold/e2e.sh reads changed (scripts/ci/changed-areas.sh).
+    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.scaffold == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      # The generators live under scripts/ (bash area) and their templates must build against the root C# settings
-      # (dotnet area): either change runs them.
-      CHANGED: ${{ needs.changes.outputs.bash == 'true' || needs.changes.outputs.dotnet == 'true' }}
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       AVALONIA_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
     steps:
-      - name: No-op when unchanged
-        if: env.CHANGED != 'true'
-        run: |
-          echo "no-op: no script or .NET change — the scaffold end-to-end test is not needed"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.CHANGED == 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: env.CHANGED == 'true'
         with:
           node-version-file: .nvmrc
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        if: env.CHANGED == 'true'
         with:
           global-json-file: global.json
       - name: NuGet package cache
-        if: env.CHANGED == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         continue-on-error: true
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
       - name: Scaffold, build and test a small cli and a full http package, then remove them
-        if: env.CHANGED == 'true'
         # docs/csharp/scaffolds/new-package.md "Done criteria": the generators' own CI test, against the real root
         # files. Each package lives in a throwaway git worktree that the script removes. A NuGet feed error (the
         # generators restore new projects over the network) gets one retry, like the .NET job's restore.
@@ -633,11 +638,19 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           DRAFT: ${{ github.event.pull_request.draft == true }}
+          EVENT: ${{ github.event_name }}
+          SCAFFOLD: ${{ needs.changes.outputs.scaffold }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          # On a draft the long jobs are skipped on purpose; every other result must still be success.
-          bad="$(echo "$NEEDS" | jq -r --arg draft "$DRAFT" '["bash-tests","dotnet","dotnet-format","dotnet-budgets","scaffold","tla"] as $long
-            | [to_entries[] | select(.value.result != "success" and (($draft == "true" and .value.result == "skipped" and (.key as $k | $long | index($k))) | not)) | .key] | join(", ")')"
+          # Skipped on purpose: the long jobs on a draft, and on a pull request the lane budgets, and the scaffold job when
+          # the changes job said it has nothing to check. Every other result must be success.
+          bad="$(echo "$NEEDS" | jq -r --arg draft "$DRAFT" --arg event "$EVENT" --arg scaffold "$SCAFFOLD" '
+            ["bash-tests","dotnet","dotnet-format","dotnet-budgets","scaffold","tla"] as $long
+            | [to_entries[] | .key as $k
+              | select(.value.result != "success" and ((.value.result == "skipped" and (
+                  ($draft == "true" and ($long | index($k)))
+                  or ($event == "pull_request" and ($k == "dotnet-budgets" or ($k == "scaffold" and $scaffold == "false"))))) | not))
+              | $k] | join(", ")')"
           if [ -n "$bad" ]; then
             echo "::error::not successful: $bad"
             exit 1

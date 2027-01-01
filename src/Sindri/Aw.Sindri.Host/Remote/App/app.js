@@ -77,7 +77,7 @@
     var answer = await fetch(path, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(patience), headers: headers });
     if (answer.ok) { return answer.json(); }
     var problem = await answer.json().catch(function () { return null; });
-    throw { status: answer.status, code: problem && problem.title };
+    throw { status: answer.status, code: problem && problem.title, detail: problem && problem.detail };
   }
 
   // Which Sindri answers, as the key its credential is stored under. The question itself carries no credential.
@@ -109,6 +109,8 @@
     } else if (error && error.code === 'SND-REMOTE-004') {
       terminal.cut();   // this answer is about every connection of this device, not only the list's
       old('Remote access is off on the computer.');
+    } else if (error && error.detail === 'the agent list is not read yet') {
+      old('Reading the agent list…');   // why: right after a restart, before the computer's first look at its agents
     } else if (error && error.status) {
       old('The computer answered with an error. Trying again.');
     } else {

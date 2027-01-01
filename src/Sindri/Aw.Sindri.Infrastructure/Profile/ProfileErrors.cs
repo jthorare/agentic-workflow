@@ -82,7 +82,8 @@ internal static partial class ProfileErrors
             typeof(SindriProfile), typeof(RepoEntry), typeof(ServiceSettings), typeof(ApiSettings), typeof(IndexSettings), typeof(EmbeddingSettings),
             typeof(GraphSettings), typeof(ConceptSettings), typeof(PageSettings), typeof(PageActionSettings), typeof(TodoSettings),
             typeof(TodoObsidianSettings), typeof(WorktreeSettings), typeof(BoardSettings), typeof(BoardPrSyncSettings), typeof(BoardTriageSettings),
-            typeof(BoardBabysitterSettings), typeof(DigestSettings), typeof(McpProfileSettings), typeof(HarnessProfileSettings),
+            typeof(BoardBabysitterSettings), typeof(BoardHostPressureSettings),
+            typeof(DigestSettings), typeof(McpProfileSettings), typeof(HarnessProfileSettings),
             typeof(GatewayProfileSettings), typeof(RemoteSettings), typeof(NotificationSettings),
         }.Select(options.GetTypeInfo);
 
