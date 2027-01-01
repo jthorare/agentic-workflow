@@ -138,9 +138,40 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal(("codex", "$" + Line42[1..]), (asked.Target.Value, asked.Say));
     }
 
-    // why: no card agent of these two reports its turns today, and Sindri types only to one that does, so a kept line would wait for ever
     [Theory]
-    [InlineData("codex", true, "$prChampion")]
+    [InlineData(0)] // already idle
+    [InlineData(1)] // busy on the first look
+    [InlineData(2)] // a question appeared before typing
+    public async Task A_live_codex_without_hooks_gets_the_skill_once_when_its_prompt_stays_idle(int busyOn)
+    {
+        var (w, card, columns) = await Columns();
+        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
+        var asked = await AskedFor(w, card, columns, "codex");
+        card.Views.Launches.Add(Running(asked) with { Target = asked.Target });
+        w.Terminal.IdleProvider = "codex";
+        var captures = 0;
+        w.Terminal.DuringCapture = () => ++captures != busyOn;
+        var skill = Champion("column:Doing:1:1:2");
+
+        var sent = await columns.Send(skill, Token);
+
+        Assert.True(sent.IsSuccess, sent.IsError ? sent.Error.Message : null);
+        Assert.Equal(busyOn == 0 ? "delivered" : "queued", sent.Value.Outcome);
+        if (busyOn != 0)
+        {
+            Assert.Empty(w.Terminal.Sent);
+            w.Slice.Clock.Advance(TimeSpan.FromMinutes(1));
+            Assert.True((await card.Delivery.Pass(Token)).IsSuccess);
+        }
+
+        Assert.Equal("delivered", (await columns.Send(skill, Token)).Value.Outcome);
+        Assert.Equal([asked.Launch], w.Terminal.SentTo);
+        Assert.Equal(["$" + Line42[1..]], w.Terminal.Sent);
+        Assert.Empty((await w.Wakes.Open(_card, Token)).Value);
+        _ = Assert.Single(await Requests(w));
+    }
+
+    [Theory]
     [InlineData("codex", false, "$prChampion")]
     [InlineData("antigravity", true, "/prChampion")]
     [InlineData("antigravity", false, "/prChampion")]
@@ -201,7 +232,6 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Theory]
-    [InlineData("codex", LaunchState.Started, true)]
     [InlineData("codex", LaunchState.Started, false)]
     [InlineData("codex", LaunchState.Requested, false)]
     [InlineData("antigravity", LaunchState.Started, true)]
