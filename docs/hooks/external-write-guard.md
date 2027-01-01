@@ -2,7 +2,7 @@
 
 The rule that points here: `.agents/rules/hooks-protocol.md`.
 
-`external-write-guard.sh` refuses `gh pr merge`, `gh pr comment` and `gh pr review` once a session continued without its user.
+`external-write-guard` refuses `gh pr merge`, `gh pr comment` and `gh pr review` once a session continued without its user.
 A repo can keep some of the three open for itself, with a file it checks in (schema: `schemas/repo-config/hooks.schema.json`):
 
 ```json
@@ -40,8 +40,8 @@ works in every repo you clone, so a session there may merge and comment in that 
 **Cost:** the check runs only for a gh command that is about to be refused. It adds about 15 ms there, and nothing measurable to
 other calls.
 
-**Install:** the installed hook is a copy. On each computer the owner runs `bash scripts/install-external-write-guard.sh --provider all`
-from a checkout on current `main`. That covers each of Claude Code, Codex, Cursor and Antigravity whose CLI is on PATH. Codex runs a
+**Install:** `./setup.sh` registers it. After that, `bash scripts/install-cs.sh` from a checkout on current `main` brings a newer
+one, for Claude Code, Codex, Cursor and Antigravity at once. Codex runs a
 new or changed hook only after you trust it with `/hooks`.
 
 **Fetch:** the hook never fetches. After every change to the file, fetch the remote that has the repo's address, in each repo the
@@ -56,5 +56,5 @@ git fetch jthorare
 
 An address with an SSH host alias (`git@github-work:owner/name`) doesn't count either. Add the https one beside it.
 
-The adapters pass the folder and the command on, so the same file counts for all four. That is tested with payloads in each tool's
+The program reads the folder and the command from each payload, so the same file counts for all four. That is tested with payloads in each tool's
 format, not in a live Codex, Cursor or Antigravity session.

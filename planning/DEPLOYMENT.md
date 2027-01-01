@@ -58,6 +58,6 @@ cd ~/repos/agentic-workflow
 The setup script handles:
 - Creating `~/.agentic-workflow/toolkit` and the `~/.agentic-workflow/providers` registry
 - Symlinking all skills into each selected provider's skills directory
-- Installing hooks per provider (native for Claude Code; via `config/hooks/adapters/` for Codex and Cursor)
+- Installing hooks per provider (`aw-hook install`)
 - Registering MCP servers with each selected provider
 - Claude Code only: copying `settings.json` to `~/.claude/` (non-destructive -- skips if the file exists), statusline, and the `playwright` plugin. `--with-ios` also copies `mcp.json` and installs `swift-lsp`, both on macOS only; `--prune-plugins` removes the plugins an older setup installed

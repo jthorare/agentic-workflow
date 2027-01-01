@@ -150,7 +150,7 @@ internal sealed partial class HookCall
             return Allow;
         }
 
-        var done = ClaimsDone(text);
+        var done = DoneClaims.In(text);
         if (!done && Input["background_tasks"] is JsonArray { Count: > 0 })
         {
             return Allow;
@@ -175,15 +175,7 @@ internal sealed partial class HookCall
             return CheckEvidence(text, brief.Stdout);
         }
 
-        var data = new JsonObject { ["transcriptTail"] = text };
-        var row = Parse(brief.Stdout);
-        if (row != null)
-        {
-            data["brief"] = (row["brief"] ?? row).ToString();
-        }
-
-        if (images.Count > 0) { Attach(data, Files.Images(Cwd, images)); }
-
+        var data = await AskData(text, images, brief.Stdout).ConfigureAwait(false);
         budget -= (int)_runtime.Clock.GetElapsedTime(start).TotalMilliseconds;
         if (budget <= 0)
         {
@@ -198,6 +190,23 @@ internal sealed partial class HookCall
         }
 
         return ContinueTurn();
+    }
+
+    private async Task<JsonObject> AskData(string text, List<string> images, string brief)
+    {
+        var data = new JsonObject { ["transcriptTail"] = text };
+        if (BriefText(Parse(brief)) is { Length: > 0 } saved)
+        {
+            data["brief"] = saved;
+        }
+
+        if (await DiffLines().ConfigureAwait(false) is { } lines)
+        {
+            data["diffLines"] = lines;
+        }
+
+        if (images.Count > 0) { Attach(data, Files.Images(_name, Cwd, images)); }
+        return data;
     }
 
     private void LogJudgeExit(ProcessRunResult result, string verb)
@@ -223,35 +232,13 @@ internal sealed partial class HookCall
         return Block("Next step already authorized by the brief or plan — continuing without asking.");
     }
 
-    private static bool ClaimsDone(string text)
-    {
-        var fenced = false;
-        foreach (var line in text.Split('\n'))
-        {
-            var s = line.TrimStart(' ', '*', '_', '#');
-            if (s.StartsWith("```", StringComparison.Ordinal)) { fenced = !fenced; continue; }
-            if (fenced || s.StartsWith('|') || s.TrimEnd().EndsWith('?'))
-            {
-                continue;
-            }
-
-            if (!Matches(s, @"(?i)\b(not|never|isn't|wasn't|haven't|aren't)\b")
-                && Matches(s, @"(?i)(^|\b(is|are|was|were|all|everything|now|it's|we|i|i've|i'm|been) )"
-                + @"(done|complete|completed|finished|merged|shipped|ready for review)\b"))
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private HookDecision CheckEvidence(string text, string brief)
     {
         var file = Sessions + "/" + Sid + ".sort.json";
         var state = Parse(Files.Read(file));
         if (state?["requirements"] is JsonObject rules && Field(rules, "uiEvidence") == "true")
         {
-            if (!Matches(text, @"(?i)screenshot|ui-evidence|playwright|verify-web|verify-ios|snapshot_ui|\.png\b"))
+            if (!Matches(text, @"(?i)screenshot|ui-evidence|playwright|verify-app|design-verify|verify-web|verify-ios|snapshot_ui|\.png\b"))
             {
                 return Block("This session changes the UI (judged from your prompt). Show UI evidence ("
                     + "a screenshot, a Playwright/ui-evidence run or an iOS snapshot) before claiming done.");

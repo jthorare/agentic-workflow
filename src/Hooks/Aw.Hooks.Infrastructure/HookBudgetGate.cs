@@ -4,7 +4,7 @@ using Aw.Hooks.Core.Ports;
 namespace Aw.Hooks.Infrastructure;
 
 /// <summary>
-/// Opt-in budget skip gate matching 'aw_hook_cost_skip' in 'config/lib/hook-cost.sh':
+/// Opt-in budget skip gate:
 /// skips only advisory hooks with a valid session ID and a regular (non-symlink) 'meta/hook-costs/over/&lt;sid&gt;.&lt;hook&gt;'
 /// file whose first line is 'enforce skip'.
 /// </summary>

@@ -40,7 +40,7 @@ public interface IHookState
     /// <summary>Returns the ancestor agent identity for fleet state.</summary>
     public (int? Pid, long? Start) Agent(string provider);
     /// <summary>Collects checkout-local images mentioned in a prompt.</summary>
-    public IReadOnlyList<string> Images(string cwd, string text);
+    public IReadOnlyList<string> Images(string hook, string cwd, string text);
     /// <summary>Validates literal Read paths from a single assistant turn.</summary>
-    public IReadOnlyList<string> Images(string cwd, IReadOnlyList<string> paths);
+    public IReadOnlyList<string> Images(string hook, string cwd, IReadOnlyList<string> paths);
 }

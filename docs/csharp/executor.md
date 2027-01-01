@@ -20,7 +20,7 @@ When one registration fails, the installer removes the entries that the run adde
 
 `./setup.sh --no-executor` removes the entries. When no agent uses the gateway any more, it stops the server and removes the link and the marker. When the server doesn't stop, both stay and the script exits 1, so you can run it again. Your accounts stay in `~/.executor`.
 
-A plain `./setup.sh` does not turn it on or off. It only removes the entries of our older gateway, because their program is gone. The gateway goes on by default once `config/hooks/external-write-guard.sh` reads the tool names inside `call` ([card L36](../teams/linux/prs/pr-36.md)). Today that hook can't stop a write that goes through Executor.
+A plain `./setup.sh` does not turn it on or off. It only removes the entries of our older gateway, because their program is gone. The gateway goes on by default once `aw-hook`'s `external-write-guard` reads the tool names inside `call` ([card L36](../teams/linux/prs/pr-36.md)). Today that hook can't stop a write that goes through Executor.
 
 ## The tools
 

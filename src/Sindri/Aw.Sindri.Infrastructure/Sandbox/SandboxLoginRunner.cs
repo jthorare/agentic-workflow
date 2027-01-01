@@ -8,7 +8,7 @@ using Aw.Sindri.Infrastructure.Processes;
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
 /// <summary>
-/// 'sindri sandbox login' (sandbox spec SB-8): makes the target's agent home 0700, runs the toolkit's hook installer and its skills installer into it (--target-dir; the skills so a skill Step finds /review and the rest there), then the target's own interactive sign-in
+/// 'sindri sandbox login' (sandbox spec SB-8): makes the target's agent home 0700, runs 'aw-hook install' and the toolkit's skills installer into it (--target-dir; the skills so a skill Step finds /review and the rest there), then the target's own interactive sign-in
 /// on this terminal with CLAUDE_CONFIG_DIR or CODEX_HOME pointing at the home. The toolkit checkout is TOOLKIT_DIR, else '&lt;AW_STATE_DIR or ~/.agentic-workflow&gt;/toolkit'.
 /// </summary>
 /// <param name="sindriHome">Sindri's own home.</param>
@@ -35,7 +35,7 @@ internal sealed class SandboxLoginRunner(string sindriHome, Func<string, string?
         OwnerOnly.EnsureDirectory(home);
 
         var toolkit = ToolkitDirectory();
-        var hooks = await LinkHooks(provider, toolkit, home, cancellationToken).ConfigureAwait(false);
+        var hooks = await LinkHooks(provider, home, cancellationToken).ConfigureAwait(false);
         var skills = hooks.IsError || hooks.Value != 0 ? hooks : await LinkSkills(toolkit, home, cancellationToken).ConfigureAwait(false);
         if (skills.IsError || skills.Value != 0)
         {
@@ -52,19 +52,23 @@ internal sealed class SandboxLoginRunner(string sindriHome, Func<string, string?
         return signed;
     }
 
-    /// <summary>Runs the provider's hook installer into the home; the result is its exit code, 0 when the hooks are there.</summary>
-    private static async Task<Result<int>> LinkHooks(string provider, string toolkit, string home, CancellationToken cancellationToken)
+    /// <summary>Registers the guards in the home ('aw-hook install --target-dir'); the result is its exit code, 0 when the hooks are there.</summary>
+    private async Task<Result<int>> LinkHooks(string provider, string home, CancellationToken cancellationToken)
     {
-        var installer = Path.Combine(toolkit, "providers", provider, "install-hooks.sh");
-        if (!File.Exists(installer))
+        var dispatcher = Path.Combine(StateDirectory(), "bin", "cs", "current", "aw-hook");
+        if (!File.Exists(dispatcher))
         {
-            return SindriErrors.LaunchLoginUnavailable.With($"the hook installer {installer} isn't there (fix: set TOOLKIT_DIR to the agentic-workflow checkout)");
+            return SindriErrors.LaunchLoginUnavailable.With($"the hook program {dispatcher} isn't there (fix: ./setup.sh in the agentic-workflow checkout)");
         }
 
-        var hooks = await RunOnTerminal("bash", [installer, "--target-dir", home], new Dictionary<string, string?>(StringComparer.Ordinal) { ["TOOLKIT_DIR"] = toolkit }, cancellationToken).ConfigureAwait(false);
+        var hooks = await RunOnTerminal(
+            dispatcher,
+            ["install", "--provider", provider, "--target-dir", home, "--packs", "safety,worktree,secrets"],
+            new Dictionary<string, string?>(StringComparer.Ordinal) { ["AW_STATE_DIR"] = StateDirectory() },
+            cancellationToken).ConfigureAwait(false);
         return hooks.IsError || hooks.Value == 0
             ? hooks
-            : SindriErrors.LaunchLoginUnavailable.With($"{installer} exited {hooks.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}, so {home} has no hooks");
+            : SindriErrors.LaunchLoginUnavailable.With($"{dispatcher} install exited {hooks.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}, so {home} has no hooks");
     }
 
     /// <summary>Links the toolkit's skills into the home ('providers/install-skills.sh --target-dir'); the result is the installer's exit code, 0 when the skills are there.</summary>
@@ -116,9 +120,11 @@ internal sealed class SandboxLoginRunner(string sindriHome, Func<string, string?
             return set;
         }
 
-        var state = environment("AW_STATE_DIR") is { Length: > 0 } dir ? dir : Path.Combine(environment("HOME") ?? string.Empty, ".agentic-workflow");
-        return Path.Combine(state, "toolkit");
+        return Path.Combine(StateDirectory(), "toolkit");
     }
+
+    private string StateDirectory() =>
+        environment("AW_STATE_DIR") is { Length: > 0 } dir ? dir : Path.Combine(environment("HOME") ?? string.Empty, ".agentic-workflow");
 
     // No redirection: the child has this terminal.
     private static async Task<Result<int>> RunOnTerminal(string program, IEnumerable<string> arguments, IReadOnlyDictionary<string, string?> extra, CancellationToken cancellationToken)

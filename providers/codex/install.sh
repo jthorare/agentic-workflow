@@ -56,25 +56,7 @@ codex_prune_plugins() {
   done
 }
 
-codex_install_hooks() {
-  local hooks_script="$TOOLKIT_DIR/providers/codex/install-hooks.sh"
-  echo ""
-  if [ -f "$hooks_script" ]; then
-    TOOLKIT_DIR="$TOOLKIT_DIR" AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$hooks_script"
-  else
-    echo "  (no providers/codex/install-hooks.sh — skipping)"
-  fi
-  # judge's SessionStart health hook (honors AW_DRY_RUN itself).
-  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-judge-hooks.sh" --provider codex
-  # sindri's SessionStart nudge (honors AW_DRY_RUN itself).
-  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-sindri-hooks.sh" --provider codex
-  # The retry guard (issue 4248; honors AW_DRY_RUN itself).
-  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-retry-guard.sh" --provider codex
-  # The duplicate-script gate (#4221; honors AW_DRY_RUN itself).
-  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-dup-script-guard.sh" --provider codex
-  # The heavy-nudge hook (#7482; honors AW_DRY_RUN itself).
-  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-heavy-nudge.sh" --provider codex
-}
+codex_install_hooks() { aw_install_hooks codex; }
 
 codex_install_agents() {
   local manifest="$AW_STATE_ROOT/managed/agents-codex.json"
@@ -92,7 +74,6 @@ codex_install() {
   aw_install_skills_into "$(codex_skills_dir)"
   codex_install_hooks
   codex_install_voice
-  aw_install_levers codex
   codex_register_mcp
   codex_prune_plugins
 }

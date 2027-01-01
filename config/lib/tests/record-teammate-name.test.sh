@@ -9,24 +9,27 @@ trap __aw_tmp_clean EXIT
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOOK="$DIR/../../hooks/record-teammate-name.sh"
 
+# An allow prints nothing (a printed allow would pass dontAsk), or JSON that doesn't deny.
+allowed() { [ -z "$1" ] || printf '%s' "$1" | jq -e '(.hookSpecificOutput.permissionDecision // "allow") == "allow"' > /dev/null; }
+
 test_records_a_named_dispatch() {
   local table; table="$(mktemp -d)/teammate-names.jsonl"
-  AW_TEAMMATE_NAMES_FILE="$table" bash "$HOOK" <<< '{"session_id":"s1","tool_input":{"name":"builder-a","prompt":"..."}}' > /dev/null
+  AW_TEAMMATE_NAMES_FILE="$table" bash "$HOOK" <<< '{"session_id":"s1","tool_name":"Agent","tool_input":{"name":"builder-a","prompt":"..."}}' > /dev/null
   grep -q '"name":"builder-a"' "$table" || { echo "FAIL: expected builder-a recorded"; exit 1; }
   echo "PASS: test_records_a_named_dispatch"
 }
 
 test_does_not_record_an_unnamed_dispatch() {
   local table; table="$(mktemp -d)/teammate-names.jsonl"
-  AW_TEAMMATE_NAMES_FILE="$table" bash "$HOOK" <<< '{"session_id":"s1","tool_input":{"prompt":"..."}}' > /dev/null
+  AW_TEAMMATE_NAMES_FILE="$table" bash "$HOOK" <<< '{"session_id":"s1","tool_name":"Agent","tool_input":{"prompt":"..."}}' > /dev/null
   [ -s "$table" ] && { echo "FAIL: expected no record for an unnamed dispatch"; exit 1; }
   echo "PASS: test_does_not_record_an_unnamed_dispatch"
 }
 
 test_always_allows() {
   local table out; table="$(mktemp -d)/teammate-names.jsonl"
-  out="$(AW_TEAMMATE_NAMES_FILE="$table" bash "$HOOK" <<< '{"session_id":"s1","tool_input":{"name":"x"}}')"
-  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null || { echo "FAIL: expected allow, got $out"; exit 1; }
+  out="$(AW_TEAMMATE_NAMES_FILE="$table" bash "$HOOK" <<< '{"session_id":"s1","tool_name":"Agent","tool_input":{"name":"x"}}')"
+  allowed "$out" || { echo "FAIL: expected allow, got $out"; exit 1; }
   echo "PASS: test_always_allows"
 }
 

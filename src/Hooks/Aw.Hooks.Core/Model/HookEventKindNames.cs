@@ -77,6 +77,11 @@ public static class HookEventKindNames
         return _cliMap.TryGetValue(trimmed, out kind) || _wireMap.TryGetValue(trimmed, out kind);
     }
 
+    /// <summary>Returns the CLI verb of <paramref name="kind"/> (e.g. 'pre-tool-use').</summary>
+    /// <param name="kind">The event kind.</param>
+    /// <returns>The verb <see cref="TryParseCliSlug"/> reads back.</returns>
+    public static string ToCliSlug(HookEventKind kind) => _cliMap.First(pair => pair.Value == kind).Key;
+
     /// <summary>Returns the canonical Claude-protocol 'hook_event_name' for <paramref name="kind"/>.</summary>
     /// <param name="kind">The event kind.</param>
     /// <returns>The canonical wire name.</returns>

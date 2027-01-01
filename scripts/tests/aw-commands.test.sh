@@ -4,15 +4,13 @@
 # list and search are deterministic, bounded and tagged with their catalog; show prints the invocation with --set values and
 # never runs the entry; validate names the file, the entry and the field for each finding; exit 3 only when neither catalog
 # exists; a second worktree finds the same catalog; this repo's seed catalogs validate (and match the JSON Schema when Ajv is
-# installed); config/hooks/git-context.sh prints one pointer line counting the repo's entries, and nothing for a missing file,
-# a file that isn't JSON or a box without jq.
+# installed). The session-start line that points at the catalog: config/hooks/tests/git-context.test.sh.
 # Run: bash scripts/tests/aw-commands.test.sh
 set -uo pipefail
 unset TMUX
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROOT="$(cd "$DIR/.." && pwd)"
 CLI="$DIR/aw-commands.sh"
-HOOK="$ROOT/config/hooks/git-context.sh"
 fail=0
 check() {
   if [ "$2" == "$3" ]; then echo "ok - $1"; else
@@ -177,26 +175,6 @@ if AJV_DIR="$(repo_config_ajv_dir "$ROOT")"; then
 else
   echo "ok - skip: the JSON Schema check needs node and Ajv (npm ci --prefix scripts)"
 fi
-
-# --- the SessionStart pointer in git-context.sh ---
-out="$(cd "$REPO" && bash "$HOOK")"; rc=$?
-check "git-context: exit 0 with a catalog" "$rc" "0"
-check "git-context: one pointer line, counting the repo's entries only" "$(grep -c '^Commands: ' <<< "$out")" "1"
-has "git-context: the pointer" "$out" "Commands: 3 in .agentic-workflow/commands.json; find one with: aw-commands search <words>"
-out="$(cd "$WORK/plain" && bash "$HOOK")"; rc=$?
-check "git-context: no catalog: exit 0" "$rc" "0"
-lacks "git-context: no catalog: no pointer" "$out" "Commands:"
-mkdir -p "$WORK/plain/.agentic-workflow"; cp "$WORK/notjson.json" "$WORK/plain/.agentic-workflow/commands.json"
-out="$(cd "$WORK/plain" && bash "$HOOK")"; rc=$?
-check "git-context: a catalog that isn't JSON: exit 0" "$rc" "0"
-lacks "git-context: a catalog that isn't JSON: no pointer" "$out" "Commands:"
-mkdir -p "$WORK/nojq"; ln -s "$(command -v git)" "$WORK/nojq/git"
-out="$(cd "$REPO" && PATH="$WORK/nojq" /bin/bash "$HOOK")"; rc=$?
-check "git-context: no jq: exit 0" "$rc" "0"
-lacks "git-context: no jq: no pointer" "$out" "Commands:"
-out="$(cd "$WORK" && bash "$HOOK")"; rc=$?
-check "git-context: outside a git repo: exit 0" "$rc" "0"
-lacks "git-context: outside a git repo: no pointer" "$out" "Commands:"
 
 # --- detect (#4221 PR 2): optional; an entry without it validates and behaves exactly as before ---
 DA="$WORK/detect-a/commands.json" DB="$WORK/detect-b/commands.json"

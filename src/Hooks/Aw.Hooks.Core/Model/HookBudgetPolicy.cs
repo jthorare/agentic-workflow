@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Aw.Hooks.Core.Model;
 
 /// <summary>
-/// Frozen advisory hook list and call-tag grammar matching 'config/lib/hook-cost.sh' and 'config/policy/hook-budgets.json'.
+/// Frozen advisory hook list and call-tag grammar matching 'config/policy/hook-budgets.json'.
 /// </summary>
 public static class HookBudgetPolicy
 {

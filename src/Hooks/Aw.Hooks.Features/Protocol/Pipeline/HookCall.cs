@@ -85,7 +85,7 @@ internal sealed partial class HookCall
 
     private string InstalledMode(string id)
     {
-        var folder = Env("AW_HOOKS_DIR", Home + "/.claude/hooks");
+        var folder = Env("AW_HOOKS_DIR", State + "/hooks");
         var policies = Parse(Files.Read(folder + "/policy/interventions.json"))?["policies"] as JsonObject;
         var policy = policies?[id] as JsonObject;
         var value = Field(policy, "mode");
@@ -130,22 +130,4 @@ internal sealed partial class HookCall
 
         return result.ExitCode == 0 ? result.Stdout.TrimEnd() : "";
     }
-
-    internal async Task<HookDecision> Legacy()
-    {
-        var dir = Env("AW_HOOKS_DIR", _event.Provider == ProviderKind.Claude ? Home + "/.claude/hooks" : State + "/hooks");
-        var path = dir + "/" + _name + ".sh";
-        if (!Files.Exists(path))
-        {
-            return Fail("hook-script-missing");
-        }
-
-        var run = await Run("/bin/bash", _name == "probe-log" ? [path, Event] : [path], _event.CanonicalJson, 20000,
-            new Dictionary<string, string?>(StringComparer.Ordinal)
-            {
-                ["AW_HOOK_PROVIDER"] = ProviderKindNames.ToWireName(_event.Provider),
-            }).ConfigureAwait(false);
-        return Codecs.ScriptDecisionParser.Parse(run, _runtime.Json) with { RawJsonOutput = null };
-    }
-
 }

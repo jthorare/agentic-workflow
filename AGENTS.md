@@ -28,7 +28,7 @@ This file is a map, kept under 10 KB so every host loads all of it. Put detail i
 | Packages | Central versions (`Directory.Packages.props`), locked restore, nuget.org only |
 | Node, Bash | Node only for `npx` tools and the schema checkers; scripts and hooks run on Bash 3.2 |
 
-The **hook contract** is frozen: the commands, JSON fields, exit codes, stderr prefixes and files that the bash hooks and the statusline read. Details: `docs/reference/repo-map.md`.
+The **hook contract** is frozen: the commands, JSON fields, exit codes, stderr prefixes and files that the hooks (`aw-hook`) and the statusline read. Details: `docs/reference/repo-map.md`.
 
 Folders: `src/` and `tests/` (C#), `skills/`, `evals/`, `bootstrap/`, `config/` (settings, hooks, voice), `providers/` (installers), `scripts/`, `schemas/`, `rules/` (rule records), `deps.yaml` (package graph), `docs/`, `planning/`.
 
@@ -109,8 +109,8 @@ Domain rules live in `.agents/rules/`. Before editing a file, read every rule be
 | `csharp-testing` | C# tests — TDD order, lanes and budgets, fakes, golden files, architecture tests | `tests/**` | `.agents/rules/csharp-testing.md` |
 | `csharp-types-errors` | C# code — request flow, SQL, typed ids, errors, public API, JSON, async, Temporal | `**/*.cs`, `**/PublicAPI.*.txt` | `.agents/rules/csharp-types-errors.md` |
 | `design` | Design pipeline files — tokens, DESIGN_SYSTEM.md, design-* skills | `design-tokens.json`, `.impeccable.md`, `planning/DESIGN_SYSTEM.md`, `skills/design-*/**` | `.agents/rules/design.md` |
-| `hooks-adapters` | Hook installation — per-provider adapters, the hook inventory, cost records | `config/hooks/**`, `config/settings.json`, `providers/**/install-hooks.sh`, `scripts/install-*.sh` | `.agents/rules/hooks-adapters.md` |
-| `hooks-protocol` | Hook scripts — protocol, fail-open logging, the send queue, adding a hook | `config/hooks/**/*.sh`, `config/lib/**`, `config/settings.json` | `.agents/rules/hooks-protocol.md` |
+| `hooks-adapters` | Hook installation — aw-hook install, its packs, Codex trust, cost records | `config/hooks/**`, `config/settings.json`, `src/Hooks/**`, `providers/lib.sh` | `.agents/rules/hooks-adapters.md` |
+| `hooks-protocol` | Hook handlers — protocol, fail-open logging, the send queue, adding a hook | `config/hooks/**`, `config/lib/**`, `config/settings.json`, `src/Hooks/**` | `.agents/rules/hooks-protocol.md` |
 | `iphone-duo` | The phone app (iPhone Duo only) — its two screens, sizes to test, proof | `src/Sindri/Aw.Sindri.Ui.Phone/**`, `src/Sindri/Aw.Sindri.Ui.iOS.Host/**`, `tests/Aw.Sindri.Ui.Phone.Tests/**`, `scripts/ios-sim.sh`, `scripts/mac/**`, `docs/ios/**` | `.agents/rules/iphone-duo.md` |
 | `mcp-servers` | MCP servers, where each one comes from, when to use Serena | always | `.agents/rules/mcp-servers.md` |
 | `skills` | Skill structure, preamble, output folders, packs | `skills/**`, `bootstrap/**` | `.agents/rules/skills.md` |

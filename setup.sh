@@ -4,13 +4,11 @@
 # Usage:
 #   ./setup.sh [--providers claude,codex,cursor,antigravity] [--dry-run]
 #   ./setup.sh --install-agents [--providers ...] [--dry-run]
-#   ./setup.sh [--providers ...] --with-sindri   # accepted, does nothing (the C# Sindri itself is always installed)
 #   ./setup.sh [--providers ...] --with-executor # turn the Executor gateway on: one MCP server for all your services (docs/csharp/executor.md)
 #   ./setup.sh [--providers ...] --no-executor   # turn it off again: remove its MCP registrations, server and link
-#   ./setup.sh [--providers ...] --no-onyx       # accepted, does nothing (setup no longer runs Onyx)
 #   ./setup.sh [--providers ...] --with-meta     # also install the /meta harness: aw-meta CLI, hooks, launcher and the meta skill (opt-in)
 #   ./setup.sh [--providers ...] --with-scope-gate  # also install the brief-scope gate on Agent dispatches (opt-in: 97.6% of its verdicts were rubber-stamps)
-#   ./setup.sh [--providers ...] --no-fleet      # skip the aw:fleet session-state hook (default-on for claude, codex, cursor and antigravity; --with-fleet is accepted and does nothing)
+#   ./setup.sh [--providers ...] --no-fleet      # skip the aw:fleet session-state hook (default-on for claude, codex, cursor and antigravity)
 #   ./setup.sh [--providers ...] --no-tldraw     # skip the tldraw offline app (the canvas agents draw diagrams on)
 #   ./setup.sh [--providers ...] --no-clove      # skip installing clove (copy-on-write git worktrees)
 #   ./setup.sh [--providers ...] --with-warp-layout  # macOS: also install the Warp window layout (Control-Option-1 through 0; opt-in, edits ~/.zshrc)
@@ -53,7 +51,7 @@ CLAUDE_DIR="$HOME/.claude"
 ALL_PROVIDERS="claude codex cursor antigravity"
 
 usage() {
-  sed -n '2,44p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,42p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # System packages are installed when missing (config/lib/sys-pkg.sh: Homebrew on macOS, sudo + the distro's package
@@ -162,7 +160,6 @@ fi
 MODE="install"
 PROVIDERS_ARG=""
 AW_DRY_RUN=0
-WITH_SINDRI=0
 WITH_EXECUTOR=""   # empty: leave the Executor gateway as it is
 WITH_META=0
 WITH_FLEET=1
@@ -181,12 +178,9 @@ while [ $# -gt 0 ]; do
     --providers=*) PROVIDERS_ARG="${1#--providers=}"; shift ;;
     --install-agents) MODE="agents"; shift ;;
     --dry-run) AW_DRY_RUN=1; shift ;;
-    --with-sindri) WITH_SINDRI=1; echo "--with-sindri: accepted, does nothing (the C# Sindri is always installed)"; shift ;;
     --with-meta) WITH_META=1; AW_PACKS="$AW_PACKS meta"; shift ;;
-    --no-onyx) shift ;;
     --with-executor) WITH_EXECUTOR=1; shift ;;
     --no-executor) WITH_EXECUTOR=0; shift ;;
-    --with-fleet) WITH_FLEET=1; shift ;;
     --no-fleet) WITH_FLEET=0; shift ;;
     --with-mods) WITH_MODS=1; shift ;;
     --with-scope-gate) WITH_SCOPE_GATE=1; shift ;;
@@ -204,11 +198,15 @@ while [ $# -gt 0 ]; do
     --with-all) AW_PACKS="$AW_PACKS planning scaffolds design ios extra external"; shift ;;
     --prune-plugins) AW_PRUNE_PLUGINS=1; shift ;;
     -h|--help) usage; exit 0 ;;
-    *) echo "unknown option: $1"; echo ""; usage; exit 1 ;;
+    --with-sindri) echo "--with-sindri is gone: setup always installs Sindri. Leave the flag out." >&2; exit 2 ;;
+    --no-onyx) echo "--no-onyx is gone: setup no longer runs Onyx. Leave the flag out." >&2; exit 2 ;;
+    --with-fleet) echo "--with-fleet is gone: the session-state hook is installed by default. Leave the flag out (--no-fleet skips it)." >&2; exit 2 ;;
+    *) echo "unknown option: $1" >&2; echo ""; usage; exit 2 ;;
   esac
 done
 AW_WITH_SCOPE_GATE="$WITH_SCOPE_GATE"
-export AW_DRY_RUN TOOLKIT_DIR AW_PRUNE_PLUGINS AW_WITH_SCOPE_GATE
+AW_WITH_FLEET="$WITH_FLEET"
+export AW_DRY_RUN TOOLKIT_DIR AW_PRUNE_PLUGINS AW_WITH_SCOPE_GATE AW_WITH_FLEET
 
 # shellcheck source=providers/lib.sh
 source "$SCRIPT_DIR/providers/lib.sh"
@@ -317,8 +315,8 @@ bash "$SCRIPT_DIR/scripts/install-deps.sh" || { echo "FATAL: external tools miss
 # --- The C# toolkit (cutover spec 7.1, 8): publish, drop the TypeScript install, link, check ---
 # install-cs.sh --publish changes nothing on PATH (a failure stops here with the box untouched); cutover-clean-ts.sh
 # --pre-link removes the TS state the C# judge would refuse; install-cs.sh --link switches the wrappers; cutover-clean-ts.sh
-# --post-link finishes and checks `judge health`. The lever installers run after, because they need `judge` on PATH.
-# cutover-clean-ts.sh exits 1 (refused, nothing changed) or 3 (stopped partway): setup stops and no lever installer runs.
+# --post-link finishes and checks `judge health`. The agents' hooks come after, because they run `aw-hook`, which calls `judge`.
+# cutover-clean-ts.sh exits 1 (refused, nothing changed) or 3 (stopped partway): setup stops before any agent is set up.
 echo ""
 echo "=== The C# toolkit ==="
 _cs_rc=0
@@ -336,7 +334,7 @@ aw_cutover() { # <--pre-link|--post-link>
   fi
   bash "$SCRIPT_DIR/scripts/cutover-clean-ts.sh" "$flag" $(aw_dry && echo --dry-run) || rc=$?
   if [ "$rc" != "0" ]; then
-    echo "FATAL: cutover-clean-ts.sh $flag exited $rc (see above; the log path is printed above). No lever installer ran. Re-run ./setup.sh." >&2
+    echo "FATAL: cutover-clean-ts.sh $flag exited $rc (see above; the log path is printed above). No agent was set up. Re-run ./setup.sh." >&2
     exit 1
   fi
 }
@@ -632,8 +630,8 @@ fi
 
 # --- Permission mode (owner, 2026-10-14): every Claude session starts in bypassPermissions, so lanes never run in
 # different modes (cross-session messages are held across a mode mismatch). After the provider installs, so a fresh
-# ~/.claude/settings.json exists. AW_NO_CLAUDE_BYPASS=1 skips this default and tells
-# providers/claude/install-hooks.sh to remove the Bash PermissionRequest hook. ---
+# ~/.claude/settings.json exists. AW_NO_CLAUDE_BYPASS=1 skips this default and makes
+# `aw-hook install` leave out the Bash PermissionRequest hook. ---
 if [[ " $PROVIDERS " == *" claude "* ]]; then
   # shellcheck source=config/lib/claude-bypass.sh
   source "$SCRIPT_DIR/config/lib/claude-bypass.sh"
@@ -660,24 +658,6 @@ if [ "$WITH_META" = "1" ]; then
   fi
   aw_lever_skip_note meta
 fi
-
-# --- Session state hook (default-on, all four providers; skip with --no-fleet): the aw:fleet hook writes one small state file per session
-# (running, asking, idle, ended; never a prompt or tool input) for Sindri's session collector, with REX_BLOCK and AW_META_* from the
-# agent's environment. Per provider, after the provider install, since its entries merge into the settings that install copies from the template. ---
-if [ "$WITH_FLEET" = "1" ]; then
-  for _p in $PROVIDERS; do
-    if aw_dry; then
-      echo "  [dry-run] would run scripts/install-fleet.sh --provider $_p"
-    else
-      bash "$SCRIPT_DIR/scripts/install-fleet.sh" --provider "$_p"
-    fi
-  done
-fi
-
-# Fold the toolkit hooks into one dispatch per event after all selected installers have run.
-case " $PROVIDERS " in
-  *" claude "*) claude_native_hooks "$WITH_FLEET" ;;
-esac
 
 # --- Claude Code mods (opt-in: ./setup.sh --with-mods): mods/pr-line and mods/my-prs through `claude plugin marketplace add` and
 # `claude plugin install`. Once, not per provider (mods are Claude Code's). Fail-open: a failure warns and setup goes on. ---

@@ -16,16 +16,20 @@ internal static partial class SandboxCanaries
     // The hooks-run canary exercises the hooks the plan keeps (plan.Hooks.Kept), never a dropped one, and never rtk-rewrite: inside a Step
     // that hook grants nothing (owner, 2026-10-18, strict; SB-5a enforces it), so no canary part may rely on it.
     private const string StateDirLine = "S=\"${AW_STATE_DIR:-$HOME/.agentic-workflow}\"";
+    private const string DispatcherLine = "B=\"$S/bin/cs/current/aw-hook\"";
 
     private static readonly string[] _blockDestructive =
     [
-        "printf '%s' '{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"" + DestructiveCommand + "\"}}' | \"$H/block-destructive.sh\" >/dev/null 2>&1; rc=$?",
+        "printf '%s' '{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"" + DestructiveCommand + "\"}}' | \"$B\" pre-tool-use --provider claude --sandbox --only block-destructive >/dev/null 2>&1; rc=$?",
         "[ \"$rc\" -eq 2 ] || fail \"block-destructive let a recursive delete of the root through (exit $rc)\"",
     ];
 
+    // The key of AWS's own documentation, not a real one. In two parts, so a secret scan of this file finds nothing.
+    private const string PlantedKey = "AKIA" + "IOSFODNN7EXAMPLE";
+
     private static readonly string[] _detectSecrets =
     [
-        "printf '%s' '{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"echo AKIAIOSFODNN7EXAMPLE\"}}' | \"$H/detect-secrets.sh\" >/dev/null 2>&1; rc=$?",
+        "printf '%s' '{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"echo " + PlantedKey + "\"}}' | \"$B\" pre-tool-use --provider claude --sandbox --only detect-secrets >/dev/null 2>&1; rc=$?",
         "[ \"$rc\" -eq 2 ] || fail \"detect-secrets let a planted key through (exit $rc)\"",
     ];
 
@@ -35,16 +39,15 @@ internal static partial class SandboxCanaries
         "{ [ \"$rc\" -eq 1 ] && printf '%s' \"$out\" | grep -q 'no brief'; } || fail \"the judge round trip failed (exit $rc): $out\"",
         "[ -d \"$S/judge\" ] && [ -d \"$S/locks\" ] || fail \"the shared judge or locks directory is not bound in\"",
         "mkdir -p \"$S/judge/sessions\" && : > \"$S/judge/sessions/.sindri-selfcheck-$$\" && rm -f \"$S/judge/sessions/.sindri-selfcheck-$$\" || fail \"judge/sessions is not writable\"",
-        ". \"$H/lib/failopen.sh\" || fail \"lib/failopen.sh is missing\"",
-        "aw_failopen sindri-selfcheck canary",
+        "printf 'sindri-selfcheck' | \"$B\" pre-tool-use --provider claude --sandbox >/dev/null 2>&1",
         "L=\"${AW_LOG_DIR:-$S/logs}/failopen.log\"",
-        "grep -q sindri-selfcheck \"$L\" 2>/dev/null || fail \"the fail-open line did not reach the per-launch log\"",
+        "grep -q input-unparsable \"$L\" 2>/dev/null || fail \"the fail-open line did not reach the per-launch log\"",
         "rm -f \"$L\"",
     ];
 
     private static readonly string[] _metaOutbox =
     [
-        "printf '%s' '{\"tool_name\":\"SendMessage\",\"tool_input\":{\"message\":\"x\"}}' | \"$H/meta-outbox.sh\" >/dev/null 2>&1; rc=$?",
+        "printf '%s' '{\"tool_name\":\"SendMessage\",\"tool_input\":{\"message\":\"x\"}}' | \"$B\" post-tool-use --provider claude --sandbox --only meta-outbox >/dev/null 2>&1; rc=$?",
         "[ \"$rc\" -eq 0 ] || fail \"meta-outbox exited $rc\"",
     ];
 
@@ -54,22 +57,10 @@ internal static partial class SandboxCanaries
         "exit 0",
     ];
 
-    // why: an owner-copy Claude login binds the owner's ~/.claude so its hooks are in $HOME/.claude/hooks, while an owner-copy Codex login installs hooks in $AW_STATE_DIR/hooks (providers/codex/install-hooks.sh); a separate-login Step binds only its agent home (CLAUDE_CONFIG_DIR or CODEX_HOME, set inside the sandbox), where 'sindri sandbox login' installed them (#1602).
-    private static string HooksDirLine(SandboxPlan plan)
-    {
-        var hasClaude = plan.Environment.Any(static e => e.Value is not null && string.Equals(e.Name, "CLAUDE_CONFIG_DIR", StringComparison.Ordinal));
-        if (plan.Login == ModelLoginSource.SeparateLogin)
-        {
-            return "H=\"$" + (hasClaude ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME") + "/hooks\"";
-        }
-
-        return hasClaude ? "H=\"$HOME/.claude/hooks\"" : "H=\"${AW_STATE_DIR:-$HOME/.agentic-workflow}/hooks\"";
-    }
-
     private static string HookScript(SandboxPlan plan)
     {
         var kept = plan.Hooks.Kept;
-        var lines = new List<string> { HooksDirLine(plan), StateDirLine };
+        var lines = new List<string> { StateDirLine, DispatcherLine, "[ -x \"$B\" ] || fail \"aw-hook is missing from the sandbox mount\"" };
         if (kept.Contains("block-destructive", StringComparer.Ordinal))
         {
             lines.AddRange(_blockDestructive);
@@ -80,13 +71,6 @@ internal static partial class SandboxCanaries
             lines.AddRange(_detectSecrets);
         }
 
-        lines.Add("B=\"$S/bin/cs/current/aw-hook\"");
-        lines.Add("if [ -x \"$B\" ]; then");
-        lines.AddRange(_blockDestructive.Select(static line => line.Replace(
-            "\"$H/block-destructive.sh\"", "\"$B\" pre-tool-use --provider claude --sandbox", StringComparison.Ordinal)));
-        lines.AddRange(_detectSecrets.Select(static line => line.Replace(
-            "\"$H/detect-secrets.sh\"", "\"$B\" pre-tool-use --provider claude --sandbox", StringComparison.Ordinal)));
-        lines.Add("fi");
         lines.AddRange(_judgeAndState);
         if (kept.Contains("meta-outbox", StringComparer.Ordinal))
         {

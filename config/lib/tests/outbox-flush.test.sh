@@ -138,23 +138,17 @@ test_a_broken_line_does_not_hide_the_good_ones() {
   echo "PASS: test_a_broken_line_does_not_hide_the_good_ones"
 }
 
-test_a_broken_queue_or_missing_lock_lib_lets_the_lead_stop() {
-  local outbox d err; outbox="$(mktemp -d)"
+test_a_broken_queue_lets_the_lead_stop() {
+  local outbox; outbox="$(mktemp -d)"
   printf 'not json\n' > "$outbox/s1.jsonl"
   flush "$outbox" "$(stop_input false)"
   [ "$RC" -eq 0 ] || { echo "FAIL: a malformed queue must not hold the lead, got $RC"; exit 1; }
-  item "" build-l4 "x y z" > "$outbox/s1.jsonl"
-  d="$(mktemp -d)"; mkdir -p "$d/hooks"; cp "$HOOK" "$d/hooks/outbox-flush.sh"
-  set +e
-  AW_OUTBOX_DIR="$outbox" bash "$d/hooks/outbox-flush.sh" <<< "$(stop_input false)" > /dev/null 2>&1; RC=$?
-  set -e
-  [ "$RC" -eq 0 ] || { echo "FAIL: without locks.sh the hold can't be recorded, so the hook must let go, got $RC"; exit 1; }
-  echo "PASS: test_a_broken_queue_or_missing_lock_lib_lets_the_lead_stop"
+  echo "PASS: test_a_broken_queue_lets_the_lead_stop"
 }
 
 test_the_leads_queued_message_holds_the_turn_once_and_names_the_recipient
 test_a_broken_line_does_not_hide_the_good_ones
 test_a_message_queued_during_the_held_round_holds_once_more
 test_an_idle_teammate_is_held_once_for_its_own_message
-test_a_broken_queue_or_missing_lock_lib_lets_the_lead_stop
+test_a_broken_queue_lets_the_lead_stop
 echo "All outbox-flush tests passed."

@@ -110,6 +110,7 @@ internal static partial class Composition
             .AddPullRequests(environment)   // IPullRequests over the forge the approved profile names (workflow.forge; compose edge to Aw.Forge.Infrastructure in Forge/ForgeAdapters)
             .AddScoped<IDoctorChecks, ForgeHostsDoctorChecks>().AddScoped<IDoctorChecks, Skills.SkillsDoctorChecks>()   // the 'forge:hosts' row (issue 6849) and the 'skills:' rows (skill flows spec §3.2)
             .AddEvolution(environment, StartChild).AddSindriHost().AddSindriRemote(environment, StateHome(environment), StartChild).AddMateForwarder()
+            .AddScoped<IDoctorChecks>(_ => CodexHooks.CodexTrustDoctorChecks.Of(environment))   // the 'codex-hooks-trust' row: entries Codex skips until the owner trusts them
             .AddScoped<IDoctorChecks>(sp => new ExecutorDoctorChecks(   // the 'executor' row (#5510): none unless scripts/install-executor.sh turned the gateway on
                 new ExecutorSettings(sp.GetRequiredService<SindriSettings>().Home, ExecutorSettings.DataDirOf(environment)), ExecutorDoctorChecks.LoopbackClient));
 

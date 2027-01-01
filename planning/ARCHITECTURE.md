@@ -91,7 +91,7 @@ Everything provider-specific is kept at the edges. The core is written once and 
 graph LR
     subgraph "Canonical core (this repo)"
         Skills["skills/*/SKILL.md<br/>(capability phrases)"]
-        Hooks["config/hooks/*.sh<br/>(canonical protocol)"]
+        Hooks["aw-hook<br/>(src/Hooks)"]
         Rules["AGENTS.md + .agents/rules/"]
         MCPs["MCP servers<br/>(serena, ...)"]
     end
@@ -101,17 +101,15 @@ graph LR
     Setup --> PCursor["providers/cursor/"]
 
     Skills --> |symlink| PClaude & PCodex & PCursor
-    Hooks --> |native| PClaude
-    Hooks --> |"adapters/codex.sh"| PCodex
-    Hooks --> |"adapters/cursor.sh"| PCursor
+    Hooks --> |"aw-hook install"| PClaude & PCodex & PCursor
     Rules --> |"scripts/sync-rules.sh"| Emitted[".claude/rules/, .cursor/rules/*.mdc,<br/>AGENTS.md rules index, CLAUDE.md stub"]
     MCPs --> |"claude mcp add / codex mcp add / ~/.cursor/mcp.json"| PClaude & PCodex & PCursor
 ```
 
-- **Installer.** `setup.sh [--providers claude,codex,cursor]` installs for the listed providers, or detects installed CLIs when no flag is given. It runs the shared steps (Serena images, external pack fetch, rtk) once, then calls `providers/<name>/install.sh` and `providers/<name>/install-hooks.sh` for each selected provider.
+- **Installer.** `setup.sh [--providers claude,codex,cursor]` installs for the listed providers, or detects installed CLIs when no flag is given. It runs the shared steps (Serena images, external pack fetch, rtk) once, then calls `providers/<name>/install.sh` for each selected provider, which runs `aw-hook install`.
 - **Stable paths.** `~/.agentic-workflow/toolkit` is a symlink to the repo root. Skills resolve shared fragments through `SHARED_DIR=~/.agentic-workflow/toolkit/skills/_shared`, never through a provider's skills directory. `~/.agentic-workflow/providers` records each installed provider and its skills directory (`<name> <skills-dir>` per line).
 - **Capabilities, not tools.** Skill text names capabilities (**Ask the user**, **Spawn a subagent**, **Dispatch in parallel**, **Invoke skill**, `mcp: <server>/<tool>`). `skills/_shared/capabilities.md` maps each one to the right tool on each provider. `allowed-tools` frontmatter uses Claude Code names, and the other providers ignore it.
-- **Hooks.** `config/hooks/*.sh` speak one protocol (JSON on stdin, exit 2 = deny). Claude Code runs them directly. `config/hooks/adapters/{codex,cursor}.sh` translate each provider's hook payloads, event names, and exit semantics to that protocol, so the safety logic exists once.
+- **Hooks.** `aw-hook` (`src/Hooks`, `docs/csharp/hooks.md`) holds every hook. It translates each agent's payload, event names and exit codes, so the safety logic exists once.
 - **Repo instructions.** `AGENTS.md` and `.agents/rules/*.md` (frontmatter `description`, `globs`, `paths`, `alwaysApply`) are the only copies. `scripts/sync-rules.sh` symlinks `.claude/rules` → `.agents/rules`, `.cursor/rules/<name>.mdc` → `.agents/rules/<name>.md`, and `CLAUDE.md` → `AGENTS.md`, and it regenerates the Rules Index in `AGENTS.md` for Codex.
 - **Judge.** The C# `judge` (`src/Judge`) has `claude-cli`, `codex-cli`, and `cursor-cli` model providers (`docs/csharp/judge.md`).
 
@@ -134,7 +132,7 @@ agentic-workflow/
 ├── AGENTS.md                            # Canonical repo instructions (CLAUDE.md is a symlink to it)
 ├── .agents/rules/                       # Glob-scoped rules, the only copy (linked by scripts/sync-rules.sh)
 ├── providers/                           # Per-provider adapters
-│   └── <claude|codex|cursor>/           #   install.sh (skills, MCP, config) + install-hooks.sh
+│   └── <claude|codex|cursor>/           #   install.sh (skills, MCP, config)
 ├── skills/                              # Native skills (51, plus bootstrap/), shared by all providers
 │   ├── review/                          # /review — multi-agent PR review orchestrator
 │   │   ├── SKILL.md                     #   skill manifest + 7-step orchestration flow
@@ -201,13 +199,7 @@ agentic-workflow/
 │   ├── settings.json                    #   model, plugins, permissions, statusLine command, PreToolUse + SessionStart hook registrations
 │   ├── statusline.sh                    #   adaptive two-line statusline (5 tiers: FULL/MEDIUM/NARROW/COMPACT/COMPACT-S; Live column at ≥141 cols (replaces Lines at 141–155))
 │   ├── mcp.json                         #   MCP server registrations (xcodebuildmcp)
-│   └── hooks/                           #   Canonical hook scripts (Claude protocol), installed per provider
-│       ├── adapters/                    #     codex.sh, cursor.sh, antigravity.sh — normalize provider hook stdin/exit codes
-│       ├── block-destructive.sh         #     PreToolUse — blocks rm -rf, git reset --hard, git push --force, etc.
-│       ├── block-push-main.sh           #     PreToolUse — blocks git push to main/master
-│       ├── detect-secrets.sh            #     PreToolUse — blocks AWS keys, GitHub tokens, Bearer tokens
-│       ├── rtk-rewrite.sh              #     PreToolUse — rewrites eligible bash commands to rtk equivalents for token compression (runs 4th)
-│       └── git-context.sh              #     SessionStart — injects current branch, recent commits, working tree status
+│   └── hooks/tests/                     #   The hook contract suites, run against aw-hook (src/Hooks)
 ├── src/ · tests/                        # The C# build: judge (claude-cli, codex-cli, cursor-cli), Sindri, evidence, bugfix, packets, readiness, meta, forge
 ├── scripts/                             # Utility scripts
 │   ├── sync-rules.sh                    #   Emit .claude/rules/, .cursor/rules/*.mdc, AGENTS.md rules index
@@ -224,7 +216,7 @@ agentic-workflow/
 │   │   ├── csharp-testing.md            #   C# tests: TDD order, lanes and budgets, fakes, builders
 │   │   ├── design.md                    #   Design pipeline, artifact formats, design principles
 │   │   ├── hooks-protocol.md            #   Hook protocols, fail-open logging, the send queue, adding a hook
-│   │   ├── hooks-adapters.md            #   Per-provider adapters, the hook inventory, cost records
+│   │   ├── hooks-adapters.md            #   aw-hook install, its packs, cost records
 │   │   ├── iphone-duo.md                #   The phone app: its two screens, sizes to test
 │   │   ├── mcp-servers.md               #   MCP server usage guide (Serena vs Grep/Read decision table)
 │   │   ├── skills.md                    #   Skill structure, preamble format, repo slug, output dirs

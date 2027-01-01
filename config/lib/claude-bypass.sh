@@ -10,8 +10,8 @@
 # setup.sh calls it after the provider install, so a fresh settings.json (copied from config/settings.json, which
 # doesn't carry the key) and an existing one both get only this key. A file that isn't one JSON object, or that can't
 # be written, is left alone and the step returns 1.
-# shellcheck source=merge-hook.sh
-source "$(dirname "${BASH_SOURCE[0]}")/merge-hook.sh"
+# shellcheck source=json-config.sh
+source "$(dirname "${BASH_SOURCE[0]}")/json-config.sh"
 
 aw_claude_bypass() {
   local settings="$1" tmp

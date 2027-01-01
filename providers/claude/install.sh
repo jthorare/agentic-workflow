@@ -4,9 +4,8 @@
 #
 # End state (unchanged from the pre-multi-provider setup.sh):
 #   ~/.claude/skills/<name>  → symlinks into this repo (+ bootstrap, + external packs)
-#   ~/.claude/settings.json  (copied if absent; statusLine + native hooks merged)
+#   ~/.claude/settings.json  (copied if absent; statusLine merged; hooks through `aw-hook install`)
 #   ~/.claude/statusline.sh, ~/.claude/shell-integration.sh (+ rc source line)
-#   ~/.claude/hooks/*        via providers/claude/install-hooks.sh
 #   ~/.claude/agents/*.md    via --install-agents
 #   MCP servers registered with `claude mcp add --scope user`
 
@@ -20,8 +19,8 @@ claude_install_settings() {
   echo ""
   echo "Installing Claude Code settings..."
   local settings="$CLAUDE_DIR/settings.json"
-  # shellcheck source=../../config/lib/merge-hook.sh
-  source "$TOOLKIT_DIR/config/lib/merge-hook.sh"
+  # shellcheck source=../../config/lib/json-config.sh
+  source "$TOOLKIT_DIR/config/lib/json-config.sh"
   if [ -f "$settings" ] && ! aw_json_blank "$settings"; then
     echo "  settings.json already exists."
     echo "  Current file will NOT be overwritten."
@@ -73,7 +72,6 @@ claude_install_settings() {
     rm -f "$settings.tmp"
     echo "  resize hooks: migrated $legacy_n legacy global-shell_pid hook(s)"
   fi
-  # The final merge runs after the optional hooks have been installed.
   return 0
 }
 
@@ -217,48 +215,7 @@ claude_install_legacy_mcp_json() {
   fi
 }
 
-claude_install_hooks() {
-  echo ""
-  echo "Installing Claude Code hooks..."
-  local hooks_script="$TOOLKIT_DIR/providers/claude/install-hooks.sh"
-  if [ ! -f "$hooks_script" ]; then
-    echo "  WARN: $hooks_script not found — safety hooks not installed"
-  else
-    TOOLKIT_DIR="$TOOLKIT_DIR" CLAUDE_DIR="$CLAUDE_DIR" AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$hooks_script"
-  fi
-
-  # judge's SessionStart health hook lands after settings.json is seeded.
-  if aw_dry; then
-    echo "  [dry-run] would run scripts/install-judge-hooks.sh"
-  else
-    bash "$TOOLKIT_DIR/scripts/install-judge-hooks.sh"
-  fi
-  # sindri's SessionStart nudge and per-prompt fix-task hook.
-  if aw_dry; then
-    echo "  [dry-run] would run scripts/install-sindri-hooks.sh (sindri-nudge, sindri-tasks)"
-  else
-    bash "$TOOLKIT_DIR/scripts/install-sindri-hooks.sh"
-  fi
-  # The retry guard: a pre-tool gate and a post-tool record (issue 4248).
-  if aw_dry; then
-    echo "  [dry-run] would run scripts/install-retry-guard.sh (retry-gate, retry-record)"
-  else
-    bash "$TOOLKIT_DIR/scripts/install-retry-guard.sh"
-  fi
-  # The duplicate-script gate: points a script that redoes a catalog helper at the helper (#4221).
-  if aw_dry; then
-    echo "  [dry-run] would run scripts/install-dup-script-guard.sh (dup-script-gate)"
-  else
-    bash "$TOOLKIT_DIR/scripts/install-dup-script-guard.sh"
-  fi
-  # The heavy-nudge hook: advises wrapping raw dotnet/xcodebuild/ios-sim/playwright commands with heavy (#7482).
-  if aw_dry; then
-    echo "  [dry-run] would run scripts/install-heavy-nudge.sh (heavy-nudge)"
-  else
-    bash "$TOOLKIT_DIR/scripts/install-heavy-nudge.sh"
-  fi
-  aw_install_levers claude
-}
+claude_install_hooks() { CLAUDE_SETTINGS_FILE="$CLAUDE_DIR/settings.json" aw_install_hooks claude; }
 
 claude_mcp_present() {
   local name="$1"
@@ -514,20 +471,4 @@ claude_install() {
   echo "=== Security check ==="
   claude_security_check
   claude_install_plugins
-}
-
-# Run last so the enabled hook set includes this installation's opt-in features.
-claude_native_hooks() {
-  local settings="$CLAUDE_DIR/settings.json" bin="${AW_STATE_DIR:-$HOME/.agentic-workflow}/bin/cs/current/aw-hook"
-  local known
-  if aw_dry; then
-    echo "  [dry-run] would merge Claude commands into $bin once per event"
-    return 0
-  fi
-  [ -f "$settings" ] || return 0
-  [ -x "$bin" ] || { echo "Claude hooks: $bin missing" >&2; return 1; }
-  known=$(printf '%s\n' "$TOOLKIT_DIR"/config/hooks/*.sh | jq -Rs 'split("\n") | map(select(length > 0) | split("/")[-1] | split(".")[0])')
-  jq --arg bin "$bin" --arg fleet "$1" --argjson known "$known" -f "$TOOLKIT_DIR/providers/claude/native-hooks.jq" "$settings" > "$settings.tmp" &&
-    aw_replace_json "$settings" "$settings.tmp" || { rm -f "$settings.tmp"; return 1; }
-  rm -f "$settings.tmp"
 }

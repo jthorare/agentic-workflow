@@ -52,9 +52,8 @@ classify_changes() {
       specs/tla/*|scripts/tlc-check.sh|skills/formal-verify/*) tla=true ;;  # the TLA+ job (scripts/tlc-check.sh); scripts/ and skills/ also run the bash tests below
     esac
     case "$file" in
-      # The dotnet job's hook-contract step runs these hooks against the C# judge
-      # (config/lib/tests/judge-cs-hook-surface.test.sh|config/lib/tests/sindri-cs-hook-surface.test.sh); bash-tests.sh leaves that test to it.
-      config/hooks/*|config/statusline.sh|config/lib/failopen.sh|config/lib/locks.sh|config/lib/heavy-config.sh|config/lib/tests/judge-cs-hook-surface.test.sh)
+      # The dotnet job's hook-contract steps run these suites against the built aw-hook, and read these files; bash-tests.sh leaves them to it.
+      config/hooks/*|config/policy/*|config/settings.json|config/statusline.sh|config/lib/locks.sh|config/lib/heavy-config.sh|config/lib/tests/*|scripts/replay/*|scripts/retry-guard-capture.sh|scripts/tests/replay-hooks.test.sh|scripts/tests/retry-guard-capture.test.sh)
         dotnet=true ;;
     esac
     case "$file" in

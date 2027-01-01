@@ -1,103 +1,42 @@
 #!/usr/bin/env bash
-# Tests for scripts/probe.sh. Run: bash scripts/tests/probe.test.sh
+# scripts/probe.sh on, status and off for Claude Code, Codex and Cursor, on a temp HOME: the probe's entries come and go, and the
+# other hooks stay as they were. Without aw-hook it fails and names the fix.
+# Run: AW_HOOK_BIN=<aw-hook> bash config/hooks/tests/run-native.sh scripts/tests/probe.test.sh
 set -euo pipefail
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$DIR/../.." && pwd)"
+PROBE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/probe.sh"
 fail=0
-
-check() {
-  if [ "$2" == "$3" ]; then echo "ok - $1"; else
-    echo "not ok - $1"; echo "  expected: $3"; echo "  actual:   $2"; fail=1
-  fi
-}
-
+check() { if [ "$2" == "$3" ]; then echo "ok - $1"; else echo "not ok - $1"; echo "  expected: $3"; echo "  actual:   $2"; fail=1; fi; }
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+trap 'find "$WORK" -delete' EXIT
 # Its own HOME and no caller's state dir, so a run by hand writes nothing into the real ones (#6143).
-export HOME="$WORK/home"; mkdir -p "$HOME"; unset AW_STATE_DIR
+export HOME="$WORK/home" AW_STATE_DIR="$WORK/state"
+unset CLAUDE_SETTINGS_FILE SETTINGS_FILE CLAUDE_DIR CODEX_HOOKS_FILE CODEX_HOME CURSOR_HOOKS_FILE
+mkdir -p "$HOME/.claude" "$HOME/.codex" "$HOME/.cursor" "$AW_STATE_DIR/bin/cs/current"
+ln -s "$AW_HOOK_BIN" "$AW_STATE_DIR/bin/cs/current/aw-hook"
 
-new_env() {
-  # Fresh settings/hooks dirs per case, so on/off/status never touch ~/.claude.
-  local case_dir; case_dir="$(mktemp -d "$WORK/case-XXXXXX")"
-  export CLAUDE_SETTINGS_FILE="$case_dir/settings.json"
-  export CLAUDE_HOOKS_DIR="$case_dir/hooks"
-}
-
-# --- round trip: on, status, off gives identical JSON under jq -S ---
-new_env
-bash "$ROOT/scripts/probe.sh" on >/dev/null
-before="$(jq -Sc . "$CLAUDE_SETTINGS_FILE")"
-"$ROOT/scripts/probe.sh" status >/dev/null || true
-after_status="$(jq -Sc . "$CLAUDE_SETTINGS_FILE")"
-check "status does not modify settings.json" "$after_status" "$before"
-bash "$ROOT/scripts/probe.sh" off >/dev/null
-bash "$ROOT/scripts/probe.sh" on >/dev/null
-after="$(jq -Sc . "$CLAUDE_SETTINGS_FILE")"
-check "round trip: on, off, on gives identical JSON" "$after" "$before"
-bash "$ROOT/scripts/probe.sh" off >/dev/null
-
-# --- on/off never touch the real ~/.claude ---
-check "HOOKS_DIR override used (not real ~/.claude/hooks)" "$(echo "$CLAUDE_HOOKS_DIR" | grep -c "^$WORK")" "1"
-check "SETTINGS_FILE override used (not real ~/.claude/settings.json)" "$(echo "$CLAUDE_SETTINGS_FILE" | grep -c "^$WORK")" "1"
-
-# --- failing-jq-shim case: exit 1, and the file is byte-identical to before ---
-new_env
-echo '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"~/.claude/hooks/other.sh"}]}]}}' > "$CLAUDE_SETTINGS_FILE"
-before_sum="$(shasum "$CLAUDE_SETTINGS_FILE")"
-
-SHIM_DIR="$WORK/shim"
-mkdir -p "$SHIM_DIR"
-REAL_JQ="$(command -v jq)"
-COUNTER_FILE="$WORK/jq-call-count"
-echo 0 > "$COUNTER_FILE"
-cat > "$SHIM_DIR/jq" <<EOF
-#!/usr/bin/env bash
-count=\$(cat "$COUNTER_FILE")
-count=\$((count + 1))
-echo "\$count" > "$COUNTER_FILE"
-if [ "\$count" -eq 2 ]; then
-  echo "jq shim: forced failure on 2nd call" >&2
-  exit 1
-fi
-exec "$REAL_JQ" "\$@"
-EOF
-chmod +x "$SHIM_DIR/jq"
-
-set +e
-PATH="$SHIM_DIR:$PATH" bash "$ROOT/scripts/probe.sh" on >/dev/null 2>"$WORK/stderr"
-rc=$?
-set -e
-check "failing jq shim: probe.sh on exits 1" "$rc" "1"
-check "failing jq shim: prints restore message to stderr" "$(grep -c "probe: failed, settings.json restored" "$WORK/stderr")" "1"
-after_sum="$(shasum "$CLAUDE_SETTINGS_FILE")"
-check "failing jq shim: settings.json is byte-identical to before" "$after_sum" "$before_sum"
-check "no leftover backup file beside settings.json after failure" \
-  "$(find "$(dirname "$CLAUDE_SETTINGS_FILE")" -maxdepth 1 -name ".$(basename "$CLAUDE_SETTINGS_FILE").probe-backup.*" | wc -l | tr -d ' ')" "0"
-
-# --- entry() hook path: literal ~/.claude/hooks/probe-log.sh when CLAUDE_HOOKS_DIR unset ---
-new_env
-unset CLAUDE_HOOKS_DIR
-bash "$ROOT/scripts/probe.sh" on >/dev/null
-check "entry() uses literal ~/.claude/hooks path when CLAUDE_HOOKS_DIR is unset" \
-  "$(jq -r '.hooks.Stop[0].hooks[0].command' "$CLAUDE_SETTINGS_FILE")" \
-  "~/.claude/hooks/probe-log.sh Stop # aw:probe"
-bash "$ROOT/scripts/probe.sh" off >/dev/null
-
-# --- entry() hook path: $HOOKS_DIR/probe-log.sh when CLAUDE_HOOKS_DIR is set ---
-new_env
-bash "$ROOT/scripts/probe.sh" on >/dev/null
-check "entry() uses \$HOOKS_DIR path when CLAUDE_HOOKS_DIR is set" \
-  "$(jq -r '.hooks.Stop[0].hooks[0].command' "$CLAUDE_SETTINGS_FILE")" \
-  "$CLAUDE_HOOKS_DIR/probe-log.sh Stop # aw:probe"
-bash "$ROOT/scripts/probe.sh" off >/dev/null
-
-# --- the session collector's events (spec 5.2, CI-6): the probe records them so a payload change is visible ---
-new_env
-bash "$ROOT/scripts/probe.sh" on >/dev/null
-for e in PermissionRequest Notification SessionStart SessionEnd; do
-  check "claude probe hooks $e" "$(jq -r --arg e "$e" '.hooks[$e][0].hooks[0].command' "$CLAUDE_SETTINGS_FILE")" "$CLAUDE_HOOKS_DIR/probe-log.sh $e # aw:probe"
+for provider in claude codex cursor; do
+  case "$provider" in
+    claude) f="$HOME/.claude/settings.json" stop=Stop ;;
+    codex) f="$HOME/.codex/hooks.json" stop=Stop ;;
+    cursor) f="$HOME/.cursor/hooks.json" stop=stop ;;
+  esac
+  if [ "$provider" = cursor ]; then echo '{"version":1,"hooks":{"stop":[{"command":"/x/mine.sh"}]}}' > "$f"
+  else echo '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/x/mine.sh"}]}]}}' > "$f"; fi
+  before="$(jq -Sc . "$f")"
+  check "$provider: status before" "$(bash "$PROBE" --provider "$provider" status)" "probe: off"
+  bash "$PROBE" --provider "$provider" on > /dev/null
+  on="$(cat "$f")"
+  check "$provider: on adds one probe entry on stop, beside the other hook" \
+    "$(jq -r --arg e "$stop" '[.hooks[$e] | .. | .command? // empty | strings | sub(".*# ";"")] | join(",")' "$f")" "/x/mine.sh,aw:probe"
+  check "$provider: status lists its events" "$(bash "$PROBE" --provider "$provider" status | grep -c "^$stop\$")" "1"
+  bash "$PROBE" --provider "$provider" on > /dev/null
+  check "$provider: a second on changes nothing" "$(cat "$f")" "$on"
+  bash "$PROBE" --provider "$provider" off > /dev/null
+  check "$provider: off gives the first file back" "$(jq -Sc . "$f")" "$before"
 done
-bash "$ROOT/scripts/probe.sh" off >/dev/null
-check "probe off removes them" "$(jq -r '[.hooks // {} | to_entries[] | select(.key | IN("PermissionRequest","Notification","SessionStart","SessionEnd"))] | length' "$CLAUDE_SETTINGS_FILE")" "0"
 
-exit $fail
+out="$(AW_HOOK_BIN="$WORK/gone" bash "$PROBE" on 2>&1)" && rc=0 || rc=$?
+check "no aw-hook: exit 1 and the fix" "$rc:$(grep -c 'setup.sh' <<< "$out")" "1:1"
+bash "$PROBE" nope > /dev/null 2>&1 && rc=0 || rc=$?
+check "an unknown verb: exit 1" "$rc" "1"
+exit "$fail"

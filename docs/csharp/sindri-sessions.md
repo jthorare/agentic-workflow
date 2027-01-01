@@ -11,7 +11,7 @@ is built by CO-2a to CO-3 and the hook by CO-1.
 
 `$AW_FLEET_DIR/<provider>/<sessionId>.json` (default `$AW_FLEET_DIR` = `$AW_STATE_DIR/fleet`), mode 0600, in provider
 directories of mode 0700 that carry a `.aw-fleet` marker file. It is written by the `aw:fleet` hook
-(`config/hooks/fleet-state.sh`, CO-1) and read, and pruned, by the collector (spec §5). One JSON Schema,
+(`aw-hook`'s `fleet-state`, CO-1) and read, and pruned, by the collector (spec §5). One JSON Schema,
 `schemas/fleet-state.schema.json` (2020-12, validate with Ajv2020), is the contract for the bash writer's tests and the C#
 reader.
 
@@ -44,7 +44,7 @@ the process names the launch (`AW_SINDRI_LAUNCH`), the launch row has the sessio
 Two unidentified processes of the same agent in one launch join nothing.
 A sandboxed card's new session after `/clear` isn't joined: the row still names the first one. Linux rows have no wall-clock start, so nothing changes there. `agent_bind` still wants the pid.
 
-**Provider mapping.** The hook learns its provider from `AW_HOOK_PROVIDER`, which the adapters set to `codex` or
+**Provider mapping.** The hook learns its provider from `AW_HOOK_PROVIDER`, which an installed entry sets to `codex` or
 `cursor` and which is unset or `claude` for a Claude hook. It maps `claude` or unset to `claude-code`, `codex` to
 `codex`, `cursor` to `cursor`; any other value writes nothing. The `provider` field and the directory name are always
 the `AgentId`: `$AW_FLEET_DIR/claude-code/`, never `claude/`. Every fixture below follows this, and
@@ -118,7 +118,7 @@ fails a row without them.
 ## Dependency edge
 
 `deps.yaml`: Sindri owns `fleet/` as a state-root path (`files`), and a Hooks to Sindri `file` edge records the hook's
-writes. The edge is `current` since CO-1 added `config/hooks/fleet-state.sh`, because
+writes. The edge is `current` since CO-1 added `aw-hook`'s `fleet-state`, because
 `check-deps` fails a current edge the source lacks (DEPS-STALE-001) and a planned one it finds (DEPS-STALE-002).
 `~/.claude/sessions` and the provider folders are outside the state root, so they are not edges.
 

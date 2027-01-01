@@ -3,9 +3,9 @@
 The retry guard stops an agent from repeating a tool call that already failed when nothing has changed since (issue 4248).
 Two hooks share one state file per session:
 
-- `config/hooks/retry-record.sh` runs after a tool call. On a failure, it classifies the error text and records the
+- `aw-hook`'s `retry-record` runs after a tool call. On a failure, it classifies the error text and records the
   problem. On a success, it clears the problem of that same call, if there is one.
-- `config/hooks/retry-gate.sh` runs before a tool call. With no state file, it exits 0 at once. Otherwise, it hashes the
+- `aw-hook`'s `retry-gate` runs before a tool call. With no state file, it exits 0 at once. Otherwise, it hashes the
   call and denies it or adds advice, by the table in "What the gate does".
 
 aw-meta (`problem-sync`, Phase B) and the judge (`RepeatProgressQuestion`, Phase C) read this file. They code against this
@@ -16,11 +16,11 @@ document, so a change to a field here is a change to their contract: bump `versi
 `$AW_STATE_DIR/retry-guard/<session id>.json` (default `AW_STATE_DIR` is `~/.agentic-workflow`). The folder is 0700 and the
 file 0600. A session id must match `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`, or the hooks write nothing.
 
-- Writers take the mkdir lock `<file>.lock` holding their pid (`rg_lock` in `config/lib/retry-guard.sh`: the lock
+- Writers take the mkdir lock `<file>.lock` holding their pid (`HookCall.Retry.cs`: the lock
   `config/lib/locks.sh` makes, retried every 50 ms for 2 s, a dead holder reclaimed). A writer writes the whole file to
   `<file>.tmp.<pid>` and renames it over the file, so a reader never sees half a file. Readers take no lock.
 - turn-origin's 24 h sweep removes files older than a day, as it does for `judge/sessions`.
-- `<session id>.synced` is an empty marker `meta-stop-gate.sh` leaves when it runs `aw-meta problem-sync` on the file. At the first
+- `<session id>.synced` is an empty marker `meta-stop-gate` leaves when it runs `aw-meta problem-sync` on the file. At the first
   Stop after the file went away, the hook syncs once more and removes the marker (`docs/csharp/meta.md` "Retry guard problems").
   The sweep removes a marker after 7 days. The retry guard's own hooks never read it.
 - A file that does not parse, or has another `version`, is removed. The hook then logs one `HOOK-FAILOPEN` line (cause
@@ -110,7 +110,7 @@ The guard ships advisory (#4257). In advisory mode a call the table says to deny
 advice (`additionalContext`, exit 0), and `wouldDeny` is counted on the problem and in `counters`. With
 `AW_POLICY_RETRY_GUARD_1_MODE=block` the gate denies as the table says (exit 2). Unset or any other value is advisory.
 The auth row's "deny once" counts a would-be deny as that one deny. A shared reader, `policy_mode retry-guard/1` in
-`config/lib/policy.sh`, replaces the variable later (#4257).
+the policy `retry-guard/1`, replaces the variable later (#4257).
 
 The override: a Bash command that ends in `# aw-retry: <reason>` passes, and the gate records it in `overrides` with its
 reason. The reason is required. A marker with an empty or blank reason (`# aw-retry:`) is no override: the call is judged as
@@ -165,4 +165,4 @@ Advice exits 0 with `{"hookSpecificOutput":{"hookEventName":"PreToolUse","additi
 | Codex (unverified: no captured payload) | `PostToolUse` whose shell `tool_response` says `Exit code: N` or `Process exited with code N`, or has an `exit_code`, with N not 0. The adapter keeps the event `PostToolUse` (other hooks see no change) and adds `aw_tool_failed: true` and `error` (the result text, 8 KiB at most) | every tool the Codex adapter maps |
 | Cursor | `postToolUseFailure` (`error_message`, `is_interrupt`); `postToolUse` clears | `preToolUse` and `beforeShellExecution`. Post-tool output is advice only (`additional_context`) | The adapter writes `session_id` and `hook_event_name` as the first two keys, so the hooks' first-match reads take the real ones.
 
-The adapters README holds the full table (`config/hooks/adapters/README.md`).
+The full table is in `docs/csharp/hooks.md` "Event mapping".

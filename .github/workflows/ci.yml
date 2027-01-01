@@ -363,19 +363,23 @@ jobs:
         if: steps.sln.outputs.run == 'true'
         with:
           node-version-file: .nvmrc
-      - name: Hook contract (real hooks against the C# judge)
+      - name: Hook contract
         if: steps.sln.outputs.run == 'true'
-        # Spec §4c: the bash hooks keep running through the switch, so what they read from judge is frozen.
-        # Runs config/hooks/* with the C# judge first on PATH, offline, and checks only the hook-read points.
-        # Spec §4a step 3 and §4b.5: the real hooks run against the NativeAOT binary, the one the NativeAOT smoke step
-        # above published to artifacts/aot-judge-smoke/bin/judge (its cleanup removes only its run directory), so a
-        # trimmed member or a missing source-generated type on a hook path fails here.
-        run: AW_JUDGE_CS_BIN=artifacts/aot-judge-smoke/bin/judge bash config/lib/tests/judge-cs-hook-surface.test.sh
+        # Spec §4c: what a hook reads, prints and exits with is frozen. The suites under config/hooks/tests and config/lib/tests run
+        # against the NativeAOT aw-hook the smoke step above published, so a trimmed member on a hook path fails here.
+        run: AW_HOOK_BIN=artifacts/aot-hooks-smoke/bin/aw-hook bash config/hooks/tests/run-native.sh
+      - name: Hook contract, judge
+        if: steps.sln.outputs.run == 'true'
+        # aw-hook's handlers with the published C# judge first on PATH, offline: only the points a hook reads are checked.
+        run: |
+          AW_HOOK_BIN=artifacts/aot-hooks-smoke/bin/aw-hook AW_JUDGE_CS_BIN=artifacts/aot-judge-smoke/bin/judge \
+            bash config/hooks/tests/run-native.sh config/lib/tests/judge-cs-hook-surface.test.sh
       - name: Hook contract, sindri
         if: steps.sln.outputs.run == 'true'
-        # The SessionStart nudge (config/hooks/sindri-nudge.sh) against the C# sindri: one line, silence, exit 0, read-only, bounded.
-        # Sindri is framework-dependent (no NativeAOT), so the test builds it itself.
-        run: bash config/lib/tests/sindri-cs-hook-surface.test.sh
+        # The SessionStart nudge (aw-hook's sindri-nudge) against the C# sindri: one line, silence, exit 0, read-only, bounded.
+        run: |
+          AW_HOOK_BIN=artifacts/aot-hooks-smoke/bin/aw-hook AW_SINDRI_CS_BIN=artifacts/aot-sindri-smoke/bin/sindri \
+            bash config/hooks/tests/run-native.sh config/lib/tests/sindri-cs-hook-surface.test.sh
       - name: Install end to end
         if: steps.sln.outputs.run == 'true'
         # Cutover spec §12 P2: scripts/cutover-prove.sh installs the C# build into a scratch box (a guarded temp
@@ -390,11 +394,11 @@ jobs:
           sudo apt-get install -y -qq bubblewrap socat
           printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n  include if exists <local/bwrap>\n}\n' | sudo tee /etc/apparmor.d/bwrap >/dev/null
           sudo apparmor_parser -r /etc/apparmor.d/bwrap
-          bash providers/claude/install-hooks.sh
           stamp="$HOME/.agentic-workflow/bin/cs/ci-sandbox"
           mkdir -p "$stamp"
-          cp -r artifacts/aot-judge-smoke/bin/. artifacts/aot-sindri-smoke/bin/. "$stamp/"
+          cp -r artifacts/aot-judge-smoke/bin/. artifacts/aot-sindri-smoke/bin/. artifacts/aot-hooks-smoke/bin/. "$stamp/"
           ln -s "$stamp" "$HOME/.agentic-workflow/bin/cs/current"
+          "$stamp/aw-hook" install --provider claude
           bash scripts/ci/sandbox-tests.sh TestResults TestResults-sandbox
       - name: Upload test and AOT smoke output on failure
         if: failure() && steps.sln.outputs.run == 'true'

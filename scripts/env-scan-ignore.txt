@@ -82,17 +82,9 @@ LAUNCHER_KEEP_EMPTY_SEED # a shell variable meta-lane.sh sets for launcher_expan
 TMUX # set by tmux inside a client; scripts/test-tmux.sh unsets it so tests can never reach the box's own server
 TMUX_TMPDIR # tmux's socket directory; tests point it at a temp dir (scripts/test-tmux.sh)
 NUGET_PACKAGES # NuGet's own variable; scripts/ci/bash-tests.sh keeps the real package cache reachable from a suite's temp HOME
-PPID # the shell sets it (the aw:fleet hook walks up from it)
-EPOCHREALTIME # the shell sets it (bash 5; the aw:fleet hook timestamps with it)
-AW_HOOK_PROVIDER # set by the Codex and Cursor adapters (config/hooks/adapters/common.sh) for the hook they run, never by the user; the aw:fleet hook maps it to the provider directory
 ZDOTDIR # zsh's own config dir (set by the user's shell setup); scripts/launcher-lib.sh looks for zsh startup files there
 REVIEWS_AS # set per call inside scripts/sindri-ui-fixture.sh (the PR author the reviews fixture acts as), never by a user
-AW_HOOK_WD_INNER # set by a hook for its own watchdog child (config/hooks/{done-gate,prompt-sort,sindri-tasks}.sh, #3778), never by a user
-AW_HOOK_WD_TMP # the temp dir a hook's watchdog makes for its child and removes on every path (config/hooks/{done-gate,prompt-sort,sindri-tasks}.sh, #3778), never set by a user
-BASHPID # the shell sets it (bash 4+; config/hooks/hook-run.sh reports the wrapped hook's pid with it, #4621)
 REPLY # the shell sets it (bash: read with no name fills it); scripts/worktree-kept.sh returns its helpers' results in it, set before each read, so the environment can't set it
-LC_ALL # the locale override, set by the OS or shell (config/hooks/hook-run.sh saves and restores it around its stdin read, #4621)
-AW_HOOKS_FLAT # internal: set by aw_hooks_init in config/hooks/adapters/install-lib.sh (0 nested, 1 Cursor flat, 2 Antigravity named), never by a person
 AWS_PROFILE # the AWS CLI profile, set by the person or their shell (read by skills/ui-before-after/scripts/stack.sh)
 AW_PR_DESCRIPTION_OFFLINE # set by tests or offline runs of scripts/ci/check-pr-description.mjs to skip GitHub API calls
 GITHUB_ACTIONS # GitHub Actions sets it; scripts/ci/check-pr-description.mjs checks it for CI annotation mode
@@ -104,10 +96,13 @@ GITHUB_TOKEN # GitHub Actions sets it; scripts/ci/check-pr-description.mjs authe
 BASH_VERSION # bash sets it; skills/ui-before-after/scripts/lease.sh tells a run from a source
 ZSH_VERSION # zsh sets it; skills/ui-before-after/scripts/lease.sh tells a run from a source
 ZSH_EVAL_CONTEXT # zsh sets it; lease.sh checks for a sourced file with it
-BRIEF_JSON # a shell variable in config/hooks/done-gate.sh holding the `judge brief get` output
-UNTRACKED_LINES # a shell variable in config/hooks/done-gate.sh holding the line count of untracked files
-GH_HOST # gh's own variable (the default GitHub host); config/hooks/external-write-guard.sh refuses when it names another host
 AW_STAND_IN # set by the stand-in agents of scripts/ios-test-computer.sh for their own second start
 PROJECTS # the test-branch workflow sets it from its input (scripts/ci/test-branch.sh)
 FILTER # the test-branch workflow sets it from its input (scripts/ci/test-branch.sh)
 BASE_REF # the test-branch workflow sets it (scripts/ci/test-branch.sh)
+EPOCHREALTIME # the shell sets it (bash 5); scripts/replay/run-hooks.sh times a hook with it
+AW_HOOK_PROVIDER # set by an installed hook command for the aw-hook it starts, never by the user; fleet-state maps it to the provider directory
+AW_HOOK_LEGACY # retired: aw-hook only refuses it by name (docs/csharp/hooks.md)
+GH_HOST # gh's own variable (the default GitHub host); aw-hook's external-write-guard refuses when it names another host
+GIT_DIR # git's own variable; aw-hook reads the branch where git would
+GIT_WORK_TREE # git's own variable; aw-hook reads the branch where git would

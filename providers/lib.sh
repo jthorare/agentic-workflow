@@ -27,8 +27,8 @@ AW_STATE_ROOT="${AW_STATE_DIR:-${AW_STATE_ROOT:-$HOME/.agentic-workflow}}"
 export AW_STATE_DIR="$AW_STATE_ROOT"   # so the install scripts setup.sh runs see the same root
 
 # aw_replace_json, aw_write_config and the other writers of a person's config files (#6133, #6134).
-# shellcheck source=../config/lib/merge-hook.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../config/lib/merge-hook.sh"
+# shellcheck source=../config/lib/json-config.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../config/lib/json-config.sh"
 
 # A step that refuses a config file sets this and lets the rest of setup run; setup.sh exits 1 at its end.
 config_refused=0
@@ -715,23 +715,61 @@ aw_remove_retired_dir() {
   fi
 }
 
-# Cheap-agent-harness lever hooks for one provider. Each scripts/install-*.sh
-# takes --provider (default claude) and no-ops with a note where a lever is
-# unsupported on that provider.
-# install-scope-gate is opt-in (./setup.sh --with-scope-gate, AW_WITH_SCOPE_GATE=1): brief-scope rubber-stamped 97.6% of 1,611 dispatches and
-# added a model call to every one. A box that already has it keeps it; run scripts/install-scope-gate.sh --uninstall to remove it.
-AW_LEVER_INSTALLERS="install-wake-gating install-context-guard install-done-gate install-external-write-guard"
-aw_install_levers() {
-  local provider="$1" inst
+# Hook files the dispatcher reads beside its state: the duplicate-script policy, the build the cost records name, the context
+# guard's threshold and the digest folder's README.
+aw_install_hook_files() {
+  if aw_dry; then
+    echo "  [dry-run] would write the hook policy, the context guard's default config and the digests README under $AW_STATE_ROOT"
+    return 0
+  fi
+  local version
+  mkdir -p "$AW_STATE_ROOT/hooks/policy" "$AW_STATE_ROOT/hooks/lib" "$AW_STATE_ROOT/context-guard/state" "$AW_STATE_ROOT/digests"
+  cp "$TOOLKIT_DIR/config/policy/interventions.json" "$AW_STATE_ROOT/hooks/policy/interventions.json"
+  version="$(git -C "$TOOLKIT_DIR" rev-parse --short=8 HEAD 2>/dev/null)" || version=""
+  printf '%s\n' "${version:-unknown}" > "$AW_STATE_ROOT/hooks/lib/VERSION"
+  cp "$TOOLKIT_DIR/config/digests-README.md" "$AW_STATE_ROOT/digests/README.md"
+  [ -f "$AW_STATE_ROOT/context-guard/config.json" ] || echo '{"thresholdTokens": 200000}' > "$AW_STATE_ROOT/context-guard/config.json"
+}
+
+# Register the toolkit's hooks for one agent (`aw-hook install`, docs/csharp/hooks.md).
+#   AW_WITH_FLEET=0       ./setup.sh --no-fleet: leave the session-state hook out, and remove one an older run installed
+#   AW_WITH_SCOPE_GATE=1  ./setup.sh --with-scope-gate: add the brief-scope gate. It is opt-in because it rubber-stamped 97.6% of
+#                         1,611 dispatches and added a model call to each. A box that already has it keeps it.
+aw_install_hooks() {
+  local provider="$1" bin="$AW_STATE_ROOT/bin/cs/current/aw-hook" packs="safety,worktree,secrets,retry,judge,sindri" rc=0
   echo ""
-  echo "=== Installing lever hooks for $provider (wake gating 1A, context-guard 2B, evaluator gates 3) ==="
-  local installers="$AW_LEVER_INSTALLERS"
-  [ "${AW_WITH_SCOPE_GATE:-0}" != "1" ] || installers="install-wake-gating install-context-guard install-scope-gate install-done-gate install-external-write-guard"
-  for inst in $installers; do
-    if aw_dry; then
-      echo "  [dry-run] would run scripts/$inst.sh --provider $provider"
-    else
-      bash "$TOOLKIT_DIR/scripts/$inst.sh" --provider "$provider"
+  echo "Installing $provider hooks..."
+  [ "${AW_WITH_FLEET:-1}" = 0 ] || packs="$packs,fleet"
+  [ "${AW_WITH_SCOPE_GATE:-0}" != 1 ] || packs="$packs,scope-gate"
+  aw_install_hook_files
+  if aw_dry; then
+    # The installed build can be missing, or older than this checkout and without `install`.
+    if [ ! -x "$bin" ] || ! "$bin" install --provider "$provider" --packs "$packs" --dry-run 2>/dev/null; then
+      echo "  [dry-run] would run aw-hook install --provider $provider --packs $packs"
     fi
+    return 0
+  fi
+  [ -x "$bin" ] || { echo "  $provider hooks: $bin is missing (fix: scripts/install-cs.sh)" >&2; config_refused=1; return 0; }
+  "$bin" install --provider "$provider" --packs "$packs" || rc=$?
+  if [ "$rc" = 0 ] && [ "${AW_WITH_FLEET:-1}" = 0 ]; then "$bin" install --provider "$provider" --packs fleet --uninstall || rc=$?; fi
+  [ "$rc" = 0 ] || config_refused=1
+}
+
+# aw_parse_provider_args "$@": sets AW_PROVIDER (default claude) and AW_ARGS (the other arguments) for a script that takes
+# --provider claude|codex|cursor.
+aw_parse_provider_args() {
+  AW_PROVIDER="claude"
+  AW_ARGS=()
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --provider) AW_PROVIDER="${2:-}"; shift 2 || shift ;;
+      --provider=*) AW_PROVIDER="${1#--provider=}"; shift ;;
+      *) AW_ARGS+=("$1"); shift ;;
+    esac
   done
+  case "$AW_PROVIDER" in
+    claude|codex|cursor) return 0 ;;
+    antigravity) echo "provider 'antigravity' is not mapped for this script yet (expected claude, codex, or cursor)" >&2; return 1 ;;
+    *) echo "unknown provider '$AW_PROVIDER' (expected claude, codex, or cursor)" >&2; return 1 ;;
+  esac
 }

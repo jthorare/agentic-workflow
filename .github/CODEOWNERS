@@ -15,6 +15,7 @@
 /.agents/rules/                    @jthorare
 /.agentic-workflow/commands.json   @jthorare
 /config/hooks/                     @jthorare
+/src/Hooks/                        @jthorare
 /setup.sh                          @jthorare
 /readiness.yaml                    @jthorare
 /docs/readiness/                   @jthorare

@@ -129,7 +129,7 @@
         "script": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9-]*\\.sh$",
-          "description": "The canonical hook script in config/hooks/. Claude: the runner pipes the payload to it. Codex and Cursor: through config/hooks/adapters/<provider>.sh <script>."
+          "description": "The aw-hook handler's name with .sh: the runner pipes the payload to 'aw-hook dispatch --provider <provider> --only <name>'. With --hooks-dir, a script in that folder."
         },
         "payload": { "type": "object", "description": "The host's native JSON. __ROOT__ in any string is replaced by the temp root." },
         "payloadRaw": { "type": "string", "maxLength": 16384, "description": "Stdin as text, for a malformed payload: empty, not JSON, truncated." },
@@ -178,7 +178,7 @@
         "textContains": { "type": ["string", "null"], "minLength": 1, "maxLength": 200, "description": "A substring the hook's text (stderr, or the host's reason field) must hold." },
         "unsupported": {
           "type": "boolean",
-          "description": "true: the host has no mapping for this event (config/hooks/adapters/README.md). The report row says unsupported; the decision must be allow or advise."
+          "description": "true: the host has no mapping for this event (docs/csharp/hooks.md). The report row says unsupported; the decision must be allow or advise."
         }
       },
       "if": { "required": ["unsupported"], "properties": { "unsupported": { "const": true } } },
