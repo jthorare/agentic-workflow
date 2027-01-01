@@ -180,7 +180,7 @@ internal static class JobHost
     /// Keeps the views at the ledger's head while a test runs. A running job appends events by itself, and the golden host hosts no projector: a command
     /// that waits for the views (every command that reads them) would wait on the fake clock for ever.
     /// </summary>
-    private sealed class ViewsPump : IAsyncDisposable
+    internal sealed class ViewsPump : IAsyncDisposable
     {
         private readonly CancellationTokenSource _stop = new();
         private readonly Task _pump;

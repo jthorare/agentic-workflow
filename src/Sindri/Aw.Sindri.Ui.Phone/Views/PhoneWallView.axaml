@@ -14,13 +14,13 @@
       <Path Classes="plus" Data="M8,1 V15 M1,8 H15" />
     </Button>
     <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-      <ItemsControl x:Name="WallPills" ItemsSource="{Binding Pills}" Margin="16,4">
+      <ItemsControl x:Name="WallPills" ItemsSource="{Binding Pills}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="w:WallPill">
-            <Button Classes="phone pill" Classes.primary="{Binding IsSelected}" Command="{Binding Select}" AutomationProperties.Name="{Binding Name}">
+            <Button Classes="phone pill" Classes.primary="{Binding IsSelected}" Command="{Binding Select}" AutomationProperties.Name="{Binding Spoken}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Ellipse Width="8" Height="8" VerticalAlignment="Center"
                          Classes.ok="{Binding Tone, Converter={x:Static v:PhoneWallView.IsOk}}" Classes.warning="{Binding Tone, Converter={x:Static v:PhoneWallView.IsWarning}}" />
@@ -55,7 +55,7 @@
           <DataTemplate x:DataType="w:WallPane">
             <Border Classes="pane" Classes.typed="{Binding IsTyped}">
               <DockPanel>
-                <l:NameAndTools DockPanel.Dock="Top" Margin="12,0,8,0" MinHeight="44">
+                <l:NameAndTools DockPanel.Dock="Top" MinHeight="44">
                   <l:DotNameState>
                     <Ellipse Width="8" Height="8" VerticalAlignment="Center"
                              Classes.ok="{Binding Tone, Converter={x:Static v:PhoneWallView.IsOk}}" Classes.warning="{Binding Tone, Converter={x:Static v:PhoneWallView.IsWarning}}" />
@@ -69,9 +69,16 @@
                       <Path Width="16" Height="16" Data="{StaticResource Icon.Kind.Dialog}" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" StrokeJoin="Round" StrokeLineCap="Round" />
                     </Button>
                   </Panel>
-                  <ContentControl Content="{Binding Tools}" />
+                  <v:KeptHost Kept="{Binding Tools}" />
                 </l:NameAndTools>
-                <ContentControl Content="{Binding View}" Margin="12,0,8,0" />
+                <!-- One line for the wait, there with and without one, so that a question changes no rows of the computer's window. The space holds its
+                     height. It goes while the terminal is typed in: the keyboard leaves few lines, and the terminal shows the question itself. -->
+                <Panel DockPanel.Dock="Top" Classes="asks-row" Margin="12,0,8,0">
+                  <TextBlock Text=" " FontSize="{DynamicResource Phone.Size.Banner}" AutomationProperties.AccessibilityView="Raw" />
+                  <TextBlock Classes="asks" FontSize="{DynamicResource Phone.Size.Banner}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{Binding Ask.Text}"
+                             AutomationProperties.Name="{Binding Ask.Spoken}" IsVisible="{Binding Ask.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </Panel>
+                <v:KeptHost Classes="screen" Kept="{Binding View}" Margin="12,0,8,0" />
               </DockPanel>
             </Border>
           </DataTemplate>
@@ -109,6 +116,14 @@
     <Style Selector="Border.pane.typed">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
     </Style>
+    <Style Selector="ItemsControl#WallPills"><Setter Property="Margin" Value="16,4" /></Style>
+    <Style Selector="l|NameAndTools"><Setter Property="Margin" Value="12,4,8,0" /></Style>
+    <!-- While the keyboard is up, these gaps go to the terminal: at the largest text it has few lines. -->
+    <Style Selector="v|PhoneView.typing ItemsControl#WallPills"><Setter Property="Margin" Value="16,0" /></Style>
+    <Style Selector="v|PhoneView.typing l|NameAndTools"><Setter Property="Margin" Value="12,0,8,0" /></Style>
+    <Style Selector="v|PhoneView.typing Border.pane:focus-within Panel.asks-row"><Setter Property="IsVisible" Value="False" /></Style>
     <Style Selector="TextBlock.state"><Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" /></Style>
+    <!-- The waiting dot's colour, so that the line does not read as the terminal's first row. -->
+    <Style Selector="TextBlock.asks"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
   </UserControl.Styles>
 </UserControl>

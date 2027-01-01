@@ -3,7 +3,8 @@ using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
-/// <summary>The words of a card's page about the card's own agent. A code picks each sentence, never Sindri's wording (docs/teams/linux/seams.md sections 1, 2 and 4).</summary>
+/// <summary>The words of a card's page about the card's own agent. A code picks each sentence. Only a not-built refusal and a
+/// code the app doesn't know add Sindri's wording (docs/teams/linux/seams.md sections 1, 2 and 4).</summary>
 internal static class CardMateWords
 {
     /// <summary>The contract is there and the engine is not: Sindri wakes nobody yet.</summary>
@@ -55,7 +56,7 @@ internal static class CardMateWords
 
     /// <summary>Why a text wasn't sent, when that is certain: Sindri never took it.</summary>
     /// <param name="code">The refusal's code.</param>
-    /// <param name="detail">Sindri's words, cleaned: only for a code this app doesn't know.</param>
+    /// <param name="detail">Sindri's words, cleaned: only for "not built", whose reason differs from case to case, and for a code this app doesn't know.</param>
     /// <returns>A sentence.</returns>
     internal static string NotSent(string code, string detail) => string.Equals(code, "SND-WAKE-005", StringComparison.Ordinal) ? CardLabels.TakenId : "Nothing was sent" + Reason(code, detail);
 
@@ -76,8 +77,15 @@ internal static class CardMateWords
 
     private static string Ended(string sentence) => sentence.EndsWith('.') ? sentence : sentence + ".";
 
+    // why: Sindri's "(fix: ...)" names a command, which a phone can't run
+    private static string ForAPerson(string detail) => detail.IndexOf(" (fix:", StringComparison.Ordinal) is var hint and >= 0 ? detail[..hint] : detail;
+
     private static string Reason(string code, string detail) => code switch
     {
+        // why: one code covers many cases, and only Sindri's words tell this one; its sentence says "wake" and repeats itself
+        NotBuilt when detail.StartsWith("The card's run asks a question", StringComparison.Ordinal) =>
+            ": the card's run asks a question. Answer it in Needs You.",
+        NotBuilt => Ended(": " + ForAPerson(detail)),
         "SND-WAKE-001" => ", because " + Unreachable,
         "SND-WAKE-004" => ", because another agent took over on this card. Check your text and send it again.",
         "SND-WAKE-006" => ", because too many messages already wait for this card's agent. Send yours when they went in.",
@@ -86,7 +94,6 @@ internal static class CardMateWords
         "SND-WAKE-010" => ", because the card's agent is out of usage.",
         "SND-WAKE-011" => ", because three tries on this card failed. Look at the card on the computer.",
         "SND-WAKE-012" => ", because Sindri doesn't take this phone as the owner's. Pair it again.",
-        NotBuilt => ", because the Sindri on this computer can't wake a card's agent yet.",
         NoRoom => ", because the computer is short of memory or disk space.",
         "SND-BOARD-003" => ", because the card is hands-off or was removed.",
         "SND-WAKE-017" => ", " + NoRepository,

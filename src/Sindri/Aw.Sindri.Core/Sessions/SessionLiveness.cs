@@ -24,6 +24,24 @@ public static class SessionLiveness
     }
 
     /// <summary>
+    /// The state file of the launch session <paramref name="session"/> that <paramref name="process"/> runs, for a hook that couldn't read its agent's pid (a sandboxed launch, #7564). A file with a pid
+    /// is <see cref="Runs"/>'s alone. An ended file, and one written before the process started (an earlier run of a resumed session), is not this process's; neither is any file where the start's wall-clock time is unknown.
+    /// </summary>
+    /// <param name="files">State files of the process's agent.</param>
+    /// <param name="process">A process of the launch.</param>
+    /// <param name="session">The session id Sindri gave the launch.</param>
+    /// <returns>The file, or null.</returns>
+    public static FleetStateFile? Launched(IEnumerable<FleetStateFile> files, ProcessEntry process, Ids.SessionId session)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(process);
+        return process.StartedAt is { } started
+            ? files.FirstOrDefault(f =>
+                f.Session.Equals(session) && f.AgentPid is null && f.AgentStartTicks is null && f.State != HookState.Ended && f.At >= started)
+            : null;
+    }
+
+    /// <summary>
     /// The state file of the session <paramref name="process"/> runs now. One process can own several files: '/new' in Codex starts a session in the same process, and Codex has no SessionEnd, so the
     /// replaced session's file stays 'idle'. The newest file is the running one; an ended file counts only when the process has no other.
     /// </summary>

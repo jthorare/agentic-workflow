@@ -14,6 +14,7 @@ internal static class SessionsServiceCollectionExtensions
         .AddSingleton<SessionRepos>()
         .AddSingleton<SessionHosts>()
         .AddSingleton<SessionDiscovery>()
+        .AddSingleton<LaunchSessions>()
         .AddSingleton<SessionObserver>()
         .AddScoped<IService<CollectSessionsRequest, CollectSessionsResponse>, CollectSessionsService>()
         .AddScoped<IService<RecordFleetChangesRequest, RecordFleetChangesResponse>, RecordFleetChangesService>()
