@@ -7,6 +7,10 @@ internal static class DomainCycleRules
 {
     private const string Prefix = "Aw.Sindri.";
 
+    private static readonly HashSet<string> _launch = new(StringComparer.Ordinal) { "Launch", "Launches" };
+    private static readonly HashSet<string> _boardInternals = new(StringComparer.Ordinal) { "SqliteLedger", "IViewReader", "ILedgerStore", "ILauncher", "ILaunchFiles" };
+    private static readonly HashSet<string> _cardDependencies = new(StringComparer.Ordinal) { "Launch", "Launches", "Sandbox", "Profile", "Views", "Reviews" };
+
     internal static IEnumerable<string> Violations(IEnumerable<Edge> edges)
     {
         var declared = edges.Where(static e => Forbidden(TypeNames.NamespaceOf(e.Origin), TypeNames.NamespaceOf(e.Target), TypeNames.TopLevel(e.Target), TypeNames.TopLevel(e.Origin)))
@@ -33,16 +37,20 @@ internal static class DomainCycleRules
 
         var source = Domain(from);
         var destination = Domain(to);
-        return (source == "Sandbox" && destination is "Launch" or "Launches" or "Confinement")
-            || (source is "Launch" or "Launches" && destination == "Confinement")
-            || (destination == "Boards" && source != "Boards" && !RegistersBoards(from, origin))
-            || (source == "Boards" && target is "SqliteLedger" or "IViewReader" or "ILedgerStore" or "ILauncher" or "ILaunchFiles")
-            || (source == "CardContracts" && destination is "Launch" or "Launches" or "Sandbox" or "Profile" or "Views" or "Reviews");
+        return destination == "Boards"
+            ? source != "Boards" && !RegistersBoards(from, origin)
+            : Reverse(source, destination, target);
     }
+
+    private static bool Reverse(string source, string destination, string target) =>
+        (source == "Sandbox" && _launch.Contains(destination))
+        || (destination == "Confinement" && (source == "Sandbox" || _launch.Contains(source)))
+        || (source == "Boards" && _boardInternals.Contains(target))
+        || (source == "CardContracts" && _cardDependencies.Contains(destination));
 
     private static bool RegistersBoards(string from, string origin) =>
         (from == "Aw.Sindri.Core.Registration" && origin == "SindriCoreServiceCollectionExtensions")
-        || (from == "Aw.Sindri.Features" && origin is "BoardsServiceCollectionExtensions" or "WorktreeServiceCollectionExtensions");
+        || (from == "Aw.Sindri.Features" && (origin == "BoardsServiceCollectionExtensions" || origin == "WorktreeServiceCollectionExtensions"));
 
     private static string Domain(string name) => name.Split('.').ElementAtOrDefault(3) ?? string.Empty;
 

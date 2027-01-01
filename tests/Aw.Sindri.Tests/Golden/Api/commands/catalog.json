@@ -2907,6 +2907,22 @@
       "confirm": null
     },
     {
+      "action": "SandboxGhRead",
+      "class": "step-report",
+      "allowedCallers": [
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/sandbox/gh-read",
+      "cli": "sindri sandbox gh-read <args>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SaveBoardBinding",
       "class": "desk",
       "allowedCallers": [
