@@ -170,7 +170,7 @@ public static class SindriFeaturesServiceCollectionExtensions
             .AddLaunchTargetJob()
             .AddAddRepo()
             .AddToolkits()
-            .AddWorkshop()
+            .AddWorkshopCommands()
             .AddRemoteTunnel()
             .AddProposals()
             .AddRemoteAccess()

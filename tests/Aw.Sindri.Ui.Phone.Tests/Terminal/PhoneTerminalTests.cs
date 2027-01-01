@@ -51,6 +51,9 @@ public sealed class PhoneTerminalTests
         }
     }
 
+    // why: a link's own timer is made without a time, so what is left are the pauses between two dials
+    private static int Paused(PauseClock clock) => clock.Pauses.Count(static p => p > TimeSpan.Zero);
+
     private static IEnumerable<string?> Words(PhoneTerminal terminal) => terminal.View.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsVisible).Select(static t => t.Text);
 
     private static Window Show(PhoneTerminal terminal, double width, double height)
@@ -70,6 +73,7 @@ public sealed class PhoneTerminalTests
         var link = _terminals.Add();
         using var terminal = Open();
         var window = Show(terminal, 866, 669);
+        link.Say("""{"t":"ready","resizable":false}""");   // a window that keeps its size: the text grows with the phone
         var scroll = terminal.View.GetVisualDescendants().OfType<ScrollViewer>().Single(static s => s.FindDescendantOfType<TerminalPaneControl>() is not null);
         link.Say(Screen(3, "first"));
         await Until(() => scroll.Extent.Height > 0);
@@ -114,7 +118,7 @@ public sealed class PhoneTerminalTests
         window.Close();
     });
 
-    // why: a Rex block is drawn only as wide and as tall as the hello says; a tmux window ignores it
+    // why: a Rex block is cut off at what the hello says and offers no "Fit to phone"; a tmux window ignores it, and is asked for the phone's size later
     [Fact]
     public Task The_hello_asks_for_a_wide_screen() => OnUi(async () =>
     {
@@ -154,7 +158,7 @@ public sealed class PhoneTerminalTests
     });
 
     [Fact]
-    public Task Opening_the_phone_keeps_the_place_and_sends_the_computer_nothing() => OnUi(async () =>
+    public Task Opening_the_phone_keeps_the_place_and_asks_for_the_new_size() => OnUi(async () =>
     {
         var link = _terminals.Add();
         using var terminal = Open();
@@ -171,6 +175,8 @@ public sealed class PhoneTerminalTests
 
         Assert.Equal(new Vector(120, 40), scroll.Offset);
         Assert.Equal(["""{"t":"pong"}"""], _terminals.Sent, StringComparer.Ordinal);
+        Assert.Equal(2, _terminals.Sizes.Count);
+        Assert.True(_terminals.Sizes[1].Cols > _terminals.Sizes[0].Cols, "the opened phone asked for no more columns");
         _ = Assert.Single(_terminals.Opened);
         window.Close();
     });
@@ -211,7 +217,7 @@ public sealed class PhoneTerminalTests
     [Fact]
     public Task A_computer_that_did_not_answer_is_asked_again_with_a_growing_pause_until_it_draws() => OnUi(async () =>
     {
-        var clock = new FakeTimeProvider();
+        var clock = new PauseClock();
         for (var i = 0; i < 6; i++)
         {
             _ = _terminals.Add(closeCode: 4017);
@@ -224,7 +230,7 @@ public sealed class PhoneTerminalTests
 
         foreach (var pause in (int[])[1, 2, 4, 8, 15, 15])
         {
-            await Until(() => _terminals.Opened.Count == dials);
+            await Until(() => _terminals.Opened.Count == dials && Paused(clock) == dials);
             Assert.Contains(NoAnswer, Words(terminal), StringComparer.Ordinal);
             _ = Button(terminal, "Try again");
             clock.Advance(TimeSpan.FromSeconds(pause) - TimeSpan.FromMilliseconds(1));
@@ -244,7 +250,7 @@ public sealed class PhoneTerminalTests
     [Fact]
     public Task The_last_picture_stays_while_the_computer_is_asked_again_and_the_pauses_start_over() => OnUi(async () =>
     {
-        var clock = new FakeTimeProvider();
+        var clock = new PauseClock();
         var first = _terminals.Add();
         _ = _terminals.Add(closeCode: 4017);
         var again = _terminals.Add();
@@ -260,14 +266,14 @@ public sealed class PhoneTerminalTests
         await Until(() => Words(terminal).Contains(NoAnswer, StringComparer.Ordinal));
         Assert.Equal((drawn, true), (pane.Width, pane.Dimmed));
         clock.Advance(TimeSpan.FromSeconds(1));
-        await Until(() => _terminals.Opened.Count == 2);
+        await Until(() => _terminals.Opened.Count == 2 && Paused(clock) == 2);
         clock.Advance(TimeSpan.FromSeconds(2));
         await Until(() => _terminals.Opened.Count == 3);
         again.Say(FakeTerminals.Frame);
         await Until(() => !pane.Dimmed);
 
         again.Close(4017);
-        await Until(() => Words(terminal).Contains(NoAnswer, StringComparer.Ordinal));
+        await Until(() => Words(terminal).Contains(NoAnswer, StringComparer.Ordinal) && Paused(clock) == 3);
         clock.Advance(TimeSpan.FromSeconds(1));   // the pauses start over after a picture
         await Until(() => _terminals.Opened.Count == 4);
         window.Close();
@@ -295,12 +301,13 @@ public sealed class PhoneTerminalTests
     [InlineData(4401, "This phone's access ended. Pair it again on the computer.", false)]
     public Task An_end_or_a_refusal_stops_the_asking(int code, string words, bool retry) => OnUi(async () =>
     {
-        var clock = new FakeTimeProvider();
+        var clock = new PauseClock();
         _ = _terminals.Add(closeCode: 4017);
         _ = _terminals.Add(closeCode: code);
         using var terminal = Open(clock);
         var window = Show(terminal, 381, 678);
 
+        await Until(() => Paused(clock) == 1);
         clock.Advance(TimeSpan.FromSeconds(1));
         await Until(() => terminal.Streaming.IsCompleted);
         clock.Advance(TimeSpan.FromMinutes(1));
@@ -316,7 +323,7 @@ public sealed class PhoneTerminalTests
     [Fact]
     public Task A_drop_while_the_computer_is_asked_again_does_not_stop_the_asking() => OnUi(async () =>
     {
-        var clock = new FakeTimeProvider();
+        var clock = new PauseClock();
         _ = _terminals.Add(closeCode: 4017);
         _terminals.AddNothing();
         var broken = _terminals.Add();
@@ -328,7 +335,7 @@ public sealed class PhoneTerminalTests
 
         foreach (var pause in (int[])[1, 2, 4])
         {
-            await Until(() => _terminals.Opened.Count == dials);
+            await Until(() => _terminals.Opened.Count == dials && Paused(clock) == dials);
             Assert.False(terminal.Streaming.IsCompleted);
             Assert.Contains(NoAnswer, Words(terminal), StringComparer.Ordinal);
             clock.Advance(TimeSpan.FromSeconds(pause));
@@ -345,7 +352,7 @@ public sealed class PhoneTerminalTests
     [Fact]
     public Task A_terminal_that_leaves_the_screen_asks_no_more() => OnUi(async () =>
     {
-        var clock = new FakeTimeProvider();
+        var clock = new PauseClock();
         _ = _terminals.Add(closeCode: 4017);
         PhoneTerminal? terminal = null;
         using var sheet = new TerminalSheet(() => terminal = Open(clock));

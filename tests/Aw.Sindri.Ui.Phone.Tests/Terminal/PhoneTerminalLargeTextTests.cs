@@ -2,7 +2,6 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -42,18 +41,15 @@ public sealed class PhoneTerminalLargeTextTests
         Assert.Empty(wall.Computers["a"].Sent);   // larger text alone resizes nothing on the computer
     });
 
+    // why: "Fit to phone" is on without a tap, so it must not take the text size away that the person chose for the whole phone
     [Fact]
-    public Task Fit_to_phone_wins_over_the_text_size() => WallScreen.OnUi(Largest, async () =>
+    public Task Fit_to_phone_asks_for_what_fits_at_the_chosen_text_size() => WallScreen.OnUi(Largest, async () =>
     {
         using var wall = await WallScreen.Show(40, 381);
         var pane = wall.Panes()[0];
+
         Assert.Equal(17, pane.TerminalFontSize, 0.001);
-
-        var fit = wall.Area(wall.Buttons("Fit to phone")[0]).Center;
-        wall.Window.TouchEnd(wall.Window.TouchBegin(fit), fit);
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal(11, pane.TerminalFontSize);
+        Assert.Equal((int)(pane.FindAncestorOfType<ScrollViewer>()!.Viewport.Width / pane.CellSize.Width), Assert.Single(wall.Computers["a"].Sizes).Cols);
     });
 
     [Fact]
@@ -87,24 +83,17 @@ public sealed class PhoneTerminalLargeTextTests
     });
 
     [Fact]
-    public Task With_Fit_to_phone_on_another_text_size_moves_and_asks_nothing() => WallScreen.OnUi(1, async () =>
+    public Task With_Fit_to_phone_on_a_larger_text_size_asks_for_fewer_columns() => WallScreen.OnUi(1, async () =>
     {
-        var (terminal, window, scroll, pane, computer) = await Scrollable();
+        var (terminal, window, _, _, computer) = await Scrollable();
         using var shown = terminal;
-        var fit = window.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(AutomationProperties.GetName(b), "Fit to phone", StringComparison.Ordinal));
-        var at = fit.TranslatePoint(new Point(fit.Bounds.Width / 2, fit.Bounds.Height / 2), window)!.Value;
-        window.TouchEnd(window.TouchBegin(at), at);
-        Dispatcher.UIThread.RunJobs();
-        scroll.Offset = new Vector(45 * pane.CellSize.Width, 10 * pane.CellSize.Height);
-        Dispatcher.UIThread.RunJobs();
-        var (place, asked) = (scroll.Offset, computer.Sent.Count);
+        var before = Assert.Single(computer.Sizes);
 
         PhoneTextScale.Apply(Application.Current!.Resources, 1.5);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(11, pane.TerminalFontSize);
-        Assert.Equal(place, scroll.Offset);
-        Assert.Equal(asked, computer.Sent.Count);
+        Assert.Equal(2, computer.Sizes.Count);
+        Assert.True(computer.Sizes[1].Cols < before.Cols, $"{computer.Sizes[1]} after {before}");
         window.Close();
     });
 
