@@ -52,6 +52,12 @@ internal sealed class OllamaEmbedder : IEmbedder, IDisposable
         return settings.Model ?? _pin.Name;
     }
 
+    public string IdentityFor(EmbeddingsSettings settings)
+    {
+        var model = ModelFor(settings);
+        return string.Equals(model, _pin.Name, StringComparison.Ordinal) ? model + "@" + _pin.Digest : model;
+    }
+
     public async ValueTask<Result<Unit>> Probe(EmbeddingsSettings settings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);

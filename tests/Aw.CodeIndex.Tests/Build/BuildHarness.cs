@@ -37,7 +37,7 @@ internal sealed class BuildHarness
 
     public FakeEmbedder Embedder { get; init; } = new();
 
-    public CodeIndexSettings Settings { get; init; } = CodeIndexSettings.Default;
+    public CodeIndexSettings Settings { get; set; } = CodeIndexSettings.Default;
 
     public CodeIndexRepo Repo => new(Name, "/work/api", Settings);
 

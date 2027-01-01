@@ -17,6 +17,19 @@ public interface ICardReplyTerminal
     /// <returns>False also for an agent whose box can't be read.</returns>
     public ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken);
 
+    /// <summary>Whether the agent has drawn its input box or a question. A resumed Claude Code reports its start before it draws, and text typed then can get lost (issue 7124).</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="cancellationToken">Cancels the look.</param>
+    /// <returns>False also when the screen can't be read.</returns>
+    public ValueTask<bool> HasDrawn(LaunchId launch, CancellationToken cancellationToken);
+
+    /// <summary>Whether a typed line still stands in the agent's input box.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="line">The line as it was given to <see cref="Send"/>.</param>
+    /// <param name="cancellationToken">Cancels the look.</param>
+    /// <returns>False also when no box can be read.</returns>
+    public ValueTask<bool> Holds(LaunchId launch, string line, CancellationToken cancellationToken);
+
     /// <summary>Types one line and Enter.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="line">One line without control characters.</param>

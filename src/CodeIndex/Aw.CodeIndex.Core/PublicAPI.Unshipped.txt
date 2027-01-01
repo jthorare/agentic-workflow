@@ -1760,3 +1760,8 @@ override Aw.CodeIndex.Core.Model.EdgeSync.ToString() -> string!
 static Aw.CodeIndex.Core.Model.EdgeSync.operator !=(Aw.CodeIndex.Core.Model.EdgeSync? left, Aw.CodeIndex.Core.Model.EdgeSync? right) -> bool
 static Aw.CodeIndex.Core.Model.EdgeSync.operator ==(Aw.CodeIndex.Core.Model.EdgeSync? left, Aw.CodeIndex.Core.Model.EdgeSync? right) -> bool
 static readonly Aw.CodeIndex.Core.CodeIndexErrors.IndexOff -> Aw.Kernel.ErrorDefinition!
+Aw.CodeIndex.Core.Embedding.EmbeddingsLayer.NeedsBuild(System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.LayerRecord!>! layers, Aw.CodeIndex.Core.Model.EmbeddingsSettings! settings) -> bool
+Aw.CodeIndex.Core.Embedding.EmbeddingsLayer.StampWithModel(string! stamp, Aw.CodeIndex.Core.Model.EmbeddingsSettings! settings) -> string!
+Aw.CodeIndex.Core.Ports.IEmbedder.IdentityFor(Aw.CodeIndex.Core.Model.EmbeddingsSettings! settings) -> string!
+static Aw.CodeIndex.Core.Planning.StructureStamp.ReadForAnotherModel(System.Collections.Generic.IReadOnlyList<Aw.CodeIndex.Core.Model.LayerRecord!>! layers, string! model) -> bool
+static Aw.CodeIndex.Core.Planning.StructureStamp.WithModel(string! stamp, string! model) -> string!

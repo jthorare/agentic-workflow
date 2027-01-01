@@ -181,6 +181,43 @@ public sealed class BoardFencingTests
         }
     }
 
+    // issue 6224: the detail quotes the failed launch's own message, which a program on the computer wrote
+    [Fact, Trait("Lane", "unit")]
+    public async Task Why_a_cards_agent_did_not_start_is_fenced_alone_and_inside_the_card()
+    {
+        var seat = new CardAgentSeat(1, "none", "ended", "wake", Resumable: true, Queued: 0, [])
+        {
+            LastFailure = new CardSeatRefusal("SND-X-001", Attack, "Press Resume to try again."),
+        };
+
+        using var alone = await Render(new BoardFencing(SliceHarness.Json).Seat(seat));
+        using var inCard = await Render(new BoardFencing(SliceHarness.Json).Card(SampleCard() with { Agent = seat }));
+
+        foreach (var read in new[] { alone.RootElement, inCard.RootElement.GetProperty("agent") })
+        {
+            AssertRefusalFenced(read.GetProperty("lastFailure"));
+        }
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Why_an_ended_agent_cannot_resume_is_fenced_on_a_board()
+    {
+        var at = DateTimeOffset.UnixEpoch;
+        var board = new BoardRow(BoardId.From("brd-1"), "Board", ["Todo"], Repo: null, at);
+        var card = new BoardCardView(SampleRow(board.Id, at), Pr: null, [], []) { AgentEnded = true, ResumeRefusal = new CardSeatRefusal("SND-X-001", Attack, "Press Resume to try again.") };
+        var answer = new GetBoardsResponse(new AsOf(0, 0, ProjectedAt: null, Rebuilding: false, Stalled: false), [board], new ComposedBoard(board, [card], [], 0, Github: null), []);
+
+        using var read = await Render(new BoardFencing(SliceHarness.Json).Boards(answer));
+
+        AssertRefusalFenced(read.RootElement.GetProperty("board").GetProperty("cards")[0].GetProperty("resumeRefusal"));
+    }
+
+    private static void AssertRefusalFenced(JsonElement refusal)
+    {
+        AssertFenced(refusal.GetProperty("detail").GetString());
+        Assert.Equal(("SND-X-001", "Press Resume to try again."), (refusal.GetProperty("code").GetString(), refusal.GetProperty("fix").GetString()));
+    }
+
     // the message is cut to 80 characters before the fence goes around it, so the fence closes also with half an emoji at the cut
     [Fact, Trait("Lane", "unit")]
     public async Task A_waiting_reply_is_cut_first_and_then_fenced_whole()

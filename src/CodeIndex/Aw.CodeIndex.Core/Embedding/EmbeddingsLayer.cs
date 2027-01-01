@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.CodeIndex.Core.Model;
+using Aw.CodeIndex.Core.Planning;
 using Aw.CodeIndex.Core.Ports;
 using Aw.Kernel;
 
@@ -13,6 +14,22 @@ namespace Aw.CodeIndex.Core.Embedding;
 /// <param name="clock">The time source.</param>
 public sealed class EmbeddingsLayer(IEmbedder embedder, TimeProvider clock)
 {
+    /// <summary>The structure stamp a build wants, with the settings' model on it (<see cref="StructureStamp.WithModel"/>).</summary>
+    /// <param name="stamp">The parser's and settings' stamp.</param>
+    /// <param name="settings">The embeddings settings.</param>
+    /// <returns>The stamp.</returns>
+    public string StampWithModel(string stamp, EmbeddingsSettings settings) => StructureStamp.WithModel(stamp, embedder.IdentityFor(settings));
+
+    /// <summary>Whether only a build can make this model's vectors: the index was read for another one, and the texts of its embedded symbols are gone.</summary>
+    /// <param name="layers">The index's layer rows.</param>
+    /// <param name="settings">The embeddings settings.</param>
+    /// <returns>False when the layer is off.</returns>
+    public bool NeedsBuild(IReadOnlyList<LayerRecord> layers, EmbeddingsSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return settings.Enabled && StructureStamp.ReadForAnotherModel(layers, embedder.IdentityFor(settings));
+    }
+
     /// <summary>Records the layer's row from the counts, without calling the model: ok when every symbol has a vector, pending while some have not (the embed slice finishes them), disabled when the profile turns embeddings off.</summary>
     /// <param name="build">The build file.</param>
     /// <param name="settings">The embeddings settings.</param>

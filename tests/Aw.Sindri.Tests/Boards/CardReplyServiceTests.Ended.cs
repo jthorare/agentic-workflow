@@ -37,6 +37,7 @@ public sealed partial class CardReplyServiceTests
         Assert.True(told.IsSuccess, told.IsError ? told.Error.Message : null);
         var asked = Assert.Single(await Requests(w));
         Assert.Equal(("resumed", "same", asked.Launch.Value), (told.Value.Outcome, told.Value.Conversation, told.Value.Launch));
+        Assert.Equal("queued", told.Value.Text);   // the agent comes back, and the text has not arrived yet
         Assert.Equal((LaunchMode.Resume, (LaunchId?)_launch, "claude-code"), (asked.Mode, asked.Resumes, asked.Target.Value));
         _ = Assert.NotNull(asked.Card);
         Assert.False(asked.CardKnown);   // nothing says this conversation was started for the card

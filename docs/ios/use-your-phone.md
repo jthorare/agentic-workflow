@@ -1,6 +1,6 @@
 # Use your phone
 
-What you can do in the Sindri app on the iPhone after you pair it. Names on this page are samples.
+What you can do in the Sindri app on the iPhone after you [pair it](pair-your-phone.md). Names on this page are samples.
 
 The app has five tabs: **Boards**, **Needs You**, **Wall**, **Mate** and **Usage**. The computer's name is at the top. Tap the name to see **Computers**.
 

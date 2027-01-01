@@ -36,6 +36,6 @@ internal sealed class ApproveWorkshopService(ICallerContextAccessor callers, Wor
 
         return string.Equals(plan.Value.Hash, request.Hash, StringComparison.Ordinal)
             ? await approvals.Keep(new WorkshopApproval(found.Value.Repo, found.Value.Root, plan.Value.Hash, clock.GetUtcNow(), callers.Current?.Actor ?? "human"), cancellationToken).ConfigureAwait(false)
-            : SindriErrors.WorkshopChanged.With("the steps in the file are no longer the ones you read (fix: sindri workshop show)");
+            : SindriErrors.WorkshopChanged.With("the steps or a settings file are no longer the ones you read (fix: sindri workshop show)");
     }
 }

@@ -64,6 +64,11 @@ public sealed class EmbedCodeIndexService(IIndexStore store, EmbeddingsLayer lay
                 return CodeIndexErrors.IndexNotBuilt.With($"There is no index for '{repo.Name.Value}' to embed yet.");
             }
 
+            if (layer.NeedsBuild(previous.Layers, repo.Settings.Embeddings))
+            {
+                return CodeIndexErrors.PinMismatch.With($"'{repo.Name.Value}' was indexed for another embedding model than the profile names; build the index first.");
+            }
+
             var ran = await layer.Run(begun.Value, repo.Settings.Embeddings, request.Progress, CodeIndexRules.MaxEmbeddedPerBuild, cancellationToken).ConfigureAwait(false);
             if (ran.IsError)
             {
