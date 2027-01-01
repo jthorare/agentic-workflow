@@ -311,15 +311,17 @@ JSON
   [ "$(jq '[.. | .command? // empty | select(contains("shell_pid\""))] | length' "$f")" = 2 ] || fail "dry-run changed settings.json"
   claude_install_settings >/dev/null 2>&1 || fail "install failed"
   [ "$(jq '[.. | .command? // empty | select(contains("$HOME/.claude/shell_pid\""))] | length' "$f")" = 0 ] || fail "legacy commands remain"
+  mkdir -p "$HOME/.agentic-workflow/bin/cs/current"
+  ln -s /usr/bin/true "$HOME/.agentic-workflow/bin/cs/current/aw-hook"
+  claude_native_hooks || fail "native migration failed"
   for e in Stop PreToolUse; do
-    [ "$(jq --arg e "$e" '[.hooks[$e][].hooks[] | select(.command | endswith("# aw:winch"))] | length' "$f")" = 1 ] || fail "$e: expected exactly one aw:winch hook"
+    jq -e --arg e "$e" '[.hooks[$e][].hooks[].command] | length == 1 and (.[0] | endswith(",winch # aw:native"))' "$f" >/dev/null || fail "$e: expected one native winch"
   done
-  jq -e '.hooks.Stop | any(.[].hooks[]; .command == "~/.claude/hooks/done-gate.sh")' "$f" >/dev/null || fail "done-gate removed"
-  jq -e '.hooks.PreToolUse | any(.[].hooks[]; .command == "~/.claude/hooks/scope-gate.sh")' "$f" >/dev/null || fail "scope-gate removed"
-  [ "$(jq '.hooks.Stop | length' "$f")" = 2 ] && [ "$(jq '.hooks.PreToolUse | length' "$f")" = 2 ] || fail "unexpected group count"
-  jq -e '.hooks.Stop[].hooks[] | select(.command | endswith("# aw:winch")) | .command | contains("shell_pid.d")' "$f" >/dev/null || fail "winch hook is not per-tty"
+  jq -e '.hooks.Stop[0].hooks[0].command | contains("--only done-gate,winch")' "$f" >/dev/null || fail "done-gate removed"
+  jq -e '.hooks.PreToolUse[0].hooks[0].command | contains("--only scope-gate,winch")' "$f" >/dev/null || fail "scope-gate removed"
   before="$(cat "$f")"
   claude_install_settings >/dev/null 2>&1 || fail "second install failed"
+  claude_native_hooks || fail "second native migration failed"
   after="$(cat "$f")"
   [ "$before" = "$after" ] || fail "second install changed settings.json"
   teardown_env
@@ -831,7 +833,7 @@ hook_install() {
 test_hook_installers_write_into_an_empty_config() {
   local p blank f out entry
   for p in claude claude-settings codex cursor antigravity; do
-    entry=block-destructive; [ "$p" != claude-settings ] || entry='# aw:winch'
+    entry=block-destructive; [ "$p" != claude-settings ] || entry='# aw:native'
     for blank in '' $' \n\t\n'; do
       setup_env
       f="$(hook_config "$p")"; mkdir -p "$(dirname "$f")"; printf '%s' "$blank" > "$f"
