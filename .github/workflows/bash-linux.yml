@@ -1,0 +1,71 @@
+# Bash on Linux — the suites a pull request changes, and the suites that test a script it changes, on ubuntu. ci.yml runs
+# every suite on macOS only, so a fault that shows only with GNU tools or bash 5 reached main unseen.
+#
+# A file of its own: its paths filter means a pull request with no script change starts no job at all, and `CI result`
+# does not wait for it (not required). Same rules as ci.yml: contents: read, actions pinned to a SHA, no secrets.
+# scripts/tests/ci-changed-suites.test.sh holds it.
+name: Bash on Linux
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: ['**.sh', '.githooks/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bash-linux-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  changed-suites:
+    name: Changed bash suites (Linux)
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # HEAD is the merge commit; its first parent is the base, so two commits hold the pull request's diff
+          fetch-depth: 2
+          persist-credentials: false
+      - id: select
+        name: Choose the suites
+        run: |
+          suites="$(bash scripts/ci/changed-suites.sh HEAD^1)"
+          printf '%s\n' "$suites"
+          { echo 'suites<<END'; printf '%s\n' "$suites"; echo END; } >> "$GITHUB_OUTPUT"
+          [ -z "$suites" ] || echo "run=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.select.outputs.run == 'true'
+        with:
+          node-version-file: .nvmrc
+      # Some suites dotnet-build a tool themselves, as in ci.yml's job.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: steps.select.outputs.run == 'true'
+        with:
+          global-json-file: global.json
+      - name: NuGet package cache
+        if: steps.select.outputs.run == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
+      - name: sqlite3
+        if: steps.select.outputs.run == 'true'
+        run: |
+          command -v sqlite3 || { sudo apt-get update -qq && sudo apt-get install -y -qq sqlite3; }
+          sqlite3 --version
+      - name: Run the chosen suites
+        if: steps.select.outputs.run == 'true'
+        env:
+          SUITES: ${{ steps.select.outputs.suites }}
+        run: |
+          args=()
+          while IFS= read -r suite; do [ -z "$suite" ] || args+=("$suite"); done <<< "$SUITES"
+          bash scripts/ci/tmp-leak-check.sh -- bash scripts/ci/bash-tests.sh --only "${args[@]}"

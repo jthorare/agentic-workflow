@@ -30,6 +30,7 @@ put two/tests/run.test.sh 'bash "$HERE/../run.sh"'
 put .githooks/pre-commit 'echo hook'
 put scripts/tests/hook.test.sh 'bash "$ROOT/.githooks/pre-commit"'
 put README.md 'solo.sh'
+chmod +x "$repo/.githooks/pre-commit"
 g add -A && g commit -qm base || exit 2
 base="$(g rev-parse HEAD)"
 
@@ -73,6 +74,9 @@ out="$(only s/par.test.sh)"; rc=$?
 out="$(only s/par.test.sh s/ser.test.sh)"; rc=$?
 [ "$rc" = 0 ] && grep -qF 'bash suites: 2 run, 0 failed' <<<"$out" && grep -qF 'PASS  ser  s/ser.test.sh' <<<"$out" \
   && ok "--only keeps a serial suite serial" || fail "--only with a serial suite: rc $rc: $out"
+out="$(only s/ser.test.sh)"; rc=$?
+[ "$rc" = 0 ] && grep -qF 'bash suites: 1 run, 0 failed' <<<"$out" && ok "--only with serial suites alone" \
+  || fail "--only with a serial suite alone: rc $rc: $out"
 out="$(only s/red.test.sh)"; rc=$?
 [ "$rc" = 1 ] && ok "--only is red for a red suite" || fail "a red suite exits $rc"
 only s/gone.test.sh >/dev/null; rc=$?
@@ -94,7 +98,7 @@ if [ -f "$WF" ]; then
     && ok "it may only read" || fail "permissions are more than contents: read"
   loose="$(grep -E '^ *(- )?uses:' "$WF" | grep -vE '@[0-9a-f]{40} # v' || true)"
   [ -z "$loose" ] && ok "every action is pinned" || fail "not pinned: $loose"
-  grep -qE 'pull_request_target|workflow_run|secrets\.' "$WF" && fail "a forbidden trigger or a secret" || ok "no secret, no forbidden trigger"
+  grep -vE '^ *#' "$WF" | grep -E 'pull_request_target|workflow_run|secrets\.' >/dev/null && fail "a forbidden trigger or a secret" || ok "no secret, no forbidden trigger"
   grep -qF 'bash-linux' "$ROOT/.github/workflows/ci.yml" && fail "ci.yml depends on it" || ok "CI result does not wait for it"
 else
   fail "no .github/workflows/bash-linux.yml"
