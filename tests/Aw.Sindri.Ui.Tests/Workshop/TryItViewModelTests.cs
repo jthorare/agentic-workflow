@@ -538,4 +538,84 @@ public sealed class TryItViewModelTests
         Assert.Empty(trying.Steps);
         Assert.False(Called("write"));
     }
+
+    [Fact]
+    public async Task Leaving_during_the_draft_read_shows_no_draft()
+    {
+        var trying = await NoFile();
+        _api.WorkshopDraft = Draft("d1");
+        _api.WorkshopDraftGate = new TaskCompletionSource();
+
+        var drafting = trying.DraftFile();
+        trying.Back();
+        _api.WorkshopDraftGate.SetResult();
+        await drafting;
+
+        Assert.Equal((TryStage.None, 1), (trying.Stage, _back));
+        Assert.False(Called("write"));
+    }
+
+    [Fact]
+    public async Task Leaving_during_the_write_shows_no_saved_note()
+    {
+        var trying = await NoFile();
+        _api.WorkshopDraft = Draft("d1");
+        await trying.DraftFile();
+        _api.WrittenWorkshopDraft = new WrittenWorkshopDraftView("demo-app", Tree + "/.agentic-workflow/workshop.json", "d1");
+        _api.WrittenWorkshopDraftGate = new TaskCompletionSource();
+        Workshop(approved: true);
+
+        var saving = trying.SaveDraft();
+        trying.Leave();
+        _api.WrittenWorkshopDraftGate.SetResult();
+        await saving;
+
+        Assert.Equal(TryStage.None, trying.Stage);
+        Assert.DoesNotContain("Saved", trying.Note, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_file_that_appeared_meanwhile_is_read_as_saved_and_asks_for_the_approval()
+    {
+        var trying = await NoFile();
+        _api.WorkshopDraft = Draft("d1");
+        await trying.DraftFile();
+        _api.WrittenWorkshopDraft = new Error("SND-WORKSHOP-010", ErrorKind.Conflict, "A workshop file is already there.");
+        Workshop(approved: false);
+
+        await trying.SaveDraft();
+
+        Assert.Equal((TryStage.Ask, "A workshop file is already there."), (trying.Stage, trying.Note));
+        Assert.False(trying.IsBusy);
+    }
+
+    [Fact]
+    public async Task Another_write_error_keeps_the_draft_and_its_buttons()
+    {
+        var trying = await NoFile();
+        _api.WorkshopDraft = Draft("d1");
+        await trying.DraftFile();
+        _api.WrittenWorkshopDraft = new Error("SND-WORKSHOP-004", ErrorKind.Unavailable, "The file could not be written.");
+
+        await trying.SaveDraft();
+
+        Assert.Equal((TryStage.Draft, "The file could not be written."), (trying.Stage, trying.Note));
+        Assert.False(trying.IsBusy);
+        Assert.True(trying.CanSaveDraft);
+    }
+
+    [Fact]
+    public async Task A_draft_for_a_repo_that_already_has_a_file_shows_no_draft()
+    {
+        var trying = await NoFile();
+        Workshop(approved: false);
+        _api.WorkshopDraft = new WorkshopDraftView("demo-app", Tree, "d1", Exists: true, ["package.json"], [], [Server("npm", "run", "dev")]);
+
+        await trying.DraftFile();
+
+        Assert.NotEqual(TryStage.Draft, trying.Stage);
+        Assert.False(trying.CanSaveDraft);
+        Assert.False(trying.IsBusy);
+        Assert.False(Called("write"));
+    }
 }

@@ -12,9 +12,35 @@ internal sealed partial class FakeSindriApi
     /// <summary>What WriteWorkshopDraft answers.</summary>
     public Result<WrittenWorkshopDraftView>? WrittenWorkshopDraft { get; set; }
 
-    /// <inheritdoc />
-    public Task<Result<WorkshopDraftView>> GetWorkshopDraft(Uri api, string worktree, CancellationToken cancellationToken) => Recorded("draft " + worktree, WorkshopDraft);
+    /// <summary>When set, GetWorkshopDraft records its call and then waits for it (the read stays in flight).</summary>
+    public TaskCompletionSource? WorkshopDraftGate { get; set; }
+
+    /// <summary>When set, WriteWorkshopDraft records its call and then waits for it (the write stays in flight).</summary>
+    public TaskCompletionSource? WrittenWorkshopDraftGate { get; set; }
 
     /// <inheritdoc />
-    public Task<Result<WrittenWorkshopDraftView>> WriteWorkshopDraft(Uri api, WriteWorkshopDraftBody body, CancellationToken cancellationToken) => Recorded("write " + body.Hash, WrittenWorkshopDraft);
+    public async Task<Result<WorkshopDraftView>> GetWorkshopDraft(Uri api, string worktree, CancellationToken cancellationToken)
+    {
+        var answer = Recorded("draft " + worktree, WorkshopDraft);
+        if (WorkshopDraftGate is { } gate)
+        {
+            // no token: the answer arrives late, after the person left, and the view model must drop it
+            await gate.Task.ConfigureAwait(false);
+        }
+
+        return await answer.ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<WrittenWorkshopDraftView>> WriteWorkshopDraft(Uri api, WriteWorkshopDraftBody body, CancellationToken cancellationToken)
+    {
+        var answer = Recorded("write " + body.Hash, WrittenWorkshopDraft);
+        if (WrittenWorkshopDraftGate is { } gate)
+        {
+            // no token: the answer arrives late, after the person left, and the view model must drop it
+            await gate.Task.ConfigureAwait(false);
+        }
+
+        return await answer.ConfigureAwait(false);
+    }
 }
