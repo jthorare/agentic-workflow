@@ -20,7 +20,8 @@ internal sealed class FakeClaudePrompt : IDisposable
     /// <param name="next">The whole screen from the first typed text on; empty: the prompt stays.</param>
     /// <param name="late">How many reads after the first key still show the empty box, and no mode.</param>
     /// <param name="unread">How many reads after the first key fail.</param>
-    internal FakeClaudePrompt(string mode, string box = "", bool hidden = false, string suggestion = "", string next = "", int late = 0, int unread = 0)
+    /// <param name="name">The session's name in the rule above the box. Every launch of Sindri has one.</param>
+    internal FakeClaudePrompt(string mode, string box = "", bool hidden = false, string suggestion = "", string next = "", int late = 0, int unread = 0, string name = "snd-LCH-ffa2edfaad4f370390219938d961eb06")
     {
         File.WriteAllText(At("next"), next);
         File.WriteAllText(At("unread"), unread.ToString(CultureInfo.InvariantCulture));
@@ -31,7 +32,7 @@ internal sealed class FakeClaudePrompt : IDisposable
         File.WriteAllText(At("sent"), string.Empty);
         File.WriteAllText(At("keys"), string.Empty);
         var script = At("fake-tmux");
-        _ = ExecutableScript.Write(script, $"cd '{_tmux.Scratch}'\nhidden={(hidden ? "1" : "0")}\n" + Script);
+        _ = ExecutableScript.Write(script, $"cd '{_tmux.Scratch}'\nhidden={(hidden ? "1" : "0")}\nname='{name}'\n" + Script);
         Host = new TmuxSessionHost(new TmuxHostOptions(script, "never-a-server"));
     }
 
@@ -65,7 +66,10 @@ internal sealed class FakeClaudePrompt : IDisposable
             case " $* " in *" -e "*) dim='\033[2m'; color='\033[38;5;2m'; plain='\033[0m';; *) dim=''; color=''; plain='';; esac
             [ -n "$box" ] || box="$dim$(cat suggestion)$plain"
             mark='❯'; case "$box" in '!'*) mark='!'; box=${box#!};; esac
-            printf "Done.\n$color%s$plain\n$mark %b\n%s\n" "$rule" "$box" "$rule"
+            top=$rule; [ -z "$name" ] || top="$rule $name ─"
+            # a box that is too small for its text shows the end only, without the mark
+            [ "${#box}" -le 400 ] || { box=$(printf '%s' "$box" | tail -c 200); mark=' '; top="─── ↑ 2 more $top"; }
+            printf "Done.\n$color%s$plain\n$mark %b\n%s\n" "$top" "$box" "$rule"
             case "$hidden$mode" in 0insert) echo '  -- INSERT -- auto mode on';; 0visual) echo '  -- VISUAL -- auto mode on';; *) echo '  auto mode on';; esac;;
           *" send-keys "*)
             printf '%s\n' "$last" >> keys

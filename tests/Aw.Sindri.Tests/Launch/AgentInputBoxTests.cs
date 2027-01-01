@@ -18,6 +18,9 @@ public sealed class AgentInputBoxTests
     [InlineData("─── ↑ 12 more ───   ", "  merge main, strict build and your own classes, push once and\n  send me the head.")]
     [InlineData("─ ↑ 1 more ─", "sses, push once and\nsend me the head.")]
     [InlineData("─── ↑ 4 more", "  merge main, strict build and your own classes, push once and\n  send me the head.")]
+    [InlineData("─── ↑ 2 more ──────────────────────── snd-LCH-ffa2edfaad4f370390219938d961eb06 ─", "  merge main, strict build and your own classes, push once and\n  send me the head.")]
+    [InlineData("─── ↑ 2 more ──── fix the login page ─", "  merge main, strict build and your own classes, push once and\n  send me the head.")]
+    [InlineData("─── ↑ 10 more  snd-LCH-ffa2edfaad4f370390… ─", "  merge main, strict build and your own classes, push once and\n  send me the head.")]
     public void A_scrolled_box_without_a_prompt_mark_holds_the_end_of_a_long_message(string topRule, string body)
     {
         var screen = "Done.\n" + topRule + "\n" + body + "\n" + BottomRule;
@@ -95,6 +98,7 @@ public sealed class AgentInputBoxTests
     [Theory]
     [InlineData("─── ↑ 3 more ───\n\n  merge main, strict build\n" + BottomRule + "  -- INSERT --\n")]
     [InlineData("─── ↑ 3 more ───\n   \n" + BottomRule + "  -- INSERT --\n")]
+    [InlineData("─── ↑ 3 more ─── snd-LCH-ffa2edfa ─\n  merge main, strict build\n" + BottomRule + "  -- INSERT --\n")]
     public void A_scrolled_box_with_blank_visible_lines_reads_as_a_draft_without_crashing(string screen)
     {
         var read = PromptScreen.Read(screen);
