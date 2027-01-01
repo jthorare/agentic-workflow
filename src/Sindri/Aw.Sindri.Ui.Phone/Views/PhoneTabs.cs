@@ -1,3 +1,6 @@
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.SessionPage;
@@ -7,17 +10,45 @@ using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
-/// <summary>The tabs of a connected computer, in the order of the bar. A new tab is one line here.</summary>
+/// <summary>The ordered slots of the bar. Feature modules can supply a slot's model and view.</summary>
 internal static class PhoneTabs
 {
-    internal static IReadOnlyList<PhoneTabKind> All { get; } =
+    internal static IReadOnlyList<PhoneTabKind> All => PhoneTabRegistry.Shared.BuildAll(
     [
-        new("Boards", Boards, static () => new BoardsView(), PhoneIcons.Boards),
-        new("Needs You", static c => c.NeedsYou.Tab = new NeedsYouViewModel(c.Api, c.Address, c.Owner, c.Clock), static () => new NeedsYouView(), PhoneIcons.NeedsYou),
-        new("Wall", static c => Offer(Wall(c), c), static () => new PhoneWallView(), PhoneIcons.LiveWall),
-        new("Mate", MateTab.For, static () => new PhoneMateView(), PhoneIcons.Mate) { Beside = static () => new MateRowView() },
-        new("Usage", static c => new UsageViewModel(c.Api, c.Address, c.Clock), static () => new UsageView(), PhoneIcons.Usage),
-    ];
+        new("Boards", Boards, static () => new BoardsView(), PhoneIcons.Boards) { Id = PhoneTabId.Boards },
+        Placeholder(PhoneTabId.Projects, "Projects", PhoneIcons.Projects),
+        Placeholder(PhoneTabId.Reviews, "Reviews", PhoneIcons.Reviews),
+        new("Needs You", static c => c.NeedsYou.Tab = new NeedsYouViewModel(c.Api, c.Address, c.Owner, c.Clock),
+            static () => new NeedsYouView(), PhoneIcons.NeedsYou) { Id = PhoneTabId.NeedsYou },
+        new("Mate", Mate, static () => new PhoneMateView(), PhoneIcons.Mate) { Id = PhoneTabId.Mate, Beside = static () => new MateRowView() },
+        new("Wall", static c => Offer(Wall(c), c), static () => new PhoneWallView(), PhoneIcons.LiveWall) { Id = PhoneTabId.Wall },
+        new("Usage", static c => new UsageViewModel(c.Api, c.Address, c.Clock), static () => new UsageView(), PhoneIcons.Usage) { Id = PhoneTabId.Usage },
+    ]);
+
+    private static PhoneTabKind Placeholder(PhoneTabId id, string label, string icon) =>
+        new(label, static _ => new PendingTab(), () => new TextBlock
+        {
+            Text = $"{label} is available on your computer. Phone support is coming soon.",
+            TextWrapping = TextWrapping.Wrap,
+            TextAlignment = TextAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Avalonia.Thickness(16),
+        }, icon)
+        { Id = id };
+
+    private static MateTab Mate(PhoneTabContext context)
+    {
+        var tab = MateTab.For(context);
+        context.MateRequested = request =>
+        {
+            if (tab.Chat.Draft.Length == 0)
+            {
+                tab.Chat.Draft = request.Prompt;
+            }
+        };
+        return tab;
+    }
 
     // why: the form and the wall don't know each other (ARCH-CYCLE-001): a start says the session's name, and the wall follows it
     internal static PhoneWallViewModel Offer(PhoneWallViewModel wall, PhoneTabContext context)
@@ -33,7 +64,12 @@ internal static class PhoneTabs
             }
         });
 #pragma warning restore CA2000
-        wall.StartAgent = new PhoneCommand(() => context.Show(new PhonePage(StartWords.Title, form.Opened(), static () => new StartView()) { Closes = true }));
+        context.StartRequested = (repo, prompt) =>
+        {
+            form.Prefill(repo, prompt);
+            context.Show(new PhonePage(StartWords.Title, form.Opened(), static () => new StartView()) { Closes = true });
+        };
+        wall.StartAgent = new PhoneCommand(() => context.OpenStartAgent());
         return wall;
     }
 
@@ -48,6 +84,8 @@ internal static class PhoneTabs
         void Terminal(string title, WallTarget target) => context.Show(target.HasChat
             ? new PhonePage(title, SessionTab.For(context, target), static () => new SessionPageView())
             : new PhonePage(title, new TerminalSheet(() => (open ??= PhoneTerminal.For(context))(target)), static () => new TerminalSheetView()));
-        return new(context.Api, context.Address, new BoardDoors(Terminal, context.NeedsYou), context.Clock);
+        var boards = new BoardsViewModel(context.Api, context.Address, new BoardDoors(Terminal, context.NeedsYou), context.Clock);
+        context.BoardRequested = boards.Request;
+        return boards;
     }
 }
