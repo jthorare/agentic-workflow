@@ -44,7 +44,7 @@ public sealed class RemoteVerbsTests
     public void Status_while_on_prints_the_ssh_command_the_address_and_each_device()
     {
         var status = new RemoteStatusResponse(Enabled: true, Running: true, Listening: true, ClosedReason: null, 7411, Install, "dev", Tunnel, Url,
-            [new RemoteDeviceView(_id, "phone", KnownInstants.Epoch, KnownInstants.Epoch.AddMinutes(5), KnownInstants.Epoch.AddDays(30), RevokedAt: null)]);
+            [new RemoteDeviceView(_id, "phone", KnownInstants.Epoch, KnownInstants.Epoch.AddMinutes(5), KnownInstants.Epoch.AddDays(30), RevokedAt: null) { Notifications = true }]);
 
         var text = RemoteVerbs.StatusText(status, fence: false);
 
@@ -53,7 +53,16 @@ public sealed class RemoteVerbsTests
             + "a tunnel from another machine:  " + Tunnel + "\n"
             + "then the address there:         " + Url + "\n"
             + _id.Value + "  phone  paired " + At(KnownInstants.Epoch) + "  last seen " + At(KnownInstants.Epoch.AddMinutes(5))
-            + "  ends " + At(KnownInstants.Epoch.AddDays(30)) + " unless used\n", text);
+            + "  ends " + At(KnownInstants.Epoch.AddDays(30)) + " unless used  notifications on\n", text);
+    }
+
+    [Fact]
+    public void Status_says_notifications_are_off_for_a_device_that_gave_no_address()
+    {
+        var status = new RemoteStatusResponse(Enabled: true, Running: true, Listening: true, ClosedReason: null, 7411, Install, "dev", Tunnel, Url,
+            [new RemoteDeviceView(_id, "phone", KnownInstants.Epoch, LastSeenAt: null, KnownInstants.Epoch.AddDays(30), RevokedAt: null)]);
+
+        Assert.Contains("unless used  notifications off\n", RemoteVerbs.StatusText(status, fence: false), StringComparison.Ordinal);
     }
 
     [Theory]
