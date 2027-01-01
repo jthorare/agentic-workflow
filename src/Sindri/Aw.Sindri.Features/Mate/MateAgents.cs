@@ -43,7 +43,14 @@ internal sealed class MateAgents(IAgentCatalog catalog, IStartChecks checks, IMo
             return catalog.Resolve(agent) is { } entry ? await Model(entry, cancellationToken).ConfigureAwait(false) : null;
         }
 
-        return kept.Model is { } model && Listed(model, await models.ModelsOf(agent, cancellationToken).ConfigureAwait(false)) ? model : null;
+        if (kept.Model is not { } model)
+        {
+            return null;
+        }
+
+        // An empty list is a read that failed, not a delisted model: keep the pick.
+        var listed = await models.ModelsOf(agent, cancellationToken).ConfigureAwait(false);
+        return listed.Count == 0 || Listed(model, listed) ? model : null;
     }
 
     private static bool IsAntigravity(AgentId agent) => string.Equals(agent.Value, MateModels.Antigravity, StringComparison.Ordinal);
