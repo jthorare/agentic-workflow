@@ -15,4 +15,9 @@ public sealed record ReviewPageThread(
     int? Line,
     bool Resolved,
     bool Outdated,
-    IReadOnlyList<ReviewPageComment> Comments);
+    IReadOnlyList<ReviewPageComment> Comments)
+{
+    /// <summary>Whether <see cref="Line"/> counts in the old file.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OldSide { get; init; }
+}

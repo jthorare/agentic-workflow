@@ -79,6 +79,9 @@ internal sealed class ReviewDiffFileViewModel : ObservableObject
         }
     }
 
+    /// <summary>"2 threads"; empty without one.</summary>
+    public string ThreadsNote { get; internal set => Set(ref field, value); } = string.Empty;
+
     /// <summary>How many findings of a review sit in this file ("2 findings"), said on its header so a folded file hides none; empty for none.</summary>
     public string FindingsNote { get; internal set => Set(ref field, value); } = string.Empty;
 

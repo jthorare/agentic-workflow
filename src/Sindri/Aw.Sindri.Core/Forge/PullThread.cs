@@ -19,4 +19,7 @@ public sealed record PullThread(string Key, PullCommentKind Kind, string Author,
 {
     /// <summary>The replies under the opening text, oldest first; only an inline thread has any.</summary>
     public IReadOnlyList<PullThreadReply> Replies { get; init; } = [];
+
+    /// <summary>Whether <c>Line</c> counts in the old file: a comment on a removed line.</summary>
+    public bool OnOldSide { get; init; }
 }

@@ -399,7 +399,7 @@ public sealed partial class GitHubForgeTests
     {
         var http = new StubHandler()
             .On(HttpMethod.Get, "/repos/acme/widgets/pulls/7/comments", HttpStatusCode.OK,
-                "[{\"id\":1,\"body\":\"why?\",\"path\":\"a.cs\",\"position\":3,\"line\":4,\"created_at\":\"2026-10-01T10:00:00Z\",\"user\":{\"login\":\"rev\"}},"
+                "[{\"id\":1,\"body\":\"why?\",\"path\":\"a.cs\",\"position\":3,\"line\":4,\"side\":\"LEFT\",\"created_at\":\"2026-10-01T10:00:00Z\",\"user\":{\"login\":\"rev\"}},"
                 + "{\"id\":3,\"in_reply_to_id\":1,\"body\":\"second\",\"created_at\":\"2026-10-01T12:00:00Z\",\"user\":{\"login\":\"rev\"}},"
                 + "{\"id\":2,\"in_reply_to_id\":1,\"body\":\"first\",\"created_at\":\"2026-10-01T11:00:00Z\",\"user\":{\"login\":\"me\"}}]")
             .On(HttpMethod.Get, "/repos/acme/widgets/pulls/7/reviews", HttpStatusCode.OK, "[]")
@@ -409,6 +409,7 @@ public sealed partial class GitHubForgeTests
 
         var thread = Assert.Single((await forge.ListThreads(Pull(), TestContext.Current.CancellationToken)).Value);
 
+        Assert.True(thread.OnOldSide);
         Assert.Equal([("me", "first"), ("rev", "second")], thread.Replies.Select(static r => (r.Author, r.Body)));
     }
 

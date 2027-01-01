@@ -315,7 +315,10 @@
                           <TextBlock x:Name="ReviewDiffFile" Grid.Column="1" Classes="caption mono" VerticalAlignment="Center" Focusable="True" Tag="{Binding Path}" Text="{Binding Path}" TextTrimming="CharacterEllipsis" />
                           <TextBlock Grid.Column="2" Classes="caption subtle" VerticalAlignment="Center" Text="{Binding Status}" Margin="8,0" />
                           <TextBlock Grid.Column="3" Classes="caption subtle" VerticalAlignment="Center" Text="{Binding Stat}" Margin="0,0,8,0" />
-                          <TextBlock x:Name="ReviewFileFindings" Grid.Column="4" Classes="caption" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding FindingsNote}" IsVisible="{Binding FindingsNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          <StackPanel Grid.Column="4" Orientation="Horizontal">
+                            <TextBlock x:Name="ReviewFileThreads" Classes="caption" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding ThreadsNote}" IsVisible="{Binding ThreadsNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock x:Name="ReviewFileFindings" Classes="caption" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding FindingsNote}" IsVisible="{Binding FindingsNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          </StackPanel>
                           <CheckBox x:Name="ReviewDiffViewed" Grid.Column="5" MinWidth="0" Padding="4,0,0,0" Content="{Binding ViewedText}" IsChecked="{Binding IsViewed, Mode=TwoWay}" AutomationProperties.Name="{Binding ViewedName}" />
                         </Grid>
                       <Grid ColumnDefinitions="*,Auto,Auto" Margin="8,2" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">

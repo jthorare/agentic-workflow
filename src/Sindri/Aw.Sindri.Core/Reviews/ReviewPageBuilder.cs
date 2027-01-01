@@ -242,7 +242,7 @@ public static partial class ReviewPageBuilder
             return (Error(id, "Couldn't read threads: " + f.Threads.Error, new ConversationData([])), null);
         }
 
-        var threads = f.Threads.Value.Select(static t => new ReviewPageThread(t.Key, t.Path, t.Line, t.Resolved, t.Outdated, Comments(t))).ToList();
+        var threads = f.Threads.Value.Select(static t => new ReviewPageThread(t.Key, t.Path, t.Line, t.Resolved, t.Outdated, Comments(t)) { OldSide = t.OnOldSide }).ToList();
         return (threads.Count == 0 ? Empty(id, "No threads yet", new ConversationData([])) : Ready(id, new ConversationData(threads)), null);
     }
 

@@ -1064,3 +1064,5 @@ static Aw.Forge.Core.Pulls.ForgeReply.operator !=(Aw.Forge.Core.Pulls.ForgeReply
 static Aw.Forge.Core.Pulls.ForgeReply.operator ==(Aw.Forge.Core.Pulls.ForgeReply? left, Aw.Forge.Core.Pulls.ForgeReply? right) -> bool
 Aw.Forge.Core.Pulls.ForgeThread.Replies.get -> System.Collections.Generic.IReadOnlyList<Aw.Forge.Core.Pulls.ForgeReply!>!
 Aw.Forge.Core.Pulls.ForgeThread.Replies.init -> void
+Aw.Forge.Core.Pulls.ForgeThread.OnOldSide.get -> bool
+Aw.Forge.Core.Pulls.ForgeThread.OnOldSide.init -> void

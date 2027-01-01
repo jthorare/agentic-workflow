@@ -33,4 +33,7 @@ public sealed record ForgeThread(
 {
     /// <summary>The replies under the opening text, oldest first; only an inline thread has any.</summary>
     public IReadOnlyList<ForgeReply> Replies { get; init; } = [];
+
+    /// <summary>Whether <see cref="Line"/> counts in the old file: a comment on a removed line.</summary>
+    public bool OnOldSide { get; init; }
 }

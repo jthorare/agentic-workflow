@@ -181,7 +181,7 @@ internal sealed partial class GitHubForge
             var (resolved, outdated) = flags.GetValueOrDefault(id);
             var markers = ForgeMarker.Of(root.Str("body")).Concat(replies[id].SelectMany(r => ForgeMarker.Of(r.Str("body")))).ToList();
             var thread = Thread(new ThreadParts(Inv.S($"thread:{id}"), CommentKind.Thread, root, resolved, outdated || root.At("position") is null, root.Str("path"), markers));
-            items.Add(thread with { Replies = [.. replies[id].Select(static r => Answer(r)).OrderBy(static r => r.CreatedAt)] });
+            items.Add(thread with { OnOldSide = root.Str("side") == "LEFT", Replies = [.. replies[id].Select(static r => Answer(r)).OrderBy(static r => r.CreatedAt)] });
         }
 
         foreach (var review in reviews.Where(r => r.Str("body").Length > 0))

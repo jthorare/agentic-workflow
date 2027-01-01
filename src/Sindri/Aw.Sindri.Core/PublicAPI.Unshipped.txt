@@ -34125,3 +34125,7 @@ static Aw.Sindri.Core.Forge.PullThreadReply.operator !=(Aw.Sindri.Core.Forge.Pul
 static Aw.Sindri.Core.Forge.PullThreadReply.operator ==(Aw.Sindri.Core.Forge.PullThreadReply? left, Aw.Sindri.Core.Forge.PullThreadReply? right) -> bool
 Aw.Sindri.Core.Forge.PullThread.Replies.get -> System.Collections.Generic.IReadOnlyList<Aw.Sindri.Core.Forge.PullThreadReply!>!
 Aw.Sindri.Core.Forge.PullThread.Replies.init -> void
+Aw.Sindri.Core.Forge.PullThread.OnOldSide.get -> bool
+Aw.Sindri.Core.Forge.PullThread.OnOldSide.init -> void
+Aw.Sindri.Core.Reviews.ReviewPageThread.OldSide.get -> bool
+Aw.Sindri.Core.Reviews.ReviewPageThread.OldSide.init -> void

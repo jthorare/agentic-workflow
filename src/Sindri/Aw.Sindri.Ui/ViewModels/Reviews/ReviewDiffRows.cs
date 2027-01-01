@@ -90,7 +90,7 @@ internal static class ReviewDiffRows
             for (var l = 0; l < lines.Count; l++)
             {
                 var number = lines[l].NewNumber;
-                AddLine(rows, lines[l], [.. threads.At(file.Path, number)], [.. findings.At(file.Path, number)], isLast: lastHunk && l == lines.Count - 1);
+                AddLine(rows, lines[l], [.. threads.At(file.Path, lines[l].OldNumber, number)], [.. findings.At(file.Path, number)], isLast: lastHunk && l == lines.Count - 1);
             }
         }
     }

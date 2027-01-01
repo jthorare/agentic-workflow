@@ -25,11 +25,14 @@ internal sealed class ReviewThreadViewModel : ObservableObject
 
     public bool IsOutdated { get; private set; }
 
+    /// <summary>Whether <see cref="Line"/> counts in the old file: a comment on a removed line.</summary>
+    public bool IsOldSide { get; private set; }
+
     public IReadOnlyList<ReviewThreadCommentViewModel> Comments { get; private set; } = [];
 
     /// <summary>"src/a.cs:12", "src/a.cs" or "Pull request".</summary>
     public string Where => Path is not { Length: > 0 } path ? Labels.ReviewThreadOnPull
-        : Line is { } line ? string.Create(CultureInfo.InvariantCulture, $"{path}:{line}") : path;
+        : Line is { } line ? string.Create(CultureInfo.InvariantCulture, $"{path}:{line}{(IsOldSide ? Labels.ReviewThreadOldLine : string.Empty)}") : path;
 
     /// <summary>"Resolved", "Outdated", both, or empty.</summary>
     public string StateText => Labels.ReviewThreadState(IsResolved, IsOutdated);
@@ -65,6 +68,7 @@ internal sealed class ReviewThreadViewModel : ObservableObject
     internal void Update(ReviewThreadView thread, TimeZoneInfo zone)
     {
         (Path, Line, IsResolved, IsOutdated) = (thread.Path, thread.Line, thread.Resolved, thread.Outdated);
+        IsOldSide = thread.OldSide;
         Comments = [.. thread.Comments.Select(c => new ReviewThreadCommentViewModel(c.Author, c.Body, Labels.ReviewThreadWhen(TimeZoneInfo.ConvertTime(c.At, zone))))];
         foreach (var name in _read)
         {

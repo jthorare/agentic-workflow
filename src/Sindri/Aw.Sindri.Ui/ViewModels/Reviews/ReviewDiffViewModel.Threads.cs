@@ -10,13 +10,15 @@ internal sealed partial class ReviewDiffViewModel
     internal void ShowThreads(IReadOnlyList<ReviewThreadViewModel> threads)
     {
         var files = FilesByPath(Groups);
-        HashSet<string> changed = new(_threads.Paths, StringComparer.Ordinal);
+        HashSet<string> changed = new(_threads.Counts.Keys, StringComparer.Ordinal);
         _threads = new ReviewThreadPlaces(threads);
-        changed.UnionWith(_threads.Paths);
+        changed.UnionWith(_threads.Counts.Keys);
         foreach (var path in changed)
         {
             if (files.TryGetValue(path, out var file))
             {
+                // why: a folded file draws its header only, so the header says that it holds threads
+                file.ThreadsNote = Labels.ReviewThreadsNote(_threads.Counts.GetValueOrDefault(path));
                 PatchRows(file);
             }
         }

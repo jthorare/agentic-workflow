@@ -7,6 +7,8 @@ internal static partial class Labels
 {
     internal const string ReviewThreadOnPull = "Pull request";
 
+    internal const string ReviewThreadOldLine = " (removed line)";
+
     internal const string ReviewThreadShow = "Show";
 
     internal const string ReviewThreadHide = "Hide";
@@ -17,6 +19,13 @@ internal static partial class Labels
         (true, false) => "Resolved",
         (false, true) => "Outdated",
         _ => string.Empty,
+    };
+
+    internal static string ReviewThreadsNote(int count) => count switch
+    {
+        0 => string.Empty,
+        1 => "1 thread",
+        _ => string.Create(CultureInfo.InvariantCulture, $"{count} threads"),
     };
 
     internal static string ReviewThreadSummary(string author, int comments) =>

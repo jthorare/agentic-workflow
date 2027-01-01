@@ -60,6 +60,29 @@ public sealed class ReviewThreadsTests
     }
 
     [Fact]
+    public async Task A_comment_on_a_removed_line_stands_under_that_line_and_not_under_the_new_one_with_its_number()
+    {
+        var plain = await Opened();
+        var removed = plain.Diff.Rows.OfType<ReviewDiffLineRow>().Select(static r => r.Line).First(static l => l.IsRemoved && l.Key.StartsWith(File, StringComparison.Ordinal));
+        var thread = Thread("left", removed.OldNumber!.Value);
+        thread["oldSide"] = true;
+
+        var page = await Opened(thread);
+
+        Assert.Equal([removed.Key + " left"], Drawn(page), StringComparer.Ordinal);
+        Assert.EndsWith("(removed line)", Listed(page)[0].Where, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_files_header_counts_its_threads_also_the_ones_that_are_not_drawn()
+    {
+        var page = await Opened(Thread("t1", 12), Thread("old", 12, outdated: true));
+
+        var file = page.Diff.Groups.SelectMany(static g => g.Files).Single(static f => string.Equals(f.Path, File, StringComparison.Ordinal));
+        Assert.Equal("2 threads", file.ThreadsNote);
+    }
+
+    [Fact]
     public async Task An_outdated_thread_is_marked_and_stands_in_the_list_only()
     {
         var page = await Opened(Thread("old", 12, outdated: true));

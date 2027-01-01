@@ -31,6 +31,23 @@ public sealed class ForgePullRequestsContractTests : PullRequestsContract, IDisp
     }
 
     [Fact]
+    public async Task A_reply_comes_back_under_its_thread_with_its_text()
+    {
+        var directory = Directory.CreateTempSubdirectory("aw-sindri-pulls-");
+        _directories.Add(directory);
+        var forge = ForgeAdapters.Create(new ForgeSettings("file", ["forge.test"]), name => name == "AW_STATE_DIR" ? directory.FullName : null, TimeProvider.System).Value;
+        var pull = new ForgeRef(ForgeKind.GitHub, "forge.test", "acme", "widgets", 1);
+        var pulls = new ForgePullRequests(forge);
+        var opened = await pulls.Open(new OpenPull(new PullRepo("forge.test", "acme", "widgets"), "feat/x", "main", new string('a', 40), "Title", "Body", Draft: false, Marker: null), TestContext.Current.CancellationToken);
+        var key = ((IForgeSeed)forge).SeedThread(new SeedThreadRequest(forge.Parse(opened.Value.Link).Value, CommentKind.Thread, "reviewer", "MEMBER", IsBot: false, "src/a.cs", "Why?")).Value;
+        _ = await pulls.Reply(new PullReply(opened.Value.Link, key, "Because.", "r1"), TestContext.Current.CancellationToken);
+
+        var thread = Assert.Single((await pulls.Threads(opened.Value.Link, TestContext.Current.CancellationToken)).Value);
+
+        Assert.StartsWith("Because.", Assert.Single(thread.Replies).Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_newest_commit_of_a_branch_is_its_first_commit()
     {
         var directory = Directory.CreateTempSubdirectory("aw-sindri-pulls-");
