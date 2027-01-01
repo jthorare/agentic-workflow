@@ -17,6 +17,7 @@ echo '{"sdk":{"version":"10.0.403"}}' >"$R/global.json"; echo '<Project/>' >"$R/
 cat >"$R/scripts/aw-ui-driver.sh" <<S
 #!/bin/bash
 echo "\$* dir=\${AW_UI_DRIVER_DIR:-}" >>"$MAC/calls/driver"
+[ ! -f "$F/publish-fails" ] || { echo "aw-ui-driver.sh: publishing aw-ui-driver failed" >&2; exit 1; }
 case " \$* " in *" \$(cat "$F/driver-fails" 2>/dev/null || echo none) "*) echo "AW-UIDRIVER-004 no" >&2; exit 2 ;; *" tree "*) echo '{"id":"0"}' ;; esac
 S
 chmod +x "$R/scripts/aw-ui-driver.sh"
@@ -48,6 +49,7 @@ check "the clock stands still" called xcrun "simctl status_bar DUO override --ti
 cap prepare --device "iPhone 18"; expect "another iPhone is refused" 1 "is no iPhone Duo"
 echo 1 >"$F/build.exit"; echo "/x/A.cs(3,4): error CS1002: ; expected" >"$F/build.out"; cap prepare; expect "a failed build says why" 1 "error CS1002"; echo 0 >"$F/build.exit"
 echo 1 >"$F/hinge.exit"; cap prepare; expect "a folding test that does not build" 1 "folding test did not build"; rm "$F/hinge.exit"
+touch "$F/publish-fails"; cap prepare; expect "a UI driver that does not build" 1 "the UI driver did not build"; rm "$F/publish-fails"
 cap prepare
 
 echo "== pose and shoot"

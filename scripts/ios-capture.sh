@@ -32,7 +32,8 @@ sys.exit(0 if any(d["udid"] == sys.argv[1] and "iPhone-Duo" in d.get("deviceType
   xcodebuild build-for-testing -project "$HINGE" -scheme HingeTests -destination "platform=iOS Simulator,id=$u" -derivedDataPath "$BUILT" -quiet >"$S/hinge.log" 2>&1 ||
     die "the folding test did not build: $(grep error "$S/hinge.log" | head -n 1)"
   # built here and not inside the first shoot, where a failed build would read as the app's fault
-  ! "$ROOT/scripts/aw-ui-driver.sh" 2>&1 | grep -q "publishing aw-ui-driver failed" || die "the UI driver did not build: scripts/aw-ui-driver.sh"
+  # the words, not the exit: with no verb a built driver exits non-zero too, and under pipefail that hides what grep found
+  case "$("$ROOT/scripts/aw-ui-driver.sh" 2>&1)" in *"publishing aw-ui-driver failed"*) die "the UI driver did not build: scripts/aw-ui-driver.sh" ;; esac
   # the same clock, battery, look and text size each time, so that only the app can change a picture
   xcrun simctl status_bar "$u" override --time 9:41 --dataNetwork wifi --wifiBars 3 --batteryState charged --batteryLevel 100 || die "the status bar did not take the fixed clock"
   xcrun simctl ui "$u" appearance light; xcrun simctl ui "$u" content_size large
