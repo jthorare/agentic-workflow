@@ -144,9 +144,9 @@ internal sealed record WakeAsk(BoardCardId Card, string Request, string Source, 
             return "Finding the card of a pull request";
         }
 
-        if (InTheTurn(request.When) || request is { ExpectSeat: not null, Provider: null, Model: null, Effort: null })
+        if (InTheTurn(request.When))
         {
-            return "'when' now or interrupt, and 'expectSeat',";
+            return "'when' now or interrupt";
         }
 
         return request.Attachments is { Count: > 0 }
