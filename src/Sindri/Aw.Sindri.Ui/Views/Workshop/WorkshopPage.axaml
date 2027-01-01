@@ -49,7 +49,7 @@
 
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto">
     <!-- With two sign-ins the two cards share the width; a hidden one takes none. -->
-    <UniformGrid Rows="1">
+    <UniformGrid Rows="1" ColumnSpacing="12">
     <Grid RowDefinitions="Auto,*">
     <TextBlock x:Name="WorkshopSignInA" Classes="caption muted" Text="{x:Static vm:Labels.WorkshopSignInA}" IsVisible="{Binding IsTwo}" Margin="{StaticResource Space.XS.Thickness}" />
     <Border Grid.Row="1" Classes="card" Padding="0" ClipToBounds="True">
@@ -76,7 +76,7 @@
       </Panel>
     </Border>
     </Grid>
-    <Grid x:Name="WorkshopSecond" RowDefinitions="Auto,*" Margin="12,0,0,0" IsVisible="{Binding IsTwo}">
+    <Grid x:Name="WorkshopSecond" RowDefinitions="Auto,*" IsVisible="{Binding IsTwo}">
       <TextBlock x:Name="WorkshopSignInB" Classes="caption muted" Text="{x:Static vm:Labels.WorkshopSignInB}" Margin="{StaticResource Space.XS.Thickness}" />
       <Border Grid.Row="1" Classes="card" Padding="0" ClipToBounds="True">
         <wsv:WebSurface x:Name="WorkshopSecondSurface" Page="{Binding Second}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopSignInB}" />
