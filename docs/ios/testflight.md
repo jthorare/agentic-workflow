@@ -61,21 +61,33 @@ By default a build goes to testers of your own team only. `INTERNAL_ONLY=0` in `
 
 ## The app's rights
 
-Apple calls a right inside the signed app an entitlement. The list of rights a release may hold is `RIGHTS` in `scripts/ios-release.sh`: only `aps-environment` = `production`, for notifications. The app names it in `Release.entitlements`.
+Apple calls a right inside the signed app an entitlement. `scripts/ios-release.sh` holds the two lists a release may sign with:
 
-Turn the right on at Apple **before the next release**. Without it the release stops at the local export and uploads nothing:
+| List | For | Rights | Named in |
+|---|---|---|---|
+| `RIGHTS` | The app | `aps-environment` = `production`, for notifications. The App Group `group.<BUNDLE_ID>`, the folder it shares with its widget | `Release.entitlements.template` |
+| `WIDGET_RIGHTS` | The widget | The same App Group and nothing else: no keychain, no notifications | `SindriWidget.entitlements.template` |
+
+The templates say `@BUNDLE_ID@`. A build fills in its own id, and the release fills in `BUNDLE_ID` from `release.conf`.
+
+Turn the rights on at Apple **before the next release**. Without them the release stops at the local export and uploads nothing:
 
 1. Open developer.apple.com > Account > Certificates, Identifiers & Profiles > Identifiers.
-2. Click the app's bundle id (`BUNDLE_ID` in `release.conf`).
-3. Under Capabilities, tick Push Notifications.
-4. Click Save, then Confirm.
+2. Click +, choose App Groups and register `group.<BUNDLE_ID>`.
+3. Click the app's bundle id (`BUNDLE_ID` in `release.conf`).
+4. Under Capabilities, tick Push Notifications and App Groups. Click Configure at App Groups and choose the group. Click Save, then Confirm.
+5. Click +, choose App IDs and register `<BUNDLE_ID>.widget`, an explicit id.
+6. Give that id App Groups with the same group. Don't tick Push Notifications.
+
+Xcode makes the two profiles at the next release, one for the app and one for the widget.
 
 The project names its rights in a `CodesignEntitlements` file for the phone build. Never call it `Entitlements.plist`: every build would sign with that file. For such an app a release does this:
 
-1. It stops before the build unless the file holds exactly the list.
-2. It signs the app with the list, using a local signature and no certificate. It never signs with the project's file.
-3. It exports the app on your Mac, uploading nothing, and reads the rights of the result. A missing or added right stops the release, and so does another app's id or team id.
-4. It uploads.
+1. It stops before the build unless each template holds exactly its list.
+2. It checks the built widget. Its id must be `<BUNDLE_ID>.widget`, its version and build number the app's, and its kind a WidgetKit extension. Nothing else may be in `PlugIns` or inside the widget.
+3. It signs the frameworks, then the widget, then the app, with the lists. The signature is a local one without a certificate. It never signs with the project's files.
+4. It exports the app on your Mac, uploading nothing, and reads the rights of the app and of the widget. A missing or added right stops the release, and so does another app's id or team id.
+5. It uploads.
 
 ### Two keys that end in .p8
 
@@ -105,7 +117,7 @@ The agent always runs main's copy of the release script, so a change to it needs
 - **Disk use:** the copy of the code and the built app go away after every run, also a dry run. The logs and packages stay.
 - **Logs:** `~/.aw-ios-release/logs/`, the last 10 runs. The team id, key id and issuer id are masked.
 - **The app has the UI driver in it**: the release stops and says so. The driver is a debug tool that presses buttons in the app, so the project may refer to it in Debug builds only.
-- **The app has an extension, a watch app or an app clip** (`PlugIns`, `.appex`, `Watch` or `AppClips`): the release stops. It reads the main app's rights only.
+- **The app has an extension that isn't its widget, a watch app or an app clip**: the release stops and names it. It reads the rights of the app and of `PlugIns/SindriWidget.appex` only.
 - **The app gets entitlements that are not on the list**: the release stops and names them. See "The app's rights".
 
 ## What can reach the key
@@ -135,5 +147,6 @@ The test suite uses stand-ins for Xcode, launchd and App Store Connect. Only you
 - The real build for a phone, and the phone tests under the profile.
 - The signing of an unsigned archive at the upload, with cloud signing.
 - That Apple takes the upload and TestFlight shows it.
+- That Xcode makes both profiles with the App Group, and that TestFlight shows the widget.
 - That Apple's export keeps the rights of a local signature, and what else it adds to them. Try it with a local export before the project names a right.
 - The hourly agent on a real Mac.

@@ -20,6 +20,16 @@ Adding a project, removing one and switching auto-triage go through `BiometricGa
 
 A triage action keeps its client id until Sindri took it, so a second tap never does it twice. `ProjectsTabRegistration` puts the page on the bar.
 
+## The widgets (`Widgets/`)
+
+The widget is a separate Swift program. It reads one file in a folder that it shares with the app, and it has no key and no network.
+
+- **The file.** `WidgetSnapshotBuilder` writes `widget-snapshot.json` through `WidgetSnapshotStore`, which takes out secrets and stops at 64 KB. Each computer has its own `asOf`, because a read of one computer leaves the others as they were.
+- **When it reads.** `PhoneIntentHost.Widgets.cs` starts a read when a link comes up (at most once a minute), when the app leaves the screen, for a silent notification and for **Refresh**. A read only sends GET requests and ends after 20 seconds.
+- **When rows go.** `PhoneBook.AccessGone` fires when a computer is removed or no longer takes this phone. The rows go at once, and a read that is under way can't bring them back. A start of the app takes out what a killed app left.
+- **A silent notification on a locked phone** does nothing. The keys can't be read then, so it isn't tried.
+- **A button** leaves a `WidgetDoor` in the shared settings: a computer's id, one of five doors, a deadline and a nonce. The app goes there through `PhoneViewModel.Navigate`, so the lock, the deadline and the saved computers are checked as for a notification. There is no `sindri://` address that another app could open.
+
 ## The phone's accessibility settings
 
 The phone follows Increase Contrast and Reduce Motion while the app runs. Increase Contrast changes the text, button and border colours.
