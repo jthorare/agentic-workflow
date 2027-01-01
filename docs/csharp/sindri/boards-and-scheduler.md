@@ -298,3 +298,14 @@ The built-in service `proof-images-expire` runs once a day. It deletes PNG files
 
 The outcomes route reads the cards' own rows. It opens no proof file, runs no git and asks no forge. Finished cards are included; removed ones are not.
 `sindri board show <board> --finished <n>` shows up to 200 finished cards instead of 2.
+
+## Many agents asked for at once
+
+The launcher sets up 2 starts at a time (`LaunchTimings.AtOnce`). Each start checks out the whole repo, so eight at once made each one pass its limit.
+
+- The other requests wait in order in `LaunchWork`. `LaunchWork.TakeDue` takes the oldest one out when a place is free.
+- A start's 120 s deadline counts from the moment it leaves the queue. One launch may take 90 s of it.
+- A request that waits 5 minutes (`LaunchRules.QueueLimit`) fails with `SND-LAUNCH-007`.
+- An attach makes no checkout, so it does not wait.
+- A workflow step's launch does not go through this queue.
+- When a card's first start runs out of time, `CardColumnStarts.Again` asks for a new one with the same message. After 3 starts the card says "the agent didn't start", and the message waits for a press of Start.
