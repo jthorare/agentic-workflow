@@ -34,8 +34,10 @@ internal sealed partial class PhoneView : UserControl
         // why: a long press that began before the app left is still timed and would open its menu over the cover
         AddHandler(ContextRequestedEvent, (_, e) => e.Handled |= Shade.IsVisible, RoutingStrategies.Tunnel);
         AddHandler(GotFocusEvent, OnFocus);
-        AddHandler(LostFocusEvent, (_, _) => Composing());
+        AddHandler(LostFocusEvent, OnLostFocus);
         AddHandler(LosingFocusEvent, OnLosingFocus);
+        AddHandler(HoldingEvent, OnHeld, handledEventsToo: true);
+        AddHandler(ScrollGestureEvent, OnScrolled, handledEventsToo: true);
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         // why: a lift gives the focus to what the finger is on, which for a box's own rolling text is the box
@@ -126,17 +128,6 @@ internal sealed partial class PhoneView : UserControl
         }
     }
 
-    // why: a box that loses its focus keeps its handles and its Cut/Copy/Paste bubble while the bubble is open, so that the bubble's buttons can
-    // take the focus. The keyboard's Done key takes it with no touch that would close the bubble, so both stayed over the text.
-    private static void OnLosingFocus(object? sender, FocusChangingEventArgs e)
-    {
-        // why: all boxes share one bubble, which a long press may already have opened on the box that gets the focus
-        if (e is { Source: TextBox { ContextFlyout: { } bubble } box, NewFocusedElement: not MenuItem } && bubble.Target == box)
-        {
-            bubble.Hide();
-        }
-    }
-
     // why: an iPhone keyboard has no key that hides it, and the tab bar is away while it is up. As in iPhone apps, a tap beside the controls puts
     // it away. A drag that scrolls raises no tap. The controls are looked for under the finger, so that a disabled one counts too.
     private void OnTapped(object? sender, TappedEventArgs e)
@@ -178,6 +169,7 @@ internal sealed partial class PhoneView : UserControl
 
         // why: a replayed press still needs to know if dismissing the keyboard moved a button under the finger
         _closed &= consumed;
+        _held = null;
         _away?.Dispose();
     }
 
