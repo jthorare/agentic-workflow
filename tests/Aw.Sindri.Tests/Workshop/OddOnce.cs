@@ -1,4 +1,4 @@
-using Aw.Sindri.Infrastructure.Workshop;
+using Aw.Workshop.Infrastructure;
 
 namespace Aw.Sindri.Tests.Workshop;
 
