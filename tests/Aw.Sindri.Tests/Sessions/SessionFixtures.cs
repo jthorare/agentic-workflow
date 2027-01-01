@@ -6,12 +6,12 @@ internal static class SessionFixtures
     /// <summary>The uid the fixture tree treats as its own (manifest.json 'ownUid').</summary>
     public const int OwnUid = 1000;
 
-    private static readonly Lazy<string> ProcCopy = new(CopyProc);
+    private static readonly Lazy<string> _procCopy = new(CopyProc);
 
     public static string Root { get; } = FindRoot();
 
     /// <summary>A copy of the /proc-shaped tree with the symlinks of proc-links.tsv, which git doesn't hold: /review refuses a repo with a tracked link out of the tree.</summary>
-    public static string Proc => ProcCopy.Value;
+    public static string Proc => _procCopy.Value;
 
     public static string Macos => Path.Combine(Root, "tests", "fixtures", "sessions", "macos");
 
