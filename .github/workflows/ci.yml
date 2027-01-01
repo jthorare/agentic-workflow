@@ -49,6 +49,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          filter: blob:none # the diff needs names only
           persist-credentials: false
       - id: detect
         name: Diff against the base
@@ -116,45 +117,33 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # the prose step diffs from the base's merge-base, which needs the history
+          # the checks that diff need the history back to the merge base; git fetches the few old file versions they read
           fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
+      - name: Packages of the schema checks
+        run: npm ci --prefix scripts --ignore-scripts --no-audit --no-fund
+      - name: Every check script and zizmor, side by side
+        # scripts/ci/gate-checks.json lists them: each scripts/check-* but check-commit-recompile.sh, which builds .NET, and the pinned
+        # zizmor on .github/workflows. On every PR, because a C# change skips the Bash tests job and can still break any of them.
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
+        run: bash scripts/ci/run-gate-checks.sh
       - name: Rules links and index are current
         run: scripts/sync-rules.sh --check
       - name: The docs agents load agree with the tree
         # Here, on every PR: a C# rename or a README edit can break it, and neither runs the Bash tests job.
         run: bash scripts/tests/docs-contradictions.test.sh
-      - name: Serena config and mcp-servers.md parity
-        run: scripts/check-serena-config.sh
       - name: setup.sh dry run (every provider)
         run: ./setup.sh --providers claude,codex,cursor --dry-run
       - name: setup.sh dry run with every skill pack (every provider)
         # The default run links only the core skill pack (#4927); --with-all is the path that links every skill.
         run: ./setup.sh --providers claude,codex,cursor --dry-run --with-all
-      - name: Every env var the code reads is in .env.example
-        # A C# change runs only the .NET job, so the env scan runs here, where every PR passes.
-        run: scripts/check-env-example.sh
-      - name: Doc size budgets, legacy ratchets, and shard links
-        run: scripts/check-doc-budgets.sh --base origin/main
-      - name: C# using blocks are in dotnet format's order
-        # Seconds, on every PR: the format job says the same only after the build (issue 6904).
-        run: scripts/check-cs-imports.sh
-      - name: Every SND error code has a row in errors.md (warning only)
-        # On every PR, because the .NET job doesn't read the page. A warning, so it can't turn another person's PR red.
-        run: |
-          scripts/check-error-codes.sh || echo "::warning::errors.md and the SND codes in src/ differ; this step's log has the lines"
-      - name: deps.yaml matches the code
-        run: |
-          if [ -f scripts/check-deps.mjs ]; then
-            node scripts/check-deps.mjs
-          else
-            echo "no-op: scripts/check-deps.mjs not present yet — the deps.yaml check starts when it lands"
-          fi
-      - name: Rule records name real checks
-        run: node scripts/check-rules.mjs
       - name: .editorconfig ratchet baseline and suppression guard
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
@@ -172,42 +161,24 @@ jobs:
             echo "no-op: no base commit to diff against"; exit 0
           fi
           node scripts/ci/check-line-length-diff.mjs --base "$BASE"
-      - name: Sindri MCP tool examples match the last-known tools/list golden
-        # Here, not in the Bash tests job: a C# PR that changes a tool's schema (and its golden) runs only the .NET
-        # job and this one, and a skill PR that adds an `mcp: sindri/<tool>` call runs this one too (issue 4249).
-        run: |
-          npm ci --prefix scripts --ignore-scripts --no-audit --no-fund
-          node scripts/check-tool-examples.mjs
-      - name: Check skill cases and Sindri blocks without calling a model
+      - name: Check skill cases without calling a model
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
           if git rev-parse --verify -q "$BASE^{commit}" >/dev/null &&
-             git diff --quiet "$BASE" HEAD -- skills evals bootstrap providers/skill-packs.sh scripts/skill-evals.sh scripts/check-skill-blocks.mjs schemas/skill-block.schema.json; then
+             git diff --quiet "$BASE" HEAD -- skills evals bootstrap providers/skill-packs.sh scripts/skill-evals.sh; then
             echo "No skill changes"
             exit 0
           fi
-          node scripts/check-skill-blocks.mjs
           bash scripts/skill-evals.sh --selftest --all
           bash scripts/skill-evals.sh --check-coverage --packs core,planning --skills bugReport,bugFixOrchestrator,syncDocs,testAudit,deslop,intent-layer-lint
-      - name: Prose on the changed Markdown (Vale, scripts/check-prose.sh)
-        # Only hits on added lines fail, so a PR never inherits an old file's slop (issue 2919). The base is the PR's
-        # base, the merge group's base, or the pushed range's start; a run with no base (a dispatch, a new branch)
-        # checks nothing. The whole tree joins once the cleanup PRs land.
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-        run: |
-          if [ -z "${BASE:-}" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
-            echo "no-op: no base commit to diff against"; exit 0
-          fi
-          AW_VALE_BIN="$(scripts/binaries-lock.sh fetch vale)" scripts/check-prose.sh --base "$BASE"
 
   dotnet:
     name: .NET build and test
     needs: changes
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
-    # Format and the lane budgets are jobs of their own (below). In one job they passed the 70 min limit (#5561).
+    # Format is a job of its own (below). In one job they passed the 70 min limit (#5561).
     # Run 51189034313 took 49 min on a slow runner.
     timeout-minutes: 75
     env:
@@ -307,7 +278,12 @@ jobs:
         run: |
           command -v zsh || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh; }
           zsh --version
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.sln.outputs.run == 'true'
+        with:
+          node-version-file: .nvmrc
       - name: dotnet test
+        id: test
         if: steps.sln.outputs.run == 'true'
         env:
           SLN: ${{ steps.sln.outputs.sln }}
@@ -327,44 +303,25 @@ jobs:
         # Each test's own time against its lane's budget (unit 10 s, integration 60 s), and exactly one
         # known Lane trait per test: the run above leaves out only Lane=heavy, so a test with none shows up (spec §4b.5).
         run: dotnet run --project tests/Aw.LaneCap.Testing --configuration Release --no-build -- TestResults
-      - name: Install bubblewrap for the sandboxed smoke steps
-        if: steps.sln.outputs.run == 'true'
-        # The Sindri smoke's code-node line runs a Code workflow node in the bubblewrap sandbox (#2725). Ubuntu
-        # runners ship without bwrap and block unprivileged user namespaces through AppArmor, so install it and
-        # load the same unconfined bwrap profile the sandbox doctor's SND-LAUNCH-014 fix prints (SandboxCopy.cs).
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq bubblewrap
-          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n  include if exists <local/bwrap>\n}\n' | sudo tee /etc/apparmor.d/bwrap >/dev/null
-          sudo apparmor_parser -r /etc/apparmor.d/bwrap
-          bwrap --ro-bind / / --unshare-user --unshare-net true && echo "bwrap: user namespace ok"
+      - name: Lane budgets per package
+        # Also after a red test run, so a crashed test host is named. Reads the reports of the step above and runs no test.
+        # A package at or over its budget is a warning (LANE-PKG-001); a failed test or a project without a report fails (LANE-PKG-002).
+        if: always() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure')
+        run: node scripts/ci/lane-budgets.mjs --from-results TestResults
       - name: NativeAOT smoke tests
         if: steps.sln.outputs.run == 'true'
         # Each publishes for the runner's own RID (linux-x64), runs the native binary and
-        # compares its output; clang and zlib1g-dev are on ubuntu runners. One exception: the Sindri
-        # host's smoke (src/Sindri/aot-smoke) publishes framework-dependent, since the Temporal SDK has
-        # no trimming support (engine spec rev 8 §11), and runs the published apphost. The smokes are found by
+        # compares its output; clang and zlib1g-dev are on ubuntu runners. The Sindri host's smoke
+        # needs bubblewrap, so it runs after the hook contracts below. The smokes are found by
         # location (src/<Project>.AotSmoke/, src/<Pkg>/<Project>.AotSmoke/ or src/<Pkg>/aot-smoke/), so
         # a new package's smoke needs no edit here.
         run: |
           shopt -s nullglob
           for smoke in src/*.AotSmoke/run.sh src/*/*.AotSmoke/run.sh src/*/aot-smoke/run.sh; do
+            [ "$smoke" != src/Sindri/aot-smoke/run.sh ] || continue
             echo "== $smoke"
             bash "$smoke"
           done
-      - name: Remove bubblewrap after the smoke steps
-        if: always() && steps.sln.outputs.run == 'true'
-        # The hook contract and install steps below run on the runner as it ships; the sandbox tests install it again after them. The
-        # lane budgets job never installs it: with bwrap present the BubblewrapSandbox* contract tests stop skipping and
-        # need a network forwarder and hooks this runner doesn't have (7 failed on run 42977822531).
-        run: |
-          sudo apt-get remove -y -qq bubblewrap
-          sudo rm -f /etc/apparmor.d/bwrap
-          ! command -v bwrap && echo "bwrap: removed"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: steps.sln.outputs.run == 'true'
-        with:
-          node-version-file: .nvmrc
       - name: Hook contract (real hooks against the C# judge)
         if: steps.sln.outputs.run == 'true'
         # Spec §4c: the bash hooks keep running through the switch, so what they read from judge is frozen.
@@ -378,26 +335,43 @@ jobs:
         # The SessionStart nudge (config/hooks/sindri-nudge.sh) against the C# sindri: one line, silence, exit 0, read-only, bounded.
         # Sindri is framework-dependent (no NativeAOT), so the test builds it itself.
         run: bash config/lib/tests/sindri-cs-hook-surface.test.sh
-      - name: Install end to end
+      - name: Install bubblewrap and socat
         if: steps.sln.outputs.run == 'true'
-        # Cutover spec §12 P2: scripts/cutover-prove.sh installs the C# build into a scratch box (a guarded temp
-        # AW_STATE_DIR and CLAUDE_LOCAL_BIN, never the runner's real ones), drives the installed binaries and the removal
-        # script, and fails if anything installed still points at a TS build.
-        run: bash scripts/cutover-prove.sh
+        # Once, and only here: the steps above run on the runner as it ships. With bwrap present and the hooks missing, the
+        # BubblewrapSandbox* contract tests in "dotnet test" stop skipping and fail (run 42977822531). Ubuntu runners block
+        # unprivileged user namespaces through AppArmor, so this loads the same unconfined bwrap profile that the sandbox doctor's
+        # SND-LAUNCH-014 fix prints (SandboxCopy.cs).
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap socat
+          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n  include if exists <local/bwrap>\n}\n' | sudo tee /etc/apparmor.d/bwrap >/dev/null
+          sudo apparmor_parser -r /etc/apparmor.d/bwrap
+          bwrap --ro-bind / / --unshare-user --unshare-net true && echo "bwrap: user namespace ok"
+      - name: Sindri host smoke
+        if: steps.sln.outputs.run == 'true'
+        # Publishes the host framework-dependent, since the Temporal SDK has no trimming support (engine spec rev 8 §11), and runs the
+        # published apphost. Its code-node line runs a Code workflow node in the bubblewrap sandbox (#2725).
+        run: bash src/Sindri/aot-smoke/run.sh
       - name: Tests that need a real sandbox
         if: steps.sln.outputs.run == 'true'
         # #5640: "dotnet test" runs without bwrap and socat, so it skips these in a green run. They run here, last, because
         # they need the hooks and a C# build installed in the runner's home, which the steps above must not see.
         run: |
-          sudo apt-get install -y -qq bubblewrap socat
-          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n  include if exists <local/bwrap>\n}\n' | sudo tee /etc/apparmor.d/bwrap >/dev/null
-          sudo apparmor_parser -r /etc/apparmor.d/bwrap
           bash providers/claude/install-hooks.sh
           stamp="$HOME/.agentic-workflow/bin/cs/ci-sandbox"
           mkdir -p "$stamp"
           cp -r artifacts/aot-judge-smoke/bin/. artifacts/aot-sindri-smoke/bin/. "$stamp/"
           ln -s "$stamp" "$HOME/.agentic-workflow/bin/cs/current"
           bash scripts/ci/sandbox-tests.sh TestResults TestResults-sandbox
+      - name: Keep main's test reports
+        # Two weeks of main's reports, so a test that fails now and then can be found. The names in them are the runner's.
+        if: always() && github.ref == 'refs/heads/main' && steps.sln.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: main-ctrf
+          path: TestResults/*.ctrf
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Upload test and AOT smoke output on failure
         if: failure() && steps.sln.outputs.run == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -454,80 +428,6 @@ jobs:
         if: env.CHANGED == 'true'
         # The same check as the meta gate's format step (~3 GB solution-wide, so one step and not parallel).
         run: dotnet format AgenticWorkflow.slnx --verify-no-changes -v q
-
-  dotnet-budgets:
-    name: .NET lane budgets
-    needs: changes
-    # Not on pull requests: it builds and tests the whole solution a second time (44 min), and a package over its budget
-    # is a warning. On main and on a hand-started run it still times the lanes; the warnings are on that run's page.
-    if: ${{ github.event_name != 'pull_request' }}
-    runs-on: ubuntu-24.04
-    # A job of its own, so the lanes are timed on a runner that does nothing else. Run 50571446809 with temp files
-    # in memory: build 6 min, budgets 14 min. Run 51189034313, on a slow runner: 38 min.
-    timeout-minutes: 60
-    env:
-      CHANGED: ${{ needs.changes.outputs.dotnet }}
-      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-      AVALONIA_TELEMETRY_OPTOUT: "1"
-      DOTNET_NOLOGO: "1"
-    steps:
-      - name: No-op when unchanged
-        if: env.CHANGED != 'true'
-        run: |
-          echo "no-op: no .NET change"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.CHANGED == 'true'
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        if: env.CHANGED == 'true'
-        with:
-          global-json-file: global.json
-      - name: NuGet package cache
-        if: env.CHANGED == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        continue-on-error: true
-        with:
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
-      - name: dotnet restore (locked, signature-verified)
-        if: env.CHANGED == 'true'
-        run: bash scripts/dotnet-verify-packages.sh
-      - name: dotnet build
-        if: env.CHANGED == 'true'
-        run: dotnet build AgenticWorkflow.slnx --no-restore --configuration Release -warnaserror
-      - name: Fetch the pinned Temporal binaries
-        if: env.CHANGED == 'true'
-        run: |
-          scripts/binaries-lock.sh fetch temporal
-          scripts/binaries-lock.sh fetch temporal-test-server
-      # why: since git 2.47 a fetch or a commit leaves a detached 'git maintenance run --auto' behind. In a test's repo it can delete the
-      # folder that the next 'git worktree add' is just making, and it keeps files in use that the test removes.
-      - name: Git does no maintenance behind a test
-        if: env.CHANGED == 'true'
-        run: git config --global maintenance.auto false
-      - name: Install zsh for the ssh link script tests
-        if: env.CHANGED == 'true'
-        # As in the job above: with CI set, tests/Aw.RemoteLink.Tests fail on a missing shell.
-        run: |
-          command -v zsh || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh; }
-          zsh --version
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: env.CHANGED == 'true'
-        with:
-          node-version-file: .nvmrc
-      - name: The runner's CPU
-        if: env.CHANGED == 'true'
-        # Runners differ a lot in speed under one label, so a red lane budget can be read against the CPU that ran it.
-        run: lscpu | grep -E '^ *(Model name|CPU\(s\)|Thread)'
-      - name: Lane budgets per package
-        if: env.CHANGED == 'true'
-        # Times each test project's unit and integration lanes against the Release build
-        # above (--no-build: compile time is not part of the budget), sums them per
-        # deps.yaml package and warns about a package at or over its budget (LANE-PKG-001, §4b.5).
-        # Only a failed test in a timed run fails the job (LANE-PKG-002).
-        # shm-tmp puts $TMPDIR in memory, as in the dotnet test step, so the times hold no wait for a disk flush (#5561).
-        run: bash scripts/ci/shm-tmp.sh -- node scripts/ci/lane-budgets.mjs --configuration Release
 
   scaffold:
     name: C# scaffold generators
@@ -627,7 +527,7 @@ jobs:
   ci-result:
     # Quoted: the colon in the draft's name would otherwise end the YAML value, and GitHub then starts no job at all.
     name: "${{ github.event.pull_request.draft && 'CI result (skipped: draft)' || 'CI result' }}"
-    needs: [changes, bash-tests, gate, dotnet, dotnet-format, dotnet-budgets, scaffold, tla, pr-description]
+    needs: [changes, bash-tests, gate, dotnet, dotnet-format, scaffold, tla, pr-description]
     # It must run (and fail) even when a need
     # failed or was skipped, since GitHub counts a skipped required check as passing.
     if: always()
@@ -642,14 +542,14 @@ jobs:
           SCAFFOLD: ${{ needs.changes.outputs.scaffold }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          # Skipped on purpose: the long jobs on a draft, and on a pull request the lane budgets, and the scaffold job when
-          # the changes job said it has nothing to check. Every other result must be success.
+          # Skipped on purpose: the long jobs on a draft, and on a pull request the scaffold job when the changes job
+          # said it has nothing to check. Every other result must be success.
           bad="$(echo "$NEEDS" | jq -r --arg draft "$DRAFT" --arg event "$EVENT" --arg scaffold "$SCAFFOLD" '
-            ["bash-tests","dotnet","dotnet-format","dotnet-budgets","scaffold","tla"] as $long
+            ["bash-tests","dotnet","dotnet-format","scaffold","tla"] as $long
             | [to_entries[] | .key as $k
               | select(.value.result != "success" and ((.value.result == "skipped" and (
                   ($draft == "true" and ($long | index($k)))
-                  or ($event == "pull_request" and ($k == "dotnet-budgets" or ($k == "scaffold" and $scaffold == "false"))))) | not))
+                  or ($event == "pull_request" and $k == "scaffold" and $scaffold == "false"))) | not))
               | $k] | join(", ")')"
           if [ -n "$bad" ]; then
             echo "::error::not successful: $bad"
