@@ -103,7 +103,8 @@ internal sealed partial class PhoneProjectSheetViewModel : ObservableObject, ILi
     private static IEnumerable<string> FactsOf(ProjectCardView card, DateTimeOffset now)
     {
         yield return LeadOf(card.Lead);
-        yield return ProjectRows.Target(card.Target, DateOnly.FromDateTime(now.DateTime)) is { Text.Length: > 0 } target ? "Target: " + target.Text : "No target date";
+        var (target, _) = ProjectRows.Target(card.Target, DateOnly.FromDateTime(now.DateTime));
+        yield return target.Length > 0 ? "Target: " + target : "No target date";
         if (card.Counting)
         {
             yield return Labels.ProjectIssuesCounting;
@@ -124,7 +125,9 @@ internal sealed partial class PhoneProjectSheetViewModel : ObservableObject, ILi
         }
     }
 
-    private static string LeadOf(ProjectLeadView? lead) => lead is null ? "No lead" : Labels.ProjectLead(lead.You, lead.Name is { } name ? UntrustedText.Line(name) : null);
+    private static string LeadOf(ProjectLeadView? lead) => lead is null
+        ? "No lead"
+        : Labels.ProjectLead(lead.You, lead.Name is { } name ? UntrustedText.Line(name) : null);
 
     // why: new rows are new buttons, and one that is replaced between a finger's press and its lift loses the tap
     private void ShowPrs(ProjectCardView card)
@@ -156,12 +159,16 @@ internal sealed partial class PhoneProjectSheetViewModel : ObservableObject, ILi
 
     private PhoneProjectPr Pr(ProjectTruthPrView pr)
     {
-        var who = pr.WaitsOnYou == true ? " · waits on you" : pr.WaitingOn is { Length: > 0 } names ? " · waits on " + UntrustedText.Line(names) : string.Empty;
+        var who = pr.WaitsOnYou == true ? " · waits on you"
+            : pr.WaitingOn is { Length: > 0 } names ? " · waits on " + UntrustedText.Line(names) : string.Empty;
         return new(
             UntrustedText.Line(pr.Title),
             string.Create(CultureInfo.InvariantCulture, $"{pr.Repo}#{pr.Number}{who}"),
             new PhoneCommand(() => _context.OpenReview(pr.Repo, pr.Number)));
     }
+
+    private static PhoneProjectLink? LinkOf(ProjectLinkView link) =>
+        BoardText.HttpsLink(link.Url) is { } at ? new PhoneProjectLink(UntrustedText.Line(link.Label), at) : null;
 
     private void ShowLinks(ProjectCardView card)
     {
@@ -169,7 +176,7 @@ internal sealed partial class PhoneProjectSheetViewModel : ObservableObject, ILi
         if (!string.Equals(now, _drawnLinks, StringComparison.Ordinal))
         {
             _drawnLinks = now;
-            Links = [.. card.Links.SelectMany(static l => BoardText.HttpsLink(l.Url) is { } at ? new[] { new PhoneProjectLink(UntrustedText.Line(l.Label), at) } : [])];
+            Links = [.. card.Links.Select(LinkOf).OfType<PhoneProjectLink>()];
         }
     }
 }

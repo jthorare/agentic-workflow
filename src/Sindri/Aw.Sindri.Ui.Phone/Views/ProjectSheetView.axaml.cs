@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -23,7 +22,7 @@ internal sealed partial class ProjectSheetView : UserControl
 
     private static void BringUpWhenShown(Control answer) => answer.PropertyChanged += (_, e) =>
     {
-        if (e.Property == Visual.IsVisibleProperty && answer.IsVisible)
+        if (e.Property == IsVisibleProperty && answer.IsVisible)
         {
             Dispatcher.UIThread.Post(answer.BringIntoView, DispatcherPriority.Background);
         }

@@ -69,7 +69,8 @@ internal sealed partial class PhoneProjectSheetViewModel
     {
         // why: what the person was shown is what is removed, also when a read comes in while the phone asks
         var (id, version, title) = (Id, _card.Version, Title);
-        if (await _context.BiometricGate.Confirm(new WriteTarget(id, ShortSha: null, $"Remove {title} from your page"), CancellationToken.None).ConfigureAwait(true) is null)
+        var target = new WriteTarget(id, ShortSha: null, $"Remove {title} from your page");
+        if (await _context.BiometricGate.Confirm(target, CancellationToken.None).ConfigureAwait(true) is null)
         {
             Problem = ProjectWords.NotConfirmed(_context.BiometricGate);
             return;

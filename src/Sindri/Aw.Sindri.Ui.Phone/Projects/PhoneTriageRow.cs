@@ -79,7 +79,8 @@ internal sealed class PhoneTriageRow : ObservableObject
         List<PhoneChip> chips = [new(issue.Key, PhoneTone.Neutral)];
         if (issue.Priority is >= 1 and <= 4)
         {
-            chips.Add(new(Labels.LinearPriority(issue.Priority), issue.Priority == 1 ? PhoneTone.Error : issue.Priority == 2 ? PhoneTone.Warning : PhoneTone.Neutral));
+            var tone = issue.Priority switch { 1 => PhoneTone.Error, 2 => PhoneTone.Warning, _ => PhoneTone.Neutral };
+            chips.Add(new(Labels.LinearPriority(issue.Priority), tone));
         }
 
         chips.AddRange(issue.Labels.Select(static l => new PhoneChip(UntrustedText.Line(l.Name), PhoneTone.Neutral)));

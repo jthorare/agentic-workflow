@@ -151,7 +151,8 @@ internal sealed partial class PhoneProjectSheetViewModel
         var now = await _context.Api.Project(_context.Address(), Id, CancellationToken.None).ConfigureAwait(true);
         if (now.IsError)
         {
-            NotesProblem = "This project changed on the computer, and its new notes can't be read yet. Your text is still here. " + ProjectWords.Failed(_context, now.Error);
+            NotesProblem = "This project changed on the computer, and its new notes can't be read yet. Your text is still here. "
+                + ProjectWords.Failed(_context, now.Error);
             return;
         }
 

@@ -43,7 +43,8 @@ internal sealed class ProjectAnswers(ProjectAnswers.State state) : HttpMessageHa
     private static string Issue(string key, string title, int priority, string label) =>
         $$"""{"key":"{{key}}","record":"linear:issue/{{key}}","url":null,"title":"{{title}}","team":{"id":"t1","key":"AW"},"state":{"id":"s1","name":"Triage","type":"triage"},"priority":{{Number(priority)}},"assignee":null,"project":null,"cycle":null,"labels":[{"id":"l1","name":"{{label}}","color":null}],"updatedAt":"2026-01-01T07:30:00Z","link":null,"pr":null}""";
 
-    private static string Export(string notes, int version) => Card("linear:project/1", "led", "Order export that survives a slow bucket", version, string.Concat(
+    private static string Export(string notes, int version) =>
+        Card("linear:project/1", "led", "Order export that survives a slow bucket", version, string.Concat(
         $$""" "state":"inProgress","health":"atRisk","lead":{"you":true,"name":null},"target":"2026-01-16","openIssues":6,"notes":"{{notes}}",""",
         """ "links":[{"label":"Linear project","url":"https://linear.app/acme/project/export"},{"label":"Design note","url":"https://docs.acme.example/export"}],""",
         """ "branches":[{"repo":"acme/shop","name":"feat/export-","prefix":true}],"items":["ITM-0123456789abcdef0123456789abcdef"],""",

@@ -13,6 +13,7 @@ namespace Aw.Sindri.Ui.Phone.Projects;
 internal sealed partial class ProjectsViewModel : ObservableObject, IPhoneTab
 {
     private static readonly ProjectView[] _views = [ProjectView.NeedsMe, ProjectView.MyWork, ProjectView.All, ProjectView.Triage];
+    private static readonly ProjectGrouping[] _groupings = [ProjectGrouping.State, ProjectGrouping.Health, ProjectGrouping.None];
 
     private readonly PhoneTabContext _context;
     private readonly List<PhoneProjectSheetViewModel> _shown = [];
@@ -40,7 +41,7 @@ internal sealed partial class ProjectsViewModel : ObservableObject, IPhoneTab
         };
         _turns = _views.ToDictionary(static v => v, v => new PhoneCommand(() => Turn(v)));
         _sorts = Enum.GetValues<PhoneProjectSort>().ToDictionary(static s => s, s => new PhoneCommand(() => Arrange(s, _grouping)));
-        _groups = new[] { ProjectGrouping.State, ProjectGrouping.Health, ProjectGrouping.None }.ToDictionary(static g => g, g => new PhoneCommand(() => Arrange(_sort, g)));
+        _groups = _groupings.ToDictionary(static g => g, g => new PhoneCommand(() => Arrange(_sort, g)));
         Reload = new PhoneCommand(Load);
         Back = new PhoneCommand(Leave);
         ToggleOptions = new PhoneCommand(() => ShowsOptions = !ShowsOptions);

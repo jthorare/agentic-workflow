@@ -71,7 +71,9 @@ internal static class ProjectWords
         card.Truth is { TotalItems: > 0 } truth ? 100.0 * truth.DoneItems / truth.TotalItems : null;
 
     internal static string ProgressText(ProjectCardView card) =>
-        card.Truth is { TotalItems: > 0 } truth ? string.Create(CultureInfo.InvariantCulture, $"{truth.DoneItems} of {truth.TotalItems} work items done") : string.Empty;
+        card.Truth is { TotalItems: > 0 } truth
+            ? string.Create(CultureInfo.InvariantCulture, $"{truth.DoneItems} of {truth.TotalItems} work items done")
+            : string.Empty;
 
     internal static string Count(string word, int count) => count == 0 ? word : string.Create(CultureInfo.InvariantCulture, $"{word} {count}");
 }

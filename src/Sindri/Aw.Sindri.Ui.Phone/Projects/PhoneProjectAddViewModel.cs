@@ -143,7 +143,8 @@ internal sealed class PhoneProjectAddViewModel : ObservableObject
     {
         var name = UntrustedText.Line(served.Name);
         var lead = served.Lead is null ? null : UntrustedText.Line(served.Lead);
-        return new(name, Labels.ProjectLinearDetail(lead, served.State, served.OpenIssues), new PhoneCommand(() => Send(served.Key, name, new ProjectAttach(Linear: served.Key))));
+        var attach = new PhoneCommand(() => Send(served.Key, name, new ProjectAttach(Linear: served.Key)));
+        return new(name, Labels.ProjectLinearDetail(lead, served.State, served.OpenIssues), attach);
     }
 
     private void ShowChoices()
@@ -202,7 +203,8 @@ internal sealed class PhoneProjectAddViewModel : ObservableObject
 
     private async Task<string?> Attach(string id, string name, ProjectAttach attach)
     {
-        if (await _context.BiometricGate.Confirm(new WriteTarget(id, ShortSha: null, $"Add {name} to your page"), CancellationToken.None).ConfigureAwait(true) is null)
+        var target = new WriteTarget(id, ShortSha: null, $"Add {name} to your page");
+        if (await _context.BiometricGate.Confirm(target, CancellationToken.None).ConfigureAwait(true) is null)
         {
             Problem = ProjectWords.NotConfirmed(_context.BiometricGate);
             return null;

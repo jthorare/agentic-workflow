@@ -168,8 +168,8 @@ internal sealed partial class ProjectsViewModel
     private bool Matches(ProjectCardView card)
     {
         var search = Search.Trim();
-        return search.Length == 0
-            || new[] { card.Name, card.Lead?.Name, card.Notes, Labels.ProjectStateWord(card.State) }.Any(t => t?.Contains(search, StringComparison.OrdinalIgnoreCase) == true);
+        string?[] words = [card.Name, card.Lead?.Name, card.Notes, Labels.ProjectStateWord(card.State)];
+        return search.Length == 0 || words.Any(t => t?.Contains(search, StringComparison.OrdinalIgnoreCase) == true);
     }
 
     private void MarkPicked()

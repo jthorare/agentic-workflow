@@ -87,6 +87,9 @@ internal sealed class PhoneProjectRow(string id, PhoneCommand open) : Observable
         }
     }
 
-    private void Say() =>
-        Spoken = string.Join(", ", new[] { Title, string.Join(", ", Chips.Select(static c => c.Text)), ProgressText, Summary, IsOn ? "selected" : string.Empty }.Where(static t => t.Length > 0));
+    private void Say()
+    {
+        string[] said = [Title, .. Chips.Select(static c => c.Text), ProgressText, Summary, IsOn ? "selected" : string.Empty];
+        Spoken = string.Join(", ", said.Where(static t => t.Length > 0));
+    }
 }

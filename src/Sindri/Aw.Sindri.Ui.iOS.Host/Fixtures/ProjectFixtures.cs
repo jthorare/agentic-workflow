@@ -71,7 +71,7 @@ internal static class ProjectFixtures
         new("P5c-projects-triage-no-linear", static () => Home(static tab => tab.Turn(ProjectView.Triage), ProjectAnswers.State.Empty)),
     ];
 
-    private static PhoneProjectSheetViewModel Picked(ProjectsViewModel tab) => (PhoneProjectSheetViewModel)tab.Panes.Beside.Append(tab.Panes.Picked).First()!;   // why: each fixture picks a project first
+    private static PhoneProjectSheetViewModel Picked(ProjectsViewModel tab) => tab.Panes.Beside.OfType<PhoneProjectSheetViewModel>().Single();
 
     private static void Conflict(ProjectsViewModel tab)
     {
@@ -87,9 +87,12 @@ internal static class ProjectFixtures
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
         var api = new SindriApiClient(new HttpClient(new ProjectAnswers(state)), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
-        var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), new YesOwner(), null!, new StillClock(), static _ => { });   // why: a fixture reads no secret
+        var at = new Uri("http://127.0.0.1:7415");
+        // why: a fixture reads no secret
+        var context = new PhoneTabContext(_studio, api, () => at, new YesOwner(), null!, new StillClock(), static _ => { });
         var tab = new ProjectsViewModel(context);
-        var home = new HomeViewModel(_studio, static () => Task.CompletedTask, static () => { }, _ => [.. PhoneTabs.All.Select(k => k.Page(context, k.Id == PhoneTabId.Projects ? tab : new PendingTab()))]);
+        var home = new HomeViewModel(_studio, static () => Task.CompletedTask, static () => { }, _ =>
+            [.. PhoneTabs.All.Select(k => k.Page(context, k.Id == PhoneTabId.Projects ? tab : new PendingTab()))]);
         tab.Reload.Execute(parameter: null);
         home.Tab = "Projects";
         home.Follow(LinkState.Connected(7415));
