@@ -286,6 +286,19 @@ public sealed class TryItViewModelTests
         Assert.Equal(TryStage.Ask, trying.Stage);
     }
 
+    // issue 7611: Sindri started the agent, so the card links the launch's session name, and the worktree has no id and no session of that name
+    [Fact]
+    public async Task A_started_card_whose_worktree_has_no_id_and_no_session_opens()
+    {
+        var trying = Trying();
+        Workshop(approved: false);
+        _api.SeedWorktrees(new WorktreeView(WorktreeId: null, Tree, "demo-app", "sindri/open/launch/work", string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, string.Empty));
+
+        await trying.Open(new TryTarget("c1", "Fix the list", [], ["claude-code/snd-LCH-1"], "demo-app"));
+
+        Assert.Equal(TryStage.Ask, trying.Stage);
+    }
+
     [Fact]
     public async Task Back_leaves_the_app_running_and_stops_looking()
     {
