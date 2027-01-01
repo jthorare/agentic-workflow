@@ -9,4 +9,8 @@ namespace Aw.Sindri.Infrastructure.Workflows.Graphs;
 /// </summary>
 /// <param name="Run">The run's id; also the Temporal workflow id.</param>
 /// <param name="AgentLaunchAttempts">How many times a failing 'run_agent' launch is tried before the node fails; 0 for the workflow's own default (a test passes a small number).</param>
-internal sealed record GraphWorkflowInput(WorkflowRunId Run, int AgentLaunchAttempts = 0);
+internal sealed record GraphWorkflowInput(WorkflowRunId Run, int AgentLaunchAttempts = 0)
+{
+    public int HistoryLimit { get; init; } = 40_000;
+    public WalkCheckpoint? Checkpoint { get; init; }
+}

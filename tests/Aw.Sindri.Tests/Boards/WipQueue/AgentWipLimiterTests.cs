@@ -27,6 +27,7 @@ public sealed class AgentWipLimiterTests : IDisposable
     private readonly FakeLaunchFiles _files = new();
     private readonly CardAgentIndex _index = new();
     private readonly NoWakes _wakes = new();
+    private readonly FakeHostLoad _load = new();
     private AgentWipQueue _queue;
 
     public AgentWipLimiterTests()
@@ -38,7 +39,7 @@ public sealed class AgentWipLimiterTests : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private AgentWipLimiter Limiter => new(_queue, new RunningCardAgents(_views.Views, _index, _files, _wakes, _views.Slice.Clock), _views.Slice.Profiles, _views.Views);
+    private AgentWipLimiter Limiter => new(_queue, new RunningCardAgents(_views.Views, _index, _files, _wakes, _views.Slice.Clock), _views.Slice.Profiles, _views.Views, _load);
 
     private async Task Start(int? limit, int cards = 5, int? boardLimit = null)
     {
@@ -59,9 +60,9 @@ public sealed class AgentWipLimiterTests : IDisposable
     private Task Card(int number, BoardId board) =>
         _views.Fold(EventTypes.BoardCardAdded, new BoardCardAdded(Id(number), board, "Build", string.Create(CultureInfo.InvariantCulture, $"Card {number}"), IssueKey: null, PrimaryPr: null));
 
-    private void Profile(int? limit)
+    private void Profile(int? limit, int? open = null)
     {
-        var profile = new SindriProfile(1, "thor", Boards: new BoardSettings { MaxConcurrentAgents = limit });
+        var profile = new SindriProfile(1, "thor", Boards: new BoardSettings { MaxConcurrentAgents = limit, MaxOpenAgents = open });
         _views.Slice.Profiles.Live = new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml");
     }
 
@@ -179,6 +180,69 @@ public sealed class AgentWipLimiterTests : IDisposable
         _files.SetBackgroundRunning(Launch(1), running: true);
 
         Assert.False(await Enter(2));
+    }
+
+    // why: an agent that opened its pull request leaves a watch on the checks running for hours (#7566)
+    [Fact]
+    public async Task An_agent_that_only_waits_for_a_watch_gives_its_slot_up_after_ten_minutes()
+    {
+        await Start(limit: 1, cards: 2);
+        Assert.True(await Enter(1));
+        await Run(1);
+        _files.EndTurn(Launch(1), _views.Slice.Clock.GetUtcNow());
+        _files.Wait(Launch(1), _views.Slice.Clock.GetUtcNow());
+        _files.SetBackgroundRunning(Launch(1), running: true);
+
+        Later(590);
+        Assert.False(await Enter(2));
+        Later(10);
+        Assert.True(await Enter(2));
+    }
+
+    [Fact]
+    public async Task Idle_sessions_take_no_slot_and_count_for_the_limit_on_open_ones()
+    {
+        await Start(limit: 1, cards: 4);
+        Profile(limit: 1, open: 2);
+        Assert.True(await Enter(1));
+        await Run(1);
+        _files.EndTurn(Launch(1), _views.Slice.Clock.GetUtcNow());
+        Assert.True(await Enter(2));
+        await Run(2);
+        _files.EndTurn(Launch(2), _views.Slice.Clock.GetUtcNow());
+
+        Assert.False(await Enter(3));
+        Assert.Equal("Queued (slot 1 of 1)", await Line(3));
+
+        await _views.Fold(EventTypes.SessionEnded, new SessionEnded(Launch(1), SessionEndReason.Exit, ExitCode: 0), A.FirstItemId);
+        Assert.True(await Enter(3));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(5)]
+    public async Task A_busy_computer_holds_the_cards_and_then_starts_them_a_minute_apart(int? limit)
+    {
+        await Start(limit, cards: 3);
+        _load.Load = new HostLoad(FreeMemory: 1024L * 1024 * 1024);
+        Assert.False(await Enter(1));
+        Assert.False(await Enter(2));
+        Assert.Equal("Waits for memory: 1 GB available, 2 GB needed (slot 2 of 2)", await Line(2));
+
+        _load.Load = new HostLoad();
+        Assert.False(await Enter(2));   // not before the older one
+        Assert.False(await Enter(3));   // nor a card that comes now
+        Assert.True(await Enter(1));
+        Assert.False(await Enter(2));
+        Assert.Equal("Waits for the agents that start before it (slot 1 of 2)", await Line(2));
+
+        for (var i = 0; i < 4; i++)
+        {
+            Later(14);
+            _ = await Enter(3);
+        }
+
+        Assert.True(await Enter(2));
     }
 
     // why: a resumed agent reports an ended turn before its line is typed, and it works right after
@@ -342,7 +406,7 @@ public sealed class AgentWipLimiterTests : IDisposable
         Later(1);
         List<CountingViewReader.ReadCall> calls = [];
         var reader = new CountingViewReader(_views.Views, calls);
-        var limiter = new AgentWipLimiter(_queue, new RunningCardAgents(reader, new CardAgentIndex(), _files, _wakes, _views.Slice.Clock), _views.Slice.Profiles, reader);
+        var limiter = new AgentWipLimiter(_queue, new RunningCardAgents(reader, new CardAgentIndex(), _files, _wakes, _views.Slice.Clock), _views.Slice.Profiles, reader, _load);
 
         foreach (var row in rows)
         {

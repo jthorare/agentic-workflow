@@ -6,8 +6,11 @@ namespace Aw.Sindri.Core.Launches;
 /// The launcher-owned per-launch files (API spec §8.1, launcher L-9; port, so a slice never touches the disk): the secret's hash, the capture rule
 /// and the id the hook reported. The files are deleted with the session, and a start-up sweep removes what a dead launch left.
 /// </summary>
-public interface ILaunchFiles : ILaunchSecretVerifier, ILaunchSignals
+public interface ILaunchFiles : ILaunchProxyFiles, ILaunchSignals
 {
+    /// <summary>Whether the proxy stopped this launch because quota could not be read.</summary>
+    public bool QuotaRefused(LaunchId launch) => false;
+
     /// <summary>Asks for the launch's work to continue on another agent.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>False when no such launch is open.</returns>

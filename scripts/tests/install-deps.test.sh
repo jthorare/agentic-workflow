@@ -87,7 +87,7 @@ expect "dry run prints the new steps" 0 \
   "would run: scripts/binaries-lock.sh fetch temporal-test-server" \
   "would run: scripts/binaries-lock.sh fetch vale" \
   "bwrap: MISSING" "socat: MISSING" "secret-tool: MISSING" "systemd-run: MISSING" \
-  "would run: sudo apt-get install -y bubblewrap socat libsecret-tools clang zlib1g-dev lsof tmux curl git"
+  "would run: sudo apt-get install -y bubblewrap socat libsecret-tools clang zlib1g-dev lsof tmux curl git sqlite3"
 [ -z "$(ls -A "$HOME_DIR")" ] && ok "dry run wrote nothing into HOME" || fail "dry run wrote: $(ls -A "$HOME_DIR")"
 
 # 2. uv and graphify at the pin are recognised.
@@ -103,7 +103,7 @@ expect "a graphify off the pin is reinstalled" 0 "would run: uv tool install gra
 
 # 4. Everything present: exit 0, no sudo line.
 fake graphify "echo graphify $PIN"
-for t in bwrap socat secret-tool clang lsof tmux curl git systemd-run; do fake "$t"; done
+for t in bwrap socat secret-tool clang lsof tmux curl git sqlite3 systemd-run; do fake "$t"; done
 : >"$TMPROOT/zlib.h"
 run AW_DEPS_OS=Linux AW_DRY_RUN=1
 expect "all system packages present" 0 "bwrap: found" "secret-tool: found"
@@ -172,7 +172,7 @@ printf '#!/bin/sh\necho "vale version %s"\n' "$VV" >"$STATE/cache/bin/vale-$VV/v
 chmod +x "$STATE"/cache/bin/*/*
 ci_env "$STATE"
 
-# 5b. The install runs but a hard package is still missing: exit 1. A soft one (bubblewrap, socat) only warns: nothing needs them until the Sindri sandbox is wired in (SB-5a).
+# 5b. The install runs but a hard package is still missing: exit 1. A soft one (SOFT_PKGS: bubblewrap, socat, sqlite3) only warns.
 rm "$BIN/tmux"
 run AW_DEPS_OS=Linux AW_DEPS_BWRAP_PROBE=true
 expect "a package still missing after the install fails" 1 "still missing after the install: tmux"
@@ -193,6 +193,12 @@ rm "$BIN/bwrap"
 run AW_DEPS_OS=Linux AW_NO_SYSTEM_INSTALL=1 AW_DEPS_BWRAP_PROBE=true AW_STATE_DIR="$STATE"
 expect "AW_NO_SYSTEM_INSTALL=1 with only bubblewrap missing prints the command and warns" 0 "sudo apt-get install -y bubblewrap" "setup goes on"
 fake bwrap
+rm "$BIN/sqlite3"
+run AW_DEPS_OS=Linux AW_NO_SYSTEM_INSTALL=1 AW_DEPS_BWRAP_PROBE=true AW_STATE_DIR="$STATE"
+expect "AW_NO_SYSTEM_INSTALL=1 with only sqlite3 missing prints the command and warns" 0 "sqlite3: MISSING" "sudo apt-get install -y sqlite3" "setup goes on"
+run AW_DEPS_OS=Linux AW_DEPS_BWRAP_PROBE=true AW_STATE_DIR="$STATE"
+expect "sqlite3 still missing after the install only warns" 0 "still missing after the install: sqlite3" "setup goes on"
+fake sqlite3
 
 # 6. macOS: no Linux-only packages are required.
 fake terminal-notifier
@@ -324,7 +330,7 @@ expect "a lock that fails its check skips the code index pins and fails" 1 "WARN
 printf '%s\n' "$OUT" | has "code-index graphify" && fail "went on to install with a bad lock" || ok "nothing is installed from a bad lock"
 
 # 10. The model check's tools (tlc.sh doctor). Everything else present, so only these decide the output.
-: >"$TMPROOT/zlib.h"; for t in bwrap socat secret-tool clang lsof tmux curl git systemd-run; do fake "$t"; done
+: >"$TMPROOT/zlib.h"; for t in bwrap socat secret-tool clang lsof tmux curl git sqlite3 systemd-run; do fake "$t"; done
 fake graphify "echo graphify $PIN"
 # the code index passes, as in 9d, so a non-dry run's exit code is decided by the java and jar steps alone
 uv_fake ok; ollama_fake "$CI_ID" "$CI_ID" 0

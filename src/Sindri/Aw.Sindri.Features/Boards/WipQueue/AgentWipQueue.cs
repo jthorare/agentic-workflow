@@ -18,7 +18,11 @@ internal sealed class AgentWipQueue(TimeProvider clock) : IDisposable
     // why: a launch shows in the launches view a moment after it was asked for; until then its slot is only known here
     private static readonly TimeSpan _shows = TimeSpan.FromMinutes(1);
 
+    // why: an agent reads its repo and starts its tools in its first minute, so cards the computer held would all start into the same free memory
+    private static readonly TimeSpan _growth = TimeSpan.FromMinutes(1);
+
     private readonly TimeProvider _clock = clock;
+    private DateTimeOffset _released = DateTimeOffset.MinValue;
     private readonly Dictionary<BoardCardId, AgentWipWaiting> _waiting = [];
     private readonly Dictionary<BoardCardId, (BoardId Board, DateTimeOffset At)> _given = [];
     private (IReadOnlyList<RunningCardAgent> Agents, DateTimeOffset At)? _seen;
@@ -63,13 +67,54 @@ internal sealed class AgentWipQueue(TimeProvider clock) : IDisposable
         {
             var now = _clock.GetUtcNow();
             var was = Fresh(now).FirstOrDefault(w => w.Card == card.Id && Same(w.Column, card.Column));
-            _waiting[card.Id] = new AgentWipWaiting(card.Id, card.Board, card.Column, limit, since ?? was?.Since ?? now, now) { Stop = was?.Stop ?? AgentWipStop.None };
+            _waiting[card.Id] = new AgentWipWaiting(card.Id, card.Board, card.Column, limit, since ?? was?.Since ?? now, now)
+            {
+                Stop = was?.Stop ?? AgentWipStop.None,
+                Reason = was?.Reason,
+            };
             return Ordered(Fresh(now));
         }
     }
 
-    /// <summary>The slots that are taken on each board: the agents that work, and the slots whose launch does not show yet.</summary>
-    internal IReadOnlyDictionary<BoardId, int> Taken(IReadOnlyList<RunningCardAgent> agents)
+    /// <summary>Whether a card waits for the computer.</summary>
+    internal bool Pressed
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return Fresh(_clock.GetUtcNow()).Any(static w => w.Stop == AgentWipStop.Pressure);
+            }
+        }
+    }
+
+    /// <summary>What the computer makes a card wait for. Once there is room again, the cards it held start one at a time, oldest first, a minute apart.</summary>
+    /// <param name="card">The card that asks. It is in the queue.</param>
+    /// <param name="pressure">What the computer is short of now, or null.</param>
+    /// <returns>The sentence, or null when the card may start.</returns>
+    internal string? Press(BoardCardId card, string? pressure)
+    {
+        lock (_gate)
+        {
+            var now = _clock.GetUtcNow();
+            var held = Ordered(Fresh(now).Where(static w => w.Stop == AgentWipStop.Pressure));
+            if (pressure is not null || held.Count == 0)
+            {
+                return pressure;
+            }
+
+            if (held[0].Card != card || now - _released < _growth)
+            {
+                return "Waits for the agents that start before it";
+            }
+
+            _released = now;
+            return null;
+        }
+    }
+
+    /// <summary>What is taken: the agents that work on each board and the open sessions, with the slots whose launch does not show yet.</summary>
+    internal AgentWipTaken Taken(IReadOnlyList<RunningCardAgent> agents)
     {
         lock (_gate)
         {
@@ -82,8 +127,9 @@ internal sealed class AgentWipQueue(TimeProvider clock) : IDisposable
                 }
             }
 
-            return agents.Where(static a => a.Works).Select(static a => a.Board).Concat(_given.Values.Select(static g => g.Board))
+            var working = agents.Where(static a => a.Works).Select(static a => a.Board).Concat(_given.Values.Select(static g => g.Board))
                 .GroupBy(static b => b).ToDictionary(static g => g.Key, static g => g.Count());
+            return new AgentWipTaken(working, agents.Count(static a => a.Open) + _given.Count);
         }
     }
 
@@ -107,13 +153,13 @@ internal sealed class AgentWipQueue(TimeProvider clock) : IDisposable
     }
 
     /// <summary>The card stays in the queue.</summary>
-    internal void Hold(BoardCardId card, AgentWipStop stop)
+    internal void Hold(BoardCardId card, AgentWipStop stop, string? reason = null)
     {
         lock (_gate)
         {
             if (_waiting.TryGetValue(card, out var waiting))
             {
-                _waiting[card] = waiting with { Stop = stop };
+                _waiting[card] = waiting with { Stop = stop, Reason = reason };
             }
         }
     }
@@ -140,8 +186,8 @@ internal sealed class AgentWipQueue(TimeProvider clock) : IDisposable
                 return null;
             }
 
-            var line = held.Where(w => w.Stop == own.Stop && (own.Stop == AgentWipStop.Host || w.Board == own.Board)).ToList();
-            return new AgentWipPlace(line.IndexOf(own) + 1, line.Count, own.Since);
+            var line = held.Where(w => w.Stop == own.Stop && (own.Stop != AgentWipStop.Board || w.Board == own.Board)).ToList();
+            return new AgentWipPlace(line.IndexOf(own) + 1, line.Count, own.Since) { Reason = own.Reason };
         }
     }
 

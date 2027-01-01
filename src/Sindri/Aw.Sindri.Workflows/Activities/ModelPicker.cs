@@ -21,7 +21,9 @@ namespace Aw.Sindri.Infrastructure.Workflows.Activities;
 /// <param name="judge">The judge's model-pick question.</param>
 /// <param name="store">Writes and reads back the pick's events.</param>
 /// <param name="clock">Times the judge call.</param>
-internal sealed partial class ModelPicker(IModelPickSettings settings, IModelCatalog catalog, IModelPickHistory history, IModelPickJudge judge, ModelPickStore store, TimeProvider clock)
+/// <param name="quota">Provider windows and cache samples for graph turns.</param>
+internal sealed partial class ModelPicker(IModelPickSettings settings, IModelCatalog catalog, IModelPickHistory history,
+    IModelPickJudge judge, ModelPickStore store, TimeProvider clock, NodeQuota? quota = null)
 {
     /// <summary>Picks the model for <paramref name="work"/>.</summary>
     /// <param name="work">The run and its launch request.</param>

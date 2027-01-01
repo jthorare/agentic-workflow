@@ -248,6 +248,8 @@ public sealed class SkillSessionSourceTests
 
     private sealed class ThrowingLaunchFiles(Exception exception) : ILaunchFiles
     {
+        public void MarkQuotaRefused(LaunchId launch) => throw exception;
+
         public Result<Unit> Verify(LaunchId launch, LaunchSecret secret) => throw exception;
 
         public DateTimeOffset? TurnEndedAt(LaunchId launch) => null;

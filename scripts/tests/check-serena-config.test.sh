@@ -240,3 +240,62 @@ STUB
   echo "PASS: serena-docker omits explicit project.yml mount when absent"
 }
 test_serena_docker_wrapper
+
+# 14. scripts/serena-docker stops an idle container and starts it again for the next request, on one MCP connection (#7566).
+test_serena_docker_parking() {
+  local dir stub_bin out
+  dir="$(mktemp -d)"; stub_bin="$dir/bin"
+  mkdir -p "$stub_bin" "$dir/repo"
+  # The container: answers every request with its own number, and ends when 'docker stop' kills it or stdin closes.
+  cat > "$stub_bin/docker" <<'STUB'
+#!/usr/bin/env bash
+case "$1" in
+  images) echo img ;;
+  ps) cat "$STUB_DIR/others" 2>/dev/null || true ;;
+  stop) echo stop >> "$STUB_DIR/log"; echo "$4"; kill "$(cat "$STUB_DIR/pid")" ;;
+  run)
+    echo run >> "$STUB_DIR/log"; echo $$ > "$STUB_DIR/pid"
+    n="$(grep -c run "$STUB_DIR/log")"
+    while IFS= read -r line; do
+      echo "$line" >> "$STUB_DIR/seen.$n"
+      case "$line" in
+        *slow*) sleep 3 ;;
+      esac
+      case "$line" in *'"id":'*) id="${line##*\"id\":}"; echo "{\"jsonrpc\":\"2.0\",\"id\":${id%%[,\}]*},\"result\":{\"box\":$n}}" ;; esac
+    done ;;
+esac
+STUB
+  chmod +x "$stub_bin/docker"
+  _serena() { (cd "$dir/repo" && PATH="$stub_bin:$PATH" STUB_DIR="$dir" AW_SERENA_IDLE_SECONDS="$1" bash "$DIR/../serena-docker" 2>"$dir/stderr") || { echo "FAIL: serena-docker ended with $?: $(cat "$dir/stderr")"; exit 1; }; }
+
+  # Waits for the event itself, so a busy computer can't make the test fail.
+  _until() { local i; for i in $(seq 1 600); do grep -qs "$1" "$2" && return 0; sleep 0.1; done; echo "no $1 in $2" >> "$dir/stderr"; }
+
+  out="$({
+    echo '{"method":"initialize","id":0}'; echo '{"method":"notifications/initialized"}'; echo '{"method":"tools/call","params":"slow","id":1}'
+    _until stop "$dir/log"                               # 3 s in the call, then 1 s idle
+    echo '{"method":"notifications/cancelled"}'; echo '{"method":"ping","id":2}'; echo '{"method":"tools/call","id":3}'
+    _until tools/call "$dir/seen.2"
+  } | _serena 1)"
+  # The long call was answered by the first container, the ping by none, the last call by the second; its initialize answer stays hidden.
+  if [ "$(grep -o '"id":[0-9]*\|"box":[0-9]*' <<< "$out" | sort | tr '\n' ' ')" != '"box":1 "box":1 "box":2 "id":0 "id":1 "id":2 "id":3 ' ]; then
+    echo "FAIL: serena-docker parking answered: $out; $(cat "$dir/stderr")"; exit 1
+  fi
+  if [ "$(head -3 "$dir/log" | tr '\n' ' ')" != "run stop run " ] \
+    || [ "$(grep -o '"method":"[a-z/]*"' "$dir/seen.2" | tr '\n' ' ')" != '"method":"initialize" "method":"notifications/initialized" "method":"tools/call" ' ]; then
+    echo "FAIL: serena-docker parking ran: $(cat "$dir/log"); second container saw: $(cat "$dir/seen.2")"; exit 1
+  fi
+  echo "PASS: serena-docker stops an idle container, never one with a call open, and starts it again for the next request"
+
+  rm -f "$dir/log"
+  out="$({ echo '{"method":"initialize","id":0}'; _until stop "$dir/log"; printf 'serena-a\nserena-b\nserena-c\nserena-d\n' > "$dir/others"; echo '{"method":"tools/call","id":1}'; } | _serena 1)"
+  grep -q '"error".*at most 4' <<< "$out" && [ "$(grep -c run "$dir/log")" = 1 ] \
+    || { echo "FAIL: a parked serena-docker started over MAX_CONTAINERS: $out"; exit 1; }
+  echo "PASS: a parked serena-docker answers with an error while MAX_CONTAINERS others run"
+
+  rm -f "$dir/log" "$dir/others"
+  { echo '{"method":"initialize","id":0}'; sleep 2; } | _serena 0 > /dev/null
+  grep -q stop "$dir/log" && { echo "FAIL: AW_SERENA_IDLE_SECONDS=0 still stopped the container"; exit 1; }
+  echo "PASS: AW_SERENA_IDLE_SECONDS=0 never stops the container"
+}
+test_serena_docker_parking
