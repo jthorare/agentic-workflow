@@ -1978,6 +1978,92 @@
           }
         },
         {
+          "type": "proof_evaluate",
+          "title": "Check the card's proof",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "cardId",
+              "type": "text",
+              "required": true,
+              "caption": "Card ID",
+              "advanced": false
+            },
+            {
+              "name": "head",
+              "type": "text",
+              "required": false,
+              "caption": "Commit to check (40 hex characters)",
+              "advanced": false
+            },
+            {
+              "name": "run",
+              "type": "boolean",
+              "required": false,
+              "caption": "Run the board's proof command first",
+              "advanced": false
+            }
+          ],
+          "outputs": {
+            "head": "string",
+            "proven": "boolean",
+            "needsSubjective": "boolean",
+            "reason": "string",
+            "headline": "string",
+            "before": "string",
+            "after": "string",
+            "provenance": "string"
+          },
+          "branches": [
+            "proven",
+            "needs_subjective",
+            "unproven"
+          ],
+          "exampleConfig": {
+            "cardId": "{{card.cardId}}",
+            "head": "{{pin.head}}",
+            "run": true
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Prove a card",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "prove",
+                "type": "proof_evaluate",
+                "config": {
+                  "cardId": "{{trigger.payload.cardId}}",
+                  "run": true
+                }
+              },
+              {
+                "id": "tell",
+                "type": "notify",
+                "config": {
+                  "title": "Not proven",
+                  "body": "{{prove.reason}}"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "prove"
+              },
+              {
+                "from": "prove",
+                "output": "unproven",
+                "to": "tell"
+              }
+            ]
+          }
+        },
+        {
           "type": "code",
           "title": "Code",
           "isTrigger": false,
@@ -3055,6 +3141,13 @@
               "advanced": false
             },
             {
+              "name": "humanOnly",
+              "type": "boolean",
+              "required": false,
+              "caption": "Only you may answer, no agent",
+              "advanced": false
+            },
+            {
               "name": "timeout",
               "type": "text",
               "required": false,
@@ -3121,7 +3214,8 @@
           "outputs": {
             "answer": "string",
             "answeredBy": "string",
-            "note": "string"
+            "note": "string",
+            "humanOnly": "boolean"
           },
           "branches": [
             "answered",
@@ -3441,6 +3535,122 @@
               {
                 "from": "start",
                 "to": "link_pr"
+              }
+            ]
+          }
+        },
+        {
+          "type": "board_card_merge",
+          "title": "Merge board card",
+          "isTrigger": false,
+          "config": [
+            {
+              "name": "cardId",
+              "type": "text",
+              "required": true,
+              "caption": "Card ID",
+              "advanced": false
+            },
+            {
+              "name": "head",
+              "type": "text",
+              "required": true,
+              "caption": "Proven commit (40 hex characters)",
+              "advanced": false
+            },
+            {
+              "name": "approvalNode",
+              "type": "text",
+              "required": false,
+              "caption": "The ask_owner step that asked",
+              "advanced": false
+            },
+            {
+              "name": "approveChoice",
+              "type": "text",
+              "required": false,
+              "caption": "Answer that approves",
+              "advanced": true
+            }
+          ],
+          "outputs": {
+            "merged": "boolean",
+            "pull": "string",
+            "head": "string",
+            "by": "string",
+            "reason": "string"
+          },
+          "branches": [
+            "merged",
+            "held"
+          ],
+          "exampleConfig": {
+            "cardId": "{{card.cardId}}",
+            "head": "{{pin.head}}",
+            "approvalNode": "approve_merge"
+          },
+          "exampleSpec": {
+            "version": 1,
+            "name": "Merge a proven card",
+            "nodes": [
+              {
+                "id": "start",
+                "type": "manual",
+                "config": {}
+              },
+              {
+                "id": "card",
+                "type": "board_card",
+                "config": {
+                  "cardId": "{{trigger.payload.cardId}}"
+                }
+              },
+              {
+                "id": "pin",
+                "type": "pr_head",
+                "config": {
+                  "pull": "{{card.primaryPr}}"
+                }
+              },
+              {
+                "id": "approve_merge",
+                "type": "ask_owner",
+                "config": {
+                  "question": "Merge {{card.primaryPr}} at {{pin.head}}?",
+                  "choices": [
+                    "merge",
+                    "hold"
+                  ],
+                  "humanOnly": true
+                }
+              },
+              {
+                "id": "merge",
+                "type": "board_card_merge",
+                "config": {
+                  "cardId": "{{card.cardId}}",
+                  "head": "{{pin.head}}",
+                  "approvalNode": "approve_merge"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "start",
+                "to": "card"
+              },
+              {
+                "from": "card",
+                "to": "pin"
+              },
+              {
+                "from": "pin",
+                "to": "approve_merge"
+              },
+              {
+                "from": "approve_merge",
+                "output": "answered",
+                "to": "merge"
               }
             ]
           }

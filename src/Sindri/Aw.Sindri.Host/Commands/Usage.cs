@@ -168,6 +168,9 @@ internal static class Usage
             + "twice; take a waiting message back; read who sits there (exit 0 delivered or waiting, 3 delivery unknown, 2 refused and nothing sent; on a "
             + "card where no agent runs the ended one is resumed or the card's first agent starts, --repo names its repo when the card has none and --agent "
             + "the agent a person chooses for it; SND-WAKE-099 is a case that is not built)",
+        "       sindri " + CardProofRunVerbs.Usage
+            + "   the owner's proof verbs: run the board's own proof command on the card's live head, as a job; record a pack made elsewhere; merge the "
+            + "card's PR at that whole commit, which must still be its live head",
         "       sindri session links [--json] [--fence | --no-fence] [--no-start]   every session tied to a card, issue or PR, newest first (session wrap and "
             + "the other session verbs are unchanged)",
         "       sindri session focus-rex <block> [--json] [--no-start]   ask the Rex app to focus a block (an agent session may run it; exit 0 focused, 1 not "
@@ -178,10 +181,14 @@ internal static class Usage
         "       sindri gateway token [--json] [--no-start]   mint a one-hour bearer token for /sindri/gateway/mcp, scoped to the profiled repo that holds the "
             + "current directory (a person or an agent session; SND-GATEWAY-001 while harness.gateway.enabled is off, SND-GATEWAY-002 outside every profiled "
             + "repo)",
-        "       sindri board show <board> [--json] [--fence | --no-fence] [--no-start]   one board: each column's cards, the open PRs no card holds as "
-            + "PR-only cards, and the 'PRs left behind' count (exit 1 while the views stall or rebuild)",
+        "       sindri board show <board> [--finished <n>] [--json] [--fence | --no-fence] [--no-start]   one board: each column's cards, the open PRs no card "
+            + "holds as PR-only cards, and the 'PRs left behind' count (exit 1 while the views stall or rebuild)",
         "       sindri " + BoardNumbersVerb.Usage
             + "   one board's numbers for a period (default 7d): finished cards, rescues by hand, waits, steps run again; --public prints no name or title",
+        "       sindri " + BoardOutcomesVerb.Usage
+            + "   what each card on the board proved, before -> after (exit 0 only when every card is proven)",
+        "       sindri " + BoardSettingsVerb.Usage
+            + "   set what the board does by itself; --proof-runner-cmd takes every word after it, so it comes last",
         "       sindri board wall <board> [--rebuild] [--json] [--no-start]   sync the board's live tmux panes horizontally into a dedicated Rex Wall session "
             + "(<board>-wall) via `rex split --split=right --ratio round(100*remaining/(remaining+1))`; external non-tmux Rex blocks are focused separately "
             + "with SND-BOARD-006 (exit 0 synced, 1 not running or SND-BOARD-005, 2 refused or invalid)",

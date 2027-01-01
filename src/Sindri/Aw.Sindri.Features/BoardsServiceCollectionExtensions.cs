@@ -209,6 +209,12 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<WorkflowBoardCardUpserter>()
             .AddScoped<WorkflowBoardCardLinker>()
             .AddScoped<WorkflowBoardCardMover>()
+            .AddScoped<OwnerWorkflowAuthority>()
+            .AddScoped<WorkflowMergeApproval>()
+            .AddScoped<WorkflowBoardCardMerger>()
+            // 'board_card_merge'
+            .AddSingleton<IBoardMergePort>(static sp =>
+                new ScopedBoardMergePort((merge, ct) => InBoardScope(sp, (WorkflowBoardCardMerger merger) => merger.Merge(merge, ct))))
             .AddScoped<WorkflowBoardWriter>()
             .AddSingleton<IBoardWritePort>(static sp =>
                 new ScopedBoardWritePort((b, ct) =>
@@ -238,6 +244,8 @@ internal static class BoardsServiceCollectionExtensions
             .AddQuery<GetCardMergeRequest, GetCardMergeResponse, GetCardMergeService>()
             .AddScoped<IValidator<GetBoardNumbersRequest>, AcceptAllValidator<GetBoardNumbersRequest>>()
             .AddQuery<GetBoardNumbersRequest, GetBoardNumbersResponse, GetBoardNumbersService>()
+            .AddScoped<IValidator<GetBoardOutcomesRequest>, AcceptAllValidator<GetBoardOutcomesRequest>>()
+            .AddQuery<GetBoardOutcomesRequest, GetBoardOutcomesResponse, GetBoardOutcomesService>()
             .AddScoped<IValidator<ListBoardAgentsRequest>, AcceptAllValidator<ListBoardAgentsRequest>>()
             .AddQuery<ListBoardAgentsRequest, ListBoardAgentsResponse, ListBoardAgentsService>()
             .AddScoped<AgentLimitStops>()
@@ -364,7 +372,11 @@ internal static class BoardsServiceCollectionExtensions
             // 'board-pr-sweep' (D14): a closed PR's bound worktrees turn reclaimable
             .AddScoped<IScheduledService, BoardPrSweepService>().AddSingleton(BoardPrSweepService.BuiltIn);
 
-    private static async ValueTask<Result<T>> InBoardScope<TService, T>(IServiceProvider provider, Func<TService, ValueTask<Result<T>>> action)
+    /// <summary>Runs one call of a scoped board service for an engine block, which is a singleton.</summary>
+    /// <param name="provider">The root provider.</param>
+    /// <param name="action">The call.</param>
+    /// <returns>The call's answer.</returns>
+    internal static async ValueTask<Result<T>> InBoardScope<TService, T>(IServiceProvider provider, Func<TService, ValueTask<Result<T>>> action)
         where TService : notnull
     {
         var scope = provider.CreateAsyncScope();

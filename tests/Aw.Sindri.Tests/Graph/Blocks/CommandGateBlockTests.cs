@@ -44,6 +44,20 @@ public sealed class CommandGateBlockTests
         Assert.True(result.Value.Outputs["executed"]!.GetValue<bool>());
     }
 
+    [Theory]
+    [InlineData("human:cli", "succeeded")]
+    [InlineData("human:mate", "refused")]
+    [InlineData("session:mcp", "refused")]
+    public async Task A_question_for_the_owner_only_is_no_approval_when_somebody_else_answered_it(string by, string branch)
+    {
+        var answered = Answered(by, "approve");
+        answered["ask.humanOnly"] = true;
+
+        var result = await Run(new RecordingCommands(new CommandGateRun(0, string.Empty, string.Empty)), Config("high"), answered);
+
+        Assert.Equal([branch], result.Value.Taken, StringComparer.Ordinal);
+    }
+
     [Fact]
     public async Task A_non_zero_exit_and_a_timeout_both_leave_by_failed()
     {

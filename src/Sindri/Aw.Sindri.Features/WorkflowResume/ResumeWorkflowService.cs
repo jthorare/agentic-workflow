@@ -2,9 +2,11 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Resume;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Lease;
 
 namespace Aw.Sindri.Features.WorkflowResume;
@@ -82,13 +84,13 @@ internal sealed class ResumeWorkflowService(
             return ClaimedConflict(request);
         }
 
-        var checkedBefore = await guards.Check(TargetFor(request, input), cancellationToken).ConfigureAwait(false);
+        var actor = callers.Current?.Actor ?? "human:http";
+        var checkedBefore = await Open(request, input, actor, cancellationToken).ConfigureAwait(false);
         if (checkedBefore.IsError)
         {
             return checkedBefore.Error;
         }
 
-        var actor = callers.Current?.Actor ?? "human:http";
         var intent = BuildIntent(request, input, actor, checkedBefore.Value.BatchWorkflow, slot.Value.Attempt);
         var claimed = await store.ClaimIntent(intent, grant, cancellationToken).ConfigureAwait(false);
         if (claimed.IsError)
@@ -102,6 +104,16 @@ internal sealed class ResumeWorkflowService(
         }
 
         return await VerifyAndDeliver(new ClaimedWork(intent, request, input, grant, claimed.Value.Sequence), cancellationToken).ConfigureAwait(false);
+    }
+
+    // the guards, and who may answer a question that is for the owner only
+    private async ValueTask<Result<WorkflowQuestionPayload>> Open(ResumeWorkflowRequest request, NormalizedInput input, string actor, CancellationToken cancellationToken)
+    {
+        var question = await guards.Check(TargetFor(request, input), cancellationToken).ConfigureAwait(false);
+        return question is { IsError: false, Value.HumanOnly: true }
+            && QuestionDelivery.HumanOnlyRefusal(new GraphAnswer(request.Run, request.Node, input.Text, input.Choice, actor)) is { } notOwner
+                ? notOwner
+                : question;
     }
 
     private async ValueTask<Result<ResumeWorkflowResponse>> VerifyAndDeliver(
