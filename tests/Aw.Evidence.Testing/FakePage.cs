@@ -11,6 +11,9 @@ public sealed class FakePage
     /// <summary>Visible elements by test id.</summary>
     public ISet<string> TestIds { get; } = new HashSet<string>(StringComparer.Ordinal);
 
+    /// <summary>The browser is gone: no wait and no look gets an answer.</summary>
+    public bool Dead { get; set; }
+
     /// <summary>Visible texts.</summary>
     public ISet<string> Texts { get; } = new HashSet<string>(StringComparer.Ordinal);
 

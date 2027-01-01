@@ -122,6 +122,18 @@ public sealed class StepRunnerTests
         Assert.Empty(log.All);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(false, StepStatus.Failed)]
+    [InlineData(true, StepStatus.Broken)]
+    public async Task A_text_that_is_not_there_fails_only_when_the_page_still_answers(bool dead, StepStatus expected)
+    {
+        var session = Session(p => p.Dead = dead);
+
+        var (status, _) = await Run(session, new ScriptStep(StepAction.ExpectVisible, new TextVisible("Saved"), "Saved"), FakeJudge.Unavailable);
+
+        Assert.Equal(expected, status);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_proposal_naming_no_visible_candidate_is_not_tried()
     {
