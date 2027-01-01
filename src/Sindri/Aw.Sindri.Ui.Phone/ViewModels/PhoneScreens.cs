@@ -29,19 +29,26 @@ internal sealed partial class PhoneScreens
     internal PhoneScreens(PhonePorts ports, PhoneBook book, LinkSession session, Action openLock, IReadOnlyList<PhoneTabKind> tabs)
     {
         (_ports, _book, _session, _tabs) = (ports, book, session, tabs);
-        _link = new LinkScreens(session, new LinkTaps(Stop, Trust, () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.AsksForLocalNetwork, () => _ports.System.HasNetwork, Sent, Pages, Live, ports.Clock));
+        _link = new LinkScreens(session, new LinkTaps(Stop, Trust, () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.AsksForLocalNetwork, () => _ports.System.HasNetwork, Sent, Calls, Pages, Live, ports.Clock));
         _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside);
         (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
         ShowComputers();
     }
 
-    private LiveReads Live(Computer computer, Func<Uri> address, Func<Task<long>> readAll) =>
-        new(Sindri(computer), address, _ports.Clock, readAll);
+    private LiveReads Live(SindriApiClient api, Func<Uri> address, Func<Task<long>> readAll) =>
+        new(api, address, _ports.Clock, readAll);
 
 #pragma warning disable CA2000 // why: nothing under this client needs disposing, see RemoteSindri.Watched
-    private SindriApiClient Sindri(Computer computer) => RemoteSindri.Client(
-        RemoteSindri.Watched(_ports.Sindri ?? RemoteSindri.Shared, () => _session.CheckNow(computer.Id)), _ports.Link.Secrets, computer.Id, _ports.Clock, computer.Name);
+    private SindriApiClient Calls(Computer computer) => RemoteSindri.Client(
+        RemoteSindri.Watched(_ports.Sindri ?? RemoteSindri.Shared, () => Refused(computer.Id)), _ports.Link.Secrets, computer.Id, _ports.Clock, computer.Name);
 #pragma warning restore CA2000
+
+    // Called on the call's own thread. The refused credential is not sent again: the next call reads the one that is stored.
+    private void Refused(ComputerId computer)
+    {
+        (_ports.Link.Secrets as KeptSecrets)?.Forget(computer);
+        _session.CheckNow(computer);
+    }
 
     /// <summary>The phone has another network: the words that depend on it are said again, also when the link stays as it is.</summary>
     internal void NetworkChanged() => _link.NetworkChanged();
@@ -49,10 +56,10 @@ internal sealed partial class PhoneScreens
     /// <summary>The app is back on the screen.</summary>
     internal void Returned() => _link.Away(away: false);
 
-    private List<PhonePage> Pages(Computer computer, Func<Uri> address, Action<PhonePage> show)
+    private List<PhonePage> Pages(Computer computer, SindriApiClient api, Func<Uri> address, Action<PhonePage> show)
     {
         var context = new PhoneTabContext(
-            computer, Sindri(computer), address, _ports.Lock, _ports.Link.Secrets, _ports.Clock, show)
+            computer, api, address, _ports.Lock, _ports.Link.Secrets, _ports.Clock, show)
         {
             Prompt = new(
                 () => _book.Find(computer.Id)?.StartPrompt ?? string.Empty,

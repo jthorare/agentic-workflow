@@ -225,8 +225,6 @@ public sealed partial class AwayKeepsPlaceTests
 
             await _rig.Tap();
             await _rig.Until(() => _rig.App.Screen is HomeViewModel { IsLive: true }, clock: true);
-            // why: the page takes no touch for a moment after the link came up
-            _rig.Clock.Advance(HomeView.TouchHold);
             Draw(window);
             try
             {

@@ -33,6 +33,15 @@ internal sealed class PhonePage(string label, IPhoneTab model, Func<object> view
     /// <summary>Gets what makes the view.</summary>
     public Func<object> View { get; } = view;
 
+    /// <summary>Gets or sets a value indicating whether something may have changed since the last read, or nothing was read whole yet.</summary>
+    internal bool IsStale { get; set; } = true;
+
+    /// <summary>Gets or sets when the last read that worked began, by the clock's timestamp.</summary>
+    internal long ReadAt { get; set; }
+
+    /// <summary>Gets or sets the last event that what was read holds for sure.</summary>
+    internal long HoldsTo { get; set; }
+
     private bool _on;
 
     /// <summary>Tells the view model when it starts or stops being seen and live.</summary>

@@ -11,6 +11,9 @@ internal sealed partial class SindriApiClient
 
     private sealed record Held(Uri Api, string Tag, NeedsYouList List);
 
+    /// <summary>Forgets the kept list, so that the next read gets a whole answer, with how far the views are now.</summary>
+    internal void ForgetNeedsYou() => _needsYou = null;
+
     private Held? HeldFor(Uri api) => _needsYou is { } last && last.Api == api ? last : null;
 
     /// <inheritdoc />
@@ -25,6 +28,13 @@ internal sealed partial class SindriApiClient
         var read = await Call<NeedsYouList>(api, HttpMethod.Get, NeedsYouRoutes.NeedsYou, cancellationToken, new CallOptions(View: true, Tagged: tagged)).ConfigureAwait(false);
         if (tagged.Unchanged && held is not null)
         {
+            // why: a 304 has no body, so the list's own cursor is an older answer's. The views had reached what the call asked for, or they would not have
+            // answered: a reader that waits for an event would otherwise never see it reached.
+            if (tagged.Reached > held.List.AsOf.Cursor)
+            {
+                _needsYou = held = held with { List = held.List with { AsOf = held.List.AsOf with { Cursor = tagged.Reached } } };
+            }
+
             return held.List;
         }
 

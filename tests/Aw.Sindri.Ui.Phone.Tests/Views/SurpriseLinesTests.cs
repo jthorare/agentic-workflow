@@ -130,7 +130,7 @@ public sealed class SurpriseLinesTests
             static () => { },
             _ => [new PhonePage("Boards", tab, static () => new BoardsView())],
             banner: new AwayBanner(clock: new FakeTimeProvider(KnownInstants.Epoch)));
-        // why: connect before attaching HomeView, as LinkScreens.Home does; a post-show Idle->Connected transition starts HomeView.TouchHold (400 ms)
+        // why: connect before attaching HomeView, as LinkScreens.Home does
         home.Follow(LinkState.Connected(7415));
         var view = new PhoneView();
         view.Slot.Content = home;

@@ -39,6 +39,9 @@ internal sealed partial class SindriApiClient
 
         internal bool Unchanged { get; private set; }
 
+        /// <summary>Gets or sets the sequence the views had reached when they answered, as far as the call asked for one; 0 when it asked for none.</summary>
+        internal long Reached { get; set; }
+
         internal void Answered(HttpResponseMessage response)
         {
             Served = response.Headers.TryGetValues("ETag", out var values) ? values.FirstOrDefault() : null;
@@ -59,7 +62,8 @@ internal sealed partial class SindriApiClient
 
     private async Task<Result<T>> Call<T>(Uri api, HttpMethod method, string path, CancellationToken cancellationToken, CallOptions options = default)
     {
-        using var timeout = new CancellationTokenSource(CallTimeout, clock);
+        var limit = method == HttpMethod.Get ? ReadLimit : WriteLimit;
+        using var timeout = new CancellationTokenSource(limit, clock);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
         try
         {
@@ -75,7 +79,7 @@ internal sealed partial class SindriApiClient
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return Worded(SindriUiErrors.Unreachable.With(SindriUiErrors.DeadlineMessage(api.Authority, CallTimeout.TotalSeconds)));
+            return Worded(SindriUiErrors.Unreachable.With(SindriUiErrors.DeadlineMessage(api.Authority, limit.TotalSeconds)));
         }
         catch (HttpRequestException)
         {
@@ -99,19 +103,6 @@ internal sealed partial class SindriApiClient
 
             _lease = seen;
         }
-    }
-
-    // #3734: an event may come from a write that isn't the app's own (a CLI `todo add`), and the views can lag the ledger.
-    // The first view read after it waits for its sequence like the read after the app's own command; never lowers a
-    // sequence already pending.
-    private void RaisePending(long sequence)
-    {
-        long seen;
-        do
-        {
-            seen = Volatile.Read(ref _after);
-        }
-        while (sequence > seen && Interlocked.CompareExchange(ref _after, sequence, seen) != seen);
     }
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _unreadable = new(StringComparer.Ordinal);
@@ -182,9 +173,14 @@ internal sealed partial class SindriApiClient
             // The views are rebuilding or stalled: any sequence pending now, raised by an event during the wait, would only
             // be behind too. The next read goes without one and shows that (#3734 review).
             Volatile.Write(ref _after, 0);
+            if (TakesViewsBehind)
+            {
+                answer = await Send(method, url, after: 0, options, cancellationToken).ConfigureAwait(false);
+            }
         }
         else if (after > 0)
         {
+            options.Tagged?.Reached = after;
             _ = Interlocked.CompareExchange(ref _after, 0, after);   // a newer command's sequence stays
         }
 

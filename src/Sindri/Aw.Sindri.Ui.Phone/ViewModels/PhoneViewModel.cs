@@ -1,4 +1,5 @@
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -7,6 +8,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed partial class PhoneViewModel : ObservableObject
 {
     private readonly PhonePorts _ports;
+    private readonly KeptSecrets _secrets;
     private readonly PhoneBook _book;
     private readonly PhoneScreens _screens;
     private readonly LockGate _gate = new();
@@ -20,7 +22,9 @@ internal sealed partial class PhoneViewModel : ObservableObject
     internal PhoneViewModel(PhonePorts ports, IReadOnlyList<PhoneTabKind> tabs)
     {
         // why: every screen gets its clock from these ports, and a time of day is written as this phone writes it
-        ports = ports with { Clock = new PhoneClock(ports.Clock, ports.System) };
+        // why: the link writes through the same store that the calls read, so what is kept can't outlive a new pairing
+        _secrets = KeptSecrets.Over(ports.Link.Secrets);
+        ports = ports with { Clock = new PhoneClock(ports.Clock, ports.System), Link = ports.Link with { Secrets = _secrets } };
         (_ports, _book, Session) = (ports, new PhoneBook(ports.Store), new LinkSession(ports));
         _lock = new LockViewModel(ports.Lock.Name, asks: true, Unlock);
         _cover = new LockViewModel(ports.Lock.Name, asks: false, Unlock);
@@ -34,6 +38,7 @@ internal sealed partial class PhoneViewModel : ObservableObject
         if (LockOn)
         {
             _gate.Lock();
+            _secrets.Open(open: false);
         }
     }
 
@@ -69,6 +74,7 @@ internal sealed partial class PhoneViewModel : ObservableObject
     internal Task Leave()
     {
         _gate.Leave(_ports.Clock.GetUtcNow());
+        _secrets.Open(open: false);
         Changed();
         Session.Suspend();
         var left = _screens.Leave();
@@ -86,6 +92,7 @@ internal sealed partial class PhoneViewModel : ObservableObject
             _lock.Call(_ports.Lock.Name);
         }
 
+        _secrets.Open(!locked);
         Changed();
         if (!locked)
         {
@@ -130,6 +137,7 @@ internal sealed partial class PhoneViewModel : ObservableObject
             await _left.ConfigureAwait(true);
             if (OnScreenAndOpen)
             {
+                _secrets.Open(open: true);
                 Changed();
                 _screens.Returned();
                 Session.Resume();

@@ -199,7 +199,7 @@ public sealed class StartFlowTests
         var wall = Assert.IsType<PhoneWallViewModel>(home.Pages[0].Model);
         await wall.StartAgent!.Run();
         var form = Assert.IsType<StartViewModel>(home.Sheet!.Model);
-        await rig.Until(() => form.HasChoices || form.NoForm is not null);
+        await rig.Until(() => form.HasChoices || form.NoForm is not (null or StartWords.Reading));
         return (home, wall, form);
     }
 

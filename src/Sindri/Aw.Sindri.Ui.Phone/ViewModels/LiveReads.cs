@@ -4,11 +4,11 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>
 /// Keeps what the tabs show current while the link is up and the app is on the screen. An event only says that something changed: everything shown is read again,
-/// nothing is patched. An event counts as seen only once a read holds it; a read that fails or lags is made again.
+/// nothing is patched. An event that can change none of it reads nothing. Any other counts as seen only once a read holds it; a read that fails or lags is made again.
 /// When the stream ends, for whatever reason, it reads again and listens again. It stops as soon as the app leaves, so nothing polls behind it.
 /// </summary>
 #pragma warning disable CA1001 // why: Stop disposes the source, and the frame stops the reads whenever the app or the link goes
-internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider clock, Func<Task<long>> readAll)
+internal sealed class LiveReads(SindriApiClient api, Func<Uri> address, TimeProvider clock, Func<Task<long>> readAll)
 #pragma warning restore CA1001
 {
     /// <summary>What the read of the tabs gives while nothing was read whole yet.</summary>
@@ -22,6 +22,12 @@ internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider 
 
     /// <summary>Gets the task of the last start, for a test to await after <see cref="Stop"/>.</summary>
     internal Task Run { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Gets or sets what hears each event and says whether what is shown must be read again for it.</summary>
+    internal Func<EventView, bool> Hears { get; set; } = static _ => true;
+
+    /// <summary>Gets or sets what is told that events may have been missed: nothing that was read counts as current any more.</summary>
+    internal Action Missed { get; set; } = static () => { };
 
     internal void Start()
     {
@@ -77,12 +83,14 @@ internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider 
             var pause = _soon;
             while (!stop.IsCancellationRequested)
             {
+                Missed();
+                api.ForgetNeedsYou();   // why: the stream starts where this read says that Sindri is, and an unchanged answer doesn't say it
                 // What the read holds: an event up to there is already on the screen. Before any read worked, the stream would start with Sindri's whole history.
                 var seen = await CatchUp(0, stop).ConfigureAwait(true);
                 var from = clock.GetTimestamp();
                 await foreach (var next in api.Events(address(), seen, stop).ConfigureAwait(true))
                 {
-                    if (next.Sequence > seen)
+                    if (Hears(next) && next.Sequence > seen)
                     {
                         // Events that come during the wait or the read are in the stream still: the next read holds them all.
                         await _pace.Wait(stop).ConfigureAwait(true);
@@ -116,6 +124,7 @@ internal sealed class LiveReads(ISindriApi api, Func<Uri> address, TimeProvider 
         var wait = _soon;
         while (true)
         {
+            api.WaitFor(to);   // why: reads that run side by side all hold the event then, and an answer of "unchanged" says that it does
             var read = await readAll().ConfigureAwait(true);
             if (read >= to)
             {

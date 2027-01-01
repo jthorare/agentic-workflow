@@ -32,12 +32,24 @@ internal static class RemoteSindri
     internal static HttpClient Watched(HttpMessageHandler sindri, Action refused) => new(new Refusals(sindri, refused), disposeHandler: false);
 #pragma warning restore CA2000
 
+    /// <summary>How long a read may take on a phone: a link that went quiet shows its line instead of a page that waits.</summary>
+    internal static readonly TimeSpan ReadLimit = TimeSpan.FromSeconds(15);
+
+    /// <summary>How long a call that changes something may take on a phone.</summary>
+    internal static readonly TimeSpan WriteLimit = TimeSpan.FromSeconds(30);
+
     /// <summary>The address of the forward.</summary>
     internal static Uri Address(int localPort) => new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", localPort).Uri;
 
     /// <summary>The client of one computer. Every page calls through it, so this is where a call that reached nothing gets the phone's words.</summary>
     internal static SindriApiClient Client(HttpClient http, ILinkSecrets secrets, ComputerId computer, TimeProvider clock, string? name = null) =>
-        new(http, new Credential(secrets, computer, unreadIsIo: true), clock) { Reword = lost => Away(lost, name) };
+        new(http, new Credential(secrets, computer, unreadIsIo: true), clock)
+        {
+            Reword = lost => Away(lost, name),
+            ReadLimit = ReadLimit,
+            WriteLimit = WriteLimit,
+            TakesViewsBehind = true,
+        };
 
     // why: only a call that reached nothing or passed its deadline is worded here, told by its code, because its own text names an address and a port.
     // What Sindri itself refused stays as it said it.
@@ -85,7 +97,10 @@ internal static class RemoteSindri
         {
             try
             {
-                return (await secrets.Load(computer, cancellationToken).ConfigureAwait(false)).Credential?.Value;
+                var credential = secrets is KeptSecrets kept
+                    ? await kept.Credential(computer, cancellationToken).ConfigureAwait(false)
+                    : (await secrets.Load(computer, cancellationToken).ConfigureAwait(false)).Credential;
+                return credential?.Value;
             }
             catch (CryptographicException refused) when (unreadIsIo)
             {

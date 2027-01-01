@@ -1,5 +1,3 @@
-using Avalonia.Automation.Peers;
-using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -14,7 +12,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
-/// <summary>The away banner pulls the page up as the link returns, so for a moment the page takes no touch: closed Duo.</summary>
+/// <summary>The page takes touches from the moment the link returns, with no pause while the away banner goes: closed Duo.</summary>
 [Trait("Lane", "integration")]
 public sealed class BannerTapTests
 {
@@ -22,64 +20,26 @@ public sealed class BannerTapTests
     private int _opened;
 
     [Fact]
-    public Task A_tap_just_after_the_link_returns_presses_nothing() => OnUi((window, home) =>
+    public Task A_tap_in_the_frame_the_link_returns_in_counts() => OnUi((window, home) =>
     {
         home.Follow(LinkState.Connected(7415));
 
-        Pass(HomeView.TouchHold - TimeSpan.FromMilliseconds(1));
         Tap(window);
-        Assert.Equal(0, _opened);
 
-        Pass(TimeSpan.FromMilliseconds(1));
-        Tap(window);
         Assert.Equal(1, _opened);
     });
 
-    // why: the link can drop and return again within the hold, or after it
-    [Theory]
-    [InlineData(0.5)]
-    [InlineData(2)]
-    public Task A_link_that_returns_twice_holds_again_and_then_lets_go(double away) => OnUi((window, home) =>
+    [Fact]
+    public Task A_link_that_returns_twice_takes_each_tap() => OnUi((window, home) =>
     {
         home.Follow(LinkState.Connected(7415));
-        Pass(HomeView.TouchHold * away);
+        Tap(window);
         home.Follow(LinkState.Reconnecting(1));
         home.Follow(LinkState.Connected(7415));
 
-        Pass(HomeView.TouchHold * 0.75);
-        Tap(window);
-        Assert.Equal(0, _opened);
-
-        Pass(HomeView.TouchHold * 0.25);
-        Tap(window);
-        Assert.Equal(1, _opened);
-    });
-
-    // why: a screen reader presses without touching the glass
-    [Fact]
-    public Task A_screen_reader_presses_during_the_hold() => OnUi((window, home) =>
-    {
-        home.Follow(LinkState.Connected(7415));
-        Dispatcher.UIThread.RunJobs();
-
-        ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(Pill(window))).Invoke();
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal(1, _opened);
-    });
-
-    [Fact]
-    public Task A_view_that_goes_during_the_hold_takes_touches_when_it_comes_back() => OnUi((window, home) =>
-    {
-        home.Follow(LinkState.Connected(7415));
-        var view = window.Content;
-
-        window.Content = null;
-        Dispatcher.UIThread.RunJobs();
-        window.Content = view;
         Tap(window);
 
-        Assert.Equal(1, _opened);
+        Assert.Equal(2, _opened);
     });
 
     private static Button Pill(Window window) => Assert.Single(
@@ -91,12 +51,6 @@ public sealed class BannerTapTests
         var spot = Fingers.Middle(window, Pill(window));
         window.MouseDown(spot, MouseButton.Left);
         window.MouseUp(spot, MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
-    }
-
-    private void Pass(TimeSpan time)
-    {
-        _clock.Advance(time);
         Dispatcher.UIThread.RunJobs();
     }
 

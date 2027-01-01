@@ -5,6 +5,9 @@ internal sealed class ReadPace(TimeProvider clock)
 {
     internal static readonly TimeSpan Apart = TimeSpan.FromSeconds(1);
 
+    /// <summary>How long a page that nothing announced a change of stays as it was read. Some figures change without an event, so it isn't for ever.</summary>
+    internal static readonly TimeSpan GoodFor = TimeSpan.FromMinutes(1);
+
     private long? _ended;
 
     /// <summary>Ends when the next read may start.</summary>

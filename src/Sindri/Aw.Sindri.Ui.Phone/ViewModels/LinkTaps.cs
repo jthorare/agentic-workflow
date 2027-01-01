@@ -1,4 +1,5 @@
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Api;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -11,8 +12,9 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="AsksForLocalNetwork">Whether the phone lets an app on the local network only after the person said yes.</param>
 /// <param name="HasNetwork">Whether the phone has a network now; for words only.</param>
 /// <param name="Sent">What is known about a password that went to the computer that answers.</param>
+/// <param name="Calls">Makes the one client that a computer's tabs and their live reads share.</param>
 /// <param name="Pages">Makes a computer's tabs.</param>
 /// <param name="Live">Makes what keeps them current.</param>
 /// <param name="Clock">Times how long the link has been away.</param>
 internal sealed record LinkTaps(
-    Func<Task> Stop, Func<Task> Trust, Func<Task> Retry, Func<FailureAction, Task> Act, Action Computers, Func<bool> AsksForLocalNetwork, Func<bool> HasNetwork, Func<Computer, PasswordTrace> Sent, Func<Computer, Func<Uri>, Action<PhonePage>, IReadOnlyList<PhonePage>> Pages, Func<Computer, Func<Uri>, Func<Task<long>>, LiveReads> Live, TimeProvider Clock);
+    Func<Task> Stop, Func<Task> Trust, Func<Task> Retry, Func<FailureAction, Task> Act, Action Computers, Func<bool> AsksForLocalNetwork, Func<bool> HasNetwork, Func<Computer, PasswordTrace> Sent, Func<Computer, SindriApiClient> Calls, Func<Computer, SindriApiClient, Func<Uri>, Action<PhonePage>, IReadOnlyList<PhonePage>> Pages, Func<SindriApiClient, Func<Uri>, Func<Task<long>>, LiveReads> Live, TimeProvider Clock);

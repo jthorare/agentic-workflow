@@ -22,6 +22,12 @@ internal sealed class CannedSindri : HttpMessageHandler
 
     internal List<string> Bodies { get; } = [];
 
+    /// <summary>Each view read that waits for an event, as "route sequence".</summary>
+    internal List<string> Waited { get; } = [];
+
+    /// <summary>A route whose views never reach an event: a read that waits for one is refused as Sindri refuses it.</summary>
+    internal HashSet<string> Behind { get; } = new(StringComparer.Ordinal);
+
     /// <summary>What each POST carried.</summary>
     internal List<string> Sent { get; } = [];
 
@@ -47,16 +53,7 @@ internal sealed class CannedSindri : HttpMessageHandler
             Queries.Add(request.RequestUri.Query);
         }
 
-        Tokens.AddRange(request.Headers.TryGetValues("X-Sindri-Token", out var sent) ? sent : []);
-        if (request.Content is { } content)
-        {
-            var body = await content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            Bodies.Add(body);
-            if (request.Method == HttpMethod.Post)
-            {
-                Sent.Add(body);
-            }
-        }
+        await Note(request, cancellationToken).ConfigureAwait(false);
 
         // A held call answers what was there when it was made.
         var there = _answers.TryGetValue(route, out var answer);
@@ -70,12 +67,42 @@ internal sealed class CannedSindri : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.Unauthorized);
         }
 
+        if (IsBehind(request, route))
+        {
+            return new HttpResponseMessage(HttpStatusCode.Conflict) { Content = new StringContent("""{"title":"SND-API-011","detail":"the views are behind"}""", Encoding.UTF8, "application/problem+json") };
+        }
+
         return there
             ? Tagged(request, route, new HttpResponseMessage(answer.Status)
             {
                 Content = Open.Contains(route) ? new StreamContent(new Unfinished(Encoding.UTF8.GetBytes(answer.Body))) : new StringContent(answer.Body, Encoding.UTF8, "application/json"),
             })
             : throw new HttpRequestException("the connection dropped");
+    }
+
+    private async Task Note(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Tokens.AddRange(request.Headers.TryGetValues("X-Sindri-Token", out var sent) ? sent : []);
+        if (request.Content is { } content)
+        {
+            var body = await content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            Bodies.Add(body);
+            if (request.Method == HttpMethod.Post)
+            {
+                Sent.Add(body);
+            }
+        }
+    }
+
+    private bool IsBehind(HttpRequestMessage request, string route)
+    {
+        if (!request.Headers.TryGetValues("X-Sindri-After", out var after))
+        {
+            return false;
+        }
+
+        Waited.Add($"{route} {string.Concat(after)}");
+        return Behind.Contains(route);
     }
 
     private HttpResponseMessage Tagged(HttpRequestMessage request, string route, HttpResponseMessage answer)

@@ -2,7 +2,6 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
-using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Start;
@@ -43,7 +42,7 @@ public sealed class StartDeadlineTests
         };
 
         form.Go.Execute(parameter: null);
-        clock.Advance(SindriApiClient.CallTimeout);
+        clock.Advance(RemoteSindri.WriteLimit);
         await answered.Task.WaitAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(("It may still be starting.", "Check again"), (form.Status, form.ButtonLabel));

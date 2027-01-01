@@ -35,6 +35,14 @@ internal interface IPhoneTab : INotifyPropertyChanged
     /// <summary>Gets why the last read or call failed, or null.</summary>
     public string? Problem => null;
 
+    /// <summary>Tells whether an event can change what this page shows. A type it doesn't know can.</summary>
+    /// <param name="type">The event's type.</param>
+    /// <returns>False when the page needn't be read again for it.</returns>
+    public bool Follows(string type) => EventReach.Any(type);
+
+    /// <summary>Gets how long a read stays good while no event changes it: coming back to the tab within that time reads nothing. Zero reads each time.</summary>
+    public TimeSpan GoodFor => TimeSpan.Zero;
+
     /// <summary>Gets how far into Sindri's history the last read reaches, for the one tab that the live reads follow. Null on every other.</summary>
     public long? Head => null;
 }

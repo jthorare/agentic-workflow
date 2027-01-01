@@ -13,12 +13,12 @@ namespace Aw.Sindri.Ui.Api;
 
 /// <summary>
 /// The typed client of Sindri's loopback HTTP API (docs/csharp/sindri.md "Command layer and API"). A call that doesn't
-/// answer within 120 s is unreachable (a context read of a large map takes seconds); the event stream has no timeout and
-/// ends with its connection.
+/// answer within its limit, 120 s unless the app sets another, is unreachable (a context read of a large map takes seconds);
+/// the event stream has no timeout and ends with its connection.
 /// </summary>
 /// <param name="http">The HTTP client, with no timeout of its own (the app's, or one over a canned handler in tests).</param>
 /// <param name="token">The control plane's per-start human token, read at each call (API spec §6).</param>
-/// <param name="clock">The clock the 120 s deadline runs on (the app's, so tests drive it with a fake one).</param>
+/// <param name="clock">The clock the deadline runs on (the app's, so tests drive it with a fake one).</param>
 /// <param name="log">The app's log, where an unreadable body's parser detail goes (never the window); none by default.</param>
 internal sealed partial class SindriApiClient(HttpClient http, IHumanTokenSource token, TimeProvider clock, ILogger? log = null) : ISindriApi
 {
@@ -30,7 +30,7 @@ internal sealed partial class SindriApiClient(HttpClient http, IHumanTokenSource
     /// </summary>
     internal const int AppApiVersion = 1;
 
-    // Every call's deadline: long enough for a context read of a large map (seconds), and well past the server's 2 s
+    // Every call's deadline unless ReadLimit or WriteLimit says another: long enough for a context read of a large map (seconds), and well past the server's 2 s
     // wait on a view query carrying X-Sindri-After.
     internal static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(120);
 
@@ -58,7 +58,7 @@ internal sealed partial class SindriApiClient(HttpClient http, IHumanTokenSource
         {
             if (item is { } frame && AwJson.Deserialize<EventView>(System.Text.Encoding.UTF8.GetBytes(frame.Data), Json) is { IsSuccess: true } e)
             {
-                RaisePending(e.Value.Sequence);
+                WaitFor(e.Value.Sequence);
                 yield return e.Value;
             }
         }
