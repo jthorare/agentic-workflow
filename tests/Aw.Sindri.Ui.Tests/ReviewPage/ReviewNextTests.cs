@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Reviews;
 
@@ -32,6 +33,20 @@ public sealed class ReviewNextTests
         Assert.True(page.PressNext());
 
         Assert.Equal(("acme/api", 9), (asked!.Repo, asked.Number));
+    }
+
+    [Fact]
+    public async Task Next_takes_a_started_chat_along_to_the_next_pull_request()
+    {
+        // why: the setup golden lists the repo "demo"; the page is on acme/api, and the chat starts only in a repo the profile lists
+        _f.Server.SetupAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.Api("setup", "all-done").Replace("\"repo\": \"demo\"", "\"repo\": \"api\"", StringComparison.Ordinal));
+        var page = await Opened([(ReviewPageFixture.Repo, ReviewPageFixture.Number), ("acme/web", 3)]);
+        await page.Chat.Start(Token);
+        page.NextRequested += (_, e) => page.Chat.Bind(ReviewPageFixture.Url, e.Repo, e.Number, "https://github.com/" + e.Repo + "/pull/" + e.Number.ToString(System.Globalization.CultureInfo.InvariantCulture), "Title");
+
+        Assert.True(page.PressNext());
+
+        Assert.Equal((ReviewChatState.Live, true), (page.Chat.State, page.Chat.CameAlong));
     }
 
     [Fact]

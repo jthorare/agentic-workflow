@@ -195,12 +195,13 @@ internal sealed partial class ReviewChatViewModel : ObservableObject, IDisposabl
         }
 
         var text = Draft.Trim();
+        var key = Key; // why: the page can move to another PR during the await; the text names this one (#7613)
         var fate = await socket.SendPaste(WithSubject(text), cancellationToken).ConfigureAwait(true);
         if (fate is TerminalKeyFate.Sent or TerminalKeyFate.Queued)
         {
             _ = await socket.SendKey("Enter", text: null, cancellationToken).ConfigureAwait(true);
             (Draft, StatusText) = (string.Empty, string.Empty);
-            SubjectSaid();
+            SubjectSaid(key);
         }
         else
         {

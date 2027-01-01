@@ -20,7 +20,7 @@ public sealed class ReviewChatAlongTests
     {
         var chat = await Started();
 
-        chat.CarryToNext();
+        chat.CarryToNext("acme/demo#8");
         Bind(chat, 8);
 
         Assert.Equal(ReviewChatState.Live, chat.State);
@@ -45,10 +45,23 @@ public sealed class ReviewChatAlongTests
     }
 
     [Fact]
+    public async Task A_pending_carry_is_dropped_when_another_pull_request_is_opened_first()
+    {
+        var chat = await Started();
+        chat.CarryToNext("acme/demo#8");
+
+        Bind(chat, 20);
+        Assert.Equal((ReviewChatState.Idle, false), (chat.State, chat.CameAlong));
+
+        Bind(chat, 8);
+        Assert.Equal((ReviewChatState.Idle, false), (chat.State, chat.CameAlong));
+    }
+
+    [Fact]
     public async Task A_new_chat_instead_leaves_the_old_one_where_it_was()
     {
         var chat = await Started();
-        chat.CarryToNext();
+        chat.CarryToNext("acme/demo#8");
         Bind(chat, 8);
 
         chat.LeaveBehind();

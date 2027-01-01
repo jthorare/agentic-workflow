@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.ViewModels.Reviews;
 internal sealed partial class ReviewChatViewModel
 {
     private readonly Dictionary<string, string> _subjects = new(StringComparer.Ordinal);   // session id to the pull request it last heard about
-    private string _carryFrom = string.Empty;   // "owner/name#N" the chat comes from on the next bind
+    private (string From, string To) _carry = (string.Empty, string.Empty);   // From: "owner/name#N" the chat comes from; To: the PR the move goes to
 
     /// <summary>"This chat came along from acme/api#2071. …"; empty when the chat is about the pull request on screen.</summary>
     public string AlongText { get; private set => Set(ref field, value); } = string.Empty;
@@ -15,8 +15,8 @@ internal sealed partial class ReviewChatViewModel
     /// <summary>True when the chat came along and has not been told of this pull request yet.</summary>
     public bool CameAlong => AlongText.Length > 0;
 
-    /// <summary>The page moves to the next pull request: the chat of this one goes with it.</summary>
-    internal void CarryToNext() => _carryFrom = _sessions.ContainsKey(Key) ? Key : string.Empty;
+    /// <summary>The page moves to the next pull request (<paramref name="to"/>): the chat of this one goes with it, and only to that pull request.</summary>
+    internal void CarryToNext(string to) => _carry = (_sessions.ContainsKey(Key) ? Key : string.Empty, to);
 
     /// <summary>Leaves the chat where it came from: the pull request on screen gets its own.</summary>
     internal void LeaveBehind()
@@ -32,12 +32,12 @@ internal sealed partial class ReviewChatViewModel
         ShowAlong();
     }
 
-    // A pull request with a chat of its own keeps it.
+    // A pull request with a chat of its own keeps it. A bind for any other pull request drops the carry: the page went somewhere else first (#7613).
     private void TakeAlong()
     {
-        var from = _carryFrom;
-        _carryFrom = string.Empty;
-        if (from.Length > 0 && !_sessions.ContainsKey(Key) && _sessions.TryGetValue(from, out var session))
+        var (from, to) = _carry;
+        _carry = (string.Empty, string.Empty);
+        if (to == Key && from.Length > 0 && !_sessions.ContainsKey(Key) && _sessions.TryGetValue(from, out var session))
         {
             _sessions[Key] = session;
         }
@@ -53,11 +53,12 @@ internal sealed partial class ReviewChatViewModel
 
     private string WithSubject(string text) => CameAlong ? Labels.ReviewChatSubject(Key, _pullUrl) + "\n\n" + text : text;
 
-    private void SubjectSaid()
+    // key is the PR the send started on: the page can move while the paste is in flight (#7613).
+    private void SubjectSaid(string key)
     {
-        if (_sessions.TryGetValue(Key, out var session))
+        if (_sessions.TryGetValue(key, out var session))
         {
-            _subjects[session.Id] = Key;
+            _subjects[session.Id] = key;
         }
 
         ShowAlong();
