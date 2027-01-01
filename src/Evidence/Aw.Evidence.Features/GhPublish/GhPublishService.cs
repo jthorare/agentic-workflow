@@ -101,7 +101,7 @@ internal sealed class GhPublishService(IRunFiles files, IGhRunner gh, JsonSerial
         }
 
         var script = await files.ReadAsync(RunPath.Combine(request.RunDirectory, RunSummary.FileName), cancellationToken).ConfigureAwait(false);
-        var phone = script.Bind(b => RunFileReader.Ios(b, json));
+        var phone = script.Bind(b => IosSummaryReader.Read(b, json));
         if (phone is { IsSuccess: true, Value: { } ios })
         {
             // the fixtures are made up, so a phone run holds no one's data; a frame that was never taken has no picture
