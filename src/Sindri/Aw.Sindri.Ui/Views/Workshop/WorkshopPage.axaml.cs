@@ -137,6 +137,8 @@ internal sealed partial class WorkshopPage : UserControl
         }
     }
 
+    private void OnTwo(object? sender, RoutedEventArgs e) => Page?.ToggleSecond();
+
     private void OnMark(object? sender, RoutedEventArgs e) => Page?.Mark();
 
     private void OnXray(object? sender, RoutedEventArgs e) => Page?.ToggleXray();

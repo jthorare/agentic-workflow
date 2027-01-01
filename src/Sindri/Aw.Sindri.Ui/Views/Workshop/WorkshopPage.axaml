@@ -9,7 +9,7 @@
   <!-- The Workshop (issue 7046): an address, the page of a local app under it, and one line that says what loads or what was refused.
        The page fills the window and scrolls by itself. -->
   <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="{StaticResource Space.SM}">
-    <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.SM}">
+    <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.SM}">
       <TextBlock Classes="page-title" Text="{x:Static vm:Labels.WorkshopPage}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:Labels.WorkshopPage}" />
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
         <Button x:Name="WorkshopBack" Classes="icon" Click="OnBack" IsEnabled="{Binding CanGoBack}" ToolTip.Tip="{x:Static vm:Labels.WorkshopBack}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopBack}">
@@ -34,6 +34,8 @@
       <Button x:Name="WorkshopXray" Grid.Column="5" Classes.main="{Binding Xray.IsOpen, FallbackValue=False}" Classes.plain="{Binding !Xray.IsOpen, FallbackValue=True}" Margin="0"
               Content="{x:Static vm:Labels.WorkshopXray}" Click="OnXray" IsVisible="{Binding CanXray}" ToolTip.Tip="{x:Static vm:Labels.WorkshopXrayHint}"
               VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:Labels.WorkshopXray}" />
+      <Button x:Name="WorkshopTwo" Grid.Column="6" Classes.main="{Binding IsTwo}" Classes.plain="{Binding !IsTwo}" Margin="0" Content="{x:Static vm:Labels.WorkshopTwo}" Click="OnTwo"
+              IsVisible="{Binding IsPageShown}" IsEnabled="{Binding CanSplit}" ToolTip.Tip="{x:Static vm:Labels.WorkshopTwoHint}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:Labels.WorkshopTwo}" />
     </Grid>
 
     <!-- The one line. Its row keeps its height, so the page below never jumps. -->
@@ -48,7 +50,17 @@
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto">
     <Border Classes="card" Padding="0" ClipToBounds="True">
       <Panel>
-        <wsv:WebSurface x:Name="WorkshopSurface" Page="{Binding Page}" IsVisible="{Binding IsPageShown}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopSurface}" />
+        <!-- With two sign-ins the pages share the width; with one the second column takes none. -->
+        <UniformGrid Rows="1">
+          <DockPanel>
+            <TextBlock x:Name="WorkshopSignInA" DockPanel.Dock="Top" Classes="caption muted" Text="{x:Static vm:Labels.WorkshopSignInA}" IsVisible="{Binding IsTwo}" Margin="{StaticResource Space.XS.Thickness}" />
+            <wsv:WebSurface x:Name="WorkshopSurface" Page="{Binding Page}" IsVisible="{Binding IsPageShown}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopSurface}" />
+          </DockPanel>
+          <DockPanel x:Name="WorkshopSecond" IsVisible="{Binding IsTwo}">
+            <TextBlock x:Name="WorkshopSignInB" DockPanel.Dock="Top" Classes="caption muted" Text="{x:Static vm:Labels.WorkshopSignInB}" Margin="{StaticResource Space.XS.Thickness}" />
+            <wsv:WebSurface x:Name="WorkshopSecondSurface" Page="{Binding Second}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopSignInB}" />
+          </DockPanel>
+        </UniformGrid>
         <wsv:MarkLayer x:Name="WorkshopMarkLayer" DataContext="{Binding Marking}" />
         <wsv:TryPanel x:Name="WorkshopTry" DataContext="{Binding TryIt}" IsVisible="{Binding IsPanelShown, FallbackValue=False}" />
 

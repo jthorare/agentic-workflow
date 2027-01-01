@@ -46,12 +46,17 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
                 {
                     OnChanged(nameof(CanMark));
                 }
+
+                if (string.Equals(e.PropertyName, nameof(FaultMarkViewModel.IsOpen), StringComparison.Ordinal))
+                {
+                    OnChanged(nameof(CanSplit));
+                }
             };
         }
     }
 
     /// <summary>True when a part of the shown page can be marked: not while it is on its way, because then nobody sees what a click would hit.</summary>
-    public bool CanMark => IsPageShown && !IsLoading && Marking is { CanMark: true };
+    public bool CanMark => IsPageShown && !IsLoading && !IsTwo && Marking is { CanMark: true };
 
     /// <summary>The address as typed; it follows the page, unless a person is changing it.</summary>
     public string AddressText { get; set => Set(ref field, value ?? string.Empty); } = string.Empty;
@@ -140,6 +145,7 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
         {
             Marking?.End(Labels.FaultPageWent);
             Page?.Reload();
+            Second?.Reload();
         }
     }
 
@@ -148,6 +154,7 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
     {
         Marking?.End(Labels.FaultPageWent);
         Page?.Back();
+        Second?.Back();
     }
 
     /// <summary>Goes one page forward.</summary>
@@ -155,6 +162,7 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
     {
         Marking?.End(Labels.FaultPageWent);
         Page?.Forward();
+        Second?.Forward();
     }
 
     /// <summary>Lets the person mark a part of the page.</summary>
@@ -262,6 +270,11 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
         Loading(address);
         ShowAll();
         Page.Go(NavigationAddress(address));
+        if (_wantsTwo)
+        {
+            GoSecond(from, address);
+            ShowAll();
+        }
     }
 
     private IWebPage OpenPage(IWebEngine from)
@@ -277,6 +290,7 @@ internal sealed partial class WorkshopPageViewModel(IWebEngine? engine, TimeProv
     {
         StopWaiting();
         ResetBootstrapped();
+        TakeOutSecond();
         (IsLoading, CanGoBack, CanGoForward) = (false, false, false);
         (Line, FailedTitle, FailedReason) = (string.Empty, string.Empty, string.Empty);
         if (Page is not { } page)

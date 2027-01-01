@@ -53,6 +53,7 @@ internal sealed partial class WorkshopPageViewModel
     {
         _asked++;
         ForgetBootstrap();
+        _wantsTwo = false;
         TakeOut();
         _address = null;
         AddressText = _shownWords = string.Empty;
