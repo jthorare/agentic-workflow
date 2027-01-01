@@ -63,10 +63,11 @@ async function flakeRate(repo, nowMs) {
     "--limit", String(GH_LIMIT), "--json", "databaseId,attempt,workflowName"]);
   const [failed, passed] = await Promise.all([list("failure"), list("success")]);
   const reruns = passed.filter((r) => r.attempt > 1);
-  const flaky = await Promise.all(reruns.slice(0, MAX_RERUN_LOOKUPS).map(async (r) => {
+  const looked = await Promise.all(reruns.slice(0, MAX_RERUN_LOOKUPS).map(async (r) => {
     const before = await gh(["api", `repos/${repo}/actions/runs/${r.databaseId}/attempts/${r.attempt - 1}`]);
     return before.conclusion === "failure" ? r : null;
   }));
+  const flaky = looked.filter(Boolean);
 
   const workflows = new Map();
   const of = (r) => {
@@ -75,10 +76,9 @@ async function flakeRate(repo, nowMs) {
     return workflows.get(name);
   };
   for (const r of [...failed, ...passed]) of(r).runs += 1;
-  for (const r of flaky) if (r) of(r).flakyRuns += 1;
+  for (const r of flaky) of(r).flakyRuns += 1;
   const rows = [...workflows.values()];
   const runs = failed.length + passed.length;
-  const flakyRuns = rows.reduce((sum, w) => sum + w.flakyRuns, 0);
   const percent = (part, whole) => (whole ? round((part / whole) * 100) : null);
   return {
     status: "ok",
@@ -86,8 +86,8 @@ async function flakeRate(repo, nowMs) {
     truncated: failed.length >= GH_LIMIT || passed.length >= GH_LIMIT || reruns.length > MAX_RERUN_LOOKUPS,
     runs,
     failedRuns: failed.length,
-    flakyRuns,
-    flakeRatePercent: percent(flakyRuns, runs),
+    flakyRuns: flaky.length,
+    flakeRatePercent: percent(flaky.length, runs),
     flakyWorkflows: rows.filter((w) => w.flakyRuns > 0)
       .map((w) => ({ ...w, flakeRatePercent: percent(w.flakyRuns, w.runs) }))
       .sort((a, b) => b.flakyRuns - a.flakyRuns || a.workflow.localeCompare(b.workflow)).slice(0, TOP),
