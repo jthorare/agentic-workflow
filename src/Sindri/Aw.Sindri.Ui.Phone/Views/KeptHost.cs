@@ -9,11 +9,12 @@ namespace Aw.Sindri.Ui.Phone.Views;
 /// </summary>
 internal sealed class KeptHost : ContentControl
 {
-    public static readonly StyledProperty<object?> KeptProperty = AvaloniaProperty.Register<KeptHost, object?>(nameof(Kept));
+    // why: for an object the XAML compiler makes a setter of its own that names this class, which ties its namespace and this one in a circle (ARCH-CYCLE-001)
+    public static readonly StyledProperty<Control?> KeptProperty = AvaloniaProperty.Register<KeptHost, Control?>(nameof(Kept));
 
     private bool _on;
 
-    public object? Kept
+    public Control? Kept
     {
         get => GetValue(KeptProperty);
         set => SetValue(KeptProperty, value);
