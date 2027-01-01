@@ -53,6 +53,18 @@ public sealed class CardMateRefusalTests : IDisposable
         Assert.Equal((Typed, words, true), (_talk.Draft, _talk.Note, _talk.ShowsBox));
     }
 
+    // why: Sindri's sentence for an open question repeats itself and says "wake"
+    [Fact]
+    public async Task A_refusal_for_an_open_question_says_where_to_answer_it()
+    {
+        const string Asks = "The card's run asks a question, and answering it through a wake is not built yet; nothing was sent (fix: answer with 'sindri board card reply')";
+        _sindri.On(SeatJson.Wake, SeatJson.Refusal("SND-WAKE-099", Asks), HttpStatusCode.ServiceUnavailable);
+
+        await Type();
+
+        Assert.Equal("Nothing was sent: the card's run asks a question. Answer it in Needs You.", _talk.Note);
+    }
+
     [Fact]
     public async Task A_refused_text_goes_out_under_a_new_id_with_the_seat_of_now()
     {

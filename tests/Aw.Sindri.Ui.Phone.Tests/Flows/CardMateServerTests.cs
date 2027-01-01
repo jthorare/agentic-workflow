@@ -15,6 +15,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 public sealed class CardMateServerTests : IDisposable
 {
     private const string Typed = "fix the red check";
+    private const string Working = "The card's agent works. What you send goes in at the end of its turn.";
 
     private readonly CannedSindri _sindri = new();
     private readonly HttpClient _http;
@@ -50,6 +51,44 @@ public sealed class CardMateServerTests : IDisposable
         Assert.Equal(Typed, Sent(1, "text"));
         Assert.NotEqual(Sent(0, "requestId"), Sent(1, "replyId"), StringComparer.Ordinal);
         Assert.Empty(_talk.Draft);
+        Assert.Equal(Working, _talk.Status);
+    }
+
+    // why: the run asks just before Send, so one refusal reaches a card whose agent is the same one before and after the answer
+    [Fact]
+    public async Task A_refusal_for_an_open_question_is_forgotten_once_the_reply_call_can_not_take_text()
+    {
+        const string Asks = """{"availability":"ready","route":"question","target":"q1","question":"Which one?"}""";
+        Holds(SeatJson.Terminal, Live);
+        await _talk.Read();
+        _talk.Draft = Typed;
+        _sindri.On(SeatJson.Wake, SeatJson.Refusal("SND-WAKE-099"), HttpStatusCode.ServiceUnavailable);
+        Holds(Asks, Live);
+        await Send();
+        Holds(SeatJson.Terminal, Live);
+        _sindri.On(SeatJson.Wake, SeatJson.Woke("delivered"));
+        await _talk.Read();
+
+        Assert.Equal(Working, _talk.Status);
+        await Send();
+
+        Assert.Equal((string[])[SeatJson.Wake, SeatJson.Wake], _sindri.Calls.Where(static c => c.StartsWith("POST", StringComparison.Ordinal)), StringComparer.Ordinal);
+        Assert.Empty(_talk.Draft);
+    }
+
+    [Fact]
+    public async Task An_emptied_box_forgets_a_not_built_answer()
+    {
+        Holds(SeatJson.Terminal, Live);
+        _sindri.On(SeatJson.Wake, SeatJson.Refusal("SND-WAKE-099"), HttpStatusCode.ServiceUnavailable);
+        await _talk.Read();
+        _talk.Draft = Typed;
+        await Send();
+
+        _talk.Draft = string.Empty;
+        await _talk.Read();
+
+        Assert.Equal(Working, _talk.Status);
     }
 
     [Fact]
@@ -59,7 +98,7 @@ public sealed class CardMateServerTests : IDisposable
 
         await _talk.Read();
 
-        Assert.Equal((true, "The card's agent works. What you send goes in at the end of its turn."), (_talk.ShowsBox, _talk.Status));
+        Assert.Equal((true, Working), (_talk.ShowsBox, _talk.Status));
         _ = Assert.Single(_talk.Waiting);
     }
 

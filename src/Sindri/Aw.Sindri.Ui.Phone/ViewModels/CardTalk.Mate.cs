@@ -12,7 +12,8 @@ internal sealed partial class CardTalk
     // Under this word a text keeps its id, whatever the seat's number is by then.
     private const string ToMate = "wake";
 
-    // why: Sindri answered "not built" to a wake, so its seat promised too much for this text
+    // why: Sindri answered "not built" to a wake, so its seat promised too much for this text. It is forgotten when a text is accepted, when the box is
+    // emptied, and when a read shows that the reply call can't take text either, as while the card's run asks a question.
     private bool _wakeOff;
 
     private static readonly string[] _liveStates = ["starting", "working", "asking", "idle"];
@@ -37,6 +38,7 @@ internal sealed partial class CardTalk
     // The messages of the seat join the waiting replies, so they show, count as taken and can be taken back in one place.
     private CardReplyDetailView Seated(CardReplyDetailView read)
     {
+        _wakeOff &= new CardReplyPlace(read.Reply).TakesText;
         var reply = read.Reply ?? new();
         var listed = (reply.Waiting ?? []).Select(static w => w.ReplyId).ToHashSet(StringComparer.Ordinal);
         CardSeatWaitingView[] more = [.. SeatOf(read).Waiting.Where(w => !listed.Contains(w.RequestId))];
