@@ -875,6 +875,40 @@
       }
     },
     {
+      "id": "ui-evidence-ios-run",
+      "purpose": "Shoot and check every phone screen on the iPhone Duo simulator, closed and open",
+      "terms": [
+        "ios",
+        "iphone",
+        "duo",
+        "simulator",
+        "screenshots",
+        "fold",
+        "evidence"
+      ],
+      "run": {
+        "argv": [
+          "ui-evidence",
+          "ios-run",
+          "docs/sindri/ui-evidence/ios-screens.json",
+          "<run-dir>"
+        ],
+        "cwd": "repo"
+      },
+      "prerequisites": [
+        "a Mac with Xcode 27.1 or newer and an iPhone Duo simulator",
+        "./setup.sh has installed the C# binaries"
+      ],
+      "effects": "writes-local",
+      "output": "the summary as JSON; exit 2 when a frame fails",
+      "stop": "exits when done",
+      "owner": "agentic-workflow",
+      "verified": {
+        "status": "verified",
+        "at": "2026-12-31"
+      }
+    },
+    {
       "id": "ui-evidence-doctor",
       "purpose": "Check that ui-evidence can run here (browser, stack, config)",
       "terms": [

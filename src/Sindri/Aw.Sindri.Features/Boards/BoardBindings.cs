@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -16,6 +17,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Manages column-to-workflow bindings, board `auto_move` settings, and dry-run previews (issue 5248).
 /// Every write is durable in the ledger and projected into `view_board_bindings` / `view_boards`, so restarts preserve bindings.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class BoardBindings(
     IViewReader views,
     ILedgerStore ledger,

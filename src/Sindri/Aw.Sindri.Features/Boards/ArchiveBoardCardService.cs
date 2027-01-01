@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -24,6 +25,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="issues">Which tracker issues are closed.</param>
 /// <param name="callers">The caller.</param>
 /// <param name="titles">The issues Sindri knows by their key, or null when none are read.</param>
+[AwUngatedCommand]
 internal sealed class ArchiveBoardCardService(IBoardCards cards, ICardAutomationGate gate, ICardRuns runs, IViewReader views, IClosedIssueIndex issues, ICallerContextAccessor callers, IIssueTitleLookup? titles = null)
     : IService<ArchiveBoardCardRequest, BoardCardResponse>
 {
