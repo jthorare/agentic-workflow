@@ -10,7 +10,8 @@
 #           db, files and namespace are relative to the state root (${AW_STATE_DIR:-~/.agentic-workflow}),
 #           and `namespace` owns every path under that directory, listed or not. `routes` lists the HTTP
 #           route prefixes a package serves (e.g. /sindri/). Shell nodes own nothing: they only
-#           consume.
+#           consume. `routeContractFor` names the server whose route constants a contract package holds (<Id>Routes,
+#           e.g. SindriRoutes): its own literals of that server's routes are no http edge.
 # edges     kind: project (a C# ProjectReference), cli (runs the other's binary), db (opens the other's
 #           SQLite file, read-only), file (shared state files), http (calls the other's HTTP API, which
 #           it declares as `routes`) or compose (a Host references a lower-tier
@@ -72,7 +73,8 @@
 #           echo, printf or log (separators inside quotes don't start a new command) and heredoc bodies
 #           are skipped. C# projects (production only, owned by the longest projectPrefix, so a client inside
 #           the server's src directory is told apart): an http edge is a string literal ("…", $"…", @"…",
-#           """…""") whose text starts with another package's route prefix; a file or db edge is one .cs file
+#           """…""") whose text starts with another package's route prefix, or a use of the server's
+#           route constants (SindriRoutes.Ping, or a using static of SindriRoutes); a file or db edge is one .cs file
 #           holding another package's files/db path in one literal ("sindri-app/control.json") or every segment
 #           as literals ("sindri-app", "control.json"). Whole-line // comments are skipped (/* */ blocks are not).
 #           Not seen: a route after a base ($"{url}/sindri/x", an absolute
@@ -163,6 +165,14 @@ packages:
     bins: [aw-packets]
     namespace: packets
     note: "packet schema, validate, freeze (§4c); a standalone NativeAOT CLI before the switch, writing only under packets/"
+  - id: SindriContracts
+    kind: package
+    tier: 1
+    projectPrefix: Aw.Sindri.Contracts
+    exports: [Aw.Sindri.Contracts]
+    src: src/Sindri/Aw.Sindri.Contracts
+    routeContractFor: Sindri
+    note: "what goes over Sindri's wire: records, route and error-code constants and their JSON contexts, with no logic and no I/O (ARCH-CONTRACT-001, docs/csharp/sindri-contracts.md). The server's Host and its clients reference it, so no client mirrors a record or compiles another project's source. `exports` lists the one project: it has no Core"
   - id: UiDriver
     kind: package
     tier: 1
@@ -235,7 +245,7 @@ packages:
     src: src/Sindri/Aw.Sindri.Ui
     bins: [sindri-ui]
     files: [sindri-app/ui/preferences.json, sindri-app/ui/instance.sock, sindri-app/ui/instance.lock, sindri-app/ui/instance.pid]
-    note: "the Avalonia desktop app (readiness spec §4a UI): Aw.Sindri.Ui (views, view models, the typed API client, platform ports) and the thin Aw.Sindri.Ui.Desktop head (NativeAOT, binary sindri-ui). It references no Sindri project and holds no logic: Sindri's HTTP API and two files under AW_SINDRI_HOME, the endpoint record (control.json) and the per-start human token (auth/human.token), are its only contract (docs/csharp/sindri-ui.md). It owns its own files in a ui/ directory (0700) of Sindri's home: the local preferences and the single-instance lock and socket (instance.sock falls back to an owner-only temp directory when its path is too long for sun_path). Bare `sindri` starts sindri-ui: that Sindri -> SindriUi launch is declared as a cli edge (status planned only because check-deps does not scan C# for cli edges) and closes a cycle with the http edge, so it carries a DEPS-CYCLE-001 exception (owner decision 2026-10-12): the launch only spawns a separate process, shares no code or data, and the HTTP API (with control.json and auth/human.token) stays the app's only contract"
+    note: "the Avalonia desktop app (readiness spec §4a UI): Aw.Sindri.Ui (views, view models, the typed API client, platform ports) and the thin Aw.Sindri.Ui.Desktop head (NativeAOT, binary sindri-ui). Of Sindri it references only the wire contract (SindriContracts) and holds no logic: Sindri's HTTP API and two files under AW_SINDRI_HOME, the endpoint record (control.json) and the per-start human token (auth/human.token), are its only contract (docs/csharp/sindri-ui.md). It owns its own files in a ui/ directory (0700) of Sindri's home: the local preferences and the single-instance lock and socket (instance.sock falls back to an owner-only temp directory when its path is too long for sun_path). Bare `sindri` starts sindri-ui: that Sindri -> SindriUi launch is declared as a cli edge (status planned only because check-deps does not scan C# for cli edges) and closes a cycle with the http edge, so it carries a DEPS-CYCLE-001 exception (owner decision 2026-10-12): the launch only spawns a separate process, shares no code or data, and the HTTP API (with control.json and auth/human.token) stays the app's only contract"
 
   # ---- outside the tiers: code that stays bash and calls the CLIs (§4a) ----
   - id: Hooks
@@ -429,6 +439,21 @@ edges:
     kind: project
     status: current
     note: "Result, JSON (the in-app server and the client)"
+  - from: SindriContracts
+    to: Kernel
+    kind: project
+    status: current
+    note: "the JSON profile (AwJson) and the typed-id contract the wire records follow"
+  - from: Sindri
+    to: SindriContracts
+    kind: project
+    status: current
+    note: "Host only: the routes it hands the ssh link, its MCP path and the wire records of its endpoints; Core and Infrastructure never see them (DEPS-PROJ-008)"
+  - from: SindriUi
+    to: SindriContracts
+    kind: project
+    status: current
+    note: "the app's and the phone's shared wire records, routes and error codes"
   - from: SindriUi
     to: Redaction
     kind: project
@@ -723,7 +748,7 @@ edges:
     to: RemoteLink
     kind: compose
     status: current
-    note: "Sindri's Host calls AddRemoteLinkAnswers and AddRemoteLinkOpenSshInfrastructure (and nothing else from those projects) in Composition"
+    note: "Sindri's Host calls AddRemoteLinkAnswers, AddRemoteLinkForwardedHttp and AddRemoteLinkOpenSshInfrastructure (and nothing else from those projects) in Composition"
   # ---- the Sindri-owned index (spec 2026-10-27-sindri-owned-index-design.md §9.2) ----
   - from: Embeddings
     to: Kernel

@@ -3,7 +3,7 @@ namespace Aw.Architecture.Tests.Rules;
 /// <summary>
 /// The UI package's own rules (.agents/rules/csharp-architecture.md "The UI package"), over the unshaped UI assemblies: view models
 /// carry no Avalonia types (so they test in the unit lane), a platform head holds no views or view models, and nothing in
-/// the UI uses a type of Sindri itself (its HTTP contract, the endpoint record control.json and auth/human.token, the
+/// the UI uses a type of Sindri itself (its HTTP contract, with the records of Aw.Sindri.Contracts, the endpoint record control.json and auth/human.token, the
 /// per-start human token it sends, are its only edges).
 /// </summary>
 public static class UiRules
@@ -27,13 +27,14 @@ public static class UiRules
     public static IEnumerable<Violation> Check(IEnumerable<Edge> edges, string root = "Aw.Sindri.Ui", string server = "Aw.Sindri") =>
         ServerTypes(edges, root, server).Concat(Shape(edges, root));
 
-    // The UI reaches its server only over HTTP: no type of the server package (outside the UI's own root).
+    // The UI reaches its server only over HTTP: no type of the server package, outside the UI's own root and the wire contract.
     private static IEnumerable<Violation> ServerTypes(IEnumerable<Edge> edges, string root, string server) =>
         edges
             .Where(e => In(e, root) && e.Target.FullName.StartsWith(server + ".", StringComparison.Ordinal)
-                && !e.Target.FullName.StartsWith(root + ".", StringComparison.Ordinal))
+                && !e.Target.FullName.StartsWith(root + ".", StringComparison.Ordinal)
+                && !e.Target.FullName.StartsWith(server + ".Contracts.", StringComparison.Ordinal))
             .Select(e => new Violation(Id, $"{TypeNames.Qualified(e.Origin)} uses {e.Target.FullName}",
-                "the UI reaches Sindri only through its HTTP contract and the files control.json and auth/human.token; mirror the record in Aw.Sindri.Ui.Api"));
+                "the UI reaches Sindri only through its HTTP contract and the files control.json and auth/human.token; use its record in Aw.Sindri.Contracts, or mirror it in Aw.Sindri.Ui.Api"));
 
     private static IEnumerable<Violation> Shape(IEnumerable<Edge> edges, string root) =>
         edges

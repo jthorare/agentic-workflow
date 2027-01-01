@@ -173,7 +173,11 @@ public sealed class WorkshopPageViewTests : FrameHost
         shell.GoTo(PageId.System);
         Settle(window);
 
-        Named<Button>(window, "WorkshopLink").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Frame(window, "system", "workshop-");
+        var link = Named<Button>(window, "WorkshopLink");
+        AssertInsideWindow(window, WindowBounds(window, link), "WorkshopLink");
+        Assert.True(WindowBounds(window, link).Bottom <= WindowBounds(window, Named<Control>(window, "HealthPage")).Top);
+        link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
         Assert.Equal(PageId.Workshop, shell.CurrentPage);
         return Task.CompletedTask;
@@ -605,6 +609,11 @@ public sealed class WorkshopPageViewTests : FrameHost
         AssertXrayBesideWebSurface(window, surface, xray, initialWidth);
         AssertNoUnintendedWebSurfaceSiblingOverlay(surface);
 
+        Frame(window, "xray", "workshop-");
+        var endpoint = Named<TextBlock>(xray, "XrayEndpoint");
+        Assert.Equal("OTLP http://127.0.0.1:54102", endpoint.Text);
+        Assert.Equal(TextTrimming.None, endpoint.TextTrimming);
+        Assert.True(WindowBounds(window, endpoint).Top >= WindowBounds(window, Named<Button>(xray, "XrayRefresh")).Bottom);
         var closeButton = Named<Button>(xray, "XrayClose");
         Assert.True(closeButton.Focus());
         closeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -664,13 +673,13 @@ public sealed class WorkshopPageViewTests : FrameHost
             new WorkshopRunView("run-1", "demo", "/work/demo", "ready", Detail: null, Home, A.Noon, EndedAt: null, [])
             {
                 FrontDoorUrl = "http://localhost:4101",
-                OtelEndpoint = "http://127.0.0.1:4102",
+                OtelEndpoint = "http://127.0.0.1:54102",
             },
         ];
         Server.WorkshopXray = new WorkshopXrayView(
             "run-1",
             "http://localhost:4101",
-            "http://127.0.0.1:4102",
+            "http://127.0.0.1:54102",
             SpanCount: 2,
             [new WorkshopXrayEntryView("GET", "/orders", 200, 14, "0af7651916cd43dd8448eb211c80319c", "src/orders.cs", 42, "List", ["SELECT 1"])]);
     }

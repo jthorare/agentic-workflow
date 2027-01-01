@@ -35,3 +35,25 @@ A merge known only from the stored GitHub record isn't counted, because the ledg
 Not measured: commits by hand on a card's branch and waits for the views. No event records them.
 
 `--public` prints numbers only: no board name, card title or workflow name, also with `--json`.
+
+## Proofs
+
+The JSON report includes `numbers.proofs`. Recording a proof makes a card active for that period.
+The fold reads the latest `board.card.proof.recorded` for each active card and the last known
+head of its primary PR. It reads no proof files and makes no GitHub requests.
+
+| Field | What it counts |
+|---|---|
+| `proven` | Fixed cards with objective evidence and no pending sign-off or known head mismatch |
+| `stale` | Cards whose proof names a different head from the last known PR head, unless locked at completion |
+| `unproven` | Remaining active cards, including those waiting for sign-off |
+| `withMetricDelta` | Proven cards with an objective metric comparison |
+| `subjectivePending` | Unproven cards waiting for a person to approve the evidence |
+| `topOutcomes` | Up to three primary comparisons from the most recent proven cards. Omitted with `--public` or `public=1` |
+
+A matching merge locks a fixed proof to the merged head. An observation without a head
+cannot lock a proof or replace a known head. Moving a fixed card without a primary PR into
+Done also locks it. Reopening or moving out of Done clears the lock.
+
+Cancellation pairing reads only the command, caller and outcome from `command.handled`.
+Historical action classes such as `protected` and integer classes do not affect the report.

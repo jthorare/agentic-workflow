@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Launch;
@@ -38,6 +39,37 @@ public sealed partial class ProveFixProofTests
     private CardGateRig _rig = null!;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_retry_publishes_one_proof_and_one_board_event()
+    {
+        var card = await Card();
+        var hash = (await Freeze(card, Script)).Value.Hash;
+        _ = (await Prove(card)).Value;
+        _ = (await Prove(card)).Value;
+        var slice = _rig.H.Boards.Slice;
+        var entry = Assert.Single(slice.Store.Events, static e => e.Envelope.Type == EventTypes.BoardCardProofRecorded);
+        Assert.Equal($"board.card.proof.recorded:{card.Value}:{_new}:{hash}", entry.IdempotencyKey);
+        var payload = slice.Events.Payload<BoardCardProofRecorded>(entry).Value;
+        Assert.Equal("sindri:fix-check", payload.Provenance);
+        Assert.Equal("3/3 pass", payload.PrimaryOutcome?.After);
+        _ = Assert.Single((await _store.History(card, Token)).Value.Proofs);
+        Assert.Equal(new ProofTally(2, 0, 0, 0), (await Read(card)).Value.Tally);
+        await _rig.H.Rebuild();
+        var detail = await _rig.H.Detail(card);
+        Assert.Equal(1, detail.Card.ProofSummary?.ObjectiveCount);
+        Assert.Equal(BoardCardChange.ProofRecorded, detail.History[^1].Change);
+    }
+
+    [Fact]
+    public async Task A_refused_ledger_write_leaves_no_proof()
+    {
+        var card = await Card();
+        _ = await Freeze(card, Script);
+        _rig.H.Boards.Slice.Store.FailAppend = static e => e.Envelope.Type == EventTypes.BoardCardProofRecorded ? SindriErrors.EngineUnavailable.With("failed") : null;
+        Assert.True((await Prove(card)).IsError);
+        Assert.Empty((await _store.History(card, Token)).Value.Proofs);
+    }
 
     [Fact]
     public async Task A_repair_that_works_is_fixed_and_the_proof_names_its_check_and_commit()

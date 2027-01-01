@@ -83,6 +83,11 @@ internal static class MateCardFolds
         }
 
         var p = payload.Value;
+        if (string.Equals(p.Kind, "updated", StringComparison.Ordinal))
+        {
+            return null;   // A head refresh is not a request for Mate to act.
+        }
+
         MateEventKind? kind = p.Kind switch
         {
             "merged" => MateEventKind.PrMerged,

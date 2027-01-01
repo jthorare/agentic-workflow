@@ -1,4 +1,4 @@
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.DevServer;
 using Aw.Sindri.Tests.Workflows.Spike;
 using Temporalio.Api.OperatorService.V1;
 using Temporalio.Testing;

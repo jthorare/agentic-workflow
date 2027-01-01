@@ -116,7 +116,19 @@ internal sealed class ContextProjectFacts(IApprovedProfile approvals, ICallerCon
 
     private static LinearProjectFact Fact(ProjectFact f, int? prWindowDays) =>
         new(f.Key.Value, f.Title, f.Description, f.Url, f.StateRaw, f.Health, f.DueAt, Person(f.Lead), f.LeadIsOwner, f.UpdatedAt, f.ClosedAt, f.OpenIssues, f.Counting, f.LastActivity,
-            f.OpenPrs, f.Repos, f.OpenPrs is null ? null : prWindowDays);
+            f.OpenPrs, f.Repos, f.OpenPrs is null ? null : prWindowDays)
+        {
+            OpenPrUrls = [.. f.OpenPrKeys.Select(static k => PullUrl(k.Value)).OfType<string>()],
+        };
+
+    private static string? PullUrl(string key)
+    {
+        const string Prefix = "github:pr/";
+        var end = key.LastIndexOf('/');
+        return key.StartsWith(Prefix, StringComparison.Ordinal) && end > Prefix.Length
+            ? $"https://github.com/{key[Prefix.Length..end]}/pull/{key[(end + 1)..]}"
+            : null;
+    }
 
     // why: Context's ExternalId is Linear's bare user id; Sindri's ProjectPerson.Ref is the 'linear:user/<id>' form its other records use
     private static ProjectPerson? Person(UserRef? user) => user is { } u ? new ProjectPerson(UserPrefix + u.Id.Value, u.Name) : null;
