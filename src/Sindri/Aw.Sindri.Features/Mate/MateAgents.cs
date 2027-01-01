@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Mate;
 [AwService(AwServiceLifetime.Scoped)]
 internal sealed class MateAgents(IAgentCatalog catalog, IStartChecks checks, IModelCatalog models, IApprovedProfile profile, MateUsage usage, TimeProvider clock)
 {
-    // the agreed order: Gemini Neon, Claude Opus, Codex Astra. Cursor isn't in it
+    // the agreed order: Antigravity, Claude Opus, Codex Astra. Cursor isn't in it
     private static readonly string[] _order = [MateModels.Antigravity, MateModels.Claude, MateModels.Codex];
 
     /// <summary>The shared clock for Mate start and switch timing.</summary>
@@ -28,10 +28,34 @@ internal sealed class MateAgents(IAgentCatalog catalog, IStartChecks checks, IMo
     internal async ValueTask<MateChoice?> ForStart(MateRecord? resume, MateRecord? last, CancellationToken cancellationToken)
     {
         var kept = resume?.Agent is not null ? resume : last is { Picked: true, Agent: not null } ? last : null;
-        return kept?.Agent is { } agent
-            ? new MateChoice(agent, kept.Model, kept.Effort, kept.Picked)
-            : await First(last, leaving: null, cancellationToken).ConfigureAwait(false);
+        if (kept?.Agent is not { } agent)
+        {
+            return await First(last, leaving: null, cancellationToken).ConfigureAwait(false);
+        }
+
+        var model = IsAntigravity(agent) ? await SavedModel(agent, kept, cancellationToken).ConfigureAwait(false) : kept.Model;
+        return new MateChoice(agent, model, kept.Effort, kept.Picked);
     }
+
+    // Older starts saved an automatic Neon id. Let agy pick its default unless the owner chose a model.
+    private async ValueTask<string?> SavedModel(AgentId agent, MateRecord kept, CancellationToken cancellationToken)
+    {
+        if (!kept.Picked)
+        {
+            return catalog.Resolve(agent) is { } entry ? await Model(entry, cancellationToken).ConfigureAwait(false) : null;
+        }
+
+        if (kept.Model is not { } model)
+        {
+            return null;
+        }
+
+        // An empty list is a read that failed, not a delisted model: keep the pick.
+        var listed = await models.ModelsOf(agent, cancellationToken).ConfigureAwait(false);
+        return listed.Count == 0 || Listed(model, listed) ? model : null;
+    }
+
+    private static bool IsAntigravity(AgentId agent) => string.Equals(agent.Value, MateModels.Antigravity, StringComparison.Ordinal);
 
     /// <summary>The first agent of the order that can start here, has usage left and is not left out in the record.</summary>
     /// <param name="record">The record, or null.</param>
@@ -107,7 +131,7 @@ internal sealed class MateAgents(IAgentCatalog catalog, IStartChecks checks, IMo
     private async ValueTask<Result<MateChoice>> On(AgentId agent, SwitchMateRequest request, MateRecord? record, CancellationToken cancellationToken)
     {
         var listed = await models.ModelsOf(agent, cancellationToken).ConfigureAwait(false);
-        if (request.Model is { } asked && !IsListed(asked, listed))
+        if (request.Model is { } asked && !CanRequest(agent, asked, listed))
         {
             return SindriErrors.RequestInvalid.With($"{MateWords.AgentName(agent.Value)} doesn't list that model; nothing was changed (fix: take one of GET /sindri/agent-choices)");
         }
@@ -126,6 +150,12 @@ internal sealed class MateAgents(IAgentCatalog catalog, IStartChecks checks, IMo
 
     private async ValueTask<string?> ResolveModel(AgentId agent, SwitchMateRequest request, MateRecord? kept, CancellationToken cancellationToken)
     {
+        // The drawer sends the provider alone when the owner chooses its default.
+        if (IsAntigravity(agent) && request is { Provider: not null, Model: null, Effort: null })
+        {
+            return null;
+        }
+
         if ((request.Model ?? kept?.Model) is { } chosen)
         {
             return chosen;
@@ -143,9 +173,11 @@ internal sealed class MateAgents(IAgentCatalog catalog, IStartChecks checks, IMo
         _ => "not installed",
     };
 
-    // why: an agent whose list can't be read still takes a model by name, but never one that reads as a flag
-    private static bool IsListed(string model, IReadOnlyList<ModelFacts> listed) => listed.Count > 0
-        ? listed.Any(m => string.Equals(m.Slug, model, StringComparison.Ordinal))
+    private static bool Listed(string model, IReadOnlyList<ModelFacts> listed) =>
+        listed.Any(m => string.Equals(m.Slug, model, StringComparison.Ordinal));
+
+    private static bool CanRequest(AgentId agent, string model, IReadOnlyList<ModelFacts> listed) => listed.Count > 0 || IsAntigravity(agent)
+        ? Listed(model, listed)
         : model.Length is > 0 and <= 100 && model[0] != '-' && model.All(static c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_' or '/' or '[' or ']');
 
     // the profile's pin first, then the agent's family; none for an entry whose command takes no model
@@ -156,9 +188,19 @@ internal sealed class MateAgents(IAgentCatalog catalog, IStartChecks checks, IMo
             return null;
         }
 
+        var pinned = await Pin(entry.Id, cancellationToken).ConfigureAwait(false);
+        if (IsAntigravity(entry.Id))
+        {
+            return pinned is not null && Listed(pinned, await models.ModelsOf(entry.Id, cancellationToken).ConfigureAwait(false)) ? pinned : null;
+        }
+
+        return pinned ?? MateModels.Of(entry.Id, await models.ModelsOf(entry.Id, cancellationToken).ConfigureAwait(false));
+    }
+
+    private async ValueTask<string?> Pin(AgentId agent, CancellationToken cancellationToken)
+    {
         var latest = await profile.Latest(cancellationToken).ConfigureAwait(false);
-        return latest.IsSuccess && latest.Value?.Profile.Workflow?.Agent?.Pin is { } pins && pins.TryGetValue(entry.Id.Value, out var pinned)
-            ? pinned
-            : MateModels.Of(entry.Id, await models.ModelsOf(entry.Id, cancellationToken).ConfigureAwait(false));
+        return latest.IsSuccess && latest.Value?.Profile.Workflow?.Agent?.Pin is { } pins && pins.TryGetValue(agent.Value, out var pinned)
+            ? pinned : null;
     }
 }

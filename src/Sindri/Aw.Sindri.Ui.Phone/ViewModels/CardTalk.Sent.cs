@@ -184,6 +184,7 @@ internal sealed partial class CardTalk
     {
         Note = note;
         Draft = Is(Draft, text) ? string.Empty : Draft;
+        ForgetNotBuilt();
         Unkeep(text);
     }
 
