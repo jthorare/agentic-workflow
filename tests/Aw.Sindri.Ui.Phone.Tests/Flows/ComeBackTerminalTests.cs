@@ -174,7 +174,7 @@ public sealed class ComeBackTerminalTests
             new ChatTalk(
                 static (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "idle", [])),
                 static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
-                _rig.Clock, MateChatWords.Subject));
+                _rig.Clock, MateChatWords.Subject), SampleMatePorts.Of(_rig.Clock));
     }
 
     private PhoneWallViewModel Wall()
