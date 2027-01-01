@@ -250,7 +250,7 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <!-- A workflow run under way is no queue item, so it has its own row (#6180). -->
+                <!-- Workflow runs and direct board agents have no queue row. -->
                 <ItemsControl x:Name="RunningRuns" ItemsSource="{Binding Queue.RunRows}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="queue:HomeRunViewModel">

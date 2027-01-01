@@ -203,13 +203,14 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
             return waits.Error;
         }
 
+        var provider = row.Value?.Target.Value;
         var note = wake.State switch
         {
             CardWakeState.Waiting or CardWakeState.Dispatched => waits.Value,
-            CardWakeState.Delivered when at.Seat is { } typed && !files.ReportsTurnEnds(typed) => Unseen,
+            CardWakeState.Delivered when at.Seat is { } typed && !CardAgents.ReportsTurns(files, typed, provider) => Unseen,
             CardWakeState.Delivered or CardWakeState.Uncertain or CardWakeState.Cancelled or CardWakeState.Released => null,
             _ => null,
         };
-        return new CardAgentTold(wake, launch, row.Value?.Step.Run, row.Value?.Step.Node, note) { Provider = row.Value?.Target.Value };
+        return new CardAgentTold(wake, launch, row.Value?.Step.Run, row.Value?.Step.Node, note) { Provider = provider };
     }
 }

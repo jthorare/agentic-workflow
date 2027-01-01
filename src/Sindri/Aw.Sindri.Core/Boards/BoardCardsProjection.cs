@@ -20,7 +20,8 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
     [
         EventTypes.BoardCardAdded, EventTypes.BoardCardUpdated, EventTypes.BoardCardMoved, EventTypes.BoardCardPrBound, EventTypes.BoardCardFlagsSet, EventTypes.BoardCardRemoved, EventTypes.BoardCardDetailsSet,
         EventTypes.BoardCardArchiveSet, EventTypes.BoardCardLinked, EventTypes.BoardCardLinkConflicted, EventTypes.BoardCardReopened, EventTypes.BoardCardMerged, EventTypes.BoardCardMergeUnanswered, EventTypes.BoardBindingSettled,
-        EventTypes.BoardCardReplied, EventTypes.BoardColumnStarted, EventTypes.BoardColumnReported, EventTypes.BoardPrObserved,
+        EventTypes.BoardCardReplied, EventTypes.BoardColumnStarted, EventTypes.BoardColumnReported,
+        EventTypes.BoardPrObserved, EventTypes.BoardCardProofRecorded,
     ];
 
     public IReadOnlyList<string> Views => [ViewNames.BoardCards, ViewNames.BoardCardHistory, ViewNames.BoardCardReplies];
@@ -73,23 +74,38 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         var at = fold.At;
         return fold.Recorded.Envelope.Type switch
         {
+            EventTypes.BoardCardProofRecorded => Change<BoardCardProofRecorded>(fold, static p => p.Card,
+                (c, p) => (c with { ProofSummary = BoardCardProofSummary.From(p, at), UpdatedAt = at }, fold.Line(c, BoardCardChange.ProofRecorded))),
             EventTypes.BoardCardArchiveSet => Change<BoardCardArchiveSet>(fold, static p => p.Card,
                 (c, p) => (c with { Archived = p.Archived, Removed = p.Archived, HandsOff = c.HandsOff || p.Hold is not null, Version = p.Version, UpdatedAt = at, AutoMove = null },
                     fold.Line(c, p.Archived ? BoardCardChange.Removed : BoardCardChange.Restored) with { Reason = p.Hold })),
             EventTypes.BoardCardUpdated => Change<BoardCardUpdated>(fold, static p => p.Card,
                 (c, p) => (c with { Title = p.Title, IssueKey = p.IssueKey, Version = p.Version, UpdatedAt = at }, fold.Line(c, BoardCardChange.Updated) with { Title = p.Title, IssueKey = p.IssueKey })),
-            EventTypes.BoardCardMoved => Change<BoardCardMoved>(fold, static p => p.Card,
-                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = p.Archived, AutoMove = null }, fold.Line(c, BoardCardChange.Moved) with { Column = p.Column, From = p.Run is { } run ? "run:" + run.Value : null })),
+            EventTypes.BoardCardMoved => Moved(fold),
             EventTypes.BoardCardDetailsSet => Change<BoardCardDetailsSet>(fold, static p => p.Card,
                 (c, p) => (c with { Notes = Field(p.Notes, c.Notes), Priority = Field(p.Priority, c.Priority), Due = Field(p.Due, c.Due), Labels = Field(p.Labels, c.Labels), Agent = Field(p.Agent, c.Agent), UpdatedAt = at }, fold.Line(c, BoardCardChange.Updated))),
             EventTypes.BoardCardFlagsSet => Change<BoardCardFlagsSet>(fold, static p => p.Card,
                 (c, p) => (c with { HandsOff = p.HandsOff, Version = p.Version, UpdatedAt = at, AutoMove = null }, fold.Line(c, BoardCardChange.HandsOff) with { HandsOff = p.HandsOff, Reason = p.Reason })),
             EventTypes.BoardCardReopened => Change<BoardCardReopened>(fold, static p => p.Card,
-                (c, p) => (c with { Column = p.Column, Version = p.Version, UpdatedAt = at, Archived = false, AutoMove = null, Reopened = new BoardCardReopen(p.Reason, p.RevertPr, at) },
+                (c, p) => (c with
+                {
+                    Column = p.Column,
+                    Version = p.Version,
+                    UpdatedAt = at,
+                    Archived = false,
+                    AutoMove = null,
+                    ProofSummary = c.ProofSummary?.Reopened(),
+                    Reopened = new BoardCardReopen(p.Reason, p.RevertPr, at),
+                },
                     fold.Line(c, BoardCardChange.Reopened) with { Column = p.Column, Reason = p.Reason, Target = PrTarget(p.RevertPr) })),
             // why: an 'updated' line, so the history's rows and the view version stay as they are
             EventTypes.BoardCardMerged => Change<BoardCardMerged>(fold, static p => p.Card,
-                (c, p) => (c, fold.Line(c, BoardCardChange.Updated) with { Reason = $"merged {MergedAt(p.Pr, p.Head)}{(p.WithoutReview ? " without a review" : string.Empty)}", Target = PrTarget(p.Pr) })),
+                (c, p) => (c with { ProofSummary = c.ProofSummary?.Merged(p.Head) },
+                    fold.Line(c, BoardCardChange.Updated) with
+                    {
+                        Reason = $"merged {MergedAt(p.Pr, p.Head)}{(p.WithoutReview ? " without a review" : string.Empty)}",
+                        Target = PrTarget(p.Pr),
+                    })),
             EventTypes.BoardCardMergeUnanswered => Change<BoardCardMergeUnanswered>(fold, static p => p.Card,
                 (c, p) => (c, fold.Line(c, BoardCardChange.Updated) with { Reason = $"Merge asked for; GitHub gave no answer ({MergedAt(p.Pr, p.Head)}{(p.WithoutReview ? ", without a review" : string.Empty)})", Target = PrTarget(p.Pr) })),
             _ => ValueTask.FromResult<Result<Unit>>(Unit.Value),
@@ -164,39 +180,6 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
 
         var target = p.Run is { } run ? BoardCardTarget.Of(BoardCardLinkKind.Run, run.Value) : null;
         return await fold.Put(card with { AutoMove = new BoardCardAutoMove(p.Reason, text, fold.At, p.Run) }, fold.Line(card, BoardCardChange.AutoMove) with { Target = target, Reason = text }).ConfigureAwait(false);
-    }
-
-    // why: green checks leave nothing to wait for, and no run asks about a green commit
-    private async ValueTask<Result<Unit>> Observed(Fold fold)
-    {
-        var payload = events.Payload<BoardPrObserved>(fold.Recorded);
-        if (payload.IsError)
-        {
-            return payload.Error;
-        }
-
-        var p = payload.Value;
-        if (!string.Equals(p.Kind, "checks", StringComparison.Ordinal) || !string.Equals(p.Outcome, "green", StringComparison.Ordinal))
-        {
-            return Unit.Value;
-        }
-
-        var cards = await fold.Rows.Where<BoardCardRow>(ViewNames.BoardCards, ViewColumn.PrimaryPr, BoardPr.Format(p.Repo, p.Number), fold.Cancellation).ConfigureAwait(false);
-        if (cards.IsError)
-        {
-            return cards.Error;
-        }
-
-        foreach (var card in cards.Value)
-        {
-            var forgot = await ForgetBaseLine(fold, card).ConfigureAwait(false);
-            if (forgot.IsError)
-            {
-                return forgot.Error;
-            }
-        }
-
-        return Unit.Value;
     }
 
     private static async ValueTask<Result<Unit>> ForgetStaleWait(Fold fold, BoardCardId id)

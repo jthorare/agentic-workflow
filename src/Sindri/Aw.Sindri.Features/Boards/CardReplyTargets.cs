@@ -25,7 +25,8 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
     internal const string QuestionRoute = "question";
     internal const string TerminalRoute = "terminal";
 
-    internal async ValueTask<Result<CardReplyTarget>> Resolve(BoardCardDetail detail, bool automatic, CancellationToken cancellationToken)
+    internal async ValueTask<Result<CardReplyTarget>> Resolve(
+        BoardCardDetail detail, bool automatic, CancellationToken cancellationToken, bool checkInput = true)
     {
         if (detail.Card.HandsOff || detail.Card.Archived)
         {
@@ -53,7 +54,7 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
             }
         }
 
-        return await Terminal(detail, run, automatic, cancellationToken).ConfigureAwait(false);
+        return await Terminal(detail, run, automatic, checkInput, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -90,11 +91,60 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
         await terminal.Input(launch, cancellationToken).ConfigureAwait(false) == TerminalInput.Ended;
 
     /// <summary><see cref="CardAgents.OnlyInTerminal"/> for a launch.</summary>
-    internal async ValueTask<Result<bool>> TerminalOnly(LaunchId launch, CancellationToken cancellationToken)
+    internal async ValueTask<Result<bool>> TerminalOnly(
+        LaunchId launch, CancellationToken cancellationToken, bool sending = false, bool columnSkill = false)
     {
         var row = await views.Get<LaunchRow>(ViewNames.Launches, launch.Value, cancellationToken).ConfigureAwait(false);
-        return row.IsError ? row.Error : CardAgents.OnlyInTerminal(files.ReportsTurnEnds(launch), row.Value?.Target.Value);
+        if (row.IsError)
+        {
+            return row.Error;
+        }
+
+        var provider = row.Value?.Target.Value;
+        var inspectSkill = columnSkill && CardAgents.CanInspectForSkill(row.Value);
+        // A direct reply can skip the queue. Never type into a Codex with only user-installed hooks
+        // without checking its prompt, even if an earlier turn left a stop marker.
+        if (sending && string.Equals(provider, CardAgents.Codex, StringComparison.Ordinal) && !files.ReportsTurnEnds(launch))
+        {
+            return (!inspectSkill && !CardAgents.ReportsTurns(files, launch, provider))
+                || await IdleTurn(launch, row.Value, cancellationToken).ConfigureAwait(false) is null;
+        }
+
+        return !inspectSkill && CardAgents.OnlyInTerminal(CardAgents.ReportsTurns(files, launch, provider), provider);
     }
+
+    // The prompt hook can run without the matching Stop. Use a stable key for that turn so successive
+    // delivery passes cannot each spend the same idle observation on another message.
+    internal async ValueTask<DateTimeOffset?> IdleTurn(LaunchId launch, LaunchRow? row, CancellationToken cancellationToken)
+    {
+        var ended = CardAgentTurns.End(files, launch);
+        if (ended is not null && (files.ReportsTurnEnds(launch) || row is not { Target.Value: CardAgents.Codex }))
+        {
+            return ended;
+        }
+
+        return await AtPrompt(launch, row, ended, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<DateTimeOffset?> AtPrompt(LaunchId launch, LaunchRow? row, DateTimeOffset? ended, CancellationToken cancellationToken)
+    {
+        if (row is not { Live: true } || !CardAgents.CanReadPrompt(row.Target.Value) || !CanInspect(launch))
+        {
+            return null;
+        }
+
+        var prompted = files.PromptedAt(launch);
+        var idle = await terminal.HasIdlePrompt(launch, row.Target, cancellationToken).ConfigureAwait(false);
+        return idle && CanInspect(launch) && files.PromptedAt(launch) == prompted ? ended ?? prompted ?? row.RequestedAt : null;
+    }
+
+    internal async ValueTask<bool> EmptyAfterSend(LaunchId launch, LaunchRow? row, DateTimeOffset turn, CancellationToken cancellationToken) =>
+        row is not null && CardAgents.CanReadPrompt(row.Target.Value)
+            ? await AtPrompt(launch, row, CardAgentTurns.End(files, launch), cancellationToken).ConfigureAwait(false) == turn
+            : await terminal.HasEmptyBox(launch, cancellationToken).ConfigureAwait(false);
+
+    private bool CanInspect(LaunchId launch) => files.Started(launch) && !files.TakenOver(launch) && !files.OwnerWaiting(launch)
+        && !files.ToolRunning(launch) && !files.BackgroundRunning(launch);
 
     /// <summary>Whether the launch's agent has reported itself: Sindri types into no other (issue 6774).</summary>
     internal bool Started(LaunchId launch) => files.Started(launch);
@@ -198,7 +248,8 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
         return Pick(cards, run?.Id.Value, detail.History, automatic);
     }
 
-    private async ValueTask<Result<CardReplyTarget>> Terminal(BoardCardDetail detail, WorkflowRunRow? run, bool automatic, CancellationToken cancellationToken)
+    private async ValueTask<Result<CardReplyTarget>> Terminal(
+        BoardCardDetail detail, WorkflowRunRow? run, bool automatic, bool checkInput, CancellationToken cancellationToken)
     {
         var found = await Launch(detail, run, automatic, cancellationToken).ConfigureAwait(false);
         if (found.IsError)
@@ -213,7 +264,7 @@ internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunSt
                 : "No agent of this card is running.");
         }
 
-        if (await terminal.Input(launch.Id, cancellationToken).ConfigureAwait(false) is var input and not TerminalInput.Ready)
+        if (checkInput && await terminal.Input(launch.Id, cancellationToken).ConfigureAwait(false) is var input and not TerminalInput.Ready)
         {
             return Unavailable(TerminalInputWords.Of(input, launch.Attach));
         }

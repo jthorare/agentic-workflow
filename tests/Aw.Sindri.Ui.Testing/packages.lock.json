@@ -67,6 +67,13 @@
       "aw.redaction": {
         "type": "Project"
       },
+      "aw.sindri.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Vogen": "[8.0.7, 8.0.7]"
+        }
+      },
       "aw.sindri.ui": {
         "type": "Project",
         "dependencies": {
@@ -75,6 +82,7 @@
           "Avalonia.Themes.Fluent": "[12.1.6, 12.1.6]",
           "Aw.Kernel": "[1.0.0, )",
           "Aw.Redaction": "[1.0.0, )",
+          "Aw.Sindri.Contracts": "[1.0.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.12, 10.0.12]"
         }
       },
@@ -121,6 +129,12 @@
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.12"
         }
+      },
+      "Vogen": {
+        "type": "CentralTransitive",
+        "requested": "[8.0.7, 8.0.7]",
+        "resolved": "8.0.7",
+        "contentHash": "0DrJ2ZPEGoJlzwqhum2LaZJ2FzJzgy5HP0km+XYL2MC/hS4Sn5/C35oRyob146Yjlf5xit2tmPx5xhI2BXkhLw=="
       },
       "xunit.v3.extensibility.core": {
         "type": "CentralTransitive",

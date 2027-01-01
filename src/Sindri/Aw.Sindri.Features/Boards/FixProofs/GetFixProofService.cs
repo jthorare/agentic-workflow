@@ -39,16 +39,26 @@ internal sealed class GetFixProofService(IBoardCards cards, IProofStore store, C
 
     private async ValueTask<Result<GetFixProofResponse>> Answer(BoardCardRow card, FrozenProofCheck? check, ProofHistory history, CancellationToken cancellationToken)
     {
+        var hash = check?.Hash;
         var words = check is null ? [] : ProofWords.Of(check.Script);
         var tally = history is { Starts: 0, Proofs.Count: 0 } ? null : ProofTally.Of(history);
         if (history.Newest is not { } proof)
         {
-            return new GetFixProofResponse(check?.Hash, words, Proof: null, Age: null, tally);
+            return new GetFixProofResponse(hash, words, Proof: null, Age: null, tally);
+        }
+
+        var summary = card.ProofSummary;
+        if (summary is { TerminalProven: true } && proof.Verdict == ProofVerdict.Fixed && summary.Matches(proof))
+        {
+            return new GetFixProofResponse(hash, words, proof, ProofAge.Current, tally);
         }
 
         var head = await Head(card, cancellationToken).ConfigureAwait(false);
-        return head.IsError ? head.Error : new GetFixProofResponse(check?.Hash, words, proof, proof.AgeAt(check?.Hash, head.Value), tally);
+        return head.IsError ? head.Error : new GetFixProofResponse(hash, words, proof, proof.AgeAt(CurrentDigest(proof, summary, hash), head.Value), tally);
     }
+
+    private static string? CurrentDigest(FixProof proof, BoardCardProofSummary? summary, string? hash) =>
+        proof.Kind == ProofKind.VerificationPack ? summary?.Digest : hash;
 
     // the card's commit now: the pull request's head when there is one, else the worktree's commit; null when nothing says it
     private async ValueTask<Result<string?>> Head(BoardCardRow card, CancellationToken cancellationToken)

@@ -50,6 +50,7 @@
     <Project Path="src/Context/Aw.Context.Infrastructure/Aw.Context.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/src/Sindri/">
+    <Project Path="src/Sindri/Aw.Sindri.Contracts/Aw.Sindri.Contracts.csproj" />
     <Project Path="src/Sindri/Aw.Sindri.Core/Aw.Sindri.Core.csproj" />
     <Project Path="src/Sindri/Aw.Sindri.Features/Aw.Sindri.Features.csproj" />
     <Project Path="src/Sindri/Aw.Sindri.Infrastructure/Aw.Sindri.Infrastructure.csproj" />
@@ -155,6 +156,7 @@
     <Project Path="tests/Aw.Embeddings.Testing/Aw.Embeddings.Testing.csproj" />
     <Project Path="tests/Aw.Sindri.Toolkit.Testing/Aw.Sindri.Toolkit.Testing.csproj" />
     <Project Path="tests/Aw.Sindri.Toolkit.Tests/Aw.Sindri.Toolkit.Tests.csproj" />
+    <Project Path="tests/Aw.Sindri.Contracts.Tests/Aw.Sindri.Contracts.Tests.csproj" />
     <Project Path="tests/Aw.Transcripts.Tests/Aw.Transcripts.Tests.csproj" />
     <Project Path="tests/Aw.Transcripts.Testing/Aw.Transcripts.Testing.csproj" />
     <Project Path="tests/Aw.RemoteLink.Tests/Aw.RemoteLink.Tests.csproj" />

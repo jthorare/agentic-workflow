@@ -41,6 +41,7 @@
     {"name": "Aw.Sindri.Ui.Phone.Tests", "project": "tests/Aw.Sindri.Ui.Phone.Tests", "seconds": 26, "needs_linux": false},
     {"name": "Aw.Sindri.Ui.Rendering.Tests", "project": "tests/Aw.Sindri.Ui.Rendering.Tests", "seconds": 26, "needs_linux": false},
     {"name": "Aw.Sindri.Ui.Tests", "project": "tests/Aw.Sindri.Ui.Tests", "seconds": 120, "needs_linux": false},
+    {"name": "Aw.Sindri.Contracts.Tests", "project": "tests/Aw.Sindri.Contracts.Tests", "seconds": 1, "needs_linux": false},
     {"name": "Aw.Transcripts.Tests", "project": "tests/Aw.Transcripts.Tests", "seconds": 1, "needs_linux": false},
     {"name": "Aw.UiDriver.Avalonia.Tests", "project": "tests/Aw.UiDriver.Avalonia.Tests", "seconds": 4, "needs_linux": false},
     {"name": "Aw.UiDriver.Tests", "project": "tests/Aw.UiDriver.Tests", "seconds": 2, "needs_linux": false},

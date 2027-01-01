@@ -43,7 +43,7 @@ classify_changes() {
     case "$file" in
       # An AGENTS.md map in a subfolder and its CLAUDE.md link compile into nothing: sync-rules.sh --check reads them.
       src/*/AGENTS.md|src/*/CLAUDE.md) bash=true ;;
-      config/*|scripts/*|providers/*|setup.sh|skills/*|.agents/*|AGENTS.md|CLAUDE.md|.claude/*|.cursor/*|.devcontainer/*|.serena/*|Dockerfile.serena*|.env.example|docs/csharp/*|docs/reference/env-vars/*|.vale.ini|.vale/*)
+      .githooks|.githooks/*|config/*|scripts/*|providers/*|setup.sh|skills/*|.agents/*|AGENTS.md|CLAUDE.md|.claude/*|.cursor/*|.devcontainer/*|.serena/*|Dockerfile.serena*|.env.example|docs/csharp/*|docs/reference/env-vars/*|.vale.ini|.vale/*)
         bash=true ;;
       src/*|tests/*|schemas/packets/*|*.cs|*.csproj|*.props|*.targets|*.slnx|global.json|nuget.config|.editorconfig|BannedSymbols*.txt|packages.lock.json|.config/dotnet-tools.json)
         dotnet=true ;;

@@ -3,12 +3,13 @@ using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.PhonePush;
 
 namespace Aw.Sindri.Features.Mate;
 
 /// <summary>Records the home Mate's or owner's answer to a card agent's question and wakes waiting callers (issue 6109).</summary>
 [AwCommand]
-internal sealed class AnswerMateAskService(MateAskGate gate, MateAskRights rights) : IService<AnswerMateAskRequest, MateAskView>
+internal sealed class AnswerMateAskService(MateAskGate gate, MateAskRights rights, IPhoneSends phones) : IService<AnswerMateAskRequest, MateAskView>
 {
     private const int AnswerMax = 16_000;
 
@@ -32,15 +33,25 @@ internal sealed class AnswerMateAskService(MateAskGate gate, MateAskRights right
             return clean.Error;
         }
 
+        Result<MateAskView> result;
+        bool waiting;
         await gate.WaitLock(cancellationToken).ConfigureAwait(false);
         try
         {
-            return SaveAnswer(id, clean.Value, caller.Value.Actor);
+            waiting = gate.Find(id) is { Answer: null };
+            result = SaveAnswer(id, clean.Value, caller.Value.Actor);
         }
         finally
         {
             gate.ReleaseLock();
         }
+
+        if (waiting && result.IsSuccess)
+        {
+            await phones.TellWidgetRefresh(CancellationToken.None).ConfigureAwait(false);
+        }
+
+        return result;
     }
 
     private Result<MateAskView> SaveAnswer(MateMessageId id, string answer, string actor)

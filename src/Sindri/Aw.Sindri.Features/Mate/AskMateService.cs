@@ -7,12 +7,14 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Mate;
+using Aw.Sindri.Core.PhonePush;
 
 namespace Aw.Sindri.Features.Mate;
 
 /// <summary>Sends a card agent's question to the home Mate once and waits for its answer (issue 6109).</summary>
 [AwUngatedCommand]
-internal sealed class AskMateService(MateSeats seats, IMateTerminal terminal, MateAskGate gate, MateAskRights rights) : IService<AskMateRequest, MateAskView>
+internal sealed class AskMateService(MateSeats seats, IMateTerminal terminal, MateAskGate gate, MateAskRights rights, IPhoneSends phones)
+    : IService<AskMateRequest, MateAskView>
 {
     private const int QuestionMax = 4000;
 
@@ -56,9 +58,11 @@ internal sealed class AskMateService(MateSeats seats, IMateTerminal terminal, Ma
     {
         Task<MateAskView>? waitTask;
         MateAskView current;
+        bool fresh;
         await gate.WaitLock(cancellationToken).ConfigureAwait(false);
         try
         {
+            fresh = gate.Find(input.Id) is null;
             var recorded = await RecordOnce(input, caller, detail, cancellationToken).ConfigureAwait(false);
             if (recorded.IsError)
             {
@@ -71,6 +75,12 @@ internal sealed class AskMateService(MateSeats seats, IMateTerminal terminal, Ma
         finally
         {
             gate.ReleaseLock();
+        }
+
+        if (fresh)
+        {
+            await phones.TellMateWaiting(current.Id.Value, detail.Card.Title, current.Question, CancellationToken.None).ConfigureAwait(false);
+            await phones.TellWidgetRefresh(CancellationToken.None).ConfigureAwait(false);
         }
 
         return waitTask is null

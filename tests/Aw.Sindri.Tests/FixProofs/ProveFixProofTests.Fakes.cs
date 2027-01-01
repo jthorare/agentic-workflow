@@ -12,6 +12,7 @@ using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Boards.FixProofs;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Boards;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aw.Sindri.Tests.FixProofs;
 
@@ -49,7 +50,8 @@ public sealed partial class ProveFixProofTests
     private ProofPulls Pulls() => new(new FakeForgeRepos().Put(Checkout, _repo), _pulls, _facts, _closed);
 
     private ValueTask<Result<ProveFixResult>> Prove(BoardCardId card, string? old = null) =>
-        new ProveFixService(_rig.H.Cards(), Places(), new ProofCommitPairs(_commits, Pulls()), new ProofRunner(_apps, _checks, _store, new FakeJobContextAccessor()), _store, _rig.H.Boards.Slice.Callers, _rig.H.Boards.Slice.Clock).Handle(new ProveFixRequest(card.Value, old), Token);
+        new ProveFixService(_rig.H.Cards(), Places(), new ProofCommitPairs(_commits, Pulls()), new ProofRunner(_apps, _checks, _store, new FakeJobContextAccessor()), _rig.H.Boards.Slice.Callers, _rig.H.Boards.Slice.Clock,
+            new ProofRecorder(_store, _rig.H.Boards.Slice.Callers, _rig.Gate, _rig.H.Boards.Slice.Store, _rig.H.Boards.Slice.Held, _rig.H.Boards.Slice.Events, NullLogger<ProofRecorder>.Instance)).Handle(new ProveFixRequest(card.Value, old), Token);
 
     private ValueTask<Result<GetFixProofResponse>> Read(BoardCardId card) => new GetFixProofService(_rig.H.Cards(), _store, Places(), _commits, Pulls()).Handle(new GetFixProofRequest(card.Value), Token);
 
@@ -94,6 +96,9 @@ public sealed partial class ProveFixProofTests
     {
         private readonly List<FixProof> _proofs = [];
         private int _starts;
+        private int _reused;
+
+        public void RestoreFirst() => _proofs.RemoveRange(1, _proofs.Count - 1);
         private readonly Dictionary<ProofSide, ReadOnlyMemory<byte>> _pictures = [];
 
         public FrozenProofCheck? Held { get; set; }
@@ -112,7 +117,24 @@ public sealed partial class ProveFixProofTests
             return ValueTask.FromResult<Result<Unit>>(Unit.Value);
         }
 
-        public ValueTask<Result<ProofHistory>> History(BoardCardId card, CancellationToken cancellationToken) => ValueTask.FromResult<Result<ProofHistory>>(new ProofHistory([.. _proofs], _starts));
+        public ValueTask<Result<ProofHistory>> History(BoardCardId card, CancellationToken cancellationToken) => ValueTask.FromResult<Result<ProofHistory>>(new ProofHistory([.. _proofs], _starts) { Reused = _reused });
+
+        public async ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, ProofCommit commit, CancellationToken cancellationToken)
+        {
+            if (!string.Equals(Held?.Hash, proof.CheckHash, StringComparison.Ordinal) || ProofRules.Decide(proof.Runs).Verdict != proof.Verdict)
+            {
+                return Core.SindriErrors.ProofCheckInvalid.With("The check changed");
+            }
+
+            if (commit.Reuse)
+            {
+                _reused++;
+                return Unit.Value;
+            }
+
+            var result = await commit.Append(proof, cancellationToken);
+            return result.IsError ? result.Error : await Add(proof, pictures, cancellationToken);
+        }
 
         public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, CancellationToken cancellationToken)
         {

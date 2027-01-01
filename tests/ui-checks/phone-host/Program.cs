@@ -7,7 +7,7 @@ using Avalonia.Styling;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Features;
 using Aw.RemoteLink.Infrastructure;
-using Aw.Sindri.Ui.Phone.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.UiDriver.Avalonia;
@@ -28,7 +28,8 @@ var memory = new Memory(Say);
 var link = new ServiceCollection()
     .AddSingleton(new LinkEnvironment(new Observer(Say), TimeProvider.System, "e2e-phone"))
     .AddRemoteLinkFeatures()
-    .AddSingleton<ILinkHttp>(static _ => new ForwardedHttp(TimeProvider.System))
+    .AddSingleton(TimeProvider.System)
+    .AddRemoteLinkForwardedHttp(SindriRoutes.RemoteService, SindriRoutes.AppReady, SindriRoutes.AppPair, SindriRoutes.Ping)
     .AddRemoteLinkInfrastructure()
     .BuildServiceProvider();
 var ports = new PhonePorts(
