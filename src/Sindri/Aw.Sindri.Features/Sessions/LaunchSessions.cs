@@ -29,7 +29,7 @@ internal sealed class LaunchSessions(ILaunchViews views)
         foreach (var (at, launch) in Alone(joined, found.OldHooks))
         {
             var candidate = joined[at];
-            if (await Of(launch, candidate.Agent.Id, cancellationToken).ConfigureAwait(false) is { } session && !Held(joined, candidate, session))
+            if (await Of(launch, candidate.Agent.Id, cancellationToken).ConfigureAwait(false) is { } session && Takes(joined, candidate, session))
             {
                 joined[at] = With(candidate, session, found);
             }
@@ -51,9 +51,9 @@ internal sealed class LaunchSessions(ILaunchViews views)
             .OrderByDescending(p => candidates[p.At].Process.StartedAt),
     ];
 
-    // true when another process is already listed under that session
-    private static bool Held(List<Candidate> candidates, Candidate mine, SessionId session) =>
-        candidates.Exists(c => c.IdKnown && c.Process.Pid != mine.Process.Pid && c.Agent.Id.Equals(mine.Agent.Id) && c.Session.Equals(session));
+    // a process that names another session than the row's keeps its own (a Codex's rollout after '/new'), and no session is listed twice
+    private static bool Takes(List<Candidate> candidates, Candidate mine, SessionId session) =>
+        (!mine.IdKnown || mine.Session.Equals(session)) && !candidates.Exists(c => c.IdKnown && c.Process.Pid != mine.Process.Pid && c.Agent.Id.Equals(mine.Agent.Id) && c.Session.Equals(session));
 
     private static Candidate With(Candidate candidate, SessionId session, Discovered found)
     {

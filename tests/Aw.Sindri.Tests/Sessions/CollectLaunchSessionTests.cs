@@ -138,6 +138,36 @@ public sealed class CollectLaunchSessionTests
         Assert.Equal((Chosen, true, null), (joined[0].Session.Value, joined[0].IdKnown, joined[0].Hook));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_codex_that_names_another_rollout_than_the_launchs_keeps_it(bool oldHooks)
+    {
+        var (joined, rollout) = await JoinCodex(Chosen, "0199-after-new", oldHooks);
+
+        Assert.Equal((rollout, true, null), (joined.Session.Value, joined.IdKnown, joined.Hook));
+    }
+
+    [Fact]
+    public async Task A_codex_that_names_the_launchs_rollout_gets_its_state()
+    {
+        var (joined, rollout) = await JoinCodex(Chosen, Chosen, oldHooks: false);
+
+        Assert.Equal((rollout, HookState.Asking), (joined.Session.Value, joined.Hook?.State));
+    }
+
+    // a Codex that its open rollout file named, in a launch of 'row' whose state file has no pid
+    private async Task<(Candidate Joined, string Rollout)> JoinCodex(string row, string rollout, bool oldHooks)
+    {
+        _c.Launches.Started(LaunchId.From(Launch), row, agent: "codex");
+        var named = new Candidate(Agent(10) with { StartedAt = _c.Now.AddMinutes(-5) }, Codex, Core.Ids.SessionId.From(rollout), IdKnown: true, Env(("AW_SINDRI_LAUNCH", Launch)));
+        var file = Hook(HookState.Asking, _c.Now) with { Provider = Codex.Id, Session = Core.Ids.SessionId.From(row) };
+
+        var joined = await _c.LaunchSessions.Join(new Discovered([named], [], Good: true) { Pidless = [file], OldHooks = oldHooks }, TestContext.Current.CancellationToken);
+
+        return (joined[0], rollout);
+    }
+
     [Fact]
     public async Task Another_agents_process_in_a_launch_does_not_take_the_launchs_session()
     {
