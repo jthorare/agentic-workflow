@@ -14,6 +14,7 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
     private const double BodySize = 17;
 
     private readonly List<NSObject> _watches = [];
+    private readonly PhoneNotices _notices = Intents.IntentNativeBridge.Notices;
     private PhoneApp? _app;
     private SwitcherCover? _cover;
 #pragma warning disable CA2213 // why: iOS holds it weakly and calls it as long as the app runs; the app delegate is never disposed before that
@@ -23,11 +24,11 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
 #pragma warning disable IDE0060 // why: iOS calls these by their selector and fixes the parameters
     /// <summary>iOS answers the registration with this phone's address.</summary>
     [Export("application:didRegisterForRemoteNotificationsWithDeviceToken:")]
-    public void Registered(UIApplication application, NSData deviceToken) => Intents.IntentNativeBridge.Notices.Registered(deviceToken);
+    public void Registered(UIApplication application, NSData deviceToken) => _notices.Registered(deviceToken);
 
     /// <summary>iOS could not get an address. Its reason is not kept.</summary>
     [Export("application:didFailToRegisterForRemoteNotificationsWithError:")]
-    public void NotRegistered(UIApplication application, NSError error) => Intents.IntentNativeBridge.Notices.Registered(token: null);
+    public void NotRegistered(UIApplication application, NSError error) => _notices.Registered(token: null);
 #pragma warning restore IDE0060
 
     /// <inheritdoc />
