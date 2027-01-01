@@ -3,8 +3,8 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core.Workshop;
-using Aw.Sindri.Infrastructure.Workshop;
+using Aw.Workshop.Core;
+using Aw.Workshop.Infrastructure;
 
 namespace Aw.Sindri.Tests.Workshop;
 

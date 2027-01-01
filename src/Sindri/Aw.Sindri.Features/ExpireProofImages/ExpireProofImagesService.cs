@@ -1,8 +1,8 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Scheduling;
-using Aw.Sindri.Core.FixProofs;
 
 namespace Aw.Sindri.Features.ExpireProofImages;
 

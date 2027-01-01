@@ -16,7 +16,6 @@ internal static class FixProofServiceCollectionExtensions
     internal static IServiceCollection AddFixProofAdapters(this IServiceCollection services, Func<string, string?> environment)
     {
         return services
-            .AddScoped<IProofApps, WorkshopProofApps>()
             .AddSingleton<ProofAttestationKey>()
             .AddSingleton<IProofPacks, FileProofPacks>()
             .AddSingleton<IProofCommands>(static sp => new CheckoutProofCommands(sp.GetRequiredService<ISindriHome>(), new ProcessToolRunner()))
@@ -24,6 +23,7 @@ internal static class FixProofServiceCollectionExtensions
             .AddSingleton<IProofImages>(sp => new ProofArtifactRetention(sp.GetRequiredService<ISindriHome>(),
                 BoxHostFacts.StateDir(environment, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
                 sp.GetRequiredService<ILogger<ProofArtifactRetention>>()))
+            .AddSingleton<IProofGit, ProofGit>()
             .AddSingleton<IProofCommits>(static _ => new GitProofCommits(new ProcessToolRunner()))
             .AddSingleton<IProofChecks>(sp =>
                 new UiEvidenceProofChecks(sp.GetRequiredService<ISindriHome>(), UiEvidenceBinary.Locate(environment, Environment.ProcessPath),

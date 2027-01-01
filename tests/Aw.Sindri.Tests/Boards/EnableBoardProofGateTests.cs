@@ -147,7 +147,9 @@ public sealed class EnableBoardProofGateTests
     private static async Task<string> Enable(GoldenHost host)
     {
         // the command waits for the views between its steps, and this host moves them only when asked
-        var asked = host.Http.Ask(Post(Route, Body, JobHost.Human(host)));
+        // why its own client: the first call compiles the checks of five workflows, which a busy computer can't do in the host client's 10 s
+        using var http = new HttpClient { BaseAddress = host.Http.BaseAddress, Timeout = TimeSpan.FromSeconds(90) };
+        var asked = http.Ask(Post(Route, Body, JobHost.Human(host)));
         while (!asked.IsCompleted)
         {
             await ViewScenarios.CatchUp(host, Token);
