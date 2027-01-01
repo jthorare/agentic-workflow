@@ -124,7 +124,7 @@ internal sealed partial class CollectSessionsService(
 
         var kept = memory.Previous.Values.Where(p => unknown.Contains((p.Pid, p.StartTicks))).ToList();
         var replaced = kept.Select(static p => (p.Pid, p.StartTicks)).ToHashSet();
-        return [.. sessions.Where(s => !replaced.Contains((s.Pid, s.StartTicks))).Concat(kept).OrderBy(static s => s.Ref.ToString(), StringComparer.Ordinal)];
+        return [.. sessions.Where(s => !replaced.Contains((s.Pid, s.StartTicks))).Concat(kept).DistinctBy(static s => s.Ref).OrderBy(static s => s.Ref.ToString(), StringComparer.Ordinal)];
     }
 
     // why: a state that was not read this pass is not a read one, and the idle sweep reminds and ends a session on it (issue 6649). Only the published

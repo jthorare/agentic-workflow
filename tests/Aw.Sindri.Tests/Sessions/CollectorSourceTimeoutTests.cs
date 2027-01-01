@@ -113,6 +113,34 @@ public sealed class CollectorSourceTimeoutTests
         Assert.Empty(c.Snapshot.Current!.Sessions);
     }
 
+    // why: a resumed session can have two processes for a while, and the collector keys its last pass by session
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_session_with_a_kept_row_and_a_new_unreadable_process_is_listed_once()
+    {
+        var fake = new FakeProcessTable();
+        using var table = new StuckTable(fake);
+        var c = new CollectorHarness(processes: table);
+        var id = SessionId.From("aaaaaaaa-0000-4000-8000-000000000010");
+        _ = fake.With(Proc(10, 1, "claude", argv0: "claude"), cwd: "/w/api");
+        _ = c.Records.With(new ClaudeRecord(12, "102") { Session = id, Kind = "interactive", Cwd = "/w/api" })   // first in the list, and not running yet
+            .With(new ClaudeRecord(10, "100") { Session = id, Kind = "interactive", Cwd = "/w/api" });
+        _ = await c.Pass();
+
+        _ = fake.With(Proc(12, 1, "claude", argv0: "claude", ticks: 102), cwd: "/w/api");
+        table.StickEnvironment(10);
+        table.StickEnvironment(12);
+        var pass = c.Pass(_budget);
+        await table.Environments.Reached(1);
+        c.Base.Clock.Advance(_environmentShare);
+        await table.Environments.Reached(2);
+        c.Base.Clock.Advance(_environmentShare);
+        var response = await pass;
+        table.Release();
+
+        Assert.True(response.Good);
+        Assert.Equal("claude-code/aaaaaaaa-0000-4000-8000-000000000010", Assert.Single(c.Snapshot.Current!.Sessions).Ref.ToString());
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_reused_pid_does_not_inherit_the_old_sessions_state()
     {
