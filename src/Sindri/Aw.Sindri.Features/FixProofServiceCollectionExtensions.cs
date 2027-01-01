@@ -23,6 +23,8 @@ internal static class FixProofServiceCollectionExtensions
             .AddScoped<ProofCommitPairs>()
             .AddScoped<IValidator<FreezeProofCheckRequest>, AcceptAllValidator<FreezeProofCheckRequest>>()
             .AddCommand<FreezeProofCheckRequest, FreezeProofCheckResponse, FreezeProofCheckService>()
+            .AddScoped<IValidator<GetWorkplaceRequest>, AcceptAllValidator<GetWorkplaceRequest>>()
+            .AddQuery<GetWorkplaceRequest, GetWorkplaceResponse, GetWorkplaceService>()
             .AddScoped<IValidator<GetFixProofRequest>, AcceptAllValidator<GetFixProofRequest>>()
             .AddQuery<GetFixProofRequest, GetFixProofResponse, GetFixProofService>()
             .AddScoped<IValidator<GetProofPictureRequest>, AcceptAllValidator<GetProofPictureRequest>>()

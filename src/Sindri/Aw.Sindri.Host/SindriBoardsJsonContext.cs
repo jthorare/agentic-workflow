@@ -102,6 +102,7 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.Boards.FixProofs.ProveFixResult))]
 [JsonSerializable(typeof(Features.Boards.FixProofs.GetFixProofRequest))]
 [JsonSerializable(typeof(Features.Boards.FixProofs.GetFixProofResponse))]
+[JsonSerializable(typeof(Features.Boards.FixProofs.GetWorkplaceResponse))]
 [JsonSerializable(typeof(Features.Boards.FixProofs.GetProofPictureRequest))]
 [JsonSerializable(typeof(Features.Boards.FixProofs.GetProofPictureResponse))]
 // the agents of the Add card form (issue 7014)

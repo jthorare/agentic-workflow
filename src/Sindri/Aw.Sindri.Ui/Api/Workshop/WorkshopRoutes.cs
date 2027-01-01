@@ -15,6 +15,10 @@ internal static class WorkshopRoutes
     /// <summary>The runs.</summary>
     internal const string Runs = Root + "/runs";
 
+    internal static string Workplace(string card, string? pr, IReadOnlyList<string> sessions) =>
+        "/sindri/workplace?card=" + Uri.EscapeDataString(card) + (string.IsNullOrEmpty(pr) ? string.Empty : "&pr=" + Uri.EscapeDataString(pr))
+        + string.Concat(sessions.Select(static s => "&session=" + Uri.EscapeDataString(s)));
+
     internal static string Run(string run) => Runs + "/" + Uri.EscapeDataString(run);
 
     internal static string Stop(string run) => Run(run) + "/stop";

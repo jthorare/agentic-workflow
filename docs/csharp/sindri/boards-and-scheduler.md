@@ -222,6 +222,8 @@ blocks.
 
 ## Card proof outcomes
 
+"Try it" and the proof find a card's worktree with one lookup (`GET /sindri/workplace?card=&pr=&session=`). It takes the newest agent Sindri started for the card, then a tracked worktree of the card or its pull request, then the folder of a linked live session under a repo's folder.
+
 `GET /sindri/board-cards/{card}/proof` returns the latest check or verification pack.
 A `ProofOutcome` compares a metric or an invariant, such as three failures before a repair
 and three passes after it. A proof holds up to eight comparisons. The card's optional

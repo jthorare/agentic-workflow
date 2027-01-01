@@ -57,7 +57,9 @@ public sealed partial class ProveFixProofTests
 
     private ValueTask<Result<GetProofPictureResponse>> Picture(BoardCardId card, string side) => new GetProofPictureService(_store).Handle(new GetProofPictureRequest(card.Value, side), Token);
 
-    private CardWorkplaces Places() => new(_rig.H.Boards.Views.Views, _launches, new BoardRepos(_rig.H.Boards.Slice.Profiles, _rig.H.Boards.Tree, _rig.H.Boards.Slice.Clock, _rig.H.Boards.Seen));
+    private readonly InMemorySessionSnapshot _running = new();
+
+    private CardWorkplaces Places() => new(_rig.H.Boards.Views.Views, _launches, new BoardRepos(_rig.H.Boards.Slice.Profiles, _rig.H.Boards.Tree, _rig.H.Boards.Slice.Clock, _rig.H.Boards.Seen), _running);
 
     // answers by port, in turn; the last answer repeats
     private sealed class Checks : IProofChecks

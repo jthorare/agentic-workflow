@@ -3,7 +3,6 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Api.Workshop;
-using Aw.Sindri.Ui.Api.Worktrees;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Board;
 using Aw.Sindri.Ui.ViewModels.Workshop;
@@ -24,7 +23,7 @@ public sealed class TryItRecipeTests
 
     private TryItViewModel Trying(string? boardRepo = "demo-app")
     {
-        _api.SeedWorktrees(new WorktreeView("wt_1", Tree, "demo-app", "b", "git_worktree", Reclaimable: false, Tracked: true, Dirty: false, Merged: false, Missing: false, "human"));
+        _api.Workplace = new("demo-app", Tree);
         Seed(boardRepo, []);
         return new TryItViewModel(_api, static () => new Uri("http://127.0.0.1:7410/"), new FakeTimeProvider(A.Noon))
         {
@@ -44,7 +43,7 @@ public sealed class TryItRecipeTests
     {
         var trying = Trying(boardRepo);
         _api.Workshop = new Error("SND-WORKSHOP-001", ErrorKind.NotFound, "no file");
-        await trying.Open(new TryTarget("c1", title, ["wt_1"]));
+        await trying.Open(new TryTarget("c1", title));
         return trying;
     }
 
@@ -153,7 +152,7 @@ public sealed class TryItRecipeTests
         var trying = Trying();
         _api.Workshop = new WorkshopView("demo-app", Tree, "h1", Approved: false, Approval: null, Commit: null, Doubt: null, [new WorkshopStepView("web", "server", ["npm"], Dir: null, Ready: "/", Settings: null, Open: true)], [], Previous: null);
 
-        await trying.Open(new TryTarget(setup ? SetupId(1) : "c1", "Renamed by a person", ["wt_1"]));
+        await trying.Open(new TryTarget(setup ? SetupId(1) : "c1", "Renamed by a person"));
 
         Assert.Equal((TryStage.Ask, steps), (trying.Stage, trying.Guide.Count));
     }
@@ -164,7 +163,7 @@ public sealed class TryItRecipeTests
         var trying = Trying();
         _api.WorkshopRuns = [new WorkshopRunView("r1", "demo-app", Tree, "ready", Detail: null, Page, A.Noon, EndedAt: null, [])];
 
-        var going = trying.Open(new TryTarget(SetupId(1), SetupTitle, ["wt_1"]));
+        var going = trying.Open(new TryTarget(SetupId(1), SetupTitle));
 
         Assert.Equal("It works. Merge this card's pull request, and every new card of demo-app can use it.", trying.Left);
         trying.Leave();
@@ -179,7 +178,7 @@ public sealed class TryItRecipeTests
         Seed("demo-app", [new BoardCardView(new BoardCardRowView(SetupId(1), "To Do", "Renamed by a person"), HadAgent: true)]);
         _api.Workshop = new Error("SND-WORKSHOP-001", ErrorKind.NotFound, "no file");
 
-        await trying.Open(new TryTarget("c1", "Fix the list", ["wt_1"]));
+        await trying.Open(new TryTarget("c1", "Fix the list"));
 
         Assert.Equal((TryStage.Asked, "An agent is setting this up", false, true), (trying.Stage, trying.Heading, trying.CanAskAgent, trying.CanOpenSetupCard));
         trying.OpenSetupCard();
@@ -192,7 +191,7 @@ public sealed class TryItRecipeTests
         var trying = Trying();
         Seed("demo-app", [new BoardCardView(new BoardCardRowView(SetupId(1), "To Do", "Renamed by a person"))]);
         _api.Workshop = new Error("SND-WORKSHOP-001", ErrorKind.NotFound, "no file");
-        await trying.Open(new TryTarget("c1", "Fix the list", ["wt_1"]));
+        await trying.Open(new TryTarget("c1", "Fix the list"));
 
         await trying.AskAgent();
 
@@ -206,7 +205,7 @@ public sealed class TryItRecipeTests
         var trying = Trying();
         Seed("demo-app", [new BoardCardView(new BoardCardRowView(SetupId(1), "Done", SetupTitle), HadAgent: true)]);
         _api.Workshop = new Error("SND-WORKSHOP-001", ErrorKind.NotFound, "no file");
-        await trying.Open(new TryTarget("c1", "Fix the list", ["wt_1"]));
+        await trying.Open(new TryTarget("c1", "Fix the list"));
         Assert.Equal(TryStage.NoFile, trying.Stage);
 
         await trying.AskAgent();
@@ -242,7 +241,7 @@ public sealed class TryItRecipeTests
             repoBoard with { Board = repoBoard.Board with { Id = "brd_repo", Repo = "demo-app" } });
         _api.Workshop = new Error("SND-WORKSHOP-001", ErrorKind.NotFound, "no file");
 
-        await trying.Open(new TryTarget("c1", "Fix the list", ["wt_1"], BoardId: "brd_origin"));
+        await trying.Open(new TryTarget("c1", "Fix the list", BoardId: "brd_origin"));
         await trying.AskAgent();
 
         var card = Assert.Single(_api.AddedCards);
@@ -259,7 +258,7 @@ public sealed class TryItRecipeTests
         _api.SeedBoards(new ComposedBoardView(new BoardRowView("brd_origin", "Chores", ["Backlog", "Done"], originRepo), [], [], 0, BoardSamples.Github));
         _api.Workshop = new Error("SND-WORKSHOP-001", ErrorKind.NotFound, "no file");
 
-        await trying.Open(new TryTarget("c1", "Fix the list", ["wt_1"], BoardId: "brd_origin"));
+        await trying.Open(new TryTarget("c1", "Fix the list", BoardId: "brd_origin"));
         await trying.AskAgent();
 
         Assert.Equal((TryStage.NoFile, "No board has this repo. Make one on Work first."), (trying.Stage, trying.Note));
@@ -278,7 +277,7 @@ public sealed class TryItRecipeTests
             repoBoard with { Board = repoBoard.Board with { Id = "brd_repo", Repo = "demo-app" } });
         _api.Workshop = new Error("SND-WORKSHOP-001", ErrorKind.NotFound, "no file");
 
-        await trying.Open(new TryTarget("c1", "Fix the list", ["wt_1"], BoardId: "brd_origin"));
+        await trying.Open(new TryTarget("c1", "Fix the list", BoardId: "brd_origin"));
 
         Assert.Equal((TryStage.Asked, true), (trying.Stage, trying.CanOpenSetupCard));
         trying.OpenSetupCard();

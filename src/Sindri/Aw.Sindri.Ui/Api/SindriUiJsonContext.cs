@@ -126,6 +126,7 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Worktrees.SweepWorktreesBody))]
 [JsonSerializable(typeof(Worktrees.SweepWorktreesResult))]
 [JsonSerializable(typeof(Worktrees.RemovedWorktree))]
+[JsonSerializable(typeof(Workshop.CardWorkplaceView))]
 [JsonSerializable(typeof(Workshop.WorkshopView))]
 [JsonSerializable(typeof(Workshop.WorkshopApprovalView))]
 [JsonSerializable(typeof(Workshop.WorkshopRunView))]

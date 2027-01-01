@@ -3,7 +3,6 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Workshop;
-using Aw.Sindri.Ui.Api.Worktrees;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Workshop;
 using Microsoft.Extensions.Time.Testing;
@@ -34,7 +33,7 @@ public sealed class TryItViewModelTests
 
     private TryItViewModel Trying()
     {
-        _api.SeedWorktrees(new WorktreeView("wt_1", Tree, "demo-app", "b", "git_worktree", Reclaimable: false, Tracked: true, Dirty: false, Merged: false, Missing: false, "human"));
+        _api.Workplace = new("demo-app", Tree);
         return new TryItViewModel(_api, static () => new Uri("http://127.0.0.1:7410/"), _clock)
         {
             ShowPage = target =>
@@ -50,7 +49,7 @@ public sealed class TryItViewModelTests
     private void Workshop(bool approved, IReadOnlyList<WorkshopStepView>? previous = null, string? doubt = null) =>
         _api.Workshop = new WorkshopView("demo-app", Tree, "h1", approved, Approval: null, doubt is null ? null : "abc", doubt, [Server("npm", "run", "dev")], [], previous);
 
-    private static TryTarget Card(params string[] worktrees) => new("c1", "Fix the list", worktrees.Length > 0 ? worktrees : ["wt_1"]);
+    private static TryTarget Card() => new("c1", "Fix the list");
 
     [Fact]
     public async Task Unapproved_steps_are_shown_and_nothing_starts()
@@ -250,53 +249,23 @@ public sealed class TryItViewModelTests
     public async Task A_card_without_a_known_worktree_says_so()
     {
         var trying = Trying();
+        _api.Workplace = new();
 
-        await trying.Open(Card("wt_other"));
+        await trying.Open(Card());
 
         Assert.Equal((TryStage.Error, "This card has no worktree that Sindri knows."), (trying.Stage, trying.Text));
     }
 
-    [Fact]
-    public async Task A_card_started_with_an_untracked_session_worktree_refreshes_the_repo_and_opens()
-    {
-        var trying = Trying();
-        Workshop(approved: false);
-        _api.FreshWorktrees =
-        [
-            new WorktreeView(WorktreeId: null, Tree, "demo-app", "sindri/open/launch/work", string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, string.Empty, Session: "claude-code/s1"),
-        ];
-
-        await trying.Open(new TryTarget("c1", "Fix the list", [], ["claude-code/s1"], "demo-app"));
-
-        Assert.Equal(TryStage.Ask, trying.Stage);
-        Assert.Contains("read demo-app", _api.WorktreeCallLog, StringComparer.Ordinal);
-    }
-
-    [Fact]
-    public async Task A_bare_session_id_matches_a_provider_prefixed_worktree_and_skips_missing_tracked_worktrees()
-    {
-        var trying = Trying();
-        Workshop(approved: false);
-        _api.SeedWorktrees(
-            new WorktreeView("wt_gone", "/work/gone", "demo-app", "old", "git_worktree", Reclaimable: false, Tracked: true, Dirty: false, Merged: false, Missing: true, "human"),
-            new WorktreeView(WorktreeId: null, Tree, "demo-app", "sindri/open/launch/work", string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, string.Empty, Session: "claude-code/s1"));
-
-        await trying.Open(new TryTarget("c1", "Fix the list", ["wt_gone"], ["s1"], "demo-app"));
-
-        Assert.Equal(TryStage.Ask, trying.Stage);
-    }
-
-    // issue 7611: Sindri started the agent, so the card links the launch's session name, and the worktree has no id and no session of that name
+    // issue 7611: which worktree it is, is Sindri's answer; the app sends what the card shows and matches nothing itself
     [Fact]
     public async Task A_started_card_whose_worktree_has_no_id_and_no_session_opens()
     {
         var trying = Trying();
         Workshop(approved: false);
-        _api.SeedWorktrees(new WorktreeView(WorktreeId: null, Tree, "demo-app", "sindri/open/launch/work", string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, string.Empty));
 
-        await trying.Open(new TryTarget("c1", "Fix the list", [], ["claude-code/snd-LCH-1"], "demo-app"));
+        await trying.Open(new TryTarget("c1", "Fix the list", "demo/app#1", ["claude-code/snd-LCH-1"]));
 
-        Assert.Equal(TryStage.Ask, trying.Stage);
+        Assert.Equal((TryStage.Ask, "c1 demo/app#1 claude-code/snd-LCH-1"), (trying.Stage, _api.LastWorkplaceAsked));
     }
 
     [Fact]

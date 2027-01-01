@@ -63,19 +63,7 @@ internal sealed partial class ShellViewModel
         var boardId = Board.CurrentBoardId();
         Workshop.Marking?.PreferBoard(boardId);
         GoTo(PageId.Workshop);
-        _ = Workshop.TryIt?.Open(new TryTarget(card.Id, card.Title, card.WorktreeIds, card.SessionIds, ProfileRepoName(Board.Repo), boardId));
-    }
-
-    private static string? ProfileRepoName(string? slug)
-    {
-        var trimmed = slug?.Trim().TrimEnd('/');
-        if (string.IsNullOrEmpty(trimmed))
-        {
-            return null;
-        }
-
-        var slash = trimmed.LastIndexOf('/');
-        return slash >= 0 ? trimmed[(slash + 1)..] : trimmed;
+        _ = Workshop.TryIt?.Open(new TryTarget(card.Id, card.Title, card.PrimaryPr, card.SessionIds, boardId));
     }
 
     private IMarkablePage? OpenWebPage() => Workshop.Page as IMarkablePage;

@@ -69,7 +69,7 @@ internal sealed class GetFixProofService(IBoardCards cards, IProofStore store, C
             return Results.Success(await pulls.Stored(pr, cancellationToken).ConfigureAwait(false));
         }
 
-        var place = await places.Of(card.Id, cancellationToken).ConfigureAwait(false);
+        var place = await places.Of(card, cancellationToken).ConfigureAwait(false);
         return place.IsError ? place.Error
             : Results.Success(place.Value is { } found ? await commits.Find(found.Folder, "HEAD", cancellationToken).ConfigureAwait(false) : null);
     }

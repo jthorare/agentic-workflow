@@ -35,6 +35,19 @@ internal sealed partial class FakeSindriApi
     /// <summary>Every workshop call, as 'get', 'approve hash', 'start worktree', 'runs', 'run id' or 'stop id'.</summary>
     public IReadOnlyList<string> WorkshopCallLog { get { lock (_gate) { return [.. _workshopCalls]; } } }
 
+    /// <summary>The worktree that GetWorkplace answers with.</summary>
+    public CardWorkplaceView Workplace { get; set; } = new();
+
+    /// <summary>Every GetWorkplace call, as 'card pr sessions'.</summary>
+    public string? LastWorkplaceAsked { get; private set; }
+
+    /// <inheritdoc />
+    public Task<Result<CardWorkplaceView>> GetWorkplace(Uri api, string card, string? pr, IReadOnlyList<string> sessions, CancellationToken cancellationToken)
+    {
+        LastWorkplaceAsked = $"{card} {pr} {string.Join(',', sessions)}";
+        return Task.FromResult(Results.Success(Workplace));
+    }
+
     /// <inheritdoc />
     public Task<Result<WorkshopView>> GetWorkshop(Uri api, string? repo, string? worktree, CancellationToken cancellationToken) => Recorded("get", Workshop);
 

@@ -23,13 +23,14 @@ internal static class BoardWriteScenarios
     private const string Read = "board-cards-card";
     private const string Proof = "board-cards-card-proof";
     private const string Cancel = "agents-wake-cancel";
+    private const string Workplace = "workplace";
     private const string ReplyId = "11111111-1111-4111-8111-111111111111";
 
     private static readonly BoardId _board = BoardId.From("brd-golden");
     internal static readonly BoardCardId _card = BoardCardId.From("crd-golden");
     internal static readonly LaunchId _launch = LaunchId.From("LCH-" + new string('0', 31) + "7");
 
-    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Reply, "delivered"), (Reply, "queued"), (Release, "released"), (Read, "waiting"), (Read, "agent"), (Proof, "proof"), (Cancel, "cancelled")];
+    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Reply, "delivered"), (Reply, "queued"), (Release, "released"), (Read, "waiting"), (Read, "agent"), (Proof, "proof"), (Cancel, "cancelled"), (Workplace, "none")];
 
     public static Task<GoldenHost> Start(string slug, CancellationToken ct)
     {
@@ -55,6 +56,11 @@ internal static class BoardWriteScenarios
     private static async Task<string> Written(GoldenHost host, string slug, string scenario, string body, CancellationToken ct)
     {
         var human = ItemScenarios.Human(host);
+        if (slug == Workplace)
+        {
+            return (await host.Http.Ask(Get($"/sindri/workplace?card={_card.Value}", human))).Body;
+        }
+
         if (slug == Cancel)
         {
             return (await host.Http.Ask(Post("/sindri/agents/wake/cancel", $$"""{"requestId":"{{ReplyId}}"}""", human))).Body;

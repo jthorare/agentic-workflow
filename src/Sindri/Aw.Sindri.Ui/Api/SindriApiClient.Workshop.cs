@@ -8,6 +8,10 @@ namespace Aw.Sindri.Ui.Api;
 internal sealed partial class SindriApiClient
 {
     /// <inheritdoc />
+    public Task<Result<CardWorkplaceView>> GetWorkplace(Uri api, string card, string? pr, IReadOnlyList<string> sessions, CancellationToken cancellationToken) =>
+        Get<CardWorkplaceView>(api, WorkshopRoutes.Workplace(card, pr, sessions), cancellationToken);
+
+    /// <inheritdoc />
     public Task<Result<WorkshopView>> GetWorkshop(Uri api, string? repo, string? worktree, CancellationToken cancellationToken)
     {
         string?[] parts = [repo is null ? null : "repo=" + Uri.EscapeDataString(repo), worktree is null ? null : "worktree=" + Uri.EscapeDataString(worktree)];

@@ -42,7 +42,7 @@ internal sealed class ProveFixService(IBoardCards cards, CardWorkplaces places, 
             return SindriErrors.ProofNotFound.With("The card has no check yet (fix: sindri board card proof-check <card> --file <check.json>)");
         }
 
-        var place = await places.Of(card.Value.Id, cancellationToken).ConfigureAwait(false);
+        var place = await places.Of(card.Value, cancellationToken).ConfigureAwait(false);
         if (place.IsError)
         {
             return place.Error;

@@ -167,6 +167,7 @@ public sealed partial class GoldenContractTests
         ["resources"] = As<ResourceList>,   // GET /sindri/resources: the Resources page's rows (#2258 PR18b); bad-owner is a ProblemDetails
         ["resources-purge"] = As<PurgeResourcesResult>,   // POST /sindri/resources/purge: the purged count; the 409 SND-RES-003 and 400 SND-RES-006 bodies are ProblemDetails
         ["worktrees"] = As<Ui.Api.Worktrees.WorktreeList>,   // GET /sindri/worktrees: the Worktrees page's rows and cap (#5042)
+        ["workplace"] = As<Ui.Api.Workshop.CardWorkplaceView>,   // GET /sindri/workplace: the worktree "Try it" starts (issue 7611)
         ["workshop"] = As<Ui.Api.Workshop.WorkshopView>,   // GET /sindri/workshop: how a checkout's app starts (issue 7047)
         ["workshop-approve"] = As<Ui.Api.Workshop.WorkshopApprovalView>,   // POST /sindri/workshop/approve
         ["workshop-start"] = As<Ui.Api.Workshop.WorkshopRunView>,   // POST /sindri/workshop/start

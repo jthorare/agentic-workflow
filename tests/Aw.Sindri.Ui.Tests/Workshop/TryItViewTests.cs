@@ -4,7 +4,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Workshop;
-using Aw.Sindri.Ui.Api.Worktrees;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Board;
@@ -28,7 +27,7 @@ public sealed class TryItViewTests : FrameHost
     private Task OnBoardWithWorktree(Func<ShellWindow, ShellViewModel, Task> body) => OnUi(async () =>
     {
         Web = new FakeWebEngine();
-        Server.SeedWorktrees(new WorktreeView("wt_1", Tree, "demo-app", "feat/demo", "git_worktree", Reclaimable: false, Tracked: true, Dirty: false, Merged: false, Missing: false, "human"));
+        Server.Workplace = new("demo-app", Tree);
         var withWt = BoardSamples.Card("crd_wt", "In Progress", "Add search filter") with { Worktrees = ["wt_1"] };
         var withoutWt = BoardSamples.Card("crd_plain", "To Do", "Write docs");
         var board = BoardSamples.Board([withWt, withoutWt], [], leftBehind: 0, BoardSamples.Github);
@@ -73,10 +72,7 @@ public sealed class TryItViewTests : FrameHost
     public Task Try_it_shows_for_a_started_card_with_a_session_worktree_and_opens_Workshop() => OnUi(async () =>
     {
         Web = new FakeWebEngine();
-        Server.FreshWorktrees =
-        [
-            new WorktreeView(WorktreeId: null, Tree, "demo-app", "sindri/open/launch/work", string.Empty, Reclaimable: false, Tracked: false, Dirty: false, Merged: false, Missing: false, string.Empty, Session: "claude-code/s1"),
-        ];
+        Server.Workplace = new("demo-app", Tree);
         var withSession = BoardSamples.Card("crd_sess", "In Progress", "Started card") with { Sessions = ["claude-code/s1"] };
         var board = BoardSamples.Board([withSession], [], leftBehind: 0, BoardSamples.Github);
         Server.SeedBoards(board with { Board = board.Board with { Repo = "owner/demo-app" } });
@@ -97,7 +93,6 @@ public sealed class TryItViewTests : FrameHost
         Settle(window);
 
         Assert.Equal((PageId.Workshop, TryStage.Ask), (shell.CurrentPage, shell.Workshop.TryIt!.Stage));
-        Assert.Contains("read demo-app", Server.WorktreeCallLog, StringComparer.Ordinal);
     });
 
     [Fact]

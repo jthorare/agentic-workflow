@@ -6,6 +6,15 @@ namespace Aw.Sindri.Ui.Api;
 /// <summary>The workshop calls (<see cref="ISindriApi"/>, continued; issue 7047).</summary>
 internal partial interface ISindriApi
 {
+    /// <summary>GET /sindri/workplace: the worktree "Try it" starts for what a card shows.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="card">The card's id.</param>
+    /// <param name="pr">The pull request it shows, or null.</param>
+    /// <param name="sessions">The session refs it shows.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The worktree, empty when there is none; the API's refusal; or SND-UI-002/003.</returns>
+    public Task<Result<CardWorkplaceView>> GetWorkplace(Uri api, string card, string? pr, IReadOnlyList<string> sessions, CancellationToken cancellationToken);
+
     /// <summary>GET /sindri/workshop: how a checkout's app starts and whether a person approved it.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="repo">The repo's name, or null.</param>

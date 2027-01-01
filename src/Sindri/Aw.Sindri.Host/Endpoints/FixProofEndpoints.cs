@@ -19,6 +19,8 @@ internal static class FixProofEndpoints
             var read = await service.Handle(new GetFixProofRequest(card), ct).ConfigureAwait(false);
             return read.IsSuccess && BoardEndpoints.Fenced(callers, fence) ? fencing.Proof(read.Value) : read.ToHttpResult();
         });
+        _ = group.MapGet("/workplace", static async (string? card, string? pr, string[]? session, IService<GetWorkplaceRequest, GetWorkplaceResponse> service, CancellationToken ct)
+            => (await service.Handle(new GetWorkplaceRequest(card, pr, session ?? []), ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapGet("/board-cards/{card}/proof/{side}", static async (string card, string side, IService<GetProofPictureRequest, GetProofPictureResponse> service, CancellationToken ct)
             => (await service.Handle(new GetProofPictureRequest(card, side), ct).ConfigureAwait(false)).ToHttpResult());
         return group;
