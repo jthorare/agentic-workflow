@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Navigation;
@@ -118,5 +120,79 @@ public sealed class ReviewPageViewTests : FrameHost
 
         await Until(window, () => shell.IsReviewPageShown && shell.ReviewPage.State == ReviewPageState.Ready, "Enter never opened the review page");
         Assert.Equal("acme/api#2071", shell.ReviewPage.Ref);
+    });
+
+    // A person's press on a list row: the list hides, and the keys must reach the page, not the hidden row.
+    private async Task<(ShellWindow Window, ShellViewModel Shell)> OpenFromList()
+    {
+        var (window, shell) = await Connected(width: 1440, height: 900);
+        shell.GoTo(PageId.Reviews);
+        await Until(window, () => !shell.Reviews.IsLoading, "the Reviews page never read the list");
+        var row = window.GetVisualDescendants().OfType<Border>().First(b => b.Name == "ReviewRowFrame" && b.IsEffectivelyVisible);
+        _ = row.Focus(NavigationMethod.Tab);
+        row.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, Source = row });
+        await Until(window, () => shell.IsReviewPageShown && shell.ReviewPage.State == ReviewPageState.Ready, "Enter never opened the review page");
+        return (window, shell);
+    }
+
+    private static bool FocusIsOnPage(Window window) =>
+        window.FocusManager?.GetFocusedElement() is Visual focused && focused.GetSelfAndVisualAncestors().Contains(Named<Control>(window, "ReviewPageLayer"));
+
+    private static void PressKey(Window window, Key key, PhysicalKey physical, string? symbol = null)
+    {
+        window.KeyPress(key, RawInputModifiers.None, physical, symbol);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public Task Opening_from_the_list_moves_the_focus_into_the_page() => OnUi(async () =>
+    {
+        var (window, _) = await OpenFromList();
+
+        await Until(window, () => FocusIsOnPage(window), "the focus stayed on the list row that just got hidden");
+    });
+
+    [Fact]
+    public Task The_next_key_opens_the_next_pull_request_of_the_list() => OnUi(async () =>
+    {
+        var (window, shell) = await OpenFromList();
+        await Until(window, () => FocusIsOnPage(window), "the focus stayed on the list row that just got hidden");
+        var trail = shell.ReviewPage.Trail.ToList();
+        var next = trail[trail.IndexOf(shell.ReviewPage.Shown) + 1];
+
+        PressKey(window, Key.OemCloseBrackets, PhysicalKey.BracketRight, "]");
+
+        await Until(window, () => shell.ReviewPage.Shown == next && shell.ReviewPage.State == ReviewPageState.Ready, "] never opened the next pull request");
+    });
+
+    [Fact]
+    public Task The_next_key_in_the_chat_input_does_nothing() => OnUi(async () =>
+    {
+        var (window, shell) = await OpenFromList();
+        await Until(window, () => FocusIsOnPage(window), "the focus stayed on the list row that just got hidden");
+        var before = shell.ReviewPage.Shown;
+        _ = Named<TextBox>(window, "ReviewChatInput").Focus(NavigationMethod.Tab);
+
+        PressKey(window, Key.OemCloseBrackets, PhysicalKey.BracketRight, "]");
+
+        Assert.Equal(before, shell.ReviewPage.Shown);
+    });
+
+    [Fact]
+    public Task Esc_on_the_page_read_last_puts_the_focus_back_on_its_list_row() => OnUi(async () =>
+    {
+        var (window, shell) = await OpenFromList();
+        await Until(window, () => FocusIsOnPage(window), "the focus stayed on the list row that just got hidden");
+        PressKey(window, Key.OemCloseBrackets, PhysicalKey.BracketRight, "]");
+        await Until(window, () => shell.ReviewPage.State == ReviewPageState.Ready && FocusIsOnPage(window), "] did not open the next pull request");
+        var (repo, number) = shell.ReviewPage.Shown;
+
+        PressKey(window, Key.Escape, PhysicalKey.Escape);
+
+        await Until(window, () => !shell.IsReviewPageShown, "Esc never closed the review page");
+        await Until(
+            window,
+            () => window.FocusManager?.GetFocusedElement() is Border focused && focused.DataContext is ReviewRowViewModel row && string.Equals(row.Repo, repo, StringComparison.Ordinal) && row.Number == number && string.Equals(focused.Name, "ReviewRowFrame", StringComparison.Ordinal),
+            "the focus did not go back to the list row read last");
     });
 }

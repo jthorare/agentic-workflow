@@ -43,6 +43,7 @@ internal sealed partial class ShellViewModel
         GoTo(PageId.Reviews);
         ReviewPageOpen = true;
         Changed(nameof(IsReviewPageShown), nameof(IsPagesShown));
+        ReviewPage.FocusOnOpen();   // why: the list row the press came from hides now; the keys must reach the page
         var url = Health.ApiUrl();
         if (url is null || State is ShellState.NotRunning or ShellState.Unreadable)
         {

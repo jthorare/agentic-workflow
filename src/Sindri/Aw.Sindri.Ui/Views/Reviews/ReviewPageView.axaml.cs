@@ -34,6 +34,7 @@ internal sealed partial class ReviewPageView : UserControl
                     }
                 };
                 Layout();
+                TakeOpenFocus(page);
             }
         };
     }
