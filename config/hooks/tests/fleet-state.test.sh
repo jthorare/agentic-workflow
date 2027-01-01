@@ -150,7 +150,10 @@ PATH="$SHIM:$PATH" bash "$HOOK" < "$FIX/post-tool-use.json" > "$WORK/o" 2>&1; rc
 check "PostToolUse on a running file: tool written, no jq" "$rc:$(field '[.state, .event, .tool] | join(" ")'):$(valid "$FILE"):$(jqcalls)" "0:running PostToolUse Bash:valid:0"
 run permission-request; rm -f "$WORK/jq-calls"
 PATH="$SHIM:$PATH" bash "$HOOK" < "$FIX/post-tool-use.json" > "$WORK/o" 2>&1; rc=$?
-check "PostToolUse on an asking file: running, one jq" "$rc:$(field .state):$(jqcalls)" "0:running:1"
+# The Bash transition parses the row with jq. Native code uses System.Text.Json.
+expected_calls=1
+[ "${AW_NATIVE_CONTRACT:-}" = 1 ] && expected_calls=0
+check "PostToolUse on an asking file: running, expected jq count" "$rc:$(field .state):$(jqcalls)" "0:running:$expected_calls"
 
 # --- the last tool: PreToolUse and PostToolUse write tool + toolAt (the name only) into a running file ---
 STAMP='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$'
@@ -330,12 +333,20 @@ budget_ms=100; [ "${CI:-}" = true ] && budget_ms=250
 now_us() { if [ -n "${EPOCHREALTIME:-}" ]; then echo "${EPOCHREALTIME/./}"; else perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000000'; fi; }
 fresh
 slowest=0
+if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then . "$DIR/time-native.sh"; fi
 for f in session-start prompt-submit permission-request notification-permission post-tool-use pre-tool-use stop session-end; do
   best=999999
-  for _ in 1 2 3 4 5; do
-    s="$(now_us)"; bash "$HOOK" < "$FIX/$f.json"; e="$(now_us)"
-    ms=$(( (e - s) / 1000 )); [ "$ms" -lt "$best" ] && best=$ms
-  done
+  if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
+    time_native_hook fleet-state "$FIX/$f.json" "$WORK/times" 5 dispatch || exit 1
+    while read -r us; do
+      ms=$((us / 1000)); [ "$ms" -lt "$best" ] && best=$ms
+    done < "$WORK/times"
+  else
+    for _ in 1 2 3 4 5; do
+      s="$(now_us)"; bash "$HOOK" < "$FIX/$f.json"; e="$(now_us)"
+      ms=$(( (e - s) / 1000 )); [ "$ms" -lt "$best" ] && best=$ms
+    done
+  fi
   [ "$best" -gt "$slowest" ] && slowest=$best
 done
 check "every event runs under ${budget_ms} ms (slowest best-of-5: ${slowest} ms)" "$([ "$slowest" -lt "$budget_ms" ] && echo fast || echo slow)" "fast"
