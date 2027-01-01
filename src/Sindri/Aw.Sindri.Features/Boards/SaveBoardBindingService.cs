@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
@@ -11,6 +12,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="progress">Waits for views when re-enabling a previously disabled binding.</param>
 /// <param name="callers">The caller.</param>
 /// <param name="skills">Refuses a skill the board's repo does not have.</param>
+[AwCommand]
 internal sealed class SaveBoardBindingService(BoardBindings bindings, IProjectorStatus progress, ICallerContextAccessor callers, ColumnSkillCheck skills)
     : IService<SaveBoardBindingRequest, BoardBindingResponse>
 {
