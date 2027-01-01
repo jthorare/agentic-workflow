@@ -29,10 +29,10 @@ now=$(date +%s)
   echo "not a wait"
   for ((i=1; i<=18; i++)); do echo "$((now-i)) $now /private/repo"; done
   echo "$((now-120)) $now /private/repo"
-  echo "$((now-500)) $now /private/secret/my repo"
+  echo "$((now-500)) $now /private/secret/my repo	box-wide	solution-build"
 } > "$log"
 report=$(probe)
-check '.windowHours == 48 and .sampleCount == 20 and .heavyWaitP50Sec == 10 and .heavyWaitP95Sec == 120 and .heavyWaitMaxSec == 500 and .regressions == 0' <<< "$report"
+check '.details.longestWaits[0].repo == "my repo" and .windowHours == 48 and .sampleCount == 20 and .heavyWaitP50Sec == 10 and .heavyWaitP95Sec == 120 and .heavyWaitMaxSec == 500 and .regressions == 0' <<< "$report"
 [[ "$report" == *'my repo'* && "$report" != *private* && "$report" != *secret* ]]
 echo "$((now-121)) $now /private/repo" >> "$log"
 probe | check '.heavyWaitP95Sec == 121 and .regressions == 1'

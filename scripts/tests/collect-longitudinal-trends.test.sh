@@ -84,7 +84,7 @@ now=$(date +%s)
 tree="$repo/.claude/worktrees/wf-build-gate-2-99-fix"
 {
   echo "$((now - 7200)) $((now - 3600)) $tree"            # 1 h inside session A
-  echo "$((now - 5400)) $((now - 3600)) $tree/src"        # parallel wait in the same session: not counted twice
+  echo "$((now - 5400)) $((now - 3600)) $tree/src	light	project-build"   # parallel wait in the same session: not counted twice
   echo "$((now - 90000)) $((now - 89990)) $repo"          # the period before
   echo "$((now - 600)) $((now - 300)) /private/secret-client/other-app"
   echo "not a wait"
@@ -187,6 +187,7 @@ check "repeated, old and outside findings are dropped" "$out" "$d.reviewFindings
 check "the hotspot joins churn, reverts and findings" "$out" "$d.files[0] == {path:\"src/Auth/Login.cs\", commits:6, fixes:5, reverts:1, findings:12, score:26.4} and $d.directories[0].path == \"src/Auth\"" "$d.files"
 check "a failure that survived 7 days, unless a newer revision replaced it" "$out" "($d.recurringFailures | length) == 1 and ($d.recurringFailures[0] | .workflow == \"build-gate\" and .code == \"SND-CODE-004\" and .failures == 4 and .successesSince == 1)" "$d.recurringFailures"
 check "lock waits of this repo and the rest" "$out" "$d.heavyWaits.delta.waits == {current:2, previous:1, change:1} and $d.heavyWaits.delta.p95Sec.current == 3600 and $d.heavyWaits.otherRepos.waits == 1 and $d.heavyWaits.peakWaiters == 2" "$d.heavyWaits"
+check "lock waits per pool and kind of command" "$out" "$d.heavyWaits.commands == [{pool:null, command:null, waits:1, waitHours:1}, {pool:\"light\", command:\"project-build\", waits:1, waitHours:0.5}]" "$d.heavyWaits"
 check "workflow worktrees group by step" "$out" "[$d.heavyWaits.top[].where] | index(\"build-gate / fix\") != null" "$d.heavyWaits"
 
 echo "-- signals"

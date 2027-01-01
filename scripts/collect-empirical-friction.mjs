@@ -338,7 +338,7 @@ function collectHeavySignals(stateDir, repoDir, repoBasename, nowMs, scrubText) 
   for (const rawLine of content.split("\n")) {
     const line = rawLine.trim();
     if (!line) continue;
-    const m = /^(\d+)\s+(\d+)\s+(.+)$/.exec(line);
+    const m = /^(\d+)\s+(\d+)\s+([^\t]+)/.exec(line);
     if (!m) continue;
 
     const since = Number.parseInt(m[1], 10);
