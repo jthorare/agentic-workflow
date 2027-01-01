@@ -1,11 +1,13 @@
+using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Home;
+using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>
-/// The Usage tab: how much each provider has left, and the agents out of usage, read from Home. It only reads.
+/// The Usage tab: the agents out of usage, read from Home, and then how much each provider has left. It only reads, and a stopped agent opens from its row.
 /// What was read stays on the screen while the link is gone. Nothing is kept on disk.
 /// </summary>
 internal sealed class UsageViewModel : ObservableObject, IPhoneTab
@@ -17,12 +19,20 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
 
     private readonly ISindriApi _api;
     private readonly Func<Uri> _address;
+    private readonly Action<string, WallTarget> _open;
+    private readonly Action _wall;
     private bool _read;
     private UsageLimitsView? _limits;
 
-    internal UsageViewModel(ISindriApi api, Func<Uri> address, TimeProvider clock)
+    /// <summary>The tab.</summary>
+    /// <param name="api">Sindri.</param>
+    /// <param name="address">Where it listens.</param>
+    /// <param name="clock">The phone's clock.</param>
+    /// <param name="open">Opens an agent's session, under a title.</param>
+    /// <param name="wall">Opens the Wall, for a stopped agent with no session to open.</param>
+    internal UsageViewModel(ISindriApi api, Func<Uri> address, TimeProvider clock, Action<string, WallTarget> open, Action wall)
     {
-        (_api, _address, Clock) = (api, address, clock);
+        (_api, _address, Clock, _open, _wall) = (api, address, clock, open, wall);
         Reload = new PhoneCommand(Load);
     }
 
@@ -37,6 +47,9 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
 
     /// <summary>Gets who is out of usage.</summary>
     public IReadOnlyList<UsageStop> Stops { get; private set => Set(ref field, value); } = [];
+
+    /// <summary>Gets when everything here was last read, or null before that.</summary>
+    public string? Updated { get; private set => Set(ref field, value); }
 
     /// <summary>Gets a value indicating whether nothing was read yet and a read is under way.</summary>
     public bool IsLoading { get; private set => Set(ref field, value); }
@@ -67,7 +80,9 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     internal async Task Load()
     {
         IsLoading = !_read;
-        var limitsProblem = await ReadLimits().ConfigureAwait(true);
+        var listing = _api.Sessions(_address(), new SessionQuery(), CancellationToken.None);
+        var limitsProblem = await ReadLimits(listing).ConfigureAwait(true);
+        var sessions = await Live(listing).ConfigureAwait(true);
         var stops = new List<UsageStop>();
         HomeSourceHealthView? lanes = null;
         string? after = null;
@@ -83,7 +98,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
 
             stops.AddRange(home.Value.NeedsYou.Concat(home.Value.Moving)
                 .Where(static r => string.Equals(r.Kind, Kind, StringComparison.Ordinal))
-                .Select(static r => new UsageStop(r.Title)));
+                .Select(r => UsageStops.From(r, sessions, PhoneTime.Of(Clock), _open, _wall)));
             lanes = home.Value.Sources?.FirstOrDefault(static s => string.Equals(s.Name, Source, StringComparison.Ordinal));
             after = home.Value.Cursor;
         }
@@ -91,21 +106,29 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         _read = true;
         Show(stops, lanes, partial: after is not null);
         Problem = limitsProblem;
-        ShowsProviders = Unseen is null || Providers.Any(static p => p.Unknown is null);
+        ShowsProviders = Unseen is null || Providers.Any(static p => p.Unknown is null || p.Sessions is not null);
+        if (limitsProblem is null)
+        {
+            Updated = "Updated " + PhoneTime.Of(Clock).Past(Clock.GetUtcNow());
+        }
     }
 
+    // why: without the sessions the rows and the figures still stand, so a failed read of them is no problem to tell
+    private static async Task<SessionList?> Live(Task<Result<SessionList>> listing) => await listing.ConfigureAwait(true) is { IsError: false } read ? read.Value : null;
+
     // why: the last figures stay on the screen through a failed read, with their age worked out again; a Sindri with no such route knows nothing, which is no error
-    private async Task<string?> ReadLimits()
+    private async Task<string?> ReadLimits(Task<Result<SessionList>> listing)
     {
         var read = await _api.UsageLimits(_address(), CancellationToken.None).ConfigureAwait(true);
+        var sessions = await Live(listing).ConfigureAwait(true);
         if (read.IsError && !read.Error.IsNotFound())
         {
-            Providers = _limits is null ? [] : UsageCards.From(_limits, Clock);
+            Providers = _limits is null ? [] : UsageCards.From(_limits, sessions, Clock);
             return read.Error.Message;
         }
 
         _limits = read.IsError ? new([]) : read.Value;
-        Providers = UsageCards.From(_limits, Clock);
+        Providers = UsageCards.From(_limits, sessions, Clock);
         return null;
     }
 

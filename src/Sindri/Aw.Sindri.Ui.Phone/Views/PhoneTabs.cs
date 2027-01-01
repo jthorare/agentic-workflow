@@ -22,7 +22,7 @@ internal static class PhoneTabs
             static () => new NeedsYouView(), PhoneIcons.NeedsYou) { Id = PhoneTabId.NeedsYou },
         new("Mate", Mate, static () => new PhoneMateView(), PhoneIcons.Mate) { Id = PhoneTabId.Mate, Beside = static () => new MateRowView() },
         new("Wall", static c => Offer(Wall(c), c), static () => new PhoneWallView(), PhoneIcons.LiveWall) { Id = PhoneTabId.Wall },
-        new("Usage", static c => new UsageViewModel(c.Api, c.Address, c.Clock), static () => new UsageView(), PhoneIcons.Usage) { Id = PhoneTabId.Usage },
+        new("Usage", static c => new UsageViewModel(c.Api, c.Address, c.Clock, Sessions(c), () => c.Select(PhoneTabId.Wall)), static () => new UsageView(), PhoneIcons.Usage) { Id = PhoneTabId.Usage },
     ]);
 
     private static PhoneTabKind Placeholder(PhoneTabId id, string label, string icon) =>
@@ -70,16 +70,20 @@ internal static class PhoneTabs
     private static PhoneWallViewModel Wall(PhoneTabContext context) => PhoneWallViewModel.For(context, (title, target) =>
         context.Show(new PhonePage(title, SessionTab.For(context, target), static () => new SessionPageView())));
 
-    // why: a card opens a terminal, and the view models know neither terminals nor views (ARCH-CYCLE-001)
     private static BoardsViewModel Boards(PhoneTabContext context)
+    {
+        var boards = new BoardsViewModel(context.Api, context.Address, new BoardDoors(Sessions(context), context.NeedsYou), context.Clock);
+        context.BoardRequested = boards.Request;
+        return boards;
+    }
+
+    // why: a card and a stopped agent open a terminal, and the view models know neither terminals nor views (ARCH-CYCLE-001)
+    private static Action<string, WallTarget> Sessions(PhoneTabContext context)
     {
         Func<WallTarget, IWallTerminal>? open = null;
         // why: the session's page holds its terminal too, so only a session without a chat opens the terminal alone
-        void Terminal(string title, WallTarget target) => context.Show(target.HasChat
+        return (title, target) => context.Show(target.HasChat
             ? new PhonePage(title, SessionTab.For(context, target), static () => new SessionPageView())
             : new PhonePage(title, new TerminalSheet(() => (open ??= PhoneTerminal.For(context))(target)), static () => new TerminalSheetView()));
-        var boards = new BoardsViewModel(context.Api, context.Address, new BoardDoors(Terminal, context.NeedsYou), context.Clock);
-        context.BoardRequested = boards.Request;
-        return boards;
     }
 }

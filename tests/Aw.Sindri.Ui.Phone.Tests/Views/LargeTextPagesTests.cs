@@ -137,7 +137,7 @@ public sealed class LargeTextPagesTests
     {
         const string Name = "Werkstation";
         var list = new ComputersViewModel(static () => { }, static () => { }, static () => { }, static () => { });
-        list.Show([new ComputerRow(Name, "dev@192.168.1.20 · connected", PhoneTone.Ok, new PhoneCommand(static () => { }))], "After 5 minutes", setAside: null);
+        list.Show([new ComputerRow(Name, "dev@192.168.1.20", "connected", PhoneTone.Ok, new PhoneCommand(static () => { }))], "After 5 minutes", setAside: null);
         var (window, _) = Open(list, open);
 
         var name = Assert.Single(Shown<TextBlock>(window), static t => string.Equals(t.Text, Name, StringComparison.Ordinal));

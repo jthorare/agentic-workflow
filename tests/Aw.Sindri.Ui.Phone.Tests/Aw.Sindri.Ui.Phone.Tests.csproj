@@ -29,6 +29,7 @@
   <ItemGroup>
     <Compile Include="../Aw.Sindri.Ui.Tests/Views/FrameFile.cs" Link="Shared/FrameFile.cs" />
     <!-- The check that names a test which touches Avalonia on a plain thread (#6920), with its own tests and their collection. -->
+    <Compile Include="../Aw.Sindri.Ui.Tests/Theme/Wcag.cs" Link="Shared/Wcag.cs" />
     <Compile Include="../Aw.Sindri.Ui.Tests/Views/HeadlessWindows.cs" Link="Shared/HeadlessWindows.cs" />
     <Compile Include="../Aw.Sindri.Ui.Tests/PlainThreadUiCheckAttribute.cs" Link="Shared/PlainThreadUiCheckAttribute.cs" />
     <Compile Include="../Aw.Sindri.Ui.Tests/PlainThreadUiCheckTests.cs" Link="Shared/PlainThreadUiCheckTests.cs" />

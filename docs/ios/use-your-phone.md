@@ -113,7 +113,7 @@ If older messages can't be read, tap the note about it to try again.
 
 ## See usage
 
-Tap **Usage**. It shows the limits of Claude and Codex, the time they reset and the agents that are out of usage. These are the team's agents and the sessions that Sindri started. A stopped session says since when. Times use your time zone and your 12 or 24 hour clock.
+Tap **Usage**. The agents that are out of usage come first. Tap one to open it, or the **Wall** if Sindri lists no session of it. Under them, or beside them on the open phone, are the limits of Claude and Codex and the time they reset. A bar turns orange from 75% and red from 90%. These are the team's agents and the sessions that Sindri started. A stopped session says since when. Times use your time zone and your 12 or 24 hour clock.
 
 ## Notifications
 

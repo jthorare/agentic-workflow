@@ -19,6 +19,8 @@ public sealed class UsageFlowTests : IDisposable
     private readonly CannedSindri _sindri = new();
     private readonly HttpClient _http;
     private readonly UsageViewModel _tab;
+    private readonly List<(string Title, WallTarget Session)> _opened = [];
+    private int _walls;
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
 
     public UsageFlowTests()
@@ -26,7 +28,7 @@ public sealed class UsageFlowTests : IDisposable
         var secrets = new InMemoryLinkSecrets(new FakeStepGate());
         var computer = ComputerId.Create("studio").Value;
         _http = new HttpClient(_sindri);
-        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), new PhoneClock(_clock, new FakePhoneSystem()));
+        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), new PhoneClock(_clock, new FakePhoneSystem()), (title, target) => _opened.Add((title, target)), () => _walls++);
     }
 
     public void Dispose() => _http.Dispose();
@@ -153,7 +155,7 @@ public sealed class UsageFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Each_lane_out_of_usage_is_listed_with_Sindri_s_words_and_no_other_row_is()
+    public async Task Each_lane_out_of_usage_is_listed_and_no_other_row_is()
     {
         Home(
             Row("lane:limited:api", "agent-limited", "api: stopped at its weekly limit, resets Dec 23 17:00 UTC"),
@@ -161,8 +163,61 @@ public sealed class UsageFlowTests : IDisposable
 
         await _tab.Load();
 
-        Assert.Equal(["api: stopped at its weekly limit, resets Dec 23 17:00 UTC"], _tab.Stops.Select(static s => s.Title), StringComparer.Ordinal);
+        var stop = Assert.Single(_tab.Stops);
+        Assert.Equal(("api", "Stopped at its weekly limit, reset Dec 23, 2025 5:00\u00a0PM"), (stop.Name, stop.Line));
         Assert.False(_tab.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("resets Jan 1 17:00 UTC", "resets today 10:00\u00a0AM")]
+    [InlineData("resets Jan 2 05:30 UTC", "resets today 10:30\u00a0PM")]
+    [InlineData("resets Jan 3 17:00 UTC", "resets Sat 10:00\u00a0AM")]
+    [InlineData("resets Dec 31 17:00 UTC", "reset yesterday 10:00\u00a0AM")]
+    [InlineData("reset time unknown", "reset time unknown")]
+    [InlineData("stopped since Jan 1 07:30 UTC", "stopped since 12:30\u00a0AM")]
+    public async Task Every_time_of_a_stopped_agent_is_in_the_phones_zone(string sent, string said)
+    {
+        _clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("phone", TimeSpan.FromHours(-7), "phone", "phone"));
+        _clock.Advance(TimeSpan.FromHours(8));   // 1:00 on Thursday, January 1, on the phone
+        Home(Row("lane:limited:api", "agent-limited", "api: stopped at its weekly limit, " + sent));
+
+        await _tab.Load();
+
+        var line = Assert.Single(_tab.Stops).Line;
+        Assert.Equal("Stopped at its weekly limit, " + said, line);
+        Assert.DoesNotContain("UTC", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_tap_on_a_stopped_agent_opens_its_own_session()
+    {
+        Home(Row("lane:limited:api", "agent-limited", "api: stopped at its usage limit, reset time unknown"));
+        _sindri.On("GET /sindri/sessions", SessionsJson.Of(SessionsJson.Row("s1", "running", "ui"), SessionsJson.Row("s2", "idle", "api")));
+
+        await _tab.Load();
+        var stop = Assert.Single(_tab.Stops);
+        await stop.Open.Run();
+
+        Assert.Equal(new WallTarget("claude-code", "s2"), stop.Session);
+        Assert.Equal([("api", new WallTarget("claude-code", "s2"))], _opened);
+        Assert.Equal(0, _walls);
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("s1", "s2")]
+    public async Task A_stopped_agent_with_no_session_that_is_surely_its_own_opens_the_Wall(params string[] found)
+    {
+        Home(Row("lane:limited:api", "agent-limited", "api: stopped at its usage limit, reset time unknown"));
+        _sindri.On("GET /sindri/sessions", SessionsJson.Of([.. found.Select(static id => SessionsJson.Row(id, "idle", "api"))]));
+
+        await _tab.Load();
+        var stop = Assert.Single(_tab.Stops);
+        await stop.Open.Run();
+
+        Assert.Null(stop.Session);
+        Assert.Empty(_opened);
+        Assert.Equal(1, _walls);
     }
 
     [Fact]
