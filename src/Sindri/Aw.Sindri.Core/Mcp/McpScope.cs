@@ -74,7 +74,7 @@ public static partial class McpScope
         var table = string.Empty;
         foreach (var raw in text.Split('\n'))
         {
-            var line = Uncommented(raw).Trim();
+            var line = CodexToml.Uncommented(raw).Trim();
             if (line.StartsWith('['))
             {
                 table = Key(line.Trim('[', ']'));
@@ -110,24 +110,6 @@ public static partial class McpScope
 
     /// <summary>A dotted TOML key with each part trimmed and unquoted.</summary>
     private static string Key(string key) => string.Join('.', key.Split('.').Select(part => part.Trim().Trim('"', '\'')));
-
-    /// <summary>The line up to a '#' that isn't inside a quoted string.</summary>
-    private static string Uncommented(string line)
-    {
-        var quote = '\0';
-        for (var i = 0; i < line.Length; i++)
-        {
-            var c = line[i];
-            if (quote == '\0' && c == '#')
-            {
-                return line[..i];
-            }
-
-            quote = quote == '\0' && c is '"' or '\'' ? c : quote == c ? '\0' : quote;
-        }
-
-        return line;
-    }
 
     /// <summary>A 'sindri' key inside an inline table: '{ sindri = …' or ', "sindri".url = …'.</summary>
     [GeneratedRegex("""(?:^|[{,])\s*(?:sindri|"sindri"|'sindri')\s*[=.]""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
