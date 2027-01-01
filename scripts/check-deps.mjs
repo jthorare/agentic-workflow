@@ -118,6 +118,11 @@ export function check(root, today = new Date().toISOString().slice(0, 10)) {
       }
     }
   }
+  for (const p of doc.packages.filter((x) => x.routeContractFor)) {
+    const server = byId.get(p.routeContractFor);
+    if (!server) fail("DEPS-REF-001", "routeContractFor names an unknown package", `${p.id}: ${p.routeContractFor} is not under packages`, "a contract package names a declared package that serves routes", `fix routeContractFor of ${p.id} in deps.yaml`);
+    else if (!(server.routes ?? []).length) fail("DEPS-KIND-004", "routeContractFor names a package that serves no routes", `${p.id} -> ${server.id}`, `a contract package holds the routes of a server (${server.id} lists none)`, `add routes: [/<prefix>/] to ${server.id} in deps.yaml, or drop routeContractFor from ${p.id}`);
+  }
   const seenEdges = new Set();
   const edges = doc.edges.filter((e) => {
     const missing = [e.from, e.to].filter((id) => !byId.has(id));

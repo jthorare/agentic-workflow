@@ -203,3 +203,29 @@ is logged once (`SND-SCHED-001`) and the current schedule keeps running. A profi
 ships one service, `heartbeat` (API P6 adds the opt-in `job-probe`, see Jobs), which records `service.heartbeat` per slot; the index, intake and scorer join later as
 blocks.
 
+
+## Card proof outcomes
+
+`GET /sindri/board-cards/{card}/proof` returns the latest check or verification pack.
+A `ProofOutcome` compares a metric or an invariant, such as three failures before a repair
+and three passes after it. A proof holds up to eight comparisons. The card's optional
+`proofSummary` holds one comparison and counts. The [board report](../sindri-board-numbers.md)
+replays these from the ledger. Session responses fence the comparison text.
+
+Older `proofs.jsonl` rows default to `fixCheck` with no outcomes. The frozen `check.json`
+and the runs still determine the verdict. A `verificationPack` instead names a Sindri run
+as `sindri:<run>`. Sindri checks the SHA-256 digest, card, head, verdict and outcomes
+against `proofs/staging/<run>/pack.json`. Only the owner can set `autoMergeProven`,
+`closePolicy` or `proofRunner` on the board settings endpoint. The runner command is an
+argument array and the timeout defaults to 300 seconds (range 10 to 900).
+
+Under the card lock, Sindri stages the redacted history and pictures and writes a pending
+marker before appending `board.card.proof.recorded`. The ledger key identifies the card,
+head and check hash or pack digest. A retry reuses the proof. A changed verdict on a
+later run gets a separate history entry. After interruption, the next proof read or write
+checks the marker against the ledger before publishing or discarding the staged files.
+
+| Code | Action |
+|---|---|
+| `SND-PROOF-007` | The head, provenance or digest does not match. Rerun the proof on the live PR head. |
+| `SND-PROOF-008` | Supply a valid objective before and after comparison or invariant with a local evidence reference. |

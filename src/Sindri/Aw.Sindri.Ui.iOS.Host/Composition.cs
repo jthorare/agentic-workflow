@@ -1,8 +1,8 @@
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Features;
 using Aw.RemoteLink.Infrastructure;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Ui.iOS.Host.Adapters;
-using Aw.Sindri.Ui.Phone.Http;
 using Aw.Sindri.Ui.Phone.Platform;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -20,7 +20,8 @@ internal static class Composition
         var link = new ServiceCollection()
             .AddSingleton(new LinkEnvironment(new NoObserver(), TimeProvider.System, name))
             .AddRemoteLinkFeatures()
-            .AddSingleton<ILinkHttp>(static _ => new ForwardedHttp(TimeProvider.System))
+            .AddSingleton(TimeProvider.System)
+            .AddRemoteLinkForwardedHttp(SindriRoutes.RemoteService, SindriRoutes.AppReady, SindriRoutes.AppPair, SindriRoutes.Ping)
             .AddRemoteLinkInfrastructure()
             .BuildServiceProvider();
         return new PhonePorts(

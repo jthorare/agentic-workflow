@@ -1,3 +1,4 @@
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.RemoteAccess;
@@ -19,7 +20,7 @@ internal static class RemoteRows
         Desk("RevokeDevice", typeof(RevokeDeviceRequest), "/sindri/remote/devices/{id}/revoke", "sindri remote revoke <device>"),
         new(ActionId.From("PairDevice"), typeof(PairDeviceRequest), Variant: null, ActionClass.Issue, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/app/pair", ShellRows.Form("sindri remote pair"), "ready"),
+            "POST", SindriRoutes.AppPair, ShellRows.Form("sindri remote pair"), "ready"),
         new(ActionId.From("IssueSocketTicket"), typeof(IssueSocketTicketRequest), Variant: null, ActionClass.Issue, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/app/ticket", ShellRows.Form("sindri remote pair"), "ready"),

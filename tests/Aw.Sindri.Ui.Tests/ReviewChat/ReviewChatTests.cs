@@ -27,7 +27,7 @@ public sealed class ReviewChatTests
 
     private ReviewChatViewModel Chat()
     {
-        var chat = new ReviewChatViewModel(_fake, _prefs, _terminal, () => "act0123456789abc");
+        var chat = new ReviewChatViewModel(_fake, _prefs, _terminal, () => "act0123456789abc", new Microsoft.Extensions.Time.Testing.FakeTimeProvider());
         chat.Bind(_api, "acme/demo", 7, "https://github.com/acme/demo/pull/7", "Add retry budget");
         return chat;
     }
@@ -135,9 +135,14 @@ public sealed class ReviewChatTests
     }
 
     // Run both sends on the UI thread so ready cannot drain the queue halfway through a paste and Enter.
-    private Task WatchForEnter()
+    private Task WatchForEnter(params string[] script)
     {
-        _terminal.Script = ["""{"t":"ready","v":1}"""];
+        if (script.Length == 0)
+        {
+            script = ["""{"t":"ready","v":1}"""];
+        }
+
+        _terminal.Script = script;
         var enter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _terminal.BeforeSend = message =>
         {
@@ -190,7 +195,11 @@ public sealed class ReviewChatTests
             [new BoardCardView(new BoardCardRowView("crd-1", "Doing", "Retry budget"), Sessions: ["claude-code/sess-77"]), new BoardCardView(new BoardCardRowView("crd-2", "Todo", "No agent yet"))],
             PrOnly: [],
             LeftBehind: 0));
-        var enter = WatchForEnter();
+
+        // Hold ready until both the paste and Enter are queued. Runner load must not age out either key.
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var enter = WatchForEnter("""{"t":"ping"}""", """{"t":"ready","v":1,"host":{"socket":"s","session":"x","pane":"%0"}}""");
+        _terminal.AfterMessage = _ => release.Task.WaitAsync(Token);
         using var chat = Chat();
 
         await chat.ToggleAsk(Token);
@@ -204,9 +213,10 @@ public sealed class ReviewChatTests
 
         await chat.Ask(Token);
 
+        Assert.Equal("claude-code/sess-77", Assert.Single(_terminal.Connected));
+        release.SetResult();
         await enter.WaitAsync(TimeSpan.FromSeconds(5), chat.Terminal.Clock, Token);
-        Assert.Equal(["claude-code/sess-77"], _terminal.Connected);
-        Assert.Equal([TerminalSocketMessages.Paste(Question), TerminalSocketMessages.Key("Enter")], _terminal.Sent);
+        Assert.Equal([TerminalSocketMessages.Pong(), TerminalSocketMessages.Paste(Question), TerminalSocketMessages.Key("Enter")], _terminal.Sent);
         Assert.Equal(string.Empty, chat.AskText);
         Assert.Contains("Payments / Retry budget", chat.AskStatus, StringComparison.Ordinal);
     }, Token);
