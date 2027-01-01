@@ -34,25 +34,24 @@ LEAK="ghs_leakyBodyToken9876543210zyxwvuZYXW"
 
 # run_tty <outfile> <cmd...>: run cmd with stdout+stderr on a fresh pty (stdin
 # /dev/null), copy what it printed to <outfile>, return its exit code. Unlike
-# script(1), it waits for the child however stdin behaves.
+# script(1), it waits for the child however stdin behaves. It keeps its own side
+# of the pty open until the output is read: if the child's exit were the last
+# close, what it had just written could be dropped (macOS, #7632).
 run_tty() {
   python3 - "$@" <<'PY'
-import os, subprocess, sys
+import os, select, subprocess, sys
 out, cmd = sys.argv[1], sys.argv[2:]
 m, s = os.openpty()
 p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=s, stderr=s)
-os.close(s)
 buf = b""
 while True:
-    try:
-        chunk = os.read(m, 4096)
-    except OSError:
+    done = p.poll() is not None  # asked before select: nothing it wrote is missed
+    if select.select([m], [], [], 0.05)[0]:
+        buf += os.read(m, 4096)
+    elif done:
         break
-    if not chunk:
-        break
-    buf += chunk
 open(out, "wb").write(buf)
-sys.exit(p.wait())
+sys.exit(p.returncode)
 PY
 }
 
