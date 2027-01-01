@@ -17,6 +17,7 @@
 # fails by name: it left a process that still writes there (#5600). One the runner could not delete fails with the delete's own error.
 #
 # Usage: scripts/ci/bash-tests.sh              run the suites
+#        scripts/ci/bash-tests.sh --only S...  run only these suites (an excluded one is left out with a line)
 #        scripts/ci/bash-tests.sh --list       print the suites it would run
 #        scripts/ci/bash-tests.sh --excluded   print "path<TAB>reason" per exclusion
 #        scripts/ci/bash-tests.sh --serial     print "path<TAB>reason" per serial suite
@@ -195,12 +196,17 @@ suites() {
   git ls-files '*.test.sh' | { grep -vxF -f <(paths_of ${EXCLUDED[@]+"${EXCLUDED[@]}"}; echo '//none//') || true; }
 }
 
+only=""
 case "${1:-}" in
+  --only)
+    shift
+    [ "$#" -gt 0 ] || { echo "usage: $0 --only <suite>..." >&2; exit 2; }
+    only="$(printf '%s\n' "$@")" ;;
   --list) suites; exit 0 ;;
   --excluded) [ "${#EXCLUDED[@]}" -eq 0 ] || printf '%s\n' "${EXCLUDED[@]}"; exit 0 ;;
   --serial) [ "${#SERIAL[@]}" -eq 0 ] || printf '%s\n' "${SERIAL[@]}"; exit 0 ;;
   "") ;;
-  *) echo "usage: $0 [--list|--excluded|--serial]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--only <suite>...|--list|--excluded|--serial]" >&2; exit 2 ;;
 esac
 
 jobs="${BASH_TESTS_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}"
@@ -217,6 +223,15 @@ while IFS= read -r p; do
   grep -qxF -- "$p" <<<"$all" \
     || { echo "bash-tests: serial suite '$p' is not a tracked, non-excluded *.test.sh" >&2; exit 2; }
 done <<<"$serial_paths"
+if [ -n "$only" ]; then
+  tracked="$(git ls-files '*.test.sh')"
+  while IFS= read -r p; do
+    grep -qxF -- "$p" <<<"$tracked" || { echo "bash-tests: '$p' is not a tracked *.test.sh" >&2; exit 2; }
+    grep -qxF -- "$p" <<<"$all" || echo "bash-tests: $p is excluded here and does not run"
+  done <<<"$only"
+  all="$(grep -xF -f <(printf '%s\n' "$only") <<<"$all" || true)"
+  serial_paths="$(grep -xF -f <(printf '%s\n' "$only") <<<"$serial_paths" || true)"
+fi
 pool="$(printf '%s\n' "$all" | { grep -vxF -f <(printf '%s\n' "$serial_paths" '//none//') || true; } | sed '/^$/d')"
 
 OUT="$(mktemp -d)"
@@ -236,9 +251,12 @@ while IFS= read -r s; do
 done <<<"$serial_paths" >>"$OUT/plan"
 
 # NUL-delimited, so a path with a blank or quote stays one argument.
-grep '^par' "$OUT/plan" | cut -f2,3 | tr '\t\n' '\0\0' \
-  | xargs -0 -n 2 -P "$jobs" sh -c 'exec bash "$0" --run-one par "$2" "$1" "$3"' "$SELF" "$OUT" \
-  || true
+# Only when the pool has a suite: GNU xargs runs the command once on empty input.
+if grep -q '^par' "$OUT/plan"; then
+  grep '^par' "$OUT/plan" | cut -f2,3 | tr '\t\n' '\0\0' \
+    | xargs -0 -n 2 -P "$jobs" sh -c 'exec bash "$0" --run-one par "$2" "$1" "$3"' "$SELF" "$OUT" \
+    || true
+fi
 # Phase 2: the serial suites, one at a time, after the pool has drained.
 while IFS=$'\t' read -r mode s idx; do
   [ "$mode" = ser ] || continue
