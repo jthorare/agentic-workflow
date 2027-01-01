@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text;
 using Aw.Kernel.Json;
@@ -77,11 +76,17 @@ public sealed class WorkshopProxyChaosAndLifecycleTests
         ws.Options.SetRequestHeader("Origin", handle.FrontDoorUrl);
         await ws.ConnectAsync(new Uri(string.Create(CultureInfo.InvariantCulture, $"ws://localhost:{proxyPort}/ws")), ct);
 
+        Assert.True(await WorkshopListenerProbe.FrontDoorHears(handle, ct));
+        Assert.True(await WorkshopListenerProbe.PostHogHears(handle, ct));
+
         await handle.DisposeAsync();
         await handle.DisposeAsync();
 
-        AssertCanBindLoopback(proxyPort);
-        AssertCanBindLoopback(postHogPort);
+        // Another test can take the freed ports at once (issue 7574), so the listeners are asked and not the port numbers.
+        using var front = new WorkshopListenerProbe.Stranger(proxyPort);
+        using var events = new WorkshopListenerProbe.Stranger(postHogPort);
+        Assert.False(await WorkshopListenerProbe.FrontDoorHears(handle, ct));
+        Assert.False(await WorkshopListenerProbe.PostHogHears(handle, ct));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -124,12 +129,6 @@ public sealed class WorkshopProxyChaosAndLifecycleTests
         var req = new HttpRequestMessage(HttpMethod.Get, new Uri(url));
         req.Headers.Add("Cookie", $"__sindri_workshop={token}");
         return req;
-    }
-
-    private static void AssertCanBindLoopback(int port)
-    {
-        using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-        socket.Bind(new IPEndPoint(IPAddress.Loopback, port));
     }
 
     private sealed class StaticHome(string path) : ISindriHome
