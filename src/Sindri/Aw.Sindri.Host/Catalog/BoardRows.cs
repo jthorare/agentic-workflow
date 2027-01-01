@@ -52,7 +52,11 @@ internal static class BoardRows
         JobRows.Job("ProveFix", typeof(ProveFixRequest), "/sindri/board-cards/prove", "sindri board card prove <card> [--old <commit>]") with { SessionOk = true },
         // why not SessionOk: an agent must not make the proof that merges its own work
         JobRows.Job("RunBoardProof", typeof(RunBoardProofRequest), "/sindri/board-cards/proof-run", "sindri board card proof-run <card> --head <sha>")
-            with { OwnerOnly = true, Ui = "cli-only:owner" },
+            with
+            {
+                OwnerOnly = true,
+                Ui = "cli-only:owner",
+            },
         new(ActionId.From("IngestProofPack"), typeof(IngestProofPackRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/board-cards/proof-ingest",

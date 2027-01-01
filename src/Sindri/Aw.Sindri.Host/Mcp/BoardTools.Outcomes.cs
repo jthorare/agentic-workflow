@@ -17,4 +17,9 @@ internal static partial class BoardTools
         InputSchema = ContextTools.Schema(ContextTools.PageProperties(("board", BoardIdProp)), required: ["board"]),
         Annotations = new ToolAnnotations { ReadOnlyHint = true, OpenWorldHint = false },
     };
+
+    /// <summary>Whether a tool is one of the board tools.</summary>
+    /// <param name="name">The tool's name.</param>
+    /// <returns>True when it is.</returns>
+    internal static bool Has(string name) => All.Any(tool => string.Equals(tool.Name, name, StringComparison.Ordinal));
 }
