@@ -1,7 +1,9 @@
 using System.Text.Json.Nodes;
+using Aw.Redaction;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Handoff;
 using Temporalio.Exceptions;
 
 namespace Aw.Sindri.Infrastructure.Workflows.Activities;
@@ -9,6 +11,9 @@ namespace Aw.Sindri.Infrastructure.Workflows.Activities;
 /// <summary>Reads a 'run_agent' node for its launch (#2447): the same fence shape the 'prompt' block uses, one fence per reference's value, the author's words bare.</summary>
 internal sealed class AgentNodeReading(IWorkflowRunStore runs, IWorkflowStore workflows, IGraphModelPort model)
 {
+    internal string FencedHandoff(ColdSwitchBrief brief) =>
+        model.Untrusted("workflow:handoff", Redactor.Default.Scrub(brief.Render()).Text);
+
     /// <summary>Reads the node.</summary>
     /// <param name="node">The node run.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
