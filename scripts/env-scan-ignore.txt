@@ -115,3 +115,4 @@ PROJECTS # the test-branch workflow sets it from its input (scripts/ci/test-bran
 FILTER # the test-branch workflow sets it from its input (scripts/ci/test-branch.sh)
 BASE_REF # the test-branch workflow sets it (scripts/ci/test-branch.sh)
 PLAN # quarantine.yml sets it: the plan that scripts/ci/quarantine-publish.mjs puts on GitHub
+LOST_REPORTS_ROOT # set by scripts/tests/ci-lost-reports.test.sh: the scratch solution that scripts/ci/lost-reports.sh reads
