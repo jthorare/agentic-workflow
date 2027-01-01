@@ -1,9 +1,9 @@
 namespace Aw.Sindri.Ui.ViewModels.Settings;
 
-/// <summary>The Settings filter box (#3362): what is typed and which sections it keeps.</summary>
+/// <summary>The Settings filter box (#3362): what is typed and which sections show.</summary>
 internal sealed partial class SettingsViewModel
 {
-    /// <summary>What the filter box holds; empty shows every section (#3362).</summary>
+    /// <summary>What the filter box holds; empty shows the chosen section (#3362).</summary>
     public string Filter
     {
         get;
@@ -23,14 +23,14 @@ internal sealed partial class SettingsViewModel
     /// <summary>True when the page has the setup checklist and the filter keeps it.</summary>
     public bool ShowsSetup => Shows(SettingsSection.Setup);
 
-    /// <summary>True when the page has the model-choice line and the filter keeps the choices.</summary>
-    public bool ShowsModelChoice => HasModelChoice && SettingsFilter.Matches(SettingsSection.Choices, Filter, _shown[(int)SettingsSection.Choices]);
+    /// <summary>True when the page has the model-choice line and it shows.</summary>
+    public bool ShowsModelChoice => HasModelChoice && Shows(SettingsSection.Choices);
 
-    /// <summary>True when the page has the label-choice line and the filter keeps the choices.</summary>
-    public bool ShowsLabelChoice => HasLabelChoice && SettingsFilter.Matches(SettingsSection.Choices, Filter, _shown[(int)SettingsSection.Choices]);
+    /// <summary>True when the page has the label-choice line and it shows.</summary>
+    public bool ShowsLabelChoice => HasLabelChoice && Shows(SettingsSection.Choices);
 
-    /// <summary>True when the page has the product-surface-choice line and the filter keeps the choices.</summary>
-    public bool ShowsSurfaceChoice => HasSurfaceChoice && SettingsFilter.Matches(SettingsSection.Choices, Filter, _shown[(int)SettingsSection.Choices]);
+    /// <summary>True when the page has the product-surface-choice line and it shows.</summary>
+    public bool ShowsSurfaceChoice => HasSurfaceChoice && Shows(SettingsSection.Choices);
 
     /// <summary>True when the page has the Sandbox section and the filter keeps it.</summary>
     public bool ShowsSandbox => Shows(SettingsSection.Sandbox);
@@ -57,10 +57,14 @@ internal sealed partial class SettingsViewModel
     public bool ShowsThisApp => Shows(SettingsSection.ThisApp);
 
     /// <summary>True when a filter is typed and no section on this page matches it.</summary>
-    public bool HasNoMatch => Filter.Trim().Length > 0 && !Enum.GetValues<SettingsSection>().Any(Shows);
+    public bool HasNoMatch => Searching && Listed().Count == 0;
 
-    // A section is shown when this page has it and the filter keeps it.
-    private bool Shows(SettingsSection section) => section switch
+    // A section is shown when this page has it, the filter keeps it and, without a filter, it is the chosen one.
+    private bool Shows(SettingsSection section) => Has(section) && (_gathering || (Matches(section) && (Searching || section == Section)));
+
+    private bool Matches(SettingsSection section) => SettingsFilter.Matches(section, Filter, _shown[(int)section]);
+
+    private bool Has(SettingsSection section) => section switch
     {
         SettingsSection.Setup => HasSetup,
         SettingsSection.Choices => HasModelChoice || HasLabelChoice || HasSurfaceChoice,
@@ -70,7 +74,7 @@ internal sealed partial class SettingsViewModel
         SettingsSection.RemoteAccess => RemoteAccess is { IsAvailable: true },
         SettingsSection.ThisApp => true,
         _ => false,
-    } && SettingsFilter.Matches(section, Filter, _shown[(int)section]);
+    };
 
     // What each section shows now, read from the page by the view so the filter matches the words a person sees (#3362).
     private readonly string[] _shown = [.. Enumerable.Repeat(string.Empty, Enum.GetValues<SettingsSection>().Length)];
@@ -82,6 +86,17 @@ internal sealed partial class SettingsViewModel
 
     private void NotifyShown()
     {
+        NotifyVisibility();
+        OnChanged(nameof(HasNoMatch));
+        OnChanged(nameof(NoMatchText));
+        OnChanged(nameof(SectionList));
+        OnChanged(nameof(SelectedEntry));
+        OnChanged(nameof(FoundInText));
+        OnChanged(nameof(HasFoundIn));
+    }
+
+    private void NotifyVisibility()
+    {
         OnChanged(nameof(ShowsSetup));
         OnChanged(nameof(ShowsModelChoice));
         OnChanged(nameof(ShowsLabelChoice));
@@ -91,7 +106,5 @@ internal sealed partial class SettingsViewModel
         OnChanged(nameof(ShowsConnections));
         OnChanged(nameof(ShowsRemoteAccess));
         OnChanged(nameof(ShowsThisApp));
-        OnChanged(nameof(HasNoMatch));
-        OnChanged(nameof(NoMatchText));
     }
 }

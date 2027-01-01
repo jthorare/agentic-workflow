@@ -84,6 +84,7 @@ public sealed class SettingsFilterFramesTests : FrameHost
     public Task Settings_opened_by_a_page_change_starts_at_its_top(string setup) => OnUi(async () =>
     {
         var (window, shell, page) = await OnHomeWithSetup(setup);
+        ((SettingsView)window.SettingsSlot.Content!).Margin = new Thickness(0, 0, 0, 900);   // one section may fit the window: this makes the page scroll
 
         shell.GoTo(PageId.Settings);
         await Until(window, () => FilterBoxHasFocus(window), "opening Settings never put focus in the filter box");
@@ -124,7 +125,7 @@ public sealed class SettingsFilterFramesTests : FrameHost
         Settle(window);
 
         var top = Named<Control>(window, "SetupChecklist").TranslatePoint(default, page)!.Value.Y;
-        Assert.True(page.Offset.Y > 0 && top >= -0.5 && top < page.Viewport.Height, string.Create(CultureInfo.InvariantCulture, $"the checklist starts at {top} in a page {page.Viewport.Height} high, scrolled by {page.Offset.Y}"));
+        Assert.True(top >= -0.5 && top < page.Viewport.Height, string.Create(CultureInfo.InvariantCulture, $"the checklist starts at {top} in a page {page.Viewport.Height} high, scrolled by {page.Offset.Y}"));
     });
 
     private async Task<(ShellWindow Window, ShellViewModel Shell, ScrollViewer Page)> OnHomeWithSetup(string scenario)
@@ -197,6 +198,7 @@ public sealed class SettingsFilterFramesTests : FrameHost
         var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), static _ => { }, shell.Setup);
         window.SettingsSlot.Content = new SettingsView { DataContext = settings };
         shell.GoTo(PageId.Settings);
+        settings.Open(SettingsSection.Setup);
         Settle(window);
         Assert.True(Named<Control>(window, "SetupChecklist").IsVisible);
 
@@ -302,7 +304,7 @@ public sealed class SettingsFilterFramesTests : FrameHost
         Assert.True(settings.ShowsLibrary, "the filter used the words read before the row became unreadable");
     });
 
-    private static readonly string[] _orderedNames = ["TitleText", "SettingsFilterBox", "SettingsNoMatch", "ThisAppName", "ThisAppCard", "SetupChecklist"];
+    private static readonly string[] _orderedNames = ["ThisAppName", "ThisAppCard", "SetupChecklist"];
 
     private async Task<(ShellWindow Window, ShellViewModel Shell, SettingsViewModel Settings, SettingsView View, Preferences Prefs)> WithSetup(string scenario)
     {
@@ -318,7 +320,7 @@ public sealed class SettingsFilterFramesTests : FrameHost
     }
 
     private static string[] Order(SettingsView view) =>
-        [.. ((StackPanel)view.Content!).Children.Select(static c => c.Name ?? string.Empty).Where(static n => _orderedNames.Contains(n, StringComparer.Ordinal))];
+        [.. view.FindControl<StackPanel>("SettingsBody")!.Children.Select(static c => c.Name ?? string.Empty).Where(static n => _orderedNames.Contains(n, StringComparer.Ordinal))];
 
     [Fact]
     public Task This_app_is_above_the_checklist_when_setup_is_done_and_below_it_on_a_first_run() => OnUi(async () =>
@@ -327,14 +329,14 @@ public sealed class SettingsFilterFramesTests : FrameHost
         Assert.Equal(_orderedNames, Order(done.View));
 
         var first = await WithSetup("first-run");
-        Assert.Equal(["TitleText", "SettingsFilterBox", "SettingsNoMatch", "SetupChecklist", "ThisAppName", "ThisAppCard"], Order(first.View));
+        Assert.Equal(["SetupChecklist", "ThisAppName", "ThisAppCard"], Order(first.View));
     });
 
     [Fact]
     public Task This_app_moves_above_the_checklist_when_setup_finishes_while_the_page_is_open() => OnUi(async () =>
     {
         var (window, shell, _, view, _) = await WithSetup("first-run");
-        Assert.Equal("SetupChecklist", Order(view)[3]);
+        Assert.Equal("SetupChecklist", Order(view)[0]);
 
         Server.SetupAnswer = SetupFixture.Answer("all-done");
         await shell.Setup.Refresh(SetupFixture.Url, Token);

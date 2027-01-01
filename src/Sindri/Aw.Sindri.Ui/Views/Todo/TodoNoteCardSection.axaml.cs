@@ -9,7 +9,7 @@ using Aw.Sindri.Ui.ViewModels.Todo;
 
 namespace Aw.Sindri.Ui.Views.Todo;
 
-/// <summary>Settings' Obsidian todo note card: a click or Enter only calls the view model; the no-vault button brings the Library card into view.</summary>
+/// <summary>Settings' Obsidian todo note card: a click or Enter only calls the view model; the no-vault button opens the Library section.</summary>
 internal sealed partial class TodoNoteCardSection : UserControl
 {
     private TodoNoteCardViewModel? _card;
@@ -102,9 +102,8 @@ internal sealed partial class TodoNoteCardSection : UserControl
         _ = names.Select(this.FindControl<Control>).FirstOrDefault(c => c is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true })?.Focus();
     }
 
-    // The Library card sits on the same Settings page, in the slot the Settings page names LibrarySettingsSlot.
-    private void OnLibraryRequested(object? sender, EventArgs e) =>
-        this.GetVisualAncestors().OfType<Control>().Select(a => a.FindControl<Control>("LibrarySettingsSlot")).FirstOrDefault(c => c is not null)?.BringIntoView();
+    // The Library card is another section of the same Settings page.
+    private void OnLibraryRequested(object? sender, EventArgs e) => this.FindAncestorOfType<SettingsView>()?.ShowLibrary();
 
     private void OnOpenLibrary(object? sender, RoutedEventArgs e) => _card?.OpenLibrary();
 

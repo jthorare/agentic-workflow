@@ -28,8 +28,10 @@ public sealed class SetupFormsFramesTests : FrameHost
         Server.Catalog = RouteAnswer.SpecShaped("commands", "extra-setup-ready");
         Server.SetupAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, list.ToJsonString());
         var (window, shell) = await Connected(s => s.Setup.Steps.Count > 0 && s.Health.Catalog.For("AddRepo") is not null, width, 900);
-        window.SettingsSlot.Content = new SettingsView { DataContext = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), Motion, _ => { }, shell.Setup) };
+        var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), Motion, _ => { }, shell.Setup);
+        window.SettingsSlot.Content = new SettingsView { DataContext = settings };
         shell.GoTo(PageId.Settings);
+        settings.Open(SettingsSection.Setup);
         Settle(window);
         return (window, shell);
     }

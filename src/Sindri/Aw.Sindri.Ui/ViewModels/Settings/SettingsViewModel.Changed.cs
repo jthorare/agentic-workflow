@@ -51,6 +51,7 @@ internal sealed partial class SettingsViewModel
             if (string.Equals(e.PropertyName, nameof(SetupViewModel.IsFinished), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(SetupViewModel.HasAnswered), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(SetupViewModel.HasSteps), StringComparison.Ordinal))
             {
                 OnChanged(nameof(ThisAppFirst));
+                NotifyShown();   // the section shown first and the list's order follow it
             }
         };
 

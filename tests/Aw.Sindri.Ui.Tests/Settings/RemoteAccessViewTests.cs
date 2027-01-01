@@ -156,8 +156,12 @@ public sealed class RemoteAccessViewTests : FrameHost
         Assert.False(Visible(window, "RemoteRetry"));
     });
 
-    private static SettingsViewModel Page(ViewModels.Remote.RemoteAccessViewModel card) =>
-        new(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), _ => { }) { RemoteAccess = card };
+    private static SettingsViewModel Page(ViewModels.Remote.RemoteAccessViewModel card)
+    {
+        var settings = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), new FakeMotionPreference(), _ => { }) { RemoteAccess = card };
+        settings.Open(SettingsSection.RemoteAccess);
+        return settings;
+    }
 
     private static Window Show(SettingsViewModel settings)
     {
