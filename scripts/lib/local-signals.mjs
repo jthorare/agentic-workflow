@@ -282,14 +282,21 @@ export function currentRevisions(rows, scrubText) {
 // no write lock and includes rows that are still in the WAL; a raw file copy would miss them.
 export function withSqliteSnapshot(dbPath, read, { timeoutMs = 10_000 } = {}) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aw-friction-db-"));
-  const run = (args) =>
-    execFileSync("sqlite3", ["-batch", "-noinit", ...args], {
-      cwd: tmpDir,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-      stdio: ["ignore", "pipe", "pipe"],
-      timeout: timeoutMs,
-    });
+  // why: `-init /dev/null` keeps ~/.sqliterc out, and unlike `-noinit` SQLite 3.45 (Ubuntu 24.04) knows it
+  const run = (args) => {
+    try {
+      return execFileSync("sqlite3", ["-batch", "-init", "/dev/null", ...args], {
+        cwd: tmpDir,
+        encoding: "utf8",
+        maxBuffer: 64 * 1024 * 1024,
+        stdio: ["ignore", "pipe", "pipe"],
+        timeout: timeoutMs,
+      });
+    } catch (error) {
+      if (error.code === "ENOENT") console.error("sqlite3 is missing: the workflow and launch data are skipped (install sqlite3)");
+      throw error;
+    }
+  };
   try {
     run(["-readonly", "-cmd", ".timeout 2000", dbPath, ".backup snap.db"]);
     return read((sql) => {
