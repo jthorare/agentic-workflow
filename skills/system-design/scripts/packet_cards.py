@@ -3,12 +3,23 @@
 
 import argparse
 import json
+import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
 
 
 SINDRI_TIMEOUT_S = 60
+NOTES_MAX = 8000
+PROOF_LINE_MAX = 300
+# The closing phases and their exit checks (skills/_shared/closing-sweeps.md, word for word); write_packet.py reads them too.
+SWEEPS = [
+    ("Performance sweep", "Exit check: every data or interactive surface has a measured time in the real app at or under its budget. "
+     "A miss passes only when the owner accepts it in writing (a D-number)."),
+    ("Bug sweep", "Exit check: every finding is an issue in the repo's tracker, and a merged fix or a written reason closes each one. "
+     "A second walk of every surface finds nothing new."),
+]
 
 
 def _run_sindri(args: list[str]) -> dict:
@@ -49,6 +60,23 @@ def _one_line_title(number: int, raw_title: str) -> str:
     return title
 
 
+def _join_notes(head: list[str], tail: list[str]) -> str:
+    """The tail (Plan:, Packet:) always survives the server's note limit; the head is cut to fit."""
+    end = "\n".join(tail)
+    start = "\n".join(line for line in head if line)[: max(0, NOTES_MAX - len(end) - 1)]
+    return f"{start}\n{end}" if start else end[:NOTES_MAX]
+
+
+def _proof_lines(entry: dict) -> list[str]:
+    lines = []
+    for item in entry.get("proof_criteria") or []:
+        if item.get("kind") != "objective":
+            continue
+        line = " ".join(f"Proof: {item.get('metric')}: {item.get('baseline')} -> {item.get('target')}".split())
+        lines.append(line if len(line) <= PROOF_LINE_MAX else line[: PROOF_LINE_MAX - 3] + "...")
+    return lines
+
+
 def _build_notes(packet_dir: Path, entry: dict) -> str:
     change = str(entry.get("change", "")).strip()
     needs = entry.get("needs") or []
@@ -58,13 +86,53 @@ def _build_notes(packet_dir: Path, entry: dict) -> str:
         needs_line = "Needs nothing"
     pr_rel = entry.get("pr") or f"prs/pr-{int(entry['number']):02d}.md"
     plan_path = (packet_dir / pr_rel).resolve()
-    lines = [
-        change,
-        needs_line,
-        f"Plan: {plan_path}",
-        f"Packet: {packet_dir}",
-    ]
-    return "\n".join(line for line in lines if line)[:8000]
+    return _join_notes([change, needs_line, *_proof_lines(entry)], [f"Plan: {plan_path}", f"Packet: {packet_dir}"])
+
+
+def _add_card(args: argparse.Namespace, who: str, title: str, local_key: str, wave: int, notes: str) -> str:
+    """Create the card (or find it by its local key) and give a card without notes its wave label and notes."""
+    add_args = ["board", "card", "add", args.board, "--title", title, "--local-key", local_key]
+    if args.column:
+        add_args.extend(["--column", args.column])
+    add_args.append("--json")
+
+    card = _run_sindri(add_args).get("card") or {}
+    card_id = str(card.get("id", ""))
+    if not card.get("notes"):
+        _run_sindri(["board", "card", "details", card_id, "--labels", f"wave {wave}", "--notes", notes, "--json"])
+    else:
+        labels = [x.strip() for x in str(card.get("labels") or "").split(",") if x.strip()]
+        expected_label = f"wave {wave}"
+        if expected_label not in labels:
+            shown = ", ".join(labels) if labels else "none"
+            sys.stderr.write(
+                f"warning: {who}: the card's labels are '{shown}', the packet says {expected_label}; the card is left as it is\n"
+            )
+    return card_id
+
+
+def _add_sweeps(args: argparse.Namespace, packet_dir: Path, slug: str, cards: list[dict]) -> None:
+    wave = max(int(c["wave"]) for c in cards) + 1
+    needs = "Needs first: " + ", ".join(f"PR {n}" for n in sorted(int(c["number"]) for c in cards))
+    for index, (name, check) in enumerate(SWEEPS):
+        title = name.title()
+        after = f"Runs after the {SWEEPS[index - 1][0].title()} card." if index else ""
+        notes = _join_notes([needs, after, check], [f"Packet: {packet_dir}"])
+        card_id = _add_card(args, title, title, f"{slug}-{name.lower().replace(' ', '-')}", wave, notes)
+        print(f"wave {wave}  {card_id}  {title}")
+
+
+def _print_board_definition(packet_dir: Path, board: str) -> None:
+    """Only prints the command: the CLI has no 'board definition' verb yet."""
+    path = packet_dir / "board" / "board.yaml"
+    if not path.is_file():
+        return
+    found = re.search(r"^id:[ \t]*[\"']?([^\"'#\s]+)", path.read_text(encoding="utf-8"), re.M)
+    if not found:
+        sys.stderr.write(f"warning: {path} has no 'id:' line; no apply command to print\n")
+        return
+    command = shlex.join(["sindri", "board", "definition", "apply", found.group(1), "--board", board])
+    print(f"board definition (works once shared boards are built): {command}")
 
 
 def main() -> int:
@@ -72,6 +140,7 @@ def main() -> int:
     parser.add_argument("packet_dir", help="Path to the design packet directory")
     parser.add_argument("--board", required=True, help="Target board ID")
     parser.add_argument("--column", help="Optional target column name")
+    parser.add_argument("--with-sweeps", action="store_true", help="Also create the performance and bug sweep cards")
     args = parser.parse_args()
 
     packet_dir = Path(args.packet_dir).resolve()
@@ -92,6 +161,7 @@ def main() -> int:
         return 1
     if not cards:
         print("the packet has no pull requests")
+        _print_board_definition(packet_dir, args.board)
         return 0
 
     slug = str(packet.get("slug") or packet_dir.name)
@@ -101,39 +171,12 @@ def main() -> int:
         number = int(entry["number"])
         wave = int(entry["wave"])
         title = _one_line_title(number, entry.get("title", ""))
-        local_key = f"{slug}-pr-{number}"
-
-        add_args = [
-            "board", "card", "add", args.board,
-            "--title", title,
-            "--local-key", local_key,
-        ]
-        if args.column:
-            add_args.extend(["--column", args.column])
-        add_args.append("--json")
-
-        res = _run_sindri(add_args)
-        card = res.get("card") or {}
-        card_id = str(card.get("id", ""))
-        if not card.get("notes"):
-            notes = _build_notes(packet_dir, entry)
-            _run_sindri([
-                "board", "card", "details", card_id,
-                "--labels", f"wave {wave}",
-                "--notes", notes,
-                "--json",
-            ])
-        else:
-            raw_labels = card.get("labels") or ""
-            labels = [x.strip() for x in str(raw_labels).split(",") if x.strip()]
-            expected_label = f"wave {wave}"
-            if expected_label not in labels:
-                shown = ", ".join(labels) if labels else "none"
-                sys.stderr.write(
-                    f"warning: PR {number}: the card's labels are '{shown}', the packet says {expected_label}; the card is left as it is\n"
-                )
+        card_id = _add_card(args, f"PR {number}", title, f"{slug}-pr-{number}", wave, _build_notes(packet_dir, entry))
         print(f"wave {wave}  PR {number}  {card_id}  {title}")
 
+    if args.with_sweeps:
+        _add_sweeps(args, packet_dir, slug, ordered)
+    _print_board_definition(packet_dir, args.board)
     return 0
 
 

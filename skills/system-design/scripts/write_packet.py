@@ -2,9 +2,10 @@
 Usage: write_packet.py <packet-dir> --slug <slug> --title "<title>" [--repo owner/name] [--shared-file <glob>]...
 Layout (see SKILL.md): tdd.html, product-design.html (or <persona>.html), tdd-share.html + deck.html + share/story.json (build_share.py),
 diagrams/<key>.mmd + <key>.svg, status.md, prs/pr-NN.md.
-When PR cards declare mission stage fields (deps, writes, size, merge_suggest) and ## Proof of Completion (objective required, subjective optional),
-also runs lint_mission.py checks and writes plan/tasks.json, plan/mission.json and plan/decisions.json, and records them in packet.json.
-Old packets without mission stage fields still build without writing plan/ stage files.
+Every card needs ## Proof of Completion with an objective criterion (subjective optional); without one it exits 1 and writes nothing.
+A check hint in a criterion is display text and is never run.
+When PR cards declare mission stage fields (deps, writes, size, merge_suggest), also runs lint_mission.py checks and writes plan/tasks.json, plan/mission.json and plan/decisions.json, and records them in packet.json.
+Packets without mission stage fields still build without writing plan/ stage files.
 Also writes doc.md next to packet.json: the design-doc convention (docs/conventions/design-docs.md), id <slug>-tdd, generated from packet.json (front matter generated + source-sha256),
 with sections, a Ph<n> per PR card, a REQ-<n> per EARS criterion in tdd.html (an li/p/td/th that starts with When/While/Where/If/The and holds "shall") and a TP-<n> per list item or table row under a card's ## Tests / ## Test plan.
 After the PR phases it always adds the two closing phases, the performance sweep and then the bug sweep, each with its exit check and a TP row
@@ -22,6 +23,9 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _LINT_SPEC = importlib.util.spec_from_file_location("lint_mission", os.path.join(_HERE, "lint_mission.py"))
 lint_mission = importlib.util.module_from_spec(_LINT_SPEC)
 _LINT_SPEC.loader.exec_module(lint_mission)
+_CARDS_SPEC = importlib.util.spec_from_file_location("packet_cards", os.path.join(_HERE, "packet_cards.py"))
+packet_cards = importlib.util.module_from_spec(_CARDS_SPEC)
+_CARDS_SPEC.loader.exec_module(packet_cards)
 
 MISSION_TRIGGER_KEYS = ("deps", "writes", "merge_suggest")
 NONE_MARKERS = frozenset({"none", "(none)", "n/a", "(n/a)", "(optional)", "-"})
@@ -242,12 +246,60 @@ def _parse_tests(body):
     return [one_line(r) for r in rows if one_line(r)]
 
 
+_OUTSIDE_TICKS = r"(?=(?:[^`]*`[^`]*`)*[^`]*$)"  # only an even number of backticks may follow
+_ARROW_RE = re.compile(r"\s(?:->|\u2192)\s" + _OUTSIDE_TICKS)
+_COLON_RE = re.compile(r":\s" + _OUTSIDE_TICKS)
+_CHECK_RE = re.compile(r"\s*\(check:\s*(.*)\)\s*\.?$", re.I)
+_LABEL_RE = re.compile(r"^\*\*\s*(objective|subjective|deterministic check command)\b([^*]*)\*\*\s*(.*)$", re.I)
+_NO_SUBJECTIVE_RE = re.compile(r"^`?(?:false|no|none)\b", re.I)
+
+
+def _unticked(text):
+    """The command inside text that is one backticked span and nothing else, or None."""
+    m = re.fullmatch(r"`([^`]+)`\.?", text)
+    return m.group(1).strip() if m else None
+
+
+def _criterion(item, kind):
+    """`<metric>: <baseline> -> <target> (check: <command>)`; anything else is an invariant. The hint is text, never run."""
+    hint = None
+    text = item
+    m = _CHECK_RE.search(text)
+    if m and text[:m.start()].strip():
+        text, hint = text[:m.start()].strip(), m.group(1).strip()
+        hint = _unticked(hint) or hint
+    metric, baseline, target = text, "not proven", "holds at HEAD"
+    arrow = _ARROW_RE.search(text)
+    if arrow:
+        left, right = text[:arrow.start()].strip(), text[arrow.end():].strip()
+        colons = list(_COLON_RE.finditer(left))
+        if colons and right:
+            head, tail = left[:colons[-1].start()].strip(), left[colons[-1].end():].strip()
+            if head and tail:
+                metric, baseline, target = head, tail, right
+    out = {"metric": metric, "baseline": baseline, "target": target, "kind": kind}
+    hint = hint or _unticked(text)
+    if hint:
+        out["displayCheckHint"] = hint
+    return out
+
+
 def _parse_proof_of_completion(body):
-    """Parse ## Proof of Completion (### Objective / ### Subjective or inline objective:/subjective: bullets)."""
-    objective, subjective = [], []
+    """Parse ## Proof of Completion: ### Objective / ### Subjective lists, inline objective:/subjective: items, and
+    labelled items such as **Objective before -> after metric 1 (cost):** text. Returns (objective, subjective, criteria)."""
+    objective, subjective, criteria = [], [], []
+    command = None
     in_proof = False
     section = None
     infence = False
+
+    def add(kind, val):
+        val = one_line(val)
+        if not val or val.lower() in NONE_MARKERS:
+            return
+        (objective if kind == "objective" else subjective).append(val)
+        criteria.append(_criterion(val, kind))
+
     for ln in body.splitlines():
         if ln.startswith("```"):
             infence = not infence
@@ -272,26 +324,28 @@ def _parse_proof_of_completion(body):
                 section = None
             continue
         li = re.match(r"^\s*(?:[-*]|\d+\.)\s+(.*)", ln)
-        item = li.group(1).strip() if li else None
-        if item is None:
-            m_plain = re.match(r"^\s*(?:\*\*)?(objective|subjective)(?:\*\*)?\s*:\s*(.+)$", ln, re.I)
-            if m_plain:
-                kind = m_plain.group(1).lower()
-                val = one_line(m_plain.group(2))
-                if val and val.lower() not in NONE_MARKERS:
-                    (objective if kind == "objective" else subjective).append(val)
+        item = li.group(1).strip() if li else ln.strip()
+        label = _LABEL_RE.match(item)
+        # why: the colon closes the label, inside the bold or right after it
+        if label and (label.group(2).rstrip().endswith(":") or label.group(3).startswith(":")):
+            kind, val = label.group(1).lower(), label.group(3).lstrip(":").strip()
+            if kind == "deterministic check command":
+                command = _unticked(one_line(val)) or one_line(val) or None
+            elif not (kind == "subjective" and _NO_SUBJECTIVE_RE.match(val)):
+                add(kind, val)
             continue
-        m_pref = re.match(r"^(?:\*\*)?(objective|subjective)(?:\*\*)?\s*:\s*(.+)$", item, re.I)
-        if m_pref:
-            kind = m_pref.group(1).lower()
-            val = one_line(m_pref.group(2))
-            if val and val.lower() not in NONE_MARKERS:
-                (objective if kind == "objective" else subjective).append(val)
-        elif section in ("objective", "subjective"):
-            val = one_line(item)
-            if val and val.lower() not in NONE_MARKERS:
-                (objective if section == "objective" else subjective).append(val)
-    return objective, subjective
+        inline = re.match(r"^(?:\*\*)?(objective|subjective)(?:\*\*)?\s*:\s*(.+)$", item, re.I)
+        if inline:
+            kind = inline.group(1).lower()
+            if not (kind == "subjective" and _NO_SUBJECTIVE_RE.match(inline.group(2))):
+                add(kind, inline.group(2))
+        elif li and section:
+            add(section, item)
+    if command:
+        for c in criteria:
+            if c["kind"] == "objective":
+                c.setdefault("displayCheckHint", command)
+    return objective, subjective, criteria
 
 
 def _parse_decisions_and_goal(status_path, fallback_goal):
@@ -372,7 +426,7 @@ def parse_cards(paths):
         has_merge = merge_raw is not None
         milestone = _parse_fm_scalar(fm, "milestone") or "Main"
         tests = _parse_tests(body)
-        objective, subjective = _parse_proof_of_completion(body)
+        objective, subjective, criteria = _parse_proof_of_completion(body)
 
         parsed.append({
             "pr": p,
@@ -393,6 +447,7 @@ def parse_cards(paths):
             "tests": tests,
             "objective": objective,
             "subjective": subjective,
+            "proof_criteria": criteria,
         })
 
     by_num = {c["number"]: c for c in parsed}
@@ -446,8 +501,6 @@ def build_mission_plan(parsed_cards, manifest_title):
             problems.append("size (XS|S|M|L|XL)")
         if c["has_merge"] and c["merge_suggest"] not in lint_mission.VALID_MERGE:
             problems.append(f"merge_suggest ({c['merge_suggest']!r}; expected 'me' or 'auto')")
-        if not c["objective"]:
-            problems.append("Proof of Completion (objective)")
         if problems:
             missing_errors.append(f"{c['pr']}: missing or invalid {', '.join(problems)}")
 
@@ -500,6 +553,7 @@ def build_mission_plan(parsed_cards, manifest_title):
         "goal": goal,
         "cards": cards_map,
         "mergeSuggest": merge_suggest,
+        "proofCriteria": [p for c in parsed_cards for p in c["proof_criteria"]],
     }
     decisions_doc = {"schemaVersion": 1, "decisions": decisions}
 
@@ -527,6 +581,12 @@ def build_mission_plan(parsed_cards, manifest_title):
 
 
 parsed_cards = parse_cards(pr_files)
+# why: checked before anything is written or removed, so a refused packet is left as it was
+unproven = [c["pr"] for c in parsed_cards if not any(p["kind"] == "objective" for p in c["proof_criteria"])]
+if unproven:
+    sys.exit("proof criteria missing; wrote nothing:\n" + "\n".join(
+        f"  - {pr}: no objective criterion. Under '## Proof of Completion' add '### Objective' with an item "
+        "'- <metric>: <baseline> -> <target> (check: <command>)' or an invariant that holds at HEAD." for pr in unproven))
 manifest_title = title_opt if title_opt is not None else os.path.basename(root)
 plan_files = build_mission_plan(parsed_cards, manifest_title)
 
@@ -538,6 +598,7 @@ cards = [
         "change": c["change"],
         "needs": c["needs"],
         "wave": c["wave"],
+        "proof_criteria": c["proof_criteria"],
     }
     for c in parsed_cards
 ]
@@ -613,18 +674,21 @@ for sec in sections:
     out += [f"## {heading(sec['title'])}", "", f"See [tdd.html#{sec['id']}](tdd.html#{sec['id']}).", ""]
 
 doc_cards = [(c["number"], c["title"], c["tests"]) for c in parsed_cards]
+proof_lines = {
+    c["number"]: [
+        f"Proof{' (subjective)' if p['kind'] == 'subjective' else ''}: {p['metric']}: {p['baseline']} -> {p['target']}"
+        for p in c["proof_criteria"]
+    ]
+    for c in parsed_cards
+}
 # The closing phases: after the last PR, so the project is done only when both exit checks pass (skills/_shared/closing-sweeps.md, word for word).
-SWEEPS = [
-    ("Performance sweep", "Exit check: every data or interactive surface has a measured time in the real app at or under its budget. "
-     "A miss passes only when the owner accepts it in writing (a D-number)."),
-    ("Bug sweep", "Exit check: every finding is an issue in the repo's tracker, and a merged fix or a written reason closes each one. "
-     "A second walk of every surface finds nothing new."),
-]
 last = max((n for n, _, _ in doc_cards), default=0)
-sweeps = [(last + i, title, check) for i, (title, check) in enumerate(SWEEPS, 1)]
+sweeps = [(last + i, title, check) for i, (title, check) in enumerate(packet_cards.SWEEPS, 1)]
 out += ["## Phases", ""]
 for n, title, _ in doc_cards:
     out += [f"### Ph{n} {title}", ""]
+    for line in proof_lines[n]:
+        out += [line, ""]
 for n, title, check in sweeps:
     out += [f"### Ph{n} {title}", "", check, ""]
 if ears:
