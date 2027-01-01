@@ -1,10 +1,11 @@
 using System.Runtime.CompilerServices;
+using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Control;
 
 namespace Aw.Sindri.Tests.Control;
 
 /// <summary>
-/// This test program as a serve that rotates its log: started with <see cref="Argument"/> and the log's path, it writes before and after a rotation through
+/// This test program as a serve that rotates its log: started with <see cref="Argument"/> and Sindri's home, it writes before and after a rotation through
 /// the console and through a console stream it opened before (the duplicates .NET makes), then exits before any test runs.
 /// </summary>
 internal static class RotatingChild
@@ -24,7 +25,7 @@ internal static class RotatingChild
         using var early = new StreamWriter(Console.OpenStandardError()) { AutoFlush = true };
         Console.Error.WriteLine("console before");
         early.WriteLine("stream before");
-        var rotated = new ServeLogRotation(arguments[at + 1], limit: 1, standard: [1, 2]).Rotate();
+        var rotated = new ServeLogRotation(new SindriSettings(arguments[at + 1], string.Empty), limit: 1, standard: [1, 2]).Rotate();
         Console.Error.WriteLine("console after");
         early.WriteLine("stream after");
         Environment.Exit(rotated ? 0 : 3);

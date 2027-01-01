@@ -7,7 +7,7 @@ using Microsoft.Win32.SafeHandles;
 namespace Aw.Sindri.Infrastructure.Control;
 
 /// <summary>
-/// Rotation of 'logs/serve.log' from inside serve (issue 7354). Whoever started serve (the CLI's shell, the app, launchd, a systemd unit) opened the log and
+/// Rotation of serve's log in 'logs/' from inside serve (issue 7354). Whoever started serve (the CLI's shell, the app, launchd, a systemd unit) opened the log and
 /// handed it over as stdout and stderr, so only serve can move its own writes: the log is renamed, a new one is opened, and every descriptor of this process
 /// that wrote the old one is pointed at it in one step each. Nothing is copied or cut short, so no line is lost: until the switch, writes land in the renamed
 /// file. .NET writes the console through duplicates of stdout and stderr, so moving those two alone would leave serve's own lines in the old file.
@@ -20,52 +20,54 @@ internal sealed class ServeLogRotation : IServeLog
     /// <summary>How many old files stay: 'serve.log.1' (the newest) to 'serve.log.3'.</summary>
     internal const int Kept = 3;
 
-    private readonly string _path;
+    private readonly IReadOnlyList<string> _logs;
     private readonly long _limit;
     private readonly IReadOnlyList<int> _standard;
 
     public ServeLogRotation(SindriSettings settings)
-        : this(Path.Combine(settings.Home, "logs", "serve.log"), Limit, [1, 2])
+        : this(settings, Limit, [1, 2])
     {
     }
 
-    /// <summary>The rotation of <paramref name="path"/> for a process whose output is on <paramref name="standard"/>.</summary>
-    /// <param name="path">The log.</param>
-    /// <param name="limit">The size from which it is rotated.</param>
-    /// <param name="standard">Serve's stdout and stderr: the log is this process's own when one of them holds it.</param>
-    internal ServeLogRotation(string path, long limit, IReadOnlyList<int> standard)
+    /// <summary>The rotation for a process whose output is on <paramref name="standard"/>.</summary>
+    /// <param name="settings">Where the logs are: 'serve.log', and 'serve-daemon.log' for the job of 'sindri serve install-daemon'.</param>
+    /// <param name="limit">The size from which a log is rotated.</param>
+    /// <param name="standard">Serve's stdout and stderr: a log is this process's own when one of them holds it.</param>
+    internal ServeLogRotation(SindriSettings settings, long limit, IReadOnlyList<int> standard)
     {
-        _path = path;
+        _logs = [Path.Combine(settings.Home, "logs", "serve.log"), Path.Combine(settings.Home, "logs", "serve-daemon.log")];
         _limit = limit;
         _standard = standard;
     }
 
-    public bool Rotate()
+    public bool Rotate() => _logs.Any(RotateOne);   // serve writes one of them
+
+    private bool RotateOne(string path)
     {
-        if (!(OperatingSystem.IsMacOS() || OperatingSystem.IsLinux()) || new FileInfo(_path) is not { Exists: true } log || log.Length < _limit
-            || Holding(_path, _standard).Length == 0)
+        if (!(OperatingSystem.IsMacOS() || OperatingSystem.IsLinux()) || new FileInfo(path) is not { Exists: true } log || log.Length < _limit
+            || Holding(path, _standard).Length == 0)
         {
             return false;
         }
 
         // the new file is made and opened before anything is renamed: a full disk or a lack of descriptors leaves the old files as they are
-        var next = _path + ".next";
+        var next = path + ".next";
         Create(next);
         using var opened = Libc.OpenToAppend(next);
         for (var old = Kept - 1; old >= 1; old--)
         {
-            if (File.Exists(Old(old)))
+            if (File.Exists(Old(path, old)))
             {
-                File.Move(Old(old), Old(old + 1), overwrite: true);
+                File.Move(Old(path, old), Old(path, old + 1), overwrite: true);
             }
         }
 
-        File.Move(_path, Old(1), overwrite: true);
-        SwitchTo(next, opened);
+        File.Move(path, Old(path, 1), overwrite: true);
+        SwitchTo(path, next, opened);
         return true;
     }
 
-    private string Old(int number) => string.Create(CultureInfo.InvariantCulture, $"{_path}.{number}");
+    private static string Old(string path, int number) => string.Create(CultureInfo.InvariantCulture, $"{path}.{number}");
 
     private static void Create(string path)
     {
@@ -78,29 +80,29 @@ internal sealed class ServeLogRotation : IServeLog
         new FileStream(path, options).Dispose();
     }
 
-    private void SwitchTo(string next, SafeFileHandle opened)
+    private void SwitchTo(string path, string next, SafeFileHandle opened)
     {
         SafeFileHandle? theirs = null;
         try
         {
-            File.Move(next, _path);
+            File.Move(next, path);
         }
-        catch (IOException) when (File.Exists(_path))
+        catch (IOException) when (File.Exists(path))
         {
             // a second serve or a starter opened the name again in between: its lines stay, and serve writes there too
-            theirs = Libc.OpenToAppend(_path);
+            theirs = Libc.OpenToAppend(path);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            File.Move(Old(1), _path);   // the writes still go there, so it keeps its name and the next pass tries again
+            File.Move(Old(path, 1), path);   // the writes still go there, so it keeps its name and the next pass tries again
             throw;
         }
 
         using (theirs)
         {
             // stdout and stderr first: a duplicate made from here on already leads to the new file, and the list below finds the older ones
-            Move(Holding(Old(1), _standard), theirs ?? opened);
-            Move(Holding(Old(1), OpenDescriptors()), theirs ?? opened);
+            Move(Holding(Old(path, 1), _standard), theirs ?? opened);
+            Move(Holding(Old(path, 1), OpenDescriptors()), theirs ?? opened);
         }
     }
 

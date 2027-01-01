@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Control;
 using Aw.Sindri.Infrastructure.Locks;
 using Aw.Sindri.Tests.Ledger;
@@ -10,9 +11,13 @@ public sealed class ServeLogRotationTests : IDisposable
 {
     private readonly TempHome _home = new();
 
-    private string Log => Path.Combine(_home.Path, "serve.log");
+    private string Log => Path.Combine(_home.Path, "logs", "serve.log");
+
+    public ServeLogRotationTests() => _ = Directory.CreateDirectory(Path.Combine(_home.Path, "logs"));
 
     public void Dispose() => _home.Dispose();
+
+    private ServeLogRotation Rotation(long limit, IReadOnlyList<int> standard) => new(new SindriSettings(_home.Path, string.Empty), limit, standard);
 
     /// <summary>The shell and the app append; launchd or a unit may not.</summary>
     [Theory(Timeout = 60_000), Trait("Lane", "integration")]
@@ -47,7 +52,7 @@ public sealed class ServeLogRotationTests : IDisposable
         File.WriteAllText(Log, "newest");
         using var output = Libc.OpenToAppend(Log);
 
-        var rotated = new ServeLogRotation(Log, limit: 1, standard: [(int)output.DangerousGetHandle()]).Rotate();
+        var rotated = Rotation(limit: 1, standard: [(int)output.DangerousGetHandle()]).Rotate();
 
         Assert.True(rotated);
         Assert.Equal(["newest", "one", "two"], new[] { ".1", ".2", ".3" }.Select(n => File.ReadAllText(Log + n)));
@@ -63,7 +68,7 @@ public sealed class ServeLogRotationTests : IDisposable
         using var output = Libc.OpenToAppend(Log);
         var descriptor = (int)output.DangerousGetHandle();
 
-        Assert.True(new ServeLogRotation(Log, limit: 1, standard: [descriptor]).Rotate());
+        Assert.True(Rotation(limit: 1, standard: [descriptor]).Rotate());
 
         Assert.Equal(8, RandomAccess.GetLength(reader));
         Assert.Equal(0, RandomAccess.GetLength(output));
@@ -77,7 +82,7 @@ public sealed class ServeLogRotationTests : IDisposable
         File.WriteAllText(Log, "newest");
         _ = Directory.CreateDirectory(Log + ".next");
         using var output = Libc.OpenToAppend(Log);
-        var rotation = new ServeLogRotation(Log, limit: 1, standard: [(int)output.DangerousGetHandle()]);
+        var rotation = Rotation(limit: 1, standard: [(int)output.DangerousGetHandle()]);
 
         var failed = Record.Exception(() => rotation.Rotate());
 
@@ -87,12 +92,26 @@ public sealed class ServeLogRotationTests : IDisposable
     }
 
     [Fact, Trait("Lane", "integration")]
+    public void The_log_of_the_launchd_job_is_rotated_too()
+    {
+        var daemon = Path.Combine(_home.Path, "logs", "serve-daemon.log");
+        File.WriteAllText(Log, "of a serve before");
+        File.WriteAllText(daemon, "of the job");
+        using var output = Libc.OpenToAppend(daemon);
+
+        Assert.True(Rotation(limit: 1, standard: [(int)output.DangerousGetHandle()]).Rotate());
+
+        Assert.Equal("of the job", File.ReadAllText(daemon + ".1"));
+        Assert.False(File.Exists(Log + ".1"));
+    }
+
+    [Fact, Trait("Lane", "integration")]
     public void A_log_under_its_limit_stays()
     {
         File.WriteAllText(Log, "short");
         using var output = Libc.OpenToAppend(Log);
 
-        Assert.False(new ServeLogRotation(Log, limit: 100, standard: [(int)output.DangerousGetHandle()]).Rotate());
+        Assert.False(Rotation(limit: 100, standard: [(int)output.DangerousGetHandle()]).Rotate());
         Assert.False(File.Exists(Log + ".1"));
     }
 
@@ -101,7 +120,7 @@ public sealed class ServeLogRotationTests : IDisposable
         var self = Environment.ProcessPath!;
         var dll = string.Equals(Path.GetFileNameWithoutExtension(self), "dotnet", StringComparison.Ordinal) ? typeof(RotatingChild).Assembly.Location : string.Empty;
         var start = new ProcessStartInfo("/bin/sh") { RedirectStandardOutput = true, UseShellExecute = false };
-        foreach (var argument in new[] { "-c", $"exec \"$0\" ${{2:+\"$2\"}} {RotatingChild.Argument} \"$1\" {redirects}", self, Log, dll })
+        foreach (var argument in new[] { "-c", $"exec \"$0\" ${{2:+\"$2\"}} {RotatingChild.Argument} \"$3\" {redirects}", self, Log, dll, _home.Path })
         {
             start.ArgumentList.Add(argument);
         }

@@ -2,7 +2,7 @@ using Aw.Sindri.Core.Control;
 
 namespace Aw.Sindri.Host.Server;
 
-/// <summary>Keeps serve.log within its limit (issue 7354): looks at the start and then every minute.</summary>
+/// <summary>Keeps serve's log within its limit (issue 7354): looks at the start and then every minute.</summary>
 internal sealed partial class ServeLogHost(IServeLog file, TimeProvider clock, ILogger<ServeLogHost> log) : BackgroundService
 {
     internal static readonly TimeSpan Every = TimeSpan.FromMinutes(1);
