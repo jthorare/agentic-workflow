@@ -1,7 +1,7 @@
 # Workflow graphs (Sindri, issue 2258 PR 5)
 
-A workflow is a JSON document Sindri stores as revisions. This page covers what PR 5 ships: the spec, the validator,
-`{{...}}` interpolation and the revision store. Nothing runs a graph yet (PR 6).
+A workflow is a JSON document Sindri stores as revisions. This page covers the spec, validator,
+`{{...}}` interpolation, revisions and blocks. See [proof and merge](sindri-proof-blocks.md).
 
 ## The spec
 
@@ -201,14 +201,6 @@ One node run is one skill block's session (`skills/<name>/block.yaml`), launched
 The branch and commit of `ready_local` are the agent's claim; the host does not check them against the checkout yet. To upgrade a saved workflow, add `reportVersion: 1` to its `run_skill` nodes that have no independent work after them, as `templates/workflows/boards/bug-to-pr.yaml` and `idea-to-pr.yaml` do. A node inside a `for_each` body should not opt in.
 
 **Run.** `GraphWorkflow` and `GraphIterationWorkflow` hand a `run_skill` node to `GraphAgentLoop.RunSkill` behind `Workflow.Patched("graph-run-skill-1")`; the marker is asked only when such a node is about to run, so a history from before it replays its old path. The `LaunchSkillNode` activity (`SkillNodeLaunching`) reads the node, fences each text input that read a reference (`FencedPrompt.Render` with the model port's fence) and marks it file-only (`SkillLaunch.FileOnly`, so `SkillSeed` names `$AW_SINDRI_RUN_DIR/<key>.json` and never the text), places the session as `run_agent` does and builds the request with `RunSkillLaunches.RequestFor`: turn markers on, every input a `<key>.json` fact, and the `github` host group and the push credential only when the block pushes and its push is approved (not built yet, so never today). The `WatchSkillNode` activity (`SkillNodeWatching`) reads the result file at each settled turn end through `SkillResultReader`, records `launch.owner-waiting` with the question redacted, and marks the launch `<id>.owner-waiting` so `IdleSessions` leaves a waiting session alone; the node's timeout still runs. A prompt later than that record ends the wait on the card and on Home, so an answered question is not shown again; a prompted turn that ends without rewriting the result records a new `noResult` wait with no question. A finished result closes the run and leaves by `out` and the outcome; a block-author bug or an end with no result fails the node. A test run without `--with-agents` gets a stand-in (`would have: run skill ...`) and starts nothing. A `run_skill` node's tokens count toward the run's budget (#5029). Over budget, the node fails `SND-GRAPH-135` and starts no session, behind `Workflow.Patched("graph-run-skill-budget-1")`.
-
-## The `proof_evaluate` and `board_card_merge` blocks
-
-`ProofEvaluateBlock` and `BoardCardMergeBlock` (Core) call `IProofGatePort` and `IBoardMergePort`. The live ports are `CardProofGate` and `WorkflowBoardCardMerger` (`Features/Boards`), each in a scope of its own. Both ports are in `GraphTestBindings.Bound`. The pages are [`proof_evaluate`](../workflows/blocks/proof_evaluate.md) and [`board_card_merge`](../workflows/blocks/board_card_merge.md).
-
-**Trust.** `WorkflowBoardCardMerger` trusts neither the node's config nor another node's output. `OwnerWorkflowAuthority` reads the run, the workflow and the newest `workflow.activated` event, and only a `human:` actor that isn't the Mate passes. `WorkflowMergeApproval` reads the answer from the `workflow.answered` event. The workflow takes an answer just before the ledger records it, so it waits up to 10 seconds for the event. The proof is checked on the card's row under the card's lock.
-
-**Merge.** `MergeCardService.ForWorkflow` runs the same checks as the Merge button, but never merges past a missing review. The `board.card.merged` event says `workflowProven` or `workflowApproved`.
 
 ## The `board_settle` block (boards REQ-9, REQ-10)
 
