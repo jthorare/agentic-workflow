@@ -50,7 +50,7 @@ internal sealed partial class HomeView : UserControl
         }
 
         _live = home.IsLive;
-        if (_live)
+        if (_live && !home.IsComingUp)
         {
             Hold(home.Clock);
         }

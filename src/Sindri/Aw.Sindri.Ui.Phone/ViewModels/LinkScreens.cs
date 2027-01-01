@@ -179,9 +179,13 @@ internal sealed class LinkScreens
             Screen = _home;
             shown?.Invoke();
             _home.IsCovered = false;   // before the state: the tabs are up again, and measured
+            _home.ComeUp(state);
+        }
+        else
+        {
+            _home.Follow(state);
         }
 
-        _home.Follow(state);
         if (!off)
         {
             Tell(off: false);
