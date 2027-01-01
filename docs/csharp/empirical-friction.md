@@ -31,11 +31,15 @@ The collector reads four local sources and enforces anchor gating so Wednesday r
 | Source | Input | Role |
 | --- | --- | --- |
 | Git churn | `git log --format=%H%x00%s --name-only` (no author emails) | Anchor: revert (`+2`) and explicit hotfix (`+1`, matching `hotfix`, `bugfix`, `rollback`, `backout`, or `workaround`) commits grouped by area. |
-| Workflow runs | `$AW_SINDRI_HOME/views.db` (`view_workflow_runs`) | Anchor: failed or timed-out runs (`+2`) grouped by workflow slug. |
+| Workflow runs | `$AW_SINDRI_HOME/views.db` (`view_workflow_runs`) | Anchor: failed or timed-out runs (`+2`) of the revision that ran last, grouped by workflow slug. |
 | Review archive | `$AW_DIR/reviews/*.json` | Corroboration only (`+1` per finding in a git-anchored area). |
 | Heavy waits | `$AW_STATE_DIR/locks/heavy-waited.log` (48h window) | Corroboration only (`+1` per matched wait, capped at `+3`, on anchored clusters). |
 
 Review findings and `heavy.sh` waits never open standalone clusters. The collector skips auxiliary review files (`*-deps.json`, `*-duplicates.json`, `*-dispositions.json`, `*-lens-*.json`, `*-result-*.json`, `*-worklist.json`, `*-triage.json`, `*-verifier.json`, `*-meta.json`, `*.pr.json`, `*.plan.json`, `*.post*.json`, `*.response.json`, `*.address-*.json`, `*.threads-all.json`, `*.architecture.json`), malformed JSON files, and symlinks. Unreadable sources degrade to `"skipped"` so other sources still report.
+
+Only the revision of a workflow's last started run counts, because a newer revision may already hold the fix. Test runs and reruns decide this only when the workflow has no other run. Failures of other revisions appear in `evidenceCounts.replacedRevisionFailures` and add nothing to the score. A workflow with no failure on that revision gets no cluster. Each workflow cluster has `lastFailedAt`, so a reader can see when a burst ended.
+
+The heavy-wait count covers the whole repo. It is the same number on every cluster and says nothing about one workflow or area.
 
 ## WAL-safe SQLite snapshots
 
@@ -79,7 +83,7 @@ Stdout contains one JSON object:
       "kind": "code-area",
       "area": "src/auth",
       "topic": "src/auth reverts and review repeats",
-      "summary": "src/auth: 1 revert, 1 hotfix, 1 review finding, 2 heavy waits (90s)",
+      "summary": "src/auth: 1 revert, 1 hotfix, 1 review finding, 2 heavy waits repo-wide (90s)",
       "score": 6,
       "signals": ["git", "reviews", "heavy"],
       "paths": ["src/auth/login.ts"],
