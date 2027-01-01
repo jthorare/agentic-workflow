@@ -15,4 +15,12 @@ internal sealed record AgentNodeRef(WorkflowRunId Run, NodeId Node, int ItemInde
     public int TurnIndex { get; init; }
     public ColdSwitchBrief? Brief { get; init; }
     public int PivotNumber => Math.Max(1, TurnIndex);
+
+    // The five lines a session needs to pick the work up cold. The work itself is in the worktree both sessions use, so the lines point there instead of copying it.
+    internal ColdSwitchBrief Handoff() => new(
+        $"Finish the task of node '{Node.Value}' below. Another agent started it.",
+        "The previous agent stopped mid-task (usage limit or a switch after a stall or request). Its commits and uncommitted edits are in this worktree.",
+        "Run 'git status' and 'git diff' here first. Check which pushes, PRs and comments already exist.",
+        "Continue from what is there. Do not redo, revert or discard it.",
+        "none");
 }

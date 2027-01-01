@@ -225,7 +225,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
             From = started.Launched.Agent,
             After = after,
             TurnIndex = reference.TurnIndex + 1,
-            Brief = AgentNodeLaunching.Handoff(reference),
+            Brief = reference.Handoff(),
         };
 
     // Launches the continuation. A node that can't start it fails with 'why' the first agent stopped too, and 'Started' then stays the earlier launch.

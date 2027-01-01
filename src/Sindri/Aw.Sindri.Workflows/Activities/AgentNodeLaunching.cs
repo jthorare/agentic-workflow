@@ -4,7 +4,6 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Core.Handoff;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
@@ -136,7 +135,7 @@ internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, Graph
         var brief = RunAgentBrief.Render(address, token, task);
         if (node.Pivot)
         {
-            brief = reading.FencedHandoff(node.Brief ?? Handoff(node)) + "\n\n" + brief;
+            brief = reading.FencedHandoff(node.Brief ?? node.Handoff()) + "\n\n" + brief;
         }
 
         var pushApproved = parsed.AllowPush && placed.RepoAllowsPush && !string.Equals(read.Run.Mode, WorkflowRunMode.Test, StringComparison.Ordinal);
@@ -149,14 +148,6 @@ internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, Graph
 
         return RunAgentLaunches.WithPush(RunAgentLaunches.ReadingOnly(request, placed.ReadOnlyPaths), pushApproved);
     }
-
-    // The five lines a session needs to pick the work up cold. The work itself is in the worktree both sessions use, so the lines point there instead of copying it.
-    internal static ColdSwitchBrief Handoff(AgentNodeRef node) => new(
-        $"Finish the task of node '{node.Node.Value}' below. Another agent started it.",
-        "The previous agent stopped mid-task (usage limit or a switch after a stall or request). Its commits and uncommitted edits are in this worktree.",
-        "Run 'git status' and 'git diff' here first. Check which pushes, PRs and comments already exist.",
-        "Continue from what is there. Do not redo, revert or discard it.",
-        "none");
 
     /// <summary>The repo checkout, the agent and the read-only checkouts from the live profile; the run's item, or one made from the run's id when it has none. A 'run_skill' node is placed the same way.</summary>
     /// <param name="config">The node's config.</param>
