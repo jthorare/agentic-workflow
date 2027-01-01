@@ -50,6 +50,7 @@ public sealed class AskMateTests
         var again = await _world.Ask(AskMateWorld.CardAgent()).Handle(new AskMateRequest(id, AskMateWorld.CardId, "Is ENG-1 blocked?", TimeoutSeconds: 30), Token);
 
         Assert.Equal(("answered", "No, ready to ship."), (again.Value.Status, again.Value.Answer));
+        Assert.Equal(id, Assert.Single(_world.Phones.Questions));
         _ = Assert.Single(_world.Chat.Terminal.Typed);
     }
 

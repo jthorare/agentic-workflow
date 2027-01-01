@@ -34,6 +34,8 @@ public sealed partial class WriteAttributionTests
         ["POST /sindri/remote/devices/{id}/revoke"] = "only the command.handled audit row names the caller (RemoteSessionTests proves a session's)",
         ["POST /app/pair"] = "a paired device's, on the remote port only: on Sindri's own port it is refused for every caller (RemotePortIsolationAndAuthTests); on the remote port its only event is the command.handled row with the actor remote:pairing (RemotePairingExchangeTests)",
         ["POST /app/ticket"] = "a paired device's, on the remote port only: on Sindri's own port it is refused for every caller (RegisterBeforeRecheckRevokeTests), and it writes no ledger event",
+        ["PUT /app/push"] = "a paired device's, for itself only: on Sindri's own port it is refused for every caller, and its only event is the command.handled row (RemotePushAddressTests)",
+        ["DELETE /app/push"] = "a paired device's, for itself only: on Sindri's own port it is refused for every caller, and its only event is the command.handled row (RemotePushAddressTests)",
         ["POST /sindri/views/rebuild"] = "replays the ledger into views.db: it appends no event",
         ["POST /sindri/todos/note/check"] = "a dry check: writes nothing to the vault, the profile or the ledger (CheckTodoNoteService.cs:16)",
         ["POST /sindri/todos/note/set"] = "edits the live profile file through TodoNoteProfileEdit (SetTodoNoteService.cs:9): writes no ledger event",

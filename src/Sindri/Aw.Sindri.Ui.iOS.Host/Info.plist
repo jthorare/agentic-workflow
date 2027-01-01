@@ -22,14 +22,12 @@
   </array>
   <key>UILaunchScreen</key>
   <dict/>
-  <key>UIUserInterfaceStyle</key>
-  <string>Dark</string>
   <key>UISupportedInterfaceOrientations</key>
   <array>
     <string>UIInterfaceOrientationPortrait</string>
   </array>
   <key>NSFaceIDUsageDescription</key>
-  <string>Sindri asks for Face ID before it shows your computers.</string>
+  <string>Sindri asks to unlock before it shows your computers.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Sindri connects to your computers on your own network.</string>
 </dict>

@@ -31,7 +31,7 @@ public sealed class PhoneTerminalKeyRowTests
     // 433 is one of the two panes of the open phone
     [Theory]
     [InlineData("closed", 381, 1.0)]
-    [InlineData("wall", 360, 1.0)]   // the closed phone's Wall: a key is narrower than 44, and all eight still show
+    [InlineData("wall", 360, 1.0)]   // eight 44-point keys and their margins
     [InlineData("pane", 433, 1.0)]
     [InlineData("open", 866, 1.0)]
     [InlineData("open-large", 866, 1.5)]
@@ -45,7 +45,7 @@ public sealed class PhoneTerminalKeyRowTests
         var keys = Keys(window);
         var areas = keys.ConvertAll(k => new Rect(k.TranslatePoint(default, window)!.Value, k.Bounds.Size));
         _ = Assert.Single(areas.Select(static a => a.Y).Distinct());
-        Assert.All(areas, a => Assert.True(a.Left >= 0 && a.Right <= width && a.Height >= 44, string.Create(CultureInfo.InvariantCulture, $"{a} in {width}")));
+        Assert.All(areas, a => Assert.True(a.Left >= 0 && a.Right <= width && a.Width >= 44 && a.Height >= 44, string.Create(CultureInfo.InvariantCulture, $"{a} in {width}")));
         Assert.True(areas.Max(static a => a.Width) - areas.Min(static a => a.Width) <= 1, "the keys differ in width");
         var row = Row(keys);
         Assert.True(row.Extent.Width <= row.Viewport.Width + 0.5, string.Create(CultureInfo.InvariantCulture, $"the row is {row.Extent.Width} in {row.Viewport.Width}"));
@@ -56,6 +56,7 @@ public sealed class PhoneTerminalKeyRowTests
     [InlineData("closed-large", 381, 1.5)]
     [InlineData("closed-largest", 381, Largest)]
     [InlineData("pane-large", 433, 1.5)]
+    [InlineData("below-minimum", 359, 1.0)]
     [InlineData("narrow", 300, 1.0)]
     public Task Keys_whose_words_don_t_fit_are_swiped_in_the_same_row(string name, int width, double text) => OnUi(text, async () =>
     {
