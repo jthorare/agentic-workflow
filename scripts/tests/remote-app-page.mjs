@@ -77,7 +77,7 @@ async function page(over = {}) {
     if (path.endsWith('/terminal')) { return { ok: false, status: state.pane ? 409 : 400, json: async () => ({ title: state.pane ?? 'SND-API-001' }) }; }
     if (state.answer === 0) { throw new Error('no answer'); }
     const status = path === '/app/ready' ? state.ready : path === '/app/pair' ? 200 : state.answer;
-    const refused = { title: status === 503 ? 'SND-REMOTE-004' : 'SND-REMOTE-001' };
+    const refused = state.problem ?? { title: status === 503 ? 'SND-REMOTE-004' : 'SND-REMOTE-001' };
     state.onReply?.(path, init);
     return { ok: status === 200, status, json: async () => (status === 200 ? answers()[path] : refused) };
   };
@@ -237,6 +237,18 @@ const tests = {
     state.ready = 200;
     await tick();
     assert.equal(byId('board').hidden, false);
+    assert.equal(byId('banner').textContent, '');
+  },
+  'a computer that has not read its agents yet gets a calm line, and the next read clears it': async () => {
+    const { byId, state, list, tick } = await page();
+    await list();
+    state.answer = 503;
+    state.problem = { title: 'SND-SESSION-002', detail: 'the agent list is not read yet' };
+    await tick();
+    assert.match(byId('banner').textContent, /^Reading the agent list…/);
+    assert.equal(byId('rows').all('b').length, 1);
+    state.answer = 200;
+    await tick();
     assert.equal(byId('banner').textContent, '');
   },
   'GitHub data that is old, or that was never read, says so': async () => {
