@@ -194,7 +194,7 @@ test_rename_out_of_an_area_selects_the_area() {
   git -C "$repo" mv scripts/db.sh docs/db.sh && git -C "$repo" commit -qm move
   got="$(cd "$repo" && main pull_request "$base" trunk trunk)"
   rm -rf "$repo"
-  [ "$got" = "$(printf 'bash=true\ndotnet=false\ntla=false')" ] \
+  [ "$got" = "$(printf 'bash=true\ndotnet=false\ntla=false\nscaffold=false')" ] \
     || { echo "FAIL: a rename out of scripts/ must select bash, got: $got"; exit 1; }
   echo "PASS: test_rename_out_of_an_area_selects_the_area"
 }
@@ -206,7 +206,7 @@ test_non_ascii_filename_in_an_area_selects_the_area() {
   git -C "$repo" add -A && git -C "$repo" commit -qm accent
   got="$(cd "$repo" && main pull_request "$base" trunk trunk)"
   rm -rf "$repo"
-  [ "$got" = "$(printf 'bash=true\ndotnet=false\ntla=false')" ] \
+  [ "$got" = "$(printf 'bash=true\ndotnet=false\ntla=false\nscaffold=false')" ] \
     || { echo "FAIL: a non-ASCII file in scripts/ must select bash, got: $got"; exit 1; }
   echo "PASS: test_non_ascii_filename_in_an_area_selects_the_area"
 }
