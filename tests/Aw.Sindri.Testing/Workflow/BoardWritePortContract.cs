@@ -65,7 +65,8 @@ public abstract class BoardWritePortContract
         var newer = await port.UpsertCard(card with { Notes = "Diagnosis two" }, Token);
 
         Expect.True(first.IsSuccess, first.IsError ? first.Error.ToString() : "expected success");
-        Expect.Equal((true, false, false, false, true), (first.Value.Changed, same.Value.Changed, without.Value.Changed, still.Value.Changed, newer.Value.Changed));
+        Expect.Equal((true, false), (first.Value.Changed, same.Value.Changed));
+        Expect.Equal((false, false, true), (without.Value.Changed, still.Value.Changed, newer.Value.Changed));
         Expect.Equal((first.Value.CardId, first.Value.Version), (newer.Value.CardId, newer.Value.Version));
     }
 
