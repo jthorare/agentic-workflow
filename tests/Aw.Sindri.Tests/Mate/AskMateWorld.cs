@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.Mate;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.PhonePush;
 
 namespace Aw.Sindri.Tests.Mate;
 
@@ -17,6 +18,8 @@ internal sealed class AskMateWorld
     public const string CardId = "crd_0123456789abcdef";
     public const string OtherCardId = "crd_fedcba9876543210";
     public const string Launch = "LCH-00000000000000000000000000000001";
+
+    public FakePhoneSends Phones { get; } = new();
 
     public MateChatWorld Chat { get; } = new();
 
@@ -39,13 +42,13 @@ internal sealed class AskMateWorld
     public static CallerContext CardAgent(string launch = Launch) => A.Caller().Launched(launch).Build();
 
     public IService<AskMateRequest, MateAskView> Ask(CallerContext? caller = null) =>
-        new AskMateService(Chat.Seats(), Chat.Terminal, Gate, Rights(caller));
+        new AskMateService(Chat.Seats(), Chat.Terminal, Gate, Rights(caller), Phones);
 
     public IService<GetMateAskRequest, MateAskView> Read(CallerContext? caller = null) =>
         new GetMateAskService(Gate, Rights(caller));
 
     public IService<AnswerMateAskRequest, MateAskView> Answer(CallerContext? caller = null) =>
-        new AnswerMateAskService(Gate, Rights(caller));
+        new AnswerMateAskService(Gate, Rights(caller), Phones);
 
     private MateAskRights Rights(CallerContext? caller) =>
         new(new FixedCallerContextAccessor(caller ?? CardAgent()), Cards, Live, Scrubber);

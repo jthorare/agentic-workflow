@@ -3,8 +3,8 @@
 //   [--with-lane-budgets | --skip-lane-budgets]
 // Regressions are data (exit 0). An incomplete probe takes command_gate's failed edge.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { readFileSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -58,29 +58,19 @@ function queryPlans(home) {
   for (const [name, statements] of Object.entries(queries)) {
     const source = resolve(home, name);
     if (!statSync(source, { throwIfNoEntry: false })) continue;
-    step = "backing up " + name;
-    const dir = mkdtempSync(join(tmpdir(), "perf-sweep-"));
-    // Use a fixed .backup target in a private directory. No paths enter SQLite shell commands.
-    function sqlite(database, command) {
+    step = "checking query plans for " + name;
+    // Ask the live file. EXPLAIN QUERY PLAN reads the schema but no rows, and WAL readers don't wait for writers.
+    // A copy of a large database may never end: each write from another process restarts .backup.
+    for (const query of statements) {
       const timeout = deadline - Date.now();
       if (timeout <= 0) throw new Error("SQLite probe timed out");
-      return execFileSync("sqlite3", [
-        "-batch", "-init", "/dev/null", "-readonly", "-cmd", ".timeout 2000", database, command,
-      ], { cwd: dir, encoding: "utf8", stdio: "pipe", timeout });
+      const plan = execFileSync("sqlite3", [
+        "-batch", "-init", "/dev/null", "-readonly", "-cmd", ".timeout 2000", source, "EXPLAIN QUERY PLAN " + query,
+      ], { encoding: "utf8", stdio: "pipe", timeout });
+      if (/\bSCAN\b/.test(plan)) scans.push(query);
+      else if (!/\bSEARCH\b/.test(plan)) throw new Error("Unknown SQLite plan");
     }
-    try {
-      sqlite(source, ".backup snapshot.db");
-      step = "checking query plans for " + name;
-      // Only the finished backup is immutable. It needs no WAL side files to open read-only.
-      for (const query of statements) {
-        const plan = sqlite("file:snapshot.db?immutable=1", "EXPLAIN QUERY PLAN " + query);
-        if (/\bSCAN\b/.test(plan)) scans.push(query);
-        else if (!/\bSEARCH\b/.test(plan)) throw new Error("Unknown SQLite plan");
-      }
-      checked.push(name);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    checked.push(name);
   }
   return { checked, scans };
 }
@@ -116,7 +106,7 @@ try {
 
   step = "heavy wait log";
   const { longestWaits, ...waits } = heavyWaits(stateDir);
-  step = "SQLite backup or query plan";
+  step = "SQLite query plan";
   const { checked, scans } = queryPlans(home);
   const budgets = values["with-lane-budgets"] ? laneBudgets() : null;
   const laneOverBudget = budgets?.count ?? 0;
