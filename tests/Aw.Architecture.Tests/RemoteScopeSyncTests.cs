@@ -60,6 +60,9 @@ public sealed class RemoteScopeSyncTests
         ["FocusRexSession"] = "HandleBlock",
     };
 
+    // These OwnerOnly writes take the device ID from the paired caller, never from the request.
+    private static bool IsPushAddress(string name) => name is "SetPushAddress" or "ClearPushAddress";
+
     [Fact]
     public void The_scope_contains_only_catalog_actions_and_never_local_commands()
     {
@@ -68,7 +71,7 @@ public sealed class RemoteScopeSyncTests
         foreach (var name in listed)
         {
             Assert.True(rows.Contains(name), $"{ScopeLine(name)}: {name} needs a catalog row or removal from RemoteScope.");
-            var localOwner = rows[name].Any(r => r.OwnerOnly) && !_person.ContainsKey(name) && !_chat.ContainsKey(name);
+            var localOwner = rows[name].Any(r => r.OwnerOnly) && !_person.ContainsKey(name) && !_chat.ContainsKey(name) && !IsPushAddress(name);
             Assert.False(_local.Contains(name) || localOwner,
                 $"{ScopeLine(name)}: {name} is local. Remove it from RemoteScope and use OwnerCaller.RefusalUnlessOwner in {name}Service.");
         }
@@ -122,7 +125,12 @@ public sealed class RemoteScopeSyncTests
             Assert.Fail($"{SourceLine(service, "OwnerCaller." + local + "(")}: {name} in {service.Name} must use OwnerCaller.{expected} instead of OwnerCaller.{local}.");
         }
 
-        if (!_chain.Contains(name) && !_chat.ContainsKey(name))
+        if (IsPushAddress(name))
+        {
+            Assert.True(calls.Any(m => m.DeclaringType?.Name == "PushCaller" && m.Name == "Device"),
+                $"{ScopeLine(name)}: {name} in {service.Name} must call PushCaller.Device.");
+        }
+        else if (!_chain.Contains(name) && !_chat.ContainsKey(name))
         {
             Assert.True(owner.Contains(expected), $"{ScopeLine(name)}: {name} in {service.Name} must call OwnerCaller.{expected}.");
         }
