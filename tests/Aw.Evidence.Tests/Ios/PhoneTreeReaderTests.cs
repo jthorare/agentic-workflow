@@ -25,9 +25,13 @@ public sealed class PhoneTreeReaderTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public void A_deeper_tree_and_anything_else_is_refused()
-    {
+    public void A_deeper_tree_is_refused_because_the_driver_cut_it() =>
         Assert.Contains("deeper than", PhoneTreeReader.Read(Nested(65)).Error.Message, StringComparison.Ordinal);
-        Assert.All(new[] { "", "{}", "[]", """{"root":{"type":1}}""" }, static text => Assert.True(PhoneTreeReader.Read(Encoding.UTF8.GetBytes(text)).IsError));
-    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("")]
+    [InlineData("{}")]
+    [InlineData("[]")]
+    [InlineData("""{"root":{"type":1}}""")]
+    public void Anything_else_is_refused(string text) => Assert.True(PhoneTreeReader.Read(Encoding.UTF8.GetBytes(text)).IsError);
 }

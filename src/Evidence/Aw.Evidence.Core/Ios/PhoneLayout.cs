@@ -54,13 +54,13 @@ public static class PhoneLayout
     private static List<LintFinding> Controls(PhoneShown shown, ViewportSize size)
     {
         var controls = shown.Controls;
-        List<LintFinding> findings = [.. PageLint.Check(new PageSnapshot([.. controls.Select(static c => Element(c.Node))], size))];
-        foreach (var (node, _) in controls.Where(static c => !c.IsCut && (c.Node.Width < TouchTarget - Slack || c.Node.Height < TouchTarget - Slack)))
+        List<LintFinding> findings = [.. PageLint.Check(new PageSnapshot([.. controls.Select(Element)], size))];
+        foreach (var (node, _, _) in controls.Where(static c => !c.IsCut && (c.Node.Width < TouchTarget - Slack || c.Node.Height < TouchTarget - Slack)))
         {
             findings.Add(new(LintRule.TouchTarget, Label(node), Text($"{node.Width:0.#}x{node.Height:0.#} points; a finger needs {TouchTarget}x{TouchTarget}")));
         }
 
-        findings.AddRange(PageLint.Check(new PageSnapshot([.. shown.Texts.Select(static t => Element(t.Node))], size)).Where(static f => f.Rule is LintRule.PhoneOverflow or LintRule.UnresolvedPlaceholder));
+        findings.AddRange(PageLint.Check(new PageSnapshot([.. shown.Texts.Select(Element)], size)).Where(static f => f.Rule is LintRule.PhoneOverflow or LintRule.UnresolvedPlaceholder));
         return findings;
     }
 
@@ -117,7 +117,7 @@ public static class PhoneLayout
     private static int Out(double edge) => (int)Math.Ceiling(edge - 0.01);
 
     // The driver tells no style, and a phone has no hover: the rules that read them find nothing.
-    private static PageElement Element(PhoneNode node) => new(Label(node), Inset(node.Box), node.Text ?? string.Empty, _noStyle, HasHoverState: true, HasFocusState: true);
+    private static PageElement Element(PhoneShownNode shown) => new(Label(shown.Node), Inset(shown.Seen), shown.Node.Text ?? string.Empty, _noStyle, HasHoverState: true, HasFocusState: true);
 
     private static string Label(PhoneNode node)
     {

@@ -96,6 +96,14 @@ public sealed class PhoneLayoutTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_card_that_scrolls_under_the_tab_bar_does_not_overlap_it()
+    {
+        var list = Phone.Node("ScrollContentPresenter", new Region(0, 100, 380, 490), children: [Phone.Node("Button", new Region(0, 500, 380, 180))]);
+
+        Assert.Empty(Rules(Phone.Screen(IosPose.Closed, Phone.Node("Button", new Region(0, 592, 76, 52)), list)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void Overlap_and_the_right_edge_fail_a_frame_and_edges_almost_in_line_are_advice()
     {
         var findings = PhoneLayout.Check(

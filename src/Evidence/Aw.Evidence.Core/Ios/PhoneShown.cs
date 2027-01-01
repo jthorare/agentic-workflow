@@ -13,7 +13,8 @@ internal sealed record PhoneShown(IReadOnlyList<PhoneShownNode> Controls, IReadO
     {
         List<PhoneShownNode> controls = [];
         List<PhoneShownNode> texts = [];
-        Walk(root, root.Box, inControl: false, controls, texts);
+        const double Wide = 1e6;   // only the height of the screen cuts: what passes its right edge has to be found, not hidden
+        Walk(root, new Box(root.X - Wide, root.Y, 2 * Wide, root.Height), inControl: false, controls, texts);
         return new PhoneShown(controls, texts);
     }
 
@@ -30,7 +31,7 @@ internal sealed record PhoneShown(IReadOnlyList<PhoneShownNode> Controls, IReadO
         var seen = Common(node.Box, window);
         if (seen is not null)
         {
-            Keep(new PhoneShownNode(node, seen.W < node.Width - Slack || seen.H < node.Height - Slack), inControl, controls, texts);
+            Keep(new PhoneShownNode(node, seen, seen.W < node.Width - Slack || seen.H < node.Height - Slack), inControl, controls, texts);
         }
 
         // only a scrolling part hides what is outside it
