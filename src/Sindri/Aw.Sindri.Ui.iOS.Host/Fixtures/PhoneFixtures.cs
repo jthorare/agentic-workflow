@@ -175,13 +175,13 @@ internal static partial class PhoneFixtures
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
         var api = new SindriApiClient(new HttpClient(new Canned(sample)), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
-        var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), new YesOwner(), null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no secret is read; its owner check says yes to every question
+        var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), new YesOwner(), null!, TimeProvider.System, static _ => { }) { Snapshots = sample.Kept };   // why: a fixture answers nothing, so no secret is read; its owner check says yes to every question
         var home = new HomeViewModel(_studio, Wait, Skip, show =>
         {
             shows?.Invoke(show);
             return [.. PhoneTabs.All.Select(k => k.Page(context, SampleTab(k.Label, context, sample)))];
         }, banner: new AwayBanner(hasNetwork: () => hasNetwork));
-        foreach (var page in home.Pages)
+        foreach (var page in sample.Kept is null ? home.Pages : [])
         {
             page.Model.Reload.Execute(parameter: null);
         }

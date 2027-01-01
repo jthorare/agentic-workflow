@@ -76,7 +76,8 @@ internal sealed partial class BoardsViewModel
         }
     }
 
-    private void ReadShown() => Reading = Shown is { } card ? Read(card) : Task.CompletedTask;
+    // why: a kept board shows before there is a link, and a read that reached nothing would put an error on its card
+    private void ReadShown() => Reading = Kept is null && Shown is { } card ? Read(card) : Task.CompletedTask;
 
     private Task Read(PhoneBoardCard card) => Task.WhenAll(ReadTalkThenSession(card), FindIssue(card));
 

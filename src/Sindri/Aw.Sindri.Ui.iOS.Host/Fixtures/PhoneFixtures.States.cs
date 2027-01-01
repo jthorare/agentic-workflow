@@ -12,6 +12,9 @@ internal static partial class PhoneFixtures
         ["2e-use-a-key-copy-refused"] = CopyRefused,
         ["6q-boards-card-gone"] = CardGone,
         ["6r-card-link-failed"] = LinkFailed,
+        ["6n-boards-kept"] = static () => Kept("Boards"),
+        ["7n-needs-you-kept"] = static () => Kept("Needs You"),
+        ["10n-usage-kept"] = static () => Kept("Usage"),
         ["L3b-lock-settings-refused"] = LockRefused,
     };
 

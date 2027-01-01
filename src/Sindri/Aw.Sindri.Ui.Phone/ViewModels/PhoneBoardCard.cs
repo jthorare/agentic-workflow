@@ -74,6 +74,9 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     /// <summary>Gets a value indicating whether the card can be moved.</summary>
     public bool CanMove => Moves.Count > 0;
 
+    /// <summary>Gets a value indicating whether Sindri said all this in this run of the app, so that it can be changed. False for a card that this phone kept.</summary>
+    public bool IsConfirmed { get; private set => Set(ref field, value); } = true;
+
     /// <summary>Gets its replies, or null.</summary>
     public CardTalk? Talk { get; }
 
@@ -165,6 +168,19 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
         }
 
         Asks();
+    }
+
+    /// <summary>The board on the screen is one that this phone kept, or was read.</summary>
+    /// <param name="kept">Whether it was kept.</param>
+    internal void ShowKept(bool kept)
+    {
+        if (IsConfirmed != kept)
+        {
+            return;   // why: this is said after every read, and nearly always the same
+        }
+
+        IsConfirmed = !kept;
+        Talk?.IsHeld = kept;
     }
 
     /// <summary>The issue's web page was found.</summary>

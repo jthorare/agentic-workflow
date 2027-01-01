@@ -59,6 +59,7 @@
         <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
       </StackPanel>
     </Border>
+    <TextBlock Classes="phone-caption" Margin="0,8,0,8" Text="{Binding Kept}" TextWrapping="Wrap" IsVisible="{Binding Kept, Converter={x:Static ObjectConverters.IsNotNull}}" />
     <TextBlock Classes="phone-caption" Margin="0,8,0,0" Text="{Binding SourceText}" TextWrapping="Wrap" IsVisible="{Binding SourceText, Converter={x:Static ObjectConverters.IsNotNull}}" />
   </StackPanel>
   </ScrollViewer>

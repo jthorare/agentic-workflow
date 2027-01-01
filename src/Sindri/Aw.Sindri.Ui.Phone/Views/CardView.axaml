@@ -18,7 +18,7 @@
       <StackPanel Spacing="6">
         <TextBlock Classes="phone-strong" Text="{Binding Title}" />
         <!-- Right under the title, so a move needs no scrolling on the closed phone. -->
-        <Expander Header="Move to" CornerRadius="{DynamicResource Radius.MD}" FontSize="{DynamicResource Phone.Size.Caption}" HorizontalAlignment="Left" IsVisible="{Binding CanMove}">
+        <Expander Header="Move to" CornerRadius="{DynamicResource Radius.MD}" FontSize="{DynamicResource Phone.Size.Caption}" HorizontalAlignment="Left" IsVisible="{Binding CanMove}" IsEnabled="{Binding IsConfirmed}">
           <ItemsControl ItemsSource="{Binding Moves}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:PhoneChoice">
@@ -49,7 +49,7 @@
     </Border>
     <Button Classes="phone small primary" Content="Answer in Needs You" Command="{Binding AnswerThere}" IsVisible="{Binding IsInNeedsYou}" />
 
-    <Border Classes="phone-card" Padding="12" IsVisible="{Binding HasTalk}">
+    <Border Classes="phone-card" Padding="12" IsVisible="{Binding HasTalk}" IsEnabled="{Binding IsConfirmed}">
       <StackPanel Spacing="8">
         <StackPanel Spacing="4" IsVisible="{Binding Talk.LastMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
           <TextBlock Classes="phone-caption" Text="The agent said" />

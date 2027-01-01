@@ -6,9 +6,7 @@ namespace Aw.Sindri.Ui.Phone.Snapshots;
 /// <param name="At">When it was read.</param>
 /// <param name="Boards">The boards.</param>
 /// <param name="Board">The board that showed.</param>
-#pragma warning disable MA0182 // why: only the tests use it until the tabs do, in the next commit
 internal sealed record BoardsSnapshot(DateTimeOffset At, IReadOnlyList<BoardRowView> Boards, ComposedBoardView Board) : ISnapshot
-#pragma warning restore MA0182
 {
     /// <summary>Takes what the phone draws of a read. The notes of a card stay off the disk: they are long, and a person reads them after the fresh read.</summary>
     /// <param name="at">When it was read.</param>
