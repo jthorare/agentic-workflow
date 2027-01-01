@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -430,7 +431,7 @@ public sealed class OpenDuoTests : IDisposable
     });
 
     private static string Asked(int n, string reason = "a run asks") => $$"""
-        {"id":"question:nightly@3:{{n.ToString(System.Globalization.CultureInfo.InvariantCulture)}}:ask","kind":"question","label":"workflow","subject":null,"item":null,"title":"Ship {{n.ToString(System.Globalization.CultureInfo.InvariantCulture)}}?","reason":"{{reason}}","repo":null,"urgency":"colour",
+        {"id":"question:nightly@3:{{n.ToString(CultureInfo.InvariantCulture)}}:ask","kind":"question","label":"workflow","subject":null,"item":null,"title":"Ship {{n.ToString(CultureInfo.InvariantCulture)}}?","reason":"{{reason}}","repo":null,"urgency":"colour",
         "since":"2026-01-01T00:00:00Z","recordedOnly":false,"notice":null,"answerKind":"text","primaryAction":null,"actions":[],"cli":"x"}
         """;
 
@@ -445,16 +446,21 @@ public sealed class OpenDuoTests : IDisposable
 
     private static double Left(Control control, Window window) => control.TranslatePoint(default, window)!.Value.X;
 
-    private static bool IsRow(Button row, int n) => row.DataContext is ListRow { Title: var title } && string.Equals(title, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Ship {n}?"), StringComparison.Ordinal);
+    private static bool IsRow(Button row, int n) =>
+        string.Equals((row.DataContext as ListRow)?.Title, string.Create(CultureInfo.InvariantCulture, $"Ship {n}?"), StringComparison.Ordinal);
 
-    private static TextBox? Box(Window window, int n) => Shown<TextBox>(window)
-        .Find(b => b.DataContext is NeedsYouCard { Id: var id } && string.Equals(id, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"question:nightly@3:{n}:ask"), StringComparison.Ordinal));
+    private static TextBox? Box(Window window, int n)
+    {
+        var id = string.Create(CultureInfo.InvariantCulture, $"question:nightly@3:{n}:ask");
+        return Shown<TextBox>(window).Find(b => string.Equals((b.DataContext as NeedsYouCard)?.Id, id, StringComparison.Ordinal));
+    }
 
     // Scrolls the list down as a finger does: a long list makes only what is near the screen.
     private static T ScrollTo<T>(Window window, Func<T?> find)
         where T : Control
     {
-        var list = window.GetVisualDescendants().OfType<ItemsControl>().First(static i => i is { IsEffectivelyVisible: true, ItemsPanelRoot: VirtualizingStackPanel, ItemCount: > 0 }).FindAncestorOfType<ScrollViewer>()!;
+        var items = Shown<ItemsControl>(window).First(static i => i is { ItemsPanelRoot: VirtualizingStackPanel, ItemCount: > 0 });
+        var list = items.FindAncestorOfType<ScrollViewer>()!;
         for (var step = 0; find() is null && step < 100; step++)
         {
             list.Offset += new Vector(0, 300);
