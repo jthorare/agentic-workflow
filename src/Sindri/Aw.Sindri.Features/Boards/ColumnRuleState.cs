@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -11,6 +12,7 @@ using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
+[AwService(AwServiceLifetime.Singleton, typeof(IColumnRuleState))]
 internal sealed class ColumnRuleState(IViewReader views, ILedgerStore ledger, HeldLease held, EventFactory events) : IColumnRuleState
 {
     public async ValueTask<Result<bool>> Refuse(WorkflowRun run, CancellationToken cancellationToken)

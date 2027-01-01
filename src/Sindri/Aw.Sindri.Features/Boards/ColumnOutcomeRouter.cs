@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
@@ -15,6 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 /// What follows an agent's word on its column's skill: the column's next skill, a move to the column the rule names for that word, or a card that stays and asks the
 /// person. The decision and the move are under the card's lock, and nothing follows when the card left the stay the word is about.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class ColumnOutcomeRouter(BoardBindings store, IBoardCards cards, ICardAutomationGate gate, ICardColumnEntry entries, BoardBindingDispatcher dispatcher, ICallerContextAccessor callers, ITextScrubber scrubber)
 {
     private const int NoteMax = 500;

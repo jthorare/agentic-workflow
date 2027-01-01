@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 
@@ -9,6 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// agent it was queued for has ended. A column's line may start a card's first agent; any other message only resumes one. A refused start is tried
 /// again after a pause, an asked one is not: when a column's start fails the card says why, and a press or a move back sends the line.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts starts, CardWakeTurns turns)
 {
     /// <summary>How many sessions one message may ask for.</summary>
