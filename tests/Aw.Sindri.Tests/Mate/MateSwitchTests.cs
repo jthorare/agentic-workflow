@@ -87,6 +87,20 @@ public sealed class MateSwitchTests : IDisposable
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Restart_keeps_the_picked_antigravity_model_when_the_model_list_cannot_be_read()
+    {
+        await _world.Runs("antigravity", MateSwitchWorld.GeminiTalk);
+        _world.Records.Record = _world.Record with { Model = "gemini-4-neon-low", Picked = true };
+        _ = _world.Models.With(AgentId.From("antigravity")); // a failed `agy models` reads as an empty list
+
+        var status = await _world.Restart().Handle(new RestartMateRequest(), Token);
+
+        Assert.Contains("gemini-4-neon-low", _world.LastArgv, StringComparer.Ordinal);
+        Assert.Equal("gemini-4-neon-low", status.Value.Model);
+        Assert.Equal(("gemini-4-neon-low", true), (_world.Record.Model, _world.Record.Picked));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task Mate_at_its_limit_continues_on_another_agent()
     {
         await _world.Runs();
