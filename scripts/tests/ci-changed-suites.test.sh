@@ -33,6 +33,7 @@ put two/tests/b.test.sh 'bash "$ROOT/two/run.sh"'
 put two/tests/run.test.sh 'bash "$HERE/../run.sh"'
 put .githooks/pre-commit 'echo hook'
 put scripts/tests/hook.test.sh 'bash "$ROOT/.githooks/pre-commit"'
+put scripts/tests/ci-runner-parity.test.sh 'bash "$ROOT/scripts/solo.sh"'
 put README.md 'solo.sh'
 chmod +x "$repo/.githooks/pre-commit"
 g add -A && g commit -qm base || exit 2
@@ -55,6 +56,8 @@ picks "a shared file name counts only with its folder, or a suite of that name b
   "two/tests/b.test.sh two/tests/run.test.sh" two/run.sh
 picks "a script at the root has its suite beside it" "top.test.sh" top.sh
 picks "a git hook is a script" "scripts/tests/hook.test.sh" .githooks/pre-commit
+picks "a suite too slow for the job is left out, also when it changed" "scripts/tests/other.test.sh" \
+  scripts/tests/ci-runner-parity.test.sh scripts/tests/other.test.sh
 picks "no script changed, no suite" "" README.md
 picks "a script that no suite names picks none" "" scripts/lonely.sh
 picks "a new suite runs" "scripts/tests/new.test.sh" scripts/tests/new.test.sh
