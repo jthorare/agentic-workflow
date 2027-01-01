@@ -9,14 +9,14 @@ using Microsoft.Extensions.Time.Testing;
 namespace Aw.Sindri.Ui.Tests.Context;
 
 /// <summary>
-/// With the code graph off, the "other languages need the code graph" sentence is true only of a dash on a file the C# parser does not read.
+/// With the code graph off, the "other languages need the code graph" sentence is true only of a dash on a file the index's parsers do not read.
 /// A .cs file with no functions also shows a dash, and the graph has nothing to do with it: no graph sentence, in the note or on hover (#4418).
 /// Its hover says what the index holds instead: "The index has no functions or types for this file" (#4438, #4586).
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class SymbolsGraphNoteCsDashTests
 {
-    private const string GraphOff = "C# names come from the index. Other languages need the code graph, which is off for this repo (index.graph.enabled in the profile).";
+    private const string GraphOff = "C#, TypeScript and JavaScript names come from the index. Other languages need the code graph, which is off for this repo (index.graph.enabled in the profile).";
 
     private const string NoneInFile = "The index has no functions or types for this file";
 
@@ -56,9 +56,9 @@ public sealed class SymbolsGraphNoteCsDashTests
     [Fact]
     public async Task A_ts_file_with_no_symbols_still_gets_the_graph_sentence_with_the_graph_off()
     {
-        var map = await Loaded(["A.cs", "Old.ts"], AMethod);
+        var map = await Loaded(["A.cs", "Old.py"], AMethod);
 
-        var old = map.Rows.First(static r => string.Equals(r.Path, "src/tabs/Old.ts", StringComparison.Ordinal));
+        var old = map.Rows.First(static r => string.Equals(r.Path, "src/tabs/Old.py", StringComparison.Ordinal));
 
         Assert.Equal((GraphOff, "—", GraphOff), (map.Note, old.SymbolsText, old.SymbolsTip));
     }

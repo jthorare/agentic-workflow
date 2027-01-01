@@ -12,7 +12,7 @@ namespace Aw.Sindri.Ui.Tests.Context;
 [Lane(TestLane.Unit)]
 public sealed class SymbolsGraphNoteWholeFolderTests
 {
-    private const string GraphOff = "C# names come from the index. Other languages need the code graph, which is off for this repo (index.graph.enabled in the profile).";
+    private const string GraphOff = "C#, TypeScript and JavaScript names come from the index. Other languages need the code graph, which is off for this repo (index.graph.enabled in the profile).";
 
     [Fact]
     public async Task A_folder_of_only_cs_files_with_no_rows_says_none_not_the_graph_sentence()
@@ -25,7 +25,7 @@ public sealed class SymbolsGraphNoteWholeFolderTests
     [Fact]
     public async Task A_folder_with_a_ts_file_and_no_rows_keeps_the_graph_sentence()
     {
-        var map = await Loaded("graph-off", ["A.cs", "Old.ts"]);
+        var map = await Loaded("graph-off", ["A.cs", "Old.py"]);
 
         Assert.Equal(GraphOff, map.Note);
     }
@@ -33,11 +33,11 @@ public sealed class SymbolsGraphNoteWholeFolderTests
     [Fact]
     public async Task A_ts_dash_gets_the_graph_hover_and_a_cs_dash_says_it_has_no_functions()
     {
-        var map = await Loaded("graph-off", ["A.cs", "Old.ts"]);
+        var map = await Loaded("graph-off", ["A.cs", "Old.py"]);
 
         var tips = map.Rows.Where(static r => r.IsFile).ToDictionary(static r => r.Path, static r => r.SymbolsTip, StringComparer.Ordinal);
 
-        Assert.Equal(("The index has no functions or types for this file", GraphOff), (tips["src/tabs/A.cs"], tips["src/tabs/Old.ts"]));
+        Assert.Equal(("The index has no functions or types for this file", GraphOff), (tips["src/tabs/A.cs"], tips["src/tabs/Old.py"]));
     }
 
     [Fact]

@@ -17,13 +17,13 @@ internal static partial class Labels
     /// <summary>Why the column is empty when the code graph is on but did not build (reason graph-unavailable, #3862), with its fix: the note line and a dash cell's hover text.</summary>
     internal const string ContextSymbolsGraphUnavailable = ContextSymbolsGraphLead + "did not build: graphify is missing or failed (sindri doctor says which).";
 
-    // The part both graph reasons share: the C# names are the code index's, every other language waits on the code graph.
-    private const string ContextSymbolsGraphLead = "C# names come from the index. Other languages need the code graph, which ";
+    // The part both graph reasons share: the C#, TypeScript and JavaScript names are the code index's, every other language waits on the code graph.
+    private const string ContextSymbolsGraphLead = "C#, TypeScript and JavaScript names come from the index. Other languages need the code graph, which ";
 
     /// <summary>Why the column is empty when the code graph is on and no listed file has symbols: the note line under the table. Shown only when the index is at the map's commit: an index from another commit may predate the files, so it makes no claim about them (#4707).</summary>
     internal const string ContextSymbolsNoneIndexed = "none in these files";
 
-    /// <summary>A .cs file's dash hover text when the index is at the map's commit (#4438). It says what the index holds, not that the file is empty: the index may have skipped the file, and the answer does not say which (#4586).</summary>
+    /// <summary>A parsed file's dash hover text when the index is at the map's commit (#4438). It says what the index holds, not that the file is empty: the index may have skipped the file, and the answer does not say which (#4586).</summary>
     internal const string ContextSymbolsNoneInFile = "The index has no functions or types for this file";
 
     /// <summary>A file's symbols cell when the index has no row for it.</summary>

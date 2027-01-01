@@ -27,7 +27,7 @@ public sealed class FileMapNotePlacementTests : FrameHost
         var entries = new JsonArray();
         for (var i = 0; i < n; i++)
         {
-            var name = string.Create(CultureInfo.InvariantCulture, $"Tab{i:D2}.ts");
+            var name = string.Create(CultureInfo.InvariantCulture, $"Tab{i:D2}.py");
             entries.Add(new JsonObject { ["name"] = name, ["path"] = "src/tabs/" + name, ["type"] = "file", ["status"] = "mapped", ["files"] = 1, ["features"] = new JsonArray(), ["intent"] = null });
         }
 

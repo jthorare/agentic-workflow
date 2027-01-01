@@ -15,7 +15,7 @@ namespace Aw.Sindri.Ui.Tests.Context;
 [Lane(TestLane.Unit)]
 public sealed class SymbolsNoteCommitMismatchTests
 {
-    private const string GraphOff = "C# names come from the index. Other languages need the code graph, which is off for this repo (index.graph.enabled in the profile).";
+    private const string GraphOff = "C#, TypeScript and JavaScript names come from the index. Other languages need the code graph, which is off for this repo (index.graph.enabled in the profile).";
 
     private const string BothCommits = "Symbols · from 7c3e1a2, not 1234567";
 
@@ -45,11 +45,11 @@ public sealed class SymbolsNoteCommitMismatchTests
         Assert.Equal("Symbols · none in these files", map.Note);
     }
 
-    // Guard: the graph sentence says why a .ts file has no names at any commit, so it stays after the commits.
+    // Guard: the graph sentence says why a .py file has no names at any commit, so it stays after the commits.
     [Fact]
     public async Task The_note_of_a_mixed_folder_with_the_graph_off_at_another_commit_keeps_the_graph_sentence()
     {
-        var map = await Loaded(["A.cs", "Old.ts"], reason: "graph-off", asOfCommit: "1234567", asOfMismatch: true);
+        var map = await Loaded(["A.cs", "Old.py"], reason: "graph-off", asOfCommit: "1234567", asOfMismatch: true);
 
         Assert.Equal(BothCommits + ". " + GraphOff, map.Note);
     }
