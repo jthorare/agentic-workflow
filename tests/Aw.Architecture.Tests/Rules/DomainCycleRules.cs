@@ -48,8 +48,10 @@ internal static class DomainCycleRules
         || (source == "Boards" && _boardInternals.Contains(target))
         || (source == "CardContracts" && _cardDependencies.Contains(destination));
 
+    // Composition names the concrete implementations. Application callers must use their interfaces.
     private static bool RegistersBoards(string from, string origin) =>
         (from == "Aw.Sindri.Core.Registration" && origin == "SindriCoreServiceCollectionExtensions")
+        || (from == "Aw.Sindri.Infrastructure.Registration" && origin == "SindriInfrastructureServiceCollectionExtensions")
         || (from == "Aw.Sindri.Features" && (origin == "BoardsServiceCollectionExtensions" || origin == "WorktreeServiceCollectionExtensions" || origin == "FixProofServiceCollectionExtensions"));
 
     private static string Domain(string name) => name.Split('.').ElementAtOrDefault(3) ?? string.Empty;

@@ -23,6 +23,7 @@ public sealed class DomainCycleRulesTests
     [InlineData("Infrastructure.Launch", "Core.Boards", "CardReplySend")]
     [InlineData("Features.Boards", "Core.Views", "IViewReader")]
     [InlineData("Infrastructure.Boards", "Infrastructure.Ledger", "SqliteLedger")]
+    [InlineData("Infrastructure.Registration", "Infrastructure.Boards", "SqliteCardWakes")]
     [InlineData("Infrastructure.Workflows.Activities", "Core.Boards", "BoardCardRow")]
     public void Reverse_dependencies_are_rejected(string from, string to, string target) =>
         Assert.True(DomainCycleRules.Forbidden("Aw.Sindri." + from, "Aw.Sindri." + to, target));
