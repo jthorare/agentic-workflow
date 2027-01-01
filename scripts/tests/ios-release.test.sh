@@ -200,6 +200,7 @@ rights() {
 }
 fresh; rel; expect "App_without_rights_ships_as_before" 0 "uploaded $D2"
 check_not "no local signature" test -e "$MAC/calls/codesign"; check "one export, the upload" test "$(exports)" -eq 1
+check "the unsigned build gets no entitlements, which would need a profile" called dotnet "-p:CodesignEntitlements= "
 check "the project is asked about the phone build" called dotnet "-p:Configuration=Release -p:RuntimeIdentifier=ios-arm64 -getProperty:CodesignEntitlements"
 fresh; rights aps-environment production; touch "$F/app-framework"; rel; expect "an app with the listed right is published" 0 "uploaded $D2"
 check "the local signature holds exactly the list" python3 -I -c 'import plistlib,sys; assert plistlib.load(open(sys.argv[1],"rb")) == {"aps-environment": "production"}' "$F/signed-rights.plist"

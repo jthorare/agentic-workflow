@@ -271,7 +271,8 @@ masked() {
 }
 masked "$logs/restore.log" under "$RESTORE_PROFILE" dotnet restore "$project" -p:Configuration=Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false \
   || failed "the packages did not restore: $(aw_build_errors "$logs/restore.log" 3 | tr '\n' ' ')($logs/restore.log)"
-masked "$logs/build.log" clean dotnet build "$project" --no-restore -c Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false "-p:ApplicationId=$bundle" "-p:ApplicationVersion=$build" \
+# The entitlements stay out of this build: with them it asks for a provisioning profile (MT7139). Step 6 signs with RIGHTS
+masked "$logs/build.log" clean dotnet build "$project" --no-restore -c Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false "-p:ApplicationId=$bundle" "-p:ApplicationVersion=$build" -p:CodesignEntitlements= \
   || failed "the build failed: $(aw_build_errors "$logs/build.log" 3 | tr '\n' ' ')($logs/build.log)"
 # The phone tests, from the same copy of the commit: restored under the restore's profile and run under one that is the build's
 # and more, so they get no key either. They run before the checks of the app, because they are the commit's code too.
