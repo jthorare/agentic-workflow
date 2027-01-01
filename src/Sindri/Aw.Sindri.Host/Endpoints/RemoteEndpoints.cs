@@ -30,7 +30,7 @@ internal static class RemoteEndpoints
             .WithContract<Contracts.RemoteStatusView>();
         _ = group.MapPost("/remote/off", static async (IService<TurnRemoteOffRequest, RemoteStatusResponse> service, CancellationToken ct) =>
             (await service.Handle(new TurnRemoteOffRequest(), ct).ConfigureAwait(false)).ToHttpResult())
-            .WithContract<Contracts.Sessions.Http.RemoteStatusResponse>();
+            .WithContract<Contracts.RemoteStatusView>();
         _ = group.MapPost("/remote/pair-codes", static async (IService<MintPairCodeRequest, MintPairCodeResponse> service, CancellationToken ct) =>
             (await service.Handle(new MintPairCodeRequest(), ct).ConfigureAwait(false)).ToHttpResult())
             .WithContract<Contracts.Sessions.Http.MintPairCodeResponse>();

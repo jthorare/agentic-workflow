@@ -8,4 +8,7 @@ internal static class ContractEndpointExtensions
 
     internal static RouteHandlerBuilder WithContract<TResponse>(this RouteHandlerBuilder route) =>
         route.WithMetadata(new ContractEndpointMetadata(typeof(void), typeof(TResponse))).Produces<TResponse>();
+
+    internal static RouteHandlerBuilder WithStreamContract<TFrame>(this RouteHandlerBuilder route, string contentType) =>
+        route.WithMetadata(new ContractEndpointMetadata(typeof(void), typeof(TFrame))).Produces<TFrame>(contentType: contentType);
 }

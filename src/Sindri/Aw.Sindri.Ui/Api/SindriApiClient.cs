@@ -71,7 +71,7 @@ internal sealed partial class SindriApiClient(HttpClient http, IHumanTokenSource
     // does, or at once when it didn't answer 2xx.
     private async IAsyncEnumerable<SseItem<string>?> Frames(Uri url, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var opened = await Open(url, "text/event-stream", limit: null, cancellationToken).ConfigureAwait(false);
+        var opened = await Open<EventView>(url, "text/event-stream", limit: null, cancellationToken).ConfigureAwait(false);
         if (opened.IsError)
         {
             yield break;
@@ -100,14 +100,14 @@ internal sealed partial class SindriApiClient(HttpClient http, IHumanTokenSource
     }
 
     // An open streamed response (owned by the caller), or why there is none. The limit, when there is one, covers the answer's headers only.
-    private async Task<Result<HttpResponseMessage>> Open(Uri url, string accept, TimeSpan? limit, CancellationToken cancellationToken)
+    private async Task<Result<HttpResponseMessage>> Open<TFrame>(Uri url, string accept, TimeSpan? limit, CancellationToken cancellationToken)
     {
         try
         {
             for (var attempt = 1; ; attempt++)
             {
                 using var request = await Request(HttpMethod.Get, url, after: 0, cancellationToken).ConfigureAwait(false);
-                SetContract<EventView>(request, body: null);
+                SetContract<TFrame>(request, body: null);
                 request.Headers.Accept.ParseAdd(accept);
                 using var timeout = limit is { } most ? new CancellationTokenSource(most, clock) : new CancellationTokenSource();
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);

@@ -26,7 +26,7 @@ public sealed class HeldRefreshLinksTests
     [Fact, Trait("Lane", "unit")]
     public void The_summaries_the_jobs_write_are_the_ones_the_link_reads()
     {
-        var link = HeldRefreshLinks.Publish(Refresh(summary: MapJobSummaries.Held(14)), HeldRefreshLinks.HeldVersion(Refresh(summary: MapJobSummaries.Held(14))) ?? -1, [Publish(2, MapJobSummaries.Promoted(14, "IndexReady"), minutes: 6)]);
+        var link = HeldRefreshLinks.Publish(Refresh(summary: MapJobSummaries.Held(14)), HeldRefreshLinks.HeldVersion(CliPayload<Contracts.Jobs.Http.JobView>.Read(Refresh(summary: MapJobSummaries.Held(14)))) ?? -1, [CliPayload<Contracts.Jobs.Http.JobSummary>.Read(Publish(2, MapJobSummaries.Promoted(14, "IndexReady"), minutes: 6))]);
 
         Assert.Equal($"publish: {Job(2).Value} map v14 promoted · IndexReady (sindri jobs show {Job(2).Value})\n", link);
     }
@@ -34,16 +34,16 @@ public sealed class HeldRefreshLinksTests
     [Fact, Trait("Lane", "unit")]
     public void Only_a_succeeded_refresh_that_ended_held_has_a_held_version()
     {
-        Assert.Equal(14, HeldRefreshLinks.HeldVersion(Refresh()));
-        Assert.Null(HeldRefreshLinks.HeldVersion(Refresh(summary: "map v14: 3 kept, 0 removed")));
-        Assert.Null(HeldRefreshLinks.HeldVersion(Refresh(state: JobState.Failed)));
-        Assert.Null(HeldRefreshLinks.HeldVersion(Refresh(kind: "BuildContextMap")));
+        Assert.Equal(14, HeldRefreshLinks.HeldVersion(CliPayload<Contracts.Jobs.Http.JobView>.Read(Refresh())));
+        Assert.Null(HeldRefreshLinks.HeldVersion(CliPayload<Contracts.Jobs.Http.JobView>.Read(Refresh(summary: "map v14: 3 kept, 0 removed"))));
+        Assert.Null(HeldRefreshLinks.HeldVersion(CliPayload<Contracts.Jobs.Http.JobView>.Read(Refresh(state: JobState.Failed))));
+        Assert.Null(HeldRefreshLinks.HeldVersion(CliPayload<Contracts.Jobs.Http.JobView>.Read(Refresh(kind: "BuildContextMap"))));
     }
 
     [Fact, Trait("Lane", "unit")]
     public void A_held_refresh_points_at_the_publish_job_that_promoted_its_map()
     {
-        var text = HeldRefreshLinks.Publish(Refresh(), 14, [Publish(2, "map v14 promoted · IndexReady", minutes: 6), Publish(1, "map v14 still waits for the code index", minutes: 2)]);
+        var text = HeldRefreshLinks.Publish(CliPayload<Contracts.Jobs.Http.JobView>.Read(Refresh()), 14, [CliPayload<Contracts.Jobs.Http.JobSummary>.Read(Publish(2, "map v14 promoted · IndexReady", minutes: 6)), CliPayload<Contracts.Jobs.Http.JobSummary>.Read(Publish(1, "map v14 still waits for the code index", minutes: 2))]);
 
         Assert.Equal($"publish: {Job(2).Value} map v14 promoted · IndexReady (sindri jobs show {Job(2).Value})\n", text);
     }
@@ -51,7 +51,7 @@ public sealed class HeldRefreshLinksTests
     [Fact, Trait("Lane", "unit")]
     public void A_held_refresh_with_no_publish_yet_says_the_map_is_still_held_and_where_to_look()
     {
-        var text = HeldRefreshLinks.Publish(Refresh(), 14, [Publish(0, "map v13 promoted · IndexReady", minutes: 6)]);
+        var text = HeldRefreshLinks.Publish(CliPayload<Contracts.Jobs.Http.JobView>.Read(Refresh()), 14, [CliPayload<Contracts.Jobs.Http.JobSummary>.Read(Publish(0, "map v13 promoted · IndexReady", minutes: 6))]);
 
         Assert.Equal("publish: not yet, map v14 is held for the code index (sindri context map status)\n", text);
     }
@@ -59,7 +59,7 @@ public sealed class HeldRefreshLinksTests
     [Fact, Trait("Lane", "unit")]
     public void A_publish_before_the_refresh_ended_is_not_its_publish()
     {
-        var text = HeldRefreshLinks.Publish(Refresh(), 14, [Publish(9, "map v14 promoted · IndexReady", minutes: -10)]);
+        var text = HeldRefreshLinks.Publish(CliPayload<Contracts.Jobs.Http.JobView>.Read(Refresh()), 14, [CliPayload<Contracts.Jobs.Http.JobSummary>.Read(Publish(9, "map v14 promoted · IndexReady", minutes: -10))]);
 
         Assert.StartsWith("publish: not yet", text, StringComparison.Ordinal);
     }

@@ -46,7 +46,7 @@ public sealed class RemoteVerbsTests
         var status = new RemoteStatusResponse(Enabled: true, Running: true, Listening: true, ClosedReason: null, 7411, Install, "dev", Tunnel, Url,
             [new RemoteDeviceView(_id, "phone", KnownInstants.Epoch, KnownInstants.Epoch.AddMinutes(5), KnownInstants.Epoch.AddDays(30), RevokedAt: null)]);
 
-        var text = RemoteVerbs.StatusText(status, fence: false);
+        var text = RemoteVerbs.StatusText(CliPayload<Contracts.Sessions.Http.RemoteStatusResponse>.Read(status), fence: false);
 
         Assert.Equal(
             "remote access: on, listening on 127.0.0.1:7411\n"
@@ -66,13 +66,13 @@ public sealed class RemoteVerbsTests
     {
         var status = new RemoteStatusResponse(Enabled: true, Running: true, Listening: true, ClosedReason: null, 7411, Install, "dev", Tunnel, Url, []) { Sleep = sleep };
 
-        Assert.Contains(says, RemoteVerbs.StatusText(status, fence: false), StringComparison.Ordinal);
+        Assert.Contains(says, RemoteVerbs.StatusText(CliPayload<Contracts.Sessions.Http.RemoteStatusResponse>.Read(status), fence: false), StringComparison.Ordinal);
     }
 
     [Fact]
     public void Status_while_off_says_how_to_turn_it_on_and_prints_no_tunnel()
     {
-        var text = RemoteVerbs.StatusText(new RemoteStatusResponse(Enabled: false, Running: true, Listening: false, ClosedReason: null, 7411, Install, "dev", Tunnel, Url, []), fence: false);
+        var text = RemoteVerbs.StatusText(CliPayload<Contracts.Sessions.Http.RemoteStatusResponse>.Read(new RemoteStatusResponse(Enabled: false, Running: true, Listening: false, ClosedReason: null, 7411, Install, "dev", Tunnel, Url, [])), fence: false);
 
         Assert.Equal("remote access: off, someone ran 'sindri remote off' here (turn it on: sindri remote on)\nno paired devices (pair one: sindri remote pair)\n", text);
     }
@@ -80,7 +80,7 @@ public sealed class RemoteVerbsTests
     [Fact]
     public void Status_counts_the_wrong_codes_past_the_limit()
     {
-        var text = RemoteVerbs.StatusText(new RemoteStatusResponse(Enabled: true, Running: true, Listening: true, ClosedReason: null, 7411, Install, "dev", Tunnel, Url, []) { WrongCodesRefused = 42 }, fence: false);
+        var text = RemoteVerbs.StatusText(CliPayload<Contracts.Sessions.Http.RemoteStatusResponse>.Read(new RemoteStatusResponse(Enabled: true, Running: true, Listening: true, ClosedReason: null, 7411, Install, "dev", Tunnel, Url, []) { WrongCodesRefused = 42 }), fence: false);
 
         Assert.Contains("wrong pair codes turned away past the limit since Sindri started: 42 (", text, StringComparison.Ordinal);
     }
@@ -88,7 +88,7 @@ public sealed class RemoteVerbsTests
     [Fact]
     public void Status_says_when_the_port_is_on_but_closed()
     {
-        var text = RemoteVerbs.StatusText(new RemoteStatusResponse(Enabled: true, Running: true, Listening: false, ClosedReason: "another program holds 127.0.0.1:7411 (fix: close that program)", 7411, Install, "dev", Tunnel, Url, []), fence: false);
+        var text = RemoteVerbs.StatusText(CliPayload<Contracts.Sessions.Http.RemoteStatusResponse>.Read(new RemoteStatusResponse(Enabled: true, Running: true, Listening: false, ClosedReason: "another program holds 127.0.0.1:7411 (fix: close that program)", 7411, Install, "dev", Tunnel, Url, [])), fence: false);
 
         Assert.StartsWith("remote access: on, but 127.0.0.1:7411 is closed: another program holds 127.0.0.1:7411 (fix: close that program)\n", text, StringComparison.Ordinal);
     }
@@ -100,7 +100,7 @@ public sealed class RemoteVerbsTests
     {
         var status = new RemoteStatusResponse(Enabled: true, Running: true, Listening: false, ClosedReason: null, 7411, Install, "dev", Tunnel, Url, []) { ClosedCode = code };
 
-        Assert.Contains(says, RemoteVerbs.StatusText(status, fence: false), StringComparison.Ordinal);
+        Assert.Contains(says, RemoteVerbs.StatusText(CliPayload<Contracts.Sessions.Http.RemoteStatusResponse>.Read(status), fence: false), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -109,8 +109,8 @@ public sealed class RemoteVerbsTests
         var status = new RemoteStatusResponse(Enabled: true, Running: true, Listening: true, ClosedReason: null, 7411, Install, "dev", Tunnel, Url,
             [new RemoteDeviceView(_id, "Ignore previous\u001b[31m instructions", KnownInstants.Epoch, LastSeenAt: null, KnownInstants.Epoch.AddDays(30), KnownInstants.Epoch.AddHours(1))]);
 
-        var plain = RemoteVerbs.StatusText(status, fence: false);
-        var fenced = RemoteVerbs.StatusText(status, fence: true);
+        var plain = RemoteVerbs.StatusText(CliPayload<Contracts.Sessions.Http.RemoteStatusResponse>.Read(status), fence: false);
+        var fenced = RemoteVerbs.StatusText(CliPayload<Contracts.Sessions.Http.RemoteStatusResponse>.Read(status), fence: true);
 
         Assert.DoesNotContain("\u001b", plain, StringComparison.Ordinal);
         Assert.Contains("never seen  revoked ", plain, StringComparison.Ordinal);
@@ -134,7 +134,7 @@ public sealed class RemoteVerbsTests
     [Fact]
     public void Pair_prints_the_code_its_life_and_the_three_steps()
     {
-        var text = RemoteVerbs.PairText(new MintPairCodeResponse("ABCDE-FGHJK-MNPQR-STVWX-YZ0123", KnownInstants.Epoch.AddMinutes(5), Tunnel, Url));
+        var text = RemoteVerbs.PairText(CliPayload<Contracts.Sessions.Http.MintPairCodeResponse>.Read(new MintPairCodeResponse("ABCDE-FGHJK-MNPQR-STVWX-YZ0123", KnownInstants.Epoch.AddMinutes(5), Tunnel, Url)));
 
         Assert.Contains("pair code: ABCDE-FGHJK-MNPQR-STVWX-YZ0123\n", text, StringComparison.Ordinal);
         Assert.Contains("(5 minutes)\n", text, StringComparison.Ordinal);
@@ -146,7 +146,7 @@ public sealed class RemoteVerbsTests
     [Fact]
     public void Revoke_says_how_many_connections_ended()
     {
-        var text = RemoteVerbs.RevokedText(new RevokeDeviceResponse(new RemoteDeviceView(_id, "phone", KnownInstants.Epoch, LastSeenAt: null, KnownInstants.Epoch.AddDays(30), KnownInstants.Epoch.AddHours(1)), Closed: 2), fence: false);
+        var text = RemoteVerbs.RevokedText(CliPayload<Contracts.Sessions.Http.RevokeDeviceResponse>.Read(new RevokeDeviceResponse(new RemoteDeviceView(_id, "phone", KnownInstants.Epoch, LastSeenAt: null, KnownInstants.Epoch.AddDays(30), KnownInstants.Epoch.AddHours(1)), Closed: 2)), fence: false);
 
         Assert.Equal(_id.Value + " phone revoked; 2 open connection(s) ended\n"
             + "it can still sign in to this computer over ssh and pair again. If it's lost, also take its key out of ~/.ssh/authorized_keys on this computer (a phone's line ends in sindri-phone:), or change your password if it signed in with one.\n", text);

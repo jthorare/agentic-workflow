@@ -183,7 +183,7 @@ public sealed class ListDecisionsTests
         Expect.Equal(("Ship the release?", "nightly"), (pending.Questions![0].Question, pending.Questions[0].Workflow.Value));
         Assert.Contains("yes, no", pending.Questions[0].Details, StringComparison.Ordinal);
         Assert.Null(settled.Questions);
-        var printed = RequestText.Decisions(pending);
+        var printed = RequestText.Decisions(CliPayload<Contracts.Home.Http.ListDecisionsResponse>.Read(pending));
         Assert.Contains($"  sindri answer {run.Value}/each --item 2 ", printed, StringComparison.Ordinal);
         Assert.Contains("Ship b?", printed, StringComparison.Ordinal);
         Assert.Contains("2 workflow questions", McpSummaries.Decisions(pending), StringComparison.Ordinal);

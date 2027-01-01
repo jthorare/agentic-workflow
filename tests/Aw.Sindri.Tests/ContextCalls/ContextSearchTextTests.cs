@@ -17,7 +17,7 @@ public sealed class ContextSearchTextTests
     [Fact, Trait("Lane", "unit")]
     public void The_text_says_how_many_of_how_many_and_lists_each_hit_with_the_field_that_matched()
     {
-        var text = ContextSearchVerb.Text(View(), "tab manager", fence: false);
+        var text = ContextSearchVerb.Text(CliPayload<Contracts.Context.Http.MapSearchView>.Read(View()), "tab manager", fence: false);
 
         Assert.StartsWith("search 'tab manager' in v3: 2 of 12 matches", text, StringComparison.Ordinal);
         Assert.Contains("feature:tabs.tab-manager  Tab manager  [title]", text, StringComparison.Ordinal);
@@ -28,8 +28,8 @@ public sealed class ContextSearchTextTests
     [Fact, Trait("Lane", "unit")]
     public void An_untrusted_label_is_fenced_only_for_a_caller_who_reads_it_unfenced_from_the_server()
     {
-        var fenced = ContextSearchVerb.Text(View(), "tab", fence: true);
-        var plain = ContextSearchVerb.Text(View(), "tab", fence: false);
+        var fenced = ContextSearchVerb.Text(CliPayload<Contracts.Context.Http.MapSearchView>.Read(View()), "tab", fence: true);
+        var plain = ContextSearchVerb.Text(CliPayload<Contracts.Context.Http.MapSearchView>.Read(View()), "tab", fence: false);
 
         Assert.Contains("<untrusted", fenced, StringComparison.Ordinal);
         Assert.DoesNotContain("<untrusted", plain, StringComparison.Ordinal);

@@ -167,6 +167,6 @@ public sealed class ContextPinVerbsTests : IDisposable
         Assert.Equal(0, exit);
         Assert.Equal("job JOB-0000000000000000000000000000000e started\n", _out.ToString().ReplaceLineEndings("\n"));
         var done = new Features.PinConcepts.PinConceptsResult([new(Core.Ids.ConceptPinId.From("billing"), "Billing", "created"), new(Core.Ids.ConceptPinId.From("auth"), "Auth", "created"), new(Core.Ids.ConceptPinId.From("old"), "Old", "removed")], Core.Ids.ProfileHash.From(_hash), Approved: false, Dropped: []);
-        Assert.Equal($"pinned billing, auth (saved, profile hash {_hash})\nunpinned old (saved, profile hash {_hash})\n", ContextPinVerbs.Text(done));
+        Assert.Equal($"pinned billing, auth (saved, profile hash {_hash})\nunpinned old (saved, profile hash {_hash})\n", ContextPinVerbs.Text(CliPayload<Contracts.Home.Http.PinConceptsResult>.Read(done)));
     }
 }

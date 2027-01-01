@@ -48,7 +48,7 @@ public sealed class GetWorkflowRunProgressTests
 
         Assert.Equal((_start, 1260d), (step.StartedAt, step.RunningSeconds));
         Assert.Equal(("waiting for a build slot", _start.AddMinutes(1)), (step.Activity?.Doing, step.Activity?.Since));
-        Assert.Contains("running  for 21m  (waiting for a build slot since 2026-11-14 08:41", WfReadText.Run(answer), StringComparison.Ordinal);
+        Assert.Contains("running  for 21m  (waiting for a build slot since 2026-11-14 08:41", WfReadText.Run(CliPayload<Contracts.Workflows.Http.GetWorkflowRunResponse>.Read(answer)), StringComparison.Ordinal);
     }
 
     [Fact]

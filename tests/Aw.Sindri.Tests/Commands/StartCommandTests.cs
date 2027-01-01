@@ -154,7 +154,7 @@ public sealed class StartCommandTests : IDisposable
         var command = new StartCommand(_probe, new FakeControlPlaneLauncher(), _client, new Output(stdout, TextWriter.Null, SliceHarness.Json), _clock,
             openUi: () => { calls++; return "not found at /x (fix: …)"; });
 
-        var exit = await command.Report(Status(withProblem), _found.Item1);
+        var exit = await command.Report(CliPayload<Contracts.Home.Http.GetStatusResponse>.Read(Status(withProblem)), _found.Item1);
 
         Assert.Equal((1, code), (calls, exit));
         Assert.Contains("  ui        not found at /x (fix: …)", stdout.ToString(), StringComparison.Ordinal);
@@ -166,7 +166,7 @@ public sealed class StartCommandTests : IDisposable
         var stdout = new StringWriter();
         var command = new StartCommand(_probe, new FakeControlPlaneLauncher(), _client, new Output(stdout, TextWriter.Null, SliceHarness.Json), _clock);
 
-        _ = await command.Report(Status(withProblem: false), _found.Item1);
+        _ = await command.Report(CliPayload<Contracts.Home.Http.GetStatusResponse>.Read(Status(withProblem: false)), _found.Item1);
 
         Assert.DoesNotContain("  ui ", stdout.ToString(), StringComparison.Ordinal);
     }

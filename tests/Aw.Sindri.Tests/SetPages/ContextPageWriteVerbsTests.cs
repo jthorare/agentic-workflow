@@ -227,7 +227,7 @@ public sealed class ContextPageWriteVerbsTests : IDisposable
     {
         var done = new SetPagesResult([new PageWritten(PagePinId.From("week"), "Week", Repo: null, "created"), new PageWritten(PagePinId.From("old"), "Old", Repo: null, "removed")], ProfileHash.From(_hash), Written: true, Approved: false, ["index.pages.week: (none) -> Week"]);
 
-        Assert.Equal($"created week (Week)\nremoved old (Old)\nsaved, profile hash {_hash}\n", ContextPageWriteVerbs.Text(done).ReplaceLineEndings("\n"));
+        Assert.Equal($"created week (Week)\nremoved old (Old)\nsaved, profile hash {_hash}\n", ContextPageWriteVerbs.Text(CliPayload<Contracts.Home.Http.SetPagesResult>.Read(done)).ReplaceLineEndings("\n"));
     }
 
     [Fact]
@@ -235,7 +235,7 @@ public sealed class ContextPageWriteVerbsTests : IDisposable
     {
         var done = new SetPagesResult([new PageWritten(PagePinId.From("week"), "Week", Repo: null, "created")], ProfileHash.From(_hash), Written: false, Approved: false, ["index.pages.week: (none) -> Week", "repos.web.index.pages.q: Q -> (none)"]);
 
-        Assert.Equal("index.pages.week: (none) -> Week\nrepos.web.index.pages.q: Q -> (none)\ndry run: nothing written\n", ContextPageWriteVerbs.Text(done).ReplaceLineEndings("\n"));
+        Assert.Equal("index.pages.week: (none) -> Week\nrepos.web.index.pages.q: Q -> (none)\ndry run: nothing written\n", ContextPageWriteVerbs.Text(CliPayload<Contracts.Home.Http.SetPagesResult>.Read(done)).ReplaceLineEndings("\n"));
     }
 
     private static async Task<string> Write(string text)

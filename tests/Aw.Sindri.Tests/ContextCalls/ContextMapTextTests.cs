@@ -16,7 +16,7 @@ public sealed class ContextMapTextTests
     [Fact, Trait("Lane", "unit")]
     public void A_scoped_status_says_its_counts_are_the_repos_scope_and_not_the_whole_map()
     {
-        var text = ContextMapText.Status(View(_repo));
+        var text = ContextMapText.Status(CliPayload<Contracts.Context.Http.MapStatusView>.Read(View(_repo)));
 
         var counts = text.Split('\n')[1];
         Assert.StartsWith("13 nodes, 8 edges, 0 aliases, 0 decisions, 0 overrides in aw-split-panes's scope", counts, StringComparison.Ordinal);
@@ -26,7 +26,7 @@ public sealed class ContextMapTextTests
     [Fact, Trait("Lane", "unit")]
     public void An_unscoped_status_counts_the_version_without_a_scope_note()
     {
-        var text = ContextMapText.Status(View(scopedTo: null));
+        var text = ContextMapText.Status(CliPayload<Contracts.Context.Http.MapStatusView>.Read(View(scopedTo: null)));
 
         Assert.Contains("13 nodes, 8 edges, 0 aliases, 0 decisions, 0 overrides; 0 orphaned overrides", text, StringComparison.Ordinal);
         Assert.DoesNotContain("'s scope", text, StringComparison.Ordinal);
@@ -38,14 +38,14 @@ public sealed class ContextMapTextTests
     {
         var view = View(scopedTo: null) with { Heads = [new MapHead(_repo, "84c0e62aa", OnDefault: true), new MapHead(ContextRepoName.From("internal-apps"), "d692bd2", OnDefault: false)] };
 
-        var text = ContextMapText.Status(view);
+        var text = ContextMapText.Status(CliPayload<Contracts.Context.Http.MapStatusView>.Read(view));
 
         Assert.Contains("\nrepos: aw-split-panes @84c0e62, internal-apps @d692bd2 (not on its default branch)\n", text, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]
     public void A_status_with_no_heads_has_no_repos_line() =>
-        Assert.DoesNotContain("repos:", ContextMapText.Status(View(scopedTo: null)), StringComparison.Ordinal);
+        Assert.DoesNotContain("repos:", ContextMapText.Status(CliPayload<Contracts.Context.Http.MapStatusView>.Read(View(scopedTo: null))), StringComparison.Ordinal);
 
     [Fact, Trait("Lane", "unit")]
     public void The_publish_state_reads_in_the_specs_short_form_then_Sindris_sentences_indented()
@@ -53,7 +53,7 @@ public sealed class ContextMapTextTests
         var view = new MapPublishStatusView("published-stale", "published, code answers stale", "TimedOut", Stale: true, [new StaleRepo("aw-split-panes", "abcdef0", "1234567")], 14, Until: null,
             ["Code answers are from abcdef0 (older than map v14, which is for 1234567)."]);
 
-        var text = ContextMapText.Publish(view);
+        var text = ContextMapText.Publish(CliPayload<Contracts.Context.Http.MapPublishStatusView>.Read(view));
 
         Assert.Equal("publish: published stale: v14 (reason timed-out, aw-split-panes stale)\n  Code answers are from abcdef0 (older than map v14, which is for 1234567).\n", text);
     }

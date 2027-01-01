@@ -294,7 +294,7 @@ public sealed class BoardNumbersTests
         var read = await w.Read();
 
         Assert.Equal(0, read.Numbers.Cards);
-        var text = BoardNumbersVerb.Text(read);
+        var text = BoardNumbersVerb.Text(CliPayload<Contracts.Boards.Http.GetBoardNumbersResponse>.Read(read));
         Assert.EndsWith("\nno cards", text, StringComparison.Ordinal);
         Assert.DoesNotContain("%", text, StringComparison.Ordinal);
     }
@@ -314,7 +314,7 @@ public sealed class BoardNumbersTests
         }
 
         var read = await w.Read(numbersOnly: true);
-        var sent = System.Text.Encoding.UTF8.GetString(AwJson.Serialize(read, SliceHarness.Json)) + BoardNumbersVerb.Text(read);
+        var sent = System.Text.Encoding.UTF8.GetString(AwJson.Serialize(read, SliceHarness.Json)) + BoardNumbersVerb.Text(CliPayload<Contracts.Boards.Http.GetBoardNumbersResponse>.Read(read));
 
         Assert.Equal((1, 1), (read.Numbers.Rescues.Cards, read.Numbers.Repeats.Runs));
         foreach (var name in (string[])["Work", "Card 1", "secretflow", "secretstep"])

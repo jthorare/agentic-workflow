@@ -66,7 +66,7 @@ internal static class MateEndpoints
             var listed = await service.Handle(new ListMateAsksRequest(), ct).ConfigureAwait(false);
             var isFenced = BoardEndpoints.Fenced(callers, fence) || callers.Current?.IsMate == true;
             return !listed.IsError && isFenced ? fencing.MateAsks(listed.Value) : listed.ToHttpResult();
-        });
+        }).WithContract<Contracts.Boards.MateAskView[]>();
         _ = group.MapGet("/mate/asks/{id}", static async Task<IResult> (string id, string? fence, IService<GetMateAskRequest, MateAskView> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var read = await service.Handle(new GetMateAskRequest(id), ct).ConfigureAwait(false);

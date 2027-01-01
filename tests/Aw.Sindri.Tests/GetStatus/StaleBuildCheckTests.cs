@@ -54,7 +54,7 @@ public sealed class StaleBuildCheckTests
     {
         var status = await Status(new Stamps(Running: "old-stamp", Installed: "new-stamp"));
 
-        var text = SummaryText.Render(status, _endpoint, ui: null);
+        var text = SummaryText.Render(CliPayload<Contracts.Home.Http.GetStatusResponse>.Read(status), _endpoint, ui: null);
 
         Assert.Contains("stale build", text, StringComparison.Ordinal);
         Assert.Contains(Fix, text, StringComparison.Ordinal);
@@ -85,7 +85,7 @@ public sealed class StaleBuildCheckTests
     {
         var same = new Stamps(Running: "new-stamp", Installed: "new-stamp");
 
-        var text = SummaryText.Render(await Status(same), _endpoint, ui: null);
+        var text = SummaryText.Render(CliPayload<Contracts.Home.Http.GetStatusResponse>.Read(await Status(same)), _endpoint, ui: null);
         var checks = await Doctor(same);
 
         Assert.DoesNotContain("stale build", text, StringComparison.Ordinal);
