@@ -1,0 +1,77 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:p="using:Aw.Sindri.Ui.Phone.Projects"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.ProjectAddSheet"
+             x:DataType="p:PhoneProjectAddViewModel"
+             Classes="column">
+  <UserControl.Styles>
+    <Style Selector="Button.phone.choice">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+      <Setter Property="Margin" Value="0,0,6,6" />
+    </Style>
+    <Style Selector="Button.phone.choice.on">
+      <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
+    </Style>
+    <!-- A button's own weight is for its words; the facts under a name stay quiet. -->
+    <Style Selector="Button.phone.row TextBlock.phone-caption, Button.phone.row TextBlock.phone-text"><Setter Property="FontWeight" Value="Normal" /></Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="8" Margin="0,8,0,16">
+    <Border Classes="phone-card" Padding="12" IsVisible="{Binding IsAskingDiscard}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-text" Text="Close without adding this project? What you typed is lost." AutomationProperties.LiveSetting="Assertive" />
+        <Button Classes="phone small primary" Content="Keep editing" Command="{Binding KeepEditing}" />
+        <Border Height="1" Background="{DynamicResource Brush.HairlineStrong}" Margin="0,4" />
+        <Button Classes="phone small danger" Content="Discard" Click="OnDiscard" />
+      </StackPanel>
+    </Border>
+    <ItemsControl ItemsSource="{Binding Ways}">
+      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:PhoneChoice">
+          <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Classes="phone-caption" Text="{Binding OwnerHint}" />
+    <TextBlock Classes="phone-problem" Margin="0" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+    <StackPanel Spacing="8" IsVisible="{Binding !IsByHand}">
+      <TextBox x:Name="LinearSearch" Classes="phone" Text="{Binding Search}" PlaceholderText="Search Linear projects" AutomationProperties.Name="Search Linear projects" />
+      <TextBlock Classes="phone-text" Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+      <Border Classes="phone-card alarm" Padding="12" Classes.shown="{Binding ReadProblem, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="phone-text" Text="{Binding ReadProblem}" AutomationProperties.LiveSetting="Polite" />
+          <Button Classes="phone small" Content="Try again" Command="{Binding Load}" />
+        </StackPanel>
+      </Border>
+      <ItemsControl ItemsSource="{Binding Choices}" IsEnabled="{Binding IsReady}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="p:PhoneLinearChoice">
+            <Button Classes="phone row" Padding="0,8" Command="{Binding Attach}" AutomationProperties.Name="{Binding Spoken}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel Spacing="2">
+                  <v:TitleText Classes="phone-strong fits" Text="{Binding Name}" />
+                  <TextBlock Classes="phone-caption" Text="{Binding Detail}" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Classes="phone-text" Foreground="{DynamicResource Brush.Link}" VerticalAlignment="Center" Text="Add" />
+              </Grid>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+    <StackPanel Spacing="8" IsVisible="{Binding IsByHand}" IsEnabled="{Binding IsReady}">
+      <TextBlock Classes="phone-label" Text="Name" />
+      <TextBox Classes="phone" Text="{Binding Name}" AutomationProperties.Name="Name" MaxLength="200" />
+      <TextBlock Classes="phone-label" Text="Target date (optional)" />
+      <TextBox Classes="phone" Text="{Binding Target}" PlaceholderText="2026-01-31" AutomationProperties.Name="Target date, optional, year month day" />
+      <TextBlock Classes="phone-label" Text="Notes (optional)" />
+      <TextBox Classes="phone" Text="{Binding Notes}" AutomationProperties.Name="Notes, optional" AcceptsReturn="True" TextInputOptions.ReturnKeyType="Return" TextWrapping="Wrap" MaxLength="16384"
+               MinHeight="{DynamicResource Phone.Prose.MinHeight}" MaxHeight="{DynamicResource Phone.Prose.MaxHeight}" />
+      <Button Classes="phone primary" Content="{Binding AddLabel}" Command="{Binding AddByHand}" IsEnabled="{Binding CanAdd}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

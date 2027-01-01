@@ -1,0 +1,138 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:Aw.Sindri.Ui.Phone.Projects"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.ProjectSheetView"
+             x:DataType="p:PhoneProjectSheetViewModel">
+  <UserControl.Styles>
+    <Style Selector="WrapPanel.actions > Button.phone">
+      <Setter Property="Margin" Value="0,0,8,8" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Body}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,8,0,0" />
+    </Style>
+    <Style Selector="Border.rule">
+      <Setter Property="Height" Value="1" />
+      <Setter Property="Background" Value="{DynamicResource Brush.HairlineStrong}" />
+      <Setter Property="Margin" Value="0,4" />
+    </Style>
+    <!-- A button's own weight is for its words; the facts under a name stay quiet. -->
+    <Style Selector="Button.phone.row TextBlock.phone-caption, Button.phone.row TextBlock.phone-text"><Setter Property="FontWeight" Value="Normal" /></Style>
+    <Style Selector="Button.phone.row.flat"><Setter Property="Padding" Value="0,8" /></Style>
+  </UserControl.Styles>
+  <Border Classes="phone-card" Padding="16">
+    <StackPanel Spacing="12">
+      <v:TitleText Classes="phone-heading" Text="{Binding Title}" AutomationProperties.HeadingLevel="1" />
+      <v:ProjectChipsView ItemsSource="{Binding Row.Chips}" />
+      <StackPanel Spacing="4" IsVisible="{Binding Row.Progress, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <ProgressBar Minimum="0" Maximum="100" MinWidth="0" Value="{Binding Row.Progress, TargetNullValue=0}" AutomationProperties.Name="{Binding Row.ProgressText}" />
+        <TextBlock Classes="phone-caption" Text="{Binding Row.ProgressText}" />
+      </StackPanel>
+      <TextBlock Classes="phone-text" Text="{Binding HealthReason}" IsVisible="{Binding HealthReason, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <ItemsControl ItemsSource="{Binding Facts}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String"><TextBlock Classes="phone-text" Margin="0,0,0,4" Text="{Binding}" /></DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <WrapPanel Classes="actions" IsEnabled="{Binding IsReady}">
+        <Button Classes="phone small primary" Content="Start agent" Command="{Binding StartAgent}" />
+        <Button Classes="phone small" Content="Ask Mate" Command="{Binding AskMate}" />
+        <Button Classes="phone small" Content="Create board" Command="{Binding CreateBoard}" IsVisible="{Binding CanCreateBoard}" />
+      </WrapPanel>
+      <TextBlock Classes="phone-text" Text="{Binding Said}" IsVisible="{Binding Said, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="ProblemLine" Classes="phone-problem" Margin="0" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+
+      <StackPanel Spacing="8">
+        <TextBlock Classes="section" Text="Notes" AutomationProperties.HeadingLevel="2" />
+        <StackPanel Spacing="8" IsVisible="{Binding !IsEditing}">
+          <TextBlock Classes="phone-text" Text="{Binding Notes, TargetNullValue='No notes yet.'}" />
+          <Button Classes="phone small" HorizontalAlignment="Left" Content="Edit notes" Command="{Binding EditNotes}" />
+        </StackPanel>
+        <StackPanel Spacing="8" IsVisible="{Binding IsEditing}">
+          <TextBox x:Name="NotesBox" Classes="phone" Text="{Binding Draft}" AutomationProperties.Name="Notes" AcceptsReturn="True" TextInputOptions.ReturnKeyType="Return" TextWrapping="Wrap"
+                   MinHeight="{DynamicResource Phone.Prose.MinHeight}" MaxHeight="{DynamicResource Phone.Prose.MaxHeight}" IsReadOnly="{Binding IsSaving}" />
+          <TextBlock Classes="phone-caption" Text="{Binding Counter}" />
+          <TextBlock Classes="phone-problem" Margin="0" Text="{Binding NotesProblem}" IsVisible="{Binding NotesProblem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+          <Border Classes="phone-code" IsVisible="{Binding Newer, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="phone-caption" Text="On the computer now" />
+              <TextBlock Classes="phone-text" Text="{Binding Newer}" />
+            </StackPanel>
+          </Border>
+          <WrapPanel Classes="actions" IsVisible="{Binding !IsAskingDiscard}">
+            <Button Classes="phone small primary" Content="{Binding SaveLabel}" Command="{Binding SaveNotes}" IsEnabled="{Binding CanSave}" />
+            <Button Classes="phone small" Content="Cancel" Command="{Binding CancelNotes}" IsEnabled="{Binding !IsSaving}" />
+          </WrapPanel>
+          <StackPanel x:Name="DiscardQuestion" Spacing="8" IsVisible="{Binding IsAskingDiscard}">
+            <TextBlock Classes="phone-text" Text="Leave without saving these notes?" AutomationProperties.LiveSetting="Assertive" />
+            <Button Classes="phone small primary" Content="Keep editing" Command="{Binding KeepEditing}" />
+            <Border Classes="rule" />
+            <Button Classes="phone small danger" Content="Discard changes" Command="{Binding Discard}" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+
+      <ItemsControl ItemsSource="{Binding Prs}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="p:PhoneProjectPrs">
+            <StackPanel Margin="0,0,0,8">
+              <TextBlock Classes="section" Text="{Binding Heading}" AutomationProperties.HeadingLevel="2" />
+              <ItemsControl ItemsSource="{Binding Prs}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="p:PhoneProjectPr">
+                    <Button Classes="phone row flat" Command="{Binding Open}" AutomationProperties.Name="{Binding Spoken}">
+                      <StackPanel Spacing="2">
+                        <TextBlock Classes="phone-text" Foreground="{DynamicResource Brush.Link}" Text="{Binding Title}" />
+                        <TextBlock Classes="phone-caption" Text="{Binding Detail}" />
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <StackPanel Spacing="8" IsVisible="{Binding Links.Count}">
+        <TextBlock Classes="section" Text="Links" AutomationProperties.HeadingLevel="2" />
+        <ItemsControl ItemsSource="{Binding Links}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="p:PhoneProjectLink">
+              <Button Classes="phone row flat" Click="OnLink" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Address}">
+                <TextBlock Classes="phone-text" Foreground="{DynamicResource Brush.Link}" Text="{Binding Label}" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <v:LinkNoteView DataContext="{Binding Link}" />
+      </StackPanel>
+      <StackPanel Spacing="4" IsVisible="{Binding Repos, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Classes="section" Text="Repos" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Classes="phone-text" Text="{Binding Repos}" />
+      </StackPanel>
+      <StackPanel Spacing="4" IsVisible="{Binding Sources, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock Classes="section" Text="Branches and work items" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Classes="phone-text" Text="{Binding Sources}" />
+      </StackPanel>
+
+      <Border Classes="rule" />
+      <StackPanel Spacing="8" IsEnabled="{Binding IsReady}">
+        <Button Classes="phone small" Content="{Binding HideLabel}" Command="{Binding Hide}" IsVisible="{Binding CanHide}" />
+        <StackPanel IsVisible="{Binding CanRemove}">
+          <Button Classes="phone small danger" Content="Remove from the page…" Command="{Binding AskRemove}" IsVisible="{Binding !IsAskingRemove}" />
+          <StackPanel Spacing="8" IsVisible="{Binding IsAskingRemove}">
+            <TextBlock Classes="phone-strong" Text="Remove this project from your page?" AutomationProperties.LiveSetting="Assertive" />
+            <TextBlock Classes="phone-text" Text="{Binding RemoveHint}" />
+            <Button Classes="phone small primary" Content="Keep it" Command="{Binding KeepProject}" />
+            <Border Classes="rule" />
+            <Button Classes="phone small danger" Content="Remove" Command="{Binding Remove}" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>
