@@ -7,6 +7,9 @@
 //   3. $AW_DIR/reviews/*.json (strictly correlated with source 1 or 2; never standalone)
 //   4. $AW_STATE_DIR/locks/heavy-waited.log 48h queue waits (strictly correlated with 1 or 2)
 //
+// It also reports pull request cycle time, CI flake rate and token burn per merged pull request under "delivery"
+// (scripts/lib/pr-metrics.mjs, through `gh` and ledger.db). A workflow with flaky CI runs opens a cluster of its own.
+//
 // Usage:
 //   node scripts/collect-empirical-friction.mjs [--repo DIR] [--reviews-dir DIR]
 //     [--state-dir DIR] [--sindri-home DIR] [--days 14] [--min-score 3] [--json]
@@ -17,6 +20,8 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+
+import { collectPrMetrics } from "./lib/pr-metrics.mjs";
 
 const DEFAULT_DAYS = 14;
 const DEFAULT_MIN_SCORE = 3;
@@ -668,7 +673,7 @@ function collectHeavySignals(stateDir, repoDir, repoBasename, nowMs, scrubText) 
   return { meta, repoBasename: safeRepo };
 }
 
-function buildClusters(gitAreas, workflowFailures, reviewByArea, heavyMeta, minScore, scrubText) {
+function buildClusters(gitAreas, workflowFailures, reviewByArea, heavyMeta, minScore, scrubText, ci) {
   const clusters = [];
   const heavyCount = heavyMeta.matchedWaits;
   const heavyWaitSec = heavyMeta.totalWaitSec;
@@ -782,6 +787,36 @@ function buildClusters(gitAreas, workflowFailures, reviewByArea, heavyMeta, minS
     });
   }
 
+  // 3. CI workflows where a rerun of a failed run passed. Scored like a failed workflow run.
+  for (const flaky of ci.flakyWorkflows) {
+    const score = flaky.flakyRuns * 2;
+    if (score < minScore) continue;
+
+    const name = scrubText(flaky.workflow, 60);
+    clusters.push({
+      clusterId: shaPrefix(`ci-flake:${name}`),
+      kind: "ci-flake",
+      area: `ci:${name}`,
+      topic: scrubText(`CI workflow ${name} flakes`, MAX_TOPIC_LEN),
+      summary: scrubText(
+        `${name}: ${flaky.flakyRuns} of ${flaky.runs} runs failed, then passed on a rerun (${flaky.flakeRatePercent}%, last ${ci.windowHours}h)`,
+      ),
+      score,
+      signals: ["ci"],
+      paths: [],
+      errorCodes: [],
+      evidenceCounts: {
+        gitReverts: 0,
+        gitHotfixes: 0,
+        workflowFailures: 0,
+        reviewFindings: 0,
+        heavyWaits: 0,
+        heavyWaitSec: 0,
+        ciFlakes: flaky.flakyRuns,
+      },
+    });
+  }
+
   clusters.sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score;
     if (b.signals.length !== a.signals.length) return b.signals.length - a.signals.length;
@@ -791,7 +826,7 @@ function buildClusters(gitAreas, workflowFailures, reviewByArea, heavyMeta, minS
   return clusters.slice(0, MAX_CLUSTERS);
 }
 
-function main() {
+async function main() {
   let opts;
   try {
     opts = parseArgs(process.argv.slice(2));
@@ -820,6 +855,8 @@ function main() {
   const reviewRes = collectReviewSignals(opts.reviewsDir, opts.repo, opts.days, nowMs, scrubText);
   const heavyRes = collectHeavySignals(opts.stateDir, opts.repo, repoBasename, nowMs, scrubText);
 
+  const delivery = await collectPrMetrics({ repoDir: opts.repo, sindriHome: opts.sindriHome, windowHours: opts.days * 24, nowMs });
+
   const clusters = buildClusters(
     gitRes.areas,
     workflowRes.failures,
@@ -827,6 +864,7 @@ function main() {
     heavyRes.meta,
     opts.minScore,
     scrubText,
+    delivery.ci,
   );
 
   const topCluster = clusters[0] || null;
@@ -845,9 +883,10 @@ function main() {
     topTopic: topCluster ? topCluster.topic : null,
     topCluster,
     clusters,
+    delivery,
   };
 
   process.stdout.write(`${JSON.stringify(output)}\n`);
 }
 
-main();
+await main();

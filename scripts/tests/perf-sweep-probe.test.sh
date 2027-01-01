@@ -7,11 +7,12 @@ trap 'rm -rf "$work"' EXIT
 export HOME="$work/home" AW_STATE_DIR="$work/state" AW_SINDRI_HOME="$work/sindri home" TMPDIR="$work/tmp dir"
 mkdir -p "$HOME" "$AW_STATE_DIR/locks" "$AW_SINDRI_HOME" "$TMPDIR" "$work/scripts/ci"
 cp "$root/scripts/perf-sweep-probe.mjs" "$work/scripts/"
+cp -R "$root/scripts/lib" "$work/scripts/lib"
 cd "$work"
 probe() { node scripts/perf-sweep-probe.mjs --json "$@"; }
 check() { jq -se "length == 1 and (.[0] | $1)" >/dev/null; }
 
-probe | check '.regressions == 0 and .sampleCount == 0 and .heavyWaitP95Sec == 0 and .sqliteStatus == "skipped" and .laneOverBudget == 0'
+probe | check '.regressions == 0 and .sampleCount == 0 and .heavyWaitP95Sec == 0 and .sqliteStatus == "skipped" and .laneOverBudget == 0 and .delivery.cycle.status == "skipped" and .delivery.ci.flakeRatePercent == null'
 log="$AW_STATE_DIR/locks/heavy-waited.log"
 : > "$log"
 probe --skip-lane-budgets | check '.sampleCount == 0 and .heavyWaitMaxSec == 0'

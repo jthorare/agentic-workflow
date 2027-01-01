@@ -10,12 +10,13 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Upserts a board card for a workflow under <see cref="ICardAutomationGate"/> so hands-off cards refuse automated updates with SND-BOARD-003.</summary>
 /// <param name="upsertCard">Upserts the card.</param>
+/// <param name="details">Replaces the card's notes.</param>
 /// <param name="callers">Enters 'service:workflow'.</param>
 /// <param name="cardGate">Per-card automation lock guarding hands-off cards.</param>
 /// <param name="views">Reads card hands-off state under the card lock.</param>
 /// <param name="ledger">Reads ledger head for view catch-up.</param>
 /// <param name="progress">Waits for views to reach ledger head.</param>
-internal sealed class WorkflowBoardCardUpserter(UpsertBoardCardService upsertCard, ICallerContextAccessor callers, ICardAutomationGate cardGate, IViewReader views, ILedgerStore ledger, IProjectorStatus progress)
+internal sealed class WorkflowBoardCardUpserter(UpsertBoardCardService upsertCard, IBoardCardDetails details, ICallerContextAccessor callers, ICardAutomationGate cardGate, IViewReader views, ILedgerStore ledger, IProjectorStatus progress)
 {
     public async ValueTask<Result<BoardCardMade>> Upsert(BoardCardToUpsert card, CancellationToken cancellationToken)
     {
@@ -55,6 +56,18 @@ internal sealed class WorkflowBoardCardUpserter(UpsertBoardCardService upsertCar
         var upserted = await upsertCard.Handle(
             new UpsertBoardCardRequest(card.Board.Value, card.Title, card.LinearIssue, card.IssueKey, card.Workspace, card.LocalKey, card.Column),
             cancellationToken).ConfigureAwait(false);
-        return upserted.IsError ? upserted.Error : new BoardCardMade(upserted.Value.Card.Id, upserted.Value.Card.Board, upserted.Value.Card.Column, upserted.Value.Card.Version, upserted.Value.Changed);
+        if (upserted.IsError)
+        {
+            return upserted.Error;
+        }
+
+        var made = new BoardCardMade(upserted.Value.Card.Id, upserted.Value.Card.Board, upserted.Value.Card.Column, upserted.Value.Card.Version, upserted.Value.Changed);
+        if (card.Notes is null)
+        {
+            return made;
+        }
+
+        var noted = await details.SetDetails(new BoardCardDetailing(made.CardId, card.Notes), cancellationToken).ConfigureAwait(false);
+        return noted.IsError ? noted.Error : made with { Changed = made.Changed || noted.Value.Changed };
     }
 }

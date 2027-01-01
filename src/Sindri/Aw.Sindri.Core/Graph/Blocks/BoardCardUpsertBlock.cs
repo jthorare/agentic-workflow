@@ -8,6 +8,10 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="boards">The board write port (fenced by <see cref="GraphFence.BoardWrites"/> during test runs).</param>
 public sealed class BoardCardUpsertBlock(IBoardWritePort boards) : IGraphBlock
 {
+    // the card takes at most 8,000 characters; an agent's longer text is cut here, so the card still gets the start of it
+    private const int MaxNotes = 8_000;
+    private const string CutMark = "\n(cut)";
+
     private static readonly BlockOutputs _outputs = new(new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["cardId"] = "string",
@@ -38,6 +42,7 @@ public sealed class BoardCardUpsertBlock(IBoardWritePort boards) : IGraphBlock
         new("issueKey", BlockFieldType.Text, Required: false, Caption: "Issue key"),
         new("workspace", BlockFieldType.Text, Required: false, Caption: "Workspace"),
         new("localKey", BlockFieldType.Text, Required: false, Caption: "Local key"),
+        new("notes", BlockFieldType.Text, Required: false, Caption: "Notes"),
     ]);
 
     /// <inheritdoc />
@@ -90,7 +95,8 @@ public sealed class BoardCardUpsertBlock(IBoardWritePort boards) : IGraphBlock
             TrimOrNull(context.Config["linearIssue"]),
             TrimOrNull(context.Config["issueKey"]),
             TrimOrNull(context.Config["workspace"]),
-            TrimOrNull(context.Config["localKey"]));
+            TrimOrNull(context.Config["localKey"]),
+            Cut(TrimOrNull(context.Config["notes"])));
         var made = await boards.UpsertCard(card, cancellationToken).ConfigureAwait(false);
         if (made.IsError)
         {
@@ -106,6 +112,8 @@ public sealed class BoardCardUpsertBlock(IBoardWritePort boards) : IGraphBlock
             ["changed"] = made.Value.Changed,
         });
     }
+
+    private static string? Cut(string? notes) => notes is { Length: > MaxNotes } ? string.Concat(notes.AsSpan(0, MaxNotes - CutMark.Length), CutMark) : notes;
 
     private static string? TrimOrNull(JsonNode? node) => ConfigValues.Text(node) is { } text && !string.IsNullOrWhiteSpace(text) ? text.Trim() : null;
 }
