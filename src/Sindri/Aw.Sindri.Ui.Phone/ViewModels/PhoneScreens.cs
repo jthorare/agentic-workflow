@@ -171,7 +171,8 @@ internal sealed partial class PhoneScreens
     internal Task OpenLast()
     {
         var last = _book.Data.Computers.Where(static c => c is { HasKey: true, LastConnected: not null }).MaxBy(static c => c.LastConnected);
-        return last is not null && ReferenceEquals(Screen, _computers) && _session.Current is null && _book.Snapshots.Has<BoardsSnapshot>(last.Computer.Id.Value)
+        return last is not null && ReferenceEquals(Screen, _computers) && _session.Current is null
+            && _book.Snapshots.Has<BoardsSnapshot>(last.Computer.Id.Value)
             ? Start(last.Computer, _session.Connect)
             : Task.CompletedTask;
     }

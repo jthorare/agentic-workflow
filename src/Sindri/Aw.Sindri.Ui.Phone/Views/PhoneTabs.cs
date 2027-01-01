@@ -22,7 +22,8 @@ internal static class PhoneTabs
             static () => new NeedsYouView(), PhoneIcons.NeedsYou) { Id = PhoneTabId.NeedsYou },
         new("Mate", Mate, static () => new PhoneMateView(), PhoneIcons.Mate) { Id = PhoneTabId.Mate, Beside = static () => new MateRowView() },
         new("Wall", static c => Offer(Wall(c), c), static () => new PhoneWallView(), PhoneIcons.LiveWall) { Id = PhoneTabId.Wall },
-        new("Usage", static c => new UsageViewModel(c.Api, c.Address, c.Clock, c.Snapshots), static () => new UsageView(), PhoneIcons.Usage) { Id = PhoneTabId.Usage },
+        new("Usage", static c => new UsageViewModel(c.Api, c.Address, c.Clock, c.Snapshots),
+            static () => new UsageView(), PhoneIcons.Usage) { Id = PhoneTabId.Usage },
     ]);
 
     private static PhoneTabKind Placeholder(PhoneTabId id, string label, string icon) =>

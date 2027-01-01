@@ -20,6 +20,14 @@ internal static partial class PhoneFixtures
         ["L3b-lock-settings-refused"] = LockRefused,
     };
 
+    private static HomeViewModel StillAway(LinkFailure why)
+    {
+        var home = Home(LinkState.Failed(why));
+        // why: a next try long past reads "Trying now", so the picture shows that line and doesn't change with the clock
+        home.Follow(LinkState.Reconnecting(6, detail: null, why) with { NextTry = DateTimeOffset.UnixEpoch });
+        return home;
+    }
+
     private static KeyLineViewModel CopyRefused()
     {
         var page = new KeyLineViewModel(_studio, "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTY= sindri-phone:studio", new RefusingClipboard(), Wait, Skip);

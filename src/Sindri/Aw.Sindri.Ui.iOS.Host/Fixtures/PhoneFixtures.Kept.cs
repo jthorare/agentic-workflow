@@ -14,6 +14,8 @@ internal static partial class PhoneFixtures
         // why: a year that is over, so the line's words don't change with the day of the picture
         var at = new DateTimeOffset(2025, 3, 4, 9, 41, 0, TimeSpan.Zero);
         var board = new BoardRowView("brd_1", "Sprint", ["Todo", "In Progress", "Done"]);
+        var row = new KeptRow("decision:DEC-1", "Push the export fix", "asked by a session", "Push the branch and open a pull request?");
+        var codex = new UsageProviderView("codex", "ok", at, [new UsageWindowView("weekly", 42, ResetsAt: null)]);
         var folder = Directory.CreateTempSubdirectory("aw-phone-kept-").FullName;
         var cache = new SnapshotCache(new PlainFiles(folder));
         Task.WaitAll(
@@ -25,8 +27,8 @@ internal static partial class PhoneFixtures
                 ],
                 [],
                 LeftBehind: 0)), cache.Turn),
-            cache.Keep("studio", new NeedsYouSnapshot(at, [new KeptRow("decision:DEC-1", "Push the export fix", "asked by a session", "Push the branch and open a pull request?")]), cache.Turn),
-            cache.Keep("studio", new UsageSnapshot(at, new UsageLimitsView([new UsageProviderView("codex", "ok", at, [new UsageWindowView("weekly", 42, ResetsAt: null)])])), cache.Turn));
+            cache.Keep("studio", new NeedsYouSnapshot(at, [row]), cache.Turn),
+            cache.Keep("studio", new UsageSnapshot(at, new UsageLimitsView([codex])), cache.Turn));
         var home = Home(LinkState.Reaching, tab, new Sample { Kept = new ComputerSnapshots(cache, "studio") });
         Directory.Delete(folder, recursive: true);   // the tabs have read it
         return home;

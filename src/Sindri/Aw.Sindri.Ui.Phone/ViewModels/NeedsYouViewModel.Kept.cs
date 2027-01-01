@@ -13,7 +13,12 @@ internal sealed partial class NeedsYouViewModel
     {
         if (_snapshots.Read<NeedsYouSnapshot>() is { Rows.Count: > 0 } kept)
         {
-            _list.Follow([.. kept.Rows.Select(static r => new NeedsYouCard(r.Title, r.Reason, r.Question, []) { Id = r.Id, Key = "kept\n" + r.Id, IsKept = true })]);
+            _list.Follow([.. kept.Rows.Select(static r => new NeedsYouCard(r.Title, r.Reason, r.Question, [])
+            {
+                Id = r.Id,
+                Key = "kept\n" + r.Id,
+                IsKept = true,
+            })]);
             Panes.Update();
             Kept = PhoneLabels.Kept(PhoneTime.Of(_clock).Past(kept.At));
         }

@@ -169,7 +169,8 @@ internal sealed class LinkScreens
 
     // why: a first sign-in and a pairing have steps to show, and what was kept before them is no longer this phone's to show
     private bool ShowsKept(Computer computer, LinkState state) =>
-        !_session.StartedWithPassword && state.Phase is not (LinkPhase.InstallingKey or LinkPhase.Pairing) && _taps.Snapshots.Has<BoardsSnapshot>(computer.Id.Value);
+        !_session.StartedWithPassword && state.Phase is not (LinkPhase.InstallingKey or LinkPhase.Pairing)
+        && _taps.Snapshots.Has<BoardsSnapshot>(computer.Id.Value);
 
     // why: the call starts right after the tabs come up, and "not connected" with a Retry would flash by
     private LinkState Starting(LinkState state) => !_session.WasConnected && state.Phase == LinkPhase.Idle ? LinkState.Reaching : state;
