@@ -33,7 +33,8 @@ internal static class BoardRows
             "sindri board binding save <board> --column <column> --event <event> [--workflow <slug>] [--outcome <column>]"
             + " [--memory <name>] [--memory-limit <n>] [--clear-memory]"),
         Card("SetBoardBindingState", typeof(SetBoardBindingStateRequest), "/sindri/boards/{board}/bindings/{binding}/state", "sindri board binding state <board> <binding> [--paused] [--disabled]"),
-        Card("SetBoardSettings", typeof(SetBoardSettingsRequest), "/sindri/boards/{board}/settings", "sindri board settings <board> [--auto-move <enabled>] [--max-agents <n>] [--json] [--no-start]"),
+        Card("SetBoardSettings", typeof(SetBoardSettingsRequest), "/sindri/boards/{board}/settings", "sindri board settings <board> [--auto-move <enabled>] [--max-agents <n>] [--auto-merge-proven <enabled>] [--require-sweeps <enabled>] [--require-live-app-pack <enabled>]"
+            + " [--proof-runner-mode <mode>] [--proof-runner-timeout <seconds>] [--proof-runner-subjective <enabled>] [--json] [--no-start] [--proof-runner-cmd <program>]"),
         new(ActionId.From("ArchiveBoard"), typeof(ArchiveBoardRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: true, ReadsViews: true, Shortcut: null,
             "POST", "/sindri/boards/{board}/archive", ShellRows.Form("sindri board archive <board> [--restore] [--json] [--no-start]"), "ready", SessionOk: true),
@@ -46,6 +47,11 @@ internal static class BoardRows
         Card("SetBoardCardHandsOff", typeof(SetBoardCardHandsOffRequest), "/sindri/board-cards/hands-off", "sindri board card hands-off <card> [--on] [--off] [--version <n>]"),
         Card("FreezeProofCheck", typeof(FreezeProofCheckRequest), "/sindri/board-cards/proof-check", "sindri board card proof-check <card> --file <path>"),
         JobRows.Job("ProveFix", typeof(ProveFixRequest), "/sindri/board-cards/prove", "sindri board card prove <card> [--old <commit>]") with { SessionOk = true },
+        // why not SessionOk: an agent must not make the proof that merges its own work
+        JobRows.Job("RunBoardProof", typeof(RunBoardProofRequest), "/sindri/board-cards/proof-run", "sindri board card proof-run <card> --head <sha>") with { OwnerOnly = true, Ui = "cli-only:owner" },
+        new(ActionId.From("IngestProofPack"), typeof(IngestProofPackRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/board-cards/proof-ingest", ShellRows.Form("sindri board card proof-ingest <card> --pack <path> [--owner-attest]"), "cli-only:owner") { OwnerOnly = true },
         Card("MoveBoardCard", typeof(MoveBoardCardRequest), "/sindri/board-cards/move", "sindri board card move <card> --column <column> [--version <n>]"),
         Card("FinishColumnSkill", typeof(FinishColumnSkillRequest), "/sindri/board-cards/finish-skill", "sindri"),
         Card("ReplyToCard", typeof(ReplyToCardRequest), "/sindri/boards/cards/{card}/reply", "sindri board card reply <card> [--text <text>] [--reply-id <uuid>] [--json]"),
@@ -59,10 +65,10 @@ internal static class BoardRows
         new(ActionId.From("SetCardMergePermission"), typeof(SetCardMergePermissionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/board-cards/merge-permission", ShellRows.Form("sindri board card merge-permission <card> <permission>"), "pending:W11") { OwnerOnly = true },
-        // why: a merge has no CLI verb (only the owner merges, in the app); the form only names the action so the column stays valid
+        // why no grant for a service: 'board_card_merge' merges in this process, behind its own checks (WorkflowBoardCardMerger)
         new(ActionId.From("MergeCard"), typeof(MergeCardRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: true, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/board-cards/merge", ShellRows.Form("sindri board card merge"), "ready") { OwnerOnly = true },
+            "POST", "/sindri/board-cards/merge", ShellRows.Form("sindri board card merge <card> --head <sha> [--json] [--no-start]"), "ready") { OwnerOnly = true },
         new(ActionId.From("AnswerForOwner"), typeof(AnswerForOwnerRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/board-cards/answer", ShellRows.Form("sindri board card answer <card> --question <id> --choice <choice> --words <text>"), "pending:W9", SessionOk: true),

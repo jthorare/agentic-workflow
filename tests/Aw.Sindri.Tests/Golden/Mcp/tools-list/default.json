@@ -874,6 +874,39 @@
     }
   },
   {
+    "name": "board_outcomes",
+    "description": "Read what every card of one Sindri board proved, finished cards included: proven, unproven, stale or waiting for a person's look, with the first before and after value. Read-only: no tool makes or hands in a proof. Titles and values are fenced as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "How many items to keep from each list (default 100)",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "description": "How many items to skip in each list (default 0)",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "board"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "board_create",
     "description": "Create a Sindri board with the default columns (Backlog, To Do, In Progress, Drafts, In Review, Done) or custom column names. Optionally scope it to a profile repo or link it to a Linear project so its issues sync onto the board.",
     "inputSchema": {
@@ -2270,7 +2303,7 @@
   },
   {
     "name": "workflow_create",
-    "description": "Make a workflow, off, at revision 1, from a spec object or a starter template (weekday-check, daily-digest, manual-notify, hello-sindri, pr-review, pr-failed-logs, board-project-stage, board-plan-build, board-pr-follow-up, board-auto-fill, steering-miner, steering-miner-payload, skill-proposer, review-learning-v1, toolkit-maintenance-v1). Give exactly one of spec and template. The graph must pass the draft checks; activate it afterwards.",
+    "description": "Make a workflow, off, at revision 1, from a spec object or a starter template (weekday-check, daily-digest, manual-notify, hello-sindri, pr-review, pr-failed-logs, board-project-stage, board-plan-build, board-pr-follow-up, deterministic-proof-gate, board-auto-fill, steering-miner, steering-miner-payload, skill-proposer, review-learning-v1, toolkit-maintenance-v1). Give exactly one of spec and template. The graph must pass the draft checks; activate it afterwards.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,

@@ -213,6 +213,8 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-PROOF-006` | The card has no check, or no picture of that commit. | Run `sindri board card proof-check <card> --file <path>`. |
 | `SND-PROOF-007` | The proof head, digest or runner does not match. | Rerun the proof on the current PR head. |
 | `SND-PROOF-008` | The outcome is invalid or the pack has no objective comparison. | Include a valid before and after comparison or invariant. |
+| `SND-PROOF-009` | The board's proof command ended with another code than 0, ran too long or could not start. | Read the message, correct the code or the command, and run the proof again. |
+| `SND-PROOF-010` | The board has no proof command, or its repository is not one of the profile's. | Run `sindri board settings <board> --proof-runner-cmd <program> <arguments>`, or add the repository to the profile. |
 | `SND-CARD-404` | No card has that id. | Run `sindri board show <board> --json` to list a board's cards. |
 | `SND-CARD-409` | The card changed since you read it (the `--version` you sent is old, or other writes kept winning). | Run `sindri board card show <card>`, then retry with its version. |
 | `SND-GATEWAY-001` | The gateway endpoint is off: `harness.gateway.enabled` isn't `true` in the profile. | Set `harness.gateway.enabled: true` in the profile (edits apply on save), then ask again. |

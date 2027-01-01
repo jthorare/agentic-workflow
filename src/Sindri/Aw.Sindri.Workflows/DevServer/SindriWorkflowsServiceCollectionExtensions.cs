@@ -130,6 +130,9 @@ public static class SindriWorkflowsServiceCollectionExtensions
              .. GraphBlockRegistry.BoardWriteBlocks(GraphFence.BoardWrites(provider.GetRequiredService<IBoardWritePort>())),
              // 'board_settle' (boards REQ-10): a test run records it
              .. GraphBlockRegistry.BoardSettleBlocks(GraphFence.BoardSettle(provider.GetRequiredService<IBoardSettlePort>())),
+             // 'proof_evaluate' and 'board_card_merge': a test run runs no proof command and merges nothing
+             .. GraphBlockRegistry.ProofBlocks(GraphFence.ProofGate(provider.GetRequiredService<IProofGatePort>()),
+                 GraphFence.BoardMerge(provider.GetRequiredService<IBoardMergePort>())),
              // 'board_card_wake' (issue 5979): a test run tells no agent
              .. GraphBlockRegistry.BoardWakeBlocks(GraphFence.BoardWake(provider.GetRequiredService<IBoardWakePort>())),
              // 'open_draft_pr' (issue 6266): a test run pushes nothing and opens no pull request

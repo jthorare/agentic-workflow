@@ -13,15 +13,20 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="clock">The clock.</param>
 public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) : IGraphBlock
 {
+    internal const string HumanOnlyField = "humanOnly";
+
+    /// <summary>The block's name in a spec.</summary>
+    public const string TypeName = "ask_owner";
+
     private static readonly BlockOutputs _outputs = new(
-        new Dictionary<string, string>(StringComparer.Ordinal) { ["answer"] = "string", ["answeredBy"] = "string", ["note"] = "string" },
+        new Dictionary<string, string>(StringComparer.Ordinal) { ["answer"] = "string", ["answeredBy"] = "string", ["note"] = "string", [HumanOnlyField] = "boolean" },
         ["answered", "timeout"]);
 
     // The fields that must hold one of the choices when there are any.
     private static readonly string[] _amongChoices = ["default", "recommended"];
 
     /// <inheritdoc />
-    public string Type => "ask_owner";
+    public string Type => TypeName;
 
     /// <inheritdoc />
     public string Title => "Ask owner";
@@ -37,6 +42,7 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
         new("question", BlockFieldType.Text, Caption: "Question"),
         new("choices", BlockFieldType.TextList, Required: false, Caption: "Answers to offer"),
         new("freeText", BlockFieldType.Boolean, Required: false, Caption: "Also take a typed answer"),
+        new(HumanOnlyField, BlockFieldType.Boolean, Required: false, Caption: "Only you may answer, no agent"),
         new("timeout", BlockFieldType.Text, Required: false, Caption: "Stop waiting after"),
         new("default", BlockFieldType.Text, Required: false, Caption: "Answer if nobody replies"),
         new("observed", BlockFieldType.Text, Required: false, Caption: "What was seen"),
@@ -73,8 +79,18 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
             }
         }
 
+        problems.AddRange(HumanOnlyProblems(config));
         problems.AddRange(RerunProblems(config, choices));
         return problems;
+    }
+
+    // why a literal: a reference that resolves to nothing would open an owner-only question to agents
+    private static IEnumerable<(string Field, string Problem)> HumanOnlyProblems(JsonObject config)
+    {
+        if (config[HumanOnlyField] is { } only && only.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            yield return (HumanOnlyField, "must be true or false written out, not a reference");
+        }
     }
 
     // why: a timeout never starts a re-run, so a 'rerunOn' equal to the 'default' would look as if it did
@@ -146,6 +162,15 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
         return config["freeText"] is JsonValue v && v.GetValueKind() == JsonValueKind.True;
     }
 
+    /// <summary>Whether only the owner at this computer may answer.</summary>
+    /// <param name="config">The node's config.</param>
+    /// <returns>True when 'humanOnly' is the literal true.</returns>
+    public static bool HumanOnlyOf(JsonObject config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        return config[HumanOnlyField] is JsonValue v && v.GetValueKind() == JsonValueKind.True;
+    }
+
     /// <summary>Checks an answer against the choices.</summary>
     /// <param name="choices">The choices the node offers.</param>
     /// <param name="text">A free-text answer, or null.</param>
@@ -182,9 +207,17 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
     public static AskOwnerOutcome Resolve(JsonObject config, string? answer, string answeredBy, string? note = null)
     {
         ArgumentNullException.ThrowIfNull(config);
-        return answer is null
+        var outcome = answer is null
             ? new AskOwnerOutcome(new JsonObject { ["answer"] = Text(config["default"]) ?? string.Empty, ["answeredBy"] = "timeout", ["note"] = string.Empty }, "timeout")
             : new AskOwnerOutcome(new JsonObject { ["answer"] = answer, ["answeredBy"] = answeredBy, ["note"] = note ?? string.Empty }, "answered");
+
+        // why only when set: the output of every other question stays as the runs in flight recorded it
+        if (HumanOnlyOf(config))
+        {
+            outcome.Outputs[HumanOnlyField] = true;
+        }
+
+        return outcome;
     }
 
     /// <inheritdoc />
@@ -213,6 +246,7 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
         var ask = new QuestionAsk(context.RunId, context.Node, question, choices, Text(context.Config["default"]), timeoutAt)
         {
             FreeText = FreeTextOf(context.Config),
+            HumanOnly = HumanOnlyOf(context.Config),
             Item = context.Item,
             BatchWorkflow = context.BatchWorkflow,
             Observed = Filled(context.Config["observed"]),

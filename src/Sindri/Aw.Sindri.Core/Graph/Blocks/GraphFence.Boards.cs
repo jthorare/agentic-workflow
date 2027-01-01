@@ -20,6 +20,44 @@ public static partial class GraphFence
     /// <returns>The fenced port.</returns>
     public static IDraftPullPort DraftPull(IDraftPullPort live) => new FencedDraftPull(live);
 
+    /// <summary>Wraps the merge port: a test run merges nothing.</summary>
+    /// <param name="live">The live port.</param>
+    /// <returns>The fenced port.</returns>
+    public static IBoardMergePort BoardMerge(IBoardMergePort live) => new FencedBoardMerge(live);
+
+    /// <summary>Wraps the proof port: a test run reads a proof and runs no command.</summary>
+    /// <param name="live">The live port.</param>
+    /// <returns>The fenced port.</returns>
+    public static IProofGatePort ProofGate(IProofGatePort live) => new FencedProofGate(live);
+
+    private sealed class FencedBoardMerge(IBoardMergePort live) : IBoardMergePort
+    {
+        public ValueTask<Result<BoardCardMergedResult>> Merge(BoardCardToMerge merge, CancellationToken cancellationToken)
+        {
+            if (!GraphTestRecorder.Active)
+            {
+                return live.Merge(merge, cancellationToken);
+            }
+
+            GraphTestRecorder.Record($"would have: merge card '{merge.Card.Value}' at {merge.Head}");
+            return Done(new BoardCardMergedResult(Merged: true, string.Empty, merge.Head, "test", string.Empty));
+        }
+    }
+
+    private sealed class FencedProofGate(IProofGatePort live) : IProofGatePort
+    {
+        public ValueTask<Result<ProofGateReading>> Evaluate(BoardCardId card, string? head, bool run, CancellationToken cancellationToken)
+        {
+            if (!GraphTestRecorder.Active || !run)
+            {
+                return live.Evaluate(card, head, run, cancellationToken);
+            }
+
+            GraphTestRecorder.Record($"would have: run the board's proof command for '{card.Value}'");
+            return Done(new ProofGateReading(head ?? string.Empty, Proven: true, NeedsSubjective: false, "a test run runs no proof command"));
+        }
+    }
+
     private sealed class FencedBoardWrites(IBoardWritePort live) : IBoardWritePort
     {
         public ValueTask<Result<BoardMade>> CreateBoard(BoardToCreate board, CancellationToken cancellationToken)

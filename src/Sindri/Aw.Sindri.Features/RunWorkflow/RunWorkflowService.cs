@@ -130,12 +130,13 @@ internal sealed partial class RunWorkflowService(IWorkflowStore workflows, IWork
     }
 
     // why: D7, only a person, an agent session or the verified Centralized Mate (never a service) starts a draft with sensitive steps or a workflow with a pushing run_skill / run_agent(allowPush)
-    private Error? StartGuardRefusal(GraphSpec spec, int? asked, int active) =>
-        callers.Current is { IsMate: true }
-            ? null
-            : RunSkillStartGuard.Refusal(spec, callers.Current?.Class, draft: asked is not null && asked != active, checker.SkillPushes) is { } reason
-                ? SindriErrors.AuthRefused.With(reason)
-                : null;
+    private Error? StartGuardRefusal(GraphSpec spec, int? asked, int active)
+    {
+        var draft = asked is not null && asked != active;
+        return draft && OwnerOnlySteps.Refusal(callers, spec, "starting a draft of") is { } notOwner ? notOwner
+            : callers.Current is not { IsMate: true } && RunSkillStartGuard.Refusal(spec, callers.Current?.Class, draft, checker.SkillPushes) is { } reason ? SindriErrors.AuthRefused.With(reason)
+            : null;
+    }
 
     private async ValueTask<Result<WorkflowRecord>> Find(WorkflowSlug slug, CancellationToken cancellationToken)
     {
