@@ -6,7 +6,7 @@ Says how the run ended, beside its status. A run that stopped on purpose or had 
 
 | Field | Type | Meaning |
 |---|---|---|
-| `kind` | text | `done`, `stopped` or `nothing`. Another word is refused when the workflow is saved. |
+| `kind` | text | `done`, `stopped`, `nothing` or `needs_skill`. Another word is refused when the workflow is saved. |
 | `text` | text | One sentence. It takes `{{...}}` references. |
 | `by` | text, optional | Who decided: `person`, `session` or `workflow`. It also takes an actor such as `{{ask.answeredBy}}` and keeps only which of the three it is. |
 
@@ -21,6 +21,8 @@ Says how the run ended, beside its status. A run that stopped on purpose or had 
 The run read and a card's latest run serve it as `outcome`: `{kind, text, by}`, or `null` without the block. They cut the text at 200 characters. An agent session gets the text fenced, because an agent may have written it.
 
 When a run reaches two `run_outcome` steps, the last one that ran counts. The block changes no status: a failed run stays failed.
+
+Use `needs_skill` in a workflow that a board column runs before its skills: the check could not settle the card, so the column's first skill goes to the card's agent ([Auto-move](../csharp/sindri/boards-and-scheduler.md#auto-move)). Anywhere else it reads as work that was not done.
 
 ## Example
 
