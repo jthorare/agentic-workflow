@@ -64,6 +64,9 @@ internal sealed partial class HomeViewModel : ObservableObject
         }
 
         NavigationNotice = target.Note is { } note ? page.Arrive?.Invoke(note) : null;
+
+        // why: the page's next read takes the notification to its thing, so what it holds is not good enough, however new
+        page.IsStale |= target.Note is not null;
         Open(page);
     }
 

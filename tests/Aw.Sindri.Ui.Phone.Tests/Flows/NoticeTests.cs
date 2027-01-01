@@ -117,6 +117,22 @@ public sealed class NoticeTests : IDisposable
     });
 
     [Fact]
+    public void A_reply_that_failed_is_back_in_the_box_of_a_tab_that_was_just_read() => OnPhone(async note =>
+    {
+        Waits("true");
+        await _host.Tapped(note(NoticeCategories.NeedsYou, arg2: null));
+        var home = await OpenApp();
+        var page = home.Pages.Single(static p => p.Id == PhoneTabId.NeedsYou);
+        var tab = Assert.IsType<NeedsYouViewModel>(page.Model);
+        await _rig.Until(() => tab.Cards.Count == 1 && page is { IsStale: false, HoldsTo: > 0 });
+
+        await _host.Replied(note(NoticeCategories.NeedsYou, Card), NoticeCategories.ReplyAgent, "ship it");
+
+        await _rig.Until(() => tab.HoldsText);
+        Assert.Equal("ship it", Assert.Single(tab.Cards).Reply);
+    });
+
+    [Fact]
     public void A_reply_whose_question_is_gone_is_shown() => OnPhone(async note =>
     {
         _rig.Sindri.On(Support.Waits.Rows, Rows(string.Empty));
