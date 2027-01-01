@@ -12,6 +12,7 @@ using Aw.Sindri.Core.Views;
 using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Callers;
+using Aw.Sindri.Tests.Jobs;
 using Aw.Sindri.Tests.Remote;
 using Aw.Sindri.Tests.StartSession;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,13 +39,13 @@ public sealed class PhoneWakeRouteTests
     [Fact(Timeout = 120_000)]
     public async Task A_paired_phones_message_starts_the_cards_first_agent_and_then_reaches_it()
     {
-        await using var phone = await Phone.Start();
+        await using var phone = await Phone.Start(TestContext.Current.CancellationToken);
 
         var stale = await phone.Wake("running.json", Two);
         var first = await phone.Wake("first.json", One);
+        Assert.Equal("started", Member(first, "outcome"));
         Assert.Equal(HttpStatusCode.Conflict, stale.Status);
         Assert.Contains("SND-WAKE-004", stale.Body, StringComparison.Ordinal);
-        Assert.Equal("started", Member(first, "outcome"));
 
         await phone.Started(first);
         var again = await phone.Wake("first.json", One);
@@ -67,15 +68,16 @@ public sealed class PhoneWakeRouteTests
 
     private sealed class Phone(GoldenHost host, HttpClient remote, string credential, TypedLines terminal) : IAsyncDisposable
     {
-        public TypedLines Terminal => terminal;
+        public TypedLines Terminal { get; } = terminal;
 
-        public static async Task<Phone> Start()
+        public static async Task<Phone> Start(CancellationToken ct)
         {
             var terminal = new TypedLines();
             var port = TestPort.Free();
-            var host = await GoldenHost.Start(temporary: true, Token, Profile,
+            var host = await GoldenHost.Start(temporary: true, ct, Profile,
                 new Dictionary<string, string>(StringComparer.Ordinal) { [RemotePorts.Variable] = port.ToString(CultureInfo.InvariantCulture) },
                 services => Real(services, port, terminal));
+            host.Own(new JobHost.ViewsPump(host));   // a write waits for the views, and on the fake clock only a pump moves them
             await ViewScenarios.Append(host, EventTypes.BoardCreated, new BoardCreated(BoardId.From("brd-phone"), "Phone", DefaultBoard.Columns, Repo: "app"), "board.created:brd-phone", Token);
             await ViewScenarios.Append(host, EventTypes.BoardCardAdded, new BoardCardAdded(_card, BoardId.From("brd-phone"), DefaultBoard.Columns[0], "Fix it", IssueKey: null, PrimaryPr: null), "board.card.added:phone", Token);
             await ViewScenarios.CatchUp(host, Token);
