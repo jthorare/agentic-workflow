@@ -5,8 +5,8 @@ namespace Aw.Sindri.Core.Launches;
 /// <summary>The timing rules of a launch request (UI spec E-1). Pure.</summary>
 public static class LaunchRules
 {
-    /// <summary>How long a start may take once the launcher has taken it out of its queue.</summary>
-    public static TimeSpan StartDeadline { get; } = TimeSpan.FromSeconds(120);
+    /// <summary>How long a start may take once the launcher has taken it out of its queue, the time its worktree takes left out (<see cref="CheckoutLimit"/>).</summary>
+    public static TimeSpan StartDeadline { get; } = TimeSpan.FromSeconds(60);
 
     /// <summary>How long a request may wait in the launcher's queue while other agents start. With the start itself it stays under <see cref="StalledAfter"/>.</summary>
     public static TimeSpan QueueLimit { get; } = TimeSpan.FromMinutes(5);
@@ -22,6 +22,9 @@ public static class LaunchRules
 
     /// <summary>How long past its deadline a request still counts as in flight: a launch cut at its limit is stopped, which may take 16 s, before its failure is written.</summary>
     public static TimeSpan StopGrace { get; } = TimeSpan.FromSeconds(20);
+
+    /// <summary>How long after its request a launch has its outcome at the latest: its wait in the queue and its start, its worktree, its session and the stop of a launch that was cut. It stays under <see cref="StalledAfter"/>.</summary>
+    public static TimeSpan SettledWithin => Deadline + CheckoutLimit + LaunchLimit + StopGrace;
 
     /// <summary>How long a session may stay silent before it ends as lost (API spec §8.1).</summary>
     public static TimeSpan LostAfter { get; } = TimeSpan.FromSeconds(120);
@@ -75,13 +78,13 @@ public static class LaunchRules
         return found is null || list.Any(row => row.Live && row.Target == found.Target) ? null : found;
     }
 
-    /// <summary>True when <paramref name="row"/> is a request still inside its deadline with no outcome (SND-LAUNCH-008 counts only these).</summary>
+    /// <summary>True when <paramref name="row"/> is a request with no outcome that may still get one (SND-LAUNCH-008 counts only these).</summary>
     /// <param name="row">The launch.</param>
     /// <param name="now">The time now.</param>
     /// <returns>Whether it is in flight.</returns>
     public static bool InFlight(LaunchRow row, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return row.State == LaunchState.Requested && now - row.RequestedAt < Deadline + StopGrace;
+        return row.State == LaunchState.Requested && now - row.RequestedAt < SettledWithin;
     }
 }

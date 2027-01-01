@@ -19,7 +19,7 @@ public sealed partial class LauncherServiceTests
     private static readonly LaunchId _a = LaunchId.From("LCH-" + new string('0', 31) + "1");
     private static readonly LaunchId _b = LaunchId.From("LCH-" + new string('0', 31) + "2");
     private static readonly LaunchId _c = LaunchId.From("LCH-" + new string('0', 31) + "3");
-    private static readonly TimeSpan _beyondDeadline = TimeSpan.FromSeconds(121);
+    private static readonly TimeSpan _beyondDeadline = TimeSpan.FromSeconds(61);
 
     private readonly LauncherRig _rig = new();
 
@@ -81,7 +81,7 @@ public sealed partial class LauncherServiceTests
         await Boot();
         using var caller = _rig.Caller();
         var pending = await Filed(_a);
-        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(31));   // 89 s of the deadline remain, and one launch may take 90 s
+        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(31));   // 29 s of the deadline remain, and one launch may take 30 s
 
         var launched = await _rig.Launch(pending);
 
@@ -180,9 +180,12 @@ public sealed partial class LauncherServiceTests
     {
         var timings = LaunchTimings.For(TimeProvider.System);
 
-        Assert.Equal((TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(90)), (timings.Deadline, timings.LaunchLimit, timings.ClaimReserve));
+        Assert.Equal((TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30)), (timings.Deadline, timings.LaunchLimit, timings.ClaimReserve));
         Assert.True(timings.ClaimReserve >= timings.LaunchLimit);
-        Assert.True(LaunchRules.Deadline + LaunchRules.StopGrace < LaunchRules.StalledAfter);   // why: a stalled request is asked for again, so one that only waits must not count as stalled
+        Assert.Equal(TimeSpan.FromSeconds(120), timings.CheckoutLimit);
+        var longest = timings.QueueLimit + (timings.Deadline - timings.ClaimReserve) + timings.LaunchLimit + timings.CheckoutLimit + timings.LaunchLimit;
+        Assert.True(LaunchRules.SettledWithin >= longest + LaunchRules.StopGrace);
+        Assert.True(LaunchRules.SettledWithin < LaunchRules.StalledAfter);   // why: a stalled request is asked for again, so one that only waits must not count as stalled
         var host = new LauncherOptions("/home/demo").HostDeadline;
         Assert.Equal(TimeSpan.FromSeconds(15), host);
         Assert.True(host < timings.LaunchLimit);
@@ -217,7 +220,7 @@ public sealed partial class LauncherServiceTests
         var running = _rig.Launch(pending);
         await LauncherRig.Until(() => _rig.Launcher.Requests.Count == 1);
 
-        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(91));
+        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(31));
 
         Assert.False(await running);
         var failure = Assert.Single(_rig.Failures);
@@ -278,7 +281,7 @@ public sealed partial class LauncherServiceTests
         using var caller = _rig.Caller();
         Assert.True(await _rig.Launch(await Filed(_a)));
         var attach = await Filed(_b, LaunchMode.Attach);
-        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(31));   // 89 s of the deadline remain, and one launch may take 90 s
+        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(31));   // 29 s of the deadline remain, and one launch may take 30 s
 
         Assert.False(await _rig.Launch(attach));
 

@@ -13,4 +13,6 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="Forge">The effective forge configuration; null names no skipped repo.</param>
 /// <param name="Files">The launches' marker files, which say whether an agent works when a scan could not; null asks none.</param>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed record BoardLiveSources(IFleetStates Fleet, ISessionSnapshot Sessions, IRepoOrigins? Origins = null, CardEndedAgents? Ended = null, EffectiveForge? Forge = null, ILaunchFiles? Files = null);
+internal sealed record BoardLiveSources(
+    IFleetStates Fleet, ISessionSnapshot Sessions, IRepoOrigins? Origins = null, CardEndedAgents? Ended = null,
+    EffectiveForge? Forge = null, ILaunchFiles? Files = null);
