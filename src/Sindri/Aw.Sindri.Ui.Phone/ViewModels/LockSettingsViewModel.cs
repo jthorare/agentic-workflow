@@ -41,6 +41,9 @@ internal sealed class LockSettingsViewModel : ObservableObject
     /// <summary>Gets what the switch does.</summary>
     public PhoneCommand Toggle { get; }
 
+    /// <summary>Gets the guide to Siri phrases.</summary>
+    public PhoneCommand Shortcuts { get; init; } = new(static () => { });
+
     /// <summary>Gets what Computers does.</summary>
     public PhoneCommand Back { get; }
 

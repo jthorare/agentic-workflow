@@ -22,6 +22,12 @@
   </array>
   <key>UILaunchScreen</key>
   <dict/>
+  <key>INAlternativeAppNames</key>
+  <array>
+    <dict><key>INAlternativeAppName</key><string>Sindri</string></dict>
+    <dict><key>INAlternativeAppName</key><string>Sindri Mate</string></dict>
+    <dict><key>INAlternativeAppName</key><string>Sindri App</string></dict>
+  </array>
   <key>UISupportedInterfaceOrientations</key>
   <array>
     <string>UIInterfaceOrientationPortrait</string>

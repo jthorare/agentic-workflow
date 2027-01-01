@@ -161,7 +161,10 @@ export async function collectPrMetrics({ repoDir, sindriHome, windowHours, nowMs
   const repo = githubRepo(repoDir);
   if (!repo) return { windowHours, cycle: none("cycle", "skipped"), ci: none("ci", "skipped"), tokens: none("tokens", "skipped") };
 
-  const settle = (key, promise) => promise.catch((error) => none(key, error.code === "ENOENT" ? "skipped" : "failed"));
+  const settle = (key, promise) => promise.catch((error) => {
+    if (error.code === "ENOENT" && error.path === "sqlite3") console.error("sqlite3 is missing: token use is skipped (install sqlite3)");
+    return none(key, error.code === "ENOENT" ? "skipped" : "failed");
+  });
   const pulls = mergedPulls(repo, nowMs - windowHours * 3_600_000);
   const ledger = join(sindriHome, "ledger.db");
   const hasLedger = statSync(ledger, { throwIfNoEntry: false })?.isFile() ?? false;
