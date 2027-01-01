@@ -253,7 +253,7 @@ public sealed class CardStatusRulesTests
         }));
 
     // why: a card that is finished, or whose agent or run works, has moved on from that start
-    [Fact]
+    [Fact, Trait("Lane", "unit")]
     public void A_failed_start_is_said_where_the_card_would_else_be_idle()
     {
         var failed = _quiet with { StartFailedAt = _ended };
