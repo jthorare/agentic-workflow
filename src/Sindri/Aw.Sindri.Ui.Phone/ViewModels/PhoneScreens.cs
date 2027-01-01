@@ -169,7 +169,7 @@ internal sealed partial class PhoneScreens
 
     private void Follow()
     {
-        _link.Follow();
+        _link.Follow(Listener);
         Changed();
     }
 
