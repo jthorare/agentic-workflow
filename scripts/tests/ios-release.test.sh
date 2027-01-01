@@ -64,7 +64,7 @@ rel() { mac_run "$MAC_BASH" "$ROOT/scripts/ios-release.sh" "$@"; }
 state() { cat "$R/state/$1" 2>/dev/null; }
 uploads() { grep -- -exportArchive "$MAC/calls/xcodebuild" 2>/dev/null | grep -vc export-check; }   # the local export uploads nothing
 none() { check "$1: nothing uploaded" test "$(uploads)" -eq 0 2>/dev/null; }
-fresh() { rm -rf "$R/state" "$R/lock" "$F/asc.calls" "$F/asc.500"; rm -f "$F"/gh/repos*; calls_reset; full_conf; echo 0 >"$F/build.exit"; echo 0 >"$F/export.exit"; echo 0 >"$F/test.exit"; rm -f "$F/test.out" "$F/test-restore.out" "$F/free.kb" "$F/cut" "$F/prop-CodesignEntitlements" "$F/signed-rights.plist" "$F/export-drops" "$F/export-adds" "$F/local-export.exit" "$F/app-framework" "$F/msbuild.exit" "$F/app-plugin" "$F/codesign-silent"; phone 3 1; touch "$MAC/calls/xcodebuild"; }
+fresh() { rm -rf "$R/state" "$R/lock" "$F/asc.calls" "$F/asc.500"; rm -f "$F"/gh/repos*; calls_reset; full_conf; echo 0 >"$F/build.exit"; echo 0 >"$F/export.exit"; echo 0 >"$F/test.exit"; rm -f "$F/test.out" "$F/test-restore.out" "$F/free.kb" "$F/cut" "$F/prop-CodesignEntitlements" "$F/signed-rights.plist" "$F/export-drops" "$F/export-adds" "$F/local-export.exit" "$F/app-framework" "$F/msbuild.exit" "$F/app-plugin" "$F/codesign-silent" "$F/codesign-broken" "$F/app-widget" "$F/widget-link" "$F/widget-extra" "$F/export-widget-adds" "$F/signed-widget-rights.plist"; phone 3 1; touch "$MAC/calls/xcodebuild"; }
 
 A=$(commit "$U/a.cs")
 echo "== dry run"
@@ -190,11 +190,12 @@ fresh; mkdir -p "$R/state"; echo broken >"$R/state/last-build-number"; rel; expe
 rel --nope; expect "usage" 2 "usage"
 
 echo "== the app's rights"
+signings() { grep -v -e "^-d " -e "^--verify " "$MAC/calls/codesign"; }
 exports() { grep -c -- -exportArchive "$MAC/calls/xcodebuild"; }
-# rights KEY VALUE...: the project names an entitlements file for the phone build, with these rights
+# rights KEY VALUE...: the project names an entitlements file for the phone build, with these rights and the shared group
 rights() {
   local file; file=$W/$(dirname "$P")/Release.entitlements
-  python3 -I -c 'import plistlib,sys; a=sys.argv[2:]; plistlib.dump(dict(zip(a[::2],a[1::2])), open(sys.argv[1],"wb"))' "$file" "$@"
+  python3 -I -c 'import plistlib,sys; a=sys.argv[2:]; plistlib.dump(dict(zip(a[::2],a[1::2]), **{"com.apple.security.application-groups": ["group.@BUNDLE_ID@"]}), open(sys.argv[1],"wb"))' "$file" "$@"
   git -C "$W" add -A; git -C "$W" commit -qm rights --allow-empty; git -C "$W" push -q "$G" main; D2=$(git -C "$W" rev-parse HEAD)
   echo Release.entitlements >"$F/prop-CodesignEntitlements"
 }
@@ -203,9 +204,9 @@ check_not "no local signature" test -e "$MAC/calls/codesign"; check "one export,
 check "the unsigned build gets no entitlements, which would need a profile" called dotnet "-p:CodesignEntitlements= "
 check "the project is asked about the phone build" called dotnet "-p:Configuration=Release -p:RuntimeIdentifier=ios-arm64 -getProperty:CodesignEntitlements"
 fresh; rights aps-environment production; touch "$F/app-framework"; rel; expect "an app with the listed right is published" 0 "uploaded $D2"
-check "the local signature holds exactly the list" python3 -I -c 'import plistlib,sys; assert plistlib.load(open(sys.argv[1],"rb")) == {"aps-environment": "production"}' "$F/signed-rights.plist"
-check "nested code is signed first, then the app" test "$(grep -v -- '^-d ' "$MAC/calls/codesign" | sed 's#.*/##; s# *$##' | tr '\n' ' ')" = "libSkiaSharp.framework Phone.app "
-check "with a local identity, no certificate" test "$(grep -v -- '^-d ' "$MAC/calls/codesign" | grep -vc -- '--sign - ')" -eq 0
+check "the local signature holds exactly the list" python3 -I -c 'import plistlib,sys; assert plistlib.load(open(sys.argv[1],"rb")) == {"aps-environment": "production", "com.apple.security.application-groups": ["group.com.example.fixture"]}' "$F/signed-rights.plist"
+check "nested code is signed first, then the app" test "$(signings | sed 's#.*/##; s# *$##' | tr '\n' ' ')" = "libSkiaSharp.framework Phone.app "
+check "with a local identity, no certificate" test "$(signings | grep -vc -- '--sign - ')" -eq 0
 check "a local export to read, then the upload" test "$(exports) $(uploads)" = "2 1"
 check "the local export comes first" grep -q export-check <(grep -m 1 -- -exportArchive "$MAC/calls/xcodebuild")
 check_not "no id in the new log" grep -rqE "fixtureteam|fixturekey|fixture-issuer" "$R/logs"
@@ -230,6 +231,35 @@ fresh; rights aps-environment production; touch "$F/codesign-silent"; rel; expec
 for x in PlugIns/Share.appex Extensions/Widget.appex PlugIns Watch/Phone.app AppClips/Clip.app; do
   fresh; echo "$x" >"$F/app-plugin"; rel; expect "an app with an extension ($x) is not published" 1 "extension"; none "$x"
 done
+
+echo "== the widget"
+WT=$W/src/Sindri/Aw.Sindri.Ui.iOS.Widget/SindriWidget.entitlements.template; mkdir -p "$(dirname "$WT")"; cp "$ROOT/${WT#"$W"/}" "$WT"
+with_widget() { fresh; rights aps-environment production; : >"$F/app-widget"; }
+with_widget; touch "$F/app-framework"; rel; expect "an app with its widget is published" 0 "uploaded $D2"
+check "the widget is signed after the frameworks and before the app" test "$(signings | sed 's#.*/##; s# *$##' | tr '\n' ' ')" = "libSkiaSharp.framework SindriWidget.appex Phone.app "
+check "the widget's only right is the shared folder" python3 -I -c 'import plistlib,sys; assert plistlib.load(open(sys.argv[1],"rb")) == {"com.apple.security.application-groups": ["group.com.example.fixture"]}' "$F/signed-widget-rights.plist"
+check "the signed and the exported app are verified deeply" test "$(grep -c -- '^--verify --deep --strict ' "$MAC/calls/codesign")" -eq 2
+with_widget; touch "$F/codesign-broken"; rel; expect "a signature that does not verify stops it" 1 "does not verify"; none "broken signature"
+for x in keychain-access-groups aps-environment get-task-allow application-identifier; do
+  with_widget; echo "$x" >"$F/export-widget-adds"; rel; expect "a widget exported with $x stops it" 1 "exported widget" "$x"; none "widget $x"
+done
+for x in NSExtensionPointIdentifier=com.apple.share-services CFBundleIdentifier=com.example.other CFBundleVersion=1 CFBundleShortVersionString=9.9; do
+  with_widget; echo "$x" >"$F/app-widget"; rel; expect "a widget with $x stops it" 1 "${x%%=*}"; none "$x"
+done
+with_widget; touch "$F/widget-link"; rel; expect "a link inside the widget stops it" 1 "hold a link"; none "widget link"
+with_widget; echo Aw.UiDriver.dll >"$F/widget-extra"; rel; expect "the UI driver inside the widget stops it" 1 "UI driver"; none "widget driver"
+for x in PlugIns/More.appex Frameworks Nested.app Helper.xpc Watch AppClips; do
+  with_widget; echo "$x" >"$F/widget-extra"; rel; expect "a widget that holds $x stops it" 1 "doesn't know"; none "widget with $x"
+done
+for x in PlugIns/Share.appex PlugIns/notes; do
+  with_widget; echo "$x" >"$F/app-plugin"; rel; expect "$x beside the widget stops it" 1 "not uploaded"; none "$x beside"
+done
+with_widget; rm "$F/app-widget"; rel; expect "a build that lost the widget stops" 1 "has no PlugIns/SindriWidget.appex"; none "lost widget"
+fresh; : >"$F/app-widget"; rel; expect "a widget without the app's rights stops before the build" 1 "names no entitlements"; none "no app rights"
+plutil -replace aps-environment -string production "$WT"; with_widget; rel; expect "a widget that asks for notifications stops before the build" 1 "widget's entitlements" "aps-environment"; none "widget aps"
+check_not "nothing is built" grep -q "^build " "$MAC/calls/dotnet"
+rm "$WT"; git -C "$W" add -A; git -C "$W" commit -qm "no widget"; git -C "$W" push -q "$G" main
+fresh; : >"$F/app-widget"; rel; expect "a widget nobody declared stops it" 1 "doesn't know"; none "undeclared widget"
 fresh; : >"$W/$(dirname "$P")/Entitlements.plist"; D2=$(commit "$U/e.cs"); rel; expect "a file every build would sign with still stops it" 1 "Entitlements.plist"; none "Entitlements.plist"
 rm "$W/$(dirname "$P")/Entitlements.plist"; D2=$(commit "$U/e2.cs")
 

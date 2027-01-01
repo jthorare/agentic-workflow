@@ -39,7 +39,7 @@ PY
 ok "AW_PHONE_FIXTURE is read in Fixtures only" "$DIR/Fixtures/DebugStart.cs" "$(grep -rl '"AW_PHONE_FIXTURE"' src --include=*.cs | sort | tr '\n' ' ' | sed 's/ $//')"
 # Every use of Fixtures outside its folder sits between '#if DEBUG' and '#endif'.
 ok "the app names Fixtures only in DEBUG" "" "$(find "$DIR" -name '*.cs' -not -path '*/Fixtures/*' -exec awk '/^#if DEBUG/{d=1} /^#endif/{d=0} /Fixtures/&&!d{print FILENAME":"FNR}' {} +)"
-ok "no signing id, certificate or profile" "" "$(grep -rnoE 'CodesignKey|CodesignProvision|CodesignTeamId|TeamIdentifier|\b[A-Z0-9]{10}\.[a-z]+\.' "$DIR")"
+ok "no signing id, certificate or profile" "" "$(grep -rnoE 'CodesignKey|CodesignProvision|CodesignTeamId|TeamIdentifier|\b[A-Z0-9]{10}\.[a-z]+\.' "$DIR" src/Sindri/Aw.Sindri.Ui.iOS.Widget)"
 ok "the bundle id is a placeholder" 1 "$(grep -c '>com.example.sindri<' "$PROJ")"
 ok "the version and the bundle id are not in Info.plist" "" "$(grep -oE 'CFBundle(Identifier|Version|ShortVersionString)' "$DIR/Info.plist")"
 # AvaloniaAppDelegate supplies the scene delegate and its unnamed configuration at connection time.
@@ -51,15 +51,15 @@ if scene.get("UIApplicationSupportsMultipleScenes") is False and not scene.get("
     print("yes")
 PY
 )"
-ok "only the simulator gets the entitlements" 1 "$(grep -c "<CodesignEntitlements Condition=\"\$(RuntimeIdentifier.StartsWith('iossimulator'))\">Simulator.entitlements<" "$PROJ")"
-ok "the phone's Release build names its rights" Release.entitlements "$(python3 - "$PROJ" <<'PY'
+ok "only the simulator gets the entitlements" 1 "$(grep -c "<CodesignEntitlements Condition=\"\$(RuntimeIdentifier.StartsWith('iossimulator'))\">Simulator.entitlements.template<" "$PROJ")"
+ok "the phone's Release build names its rights" Release.entitlements.template "$(python3 - "$PROJ" <<'PY'
 import sys, xml.etree.ElementTree as t
 for item in t.parse(sys.argv[1]).iter("CodesignEntitlements"):
     if item.get("Condition") == "'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' == 'ios-arm64'":
         print(item.text)
 PY
 )"
-ok "the rights are the release's own list" yes "$(python3 - "$DIR/Release.entitlements" "$(sed -n "s/^RIGHTS='\(.*\)'$/\1/p" scripts/ios-release.sh)" <<'PY'
+ok "the rights are the release's own list" yes "$(python3 - "$DIR/Release.entitlements.template" "$(sed -n "s/^RIGHTS='\(.*\)'$/\1/p" scripts/ios-release.sh)" <<'PY'
 import json, plistlib, sys
 with open(sys.argv[1], "rb") as f:
     print("yes" if plistlib.load(f) == json.loads(sys.argv[2]) else "no")
@@ -105,8 +105,36 @@ if target is not None:
         print("yes")
 PY
 )"
-ok "only the simulator's and the release's entitlements" 2 "$(find "$DIR" -name '*.entitlements' | wc -l | tr -d ' ')"
-ok "no links in the iOS sources" "" "$(find "$DIR" -type l)"
+ok "only the simulator's and the release's entitlements, both as templates" "Release.entitlements.template Simulator.entitlements.template" \
+  "$(find "$DIR" -name '*.entitlements*' -exec basename {} \; | sort | tr '\n' ' ' | sed 's/ $//')"
+WIDGET=src/Sindri/Aw.Sindri.Ui.iOS.Widget
+ok "the widget's only right is the shared folder, and the release agrees" yes "$(python3 - "$WIDGET/SindriWidget.entitlements.template" "$(sed -n "s/^WIDGET_RIGHTS='\(.*\)'$/\1/p" scripts/ios-release.sh)" <<'PY'
+import json, plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    got = plistlib.load(f)
+print("yes" if got == json.loads(sys.argv[2]) == {"com.apple.security.application-groups": ["group.@BUNDLE_ID@"]} else "no")
+PY
+)"
+ok "the simulator keeps the app's keys out of the folder it shares with the widget" @BUNDLE_ID@ \
+  "$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["application-identifier"])' "$DIR/Simulator.entitlements.template")"
+ok "no template names a real bundle id" "" "$(grep -rn '<string>group\.' "$DIR" "$WIDGET" | grep -v '>group\.@BUNDLE_ID@<')"
+ok "the widget is a WidgetKit extension that leaves its ids and versions to the build" yes "$(python3 - "$WIDGET/Info.plist" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    info = plistlib.load(f)
+ok = info["NSExtension"] == {"NSExtensionPointIdentifier": "com.apple.widgetkit-extension"} and not info.keys() & {"CFBundleIdentifier", "CFBundleVersion", "CFBundleShortVersionString"}
+print("yes" if ok else "no")
+PY
+)"
+ok "no other app can open Sindri with a link" "" "$(grep -rnE 'CFBundleURLTypes|widgetURL|sindri://' "$DIR" "$WIDGET")"
+ok "the only background mode is the silent notification" "remote-notification" "$(python3 -c 'import plistlib,sys; print(" ".join(plistlib.load(open(sys.argv[1],"rb"))["UIBackgroundModes"]))' "$DIR/Info.plist")"
+ok "a widget's button carries no text" "computerId door expiresAt nonce" "$(sed -n '/^struct WidgetDoor/,/^}/s/^    let \([a-zA-Z]*\):.*/\1/p' "$WIDGET/Shared/WidgetDoorIntents.swift" | sort | tr '\n' ' ' | sed 's/ $//')"
+ok "the doors are the ones the app knows" "$(sed -n 's/.*internal const string [A-Za-z]* = "\(.*\)";/\1/p' src/Sindri/Aw.Sindri.Ui.Phone/Widgets/WidgetDoor.cs | sort | tr '\n' ' ')" \
+  "$(sed -n 's/.*case needsYou = "\([a-z-]*\)", \(.*\)/\1, \2/p' "$WIDGET/Shared/WidgetDoorIntents.swift" | tr -d ' ' | tr ',' '\n' | sort | tr '\n' ' ')"
+ok "every title and every computer's name can be hidden on a locked phone" "" "$(grep -nE 'Text\((item|first)\.title\)|Text\(name\)|Text\(computer\.shownName\)' "$WIDGET"/Views/*.swift | grep -v privacySensitive)"
+# A change of the widget only is worth a build; a change of a document is not.
+ok "a widget change makes a new release" 1 "$(node scripts/ios-ship-paths.mjs "$(git rev-parse --git-common-dir)" "$(git rev-parse HEAD)" "$PROJ" | grep -cx "$WIDGET")"
+ok "no links in the iOS sources" "" "$(find "$DIR" "$WIDGET" -type l)"
 # shellcheck source=scripts/mac/common.sh
 . scripts/mac/common.sh
 ok "Swift diagnostics survive the build log filter" 'Bridge.swift:14:9: error: invalid type' \

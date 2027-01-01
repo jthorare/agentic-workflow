@@ -10,6 +10,7 @@ namespace Aw.Sindri.Ui.Phone.Widgets;
 /// <param name="Reviews">Up to 5 scrubbed review rows.</param>
 /// <param name="Boards">Up to 5 scrubbed board or card rows.</param>
 /// <param name="IsOnline">True when the computer was reachable at snapshot time.</param>
+/// <param name="AsOf">When these rows were read, or null for the snapshot's own time. One computer can be older than the others.</param>
 public sealed record WidgetComputerSummary(
     string ComputerId,
     string ComputerName,
@@ -19,4 +20,5 @@ public sealed record WidgetComputerSummary(
     IReadOnlyList<WidgetItemSummary> NeedsYou,
     IReadOnlyList<WidgetItemSummary> Reviews,
     IReadOnlyList<WidgetItemSummary> Boards,
-    bool IsOnline = true);
+    bool IsOnline = true,
+    DateTimeOffset? AsOf = null);

@@ -59,8 +59,13 @@ import os, plistlib, sys, zipfile
 ipa, f = sys.argv[1:]
 r = {"application-identifier": "fixtureteam.com.example.fixture", "com.apple.developer.team-identifier": "fixtureteam",
      "beta-reports-active": True, "get-task-allow": False}
+w = dict(r, **{"application-identifier": "fixtureteam.com.example.fixture.widget"})
 if os.path.exists(f + "/signed-rights.plist"):
     r.update(plistlib.load(open(f + "/signed-rights.plist", "rb")))
+if os.path.exists(f + "/signed-widget-rights.plist"):
+    w.update(plistlib.load(open(f + "/signed-widget-rights.plist", "rb")))
+if os.path.exists(f + "/export-widget-adds"):
+    w[open(f + "/export-widget-adds").read().strip()] = True
 if os.path.exists(f + "/export-drops"):
     r.pop("aps-environment", None)
 if os.path.exists(f + "/export-adds"):
@@ -70,6 +75,8 @@ if os.path.exists(f + "/export-adds"):
             r[key] = value or True
 with zipfile.ZipFile(ipa, "w") as z:
     z.writestr("Payload/Phone.app/stub-rights.plist", plistlib.dumps(r))
+    if os.path.exists(f + "/app-widget"):
+        z.writestr("Payload/Phone.app/PlugIns/SindriWidget.appex/stub-rights.plist", plistlib.dumps(w))
 P
       exit 0; fi
     if [ -f "$F/cut" ]; then sig=$(cat "$F/cut"); kill -"${sig:-KILL}" "$(sed -n 1p "$HOME/.aw-ios-release/lock/owner")"; [ -z "$sig" ] || sleep 5; echo "Upload succeeded"; exit 0; fi
@@ -81,7 +88,9 @@ S
 for last; do :; done
 case " $* " in
   *" -d "*) [ -f "$F/codesign-silent" ] || cat "$last/stub-rights.plist" ;;
-  *) p=; for a; do [ "$p" = --entitlements ] && cp "$a" "$F/signed-rights.plist"; p=$a; done ;;
+  *" --verify "*) [ ! -f "$F/codesign-broken" ] || { echo "a sealed resource is missing or invalid" >&2; exit 1; } ;;
+  *) to=signed-rights.plist; case "$last" in *.appex) to=signed-widget-rights.plist ;; esac
+    p=; for a; do [ "$p" = --entitlements ] && cp "$a" "$F/$to"; p=$a; done ;;
 esac
 S
   mac_stub xcrun <<'S'
@@ -179,6 +188,13 @@ case "$1" in
     [ ! -f "$F/archive-leftover" ] || mkdir -p Phone.xcarchive/Products/Applications/Leftover.app
     [ ! -f "$F/app-plugin" ] || mkdir -p "$app/$(cat "$F/app-plugin")"
     [ ! -f "$F/app-framework" ] || mkdir -p "$app/Frameworks/libSkiaSharp.framework"
+    # the widget, with the Info.plist keys of $F/app-widget (KEY=VALUE) instead of the right ones
+    if [ -f "$F/app-widget" ]; then w=$app/PlugIns/SindriWidget.appex; mkdir -p "$w"
+      python3 -I -c 'import plistlib,sys; i={"CFBundleIdentifier":sys.argv[2]+".widget","CFBundleVersion":sys.argv[3],"CFBundleShortVersionString":"0.1.0","NSExtensionPointIdentifier":"com.apple.widgetkit-extension"}
+i.update(l.strip().split("=") for l in open(sys.argv[4]) if "=" in l); i["NSExtension"]={"NSExtensionPointIdentifier":i.pop("NSExtensionPointIdentifier")}
+plistlib.dump(i, open(sys.argv[1],"wb"))' "$w/Info.plist" "$id" "$ver" "$F/app-widget"
+      [ ! -f "$F/widget-link" ] || ln -s /etc/hostname "$w/leak"
+      [ ! -f "$F/widget-extra" ] || mkdir -p "$w/$(cat "$F/widget-extra")"; fi
     mkdir -p "$app"; if [ -f "$F/app-extra" ]; then touch "$app/$(cat "$F/app-extra")"; fi
     python3 -I -c 'import plistlib,sys; plistlib.dump({"CFBundleIdentifier":sys.argv[2],"CFBundleVersion":sys.argv[3],"CFBundleShortVersionString":"0.1.0","CFBundleExecutable":"Phone"}, open(sys.argv[1],"wb"))' "$app/Info.plist" "$id" "$ver"
     [ ! -f "$F/app-link" ] || ln -s /etc/hostname "$app/leak"

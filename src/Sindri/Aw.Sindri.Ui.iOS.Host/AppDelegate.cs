@@ -3,6 +3,7 @@ using Avalonia.iOS;
 using Aw.Sindri.Ui.iOS.Host.Adapters;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
+using Aw.Sindri.Ui.Phone.Widgets;
 using UserNotifications;
 
 namespace Aw.Sindri.Ui.iOS.Host;
@@ -22,6 +23,7 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
 #pragma warning restore CA2213
 
 #pragma warning disable IDE0060 // why: iOS calls these by their selector and fixes the parameters
+#pragma warning disable MA0155 // why: iOS waits for the handler, not for a task; an error has to end the app
     /// <summary>iOS answers the registration with this phone's address.</summary>
     [Export("application:didRegisterForRemoteNotificationsWithDeviceToken:")]
     public void Registered(UIApplication application, NSData deviceToken) => _notices.Registered(deviceToken);
@@ -29,7 +31,44 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
     /// <summary>iOS could not get an address. Its reason is not kept.</summary>
     [Export("application:didFailToRegisterForRemoteNotificationsWithError:")]
     public void NotRegistered(UIApplication application, NSError error) => _notices.Registered(token: null);
+
+    /// <summary>A computer says, without showing anything, that something changed there: the widgets read it again.</summary>
+    [Export("application:didReceiveRemoteNotification:fetchCompletionHandler:")]
+    public async void Pushed(UIApplication application, NSDictionary userInfo, Action<UIBackgroundFetchResult> completionHandler)
+    {
+        var result = WidgetPushResult.Failed;
+        try
+        {
+            result = _app is { Intents: { } host, Notices: { } notices } && IsSilent(userInfo)
+                ? await host.Pushed(application.ProtectedDataAvailable, Text(userInfo, "open"), notices.ComputerOf).ConfigureAwait(true)
+                : WidgetPushResult.NoData;
+        }
+        finally
+        {
+            completionHandler(result switch
+            {
+                WidgetPushResult.NewData => UIBackgroundFetchResult.NewData,
+                WidgetPushResult.Failed => UIBackgroundFetchResult.Failed,
+                WidgetPushResult.NoData => UIBackgroundFetchResult.NoData,
+                _ => UIBackgroundFetchResult.NoData,
+            });
+        }
+    }
+#pragma warning restore MA0155
 #pragma warning restore IDE0060
+
+    private static bool IsSilent(NSDictionary fields)
+    {
+        using var aps = new NSString("aps");
+        using var available = new NSString("content-available");
+        return (fields.ObjectForKey(aps) as NSDictionary)?.ObjectForKey(available) is NSNumber { Int32Value: 1 };
+    }
+
+    private static string? Text(NSDictionary fields, string name)
+    {
+        using var key = new NSString(name);
+        return (fields.ObjectForKey(key) as NSString)?.ToString();
+    }
 
     /// <inheritdoc />
     protected override AppBuilder CreateAppBuilder()
@@ -63,6 +102,8 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
         _watches.Add(center.AddObserver(UIApplication.DidFinishLaunchingNotification, _ => Started()));
         _watches.Add(center.AddObserver(UIApplication.DidEnterBackgroundNotification, _ => Leave(UIApplication.SharedApplication)));
         _watches.Add(center.AddObserver(UIApplication.WillEnterForegroundNotification, _ => Return()));
+        _watches.Add(center.AddObserver(UIApplication.DidBecomeActiveNotification, _ => FollowDoor()));
+        _watches.Add(center.AddObserver(WidgetDoors.Left, _ => FollowDoor()));
         _watches.Add(center.AddObserver(UIApplication.ContentSizeCategoryChangedNotification, _ => ScaleText()));
     }
 
@@ -89,6 +130,7 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
         try
         {
             await _cover.Leave(_app.Leave).ConfigureAwait(true);
+            await (_app.Intents?.RefreshAfterLeaving() ?? Task.CompletedTask).ConfigureAwait(true);
         }
         finally
         {
@@ -110,6 +152,15 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
         if (_app is not null && _cover is not null)
         {
             await _cover.Return(_app.Return).ConfigureAwait(true);
+        }
+    }
+
+    // A widget's button: iOS may run its intent before or after the app is in front, so both moments look.
+    private async void FollowDoor()
+    {
+        if (_app?.Intents is { } host)
+        {
+            await WidgetDoors.Follow(host).ConfigureAwait(true);
         }
     }
 #pragma warning restore MA0155

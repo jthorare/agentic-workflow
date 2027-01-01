@@ -146,6 +146,23 @@ The installed build needs Apple's permission for notifications. Without it a swi
 | **Its Sindri is too old for notifications. Update Sindri on it.** | Update Sindri on the computer. |
 | **iPhone blocks notifications for Sindri** | Tap **Open Settings** and allow them. |
 
+## Widgets
+
+A widget shows what waits for you without opening the app. Add one like any other widget: hold an empty place on the Home Screen, tap **Edit**, then **Add Widget** and choose Sindri.
+
+| Size | Shows | Tap |
+|---|---|---|
+| Small | How many questions wait and how many reviews | The number opens **Needs You** |
+| Medium | The number and the first question or two | A row opens its page. The speech bubble opens the Mate |
+| Large | **Needs You**, **Reviews** or **Boards**, up to five rows | The three numbers switch the list. **Mate**, **Reviews** and **Refresh** open the app |
+| Lock Screen | The number, with or without the first question | Opens the app |
+
+- Tap the computer's name for the next computer. **All computers** counts them together. Every widget shows the same choice.
+- **Read 10:20** means the rows are more than 15 minutes old. **Offline** means the last try didn't reach the computer. The rows are then from the time it shows.
+- A widget changes when you use the app, when you leave it and, with **Notifications** on, when something changes on the computer. iOS can hold such a change back. **Refresh** reads every computer now.
+- A locked phone shows the numbers and hides the titles. To show them, allow it in iPhone **Settings**, at the passcode page's **Allow Access When Locked**.
+- A computer that you remove leaves the widgets at once.
+
 ## Lock with Face ID
 
 The lock is on from the start. It asks when the app opens, and after 5 minutes in the background.

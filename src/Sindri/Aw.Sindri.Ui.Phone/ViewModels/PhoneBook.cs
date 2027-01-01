@@ -12,6 +12,12 @@ internal sealed class PhoneBook(IPhoneStore store)
     private readonly Lock _lock = new();
     private PhoneData _data = store.Load();
 
+    /// <summary>Gets or sets who is told that a computer was connected. Called outside the lock, on any thread.</summary>
+    internal Action<ComputerId>? Connected { get; set; }
+
+    /// <summary>Gets or sets who drops what this phone kept of a computer's work: it was removed, or it no longer knows this phone or its key. Any thread.</summary>
+    internal Action<ComputerId>? AccessGone { get; set; }
+
     /// <summary>Gets what is kept.</summary>
     internal PhoneData Data
     {
@@ -64,7 +70,18 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <summary>Saves whether the computer takes this phone's key. One that refuses it may still hold the line.</summary>
     /// <param name="id">Which computer.</param>
     /// <param name="hasKey">Whether it does.</param>
-    internal void NoteKey(ComputerId id, bool hasKey) => Change(id, saved => saved with { HasKey = hasKey, KeyMayBeThere = saved.KeyMayBeThere || hasKey });
+    internal void NoteKey(ComputerId id, bool hasKey)
+    {
+        Change(id, saved => saved with { HasKey = hasKey, KeyMayBeThere = saved.KeyMayBeThere || hasKey });
+        if (!hasKey)
+        {
+            NoteAccessEnded(id);
+        }
+    }
+
+    /// <summary>The computer no longer knows this phone.</summary>
+    /// <param name="id">Which computer.</param>
+    internal void NoteAccessEnded(ComputerId id) => AccessGone?.Invoke(id);
 
     /// <summary>The person trusts another fingerprint: the saved computer stands for another machine from now on, and the key may stay on the old one.</summary>
     /// <param name="id">Which computer.</param>
@@ -100,7 +117,11 @@ internal sealed class PhoneBook(IPhoneStore store)
 
     /// <summary>The computer itself said that this phone's key is gone.</summary>
     /// <param name="id">Which computer.</param>
-    internal void NoteKeyOff(ComputerId id) => Change(id, static saved => saved with { HasKey = false, KeyMayBeThere = false });
+    internal void NoteKeyOff(ComputerId id)
+    {
+        Change(id, static saved => saved with { HasKey = false, KeyMayBeThere = false });
+        NoteAccessEnded(id);
+    }
 
     /// <summary>Saves what is typed in the form that starts an agent on a computer.</summary>
     /// <param name="id">Which computer.</param>
@@ -115,8 +136,11 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <summary>Saves that the phone is connected to a computer.</summary>
     /// <param name="id">Which computer.</param>
     /// <param name="now">The wall clock.</param>
-    internal void NoteConnected(ComputerId id, DateTimeOffset now) =>
+    internal void NoteConnected(ComputerId id, DateTimeOffset now)
+    {
         Change(id, saved => saved with { HasKey = true, KeyMayBeThere = true, PasswordWentOut = false, PinnedHost = null, LastConnected = now });
+        Connected?.Invoke(id);
+    }
 
     /// <summary>Takes a computer off the list.</summary>
     /// <param name="id">Which computer.</param>
@@ -127,6 +151,8 @@ internal sealed class PhoneBook(IPhoneStore store)
             Save(_data with { Computers = [.. _data.Computers.Where(c => c.Computer.Id != id)] });
             store.ForgetChats(id.Value);
         }
+
+        NoteAccessEnded(id);
     }
 
     /// <summary>Saves a computer's notifications switch.</summary>

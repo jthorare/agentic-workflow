@@ -213,6 +213,11 @@ internal sealed partial class PhoneScreens
             }
         }
 
+        if (state.Failure == LinkFailure.AccessEnded)
+        {
+            _book.NoteAccessEnded(id);
+        }
+
         Notices.Follow(id, state.Phase);
         Fill();
         Follow();
