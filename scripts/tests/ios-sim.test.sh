@@ -52,6 +52,8 @@ calls_reset; sim; check "an iPhone Duo comes before an open iPhone" called xcrun
 calls_reset; sim --device "iPhone 18"; check "--device by exact name" called xcrun "simctl install NEW-PLAIN"
 sim --device "iPhone 3"; expect "an unknown device lists the known ones" 1 "iPhone 18 Pro Max"
 calls_reset; sim --screen "home"; expect "--screen passes the fixture screen" 0; check "as SIMCTL_CHILD_AW_PHONE_FIXTURE" grep -qx "SIMCTL_CHILD_AW_PHONE_FIXTURE=home" "$MAC/env/xcrun"
+for kind in needs-you high-risk pr-ready mate; do calls_reset; sim --push "$kind"; expect "--push $kind" 0 "made-up $kind"; check "sends it to the app" called xcrun "simctl push NEW-PRO com.example.fixture -"; done
+calls_reset; sim --push nope; expect "an unknown kind of notification is usage, before any build" 2 "usage"; check_not "and builds nothing" grep -q "^build " "$MAC/calls/dotnet"
 echo x86_64 >"$F/arch"; calls_reset; sim; check "an Intel Mac builds x64" called dotnet "iossimulator-x64"; echo arm64 >"$F/arch"
 
 echo "== a failed build"

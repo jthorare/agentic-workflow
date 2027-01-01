@@ -104,9 +104,9 @@ The builds so far don't have Apple's permission for notifications. A switch that
 
 | The row or the page says | Do this |
 |---|---|
-| **Tells this phone when a question waits** | Nothing. |
+| **Sends notifications to this phone** | Nothing. |
 | **Turned on at the next connect** or **Turned off at the next connect** | Connect to that computer. |
-| **Has no Apple key yet. See its Sindri settings.** | Run `sindri doctor` on the computer. |
+| **Has no Apple key yet. Run 'sindri doctor' on it for the steps.** | Run `sindri doctor` on the computer. |
 | **Its Sindri is too old for notifications. Update Sindri on it.** | Update Sindri on the computer. |
 | **iPhone blocks notifications for Sindri** | Tap **Open Settings** and allow them. |
 

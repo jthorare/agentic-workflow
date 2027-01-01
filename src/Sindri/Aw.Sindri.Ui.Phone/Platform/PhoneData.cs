@@ -14,4 +14,10 @@ public sealed record PhoneData(IReadOnlyList<SavedComputer> Computers, bool Lock
     /// because this phone's key may still be on those computers.
     /// </summary>
     public string? SetAside { get; init; }
+
+    /// <summary>Gets which alerts the person wants.</summary>
+    public NoticeKinds Notices { get; init; } = NoticeKinds.All;
+
+    /// <summary>Gets a value indicating whether a reply to the Mate may be sent from a notification while the app's lock is on.</summary>
+    public bool MateReplies { get; init; }
 }

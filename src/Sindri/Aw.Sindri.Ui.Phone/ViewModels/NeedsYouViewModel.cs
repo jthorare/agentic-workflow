@@ -131,6 +131,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         Panes.Update();
         OnChanged(nameof(IsEmpty));
         OnChanged(nameof(Badge));
+        await Settle(rows.Value.Rows, generation).ConfigureAwait(true);
     }
 
     // why: a decision row carries its decision (#2789); the list is read only for a Sindri from before that, and after the rows, so it is never older than they are

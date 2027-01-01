@@ -53,15 +53,15 @@ internal sealed partial class HomeViewModel : ObservableObject
     private Task RunRetry(Func<Task> retry) => CanRetry ? retry() : _banner.OffersStart ? _banner.Start() : _banner.TryNow();
 
     // One of the tabs comes up as the tab it is; any other page lies over them.
-    internal void Navigate(PhoneTabId id)
+    internal void Navigate(PendingNavigation target)
     {
-        if (Pages.FirstOrDefault(p => p.Id == id) is not { } page)
+        if (Pages.FirstOrDefault(p => p.Id == target.Tab) is not { } page)
         {
             NavigationNotice = "That page is no longer available.";
             return;
         }
 
-        NavigationNotice = null;
+        NavigationNotice = target.Note is { } note ? page.Arrive?.Invoke(note) : null;
         Open(page);
     }
 

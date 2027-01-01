@@ -33,7 +33,7 @@ public sealed class SpokenMarksTests
         shown.Look();
 
         AutomationProperties.SetLiveSetting(shown.Polite, AutomationLiveSetting.Off);
-        shown.Polite.Text = "Tells this phone when a question waits";
+        shown.Polite.Text = "Sends notifications to this phone";
         shown.Look();
 
         Assert.Equal([("No address for notifications", false)], shown.Said);

@@ -46,6 +46,10 @@ internal static class PhoneTabs
             {
                 tab.Chat.Draft = request.Prompt;
             }
+            else if (request.Keeps && !tab.Chat.Draft.Contains(request.Prompt, StringComparison.Ordinal))
+            {
+                tab.Chat.Draft = $"{tab.Chat.Draft}\n{request.Prompt}";
+            }
         };
         return tab;
     }

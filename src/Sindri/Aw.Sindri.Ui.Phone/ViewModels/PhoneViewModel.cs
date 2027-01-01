@@ -17,11 +17,12 @@ internal sealed partial class PhoneViewModel : ObservableObject
     /// <summary>The app over the head's ports. Build it on the UI thread. It starts locked when the lock is on.</summary>
     /// <param name="ports">The ports.</param>
     /// <param name="tabs">The tabs of a connected computer.</param>
-    internal PhoneViewModel(PhonePorts ports, IReadOnlyList<PhoneTabKind> tabs)
+    /// <param name="book">The book a notification already opened, or null.</param>
+    internal PhoneViewModel(PhonePorts ports, IReadOnlyList<PhoneTabKind> tabs, PhoneBook? book = null)
     {
         // why: every screen gets its clock from these ports, and a time of day is written as this phone writes it
         ports = ports with { Clock = new PhoneClock(ports.Clock, ports.System) };
-        (_ports, _book, Session) = (ports, new PhoneBook(ports.Store), new LinkSession(ports));
+        (_ports, _book, Session) = (ports, book ?? new PhoneBook(ports.Store), new LinkSession(ports));
         _lock = new LockViewModel(ports.Lock.Name, asks: true, Unlock);
         _cover = new LockViewModel(ports.Lock.Name, asks: false, Unlock);
         Voice = new PhoneVoice(ports.System.Announce, ports.Clock);
@@ -54,6 +55,9 @@ internal sealed partial class PhoneViewModel : ObservableObject
 
     /// <summary>Gets what speaks to a person who uses VoiceOver: one for the app, so that nothing is said twice.</summary>
     internal PhoneVoice Voice { get; }
+
+    /// <summary>Gets what keeps the computers in step with the notifications switch.</summary>
+    internal NoticeSender Notices => _screens.Notices;
 
     /// <summary>Gets the link the screens follow.</summary>
     internal LinkSession Session { get; }
@@ -169,6 +173,7 @@ internal sealed partial class PhoneViewModel : ObservableObject
         }
 
         _book.SetLock(on, after);
+        _ports.Notices.Offer(NoticeCategories.For(_book.Data));
         return null;
     }
 
@@ -187,6 +192,7 @@ internal sealed partial class PhoneViewModel : ObservableObject
             OnChanged(nameof(ShowsNotice));
         }
 
+        ResumeWaiting();
         TryNavigate();
     }
 }

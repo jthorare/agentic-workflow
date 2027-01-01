@@ -19,6 +19,9 @@ public sealed record IntentRequest(string Intent)
     /// <summary>Gets the question version token for workflow questions in 'AnswerNeedsYou'.</summary>
     public long? Ask { get; init; }
 
+    /// <summary>Gets when the person was shown the question for 'AnswerNeedsYou'; one asked later isn't answered.</summary>
+    public DateTimeOffset? SeenAt { get; init; }
+
     /// <summary>Gets the board id or spoken board name for 'CheckBoardStatus' or 'AddBoardCard'.</summary>
     public string? Board { get; init; }
 

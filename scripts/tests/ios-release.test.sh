@@ -62,9 +62,9 @@ full_conf() { printf 'REPO=acme/app\nAPPLE_TEAM_ID=fixtureteam\nASC_KEY_ID=fixtu
 full_conf; echo "** EXPORT SUCCEEDED ** Upload succeeded, team fixtureteam key fixturekey fixture-issuer" >"$F/export.out"
 rel() { mac_run "$MAC_BASH" "$ROOT/scripts/ios-release.sh" "$@"; }
 state() { cat "$R/state/$1" 2>/dev/null; }
-uploads() { grep -c -- -exportArchive "$MAC/calls/xcodebuild" 2>/dev/null || true; }
+uploads() { grep -- -exportArchive "$MAC/calls/xcodebuild" 2>/dev/null | grep -vc export-check; }   # the local export uploads nothing
 none() { check "$1: nothing uploaded" test "$(uploads)" -eq 0 2>/dev/null; }
-fresh() { rm -rf "$R/state" "$R/lock" "$F/asc.calls" "$F/asc.500"; rm -f "$F"/gh/repos*; calls_reset; full_conf; echo 0 >"$F/build.exit"; echo 0 >"$F/export.exit"; echo 0 >"$F/test.exit"; rm -f "$F/test.out" "$F/test-restore.out" "$F/free.kb" "$F/cut"; phone 3 1; touch "$MAC/calls/xcodebuild"; }
+fresh() { rm -rf "$R/state" "$R/lock" "$F/asc.calls" "$F/asc.500"; rm -f "$F"/gh/repos*; calls_reset; full_conf; echo 0 >"$F/build.exit"; echo 0 >"$F/export.exit"; echo 0 >"$F/test.exit"; rm -f "$F/test.out" "$F/test-restore.out" "$F/free.kb" "$F/cut" "$F/prop-CodesignEntitlements" "$F/signed-rights.plist" "$F/export-drops" "$F/export-adds" "$F/local-export.exit" "$F/app-framework" "$F/msbuild.exit" "$F/app-plugin" "$F/codesign-silent"; phone 3 1; touch "$MAC/calls/xcodebuild"; }
 
 A=$(commit "$U/a.cs")
 echo "== dry run"
@@ -179,7 +179,6 @@ fresh; conf MAX_FAILURES none; rel; rel; rel; expect "MAX_FAILURES is not a numb
 fresh; touch "$F/asc.500"; rel; expect "App Store Connect is down" 1 "500"; none "ASC down"; rm "$F/asc.500"
 fresh; touch "$F/asc.elsewhere"; rel; expect "a next page on another host is not followed" 1 "another host"; rm "$F/asc.elsewhere"
 fresh; echo com.example.other >"$T/x"; conf BUNDLE_ID com.example.other; rel; expect "an app Apple does not know" 1 "no app with"; none "unknown app"
-fresh; echo Entitlements.plist >"$F/prop-CodesignEntitlements"; rel; expect "entitlements would be lost: stops" 1 "entitlements"; none entitlements; rm "$F/prop-CodesignEntitlements"
 fresh; echo 27.1 >"$F/xcode"; rel; expect "another Xcode" 1 "needs Xcode 27.0"; none Xcode; echo 27.0 >"$F/xcode"
 fresh; chmod 644 "$R/AuthKey.p8"; rel; expect "a key others can read" 1 "chmod 600"; none "open key"; chmod 600 "$R/AuthKey.p8"
 fresh; chmod 755 "$R"; rel; expect "a folder others can read" 1 "chmod 700"; chmod 700 "$R"
@@ -189,6 +188,49 @@ fresh; conf BUNDLE_ID 'x;touch '"$T"'/ran'; rel; expect "a value that is no bund
 fresh; mkdir -p "$R/state"; echo 41 >"$R/state/last-build-number"; rel --build 41; expect "--build below the last is refused" 2 "not above"; rel --build 50; expect "--build above" 0 "as build 50"
 fresh; mkdir -p "$R/state"; echo broken >"$R/state/last-build-number"; rel; expect "a broken last number stops it" 1 "last-build-number"; none "broken number"
 rel --nope; expect "usage" 2 "usage"
+
+echo "== the app's rights"
+exports() { grep -c -- -exportArchive "$MAC/calls/xcodebuild"; }
+# rights KEY VALUE...: the project names an entitlements file for the phone build, with these rights
+rights() {
+  local file; file=$W/$(dirname "$P")/Release.entitlements
+  python3 -I -c 'import plistlib,sys; a=sys.argv[2:]; plistlib.dump(dict(zip(a[::2],a[1::2])), open(sys.argv[1],"wb"))' "$file" "$@"
+  git -C "$W" add -A; git -C "$W" commit -qm rights --allow-empty; git -C "$W" push -q "$G" main; D2=$(git -C "$W" rev-parse HEAD)
+  echo Release.entitlements >"$F/prop-CodesignEntitlements"
+}
+fresh; rel; expect "App_without_rights_ships_as_before" 0 "uploaded $D2"
+check_not "no local signature" test -e "$MAC/calls/codesign"; check "one export, the upload" test "$(exports)" -eq 1
+check "the project is asked about the phone build" called dotnet "-p:Configuration=Release -p:RuntimeIdentifier=ios-arm64 -getProperty:CodesignEntitlements"
+fresh; rights aps-environment production; touch "$F/app-framework"; rel; expect "an app with the listed right is published" 0 "uploaded $D2"
+check "the local signature holds exactly the list" python3 -I -c 'import plistlib,sys; assert plistlib.load(open(sys.argv[1],"rb")) == {"aps-environment": "production"}' "$F/signed-rights.plist"
+check "nested code is signed first, then the app" test "$(grep -v -- '^-d ' "$MAC/calls/codesign" | sed 's#.*/##; s# *$##' | tr '\n' ' ')" = "libSkiaSharp.framework Phone.app "
+check "with a local identity, no certificate" test "$(grep -v -- '^-d ' "$MAC/calls/codesign" | grep -vc -- '--sign - ')" -eq 0
+check "a local export to read, then the upload" test "$(exports) $(uploads)" = "2 1"
+check "the local export comes first" grep -q export-check <(grep -m 1 -- -exportArchive "$MAC/calls/xcodebuild")
+check_not "no id in the new log" grep -rqE "fixtureteam|fixturekey|fixture-issuer" "$R/logs"
+for x in "com.apple.developer.associated-domains yes" "aps-environment development"; do
+  # shellcheck disable=SC2086  # two words
+  fresh; if [ "${x%% *}" = aps-environment ]; then rights $x; else rights aps-environment production $x; fi
+  rel; expect "Unknown_right_stops_the_release ($x)" 1 "${x%% *}" "not on the list"; none "$x"; check_not "nothing is built ($x)" grep -q "^build " "$MAC/calls/dotnet"
+done
+fresh; rights; rel; expect "a file that lacks the listed right stops too" 1 "aps-environment"; none "empty file"
+fresh; echo Gone.entitlements >"$F/prop-CodesignEntitlements"; rel; expect "a file that can't be read stops" 1 "Gone.entitlements"; none "no file"
+fresh; rights aps-environment production; touch "$F/export-drops"; rel; expect "Dropped_right_stops_the_release" 1 "aps-environment" "exported app"; none "dropped right"
+check_not "and it is not marked as maybe up" test -e "$R/state/uploading-sha"
+fresh; rights aps-environment production; echo com.apple.developer.extra >"$F/export-adds"; rel; expect "a right the export added stops it" 1 "com.apple.developer.extra"; none "added right"
+fresh; rights aps-environment production; echo 70 >"$F/local-export.exit"; rel; expect "a local export that fails uploads nothing" 1 "local export failed"; none "failed local export"
+fresh; rights aps-environment production; echo 1 >"$F/msbuild.exit"; rel; expect "a project that can't be asked for its rights stops" 1 "could not read the app's entitlements"; none "failed msbuild"
+check_not "nothing is built (failed msbuild)" grep -q "^build " "$MAC/calls/dotnet"
+check "the log holds the error msbuild printed to stdout" grep -qs "error MSB4019" "$R"/logs/*/entitlements.log
+for x in application-identifier=OTHER.com.example.fixture application-identifier=fixtureteam.x com.apple.developer.team-identifier=OTHER get-task-allow; do
+  fresh; rights aps-environment production; echo "$x" >"$F/export-adds"; rel; expect "an exported app with $x stops it" 1 "not on the list: ${x%%=*}"; none "$x"
+done
+fresh; rights aps-environment production; touch "$F/codesign-silent"; rel; expect "codesign that prints nothing stops it" 1 "could not be read"; none "silent codesign"
+for x in PlugIns/Share.appex Extensions/Widget.appex PlugIns Watch/Phone.app AppClips/Clip.app; do
+  fresh; echo "$x" >"$F/app-plugin"; rel; expect "an app with an extension ($x) is not published" 1 "extension"; none "$x"
+done
+fresh; : >"$W/$(dirname "$P")/Entitlements.plist"; D2=$(commit "$U/e.cs"); rel; expect "a file every build would sign with still stops it" 1 "Entitlements.plist"; none "Entitlements.plist"
+rm "$W/$(dirname "$P")/Entitlements.plist"; D2=$(commit "$U/e2.cs")
 
 echo "== a main that stays broken"
 fresh; echo 1 >"$F/build.exit"; rel; D2=$(commit "$U/h1.cs"); rel; check_not "quiet for two commits" test -e "$MAC/calls/osascript"

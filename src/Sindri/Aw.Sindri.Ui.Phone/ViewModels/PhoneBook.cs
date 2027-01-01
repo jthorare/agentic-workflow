@@ -70,7 +70,7 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <param name="id">Which computer.</param>
     /// <param name="fingerprint">The old fingerprint.</param>
     internal void NoteNewMachine(ComputerId id, string? fingerprint) =>
-        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint)) with { PinnedHost = null });
+        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint)) with { PinnedHost = null, MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false });
 
     /// <summary>Another install answered and took this phone's key.</summary>
     /// <param name="id">Which computer it answered for.</param>
@@ -88,7 +88,8 @@ internal sealed class PhoneBook(IPhoneStore store)
     internal void NoteNewInstall(ComputerId id, InstallChange change) => Change(id, saved =>
     {
         var next = change.Was is { } was ? With(saved, OnInstall(saved, was)) : saved;
-        return change.Now is { } now ? Without(next, OnInstall(saved, now)) : next;
+        next = change.Now is { } now ? Without(next, OnInstall(saved, now)) : next;
+        return next with { MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false };
     });
 
     /// <summary>The computer itself said that this phone's key is gone.</summary>
@@ -119,6 +120,45 @@ internal sealed class PhoneBook(IPhoneStore store)
         {
             Save(_data with { Computers = [.. _data.Computers.Where(c => c.Computer.Id != id)] });
             store.ForgetChats(id.Value);
+        }
+    }
+
+    /// <summary>Saves a computer's notifications switch.</summary>
+    /// <param name="id">Which computer.</param>
+    /// <param name="wanted">Whether it is on.</param>
+    internal void NoteWanted(ComputerId id, bool wanted) => Change(id, saved => saved with { WantsNotices = wanted });
+
+    /// <summary>This phone's address is about to go to a computer: saved before that happens.</summary>
+    /// <param name="id">Which computer.</param>
+    internal void NoteAddressGoes(ComputerId id) => Change(id, static saved => saved with { MayHoldAddress = true });
+
+    /// <summary>Saves whether the computer said, at this call, that it has the address.</summary>
+    /// <param name="id">Which computer.</param>
+    /// <param name="confirmed">Whether it did.</param>
+    /// <param name="lacksKey">Whether it said that it has no Apple key.</param>
+    internal void NoteAddressConfirmed(ComputerId id, bool confirmed, bool lacksKey) => Change(id, saved => saved with { AddressConfirmed = confirmed, LacksAppleKey = lacksKey });
+
+    /// <summary>The computer holds no address of this phone.</summary>
+    /// <param name="id">Which computer.</param>
+    internal void NoteAddressGone(ComputerId id) => Change(id, static saved => saved with { MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false });
+
+    /// <summary>Saves which alerts the person wants.</summary>
+    /// <param name="kinds">The alerts.</param>
+    internal void NoteKinds(NoticeKinds kinds)
+    {
+        lock (_lock)
+        {
+            Save(_data with { Notices = kinds });
+        }
+    }
+
+    /// <summary>Saves whether a notification may reply to the Mate while the lock is on.</summary>
+    /// <param name="on">Whether it may.</param>
+    internal void NoteMateReplies(bool on)
+    {
+        lock (_lock)
+        {
+            Save(_data with { MateReplies = on });
         }
     }
 

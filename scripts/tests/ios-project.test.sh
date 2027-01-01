@@ -52,6 +52,19 @@ if scene.get("UIApplicationSupportsMultipleScenes") is False and not scene.get("
 PY
 )"
 ok "only the simulator gets the entitlements" 1 "$(grep -c "<CodesignEntitlements Condition=\"\$(RuntimeIdentifier.StartsWith('iossimulator'))\">Simulator.entitlements<" "$PROJ")"
+ok "the phone's Release build names its rights" Release.entitlements "$(python3 - "$PROJ" <<'PY'
+import sys, xml.etree.ElementTree as t
+for item in t.parse(sys.argv[1]).iter("CodesignEntitlements"):
+    if item.get("Condition") == "'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' == 'ios-arm64'":
+        print(item.text)
+PY
+)"
+ok "the rights are the release's own list" yes "$(python3 - "$DIR/Release.entitlements" "$(sed -n "s/^RIGHTS='\(.*\)'$/\1/p" scripts/ios-release.sh)" <<'PY'
+import json, plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    print("yes" if plistlib.load(f) == json.loads(sys.argv[2]) else "no")
+PY
+)"
 ok "no file that every build would sign with" "" "$(find "$DIR" -name Entitlements.plist)"
 ok "the privacy file is in the app and reads as a plist" 3 "$([ "$(grep -c 'BundleResource Include="PrivacyInfo.xcprivacy"' "$PROJ")" = 1 ] && python3 -c 'import plistlib,sys; print(len(plistlib.load(open(sys.argv[1],"rb"))["NSPrivacyAccessedAPITypes"]))' "$DIR/PrivacyInfo.xcprivacy")"
 # The icon: the project names the set, takes the catalog, and the one image is 1024x1024 with no transparency (the App Store refuses anything else).

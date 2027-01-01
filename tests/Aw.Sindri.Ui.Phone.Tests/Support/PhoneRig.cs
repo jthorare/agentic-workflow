@@ -45,6 +45,8 @@ internal sealed class PhoneRig
 
     internal FakePhoneSystem System { get; } = new();
 
+    internal FakePhoneNotices Notices { get; } = new();
+
     internal MemoryClipboard Clipboard { get; } = new();
 
     internal FakeTimeProvider Clock { get; } = new(KnownInstants.Epoch);
@@ -60,7 +62,7 @@ internal sealed class PhoneRig
     /// <summary>Gets or sets a value indicating whether the app's link has no limit of tries, as on a phone; set it before the app is first asked for.</summary>
     internal bool KeepTrying { get; set; } = true;
 
-    internal PhonePorts Ports() => new(_link.Ports, "joi-phone", Store, Lock, System, Clipboard, new SequentialIdGenerator(), Clock)
+    internal PhonePorts Ports() => new(_link.Ports, "joi-phone", Store, Lock, System, Notices, Clipboard, new SequentialIdGenerator(), Clock)
     {
         Sindri = Sindri,
         KeepTrying = KeepTrying,

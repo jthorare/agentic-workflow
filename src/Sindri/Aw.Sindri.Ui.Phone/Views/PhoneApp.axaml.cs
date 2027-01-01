@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Rendering.Composition;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Aw.Sindri.Ui.Phone.Intents;
 using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Theme;
@@ -20,6 +21,9 @@ public sealed class PhoneApp : Application
     private PhoneViewModel? _phone;
     private bool _contrast;
 
+    /// <summary>Gets what notifications do, or null in an app without ports.</summary>
+    internal NoticeHost? Notices { get; }
+
     /// <summary>The theme only: for the XAML loader and the headless tests.</summary>
     public PhoneApp()
     {
@@ -30,6 +34,9 @@ public sealed class PhoneApp : Application
     public PhoneApp(PhonePorts ports)
     {
         _ports = ports;
+#pragma warning disable CA2000 // why: it lives as long as the app
+        Notices = new NoticeHost(ports);
+#pragma warning restore CA2000
     }
 
     /// <inheritdoc />
@@ -47,9 +54,10 @@ public sealed class PhoneApp : Application
         {
             // The view models take the current context when they are built, and the link reports on its own threads.
             AvaloniaSynchronizationContext.InstallIfNeeded();
-            _phone = new PhoneViewModel(_ports, PhoneTabs.All);
+            _phone = new PhoneViewModel(_ports, PhoneTabs.All, Notices?.Book);
             lifetime.MainView = new PhoneView { DataContext = _phone };
             _ = Follow(_ports.System);
+            Notices?.Attach(_phone);
         }
 
         base.OnFrameworkInitializationCompleted();

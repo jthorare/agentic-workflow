@@ -30,6 +30,32 @@ internal sealed record PhoneTabContext(
 
     internal Action<string?, string?>? StartRequested { get; set; }
 
+    /// <summary>Takes a notification to its thing in the tab that is about to show.</summary>
+    /// <param name="note">The checked notification.</param>
+    /// <returns>A line to show over the tab, or null.</returns>
+    internal string? Arrive(PhoneNote note)
+    {
+        if (note is { Repo: { } repo, Pull: { } pull })
+        {
+            ReviewRequested?.Invoke(repo, pull);
+            return ReviewRequested is null ? PhoneLabels.PullReady(repo, pull) : null;
+        }
+
+        if (string.Equals(note.Category, NoticeCategories.MateUpdate, StringComparison.Ordinal))
+        {
+            if (note.Reply is { } reply)
+            {
+                MateRequested?.Invoke(new MatePromptContext(reply) { Keeps = true });
+            }
+        }
+        else
+        {
+            NeedsYou.Tab?.Arrive(note);
+        }
+
+        return null;
+    }
+
     internal void OpenBoard(string boardId, string? cardId = null)
     {
         BoardRequested?.Invoke(boardId, cardId);

@@ -27,6 +27,8 @@
     <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2037;IL2104</WarningsNotAsErrors>
     <!-- The simulator's keychain refuses an app without this. It is for the simulator only: a file named Entitlements.plist would go into every build. -->
     <CodesignEntitlements Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">Simulator.entitlements</CodesignEntitlements>
+    <!-- Push notifications need this right in the signed app. The release reads the file and signs with its own list (docs/ios/testflight.md, "The app's rights"). -->
+    <CodesignEntitlements Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' == 'ios-arm64'">Release.entitlements</CodesignEntitlements>
     <!-- Entitlements make the build ask for a provisioning profile. The simulator needs none, and a Mac without an Apple account has none. -->
     <CodesignRequireProvisioningProfile Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">false</CodesignRequireProvisioningProfile>
     <!-- Only a Mac can restore this project, so it has no lock file yet. On the Mac, in this order: delete this line, build, commit the lock file

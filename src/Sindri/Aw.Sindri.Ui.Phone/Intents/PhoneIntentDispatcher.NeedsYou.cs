@@ -37,13 +37,13 @@ internal sealed partial class PhoneIntentDispatcher
     private async Task<Result<IntentResponse>> AnswerLiveNeedsYouAsync(IntentRunContext ctx, IntentRequest request, CancellationToken ct)
     {
         var mac = _formatter.Scrub(ctx.Saved.Computer.Name);
-        var live = await ctx.Api.NeedsYou(ctx.Address, ct).ConfigureAwait(false);
+        var live = await LiveRowAsync(ctx, request.RowId!, ct).ConfigureAwait(false); // why: validated non-whitespace in HandleAnswerNeedsYouAsync
         if (live.IsError)
         {
             return live.Error;
         }
 
-        var row = FindNeedsYouRow(live.Value.Rows, request.RowId!); // why: validated non-whitespace in HandleAnswerNeedsYouAsync
+        var row = live.Value;
         if (row is null)
         {
             var gone = IntentSpokenFormatter.TruncateText($"That item is no longer waiting{_formatter.WhereSuffix(mac, ctx.MultipleComputers)}.");
@@ -55,11 +55,11 @@ internal sealed partial class PhoneIntentDispatcher
         }
 
         // Security invariant (D3): always verify live SSH row.HighRisk == false; null or true must open the foreground app behind IAppLock.
-        if (row.HighRisk != false)
+        if (row.HighRisk != false || row.Since > request.SeenAt)
         {
             var title = _formatter.Scrub(row.Title);
             var prompt = IntentSpokenFormatter.TruncateText($"Open Sindri to confirm {title}{_formatter.WhereSuffix(mac, ctx.MultipleComputers)}.");
-            return IntentResponse.Foreground("high_risk", prompt, "needs_you", row.Id) with
+            return IntentResponse.Foreground(row.HighRisk != false ? "high_risk" : "question_changed", prompt, "needs_you", row.Id) with
             {
                 ComputerId = ctx.Saved.Computer.Id.Value,
                 ComputerName = mac,
@@ -67,6 +67,20 @@ internal sealed partial class PhoneIntentDispatcher
         }
 
         return await SubmitLowRiskAnswerAsync(ctx, row, request, mac, ct).ConfigureAwait(false);
+    }
+
+    // A notification names its card; Siri and the list name the row.
+    private static async Task<Result<NeedsYouRowView?>> LiveRowAsync(IntentRunContext ctx, string id, CancellationToken ct)
+    {
+        var live = await ctx.Api.NeedsYou(ctx.Address, ct).ConfigureAwait(false);
+        if (live.IsError)
+        {
+            return live.Error;
+        }
+
+        return FindNeedsYouRow(live.Value.Rows, id) is null && id.StartsWith("crd_", StringComparison.Ordinal)
+            ? await CardQuestion.Find(ctx.Api, ctx.Address, id, live.Value.Rows, ct).ConfigureAwait(false)
+            : FindNeedsYouRow(live.Value.Rows, id);
     }
 
     private async Task<Result<IntentResponse>> SubmitLowRiskAnswerAsync(
@@ -122,8 +136,13 @@ internal sealed partial class PhoneIntentDispatcher
             return IntentResponse.Failure(PhoneIntentErrors.InvalidRequest.Code, "That question can't be answered headlessly.");
         }
 
-        var choice = TrimOrNull(request.Choice);
         var text = TrimOrNull(request.Text);
+        var choice = TrimOrNull(request.Choice) ?? row.Choices?.FirstOrDefault(c => string.Equals(c.Trim(), text, StringComparison.OrdinalIgnoreCase));
+        if (choice is null && row is { TakesText: false, Choices.Count: > 0 })
+        {
+            return IntentResponse.Failure(PhoneIntentErrors.InvalidChoice.Code, PhoneIntentErrors.InvalidChoice.Title);
+        }
+
         var body = choice is not null
             ? new AnswerQuestionBodyView(Text: null, Item: target.Item, Choice: choice, Ask: request.Ask ?? row.Ask)
             : new AnswerQuestionBodyView(Text: text, Item: target.Item, Choice: null, Ask: request.Ask ?? row.Ask);

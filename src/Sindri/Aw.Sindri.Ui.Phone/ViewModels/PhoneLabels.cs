@@ -5,7 +5,7 @@ using Aw.Sindri.Ui.Phone.Platform;
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>The phone app's own words. The failures have theirs in <see cref="FailureText"/>.</summary>
-internal static class PhoneLabels
+internal static partial class PhoneLabels
 {
     internal const string Computers = "Computers";
     internal const string AddComputer = "Add computer";
