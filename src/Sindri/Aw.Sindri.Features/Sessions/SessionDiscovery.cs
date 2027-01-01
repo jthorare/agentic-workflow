@@ -12,6 +12,7 @@ namespace Aw.Sindri.Features.Sessions;
 /// </summary>
 internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRecords records, IFleetStates fleet, IAgentCatalog catalog, SessionSettings settings, SessionHosts hosts, TimeProvider time)
 {
+    private const string JudgeChild = "AW_JUDGE_CHILD";
     private static readonly AgentId _claude = AgentId.From("claude-code");
 
     /// <summary>False when launcher.json turned the collector off.</summary>
@@ -96,7 +97,10 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
         var candidates = new List<Candidate>();
         if (agents.Find(static a => a.Id.Equals(_claude)) is { } claudeAgent)
         {
-            candidates.AddRange(live.Values.Select(r => FromRecord(r, byPid[r.Pid], claudeAgent, hooks, reads)));
+            // why: `claude -p` writes a record too. If a first environment read fails, `unknown` holds the session back,
+            // except under another claude (`Find` never asks about that one): it is listed for the pass.
+            var recorded = live.Values.Select(r => FromRecord(r, byPid[r.Pid], claudeAgent, hooks, reads));
+            candidates.AddRange(recorded.Where(static c => !c.Environment.ContainsKey(JudgeChild)));
         }
 
         candidates.AddRange(unrecorded.Select(f => FromProcess(f, hooks, reads)));
@@ -107,7 +111,13 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
         LateReads.Mark(problems, detected, pass);
         NameUnopened(claudeRecords, byPid, problems);
         detected = [.. detected.Select(c => WithoutOldState(c, pass.Recalled("claude-records"), pass.Recalled("fleet-states")))];
-        return new Discovered([.. detected.Where(c => SessionScopeRules.Lists(settings.Scope, c.Host, c.Environment, settings.OwnTmuxDirectory, ownLaunches))], problems, Good: true) { Unknown = unknown };
+        var listed = detected.Where(c => SessionScopeRules.Lists(settings.Scope, c.Host, c.Environment, settings.OwnTmuxDirectory, ownLaunches));
+        return new Discovered([.. listed], problems, Good: true)
+        {
+            Unknown = unknown,
+            Pidless = [.. hooks.Where(static h => h.AgentPid is null)],
+            OldHooks = pass.Recalled("fleet-states"),
+        };
     }
 
     // why: a state that was not read again is not a read one (the idle sweep nudges and ends a session on it). The session's facts stay; its state is what it
@@ -128,7 +138,7 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
         var (outcome, environment) = pass.Run("environment", pid, _ => processes.Environment(pid));
         if (outcome == SourceOutcome.Done && environment is not null)
         {
-            return pass.Keep("environment", pid, environment).ContainsKey("AW_JUDGE_CHILD");   // kept: the pass reads it again, and that read may be the late one
+            return pass.Keep("environment", pid, environment).ContainsKey(JudgeChild);   // kept: the pass reads it again, and that read may be the late one
         }
 
         pass.Note("environment", outcome == SourceOutcome.Done ? SourceOutcome.Failed : outcome);

@@ -49,7 +49,7 @@
     <UniformGrid Rows="1" ClipToBounds="True" IsVisible="{Binding !IsEmpty}">
       <ContentControl x:Name="Chat" DataContext="{Binding Chat}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                       IsVisible="{Binding $parent[v:PhoneMateView].((m:MateTab)DataContext).ShowsChat, FallbackValue=True}" />
-      <ContentControl Content="{Binding Mate.Pane}" IsVisible="{Binding ShowsTerminal}" />
+      <v:KeptHost Kept="{Binding Mate.Pane}" Margin="12,0,8,0" IsVisible="{Binding ShowsTerminal}" />
     </UniformGrid>
   </l:FirstThenRest>
   </l:PageScroll>
