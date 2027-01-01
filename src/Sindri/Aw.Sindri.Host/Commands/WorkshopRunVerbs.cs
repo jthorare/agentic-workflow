@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
-using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Features.ListWorkshopRuns;
 using Aw.Sindri.Features.StartWorkshop;
+using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Host.Commands;
 

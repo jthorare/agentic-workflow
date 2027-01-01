@@ -1,4 +1,4 @@
-using Aw.Sindri.Core.Workshop;
+using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Features.GetWorkshopXray;
 

@@ -1,5 +1,4 @@
 using System.Runtime.Versioning;
-using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Control;
