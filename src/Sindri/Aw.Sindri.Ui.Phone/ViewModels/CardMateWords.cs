@@ -82,7 +82,8 @@ internal static class CardMateWords
     private static string Reason(string code, string detail) => code switch
     {
         // why: one code covers many cases, and only Sindri's words tell this one; its sentence says "wake" and repeats itself
-        NotBuilt when detail.StartsWith("The card's run asks a question", StringComparison.Ordinal) => ": the card's run asks a question. Answer it in Needs You.",
+        NotBuilt when detail.StartsWith("The card's run asks a question", StringComparison.Ordinal) =>
+            ": the card's run asks a question. Answer it in Needs You.",
         NotBuilt => Ended(": " + ForAPerson(detail)),
         "SND-WAKE-001" => ", because " + Unreachable,
         "SND-WAKE-004" => ", because another agent took over on this card. Check your text and send it again.",
