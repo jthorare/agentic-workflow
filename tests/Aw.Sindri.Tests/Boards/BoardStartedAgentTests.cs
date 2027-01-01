@@ -94,7 +94,7 @@ public sealed partial class BoardStartedAgentTests
         var views = _h.Boards.Views.Views;
         var facts = new FakeReviewFacts();
         _ = facts.With(new ReviewFactsSnapshot([], new ProjectSourceFreshness("github", Usable: true, KnownInstants.Epoch, LastCode: null), new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])));
-        var composer = new OpenPrBoardComposer(views, facts, new NoSummaries(), _h.Boards.Slice.Profiles, _h.Boards.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), _snapshot)
+        var composer = new OpenPrBoardComposer(views, facts, new NoSummaries(), _h.Boards.Slice.Profiles, _h.Boards.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), _snapshot, Files: _files)
         {
             Ended = new CardEndedAgents(
                 new CardAgentProof(_h.Boards.Slice.Clock, _snapshot, _transcripts, new AgentCatalog([AgentEntries.ClaudeCode]), _files, views), new CardRunIndex(), _silent, _wakes),

@@ -14,7 +14,7 @@ namespace Aw.Sindri.Tests.Launching;
 
 /// <summary>The launcher service (UI spec E-1, E-6; API P10a U9): which requests it acts on, when it claims, the takeover wait, and the one outcome.</summary>
 [Lane(TestLane.Unit)]
-public sealed class LauncherServiceTests
+public sealed partial class LauncherServiceTests
 {
     private static readonly LaunchId _a = LaunchId.From("LCH-" + new string('0', 31) + "1");
     private static readonly LaunchId _b = LaunchId.From("LCH-" + new string('0', 31) + "2");

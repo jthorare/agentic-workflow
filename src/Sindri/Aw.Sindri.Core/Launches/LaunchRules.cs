@@ -14,6 +14,12 @@ public static class LaunchRules
     /// <summary>How long a request stays fresh, its wait in the queue included: the launcher acts on it, or expires it as SND-LAUNCH-007, within this time.</summary>
     public static TimeSpan Deadline => QueueLimit + StartDeadline;
 
+    /// <summary>How long a launch may take to start its session, without the time its worktree takes. It starts over once the worktree is there.</summary>
+    public static TimeSpan LaunchLimit { get; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long a launch may take to make its worktree: a checkout takes as long as the repo is large and the computer busy, so it does not count against <see cref="LaunchLimit"/>.</summary>
+    public static TimeSpan CheckoutLimit { get; } = TimeSpan.FromSeconds(120);
+
     /// <summary>How long past its deadline a request still counts as in flight: a launch cut at its limit is stopped, which may take 16 s, before its failure is written.</summary>
     public static TimeSpan StopGrace { get; } = TimeSpan.FromSeconds(20);
 
