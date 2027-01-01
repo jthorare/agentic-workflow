@@ -1,0 +1,213 @@
+version: 1
+name: Strategic evolution
+description: >-
+  Every day at 11:00 UTC, collects 30-day trends and the last 24 hours' change without a model.
+  Picks the strongest signal that no run audited in the last 14 days, and ends silently when there is none.
+  Only then starts one agent, which runs /first-principles-audit (speed, deletion, guidance, autonomy) and never pushes.
+  A proposal becomes one card on its lens's board, with the proposal file linked. Every outcome starts the theme's 14-day cooldown.
+  Before activating, run "sindri memory create strategic-evolution" and "./setup.sh --with-extra" (it links the skill).
+  In a copy, replace REPO_PATH, TOOLKIT_DIR and REPO_SLUG, the repo alias app, and the board IDs
+  SPEED_BOARD_ID, DELETION_BOARD_ID, GUIDANCE_BOARD_ID and AUTONOMY_BOARD_ID (they may be the same board).
+  Then run "sindri wf create strategic-evolution --file <copy>" and "sindri wf activate strategic-evolution".
+concurrency: one-per-workflow
+budget:
+  tokens: 1500000
+nodes:
+  - id: daily
+    type: schedule
+    title: Every day at 11:00 UTC
+    config:
+      cron: "0 11 * * *"
+      timezone: "UTC"
+  - id: collect
+    type: command_gate
+    title: Collect 30-day trends
+    config:
+      command: ["node", "TOOLKIT_DIR/scripts/collect-longitudinal-trends.mjs", "--days", "30", "--delta-hours", "24", "--json"]
+      cwd: "REPO_PATH"
+      risk: low
+      timeout: "5m"
+  - id: parse
+    type: code
+    title: Check the trend report
+    config:
+      input: "{{collect.stdout}}"
+      timeout: "10s"
+      code: |
+        static Exception Bad(string why) => new InvalidOperationException("collect-longitudinal-trends.mjs " + why);
+
+        var raw = input is JsonValue value && value.TryGetValue<string>(out var text) ? text : input?.ToJsonString() ?? string.Empty;
+        if (raw.StartsWith("(cut) ", StringComparison.Ordinal))
+        {
+            throw Bad("output was cut; make the report smaller.");
+        }
+
+        if (string.IsNullOrWhiteSpace(raw) || JsonNode.Parse(raw) is not JsonObject root)
+        {
+            throw Bad("output must be a JSON object.");
+        }
+
+        if (root["schemaVersion"] is not JsonValue version || !version.TryGetValue<int>(out var schema) || schema != 1)
+        {
+            throw Bad("output must have schemaVersion 1.");
+        }
+
+        if (root["signals"] is not JsonArray signals)
+        {
+            throw Bad("output must have a signals list.");
+        }
+
+        foreach (var signal in signals)
+        {
+            foreach (var field in new[] { "id", "kind", "subject", "summary" })
+            {
+                if ((signal as JsonObject)?[field] is not JsonValue item || !item.TryGetValue<string>(out var content) || string.IsNullOrWhiteSpace(content))
+                {
+                    throw Bad($"has a signal without '{field}'.");
+                }
+            }
+        }
+
+        return new JsonObject { ["signalCount"] = signals.Count, ["signals"] = signals.DeepClone() };
+  - id: has_signal
+    type: invariant_gate
+    title: At least one signal?
+    config:
+      format: json
+      input: "{{parse.result}}"
+      assertions: ["signalCount >= 1"]
+  - id: recall
+    type: memory_search
+    title: Recall themes of the last 14 days
+    config:
+      memory: "strategic-evolution"
+      query: "Strategic theme REPO_SLUG"
+      level: loose
+      limit: 50
+  - id: pick
+    type: code
+    title: Pick the strongest theme not in cooldown
+    config:
+      input: "{\"facts\":{{recall.facts}},\"signals\":{{parse.result.signals}}}"
+      timeout: "10s"
+      code: |
+        var root = input is JsonValue value && value.TryGetValue<string>(out var raw) ? JsonNode.Parse(raw)! : input!;
+        var facts = root["facts"]!.AsArray().Select(f => f!.GetValue<string>()).ToList();
+
+        // The collector ranks the signals, so the first one without a live fact is the strongest.
+        var theme = root["signals"]!.AsArray().FirstOrDefault(s =>
+            !facts.Any(f => f.StartsWith($"Strategic theme REPO_SLUG:{s!["id"]!.GetValue<string>()} ", StringComparison.OrdinalIgnoreCase)));
+        if (theme is null)
+        {
+            return new JsonObject { ["found"] = false, ["themeId"] = "", ["label"] = "", ["theme"] = "", ["recent"] = "" };
+        }
+
+        var label = string.Join(' ', $"{theme["kind"]} {theme["subject"]}".Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return new JsonObject
+        {
+            ["found"] = true,
+            ["themeId"] = theme["id"]!.GetValue<string>(),
+            ["label"] = label.Length <= 160 ? label : label[..160],
+            ["theme"] = theme.ToJsonString(),
+            ["recent"] = string.Join('\n', facts.Where(f => f.StartsWith("Strategic theme REPO_SLUG:", StringComparison.OrdinalIgnoreCase)))
+        };
+  - id: is_fresh
+    type: condition
+    title: Is a theme out of cooldown?
+    config:
+      when: "pick.result.found == true"
+  - id: audit
+    type: run_skill
+    title: Audit the theme through four lenses
+    config:
+      skill: first-principles-audit
+      repo: app
+      timeout: "45m"
+      inputs:
+        theme: "{{pick.result.theme}}"
+        report: "{{collect.stdout}}"
+        recent: "{{pick.result.recent}}"
+  - id: route
+    type: code
+    title: Choose the lens's board
+    config:
+      input: "{{audit.lens}}|{{audit.title}}"
+      timeout: "10s"
+      code: |
+        var parts = input!.GetValue<string>().Split('|', 2);
+        var lens = parts[0].Trim();
+        var board = lens switch
+        {
+            "speed" => "SPEED_BOARD_ID",
+            "deletion" => "DELETION_BOARD_ID",
+            "guidance" => "GUIDANCE_BOARD_ID",
+            "autonomy" => "AUTONOMY_BOARD_ID",
+            _ => throw new InvalidOperationException($"first-principles-audit returned an unknown lens '{lens}'.")
+        };
+        var title = string.Join(' ', parts[1].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (title.Length == 0)
+        {
+            throw new InvalidOperationException("first-principles-audit returned no title.");
+        }
+
+        return new JsonObject { ["boardId"] = board, ["title"] = title.Length <= 160 ? title : title[..160] };
+  - id: card
+    type: board_card_upsert
+    title: File the strategic card
+    config:
+      board: "{{route.result.boardId}}"
+      localKey: "strategic-REPO_SLUG-{{pick.result.themeId}}"
+      title: "Strategic ({{audit.lens}}): {{route.result.title}}"
+  - id: link_proposal
+    type: board_card_link
+    title: Link the proposal
+    config:
+      cardId: "{{card.cardId}}"
+      kind: evidence
+      reference: "{{audit.proposalPath}}"
+      from: strategic-evolution
+  - id: remember
+    type: memory_write
+    title: Start the 14-day cooldown
+    config:
+      memory: "strategic-evolution"
+      fact: "Strategic theme REPO_SLUG:{{pick.result.themeId}} ({{pick.result.label}}): {{audit.lens}} -> {{audit.proposalPath}}"
+      # The theme's own tag keeps a similar fact from being merged into another theme's.
+      tags: ["REPO_SLUG", "{{pick.result.themeId}}"]
+      expires: "14d"
+  - id: notify_proposed
+    type: notify
+    title: Report the new card
+    config:
+      title: "Strategic proposal: {{route.result.title}}"
+      body: "Filed card {{card.cardId}} ({{audit.lens}}) for {{pick.result.label}}. Proposal: {{audit.proposalPath}}"
+  - id: remember_dismissed
+    type: memory_write
+    title: Start the cooldown without a card
+    config:
+      memory: "strategic-evolution"
+      fact: "Strategic theme REPO_SLUG:{{pick.result.themeId}} ({{pick.result.label}}): {{audit.outcome}}"
+      tags: ["REPO_SLUG", "{{pick.result.themeId}}"]
+      expires: "14d"
+  - id: notify_collector_failed
+    type: notify
+    title: Report a failed collector
+    config:
+      title: Strategic evolution could not collect trends
+      body: "collect-longitudinal-trends.mjs exited {{collect.exitCode}}: {{collect.reason}}"
+edges:
+  - { from: daily, to: collect }
+  - { from: collect, to: parse, output: succeeded }
+  - { from: collect, to: notify_collector_failed, output: failed }
+  - { from: parse, to: has_signal }
+  - { from: has_signal, to: recall, output: pass }
+  - { from: recall, to: pick }
+  - { from: pick, to: is_fresh }
+  - { from: is_fresh, to: audit, output: "true" }
+  - { from: audit, to: route, output: proposed }
+  - { from: route, to: card }
+  - { from: card, to: link_proposal }
+  - { from: link_proposal, to: remember }
+  - { from: remember, to: notify_proposed }
+  - { from: audit, to: remember_dismissed, output: duplicate }
+  - { from: audit, to: remember_dismissed, output: clean }

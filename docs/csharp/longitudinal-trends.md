@@ -42,7 +42,7 @@ Each `delta` holds `{current, previous, change}`: the last `--delta-hours` again
 - Nothing records a session that sits idle at its prompt. `workingOrIdlePct` is what remains after the two waits, so it mixes work and idle time.
 - Sindri stores when a session last asked the owner, not when the owner answered. The wait runs to the session's end, so `ownerWaitPct` is an estimate: too high after an answer, and blind to earlier questions.
 - A session without a repo or folder can't be assigned. `sources.sindri.sessionsWithoutRepo` counts them.
-- A review file holds the latest review of a pull request. Its findings carry that date, and a finding that several reviews repeat counts once. `firstHalf` is `null` when the archive starts later than that half (`sources.reviews.findingsSince`).
+- A review file holds the latest review of a pull request. Its findings carry that date, and a finding that several reviews repeat counts once. `firstHalf` is `null` when the archive covers less than half of that half (`sources.reviews.findingsSince`).
 - A revert is a commit whose subject starts as one. Feature names such as "revert watch" don't count.
 
 ## Safety
@@ -50,3 +50,14 @@ Each `delta` holds `{current, previous, change}`: the last `--delta-hours` again
 `views.db` is read through `sqlite3 -readonly` and `.backup` into a private temporary folder, which is removed afterwards. This takes no write lock, so Sindri keeps writing. A database over 512 MB is skipped (`too_large`). The collector never opens `ledger.db`.
 
 The output holds repo-relative paths, workflow names and worktree folder names. Review text and error text stay out; only error codes are kept. Waits of other repos are one total without names. The scrubber is the one in [Empirical Friction Collector](empirical-friction.md#sanitization), shared through `scripts/lib/local-signals.mjs`.
+
+## The daily workflow
+
+`templates/workflows/stock/strategic-evolution-v1.yaml` runs the collector every day at 11:00 UTC.
+
+1. It takes the first signal without a live fact in the `strategic-evolution` memory. When there is none, the run ends and no model starts.
+2. One agent runs `/first-principles-audit` on that signal. It looks for a 10x speedup, a deletion, a change to agent guidance and a step an agent could finish alone, and writes the best one to `$AW_DIR/research/strategic-<signal id>.md`.
+3. The proposal becomes a card on the board of its lens. The file names the report field to read again, its target and the date.
+4. Proposed, duplicate and clean results all write a fact that expires after 14 days. Only the owner or a workflow can write to that memory.
+
+Without the local embedding model a fact is stored without a vector. If the model comes back within those 14 days, recall can't see that fact and may audit its theme once more. The card keeps its key, so this updates the card instead of adding one.
