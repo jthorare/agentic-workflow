@@ -70,8 +70,13 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <param name="id">Which computer.</param>
     /// <param name="fingerprint">The old fingerprint.</param>
     internal void NoteNewMachine(ComputerId id, string? fingerprint) =>
-        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint))
-            with { PinnedHost = null, MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false });
+        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint)) with
+        {
+            PinnedHost = null,
+            MayHoldAddress = false,
+            AddressConfirmed = false,
+            LacksAppleKey = false,
+        });
 
     /// <summary>Another install answered and took this phone's key.</summary>
     /// <param name="id">Which computer it answered for.</param>

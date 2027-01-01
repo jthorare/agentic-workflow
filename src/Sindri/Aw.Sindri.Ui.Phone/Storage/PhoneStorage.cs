@@ -60,7 +60,11 @@ internal static class PhoneStorage
     {
         SavedComputer[] computers = [.. r.Computers.Select(static c => Saved(c)).OfType<SavedComputer>()];
         var data = new PhoneData(computers, r.LockOn, TimeSpan.FromSeconds(Math.Max(0, r.LockAfterSeconds)))
-            { SetAside = r.SetAside, Notices = r.Notices ?? NoticeKinds.All, MateReplies = r.MateReplies };
+        {
+            SetAside = r.SetAside,
+            Notices = r.Notices ?? NoticeKinds.All,
+            MateReplies = r.MateReplies,
+        };
         return (data, computers.Length == r.Computers.Count);
     }
 
