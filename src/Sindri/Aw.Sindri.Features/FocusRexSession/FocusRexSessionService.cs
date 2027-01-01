@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
@@ -20,6 +21,7 @@ namespace Aw.Sindri.Features.FocusRexSession;
 /// <param name="ledger">Appends the audit row.</param>
 /// <param name="events">Builds the entry.</param>
 /// <param name="locator">Resolves a live session reference to its tmux or Rex pane when opening by session.</param>
+[AwCommand(typeof(FocusRexSessionValidator))]
 internal sealed class FocusRexSessionService(
     ICallerContextAccessor callers,
     IRexSessions rex,
