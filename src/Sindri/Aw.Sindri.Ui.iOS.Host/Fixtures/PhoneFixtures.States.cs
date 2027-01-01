@@ -72,11 +72,18 @@ internal static partial class PhoneFixtures
     private sealed partial class Canned
     {
         // a card that has left is no longer on the board
-        private string Now(string path) => sample.CardLeft && string.Equals(path, "/sindri/boards/brd_1", StringComparison.Ordinal)
+        private string Now(string path) =>
+            sample.Busy is { } busy && BusyBoard.Answer(path, busy) is { } said ? said
+            : sample.CardLeft && string.Equals(path, "/sindri/boards/brd_1", StringComparison.Ordinal)
             ? Answer(path).Replace("\"id\":\"card_1\"", "\"id\":\"card_9\"", StringComparison.Ordinal)
             : sample.BoardCount > 0 && string.Equals(path, "/sindri/boards", StringComparison.Ordinal) ? Many(sample.BoardCount) : Answer(path);
 
         private static string Many(int count) =>
             $$"""{"boards":[{{Row}},{{string.Join(',', Enumerable.Range(2, count - 1).Select(static n => string.Create(CultureInfo.InvariantCulture, $$"""{"id":"brd_{{n}}","name":"Release {{n}}","columns":["To Do"],"autoMove":false}""")))}}]}""";
+    }
+
+    private sealed class NoClipboard : IClipboard
+    {
+        public Task<bool> SetText(string text, CancellationToken cancellationToken) => Task.FromResult(true);
     }
 }

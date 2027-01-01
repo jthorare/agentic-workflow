@@ -136,7 +136,8 @@ public sealed class MateResumeTests : IDisposable
         Assert.Equal(("running", null), (second.Value.State, second.Value.Note));
         string[] expected = ["--resume", conversation.Value];
         Assert.Equal(expected, _host.Started[1].Argv.TakeLast(2).ToArray());
-        Assert.Equal(new MateRecord(Wanted: true, AgentId.From("claude-code"), conversation), _records.Record);
+        var expectedRecord = new MateRecord(Wanted: true, AgentId.From("claude-code"), conversation) { ForwarderPort = 4242, Launch = A.FirstLaunchId };
+        Assert.Equal(expectedRecord, _records.Record);
     }
 
     [Fact, Trait("Lane", "unit")]

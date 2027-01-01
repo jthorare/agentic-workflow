@@ -18,6 +18,9 @@ public sealed record CardFacts(bool HandsOff, bool Asking, bool AtWork, BoardCar
     /// <summary>What the card says while its agent waits for a free slot, such as 'Queued (slot 2 of 7)'; null when it waits for none.</summary>
     public string? QueuedLine { get; init; }
 
+    /// <summary>When the card's newest start failed, with nothing started since; null when none did.</summary>
+    public DateTimeOffset? StartFailedAt { get; init; }
+
     /// <summary>Since when its agent waits for a free slot.</summary>
     public DateTimeOffset? QueuedSince { get; init; }
 }
