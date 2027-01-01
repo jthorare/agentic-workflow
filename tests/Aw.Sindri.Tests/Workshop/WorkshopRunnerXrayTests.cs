@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Sockets;
 using System.Text;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
@@ -31,7 +29,8 @@ public sealed class WorkshopRunnerXrayTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var rig = new RunnerRig();
-        var runner = rig.Runner(proxy: new LoopbackWorkshopProxy(TimeProvider.System, Redactor.Default), otel: new LoopbackOtelReceiver());
+        var (proxy, otel) = Listeners();
+        var runner = rig.Runner(proxy: proxy, otel: otel);
         var started = rig.Start(runner, EnvEchoServer());
         var ready = await RunnerRig.Until(runner, started.Id, WorkshopRunState.Ready);
 
@@ -53,12 +52,11 @@ public sealed class WorkshopRunnerXrayTests
         Assert.Contains(lines, static l => l.StartsWith("NPH=http://127.0.0.1:", StringComparison.Ordinal));
         Assert.DoesNotContain(lines, static l => l.Contains("Bearer ", StringComparison.Ordinal) && !l.Contains("Bearer [setting]", StringComparison.Ordinal));
 
-        var (frontPort, otelPort) = (new Uri(ready.FrontDoorUrl).Port, new Uri(ready.OtelEndpoint).Port);
+        await AssertHeardAsync(proxy, otel, heard: true, ct);
         var stopped = (await runner.Stop(started.Id, ct)).Value;
         Assert.Null(stopped.FrontDoorUrl);
         Assert.Null(stopped.OtelEndpoint);
-        await AssertPortClosedAsync(frontPort, ct);
-        await AssertPortClosedAsync(otelPort, ct);
+        await AssertHeardAsync(proxy, otel, heard: false, ct);
     }
 
     [Fact, Trait("Lane", "integration")]
@@ -66,18 +64,20 @@ public sealed class WorkshopRunnerXrayTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var rig = new RunnerRig();
-        var runner = rig.Runner(proxy: new LoopbackWorkshopProxy(TimeProvider.System, Redactor.Default), otel: new LoopbackOtelReceiver());
+        var (proxy, otel) = Listeners();
+        var runner = rig.Runner(proxy: proxy, otel: otel);
         var started = rig.Start(runner, RunnerRig.Server());
         try
         {
             var ready = await RunnerRig.Until(runner, started.Id, WorkshopRunState.Ready);
-            var frontPort = new Uri(ready.FrontDoorUrl!).Port;   // why: proxy is wired in this test
-            var otelPort = new Uri(ready.OtelEndpoint!).Port;    // why: OTLP receiver is wired in this test
+            await AssertHeardAsync(proxy, otel, heard: true, ct);
 
             runner.Dispose();
 
-            await AssertPortClosedAsync(frontPort, ct);
-            await AssertPortClosedAsync(otelPort, ct);
+            // The order that failed by chance: another test has the ports by the time they are looked at.
+            using var front = new WorkshopListenerProbe.Stranger(new Uri(ready.FrontDoorUrl!).Port);   // why: proxy is wired in this test
+            using var traces = new WorkshopListenerProbe.Stranger(new Uri(ready.OtelEndpoint!).Port);   // why: OTLP receiver is wired in this test
+            await AssertHeardAsync(proxy, otel, heard: false, ct);
         }
         finally
         {
@@ -190,10 +190,15 @@ public sealed class WorkshopRunnerXrayTests
         return (runId, traceId, new StubRunner(run, new WorkshopRunTelemetry(run.FrontDoorUrl, run.OtelEndpoint, [traffic], new WorkshopXRayCorrelator(ring))));
     }
 
-    private static async Task AssertPortClosedAsync(int port, CancellationToken ct)
+    private static (WorkshopListenerProbe.KeptProxy Proxy, WorkshopListenerProbe.KeptOtel Otel) Listeners() =>
+        (new(new LoopbackWorkshopProxy(TimeProvider.System, Redactor.Default)), new(new LoopbackOtelReceiver()));
+
+    private static async Task AssertHeardAsync(WorkshopListenerProbe.KeptProxy proxy, WorkshopListenerProbe.KeptOtel otel, bool heard, CancellationToken ct)
     {
-        using var tcp = new TcpClient();
-        _ = await Assert.ThrowsAnyAsync<SocketException>(() => tcp.ConnectAsync(IPAddress.Loopback, port, ct).AsTask());
+        var (door, receiver) = (Assert.IsType<WorkshopProxyHandle>(proxy.Handle), Assert.IsType<WorkshopOtelHandle>(otel.Handle));
+        Assert.Equal(
+            (heard, heard, heard),
+            (await WorkshopListenerProbe.FrontDoorHears(door, ct), await WorkshopListenerProbe.PostHogHears(door, ct), await WorkshopListenerProbe.OtelHears(receiver, ct)));
     }
 
     private static async Task<string> RenderAsync(IResult result, CancellationToken ct)

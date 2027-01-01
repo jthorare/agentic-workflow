@@ -244,9 +244,9 @@ public sealed class McpClientTests
         public async ValueTask DisposeAsync()
         {
             await _stop.CancelAsync();
-            _listener.Stop();
-            await _loop;
+            // Close alone: after Stop, Close binds the port a second time, and another test can have it by then (issue 7574).
             _listener.Close();
+            await _loop;
             _stop.Dispose();
         }
 
@@ -259,7 +259,7 @@ public sealed class McpClientTests
                 {
                     ctx = await _listener.GetContextAsync();
                 }
-                catch (Exception e) when (e is HttpListenerException or ObjectDisposedException)
+                catch (Exception e) when (e is HttpListenerException or ObjectDisposedException or InvalidOperationException)
                 {
                     break;
                 }
