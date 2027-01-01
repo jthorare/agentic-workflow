@@ -97,6 +97,7 @@ using Aw.Sindri.Features.SetupWatch;
 using Aw.Sindri.Features.StartProcess;
 using Aw.Sindri.Features.StopProcess;
 using Aw.Sindri.Features.StreamEvents;
+using Aw.Sindri.Features.StreamMcpCatalog;
 using Aw.Sindri.Features.SweepLostSessions;
 using Aw.Sindri.Features.TestWorkflow;
 using Aw.Sindri.Features.ValidateProfile;
@@ -455,6 +456,9 @@ public static class SindriFeaturesServiceCollectionExtensions
         _ = services
             .AddScoped<IValidator<StreamEventsRequest>, AcceptAllValidator<StreamEventsRequest>>()
             .AddQuery<StreamEventsRequest, StreamEventsResponse, StreamEventsService>();
+        _ = services
+            .AddScoped<IValidator<StreamMcpCatalogRequest>, AcceptAllValidator<StreamMcpCatalogRequest>>()
+            .AddQuery<StreamMcpCatalogRequest, StreamMcpCatalogResponse, StreamMcpCatalogService>();
         return services;
     }
 
