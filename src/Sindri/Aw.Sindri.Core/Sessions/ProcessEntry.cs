@@ -13,4 +13,7 @@ public sealed record ProcessEntry(int Pid, int ParentPid, string Comm, int Tty, 
 
     /// <summary>The executable's path (the exe link's target), or null when unreadable.</summary>
     public string? ExePath { get; init; }
+
+    /// <summary>The wall-clock start where the table knows it (macOS); null where <see cref="StartTicks"/> counts from boot (Linux).</summary>
+    public DateTimeOffset? StartedAt { get; init; }
 }

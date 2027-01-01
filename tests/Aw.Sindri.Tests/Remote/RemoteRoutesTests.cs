@@ -136,7 +136,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
     ];
 
     // A route on the list whose own service refuses a paired device is a dead route: the phone gets 403 for something the list promises.
-    // Give reads and writes separate budgets. The full sweep now makes over 80 sequential loopback calls.
+    // Give reads and writes separate budgets: over 80 sequential loopback calls can exhaust one integration test's minute.
     [Theory(Timeout = 60_000)]
     [InlineData(true)]
     [InlineData(false)]
