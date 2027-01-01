@@ -186,6 +186,10 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
     }
 
     // a style, a move to the right, any other CSI sequence, a string such as a link's address, or a short escape
-    [GeneratedRegex("\u001b(?:\\[(?<sgr>[0-9;:]*)m|\\[(?<right>[0-9]*)C|\\[[ -?]*[@-~]|[\\]P_^X][^\u0007\u001b]*(?:\u0007|\u001b\\\\)|[ -/]*[0-~])", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(
+        "\u001b(?:\\[(?<sgr>[0-9;:]*)m|\\[(?<right>[0-9]*)C|\\[[ -?]*[@-~]"
+        + "|[\\]P_^X][^\u0007\u001b]*(?:\u0007|\u001b\\\\)|[ -/]*[0-~])",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        matchTimeoutMilliseconds: 1000)]
     private static partial Regex Escape { get; }
 }
