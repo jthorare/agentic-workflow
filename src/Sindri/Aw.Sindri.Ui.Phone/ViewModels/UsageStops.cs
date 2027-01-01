@@ -40,7 +40,8 @@ internal static partial class UsageStops
         }
 
         var resets = found.Groups["resets"].Success;
-        return at > time.Now ? (resets ? "resets " : string.Empty) + time.Coming(at) : (resets ? "reset " : string.Empty) + time.Past(at);
+        var (word, said) = at > time.Now ? ("resets ", time.Coming(at)) : ("reset ", time.Past(at));
+        return (resets ? word : string.Empty) + said.Replace(' ', '\u00a0');   // why: the day stays with its time where the line wraps
     });
 
     // why: two teams can each have a lane of that name, and a tap must never open another team's agent
