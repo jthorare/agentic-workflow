@@ -19,7 +19,7 @@ Views, view models and the typed client of Sindri's HTTP API. `src/Sindri/AGENTS
 | `Theme/` | Tokens (dark and light), type sizes, icons, motion |
 | `Terminal/` | The terminal view |
 
-Take colors and sizes from `Theme/`, never a literal. Reference: `docs/csharp/sindri-ui.md` and `docs/csharp/sindri-ui-design.md`. For the phone app, read `.agents/rules/iphone-duo.md` first.
+Take colors and sizes from `Theme/`, never a literal. Reference: `docs/csharp/sindri-ui.md` and `docs/csharp/sindri-ui-design.md`. For the phone app, read `.agents/rules/iphone-duo.md` first; its board is in `docs/csharp/sindri-phone-board.md`.
 
 ## Tests
 
