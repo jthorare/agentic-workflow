@@ -121,7 +121,10 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
         _ = text.Append(device.Id.Value).Append("  ").Append(Name(device.Name, fence)).Append("  paired ").Append(At(device.PairedAt))
             .Append(device.PairedBy is { } by ? "  let in by " + SafeText.Line(SafeText.Escape(by), 80) : string.Empty)
             .Append(device.LastSeenAt is { } seen ? "  last seen " + At(seen) : "  never seen")
-            .Append(device.RevokedAt is { } revoked ? "  revoked " + At(revoked) : "  ends " + At(device.ExpiresAt) + " unless used").Append('\n');
+            .Append(device.RevokedAt is { } revoked ? "  revoked " + At(revoked)
+                : "  ends " + At(device.ExpiresAt) + " unless used" + NotificationsWord(device.Notifications)).Append('\n');
+
+    private static string NotificationsWord(bool on) => on ? "  notifications on" : "  notifications off";
 
     internal static string PairText(MintPairCodeResponse minted)
     {
