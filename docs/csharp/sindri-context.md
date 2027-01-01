@@ -278,19 +278,14 @@ types are in `SindriJsonContext`; the reader and the exports folder take its `Js
 
 **Version retention (`MapRetention.ExcessVersions(versions, now)`).** The purge deletes a `Retained` version only when it is
 beyond the newest 10 retained **and** its successor (the next Current-or-Retained version by number) was either created more
-than 90 days ago or on the same UTC day as the version itself (so inside the window one version a day stays, #7277). A version is what an as-of read (`AsOfMapBuilder.Authored`, newest Current-or-Retained created at or before a
+than 90 days ago or on the same UTC day as the version itself (one version a day stays, #7277). A version is what an as-of read (`AsOfMapBuilder.Authored`, newest Current-or-Retained created at or before a
 sample's date) returns for the dates from its own creation to its successor's, and the backtest's eval window is 90 days (the
-eval cache and report expiry), so a version replaced inside the window may still be read. No migration: `map_version.created`
-is enough. `CheckRetention` counts the same set.
-
-**Deleting.** One version of a large map is hundreds of thousands of rows. The store first sets it to `building` with
-`key_version` -1, so no read lists it. Then it deletes the rows 5,000 at a time with a pause, so other writers wait less than
-a few seconds. A stopped run leaves only such a hidden version, and the next run finishes it. The run also stops when the
-write-ahead log passes 1 GB. A backtest picks only versions the purge keeps.
+eval cache and report expiry), so a version replaced in the window may still be read. No migration: `map_version.created`
+is enough. `CheckRetention` counts this set. [Deleting](sindri-context-purge.md).
 
 `GET /sindri/context/map/export` is the one query that writes: a file under `exports/` (owner-only, purged after 14
 days), never the store or the ledger. It is a query because the API spec lists it as one, and it changes no state a
-command or event describes; a later file-writing route should not take it as a precedent without the same reasons.
+command or event describes; a later file-writing route needs the same reasons.
 Import refuses a session-kind caller in the engine too (SND-CONTEXT-020), whatever surface reaches them; preview is open to a session (owner q93, 2026-10-23).
 
 **The hash:** the preview (`ImportContextMapRequest` without a hash) returns the file's content hash. The import sends it back,
