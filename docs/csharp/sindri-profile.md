@@ -102,7 +102,7 @@ Which model an agent step runs on (model-pick spec `2026-10-26-sindri-model-pick
 | `agent.cap` | object: agent id to a model id | no | none | No pick goes above this model |
 | `agent.pick` | `on` or `off` | no | absent = `off` | `off` is the privacy switch and the old behaviour: nothing is picked and nothing is sent to Jev. `on` takes effect on save: writing it is the consent to send candidate names to Jev |
 | `agent.switchOnLimit` | `off` or `on` | no | absent = `on` | `off` stops Sindri continuing a node on another agent when its agent runs out of usage, and changing the Mate's agent then (issue 5696); absent or `on` continues |
-| `agent.minFreeMemory` | a size such as `2GiB`, or `0` | no | `2GiB` | a workflow's or a column's start waits while less memory than this is available; `0` turns the brake off. It is not a limit on agents. |
+| `agent.minFreeMemory` | a size such as `2GiB`, or `0` | no | `2GiB` | a workflow or column start waits while less is free; `0` is off |
 
 Edit one scalar key without opening the file: `sindri profile set <dotted.key> <value>` (for example `sindri profile set context.models.labeling.pick jev`) changes that line only, checks the result with the same rules as `profile validate`, and the change applies on save. See `docs/csharp/sindri.md`.
 
@@ -426,7 +426,7 @@ In the spec's terms tightening needs no re-approval and loosening (a longer limi
 | `memory` | `auto` or a size (`12GiB`) | `auto` | Per-session memory: 20% of RAM, at most 12 GiB |
 | `cpu` | percent, `1%` to `100%` | `50%` | Per-session CPU share of all cores |
 | `tasks` | integer, at least 1 | `2048` | Processes per session |
-| `sessions` | integer | none | Retired: accepted with any number, and it does nothing. Sindri doesn't count agents; a new start waits only for memory (`workflow.agent.minFreeMemory`) or disk. `sindri profile validate` and `sindri doctor` (row `profile:retired`) say so in one line |
+| `sessions` | integer | none | Retired: any number is accepted and does nothing; `sindri profile validate` and `sindri doctor` (`profile:retired`) say so |
 | `total` | percent or a size | `60%` | The parent slice's memory cap, of RAM |
 | `wallGrace` | duration (`m`, `h`, `d`) | `10m` | Added to the Step's `timeout` for the wall limit |
 | `homeTmpfs` | size | `256MiB` | The size of the `$HOME` tmpfs (counts against the scope's memory) |
@@ -496,13 +496,16 @@ error. The earlier `sandbox.agentHome` key is retired.
 
 | Key | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `maxConcurrentAgents`, `maxOpenAgents`, `hostPressure` | whole numbers | no | no limit; on | See [limits on agents](sindri/boards-and-scheduler.md#limiting-agents-at-a-time). |
-| `prSync` | `{ filter, authors, staleHours }` | no | none | Which open PRs a board's open-PR radar shows. They come from the GitHub source's stored records (`context.sources.github.repos`). |
+| `maxConcurrentAgents`, `maxOpenAgents`, `hostPressure` | see link | no | no limit; on | [Limits on agents](sindri/boards-and-scheduler.md#limiting-agents-at-a-time). |
+| `maxSwapOutMiB` | integer | no | `32` | `hostPressure`: MiB/s to swap; `0` is off. |
+| `maxLoadPercent` | integer | no | `200` | `hostPressure`: load per CPU; `0` is off. |
+| `maxHeavyWaiting` | integer | no | `6` | `hostPressure`: waiting builds; `0` is off. |
+| `prSync` | `{ filter, authors, staleHours }` | no | none | Which open PRs a board's open-PR radar shows. From the GitHub source's stored records (`context.sources.github.repos`). |
 | `filter` | `mine` or `all` | no | `mine` | Under `boards.prSync`. `mine`: PRs whose author is `review.login` or one of `authors`, plus PRs a tracked worktree, session or card is bound to. `all`: every open PR of the synced repos. An unknown value is a profile error. |
 | `authors` | list of strings | no | none | Under `boards.prSync`: more GitHub logins whose PRs count as mine, such as a bot account. |
-| `staleHours` | whole number | no | `24` | Under `boards.prSync`: hours without activity before an open PR counts as stale (`stale_idle`). A value of 0 or less reads as 24. |
+| `staleHours` | whole number | no | `24` | Under `boards.prSync`: hours without activity before an open PR counts as stale (`stale_idle`); 0 or less reads as 24. |
 | `babysitter` | `{ allowedReviewers }` | no | none | Guardrails for the PR babysitter workflow templates (`pr-babysitter-*`). |
-| `allowedReviewers` | list of strings | no | none | Under `boards.babysitter`: GitHub logins whose PR review comments may trigger automated `address-review` runs. Other logins' comments are ignored. |
+| `allowedReviewers` | list of strings | no | none | Under `boards.babysitter`: GitHub logins whose PR review comments may trigger automated `address-review` runs. |
 | `trustedIssueAuthors` | list of strings | no | none | GitHub logins, besides the repo's writers, whose issue text a workflow may read (`board_card` with `issueText`). A GitHub App is named `name[bot]`. Case is ignored. An edited text also needs its last editor to be a writer or in this list. |
 | `triage` | `{ enabled, connection, assigneeId, bugLabelId, allowedStateIds, allowedStateTypes, workflowSlug, defaultRepo, teamRepos, boardId }` | no | none | On-call Linear triage and assignee auto-start settings (`boards.triage`). |
 | `enabled` | `true` or `false` | no | `false` | Under `boards.triage`: whether incoming on-call Linear bug assignments auto-start the configured workflow (`bug-to-pr` by default). Disabling preserves existing cards, decisions and history. |
