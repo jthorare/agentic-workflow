@@ -114,7 +114,8 @@ public sealed class GraphBlockRegistry : IGraphBlockCatalog
     /// <param name="proofs">Reads and makes a card's proof.</param>
     /// <param name="merges">Merges a card's pull request.</param>
     /// <returns>The blocks.</returns>
-    public static IReadOnlyList<IGraphBlock> ProofBlocks(IProofGatePort proofs, IBoardMergePort merges) => [new ProofEvaluateBlock(proofs), new BoardCardMergeBlock(merges)];
+    public static IReadOnlyList<IGraphBlock> ProofBlocks(IProofGatePort proofs, IBoardMergePort merges) =>
+        [new ProofEvaluateBlock(proofs), new BoardCardMergeBlock(merges)];
 
     /// <summary>The 'board_card_wake' block (issue 5979): tells the running agent of a red pull request's card, or says that the workflow has to start one.</summary>
     /// <param name="boards">Finds the card and tells its agent (fenced by <see cref="GraphFence.BoardWake"/> during test runs).</param>

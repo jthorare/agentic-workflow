@@ -13,7 +13,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="views">The boards and cards.</param>
 /// <param name="facts">The heads of the open pull requests, as they were last synced.</param>
 /// <param name="status">How new the views are.</param>
-internal sealed class GetBoardOutcomesService(IViewReader views, IReviewFacts facts, IProjectorStatus status) : IService<GetBoardOutcomesRequest, GetBoardOutcomesResponse>
+internal sealed class GetBoardOutcomesService(IViewReader views, IReviewFacts facts, IProjectorStatus status)
+    : IService<GetBoardOutcomesRequest, GetBoardOutcomesResponse>
 {
     public async ValueTask<Result<GetBoardOutcomesResponse>> Handle(GetBoardOutcomesRequest request, CancellationToken cancellationToken)
     {
@@ -43,7 +44,8 @@ internal sealed class GetBoardOutcomesService(IViewReader views, IReviewFacts fa
         ];
         int Count(BoardProofStatus wanted) => outcomes.Count(o => o.Status == wanted);
         return new GetBoardOutcomesResponse(status.Current.AsOf, id, board.Value.ClosePolicy, board.Value.AutoMergeProven,
-            Count(BoardProofStatus.Proven), Count(BoardProofStatus.Unproven), Count(BoardProofStatus.Stale), Count(BoardProofStatus.SubjectivePending), outcomes);
+            Count(BoardProofStatus.Proven), Count(BoardProofStatus.Unproven),
+            Count(BoardProofStatus.Stale), Count(BoardProofStatus.SubjectivePending), outcomes);
     }
 
     // why a failed read is no heads: the merge and the proof step look at the live head themselves, and this list is for reading
@@ -80,7 +82,9 @@ internal sealed class GetBoardOutcomesService(IViewReader views, IReviewFacts fa
     }
 
     private static BoardProofStatus StatusOf(BoardCardRow card, BoardCardProofSummary proof, Dictionary<string, string> heads) =>
-        !proof.TerminalProven && card.PrimaryPr is { } pr && heads.TryGetValue(pr, out var head) && !string.Equals(head, proof.HeadCommit, StringComparison.OrdinalIgnoreCase) ? BoardProofStatus.Stale
+        !proof.TerminalProven && card.PrimaryPr is { } pr && heads.TryGetValue(pr, out var head)
+            && !string.Equals(head, proof.HeadCommit, StringComparison.OrdinalIgnoreCase)
+            ? BoardProofStatus.Stale
         : proof.Verdict != ProofVerdict.Fixed || proof.ObjectiveCount == 0 ? BoardProofStatus.Unproven
         : proof.NeedsSubjectiveSignoff && !proof.TerminalProven ? BoardProofStatus.SubjectivePending
         : BoardProofStatus.Proven;

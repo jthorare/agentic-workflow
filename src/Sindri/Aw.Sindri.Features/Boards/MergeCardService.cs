@@ -90,7 +90,10 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, ICardMerg
 
         var usual = await pulls.DefaultBranch(new PullRepo(new Uri(pull.Link).Host, owner, name), cancellationToken).ConfigureAwait(false);
         return usual.IsError ? usual.Error
-            : !string.Equals(usual.Value, pull.View.Base, StringComparison.Ordinal) ? SindriErrors.MergeNotReady.With($"It goes into '{pull.View.Base}', and a workflow merges only into '{usual.Value}'; nothing was merged (fix: press Merge on the card in the app)")
+            : !string.Equals(usual.Value, pull.View.Base, StringComparison.Ordinal)
+                ? SindriErrors.MergeNotReady.With(
+                    $"It goes into '{pull.View.Base}', and a workflow merges only into '{usual.Value}'; "
+                    + "nothing was merged (fix: press Merge on the card in the app)")
             : await look.Clear(detail, pull, cancellationToken).ConfigureAwait(false);
     }
 

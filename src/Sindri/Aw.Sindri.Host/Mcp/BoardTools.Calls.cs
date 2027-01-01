@@ -109,8 +109,12 @@ internal static partial class BoardTools
             return McpResults.Failure(services, error);
         }
 
-        var read = await services.GetRequiredService<IService<GetBoardOutcomesRequest, GetBoardOutcomesResponse>>().Handle(new GetBoardOutcomesRequest(board.Value), ct).ConfigureAwait(false);
-        return McpResults.From(services, read, static r => string.Create(CultureInfo.InvariantCulture, $"{r.ProvenCount} proven, {r.UnprovenCount} unproven, {r.StaleCount} stale, {r.SubjectivePendingCount} waiting for a look"), FencePlan.BoardOutcomes, page.Value);
+        var read = await services.GetRequiredService<IService<GetBoardOutcomesRequest, GetBoardOutcomesResponse>>()
+            .Handle(new GetBoardOutcomesRequest(board.Value), ct).ConfigureAwait(false);
+        return McpResults.From(services, read,
+            static r => string.Create(CultureInfo.InvariantCulture,
+                $"{r.ProvenCount} proven, {r.UnprovenCount} unproven, {r.StaleCount} stale, {r.SubjectivePendingCount} waiting for a look"),
+            FencePlan.BoardOutcomes, page.Value);
     }
 
     private static async ValueTask<CallToolResult> CallCreate(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)

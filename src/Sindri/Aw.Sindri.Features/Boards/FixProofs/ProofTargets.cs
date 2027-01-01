@@ -45,7 +45,8 @@ internal sealed class ProofTargets(IBoardCards cards, IViewReader views, IPullRe
     {
         if (card.PrimaryPr is not { } primary || !BoardPr.TryParse(primary, out var repo, out var number))
         {
-            return SindriErrors.ProofHeadMismatch.With("The card has no pull request to prove (fix: sindri board card link <card> --pr <owner/name#n> --primary)");
+            return SindriErrors.ProofHeadMismatch.With(
+                "The card has no pull request to prove (fix: sindri board card link <card> --pr <owner/name#n> --primary)");
         }
 
         var pull = await pulls.Get(PrWaitBlock.LinkOf(primary), cancellationToken).ConfigureAwait(false);

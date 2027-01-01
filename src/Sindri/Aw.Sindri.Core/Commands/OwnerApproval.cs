@@ -34,7 +34,8 @@ public static class OwnerApproval
     /// <summary>Whether this actor is the owner at this computer, for what no agent may decide: a 'human:' actor that isn't the Mate.</summary>
     /// <param name="actor">The actor as the ledger keeps it.</param>
     /// <returns>True for the owner.</returns>
-    public static bool IsOwner(string? actor) => actor is not null && AtKeyboard(actor) && !string.Equals(actor, CallerContext.MateActor, StringComparison.Ordinal);
+    public static bool IsOwner(string? actor) =>
+        actor is not null && AtKeyboard(actor) && !string.Equals(actor, CallerContext.MateActor, StringComparison.Ordinal);
 
     /// <summary>The paired device that gave a recorded answer ('remote:dev_…').</summary>
     /// <param name="actor">The actor the answer carries.</param>

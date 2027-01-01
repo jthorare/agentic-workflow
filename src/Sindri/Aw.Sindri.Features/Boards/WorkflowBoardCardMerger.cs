@@ -19,11 +19,14 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="callers">The merge is recorded as the workflow service's.</param>
 /// <param name="merges">Looks at the pull request and merges it.</param>
 /// <param name="clock">When it was allowed.</param>
-internal sealed class WorkflowBoardCardMerger(OwnerWorkflowAuthority authority, WorkflowMergeApproval approval, IViewReader views, ICallerContextAccessor callers, MergeCardService merges, TimeProvider clock)
+internal sealed class WorkflowBoardCardMerger(
+    OwnerWorkflowAuthority authority, WorkflowMergeApproval approval, IViewReader views,
+    ICallerContextAccessor callers, MergeCardService merges, TimeProvider clock)
 {
     // the checks that say no; every other error means Sindri could not look or doesn't know what became of the merge
     private static readonly HashSet<string> _holds = new(
-        [SindriErrors.AuthRefused.Code, SindriErrors.MergeHeadMoved.Code, SindriErrors.MergeReviewHeld.Code, SindriErrors.MergeNotReady.Code, SindriErrors.MergeQuestionOpen.Code, SindriErrors.CardHandsOff.Code],
+        [SindriErrors.AuthRefused.Code, SindriErrors.MergeHeadMoved.Code, SindriErrors.MergeReviewHeld.Code,
+            SindriErrors.MergeNotReady.Code, SindriErrors.MergeQuestionOpen.Code, SindriErrors.CardHandsOff.Code],
         StringComparer.Ordinal);
 
     /// <summary>Merges, or says why not.</summary>
@@ -49,14 +52,17 @@ internal sealed class WorkflowBoardCardMerger(OwnerWorkflowAuthority authority, 
 
         var by = merge.ApprovalNode is { } node
             ? (await Approved(merge, node, cancellationToken).ConfigureAwait(false)).Map(static who => (How: MergeAllowance.WorkflowApproved, Who: who))
-            : (await BoardAllows(merge, cancellationToken).ConfigureAwait(false)).Map(static _ => (How: MergeAllowance.WorkflowProven, Who: WorkflowBoardCardMover.Actor));
+            : (await BoardAllows(merge, cancellationToken).ConfigureAwait(false))
+                .Map(static _ => (How: MergeAllowance.WorkflowProven, Who: WorkflowBoardCardMover.Actor));
         if (by.IsError)
         {
             return by.Error;
         }
 
         using var entered = callers.EnterService("workflow");
-        var ask = new WorkflowMergeAsk(merge.Card, merge.Head, new MergeAllowedBy(by.Value.How, by.Value.Who, clock.GetUtcNow()), card => Proven(card, merge.Head, automatic: merge.ApprovalNode is null));
+        var ask = new WorkflowMergeAsk(merge.Card, merge.Head,
+            new MergeAllowedBy(by.Value.How, by.Value.Who, clock.GetUtcNow()),
+            card => Proven(card, merge.Head, automatic: merge.ApprovalNode is null));
         return await merges.ForWorkflow(ask, cancellationToken).ConfigureAwait(false);
     }
 
@@ -77,7 +83,9 @@ internal sealed class WorkflowBoardCardMerger(OwnerWorkflowAuthority authority, 
         var board = await views.Get<BoardRow>(ViewNames.Boards, card.Value.Board.Value, cancellationToken).ConfigureAwait(false);
         return board.IsError ? board.Error
             : board.Value is { AutoMergeProven: true } ? Unit.Value
-            : SindriErrors.AuthRefused.With($"the board does not merge proven cards by itself (fix: ask with an ask_owner step and name it in 'approvalNode', or run: sindri board settings {card.Value.Board.Value} --auto-merge-proven on)");
+            : SindriErrors.AuthRefused.With(
+                "the board does not merge proven cards by itself (fix: ask with an ask_owner step and name it in 'approvalNode', "
+                + $"or run: sindri board settings {card.Value.Board.Value} --auto-merge-proven on)");
     }
 
     private static Result<Unit> Proven(BoardCardRow card, string head, bool automatic) =>

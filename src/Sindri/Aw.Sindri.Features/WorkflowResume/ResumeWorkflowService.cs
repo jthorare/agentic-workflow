@@ -107,7 +107,8 @@ internal sealed class ResumeWorkflowService(
     }
 
     // the guards, and who may answer a question that is for the owner only
-    private async ValueTask<Result<WorkflowQuestionPayload>> Open(ResumeWorkflowRequest request, NormalizedInput input, string actor, CancellationToken cancellationToken)
+    private async ValueTask<Result<WorkflowQuestionPayload>> Open(
+        ResumeWorkflowRequest request, NormalizedInput input, string actor, CancellationToken cancellationToken)
     {
         var question = await guards.Check(TargetFor(request, input), cancellationToken).ConfigureAwait(false);
         return question is { IsError: false, Value.HumanOnly: true }

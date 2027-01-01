@@ -26,9 +26,13 @@ internal static class ProofOutcomeJson
             return Bad("'kind' is objective or subjective, 'shape' is metricDelta or invariant, and 'improved' is true or false");
         }
 
-        var outcome = new ProofOutcome(Line(element, "headline"), Line(element, "metric"), Line(element, "before"), Line(element, "after"), Line(element, "delta"),
+        var outcome = new ProofOutcome(
+            Line(element, "headline"), Line(element, "metric"), Line(element, "before"), Line(element, "after"),
+            Line(element, "delta"),
             Text(element, "evidenceRef") ?? DefaultEvidence, kind, shape, Text(element, "unit"), improved);
-        return ProofOutcomeRules.Valid([outcome]) ? outcome : Bad("an outcome needs headline, metric, before, after and (for a metricDelta) delta, each a short line of text");
+        return ProofOutcomeRules.Valid([outcome])
+            ? outcome
+            : Bad("an outcome needs headline, metric, before, after and (for a metricDelta) delta, each a short line of text");
     }
 
     /// <summary>Writes one comparison with every field spelled out.</summary>

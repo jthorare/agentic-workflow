@@ -121,7 +121,8 @@ internal sealed class RerunWorkflowRunService(IWorkflowStore workflows, IWorkflo
         return refused is { } error ? error : RerunRefusals.Split(record, spec, from, restored, rows.Value);
     }
 
-    private Error? OwnerRefusal(GraphSpec spec, bool old) => old && callers is not null ? OwnerOnlySteps.Refusal(callers, spec, "running again an old revision of") : null;
+    private Error? OwnerRefusal(GraphSpec spec, bool old) =>
+        old && callers is not null ? OwnerOnlySteps.Refusal(callers, spec, "running again an old revision of") : null;
 
     private async ValueTask<Result<RerunWorkflowRunResponse>> Start(RerunWorkflowRunRequest request, WorkflowRun source, RerunPlanned plan, Inputs inputs, CancellationToken cancellationToken)
     {

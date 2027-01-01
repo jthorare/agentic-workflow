@@ -48,7 +48,8 @@ internal sealed partial class FileProofStore
     private static bool ValidSource(string? packDigest, string? provenance) =>
         packDigest is { Length: 71 } digest && digest.StartsWith("sha256:", StringComparison.Ordinal)
         && digest[7..].All(char.IsAsciiHexDigitLower)
-        && provenance is { Length: <= 128 } source && source.Length > ProofSources.Prefix.Length && source.StartsWith(ProofSources.Prefix, StringComparison.Ordinal)
+        && provenance is { Length: <= 128 } source
+        && source.Length > ProofSources.Prefix.Length && source.StartsWith(ProofSources.Prefix, StringComparison.Ordinal)
         && source[ProofSources.Prefix.Length..].All(static ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_');
 
     private static bool MatchesPack(byte[] bytes, FixProof proof)

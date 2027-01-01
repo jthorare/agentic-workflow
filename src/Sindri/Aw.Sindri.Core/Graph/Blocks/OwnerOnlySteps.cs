@@ -24,7 +24,9 @@ public static class OwnerOnlySteps
     public static string? Find(GraphSpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
-        return spec.Nodes.FirstOrDefault(static n => string.Equals(n.Type, BoardCardMergeBlock.TypeName, StringComparison.Ordinal) || Vouches(n.Type, n.Config))?.Id.Value;
+        return spec.Nodes
+            .FirstOrDefault(static n => string.Equals(n.Type, BoardCardMergeBlock.TypeName, StringComparison.Ordinal) || Vouches(n.Type, n.Config))
+            ?.Id.Value;
     }
 
     /// <summary>Why this caller may not turn on such a workflow, or start a revision of it that isn't on; null when it may. The run itself is checked again when it merges or links.</summary>

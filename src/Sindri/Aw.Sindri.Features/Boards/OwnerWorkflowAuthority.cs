@@ -86,7 +86,8 @@ internal sealed class OwnerWorkflowAuthority(IWorkflowRunStore runs, IWorkflowSt
 
         return newest.Value is { } activated && activated.Revision == run.Revision && OwnerApproval.IsOwner(activated.By)
             ? Unit.Value
-            : Refused(what, string.Create(CultureInfo.InvariantCulture, $"you did not turn on revision {run.Revision} of '{slug}' yourself (fix: sindri wf activate {slug})"));
+            : Refused(what, string.Create(CultureInfo.InvariantCulture,
+                $"you did not turn on revision {run.Revision} of '{slug}' yourself (fix: sindri wf activate {slug})"));
     }
 
     private static Error Refused(string what, string why) => SindriErrors.AuthRefused.With($"{what}: {why}");

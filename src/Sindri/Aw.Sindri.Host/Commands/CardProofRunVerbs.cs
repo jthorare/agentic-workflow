@@ -14,9 +14,13 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="output">Where the answer goes.</param>
 /// <param name="ensureRunning">Starts the control plane unless '--no-start' is set.</param>
 /// <param name="clock">Times the wait for the proof.</param>
-internal sealed class CardProofRunVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, TimeProvider? clock = null)
+internal sealed class CardProofRunVerbs(
+    ControlPlaneClient client, Output output,
+    Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, TimeProvider? clock = null)
 {
-    internal const string Usage = "board card proof-run <card> --head <sha> [--json] [--no-start] | board card proof-ingest <card> --pack <path> [--owner-attest] [--json] [--no-start] | board card merge <card> --head <sha> [--json] [--no-start]";
+    internal const string Usage = "board card proof-run <card> --head <sha> [--json] [--no-start] | "
+        + "board card proof-ingest <card> --pack <path> [--owner-attest] [--json] [--no-start] | "
+        + "board card merge <card> --head <sha> [--json] [--no-start]";
 
     private const int Refused = 1;
 
@@ -53,7 +57,8 @@ internal sealed class CardProofRunVerbs(ControlPlaneClient client, Output output
 
     private async Task<int> Prove(BoardCardArgs parsed, CancellationToken ct)
     {
-        var started = await client.Post<RunBoardProofRequest, JobStartedResponse>("/sindri/board-cards/proof-run", new RunBoardProofRequest(parsed.Words[0], Head(parsed)), ct).ConfigureAwait(false);
+        var started = await client.Post<RunBoardProofRequest, JobStartedResponse>(
+            "/sindri/board-cards/proof-run", new RunBoardProofRequest(parsed.Words[0], Head(parsed)), ct).ConfigureAwait(false);
         if (started.IsError)
         {
             return await Say(started.Error).ConfigureAwait(false);
@@ -103,7 +108,8 @@ internal sealed class CardProofRunVerbs(ControlPlaneClient client, Output output
             return await End(SindriErrors.InvalidInput.With("the pack can't be read: " + e.Message), Failed).ConfigureAwait(false);
         }
 
-        var answer = await client.Post<IngestProofPackRequest, ProveFixResult>("/sindri/board-cards/proof-ingest", new IngestProofPackRequest(parsed.Words[0], pack, parsed.Has("--owner-attest")), ct).ConfigureAwait(false);
+        var body = new IngestProofPackRequest(parsed.Words[0], pack, parsed.Has("--owner-attest"));
+        var answer = await client.Post<IngestProofPackRequest, ProveFixResult>("/sindri/board-cards/proof-ingest", body, ct).ConfigureAwait(false);
         return answer.IsError ? await Say(answer.Error).ConfigureAwait(false)
             : parsed.Has("--json") ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
             : await output.Text($"proven at {answer.Value.Value.Proof.NewCommit}\n", 0).ConfigureAwait(false);
@@ -123,21 +129,25 @@ internal sealed class CardProofRunVerbs(ControlPlaneClient client, Output output
         var pull = shown.Value.Value;
         if (!string.Equals(pull.Head, head, StringComparison.OrdinalIgnoreCase))
         {
-            return await End(SindriErrors.MergeHeadMoved.With($"The head of {pull.Pull} is {pull.Head}, not {head}; nothing was merged"), Refused).ConfigureAwait(false);
+            var moved = SindriErrors.MergeHeadMoved.With($"The head of {pull.Pull} is {pull.Head}, not {head}; nothing was merged");
+            return await End(moved, Refused).ConfigureAwait(false);
         }
 
         var request = new MergeCardRequest(pull.Head, MergeRequestId.From(Guid.NewGuid().ToString("D")), card, pull.Pull) { Base = pull.Base };
         var merged = await client.Post<MergeCardRequest, MergeCardResponse>("/sindri/board-cards/merge", request, ct).ConfigureAwait(false);
         return merged.IsError ? await Say(merged.Error).ConfigureAwait(false)
             : parsed.Has("--json") ? await output.Raw(merged.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text($"{(merged.Value.Value.AlreadyMerged ? "already merged" : "merged")} {merged.Value.Value.Pull} at {merged.Value.Value.Head}\n", 0).ConfigureAwait(false);
+            : await output.Text(
+                $"{(merged.Value.Value.AlreadyMerged ? "already merged" : "merged")} {merged.Value.Value.Pull} at {merged.Value.Value.Head}\n", 0)
+                .ConfigureAwait(false);
     }
 
     private static string Head(BoardCardArgs parsed) => (parsed.Value("--head") ?? string.Empty).ToLowerInvariant();
 
     // why: 'nobody knows whether it merged' is no refusal
     private static bool IsRefusal(string? code) =>
-        code is not null && !string.Equals(code, SindriErrors.MergeUnknown.Code, StringComparison.Ordinal) && !string.Equals(code, SindriErrors.ProofStoreUnusable.Code, StringComparison.Ordinal)
+        code is not null && !string.Equals(code, SindriErrors.MergeUnknown.Code, StringComparison.Ordinal)
+            && !string.Equals(code, SindriErrors.ProofStoreUnusable.Code, StringComparison.Ordinal)
         && _refusals.Any(p => code.StartsWith(p, StringComparison.Ordinal));
 
     private Task<int> Say(Error error) => End(error, IsRefusal(error.Code) ? Refused : Failed);

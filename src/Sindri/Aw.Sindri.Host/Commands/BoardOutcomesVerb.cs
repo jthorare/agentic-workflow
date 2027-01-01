@@ -11,7 +11,9 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="output">Where the answer goes.</param>
 /// <param name="ensureRunning">Starts the control plane unless '--no-start' is set.</param>
 /// <param name="stdoutIsTerminal">Whether a person reads the answer; a pipe gets fenced text.</param>
-internal sealed class BoardOutcomesVerb(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning, Func<bool>? stdoutIsTerminal)
+internal sealed class BoardOutcomesVerb(
+    ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning,
+    Func<bool>? stdoutIsTerminal)
 {
     internal const string Usage = "board outcomes <board> [--json] [--fence | --no-fence] [--no-start]";
 
@@ -37,7 +39,9 @@ internal sealed class BoardOutcomesVerb(ControlPlaneClient client, Output output
 
         var read = answer.Value.Value;
         var code = read.ProvenCount == read.Outcomes.Count ? 0 : 1;
-        return parsed.Has("--json") ? await output.Raw(answer.Value.Body, code).ConfigureAwait(false) : await output.Text(Text(read), code).ConfigureAwait(false);
+        return parsed.Has("--json")
+            ? await output.Raw(answer.Value.Body, code).ConfigureAwait(false)
+            : await output.Text(Text(read), code).ConfigureAwait(false);
     }
 
     private static bool Shaped(BoardCardArgs parsed) =>

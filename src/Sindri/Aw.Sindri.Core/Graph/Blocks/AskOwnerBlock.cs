@@ -19,7 +19,13 @@ public sealed class AskOwnerBlock(IQuestionPort questions, TimeProvider clock) :
     public const string TypeName = "ask_owner";
 
     private static readonly BlockOutputs _outputs = new(
-        new Dictionary<string, string>(StringComparer.Ordinal) { ["answer"] = "string", ["answeredBy"] = "string", ["note"] = "string", [HumanOnlyField] = "boolean" },
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["answer"] = "string",
+            ["answeredBy"] = "string",
+            ["note"] = "string",
+            [HumanOnlyField] = "boolean",
+        },
         ["answered", "timeout"]);
 
     // The fields that must hold one of the choices when there are any.

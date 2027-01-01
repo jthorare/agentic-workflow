@@ -24,7 +24,8 @@ public static class StdoutOutcomeParser
         ArgumentNullException.ThrowIfNull(stdout);
         if (exitCode != 0)
         {
-            return SindriErrors.ProofCommandFailed.With(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The proof command ended with {exitCode}, so nothing it printed counts"));
+            return SindriErrors.ProofCommandFailed.With(
+                string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The proof command ended with {exitCode}, so nothing it printed counts"));
         }
 
         var outcomes = new List<ProofOutcome>();
@@ -38,7 +39,8 @@ public static class StdoutOutcomeParser
 
             if (outcomes.Count == MaxLines)
             {
-                return SindriErrors.ProofOutcomeMissing.With(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The proof command printed more than {MaxLines} outcome lines"));
+                return SindriErrors.ProofOutcomeMissing.With(
+                    string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The proof command printed more than {MaxLines} outcome lines"));
             }
 
             var read = One(text[Marker.Length..].ToString());
@@ -51,7 +53,9 @@ public static class StdoutOutcomeParser
         }
 
         var found = ProofOutcomeJson.Checked(outcomes);
-        return found.IsError ? found.Error : new ProofPackContent(found.Value, NeedsSubjective: outcomes.Exists(static o => o.Kind == ProofOutcomeKind.Subjective));
+        return found.IsError
+            ? found.Error
+            : new ProofPackContent(found.Value, NeedsSubjective: outcomes.Exists(static o => o.Kind == ProofOutcomeKind.Subjective));
     }
 
     private static ReadOnlySpan<char> Tail(string stdout) => stdout.Length <= MaxCharacters ? stdout : stdout.AsSpan(stdout.Length - MaxCharacters);

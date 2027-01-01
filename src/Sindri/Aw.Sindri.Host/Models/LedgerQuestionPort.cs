@@ -44,7 +44,8 @@ internal sealed class LedgerQuestionPort(ILedgerStore ledger, HeldLease held, Ev
         }
 
         // why: the question is in the ledger and shows to the owner whatever the triage does, so a start that fails after its tries costs the owner nothing but the help
-        if (ask.Launch is null && !ask.HumanOnly)   // why: an agent's question goes to a live session, and nobody else may answer one for the owner only, so no triage model is asked about either
+        // why: an agent's question goes to a live session, and nobody else may answer one for the owner only, so no triage model is asked about either
+        if (ask.Launch is null && !ask.HumanOnly)
         {
             triage.Schedule(payload, attempt: 1);
         }

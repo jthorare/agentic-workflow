@@ -197,7 +197,8 @@ public sealed class CommandGateBlock(ICommandGatePort commands, IOwnerDevices de
     private static bool Testing(string by) => GraphTestRecorder.Active && string.Equals(by, "test", StringComparison.Ordinal);
 
     private static bool NotTheOwner(BlockContext context, string node, string by) =>
-        context.Resolve($"{node}.{AskOwnerBlock.HumanOnlyField}") is JsonValue only && only.TryGetValue<bool>(out var on) && on && !OwnerApproval.IsOwner(by) && !Testing(by);
+        context.Resolve($"{node}.{AskOwnerBlock.HumanOnlyField}") is JsonValue only && only.TryGetValue<bool>(out var on) && on
+            && !OwnerApproval.IsOwner(by) && !Testing(by);
 
     private async ValueTask<(string? Refused, string? Device)> ApproveBy(string node, string by, CancellationToken cancellationToken)
     {

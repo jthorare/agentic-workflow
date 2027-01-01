@@ -14,5 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="StaleCount">Cards whose proof is of an earlier commit.</param>
 /// <param name="SubjectivePendingCount">Cards whose proof passed and that a person must still look at.</param>
 /// <param name="Outcomes">A line per card, the newest proof first, then the cards without one.</param>
-public sealed record GetBoardOutcomesResponse(AsOf AsOf, BoardId Board, BoardClosePolicy? ClosePolicy, bool AutoMergeProven, int ProvenCount, int UnprovenCount, int StaleCount, int SubjectivePendingCount,
+public sealed record GetBoardOutcomesResponse(
+    AsOf AsOf, BoardId Board, BoardClosePolicy? ClosePolicy, bool AutoMergeProven,
+    int ProvenCount, int UnprovenCount, int StaleCount, int SubjectivePendingCount,
     IReadOnlyList<BoardCardOutcome> Outcomes);

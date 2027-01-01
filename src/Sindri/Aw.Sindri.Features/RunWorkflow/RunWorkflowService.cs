@@ -134,7 +134,8 @@ internal sealed partial class RunWorkflowService(IWorkflowStore workflows, IWork
     {
         var draft = asked is not null && asked != active;
         return draft && OwnerOnlySteps.Refusal(callers, spec, "starting a draft of") is { } notOwner ? notOwner
-            : callers.Current is not { IsMate: true } && RunSkillStartGuard.Refusal(spec, callers.Current?.Class, draft, checker.SkillPushes) is { } reason ? SindriErrors.AuthRefused.With(reason)
+            : callers.Current is not { IsMate: true } && RunSkillStartGuard.Refusal(spec, callers.Current?.Class, draft, checker.SkillPushes) is { } reason
+                ? SindriErrors.AuthRefused.With(reason)
             : null;
     }
 

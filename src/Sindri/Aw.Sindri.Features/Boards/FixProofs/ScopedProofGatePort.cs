@@ -8,5 +8,6 @@ namespace Aw.Sindri.Features.Boards.FixProofs;
 /// <param name="inScope">Evaluates in a new scope.</param>
 internal sealed class ScopedProofGatePort(Func<BoardCardId, string?, bool, CancellationToken, ValueTask<Result<ProofGateReading>>> inScope) : IProofGatePort
 {
-    public ValueTask<Result<ProofGateReading>> Evaluate(BoardCardId card, string? head, bool run, CancellationToken cancellationToken) => inScope(card, head, run, cancellationToken);
+    public ValueTask<Result<ProofGateReading>> Evaluate(BoardCardId card, string? head, bool run, CancellationToken cancellationToken) =>
+        inScope(card, head, run, cancellationToken);
 }

@@ -123,7 +123,8 @@ internal sealed class CardProofVerbs(ControlPlaneClient client, Output output, F
         return text.Append(proof.PendingSubjectiveKind is null ? string.Empty : "a person must still look at it\n").ToString();
     }
 
-    internal static string Line(ProofOutcome outcome) => $"{outcome.Headline}: {outcome.Before} -> {outcome.After}{(outcome.Unit is null ? string.Empty : " " + outcome.Unit)}";
+    internal static string Line(ProofOutcome outcome) =>
+        $"{outcome.Headline}: {outcome.Before} -> {outcome.After}{(outcome.Unit is null ? string.Empty : " " + outcome.Unit)}";
 
     private static string Lines(IReadOnlyList<string> steps) => string.Concat(steps.Select(static s => "  " + s + "\n"));
 
