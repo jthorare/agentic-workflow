@@ -1,0 +1,10 @@
+{
+  "skill": "first-principles-audit",
+  "verdict": "PROPOSED",
+  "proposal_path": "",
+  "theme_id": "c7a1f3e25b90",
+  "lens": "deletion",
+  "title": "Owner decides: drop the ledger export or the ledger import",
+  "artifacts": ["/w/.aw-state/kestrel/research/strategic-c7a1f3e25b90.md"],
+  "summary": "7 fixes and 2 reverts in 30 days. The proposal keeps one timeout."
+}

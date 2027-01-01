@@ -19,6 +19,9 @@ public static class ReservedMemoryNames
     /// <summary>The empirical research memory: only the owner in person or a workflow run (<c lang="text">service:workflow</c>) may write or forget facts in it.</summary>
     public const string EmpiricalResearch = "empirical-research";
 
+    /// <summary>The strategic evolution cooldowns, with the same writers as <see cref="EmpiricalResearch"/>: a session that could write here could hide a theme for 14 days.</summary>
+    public const string StrategicEvolution = "strategic-evolution";
+
     private const string WorkflowActor = "service:workflow";
 
     /// <summary>Whether <paramref name="name"/> is one of the reserved memories.</summary>
@@ -31,7 +34,7 @@ public static class ReservedMemoryNames
     /// <param name="name">The memory's name.</param>
     /// <returns>True for a workflow/owner-only memory.</returns>
     public static bool IsWorkflowOwned(MemoryName name) =>
-        string.Equals(name.Value, EmpiricalResearch, StringComparison.Ordinal);
+        string.Equals(name.Value, EmpiricalResearch, StringComparison.Ordinal) || string.Equals(name.Value, StrategicEvolution, StringComparison.Ordinal);
 
     /// <summary>Whether <paramref name="caller"/> is a person or a workflow run (<c lang="text">service:workflow</c>).</summary>
     /// <param name="caller">The caller, or null.</param>
