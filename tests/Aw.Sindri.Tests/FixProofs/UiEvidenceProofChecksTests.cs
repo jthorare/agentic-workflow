@@ -38,6 +38,19 @@ public sealed class UiEvidenceProofChecksTests : IDisposable
         Assert.Empty(Directory.EnumerateFileSystemEntries(Path.Combine(_home.Path, "proofs", "runs")));
     }
 
+    // the steps as ui-evidence wrote them for a page without the text a check looks for (issue 7612)
+    [Fact]
+    public async Task A_text_that_an_expect_visible_step_did_not_find_is_a_fail()
+    {
+        const string steps = """[{"viewport":"desktop","index":1,"action":"goto","target":"/","status":"passed","screenshot":"run/desktop-1-goto.png","pageStatus":200},{"viewport":"desktop","index":2,"action":"expect-visible","target":"Saved settings","status":"failed","screenshot":"run/desktop-2-expect-visible.png","pageStatus":200}]""";
+        var runner = new FakeToolRunner((_, arguments) => Ran(2, arguments, "failed", ("steps", steps)));
+
+        var run = await Checks(runner).Run(Script, new Uri("http://127.0.0.1:1001/"), _commit, Token);
+
+        Assert.Equal(ProofAnswer.Failed, run.Answer);
+        Assert.Equal("step 2 (expect-visible, desktop) did not show what the check expects", run.Reason);
+    }
+
     [Theory]
     [InlineData("scriptSha256", "\"00\"", "not of this check")]
     [InlineData("invocations", """[{"phase":"selector-repair"}]""", "guess")]
