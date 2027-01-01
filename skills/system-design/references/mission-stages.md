@@ -3,7 +3,7 @@
 When PR cards (`prs/pr-NN.md`) declare mission stage keys, `scripts/write_packet.py` validates the stage graph with `scripts/lint_mission.py` and writes three mission files under `$SD/plan/`, recording them in `packet.json`:
 
 - `plan/tasks.json` — stage graph in `TaskPlan` shape (`schemas/packets/tasks.schema.json`): one task per PR card (`S1`, `S2`, ...), workstreams from `milestone`, `deps`, `size`, `writeScope`, `acceptance`, and `proofOfCompletion`.
-- `plan/mission.json` — mission `goal`, stage card paths (`cards`), `mergeSuggest` (`me` or `auto`, never written to `plan/tasks.json`), and `proofCriteria` (every card's criteria, in card order; `schemas/packets/mission.schema.json`).
+- `plan/mission.json` — mission `goal`, stage card paths (`cards`), `mergeSuggest` (`me` or `auto`, never written to `plan/tasks.json`), and `proofCriteria` (every card's criteria, in card order, then the three of the post-ship audit in `skills/_shared/closing-sweeps.md`; `schemas/packets/mission.schema.json`).
 - `plan/decisions.json` — owner D-decisions (`D1`, `D2`, ...) extracted from `status.md`.
 
 ## Card Fields (`templates/pr-cards.md`)
@@ -32,4 +32,4 @@ Run standalone any time:
 python3 -I "$S/scripts/lint_mission.py" "$SD" [--shared-file <glob>]... [--print-stages]
 ```
 
-Checks: no dependency cycles (names all stages and the cycle path), no unknown dependencies, no two unordered stages sharing a write path outside `--shared-file`, valid card paths (<= 64 KiB, confined to `$SD`), non-blank goal, non-empty `proofOfCompletion.objective` on every stage, and `proofCriteria` in `plan/mission.json` with at least one objective criterion (`MISSION-PROOF-002`). Legacy packets whose cards omit `deps`, `writes`, and `merge_suggest` build without generating `plan/` files; mixed packets with incomplete stage cards are refused with the incomplete cards named.
+Checks: no dependency cycles (names all stages and the cycle path), no unknown dependencies, no two unordered stages sharing a write path outside `--shared-file`, valid card paths (<= 64 KiB, confined to `$SD`), non-blank goal, non-empty `proofOfCompletion.objective` on every stage, and `proofCriteria` in `plan/mission.json` with at least one objective criterion (`MISSION-PROOF-002`) besides an objective one each for live delivery, sprawl and performance (`MISSION-PROOF-003`). Legacy packets whose cards omit `deps`, `writes`, and `merge_suggest` build without generating `plan/` files; mixed packets with incomplete stage cards are refused with the incomplete cards named.
