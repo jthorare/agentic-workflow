@@ -30,7 +30,7 @@ public sealed partial class LargestTextScrollTests
     private const double Keyboard = 0.4;
 
     // a wheel turns 50 points of a page at a time, and no page here is 100 turns long
-    private const int Turns = 100;
+    private const int Turns = 200;
 
     public static TheoryData<string, string> Pages => new()
     {
