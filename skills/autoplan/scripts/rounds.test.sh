@@ -429,7 +429,7 @@ test_mission_stage_plan_lint_and_surface_tracking() {
   printf '# PR 1\n' >"$PKT/prs/pr-01.md"
   printf '# PR 2\n' >"$PKT/prs/pr-02.md"
   cat >"$PKT/plan/mission.json" <<'JSON'
-{"schemaVersion":1,"goal":"Ship stages","cards":{"S1":"prs/pr-01.md","S2":"prs/pr-02.md"},"mergeSuggest":{"S1":"me","S2":"me"},"proofCriteria":[{"metric":"tests","baseline":"not proven","target":"holds at HEAD","kind":"objective"}]}
+{"schemaVersion":1,"goal":"Ship stages","cards":{"S1":"prs/pr-01.md","S2":"prs/pr-02.md"},"mergeSuggest":{"S1":"me","S2":"me"},"proofCriteria":[{"metric":"tests","baseline":"not proven","target":"holds at HEAD","kind":"objective"},{"metric":"Live delivery","baseline":"a","target":"b","kind":"objective","audit":"liveDelivery"},{"metric":"Sprawl","baseline":"a","target":"b","kind":"objective","audit":"sprawl"},{"metric":"Perf","baseline":"a","target":"b","kind":"objective","audit":"performance"}]}
 JSON
   cat >"$PKT/plan/decisions.json" <<'JSON'
 {"schemaVersion":1,"decisions":[{"id":"D1","text":"Wait for CI"}]}

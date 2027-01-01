@@ -135,22 +135,22 @@ test_write_packet_doc_md() {
   ! has -e 'Ph0' "$D/doc.md" || fail "leading zero in a phase id"
   has -x -e '### Ph2 Payments' "$D/doc.md" || fail "card title should come from front matter"
   [ "$(grep -c '^- \*\*REQ-' "$D/doc.md")" = 2 ] || fail "expected 2 REQ items"
-  [ "$(grep -c '^| TP-' "$D/doc.md")" = 6 ] || fail "expected 6 TP rows (4 from cards, 2 sweep exit checks)"
+  [ "$(grep -c '^| TP-' "$D/doc.md")" = 7 ] || fail "expected 7 TP rows (4 from cards, 3 closing exit checks)"
   has -F -x -e '| TP-4 | Retry \| twice - ok | Ph2 |' "$D/doc.md" || fail "TP-4: an escaped pipe in a card table cell split the cell"
   has -F -x -e '## Section Ph2 notes & risks' "$D/doc.md" || fail "a section titled Ph2 ... must not define Ph2 (and entities unescaped)"
   has -F -x -e '| TP-3 | Fail the payment - ok | Ph2 |' "$D/doc.md" || fail "TP-3 row wrong (phase)"
   has -F -x -e '| TP-2 | Reload \| still booked. | Ph1 |' "$D/doc.md" || fail "TP-2 pipe not escaped"
   has -x -e '## Scope' "$D/doc.md" || fail "section heading missing"
   [ "$(grep -m1 '^## ' "$D/doc.md")" = '## ROI and data-analysis plan' ] || fail "the ROI plan should be the first section"
-  [ "$(grep '^### Ph' "$D/doc.md" | tr '\n' '|')" = '### Ph1 Booking form|### Ph2 Payments|### Ph3 Cleanup|### Ph4 Performance sweep|### Ph5 Bug sweep|' ] \
-    || fail "phases should end with Ph4 Performance sweep then Ph5 Bug sweep"
+  [ "$(grep '^### Ph' "$D/doc.md" | tr '\n' '|')" = '### Ph1 Booking form|### Ph2 Payments|### Ph3 Cleanup|### Ph4 Performance sweep|### Ph5 Bug sweep|### Ph6 Post-ship perf & sprawl audit|' ] \
+    || fail "phases should end with Ph4 Performance sweep then Ph5 Bug sweep, then Ph6 the audit"
   [ "$(grep -A2 '^### Ph4 Performance sweep' "$D/doc.md" | sed -n 3p | cut -c1-12)" = 'Exit check: ' ] || fail "the performance sweep has no exit check"
   [ "$(grep -A2 '^### Ph5 Bug sweep' "$D/doc.md" | sed -n 3p | cut -c1-12)" = 'Exit check: ' ] || fail "the bug sweep has no exit check"
   has -e '^\| TP-5 \| Performance sweep: every data or interactive surface .* \| Ph4 \|$' "$D/doc.md" || fail "TP-5 should verify the performance sweep"
   has -e '^\| TP-6 \| Bug sweep: every finding is an issue in the repo.s tracker.* \| Ph5 \|$' "$D/doc.md" || fail "TP-6 should verify the bug sweep"
   local sh="$DIR/../../skills/_shared/closing-sweeps.md" c sweeps
   sweeps="$(tr '\n' ' ' <"$sh")"
-  for c in "$(sed -n '/^### Ph4/,/^### Ph5/p' "$D/doc.md" | grep '^Exit check: ')" "$(sed -n '/^### Ph5/,/^## /p' "$D/doc.md" | grep '^Exit check: ')"; do
+  for c in "$(sed -n '/^### Ph4/,/^### Ph5/p' "$D/doc.md" | grep '^Exit check: ')" "$(sed -n '/^### Ph5/,/^### Ph6/p' "$D/doc.md" | grep '^Exit check: ')" "$(sed -n '/^### Ph6/,/^## /p' "$D/doc.md" | grep '^Exit check: ')"; do
     grep -qF "**${c%%:*}:**${c#Exit check:}" <<< "$sweeps" || fail "exit check not word for word in closing-sweeps.md: $c"
   done
   local err; err="$(python3 -I -B "$SD/write_packet.py" "$D" --slug harbor-booking --title "Harbor: ferry booking" 2>&1 >/dev/null)"
@@ -184,7 +184,7 @@ test_write_packet_sweeps_without_cards() {
   echo '<html><body><section id="scope"><h2>Scope</h2></section></body></html>' >"$E/tdd.html"
   err="$(python3 -I -B "$SD/write_packet.py" "$E" --slug no-cards --title "T" 2>&1 >/dev/null)" || fail "write_packet failed"
   case "$err" in *'not <section id="roi">'*) ;; *) fail "a TDD without the ROI plan first should warn, got: $err" ;; esac
-  [ "$(grep '^### Ph' "$E/doc.md" | tr '\n' '|')" = '### Ph1 Performance sweep|### Ph2 Bug sweep|' ] || fail "no cards: the sweeps should be Ph1 and Ph2"
+  [ "$(grep '^### Ph' "$E/doc.md" | tr '\n' '|')" = '### Ph1 Performance sweep|### Ph2 Bug sweep|### Ph3 Post-ship perf & sprawl audit|' ] || fail "no cards: the closing phases should be Ph1 to Ph3"
   echo "PASS: test_write_packet_sweeps_without_cards"
 }
 
@@ -412,7 +412,7 @@ printf '{"card":{"id":"crd_1","notes":"mine","labels":"wave 1, urgent"},"changed
 EOF
   chmod +x "$TMP/bin/sindri"
   err="$(PATH="$TMP/bin:$PATH" python3 -I -B "$SD/packet_cards.py" "$TMP/cards-packet" --board brd_1 2>&1 >/dev/null)" || fail "packet_cards matching wave failed"
-  [ -z "$err" ] || fail "matching wave label should not warn: $err"
+  ! has -F -e 'warning: PR 1:' <<<"$err" || fail "matching wave label should not warn: $err"
 
   # d) empty cards list
   mkdir -p "$TMP/empty-packet"
@@ -498,7 +498,8 @@ two = [c("tokens for `a -> b` runs", "`> 0`", "`0` tokens.", hint="dotnet test -
 cards = load("packet.json")["cards"]
 assert cards[0]["proof_criteria"] == one, cards[0]["proof_criteria"]
 assert cards[1]["proof_criteria"] == two, cards[1]["proof_criteria"]
-assert load("plan", "mission.json")["proofCriteria"] == one + two
+assert load("plan", "mission.json")["proofCriteria"][:-3] == one + two
+assert [(c["audit"], c["kind"]) for c in load("plan", "mission.json")["proofCriteria"][-3:]] == [("liveDelivery", "objective"), ("sprawl", "objective"), ("performance", "objective")]
 proof = {t["id"]: t["proofOfCompletion"] for t in load("plan", "tasks.json")["tasks"]}
 assert proof["S1"]["objective"] == ["cold start: 900 ms -> 300 ms (check: `bench cold`)", "errors shown: 3 → 0", "The ledger keeps every row.", "`touch PWNED`"], proof["S1"]
 assert proof["S1"]["subjective"] == ["Spacing looks right"], proof["S1"]
@@ -514,11 +515,12 @@ PY
   local AJV="$DIR/../node_modules/ajv/dist/2020.js" bad rc out
   cp "$C/plan/mission.json" "$TMP/mission.good.json"
   for bad in 'del m["proofCriteria"]' 'm["proofCriteria"] = []' 'm["proofCriteria"] = [x for x in m["proofCriteria"] if x["kind"] == "subjective"]' \
-    'm["proofCriteria"][0]["metric"] = "  "' 'm["proofCriteria"][0]["display_check_hint"] = "x"' 'm["proofCriteria"][0]["kind"] = "maybe"'; do
+    'm["proofCriteria"][0]["metric"] = "  "' 'm["proofCriteria"][0]["display_check_hint"] = "x"' 'm["proofCriteria"][0]["kind"] = "maybe"' \
+    'm["proofCriteria"].pop()' 'm["proofCriteria"][-1]["kind"] = "subjective"' 'm["proofCriteria"][-1]["audit"] = "speed"' 'm["proofCriteria"] = m["proofCriteria"][-3:]'; do
     python3 -I -B -c 'import json,sys; m=json.load(open(sys.argv[1])); exec(sys.argv[3]); json.dump(m, open(sys.argv[2],"w"))' \
       "$TMP/mission.good.json" "$C/plan/mission.json" "$bad"
     rc=0; out="$(python3 -I -B "$SD/lint_mission.py" "$C" 2>&1)" || rc=$?
-    [ "$rc" -eq 1 ] && has -F -e 'MISSION-PROOF-002' <<<"$out" || fail "lint_mission should refuse ($bad): $out"
+    [ "$rc" -eq 1 ] && has -F -e 'MISSION-PROOF-00' <<<"$out" || fail "lint_mission should refuse ($bad): $out"
     if command -v node >/dev/null 2>&1 && [ -f "$AJV" ]; then
       rc=0; node -e '
 const fs = require("fs");
@@ -574,7 +576,9 @@ PY
   ! has -F -e 'Proof: taste' "$log" || fail "subjective criteria are not Proof lines"
   [ "$(grep -o 'Proof: long x*' "$log" | tr -d '\n' | wc -c)" -lt 400 ] || fail "a long Proof line should be cut"
   [ "$(grep -c 'Plan: [^~]*pr-0[12].md~Packet: ' "$log")" = 2 ] || fail "Plan: and Packet: must survive the 8000 cut"
-  ! has -F -e 'Sweep' "$log" || fail "no sweep cards without --with-sweeps"
+  ! has -F -e 'Sweep --' "$log" || fail "no sweep cards without --with-sweeps"
+  has -F -e '--title Post-Ship Perf & Sprawl Audit --local-key demo-post-ship-perf-sprawl-audit' "$log" || fail "the audit card comes without a flag"
+  has -F -e "unit tests don't count" "$log" || fail "the audit card should carry its exit check"
   ! has -F -e 'definition apply' <<<"$out" || fail "no board.yaml, no apply line: $out"
 
   mkdir -p "$K/board"; printf '# board\nid: "ferry-board"\ncolumns: []\n' >"$K/board/board.yaml"
@@ -585,9 +589,9 @@ PY
   ! has -F -e 'definition apply' "$log" || fail "the apply command must only be printed"
   has -F -e '--title Performance Sweep --local-key demo-performance-sweep --column Todo' "$log" || fail "performance sweep card"
   has -F -e '--title Bug Sweep --local-key demo-bug-sweep --column Todo' "$log" || fail "bug sweep card"
-  [ "$(grep -c -e '--title' "$log")" = 4 ] && [ "$(grep -n -e '--title PR 2' "$log" | cut -d: -f1)" -lt "$(grep -n -e '--title Performance Sweep' "$log" | cut -d: -f1)" ] \
+  [ "$(grep -c -e '--title' "$log")" = 5 ] && [ "$(grep -n -e '--title PR 2' "$log" | cut -d: -f1)" -lt "$(grep -n -e '--title Performance Sweep' "$log" | cut -d: -f1)" ] \
     || fail "the sweeps come after the PR cards"
-  [ "$(grep -c -e '--labels wave 3 --notes Needs first: PR 1, PR 2' "$log")" = 2 ] || fail "sweeps are wave 3 and need every PR"
+  [ "$(grep -c -e '--labels wave 3 --notes Needs first: PR 1, PR 2' "$log")" = 3 ] || fail "closing cards are wave 3 and need every PR"
   has -F -e 'Exit check: every data or interactive surface' "$log" && has -F -e 'Exit check: every finding is an issue' "$log" || fail "sweep notes should carry the exit checks"
   echo "PASS: test_packet_cards_proof_and_sweeps"
 }

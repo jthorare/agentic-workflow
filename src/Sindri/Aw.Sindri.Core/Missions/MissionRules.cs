@@ -64,9 +64,23 @@ public static class MissionRules
             }
         }
 
-        return criteria.Any(static c => c.Kind == MissionProofKind.Objective)
+        if (criteria.Any(static c => c is { Kind: MissionProofKind.Objective, Audit: null }))
+        {
+            return Unaudited(criteria);
+        }
+
+        return SindriErrors.MissionProofCriteriaMissing.With($"No objective proof criterion (fix: add at least one objective before->after or invariant proof criterion to {MissionPath})");
+    }
+
+    private static Error? Unaudited(IReadOnlyList<MissionProofCriterion> criteria)
+    {
+        (MissionAuditPart Part, string Name)[] parts =
+            [(MissionAuditPart.LiveDelivery, "liveDelivery"), (MissionAuditPart.Sprawl, "sprawl"), (MissionAuditPart.Performance, "performance")];
+        var missing = parts.Where(p => !criteria.Any(c => c.Kind == MissionProofKind.Objective && c.Audit == p.Part)).Select(static p => p.Name).ToList();
+        return missing.Count == 0
             ? null
-            : SindriErrors.MissionProofCriteriaMissing.With($"No objective proof criterion (fix: add at least one objective before->after or invariant proof criterion to {MissionPath})");
+            : SindriErrors.MissionAuditMissing.With($"{MissionPath} has no objective proofCriteria entry with audit {string.Join(", ", missing)} "
+                + "(fix: run write_packet.py again, it adds all three)");
     }
 
     private static Result<MissionPlan> Stages(ReadPacket packet, IReadOnlyDictionary<string, string> planFiles)

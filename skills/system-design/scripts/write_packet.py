@@ -8,7 +8,7 @@ When PR cards declare mission stage fields (deps, writes, size, merge_suggest), 
 Packets without mission stage fields still build without writing plan/ stage files.
 Also writes doc.md next to packet.json: the design-doc convention (docs/conventions/design-docs.md), id <slug>-tdd, generated from packet.json (front matter generated + source-sha256),
 with sections, a Ph<n> per PR card, a REQ-<n> per EARS criterion in tdd.html (an li/p/td/th that starts with When/While/Where/If/The and holds "shall") and a TP-<n> per list item or table row under a card's ## Tests / ## Test plan.
-After the PR phases it always adds the two closing phases, the performance sweep and then the bug sweep, each with its exit check and a TP row
+After the PR phases it always adds the three closing phases, the performance sweep, the bug sweep and the post-ship audit, each with its exit check and a TP row
 (skills/_shared/closing-sweeps.md holds the same text). Sections come from the TDD's <section id="..."> blocks, in document order, each with its heading
 and the diagram keys it embeds; a TDD whose first section is not <section id="roi"> (the ROI plan, skills/_shared/roi-analysis.md) gets a warning on stderr."""
 import hashlib
@@ -553,7 +553,7 @@ def build_mission_plan(parsed_cards, manifest_title):
         "goal": goal,
         "cards": cards_map,
         "mergeSuggest": merge_suggest,
-        "proofCriteria": [p for c in parsed_cards for p in c["proof_criteria"]],
+        "proofCriteria": [p for c in parsed_cards for p in c["proof_criteria"]] + packet_cards.AUDIT_CRITERIA,
     }
     decisions_doc = {"schemaVersion": 1, "decisions": decisions}
 
@@ -681,9 +681,9 @@ proof_lines = {
     ]
     for c in parsed_cards
 }
-# The closing phases: after the last PR, so the project is done only when both exit checks pass (skills/_shared/closing-sweeps.md, word for word).
+# The closing phases: after the last PR, so the project is done only when every exit check passes (skills/_shared/closing-sweeps.md, word for word).
 last = max((n for n, _, _ in doc_cards), default=0)
-sweeps = [(last + i, title, check) for i, (title, check) in enumerate(packet_cards.SWEEPS, 1)]
+sweeps = [(last + i, title, check) for i, (title, check) in enumerate([*packet_cards.SWEEPS, packet_cards.AUDIT], 1)]
 out += ["## Phases", ""]
 for n, title, _ in doc_cards:
     out += [f"### Ph{n} {title}", ""]

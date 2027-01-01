@@ -7,7 +7,10 @@ internal static class MissionPacketFixture
 {
     internal static readonly string[] RepoFiles = ["src/a.cs", "src/b.cs", "src/Usage.cs"];
 
-    internal const string Criteria = """[{"metric":"Steps by hand","baseline":"3","target":"1","kind":"objective"}]""";
+    internal const string Criteria = """[{"metric":"Steps by hand","baseline":"3","target":"1","kind":"objective"},""" + Audit + "]";
+
+    /// <summary>The three parts of the post-ship audit.</summary>
+    internal const string Audit = """{"metric":"Live delivery","baseline":"not proven","target":"works live","kind":"objective","audit":"liveDelivery"},{"metric":"Sprawl","baseline":"not swept","target":"0 findings","kind":"objective","audit":"sprawl"},{"metric":"Perf","baseline":"before","target":"after","kind":"objective","audit":"performance"}""";
 
     internal static string Task(string id, string deps, string writes, string? proof = """{"objective":["dotnet test --project tests/Aw.Sindri.Tests"]}""")
     {

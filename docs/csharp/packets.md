@@ -275,7 +275,7 @@ no `packet.json`. Sindri reads three files and the stage cards they name.
 | `plan/mission.json` | `schemas/packets/mission.schema.json` |
 | `plan/decisions.json` | `schemas/packets/mission-decisions.schema.json` |
 
-`plan/mission.json` needs `proofCriteria`: what the mission changes, each with `metric`, `baseline`, `target` and `kind`. At least one must be `objective`, or the import is refused with `SND-MISSION-016`. `displayCheckHint` is text to show. Nothing runs it.
+`plan/mission.json` needs `proofCriteria`: what the mission changes, each with `metric`, `baseline`, `target` and `kind`. At least one must be `objective`, or the import is refused with `SND-MISSION-016`. Three more, with `audit` set to `liveDelivery`, `sprawl` and `performance`, close the mission. All three must be objective, or the import is refused with `SND-MISSION-017`. `write_packet.py` adds them. `displayCheckHint` is text to show. Nothing runs it.
 
 `tests/fixtures/missions/example/` holds a filled example. Every refusal is `SND-MISSION-015` and names the file or
 the rule. The profile's `missions.sharedFiles` globs do not count for the overlap rule.

@@ -20,6 +20,13 @@ SWEEPS = [
     ("Bug sweep", "Exit check: every finding is an issue in the repo's tracker, and a merged fix or a written reason closes each one. "
      "A second walk of every surface finds nothing new."),
 ]
+# The last phase. Sindri's close check looks for a card with this title (BoardProofTemplates.AuditCard) and reads these three metrics from its proof.
+AUDIT = ("Post-ship perf & sprawl audit", "Exit check: one proof, taken on a branch of main after the last merge, shows three things. 'Live delivery': the main flow works end to end in the running product; unit tests don't count. 'Sprawl': 0 open findings (dead shims, duplicate code, duplicate docs) in the project's merged diff. 'Perf': latency, memory, build time or tokens, measured before the first PR and after the last.")
+AUDIT_CRITERIA = [
+    {"metric": "Live delivery", "baseline": "not proven", "target": "works end to end in the running product", "kind": "objective", "audit": "liveDelivery"},
+    {"metric": "Sprawl", "baseline": "not swept", "target": "0 open findings in the merged diff", "kind": "objective", "audit": "sprawl"},
+    {"metric": "Perf", "baseline": "measured before the first PR", "target": "measured after the last PR, at or under its budget", "kind": "objective", "audit": "performance"},
+]
 
 
 def _run_sindri(args: list[str]) -> dict:
@@ -111,14 +118,15 @@ def _add_card(args: argparse.Namespace, who: str, title: str, local_key: str, wa
     return card_id
 
 
-def _add_sweeps(args: argparse.Namespace, packet_dir: Path, slug: str, cards: list[dict]) -> None:
+def _add_closing(args: argparse.Namespace, packet_dir: Path, slug: str, cards: list[dict]) -> None:
     wave = max(int(c["wave"]) for c in cards) + 1
     needs = "Needs first: " + ", ".join(f"PR {n}" for n in sorted(int(c["number"]) for c in cards))
-    for index, (name, check) in enumerate(SWEEPS):
+    phases = [*(SWEEPS if args.with_sweeps else []), AUDIT]
+    for index, (name, check) in enumerate(phases):
         title = name.title()
-        after = f"Runs after the {SWEEPS[index - 1][0].title()} card." if index else ""
+        after = f"Runs after the {phases[index - 1][0].title()} card." if index else ""
         notes = _join_notes([needs, after, check], [f"Packet: {packet_dir}"])
-        card_id = _add_card(args, title, title, f"{slug}-{name.lower().replace(' ', '-')}", wave, notes)
+        card_id = _add_card(args, title, title, f"{slug}-{re.sub('[^a-z]+', '-', name.lower())}", wave, notes)
         print(f"wave {wave}  {card_id}  {title}")
 
 
@@ -140,7 +148,7 @@ def main() -> int:
     parser.add_argument("packet_dir", help="Path to the design packet directory")
     parser.add_argument("--board", required=True, help="Target board ID")
     parser.add_argument("--column", help="Optional target column name")
-    parser.add_argument("--with-sweeps", action="store_true", help="Also create the performance and bug sweep cards")
+    parser.add_argument("--with-sweeps", action="store_true", help="Also create the performance and bug sweep cards; the post-ship audit card is always made")
     args = parser.parse_args()
 
     packet_dir = Path(args.packet_dir).resolve()
@@ -174,8 +182,7 @@ def main() -> int:
         card_id = _add_card(args, f"PR {number}", title, f"{slug}-pr-{number}", wave, _build_notes(packet_dir, entry))
         print(f"wave {wave}  PR {number}  {card_id}  {title}")
 
-    if args.with_sweeps:
-        _add_sweeps(args, packet_dir, slug, ordered)
+    _add_closing(args, packet_dir, slug, ordered)
     _print_board_definition(packet_dir, args.board)
     return 0
 

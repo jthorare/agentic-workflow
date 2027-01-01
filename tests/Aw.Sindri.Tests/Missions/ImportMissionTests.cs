@@ -47,6 +47,37 @@ public sealed class ImportMissionTests
     }
 
     [Theory]
+    [InlineData("liveDelivery")]
+    [InlineData("sprawl")]
+    [InlineData("performance")]
+    public async Task A_mission_that_leaves_out_or_softens_a_part_of_the_audit_is_refused(string part)
+    {
+        var whole = MissionPacketFixture.Criteria;
+        string[] broken =
+        [
+            whole.Replace($",\"audit\":\"{part}\"", string.Empty, StringComparison.Ordinal),
+            whole.Replace($"\"kind\":\"objective\",\"audit\":\"{part}\"", $"\"kind\":\"subjective\",\"audit\":\"{part}\"", StringComparison.Ordinal),
+        ];
+        foreach (var criteria in broken)
+        {
+            var result = await Import(Request(Task("S1", "", "\"src/a.cs\""), Task("S2", "\"S1\"", "\"src/b.cs\""), criteria: criteria));
+
+            Assert.True(result.IsError);
+            Assert.Equal("SND-MISSION-017", result.Error.Code);
+            Assert.Contains(part, result.Error.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task The_audit_alone_does_not_say_what_the_mission_changes()
+    {
+        var result = await Import(Request(Task("S1", "", "\"src/a.cs\""), Task("S2", "\"S1\"", "\"src/b.cs\""), criteria: "[" + MissionPacketFixture.Audit + "]"));
+
+        Assert.True(result.IsError);
+        Assert.Equal("SND-MISSION-016", result.Error.Code);
+    }
+
+    [Theory]
     [InlineData("""[{"metric":" ","baseline":"3","target":"1","kind":"objective"}]""", "proofCriteria[0]")]
     [InlineData("""[null]""", "proofCriteria[0]")]
     [InlineData("""[{"metric":"Steps","baseline":"3","target":"1","kind":"maybe"}]""", "plan/mission.json")]
@@ -63,7 +94,7 @@ public sealed class ImportMissionTests
     [Fact]
     public async Task An_objective_criterion_is_enough_and_a_subjective_one_may_stand_beside_it()
     {
-        const string both = """[{"metric":"Steps","baseline":"3","target":"1","kind":"objective","displayCheckHint":"touch /tmp/never"},{"metric":"Feels calm","baseline":"busy","target":"calm","kind":"subjective"}]""";
+        var both = """[{"metric":"Steps","baseline":"3","target":"1","kind":"objective","displayCheckHint":"touch /tmp/never"},{"metric":"Feels calm","baseline":"busy","target":"calm","kind":"subjective"},""" + MissionPacketFixture.Audit + "]";
 
         var result = await Import(Request(Task("S1", "", "\"src/a.cs\""), Task("S2", "\"S1\"", "\"src/b.cs\""), criteria: both));
 

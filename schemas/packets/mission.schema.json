@@ -38,7 +38,7 @@
     },
     "proofCriteria": {
       "type": "array",
-      "minItems": 1,
+      "minItems": 3,
       "items": {
         "type": "object",
         "properties": {
@@ -63,6 +63,14 @@
           "displayCheckHint": {
             "type": "string",
             "description": "Display text that says how the criterion is checked. It is never executed."
+          },
+          "audit": {
+            "enum": [
+              "liveDelivery",
+              "sprawl",
+              "performance"
+            ],
+            "description": "The part of the post-ship audit that this criterion is. All three must be there, each objective."
           }
         },
         "required": [
@@ -73,17 +81,77 @@
         ],
         "additionalProperties": false
       },
-      "contains": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "const": "objective"
+      "allOf": [
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "objective"
+              },
+              "audit": {
+                "const": "liveDelivery"
+              }
+            },
+            "required": [
+              "kind",
+              "audit"
+            ]
           }
         },
-        "required": [
-          "kind"
-        ]
-      }
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "objective"
+              },
+              "audit": {
+                "const": "sprawl"
+              }
+            },
+            "required": [
+              "kind",
+              "audit"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "objective"
+              },
+              "audit": {
+                "const": "performance"
+              }
+            },
+            "required": [
+              "kind",
+              "audit"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "objective"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "not": {
+              "required": [
+                "audit"
+              ]
+            }
+          }
+        }
+      ]
     }
   },
   "required": [

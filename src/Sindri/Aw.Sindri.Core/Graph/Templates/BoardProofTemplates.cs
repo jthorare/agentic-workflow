@@ -14,10 +14,13 @@ public static partial class BoardProofTemplates
     /// <summary>The stage of the workflow that checks a board before it closes.</summary>
     public const string Close = "close-proof";
 
+    /// <summary>The title of the card whose proof shows live delivery, sprawl and performance. The close check finds the card by it.</summary>
+    public const string AuditCard = "Post-Ship Perf & Sprawl Audit";
+
     internal const string CloseName = "stage-board-close-proof";
 
     internal const string CloseDescription =
-        "Checks a board before you close it, without a model: every card is proven, every pull request is merged, and the sweeps and pictures your close policy asks for are there. Run it with a payload of boardId. Before you turn it on, put the path of your checkout in place of @board.repoPath@.";
+        "Checks a board before you close it, without a model: every card is proven, every pull request is merged, the post-ship audit shows live delivery, no sprawl and the speed before and after, and the sweeps and pictures your close policy asks for are there. Run it with a payload of boardId. Before you turn it on, put the path of your checkout in place of @board.repoPath@.";
 
     private const string Repo = "@board.repo@";
     private const string RepoPath = "@board.repoPath@";

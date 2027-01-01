@@ -282,6 +282,16 @@ You can run it again. It keeps the workflows and rules it finds, also when you e
 
 `merge-proven-…` proves the head again and then merges when the board allows it (`--auto-merge-proven`). Otherwise it asks you. `close-proof-…` checks that your checkout is at `origin/main`, every card is proven, every pull request is merged, and the sweeps (`--require-sweeps`) and pictures (`--require-live-app-pack`) are there. It needs `jq` and `gh`.
 
+It also needs a proven card named `Post-Ship Perf & Sprawl Audit`, on every board and with no setting to turn that off. The newest proof of that card must hold three objective outcomes, found by the first word of their `metric`:
+
+| `metric` starts with | What it must show |
+|---|---|
+| `Live delivery` | The main flow works end to end in the running product. A unit test doesn't count. Sindri can't tell the two apart, so the reviewer of the audit checks that. |
+| `Sprawl` | `after` is 0: no dead shim, duplicate code or duplicate docs is left in the merged diff. |
+| `Perf` | A value before and a value after: latency, memory, build time or tokens. |
+
+How to do the audit is in [`closing-sweeps.md`](../../../skills/_shared/closing-sweeps.md). `packet_cards.py` makes the card. Sindri doesn't stop you from archiving a board without this check.
+
 ### How long proof screenshots stay
 
 The built-in service `proof-images-expire` runs once a day. It deletes PNG files older than 30 days under `proofs/staging` and `proofs/cards` in Sindri's folder, and under each repo's `verification` folder in `~/.agentic-workflow`. It follows no link. The before and after values in `proofs.jsonl` stay, and the card's newest proof then says `artifactPruned: true`.

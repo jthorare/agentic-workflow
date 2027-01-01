@@ -3,7 +3,8 @@
 Checks: schema shape, known dependencies (PKT-GRAPH-001), acyclicity with full cycle path (PKT-GRAPH-002),
 write-scope syntax and concurrent overlap across unordered stages/waves (PKT-SCOPE-001/002), and required
 deterministic proofOfCompletion.objective on every stage (MISSION-PROOF-001), and proofCriteria in plan/mission.json
-with at least one objective criterion (MISSION-PROOF-002). A criterion's displayCheckHint is display text; nothing runs it.
+with at least one objective criterion (MISSION-PROOF-002)
+and one for each part of the post-ship audit (MISSION-PROOF-003). A criterion's displayCheckHint is display text; nothing runs it.
 
 Usage:
   lint_mission.py <packet-dir-or-tasks.json> [--shared-file <glob>]... [--print-stages]
@@ -33,7 +34,8 @@ TASK_KEYS = frozenset({
 })
 PROOF_KEYS = frozenset({"objective", "subjective"})
 CRITERION_TEXT_KEYS = ("metric", "baseline", "target")
-CRITERION_KEYS = frozenset({*CRITERION_TEXT_KEYS, "kind", "displayCheckHint"})
+CRITERION_KEYS = frozenset({*CRITERION_TEXT_KEYS, "kind", "displayCheckHint", "audit"})
+AUDITS = ("liveDelivery", "sprawl", "performance")
 CRITERION_KINDS = ("objective", "subjective")
 MAX_SCOPE_LEN = 1024
 MAX_CARD_BYTES = 64 * 1024
@@ -337,8 +339,17 @@ def lint_proof_criteria(items):
             errors.append(f"{where}[{idx}].kind must be 'objective' or 'subjective'")
         if "displayCheckHint" in item and not isinstance(item["displayCheckHint"], str):
             errors.append(f"{where}[{idx}].displayCheckHint must be a string")
-    if not any(isinstance(i, dict) and i.get("kind") == "objective" for i in items):
-        errors.append(f"{where} needs at least one objective criterion")
+    if not any(isinstance(i, dict) and i.get("kind") == "objective" and "audit" not in i for i in items):
+        errors.append(f"{where} needs at least one objective criterion of its own")
+    for item in items:
+        if isinstance(item, dict) and "audit" in item and item["audit"] not in AUDITS:
+            errors.append(f"{where}: audit must be one of {', '.join(AUDITS)}")
+    found = {i.get("audit") for i in items if isinstance(i, dict) and i.get("kind") == "objective" and isinstance(i.get("audit"), str)}
+    missing = [a for a in AUDITS if a not in found]
+    if missing:
+        errors.append(
+            f"MISSION-PROOF-003: plan/mission.json: proofCriteria has no objective post-ship audit criterion for {', '.join(missing)} "
+            "(run write_packet.py again; it adds all three)")
     return errors
 
 

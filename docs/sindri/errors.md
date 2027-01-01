@@ -216,6 +216,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-PROOF-009` | The board's proof command ended with another code than 0, ran too long or could not start. | Read the message, correct the code or the command, and run the proof again. |
 | `SND-PROOF-010` | The board has no proof command, or its repository is not one of the profile's. | Run `sindri board settings <board> --proof-runner-cmd <program> <arguments>`, or add the repository to the profile. |
 | `SND-MISSION-016` | The mission packet has no objective proof criterion, so nothing says what it must change. | Add at least one objective before and after value, or an invariant, to `proofCriteria` in `plan/mission.json`. |
+| `SND-MISSION-017` | The mission does not close with a whole post-ship audit: live delivery, sprawl or performance has no objective criterion. | Run `write_packet.py` again. It adds all three to `proofCriteria` in `plan/mission.json`. |
 | `SND-CARD-404` | No card has that id. | Run `sindri board show <board> --json` to list a board's cards. |
 | `SND-CARD-409` | The card changed since you read it (the `--version` you sent is old, or other writes kept winning). | Run `sindri board card show <card>`, then retry with its version. |
 | `SND-GATEWAY-001` | The gateway endpoint is off: `harness.gateway.enabled` isn't `true` in the profile. | Set `harness.gateway.enabled: true` in the profile (edits apply on save), then ask again. |

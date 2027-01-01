@@ -5,6 +5,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Boards.Settings;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Graph.Templates;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 
@@ -122,6 +123,8 @@ internal sealed class EnableBoardProofGateService(ICallerContextAccessor callers
         {
             yield return $"Auto-move is off, so a proven card waits for you to move it. Run: sindri board settings {board.Id.Value} --auto-move on";
         }
+
+        yield return $"The board can close only with a proven card '{BoardProofTemplates.AuditCard}'. Without one, run: sindri board card add {board.Id.Value} --title \"{BoardProofTemplates.AuditCard}\"";
 
         foreach (var off in made.Where(static w => !w.On))
         {
