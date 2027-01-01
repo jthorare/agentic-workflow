@@ -162,7 +162,7 @@ internal sealed partial class TryItViewModel
         }
 
         _setupCard = (board, card.Id);
-        var woke = await Wake(address, card.Id, token).ConfigureAwait(true);
+        var woke = await Wake(address, card.Id, string.Empty, token).ConfigureAwait(true);
         if (token.IsCancellationRequested)
         {
             return string.Empty;
@@ -222,11 +222,11 @@ internal sealed partial class TryItViewModel
     }
 
     // why: a lost answer keeps the request id, so a second press never starts or tells an agent twice
-    private async Task<Result<CardWakeResult>> Wake(Uri address, string card, CancellationToken token)
+    private async Task<Result<CardWakeResult>> Wake(Uri address, string card, string text, CancellationToken token)
     {
-        var body = _wake is { } before && string.Equals(before.Card, card, StringComparison.Ordinal)
+        var body = _wake is { } before && string.Equals(before.Card, card, StringComparison.Ordinal) && string.Equals(before.Text, text, StringComparison.Ordinal)
             ? before
-            : new CardWakeBody(Guid.NewGuid().ToString("D"), card, string.Empty, "owner");
+            : new CardWakeBody(Guid.NewGuid().ToString("D"), card, text, "owner");
         _wake = body;
         var woke = await api.WakeCardAgent(address, body, token).ConfigureAwait(true);
         if (!woke.IsError || KeptRefusal.Of(woke.Error) == false)
