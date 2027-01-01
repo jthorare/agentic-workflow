@@ -107,7 +107,12 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
         LateReads.Mark(problems, detected, pass);
         NameUnopened(claudeRecords, byPid, problems);
         detected = [.. detected.Select(c => WithoutOldState(c, pass.Recalled("claude-records"), pass.Recalled("fleet-states")))];
-        return new Discovered([.. detected.Where(c => SessionScopeRules.Lists(settings.Scope, c.Host, c.Environment, settings.OwnTmuxDirectory, ownLaunches))], problems, Good: true) { Unknown = unknown };
+        return new Discovered([.. detected.Where(c => SessionScopeRules.Lists(settings.Scope, c.Host, c.Environment, settings.OwnTmuxDirectory, ownLaunches))], problems, Good: true)
+        {
+            Unknown = unknown,
+            Pidless = [.. hooks.Where(static h => h.AgentPid is null)],
+            OldHooks = pass.Recalled("fleet-states"),
+        };
     }
 
     // why: a state that was not read again is not a read one (the idle sweep nudges and ends a session on it). The session's facts stay; its state is what it

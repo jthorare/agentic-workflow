@@ -39,6 +39,10 @@ with `reason: approval` or in `running` (where `toolAt` must come with it, and a
 `agentStartTicks` is an integer exactly when `agentPid` is. A tool event rewrites a `running` file in bash without `jq`;
 `Stop` drops the last tool.
 
+**A file with no pid** (a hook in the macOS sandbox can't run `/bin/ps`, #7564) joins a process only through Sindri's own launch (`LaunchSessions`):
+the process names the launch (`AW_SINDRI_LAUNCH`), the launch row has the session id, and the file is that session's, not `ended` and written after the process started.
+Two processes of one launch join nothing. Linux rows have no wall-clock start, so nothing changes there. `agent_bind` still wants the pid.
+
 **Provider mapping.** The hook learns its provider from `AW_HOOK_PROVIDER`, which the adapters set to `codex` or
 `cursor` and which is unset or `claude` for a Claude hook. It maps `claude` or unset to `claude-code`, `codex` to
 `codex`, `cursor` to `cursor`; any other value writes nothing. The `provider` field and the directory name are always

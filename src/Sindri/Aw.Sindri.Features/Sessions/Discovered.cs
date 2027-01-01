@@ -10,4 +10,10 @@ internal sealed record Discovered(IReadOnlyList<Candidate> Candidates, IReadOnly
 {
     /// <summary>Processes whose environment couldn't be read this pass: neither a session nor a judge child, so what was published for them before stays.</summary>
     internal IReadOnlyCollection<(int Pid, long StartTicks)> Unknown { get; init; } = [];
+
+    /// <summary>The state files that record no agent pid, for <see cref="LaunchSessions"/>.</summary>
+    internal IReadOnlyList<FleetStateFile> Pidless { get; init; } = [];
+
+    /// <summary>True when the state files were not read again in this pass.</summary>
+    internal bool OldHooks { get; init; }
 }
