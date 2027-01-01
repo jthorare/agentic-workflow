@@ -2,7 +2,9 @@ using System.Collections;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Support;
 
-/// <summary>What a fake was asked, in order. Calls made side by side write it from several threads, and a test that reads it gets what was there at that moment.</summary>
+/// <summary>
+/// What a fake was asked, in order. Calls made side by side write it from several threads, and a test that reads it gets what was there then.
+/// </summary>
 internal sealed class CallLog : IReadOnlyList<string>
 {
     private readonly Lock _gate = new();

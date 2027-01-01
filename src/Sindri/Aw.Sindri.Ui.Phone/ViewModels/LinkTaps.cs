@@ -17,4 +17,15 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="Live">Makes what keeps them current.</param>
 /// <param name="Clock">Times how long the link has been away.</param>
 internal sealed record LinkTaps(
-    Func<Task> Stop, Func<Task> Trust, Func<Task> Retry, Func<FailureAction, Task> Act, Action Computers, Func<bool> AsksForLocalNetwork, Func<bool> HasNetwork, Func<Computer, PasswordTrace> Sent, Func<Computer, SindriApiClient> Calls, Func<Computer, SindriApiClient, Func<Uri>, Action<PhonePage>, IReadOnlyList<PhonePage>> Pages, Func<SindriApiClient, Func<Uri>, Func<Task<long>>, LiveReads> Live, TimeProvider Clock);
+    Func<Task> Stop,
+    Func<Task> Trust,
+    Func<Task> Retry,
+    Func<FailureAction, Task> Act,
+    Action Computers,
+    Func<bool> AsksForLocalNetwork,
+    Func<bool> HasNetwork,
+    Func<Computer, PasswordTrace> Sent,
+    Func<Computer, SindriApiClient> Calls,
+    Func<Computer, SindriApiClient, Func<Uri>, Action<PhonePage>, IReadOnlyList<PhonePage>> Pages,
+    Func<SindriApiClient, Func<Uri>, Func<Task<long>>, LiveReads> Live,
+    TimeProvider Clock);

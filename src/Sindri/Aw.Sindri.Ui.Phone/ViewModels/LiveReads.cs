@@ -4,7 +4,8 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>
 /// Keeps what the tabs show current while the link is up and the app is on the screen. An event only says that something changed: everything shown is read again,
-/// nothing is patched. An event that can change none of it reads nothing. Any other counts as seen only once a read holds it; a read that fails or lags is made again.
+/// nothing is patched. An event that can change none of it reads nothing. Any other counts as seen only once
+/// a read holds it; a read that fails or lags is made again.
 /// When the stream ends, for whatever reason, it reads again and listens again. It stops as soon as the app leaves, so nothing polls behind it.
 /// </summary>
 #pragma warning disable CA1001 // why: Stop disposes the source, and the frame stops the reads whenever the app or the link goes

@@ -40,7 +40,9 @@ internal interface IPhoneTab : INotifyPropertyChanged
     /// <returns>False when the page needn't be read again for it.</returns>
     public bool Follows(string type) => EventReach.Any(type);
 
-    /// <summary>Gets how long a read stays good while no event changes it: coming back to the tab within that time reads nothing. Zero reads each time.</summary>
+    /// <summary>
+    /// Gets how long a read stays good while no event changes it: coming back to the tab within that time reads nothing. Zero reads each time.
+    /// </summary>
     public TimeSpan GoodFor => TimeSpan.Zero;
 
     /// <summary>Gets how far into Sindri's history the last read reaches, for the one tab that the live reads follow. Null on every other.</summary>

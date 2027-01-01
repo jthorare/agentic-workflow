@@ -30,8 +30,8 @@ internal sealed partial class SindriApiClient(HttpClient http, IHumanTokenSource
     /// </summary>
     internal const int AppApiVersion = 1;
 
-    // Every call's deadline unless ReadLimit or WriteLimit says another: long enough for a context read of a large map (seconds), and well past the server's 2 s
-    // wait on a view query carrying X-Sindri-After.
+    // Every call's deadline unless ReadLimit or WriteLimit says another: long enough for a context read of a large map (seconds), and well past
+    // the server's 2 s wait on a view query carrying X-Sindri-After.
     internal static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(120);
 
     /// <summary>The app's JSON options (the AwJson profile over the app's context).</summary>

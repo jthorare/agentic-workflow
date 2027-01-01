@@ -1,6 +1,9 @@
 namespace Aw.Sindri.Ui.Api;
 
-/// <summary>What an app sets for its own link to Sindri (<see cref="SindriApiClient"/>, continued): how long a call may take, and what a read does while the views lag.</summary>
+/// <summary>
+/// What an app sets for its own link to Sindri (<see cref="SindriApiClient"/>, continued): how long a call may take, and what a read does while
+/// the views lag.
+/// </summary>
 internal sealed partial class SindriApiClient
 {
     /// <summary>Gets how long a read may take.</summary>

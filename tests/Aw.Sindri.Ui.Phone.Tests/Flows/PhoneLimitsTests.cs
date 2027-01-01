@@ -7,6 +7,8 @@ using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Microsoft.Extensions.Time.Testing;
 
+#pragma warning disable MA0136 // why: the raw strings are JSON, where a line end changes nothing
+
 namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 
 /// <summary>How long the phone waits for a computer that says nothing, what it shows while the views lag, and what Usage asks at once.</summary>
@@ -93,7 +95,10 @@ public sealed class PhoneLimitsTests : IDisposable
     public async Task Usage_asks_for_the_limits_and_the_agents_at_once_and_shows_the_figures_first()
     {
         _sindri.On(Limits, """{"providers":[{"provider":"codex","state":"ok","observedAt":null,"windows":[{"name":"5h","usedPct":4,"resetsAt":null}]}]}""");
-        _sindri.On(Home, """{"asOf":{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[]}""");
+        _sindri.On(Home, """
+            {"asOf":{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false},
+            "counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[]}
+            """);
         var (limits, home) = (_sindri.Hold(Limits), _sindri.Hold(Home));
         var tab = new UsageViewModel(_api, Address, _clock);
 

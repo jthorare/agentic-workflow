@@ -70,7 +70,10 @@ internal sealed class CannedSindri : HttpMessageHandler
 
         if (IsBehind(request, route))
         {
-            return new HttpResponseMessage(HttpStatusCode.Conflict) { Content = new StringContent("""{"title":"SND-API-011","detail":"the views are behind"}""", Encoding.UTF8, "application/problem+json") };
+            return new HttpResponseMessage(HttpStatusCode.Conflict)
+            {
+                Content = new StringContent("""{"title":"SND-API-011","detail":"the views are behind"}""", Encoding.UTF8, "application/problem+json"),
+            };
         }
 
         return there

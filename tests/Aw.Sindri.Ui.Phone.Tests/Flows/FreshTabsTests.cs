@@ -7,7 +7,10 @@ using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 
-/// <summary>What the whole app reads as it connects, as events come and as tabs are tapped: no tab waits for another, and nothing is read that can't have changed.</summary>
+/// <summary>
+/// What the whole app reads as it connects, as events come and as tabs are tapped: no tab waits for another, and nothing is read that can't
+/// have changed.
+/// </summary>
 [Trait("Lane", "unit")]
 public sealed class FreshTabsTests
 {
@@ -22,7 +25,10 @@ public sealed class FreshTabsTests
     public FreshTabsTests()
     {
         _rig.Sindri.On(List, $$"""{"boards":[{{Row}}]}""");
-        _rig.Sindri.On(Board, $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[{"card":{"id":"card_1","column":"In Progress","title":"A card","version":1}}],"prOnly":[],"leftBehind":0}}""");
+        _rig.Sindri.On(Board, $$$"""
+            {"boards":null,"board":{"board":{{{Row}}},
+            "cards":[{"card":{"id":"card_1","column":"In Progress","title":"A card","version":1}}],"prOnly":[],"leftBehind":0}}
+            """);
         _rig.Sindri.Tags[Rows] = "\"same\"";
         _ = _rig.Sindri.Open.Add(Events);
         _rig.Sindri.On(Events, string.Empty);
@@ -199,7 +205,9 @@ public sealed class FreshTabsTests
 
     private TaskCompletionSource Say(string type, params long[] events)
     {
-        _rig.Sindri.On(Events, string.Concat(events.Select(e => $"data: {{\"sequence\":{e.ToString(CultureInfo.InvariantCulture)},\"type\":\"{type}\",\"occurredAt\":\"2026-01-01T00:00:00Z\"}}\n\n")));
+        _rig.Sindri.On(Events, string.Concat(events.Select(e => string.Create(
+            CultureInfo.InvariantCulture,
+            $"data: {{\"sequence\":{e},\"type\":\"{type}\",\"occurredAt\":\"2026-01-01T00:00:00Z\"}}\n\n"))));
         return _rig.Sindri.Hold(Events);
     }
 

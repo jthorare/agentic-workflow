@@ -2,7 +2,9 @@ using Aw.Sindri.Ui.Api;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
-/// <summary>When the tabs are read: as the link comes up, after an event that can change one, and as a tab comes up whose last read is no longer good.</summary>
+/// <summary>
+/// When the tabs are read: as the link comes up, after an event that can change one, and as a tab comes up whose last read is no longer good.
+/// </summary>
 internal sealed partial class HomeViewModel
 {
     private long _heard;   // the last event that made the tabs read

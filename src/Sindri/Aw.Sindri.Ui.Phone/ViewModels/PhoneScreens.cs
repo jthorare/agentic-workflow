@@ -29,7 +29,19 @@ internal sealed partial class PhoneScreens
     internal PhoneScreens(PhonePorts ports, PhoneBook book, LinkSession session, Action openLock, IReadOnlyList<PhoneTabKind> tabs)
     {
         (_ports, _book, _session, _tabs) = (ports, book, session, tabs);
-        _link = new LinkScreens(session, new LinkTaps(Stop, Trust, () => Go(_session.Connect), Act, ShowComputers, () => _ports.System.AsksForLocalNetwork, () => _ports.System.HasNetwork, Sent, Calls, Pages, Live, ports.Clock));
+        _link = new LinkScreens(session, new LinkTaps(
+            Stop,
+            Trust,
+            () => Go(_session.Connect),
+            Act,
+            ShowComputers,
+            () => _ports.System.AsksForLocalNetwork,
+            () => _ports.System.HasNetwork,
+            Sent,
+            Calls,
+            Pages,
+            Live,
+            ports.Clock));
         _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside);
         (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
         ShowComputers();
