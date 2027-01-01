@@ -59,4 +59,8 @@ public sealed record BoardCardRow(
     /// <summary>Gets where the card stands in its column's skills, as of the last stay a skill was sent for.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ColumnSequence? ColumnRun { get; init; }
+
+    /// <summary>One comparison and counts. The file store holds the full proof.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BoardCardProofSummary? ProofSummary { get; init; }
 }

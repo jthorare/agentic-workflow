@@ -49,6 +49,30 @@ internal sealed partial class TelemetryDatabase
         }
     }
 
+    // Every reservation calls it under the gate; it deletes with the first one after a start and of each UTC day.
+    private async Task PruneProxyCallsAsync(
+        Microsoft.Data.Sqlite.SqliteConnection conn,
+        Microsoft.Data.Sqlite.SqliteTransaction tx,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (_prunedDay == now.UtcDateTime.Date)
+        {
+            return;
+        }
+
+        var cmd = conn.CreateCommand();
+        await using (cmd.ConfigureAwait(false))
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = "DELETE FROM proxy_calls WHERE created_at < @before;";
+            _ = cmd.Parameters.AddWithValue("@before", now.AddDays(-DefaultRetentionDays).ToUnixTimeMilliseconds());
+            _ = await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        _prunedDay = now.UtcDateTime.Date;
+    }
+
     private static async Task InsertProxyCallAsync(
         Microsoft.Data.Sqlite.SqliteConnection conn,
         Microsoft.Data.Sqlite.SqliteTransaction tx,

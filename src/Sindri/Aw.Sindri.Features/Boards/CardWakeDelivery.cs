@@ -171,7 +171,7 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
         }
 
         // why: such an agent may sit at a question, and the Enter after a message would answer it (issue 6916)
-        var silent = await targets.TerminalOnly(at.Launch, cancellationToken).ConfigureAwait(false);
+        var silent = await targets.TerminalOnly(at.Launch, cancellationToken, columnSkill: CardColumnLines.Is(wake)).ConfigureAwait(false);
         if (silent.IsError || silent.Value)
         {
             return silent.IsError ? silent.Error : false;
@@ -225,6 +225,6 @@ internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTar
             return own.IsError ? own.Error : none;
         }
 
-        return await AtTurn(launch, busy, cancellationToken).ConfigureAwait(false);
+        return await AtTurn(launch, busy, cancellationToken, columnSkill: true).ConfigureAwait(false);
     }
 }

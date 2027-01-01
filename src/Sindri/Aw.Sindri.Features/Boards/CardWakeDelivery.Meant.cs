@@ -12,7 +12,7 @@ internal sealed partial class CardWakeDelivery
     private static readonly TimeSpan _drawsWithin = TimeSpan.FromMinutes(2);
 
     private async ValueTask<Result<(LaunchId Launch, DateTimeOffset Turn)?>> AtTurn(
-        LaunchId launch, HashSet<LaunchId> busy, CancellationToken cancellationToken)
+        LaunchId launch, HashSet<LaunchId> busy, CancellationToken cancellationToken, bool columnSkill = false)
     {
         var none = Results.Success<(LaunchId, DateTimeOffset)?>(value: null);
         // A timeout from display-message also holds the launch for this pass, before capture-pane runs.
@@ -27,7 +27,7 @@ internal sealed partial class CardWakeDelivery
             return row.Error;
         }
 
-        if (await EndedTurn(launch, row.Value, cancellationToken).ConfigureAwait(false) is not { } turn)
+        if (await EndedTurn(launch, row.Value, columnSkill, cancellationToken).ConfigureAwait(false) is not { } turn)
         {
             return none;
         }
@@ -36,10 +36,13 @@ internal sealed partial class CardWakeDelivery
         return (launch, turn);
     }
 
-    private async ValueTask<DateTimeOffset?> EndedTurn(LaunchId launch, LaunchRow? row, CancellationToken cancellationToken)
+    private bool CanCheckTurn(LaunchId launch, LaunchRow? row, bool columnSkill) =>
+        CardAgents.ReportsTurns(ports.Files, launch, row?.Target.Value) || (columnSkill && CardAgents.CanInspectForSkill(row));
+
+    private async ValueTask<DateTimeOffset?> EndedTurn(LaunchId launch, LaunchRow? row, bool columnSkill, CancellationToken cancellationToken)
     {
         // A first hook may arrive during the pass. Keep a terminal-only launch busy so a later wake cannot overtake this one.
-        if (!CardAgents.ReportsTurns(ports.Files, launch, row?.Target.Value))
+        if (!CanCheckTurn(launch, row, columnSkill))
         {
             return CardAgents.OnlyInTerminal(reportsTurnEnds: false, row?.Target.Value) ? null : WithoutHooks(launch);
         }

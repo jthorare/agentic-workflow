@@ -67,6 +67,7 @@ internal sealed partial class TelemetryDatabase
                     now + _leaseTtl,
                     QuotaReservationState.Held);
                 await InsertReservationAsync(conn, tx, new ReservationInsert(reservation, utcDay, worstMicroUsd, now), cancellationToken).ConfigureAwait(false);
+                await PruneProxyCallsAsync(conn, tx, now, cancellationToken).ConfigureAwait(false);
                 await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
                 return reservation;
             }
