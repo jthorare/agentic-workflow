@@ -18,5 +18,5 @@ internal sealed record BoardDoors(Action<string, WallTarget> Terminal, NeedsYouD
     internal Action<MatePromptContext> Mate { get; init; } = static _ => { };
 
     /// <summary>Gets what turns Sindri's refusal into words, as when the computer's Sindri is older than the phone.</summary>
-    internal Func<Aw.Kernel.Error, string> Explain { get; init; } = static e => e.Message;
+    internal Func<Kernel.Error, string> Explain { get; init; } = static e => e.Message;
 }

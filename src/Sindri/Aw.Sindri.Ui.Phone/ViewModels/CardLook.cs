@@ -13,7 +13,7 @@ internal sealed record CardLook
     /// <summary>A card that Sindri says nothing more about.</summary>
     internal static readonly CardLook None = new();
 
-    private static readonly BoardCardPorts _noActions = new(static (_, _) => Task.FromResult<Aw.Kernel.Error?>(null), static (_, _) => Task.FromResult(false));
+    private static readonly BoardCardPorts _noActions = new(static (_, _) => Task.FromResult<Kernel.Error?>(null), static (_, _) => Task.FromResult(false));
 
     /// <summary>Gets Todo, Agent, PR and Merged, each with its state.</summary>
     public IReadOnlyList<BoardLifecycleStage> Rail { get; private init; } = [];
@@ -82,7 +82,8 @@ internal sealed record CardLook
 
     internal static CardLook Of(BoardPrOnlyCardView card, TimeProvider clock) =>
         Seen(new BoardCardViewModel(card, _noActions with { Clock = clock }), card.Status)
-            with { Pull = PullOf(card.Pr, reference: null, string.Empty, merged: false) };
+            with
+        { Pull = PullOf(card.Pr, reference: null, string.Empty, merged: false), };
 
     internal static CardLook Of(BoardSessionOnlyCardView card, TimeProvider clock) =>
         Seen(new BoardCardViewModel(card, _noActions with { Clock = clock }), served: null);

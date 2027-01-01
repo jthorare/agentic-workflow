@@ -48,7 +48,7 @@ internal sealed partial class BoardsViewModel
 
     private CardFacts PullRequestOnly(BoardPrOnlyCardView card) =>
         new("pr:" + card.Pr.Pr, BoardText.Clean(card.Pr.Title), PrChips(card.Pr))
-            { PullRequest = CardRefs.PullRequest(card.Pr.Url, card.Pr.Pr), Sessions = card.Sessions ?? [], Look = LookOf(card, CardLook.Of) };
+        { PullRequest = CardRefs.PullRequest(card.Pr.Url, card.Pr.Pr), Sessions = card.Sessions ?? [], Look = LookOf(card, CardLook.Of) };
 
     private static CardFacts WithRun(CardFacts card, BoardCardRunSummaryView? run) => run is null
         ? card

@@ -6,6 +6,11 @@ namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 /// <summary>A busy board: its columns, a card with everything on it, and each sheet.</summary>
 internal static partial class PhoneFixtures
 {
+    private static Dictionary<string, Func<object>> Mates() =>
+        MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample)));
+
+    private static IEnumerable<KeyValuePair<string, Func<object>>> AllBoards() => Boards().Concat(BoardSheets());
+
     private static Dictionary<string, Func<object>> Boards() => new(StringComparer.Ordinal)
     {
         ["6k-boards-kanban-open"] = static () => Busy(static b =>

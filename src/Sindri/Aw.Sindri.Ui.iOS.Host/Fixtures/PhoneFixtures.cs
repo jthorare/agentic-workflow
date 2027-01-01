@@ -16,10 +16,7 @@ internal static partial class PhoneFixtures
     private static readonly HostKeySeen _first = new("ssh-ed25519", "nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8", 256, IsChanged: false);
 
     private static readonly Dictionary<string, Func<object>> _all = new(
-        StartFixtures.Screens(Over,
-        PhoneCardFixtures.Screens(Opened,
-        MateFixtures.Screens(static sample => Home(LinkState.Connected(7415), "Mate", new Sample(Mate: sample)))))
-        .Concat(SessionFixtures.Screens(Over)).Concat(States()).Concat(Boards()).Concat(BoardSheets()),
+        StartFixtures.Screens(Over, PhoneCardFixtures.Screens(Opened, Mates())).Concat(SessionFixtures.Screens(Over)).Concat(States()).Concat(AllBoards()),
         StringComparer.Ordinal)
     {
         ["1-computers"] = () => List(

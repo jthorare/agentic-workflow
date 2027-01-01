@@ -1,5 +1,3 @@
-using Aw.Sindri.Ui.Api.Boards;
-
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>Takes a card off its board, after the owner said yes to that card.</summary>
@@ -26,7 +24,7 @@ internal sealed class RemoveCardSheet : BoardSheet
             return;
         }
 
-        if (await Send<BoardCardChangedResult>(() => Api.SetBoardCardArchived(Address, _card.Id, archived: true, version, CancellationToken.None))
+        if (await Send(() => Api.SetBoardCardArchived(Address, _card.Id, archived: true, version, CancellationToken.None))
             .ConfigureAwait(true) is not null)
         {
             Leave();

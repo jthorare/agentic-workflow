@@ -173,7 +173,8 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     {
         var old = Facts;
         Facts = (facts.Chips.SequenceEqual(old.Chips) ? facts with { Chips = old.Chips } : facts)
-            with { Look = facts.Look == old.Look ? old.Look : facts.Look };
+            with
+        { Look = facts.Look == old.Look ? old.Look : facts.Look, };
         if (!string.Equals(facts.LiveSession, old.LiveSession, StringComparison.Ordinal))
         {
             // why: a look under way asked for the old launch
