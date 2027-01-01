@@ -47,6 +47,7 @@ internal sealed class TitleRow : Panel
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
+        InvalidateArrange();   // why: Avalonia keeps the old arrange when a new height alone measures this again and the row's own place stays
         var (title, computer, tools, buttons) = (Children[0], Children[1], Children[2], Children[3]);
         var free = new Size(double.PositiveInfinity, availableSize.Height);
         title.Measure(free);
