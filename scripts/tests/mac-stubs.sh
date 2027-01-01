@@ -114,8 +114,10 @@ import plistlib, sys
 a = sys.argv[1:]
 d = plistlib.load(open(a[-1], "rb"))
 if a[0] == "-extract": 
-    if a[1] not in d: sys.exit(1)
-    v = d[a[1]]
+    v = d
+    for k in a[1].split("."):   # as plutil, a dot goes one level down
+        if k not in v: sys.exit(1)
+        v = v[k]
     print(str(v).lower() if isinstance(v, bool) else v)   # as plutil's raw format
 elif a[0] == "-p": print(d)
 P
