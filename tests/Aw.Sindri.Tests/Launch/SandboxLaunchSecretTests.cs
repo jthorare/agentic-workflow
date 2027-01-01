@@ -247,7 +247,8 @@ public sealed class SandboxLaunchSecretTests : IDisposable
 
         public Result<SandboxPlan> Plan(SandboxRequest request)
         {
-            var planned = real.Plan(request);
+            // These Linux paths belong to the fixture. Resolving /home/owner on macOS can block on the automounter.
+            var planned = SandboxPlanner.Build(SandboxMechanism.Bubblewrap, request);
             if (planned.IsError)
             {
                 return planned.Error;
