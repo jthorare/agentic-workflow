@@ -23,6 +23,7 @@ every path it writes into a run file is absolute.
 | `api-run <script.json> <run-dir> --at base\|head [--repo dir] [--app-build sha] [--host url] [--allow-preview-host] [--config file] [--lock-timeout s]` | Deletes `<run-dir>/summary.json`; vets the script (host, redirects, CLI targets, write verbs, environment) before any lock; once both locks are held, runs the HTTP requests, then the CLI calls, in order; writes `summary.json` (`evidence.api.summary/1`) and prints it | 0 every expectation held · 2 one did not · 1 · 4 · 75 |
 | `db-run <script.json> <run-dir> --at base\|head [--repo dir] [--app-build sha] [--config file] [--lock-timeout s]` | Deletes `<run-dir>/summary.json`; vets the script (the database target, the pre-run write refusal) before any lock; once both locks are held, opens the database read-only (SQLite: a copy in the run directory; Postgres: after the identity and role checks), runs each query, checks its rows; writes `summary.json` (`evidence.db.summary/1`) and prints it | 0 every expectation held · 2 one did not · 1 · 4 · 75 |
 | `desktop-run <screens.json> <run-dir> [--repo dir] [--app-build sha] [--config file] [--screens a,b] [--lock-timeout s]` | Deletes `<run-dir>/summary.json`; reads the screens manifest and the repo's `desktop` config (a problem with either is a refusal); under both locks it makes a scratch directory (passed to every command in the variable `desktop.homeEnv`), runs the fixture steps, then for every screen at every window size starts the app with the UI driver on (`AW_UI_DRIVER=1`, its own `AW_UI_DRIVER_DIR`) and runs the screen's script through `aw-ui-driver`, stops the app, runs `fixture down` (always), then renders each screen's mockup in the browser at the same size and compares the two frames (section "Desktop evidence"). Writes `summary.json`, `report.md` and four images per screen and size; stdout is the summary | 0 every screen within its limit · 2 a screen over its limit, whose script failed or not comparable · 1 refused (usage, manifest, config) · 4 errored (a fixture command, the app or its driver, the browser) · 75 lock busy |
+| `ios-run <screens.json> <run-dir> …` | Phone screens: [evidence-ios.md](evidence-ios.md) | 0 · 2 · 1 · 4 · 75 |
 | `parity <manifest.json> <run-dir> [--host url] [--allow-preview-host] [--allow-writes] [--app-build sha] [--db-provenance seeded\|unknown] [--lock-timeout s]` | Once both locks are held, deletes `<run-dir>/parity.json`; measures each design frame, writes `parity.json` and prints it; each failed box check is also a stderr line `ui-evidence: geometry: <frame> <target>: <failure>` | 0 every geometry check passed · 2 one failed · 1 · 4 · 75 |
 | `parity-plan <run-dir> [--reviewed file,file]` | Prints the Linear attachment plan (one side-by-side image per frame) | 0 every image reviewed · 3 an image is unreviewed · 1 invalid or missing input |
 | `parity-comment <run-dir> --for linear\|github` | Prints the comment as markdown (Linear: a table with geometry; GitHub: a table, images stay on Linear) | 0 · 1 |
@@ -587,11 +588,10 @@ Selector repair and visual critique go through the Core port `IJudge` (`IsAvaila
 don't call it and record nothing in `invocations[]`, because no model ran. A wired judge's null answer means the call
 failed (timed out, errored or answered out of contract); that call is recorded with `ok: false`. Either way every caller
 fails closed: no repair (the step stays `broken`), and the verdict stays `unchecked`. A recorded call carries null
-token counts when the answer reports none. The CLI adapter over the C# `judge` binary (`JudgeCliJudge`, cutover unit 1.3) runs
+token counts when the answer reports none. The CLI adapter over the C# `judge` binary (`JudgeCliJudge`) runs
 `judge <question>` with the input record on stdin and parses the envelope (`docs/csharp/judge.md`, 'Questions': `ui-element-repair`,
-`visual-critique`); until it lands the composition registers its stub, which reports `IsAvailable` false (every answer null), so a run
-records no `selector-repair` or `visual-critique` invocation and the verdict stays `unchecked`. `UnavailableJudge` stays in the tree as
-the contract's reference for an unwired judge.
+`visual-critique`). The judge gets only its own settings, the providers' keys and the caller's `PATH`, `HOME` and `USER` (the model CLIs
+and their logins). `UnavailableJudge` is the reference for an unwired judge.
 
 ## Host guard
 
