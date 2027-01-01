@@ -2,7 +2,7 @@ using Aw.Kernel;
 
 namespace Aw.Sindri.Core.Mate;
 
-/// <summary>Starts the Mate's agent session (Boards PR 8): writes the Mate's folder with the MCP config that names the forwarder, mints a fresh launch secret and starts the agent there with a clean environment and no shell or file tools.</summary>
+/// <summary>Starts the Mate's agent session (Boards PR 8): writes the Mate's folder with the MCP config that names the forwarder, mints a fresh launch secret and starts the agent there with a clean environment.</summary>
 public interface IMateStarter
 {
     /// <summary>Starts the session named <see cref="MateSession.Name"/>, on the last conversation or on a new one (issue 5966).</summary>
