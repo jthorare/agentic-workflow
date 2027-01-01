@@ -33,7 +33,10 @@ public sealed class RunOutcomeBlock : IGraphBlock
 
     /// <inheritdoc />
     public BlockSchema Config { get; } = new([
-        new("kind", BlockFieldType.Text, Caption: "How it ended", Choices: [new("done", "Done"), new("stopped", "Stopped"), new("nothing", "Nothing to do"), new("needs_skill", "Needs the column's skill")]),
+        new("kind", BlockFieldType.Text, Caption: "How it ended", Choices:
+        [
+            new("done", "Done"), new("stopped", "Stopped"), new("nothing", "Nothing to do"), new("needs_skill", "Needs the column's skill"),
+        ]),
         new("text", BlockFieldType.Text, Caption: "In one sentence"),
         new("by", BlockFieldType.Text, Required: false, Caption: "Who decided"),
     ]);

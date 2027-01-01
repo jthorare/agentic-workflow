@@ -36,7 +36,7 @@ internal sealed partial class BoardBindings
             return pin.Error;
         }
 
-        var validated = BoardBindingRules.Validate(board.Value, new BoardBindingDraft(request.Column, request.Event, request.ActionName, request.OutcomeDestination, pin.Value?.SpecHash) { HasSkills = true, HasWorkflow = pin.Value is not null, MaxAutoEntries = request.MaxAutoEntries });
+        var validated = BoardBindingRules.Validate(board.Value, Drafted(request, pin.Value));
         if (validated.IsError)
         {
             return validated.Error;
@@ -58,6 +58,14 @@ internal sealed partial class BoardBindings
         var stored = await Views.Get<BoardBindingRow>(ViewNames.BoardBindings, BoardBindingRules.IdFor(board.Value.Id, column, on, string.Empty, request.ActionName).Value, cancellationToken).ConfigureAwait(false);
         return stored.IsError ? stored.Error : Merged(request, (board.Value, column, on, destination), (offered.Value, routes.Value, pin.Value), stored.Value);
     }
+
+    private static BoardBindingDraft Drafted(SaveBoardBindingRequest request, Pin? pin) =>
+        new(request.Column, request.Event, request.ActionName, request.OutcomeDestination, pin?.SpecHash)
+        {
+            HasSkills = true,
+            HasWorkflow = pin is not null,
+            MaxAutoEntries = request.MaxAutoEntries,
+        };
 
     // the workflow the request names, at its active revision; null when it names none
     private async ValueTask<Result<Pin?>> Pinned(SaveBoardBindingRequest request, CancellationToken cancellationToken)
@@ -92,7 +100,9 @@ internal sealed partial class BoardBindings
 
         var kept = Replaces(request, pin) ? null : before;
         var (memoryNames, memoryLimit) = Memories(request, stored);
-        return new ResolvedBinding(at.Board, Slug: null, ActiveRevision: 0, SpecHash: null, at.Column, at.Event, Destination(at.Destination, kept, skills, pin), skills, request.MaxAutoEntries ?? kept?.MaxAutoEntries)
+        var destination = Destination(at.Destination, kept, skills, pin);
+        var limit = request.MaxAutoEntries ?? kept?.MaxAutoEntries;
+        return new ResolvedBinding(at.Board, Slug: null, ActiveRevision: 0, SpecHash: null, at.Column, at.Event, destination, skills, limit)
         {
             OutcomeRoutes = skills.Count == 0 ? null : extras.Routes,
             Guidance = Guided(request.Guidance, stored),   // why: also of a removed rule, or an agent that may not write it could clear it by removing the rule
@@ -107,7 +117,8 @@ internal sealed partial class BoardBindings
     // why: a save of another part must not approve a newer revision, so the pin stays as it was saved
     private static Pin? PinOf(SaveBoardBindingRequest request, Pin? named, BoardBindingRow? before) =>
         request.ClearsWorkflow ? null
-        : named is null && before is { Workflow: { } slug, SpecHash: { } hash } ? new Pin(slug, before.WorkflowRevision, hash, request.InputMap ?? before.InputMap)
+        : named is null && before is { Workflow: { } slug, SpecHash: { } hash }
+            ? new Pin(slug, before.WorkflowRevision, hash, request.InputMap ?? before.InputMap)
         : named;
 
     // why: a save of the skills that names no workflow, such as the app's, leaves a pinned workflow with the outcome column, filter and limit it was approved with
@@ -120,7 +131,8 @@ internal sealed partial class BoardBindings
     {
         if (skills.Count == 0 && (request.OutcomeRoutes is { Count: > 0 } || (pin is null && !string.IsNullOrWhiteSpace(request.OutcomeDestination))))
         {
-            return SindriErrors.InvalidInput.With("outcomeRoutes need at least one skill on the column, and outcomeDestination a skill or a workflow; nothing was saved");
+            return SindriErrors.InvalidInput.With("outcomeRoutes need at least one skill on the column, and outcomeDestination a skill or a "
+                + "workflow; nothing was saved");
         }
 
         if (pin is null && (request.InputMap is not null || request.WorkflowOrder is not null))
@@ -128,7 +140,8 @@ internal sealed partial class BoardBindings
             return SindriErrors.InvalidInput.With("inputMap and workflowOrder go with a workflow, and the column's rule has none; nothing was saved");
         }
 
-        return stored is null && request is { ClearsWorkflow: true, Skills: null or { Count: 0 }, Guidance: null, Workflows: null, MemoryNames: null, MemoryLimit: null }
+        return stored is null
+            && request is { ClearsWorkflow: true, Skills: null or { Count: 0 }, Guidance: null, Workflows: null, MemoryNames: null, MemoryLimit: null }
             ? SindriErrors.InvalidInput.With("the column has no rule whose workflow could be taken away; nothing was saved")
             : null;
     }
@@ -159,7 +172,8 @@ internal sealed partial class BoardBindings
     {
         if (!string.IsNullOrWhiteSpace(request.Id))
         {
-            return SindriErrors.InvalidInput.With("a column has one rule of its own, so its skills, guidance, workflows and memories take no id; nothing was saved");
+            return SindriErrors.InvalidInput.With("a column has one rule of its own, so its skills, guidance, workflows and memories take no id; "
+                + "nothing was saved");
         }
 
         if (request.WorkflowOrder is { } order && order != EnterWorkflowOrder.BeforeSkills)
@@ -168,7 +182,10 @@ internal sealed partial class BoardBindings
         }
 
         // why: an empty list drops the skills of a column that keeps its guidance, workflows or memories
-        var empty = request is { PinsWorkflow: false, ClearsWorkflow: false, Skills.Count: 0, Guidance: null, Workflows: null, MemoryNames: null, MemoryLimit: null, ClearMemoryNames: false };
+        var empty = request is
+        {
+            Workflow: null, Skills.Count: 0, Guidance: null, Workflows: null, MemoryNames: null, MemoryLimit: null, ClearMemoryNames: false,
+        };
         if (empty || request.Skills is { Count: > MaxSkills } || request.Skills?.All(Usable) == false)
         {
             return SindriErrors.InvalidInput.With("a column takes 1 to 20 skills, each a 'name' or 'plugin:name', with an output name only when the input is a path, and fixed arguments of at most 200 letters, digits, dashes and . _ : / = , + with one space between two; nothing was saved");

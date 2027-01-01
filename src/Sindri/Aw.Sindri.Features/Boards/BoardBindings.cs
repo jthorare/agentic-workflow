@@ -163,7 +163,8 @@ internal sealed partial class BoardBindings(
             return clash;
         }
 
-        if (await SecondWorkflow(id, r.Board.Id, (r.Column, r.Event, r.Slug is not null, r.Skills is not null), cancellationToken).ConfigureAwait(false) is { } second)
+        var rule = (r.Column, r.Event, r.Slug is not null, r.Skills is not null);
+        if (await SecondWorkflow(id, r.Board.Id, rule, cancellationToken).ConfigureAwait(false) is { } second)
         {
             return second;
         }
@@ -231,7 +232,8 @@ internal sealed partial class BoardBindings(
     private static string RevisionKey(BoardBindingId id, long revision) => string.Create(CultureInfo.InvariantCulture, $"board.binding:{id.Value}:r{revision}");
     private static BoardBindingId ParseOrDeriveId(SaveBoardBindingRequest request, ResolvedBinding r) =>
         !string.IsNullOrWhiteSpace(request.Id) && BoardBindingId.TryFrom(request.Id.Trim(), out var parsed)
-            ? parsed : BoardBindingRules.IdFor(r.Board.Id, r.Column, r.Event, r.Skills is null ? r.Slug?.Value ?? string.Empty : string.Empty, request.ActionName);
+            ? parsed
+            : BoardBindingRules.IdFor(r.Board.Id, r.Column, r.Event, (r.Skills is null ? r.Slug?.Value : null) ?? string.Empty, request.ActionName);
     private static string? NormalizedAction(string eventKind, string? actionName) => string.Equals(eventKind, BoardBindingRules.EventAction, StringComparison.Ordinal) ? actionName?.Trim() : null;
     private sealed record ResolvedBinding(BoardRow Board, WorkflowSlug? Slug, int ActiveRevision, string? SpecHash, string Column, string Event, string? OutcomeDestination, IReadOnlyList<BoardColumnSkill>? Skills, int? MaxAutoEntries)
     {

@@ -18,7 +18,8 @@ internal static partial class WorkflowMarks
     /// <summary>SND-AUTH-002 when <paramref name="caller"/> may not link <paramref name="reference"/>, else null. The log line leaves the reference's text out.</summary>
     internal static Error? Refusal(CallerContext caller, string? reference, ILogger logger)
     {
-        if (Prefix(reference) is not { } prefix || (caller.Class == CallerClass.Service && string.Equals(caller.Actor, WorkflowActor, StringComparison.Ordinal)))
+        var byWorkflow = caller.Class == CallerClass.Service && string.Equals(caller.Actor, WorkflowActor, StringComparison.Ordinal);
+        if (Prefix(reference) is not { } prefix || byWorkflow)
         {
             return null;
         }

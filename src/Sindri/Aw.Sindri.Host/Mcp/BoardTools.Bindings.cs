@@ -93,7 +93,8 @@ internal static partial class BoardTools
         var filter = ReadBindingFilter(arguments);
         var order = ReadWorkflowOrder(arguments);
         var error = McpArguments.FirstError(
-            refused, McpArguments.Failed(order), McpArguments.Failed(board), McpArguments.Failed(column), McpArguments.Failed(ev), McpArguments.Failed(workflow),
+            refused, McpArguments.Failed(order),
+            McpArguments.Failed(board), McpArguments.Failed(column), McpArguments.Failed(ev), McpArguments.Failed(workflow),
             McpArguments.Failed(actionName), McpArguments.Failed(outcome), McpArguments.Failed(id), McpArguments.Failed(filter),
             McpArguments.Failed(skills), McpArguments.Failed(offered), McpArguments.Failed(routes), McpArguments.Failed(limit),
             McpArguments.Failed(memory));
@@ -117,7 +118,8 @@ internal static partial class BoardTools
     private static bool IsColumnRuleCall(IDictionary<string, JsonElement>? arguments) =>
         arguments is not null
         && (arguments.ContainsKey("skills") || arguments.ContainsKey("workflows") || arguments.ContainsKey("workflowOrder")
-            || (arguments.TryGetValue("workflow", out var workflow) && workflow.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(workflow.GetString()))
+            || (arguments.TryGetValue("workflow", out var workflow) && workflow.ValueKind == JsonValueKind.String
+                && string.IsNullOrWhiteSpace(workflow.GetString()))
             || arguments.ContainsKey("memoryNames") || arguments.ContainsKey("memoryLimit") || arguments.ContainsKey("clearMemoryNames"));
 
     private static Result<EnterWorkflowOrder?> ReadWorkflowOrder(IDictionary<string, JsonElement>? arguments)

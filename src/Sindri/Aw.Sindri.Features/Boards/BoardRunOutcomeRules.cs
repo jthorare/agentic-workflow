@@ -40,7 +40,8 @@ internal static class BoardRunOutcomeRules
             { Binding.OutcomeDestination: { } destination } when string.Equals(destination, facts.Card.Column, StringComparison.OrdinalIgnoreCase) => BoardAutoMoveReasons.AlreadyThere,
             { Touched: { } touched } => touched,
             { Binding: null } => BoardAutoMoveReasons.BindingChanged,
-            { Binding: { Skills: not null, OutcomeDestination: null or "" } binding } when binding.Revision == trigger.BindingRevision => BoardAutoMoveReasons.OutcomeStays,
+            { Binding: { Skills: not null, OutcomeDestination: null or "" } binding }
+                when binding.Revision == trigger.BindingRevision => BoardAutoMoveReasons.OutcomeStays,
             { Binding: { } binding } when binding.Revision != trigger.BindingRevision || binding.OutcomeDestination is not { Length: > 0 } => BoardAutoMoveReasons.BindingChanged,
             { Binding.OutcomeDestination: { } destination } when BoardAutoChain.Stops(facts.History, destination, entered: false, facts.MaxEntries) => BoardAutoMoveReasons.ChainStopped,
             _ => BoardAutoMoveReasons.Moved,
@@ -61,7 +62,8 @@ internal static class BoardRunOutcomeRules
             { Touched: { } touched } => touched,
             { Binding: null or { Paused: true } or { Disabled: true } } => BoardAutoMoveReasons.BindingChanged,
             { Binding: { } binding } when binding.Revision != trigger.BindingRevision => BoardAutoMoveReasons.BindingChanged,
-            { Binding: { } binding } when !string.Equals(binding.Column, facts.Card.Column, StringComparison.OrdinalIgnoreCase) => BoardAutoMoveReasons.MovedMeanwhile,
+            { Binding: { } binding }
+                when !string.Equals(binding.Column, facts.Card.Column, StringComparison.OrdinalIgnoreCase) => BoardAutoMoveReasons.MovedMeanwhile,
             { Binding.Skills: [_, ..] } => BoardAutoMoveReasons.NeedsSkill,
             _ => BoardAutoMoveReasons.OutcomeStays,
         };

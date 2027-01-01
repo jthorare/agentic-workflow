@@ -68,9 +68,13 @@ internal sealed class SaveBoardBindingService(BoardBindings bindings, IProjector
 
         // why: an agent that may rewrite the rule could take away the check its own work has to pass
         var column = request.Column?.Trim();
-        var pinned = await bindings.Pins(request.Board, b => b is { Disabled: false, Skills: not null } && string.Equals(b.Column, column, StringComparison.OrdinalIgnoreCase), cancellationToken).ConfigureAwait(false);
+        var pinned = await bindings.Pins(
+            request.Board,
+            b => b is { Disabled: false, Skills: not null } && string.Equals(b.Column, column, StringComparison.OrdinalIgnoreCase),
+            cancellationToken).ConfigureAwait(false);
         return pinned.IsError ? pinned.Error
-            : pinned.Value ? SindriErrors.AuthRefused.With("this column's rule runs a workflow, so only a person changes it; nothing was saved (fix: propose the change to the owner)")
+            : pinned.Value ? SindriErrors.AuthRefused.With("this column's rule runs a workflow, so only a person changes it; nothing was saved "
+                + "(fix: propose the change to the owner)")
             : null;
     }
 
@@ -78,7 +82,8 @@ internal sealed class SaveBoardBindingService(BoardBindings bindings, IProjector
     {
         if (request.PinsWorkflow)
         {
-            return SindriErrors.AuthRefused.With("only a person makes or changes a rule that runs a workflow; nothing was saved (fix: propose the rule to the owner)");
+            return SindriErrors.AuthRefused.With("only a person makes or changes a rule that runs a workflow; nothing was saved (fix: propose "
+                + "the rule to the owner)");
         }
 
         // why: the agent follows guidance as an instruction, so an agent must not write it (issue 6858)

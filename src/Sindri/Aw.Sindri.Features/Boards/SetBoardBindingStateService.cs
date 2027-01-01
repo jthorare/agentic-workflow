@@ -22,10 +22,14 @@ internal sealed class SetBoardBindingStateService(BoardBindings bindings, ICalle
 
         if (!OwnerCaller.IsPerson(caller.Value))
         {
-            var pinned = await bindings.Pins(request.Board, b => string.Equals(b.Id.Value, request.BindingId, StringComparison.Ordinal), cancellationToken).ConfigureAwait(false);
+            var pinned = await bindings.Pins(
+                request.Board, b => string.Equals(b.Id.Value, request.BindingId, StringComparison.Ordinal), cancellationToken).ConfigureAwait(false);
             if (pinned.IsError || pinned.Value)
             {
-                return pinned.IsError ? pinned.Error : SindriErrors.AuthRefused.With("this rule runs a workflow, so only a person pauses it or switches it on or off; nothing was changed (fix: ask the owner)");
+                return pinned.IsError
+                    ? pinned.Error
+                    : SindriErrors.AuthRefused.With("this rule runs a workflow, so only a person pauses it or switches it on or off; "
+                        + "nothing was changed (fix: ask the owner)");
             }
         }
 

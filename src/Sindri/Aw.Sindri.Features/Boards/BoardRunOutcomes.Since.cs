@@ -56,14 +56,17 @@ internal sealed partial class BoardRunOutcomes
             return binding.Error;
         }
 
-        var history = await store.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
+        var history = await store.Views.Where<BoardCardHistoryRow>(
+            ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
         if (history.IsError)
         {
             return history.Error;
         }
 
         var limit = await Limit(card.Board, binding.Value?.OutcomeDestination, cancellationToken).ConfigureAwait(false);
-        return limit.IsError ? limit.Error : new BoardRunFacts(card, board.Value is { Archived: false } activeBoard ? activeBoard : null, binding.Value, touched, history.Value, limit.Value);
+        return limit.IsError
+            ? limit.Error
+            : new BoardRunFacts(card, board.Value is { Archived: false } activeBoard ? activeBoard : null, binding.Value, touched, history.Value, limit.Value);
     }
 
     // the limit belongs to the column the card would enter, so it is read from that column's own rules

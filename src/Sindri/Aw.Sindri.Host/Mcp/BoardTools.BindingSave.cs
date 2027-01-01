@@ -16,14 +16,23 @@ internal static partial class BoardTools
     private static Tool BindingSaveTool { get; } = new()
     {
         Name = BindingSave,
-        Description = "Create or update a board column rule. With 'workflow': a column-to-workflow binding that pins the workflow's active revision and spec hash; self-trigger loops and inactive workflows are refused. Only a person saves or changes a rule with a workflow; an agent session is refused with SND-AUTH-002. With 'skills' and event 'enter': the first skill is typed to the card's agent. With both: the workflow runs first, its run_outcome 'needs_skill' sends the first skill, 'done' moves the card to outcomeDestination when auto-move is on, and any other end leaves the card. A move by a person, an agent or a run sends it, and so does a pull request that moves the card to In Review. Linear sync, a pasted issue, adding a card and accepting from triage don't. A skill name is checked only when the board has a repo with a checkout on this computer; else it is saved unchecked and the card says when its agent has no such skill. Claude Code, Codex and Antigravity can run one.",
+        Description = "Create or update a board column rule. With 'workflow': a column-to-workflow binding that pins the workflow's active "
+            + "revision and spec hash; self-trigger loops and inactive workflows are refused. Only a person saves or changes a rule with a "
+            + "workflow; an agent session is refused with SND-AUTH-002. With 'skills' and event 'enter': the first skill is typed to the card's "
+            + "agent. With both: the workflow runs first, its run_outcome 'needs_skill' sends the first skill, 'done' moves the card to "
+            + "outcomeDestination when auto-move is on, and any other end leaves the card. A move by a person, an agent or a run sends it, and "
+            + "so does a pull request that moves the card to In Review. Linear sync, a pasted issue, adding a card and accepting from triage "
+            + "don't. A skill name is checked only when the board has a repo with a checkout on this computer; else it is saved unchecked and "
+            + "the card says when its agent has no such skill. Claude Code, Codex and Antigravity can run one.",
         InputSchema = ContextTools.Schema(new JsonObject
         {
             ["board"] = BoardIdProp,
             ["column"] = ContextTools.Property("string", "Board column name to watch (case-insensitive match)"),
             ["event"] = ContextTools.Property("string", "Trigger event kind: 'enter', 'exit' or 'action'", bounds: new ContextTools.PropertyBounds(Allowed: ["enter", "exit", "action"])),
-            ["workflow"] = ContextTools.Property("string", "Owner-only: active workflow slug to dispatch, e.g. bug-to-pr. With 'skills' it runs before them. On a column's own rule, left out keeps the rule's workflow and an empty string takes it away"),
-            ["workflowOrder"] = ContextTools.Property("string", "When the workflow of a column's own rule runs; it is the default. Given without 'skills', it adds the workflow to the column's saved rule", bounds: new ContextTools.PropertyBounds(Allowed: [BeforeSkills])),
+            ["workflow"] = ContextTools.Property("string", "Owner-only: active workflow slug to dispatch, e.g. bug-to-pr. With 'skills' it runs "
+                + "before them. On a column's own rule, left out keeps the rule's workflow and an empty string takes it away"),
+            ["workflowOrder"] = ContextTools.Property("string", "When the workflow of a column's own rule runs; it is the default. Given without "
+                + "'skills', it adds the workflow to the column's saved rule", bounds: new ContextTools.PropertyBounds(Allowed: [BeforeSkills])),
             ["skills"] = new JsonObject
             {
                 ["type"] = "array",
@@ -45,7 +54,8 @@ internal static partial class BoardTools
             ["workflows"] = new JsonObject
             {
                 ["type"] = "array",
-                ["description"] = "Slugs of active workflows the column offers its card's agent, 20 at most; for a column's own rule. Left out, the list stays; empty, it is cleared. The column's guidance is written by a person only.",
+                ["description"] = "Slugs of active workflows the column offers its card's agent, 20 at most; for a column's own rule. Left out, "
+                    + "the list stays; empty, it is cleared. The column's guidance is written by a person only.",
                 ["items"] = new JsonObject { ["type"] = "string" },
             },
             ["memoryNames"] = new JsonObject
@@ -60,7 +70,8 @@ internal static partial class BoardTools
                 "boolean",
                 "Owner-only: when true, clears both memoryNames and memoryLimit on the column rule. Agent sessions are refused with SND-AUTH-002"),
             ["actionName"] = ContextTools.Property("string", "Required action name when event is 'action'"),
-            ["outcomeDestination"] = ContextTools.Property("string", "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled. With 'skills': also the column for 'done' of the last skill, whatever auto-move says"),
+            ["outcomeDestination"] = ContextTools.Property("string", "Optional column to move the card to when the bound workflow succeeds and "
+                + "auto-move is enabled. With 'skills': also the column for 'done' of the last skill, whatever auto-move says"),
             ["outcomeRoutes"] = RoutesProp(),
             ["maxAutoEntries"] = Limit(),
             ["id"] = ContextTools.Property("string", "Optional existing binding id ('bnd_...') to update in place"),

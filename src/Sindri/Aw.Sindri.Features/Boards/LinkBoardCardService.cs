@@ -15,7 +15,9 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="views">Says whether Sindri launched the session a link names.</param>
 /// <param name="callers">The caller.</param>
 /// <param name="logger">Notes a refused proof or review mark.</param>
-internal sealed class LinkBoardCardService(IBoardCards cards, ICardAutomationGate gate, IViewReader views, ICallerContextAccessor callers, ILogger<LinkBoardCardService> logger) : IService<LinkBoardCardRequest, BoardCardResponse>
+internal sealed class LinkBoardCardService(
+    IBoardCards cards, ICardAutomationGate gate, IViewReader views, ICallerContextAccessor callers, ILogger<LinkBoardCardService> logger)
+    : IService<LinkBoardCardRequest, BoardCardResponse>
 {
     public async ValueTask<Result<BoardCardResponse>> Handle(LinkBoardCardRequest request, CancellationToken cancellationToken)
     {

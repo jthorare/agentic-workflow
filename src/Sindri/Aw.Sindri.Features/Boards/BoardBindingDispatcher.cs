@@ -124,12 +124,10 @@ internal sealed partial class BoardBindingDispatcher(
         return skills.IsError ? skills.Error : new DispatchBatch(entries, plans) { Skills = skills.Value };
     }
 
-    // why: a column's own rule that pins a workflow sends its skills when the run asks for them (BoardRunOutcomes), not beside it
-    private static bool RunsWorkflow(BoardBindingRow binding, BoardBindingTransition transition) =>
-        binding.Skills is null || (binding.Workflow is not null && !transition.SkillsOnly);
-
     private static bool NeedsWorkflowLookup(BoardBindingRow binding, BoardCardRow card, BoardRow board, BoardBindingTransition transition) =>
-        binding.Workflow is not null && BoardBindingRules.Evaluate(binding, card, board, transition, new BoardBindingWorkflowState(binding.WorkflowRevision, binding.SpecHash)).ShouldDispatch;
+        binding.Workflow is not null
+        && BoardBindingRules.Evaluate(
+            binding, card, board, transition, new BoardBindingWorkflowState(binding.WorkflowRevision, binding.SpecHash)).ShouldDispatch;
 
     private async ValueTask<Result<(BoardBindingDispatchEntry? Entry, DispatchPlan? Plan)>> PlanOne(BoardBindingRow binding, PlanContext context, CancellationToken ct)
     {
@@ -281,7 +279,8 @@ internal sealed partial class BoardBindingDispatcher(
         };
         if (binding.OutcomeDestination is { Length: > 0 } || binding.Skills is not null)
         {
-            trigger[BoardRunTrigger.CardVersionField] = card.Version;   // why: the outcome move (issue 5567) and the skills after the run happen only when nobody moved the card since this version
+            // why: the outcome move (issue 5567) and the skills after the run happen only when nobody moved the card since this version
+            trigger[BoardRunTrigger.CardVersionField] = card.Version;
         }
 
         return trigger.ToJsonString();

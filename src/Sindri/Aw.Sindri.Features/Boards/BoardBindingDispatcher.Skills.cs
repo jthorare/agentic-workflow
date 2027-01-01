@@ -27,6 +27,10 @@ internal sealed partial class BoardBindingDispatcher
     private static IReadOnlyList<BoardBindingRow> Rules(BoardBindingTransition transition, IReadOnlyList<BoardBindingRow> bindings) =>
         transition.SkillsOnly ? [.. bindings.Where(static b => b.Skills is not null)] : bindings;
 
+    // why: a column's own rule that pins a workflow sends its skills when the run asks for them (BoardRunOutcomes), not beside it
+    private static bool RunsWorkflow(BoardBindingRow binding, BoardBindingTransition transition) =>
+        binding.Skills is null || (binding.Workflow is not null && !transition.SkillsOnly);
+
     private async ValueTask<Result<List<SkillPlan>>> PlanSkills(
         IEnumerable<BoardBindingRow> bindings, PlanContext context, List<BoardBindingDispatchEntry> skipped, CancellationToken ct)
     {
@@ -92,7 +96,8 @@ internal sealed partial class BoardBindingDispatcher
 
     /// <summary>Sends the skill after the one that <paramref name="run"/> says is done, from the list the card entered the column with.</summary>
     internal async ValueTask<Result<BoardBindingDispatchEntry>> SendNext(BoardBindingRow rule, BoardCardRow card, ColumnSequence run, CancellationToken ct) =>
-        await SendPlanned(new SkillPlan(rule, card, run.Skills[run.Position], run.Entry) { Skills = run.Skills, Position = run.Position + 1 }, ct).ConfigureAwait(false);
+        await SendPlanned(
+            new SkillPlan(rule, card, run.Skills[run.Position], run.Entry) { Skills = run.Skills, Position = run.Position + 1 }, ct).ConfigureAwait(false);
 
     // why: the key names the stay in the column, so a repeat sends nothing twice and a move back sends again; the try stays 1
     private async ValueTask<Result<BoardBindingDispatchEntry>> Send(SkillPlan plan, LeaseGrant grant, CancellationToken ct)

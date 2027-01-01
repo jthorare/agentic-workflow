@@ -54,7 +54,8 @@ internal sealed partial class BoardBindings
             return circle;
         }
 
-        if (!request.Disabled && await SecondWorkflow(current.Id, current.Board, (current.Column, current.Event, current.Workflow is not null, current.Skills is not null), cancellationToken).ConfigureAwait(false) is { } second)
+        var rule = (current.Column, current.Event, current.Workflow is not null, current.Skills is not null);
+        if (!request.Disabled && await SecondWorkflow(current.Id, current.Board, rule, cancellationToken).ConfigureAwait(false) is { } second)
         {
             return second;
         }
@@ -62,7 +63,8 @@ internal sealed partial class BoardBindings
         return await WriteState(request, current, grant, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<BoardBindingResponse>> WriteState(SetBoardBindingStateRequest request, BoardBindingRow current, LeaseGrant grant, CancellationToken cancellationToken)
+    private async ValueTask<Result<BoardBindingResponse>> WriteState(
+        SetBoardBindingStateRequest request, BoardBindingRow current, LeaseGrant grant, CancellationToken cancellationToken)
     {
         var nextRev = current.Revision + 1;
         var payload = new BoardBindingStateSet(current.Id, current.Board, request.Paused, request.Disabled, nextRev);
@@ -73,8 +75,7 @@ internal sealed partial class BoardBindings
             return appended.Error;
         }
 
-        return appended.Value.AlreadyRecorded
-            ? Conflict(current.Id, nextRev)
-            : new BoardBindingResponse(current with { Paused = request.Paused, Disabled = request.Disabled, Revision = nextRev, UpdatedAt = entry.Envelope.OccurredAt }, appended.Value.Sequence);
+        var changed = current with { Paused = request.Paused, Disabled = request.Disabled, Revision = nextRev, UpdatedAt = entry.Envelope.OccurredAt };
+        return appended.Value.AlreadyRecorded ? Conflict(current.Id, nextRev) : new BoardBindingResponse(changed, appended.Value.Sequence);
     }
 }

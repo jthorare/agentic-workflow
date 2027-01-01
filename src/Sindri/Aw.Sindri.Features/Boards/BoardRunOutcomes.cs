@@ -224,7 +224,8 @@ internal sealed partial class BoardRunOutcomes(BoardBindings store, IWorkflowRun
     private static BoardBindingTransition Transition(BoardRunTrigger trigger, (BoardCardId Id, long Version) card, string? from, string to) =>
         new(card.Id, card.Version, BoardBindingRules.EventEnter, from, to, OriginBinding: trigger.Binding);
 
-    private async ValueTask<Result<Outcome>> MoveUnderLock(WorkflowRunId run, BoardRunTrigger trigger, Ending ending, BoardCardRow card, CancellationToken cancellationToken)
+    private async ValueTask<Result<Outcome>> MoveUnderLock(
+        WorkflowRunId run, BoardRunTrigger trigger, Ending ending, BoardCardRow card, CancellationToken cancellationToken)
     {
         var since = await Since(run, trigger, card, cancellationToken).ConfigureAwait(false);
         if (since.IsError)
