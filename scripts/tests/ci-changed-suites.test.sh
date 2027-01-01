@@ -46,7 +46,7 @@ picks() {
   g reset -q --hard "$base"
   for f in "$@"; do mkdir -p "$(dirname "$repo/$f")"; printf '# more\n' >> "$repo/$f"; done
   g add -A && g commit -qm change
-  got="$(BASH_TESTS_ROOT="$repo" BASH_TESTS_EXCLUDED="" BASH_TESTS_SERIAL="" bash "$SELECT" "$base" 2>&1 | LC_ALL=C sort | tr '\n' ' ')"
+  got="$(BASH_TESTS_ROOT="$repo" BASH_TESTS_EXCLUDED="" BASH_TESTS_SERIAL="" bash "$SELECT" "$base" 2>"$TMP/err" | LC_ALL=C sort | tr '\n' ' ')"
   [ "${got% }" = "$want" ] && ok "$what" || fail "$what: wanted '$want', got '${got% }'"
 }
 

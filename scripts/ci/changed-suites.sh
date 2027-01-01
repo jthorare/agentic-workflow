@@ -6,6 +6,9 @@
 # several scripts share (run.sh, install.sh) counts only with its folder. A script that a suite reaches through another
 # script is not followed: the macOS job in ci.yml runs every suite.
 #
+# One suite is left out, with a line on stderr: ci-runner-parity.test.sh runs other suites again under macOS-like tools
+# and alone takes about 9 minutes on Linux, more than the job's 10 with the rest. macOS CI and the full run on main run it.
+#
 # Usage: scripts/ci/changed-suites.sh <base>    one suite per line, from the runner's own list (bash-tests.sh --list)
 # Exit: 0 (also when nothing is selected), 2 usage or a diff that can't be read.
 # Bash 3.2 compatible.
@@ -47,5 +50,11 @@ while IFS= read -r file; do
   selected="$selected$(naming "$word")"$'\n'"$prefix$stem.test.sh"$'\n'"${prefix}tests/$stem.test.sh"$'\n'
 done <<<"$changed"
 
-# Only what the runner runs, each once.
-printf '%s\n' "$suites" | { grep -xF -f <(printf '%s' "$selected" | sed '/^$/d'; echo '//none//') || true; }
+# Only what the runner runs, each once, without the one that is too slow for the job.
+slow=scripts/tests/ci-runner-parity.test.sh
+picked="$(printf '%s\n' "$suites" | { grep -xF -f <(printf '%s' "$selected" | sed '/^$/d'; echo '//none//') || true; })"
+if grep -qxF "$slow" <<<"$picked"; then
+  echo "changed-suites: $slow is left out, it takes longer than this job may" >&2
+  picked="$(grep -vxF "$slow" <<<"$picked" || true)"
+fi
+[ -z "$picked" ] || printf '%s\n' "$picked"
