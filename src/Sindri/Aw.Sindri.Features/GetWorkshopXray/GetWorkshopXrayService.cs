@@ -1,11 +1,10 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Text;
-using Aw.Sindri.Core.Workshop;
-using Aw.Sindri.Core.Workshop.Otel;
-using Aw.Sindri.Core.Workshop.Proxy;
+using Aw.Workshop.Core;
+using Aw.Workshop.Core.Otel;
+using Aw.Workshop.Core.Proxy;
 
 namespace Aw.Sindri.Features.GetWorkshopXray;
 
@@ -31,7 +30,7 @@ internal sealed class GetWorkshopXrayService(
         if (run is null)
         {
             return ValueTask.FromResult<Result<GetWorkshopXrayResponse>>(
-                SindriErrors.WorkshopRunUnknown.With("Sindri knows no such run since it started (sindri workshop status)"));
+                WorkshopErrors.WorkshopRunUnknown.With("Sindri knows no such run since it started (sindri workshop status)"));
         }
 
         return ValueTask.FromResult<Result<GetWorkshopXrayResponse>>(Build(run, xray.ReadTelemetry(run.Id)));

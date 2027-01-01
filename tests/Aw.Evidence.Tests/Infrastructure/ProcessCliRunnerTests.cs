@@ -50,6 +50,17 @@ public sealed class ProcessCliRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task Our_own_judge_gets_the_callers_PATH_HOME_and_USER_and_nothing_else_of_it()
+    {
+        var tool = StubCommand.Write(_root, "envs", "printf '%s|%s|%s|%s' \"$PATH\" \"$HOME\" \"$USER\" \"${OTHER-unset}\"");
+        var runner = new ProcessCliRunner(TimeSpan.FromSeconds(20), caller: static name => name switch { "PATH" => "/opt/models:/usr/bin:/bin", "HOME" => "/home/dev", "USER" => "dev", _ => "leaked" });
+
+        var outcome = await runner.RunAsync(Invoke(tool), TestContext.Current.CancellationToken);
+
+        Assert.Equal("/opt/models:/usr/bin:/bin|/home/dev|dev|unset", outcome.Value.Stdout);
+    }
+
+    [Fact]
     public async Task Standard_input_reaches_the_program()
     {
         var tool = StubCommand.Write(_root, "echo-in", "cat");
