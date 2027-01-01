@@ -128,4 +128,8 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.Canvas}" />
     <Setter Property="FontWeight" Value="Bold" />
   </Style>
+  <Style Selector="ToggleSwitch">
+    <Setter Property="MinWidth" Value="44" />
+    <Setter Property="MinHeight" Value="44" />
+  </Style>
 </Styles>
