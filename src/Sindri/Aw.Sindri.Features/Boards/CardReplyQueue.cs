@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
@@ -12,6 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Keeps a reply for the end of the agent's turn (issue 6030). The order of a card's replies is the order they arrive in: while one waits, a later
 /// one waits too or is refused, and an uncertain one blocks all until a person releases it, so that none overtakes it unseen.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardReplyQueue(ICardWakes wakes, ILaunchSignals files, ICallerContextAccessor callers, CardReplyTargets targets, ITextScrubber scrubber)
 {
     private const string NoHook = "Sent now: this agent does not report the end of its turn, so a message can't wait for it.";

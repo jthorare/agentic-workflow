@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -21,6 +22,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="events">Reads payloads.</param>
 /// <param name="callers">The caller; a read needs one.</param>
 /// <param name="clock">The end of the period.</param>
+[AwQuery]
 internal sealed class GetBoardNumbersService(IBoardViewReader views, ILedgerReader ledger, EventFactory events,
     ICallerContextAccessor callers, TimeProvider clock) : IService<GetBoardNumbersRequest, GetBoardNumbersResponse>
 {

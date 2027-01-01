@@ -1,3 +1,4 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
@@ -10,6 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Decides which text brings the brief of a card's column to its agent (issue 6858, docs/teams/linux/seams.md "The brief of a column"): each skill line, and in a column
 /// without a skill the next text, once. A brief that can't be read, written or recorded never holds a text back.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class CardBriefing(ICardColumnBrief briefs, CardReplyTargets targets, ILaunchSignals files,
     CardBriefRecords records, IBoardCards cards, ITextScrubber scrubber, ILogger<CardBriefing> logger)
 {

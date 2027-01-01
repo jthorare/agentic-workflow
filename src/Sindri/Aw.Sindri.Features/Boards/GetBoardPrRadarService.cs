@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -17,6 +18,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="composer">Composes a board with its open PRs.</param>
 /// <param name="status">How fresh the views are.</param>
 /// <param name="callers">The caller; a read needs one.</param>
+[AwQuery]
 internal sealed class GetBoardPrRadarService(IBoardViewReader views, OpenPrBoardComposer composer, IProjectorStatus status,
     ICallerContextAccessor callers) : IService<GetBoardPrRadarRequest, GetBoardPrRadarResponse>
 {

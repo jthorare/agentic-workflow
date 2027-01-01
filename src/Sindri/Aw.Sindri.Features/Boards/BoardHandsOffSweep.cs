@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
@@ -15,6 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="progress">How far the views are.</param>
 /// <param name="gate">The cards' locks.</param>
 /// <param name="runs">Cancels a card's runs.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BoardHandsOffSweep(IBoardViewReader views, IBoardLedger ledger,
     IProjectorStatus progress, ICardAutomationGate gate, BoardCardRunStop runs)
 {

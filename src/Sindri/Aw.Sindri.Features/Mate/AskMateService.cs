@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.CardContracts;
@@ -11,6 +12,7 @@ using Aw.Sindri.Core.PhonePush;
 namespace Aw.Sindri.Features.Mate;
 
 /// <summary>Sends a card agent's question to the home Mate once and waits for its answer (issue 6109).</summary>
+[AwUngatedCommand]
 internal sealed class AskMateService(MateSeats seats, IMateTerminal terminal, MateAskGate gate, MateAskRights rights, IPhoneSends phones)
     : IService<AskMateRequest, MateAskView>
 {

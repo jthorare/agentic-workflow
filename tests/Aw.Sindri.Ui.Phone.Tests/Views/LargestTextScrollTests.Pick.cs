@@ -138,7 +138,8 @@ public sealed partial class LargestTextScrollTests
         Assert.True(page.Extent.Height > page.Viewport.Height + Edge && page.Offset.Y <= Edge, "the page is not long, or not at its start");
         Assert.InRange(window.Height - Area(note, window).Bottom, Reach, 3 * Reach);
         var titles = view.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible && t.Text?.StartsWith("Title of ", StringComparison.Ordinal) == true).ToList();
-        var picked = titles.Single(static t => string.Equals(t.Text, "Title of DEC-3", StringComparison.Ordinal));
-        Assert.True(Seen(picked, window).Height <= 0, $"the picked card shows {Seen(picked, window)}");
+        var picked = titles.SingleOrDefault(static t => string.Equals(t.Text, "Title of DEC-3", StringComparison.Ordinal));
+        // why: a card that far from the strip may not be made at all
+        Assert.True(picked is null || Seen(picked, window).Height <= 0, $"the picked card shows {(picked is null ? default : Seen(picked, window))}");
     }
 }

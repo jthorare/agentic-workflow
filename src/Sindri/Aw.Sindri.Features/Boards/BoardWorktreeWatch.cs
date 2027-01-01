@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Scheduling;
@@ -19,6 +20,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="heads">The open PRs with their head repo and branch.</param>
 /// <param name="repos">The 'owner/name' of a checkout.</param>
 /// <param name="events">Writes the events.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BoardWorktreeWatch(IBoardViewReader views, IProjectorStatus status,
     IWorktreeRegistry registry, IOpenPrHeads heads, BoardRepos repos, WorktreeEvents events)
 {

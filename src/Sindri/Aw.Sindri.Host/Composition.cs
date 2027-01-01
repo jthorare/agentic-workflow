@@ -112,8 +112,9 @@ internal static partial class Composition
             .AddPullRequests(environment)   // IPullRequests over the forge the approved profile names (workflow.forge; compose edge to Aw.Forge.Infrastructure in Forge/ForgeAdapters)
             .AddScoped<IDoctorChecks, ForgeHostsDoctorChecks>().AddScoped<IDoctorChecks, Skills.SkillsDoctorChecks>()   // the 'forge:hosts' row (issue 6849) and the 'skills:' rows (skill flows spec §3.2)
             .AddEvolution(environment, StartChild).AddSindriHost().AddSindriRemote(environment, StateHome(environment), StartChild).AddMateForwarder()
+            .AddSingleton(sp => new ExecutorSettings(sp.GetRequiredService<SindriSettings>().Home, ExecutorSettings.DataDirOf(environment)))
             .AddScoped<IDoctorChecks>(sp => new ExecutorDoctorChecks(   // the 'executor' row (#5510): none unless scripts/install-executor.sh turned the gateway on
-                new ExecutorSettings(sp.GetRequiredService<SindriSettings>().Home, ExecutorSettings.DataDirOf(environment)), ExecutorDoctorChecks.LoopbackClient));
+                sp.GetRequiredService<ExecutorSettings>(), ExecutorDoctorChecks.LoopbackClient));
 
     private static IServiceCollection AddDomainPorts(this IServiceCollection services)
         => services

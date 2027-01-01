@@ -12,6 +12,17 @@ public sealed class DomainCycleRulesTests
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
     }
 
+    [Fact]
+    public void Generated_registrations_can_name_board_implementations_but_feature_callers_cannot()
+    {
+        const string features = "Aw.Sindri.Features";
+        const string boards = "Aw.Sindri.Features.Boards";
+        Assert.False(DomainCycleRules.Forbidden(features, boards, "BoardCards", "GeneratedServiceCollectionExtensions"));
+        Assert.True(DomainCycleRules.Forbidden(features, "Aw.Sindri.Core.Boards", "BoardNumbersFold", "GeneratedServiceCollectionExtensions"));
+        Assert.True(DomainCycleRules.Forbidden(features, boards, "BoardCards", "CardLookup"));
+        Assert.True(DomainCycleRules.Forbidden(features + ".Mate", boards, "BoardCards", "GeneratedServiceCollectionExtensions"));
+    }
+
     [Theory]
     [InlineData("Core.Sandbox.Plan", "Core.Launch", "LaunchRequest")]
     [InlineData("Host.Sandbox", "Core.Views", "IViewReader")]

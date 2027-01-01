@@ -10,18 +10,6 @@ internal sealed partial class HomeViewModel
     /// <summary>Sets a value indicating whether another page stands over the tabs.</summary>
     internal bool IsCovered { private get; set; }
 
-    /// <summary>Gets a value indicating whether the tabs are just coming on the screen: no finger is on them yet, and nobody saw the banner.</summary>
-    internal bool IsComingUp { get; private set; }
-
-    /// <summary>Follows the link as the tabs come on the screen.</summary>
-    /// <param name="state">The link.</param>
-    internal void ComeUp(LinkState state)
-    {
-        IsComingUp = true;
-        Follow(state);
-        IsComingUp = false;
-    }
-
     private void Tell()
     {
         var up = Reached();
@@ -41,6 +29,7 @@ internal sealed partial class HomeViewModel
         foreach (var page in Pages)
         {
             var seen = Sheet is null && page.IsShown;
+            page.Model.Reachable(live);
             page.Model.Keep(waiting && seen);
             page.Tell(live && seen);
         }

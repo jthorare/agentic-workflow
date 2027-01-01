@@ -12,6 +12,7 @@ using Aw.Sindri.Tests.Ledger;
 namespace Aw.Sindri.Tests.Workshop;
 
 /// <summary>Unit and integration tests for read-only repo MCP discovery, per-server approval + SHA-256 schema_digest pinning, and the bounded outbound stdio/HTTP MCP client.</summary>
+[Collection(WorkshopLoopbackPorts.Name)]
 public sealed class McpClientTests
 {
     [Fact, Trait("Lane", "unit")]
@@ -244,9 +245,10 @@ public sealed class McpClientTests
         public async ValueTask DisposeAsync()
         {
             await _stop.CancelAsync();
-            _listener.Stop();
-            await _loop;
+            // Close unblocks GetContextAsync and unregisters the prefix once. Stop followed by
+            // Close can try to bind the released port again on Unix.
             _listener.Close();
+            await _loop;
             _stop.Dispose();
         }
 

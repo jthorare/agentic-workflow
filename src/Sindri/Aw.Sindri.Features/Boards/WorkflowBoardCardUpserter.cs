@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -16,6 +17,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="views">Reads card hands-off state under the card lock.</param>
 /// <param name="ledger">Reads ledger head for view catch-up.</param>
 /// <param name="progress">Waits for views to reach ledger head.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class WorkflowBoardCardUpserter(
     UpsertBoardCardService upsertCard,
     IBoardCardDetails details,

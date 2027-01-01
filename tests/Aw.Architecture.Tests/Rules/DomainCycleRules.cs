@@ -38,7 +38,7 @@ internal static class DomainCycleRules
         var source = Domain(from);
         var destination = Domain(to);
         return destination == "Boards"
-            ? source != "Boards" && !RegistersBoards(from, origin)
+            ? source != "Boards" && !RegistersBoards(from, origin, to)
             : Reverse(source, destination, target);
     }
 
@@ -49,10 +49,11 @@ internal static class DomainCycleRules
         || (source == "CardContracts" && _cardDependencies.Contains(destination));
 
     // Composition names the concrete implementations. Application callers must use their interfaces.
-    private static bool RegistersBoards(string from, string origin) =>
+    private static bool RegistersBoards(string from, string origin, string to) =>
         (from == "Aw.Sindri.Core.Registration" && origin == "SindriCoreServiceCollectionExtensions")
         || (from == "Aw.Sindri.Infrastructure.Registration" && origin == "SindriInfrastructureServiceCollectionExtensions")
-        || (from == "Aw.Sindri.Features" && (origin == "BoardsServiceCollectionExtensions" || origin == "WorktreeServiceCollectionExtensions" || origin == "FixProofServiceCollectionExtensions"));
+        || (from == "Aw.Sindri.Features" && origin is "BoardsServiceCollectionExtensions" or "WorktreeServiceCollectionExtensions" or "FixProofServiceCollectionExtensions")
+        || (from == "Aw.Sindri.Features" && origin == "GeneratedServiceCollectionExtensions" && to.StartsWith("Aw.Sindri.Features.", StringComparison.Ordinal));
 
     private static string Domain(string name) => name.Split('.').ElementAtOrDefault(3) ?? string.Empty;
 

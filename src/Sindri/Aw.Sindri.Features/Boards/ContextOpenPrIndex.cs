@@ -6,6 +6,7 @@ using Aw.Context.Core.Records;
 using Aw.Context.Core.Sources;
 using Aw.Context.Core.Sync;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Profile;
@@ -20,6 +21,8 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 /// <param name="approvals">The profile: the repos and the context settings.</param>
 /// <param name="engine">Context's facade: the settings check, the GitHub source's state and the stored PR records.</param>
+[AwService(AwServiceLifetime.Scoped, typeof(IOpenPrHeads))]
+[AwService(AwServiceLifetime.Scoped, typeof(IOpenPrIndex))]
 internal sealed class ContextOpenPrIndex(IApprovedProfile approvals, IContextEngine engine) : IOpenPrIndex, IOpenPrHeads
 {
     private const string GithubSource = "github";

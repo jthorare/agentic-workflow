@@ -83,9 +83,9 @@ internal static class Usage
         "       sindri sandbox login <claude-code|codex>   sign the agent in to its own home, the one Steps use when sandbox.login.source is separate-login: "
             + "makes the home, installs the toolkit hooks into it, then runs the agent's sign-in on this terminal; an agent session may run it too; exit code "
             + "is the sign-in's, 2 for usage or a refusal",
-        "       sindri gateway stdio [--repo <name>]   a stdio MCP server for a provider to register: forwards to /sindri/mcp, reconnects across Sindri "
-            + "restarts with bounded backoff, answers SND-GW-002 after 30 s, sends tools/list_changed when the tools change; never starts Sindri; stdin "
-            + "ending exits 0",
+        "       sindri gateway stdio [--repo <name>] [--surface compact|full]   a stdio MCP server for a provider to register: forwards to /sindri/mcp, "
+            + "reconnects across Sindri restarts with bounded backoff, answers SND-GW-002 after 30 s, sends tools/list_changed when the tools change; "
+            + "never starts Sindri; stdin ending exits 0",
         "       sindri items [--state <s>] [--repo <r>] [--json] [--no-start]   the item list, the oldest first",
         "       sindri item add <title> [--repo <r>] [--no-start]   create an item: 'ITM-… created (sequence N)'",
         "       sindri handoff send <title> [--source <s>] [--repo <r>] [--branch <b>] [--prompt <text> | --prompt-file <file>] --goal <t> --current-state "
@@ -378,8 +378,8 @@ internal static class Usage
             + "and nothing otherwise, always exits 0; read-only, runs without the control plane",
         "       sindri sandbox learn off [--repo <repo>] [--json]   end network learn mode early for a repo, or every repo without --repo: a tightening, so "
             + "no approval; the next launch plans enforce mode (exit 0 done, 1 not running, 2 refused or invalid)",
-        "       sindri mcp register [--repo NAME] [--providers claude,codex,cursor|all] [--apply] [--json]   the per-repo registration of /sindri/mcp for "
-            + "Claude Code, Codex and Cursor (Claude Code alone without --providers; --apply writes them)",
+        "       sindri mcp register [--repo NAME] [--providers claude,codex,cursor|all] [--apply] [--json] [--transport stdio|http]   the per-repo "
+            + "registration of /sindri/mcp for Claude Code, Codex and Cursor (Claude Code alone without --providers; --apply writes them)",
         "       sindri context query <text> [--node K | --item I | --symbol S | --diff BASE..HEAD [--repo R]] [--depth N] [--hops H] [--concept ID] [--budget "
             + "N (ignored)] [--draft | --map-version V] [--limit N] [--offset N] [--json]   cited context from the running control plane; --limit/--offset "
             + "read only that page of ranked records, none = the whole answer (exit 1: not running, unknown anchor, refused)",

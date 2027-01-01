@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.CardContracts;
@@ -28,6 +29,9 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="progress">How far the views are.</param>
 /// <param name="scrubber">Redacts the text a card stores.</param>
 /// <param name="gate">The per-card automation lock, guarding automated revert reopens against a concurrent hands-off write.</param>
+[AwService(AwServiceLifetime.Scoped, typeof(IBoardCards))]
+[AwService(AwServiceLifetime.Scoped, typeof(ICardMergeCards))]
+[AwService(AwServiceLifetime.Scoped, typeof(IBoardCardDetails))]
 internal sealed partial class BoardCards(IBoardViewReader views, IBoardLedger ledger, HeldLease held, EventFactory events,
     IProjectorStatus progress, ITextScrubber scrubber, ICardAutomationGate gate) : IBoardCards
 {
