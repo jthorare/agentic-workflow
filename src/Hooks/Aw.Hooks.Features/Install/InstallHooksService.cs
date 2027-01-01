@@ -84,7 +84,13 @@ public sealed class InstallHooksService(IProviderConfigFiles files, IHookEnviron
             return null;
         }
 
-        return Write(path, edit.Value, name + what, lines) ?? Banner(provider, request.Uninstall, lines);
+        var failed = Write(path, edit.Value, name + what, lines);
+        if (failed is null && provider == ProviderKind.Codex && !request.Uninstall)
+        {
+            lines.AddRange(_trustBanner);
+        }
+
+        return failed;
     }
 
     private Error? Write(string path, HookConfigEditor.Edit edit, string done, List<string> lines)
@@ -107,16 +113,6 @@ public sealed class InstallHooksService(IProviderConfigFiles files, IHookEnviron
         }
 
         lines.Add(done);
-        return null;
-    }
-
-    private static Error? Banner(ProviderKind provider, bool uninstall, List<string> lines)
-    {
-        if (provider == ProviderKind.Codex && !uninstall)
-        {
-            lines.AddRange(_trustBanner);
-        }
-
         return null;
     }
 

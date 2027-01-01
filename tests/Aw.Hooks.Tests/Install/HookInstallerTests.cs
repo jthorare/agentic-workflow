@@ -186,6 +186,23 @@ public sealed class HookInstallerTests
         Assert.All([box.Claude, box.Cursor, box.Antigravity], static f => Assert.True(File.Exists(f)));
     }
 
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("""{"hooks": null}""")]
+    [InlineData("""{"hooks": null, "model": {"Stop": 1}}""")]
+    [InlineData(" \n")]
+    public async Task A_null_or_missing_hooks_object_gets_the_entries(string text)
+    {
+        using var box = new InstallBox();
+        _ = InstallBox.Write(box.Claude, text);
+
+        var run = await box.Install("--provider", "claude");
+
+        Assert.Equal(0, run.Exit);
+        var root = JsonNode.Parse(await File.ReadAllTextAsync(box.Claude, TestContext.Current.CancellationToken))!;
+        Assert.NotNull(root["hooks"]!["Stop"]);
+        Assert.Equal(text.Contains("model", StringComparison.Ordinal), root["model"] is not null);
+    }
+
     [Fact, Trait("Lane", "integration")]
     public async Task A_link_to_nothing_is_refused()
     {

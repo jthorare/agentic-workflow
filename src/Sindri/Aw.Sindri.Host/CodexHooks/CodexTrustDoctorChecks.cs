@@ -103,7 +103,7 @@ internal sealed partial class CodexTrustDoctorChecks(string codexHome) : IDoctor
                 writer.WriteString("statusMessage", message);
             }
 
-            writer.WriteNumber("timeout", handler.TryGetProperty("timeout", out var set) && set.TryGetInt32(out var seconds) ? seconds : DefaultTimeoutSeconds);
+            writer.WriteNumber("timeout", handler.TryGetProperty("timeout", out var set) && set.ValueKind == JsonValueKind.Number && set.TryGetInt32(out var seconds) ? seconds : DefaultTimeoutSeconds);
             writer.WriteString("type", "command");
             writer.WriteEndObject();
             writer.WriteEndArray();

@@ -53,7 +53,7 @@ internal static partial class DoneClaims
         }
 
         return ClauseEnd.Split(" " + sentence + " ").Select(static (clause, i) => (Text: " " + clause, First: i == 0)).Any(static c =>
-            (c.First && Opening.IsMatch(c.Text)) || Claim.Matches(c.Text).Any(m => !Negation.IsMatch(" " + c.Text[..(m.Index + m.Length)])));
+            (c.First && Opening.IsMatch(c.Text)) || Claim.Matches(c.Text).Any(m => !Negation.IsMatch(c.Text[..(m.Index + m.Length)])));
     }
 
     [GeneratedRegex("[*_#]", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]

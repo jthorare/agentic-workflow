@@ -65,11 +65,16 @@ internal static class HookConfigEditor
     {
         var flat = provider == ProviderKind.Cursor;
         var events = root[Hooks] as JsonObject ?? [];
-        var installed = Lists(events).SelectMany(static c => OwnedCommands.Handlers(c) ?? []);
+        var installed = CommandsUnder(events).SelectMany(static c => OwnedCommands.Handlers(c) ?? []);
         var entries = HookPacks.Entries(provider, plan(installed.ToHashSet(StringComparer.Ordinal)), binary);
         if (flat && entries.Count > 0 && root["version"] is null)
         {
             text = JsonText.Set(text, parent: null, "version", JsonValue.Create(1));
+        }
+
+        if (entries.Count > 0 && root.ContainsKey(Hooks) && root[Hooks] is null)
+        {
+            text = JsonText.Set(text, parent: null, Hooks, new JsonObject());   // 'null' has no place to put an event in
         }
 
         var names = events.Select(static e => e.Key).Concat(entries.Select(static e => e.Event)).Distinct(StringComparer.Ordinal);
@@ -88,8 +93,7 @@ internal static class HookConfigEditor
         return after.Count == 0 ? JsonText.Remove(text, Hooks, name) : JsonText.Set(text, Hooks, name, after);
     }
 
-    // Every command under a map of event name to entries.
-    private static IEnumerable<string> Lists(JsonObject events) => events.SelectMany(static e => e.Value as JsonArray ?? []).SelectMany(Commands);
+    private static IEnumerable<string> CommandsUnder(JsonObject events) => events.SelectMany(static e => e.Value as JsonArray ?? []).SelectMany(Commands);
 
     private static JsonArray Merge(JsonArray before, IReadOnlyList<HookEntry> entries, bool flat)
     {
@@ -161,7 +165,7 @@ internal static class HookConfigEditor
     {
         var ours = root.Select(static e => e.Key).Where(static name => OwnedCommands.Named(name) is not null).ToList();
         var installed = ours.SelectMany(static name => OwnedCommands.Named(name) ?? [])
-            .Concat(ours.SelectMany(name => Lists(root[name] as JsonObject ?? [])).SelectMany(static c => OwnedCommands.Handlers(c) ?? []));
+            .Concat(ours.SelectMany(name => CommandsUnder(root[name] as JsonObject ?? [])).SelectMany(static c => OwnedCommands.Handlers(c) ?? []));
         var entries = HookPacks.Entries(ProviderKind.Antigravity, plan(installed.ToHashSet(StringComparer.Ordinal)), binary);
         var hook = new JsonObject();
         foreach (var entry in entries)

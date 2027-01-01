@@ -5,11 +5,10 @@ namespace Aw.Hooks.Features.Install;
 
 /// <summary>One entry 'aw-hook install' writes.</summary>
 /// <param name="Event">The agent's own event name.</param>
-/// <param name="Id">The owner tag at the command's end.</param>
 /// <param name="Command">The shell command.</param>
 /// <param name="Matcher">The tools it runs for; null for all.</param>
 /// <param name="TimeoutSeconds">When the agent gives up on it; null for the agent's default.</param>
-internal sealed record HookEntry(string Event, string Id, string Command, string? Matcher, int? TimeoutSeconds)
+internal sealed record HookEntry(string Event, string Command, string? Matcher, int? TimeoutSeconds)
 {
     internal const string NativeId = "aw:native";
     internal const string ProbeId = "aw:probe";
@@ -22,7 +21,7 @@ internal sealed record HookEntry(string Event, string Id, string Command, string
     {
         if (handlers.Contains(HookPacks.Permission, StringComparer.Ordinal))
         {
-            return new HookEntry(eventName, "aw:" + HookPacks.Permission, PermissionCommand, "Bash", TimeoutSeconds: null);
+            return new HookEntry(eventName, PermissionCommand, "Bash", TimeoutSeconds: null);
         }
 
         _ = HookEventKindNames.TryParseAny(eventName, out var kind);
@@ -30,7 +29,7 @@ internal sealed record HookEntry(string Event, string Id, string Command, string
         var id = probe ? ProbeId : NativeId;
         var raw = probe && provider != ProviderKind.Claude ? " --raw" : "";
         var command = $"{Quote(binary)} {HookEventKindNames.ToCliSlug(kind)} --provider {ProviderKindNames.ToWireName(provider)}{raw} --only {string.Join(',', handlers)} # {id}";
-        return new HookEntry(eventName, id, command, probe ? ProbeMatcher(provider, kind) : null, Timeout(handlers, kind));
+        return new HookEntry(eventName, command, probe ? ProbeMatcher(provider, kind) : null, Timeout(handlers, kind));
     }
 
     // trait-check's own budget is 40 s at Stop and 15 s after an edit, and the handlers of one event run one after the other.

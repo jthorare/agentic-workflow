@@ -755,6 +755,7 @@ aw_install_hooks() {
     if [ ! -x "$bin" ] || ! "$bin" install --provider "$provider" --packs "$packs" --dry-run 2>/dev/null; then
       echo "  [dry-run] would run aw-hook install --provider $provider --packs $packs"
     fi
+    [ "${AW_WITH_FLEET:-1}" != 0 ] || echo "  [dry-run] would remove the $provider session-state hook (--no-fleet)"
     return 0
   fi
   [ -x "$bin" ] || { echo "  $provider hooks: $bin is missing (fix: scripts/install-cs.sh)" >&2; config_refused=1; return 0; }
