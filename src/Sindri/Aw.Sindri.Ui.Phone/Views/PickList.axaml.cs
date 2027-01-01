@@ -153,7 +153,7 @@ internal sealed partial class PickList : UserControl
     private static string? IdOf(object? drawn) => drawn switch
     {
         IListed item => item.Id,
-        ListRow row => row.Id,
+        IListRow row => row.Id,
         _ => null,
     };
 
@@ -180,7 +180,7 @@ internal sealed partial class PickList : UserControl
     {
         var drawn = view.GetVisualDescendants().OfType<Control>();
         return panes.IsWide
-            ? drawn.FirstOrDefault(static c => c is Button { DataContext: ListRow { IsOn: true } })
+            ? drawn.FirstOrDefault(static c => c is Button { DataContext: IListRow { IsOn: true } })
             : drawn.FirstOrDefault(c => panes.Picked is { } picked && ReferenceEquals(c.DataContext, picked));
     }
 }

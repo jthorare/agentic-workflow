@@ -13,9 +13,12 @@ fail() { echo "FAIL: $1"; fails=$((fails + 1)); }
 job() { awk -v id="  $1:" '$0 == id {on=1; next} on && /^  [a-z-]+:$/ {exit} on' "$CI"; }
 
 grep -qF 'types: [opened, synchronize, reopened, ready_for_review]' "$CI" && ok "ready_for_review starts a run" || fail "no ready_for_review type"
-for id in $LONG; do
+for id in bash-tests dotnet dotnet-format tla; do
   grep -qF 'if: ${{ !github.event.pull_request.draft }}' <<<"$(job "$id")" && ok "$id skips a draft" || fail "$id runs on a draft"
 done
+grep -qF "if: \${{ !github.event.pull_request.draft && needs.changes.outputs.scaffold == 'true' }}" <<<"$(job scaffold)" \
+  && ok "scaffold skips a draft and a change it can't see" || fail "scaffold's condition"
+grep -qF 'scaffold: ${{ steps.detect.outputs.scaffold }}' <<<"$(job changes)" && ok "changes hands scaffold on" || fail "no scaffold output"
 for id in changes gate pr-description; do
   grep -qF 'pull_request.draft' <<<"$(job "$id")" && fail "$id skips a draft" || ok "$id runs on a draft"
 done
@@ -34,17 +37,30 @@ fi
 
 # The result step's script, run as the workflow runs it.
 step="$(job ci-result | awk '/^        run: \|$/ {on=1; next} on' | sed 's/^          //')"
-needs() { # <result of the long jobs> <result of gate>
-  local out="{\"gate\":{\"result\":\"$2\"}" id
-  for id in $LONG; do out+=",\"$id\":{\"result\":\"$1\"}"; done
+# needs <jobs skipped, space separated> [<result of gate>]
+needs() {
+  local out="{\"gate\":{\"result\":\"${2:-success}\"}" id r
+  for id in changes $LONG; do
+    r=success
+    case " $1 " in *" $id "*) r=skipped ;; esac
+    out+=",\"$id\":{\"result\":\"$r\"}"
+  done
   echo "$out}"
 }
-result() { NEEDS="$(needs "$2" "$3")" DRAFT="$1" bash -c "$step" >/dev/null 2>&1; echo $?; }
+# result <draft> <event> <scaffold output> <jobs skipped> [<result of gate>]
+result() { NEEDS="$(needs "$4" "${5:-}")" DRAFT="$1" EVENT="$2" SCAFFOLD="$3" bash -c "$step" >/dev/null 2>&1; echo $?; }
+is() { local want="$1" what="$2"; shift 2; [ "$(result "$@")" = "$want" ] && ok "$what" || fail "$what"; }
 
-[ "$(result true skipped success)" = 0 ] && ok "a draft with skipped long jobs passes" || fail "a draft run is red"
-[ "$(result true skipped failure)" = 1 ] && ok "a draft with a red quick job fails" || fail "a red quick job passed on a draft"
-[ "$(result false skipped success)" = 1 ] && ok "a ready PR with a skipped job fails" || fail "a skipped job passed on a ready PR"
-[ "$(result false success success)" = 0 ] && ok "a ready PR with every job green passes" || fail "a full pass is red"
+is 0 "a draft with skipped long jobs passes" true pull_request true "$LONG"
+is 1 "a draft with a red quick job fails" true pull_request true "$LONG" failure
+is 0 "a ready PR with every job green passes" false pull_request true ""
+is 0 "a ready PR passes without a scaffold run it didn't need" false pull_request false "scaffold"
+is 1 "a scaffold job that had to run and was skipped is red" false pull_request true "scaffold"
+is 1 "a scaffold skip with no answer from changes is red" false pull_request "" "scaffold"
+for id in bash-tests dotnet dotnet-format tla; do
+  is 1 "a ready PR with $id skipped is red" false pull_request false "$id"
+done
+is 1 "a skipped scaffold job on a push is red" false push false "scaffold"
 
 [ "$fails" = 0 ] || { echo "$fails failed"; exit 1; }
 echo "all passed"
