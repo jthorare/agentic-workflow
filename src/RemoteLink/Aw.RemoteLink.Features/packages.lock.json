@@ -55,7 +55,6 @@
         "resolved": "8.0.7",
         "contentHash": "0DrJ2ZPEGoJlzwqhum2LaZJ2FzJzgy5HP0km+XYL2MC/hS4Sn5/C35oRyob146Yjlf5xit2tmPx5xhI2BXkhLw=="
       }
-    },
-    "net10.0/iossimulator-arm64": {}
+    }
   }
 }
