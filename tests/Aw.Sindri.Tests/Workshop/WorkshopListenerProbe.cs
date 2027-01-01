@@ -72,6 +72,10 @@ internal static class WorkshopListenerProbe
         {
             return false;   // refused, or closed by whoever holds the port now
         }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return false;   // whoever holds the port now never answered
+        }
     }
 
     /// <summary>Takes a port that a run just gave back, as another test can, and hangs up on whoever connects.</summary>
