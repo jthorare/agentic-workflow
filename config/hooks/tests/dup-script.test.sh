@@ -191,6 +191,22 @@ check "20 bash -c \"\$(curl ...)\": allowed, silent" "$RC:$OUT" "0:"
 reset
 H2="$WORK/hooks2"; mkdir -p "$H2/lib"
 cp "$GATE" "$H2/"; cp "$ROOT/config/lib/dup-script.sh" "$H2/lib/" 2> /dev/null; cp "$ROOT/config/lib/failopen.sh" "$H2/lib/"
+# The native policy reader takes the installed JSON, not executable shell.
+# Still exercise the shell override against the installed shell version.
+if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
+  cp "$AW_NATIVE_SOURCE_HOOKS/dup-script-gate.sh" "$H2/"
+  mkdir -p "$H2/policy"
+  policy_file="$H2/policy/interventions.json"
+  printf '%s\n' '{"policies":{"duplicate-script/1":{"mode":"block","evidence":{"cases":40}}}}' > "$policy_file"
+  AW_HOOKS_DIR="$H2" gate "$(bash_p s21native "$HEREDOC")"
+  check "native: an installed policy with evidence blocks" "$RC" "2"
+  AW_HOOKS_DIR="$H2" AW_POLICY_DUPLICATE_SCRIPT_1_MODE=advisory gate "$(bash_p s22native "$HEREDOC")"
+  check "native: the owner's override takes precedence over the installed policy" "$RC" "0"
+  printf '%s\n' '{"policies":{"duplicate-script/1":{"mode":"block","evidence":null}}}' > "$policy_file"
+  AW_HOOKS_DIR="$H2" gate "$(bash_p s23native "$HEREDOC")"
+  check "native: a block without evidence stays advisory" "$RC" "0"
+  has "native: an unpromoted policy still advises" "$(ctx)" "duplicate-script"
+fi
 printf 'policy_mode() { [ "$1" = duplicate-script/1 ] && echo block || echo advisory; }\n' > "$H2/lib/policy.sh"
 OUT="$(printf '%s' "$(bash_p s21 "$HEREDOC")" | bash "$H2/dup-script-gate.sh" 2> /dev/null)"; RC=$?
 check "mode: policy_mode from lib/policy.sh says block -> denied" "$RC" "2"
@@ -269,7 +285,7 @@ out="$(HOME="$IH" AW_STATE_DIR="$WORK/istate" AW_DRY_RUN=1 bash "$INST" --provid
 has "install --dry-run: says what it would do" "$out" "[dry-run] would install dup-script-gate"
 for p in claude codex cursor; do HOME="$IH" AW_STATE_DIR="$WORK/istate" bash "$INST" --provider "$p" --uninstall > /dev/null 2>&1; done
 check "uninstall: no entry left anywhere" "$(cat "$IH/.claude/settings.json" "$IH/.codex/hooks.json" "$IH/.cursor/hooks.json" | grep -c 'aw:dup-script-gate')" "0"
-check "the fresh-box settings.json names the gate" "$(jq -r '[.hooks.PreToolUse[] | select(.hooks[].command | test("aw:dup-script-gate")) | .matcher] | join(",")' "$ROOT/config/settings.json")" "Bash|Write"
+check "the fresh-box native dispatcher includes the gate once" "$(jq '[.hooks.PreToolUse[].hooks[].command | select(endswith("# aw:native") and contains(",dup-script-gate,"))] | length' "$ROOT/config/settings.json")" "1"
 
 # --- review nits on PR A (#4309) ------------------------------------------------------------------------------------------
 # 1 - a heredoc that only feeds a commit message or a PR / issue body is text, not a script: no advice.
@@ -333,8 +349,13 @@ check "nit 3: the installer ships lib/policy.sh and policy/interventions.json" "
 reset
 bash_p s40 'git status --short' > "$WORK/plain.json"
 ns() { if [ -n "${EPOCHREALTIME:-}" ]; then echo "${EPOCHREALTIME/./}"; else perl -MTime::HiRes=time -e 'printf "%d\n", time * 1e6'; fi; }
-: > "$WORK/times"
-for i in $(seq 1 50); do a=$(ns); bash "$GATE" < "$WORK/plain.json" > /dev/null 2>&1; b=$(ns); echo $((b - a)) >> "$WORK/times"; done
+if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
+  . "$HOOKS/tests/time-native.sh"
+  time_native_hook "dup-script-gate" "$WORK/plain.json" "$WORK/times" || exit 1
+else
+  : > "$WORK/times"
+  for i in $(seq 1 50); do a=$(ns); bash "$GATE" < "$WORK/plain.json" > /dev/null 2>&1; b=$(ns); echo $((b - a)) >> "$WORK/times"; done
+fi
 MED="$(sort -n "$WORK/times" | sed -n 25p)"
 echo "# no-match median: $((MED / 1000)).$(((MED % 1000) / 100)) ms over 50 runs"
 check "latency: the no-match median is under 20 ms" "$([ "$MED" -lt 20000 ] && echo yes || echo "no ($MED us)")" "yes"
