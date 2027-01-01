@@ -14,9 +14,15 @@ internal sealed record FirstStart(LaunchId Launch, bool Asked, IReadOnlyList<Ite
     /// <summary>The ids of this launch and of the ones before it.</summary>
     public IReadOnlyList<LaunchId> Ids { get; init; } = [];
 
-    /// <summary>The agent of the ended conversation that can't go on, or null: nobody asked for another one, so the new conversation keeps it.</summary>
-    public string? Kept { get; init; }
+    /// <summary>The launch whose worktree and branch the agent of <see cref="After"/> worked in: an earlier one when that agent took over from it (issue 5696).</summary>
+    public LaunchId? Worked { get; init; }
 
     /// <summary>The card's sessions that ended as idle: an idle end stops nothing, so each is stopped before this agent starts.</summary>
     public IReadOnlyList<LaunchRow> Idle { get; init; } = [];
+
+    /// <summary>The provider of <see cref="Launch"/> when <see cref="Asked"/> is true, or null.</summary>
+    public string? Provider { get; init; }
+
+    /// <summary>The provider of <see cref="After"/>, or null.</summary>
+    public string? AfterProvider { get; init; }
 }

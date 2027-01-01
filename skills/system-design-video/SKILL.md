@@ -1,12 +1,12 @@
 ---
 name: system-design-video
-description: "Use when a design doc, TDD or spec is too long for people to read and they need to see it instead: a silent explainer film that draws the data model, read and write paths, rollout gates and PR order stroke by stroke on a dark board, with captions and 1080p and 720p MP4s. Not for writing the design itself (system-design) or recording a running app."
+description: "Render a silent whiteboard explainer MP4 (1080p/720p) drawing a design doc data model, flows, rollout gates, and PR order stroke by stroke. Not for writing designs or app recordings."
 argument-hint: "[design doc, packet dir, or topic] [--persona engineering|product]"
 allowed-tools: Bash(ls *), Bash(mkdir *), Bash(bun *), Bash(ffmpeg *), Bash(ffprobe *), Bash(git *), Bash(SHARED_DIR=*), Bash(source *), Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 <!-- design-preamble -->
 **Design context:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_design-preamble.md` and follow it before continuing (the ink colors come from the project's `design-tokens.json`).

@@ -38,7 +38,7 @@ internal static class SindriBindings
             return refused;
         }
 
-        var lists = Links(tool, arguments).Bind(links => Strings(tool, arguments, "labels").Map(labels => (links, labels)));
+        var lists = Links(tool, arguments).Bind(links => McpArguments.OptionalStringArray(tool, arguments, "labels").Map(labels => (links, labels)));
         var repo = McpArguments.OptionalString(tool, arguments, "repo").Bind(RepoOf);
         var brief = Brief(tool, arguments);
         return McpArguments.RequiredString(tool, arguments, "title", "Fix the login timeout").Bind(title =>
@@ -99,22 +99,6 @@ internal static class SindriBindings
         && e.TryGetProperty("label", out var label) && label.ValueKind == JsonValueKind.String
         && e.TryGetProperty("url", out var url) && url.ValueKind == JsonValueKind.String
         && e.EnumerateObject().Take(3).Count() == 2;
-
-    private static Result<string[]?> Strings(string tool, IDictionary<string, JsonElement>? arguments, string name)
-    {
-        if (arguments is null || !arguments.TryGetValue(name, out var raw) || raw.ValueKind == JsonValueKind.Null)
-        {
-            return (string[]?)null;
-        }
-
-        if (raw.ValueKind != JsonValueKind.Array || raw.EnumerateArray().Any(static e => e.ValueKind != JsonValueKind.String))
-        {
-            return ContextErrors.McpArgumentsInvalid.With($"'{name}' must be an array of strings (fix: see {tool}'s input schema)");
-        }
-
-        string[] texts = [.. raw.EnumerateArray().Select(static e => e.GetString()!)];   // why: every element is a String kind
-        return texts;
-    }
 
     internal static Result<ItemRef> Item(string tool, IDictionary<string, JsonElement>? arguments, params string[] more) =>
         McpArguments.Only(tool, arguments, ["itemId", .. more, .. McpArguments.PageNames]) is { } refused

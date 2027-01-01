@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Start;
 
@@ -31,7 +32,7 @@ internal sealed partial class StartViewModel
     public bool CanForget => IsUnsure && !IsStarting;
 
     /// <summary>Gets when the start that is not settled was sent, and what that means; null when there is none.</summary>
-    public string? SentNote => CanForget && !_ended ? StartWords.Sent(TimeZoneInfo.ConvertTime(_sentAt, _ports.Clock.LocalTimeZone)) : null;
+    public string? SentNote => CanForget && !_ended ? StartWords.Sent(PhoneTime.Of(_ports.Clock).Dated(_sentAt)) : null;
 
     // why: the words stay; only the key goes, so the next Start is a new one, and a late answer of this one changes nothing
     private void Drop()

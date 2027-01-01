@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Features.RemoteAccess;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.PhonePush;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Remote;
@@ -63,7 +64,7 @@ public sealed class RemotePortOpeningTests
     public async Task A_start_that_ends_without_opening_leaves_no_opening_port()
     {
         _ = await _store.SetEnabled(enabled: false, "human:cli", Cancel);
-        using var access = new RemoteSwitch(_store, _listener, _connections);
+        using var access = new RemoteSwitch(_store, _listener, _connections, new FakePhoneSends());
 
         _ = await access.Start(Cancel);
 
@@ -81,7 +82,7 @@ public sealed class RemotePortOpeningTests
         }
 
         _store.FailsToReadState = SindriErrors.RemoteOff.With("the ledger is locked");
-        using var access = new RemoteSwitch(_store, _listener, _connections);
+        using var access = new RemoteSwitch(_store, _listener, _connections, new FakePhoneSends());
 
         var started = await access.Start(Cancel);
 

@@ -48,7 +48,8 @@ internal sealed class GetLastStartService(IStartChoices choices, IAgentCatalog c
             agents.Add(await Agent(id, cancellationToken).ConfigureAwait(false));
         }
 
-        return [.. agents.OrderByDescending(a => a == agents.FirstOrDefault(static r => r is { Installed: true, SignedIn: true }))];
+        var first = await picker.First(cancellationToken).ConfigureAwait(false);
+        return [.. agents.OrderByDescending(a => first.IsSuccess && a.Id == first.Value.Agent)];
     }
 
     private async ValueTask<LastStartAgent> Agent(AgentId id, CancellationToken cancellationToken)

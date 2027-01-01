@@ -108,7 +108,7 @@ internal sealed partial class ReviewChatViewModel
         var ends = new CancellationTokenSource();
 #pragma warning restore CA2000
         _askEnds = ends;
-        var view = new TerminalViewViewModel(TimeProvider.System, OperatingSystem.IsMacOS());
+        var view = new TerminalViewViewModel(Terminal.Clock, OperatingSystem.IsMacOS());
         var socket = new TerminalSession(_connector, view, ShowAnswer);
         _ = TerminalSocketOps.Pump(socket, new TerminalOpen(api, target.Provider, target.Id, DefaultCols, DefaultRows), ends.Token);
         var fate = await socket.SendPaste(AskText.Trim(), cancellationToken).ConfigureAwait(true);

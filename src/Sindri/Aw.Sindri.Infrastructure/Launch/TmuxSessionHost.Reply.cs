@@ -68,6 +68,9 @@ internal sealed partial class TmuxSessionHost
     internal async ValueTask<bool> ShowsEmptyBox(HostRef host, CancellationToken cancellationToken) =>
         await Screen(host, cancellationToken).ConfigureAwait(false) is { } styled && PromptScreen.Read(styled) is { Typed.Length: 0 } now && AgentInputBox.MarksBox(now.Text);
 
+    internal async ValueTask<bool> ShowsIdlePrompt(HostRef host, string provider, CancellationToken cancellationToken) =>
+        !Typing(host) && await Screen(host, cancellationToken).ConfigureAwait(false) is { } styled && AgentInputBox.IdlePrompt(styled, provider);
+
     /// <summary>Whether the agent has drawn an input box or a list to pick from.</summary>
     /// <param name="host">The session.</param>
     /// <param name="cancellationToken">Cancels the look.</param>

@@ -46,7 +46,7 @@ internal static class AgentStartScenarios
     /// <param name="ct">Cancels.</param>
     /// <returns>The host.</returns>
     public static Task<GoldenHost> StartHost(string slug, string scenario, CancellationToken ct) => string.Equals(slug, LastStart, StringComparison.Ordinal)
-        ? GoldenHost.Start(temporary: true, ct, extra: static services => services.Replace(ServiceDescriptor.Singleton<IStartChecks>(new FakeStartChecks { NotInstalled = { "antigravity" } })))
+        ? GoldenHost.Start(temporary: true, ct, extra: static services => services.Replace(ServiceDescriptor.Singleton<IStartChecks>(new FakeStartChecks { Unavailable = { "antigravity" } })))
         : GoldenHost.Start(temporary: true, ct, extra: services => services.Replace(ServiceDescriptor.Singleton<ITerminalPaneLocator>(new RefusingLocator(
             scenario == "no-pane"
                 ? SindriErrors.AgentNoPane.With("the session runs in Warp (warp), not in a tmux pane")

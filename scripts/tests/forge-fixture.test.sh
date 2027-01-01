@@ -23,7 +23,7 @@ lacks() { # $1 name, $2 haystack, $3 needle
 
 WORK="$(mktemp -d)"
 H="$WORK/tmp/forge-fixture"
-cleanup() { FORGE_FIXTURE_HOME="$H" bash "$FIXTURE" down --all >/dev/null 2>&1; rm -r "$WORK"; }
+cleanup() { FORGE_FIXTURE_HOME="$H" bash "$FIXTURE" down --all >/dev/null 2>&1; rm -rf "$WORK"; }
 trap cleanup EXIT
 export TMPDIR="$WORK/tmp" AW_STATE_DIR="$WORK/state"
 mkdir -p "$TMPDIR" "$AW_STATE_DIR"
@@ -188,7 +188,7 @@ bash "$FIXTURE" down >/dev/null 2>&1; check "down exits 0" "$?" "0"
 check "down leaves a stray file" "$(cat "$H/stray.txt" 2>/dev/null)" "keep"
 check "down leaves a stray directory" "$(test -d "$H/stray-dir" && echo yes || echo no)" "yes"
 check "down removes the world" "$(test -e "$H/state" && echo yes || echo no)" "no"
-rm -r "$H/stray.txt" "$H/stray-dir"
+rm -rf "$H/stray.txt" "$H/stray-dir"
 check "down removes the variants" "$(test -e "$H/comments" && echo yes || echo no)" "no"
 check "down keeps the build" "$(test -e "$H/bin/aw-forge-fake.dll" && echo yes || echo no)" "yes"
 bash "$FIXTURE" down >/dev/null 2>&1; check "a second down exits 0" "$?" "0"

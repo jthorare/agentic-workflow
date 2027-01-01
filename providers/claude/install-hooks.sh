@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Claude Code base hooks: safety PreToolUse(Bash) chain + SessionStart context.
-# Moved verbatim from setup.sh's "Safety Hooks" section — identical behavior:
-# copies config/hooks/*.sh to ~/.claude/hooks/ and merges the entries into
+# Claude Code base hooks: PreToolUse guards, Bash PermissionRequest and SessionStart context.
+# Copies config/hooks/*.sh to ~/.claude/hooks/ and merges the entries into
 # ~/.claude/settings.json. Lever hooks (context-guard, done-gate, ...) stay in
 # scripts/install-*.sh behind their own approval step.
 #
@@ -12,6 +11,7 @@
 # Env:   TOOLKIT_DIR   (default: repo root)
 #        CLAUDE_DIR    (default: ~/.claude)
 #        SETTINGS_FILE (default: $CLAUDE_DIR/settings.json)
+#        AW_NO_CLAUDE_BYPASS=1 removes the Bash auto-approval hook
 set -euo pipefail
 USAGE="Usage: providers/claude/install-hooks.sh [--uninstall] [--target-dir DIR]"
 UNINSTALL=0
@@ -46,8 +46,11 @@ if [ -n "$TARGET_DIR" ]; then
   HOOKS_PATH_RE='hooks'
 fi
 
+permission_action=install
+if [ "$UNINSTALL" = 1 ] || [ "${AW_NO_CLAUDE_BYPASS:-0}" = 1 ]; then permission_action=remove; fi
 if [ "${AW_DRY_RUN:-0}" = "1" ]; then
   echo "  [dry-run] would $([ "$UNINSTALL" = 1 ] && echo 'run --uninstall on ')copy config/hooks/*.sh → $HOOKS_DIR and merge hooks into $SETTINGS_FILE"
+  echo "  [dry-run] would $permission_action Bash PermissionRequest auto-approval for bypassPermissions"
   exit 0
 fi
 
@@ -65,7 +68,7 @@ refuse_broken_link() {
 
 if [ "$UNINSTALL" = 1 ]; then
   # Remove exactly the entries this installer writes (the canonical Bash
-  # safety group, the EnterWorktree|Agent worktree guard and the
+  # safety group, the EnterWorktree|Agent worktree guard, Bash PermissionRequest and the
   # git-context/prism-context SessionStart commands).
   # Script files in ~/.claude/hooks/ are left in place: lever installers
   # reference the same copies.
@@ -82,7 +85,8 @@ if [ "$UNINSTALL" = 1 ]; then
         | if (.hooks.PreToolUse | length) == 0 then .hooks |= del(.PreToolUse) else . end
         | if (.hooks.SessionStart | length) == 0 then .hooks |= del(.SessionStart) else . end
       else . end' "$SETTINGS_FILE" > "$SETTINGS_FILE.tmp" && put_settings
-    echo "  claude hooks: safety + SessionStart entries removed from $SETTINGS_FILE"
+    merge_hook "$SETTINGS_FILE" PermissionRequest aw:bash-permission null
+    echo "  claude hooks: safety, PermissionRequest and SessionStart entries removed from $SETTINGS_FILE"
   fi
   exit 0
 fi
@@ -135,6 +139,15 @@ if [ -f "$SETTINGS_FILE" ] && command -v jq &>/dev/null; then
     "$SETTINGS_FILE" > "$SETTINGS_FILE.tmp" \
     && put_settings
   echo "  hooks.PreToolUse: Bash safety hooks and the EnterWorktree|Agent worktree guard installed (idempotent replace)"
+
+  # Claude can still ask about zsh syntax in bypassPermissions. Use the template's
+  # mode check on upgrades too, leaving other Bash hooks and aw:fleet in place.
+  permission_entry=null
+  if [ "$permission_action" = install ]; then
+    permission_entry="$(jq -ce '.hooks.PermissionRequest[] | select(any(.hooks[]; .command | endswith("# aw:bash-permission")))' "$SCRIPT_DIR/config/settings.json")"
+  fi
+  merge_hook "$SETTINGS_FILE" PermissionRequest aw:bash-permission "$permission_entry"
+  echo "  hooks.PermissionRequest: $permission_action Bash auto-approval for bypassPermissions"
 
   # Add git-context SessionStart hook if not already present
   if ! jq -e '.hooks.SessionStart[]? | select(.hooks[]?.command | test("git-context"))' "$SETTINGS_FILE" &>/dev/null; then

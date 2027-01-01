@@ -10,14 +10,13 @@ internal sealed class FakeStartChecks : IStartChecks
 
     public bool SignedIn { get; set; } = true;
 
-    /// <summary>The ids of agents that are not installed, whatever <see cref="Installed"/> says.</summary>
-    public HashSet<string> NotInstalled { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> Unavailable { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>The ids of agents that are not signed in, whatever <see cref="SignedIn"/> says.</summary>
-    public HashSet<string> NotSignedIn { get; } = new(StringComparer.Ordinal);
+    /// <summary>The agents that are not signed in while <see cref="SignedIn"/> is true for the others.</summary>
+    public HashSet<string> SignedOut { get; } = new(StringComparer.Ordinal);
 
     public ValueTask<AgentReadiness> Agent(AgentEntry agent, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(new AgentReadiness(Installed && !NotInstalled.Contains(agent.Id.Value), SignedIn && !NotSignedIn.Contains(agent.Id.Value), agent.Bin + " login"));
+        ValueTask.FromResult(new AgentReadiness(Installed && !Unavailable.Contains(agent.Id.Value), SignedIn && !SignedOut.Contains(agent.Id.Value), agent.Bin + " login"));
 
     public bool FolderExists(string path) => Folders.Contains(path);
 }

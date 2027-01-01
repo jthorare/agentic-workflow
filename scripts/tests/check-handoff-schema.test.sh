@@ -8,7 +8,7 @@ CHECK="$REPO/scripts/check-handoff-schema.mjs"
 PASS=0
 FAIL=0
 TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/check-handoff-test.XXXXXX")"
-cleanup() { [ -d "$TMPROOT" ] && rm -r "$TMPROOT"; return 0; }
+cleanup() { [ -d "$TMPROOT" ] && rm -rf "$TMPROOT"; return 0; }
 trap cleanup EXIT
 
 ok()   { PASS=$((PASS + 1)); echo "  ok   $1"; }

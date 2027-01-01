@@ -1,5 +1,3 @@
-using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Launch;
 
@@ -14,7 +12,7 @@ public sealed partial class CardReplyServiceTests
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
         var first = await Never.Start(w);
-        first.Order.NotInstalled.Clear();
+        first.Order.Unavailable.Clear();
 
         var told = await first.Waker().Handle(Wake(First, text: string.Empty), Token);
 
@@ -48,23 +46,5 @@ public sealed partial class CardReplyServiceTests
         Assert.Equal("SND-WAKE-009", refused.Error.Code);
         Assert.Contains("workflow.agent.use", refused.Error.Message, StringComparison.Ordinal);
         Assert.Empty(await Requests(w));
-    }
-
-    // why: nobody asked for another agent, so the order never moves the card's work to one
-    [Fact]
-    public async Task A_card_whose_conversation_is_lost_starts_again_on_the_agent_it_had()
-    {
-        var w = await World.Start(_home.Path);
-        using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
-        var first = await Never.Start(w);
-        var waker = first.Waker();
-        _ = await waker.Handle(Wake(First, text: string.Empty), Token);
-        var asked = Assert.Single(await Requests(w));
-        first.Views.Launches.Add(Ended(SessionEndReason.Exit) with { Id = asked.Launch, Item = asked.Item, Target = AgentId.From("codex"), SessionId = null });
-
-        _ = await waker.Handle(Wake(Second, text: string.Empty), Token);
-
-        Assert.Equal("codex", (await Requests(w))[^1].Target.Value);
-        Assert.Equal(2, (await Requests(w)).Count);
     }
 }

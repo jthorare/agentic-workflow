@@ -78,6 +78,11 @@
       "description": "Triage a card’s CI, conflict, inline review or post-merge feedback on a specific revision. Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, in the step 'Check the binding and select work'."
     },
     {
+      "name": "board-auto-fill",
+      "title": "Auto-fill a board",
+      "description": "Every 5 minutes, count busy cards on a board and move the oldest waiting Backlog card forward when there is room, skipping hands-off cards. Before you turn it on, put your board ID in place of REPLACE_BOARD_ID in 'busy' and 'backlog', and adjust the busy columns, target column and concurrency cap."
+    },
+    {
       "name": "steering-miner",
       "title": "Steering miner from your sessions",
       "description": "Reads the human turns of your agent sessions from the last 7 days: a model labels each turn, and each mistake you corrected at least twice comes back as one finding with its turns."

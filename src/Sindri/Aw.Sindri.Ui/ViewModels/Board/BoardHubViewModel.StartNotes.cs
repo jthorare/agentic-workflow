@@ -19,7 +19,7 @@ internal sealed partial class BoardHubViewModel
 
     private static SeatMark MarkOf(CardAgentSeatView seat) => new(seat.Generation, seat.State, seat.Session, seat.LastFailure);
 
-    private void NotePressNote(BoardCardViewModel card, RailPress press) => _pressNotes[card.Id] = new PressNote(press.Seen, press.Seen?.Failed);
+    private void NotePressNote(BoardCardViewModel card, RailPress press, bool overNext = false) => _pressNotes[card.Id] = new PressNote(overNext ? null : press.Seen, press.Seen?.Failed);
 
     // why: compared by the launch the failure names, never by a clock: a failure that was not there at the press is this press's or a later one
     private bool NoteHides(BoardCardViewModel card, CardSeatRefusalView failure) =>

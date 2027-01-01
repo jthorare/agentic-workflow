@@ -1,0 +1,3 @@
+```aw-result
+{"skill":"deslop","status":"done","edits":"1","artifacts":["/tmp/src/pricing.py"],"summary":"Removed debug print."}
+```

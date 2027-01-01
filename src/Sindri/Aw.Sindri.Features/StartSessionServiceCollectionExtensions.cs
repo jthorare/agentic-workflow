@@ -21,8 +21,11 @@ internal static class StartSessionServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         return services
             .AddScoped<StartPreflight>().AddScoped<StartLaunch>().AddScoped<DetachedStart>().AddScoped<StartRecord>()
-            .AddScoped<IValidator<GetLastStartRequest>, AcceptAllValidator<GetLastStartRequest>>().AddQuery<GetLastStartRequest, LastStartView, GetLastStartService>()
-            .AddScoped<IValidator<StartSessionRequest>, AcceptAllValidator<StartSessionRequest>>().AddUngatedCommand<StartSessionRequest, StartedSession, StartSessionService>()
-            .AddScoped<IValidator<RemoveSessionWorktreeRequest>, AcceptAllValidator<RemoveSessionWorktreeRequest>>().AddUngatedCommand<RemoveSessionWorktreeRequest, RemovedWorktree, RemoveSessionWorktreeService>();
+            .AddScoped<IValidator<GetLastStartRequest>, AcceptAllValidator<GetLastStartRequest>>()
+            .AddQuery<GetLastStartRequest, LastStartView, GetLastStartService>()
+            .AddScoped<IValidator<StartSessionRequest>, AcceptAllValidator<StartSessionRequest>>()
+            .AddUngatedCommand<StartSessionRequest, StartedSession, StartSessionService>()
+            .AddScoped<IValidator<RemoveSessionWorktreeRequest>, AcceptAllValidator<RemoveSessionWorktreeRequest>>()
+            .AddUngatedCommand<RemoveSessionWorktreeRequest, RemovedWorktree, RemoveSessionWorktreeService>();
     }
 }

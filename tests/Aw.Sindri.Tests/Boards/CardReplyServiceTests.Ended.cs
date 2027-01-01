@@ -17,6 +17,7 @@ using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
 using Microsoft.Extensions.Time.Testing;
+using Aw.Sindri.Tests.Launch;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -361,8 +362,10 @@ public sealed partial class CardReplyServiceTests
         var history = new CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held);
         var resume = new CardAgentResume(views, w.Ledger, w.Slice.Events, w.Slice.Held, new OpenRequests(w.Slice.Clock), new OneCard(), w.Old);
         var starts = new CardColumnStarts(targets, new CardAgentStarts(resume, w.Wakes, new PassThroughScrubber()), turns);
-        return new CardWakeDelivery(new CardWakePorts(w.Wakes, history, new OneCard(), real ?? w.Files, new CardTerminal(w.Terminal, targets)), targets, turns, w.Slice.Clock,
-            columns: new CardColumnLines(gate, new CardHistoryEntries(), w.Wakes, new OneCard(), history, starts));
+        var ports = new CardWakePorts(w.Wakes, history, new OneCard(), real ?? w.Files, new CardTerminal(w.Terminal, targets));
+        return new CardWakeDelivery(ports, targets, turns, w.Slice.Clock,
+            // why: these cards have no column rule, so the rule returns before it would build a line
+            columns: new CardColumnLines(gate, new CardHistoryEntries(), ports, views, new CardColumnRule(views, null!, w.Ledger, w.Slice.Events, w.Slice.Held), UseKey.Picker(w.Slice.Profiles), starts));
     }
 
     private static WakeCardAgentService Waker(World w, Launches views, OneCard? card = null)
@@ -390,8 +393,12 @@ public sealed partial class CardReplyServiceTests
 
         public IReadOnlyList<WorkflowRunRow> Runs { get; set; } = [];
 
+        public Error? ListError { get; set; }
+
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
-            where TRow : class => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. Rows.OfType<TRow>(), .. Runs.OfType<TRow>()]));
+            where TRow : class => ValueTask.FromResult(ListError is { } failed
+                ? (Result<IReadOnlyList<TRow>>)failed
+                : Results.Success<IReadOnlyList<TRow>>([.. Rows.OfType<TRow>(), .. Runs.OfType<TRow>()]));
 
         /// <summary>Runs once, inside the next read of one row.</summary>
         public Func<Task>? Reading { get; set; }

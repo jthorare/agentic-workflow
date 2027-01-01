@@ -23,6 +23,14 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
     public async ValueTask<Result<CardAgentSeat>> Read(BoardCardDetail card, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(card);
+
+        // why: counted before the occupant is read, so an agent that starts in between has an old number beside it and a press is refused, never aimed at it unseen
+        var number = await CardSeatNumber.Of(views, card, cancellationToken).ConfigureAwait(false);
+        if (number.IsError)
+        {
+            return number.Error;
+        }
+
         var open = await wakes.Open(card.Card.Id, cancellationToken).ConfigureAwait(false);
         var seat = open.IsError ? open.Error : await Occupant(card, cancellationToken).ConfigureAwait(false);
         if (seat.IsError)
@@ -37,8 +45,8 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         }
 
         var waiting = read.Value;
-        var session = seat.Value.Launch is { } at ? CardSessionLinks.RefOf(LaunchId.From(at)) : null;
-        var listed = seat.Value with { Queued = waiting.Count, Waiting = waiting, Session = session };
+        var session = seat.Value.Launch is { } at ? CardSessionLinks.RefOf(seat.Value.Provider ?? CardAgents.Claude, LaunchId.From(at)) : null;
+        var listed = seat.Value with { Generation = number.Value, Queued = waiting.Count, Waiting = waiting, Session = session };
 
         // why: a wake behind an uncertain message is refused (SND-WAKE-008), so the seat says so before anybody types
         return listed.Refusal is null && notes.Held(card, open.Value) is { } held
@@ -131,17 +139,26 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return row.Error;
         }
 
-        var idle = files.ReportsTurnEnds(launch) && (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch)) is not null;
-        return Running(idle ? "idle" : "working", launch, row.Value) with { BackgroundSince = files.OwnWorkSince(launch) };
+        var effort = first is null ? Results.Success<string?>(value: null) : await first.EffortOf(launch, cancellationToken).ConfigureAwait(false);
+        if (effort.IsError)
+        {
+            return effort.Error;
+        }
+
+        var idle = CardAgents.ReportsTurns(files, launch, row.Value?.Target.Value)
+            && await targets.IdleTurn(launch, row.Value, cancellationToken).ConfigureAwait(false) is not null;
+        return Running(idle ? "idle" : "working", launch, row.Value, effort.Value) with { BackgroundSince = files.OwnWorkSince(launch) };
     }
 
-    private static CardAgentSeat Running(string state, LaunchId launch, LaunchRow? row) =>
+    private static CardAgentSeat Running(string state, LaunchId launch, LaunchRow? row, string? effort) =>
         Empty(state, refusal: null) with
         {
             Occupant = string.IsNullOrEmpty(row?.Step.Run) ? Mate : Step,
             Route = Wake,
             Resumable = row?.Resumable ?? false,
             Provider = row?.Target.Value,
+            Model = row?.Model,
+            Effort = effort,
             Launch = launch.Value,
             Run = row?.Step.Run,
             Node = row?.Step.Node,
@@ -171,7 +188,11 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, why.Message, string.Empty)) with { Occupant = Step };
         }
 
-        return await Absent(card, stopped.Value?.Launch.Value, cancellationToken).ConfigureAwait(false);
+        // why: the old agent of a switch has ended, and it is not the one that comes
+        var arriving = first is null ? Results.Success<(LaunchId Launch, string Provider)?>(value: null) : await first.Arriving(card.Card.Id, cancellationToken).ConfigureAwait(false);
+        return arriving.IsError ? arriving.Error
+            : arriving.Value is { } next ? Coming(next.Launch, next.Provider)
+            : await Absent(card, stopped.Value?.Launch.Value, cancellationToken).ConfigureAwait(false);
     }
 
     // nobody runs: the ended agent can go on, the card gets one of its own, or neither is built
@@ -185,18 +206,18 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
 
         if (found.Value is { Closing: true } closing)
         {
-            return Empty("ended", refusal: null) with { Route = "wake", Resumable = true, Launch = closing.Seen };
+            return Empty("ended", refusal: null) with { Route = "wake", Resumable = true, Launch = closing.Seen, Provider = closing.Provider };
         }
 
         if (found.Value is { } conversation)
         {
             return conversation.Gone is { } gone
                 ? await Gone(card, gone, cancellationToken).ConfigureAwait(false)
-                : Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, "The card's agent is not proven gone, so nothing starts beside it.", "Write in the agent's terminal.")) with { Launch = conversation.Seen };
+                : Empty("paused", Refused(SindriErrors.WakeAgentUnreachable, "The card's agent is not proven gone, so nothing starts beside it.", "Write in the agent's terminal.")) with { Launch = conversation.Seen, Provider = conversation.Provider };
         }
 
         // why: the seat says what a press of Start would do, and a press gets an agent where a step's can't come back
-        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.Look(card, lost: false, cancellationToken, pressed: true).ConfigureAwait(false);
+        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.ForSeat(card, lost: false, cancellationToken).ConfigureAwait(false);
         if (own.IsError)
         {
             return own.Error;
@@ -218,7 +239,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
         var ended = Empty(Ended, refusal: null) with { Route = Wake, Resumable = true, Launch = gone.Id.Value, Provider = gone.Target.Value };
         if (next.IsSuccess)
         {
-            return next.Value.Asked ? Coming(next.Value.Launch) : ended;
+            return next.Value.Asked ? Coming(next.Value.Launch, gone.Target.Value) : await Offered(card, gone, ended, cancellationToken).ConfigureAwait(false);
         }
 
         if (!CardAgentStarts.Lost(next.Error))
@@ -226,14 +247,22 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return next.Error;
         }
 
-        var step = await resume.OfAStep(gone, cancellationToken).ConfigureAwait(false);
-        return step.IsError ? step.Error : await Replaced(card, ended with { Resumable = false }, step.Value, cancellationToken).ConfigureAwait(false);
+        return await Replaced(card, ended with { Resumable = false }, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Resume, or Start alone for a step whose settings can't be built again
+    private async ValueTask<Result<CardAgentSeat>> Offered(BoardCardDetail card, LaunchRow gone, CardAgentSeat ended, CancellationToken cancellationToken)
+    {
+        var never = await notes.NeverBack(gone, cancellationToken).ConfigureAwait(false);
+        return never.IsError ? never.Error
+            : never.Value ? await Replaced(card, ended with { Resumable = false }, cancellationToken).ConfigureAwait(false)
+            : ended;
     }
 
     // why: a wake starts a new agent for a lost conversation where the card gets one, so the route says wake only there
-    private async ValueTask<Result<CardAgentSeat>> Replaced(BoardCardDetail card, CardAgentSeat lost, bool pressed, CancellationToken cancellationToken)
+    private async ValueTask<Result<CardAgentSeat>> Replaced(BoardCardDetail card, CardAgentSeat lost, CancellationToken cancellationToken)
     {
-        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.Look(card, lost: true, cancellationToken, pressed).ConfigureAwait(false);
+        var own = first is null ? Results.Success<FirstStart?>(value: null) : await first.ForSeat(card, lost: true, cancellationToken).ConfigureAwait(false);
         if (own.IsError)
         {
             return own.Error;
@@ -244,21 +273,21 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
             return lost with { Route = None, Refusal = NotBuilt("The agent's conversation is lost, and starting a new one here is not built yet.", "Start the card's workflow.") };
         }
 
-        return agent.Asked ? Coming(agent.Launch) : lost with { Kept = agent.Kept };
+        return agent.Asked ? Coming(agent.Launch, agent.Provider) : lost;
     }
 
-    private static CardAgentSeat Coming(LaunchId launch) => Empty(Starting, refusal: null) with { Route = Wake, Occupant = Mate, Launch = launch.Value };
+    private static CardAgentSeat Coming(LaunchId launch, string? provider) => Empty(Starting, refusal: null) with { Route = Wake, Occupant = Mate, Launch = launch.Value, Provider = provider };
 
     // the card's own agent: it starts now, or a wake starts one
     private static CardAgentSeat Own(FirstStart agent)
     {
         if (agent.Asked)
         {
-            return Coming(agent.Launch);
+            return Coming(agent.Launch, agent.Provider);
         }
 
         return agent.After is { } ended
-            ? Empty(Ended, refusal: null) with { Route = Wake, Launch = ended.Value, Kept = agent.Kept }
+            ? Empty(Ended, refusal: null) with { Route = Wake, Launch = ended.Value, Provider = agent.AfterProvider }
             : Empty(None, refusal: null) with { Route = Wake };
     }
 

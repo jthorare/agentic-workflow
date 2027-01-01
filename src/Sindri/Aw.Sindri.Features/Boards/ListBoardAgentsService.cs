@@ -14,9 +14,9 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="views">The boards.</param>
 /// <param name="catalog">The agents Sindri knows.</param>
 /// <param name="checks">Whether an agent can start on this computer.</param>
-/// <param name="picker">The agent a plain Start takes, and the agents this computer may use.</param>
 /// <param name="callers">The caller; a read needs one.</param>
-internal sealed class ListBoardAgentsService(IViewReader views, IAgentCatalog catalog, IStartChecks checks, AgentPicker picker, ICallerContextAccessor callers)
+/// <param name="picker">The agent a plain Start takes, and the agents this computer may use.</param>
+internal sealed class ListBoardAgentsService(IViewReader views, IAgentCatalog catalog, IStartChecks checks, ICallerContextAccessor callers, AgentPicker picker)
     : IService<ListBoardAgentsRequest, ListBoardAgentsResponse>
 {
     public async ValueTask<Result<ListBoardAgentsResponse>> Handle(ListBoardAgentsRequest request, CancellationToken cancellationToken)
@@ -38,7 +38,13 @@ internal sealed class ListBoardAgentsService(IViewReader views, IAgentCatalog ca
             return board.IsError ? board.Error : SindriErrors.BoardNotFound.With($"No board {id.Value} (sindri board list shows them)");
         }
 
-        var offered = await CardSeatChoices.Offered(named: null, catalog, checks, picker, cancellationToken).ConfigureAwait(false);
+        var picked = await CardAgents.Default(picker, cancellationToken, forRead: true).ConfigureAwait(false);
+        if (picked.IsError)
+        {
+            return picked.Error;
+        }
+
+        var offered = await CardSeatChoices.Offered(picked.Value, catalog, checks, picker, cancellationToken).ConfigureAwait(false);
         return offered.IsError ? offered.Error : new ListBoardAgentsResponse(offered.Value);
     }
 }

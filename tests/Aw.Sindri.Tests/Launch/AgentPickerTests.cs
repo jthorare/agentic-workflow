@@ -56,8 +56,8 @@ public sealed class AgentPickerTests
     [Fact]
     public async Task An_agent_that_cannot_start_is_skipped_with_its_reason()
     {
-        _ = _checks.NotInstalled.Add("antigravity");
-        _ = _checks.NotSignedIn.Add("claude-code");
+        _ = _checks.Unavailable.Add("antigravity");
+        _ = _checks.SignedOut.Add("claude-code");
 
         var pick = (await First()).Value;
 

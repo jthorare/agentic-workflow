@@ -1,17 +1,20 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
-using Aw.Sindri.Tests.Launch;
 using Aw.Sindri.Tests.StartSession;
+using Aw.Sindri.Tests.Launch;
 
 namespace Aw.Sindri.Tests.Boards;
 
-/// <summary>The agents a seat offers for a card's next Start (issue 6916).</summary>
+/// <summary>The agents a seat offers for a card's next Start (issues 6916 and 7468).</summary>
 [Lane(TestLane.Unit)]
 public sealed class CardSeatChoicesTests
 {
@@ -20,17 +23,17 @@ public sealed class CardSeatChoicesTests
     private static BoardCardDetail Card(string? agent = null) => BoardCardDetail.Of(
         new BoardCardRow(BoardCardId.From("crd-1"), BoardId.From("brd-1"), "To Do", "Plan the route", IssueKey: null, PrimaryPr: null, HandsOff: false, Version: 1, KnownInstants.Epoch) { Agent = agent }, []);
 
-    private static async Task<CardAgentSeat> Read(CardAgentSeat seat, bool installed = true, string? agent = null, string? use = null, string? last = null)
-    {
-        var profiles = new SliceHarness().Profiles;
-        if (use is not null)
-        {
-            profiles.Live = UseKey.Profile(use);
-        }
+    private static readonly ProfileHash _hash = ProfileHash.From(new string('a', 64));
 
+    internal static InMemoryProfiles Profile(string? target = null) => target is null
+        ? new InMemoryProfiles()
+        : new InMemoryProfiles { Live = new LoadedProfile(new SindriProfile(1, "thor", Workflow: new WorkflowSettings(Agent: new WorkflowAgentSettings(Target: AgentId.From(target)))), _hash, "/profile.yaml") };
+
+    private static async Task<CardAgentSeat> Read(CardAgentSeat seat, bool installed = true, string? agent = null, IApprovedProfile? profiles = null)
+    {
         var checks = new FakeStartChecks { Installed = installed };
         var catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]);
-        return (await new CardSeatChoices(new Fixed(seat with { Kept = last }), catalog, checks, new AgentPicker(catalog, checks, profiles)).Read(Card(agent), Token)).Value;
+        return (await new CardSeatChoices(new Fixed(seat), catalog, checks, UseKey.Picker(profiles ?? Profile(), checks, catalog)).Read(Card(agent), Token)).Value;
     }
 
     private static CardAgentSeat Seat(string state, bool resumable = false, string route = "wake") => new(0, "none", state, route, resumable, 0, []);
@@ -48,26 +51,6 @@ public sealed class CardSeatChoicesTests
     }
 
     [Fact]
-    public async Task Only_the_agents_this_computer_may_use_are_offered()
-    {
-        var only = Assert.Single((await Read(Seat("none"), use: "claude-code")).Choices!);
-
-        Assert.Equal(("claude-code", true, null), (only.Id.Value, only.Picked, only.Missing));
-    }
-
-    [Fact]
-    public async Task The_agent_a_person_put_on_the_card_keeps_its_line_and_says_the_key_leaves_it_out()
-    {
-        var seat = await Read(Seat("none"), agent: "codex", use: "claude-code");
-
-        Assert.Equal([("claude-code", false, null), ("codex", true, "not in workflow.agent.use")], seat.Choices!.Select(static c => (c.Id.Value, c.Picked, c.Missing)));
-    }
-
-    [Fact]
-    public async Task A_card_whose_conversation_is_lost_marks_the_agent_it_had() =>
-        Assert.Equal("codex", Assert.Single((await Read(Seat("ended"), last: "codex")).Choices!, static c => c.Picked).Id.Value);
-
-    [Fact]
     public async Task An_agent_that_is_not_installed_says_so()
     {
         var seat = await Read(Seat("none"), installed: false);
@@ -83,6 +66,33 @@ public sealed class CardSeatChoicesTests
 
         Assert.Equal(["Antigravity", "Claude Code", "Codex", "Cursor"], seat.Choices!.Select(static c => c.Name), StringComparer.Ordinal);
         Assert.Equal("cursor", Assert.Single(seat.Choices!, static c => c.Picked).Id.Value);
+    }
+
+    [Theory]
+    [InlineData("codex")]
+    [InlineData("antigravity")]
+    [InlineData("cursor")]
+    public async Task A_card_without_an_override_marks_the_profiles_workflow_agent_target(string target)
+    {
+        var seat = await Read(Seat("none"), profiles: Profile(target));
+
+        Assert.Equal(target, Assert.Single(seat.Choices!, static c => c.Picked).Id.Value);
+    }
+
+    [Fact]
+    public async Task A_cards_explicit_agent_wins_over_the_profiles_workflow_agent_target()
+    {
+        var seat = await Read(Seat("none"), agent: "antigravity", profiles: Profile("codex"));
+
+        Assert.Equal("antigravity", Assert.Single(seat.Choices!, static c => c.Picked).Id.Value);
+    }
+
+    [Fact]
+    public async Task An_invalid_profile_falls_back_to_claude_code()
+    {
+        var seat = await Read(Seat("none"), profiles: new InMemoryProfiles { Live = SindriErrors.ProfileInvalid.With("bad yaml") });
+
+        Assert.Equal("claude-code", Assert.Single(seat.Choices!, static c => c.Picked).Id.Value);
     }
 
     [Theory]

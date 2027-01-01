@@ -31,11 +31,17 @@ public sealed class ChainRegistrationTests : IDisposable
             var commands = Registered(services, typeof(ICommand<>));
 
             Assert.NotEmpty(commands);
-            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type) && !IsWorkflowWrite(type) && !IsBoardCardGateCommand(type) && !IsWorktreeWrite(type) && !IsRemoteOff(type) && !IsChatCommand(type)), type => Assert.Equal(
+            Assert.All(commands.Where(static type => !IsCustomChain(type)), type => Assert.Equal(
                 [typeof(CommandGate<,>), typeof(AuditingService<,>), typeof(AuthorizingService<,>), typeof(ValidatingService<,>), typeof(AwaitingViews<,>), null],
                 Chain(scope.ServiceProvider.GetRequiredService(type))));
         }
     }
+
+    private static bool IsCustomChain(Type type) =>
+        IsCustomProcessChain(type) || IsWorkflowWrite(type) || IsBoardCardGateCommand(type) || IsWorktreeWrite(type) || IsRemoteOff(type) || IsChatCommand(type) || IsSubmitPullReview(type);
+
+    private static bool IsCustomProcessChain(Type type) =>
+        IsStop(type) || IsRestart(type) || IsTestConnection(type) || IsSignInConnection(type) || IsStartSession(type);
 
     // A stop is audited and authorized like any command but never waits on the gate: once allowed, it cancels the holder (StoppingGate).
     [Fact, Trait("Lane", "unit")]
@@ -120,7 +126,7 @@ public sealed class ChainRegistrationTests : IDisposable
     // The Linear project sync pulls Linear issues over HTTPS and moves cards under the same per-card gate, so it is ungated too (issue 5524). Board hands-off, move, link and reopen wait on per-card ICardAutomationGate.Owner (which LinearStateMover and BoardSettler hold across Linear HTTPS / git worktree writes); holding the 5 s process-wide CommandGateLock while waiting would fail unrelated commands with SND-API-009.
     [Fact, Trait("Lane", "unit")]
     public void The_board_card_gate_writes_are_audited_and_authorized_but_do_not_hold_the_command_gate_while_waiting_on_a_card() =>
-        AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 10);
+        AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 11);
 
     // Whoever types 'sindri remote off' or 'revoke' may have just lost a phone: neither waits behind another command, the one that phone started included (issue 5561).
     [Fact, Trait("Lane", "unit")]
@@ -143,6 +149,12 @@ public sealed class ChainRegistrationTests : IDisposable
 
     private static bool IsMateRestart(Type service) => service.GenericTypeArguments[0] == typeof(Features.Mate.RestartMateRequest);
 
+    // A switch starts an agent like the restart does, and takes its turn with it inside the service (issue 5696).
+    [Fact, Trait("Lane", "unit")]
+    public void A_switch_of_the_mates_agent_does_not_hold_the_command_gate() => AssertUngatedCommands(IsMateSwitch, expectedCount: 1);
+
+    private static bool IsMateSwitch(Type service) => service.GenericTypeArguments[0] == typeof(Features.Mate.SwitchMateRequest);
+
     // A message waits a second for the Mate's input box, and a phone sends it; messages wait for each other inside the service (issue 5668).
     [Fact, Trait("Lane", "unit")]
     public void A_message_to_the_mate_does_not_hold_the_command_gate() => AssertUngatedCommands(IsMateMessage, expectedCount: 1);
@@ -157,9 +169,15 @@ public sealed class ChainRegistrationTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public void A_message_to_a_session_does_not_hold_the_command_gate() => AssertUngatedCommands(IsSessionMessage, expectedCount: 1);
 
+    // Submitting a pull request review calls GitHub over HTTPS and serializes per-marker inside ReviewTurns, so it never holds the 5 s command gate (iOS parity D4).
+    [Fact, Trait("Lane", "unit")]
+    public void Pull_review_submission_does_not_hold_the_command_gate_while_calling_the_forge() => AssertUngatedCommands(IsSubmitPullReview, expectedCount: 1);
+
+    private static bool IsSubmitPullReview(Type service) => service.GenericTypeArguments[0] == typeof(Features.SubmitPullReview.SubmitPullReviewRequest);
+
     private static bool IsSessionMessage(Type service) => service.GenericTypeArguments[0] == typeof(Features.SessionChat.MessageSessionRequest);
 
-    private static bool IsChatCommand(Type service) => IsMateRestart(service) || IsMateMessage(service) || IsMateAsk(service) || IsSessionMessage(service);
+    private static bool IsChatCommand(Type service) => IsMateRestart(service) || IsMateSwitch(service) || IsMateMessage(service) || IsMateAsk(service) || IsSessionMessage(service);
 
     private static bool IsMateMessage(Type service) => service.GenericTypeArguments[0] == typeof(Features.Mate.MessageMateRequest);
 
@@ -177,16 +195,22 @@ public sealed class ChainRegistrationTests : IDisposable
         }
     }
 
-    private static bool IsBoardCardGateCommand(Type service) => service.GenericTypeArguments[0] == typeof(Features.Boards.SetBoardCardHandsOffRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.SetBoardCardDetailsRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.MoveBoardCardRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.LinkBoardCardRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.ReopenBoardCardRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.ArchiveBoardCardRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.ReplyToCardRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.ReleaseCardReplyRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.SyncBoardLinearRequest)
-        || service.GenericTypeArguments[0] == typeof(Features.Boards.UpsertBoardCardRequest);
+    private static readonly HashSet<Type> _boardCardGateCommands =
+    [
+        typeof(Features.Boards.SetBoardCardHandsOffRequest),
+        typeof(Features.Boards.SetBoardCardDetailsRequest),
+        typeof(Features.Boards.MoveBoardCardRequest),
+        typeof(Features.Boards.FinishColumnSkillRequest),   // why: it moves the card and sends its agent the next column's skill, like a move (#7006)
+        typeof(Features.Boards.LinkBoardCardRequest),
+        typeof(Features.Boards.ReopenBoardCardRequest),
+        typeof(Features.Boards.ArchiveBoardCardRequest),
+        typeof(Features.Boards.ReplyToCardRequest),
+        typeof(Features.Boards.ReleaseCardReplyRequest),
+        typeof(Features.Boards.SyncBoardLinearRequest),
+        typeof(Features.Boards.UpsertBoardCardRequest),
+    ];
+
+    private static bool IsBoardCardGateCommand(Type service) => _boardCardGateCommands.Contains(service.GenericTypeArguments[0]);
 
     private static bool IsRemoteOff(Type service) => service.GenericTypeArguments[0] == typeof(Features.RemoteAccess.TurnRemoteOffRequest)
         || service.GenericTypeArguments[0] == typeof(Features.RemoteAccess.RevokeDeviceRequest);

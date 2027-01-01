@@ -10,6 +10,11 @@ namespace Aw.Sindri.Infrastructure.Launch;
 
 internal static partial class LauncherServiceCollectionExtensions
 {
+    private static CompositeAgentTrust AgentTrust(Func<string, string?> environment) =>
+        new(
+            new ClaudeCodeTrust(ClaudeCodeTrust.PathFor(environment)),
+            new AntigravityTrust(AntigravityTrust.PathFor(environment)));
+
     private static Func<LaunchId, CancellationToken, ValueTask> LaunchEndLive(IServiceProvider sp) => async (launch, cancellationToken) =>
     {
         var scope = sp.CreateAsyncScope();
@@ -40,7 +45,8 @@ internal static partial class LauncherServiceCollectionExtensions
     {
         var latest = await sp.GetRequiredService<IApprovedProfile>().Latest(ct).ConfigureAwait(false);
         var text = (latest.IsError ? null : latest.Value?.Profile.Workflow?.Agent)?.MinFreeMemory;
-        return string.Equals(text, "0", StringComparison.Ordinal) ? 0 : SandboxUnits.TryParseSize(text, out var bytes) ? bytes : 2L * 1024 * 1024 * 1024;   // 2 GiB, low on purpose: a higher number would be a limit on agents again
+        // 2 GiB, low on purpose: a higher number would be a limit on agents again
+        return string.Equals(text, "0", StringComparison.Ordinal) ? 0 : SandboxUnits.TryParseSize(text, out var bytes) ? bytes : 2L * 1024 * 1024 * 1024;
     };
 
     // the agents this computer may use; a profile that can't be read refuses the start, as it hides the list

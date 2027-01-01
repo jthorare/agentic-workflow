@@ -1,0 +1,6 @@
+{
+  "skill": "harvest-workflow",
+  "verdict": "blocked",
+  "artifacts": [],
+  "summary": "Stopped without a waiting key."
+}

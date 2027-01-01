@@ -16,6 +16,9 @@ namespace Aw.Sindri.Infrastructure.Telemetry;
 [SuppressMessage("Meziantou.Analyzer", "MA0182:Internal type is apparently never used", Justification = "Wired in subsequent proxy registration PR.")]
 internal sealed partial class TelemetryDatabase : IQuotaLedgerStore, IProxyCallWriter, IAsyncDisposable
 {
+    /// <summary>The file name under the Sindri home.</summary>
+    public const string FileName = "telemetry.db";
+
     /// <summary>Current schema version for telemetry.db.</summary>
     public const int CurrentVersion = 1;
 
@@ -27,6 +30,8 @@ internal sealed partial class TelemetryDatabase : IQuotaLedgerStore, IProxyCallW
 
     /// <summary>Maximum length of stored error summaries.</summary>
     public const int MaxErrorSummaryLength = 256;
+
+    private const int BusyTimeoutSeconds = 5;
 
     private const string SchemaSql =
         "CREATE TABLE IF NOT EXISTS quota_reservations (" +
@@ -74,6 +79,7 @@ internal sealed partial class TelemetryDatabase : IQuotaLedgerStore, IProxyCallW
         new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
     private readonly CancellationTokenSource _disposeCts = new();
     private readonly Task _writerTask;
+    private DateTime? _prunedDay;
     private bool _disposed;
 
     /// <summary>Creates a new <see cref="TelemetryDatabase"/> backed by <paramref name="dbPath"/>.</summary>
@@ -170,6 +176,7 @@ internal sealed partial class TelemetryDatabase : IQuotaLedgerStore, IProxyCallW
             DataSource = _dbPath,
             Mode = SqliteOpenMode.ReadWriteCreate,
             Pooling = false,
+            DefaultTimeout = BusyTimeoutSeconds,   // per connection, unlike the pragma: how long a statement waits for another process's lock
         }.ToString());
 
     private static async Task ConfigurePragmasAsync(SqliteConnection conn, CancellationToken cancellationToken)

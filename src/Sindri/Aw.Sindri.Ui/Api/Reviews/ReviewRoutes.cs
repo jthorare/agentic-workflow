@@ -39,4 +39,7 @@ internal static class ReviewRoutes
 
     /// <summary>POST: one finding as a comment on its line.</summary>
     internal static string Comment(string repo, int number) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"/sindri/reviews/{repo}/{number}/comment");
+
+    /// <summary>POST: submit a pull request review verdict pinned to the expected head SHA.</summary>
+    internal static string Submit(string repo, int number) => Page(repo, number) + "/submit";
 }

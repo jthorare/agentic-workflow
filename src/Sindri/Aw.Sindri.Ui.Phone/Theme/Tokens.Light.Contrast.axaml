@@ -1,0 +1,32 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The light tokens that change while the phone's Increase Contrast is on, over the design tokens.
+       Every text colour holds 7:1 on every fill the phone puts words on, and white holds it on the filled button (PhoneSettingsFollowTests). -->
+  <Color x:Key="Color.InkMuted">#2e3138</Color>
+  <SolidColorBrush x:Key="Brush.InkMuted" Color="{StaticResource Color.InkMuted}" />
+  <Color x:Key="Color.InkSubtle">#3d414a</Color>
+  <SolidColorBrush x:Key="Brush.InkSubtle" Color="{StaticResource Color.InkSubtle}" />
+  <Color x:Key="Color.Link">#2c3698</Color>
+  <SolidColorBrush x:Key="Brush.Link" Color="{StaticResource Color.Link}" />
+  <Color x:Key="Color.PrimaryHover">#2c3698</Color>
+  <SolidColorBrush x:Key="Brush.PrimaryHover" Color="{StaticResource Color.PrimaryHover}" />
+  <Color x:Key="Color.Error">#8c1414</Color>
+  <SolidColorBrush x:Key="Brush.Error" Color="{StaticResource Color.Error}" />
+  <Color x:Key="Color.ErrorChipText">#8c1414</Color>
+  <SolidColorBrush x:Key="Brush.ErrorChipText" Color="{StaticResource Color.ErrorChipText}" />
+  <Color x:Key="Color.Attention">#6e3200</Color>
+  <SolidColorBrush x:Key="Brush.Attention" Color="{StaticResource Color.Attention}" />
+  <Color x:Key="Color.Success">#0b4a22</Color>
+  <SolidColorBrush x:Key="Brush.Success" Color="{StaticResource Color.Success}" />
+  <Color x:Key="Color.Primary">#333d9e</Color>
+  <SolidColorBrush x:Key="Brush.Primary" Color="{StaticResource Color.Primary}" />
+  <Color x:Key="Color.HairlineStrong">#5d626e</Color>
+  <SolidColorBrush x:Key="Brush.HairlineStrong" Color="{StaticResource Color.HairlineStrong}" />
+  <Color x:Key="Color.Hairline">#747a86</Color>
+  <SolidColorBrush x:Key="Brush.Hairline" Color="{StaticResource Color.Hairline}" />
+  <!-- The filled button's fill gets darker above, so the edge of what is selected has its own colour here. -->
+  <Color x:Key="Color.SelectedEdge">#2c3698</Color>
+  <SolidColorBrush x:Key="Brush.SelectedEdge" Color="{StaticResource Color.SelectedEdge}" />
+  <!-- Fluent draws the edge of the box that is typed in with its accent, which would be fainter than the edges around it. -->
+  <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{StaticResource Color.SelectedEdge}" />
+</ResourceDictionary>

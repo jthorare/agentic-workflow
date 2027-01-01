@@ -20,12 +20,6 @@
         "resolved": "10.0.403",
         "contentHash": "yMCeZgjLsj0rG5rfJPbhH0wQ7TjwNCJKl8ZHd3wcNbkY0qaa78KTkqUN+H0F4akWrYNYRZNvvzkPiPIheb9D9A=="
       },
-      "Microsoft.CodeAnalysis.PublicApiAnalyzers": {
-        "type": "Direct",
-        "requested": "[5.6.0, 5.6.0]",
-        "resolved": "5.6.0",
-        "contentHash": "W4kJGezNIKLzo0Ak5FAQDFvkMf2U7DtGL4THmHyRSApfKsKt5V+eX/bU0ZLKAt/uf9Bb2o1bi0YDKj/GRB/vYQ=="
-      },
       "Microsoft.Extensions.DependencyInjection": {
         "type": "Direct",
         "requested": "[10.0.12, 10.0.12]",
@@ -234,6 +228,7 @@
         "type": "Project",
         "dependencies": {
           "Aw.CodeIndex.Core": "[1.0.0, )",
+          "Aw.Embeddings": "[1.0.0, )",
           "Aw.Kernel": "[1.0.0, )",
           "Aw.Kernel.Data": "[1.0.0, )",
           "Aw.Redaction": "[1.0.0, )",
@@ -247,6 +242,12 @@
           "Aw.CodeIndex.Core": "[1.0.0, )",
           "Aw.CodeIndex.Features": "[1.0.0, )",
           "Aw.Kernel.Testing": "[1.0.0, )"
+        }
+      },
+      "aw.embeddings": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )"
         }
       },
       "aw.kernel": {

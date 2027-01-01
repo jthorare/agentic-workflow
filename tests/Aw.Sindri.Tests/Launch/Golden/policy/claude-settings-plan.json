@@ -22,7 +22,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ -n \"$AW_SINDRI_LAUNCH\" -a -n \"$AW_SINDRI_HOME\" ]; then [ -d \"$AW_SINDRI_HOME/launches\" ] || mkdir -p \"$AW_SINDRI_HOME/launches\"; case \"$(cat 2>/dev/null)\" in *'\"error\":\"rate_limit\"'*|*'\"error\": \"rate_limit\"'*|*'\"error\":\"billing_error\"'*|*'\"error\": \"billing_error\"'*) printf limit > \"$AW_SINDRI_HOME/launches/$AW_SINDRI_LAUNCH.turn-failed\" ;; *) : > \"$AW_SINDRI_HOME/launches/$AW_SINDRI_LAUNCH.turn-failed\"; touch \"$AW_SINDRI_HOME/launches/$AW_SINDRI_LAUNCH.turn-failed\" ;; esac; rm -f \"$AW_SINDRI_HOME/launches/$AW_SINDRI_LAUNCH.tool-running\" \"$AW_SINDRI_HOME/launches/$AW_SINDRI_LAUNCH.background-work\" \"$AW_SINDRI_HOME/launches/$AW_SINDRI_LAUNCH.background-since\"; fi; exit 0"
+            "command": "if [ -n \"$AW_SINDRI_LAUNCH\" -a -n \"$AW_SINDRI_HOME\" ]; then [ -d \"$AW_SINDRI_HOME/launches\" ] || mkdir -p \"$AW_SINDRI_HOME/launches\"; if grep -E '\"error\": ?\"(rate_limit|billing_error)\"|\"error_details\": ?\"([^\"\\\\]|\\\\.)*unknown provider for model [^\"\\\\]|\"last_assistant_message\": ?\"API Error: 400 ([^\"\\\\]|\\\\.)*unknown provider for model [^\"\\\\]' >/dev/null 2>&1; then printf limit > \"$AW_SINDRI_HOME/launches/$AW_SINDRI_LAUNCH.turn-failed\"; else : > \"$AW_SINDRI_HOME/launches/$AW_SINDRI_LAUNCH.turn-failed\"; touch \"$AW_SINDRI_HOME/launches/$AW_SINDRI_LAUNCH.turn-failed\"; fi; rm -f \"$AW_SINDRI_HOME/launches/$AW_SINDRI_LAUNCH.tool-running\" \"$AW_SINDRI_HOME/launches/$AW_SINDRI_LAUNCH.background-work\" \"$AW_SINDRI_HOME/launches/$AW_SINDRI_LAUNCH.background-since\"; fi; exit 0"
           }
         ]
       }

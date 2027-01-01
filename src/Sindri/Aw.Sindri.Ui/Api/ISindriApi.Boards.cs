@@ -59,6 +59,20 @@ internal partial interface ISindriApi
     /// <returns>The Mate's state, the API's refusal (SND-MATE-002/003), or SND-UI-002/003.</returns>
     public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken);
 
+    /// <summary>POST /sindri/mate/restart[?fresh=true]: starts or replaces the Centralized Mate, starting a new conversation when <paramref name="fresh"/> is true. Sent once.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="fresh">True to start a fresh conversation instead of resuming the previous one.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The Mate's state, the API's refusal (SND-MATE-002/003), or SND-UI-002/003.</returns>
+    public Task<Result<MateStatusView>> RestartMate(Uri api, bool fresh, CancellationToken cancellationToken);
+
+    /// <summary>POST /sindri/mate/switch: lets another agent or model go on as the Centralized Mate (issue 5696). Sent once.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="body">The agent and optional model or effort.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The Mate's state, the API's refusal (SND-WAKE-009/010/015, SND-MATE-002, SND-AUTH-002), or SND-UI-002/003.</returns>
+    public Task<Result<MateStatusView>> SwitchMate(Uri api, SwitchMateBody body, CancellationToken cancellationToken);
+
     /// <summary>POST /sindri/boards/{board}/wall: syncs the board's live panes horizontally into a Rex Wall session.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="board">The board id.</param>
@@ -76,12 +90,10 @@ internal partial interface ISindriApi
 
     /// <summary>POST /sindri/boards: creates a board.</summary>
     /// <param name="api">The base URL.</param>
-    /// <param name="name">The board's name.</param>
-    /// <param name="repo">The GitHub repo, or null.</param>
-    /// <param name="projectKey">Optional Linear project key ('linear:project/&lt;id&gt;' or 'prj_...') to sync issues from.</param>
+    /// <param name="body">The board fields (name, optional repo, optional project key, optional columns).</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The created board or an error.</returns>
-    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, string? projectKey, CancellationToken cancellationToken);
+    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, CreateBoardBody body, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/boards/{board}/assignee: the owner connects a manual board to their Linear assignments and syncs it.</summary>
     /// <param name="api">The control plane.</param>
@@ -195,6 +207,13 @@ internal partial interface ISindriApi
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The board's settings and bindings or an error.</returns>
     public Task<Result<BoardBindingsListView>> ListBoardBindings(Uri api, string board, CancellationToken cancellationToken);
+
+    /// <summary>GET /sindri/boards/{board}/skills: the installed skills a column can be given.</summary>
+    /// <param name="api">The base URL.</param>
+    /// <param name="board">The board's id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The names or an error.</returns>
+    public Task<Result<ColumnSkillChoicesView>> ColumnSkills(Uri api, string board, CancellationToken cancellationToken);
 
     /// <summary>GET /sindri/boards/{board}/agents: the agents a new card of the board can start with.</summary>
     /// <param name="api">The base URL.</param>

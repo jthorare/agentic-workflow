@@ -7,6 +7,11 @@ internal static class TemplateTree
     /// <summary>The CI workflow every CI criterion reads.</summary>
     public const string Workflow = ".github/workflows/ci.yml";
 
+    private const string WorkflowSteps =
+        "on:\n  pull_request:\njobs:\n  x:\n    steps:\n      - run: bash scripts/ci/changed-areas.sh\n      - run: dotnet test --solution AgenticWorkflow.slnx\n"
+        + "      - run: dotnet run --project tests/Aw.LaneCap.Testing\n      - run: scripts/sync-rules.sh --check\n"
+        + "      - run: scripts/check-serena-config.sh\n      - run: scripts/check-doc-budgets.sh\n      - run: bash scripts/ci/quarantine.sh\n";
+
     /// <summary>A passing tree.</summary>
     /// <returns>The tree.</returns>
     public static InMemoryRepoTree Ready() => new InMemoryRepoTree()
@@ -27,6 +32,11 @@ internal static class TemplateTree
         .With("tests/Aw.Kernel.Tests/ResultTests.cs", "[Fact, Trait(\"Lane\", \"unit\")]")
         .With("tests/Aw.Kernel.Tests/StoreTests.cs", "[Lane(TestLane.Integration)]")
         .With(".pre-commit-config.yaml", "repos: []\n")
+        .With(".agents/rules/style.md", "Use dotnet format")
+        .With(".serena/project.yml", "language_servers:\n  - csharp\n")
+        .With("scripts/sync-rules.sh")
+        .With("scripts/check-serena-config.sh")
+        .With("scripts/check-doc-budgets.sh")
         .With("setup.sh", "#!/usr/bin/env bash\n")
         .With(".devcontainer/devcontainer.json", "{}")
         .With(".env.example", "AW_STATE_DIR=\n")
@@ -39,8 +49,6 @@ internal static class TemplateTree
         .With(".github/ISSUE_TEMPLATE/bug.yml", "name: Bug\n")
         .With(".github/pull_request_template.md", "## Evidence\n")
         .With(".github/labels.yml", "- name: \"type:bug\"\n- name: \"area:kernel\"\n- name: \"size:S\"\n- name: \"ring:0\"\n")
-        .With(Workflow,
-            "on:\n  pull_request:\njobs:\n  x:\n    steps:\n      - run: bash scripts/ci/changed-areas.sh\n      - run: dotnet test --solution AgenticWorkflow.slnx\n"
-            + "      - run: dotnet run --project tests/Aw.LaneCap.Testing\n      - run: scripts/sync-rules.sh --check\n      - run: bash scripts/ci/quarantine.sh\n")
+        .With(Workflow, WorkflowSteps)
         .With("docs/readiness/product-signals.md", "# Product signals\n");
 }

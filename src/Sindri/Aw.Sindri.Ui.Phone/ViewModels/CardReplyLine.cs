@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels.Board;
 
@@ -22,10 +21,12 @@ internal sealed record CardReplyLine(string Head, string Text)
     // why: BoardText folds every line break into a space, so it runs on each line
     internal static string Clean(string? text) => string.Join('\n', (text ?? string.Empty).Split('\n').Select(BoardText.Clean)).Trim();
 
-    private static string HeadOf(CardReplyRowView reply, TimeProvider clock)
-    {
-        var at = TimeZoneInfo.ConvertTime(reply.At, clock.LocalTimeZone);
-        var when = at.ToString(at.Date == clock.GetLocalNow().Date ? "HH:mm" : "d MMM, HH:mm", CultureInfo.InvariantCulture);
-        return $"{(reply.Caller.StartsWith("human", StringComparison.Ordinal) ? "You" : BoardText.Clean(reply.Caller))} · {when}";
-    }
+    /// <summary>A moment as the phone says it: the time for today, else the day too.</summary>
+    /// <param name="moment">The moment.</param>
+    /// <param name="clock">The app's clock.</param>
+    /// <returns>The words.</returns>
+    internal static string When(DateTimeOffset moment, TimeProvider clock) => PhoneTime.Of(clock).Past(moment);
+
+    private static string HeadOf(CardReplyRowView reply, TimeProvider clock) =>
+        $"{(reply.Caller.StartsWith("human", StringComparison.Ordinal) ? "You" : BoardText.Clean(reply.Caller))} · {When(reply.At, clock)}";
 }

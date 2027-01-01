@@ -2,15 +2,15 @@
 
 ## System Overview
 
-Agentic Workflow (repo: `agentic-workflow`) is a portable, provider-agnostic workflow toolkit for AI coding agents. It supports **Claude Code**, **Codex**, and **Cursor** as equal hosts. The canonical core has these parts:
+Agentic Workflow (repo: `agentic-workflow`) is a portable, provider-agnostic workflow toolkit for AI coding agents. It supports **Claude Code**, **Codex**, **Cursor** and **Antigravity** (`agy`) as equal hosts. The canonical core has these parts:
 
-- 58 native skills spanning the full development lifecycle (planning, design, review, debugging, QA, shipping, retrospectives)
+- native skills (`providers/skill-packs.sh` lists each one and its pack) spanning the full development lifecycle (planning, design, review, debugging, QA, shipping, retrospectives)
 - a documentation bootstrapper skill
 - canonical safety hooks
 - the C# binaries: `judge` and the other tool ports, and Sindri (control plane, workflow engine, context engine), published by `scripts/install-cs.sh`
 - a centralized output directory for cross-skill artifact sharing
 
-A thin **provider adapter layer** (see below and `planning/PROVIDERS.md`) installs that core into each provider. Skills are symlinked into each installed provider's skills directory. They are invoked as `/<name>` in Claude Code and Cursor and as `$<name>` in Codex. Agents hand off through judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
+A thin **provider adapter layer** (see below and `planning/PROVIDERS.md`) installs that core into each provider. Skills are symlinked into each installed provider's skills directory. They are invoked as `/<name>` in Claude Code, Cursor and Antigravity and as `$<name>` in Codex. Agents hand off through judge's outbox and teammate names (agent teams), and Sindri's ledger; there is no bridge server.
 
 ```mermaid
 graph TD
@@ -202,7 +202,7 @@ agentic-workflow/
 │   ├── statusline.sh                    #   adaptive two-line statusline (5 tiers: FULL/MEDIUM/NARROW/COMPACT/COMPACT-S; Live column at ≥141 cols (replaces Lines at 141–155))
 │   ├── mcp.json                         #   MCP server registrations (xcodebuildmcp)
 │   └── hooks/                           #   Canonical hook scripts (Claude protocol), installed per provider
-│       ├── adapters/                    #     codex.sh, cursor.sh — normalize provider hook stdin/exit codes
+│       ├── adapters/                    #     codex.sh, cursor.sh, antigravity.sh — normalize provider hook stdin/exit codes
 │       ├── block-destructive.sh         #     PreToolUse — blocks rm -rf, git reset --hard, git push --force, etc.
 │       ├── block-push-main.sh           #     PreToolUse — blocks git push to main/master
 │       ├── detect-secrets.sh            #     PreToolUse — blocks AWS keys, GitHub tokens, Bearer tokens
@@ -213,21 +213,25 @@ agentic-workflow/
 │   ├── sync-rules.sh                    #   Emit .claude/rules/, .cursor/rules/*.mdc, AGENTS.md rules index
 │   └── serena-docker                    #   Serena MCP wrapper — mounts repo into Docker at invocation time
 ├── Dockerfile.serena                    # Serena base image (TS, Python, Go, Rust)
-├── Dockerfile.serena-csharp             # Serena C# extension image (adds OmniSharp + .NET SDK)
+├── Dockerfile.serena-csharp             # Serena C# extension image (adds csharp-ls + .NET SDK)
 ├── .serena/                             # Serena LSP per-repo configuration
 │   └── project.yml                      #   Language servers, ignored_paths, read_only flag
 ├── .claude/
 │   ├── rules/                           # Generated from .agents/rules/ (auto-loaded by Claude Code)
-│   │   ├── csharp.md                    #   C# build: package shape, dependency rules, types, errors, DI, AOT
+│   │   ├── csharp-architecture.md       #   C# packages: shape, dependency direction, deps.yaml graph, the UI package
+│   │   ├── csharp-types-errors.md       #   C# code: request flow, SQL, typed ids, errors, JSON, style
+│   │   ├── csharp-aot-di.md             #   C# composition and build: DI, ports, logging, analyzers, AOT
 │   │   ├── csharp-testing.md            #   C# tests: TDD order, lanes and budgets, fakes, builders
 │   │   ├── design.md                    #   Design pipeline, artifact formats, design principles
-│   │   ├── hooks.md                     #   Hook protocols, PreToolUse/SessionStart patterns, adding new hooks
+│   │   ├── hooks-protocol.md            #   Hook protocols, fail-open logging, the send queue, adding a hook
+│   │   ├── hooks-adapters.md            #   Per-provider adapters, the hook inventory, cost records
+│   │   ├── iphone-duo.md                #   The phone app: its two screens, sizes to test
 │   │   ├── mcp-servers.md               #   MCP server usage guide (Serena vs Grep/Read decision table)
 │   │   ├── skills.md                    #   Skill structure, preamble format, repo slug, output dirs
 │   │   └── testing.md                   #   Test infrastructure, shared helpers, coverage policy
 │   └── settings.json                    #   enabledMcpjsonServers
 ├── .dockerignore                        # Excludes node_modules, dist, *.db from Docker build context
-├── setup.sh                             # One-command installer: setup.sh [--providers claude,codex,cursor]
+├── setup.sh                             # One-command installer: setup.sh [--providers claude,codex,cursor,antigravity]
 ├── .gitignore                           # Ignores node_modules, dist, *.db, .env, .review-cache
 └── README.md                            # Project overview, setup instructions, env vars
 ```
@@ -251,7 +255,7 @@ The repo slug is derived from `git remote get-url origin` (e.g., `org-name-repo-
 
 ### Overview
 
-Forty-four native skills defined as Markdown SKILL.md files with YAML frontmatter. The same files serve every provider. Skills are invoked as `/<name>` (Claude Code, Cursor) or `$<name>` (Codex) and executed as structured workflows. They use the **Spawn a subagent** / **Dispatch in parallel** capabilities for parallel subagents (mapped per provider in `skills/_shared/capabilities.md`) and the `gh` CLI for GitHub API access. Every skill references one shared preamble file (`skills/_preamble.md`) that lists all native skills, points to the centralized output directory, and checks bootstrap status. Seven design pipeline skills (design-analyze, design-language, design-evolve, design-mockup, design-implement, design-refine, design-verify) share a separate design preamble for brand context and design token management. Six of the skills (design-analyze, design-evolve, design-mockup, design-implement, design-verify, and verify-app) are thin platform dispatchers: they **auto-detect** the platform by checking for iOS indicators (Package.swift, *.xcodeproj) or web indicators (package.json with a web framework dependency) and route to the appropriate sub-skill automatically. When detection is ambiguous, the dispatcher asks the user to clarify. Manual sub-skill invocation (e.g., `/design-mockup-web`, `/design-mockup-ios`) is available as an escape hatch. The shared utility `skills/_shared/skill-lock.sh` is sourced by all dispatcher sub-skills to prevent concurrent platform invocations from the same repo.
+Native skills are Markdown SKILL.md files with YAML frontmatter. `providers/skill-packs.sh` is the list of record: every skill is in exactly one pack. The same files serve every provider. Skills are invoked as `/<name>` (Claude Code, Cursor) or `$<name>` (Codex) and executed as structured workflows. They use the **Spawn a subagent** / **Dispatch in parallel** capabilities for parallel subagents (mapped per provider in `skills/_shared/capabilities.md`) and the `gh` CLI for GitHub API access. Every skill reads one shared preamble (`skills/_preamble.md`): the capability map and the reply voice. Unless `AW_PREAMBLE=off`, it also reads `skills/_preamble-extended.md`, which lists the skills and says how to navigate the codebase. Seven design pipeline skills (design-analyze, design-language, design-evolve, design-mockup, design-implement, design-refine, design-verify) share a separate design preamble for brand context and design token management. Six of the skills (design-analyze, design-evolve, design-mockup, design-implement, design-verify, and verify-app) are thin platform dispatchers: they **auto-detect** the platform by checking for iOS indicators (Package.swift, *.xcodeproj) or web indicators (package.json with a web framework dependency) and route to the appropriate sub-skill automatically. When detection is ambiguous, the dispatcher asks the user to clarify. Manual sub-skill invocation (e.g., `/design-mockup-web`, `/design-mockup-ios`) is available as an escape hatch. The shared utility `skills/_shared/skill-lock.sh` is sourced by all dispatcher sub-skills to prevent concurrent platform invocations from the same repo.
 
 ### Review Pipeline (skills/review/, postReview/, addressReview/)
 
@@ -340,7 +344,7 @@ Serena is a Dockerized LSP MCP server that provides symbol navigation (find defi
 - **`scripts/serena-docker`** — Wrapper script that launches the Serena Docker container, mounting the repo root read-only with writable bind mounts for `.serena/cache`, `.serena/logs`, and `.serena/memory`. Auto-selects the C# image when `.serena/project.yml` declares `csharp` in its languages list. Installed to `~/.local/bin/serena-docker` by `setup.sh`.
 - **`.serena/project.yml`** — Per-repo config (language servers, `ignored_paths`, `read_only: true`). Generated by `/bootstrap` and committed to the repo. `ignored_paths` controls LSP indexing only — Serena's `read_file` tool is not constrained by it.
 - **`mcp-servers.md` rule** — Project-scoped rule (canonical in `.agents/rules/`, emitted per provider) loaded into every session. Documents the MCP servers (setup registers only serena, and xcodebuildmcp under the ios pack on macOS) and provides a decision table for when to use Serena vs Grep/Read.
-- **Two-image strategy** — The base image (`serena-local:latest`) supports TypeScript, Python, Go, Rust, and most other languages. The C# extension image (`serena-local:latest-csharp`) adds OmniSharp and .NET SDK; it is auto-built by `setup.sh` when `.csproj`/`.cs` files are detected, or manually via `BUILD_CSHARP=1 ./setup.sh`.
+- **Two-image strategy** — The base image (`serena-local:latest`) supports TypeScript, Python, Go, Rust, and most other languages. The C# extension image (`serena-local:latest-csharp`) adds csharp-ls and the .NET SDK; it is auto-built by `setup.sh` when `.csproj`/`.cs` files are detected, or manually via `BUILD_CSHARP=1 ./setup.sh`.
 
 ## Component 2: Config Archive (config/, .claude/)
 
@@ -349,7 +353,7 @@ Archived configuration for replication across machines. `settings.json`, the sta
 - **config/settings.json** — Sets model to `opus`, enables the `playwright` plugin, enables experimental agent teams flag, sets effort level to `high`.
 - **config/mcp.json** — Registers the `xcodebuildmcp` MCP server (`npx -y xcodebuildmcp@2.3.0 mcp`) for iOS Simulator control. Copied only under `./setup.sh --with-ios` on macOS.
 - **`.claude/settings.json`** — Project-level settings: disables bypass-permissions mode (`"disable"` string, not boolean per Claude Code 1.x schema).
-- **`.agents/rules/`** — Canonical glob-scoped rule files. `scripts/sync-rules.sh` emits them as `.claude/rules/` (Claude Code), `.cursor/rules/*.mdc` (Cursor), and a rules index in `AGENTS.md` (Codex). Detailed domain rules were moved out of the monolithic instructions file into these files: `csharp.md`, `csharp-testing.md`, `design.md`, `hooks.md`, `mcp-servers.md`, `skills.md`, `testing.md`.
+- **`.agents/rules/`** — Canonical glob-scoped rule files. `scripts/sync-rules.sh` emits them as `.claude/rules/` (Claude Code), `.cursor/rules/*.mdc` (Cursor), and a rules index in `AGENTS.md` (Codex). Detailed domain rules were moved out of the monolithic instructions file into these files; the Rules Index in `AGENTS.md` lists them. Each rule stays under 20,480 bytes, because Antigravity cuts a rule file at 24,000. A subfolder can have its own `AGENTS.md` (3,072 bytes at most) with a `CLAUDE.md` link beside it; `scripts/sync-rules.sh --check` enforces both limits and the link.
 
 ## Sindri
 

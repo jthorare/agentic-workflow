@@ -1,6 +1,6 @@
 # Verification Lenses (shared)
 
-Journey primitive and lens catalog for all verification skills: verify-app, verify-web, verify-ios, design-verify-*, specToProvenPR, shipRelease, bugHunt.
+Journey primitive and lens catalog for all verification skills: verify-app, design-verify, specToProvenPR, shipRelease, bugHunt.
 Referenced via: SHARED_DIR pattern (CD2).
 
 ## Journey primitive

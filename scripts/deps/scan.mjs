@@ -270,7 +270,10 @@ export function scan(root, nodes) {
 // A package that serves an HTTP API lists its route prefixes in `routes` (e.g. /sindri/). An http edge is a
 // C# string literal whose text starts with another package's route prefix (plain "…", interpolated $"…",
 // verbatim @"…" or raw """…""": the opening quote is followed by the route), in a production project's *.cs
-// files. A file or db edge is a C# file holding another package's `files` or `db` path in one literal
+// files. The server's route constants count too: a contract package (routeContractFor) holds them in a class named
+// <Id>Routes, so SindriRoutes.Ping, or a using static of it, is a call to Sindri. That package's own literals of its
+// server's routes are no edge; those of any other server are.
+// A file or db edge is a C# file holding another package's `files` or `db` path in one literal
 // ("sindri-app/control.json") or every segment of it as literals ("sindri-app", "control.json": Path.Combine pieces).
 // The project belongs to the package whose projectPrefix starts its name (longest wins), so a client package
 // that lives inside the server's src directory is still told apart. Test projects (*.Tests, *.Testing) and
@@ -303,7 +306,7 @@ function sourceFiles(dir) {
 export function scanCSharp(root, nodes) {
   const found = new Map();
   const servers = nodes.filter((n) => (n.routes ?? []).length > 0)
-    .map((n) => ({ id: n.id, routes: n.routes, re: new RegExp(`"(?:${n.routes.map(esc).join("|")})`) }));
+    .map((n) => ({ id: n.id, routes: n.routes, re: new RegExp(`"(?:${n.routes.map(esc).join("|")})|\\b${esc(n.id)}Routes\\s*[.;]`) }));
   const owners = nodes.flatMap((n) => [
     ...(n.files ?? []).map((f) => ({ id: n.id, kind: "file", path: f })),
     ...(n.db ?? []).map((f) => ({ id: n.id, kind: "db", path: f })),
@@ -317,7 +320,7 @@ export function scanCSharp(root, nodes) {
     for (const file of sourceFiles(path.dirname(proj))) {
       const rel = path.relative(root, file).split(path.sep).join("/");
       const lines = fs.readFileSync(file, "utf8").split("\n").map((l) => (/^\s*\/\//.test(l) ? "" : l));
-      for (const to of servers.filter((s) => s.id !== from.id)) {
+      for (const to of servers.filter((s) => s.id !== from.id && s.id !== from.routeContractFor)) {
         const at = lines.findIndex((l) => to.re.test(l));
         const key = `${from.id}|${to.id}|http`;
         if (at >= 0 && !found.has(key)) found.set(key, { from: from.id, to: to.id, kind: "http", where: `${rel}:${at + 1}`, what: `calls ${to.routes.join(", ")}` });

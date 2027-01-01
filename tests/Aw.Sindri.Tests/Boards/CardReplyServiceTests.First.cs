@@ -4,24 +4,32 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items.Vocabulary;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sessions;
+using Aw.Sindri.Core.Text;
+using Aw.Sindri.Core.Usage;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.Boards.WipQueue;
+using Aw.Sindri.Features.Launching;
 using Aw.Sindri.Features.WakeCardAgent;
 using Aw.Sindri.Host;
 using Aw.Sindri.Infrastructure.Boards;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.StartSession;
+using Aw.Sindri.Tests.Launch;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -507,14 +515,15 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Fact]
-    public async Task A_card_agent_is_claude_code_whatever_the_default_is()
+    public async Task A_card_without_an_agent_starts_the_profiles_workflow_agent_target()
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
 
         _ = await (await Never.Start(w, agent: AgentId.From("codex"))).Waker().Handle(Wake(First, text: string.Empty), Token);
 
-        Assert.Equal("claude-code", Assert.Single(await Requests(w)).Target.Value);
+        Assert.Equal("codex", Assert.Single(await Requests(w)).Target.Value);
+        Assert.Empty(await Details(w));
     }
 
     [Theory]
@@ -552,21 +561,24 @@ public sealed partial class CardReplyServiceTests
             seat.Choices);
     }
 
-    // why: the mark in the list and a start with nothing chosen read one rule
+    // why: the mark in the list and a start with nothing chosen read one rule, CardAgents.Of
     [Theory]
-    [InlineData(null)]
-    [InlineData("codex")]
-    public async Task A_start_with_nothing_chosen_takes_the_marked_agent(string? cards)
+    [InlineData(null, null, "claude-code")]
+    [InlineData(null, "codex", "codex")]
+    [InlineData("codex", null, "codex")]
+    [InlineData("antigravity", "codex", "antigravity")]
+    public async Task A_start_with_nothing_chosen_takes_the_marked_agent(string? cards, string? profileTarget, string expected)
     {
         var w = await World.Start(_home.Path);
         using var caller = w.Slice.Callers.Enter(A.Caller().Human().Build());
-        var first = await Never.Start(w);
+        var first = await Never.Start(w, agent: profileTarget is null ? null : AgentId.From(profileTarget));
         first.Cards.Card = first.Cards.Card with { Agent = cards };
         var waker = first.Waker();
         var marked = (await first.Seat()).Value.Choices!.Single(static c => c.Picked).Id;
 
         _ = await waker.Handle(Wake(First, text: string.Empty), Token);
 
+        Assert.Equal(expected, marked.Value);
         Assert.Equal(marked, Assert.Single(await Requests(w)).Target);
     }
 
@@ -747,20 +759,52 @@ public sealed partial class CardReplyServiceTests
         /// <summary>The runs a resume reads a step's settings from.</summary>
         public InMemoryWorkflowRunStore? StepRuns { get; set; }
 
+        /// <summary>An override run store for failure tests.</summary>
+        public IWorkflowRunStore? StepRunStore { get; set; }
+
         /// <summary>The revisions of those runs.</summary>
         public InMemoryWorkflowStore? StepWorkflows { get; set; }
 
+        /// <summary>Extra catalog entries for agent-resume tests.</summary>
+        public List<AgentEntry> ExtraAgents { get; } = [];
+
         public FakeStartChecks Checks { get; } = new();
 
-        /// <summary>What the order sees. Antigravity is not installed there, so a plain start takes Claude Code, the agent most of these tests are about.</summary>
-        public FakeStartChecks Order { get; } = new() { NotInstalled = { "antigravity" } };
+        public FakeModelCatalog Models { get; } = DefaultModels();
+
+        private static FakeModelCatalog DefaultModels() => new FakeModelCatalog()
+            .With(AgentId.From("claude-code"),
+                new ModelFacts("haiku", "Haiku", ModelSource.Catalog, 0) { Efforts = EffortLevels.Claude },
+                new ModelFacts("sonnet", "Sonnet", ModelSource.Catalog, 1) { Efforts = EffortLevels.Claude },
+                new ModelFacts("opus", "Opus", ModelSource.Catalog, 2) { Efforts = EffortLevels.Claude })
+            .With(AgentId.From("codex"),
+                new ModelFacts("gpt-5.4-mini", "GPT-5.4 Mini", ModelSource.Discovered, 0) { Efforts = ["low", "medium", "high"], DefaultEffort = "medium" },
+                new ModelFacts("gpt-5.4", "GPT-5.4", ModelSource.Discovered, 1) { Efforts = ["low", "medium", "high", "xhigh"], DefaultEffort = "medium" })
+            .With(AgentId.From("antigravity"),
+                new ModelFacts("gemini-flash", "Gemini Flash", ModelSource.Discovered, 0) { Efforts = EffortLevels.Antigravity },
+                new ModelFacts("gemini-pro", "Gemini Pro", ModelSource.Discovered, 1) { Efforts = EffortLevels.Antigravity });
 
         /// <summary>The outputs the card's skills reported.</summary>
         public Dictionary<string, string> Outputs { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>The redaction a column's line goes through.</summary>
+        public ITextScrubber Scrubber { get; set; } = new PassThroughScrubber();
+
         internal FakeCardAutomationGate Gate { get; } = new();
 
         public CardWakeDelivery Delivery { get; private set; } = null!;
+
+        /// <summary>What the transcripts say, by the agent's session id.</summary>
+        public Dictionary<string, AgentConversation> Said { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>What each agent has spent today.</summary>
+        public FixedLaunchSpend Spend { get; } = new();
+
+        /// <summary>The figures of what is left of each agent.</summary>
+        public List<ProviderUsageLimit> Left { get; } = [];
+
+        /// <summary>Live terminal pane tails by launch id, for proxy-outage limit tests.</summary>
+        public Dictionary<LaunchId, string> PaneTails { get; } = [];
 
         public CardSeatChoices Seats { get; private set; } = null!;
 
@@ -784,6 +828,10 @@ public sealed partial class CardReplyServiceTests
 
         public CardLiveAgent Live { get; private set; } = null!;
 
+        public SaidBrief Briefs { get; } = new();
+
+        public CardBriefing Briefing { get; private set; } = null!;
+
         public CardStepSeats Taken { get; private set; } = null!;
 
         public CardSeatHolder Holder { get; private set; } = null!;
@@ -792,6 +840,9 @@ public sealed partial class CardReplyServiceTests
 
         /// <summary>What the delivery remembers, the same for each waker as in one process.</summary>
         public CardWakeTurns? Turns { get; set; }
+
+        /// <summary>The limit on agents at a time; none unless a test sets it.</summary>
+        public AgentWipLimiter? Slots { get; set; }
 
         public BoardWakeMessenger Messenger { get; private set; } = null!;
 
@@ -817,11 +868,16 @@ public sealed partial class CardReplyServiceTests
             return new Never(w, views, new NeverCards(card), handsOff);
         }
 
+        public Skills Skilled { get; } = new();
+
+        /// <summary>What the order sees. Antigravity is not installed there, so a plain start takes Claude Code, the agent most of these tests are about.</summary>
+        public FakeStartChecks Order { get; } = new() { Unavailable = { "antigravity" } };
+
         public ColumnSkills Columns(ICardLiveAgent? live = null)
         {
             var waker = Parts();
-            var repos = new BoardRepos(World.Slice.Profiles, Tree(), World.Slice.Clock, new DefaultBoardsSeen());
-            var line = new ColumnSkillLine(new Reported(Outputs), new Skills(), Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(World.Slice.Clock), World.Slice.Clock), new PassThroughScrubber());
+            var repos = new BoardRepos(World.Slice.Profiles, Tree(), World.Slice.Clock, new DefaultBoardsSeen(), UseKey.Picker(World.Slice.Profiles, Order));
+            var line = new ColumnSkillLine(new Reported(Outputs), Skilled, Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(World.Slice.Clock), World.Slice.Clock), Scrubber, World.Files);
             return new ColumnSkills(Cards, Gate, World.Wakes, live ?? waker.Live, waker.Lines, line);
         }
 
@@ -840,6 +896,21 @@ public sealed partial class CardReplyServiceTests
 
         private static FakeRepoScanTree Tree() => new FakeRepoScanTree().Checkout("/src/app", "git@github.com:acme/app.git").Checkout("/src/web", "git@github.com:acme/web.git");
 
+        private CardAgentSwitch Swap(
+            CardFirstLook look, CardFirstAgent first, CardAgentProof proof, CardWakeTurns turns, CardSwitchAuto auto)
+        {
+            var rest = new CardAgentRest(proof, World.Wakes, World.Files, Snapshot, new CardWakeMessages(World.Wakes, turns), World.Terminals);
+            return new CardAgentSwitch(
+                new CardSwitchSeat(Views, World.Ledger, new CaughtUp(), auto.Own, proof, look, World.Wakes),
+                new CardSwitchStop(rest, World.Launcher, World.Files, Warnings),
+                new LaunchTakeovers(Views, new LedgerGraphLaunchRuns(World.LedgerReader, World.Slice.Events), World.Slice.Profiles, World.Folders),
+                first,
+                new CardHandoff(new Transcripts(Said), new OnTopic()),
+                auto);
+        }
+
+        private CardSwitchWarnings Warnings { get; } = new();
+
         public WakeCardAgentService Waker() => Parts().Waker;
 
         public CardLiveAgent Teller() => Parts().Live;
@@ -852,32 +923,38 @@ public sealed partial class CardReplyServiceTests
             var opening = new OpenRequests(slice.Clock);
             WorkflowRuns ??= new InMemoryWorkflowRunStore(slice.Clock);
             var targets = new CardReplyTargets(Views, WorkflowRuns, World.LedgerReader, slice.Events, World.Terminal, World.Files);
-            var repos = new BoardRepos(slice.Profiles, Tree(), slice.Clock, new DefaultBoardsSeen());
-            var catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]);
-            var picker = new AgentPicker(catalog, Order, slice.Profiles);
+            var picker = UseKey.Picker(slice.Profiles, Order);
+            var repos = new BoardRepos(slice.Profiles, Tree(), slice.Clock, new DefaultBoardsSeen(), picker);
+            var catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity with { Resume = ["{bin}", "--conversation", "{sessionId}"] }, .. ExtraAgents]);
             var proof = new CardAgentProof(slice.Clock, Snapshot, Transcripts, catalog, World.Files, Views);
-            var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof);
+            var look = new CardFirstLook(Views, World.Ledger, slice.Events, proof, picker);
+            var readiness = new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards), Models, new CardAgentUsage(Left.Select(static l => new Figure(l)), Spend, slice.Profiles, slice.Clock), picker);
+            var briefing = Briefing = new CardBriefing(Briefs, targets, World.Files, new CardBriefRecords(World.Ledger, slice.Events, slice.Held, Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefRecords>.Instance), Cards, new PassThroughScrubber(), Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefing>.Instance);
             var first = new CardFirstAgent(look, new CardFirstPlace(Views, repos, opening, slice.Clock),
-                new CardFirstReadiness(catalog, Checks, new DefaultCardMateBrief(Cards), picker),
-                new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening), Cards, World.Wakes, World.OldWith(proof));
+                readiness,
+                new CardFirstRequest(World.Ledger, slice.Events, slice.Held, opening, briefing), Cards, World.Wakes, World.OldWith(proof));
             var resume = new CardAgentResume(Views, World.Ledger, slice.Events, slice.Held, opening, Cards, World.OldWith(proof));
             var turns = Turns ??= new CardWakeTurns(slice.Clock);
             Taken ??= new CardStepSeats(World.Slice.Clock);
             Holder = new CardSeatHolder(Taken, Views, WorkflowRuns, proof);
-            var held = new CardResumeGate(Views, slice.Profiles, StepRuns ??= new InMemoryWorkflowRunStore(slice.Clock), StepWorkflows ??= new InMemoryWorkflowStore(slice.Clock), World.Folders);
-            var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, Holder);
-            var lines = new CardColumnLines(Gate, new CardHistoryEntries(), World.Wakes, Cards, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), new CardColumnStarts(targets, starts, turns));
-            var delivery = new CardWakeDelivery(
-                new CardWakePorts(World.Wakes, new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held), Cards, World.Files, new CardTerminal(World.Terminal, targets)), targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
+            var held = new CardResumeGate(Views, slice.Profiles, StepRunStore ?? (StepRuns ??= new InMemoryWorkflowRunStore(slice.Clock)), StepWorkflows ??= new InMemoryWorkflowStore(slice.Clock), World.Folders);
+            var history = new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held);
+            var own = new CardOwnAgents(Views, World.Ledger);
+            var auto = new CardSwitchAuto(Views, World.Ledger, slice.Events, Cards, Gate, World.Wakes, history, resume, own, proof, readiness, World.Files, slice.Profiles, new PassThroughScrubber(), Terminal: new PaneTail(PaneTails));
+            var swap = Swap(look, first, proof, turns, auto);
+            var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, new CardStartPlaces(Holder, Slots), swap);
+            var ports = new CardWakePorts(World.Wakes, history, Cards, World.Files, new CardTerminal(World.Terminal, targets), briefing, swap);
+            var rule = new CardColumnRule(Views, new ColumnSkillLine(new Reported(Outputs), Skilled, Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(slice.Clock), slice.Clock), Scrubber, World.Files), World.Ledger, slice.Events, slice.Held);
+            var lines = new CardColumnLines(Gate, new CardHistoryEntries(), ports, Views, rule, picker, new CardColumnStarts(targets, starts, turns));
+            var delivery = new CardWakeDelivery(ports, targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);
             Delivery = delivery;
             Reader = new CardReplyReader(new BoardReplyHistory(new OneLaunch()), new NoCardReplies(), targets, Views, new SaidNothing(), World.Wakes, look);
             Seats = new CardSeatChoices(new CardSeats(targets, World.Wakes, Views, World.Files, resume, new CardSeatNotes(resume, new PassThroughScrubber(), held), look), catalog, Checks, picker);
             var live = new CardLiveAgent(targets, World.Wakes, delivery, Views, World.Files, new PassThroughScrubber(), starts);
             Live = live;
             Proof = proof;
-            Own = new CardOwnAgents(Views, World.Ledger);
-            Messenger = new BoardWakeMessenger(Cards, live, slice.Callers, Own, proof, World.Wakes,
-                new CardWakeHistory(World.Ledger, slice.Events, new PassThroughScrubber(), slice.Held));
+            Own = own;
+            Messenger = new BoardWakeMessenger(Cards, live, slice.Callers, Own, proof, World.Wakes, history);
             return (new WakeCardAgentService(Cards, gate, World.Wakes, new WakeRights(slice.Callers, live), live), live, lines);
         }
     }
@@ -917,6 +994,43 @@ public sealed partial class CardReplyServiceTests
 
         var resumed = Assert.Single(await Requests(w), static r => r.Mode == LaunchMode.Resume);
         Assert.Equal(forMessage, resumed.ForMessage);
+    }
+
+    private sealed class Figure(ProviderUsageLimit limit) : IUsageLimitReader
+    {
+        public ProviderUsageLimit Read() => limit;
+    }
+
+    private sealed class PaneTail(Dictionary<LaunchId, string> tails) : ILaunchTerminal
+    {
+        public ValueTask<string?> Tail(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(tails.GetValueOrDefault(launch));
+    }
+
+    private sealed class Transcripts(Dictionary<string, AgentConversation> said) : IAgentConversations
+    {
+        public ValueTask<AgentConversation?> Read(string agentSession, AgentId? agent, CancellationToken cancellationToken) => ValueTask.FromResult(said.GetValueOrDefault(agentSession));
+    }
+
+    /// <summary>The views of these tests are always up to date.</summary>
+    private sealed class CaughtUp : IProjectorStatus
+    {
+        public ViewsStatus Current => throw new NotSupportedException();
+
+        public ValueTask<Result<Unit>> WaitFor(long sequence, TimeSpan limit, CancellationToken cancellationToken) => ValueTask.FromResult<Result<Unit>>(Unit.Value);
+    }
+
+    /// <summary>Each worktree is on the branch 'topic', which was pushed.</summary>
+    private sealed class OnTopic : IBranchTips
+    {
+        public ValueTask<string?> Tip(string checkout, string branch, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<string?> Current(string checkout, CancellationToken cancellationToken) => ValueTask.FromResult<string?>("topic");
+
+        public ValueTask<string?> Pushed(string checkout, string branch, CancellationToken cancellationToken) => ValueTask.FromResult(string.Equals(branch, "topic", StringComparison.Ordinal) ? new string('a', 40) : null);
+
+        public ValueTask<bool> Contains(string checkout, string tip, string ancestor, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<bool> OnRemoteBranch(string checkout, string sha, string branch, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class Reported(Dictionary<string, string> outputs) : ICardSkillOutputs
@@ -978,7 +1092,12 @@ public sealed partial class CardReplyServiceTests
 
         public List<ItemRow> Items { get; } = [];
 
-        private IEnumerable<object> All => [board, .. Launches, .. Runs, .. Items];
+        public List<BoardBindingRow> Bindings { get; } = [];
+
+        /// <summary>The card's row, for the finish of a column's skill, which reads it from the view.</summary>
+        public List<BoardCardRow> CardRows { get; } = [];
+
+        private IEnumerable<object> All => [board, .. Launches, .. Runs, .. Items, .. Bindings, .. CardRows];
 
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class => ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>([.. All.OfType<TRow>()]));

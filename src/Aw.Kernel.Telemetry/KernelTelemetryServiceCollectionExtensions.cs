@@ -16,7 +16,8 @@ public static class KernelTelemetryServiceCollectionExtensions
     /// <param name="services">The services.</param>
     /// <param name="options">The telemetry options.</param>
     /// <returns>The services.</returns>
-    public static IServiceCollection AddKernelTelemetry(this IServiceCollection services, TelemetryOptions options) => Register(services, options, deferred: false);
+    public static IServiceCollection AddKernelTelemetry(this IServiceCollection services, TelemetryOptions options) =>
+        Register(services, options, deferred: false);
 
     /// <summary>
     /// Registers the runtime like <see cref="AddKernelTelemetry"/> but does not start it: it starts the first time something resolves <see cref="TelemetryRuntime"/>, ILoggerFactory or ILogger of T (#3727). For a one-shot client
@@ -26,7 +27,8 @@ public static class KernelTelemetryServiceCollectionExtensions
     /// <param name="services">The services.</param>
     /// <param name="options">The telemetry options.</param>
     /// <returns>The services.</returns>
-    public static IServiceCollection AddDeferredKernelTelemetry(this IServiceCollection services, TelemetryOptions options) => Register(services, options, deferred: true);
+    public static IServiceCollection AddDeferredKernelTelemetry(this IServiceCollection services, TelemetryOptions options) =>
+        Register(services, options, deferred: true);
 
     private static IServiceCollection Register(IServiceCollection services, TelemetryOptions options, bool deferred)
     {

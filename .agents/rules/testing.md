@@ -13,4 +13,4 @@ C# tests follow `.agents/rules/csharp-testing.md`. There is no TypeScript test i
 
 ## Shell Tests
 
-Bash suites live in `config/**/tests/`, `scripts/tests/`, and `providers/tests/` (`*.test.sh`, run with `bash <file>`). They must never touch the real `~/.claude`, `~/.codex`, `~/.cursor`, or `~/.agentic-workflow` — point `HOME` (or the relevant `AW_*`/`CLAUDE_*` path override) at a `mktemp -d` directory.
+Bash suites live in `config/**/tests/`, `scripts/tests/`, `providers/tests/` and `skills/*/scripts/` (`*.test.sh`, run with `bash <file>`). They must never touch the real `~/.claude`, `~/.codex`, `~/.cursor`, or `~/.agentic-workflow` — point `HOME` (or the relevant `AW_*`/`CLAUDE_*` path override) at a `mktemp -d` directory.

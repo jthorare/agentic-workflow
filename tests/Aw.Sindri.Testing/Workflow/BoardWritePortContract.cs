@@ -52,6 +52,25 @@ public abstract class BoardWritePortContract
     }
 
     [Fact]
+    public async Task Upsert_card_replaces_the_notes_only_when_it_carries_new_ones()
+    {
+        var (port, _) = await Create();
+        var board = (await port.CreateBoard(new BoardToCreate("Notes Board"), Token)).Value.BoardId;
+        var card = new BoardCardToUpsert(board, "Slow build", LocalKey: "notes-1");
+
+        var first = await port.UpsertCard(card with { Notes = "Diagnosis one" }, Token);
+        var same = await port.UpsertCard(card with { Notes = "Diagnosis one" }, Token);
+        var without = await port.UpsertCard(card, Token);
+        var still = await port.UpsertCard(card with { Notes = "Diagnosis one" }, Token);
+        var newer = await port.UpsertCard(card with { Notes = "Diagnosis two" }, Token);
+
+        Expect.True(first.IsSuccess, first.IsError ? first.Error.ToString() : "expected success");
+        Expect.Equal((true, false), (first.Value.Changed, same.Value.Changed));
+        Expect.Equal((false, false, true), (without.Value.Changed, still.Value.Changed, newer.Value.Changed));
+        Expect.Equal((first.Value.CardId, first.Value.Version), (newer.Value.CardId, newer.Value.Version));
+    }
+
+    [Fact]
     public async Task Upsert_card_refuses_to_mutate_a_hands_off_card_with_snd_board_003()
     {
         var (port, markHandsOff) = await Create();
@@ -60,6 +79,39 @@ public abstract class BoardWritePortContract
         await markHandsOff(card);
 
         var blocked = await port.UpsertCard(new BoardCardToUpsert(board, "Attempted overwrite", LocalKey: "gate-1"), Token);
+
+        Expect.True(blocked.IsError, "expected SND-BOARD-003");
+        Expect.Equal(SindriErrors.CardHandsOff.Code, blocked.Error.Code);
+    }
+
+    [Fact]
+    public async Task Move_card_changes_the_column_once_and_refuses_an_unknown_card_or_column()
+    {
+        var (port, _) = await Create();
+        var board = (await port.CreateBoard(new BoardToCreate("Move Board"), Token)).Value.BoardId;
+        var card = (await port.UpsertCard(new BoardCardToUpsert(board, "Next up", Column: "To Do", LocalKey: "move-1"), Token)).Value.CardId;
+
+        var moved = await port.MoveCard(new BoardCardToMove(card, "in progress"), Token);
+        var again = await port.MoveCard(new BoardCardToMove(card, "In Progress"), Token);
+        var noColumn = await port.MoveCard(new BoardCardToMove(card, "Nowhere"), Token);
+        var noCard = await port.MoveCard(new BoardCardToMove(BoardCardId.From("crd_0000000000000000"), "In Progress"), Token);
+
+        Expect.True(moved.IsSuccess, moved.IsError ? moved.Error.ToString() : "expected success");
+        Expect.Equal((card, "In Progress", 2L, true), (moved.Value.CardId, moved.Value.Column, moved.Value.Version, moved.Value.Changed));
+        Expect.Equal(("In Progress", 2L, false), (again.Value.Column, again.Value.Version, again.Value.Changed));
+        Expect.Equal(SindriErrors.InvalidInput.Code, noColumn.Error.Code);
+        Expect.Equal(SindriErrors.CardNotFound.Code, noCard.Error.Code);
+    }
+
+    [Fact]
+    public async Task Move_card_refuses_a_hands_off_card_with_snd_board_003()
+    {
+        var (port, markHandsOff) = await Create();
+        var board = (await port.CreateBoard(new BoardToCreate("Move Gate Board"), Token)).Value.BoardId;
+        var card = (await port.UpsertCard(new BoardCardToUpsert(board, "Mine", LocalKey: "move-2"), Token)).Value.CardId;
+        await markHandsOff(card);
+
+        var blocked = await port.MoveCard(new BoardCardToMove(card, "In Progress"), Token);
 
         Expect.True(blocked.IsError, "expected SND-BOARD-003");
         Expect.Equal(SindriErrors.CardHandsOff.Code, blocked.Error.Code);

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.VisualTree;
 
 namespace Aw.Sindri.Ui.Phone.Terminal;
 
@@ -33,9 +34,15 @@ internal sealed class TerminalTools : StackPanel
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
+        InvalidateArrange();   // why: Avalonia keeps the old arrange when a new height alone measures this again and the row's own place stays
         // why: the width of the row decides, not what is left of it, so a longer name moves no button
         var compact = availableSize.Width < WordsFromEms * _fit.FontSize;
         _fit.Content = compact ? "Fit" : Long;
+        foreach (var part in _fit.GetVisualDescendants().OfType<Layoutable>())
+        {
+            part.InvalidateArrange();   // why: a new text size can leave the button's own place as it was, and its word would keep the old width
+        }
+
         _keyboard.Short = compact;
         return base.MeasureOverride(availableSize);
     }

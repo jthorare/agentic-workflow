@@ -54,4 +54,8 @@ public enum NeedsYouKind
     /// <summary>A card's agent that waits for an answer now (issue 6878). Read at request time; it goes when the agent is answered or ended.</summary>
     [JsonStringEnumMemberName("agent-asks")]
     AgentAsks,
+
+    /// <summary>A card that Auto-move stopped because it went round as often as it may; it goes when the card moves.</summary>
+    [JsonStringEnumMemberName("card-stopped")]
+    CardStopped,
 }

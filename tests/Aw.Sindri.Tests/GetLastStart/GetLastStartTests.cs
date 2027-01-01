@@ -45,7 +45,7 @@ public sealed class GetLastStartTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public async Task The_agent_a_plain_start_takes_stands_first_and_the_others_follow()
     {
-        _ = _checks.NotInstalled.Add("antigravity");
+        _ = _checks.Unavailable.Add("antigravity");
 
         Assert.Equal(["claude-code", "antigravity", "codex"], Ids(await View(File_())), StringComparer.Ordinal);
     }
