@@ -40,7 +40,7 @@ If there is no theme, take the first entry of `signals`. If there are no signals
    - Its change is on `main` and the number reached its target: stop with `verdict: "CLEAN"`.
    - Its change is on `main` and its check date is in the future: stop with `verdict: "DUPLICATE"`.
    - Its change is on `main` and the target was missed: the idea failed. Go on, and propose something else.
-   - It isn't built, it is under 14 days old, and `--recent` has no fact for this theme: an earlier run failed before it filed the card. Return that file as it is, with its lens and title and `verdict: "PROPOSED"`.
+   - It isn't built, it is under 14 days old, and `--recent` has no fact for this theme: an earlier run failed before it filed the card. Return that file as it is with `verdict: "PROPOSED"`, and copy `lens` and `title` from its first two lines.
    - It isn't built otherwise: the owner has it or turned it down. Stop with `verdict: "DUPLICATE"`.
 6. Look for other work that covers the signal: `--recent`, the other files in `$AW_DIR/research/`, `git log`, and the existing checks, skills and workflows. If something covers it, stop with `verdict: "DUPLICATE"` and name it. Two signals with one cause are one theme.
 
@@ -59,11 +59,11 @@ Write one candidate for each lens, or one line that says why the lens gives noth
 
 Rank the candidates by measured gain, then by certainty of the cause, then by smallest change. On a tie, deletion wins. Drop a candidate with no number behind it. If none is left, stop with `verdict: "CLEAN"`.
 
-Decide yourself. Only one case needs the owner: every candidate removes something users rely on. With `--report` you run unattended, so don't ask. Propose the best candidate, and make the owner's choice the first step of **Change**. Without `--report`, ask. Under `AW_RESULT_SKILL=first-principles-audit`, put the one-line question in `"waiting"` in `AW_RESULT_FILE` and never call AskUserQuestion. On an interactive run, **Ask the user**.
+Decide yourself. Only one case needs the owner: every candidate removes something users rely on. With `--report` you run unattended, so don't ask. Propose the best candidate, make the owner's choice the first step of **Change**, and start the title with `Owner decides:` so the card shows it. Without `--report`, ask. Under `AW_RESULT_SKILL=first-principles-audit`, put the one-line question in `"waiting"` in `AW_RESULT_FILE` and never call AskUserQuestion. On an interactive run, **Ask the user**.
 
 ### 5. Write the proposal
 
-Source `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh` in Bash to get `$AW_DIR`. Write `$AW_DIR/research/strategic-<theme id>-<date>.md` with the Write tool, where `<date>` is the output of `date +%F`. Never overwrite an older proposal. An agent that sees only this file must be able to build it:
+Source `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh` in Bash to get `$AW_DIR`. Write `$AW_DIR/research/strategic-<theme id>-<date>.md` with the Write tool, where `<date>` is the output of `date +%F`. Never overwrite an older proposal. The first two lines are `Title: <title>` and `Lens: <lens>`, the same values as in the result. An agent that sees only this file must be able to build it:
 
 1. **Problem**: what is slow, unused, ignored or waiting, in plain words.
 2. **Evidence**: report fields with values, and `path:line` on `main`.

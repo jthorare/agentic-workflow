@@ -1,0 +1,5 @@
+{
+  "skill": "first-principles-audit",
+  "verdict": "PROPOSED",
+  "summary": "Missing proposal_path, theme_id, lens, title and artifacts."
+}
