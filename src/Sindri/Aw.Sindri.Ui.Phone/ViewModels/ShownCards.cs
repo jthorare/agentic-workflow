@@ -1,5 +1,3 @@
-using System.Collections.ObjectModel;
-
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>Brings a shown list to what was just read. A card that reads the same stays the same object, so what is typed or open on it stays on the screen.</summary>
@@ -10,7 +8,7 @@ internal static class ShownCards
     /// <param name="shown">What the screen shows.</param>
     /// <param name="read">What was read, in its order.</param>
     /// <param name="key">Everything a card shows and does, as one text. Two cards with the same key are the same card.</param>
-    internal static void Follow<T>(this ObservableCollection<T> shown, IReadOnlyList<T> read, Func<T, string> key)
+    internal static void Follow<T>(this IList<T> shown, IReadOnlyList<T> read, Func<T, string> key)
         where T : class
     {
         var old = shown.ToList();
@@ -39,13 +37,14 @@ internal static class ShownCards
             }
             else if (at != i)
             {
-                shown.Move(at, i);
+                shown.RemoveAt(at);
+                shown.Insert(i, next[i]);
             }
         }
     }
 
     // why: the cards are records, and two equal ones are still two cards
-    private static int At<T>(ObservableCollection<T> shown, T card)
+    private static int At<T>(IList<T> shown, T card)
         where T : class
     {
         for (var i = 0; i < shown.Count; i++)
