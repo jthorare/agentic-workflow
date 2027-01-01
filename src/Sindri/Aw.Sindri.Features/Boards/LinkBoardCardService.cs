@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
@@ -15,6 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="views">Says whether Sindri launched the session a link names.</param>
 /// <param name="callers">The caller.</param>
 /// <param name="logger">Notes a refused proof or review mark.</param>
+[AwUngatedCommand]
 internal sealed class LinkBoardCardService(
     IBoardCards cards, ICardAutomationGate gate, IViewReader views, ICallerContextAccessor callers, ILogger<LinkBoardCardService> logger)
     : IService<LinkBoardCardRequest, BoardCardResponse>

@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Mate;
 
@@ -10,6 +11,7 @@ namespace Aw.Sindri.Features.Mate;
 /// <see cref="Observe"/> runs on a slow tick: it records the agent's own conversation id as the session collector sees it, and that the Mate ended,
 /// and lets another agent go on when the Mate is at its usage limit or a switch waits (issue 5696).
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordStore records, IMateLaunch launch, MateSight sight, MateSwitcher switcher)
 {
     /// <summary>Brings a wanted Mate back after the control plane started.</summary>

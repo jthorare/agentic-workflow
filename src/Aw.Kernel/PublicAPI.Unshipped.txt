@@ -335,3 +335,20 @@ override Aw.Kernel.KeptAnswer<T>.GetHashCode() -> int
 override Aw.Kernel.KeptAnswer<T>.ToString() -> string!
 static Aw.Kernel.KeptAnswer<T>.operator !=(Aw.Kernel.KeptAnswer<T>? left, Aw.Kernel.KeptAnswer<T>? right) -> bool
 static Aw.Kernel.KeptAnswer<T>.operator ==(Aw.Kernel.KeptAnswer<T>? left, Aw.Kernel.KeptAnswer<T>? right) -> bool
+Aw.Kernel.Registration.AwCommandAttribute
+Aw.Kernel.Registration.AwCommandAttribute.AwCommandAttribute(System.Type? validator = null) -> void
+Aw.Kernel.Registration.AwCommandAttribute.Validator.get -> System.Type?
+Aw.Kernel.Registration.AwQueryAttribute
+Aw.Kernel.Registration.AwQueryAttribute.AwQueryAttribute(System.Type? validator = null) -> void
+Aw.Kernel.Registration.AwQueryAttribute.Validator.get -> System.Type?
+Aw.Kernel.Registration.AwServiceAttribute
+Aw.Kernel.Registration.AwServiceAttribute.AwServiceAttribute(Aw.Kernel.Registration.AwServiceLifetime lifetime, System.Type? serviceType = null) -> void
+Aw.Kernel.Registration.AwServiceAttribute.Lifetime.get -> Aw.Kernel.Registration.AwServiceLifetime
+Aw.Kernel.Registration.AwServiceAttribute.ServiceType.get -> System.Type?
+Aw.Kernel.Registration.AwServiceLifetime
+Aw.Kernel.Registration.AwServiceLifetime.Scoped = 1 -> Aw.Kernel.Registration.AwServiceLifetime
+Aw.Kernel.Registration.AwServiceLifetime.Singleton = 0 -> Aw.Kernel.Registration.AwServiceLifetime
+Aw.Kernel.Registration.AwServiceLifetime.Transient = 2 -> Aw.Kernel.Registration.AwServiceLifetime
+Aw.Kernel.Registration.AwUngatedCommandAttribute
+Aw.Kernel.Registration.AwUngatedCommandAttribute.AwUngatedCommandAttribute(System.Type? validator = null) -> void
+Aw.Kernel.Registration.AwUngatedCommandAttribute.Validator.get -> System.Type?

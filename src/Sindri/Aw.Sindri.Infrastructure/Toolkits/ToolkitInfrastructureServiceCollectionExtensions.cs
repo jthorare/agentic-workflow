@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Mcp;
 using Aw.Sindri.Core.Toolkits;
 using Aw.Sindri.Infrastructure.Processes;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,9 +23,8 @@ internal static class ToolkitInfrastructureServiceCollectionExtensions
                 new FileToolkitFolders(sp.GetRequiredService<ISindriHome>().Path, environment ?? (static _ => null), new ProcessToolRunner()))
             .AddSingleton<IToolkitCommands>(static _ => new ProcessToolkitCommands(new ProcessToolRunner()))
             .AddSingleton<IToolkitProcessLauncher, ToolkitProcess>()
-            .AddSingleton(static sp =>
-                new ToolkitSupervisor(sp.GetRequiredService<IToolkitProcessLauncher>(), sp.GetRequiredService<IToolkitStore>(),
-                    sp.GetRequiredService<TimeProvider>()))
+            .AddSingleton<McpCatalogChanges>()
+            .AddSingleton<ToolkitSupervisor>()
             .AddSingleton<IToolkitRuntime>(static sp => sp.GetRequiredService<ToolkitSupervisor>())
             .AddSingleton<RunningToolkits>()
             // what the MCP endpoint and call_tool resolve (agent-first PR 16); the workflow registry falls back to NoToolkits when absent
