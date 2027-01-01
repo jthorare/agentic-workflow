@@ -1,5 +1,11 @@
 # Agentic Workflow Architecture
 
+## Workshop
+
+[Workshop](../docs/csharp/workshop.md) is a Tier 2 library. Sindri owns the command pipeline and the HTTP, CLI and MCP entry points.
+The Host registers Workshop's Core, Features and Infrastructure projects and supplies Git and proof-app adapters.
+Both Infrastructure projects use the Tier 0 `Aw.Kernel.Platform` library for Unix processes, file access and restricted YAML parsing.
+
 ## System Overview
 
 Agentic Workflow (repo: `agentic-workflow`) is a portable, provider-agnostic workflow toolkit for AI coding agents. It supports **Claude Code**, **Codex**, **Cursor** and **Antigravity** (`agy`) as equal hosts. The canonical core has these parts:

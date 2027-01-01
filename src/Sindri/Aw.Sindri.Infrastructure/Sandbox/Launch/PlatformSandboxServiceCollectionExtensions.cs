@@ -14,7 +14,6 @@ using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Attachments;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Infrastructure.Processes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 

@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using Aw.Sindri.Core.Todos.Note;
-using Aw.Sindri.Infrastructure.Locks;
 using Aw.Sindri.Infrastructure.Sandbox;
 
 namespace Aw.Sindri.Infrastructure.Todos;

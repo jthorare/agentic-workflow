@@ -1,0 +1,33 @@
+{
+  "about": "What scripts/ci/run-gate-checks.sh runs side by side in CI's gate job. run: a bash command at the repo root, with BASE and HEAD set. needs: \"base\" skips the check when there is no commit to compare with, \"pr\" runs it on a pull request or merge group only. warn: a failure is a warning. scripts/tests/ci-gate-wiring.test.sh fails when a scripts/check-* file is missing here.",
+  "checks": [
+    {"name": "cs-control-bytes", "run": "scripts/check-cs-control-bytes.sh"},
+    {"name": "cs-imports", "run": "scripts/check-cs-imports.sh"},
+    {"name": "deps", "run": "node scripts/check-deps.mjs"},
+    {"name": "diagram-registry", "run": "scripts/check-diagram-registry.sh"},
+    {"name": "diagram-specs", "run": "node scripts/check-diagram-specs.mjs"},
+    {"name": "docs-assets", "run": "scripts/check-docs-assets.sh --base \"$BASE\" --head \"${HEAD:-HEAD}\"", "needs": "base"},
+    {"name": "doc-budgets", "run": "scripts/check-doc-budgets.sh --base origin/main"},
+    {"name": "env-example", "run": "scripts/check-env-example.sh"},
+    {"name": "error-codes", "run": "scripts/check-error-codes.sh", "warn": true},
+    {"name": "fleet", "run": "node scripts/check-fleet.mjs"},
+    {"name": "handoff-schema", "run": "node scripts/check-handoff-schema.mjs"},
+    {"name": "launcher", "run": "node scripts/check-launcher.mjs"},
+    {"name": "library-fixtures", "run": "node scripts/check-library-fixtures.mjs"},
+    {"name": "library-schemas", "run": "node scripts/check-library-schemas.mjs"},
+    {"name": "parity", "run": "rc=0; for f in docs/parity/*.md; do case \"$f\" in */clawban-watch.md|*/linear.md) continue ;; esac; scripts/check-parity.sh \"$f\" || rc=1; done; exit $rc",
+     "note": "clawban-watch.md is a how-to and linear.md has tables without the numbered rows the check reads; every other file there is a ledger"},
+    {"name": "profile-doc", "run": "node scripts/check-profile-doc.mjs"},
+    {"name": "prose", "run": "AW_VALE_BIN=\"$(scripts/binaries-lock.sh fetch vale)\" scripts/check-prose.sh --base \"$BASE\"", "needs": "base"},
+    {"name": "rules", "run": "node scripts/check-rules.mjs"},
+    {"name": "serena-config", "run": "scripts/check-serena-config.sh"},
+    {"name": "skill-blocks", "run": "node scripts/check-skill-blocks.mjs"},
+    {"name": "skill-requires", "run": "scripts/check-skill-requires.sh --skip-bins"},
+    {"name": "skills-git-mode", "run": "scripts/check-skills-git-mode.sh"},
+    {"name": "skills-toolkit", "run": "scripts/check-skills-toolkit.sh"},
+    {"name": "skills-worktree-path", "run": "scripts/check-skills-worktree-path.sh"},
+    {"name": "tool-examples", "run": "node scripts/check-tool-examples.mjs"},
+    {"name": "view-version", "run": "scripts/check-view-version.sh --head \"$HEAD\" --against \"$BASE\"", "needs": "pr"},
+    {"name": "zizmor", "run": "\"$(scripts/binaries-lock.sh fetch zizmor)\" --offline --no-progress .github/workflows"}
+  ]
+}
