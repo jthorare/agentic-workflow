@@ -60,7 +60,7 @@ public sealed class PhoneLimitsTests : IDisposable
 
         _clock.Advance(TimeSpan.FromSeconds(1));
 
-        Assert.True(SindriUiErrors.IsDeadline((await sending).Error) || (await sending).Error.Kind == Aw.Kernel.ErrorKind.Timeout);
+        Assert.True(SindriUiErrors.IsDeadline((await sending).Error));
     }
 
     [Fact]
