@@ -28,6 +28,8 @@ internal static class MateFixtures
     // longer than the phone shows at once
     private static readonly MateMessageView _report = new(5, "mate", _morning.AddMinutes(9), string.Join("\n\n", Enumerable.Repeat("The checks passed on the push for acme/shop. The cart total now adds the tax once, and the test that failed before passes.", 20)));
 
+    private static readonly MateMessageView _preview = new(5, "mate", _morning.AddMinutes(9), "The preview runs at http://localhost:3000/orders and the log is file:///Users/dev/shop/build.log");
+
     // 500 messages of one to thirteen lines, to read back through by hand
     private static readonly MateMessageView[] _history = [.. Enumerable.Range(1, 500).Select(static i => new MateMessageView(
         i, i % 3 == 0 ? "you" : "mate", _morning.AddMinutes(i), string.Create(CultureInfo.InvariantCulture, $"Message {i}. ") + string.Join(' ', Enumerable.Repeat("The checks passed on acme/shop.", i * 7 % 13))))];
@@ -66,10 +68,11 @@ internal static class MateFixtures
         ["9s-mate-500-messages"] = () => home("history"),
         ["9t-mate-older-fails"] = () => home("older-fails"),
         ["9u-mate-empty-first-answer"] = () => home("empty-first"),
+        ["9v-mate-link-on-computer"] = () => LinkTapped(home("links")),
     };
 
     /// <summary>The tab with one of the sample chats.</summary>
-    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'stops', 'starting', 'unread', 'checking', 'none', 'long', 'older', 'history', 'older-fails' or 'empty-first'.</param>
+    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'stops', 'starting', 'unread', 'checking', 'none', 'long', 'older', 'history', 'older-fails', 'empty-first' or 'links'.</param>
     /// <returns>The tab.</returns>
     internal static MateTab Tab(string sample)
     {
@@ -79,6 +82,7 @@ internal static class MateFixtures
             "none" => [new MateMessagesView(Conversation: null, "unknown", [])],
             "new" => [talk with { More = true }, new MateMessagesView("b", "idle", [new(1, "mate", _morning.AddMinutes(9), "I'm new here. What do you need?")])],
             "long" => [talk with { Messages = [.. _talk, _report] }],
+            "links" => [talk with { Messages = [.. _talk, _preview] }],
             "older" => [talk with { Messages = _talk[2..], Earlier = true }],   // why: few enough that the line above them shows
             "history" => [talk with { Messages = _history[^50..], Earlier = true }],
             "older-fails" => [talk with { Messages = _talk[2..], Earlier = true }],   // why: they don't fill the screen, so it asks at once
@@ -133,6 +137,18 @@ internal static class MateFixtures
     }
 
     private static Task<Result<MateStatusView>> Stands(string state) => Task.FromResult<Result<MateStatusView>>(new MateStatusView(state, "snd-mate"));
+
+    // the link to the computer's own preview was tapped
+    private static HomeViewModel LinkTapped(HomeViewModel home)
+    {
+        var tab = (MateTab)home.Pages.Single(static p => string.Equals(p.Label, "Mate", StringComparison.Ordinal)).Model;
+        if (tab.Chat.Lines.OfType<ChatBubble>().LastOrDefault() is { Links: [var first, ..] } bubble)
+        {
+            _ = bubble.Link.Open(first.Address, static (_, _) => Task.FromResult(false));
+        }
+
+        return home;
+    }
 
     private static HomeViewModel Tapped(HomeViewModel home, Func<MateTab, PhoneCommand> tap)
     {

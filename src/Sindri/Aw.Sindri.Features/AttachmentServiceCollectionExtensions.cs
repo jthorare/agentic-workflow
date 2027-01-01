@@ -12,5 +12,7 @@ internal static class AttachmentServiceCollectionExtensions
     /// <param name="services">The service collection.</param>
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddKeepAttachment(this IServiceCollection services) =>
-        services.AddScoped<IValidator<KeepAttachmentRequest>, AcceptAllValidator<KeepAttachmentRequest>>().AddCommand<KeepAttachmentRequest, KeepAttachmentResponse, KeepAttachmentService>();
+        services
+            .AddScoped<IValidator<KeepAttachmentRequest>, AcceptAllValidator<KeepAttachmentRequest>>()
+            .AddCommand<KeepAttachmentRequest, KeepAttachmentResponse, KeepAttachmentService>();
 }

@@ -41,6 +41,7 @@ public static class ConnectorsInfrastructureServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(channelIds);
         var settings = new SlackClientSettings { Token = token, Channels = [.. channelIds] };
-        return services.AddSingleton<ISlackReader>(_ => new SlackClient(new HttpClient(SlackHttp.CreateHandler(), disposeHandler: true), settings, TimeProvider.System));
+        return services
+            .AddSingleton<ISlackReader>(_ => new SlackClient(new HttpClient(SlackHttp.CreateHandler(), disposeHandler: true), settings, TimeProvider.System));
     }
 }

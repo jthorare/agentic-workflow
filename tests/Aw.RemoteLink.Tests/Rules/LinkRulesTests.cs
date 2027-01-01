@@ -15,6 +15,17 @@ public sealed class LinkRulesTests
     public void The_backoff_is_1_2_4_8_then_15_seconds(int attempt, int seconds) => Assert.Equal(TimeSpan.FromSeconds(seconds), LinkRules.Backoff(attempt));
 
     [Theory, Trait("Lane", "unit")]
+    [InlineData(1, 1)]
+    [InlineData(2, 2)]
+    [InlineData(3, 4)]
+    [InlineData(4, 8)]
+    [InlineData(5, 16)]
+    [InlineData(6, 30)]
+    [InlineData(4000, 30)]
+    public void A_link_that_keeps_trying_waits_1_2_4_8_16_then_30_seconds(int attempt, int seconds) =>
+        Assert.Equal(TimeSpan.FromSeconds(seconds), LinkRules.KeptPause(attempt));
+
+    [Theory, Trait("Lane", "unit")]
     [InlineData(LinkFailure.Unreachable, true)]
     [InlineData(LinkFailure.ConnectionRefused, true)]
     [InlineData(LinkFailure.Other, true)]

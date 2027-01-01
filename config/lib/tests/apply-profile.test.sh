@@ -18,10 +18,10 @@ test_writes_skill_overrides_to_empty_file() {
   apply_profile "$tmp" "$DIR/../../profiles/web-app.json" "$manifest"
   local off_count
   off_count="$(jq '[.skillOverrides | to_entries[] | select(.value == "off")] | length' "$tmp")"
-  # 26 = the 11 case-fold pairs + 15 iOS/design-pack skills (autoplan/cso/verify-web
+  # 25 = the 11 case-fold pairs + 14 iOS/design-pack skills (autoplan/cso
   # excluded per Blocker 3 — they're gated by diff-skill-pairs.sh, not hardcoded).
-  if [ "$off_count" -ne 26 ]; then
-    echo "FAIL: expected 26 skills set to off, got $off_count"
+  if [ "$off_count" -ne 25 ]; then
+    echo "FAIL: expected 25 skills set to off, got $off_count"
     rm "$tmp" "$manifest"; exit 1
   fi
   rm "$tmp" "$manifest"

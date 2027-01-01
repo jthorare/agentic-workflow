@@ -11,7 +11,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.LiveWall;
 
 /// <summary>The phone's Live Wall: one pane at a time, and only that pane has a terminal open.</summary>
 [Lane(TestLane.Unit)]
-public sealed class PhoneWallTests
+public sealed partial class PhoneWallTests
 {
     private readonly List<FakeTerminal> _opened = [];
     private readonly List<SessionRowView> _sessions = [];

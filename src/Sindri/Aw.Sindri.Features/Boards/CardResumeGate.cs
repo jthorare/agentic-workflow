@@ -23,10 +23,41 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
 {
     private const string Unknown = "Sindri can't tell what settings this step's agent had, so it doesn't come back by itself. Your message waits. Take it back, or run the card's workflow again.";
 
+    private const string NoSettings = "Sindri can't tell what settings this step's agent had, so it doesn't come back by itself. Your message waits. Press Start to give it to a new agent, or run the card's workflow again.";
+
+    /// <summary>What holds an ended agent back: a step that never comes back, then an agent that only a press brings back, then what the person can put right.</summary>
+    /// <param name="gate">The gate, or null where none is asked.</param>
+    /// <param name="last">The ended launch.</param>
+    /// <param name="pressed">True for a person's own press.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    internal static async ValueTask<Result<CardResumeHold?>> Holds(CardResumeGate? gate, LaunchRow last, bool pressed, CancellationToken cancellationToken)
+    {
+        if (pressed || CardAgents.ComesBackUnasked(last.Target.Value))
+        {
+            return gate is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Blocks(last, cancellationToken).ConfigureAwait(false);
+        }
+
+        var permanent = gate is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Permanent(last, cancellationToken).ConfigureAwait(false);
+        return permanent.IsError || permanent.Value is not null ? permanent : CardAgents.OnlyByPress(last.Target.Value);
+    }
+
+    /// <summary>A hold that nothing can lift (such as a 'run_skill' step or a gone run), without touching folder or repo checks.</summary>
+    internal async ValueTask<Result<CardResumeHold?>> Permanent(LaunchRow last, CancellationToken cancellationToken)
+    {
+        var origin = await Origin(last, cancellationToken).ConfigureAwait(false);
+        if (origin.IsError || origin.Value.Step is not { } step)
+        {
+            return origin.IsError ? origin.Error : Results.Success<CardResumeHold?>(value: null);
+        }
+
+        var (hold, _) = await ReadWritten(step.Step, cancellationToken).ConfigureAwait(false);
+        return Results.Success(hold);
+    }
+
     internal async ValueTask<Result<CardResumeHold?>> Blocks(LaunchRow last, CancellationToken cancellationToken)
     {
-        var folder = await NoFolder(last, cancellationToken).ConfigureAwait(false);
-        return folder.IsError || folder.Value is not null ? folder : await Settings(last, cancellationToken).ConfigureAwait(false);
+        var settings = await Settings(last, cancellationToken).ConfigureAwait(false);
+        return settings.IsError || settings.Value is not null ? settings : await NoFolder(last, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<Result<CardResumeHold?>> NoFolder(LaunchRow last, CancellationToken cancellationToken)
@@ -42,7 +73,7 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
         var repo = item.Value?.Repo ?? last.Repo;
         if (Missing(last, repo, repos) is { } name)
         {
-            return Absent(name);
+            return Absent(name, last);
         }
 
         return Results.Success(Unusable(last, repo, repos));
@@ -57,19 +88,19 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
             return null;
         }
 
-        return At(path) ?? (Elsewhere(last.Folder, path, repos) is { } was ? LeftBehind(was) : null);
+        return At(path, last) ?? (Elsewhere(last.Folder, path, repos) is { } was ? LeftBehind(was, last) : null);
     }
 
     // why: a conversation is found only in the folder it began in, which a changed path in the settings no longer leads to
     private static string? Elsewhere(string? ran, string path, IReadOnlyList<RepoEntry>? repos) =>
         ran is not null && ResumeChain.RepoOfFolder(ran, repos) is null && !string.Equals(ran.TrimEnd('/'), path.TrimEnd('/'), StringComparison.Ordinal) ? ran : null;
 
-    private CardResumeHold? LeftBehind(string folder) =>
+    private CardResumeHold? LeftBehind(string folder, LaunchRow last) =>
         folders.Reach(folder) == FolderReach.Present
             ? null
-            : Folder($"The folder {folder} where this agent worked is missing, so put it back and the agent comes back by itself. Your message waits.");
+            : Folder($"The folder {folder} where this agent worked is missing, so put it back and {CardAgents.Then(last.Target.Value)}. Your message waits.");
 
-    private CardResumeHold? At(string path)
+    private CardResumeHold? At(string path, LaunchRow last)
     {
         var reach = folders.Reach(path);
         if (reach == FolderReach.Present)
@@ -78,15 +109,15 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
         }
 
         return Folder(reach == FolderReach.Gone
-            ? $"The folder {path} is missing, so put it back and the agent comes back by itself. Your message waits."
-            : $"Sindri can't read the folder {path}, so let your user read it and the agent comes back by itself. Your message waits.");
+            ? $"The folder {path} is missing, so put it back and {CardAgents.Then(last.Target.Value)}. Your message waits."
+            : $"Sindri can't read the folder {path}, so let your user read it and {CardAgents.Then(last.Target.Value)}. Your message waits.");
     }
 
     private static CardResumeHold Folder(string note) => new(SindriErrors.LaunchRepoMissing.With(note), note);
 
-    private static CardResumeHold Absent(string repo)
+    private static CardResumeHold Absent(string repo, LaunchRow last)
     {
-        var note = $"The repo '{repo}' isn't in Sindri's settings, so the agent can't come back yet. Add it and the agent comes back by itself. Your message waits.";
+        var note = $"The repo '{repo}' isn't in Sindri's settings, so the agent can't come back yet. Add it and {CardAgents.Then(last.Target.Value)}. Your message waits.";
         return new CardResumeHold(SindriErrors.LaunchRepoMissing.With(note), note);
     }
 
@@ -98,6 +129,50 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
 
     private async ValueTask<Result<CardResumeHold?>> Settings(LaunchRow last, CancellationToken cancellationToken)
     {
+        var origin = await Origin(last, cancellationToken).ConfigureAwait(false);
+        if (origin.IsError)
+        {
+            return origin.Error;
+        }
+
+        var (step, known, whole) = origin.Value;
+        if (step is null)
+        {
+            return known && whole ? Results.Success<CardResumeHold?>(value: null) : Hold(Unknown);
+        }
+
+        var (hold, settings) = await ReadWritten(step.Step, cancellationToken).ConfigureAwait(false);
+        return settings is { } found
+            ? await Lacking(last, await Filled(found, step.Step, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false)
+            : Results.Success(hold);
+    }
+
+    // classifies a step's recorded settings: transient read error -> Unknown, gone/run_skill -> ForGood NoSettings, else the settings json
+    private async ValueTask<(CardResumeHold? Hold, JsonObject? Settings)> ReadWritten(LaunchStep step, CancellationToken cancellationToken)
+    {
+        var written = await Written(step, cancellationToken).ConfigureAwait(false);
+        if (written.IsError)
+        {
+            return (Hold(Unknown), null);   // why: a read that failed may work the next time, so the conversation is not given up
+        }
+
+        return written.Value is { } settings ? (null, settings) : (Hold(NoSettings) with { ForGood = true }, null);
+    }
+
+    private async ValueTask<Result<(LaunchRow? Step, bool Known, bool Whole)>> Origin(LaunchRow last, CancellationToken cancellationToken)
+    {
+        // why: an open launch that isn't a step can never trace back to one, and a direct step row needs no launch-table scan
+        var (direct, wholeDirect) = ResumeChain.StepRow(last, []);
+        if (direct is not null && last.ResumableId is not null)
+        {
+            return (direct, true, true);
+        }
+
+        if (direct is null && wholeDirect && last.Mode == LaunchMode.Open)
+        {
+            return (null, true, true);
+        }
+
         var listed = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
         {
@@ -107,18 +182,11 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
         // why: the launch plan refuses a conversation it can't trace to its opening, so it is asked nothing and the card says why
         var whole = ResumeChain.StepRow(last, listed.Value).Whole;
         var (step, known) = ResumeChain.Origin(last, [.. listed.Value.Where(l => l.Item == last.Item)]);
-        if (step is null)
-        {
-            return known && whole ? Results.Success<CardResumeHold?>(value: null) : Hold(Unknown);
-        }
-
-        return await Written(step.Step, cancellationToken).ConfigureAwait(false) is { } written
-            ? await Lacking(await Filled(written, step.Step, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false)
-            : Hold(Unknown);
+        return (step, known, whole);
     }
 
     // why: a repo the step needs can be put back, so nothing is asked until then and the card says which
-    private async ValueTask<Result<CardResumeHold?>> Lacking(JsonObject settings, CancellationToken cancellationToken)
+    private async ValueTask<Result<CardResumeHold?>> Lacking(LaunchRow last, JsonObject settings, CancellationToken cancellationToken)
     {
         var approved = await profiles.Latest(cancellationToken).ConfigureAwait(false);
         if (approved.IsError)
@@ -136,11 +204,11 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
         var names = config.Value.ReadOnlyRepos.Prepend(config.Value.Repo).Where(static name => !IsReference(name)).ToList();
         if (names.Find(name => !repos.Any(r => string.Equals(r.Name, name, StringComparison.Ordinal))) is { } missing)
         {
-            return Absent(missing);
+            return Absent(missing, last);
         }
 
         var unusable = names
-            .Select(name => At(repos.First(r => string.Equals(r.Name, name, StringComparison.Ordinal)).Path))
+            .Select(name => At(repos.First(r => string.Equals(r.Name, name, StringComparison.Ordinal)).Path, last))
             .FirstOrDefault(static hold => hold is not null);
         return Results.Success(unusable);
     }
@@ -173,23 +241,28 @@ internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profile
 
     private static bool IsReference(string name) => name.Contains("{{", StringComparison.Ordinal);
 
-    // what the run's own revision still says the step's run_agent node was, or null: a resume takes its settings from it
-    private async ValueTask<JsonObject?> Written(LaunchStep step, CancellationToken cancellationToken)
+    // what the run's own revision still says the step's run_agent node was: a resume takes its settings from it. Null when there is none, as for a run_skill step
+    private async ValueTask<Result<JsonObject?>> Written(LaunchStep step, CancellationToken cancellationToken)
     {
         if (step.Node is not { } node || !WorkflowRunId.TryFrom(step.Run ?? string.Empty, out var id))
         {
-            return null;
+            return Results.Success<JsonObject?>(value: null);
         }
 
         var run = await runs.Get(id, cancellationToken).ConfigureAwait(false);
         if (run.IsError)
         {
-            return null;
+            return NotThere(run.Error);
         }
 
         var revision = await workflows.GetRevision(run.Value.WorkflowId, run.Value.Revision, cancellationToken).ConfigureAwait(false);
-        return revision.IsError ? null : revision.Value.Spec.Nodes.FirstOrDefault(n => string.Equals(n.Id.Value, node, StringComparison.Ordinal) && string.Equals(n.Type, "run_agent", StringComparison.Ordinal))?.Config;
+        return revision.IsError ? NotThere(revision.Error) : Results.Success(revision.Value.Spec.Nodes.FirstOrDefault(n => string.Equals(n.Id.Value, node, StringComparison.Ordinal) && string.Equals(n.Type, "run_agent", StringComparison.Ordinal))?.Config);
     }
+
+    private static Result<JsonObject?> NotThere(Error error) =>
+        string.Equals(error.Code, SindriErrors.GraphRunNotFound.Code, StringComparison.Ordinal) || string.Equals(error.Code, SindriErrors.GraphNotFound.Code, StringComparison.Ordinal)
+            ? Results.Success<JsonObject?>(value: null)
+            : error;
 
     private static CardResumeHold Hold(string note) => new(SindriErrors.WakeAgentUnreachable.With(note), note);
 }

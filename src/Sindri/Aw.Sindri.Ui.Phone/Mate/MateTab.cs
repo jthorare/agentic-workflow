@@ -17,6 +17,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
 
     private bool _on;
     private bool _opened;
+    private bool _behind;   // the open terminal waits behind the chat until the phone opens again
     private bool _starting;
 
     /// <summary>The tab over its two parts.</summary>
@@ -55,16 +56,21 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
         get;
         set
         {
+            // why: closing the phone puts the terminal over the chat, and over the box a person types in
+            _behind = !value && (_behind || (field && IsTypingInChat));
             Set(ref field, value);
             Follow();
         }
     }
 
+    /// <summary>Gets or sets a value indicating whether the chat's box has the focus; the view sets it.</summary>
+    internal bool IsTypingInChat { private get; set; }
+
     /// <inheritdoc />
     public object? Tools => ShowsTerminal ? Mate.Tools : null;
 
     /// <summary>Gets a value indicating whether the terminal shows. A Mate that doesn't run has none.</summary>
-    public bool ShowsTerminal => _opened && Mate.IsRunning;
+    public bool ShowsTerminal => _opened && !_behind && Mate.IsRunning;
 
     /// <summary>Gets the words of the button that puts the terminal away: what one tap on it does in this layout.</summary>
     public string BackLabel => IsWide ? "Hide terminal" : "Chat";
@@ -170,7 +176,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
     public bool TerminalIsMain => Chat.HasNoChat && !Mate.IsAsking;
 
     /// <summary>Gets a value indicating whether the button that opens the terminal shows.</summary>
-    public bool OffersTerminal => Mate.IsRunning && !Mate.IsStarting && !_opened;
+    public bool OffersTerminal => Mate.IsRunning && !Mate.IsStarting && (!_opened || _behind);
 
     /// <summary>The tab of one computer.</summary>
     /// <param name="context">What it is made from.</param>
@@ -216,7 +222,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
 
     private void Open(bool on)
     {
-        _opened = on;
+        (_opened, _behind) = (on, false);
         Follow();
     }
 
@@ -257,7 +263,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
 
     private void Follow()
     {
-        Mate.WantsTerminal = _opened;
+        Mate.WantsTerminal = _opened && !_behind;
         Chat.IsOff = !Mate.IsRunning;
         Chat.Shown(_on && Mate.IsRunning && ShowsChat);
         Retell();

@@ -8,4 +8,32 @@ namespace Aw.Sindri.Core.Mate;
 /// <param name="Agent">The agent the Mate was last started on; null when no start was ever recorded (a Mate older than this record).</param>
 /// <param name="Conversation">That agent's own id of the Mate's conversation, or null while Sindri does not know it.</param>
 /// <param name="Note">What the owner should know about the last start, such as that it began a new conversation because the last one could not be resumed; else null.</param>
-public sealed record MateRecord(bool Wanted, AgentId? Agent = null, SessionId? Conversation = null, string? Note = null);
+public sealed record MateRecord(bool Wanted, AgentId? Agent = null, SessionId? Conversation = null, string? Note = null)
+{
+    /// <summary>The conversations with the agents that were the Mate before, by agent id (issue 5696); null when there is none. The one with <see cref="Agent"/> is never in it.</summary>
+    public IReadOnlyDictionary<string, SessionId>? Others { get; init; }
+
+    /// <summary>The model the Mate was started on; null for the agent's own default.</summary>
+    public string? Model { get; init; }
+
+    /// <summary>The effort the Mate was started with; null for the default.</summary>
+    public string? Effort { get; init; }
+
+    /// <summary>True when a person picked the agent.</summary>
+    public bool Picked { get; init; }
+
+    /// <summary>The agents that ran out of usage or could not start, by agent id, and until when Sindri leaves them out; null when there is none.</summary>
+    public IReadOnlyDictionary<string, DateTimeOffset>? Out { get; init; }
+
+    /// <summary>The id of the owner's last message that was handed to another agent for an answer, so that it is never handed over twice; else null.</summary>
+    public string? Resent { get; init; }
+
+    /// <summary>What the Mate goes on with once its running answer ends; null when no switch waits.</summary>
+    public MateChoice? Next { get; init; }
+
+    /// <summary>The Mate's conversation with <paramref name="agent"/>.</summary>
+    /// <param name="agent">The agent.</param>
+    /// <returns>Its id, or null when Sindri knows none.</returns>
+    public SessionId? ConversationWith(AgentId agent) =>
+        Agent is not { } now || now == agent ? Conversation : Others is not null && Others.TryGetValue(agent.Value, out var other) ? other : null;
+}

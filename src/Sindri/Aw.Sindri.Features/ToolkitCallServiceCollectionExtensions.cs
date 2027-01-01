@@ -17,7 +17,8 @@ internal static class ToolkitCallServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         return services
-            .AddScoped<IValidator<ListToolkitCallsRequest>, AcceptAllValidator<ListToolkitCallsRequest>>().AddQuery<ListToolkitCallsRequest, ListToolkitCallsResponse, ListToolkitCallsService>()
+            .AddScoped<IValidator<ListToolkitCallsRequest>, AcceptAllValidator<ListToolkitCallsRequest>>()
+            .AddQuery<ListToolkitCallsRequest, ListToolkitCallsResponse, ListToolkitCallsService>()
             .AddScoped<IScheduledService, ExpireToolkitCallsService>()
             .AddSingleton(ExpireToolkitCallsService.BuiltIn);   // runs without a profile entry, so PauseService refuses it
     }

@@ -8,7 +8,7 @@ namespace Aw.Meta.Testing;
 
 /// <summary>
 /// The IMessageStore contract: the same tests run against the in-memory fake and every real adapter
-/// (.agents/rules/csharp.md, Seams). A derived class supplies a fresh, empty store.
+/// (.agents/rules/csharp-aot-di.md, Seams). A derived class supplies a fresh, empty store.
 /// </summary>
 public abstract class MessageStoreContract
 {

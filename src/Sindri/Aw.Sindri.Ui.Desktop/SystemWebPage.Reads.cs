@@ -3,12 +3,13 @@ using Aw.Sindri.Ui.Platform;
 namespace Aw.Sindri.Ui.Desktop;
 
 /// <summary>
-/// The page as marking a fault reads it (<see cref="SystemWebPage"/>, continued; issue 7048). On Linux through <see cref="GtkPageReads"/>. Elsewhere the script goes through the view,
-/// and there is no picture yet: the package has no call for one, and Avalonia's own render shows the page's place black.
+/// The page as marking a fault reads it (<see cref="SystemWebPage"/>, continued; issue 7048). On Linux through <see cref="GtkPageReads"/>, on macOS pictures go through <see cref="MacPageReads"/>.
+/// Elsewhere the script goes through the view, and there is no picture yet.
 /// </summary>
 internal sealed partial class SystemWebPage
 {
     private GtkPageReads? _reads;
+    private MacPageReads? _macReads;
 
     /// <inheritdoc />
     public async Task<string?> Run(string script, CancellationToken cancellationToken)
@@ -35,14 +36,24 @@ internal sealed partial class SystemWebPage
     /// <inheritdoc />
     public async Task<PagePicture?> Picture(PartBox marked, CancellationToken cancellationToken)
     {
-        if (!IsReady || _reads is not { } reads)
+        if (!IsReady)
         {
             return null;
         }
 
         try
         {
-            return await reads.Picture(marked).ConfigureAwait(true);
+            if (_reads is { } reads)
+            {
+                return await reads.Picture(marked).ConfigureAwait(true);
+            }
+
+            if (OperatingSystem.IsMacOS() && _macReads is { } macReads)
+            {
+                return await macReads.Picture(marked, cancellationToken).ConfigureAwait(true);
+            }
+
+            return null;
         }
 #pragma warning disable CA1031 // why: a picture that can't be taken is no picture, and the fault goes without one
         catch (Exception)

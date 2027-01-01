@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
-using Aw.Sindri.Ui.Phone.Http;
+using Aw.RemoteLink.Infrastructure.Http;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.RemoteLink.Tests.Http;
@@ -18,7 +18,7 @@ public sealed class ForwardedHttpTests : IAsyncDisposable
 
     public ForwardedHttpTests()
     {
-        _http = new ForwardedHttp(_clock);
+        _http = new ForwardedHttp("sindri-remote", "/app/ready", "/app/pair", "/sindri/ping", _clock);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

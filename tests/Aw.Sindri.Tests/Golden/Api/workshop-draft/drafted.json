@@ -1,0 +1,57 @@
+{
+  "repo": "demo",
+  "worktree": "/work/demo",
+  "hash": "04613e3821550063c833f1cc3d78e140db584669549c8ff4129c26606306a68d",
+  "exists": false,
+  "from": [
+    "package-lock.json",
+    "web/package.json"
+  ],
+  "notes": [
+    "Sindri sets PORT for 'api'. Check that its program reads it."
+  ],
+  "steps": [
+    {
+      "name": "install",
+      "kind": "command",
+      "run": [
+        "npm",
+        "ci"
+      ],
+      "dir": "web",
+      "ready": null,
+      "settings": null,
+      "open": false
+    },
+    {
+      "name": "api",
+      "kind": "server",
+      "run": [
+        "python3",
+        "api.py",
+        "{port}"
+      ],
+      "dir": null,
+      "ready": "/health",
+      "settings": ".env",
+      "open": false
+    },
+    {
+      "name": "web",
+      "kind": "server",
+      "run": [
+        "npm",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "{port}"
+      ],
+      "dir": "web",
+      "ready": "/",
+      "settings": null,
+      "open": true
+    }
+  ],
+  "routes": []
+}

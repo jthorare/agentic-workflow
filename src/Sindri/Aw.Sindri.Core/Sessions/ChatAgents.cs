@@ -1,6 +1,6 @@
 namespace Aw.Sindri.Core.Sessions;
 
-/// <summary>Which observed sessions have a chat (issue 5668): Claude Code and Codex, once their session id is known.</summary>
+/// <summary>Which observed sessions have a chat (issue 5668): Claude Code, Codex and Antigravity, once their session id is known.</summary>
 public static class ChatAgents
 {
     private const string Codex = "codex";
@@ -36,7 +36,8 @@ public static class ChatAgents
         return text.StartsWith('?') && string.Equals(session.Provider.Value, "claude-code", StringComparison.Ordinal);
     }
 
-    private static bool IsSpoken(string provider) => string.Equals(provider, "claude-code", StringComparison.Ordinal) || string.Equals(provider, Codex, StringComparison.Ordinal);
+    private static bool IsSpoken(string provider) =>
+        string.Equals(provider, "claude-code", StringComparison.Ordinal) || string.Equals(provider, Codex, StringComparison.Ordinal) || string.Equals(provider, "antigravity", StringComparison.Ordinal);
 
     // why: Codex's session id can come from a state file that any agent may write, and that must not open another session's transcript
     private static bool WritesAnother(ObservedSession session, IProcessTable processes)

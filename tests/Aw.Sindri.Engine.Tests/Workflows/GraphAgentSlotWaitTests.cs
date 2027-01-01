@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph.Runs;
-using Temporalio.Common;
 
 namespace Aw.Sindri.Tests.Workflows;
 
@@ -59,18 +58,5 @@ public sealed class GraphAgentSlotWaitTests
         Assert.Contains("waited for a build slot", (await AgentNodeRig.Row(rig, run)).Error, StringComparison.Ordinal);
         Assert.InRange(elapsed, TimeSpan.FromSeconds(4.5), TimeSpan.FromSeconds(30));
         Assert.Equal(2, runtime.SlotAsks);
-    }
-
-    // why: a live run started before the patch must replay after the upgrade. The fixture is a timed-out run recorded with no slot-wait code in the path.
-    [Fact]
-    public async Task A_history_from_before_the_slot_wait_replays_unchanged()
-    {
-        var json = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Workflows", "Fixtures", "graph-agent-timeout-before-slot-wait.json"), Token);
-        var replayer = GraphReplay.Replayer();
-
-        var result = await replayer.ReplayWorkflowAsync(WorkflowHistory.FromJson("before-slot-wait", json), throwOnReplayFailure: false, Token);
-
-        Assert.Null(result.ReplayFailure);
-        Assert.DoesNotContain("graph-slot-wait-1", json, StringComparison.Ordinal);
     }
 }

@@ -1,3 +1,4 @@
+using Aw.Kernel;
 using Aw.Sindri.Core.Sessions;
 
 namespace Aw.Sindri.Features.Sessions;
@@ -82,7 +83,7 @@ internal sealed class PassHostSources(SourcePass pass, IProcessTable processes, 
         }
 
         var table = _sockets ??= SocketTable();
-        var files = pass.Value("open-files", serverPid, _ => processes.OpenFiles(serverPid), [], allowance: "server-files");
+        var files = pass.Value(ProcessReads.Files, serverPid, _ => processes.OpenFiles(serverPid), [], allowance: "server-files");
         var path = files.Select(Inode).OfType<long>().Select(i => table.GetValueOrDefault(i)).FirstOrDefault(static p => p is not null);
         if (path is not null)
         {
@@ -118,6 +119,11 @@ internal sealed class PassHostSources(SourcePass pass, IProcessTable processes, 
         {
             pass.Note("tmux", outcome);
             return null;
+        }
+
+        if (result is { IsError: true } failed && failed.Error.Kind == ErrorKind.Timeout)
+        {
+            pass.Overran("tmux");   // skipped after a timeout: it answers at once, and the server is as slow as before (#7379)
         }
 
         return result is { IsSuccess: true } ok ? ok.Value : null;   // an unreachable server is not a problem row: the host is still 'tmux', with no place

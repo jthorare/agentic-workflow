@@ -6,7 +6,7 @@ internal sealed partial class IndexFiles
 {
     /// <summary>
     /// Deletes the index files of the repo (exactly the index file pattern) that no pointer names, that no interrupted or unleased build is making and that nobody holds a lease on.
-    /// A file older than the live one is superseded and goes at once; a newer one stays for 10 minutes. An interrupted build of any repo goes after 7 days: its repo may have left the profile.
+    /// A file older than the live one is superseded and goes at once; a newer one stays for 10 minutes. An interrupted build of any repo, and the unpublished vectors of any repo, go after 7 days: the repo may have left the profile.
     /// A file that can't be checked or deleted stays, and the sweep goes on.
     /// </summary>
     internal void Sweep(RepoName repo, DateTimeOffset now)
@@ -83,7 +83,7 @@ internal sealed partial class IndexFiles
         }
     }
 
-    // A build never goes on with an expired file (SqliteIndexStore.OpenInterrupted), so this never deletes one that a running build uses.
+    // A build never goes on with an expired file (SqliteIndexStore.OpenInterrupted), so this never deletes one that a running build uses. An embed run has its vectors locked alone.
     private void DropExpired(DateTimeOffset now)
     {
         foreach (var record in new DirectoryInfo(Root).EnumerateFiles("*" + InterruptedSuffix))
@@ -92,6 +92,25 @@ internal sealed partial class IndexFiles
             {
                 Attempt(() => DropExpired(repo, ulid, now));
             }
+        }
+
+        foreach (var vectors in new DirectoryInfo(Root).EnumerateFiles("*" + VectorsSuffix))
+        {
+            Attempt(() => DropVectors(vectors.FullName, now));
+        }
+    }
+
+    private static void DropVectors(string path, DateTimeOffset now)
+    {
+        if (!Expired(path, now))
+        {
+            return;
+        }
+
+        using var alone = TryLock(path, FileAccess.ReadWrite, FileShare.None);
+        if (alone is not null && Expired(path, now))
+        {
+            SqliteVectorStage.Delete(path);
         }
     }
 

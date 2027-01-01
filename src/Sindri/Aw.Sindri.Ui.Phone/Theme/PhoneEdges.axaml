@@ -1,0 +1,7 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The edge of what is selected, in the dark look: the primary colour. It has a name of its own because Increase Contrast darkens the
+       primary fill and has to lighten this edge (Tokens.Contrast.axaml). -->
+  <Color x:Key="Color.SelectedEdge">#5e6ad2</Color>
+  <SolidColorBrush x:Key="Brush.SelectedEdge" Color="{StaticResource Color.SelectedEdge}" />
+</ResourceDictionary>

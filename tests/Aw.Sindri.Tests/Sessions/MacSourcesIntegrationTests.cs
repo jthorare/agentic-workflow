@@ -15,7 +15,7 @@ public sealed class MacSourcesIntegrationTests
     private static MacProcessTable Table()
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "the macOS sources run on macOS");
-        return MacSessionSources.Table();
+        return MacSessionSources.Table(TimeProvider.System);
     }
 
     [Fact]
@@ -31,6 +31,21 @@ public sealed class MacSourcesIntegrationTests
         Assert.NotNull(entry.Argv0);
         Assert.Equal(Path.GetFullPath(Environment.CurrentDirectory), Path.GetFullPath(table.Cwd(self) ?? string.Empty));
         Assert.NotEmpty(table.OpenFiles(self));
+    }
+
+    [Fact]
+    public void One_read_about_many_processes_says_what_a_read_of_each_says_and_skips_one_that_is_gone()
+    {
+        var table = Table();
+        var self = Environment.ProcessId;
+        int[] asked = [self, 999_999];   // macOS gives no pid above 99998
+
+        var directories = table.Batch.Cwds(asked, TestContext.Current.CancellationToken)!;
+        var files = table.Batch.OpenFiles(asked, TestContext.Current.CancellationToken)!;
+
+        Assert.Equal(table.Cwd(self), Assert.Single(directories).Value);
+        Assert.Equal(self, Assert.Single(files).Key);
+        Assert.NotEmpty(files[self]);
     }
 
     [Fact]

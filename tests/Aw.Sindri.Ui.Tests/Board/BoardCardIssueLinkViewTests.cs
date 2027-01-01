@@ -37,6 +37,41 @@ public sealed class BoardCardIssueLinkViewTests
     [Fact]
     public Task The_number_on_a_card_with_a_pull_request_opens_the_issue() => Press(static hub => new BoardView { DataContext = hub }, selects: false, "issue-link-card-with-pr", "#34", pull: true);
 
+    [Fact]
+    public async Task A_non_GitHub_issue_key_does_not_name_GitHub_in_its_accessible_name() =>
+        _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardCardIssueLinkViewTests).Assembly).Dispatch(async () =>
+        {
+            var card = BoardSamples.Card("crd_1", "In Progress", "Fix the login", pr: null, issue: "ENG-123");
+            _server.SeedBoards(BoardSamples.Board([card], [], leftBehind: 0, github: null));
+            using var hub = new BoardHubViewModel(_server, new Preferences(new InMemoryPreferencesStore()), _launcher, new FakeTerminalConnector());
+            await hub.Refresh(_url, Token);
+            var panel = new BoardCardDetailPanel { DataContext = hub };
+            var window = new Window { Content = panel, Width = 520, Height = 820 };
+            try
+            {
+                window.Show();
+                hub.SelectCard(hub.Columns.SelectMany(static c => c.Cards).Single());
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                FrameFile.Save(window, "issue-link-non-github-panel");
+                var button = Assert.Single(panel.GetVisualDescendants().OfType<Button>(), static b => string.Equals(b.Name, "DetailIssueOpen", StringComparison.Ordinal));
+                Assert.False(button.IsEffectivelyVisible);
+                Assert.Equal("Open issue ENG-123", AutomationProperties.GetName(button));
+                Assert.Equal("Open issue ENG-123", ToolTip.GetTip(button) as string);
+                var tag = Assert.Single(panel.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && string.Equals(t.Text, "ENG-123", StringComparison.Ordinal));
+                Assert.Equal("ENG-123", tag.Text);
+                Assert.DoesNotContain(panel.GetVisualDescendants().OfType<Button>(), static b => AutomationProperties.GetName(b)?.Contains("on GitHub", StringComparison.Ordinal) == true);
+            }
+            finally
+            {
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return true;
+        }, Token);
+
     private async Task Press(Func<BoardHubViewModel, Control> view, bool selects, string frame, string shown, bool pull = false) =>
         _ = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BoardCardIssueLinkViewTests).Assembly).Dispatch(async () =>
         {

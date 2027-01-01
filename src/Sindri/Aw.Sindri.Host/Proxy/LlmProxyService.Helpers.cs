@@ -8,6 +8,10 @@ namespace Aw.Sindri.Host.Proxy;
 
 internal sealed partial class LlmProxyService
 {
+    // A Claude subscription's OAuth access token goes in Authorization with this beta flag; an API key goes in x-api-key.
+    private const string SubscriptionTokenPrefix = "sk-ant-oat";
+    private const string SubscriptionBeta = "oauth-2025-04-20";
+
     public static bool IsAllowedPath(string provider, string path, out Uri upstreamBase, out string normalizedPath)
     {
         normalizedPath = "/" + path.TrimStart('/');
@@ -91,13 +95,21 @@ internal sealed partial class LlmProxyService
             }
         }
 
-        if (string.Equals(provider, "anthropic", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(provider, "anthropic", StringComparison.OrdinalIgnoreCase))
         {
-            _ = target.Headers.TryAddWithoutValidation("x-api-key", secret);
+            target.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
+        }
+        else if (secret.StartsWith(SubscriptionTokenPrefix, StringComparison.Ordinal))
+        {
+            target.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
+            if (!source.Headers["anthropic-beta"].Any(static value => value?.Contains(SubscriptionBeta, StringComparison.Ordinal) == true))
+            {
+                _ = target.Headers.TryAddWithoutValidation("anthropic-beta", SubscriptionBeta);
+            }
         }
         else
         {
-            target.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
+            _ = target.Headers.TryAddWithoutValidation("x-api-key", secret);
         }
     }
 

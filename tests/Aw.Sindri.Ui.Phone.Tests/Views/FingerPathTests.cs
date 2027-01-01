@@ -1,5 +1,5 @@
 using Avalonia;
-using Aw.Sindri.Ui.Phone.Views;
+using Aw.Sindri.Ui.Phone.Layout;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 

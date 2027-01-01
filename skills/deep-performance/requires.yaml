@@ -1,0 +1,3 @@
+bins: [git]
+# Optional toolchains used in Step 2 depending on what is installed on the host: rustc/cargo, zig, cc, blood.
+# Optional long-output wrapper used when present: aw-run.

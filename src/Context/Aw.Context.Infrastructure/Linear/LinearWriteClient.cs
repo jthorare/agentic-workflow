@@ -215,6 +215,7 @@ internal sealed class LinearWriteClient(LinearSourceParts parts) : ILinearWrites
         if (read.IsError && string.Equals(read.Error.Code, LinearHubErrors.WriteKeyRefused.Code, StringComparison.Ordinal))
         {
             key.Forget();
+            parts.Credential?.KeyRefused();
         }
 
         return read;

@@ -154,6 +154,11 @@ public interface IBrowserSession : IAsyncDisposable
     /// <returns>Success or AW-EVIDENCE-013.</returns>
     public ValueTask<Result<Unit>> SignInAsync(LoginSpec login, Credentials credentials, CancellationToken cancellationToken);
 
+    /// <summary>What is known about the page, and about every page the browser opened since the last call.</summary>
+    /// <param name="cancellationToken">Cancels the look.</param>
+    /// <returns>The state; a page that can't be looked at is a problem of the page, never an error.</returns>
+    public ValueTask<PageState> PageStateAsync(CancellationToken cancellationToken);
+
     /// <summary>Stops tracing into <paramref name="tracePath"/>, closes the page and returns the recordings.</summary>
     /// <param name="tracePath">Where to write the trace archive.</param>
     /// <param name="cancellationToken">Cancels the stop.</param>

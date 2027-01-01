@@ -36,7 +36,7 @@ internal sealed partial class Launcher
                 return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"process {process.Pid} ({process.Comm}) still works in the step's worktree");
             }
 
-            if (cwd is null && Core.Sessions.AgentProcessRules.Match(process, parts.Catalog.All) is not null)
+            if (cwd is null && Core.Sessions.AgentProcessRules.MayBe(process, parts.Catalog.All))
             {
                 return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"process {process.Pid} ({process.Comm}) is an agent whose folder can't be read, so it may still work in the step's worktree");
             }

@@ -1,0 +1,5 @@
+{
+  "skill": "harvest-workflow",
+  "verdict": "dry-run",
+  "summary": "Missing action, harvested_count, workflows, and artifacts."
+}

@@ -17,11 +17,13 @@ internal sealed class ProbedModelCatalog(Func<AgentId, CancellationToken, ValueT
     /// <param name="run">How a program is run (10 s at most).</param>
     /// <param name="installed">Whether a program is on PATH; null looks at this box's PATH.</param>
     /// <returns>The reader for <see cref="ProbedModelCatalog"/>.</returns>
-    internal static Func<AgentId, CancellationToken, ValueTask<IReadOnlyList<ModelFacts>?>> Readers(Run run, Func<string, bool>? installed = null) => async (agent, cancellationToken) => agent.Value switch
+    internal static Func<AgentId, CancellationToken, ValueTask<IReadOnlyList<ModelFacts>?>> Readers(Run run, Func<string, bool>? installed = null) =>
+        async (agent, cancellationToken) => agent.Value switch
     {
         "claude-code" => ClaudeModels.Catalog,
         "codex" => await run("codex", ["debug", "models"], cancellationToken).ConfigureAwait(false) is { } json ? CodexModels.Read(json) : null,
-        "cursor" when (installed ?? CursorOnPath)("cursor-agent") => CursorModels.Read(await run("cursor-agent", ["--list-models"], cancellationToken).ConfigureAwait(false)),
+        "cursor" when (installed ?? CursorOnPath)("cursor-agent") =>
+            CursorModels.Read(await run("cursor-agent", ["--list-models"], cancellationToken).ConfigureAwait(false)),
         "antigravity" => await run("agy", ["models"], cancellationToken).ConfigureAwait(false) is { } output ? AntigravityModels.Read(output) : null,
         _ => null,
     };

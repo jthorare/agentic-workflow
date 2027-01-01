@@ -4,7 +4,6 @@
     <Project Path="src/Aw.Kernel/Aw.Kernel.csproj" />
     <Project Path="src/Aw.Kernel.Data/Aw.Kernel.Data.csproj" />
     <Project Path="src/Aw.Kernel.Telemetry/Aw.Kernel.Telemetry.csproj" />
-    <Project Path="src/Executor/Aw.Executor.Host/Aw.Executor.Host.csproj" />
     <Project Path="src/Redaction/Aw.Redaction/Aw.Redaction.csproj" />
   </Folder>
   <Folder Name="/src/RemoteLink/">
@@ -50,6 +49,7 @@
     <Project Path="src/Context/Aw.Context.Infrastructure/Aw.Context.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/src/Sindri/">
+    <Project Path="src/Sindri/Aw.Sindri.Contracts/Aw.Sindri.Contracts.csproj" />
     <Project Path="src/Sindri/Aw.Sindri.Core/Aw.Sindri.Core.csproj" />
     <Project Path="src/Sindri/Aw.Sindri.Features/Aw.Sindri.Features.csproj" />
     <Project Path="src/Sindri/Aw.Sindri.Infrastructure/Aw.Sindri.Infrastructure.csproj" />
@@ -63,6 +63,7 @@
   <Folder Name="/src/Judge/">
     <Project Path="src/Judge/Aw.Judge.Core/Aw.Judge.Core.csproj" />
     <Project Path="src/Judge/Aw.Judge.Features/Aw.Judge.Features.csproj" />
+    <Project Path="src/Judge/Aw.Judge.Imaging/Aw.Judge.Imaging.csproj" />
     <Project Path="src/Judge/Aw.Judge.Infrastructure/Aw.Judge.Infrastructure.csproj" />
     <Project Path="src/Judge/Aw.Judge.Host/Aw.Judge.Host.csproj" />
   </Folder>
@@ -77,6 +78,12 @@
     <Project Path="src/BugFix/Aw.BugFix.Features/Aw.BugFix.Features.csproj" />
     <Project Path="src/BugFix/Aw.BugFix.Infrastructure/Aw.BugFix.Infrastructure.csproj" />
     <Project Path="src/BugFix/Aw.BugFix.Host/Aw.BugFix.Host.csproj" />
+  </Folder>
+  <Folder Name="/src/Hooks/">
+    <Project Path="src/Hooks/Aw.Hooks.Core/Aw.Hooks.Core.csproj" />
+    <Project Path="src/Hooks/Aw.Hooks.Features/Aw.Hooks.Features.csproj" />
+    <Project Path="src/Hooks/Aw.Hooks.Infrastructure/Aw.Hooks.Infrastructure.csproj" />
+    <Project Path="src/Hooks/Aw.Hooks.Host/Aw.Hooks.Host.csproj" />
   </Folder>
   <Folder Name="/src/UiDriver/">
     <Project Path="src/UiDriver/Aw.UiDriver.Core/Aw.UiDriver.Core.csproj" />
@@ -114,6 +121,7 @@
     <Project Path="tests/Aw.Evidence.Testing/Aw.Evidence.Testing.csproj" />
     <Project Path="tests/Aw.BugFix.Tests/Aw.BugFix.Tests.csproj" />
     <Project Path="tests/Aw.BugFix.Testing/Aw.BugFix.Testing.csproj" />
+    <Project Path="tests/Aw.Hooks.Tests/Aw.Hooks.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Tests/Aw.Sindri.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Engine.Tests/Aw.Sindri.Engine.Tests.csproj" />
     <Project Path="tests/Aw.Sindri.Testing/Aw.Sindri.Testing.csproj" />
@@ -146,6 +154,7 @@
     <Project Path="tests/Aw.Embeddings.Testing/Aw.Embeddings.Testing.csproj" />
     <Project Path="tests/Aw.Sindri.Toolkit.Testing/Aw.Sindri.Toolkit.Testing.csproj" />
     <Project Path="tests/Aw.Sindri.Toolkit.Tests/Aw.Sindri.Toolkit.Tests.csproj" />
+    <Project Path="tests/Aw.Sindri.Contracts.Tests/Aw.Sindri.Contracts.Tests.csproj" />
     <Project Path="tests/Aw.Transcripts.Tests/Aw.Transcripts.Tests.csproj" />
     <Project Path="tests/Aw.Transcripts.Testing/Aw.Transcripts.Testing.csproj" />
     <Project Path="tests/Aw.RemoteLink.Tests/Aw.RemoteLink.Tests.csproj" />

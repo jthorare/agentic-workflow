@@ -1,10 +1,13 @@
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Catalog;
+using Aw.Sindri.Tests.Sessions;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -116,6 +119,76 @@ public sealed class CreateBoardTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task Named_columns_are_trimmed_and_recorded_in_their_order_and_the_views_hold_them()
+    {
+        var h = await BoardsHarness.Start();
+        using var human = h.Human();
+        var longest = new string('x', 40);
+
+        var made = await h.Create().Handle(new CreateBoardRequest("Bugs", Columns: [" Backlog", "Fix ", "Ready to merge", longest]), Token);
+        await h.CatchUp();
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.ToString() : null);
+        string[] kept = ["Backlog", "Fix", "Ready to merge", longest];
+        Assert.Equal(kept, Assert.Single(h.Created()).Columns, StringComparer.Ordinal);
+        Assert.Equal(kept, made.Value.Board.Columns, StringComparer.Ordinal);
+        var shown = await h.Views.Views.Get<BoardRow>(ViewNames.Boards, made.Value.Board.Id.Value, Token);
+        Assert.Equal(kept, shown.Value!.Columns, StringComparer.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(2, true)]
+    [InlineData(12, true)]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(13, false)]
+    public async Task A_board_takes_2_to_12_columns(int count, bool taken)
+    {
+        var h = await BoardsHarness.Start();
+        using var human = h.Human();
+        List<string> columns = [.. "ABCDEFGHIJKLM"[..count].Select(static c => c.ToString())];
+
+        var made = await h.Create().Handle(new CreateBoardRequest("Board", Columns: columns), Token);
+
+        Assert.Equal(taken ? null : SindriErrors.InvalidInput.Code, made.IsError ? made.Error.Code : null);
+        Assert.Equal(taken ? 1 : 0, h.Slice.Store.Events.Count);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData("two\nlines")]
+    [InlineData("backlog ")]
+    [InlineData("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx")]
+    [InlineData(null)]
+    public async Task An_empty_long_broken_or_doubled_column_is_invalid_input(string? column)
+    {
+        var h = await BoardsHarness.Start();
+        using var human = h.Human();
+
+        var made = await h.Create().Handle(new CreateBoardRequest("Board", Columns: ["Backlog", column!, "Done"]), Token);
+
+        Assert.True(made.IsError);
+        Assert.Equal(SindriErrors.InvalidInput.Code, made.Error.Code);
+        Assert.Empty(h.Slice.Store.Events);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Columns_are_scrubbed_and_two_that_scrub_to_the_same_name_are_refused()
+    {
+        var h = await BoardsHarness.Start();
+        using var human = h.Human();
+        var create = h.Create(new ReplacingScrubber("DUMMY-VALUE", "[x]"));
+
+        var made = await create.Handle(new CreateBoardRequest("One", Columns: ["Backlog", "Fix DUMMY-VALUE", "Done"]), Token);
+        var same = await create.Handle(new CreateBoardRequest("Two", Columns: ["DUMMY-VALUE", "[x]", "Done"]), Token);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.ToString() : null);
+        Assert.Equal(["Backlog", "Fix [x]", "Done"], Assert.Single(h.Created()).Columns, StringComparer.Ordinal);
+        Assert.Equal(SindriErrors.InvalidInput.Code, same.IsError ? same.Error.Code : null);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task An_agent_session_may_make_a_board_and_no_caller_is_refused()
     {
         var h = await BoardsHarness.Start();
@@ -145,7 +218,7 @@ public sealed class CreateBoardTests
         var row = Assert.Single(BoardRows.All, static r => r.Action == ActionId.From("CreateBoard"));
 
         Assert.Equal(
-            (ActionId.From("CreateBoard"), typeof(CreateBoardRequest), ActionClass.Desk, "POST", "/sindri/boards", "sindri board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me]", "ready"),
+            (ActionId.From("CreateBoard"), typeof(CreateBoardRequest), ActionClass.Desk, "POST", "/sindri/boards", "sindri board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me] [--columns <names>]", "ready"),
             (row.Action, row.CommandType, row.Class, row.Method, row.Route, row.Cli.Text, row.Ui));
         Assert.True(row is { SessionOk: true, ReadsViews: true, Destructive: false, NeedsTerminal: false });
     }

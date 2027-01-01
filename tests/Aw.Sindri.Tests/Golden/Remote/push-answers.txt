@@ -1,0 +1,2 @@
+{"canSend":false}
+{"canSend":true}

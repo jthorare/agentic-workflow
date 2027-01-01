@@ -30,6 +30,25 @@ public sealed class WorkshopMacToolTests
         Assert.Equal([IPAddress.Loopback, IPAddress.IPv6Loopback, IPAddress.Any], found.Select(static l => l.Address));
     }
 
+    [Fact]
+    public void A_wildcard_listener_owned_by_the_run_resolves_to_loopback_while_a_specific_lan_address_is_refused()
+    {
+        const string Process = "  123  1  123  501 S  Mon Dec 28 08:00:00 2026  server SINDRI_WORKSHOP_RUN=abc";
+        var wildcard = new PsWorkshopProcesses(new FixedTools("p123\ncserver\nn*:4002\n", Process), 501, static _ => [IPAddress.Any]);
+
+        var allowed = new WorkshopPortHolders(wildcard).After(4002, "abc", []);
+
+        Assert.Null(allowed.Problem);
+        Assert.Equal(IPAddress.Loopback, allowed.Address);
+
+        var lan = new PsWorkshopProcesses(new FixedTools("p123\ncserver\nn192.168.1.10:4002\n", Process), 501, static _ => [IPAddress.Parse("192.168.1.10"), IPAddress.Loopback]);
+
+        var refused = new WorkshopPortHolders(lan).After(4002, "abc", []);
+
+        Assert.Null(refused.Address);
+        Assert.Contains("listens for other computers", refused.Problem, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("p123\ncnode\nf21\nn[::1]:4002\n")]
@@ -59,8 +78,43 @@ public sealed class WorkshopMacToolTests
     [InlineData("00000000000000000000000000000000:0FA2", "0.0.0.0")]
     public void The_address_of_a_row_of_Linux_is_read(string field, string address) => Assert.Equal(IPAddress.Parse(address), ProcPortListeners.Address(field));
 
-    private sealed class FixedTools(string? output) : IMacTools
+    [Fact]
+    public void A_socket_that_closed_before_the_process_scan_is_not_blamed_on_another_user()
     {
-        public string? Run(string tool, IReadOnlyList<string> arguments, CancellationToken cancellationToken) => tool.EndsWith("lsof", StringComparison.Ordinal) ? output : string.Empty;
+        var sockets = new Dictionary<string, IPAddress>(StringComparer.Ordinal)
+        {
+            ["socket:[100]"] = IPAddress.Loopback,
+            ["socket:[200]"] = IPAddress.IPv6Loopback,
+            ["socket:[300]"] = IPAddress.Loopback,
+        };
+        (string Socket, int Pid)[] entries = [("socket:[300]", 42)];
+        var holders = entries.ToLookup(static h => h.Socket, static h => h.Pid, StringComparer.Ordinal);
+        var stillOpen = new Dictionary<string, IPAddress>(StringComparer.Ordinal)
+        {
+            ["socket:[200]"] = IPAddress.IPv6Loopback,
+        };
+
+        var rechecks = 0;
+        var found = ProcPortListeners.Resolve(
+            sockets,
+            holders,
+            () =>
+            {
+                rechecks++;
+                return stillOpen;
+            },
+            static pid => pid == 42 ? "node" : null);
+
+        Assert.Equal(1, rechecks);
+        Assert.Equal(2, found.Count);
+        var untold = Assert.Single(found, static l => l.Pids.Count == 0);
+        Assert.Equal(IPAddress.IPv6Loopback, untold.Address);
+        var owned = Assert.Single(found, static l => l.Pids.Count == 1);
+        Assert.Equal((42, "node"), (owned.Pids[0], owned.Name));
+    }
+
+    private sealed class FixedTools(string? output, string ps = "") : IMacTools
+    {
+        public string? Run(string tool, IReadOnlyList<string> arguments, CancellationToken cancellationToken) => tool.EndsWith("lsof", StringComparison.Ordinal) ? output : ps;
     }
 }

@@ -50,71 +50,75 @@ internal static class MemoryScenarios
         var owner = Human(host.Token.Value);
         return (slug, scenario) switch
         {
-            ("memories", "list") => await List(host, owner),
+            ("memories", "list") => await List(host, owner, ct),
             ("memories", "created") => await Send(host, Post("/sindri/memories", """{"name":"team-notes","description":"What the team agreed on"}""", owner)),
             ("memories-id-search", "not-found") => await Send(host, Get("/sindri/memories/no-such-store/search?query=deploys", owner)),
-            ("memories-id-search", _) => await Search(host, owner),
-            ("memories-id-facts", "written") => await Written(host, owner),
-            ("memories-id-facts", "refreshed") => await Refreshed(host, owner),
-            ("memories-id-facts", "forgot") => await Forgot(host, owner),
-            ("memories-id-facts", "forgot-tag") => await ForgotTag(host, owner),
+            ("memories-id-search", _) => await Search(host, owner, ct),
+            ("memories-id-facts", "written") => await Written(host, owner, ct),
+            ("memories-id-facts", "refreshed") => await Refreshed(host, owner, ct),
+            ("memories-id-facts", "forgot") => await Forgot(host, owner, ct),
+            ("memories-id-facts", "forgot-tag") => await ForgotTag(host, owner, ct),
             _ => throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "no such memory scenario"),
         };
     }
 
-    private static async Task<string> List(GoldenHost host, (string Name, string Value)[] owner)
+    private static async Task<string> List(GoldenHost host, (string Name, string Value)[] owner, CancellationToken ct)
     {
-        _ = await Seed(host, owner, Store, Tuesdays, "[\"deploys\"]");
-        _ = await Seed(host, owner, "release-log", Rollbacks, "[]", create: true);
-        _ = await Seed(host, owner, "release-log", Tuesdays, "[\"deploys\"]", create: false);
+        _ = await Seed(host, owner, Store, Tuesdays, "[\"deploys\"]", ct);
+        _ = await Seed(host, owner, "release-log", Rollbacks, "[]", ct, create: true);
+        _ = await Seed(host, owner, "release-log", Tuesdays, "[\"deploys\"]", ct, create: false);
         return await Send(host, Get("/sindri/memories", owner));
     }
 
-    private static async Task<string> Search(GoldenHost host, (string Name, string Value)[] owner)
+    private static async Task<string> Search(GoldenHost host, (string Name, string Value)[] owner, CancellationToken ct)
     {
-        _ = await Seed(host, owner, Store, Tuesdays, "[\"deploys\"]");
-        _ = await Seed(host, owner, Store, Rollbacks, "[]", create: false);
+        _ = await Seed(host, owner, Store, Tuesdays, "[\"deploys\"]", ct);
+        _ = await Seed(host, owner, Store, Rollbacks, "[]", ct, create: false);
         return await Send(host, Get($"/sindri/memories/{Store}/search?query=deploys", owner));
     }
 
-    private static async Task<string> Written(GoldenHost host, (string Name, string Value)[] owner)
+    private static async Task<string> Written(GoldenHost host, (string Name, string Value)[] owner, CancellationToken ct)
     {
-        await Create(host, owner, Store);
+        await Create(host, owner, Store, ct);
         return await Send(host, Post($"/sindri/memories/{Store}/facts", $$"""{"text":"{{Tuesdays}}","tags":["deploys"]}""", owner));
     }
 
-    private static async Task<string> Refreshed(GoldenHost host, (string Name, string Value)[] owner)
+    private static async Task<string> Refreshed(GoldenHost host, (string Name, string Value)[] owner, CancellationToken ct)
     {
-        _ = await Seed(host, owner, Store, Tuesdays, "[\"deploys\"]");
+        _ = await Seed(host, owner, Store, Tuesdays, "[\"deploys\"]", ct);
         return await Send(host, Post($"/sindri/memories/{Store}/facts", """{"text":"Deploys happen on Tuesdays","tags":["deploys"]}""", owner));
     }
 
-    private static async Task<string> Forgot(GoldenHost host, (string Name, string Value)[] owner)
+    private static async Task<string> Forgot(GoldenHost host, (string Name, string Value)[] owner, CancellationToken ct)
     {
-        var key = await Seed(host, owner, Store, Tuesdays, "[\"deploys\"]");
+        var key = await Seed(host, owner, Store, Tuesdays, "[\"deploys\"]", ct);
         return await Send(host, Delete($"/sindri/memories/{Store}/facts?fact={Uri.EscapeDataString(key)}", owner));
     }
 
-    private static async Task<string> ForgotTag(GoldenHost host, (string Name, string Value)[] owner)
+    private static async Task<string> ForgotTag(GoldenHost host, (string Name, string Value)[] owner, CancellationToken ct)
     {
-        _ = await Seed(host, owner, Store, Tuesdays, "[\"deploys\"]");
-        _ = await Seed(host, owner, Store, Rollbacks, "[]", create: false);
+        _ = await Seed(host, owner, Store, Tuesdays, "[\"deploys\"]", ct);
+        _ = await Seed(host, owner, Store, Rollbacks, "[]", ct, create: false);
         return await Send(host, Delete($"/sindri/memories/{Store}/facts?tag=deploys", owner));
     }
 
-    private static async Task Create(GoldenHost host, (string Name, string Value)[] owner, string name) =>
+    private static async Task Create(GoldenHost host, (string Name, string Value)[] owner, string name, CancellationToken ct)
+    {
         Require(await host.Http.Ask(Post("/sindri/memories", $$"""{"name":"{{name}}"}""", owner)));
+        await ViewScenarios.CatchUp(host, ct);
+    }
 
     /// <summary>Creates the store (unless told not to) and writes one fact; returns the new fact's key.</summary>
-    private static async Task<string> Seed(GoldenHost host, (string Name, string Value)[] owner, string store, string text, string tagsJson, bool create = true)
+    private static async Task<string> Seed(GoldenHost host, (string Name, string Value)[] owner, string store, string text, string tagsJson, CancellationToken ct, bool create = true)
     {
         if (create)
         {
-            await Create(host, owner, store);
+            await Create(host, owner, store, ct);
         }
 
         var written = await host.Http.Ask(Post($"/sindri/memories/{store}/facts", $$"""{"text":"{{text}}","tags":{{tagsJson}}}""", owner));
         Require(written);
+        await ViewScenarios.CatchUp(host, ct);
         using var doc = JsonDocument.Parse(written.Body);
         return doc.RootElement.EnumerateObject().First(p => string.Equals(p.Name, "id", StringComparison.OrdinalIgnoreCase)).Value.GetString()!;
     }

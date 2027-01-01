@@ -24,7 +24,7 @@ public static class CodeIndexRules
     /// <summary>Most call sites one file may hold before it is left unparsed.</summary>
     public const int MaxCallSitesPerFile = 500_000;
 
-    /// <summary>The longest a build or an embed chunk waits for the repo's index lock before it ends with SND-CODEIDX-016.</summary>
+    /// <summary>The longest a build or the publish of an embed run waits for the repo's index lock before it ends with SND-CODEIDX-016.</summary>
     public static readonly TimeSpan IndexLockWait = TimeSpan.FromMinutes(10);
 
     /// <summary>Files written per transaction.</summary>
@@ -39,8 +39,11 @@ public static class CodeIndexRules
     /// <summary>Texts per embedding request.</summary>
     public const int EmbedBatchSize = 32;
 
-    /// <summary>Most symbols embedded per chunk of an embed run: each chunk is one copy-embed-publish of the index under the repo's index lock, so a crash or a cancel loses at most one chunk and a waiting build waits at most one chunk.</summary>
-    public const int MaxEmbeddedPerBuild = 4_096;
+    /// <summary>Symbols an embed run reads from the index at a time.</summary>
+    public const int EmbedPageSize = 4_096;
+
+    /// <summary>How long an embed run keeps its vectors beside the index before it publishes them: each publish copies and checks the whole index file (issue 6335).</summary>
+    public static readonly TimeSpan EmbedPublishInterval = TimeSpan.FromMinutes(15);
 
     /// <summary>A symbol with fewer tokens has no MinHash and no clone rows.</summary>
     public const int MinCloneTokens = 30;

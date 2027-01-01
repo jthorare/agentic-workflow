@@ -21,10 +21,12 @@ internal static class LiveStream
     /// <param name="connector">Opens the socket.</param>
     /// <param name="open">Which session, and where to dial. Asked before each dial: a new connection to the computer may forward another port.</param>
     /// <param name="events">What is told as it goes.</param>
+    /// <param name="drawnBefore">A picture of this session was drawn before this run.</param>
     /// <param name="cancellationToken">Closes the view.</param>
     /// <returns>Why it ended.</returns>
-    internal static async Task<LiveEnd> Run(ITerminalConnector connector, Func<TerminalOpen> open, LiveEvents events, CancellationToken cancellationToken)
+    internal static async Task<LiveEnd> Run(ITerminalConnector connector, Func<TerminalOpen> open, LiveEvents events, bool drawnBefore, CancellationToken cancellationToken)
     {
+        var seen = drawnBefore;   // a picture came once, so this session has a terminal
         var unanswered = 0;   // in a row, since the last picture
         var breaks = 0;   // links in a row that drew and then broke soon
         while (true)
@@ -35,9 +37,11 @@ internal static class LiveStream
             cancellationToken.ThrowIfCancellationRequested();   // a view that closed says nothing more
             events.Stale();
             unanswered = drawn ? 0 : unanswered;
+            seen |= drawn;
 
-            // why: a break while the computer is being asked says nothing about the session
-            if (end == LiveEnd.NoAnswer || (end == LiveEnd.Dropped && unanswered > 0))
+            // why: a break while the computer is being asked says nothing about the session. Nor does a dial that finds nothing after a picture:
+            // a Sindri that restarts answers nothing for some seconds, while the link stays up. One that moved is dialled at once
+            if (Unanswered(end, unanswered, seen && !drawn && SameForward(open().Api, dialled.Api)))
             {
                 await Pause(events, LiveEnd.NoAnswer.Words(), ++unanswered, cancellationToken).ConfigureAwait(true);
             }
@@ -51,6 +55,12 @@ internal static class LiveStream
             }
         }
     }
+
+    // why: a link that is gone gives port 0. Nothing is asked again there, so the stream ends
+    private static bool SameForward(Uri now, Uri dialled) => now == dialled && now.Port != 0;
+
+    private static bool Unanswered(LiveEnd end, int unanswered, bool lostAfterAPicture) =>
+        end == LiveEnd.NoAnswer || (end == LiveEnd.Dropped && (unanswered > 0 || lostAfterAPicture));
 
     // why: a computer that draws and breaks every time would be dialled without rest, which empties the battery. A link that held for a while starts over
     private static async Task<int> Broke(LiveEvents events, long since, int breaks, CancellationToken cancellationToken)

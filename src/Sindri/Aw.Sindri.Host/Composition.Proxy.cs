@@ -8,6 +8,7 @@ using Aw.Sindri.Host.Proxy;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Launch.Usage;
 using Aw.Sindri.Infrastructure.Sandbox;
+using Aw.Sindri.Infrastructure.Secrets;
 using Aw.Sindri.Infrastructure.Telemetry;
 
 namespace Aw.Sindri.Host;
@@ -36,17 +37,17 @@ internal static partial class Composition
             return "SND-QUOTA-002 Invalid proxy connection pointer (fix: set AW_SINDRI_PROXY_ANTHROPIC or AW_SINDRI_PROXY_OPENAI to a Sindri connection secret pointer).";
         }
 
-        _ = services.AddSingleton(sp => new TelemetryDatabase(Path.Combine(sp.GetRequiredService<LauncherOptions>().Home, "telemetry.db"), cap))
-            .AddSingleton(static _ => new HttpMessageInvoker(new SocketsHttpHandler
+        _ = services.AddSingleton(sp => new TelemetryDatabase(Path.Combine(sp.GetRequiredService<LauncherOptions>().Home, TelemetryDatabase.FileName), cap))
+            .AddSingleton(static sp => new HttpMessageInvoker(new TokenRefusalHandler(sp.GetRequiredService<ISecretPointers>(), new SocketsHttpHandler
             {
                 AllowAutoRedirect = false,
                 UseProxy = false,
                 UseCookies = false,
                 ConnectTimeout = TimeSpan.FromSeconds(5),
-            }))
+            })))
             .AddSingleton(sp => new LlmProxyService(sp.GetRequiredService<ILaunchFiles>(), sp.GetRequiredService<TelemetryDatabase>(),
                 sp.GetRequiredService<HttpMessageInvoker>(), Reader(pointers, sp.GetRequiredService<ILaunchSecrets>(), sp.GetRequiredService<IConnectionSecrets>()),
-                sp.GetRequiredService<ILogger<LlmProxyService>>(), static events => new ProxyUsage(events)))
+                sp.GetRequiredService<ILogger<LlmProxyService>>(), static events => new ProxyUsage(events), sp.GetRequiredService<TimeProvider>()))
             .AddSingleton(sp => new ProxyListener(sp.GetRequiredService<LlmProxyService>(),
                 sp.GetRequiredService<TelemetryDatabase>().InitializeAsync,
                 port => sp.GetRequiredService<LauncherOptions>().ProxyPort = provider => pointers.ContainsKey(provider) ? port : null,

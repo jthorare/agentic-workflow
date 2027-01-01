@@ -36,4 +36,28 @@ public sealed record BoardBindingSaved(
     /// <summary>The column's skills, on <c language="text">board.column.rule.saved</c> only.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<BoardColumnSkill>? Skills { get; init; }
+
+    /// <summary>With skills only: the column each outcome sends the card to, by the outcome's word. 'done' advances to the next skill first, then goes to the outcome destination when no route overrides it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, string>? OutcomeRoutes { get; init; }
+
+    /// <summary>How many times a card may enter the column on its own before a person has to move it (1 to 5); null is once.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxAutoEntries { get; init; }
+
+    /// <summary>A person's words for the card's agent, on a column's rule only. Only a person writes them (issue 6858).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Guidance { get; init; }
+
+    /// <summary>The workflows the column offers to the card's agent, on a column's rule only.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<WorkflowSlug>? Workflows { get; init; }
+
+    /// <summary>Memory names recalled into the column's brief (at most 5), on a column's rule only. Only a person writes them.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? MemoryNames { get; init; }
+
+    /// <summary>Maximum facts recalled into the column's brief (1 to 15; null is 5), on a column's rule only. Only a person writes it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MemoryLimit { get; init; }
 }

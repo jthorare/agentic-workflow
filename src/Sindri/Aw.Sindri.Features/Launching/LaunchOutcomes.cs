@@ -102,8 +102,8 @@ internal sealed class LaunchOutcomes(ILedgerStore ledger, EventFactory events, I
         var shown = await ViewerOf(started.Viewer, request.Attended || request.ByPerson, cancellationToken).ConfigureAwait(false);
         return await Recorded(request.Launch, AppendStarted(grant,
             new LaunchStarted(request.Launch, request.Item, request.Mode, request.Agent, SessionIdOf(started), TabTitle(request.Item), shown, started.Attach, started.CatalogSource, started.ArgvHash,
-                request.Instance, StateOf(request), request.Run?.Number, started.Sandbox)
-            { Folder = started.Folder },
+                request.Instance, StateOf(request), request.Run?.Number, started.Sandbox, request.Model ?? request.Step?.Model)
+            { Folder = started.Folder, Effort = request.Effort },
             cancellationToken)).ConfigureAwait(false);
     }
 

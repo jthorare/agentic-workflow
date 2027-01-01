@@ -20,7 +20,9 @@ public static class BubblewrapServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(environment);
         return services
             .AddSandboxParts(environment)
-            .AddSingleton<ISandbox>(sp => new BubblewrapSandbox(BubblewrapOptions.From(environment), sp.GetRequiredService<ISandboxProcesses>(), new HostPaths(), sp.GetRequiredService<ILaunchSecrets>(), sp.GetRequiredService<TimeProvider>()));
+            .AddSingleton<ISandbox>(sp =>
+                new BubblewrapSandbox(BubblewrapOptions.From(environment), sp.GetRequiredService<ISandboxProcesses>(), new HostPaths(),
+                    sp.GetRequiredService<ILaunchSecrets>(), sp.GetRequiredService<TimeProvider>()));
     }
 
     /// <summary>Adds what both mechanisms share: the process runner, the launch secrets and the owner-copy and separate-login sources.</summary>
@@ -36,7 +38,11 @@ public static class BubblewrapServiceCollectionExtensions
             .AddSingleton<ILaunchSecrets>(static sp => sp.GetRequiredService<LaunchSecretRegistry>())
             .AddSingleton<IKeychainLogin>(sp => new SecurityCliKeychainLogin(sp.GetRequiredService<ISandboxProcesses>(), OperatingSystem.IsMacOS()))
             .AddSingleton<IModelCredentialSource>(sp => new OwnerCopyCredentialSource(
-                new OwnerCopyOptions(home, sp.GetRequiredService<SindriSettings>().Home, sp.GetRequiredService<IKeychainLogin>()), sp.GetRequiredService<TimeProvider>(), sp.GetService<ILogger<OwnerCopyCredentialSource>>()))
-            .AddSingleton<IModelCredentialSource>(sp => new SeparateLoginCredentialSource(sp.GetRequiredService<SindriSettings>().Home, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IKeychainLogin>()));
+                new OwnerCopyOptions(home, sp.GetRequiredService<SindriSettings>().Home,
+                    sp.GetRequiredService<IKeychainLogin>()), sp.GetRequiredService<TimeProvider>(),
+                    sp.GetService<ILogger<OwnerCopyCredentialSource>>()))
+            .AddSingleton<IModelCredentialSource>(sp =>
+                new SeparateLoginCredentialSource(sp.GetRequiredService<SindriSettings>().Home, sp.GetRequiredService<TimeProvider>(),
+                    sp.GetRequiredService<IKeychainLogin>()));
     }
 }

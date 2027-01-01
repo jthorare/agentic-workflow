@@ -18,7 +18,8 @@ public static class RemoteLinkErrors
     public static readonly ErrorDefinition UnknownComputer = new("AW-LINK-004", ErrorKind.NotFound, "No link exists for this computer; connect first");
 
     /// <summary>AW-LINK-005.</summary>
-    public static readonly ErrorDefinition KeyLineInvalid = new("AW-LINK-005", ErrorKind.Invalid, "The key line is not one the phone writes into authorized_keys");
+    public static readonly ErrorDefinition KeyLineInvalid = new("AW-LINK-005", ErrorKind.Invalid,
+        "The key line is not one the phone writes into authorized_keys");
 
     /// <summary>AW-LINK-006.</summary>
     public static readonly ErrorDefinition AnswerUnreadable = new("AW-LINK-006", ErrorKind.Invalid, "The computer's answer could not be read");
@@ -33,5 +34,6 @@ public static class RemoteLinkErrors
     public static readonly ErrorDefinition ForwardRefused = new("AW-LINK-009", ErrorKind.Forbidden, "The computer refuses port forwards");
 
     /// <summary>Every RemoteLink error, for ErrorCatalogue.Validate.</summary>
-    public static IReadOnlyList<ErrorDefinition> All { get; } = [Invalid, Busy, NotNow, UnknownComputer, KeyLineInvalid, AnswerUnreadable, PairRefused, ForwardFailed, ForwardRefused];
+    public static IReadOnlyList<ErrorDefinition> All { get; } = [Invalid, Busy, NotNow, UnknownComputer, KeyLineInvalid, AnswerUnreadable, PairRefused,
+        ForwardFailed, ForwardRefused];
 }

@@ -46,12 +46,31 @@ public abstract class RepoTreeContract
         Expect.Equal(expected: null, tree.ReadText("src/A"), "ReadText of a directory");
     }
 
+    /// <summary>Byte length stays available past the text read limit.</summary>
+    [Fact]
+    public void ByteLength_counts_bytes_without_loading_oversized_files_as_text()
+    {
+        var tree = TreeWith(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["docs/a.md"] = "é",
+            ["large.md"] = new string('x', 1048577),
+        });
+
+        Expect.Equal(2L, tree.ByteLength("docs/a.md"), "UTF-8 size");
+        Expect.Equal(1048577L, tree.ByteLength("large.md"), "large file size");
+        Expect.Equal(expected: null, tree.ReadText("large.md"), "large file text");
+        Expect.Equal(expected: null, tree.ByteLength("missing.md"), "missing file");
+        Expect.Equal(expected: null, tree.ByteLength("docs"), "directory");
+    }
+
     /// <summary>Files lists by suffix, recursively, sorted, skipping build output, dependencies and dot-directories.</summary>
     [Fact]
     public void Files_lists_by_suffix_and_skips_build_output()
     {
         var tree = Sample();
 
+        Expect.True(tree.TryFiles("README.md", ".md") is null, "A regular file cannot be listed");
+        Expect.Sequence(["src/A/b/B.cs"], tree.TryFiles("src", ".cs") ?? [], "TryFiles returns a complete list");
         Expect.Sequence(["src/A/b/B.cs"], tree.Files("src", ".cs"), "Files(src, .cs) skips bin, obj and dot-directories");
         Expect.Sequence(["src/A/A.csproj"], tree.Files("src", ".csproj"), "Files(src, .csproj)");
         Expect.Sequence([], tree.Files("web", ".cs"), "Files skips node_modules");

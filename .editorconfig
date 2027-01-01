@@ -67,6 +67,9 @@ dotnet_diagnostic.AW1007.severity = error    # over 7 constructor dependencies (
 # The gate is AW1007. It is the one repo rule below error, on purpose.
 dotnet_diagnostic.AW1008.severity = suggestion
 dotnet_diagnostic.AW1009.severity = error    # over 3 type parameters (§4b.3)
+dotnet_diagnostic.AW1010.severity = error    # temporary code needs a valid removal date and reason
+dotnet_diagnostic.AW1011.severity = error    # line over 160 chars in audited declarative registries
+dotnet_diagnostic.AW1012.severity = error    # duplicate fixed Sindri fakes in test assemblies
 
 #### One owner per rule (spec §4b.6, A14) ####
 # ConfigureAwait in library code — owner: CA2007, scoped to libraries. Hosts (CLI Main, minimal-API
@@ -150,7 +153,7 @@ dotnet_diagnostic.CA1062.severity = none
 #### Rules raised from off-by-default ####
 dotnet_diagnostic.IDE0005.severity = error   # unused usings
 dotnet_diagnostic.IDE0161.severity = error   # file-scoped namespaces
-dotnet_diagnostic.CA1515.severity = error    # internal by default in executables (Hosts); CA1515 analyzes only Exe output. In libraries, RS0016 enforces it: every public symbol must be declared in PublicAPI.*.txt (spec §4b.3)
+dotnet_diagnostic.CA1515.severity = error    # internal by default in executables (Hosts); CA1515 analyzes only Exe output. RS0016 applies only to the packages that set AwTrackPublicApi=true (Directory.Build.targets); ARCH-INFRA-001 covers Infrastructure assemblies
 dotnet_diagnostic.MA0048.severity = error    # file name matches the type name
 dotnet_diagnostic.MA0026.severity = error    # no TODO comments: finish the work or open an item
 
@@ -249,6 +252,18 @@ dotnet_naming_symbols.private_fields.applicable_kinds = field
 dotnet_naming_symbols.private_fields.applicable_accessibilities = private
 dotnet_naming_style.underscore_camel.capitalization = camel_case
 dotnet_naming_style.underscore_camel.required_prefix = _
+
+[**/Features/**/*Contracts.cs]
+# Co-located slice Request/Response/DTO records (ARCH-CONTRACTS-001 verifies only record, record struct, or enum DTOs).
+dotnet_diagnostic.MA0048.severity = none
+
+[**/*.Features/**/*Contracts.cs]
+# Full-shape package slice Request/Response/DTO records (ARCH-CONTRACTS-001 verifies only record, record struct, or enum DTOs).
+dotnet_diagnostic.MA0048.severity = none
+
+[**/*ServiceCollectionExtensions*.cs]
+# Declarative DI registration tables (including partial *ServiceCollectionExtensions.*.cs files) stay unpacked without helper splits.
+dotnet_diagnostic.MA0051.severity = none
 
 #### Ratchet baseline (spec §4b.6) ####
 # Existing violations, one section per file, lowering ONLY the named rule for ONLY that file. New code never

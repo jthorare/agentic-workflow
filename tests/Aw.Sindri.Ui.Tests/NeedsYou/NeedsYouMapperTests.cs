@@ -194,6 +194,16 @@ public sealed class NeedsYouMapperTests
     }
 
     [Fact]
+    public void A_stopped_cards_chip_says_STOPPED()
+    {
+        var list = Golden<NeedsYouList>("needs-you", "one-request");
+
+        var row = NeedsYouMapper.Map(list with { Rows = [list.Rows[0] with { Kind = "card-stopped", Chip = null }] }, Catalog(), _counts).Rows[0];
+
+        Assert.Equal(new StateChip("STOPPED", ChipTone.Attn), row.Chip);
+    }
+
+    [Fact]
     public void A_lost_agents_chip_says_LOST_AGENT()
     {
         var list = Golden<NeedsYouList>("needs-you", "one-request");

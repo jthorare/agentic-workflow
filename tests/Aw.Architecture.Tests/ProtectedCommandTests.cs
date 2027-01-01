@@ -9,36 +9,38 @@ namespace Aw.Architecture.Tests;
 /// <summary>
 /// The protected commands (engine spec §4.2, §6.2 W22; API spec §4.1), after owner decision q93: protected rows are no longer
 /// terminal-bound and redeem no challenge, so the rules that said so are gone, and PR 2 of agent-first removed the class itself. What still holds: the app's review verbs are desk
-/// verbs, and an MCP type never references the app challenge request.
+/// verbs, and neither the app nor an MCP type references the terminal's challenge, by route or by request.
 /// Read from the Sindri host's catalog, the one table the command chain and the API both read.
 /// </summary>
 [Trait("Lane", "integration")]
 public sealed class ProtectedCommandTests
 {
     [Fact]
-    public void The_app_references_the_app_challenge_route_and_never_the_terminal_one()
+    public void No_client_or_MCP_assembly_references_IssueChallenge_route()
     {
-        var rows = HostIntrospection.Catalog().Rows;
-        var terminal = rows.Single(r => r.Action.Value == "IssueChallenge").Route!;
-        var app = rows.Single(r => r.Action.Value == "IssueAppChallenge").Route!;
-        var strings = Production.Assemblies.Where(a => IsClient(a.GetName().Name ?? string.Empty)).SelectMany(Strings).ToList();
+        var terminal = HostIntrospection.Catalog().Rows.Single(r => r.Action.Value == "IssueChallenge").Route!;
+        var route = terminal.Replace("/sindri", string.Empty, StringComparison.Ordinal);
+        var clients = Production.Assemblies.Where(a => IsClient(a.GetName().Name ?? string.Empty)).ToList();
 
-        Assert.DoesNotContain(strings, s => string.Equals(s, terminal, StringComparison.Ordinal) || string.Equals(s, terminal.Replace("/sindri", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal));
-        Assert.NotEqual(terminal, app, StringComparer.Ordinal);
-        Assert.StartsWith(terminal + "/", app, StringComparison.Ordinal);
+        var found = clients.SelectMany(a => Strings(a).Where(s => s.Contains(route, StringComparison.Ordinal)).Select(s => $"{a.GetName().Name} holds '{s}'")).ToList();
+
+        Assert.Equal("/sindri/workflow/challenges", terminal);
+        Assert.Contains(clients.SelectMany(Strings), static s => s.Contains("/workflows", StringComparison.Ordinal));   // the scan does read the routes the app calls
+        Assert.True(found.Count == 0, string.Join(Environment.NewLine, found) + ". Fix: a challenge is a terminal's, so no client asks for one (engine spec §4.2)");
     }
 
     [Fact]
-    public void No_MCP_type_references_the_app_challenge_request()
+    public void No_client_or_MCP_type_references_the_challenge_request()
     {
-        var request = typeof(Sindri.Features.IssueChallenge.IssueAppChallengeRequest).FullName;
+        var request = typeof(Sindri.Features.IssueChallenge.IssueChallengeRequest).FullName;
+        var types = Production.Architecture.Types.Where(t => InMcp(t.Namespace.FullName) || t.Namespace.FullName.StartsWith("Aw.Sindri.Ui", StringComparison.Ordinal)).ToList();
 
-        var found = Production.Architecture.Types
-            .Where(t => InMcp(t.Namespace.FullName))
-            .SelectMany(t => t.Dependencies.Where(d => d.Target.FullName == request).Select(d => $"{t.FullName} uses {d.Target.FullName}"))
-            .ToList();
+        var found = types.SelectMany(t => t.Dependencies.Where(d => d.Target.FullName == request).Select(d => $"{t.FullName} uses {d.Target.FullName}")).ToList();
 
-        Assert.True(found.Count == 0, string.Join(Environment.NewLine, found) + ". Fix: the MCP endpoint stamps a session, and a session never confirms (setup-once spec §4)");
+        Assert.Contains(Production.Architecture.Types, t => t.Dependencies.Exists(d => d.Target.FullName == request));   // the host's endpoint does: the lookup finds a use
+        Assert.Contains(types, t => InMcp(t.Namespace.FullName));
+        Assert.Contains(types, t => !InMcp(t.Namespace.FullName));
+        Assert.True(found.Count == 0, string.Join(Environment.NewLine, found) + ". Fix: the MCP endpoint stamps a session and the app has no terminal, so neither asks for a challenge (engine spec §4.2)");
     }
 
     // One route, class by verb (since owner q93, 2026-10-23, every review verb is desk): the app may only hold verbs that are desk rows.
