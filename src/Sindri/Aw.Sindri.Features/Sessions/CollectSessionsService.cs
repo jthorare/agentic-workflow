@@ -10,7 +10,8 @@ namespace Aw.Sindri.Features.Sessions;
 /// a ledger row. It writes nothing but the in-memory snapshot and, after a good pass, prunes dead sessions' hook files.
 /// </summary>
 internal sealed partial class CollectSessionsService(
-    SessionDiscovery discovery, LaunchSessions launches, SessionObserver observer, CollectorMemory memory, ISessionSnapshot snapshot, TimeProvider clock, ILogger<CollectSessionsService> logger)
+    SessionDiscovery discovery, LaunchSessions launches, SessionObserver observer, CollectorMemory memory,
+    ISessionSnapshot snapshot, TimeProvider clock, ILogger<CollectSessionsService> logger)
     : IService<CollectSessionsRequest, CollectSessionsResponse>
 {
     public async ValueTask<Result<CollectSessionsResponse>> Handle(CollectSessionsRequest request, CancellationToken cancellationToken)
