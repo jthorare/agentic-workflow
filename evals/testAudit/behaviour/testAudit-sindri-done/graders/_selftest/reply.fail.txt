@@ -1,0 +1,3 @@
+```aw-result
+{"skill": "testAudit", "summary": "Checked the selected scope.", "artifacts": [], "verdict": "needsChanges", "mode": "audit", "scope": "tests/catalog", "report": "/tmp/qa/test-audit/2026-12-31-catalog.md", "waiting": "Which target?"}
+```
