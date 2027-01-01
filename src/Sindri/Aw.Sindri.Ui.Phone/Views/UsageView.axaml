@@ -14,8 +14,9 @@
     <Style Selector="TextBlock.share.warning"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
     <Style Selector="TextBlock.share.error"><Setter Property="Foreground" Value="{DynamicResource Brush.Error}" /></Style>
   </UserControl.Styles>
+  <Panel>
   <ScrollViewer>
-    <StackPanel Margin="16,0,16,16" Spacing="12">
+    <StackPanel Margin="16,0,16,32" Spacing="12">
       <Border Classes="phone-card alarm" Padding="12" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
           <TextBlock Classes="phone-text" Text="{Binding Problem}" TextWrapping="Wrap" />
@@ -93,4 +94,6 @@
       </l:TwoColumns>
     </StackPanel>
   </ScrollViewer>
+  <Border Classes="list-fade" />
+  </Panel>
 </UserControl>
