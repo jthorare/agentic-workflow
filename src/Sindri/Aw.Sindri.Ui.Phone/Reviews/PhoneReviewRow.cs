@@ -45,7 +45,8 @@ internal sealed class PhoneReviewRow : ObservableObject, IListRow
         Title = UntrustedText.Line(row.Title);
         ShowChips(ChipsOf(row));
         var author = isYours ? Labels.ReviewsYou : UntrustedText.Line(row.Author);
-        string[] facts = [Id, author, Labels.ReviewsAge(now - row.OpenedAt), row.CommentCount is > 0 and var count ? Labels.ReviewsCommentsName(count) : string.Empty];
+        var comments = row.CommentCount is > 0 and var count ? Labels.ReviewsCommentsName(count) : string.Empty;
+        string[] facts = [Id, author, Labels.ReviewsAge(now - row.OpenedAt), comments];
         Summary = string.Join(" · ", facts.Where(static f => f.Length > 0));
         Say();
     }

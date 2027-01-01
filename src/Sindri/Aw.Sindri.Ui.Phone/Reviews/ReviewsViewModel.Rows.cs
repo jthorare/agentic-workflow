@@ -44,7 +44,9 @@ internal sealed partial class ReviewsViewModel
         .Where(g => string.Equals(g.Kind, yours ? "yours" : "waiting", StringComparison.Ordinal))
         .SelectMany(static g => g.Sections);
 
-    private IEnumerable<ReviewRowView> Rows(bool yours) => Sections(yours).SelectMany(static s => s.Rows).DistinctBy(static r => ReviewWords.Ref(r.Repo, r.Number), StringComparer.Ordinal);
+    private IEnumerable<ReviewRowView> Rows(bool yours) => Sections(yours)
+        .SelectMany(static s => s.Rows)
+        .DistinctBy(static r => ReviewWords.Ref(r.Repo, r.Number), StringComparer.Ordinal);
 
     private void Narrow(string? repo)
     {
@@ -69,7 +71,9 @@ internal sealed partial class ReviewsViewModel
         foreach (var section in sections)
         {
             // why: a pull request that belongs to two projects is one row, or a tap on either would light both
-            var rows = section.Rows.Where(r => (_repo is null || string.Equals(r.Repo, _repo, StringComparison.Ordinal)) && seen.Add(ReviewWords.Ref(r.Repo, r.Number))).ToList();
+            var rows = section.Rows
+                .Where(r => (_repo is null || string.Equals(r.Repo, _repo, StringComparison.Ordinal)) && seen.Add(ReviewWords.Ref(r.Repo, r.Number)))
+                .ToList();
             if (rows.Count > 0 && (sections.Count > 1 || lines.Count > 0))
             {
                 lines.Add(Heading(UntrustedText.Line(section.Name)));
@@ -121,7 +125,8 @@ internal sealed partial class ReviewsViewModel
         var id = ReviewWords.Ref(repo, number);
         if (!_known.TryGetValue(id, out var detail))
         {
-            _known[id] = detail = new PhoneReviewDetailViewModel(_context, (repo, number), _store, (new PhoneCommand(() => Panes.Pick(id)), sheet => Sheet = sheet));
+            var open = new PhoneCommand(() => Panes.Pick(id));
+            _known[id] = detail = new PhoneReviewDetailViewModel(_context, (repo, number), _store, (open, sheet => Sheet = sheet));
         }
 
         return detail;
@@ -153,11 +158,15 @@ internal sealed partial class ReviewsViewModel
 
         // The owner is said only where it tells two repos apart: the closed phone has room for short names.
         var hasOneOwner = !repos.Select(static r => r.Split('/')[0]).Distinct(StringComparer.Ordinal).Skip(1).Any();
-        PhoneChoice[] now = [.. _narrows.Select(n => new PhoneChoice(Word(n.Key, hasOneOwner), string.Equals(n.Key, _repo ?? string.Empty, StringComparison.Ordinal), n.Value))];
+        PhoneChoice[] now = [.. _narrows.Select(n => new PhoneChoice(
+            Word(n.Key, hasOneOwner),
+            string.Equals(n.Key, _repo ?? string.Empty, StringComparison.Ordinal),
+            n.Value))];
         Repos = now.SequenceEqual(Repos) ? Repos : now;
     }
 
-    private static string Word(string repo, bool isShort) => repo.Length == 0 ? "All repos" : isShort ? repo[(repo.IndexOf('/', StringComparison.Ordinal) + 1)..] : repo;
+    private static string Word(string repo, bool isShort) =>
+        repo.Length == 0 ? "All repos" : isShort ? repo[(repo.IndexOf('/', StringComparison.Ordinal) + 1)..] : repo;
 
     private void ShowEmpty()
     {
@@ -167,7 +176,8 @@ internal sealed partial class ReviewsViewModel
             return;
         }
 
-        (Empty, EmptyHint) = list.Connect is { } connect ? ("GitHub isn't connected", UntrustedText.Line(connect.Text) + " Connect it in Sindri on the computer.")
+        (Empty, EmptyHint) = list.Connect is { } connect
+            ? ("GitHub isn't connected", UntrustedText.Line(connect.Text) + " Connect it in Sindri on the computer.")
             : Rows(!_isYours).Any() ? (_isYours ? Labels.ReviewsBoardMineEmpty : Labels.ReviewsBoardNeedsEmpty, null)
             : list.Empty is { } served ? (UntrustedText.Line(served.Text), UntrustedText.Line(served.Hint))
             : ("No open pull requests", null);

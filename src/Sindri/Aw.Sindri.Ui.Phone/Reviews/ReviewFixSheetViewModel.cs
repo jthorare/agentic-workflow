@@ -94,7 +94,8 @@ internal sealed class ReviewFixSheetViewModel : ReviewSheet
 
     protected override void Changed()
     {
-        foreach (var name in (string[])[nameof(Counter), nameof(CanSend), nameof(CanPost), nameof(HasPrevious), nameof(HasNext), nameof(LineName), nameof(LineText)])
+        string[] names = [nameof(Counter), nameof(CanSend), nameof(CanPost), nameof(HasPrevious), nameof(HasNext), nameof(LineName), nameof(LineText)];
+        foreach (var name in names)
         {
             OnChanged(name);
         }

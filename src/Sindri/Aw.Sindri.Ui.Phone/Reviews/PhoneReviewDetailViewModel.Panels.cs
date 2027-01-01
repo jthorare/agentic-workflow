@@ -33,7 +33,13 @@ internal sealed partial class PhoneReviewDetailViewModel
         }
 
         GuideSource = "No guide for this pull request. These are its files.";
-        Guide = [.. page.Diff.Groups.Select(g => new PhoneGuideSection(UntrustedText.Line(g.Name), Labels.ReviewFiles(g.Files.Count), Risks: null, FilesOf(g.Files.Select(static f => f.Path)), MoreThan(g.Files.Count), IsFirst: false))];
+        Guide = [.. page.Diff.Groups.Select(g => new PhoneGuideSection(
+            UntrustedText.Line(g.Name),
+            Labels.ReviewFiles(g.Files.Count),
+            Risks: null,
+            FilesOf(g.Files.Select(static f => f.Path)),
+            MoreThan(g.Files.Count),
+            IsFirst: false))];
     }
 
     private PhoneGuideSection Section(ReviewGuideSectionView served) => new(
@@ -44,9 +50,11 @@ internal sealed partial class PhoneReviewDetailViewModel
         MoreThan(served.Paths.Count),
         string.Equals(served.Key, "mustReview", StringComparison.Ordinal));
 
-    private List<PhoneGuideFile> FilesOf(IEnumerable<string> paths) => [.. paths.Take(MostFiles).Select(p => new PhoneGuideFile(UntrustedText.Line(p), new PhoneCommand(() => GoTo(p))))];
+    private List<PhoneGuideFile> FilesOf(IEnumerable<string> paths) =>
+        [.. paths.Take(MostFiles).Select(p => new PhoneGuideFile(UntrustedText.Line(p), new PhoneCommand(() => GoTo(p))))];
 
-    private static string? MoreThan(int files) => files > MostFiles ? string.Create(CultureInfo.InvariantCulture, $"and {files - MostFiles} more in the diff") : null;
+    private static string? MoreThan(int files) =>
+        files > MostFiles ? string.Create(CultureInfo.InvariantCulture, $"and {files - MostFiles} more in the diff") : null;
 
     private void GoTo(string path)
     {
@@ -56,7 +64,8 @@ internal sealed partial class PhoneReviewDetailViewModel
 
     private void ShowPanels(ReviewPage page)
     {
-        var strip = page.Strip.GroupBy(static s => s.Panel, StringComparer.Ordinal).ToDictionary(static g => g.Key, static g => g.First().Text, StringComparer.Ordinal);
+        var strip = page.Strip.GroupBy(static s => s.Panel, StringComparer.Ordinal)
+            .ToDictionary(static g => g.Key, static g => g.First().Text, StringComparer.Ordinal);
         List<PhoneReviewPanel> panels = [];
         foreach (var served in page.Panels)
         {
@@ -80,13 +89,16 @@ internal sealed partial class PhoneReviewDetailViewModel
         "testPlan" => [.. (panel.Data.Rows ?? []).Select(TestLine)],
         "ci" => [.. (panel.Data.Runs ?? []).Select(RunLine)],
         "evidence" => [.. (panel.Data.Items ?? []).Select(EvidenceLine)],
-        "risk" => [.. (panel.Data.Hits ?? []).Select(static h => new PhoneReviewLine(UntrustedText.Line(h.Path), UntrustedText.Line(h.Why), new("risky", PhoneTone.Warning)))],
+        "risk" => [.. (panel.Data.Hits ?? []).Select(RiskLine)],
         "conversation" => [.. (panel.Data.Threads ?? []).Select(ThreadLine)],
         _ => [],
     };
 
     private static PhoneReviewLine TestLine(ReviewTestRowView row) =>
         new(UntrustedText.Line(row.Text), row.Id, row.Ticked ? new("ticked", PhoneTone.Ok) : new("not ticked", PhoneTone.Neutral));
+
+    private static PhoneReviewLine RiskLine(ReviewRiskHitView hit) =>
+        new(UntrustedText.Line(hit.Path), UntrustedText.Line(hit.Why), new("risky", PhoneTone.Warning));
 
     private static PhoneReviewLine RunLine(ReviewRunView run) =>
         new(UntrustedText.Line(run.Name), "on " + run.Sha7, ReviewWords.Run(run.Status, run.Conclusion)) { Address = BoardText.HttpsLink(run.Url) };
@@ -95,7 +107,10 @@ internal sealed partial class PhoneReviewDetailViewModel
         new(UntrustedText.Line(item.Label), UntrustedText.Line(item.Kind)) { Address = item.Url is { } url ? BoardText.HttpsLink(url) : null };
 
     private static IEnumerable<PhoneReviewLine> ClaimLines(ReviewPanelData data) => (data.Claims ?? [])
-        .Select(static c => new PhoneReviewLine(UntrustedText.Line(c.Ref), c.Error is { } error ? UntrustedText.Line(error) : "claimed by this pull request", new(c.State, c.Error is null ? PhoneTone.Neutral : PhoneTone.Warning)));
+        .Select(static c => new PhoneReviewLine(
+            UntrustedText.Line(c.Ref),
+            c.Error is { } error ? UntrustedText.Line(error) : "claimed by this pull request",
+            new(c.State, c.Error is null ? PhoneTone.Neutral : PhoneTone.Warning)));
 
     private static IEnumerable<ReviewDocItemView> Flat(ReviewDocItemView item) => item.Items.SelectMany(Flat).Prepend(item);
 
@@ -109,7 +124,8 @@ internal sealed partial class PhoneReviewDetailViewModel
     private PhoneReviewLine DocLine(ReviewDocItemView item)
     {
         var title = UntrustedText.Line(item.Title);
-        var chip = item.ClaimedHere ? new PhoneChip(Labels.ReviewDocThisPr, PhoneTone.Primary) : item.Unclaimed ? new PhoneChip(Labels.ReviewDocUnclaimed, PhoneTone.Warning) : null;
+        var chip = item.ClaimedHere ? new PhoneChip(Labels.ReviewDocThisPr, PhoneTone.Primary)
+            : item.Unclaimed ? new PhoneChip(Labels.ReviewDocUnclaimed, PhoneTone.Warning) : null;
         var source = new ReviewFixSource("requirement", title, Labels.ReviewFixRequirementText(item.Id, title, "the design doc")) { SourceId = item.Id };
         return new PhoneReviewLine(title, string.Join(", ", item.ClaimedBy.Select(static c => UntrustedText.Line(c.Text)).Prepend(item.Id)), chip)
         {
@@ -122,6 +138,7 @@ internal sealed partial class PhoneReviewDetailViewModel
         var where = thread.Path is not { Length: > 0 } path ? "On the pull request"
             : thread.Line is { } line ? string.Create(CultureInfo.InvariantCulture, $"{UntrustedText.Line(path)}:{line}") : UntrustedText.Line(path);
         var words = string.Join("\n\n", thread.Comments.Select(static c => $"{UntrustedText.Line(c.Author)}: {UntrustedText.Block(c.Body)}"));
-        return new PhoneReviewLine(where, words, new(thread.Resolved ? "resolved" : thread.Outdated ? "outdated" : "open", thread.Resolved ? PhoneTone.Ok : PhoneTone.Neutral));
+        var state = thread.Resolved ? "resolved" : thread.Outdated ? "outdated" : "open";
+        return new PhoneReviewLine(where, words, new(state, thread.Resolved ? PhoneTone.Ok : PhoneTone.Neutral));
     }
 }

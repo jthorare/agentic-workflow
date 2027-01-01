@@ -27,7 +27,11 @@ internal sealed partial class PhoneReviewDetailViewModel : ObservableObject, ILi
     /// <param name="pull">The pull request.</param>
     /// <param name="store">The viewed marks.</param>
     /// <param name="taps">Opens it from the list, and puts a sheet over the tab or takes it off.</param>
-    internal PhoneReviewDetailViewModel(PhoneTabContext context, (string Repo, int Number) pull, ViewedFilesStore store, (PhoneCommand Open, Action<ReviewSheet?> Show) taps)
+    internal PhoneReviewDetailViewModel(
+        PhoneTabContext context,
+        (string Repo, int Number) pull,
+        ViewedFilesStore store,
+        (PhoneCommand Open, Action<ReviewSheet?> Show) taps)
     {
         (_context, (_repo, _number), _store, _show) = (context, pull, store, taps.Show);
         Id = ReviewWords.Ref(_repo, _number);
@@ -198,7 +202,8 @@ internal sealed partial class PhoneReviewDetailViewModel : ObservableObject, ILi
         }
     }
 
-    private PhoneChoice[] PartsNow() => [.. Enum.GetValues<ReviewPart>().Select(p => new PhoneChoice(p.ToString(), p == Part, new PhoneCommand(() => Turn(p))))];
+    private PhoneChoice[] PartsNow() =>
+        [.. Enum.GetValues<ReviewPart>().Select(p => new PhoneChoice(p.ToString(), p == Part, new PhoneCommand(() => Turn(p))))];
 
     private void Keep(IReadOnlyList<string> paths)
     {

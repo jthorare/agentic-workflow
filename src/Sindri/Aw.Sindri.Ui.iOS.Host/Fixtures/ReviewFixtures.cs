@@ -52,7 +52,8 @@ internal static class ReviewFixtures
             _ = Write(tab);
             _ = tab.CloseSheet();
         })),
-        new("R5d-review-line", static () => Home(static tab => Picked(tab, ReviewPart.Diff).Diff.Rows.OfType<DiffHunkRow>().First().Comment.Execute(parameter: null))),
+        new("R5d-review-line", static () => Home(static tab =>
+            Picked(tab, ReviewPart.Diff).Diff.Rows.OfType<DiffHunkRow>().First().Comment.Execute(parameter: null))),
         new("R5e-review-merge", static () => Home(static tab => Picked(tab, ReviewPart.Guide).Merge.Execute(parameter: null))),
     ];
 

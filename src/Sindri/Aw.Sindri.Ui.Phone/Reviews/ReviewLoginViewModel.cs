@@ -56,7 +56,8 @@ internal sealed class ReviewLoginViewModel : ObservableObject
             return;
         }
 
-        if (await _context.BiometricGate.Confirm(new WriteTarget(login, ShortSha: null, "Save your GitHub login"), CancellationToken.None).ConfigureAwait(true) is null)
+        var target = new WriteTarget(login, ShortSha: null, "Save your GitHub login");
+        if (await _context.BiometricGate.Confirm(target, CancellationToken.None).ConfigureAwait(true) is null)
         {
             Problem = ReviewWords.NotConfirmed(_context.BiometricGate);
             return;
