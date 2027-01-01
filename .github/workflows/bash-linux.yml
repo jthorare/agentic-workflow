@@ -56,10 +56,13 @@ jobs:
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
-      - name: sqlite3
+      # A suite that misses tmux or zsh skips, and a skip would pass here without testing anything.
+      - name: sqlite3, tmux and zsh
         if: steps.select.outputs.run == 'true'
         run: |
-          command -v sqlite3 || { sudo apt-get update -qq && sudo apt-get install -y -qq sqlite3; }
+          missing=()
+          for tool in sqlite3 tmux zsh; do command -v "$tool" >/dev/null || missing+=("$tool"); done
+          [ "${#missing[@]}" -eq 0 ] || { sudo apt-get update -qq && sudo apt-get install -y -qq "${missing[@]}"; }
           sqlite3 --version
       - name: Run the chosen suites
         if: steps.select.outputs.run == 'true'

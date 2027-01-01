@@ -36,12 +36,15 @@ while IFS= read -r file; do
   esac
   name="${file##*/}"
   dir="$(dirname "$file")"
+  # Nothing in front of a root script's suite: the list has no "./".
+  prefix="$dir/"
+  [ "$dir" != . ] || prefix=""
   stem="${name%.sh}"
-  # A deleted script is not tracked any more, so its own name counts as one.
-  others="$(printf '%s\n' "$tracked" | awk -v n="$name" -v f="$file" '{ b = $0; sub(/.*\//, "", b) } b == n && $0 != f { c++ } END { print c + 0 }')"
+  # A deleted script is not tracked any more, so its own name counts as one. A fixture's copy is no script of its own.
+  others="$(printf '%s\n' "$tracked" | awk -v n="$name" -v f="$file" '{ b = $0; sub(/.*\//, "", b) } b == n && $0 != f && $0 !~ /(^|\/)fixtures\// { c++ } END { print c + 0 }')"
   word="$name"
   [ "$others" -eq 0 ] || word="$(basename "$dir")/$name"
-  selected="$selected$(naming "$word")"$'\n'"$dir/$stem.test.sh"$'\n'"$dir/tests/$stem.test.sh"$'\n'
+  selected="$selected$(naming "$word")"$'\n'"$prefix$stem.test.sh"$'\n'"${prefix}tests/$stem.test.sh"$'\n'
 done <<<"$changed"
 
 # Only what the runner runs, each once.
