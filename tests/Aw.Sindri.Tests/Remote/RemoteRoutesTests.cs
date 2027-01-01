@@ -146,44 +146,34 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         var (_, credential) = await host.Device();
         var listed = (await File.ReadAllTextAsync(Golden.SourcePath(typeof(RemoteRoutesTests).Assembly, "Golden/Remote/allowed-routes.txt"), TestContext.Current.CancellationToken))
             .Split('\n', StringSplitOptions.RemoveEmptyEntries).Except(_skipped, StringComparer.Ordinal).ToList();
+        var refused = new List<string>();
+        var unproven = new List<string>();
 
         Assert.True(listed.Count > 40);
         var batch = listed.Where(route => route.StartsWith("GET ", StringComparison.Ordinal) == reads).ToList();
         Assert.NotEmpty(batch);
-
-        // why: about 25 of them wait 2 s for views this host never catches up, which took a minute one after another
-        using var slots = new SemaphoreSlim(8);
-        var answers = await Task.WhenAll(batch.Select(route => AskAsync(slots, credential, route)));
-        var refused = answers.Where(static a => a.Status is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized).Select(static a => a.Route);
-        var unproven = answers.Where(static a => a.Status == System.Net.HttpStatusCode.BadRequest && a.Route.StartsWith("POST ", StringComparison.Ordinal))
-            .Select(static a => a.Route + " " + a.Body).ToList();
+        foreach (var route in batch)
+        {
+            TestContext.Current.TestOutputHelper?.WriteLine(route);
+            var (method, pattern) = (route.Split(' ')[0], route.Split(' ')[1]);
+            using var request = new HttpRequestMessage(new HttpMethod(method), Path(pattern));
+            request.Headers.Add("Authorization", "Bearer " + credential);
+            request.Content = method == "GET" ? null : new StringContent(_bodies.GetValueOrDefault(pattern, "{}"), System.Text.Encoding.UTF8, "application/json");
+            using var answer = await host.Remote.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);   // the event stream never ends, so only the headers are read
+            if (answer.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized)
+            {
+                refused.Add(route);
+            }
+            else if (answer.StatusCode == System.Net.HttpStatusCode.BadRequest && method == "POST")
+            {
+                unproven.Add(route + " " + await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+            }
+        }
 
         Assert.Empty(refused);
         if (!reads)
         {
             Assert.True(_answer400First.SequenceEqual(unproven, StringComparer.Ordinal), string.Join('\n', unproven));
-        }
-
-    }
-
-    private async Task<(string Route, System.Net.HttpStatusCode Status, string Body)> AskAsync(SemaphoreSlim slots, string credential, string route)
-    {
-        await slots.WaitAsync(TestContext.Current.CancellationToken);
-        try
-        {
-            var (method, pattern) = (route.Split(' ')[0], route.Split(' ')[1]);
-            using var request = new HttpRequestMessage(new HttpMethod(method), Path(pattern));
-            request.Headers.Add("Authorization", "Bearer " + credential);
-            request.Content = method == "GET" ? null : new StringContent(_bodies.GetValueOrDefault(pattern, "{}"), System.Text.Encoding.UTF8, "application/json");
-
-            // the event stream never ends, so only the headers are read
-            using var answer = await host.Remote.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
-            var body = answer.StatusCode == System.Net.HttpStatusCode.BadRequest ? await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken) : string.Empty;
-            return (route, answer.StatusCode, body);
-        }
-        finally
-        {
-            _ = slots.Release();
         }
     }
 
