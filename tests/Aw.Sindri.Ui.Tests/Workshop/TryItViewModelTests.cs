@@ -485,6 +485,47 @@ public sealed class TryItViewModelTests
     }
 
     [Fact]
+    public async Task Save_takes_the_draft_buttons_away_while_the_runs_are_read()
+    {
+        var trying = await NoFile();
+        _api.WorkshopDraft = Draft("d1");
+        await trying.DraftFile();
+        _api.WrittenWorkshopDraft = new WrittenWorkshopDraftView("demo-app", Tree + "/.agentic-workflow/workshop.json", "d1");
+        Workshop(approved: true);
+        _api.ListWorkshopRunsGate = new TaskCompletionSource();
+
+        var saving = trying.SaveDraft();
+        Assert.Equal(TryStage.Reading, trying.Stage);
+        Assert.False(trying.CanSaveDraft);
+        Assert.False(trying.IsBusy);
+
+        await trying.SaveDraft();
+        trying.DropDraft();
+        Assert.Equal(TryStage.Reading, trying.Stage);
+        Assert.Equal(1, _api.WorkshopCallLog.Count(static c => c.StartsWith("write", StringComparison.Ordinal)));
+
+        _api.ListWorkshopRunsGate.SetResult();
+        await saving;
+
+        Assert.Equal((TryStage.Ask, "Saved. Nothing has run."), (trying.Stage, trying.Note));
+    }
+
+    [Fact]
+    public async Task A_failed_reread_after_a_changed_draft_keeps_its_own_message()
+    {
+        var trying = await NoFile();
+        _api.WorkshopDraft = Draft("d1");
+        await trying.DraftFile();
+        _api.WorkshopDraft = new Error("SND-WORKSHOP-002", ErrorKind.Unavailable, "The repo could not be read.");
+        _api.WrittenWorkshopDraft = new Error("SND-WORKSHOP-003", ErrorKind.Conflict, "changed");
+
+        await trying.SaveDraft();
+
+        Assert.Equal("The repo could not be read.", trying.Note);
+        Assert.False(trying.IsBusy);
+    }
+
+    [Fact]
     public async Task Dont_save_goes_back_and_writes_nothing()
     {
         var trying = await NoFile();

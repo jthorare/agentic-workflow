@@ -30,7 +30,7 @@ internal sealed partial class TryItViewModel
         var token = _asked.Token;
         Busy(busy: true);
         SetNote(string.Empty);
-        await ShowDraft(address, token).ConfigureAwait(true);
+        _ = await ShowDraft(address, token).ConfigureAwait(true);
     }
 
     /// <summary>Writes the draft the person read, then asks for the approval of its steps.</summary>
@@ -56,8 +56,11 @@ internal sealed partial class TryItViewModel
         }
         else if (Is(answer.Error, ChangedCode))
         {
-            await ShowDraft(address, token).ConfigureAwait(true);
-            NoteIfCurrent(Labels.DraftChanged, token);
+            // the note says the draft changed only when the new draft is on screen; a failed re-read keeps its own message
+            if (await ShowDraft(address, token).ConfigureAwait(true))
+            {
+                NoteIfCurrent(Labels.DraftChanged, token);
+            }
         }
         else
         {
@@ -68,9 +71,16 @@ internal sealed partial class TryItViewModel
 
     private async Task Saved(Uri address, string note, CancellationToken token)
     {
-        Busy(busy: false);
-        await Look(address, start: false, token).ConfigureAwait(true);
+        await LookFresh(address, token).ConfigureAwait(true);
         NoteIfCurrent(note, token);
+    }
+
+    // Reading replaces the draft before Look awaits, so Save and Don't save are gone while the runs are read.
+    private Task LookFresh(Uri address, CancellationToken token)
+    {
+        Busy(busy: false);
+        Show(TryStage.Reading, Labels.TryReading);
+        return Look(address, start: false, token);
     }
 
     private void NoteIfCurrent(string note, CancellationToken token)
@@ -90,29 +100,32 @@ internal sealed partial class TryItViewModel
         }
     }
 
-    private async Task ShowDraft(Uri address, CancellationToken token)
+    /// <summary>Shows the draft of the repo's files; true when that draft is on screen.</summary>
+    private async Task<bool> ShowDraft(Uri address, CancellationToken token)
     {
         var answer = await api.GetWorkshopDraft(address, _worktree, token).ConfigureAwait(true);
         if (token.IsCancellationRequested)
         {
-            return;
+            return false;
         }
 
         Busy(busy: false);
         if (answer.IsError)
         {
             SetNote(Is(answer.Error, NothingToDraftFromCode) ? Labels.DraftNothing : answer.Error.Message);
+            return false;
         }
-        else if (answer.Value.Exists)
+
+        if (answer.Value.Exists)
         {
-            await Look(address, start: false, token).ConfigureAwait(true);
+            await LookFresh(address, token).ConfigureAwait(true);
+            return false;
         }
-        else
-        {
-            var draft = answer.Value;
-            _draft = draft.Hash;
-            var body = new TryBody(TrySteps.Rows(draft.Steps, []), draft.Notes, string.Empty);
-            Show(TryStage.Draft, Labels.DraftTitle, Labels.DraftFrom(string.Join(", ", draft.From)), body);
-        }
+
+        var draft = answer.Value;
+        _draft = draft.Hash;
+        var body = new TryBody(TrySteps.Rows(draft.Steps, []), draft.Notes, string.Empty);
+        Show(TryStage.Draft, Labels.DraftTitle, Labels.DraftFrom(string.Join(", ", draft.From)), body);
+        return true;
     }
 }
