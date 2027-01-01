@@ -99,7 +99,7 @@ public sealed class WorkshopPageViewTests : FrameHost
         Assert.NotNull(TopLevel.GetTopLevel(Page.Surface));
         Assert.True(Visible(window, "WorkshopSignInA"));
         Assert.Equal(first.Bounds.Width, second.Bounds.Width, precision: 0);
-        Assert.True(first.Bounds.Width < wide / 2 + 1);
+        Assert.True(first.Bounds.Width < (wide / 2) + 1);
         Frame(window, "two", "workshop-");
 
         Named<Button>(window, "WorkshopTwo").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
