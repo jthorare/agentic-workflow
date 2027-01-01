@@ -313,7 +313,7 @@ JSON
   [ "$(jq '[.. | .command? // empty | select(contains("$HOME/.claude/shell_pid\""))] | length' "$f")" = 0 ] || fail "legacy commands remain"
   mkdir -p "$HOME/.agentic-workflow/bin/cs/current"
   ln -s /usr/bin/true "$HOME/.agentic-workflow/bin/cs/current/aw-hook"
-  claude_native_hooks || fail "native migration failed"
+  claude_native_hooks 0 || fail "native migration failed"
   for e in Stop PreToolUse; do
     jq -e --arg e "$e" '[.hooks[$e][].hooks[].command] | length == 1 and (.[0] | endswith(",winch # aw:native"))' "$f" >/dev/null || fail "$e: expected one native winch"
   done
@@ -321,7 +321,7 @@ JSON
   jq -e '.hooks.PreToolUse[0].hooks[0].command | contains("--only scope-gate,winch")' "$f" >/dev/null || fail "scope-gate removed"
   before="$(cat "$f")"
   claude_install_settings >/dev/null 2>&1 || fail "second install failed"
-  claude_native_hooks || fail "second native migration failed"
+  claude_native_hooks 0 || fail "second native migration failed"
   after="$(cat "$f")"
   [ "$before" = "$after" ] || fail "second install changed settings.json"
   teardown_env
