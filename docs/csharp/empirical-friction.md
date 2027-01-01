@@ -41,6 +41,22 @@ Only the revision of a workflow's last started run counts, because a newer revis
 
 The heavy-wait count covers the whole repo. It is the same number on every cluster and says nothing about one workflow or area.
 
+## Delivery metrics
+
+`scripts/lib/pr-metrics.mjs` measures three things for the friction collector and for `scripts/perf-sweep-probe.mjs`. Both print them under `delivery`.
+
+| Key | What it counts | Window |
+| --- | --- | --- |
+| `cycle` | Minutes from opening to merging, per merged pull request | `--days` (friction), 48 hours (perf sweep) |
+| `ci` | Runs that failed and then passed on a rerun of the same run, divided by all runs that passed or failed | 48 hours |
+| `tokens` | Fresh tokens per merged pull request: input without cache reads, plus output. `cacheReadTokens` is separate | Same as `cycle` |
+
+- A flaky workflow opens a `ci-flake` cluster (`+2` per flaky run). Cycle time and tokens never open a cluster or count as a regression: they have no limit yet.
+- Two separate runs on one commit with different results aren't a flake, because the pull request's text or base may have changed between them.
+- A launch belongs to the pull request opened from its `LCH-` branch, else to the primary pull request of its card. Work outside Sindri isn't counted: compare `prsWithUsage` with `mergedPrs`.
+- `truncated: true` means GitHub's limit of 1,000 rows cut the list, or more than 20 reruns needed a lookup.
+- `status` is `skipped` when there is nothing to read (no `github.com` origin, no `gh`, no `ledger.db`) and `failed` when a read broke. The numbers are then `null` and the collector still exits 0.
+
 ## WAL-safe SQLite snapshots
 
 Sindri writes `views.db` in SQLite WAL mode. The collector never copies database files directly. Instead, it creates a private temp directory, runs `sqlite3 -noinit -cmd ".timeout 2000" <views.db> ".backup snap.db"`, queries `snap.db` with `PRAGMA query_only = ON`, and removes the temp directory in a `finally` block.
@@ -97,7 +113,13 @@ Stdout contains one JSON object:
         "heavyWaitSec": 90
       }
     }
-  ]
+  ],
+  "delivery": {
+    "windowHours": 336,
+    "cycle": { "status": "ok", "mergedPrs": 40, "truncated": false, "p50Minutes": 83, "p95Minutes": 840, "slowest": [{ "pr": 101, "minutes": 2545 }] },
+    "ci": { "status": "ok", "windowHours": 48, "truncated": false, "runs": 200, "failedRuns": 30, "flakyRuns": 2, "flakeRatePercent": 1, "flakyWorkflows": [{ "workflow": "CI", "runs": 100, "flakyRuns": 2, "flakeRatePercent": 2 }] },
+    "tokens": { "status": "ok", "mergedPrs": 40, "prsWithUsage": 26, "p50FreshTokens": 1243242, "p95FreshTokens": 10185549, "totalFreshTokens": 90352766, "costliest": [{ "pr": 101, "freshTokens": 13137291, "cacheReadTokens": 70421121, "launches": 1 }] }
+  }
 }
 ```
 
