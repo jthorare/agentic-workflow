@@ -4,7 +4,8 @@
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
              xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
              x:Class="Aw.Sindri.Ui.Phone.Views.PhoneWallView"
-             x:DataType="w:PhoneWallViewModel">
+             x:DataType="w:PhoneWallViewModel"
+             ClipToBounds="False">
   <!-- The Live Wall tab (mobile mockup 8): pills to switch, one terminal closed and two from 700 points on, swipe between panes. -->
   <DockPanel>
     <!-- The only row over a lone terminal: its session's lit pill is its name, and the buttons after the pills are that terminal's. They go on a row of their
@@ -101,7 +102,7 @@
       <Setter Property="StrokeLineCap" Value="Round" />
     </Style>
     <!-- A finger has the row's whole height; what is drawn leaves 4 points over and under it, so that the row touches nothing. -->
-    <Style Selector="l|NameAndTools.sessions :is(Button).phone /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="l|NameAndTools.sessions :is(Button).phone /template/ Panel#PART_Drawn">
       <Setter Property="Margin" Value="0,4" />
     </Style>
     <Style Selector="Ellipse"><Setter Property="Fill" Value="{DynamicResource Brush.InkMuted}" /></Style>

@@ -143,11 +143,12 @@
         </Button>
       </l:TitleRow>
       <Panel>
-        <ItemsControl ItemsSource="{Binding Pages}">
+        <!-- Not clipped: the Wall's first row reaches into the space under the page's name. -->
+        <ItemsControl ItemsSource="{Binding Pages}" ClipToBounds="False">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><Panel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PhonePage">
-              <ContentControl IsVisible="{Binding IsShown}" Content="{Binding}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+              <ContentControl IsVisible="{Binding IsShown}" ClipToBounds="False" Content="{Binding}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
                 <ContentControl.ContentTemplate><v:PhonePageTemplate /></ContentControl.ContentTemplate>
               </ContentControl>
             </DataTemplate>

@@ -18,6 +18,7 @@
       <ControlTemplate>
         <!-- The ground takes a finger beside what is drawn, where a row draws its buttons lower than they are. -->
         <Panel Background="Transparent">
+        <Panel x:Name="PART_Drawn">
         <ContentPresenter x:Name="PART_ContentPresenter"
                           Background="{TemplateBinding Background}"
                           BorderBrush="{TemplateBinding BorderBrush}"
@@ -31,6 +32,7 @@
                           Foreground="{TemplateBinding Foreground}"
                           HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </Panel>
         </Panel>
       </ControlTemplate>
     </Setter>

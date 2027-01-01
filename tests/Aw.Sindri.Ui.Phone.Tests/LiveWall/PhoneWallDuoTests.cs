@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -54,6 +55,27 @@ public sealed class PhoneWallDuoTests
             Assert.True(area is { Width: >= 44, Height: >= 44 } && area.Left >= 4 && area.Right <= width - _kept.Right, $"{AutomationProperties.GetName(b)} is {area}");
         });
         FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"phone-duo-{fixture}-{width}"));
+        window.Close();
+    });
+
+    // why: the row reaches over its page's top edge, where a parent that clips would cut it and keep a finger off it
+    [Fact]
+    public Task The_sessions_row_is_whole_and_its_words_stand_in_the_middle_of_its_buttons() => WallScreen.OnUi(1, async () =>
+    {
+        var window = await Open("8-live-wall", 466, 678);
+
+        foreach (var name in (string[])["api", "Chat with api", "Type", "Fit to phone", "Start an agent"])
+        {
+            var button = Button(window, name);
+            var area = Area(button, window);
+            var hit = window.InputHitTest(new Point(area.Left + 20, area.Top + 1)) as Visual;
+            Assert.True(hit is not null && (ReferenceEquals(hit, button) || button.IsVisualAncestorOf(hit)), $"{name} is cut at the top: {hit}");
+            foreach (var words in button.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible && t.Opacity > 0))
+            {
+                Assert.InRange(Area(words, window).Center.Y - area.Center.Y, -1, 1);
+            }
+        }
+
         window.Close();
     });
 
