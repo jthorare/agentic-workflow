@@ -33,8 +33,7 @@ public static class SandboxPlanner
 
         var hooks = HookPermissionPolicy.ForSession(request.Host.InstalledHooks);
         var linux = new SandboxPlan(
-            PlanVersion,
-            mechanism,
+            PlanVersion, mechanism,
             string.Empty,
             request.Attended,
             request.Launch,

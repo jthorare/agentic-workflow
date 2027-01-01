@@ -251,7 +251,7 @@ internal sealed class OpenPrBoardComposer(
                 local.WorktreesOf(card: null, key), sessions)
             {
                 RexBlocks = at.Live.BlocksOf(sessions),
-                WorkingSessions = BoardWorkingSessions.Count(sessions, at.Running)
+                WorkingSessions = BoardWorkingSessions.Count(sessions, at.Running),
             });
         }
 
