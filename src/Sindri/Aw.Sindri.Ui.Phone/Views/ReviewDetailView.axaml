@@ -32,6 +32,8 @@
     <!-- A colour set inside a template loses to the text's own style, so what a tap opens gets a class. -->
     <Style Selector="TextBlock.phone-text.link"><Setter Property="Foreground" Value="{DynamicResource Brush.Link}" /></Style>
     <Style Selector="Path.fold">
+      <!-- Turned, it is wider than it was laid out, and the button would cut its left side. -->
+      <Setter Property="Margin" Value="4,0,0,0" />
       <Setter Property="Stroke" Value="{DynamicResource Brush.InkMuted}" />
       <Setter Property="StrokeThickness" Value="2" />
       <Setter Property="VerticalAlignment" Value="Center" />
