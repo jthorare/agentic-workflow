@@ -50,6 +50,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
             }
         };
         Reload = new PhoneCommand(Load);
+        _doors.NeedsYou.Changed = ShowWaiting;   // why: the two tabs are read side by side, so what waits may come after the cards
     }
 
     /// <summary>Gets the shown column's cards as a list with the picked one beside it.</summary>
@@ -245,8 +246,9 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         foreach (var (card, says) in _cards.Zip(facts))
         {
             card.Show(says);
-            card.ShowWaiting(_doors.NeedsYou.Find(says.Run, says.Decisions));
         }
+
+        ShowWaiting();
     }
 
     internal Task Pick(string board)

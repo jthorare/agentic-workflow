@@ -21,6 +21,12 @@ internal sealed partial class BoardsViewModel
     /// <summary>Gets the last read of the shown card, for a test to await.</summary>
     internal Task Reading { get; private set; } = Task.CompletedTask;
 
+    /// <inheritdoc />
+    public bool Follows(string type) => EventReach.Boards(type);
+
+    /// <inheritdoc />
+    public TimeSpan GoodFor => ReadPace.GoodFor;
+
     private PhoneBoardCard? Shown => !ShowsKanban && Panes.Beside is [PhoneBoardCard card] ? card : null;
 
     /// <inheritdoc />
@@ -41,6 +47,14 @@ internal sealed partial class BoardsViewModel
         Shown?.Link.Forget();
         Shown?.NoteLink.Forget();
         ReadShown();
+    }
+
+    private void ShowWaiting()
+    {
+        foreach (var card in _cards)
+        {
+            card.ShowWaiting(_doors.NeedsYou.Find(card.Facts.Run, card.Facts.Decisions));
+        }
     }
 
     private PhoneBoardCard CardOf(CardFacts facts)
