@@ -40,17 +40,7 @@ internal static class PhoneTabs
     private static MateTab Mate(PhoneTabContext context)
     {
         var tab = MateTab.For(context);
-        context.MateRequested = request =>
-        {
-            if (tab.Chat.Draft.Length == 0)
-            {
-                tab.Chat.Draft = request.Prompt;
-            }
-            else if (request.Keeps && !tab.Chat.Draft.Contains(request.Prompt, StringComparison.Ordinal))
-            {
-                tab.Chat.Draft = $"{tab.Chat.Draft}\n{request.Prompt}";
-            }
-        };
+        context.MateRequested = tab.AcceptHandoff;
         return tab;
     }
 

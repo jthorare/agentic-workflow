@@ -174,7 +174,7 @@ internal sealed class SkillNodeLaunching(AgentNodeReading reading, AgentNodeLaun
 
     private static LaunchRequest HandedOff(LaunchRequest request, NodeRunAddress address, AgentNodeRef node)
     {
-        var handoff = "\n\n" + AgentNodeLaunching.Handoff(node).Render();
+        var handoff = "\n\n" + node.Handoff().Render();
         return request with
         {
             Launch = address.PivotLaunch(),

@@ -31,7 +31,7 @@ internal static class StepProgress
     private static AgentActivity? Activity(NodeRun row, ILaunchFiles files)
     {
         var address = NodeRunAddress.Of(row.RunId, row.NodeId);
-        var launch = files.IsOpen(address.PivotLaunch()) ? address.PivotLaunch() : address.Launch();
+        var launch = address.Launches().LastOrDefault(files.IsOpen, address.Launch());
         if (Doing(launch, files) is not { } sign)
         {
             return null;

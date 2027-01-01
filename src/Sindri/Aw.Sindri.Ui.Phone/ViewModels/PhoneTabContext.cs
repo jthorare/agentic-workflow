@@ -45,7 +45,7 @@ internal sealed record PhoneTabContext(
         {
             if (note.Reply is { } reply)
             {
-                MateRequested?.Invoke(new MatePromptContext(reply) { Keeps = true });
+                MateRequested?.Invoke(new MatePromptContext(reply));
             }
         }
         else

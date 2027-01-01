@@ -17,7 +17,15 @@ public sealed record BoardSettings(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? TrustedIssueAuthors { get; init; }
 
-    /// <summary>How many agents of board cards may run at a time on this computer before a column's next one is queued; 0 or absent is no limit.</summary>
+    /// <summary>How many agents of board cards may work at a time on this computer before a column's next one is queued; 0 or absent is no limit.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? MaxConcurrentAgents { get; init; }
+
+    /// <summary>How many sessions of board cards may be open at a time on this computer, the idle ones too, before a column's next one is queued; 0 or absent is no limit.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxOpenAgents { get; init; }
+
+    /// <summary>How busy this computer may be before a column's next agent waits; the defaults hold when absent.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BoardHostPressureSettings? HostPressure { get; init; }
 }
