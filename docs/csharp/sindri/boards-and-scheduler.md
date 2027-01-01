@@ -90,10 +90,11 @@ A person can move 40 cards into a column whose rule sends a skill. Without a lim
 
 | Limit | Where | Counts |
 |---|---|---|
-| `boards.maxConcurrentAgents` in the profile | `sindri profile set boards.maxConcurrentAgents 4` | the agents of every board on this computer |
+| `boards.maxConcurrentAgents` in the profile | `sindri profile set boards.maxConcurrentAgents 4` | the agents that work, of every board on this computer |
+| `boards.maxOpenAgents` in the profile | `sindri profile set boards.maxOpenAgents 40` | the open sessions of every board on this computer, the idle ones too |
 | A board's own limit | `sindri board settings <board> --max-agents 2`, `POST /sindri/boards/{board}/settings` with `{"maxConcurrentAgents":2}`, or MCP `board_settings_update` | the agents of that board's cards |
 
-Both limits hold when both are set, so a board's limit can only be the lower one. A value of 0 means no limit.
+All limits hold that are set, so a board's limit can only be the lower one. A value of 0 means no limit.
 
 1. A card enters the column. Sindri keeps the skill in the card's message queue.
 2. When every slot is taken, no agent starts. The card says `Queued (slot 2 of 7)`: it is second of the seven cards that wait for the same limit.
@@ -104,13 +105,28 @@ These agents take a slot:
 - A card's own agent, from the request for it until it ends.
 - The agent of a workflow step on a card.
 
-A slot becomes free when the agent ends, when its turn ends with no background work left, or when its card moves to a column named Done, Merged, Shipped or Closed. An agent that starts for a skill of such a column takes a slot like any other. An agent with a message on its way counts as working. An agent that does not report the end of its turns keeps its slot until it ends.
+A slot becomes free when the agent ends, when its turn ends with no background work left, when its turn is over and its background work has run for 10 minutes, or when its card moves to a column named Done, Merged, Shipped or Closed. An agent that starts for a skill of such a column takes a slot like any other. Background work that runs longer than 10 minutes is a watch, such as one on a pull request's checks. An agent with a message on its way counts as working. An agent that does not report the end of its turns keeps its slot until it ends.
 
 The limit holds back only an agent that a column's skill starts or resumes. It does not hold back:
 
 - A person who presses Start or sends a message.
 - A step of a workflow. Its agent takes a slot, but the step does not wait for one. A column's workflow that names no `concurrency` already runs one card at a time.
 - An idle agent that gets its next message. More agents than the limit can work for that time.
+
+#### A busy computer
+
+A column's next agent also waits while the computer is busy, with or without a limit. `HostPressure` checks four numbers, and the card says which one holds it:
+
+| Number | Waits when | Key |
+|---|---|---|
+| Free memory | less than 2 GiB is available | `workflow.agent.minFreeMemory` |
+| Swap | more than 32 MiB a second is written to swap | `boards.hostPressure.maxSwapOutMiB` |
+| CPU | the one-minute load average is above 200% of the CPUs | `boards.hostPressure.maxLoadPercent` |
+| Builds | more than 6 builds and tests wait for a slot of the `heavy` lock | `boards.hostPressure.maxHeavyWaiting` |
+
+The swap in use doesn't count: it stays high for hours after the memory is free again. A number that can't be read holds nothing, and a key set to 0 turns its check off. No running agent is stopped.
+
+When there is room again, the cards that waited start one at a time, oldest first, a minute apart. An agent takes most of its memory in its first minute, so ten starts at once would fill the computer again.
 
 The place in the queue is not stored. After a restart, Sindri orders the waiting cards by the time their skills were kept. The code is in `src/Sindri/Aw.Sindri.Features/Boards/WipQueue/`.
 

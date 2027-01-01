@@ -136,7 +136,11 @@ internal sealed partial class GraphWorkflow
     private async Task<GraphBlockOutcome> Execute(GraphSpec spec, GraphNode node)
     {
         _current = node;
-        await Record(Row(node, NodeRunStatus.Running), _write).ConfigureAwait(true);
+        if (Agents.PendingTurn is null)
+        {
+            await Record(Row(node, NodeRunStatus.Running), _write).ConfigureAwait(true);
+        }
+
         var outcome = await Park(spec, node, OverBudget(node) ?? await RunBlock(spec, node).ConfigureAwait(true)).ConfigureAwait(true);   // a wait or ask_owner node sleeps here, still running
         outcome = GraphWalkRules.Routed(spec, node, outcome);
         _tokens += NodeRunUsage.Counted(outcome.Tokens);

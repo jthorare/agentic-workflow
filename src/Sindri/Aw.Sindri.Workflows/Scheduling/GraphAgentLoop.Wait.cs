@@ -146,7 +146,30 @@ internal sealed partial class GraphAgentLoop
             return new AgentNodeEnding(Outputs: null, Failure: null) { Park = true };
         }
 
+        return await RecoverTurn(wait, watch, session, remaining).ConfigureAwait(true);
+    }
+
+    private static async Task<AgentNodeEnding> RecoverTurn(AgentWait wait, Task<AgentSessionState> watch, Session session, TimeSpan remaining)
+    {
         var ended = await Ended(watch, session.Reference, session.Launched, wait.Launch).ConfigureAwait(true);
+        // Give a stalled turn one last chance to report or finish writing its outputs before switching.
+        if (ended.Stalled && remaining <= _stallBackoff)
+        {
+            return ended with { Continuable = false };
+        }
+
+        if (ended.Stalled && !wait.TakenOver)
+        {
+            await Workflow.DelayAsync(_stallBackoff).ConfigureAwait(true);
+            remaining -= _stallBackoff;
+            if (wait.Report is { } late)
+            {
+                return new AgentNodeEnding(late.Outputs, Failure: null);
+            }
+
+            ended = await Ended(watch, session.Reference, session.Launched, wait.Launch).ConfigureAwait(true);
+        }
+
         return ended.Continuable ? ended with { Left = remaining } : ended;
     }
 
@@ -199,6 +222,11 @@ internal sealed partial class GraphAgentLoop
             return new AgentNodeEnding(recovered.Outputs, Failure: null);
         }
 
-        return new AgentNodeEnding(Outputs: null, NoReport(state, recovered), FailureOutputOf(refusedReport: null, recovered.Files), Continuable: state.EndedAs is AgentSessionEnd.UsageLimit or AgentSessionEnd.SwitchRequested) { Terminal = state.Terminal };
+        var switchable = state.EndedAs is AgentSessionEnd.UsageLimit or AgentSessionEnd.SwitchRequested or AgentSessionEnd.Stalled;
+        return new AgentNodeEnding(Outputs: null, NoReport(state, recovered), FailureOutputOf(refusedReport: null, recovered.Files), Continuable: switchable)
+        {
+            Terminal = state.Terminal,
+            Stalled = state.EndedAs == AgentSessionEnd.Stalled,
+        };
     }
 }

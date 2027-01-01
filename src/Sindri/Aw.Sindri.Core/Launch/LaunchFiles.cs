@@ -31,6 +31,9 @@ public static class LaunchFiles
     /// <summary>The end of the name of the file that asks for a node's work to continue on another agent ('sindri wf switch').</summary>
     public const string SwitchSuffix = ".switch";
 
+    /// <summary>The proxy could not verify a reservation for this launch.</summary>
+    public const string QuotaRefusedSuffix = ".quota-refused";
+
     /// <summary>The end of the name of the file that says which agent and worktree a node's launch has, for the watches that read the agent's own records.</summary>
     public const string SessionNoteSuffix = ".session-note";
 

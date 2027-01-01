@@ -35,7 +35,9 @@ public sealed class ComputerRowTests
                 Assert.DoesNotContain(name.TextLayout.TextLines, static l => l.HasCollapsed);
                 var pill = name.FindAncestorOfType<Button>()!;
                 var buttons = window.GetVisualDescendants().OfType<MateRowView>().SelectMany(static r => r.GetVisualDescendants().OfType<Button>()).Where(static b => b.IsEffectivelyVisible).ToList();
-                Assert.Equal(2, buttons.Count);
+
+                // why: on the closed phone a terminal covers the chat, and the model's button waits behind it
+                Assert.Equal(!open && string.Equals(fixture, "9c-mate-terminal", StringComparison.Ordinal) ? 1 : 2, buttons.Count);
                 Assert.All(buttons, b => Assert.InRange(b.TranslatePoint(new Point(b.Bounds.Width, 0), window)!.Value.X, 0, width));
                 // with "Type" and "Fit to phone" on the title's row the computer is beside the buttons, else it is on that row, over them
                 if (text <= 1)

@@ -162,6 +162,7 @@ public static class SindriWorkflowsServiceCollectionExtensions
         .AddSingleton<AgentStepActivities>()
         .AddSingleton<AgentLaunching>()
         .AddSingleton<AgentLaunchWaiting>()
+        .AddSingleton<NodeQuota>()
         .AddSingleton<ModelPicker>()
         .AddSingleton<ModelPickStore>()
         .AddSingleton<ChallengerPick>()

@@ -1,0 +1,16 @@
+schema: 1
+blocks:
+  - id: sync-docs
+    sentence: Updates documentation on the checked-out pull request branch.
+    inputs:
+      pr: { type: text, label: Pull request number or link, required: true }
+    args:
+      - "{pr}"
+    outputs:
+      summary: { type: text, from: summary }
+    outcomes:
+      from: status
+      map: { done: done, no_change: noChange }
+      success: done
+    pushes: true
+    maxDuration: 1h

@@ -8,6 +8,7 @@
 #   bash=true|false      the bash tests need to run
 #   dotnet=true|false    the .NET solution needs to build (spikes/ never counts)
 #   tla=true|false       the TLA+ specs need a TLC run (specs/tla/, scripts/tlc-check.sh, skills/formal-verify/)
+#   scaffold=true|false  the scaffold generators need their end-to-end run (what scripts/scaffold/e2e.sh reads)
 #
 # Anything other than a pull_request into the default branch with a known base
 # runs everything: a filter that can't tell must not skip a check. A stacked PR
@@ -15,13 +16,13 @@
 # GitHub retargets it without a new run, and a narrowed result would carry over.
 
 print_all() {
-  printf 'bash=true\ndotnet=true\ntla=true'
+  printf 'bash=true\ndotnet=true\ntla=true\nscaffold=true'
 }
 
 # Reads changed paths, NUL-separated (git diff -z), on stdin and prints the outputs.
 # NUL separation means no quoting: a non-ASCII or oddly named path arrives verbatim.
 classify_changes() {
-  local bash=false dotnet=false tla=false file
+  local bash=false dotnet=false tla=false scaffold=false file
   while IFS= read -r -d '' file || [ -n "$file" ]; do
     [ -n "$file" ] || continue
     case "$file" in
@@ -31,6 +32,16 @@ classify_changes() {
     esac
     case "$file" in
       spikes/*) continue ;;  # throwaway spike projects: no area, never the dotnet job
+    esac
+    # scripts/scaffold/e2e.sh scaffolds packages and a toolkit in a tree of HEAD and builds them: the generators, what they
+    # read and edit, the root build settings, and the projects a generated one references (the suite walks those
+    # references). Aw.Architecture.Tests references every package: only its own files count, the .NET job builds the rest.
+    case "$file" in
+      scripts/scaffold/*|scripts/check-deps.mjs|scripts/deps/*|schemas/deps.schema.json|deps.yaml) scaffold=true ;;
+      config/lib/locks.sh|config/lib/heavy-config.sh|.gitignore|AgenticWorkflow.slnx|global.json|nuget.config) scaffold=true ;;
+      .editorconfig|*/.editorconfig|*Directory.*.props|*Directory.*.targets|BannedSymbols*.txt|CodeMetricsConfig.txt) scaffold=true ;;
+      src/Aw.Analyzers/*|src/Aw.Kernel/*|src/Aw.Kernel.Telemetry/*|src/Redaction/*|src/Toolkit/*) scaffold=true ;;
+      tests/Aw.Kernel.Testing/*|tests/Aw.Architecture.Tests/*) scaffold=true ;;
     esac
     case "$file" in
       scripts/dotnet-verify-packages.sh) dotnet=true ;;  # the .NET job runs it; its bash test runs below
@@ -79,7 +90,7 @@ classify_changes() {
       tests/fixtures/fleet/*|tests/fixtures/fleet-input/*|tests/fixtures/sessions/*) bash=true ;;
     esac
   done
-  printf 'bash=%s\ndotnet=%s\ntla=%s' "$bash" "$dotnet" "$tla"
+  printf 'bash=%s\ndotnet=%s\ntla=%s\nscaffold=%s' "$bash" "$dotnet" "$tla" "$scaffold"
 }
 
 main() {
