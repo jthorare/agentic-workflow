@@ -1134,37 +1134,6 @@
         "status": "unverified",
         "at": "2026-12-30"
       }
-    },
-    {
-      "id": "workspace-clean",
-      "purpose": "List or remove local leftovers: old build folders, .diag dumps and worktrees whose pull request merged",
-      "terms": [
-        "clean",
-        "worktrees",
-        "disk",
-        "leftovers",
-        "diag",
-        "hygiene"
-      ],
-      "run": {
-        "argv": [
-          "bash",
-          "scripts/workspace-clean.sh"
-        ],
-        "cwd": "repo"
-      },
-      "prerequisites": [
-        "jq",
-        "gh, signed in, when a worktree has to be looked up"
-      ],
-      "effects": "read-only",
-      "output": "would remove or skipped per path and a summary; --json prints one document; exit 1 when a target was blocked, 2 on usage or a failed tool",
-      "stop": "exits when done; it removes nothing unless you add --apply; --safe-only leaves the build folders alone",
-      "owner": "agentic-workflow",
-      "verified": {
-        "status": "verified",
-        "at": "2026-12-30"
-      }
     }
   ]
 }
