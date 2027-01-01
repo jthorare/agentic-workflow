@@ -17,7 +17,7 @@ public sealed class RemoteScopeSyncTests
     // These commands rely on the command chain or a domain-specific gate. A new write must opt in explicitly.
     private static readonly HashSet<string> _chain = new(StringComparer.Ordinal)
     {
-        "CreateBoard", "SetBoardSettings", "SetBoardBindingState", "ArchiveBoard", "MoveBoardCard", "ReopenBoardCard",
+        "CreateBoard", "SetBoardBindingState", "ArchiveBoard", "MoveBoardCard", "ReopenBoardCard",
         "UpsertBoardCard", "LinkBoardCard", "SetBoardCardDetails", "ArchiveBoardCard", "SetBoardCardHandsOff", "SyncBoardLinear",
         "ReplyToCard", "Decide", "AnswerQuestion", "WakeCardAgent", "RestartMate", "AnswerMateAsk", "AttachProject",
         "ChangeProject", "DetachProject", "HideProject", "SendReviewFix", "ChangeLinearIssue", "CommentLinearIssue", "CreateLinearIssue",
@@ -61,7 +61,8 @@ public sealed class RemoteScopeSyncTests
     };
 
     // These OwnerOnly writes take the device ID from the paired caller, never from the request.
-    private static bool IsPushAddress(string name) => name is "SetPushAddress" or "ClearPushAddress";
+    private static bool IsPushAddress(string name) =>
+        string.Equals(name, "SetPushAddress", StringComparison.Ordinal) || string.Equals(name, "ClearPushAddress", StringComparison.Ordinal);
 
     [Fact]
     public void The_scope_contains_only_catalog_actions_and_never_local_commands()
@@ -95,7 +96,7 @@ public sealed class RemoteScopeSyncTests
             CheckOwner(name, service, calls);
             if (_chat.TryGetValue(name, out var wrapper))
             {
-                Assert.True(calls.Any(m => m.DeclaringType?.Name == wrapper && m.Name == "Refusal")
+                Assert.True(CallsMethod(calls, wrapper, "Refusal")
                     && IlScan.CalledMethods(_types.Single(t => t.Name == wrapper)).Any(m => m.DeclaringType == typeof(ChatOwner) && m.Name == nameof(ChatOwner.Refusal)),
                     $"{ScopeLine(name)}: {name} in {serviceName} must use {wrapper}.Refusal and ChatOwner.Refusal.");
             }
@@ -116,9 +117,21 @@ public sealed class RemoteScopeSyncTests
         return IlScan.CalledMethods(state);
     }
 
+    private static bool CallsMethod(IReadOnlySet<MethodBase> calls, string type, string method) =>
+        calls.Any(m => m.DeclaringType?.Name == type && m.Name == method);
+
     private static void CheckOwner(string name, Type service, IReadOnlySet<MethodBase> calls)
     {
         var owner = calls.Where(m => m.DeclaringType == typeof(OwnerCaller)).Select(m => m.Name).ToHashSet(StringComparer.Ordinal);
+        // BoardColumnBindingTests checks that only the proof fields require the owner at the computer.
+        if (string.Equals(name, "SetBoardSettings", StringComparison.Ordinal))
+        {
+            Assert.True(owner.SetEquals([nameof(OwnerCaller.RefusalUnlessOwner)])
+                && CallsMethod(calls, "BoardCardCalls", "Caller"),
+                $"{ScopeLine(name)}: {service.Name} must use BoardCardCalls.Caller and reserve OwnerCaller.RefusalUnlessOwner for proof settings.");
+            return;
+        }
+
         var expected = _person.GetValueOrDefault(name, nameof(OwnerCaller.RefusalUnlessPaired));
         foreach (var local in owner.Intersect([nameof(OwnerCaller.Refusal), nameof(OwnerCaller.RefusalUnlessOwner)], StringComparer.Ordinal))
         {
@@ -127,7 +140,7 @@ public sealed class RemoteScopeSyncTests
 
         if (IsPushAddress(name))
         {
-            Assert.True(calls.Any(m => m.DeclaringType?.Name == "PushCaller" && m.Name == "Device"),
+            Assert.True(CallsMethod(calls, "PushCaller", "Device"),
                 $"{ScopeLine(name)}: {name} in {service.Name} must call PushCaller.Device.");
         }
         else if (!_chain.Contains(name) && !_chat.ContainsKey(name))
