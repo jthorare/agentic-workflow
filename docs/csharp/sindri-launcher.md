@@ -436,6 +436,17 @@ viewers, detection, `launch init` and `show`) and `Aw.Sindri.Features/Launching`
 - **The old `profile approve` preview** (gone with the approval step, #2258) showed, for each added or changed `agents.<id>.stepArgvHash`, the entry on this box that has the hash, or "no entry on this box
   has the hash" (L-16).
 
+## Starts at once
+
+The launcher sets up 2 starts at a time (`LaunchTimings.AtOnce`). Each start checks out the whole repo, so eight at once made each one pass its limit.
+
+- The other requests wait in order in `LaunchWork`. `LaunchWork.TakeDue` takes the oldest one out when a place is free.
+- A start's 120 s deadline counts from the moment it leaves the queue. One launch may take 90 s of it.
+- A request that waits 5 minutes (`LaunchRules.QueueLimit`) fails with `SND-LAUNCH-007`.
+- An attach makes no checkout, so it does not wait.
+- A workflow step's launch does not go through this queue.
+- When a card's first start runs out of time, `CardColumnStarts.Again` asks for a new one with the same message. After 3 starts the card says "the agent didn't start", and the message waits for a press of Start.
+
 ## Stop ends the session
 
 `Launcher.Stop` kills the tmux session (one already gone counts as stopped), and only then records `session.ended` with reason `exit` (exit code null) through `LaunchStopEnd`, so the launch stops being live at once and the 120 s silence sweep never marks it `lost`. It records nothing when the host stop failed (the agent may still run: its heartbeat or the sweep decides), when the launch's row isn't live (never started, failed, or already ended), or when the sweep ended it first.

@@ -89,7 +89,7 @@ internal static partial class CardStartFailure
             _ when Is(code, SindriErrors.LaunchRepoMissing) => ("The agent's checkout could not be made.", "Check the repository on this computer"),
             _ when Is(code, SindriErrors.LaunchViewerFailed) => ("The agent's terminal window didn't open.", null),
             _ when Is(code, SindriErrors.LauncherInvalid) => ("Sindri's launcher.json isn't valid.", "Correct the file"),
-            _ when Is(code, SindriErrors.LaunchInterrupted) => ("Sindri stopped while the agent was starting.", null),
+            _ when Is(code, SindriErrors.LaunchInterrupted) => (Interrupted(launch.Message ?? string.Empty), null),
             _ when Is(code, SindriErrors.LaunchInProgress) => ("Another start was still under way.", null),
             _ when Is(code, SindriErrors.LaunchBudgetReached) => ("The agent's budget for today is used up.", "Start it tomorrow, or raise the budget."),   // why: a press before that is refused again
             _ when Is(code, SindriErrors.LaunchSessionWait) => (Named("The agent has to wait", reason), "Wait for memory or for the other agent to end."),
@@ -129,6 +129,11 @@ internal static partial class CardStartFailure
     private static partial Regex FixTail { get; }
 
     // one code, several causes: the launch's message tells them apart
+    private static string Interrupted(string message) =>
+        Has(message, "launch waited") ? "Too many other agents were starting."
+        : Has(message, "did not start within") ? "The agent didn't start in time."
+        : "Sindri stopped while the agent was starting.";
+
     private static (string What, string? First) Slow(string message, string code, string reason)
     {
         if (TmuxProblem.In(message, OperatingSystem.IsMacOS()) is { } tmux)

@@ -4,7 +4,7 @@ namespace Aw.Sindri.Features.Launching;
 
 /// <summary>
 /// What the launcher service remembers between ticks (UI spec E-1): where it read the ledger to, the requests with no outcome, which
-/// of them it has handed out and which it has claimed, and the viewers it still polls. In memory only: a restart sweeps whatever was
+/// of them wait in its queue, which it has handed out and which it has claimed, and the viewers it still polls. In memory only: a restart sweeps whatever was
 /// in flight (SND-LAUNCH-007), so nothing here needs to survive one. A request is claimed at most once, and a claimed request is
 /// never swept by the expiry (the claim is the launch's right to finish within its limit).
 /// </summary>
@@ -13,6 +13,7 @@ internal sealed class LaunchWork
     private readonly Lock _gate = new();
     private readonly Dictionary<LaunchId, PendingLaunch> _pending = [];
     private readonly HashSet<LaunchId> _handedOut = [];
+    private readonly HashSet<LaunchId> _places = [];   // the starts that are being set up now
     private readonly HashSet<LaunchId> _claimed = [];
     private readonly Dictionary<LaunchId, WatchedViewer> _watched = [];
 
@@ -69,6 +70,7 @@ internal sealed class LaunchWork
         {
             _ = _pending.Remove(launch);
             _ = _handedOut.Remove(launch);
+            _ = _places.Remove(launch);
         }
     }
 
@@ -83,25 +85,54 @@ internal sealed class LaunchWork
         }
     }
 
-    /// <summary>The requests past their deadline that nobody has claimed: the expiry fails them.</summary>
+    /// <summary>The requests that waited too long in the queue, and the ones past their deadline that nobody has claimed: the expiry fails them.</summary>
     /// <param name="timings">The limits and the clock.</param>
     /// <returns>The expired requests.</returns>
-    public IReadOnlyList<PendingLaunch> Expired(LaunchTimings timings)
+    public IReadOnlyList<(PendingLaunch Pending, bool Queued)> Expired(LaunchTimings timings)
     {
         var now = timings.Clock.GetUtcNow();
         lock (_gate)
         {
-            return [.. _pending.Values.Where(p => now - p.At >= timings.Deadline && !_claimed.Contains(p.Request.Launch))];
+            return
+            [
+                .. _pending.Values
+                    .Select(p => (Pending: p, Queued: !_handedOut.Contains(p.Request.Launch)))
+                    .Where(p => now - p.Pending.At >= (p.Queued ? timings.QueueLimit : timings.Deadline) && !_claimed.Contains(p.Pending.Request.Launch)),
+            ];
         }
     }
 
-    /// <summary>The requests not yet handed out, each marked handed out.</summary>
-    /// <returns>The new requests, oldest first.</returns>
-    public IReadOnlyList<PendingLaunch> TakeDue()
+    /// <summary>
+    /// Takes the next requests out of the queue, while a place is free. Their deadline counts from now, so the wait behind other starts costs them nothing.
+    /// An attach makes no checkout, so it takes no place and never waits.
+    /// </summary>
+    /// <param name="timings">The limits and the clock.</param>
+    /// <returns>The requests to launch, oldest first.</returns>
+    public IReadOnlyList<PendingLaunch> TakeDue(LaunchTimings timings)
     {
+        var now = timings.Clock.GetUtcNow();
         lock (_gate)
         {
-            var due = _pending.Values.Where(p => _handedOut.Add(p.Request.Launch)).OrderBy(static p => p.Sequence).ToList();
+            var due = new List<PendingLaunch>();
+            foreach (var waiting in _pending.Values.Where(p => !_handedOut.Contains(p.Request.Launch)).OrderBy(static p => p.Sequence).ToList())
+            {
+                var launch = waiting.Request.Launch;
+                if (waiting.Request.Mode != LaunchMode.Attach)
+                {
+                    if (_places.Count >= timings.AtOnce)
+                    {
+                        continue;
+                    }
+
+                    _ = _places.Add(launch);
+                }
+
+                _ = _handedOut.Add(launch);
+                var taken = waiting with { At = now };
+                _pending[launch] = taken;
+                due.Add(taken);
+            }
+
             return due;
         }
     }
@@ -123,13 +154,14 @@ internal sealed class LaunchWork
         }
     }
 
-    /// <summary>The launch finished (or gave up): its claim is released.</summary>
+    /// <summary>The launch finished (or gave up): its claim is released, and its place is free for the next one.</summary>
     /// <param name="launch">The launch.</param>
     public void Release(LaunchId launch)
     {
         lock (_gate)
         {
             _ = _claimed.Remove(launch);
+            _ = _places.Remove(launch);
         }
     }
 
