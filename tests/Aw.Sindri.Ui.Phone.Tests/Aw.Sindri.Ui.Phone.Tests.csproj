@@ -34,22 +34,19 @@
     <Compile Include="../Aw.Sindri.Ui.Tests/PlainThreadUiCheckTests.cs" Link="Shared/PlainThreadUiCheckTests.cs" />
     <AssemblyAttribute Include="Aw.Sindri.Ui.Tests.PlainThreadUiCheckAttribute" />
     <!-- The iPhone head's screens with made-up data. That project builds only on a Mac; these files have no iPhone type. -->
-    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneFixtures.cs" Link="Shared/PhoneFixtures.cs" />
-    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneFixtures.States.cs" Link="Shared/PhoneFixtures.States.cs" />
-    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/MateFixtures.cs" Link="Shared/MateFixtures.cs" />
-    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/SessionFixtures.cs" Link="Shared/SessionFixtures.cs" />
-    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/WallFixtures.cs" Link="Shared/WallFixtures.cs" />
-    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/StartFixtures.cs" Link="Shared/StartFixtures.cs" />
-    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneCardFixtures.cs" Link="Shared/PhoneCardFixtures.cs" />
-    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneSeatFixtures.cs" Link="Shared/PhoneSeatFixtures.cs" />
-    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/StillClock.cs" Link="Shared/StillClock.cs" />
-    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/PhoneQuestionFixtures.cs" Link="Shared/PhoneQuestionFixtures.cs" />
-    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/YesOwner.cs" Link="Shared/YesOwner.cs" />
+    <Compile Include="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/*.cs"
+             Exclude="../../src/Sindri/Aw.Sindri.Ui.iOS.Host/Fixtures/DebugStart.cs"
+             Link="Shared/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- Our own rules (AW1001 to AW1009) for those screens, so a break of one is red here and not first on the Mac (issue 6040).
        tests/.editorconfig turns them off for the tests themselves. -->
   <ItemGroup>
     <ProjectReference Include="../../src/Aw.Analyzers/Aw.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The wake body the phone really sends: its tests write it, Sindri's route takes it (the two packages may not reference each other). -->
+    <None Include="../fixtures/phone-wake/*.json" Link="PhoneWake/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
