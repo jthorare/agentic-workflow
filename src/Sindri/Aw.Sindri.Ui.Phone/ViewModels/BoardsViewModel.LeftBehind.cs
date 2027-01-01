@@ -16,7 +16,7 @@ internal sealed partial class BoardsViewModel
     public string? SourceText { get; private set => Set(ref field, value); }
 
     // What the page says when its card goes from the list that shows now.
-    private string GoneNow => _radar ? CardLabels.NotLeftBehind : CardLabels.Gone;
+    private string GoneNow => IsFiltered ? CardLabels.NotFound : _radar ? CardLabels.NotLeftBehind : CardLabels.Gone;
 
     // Idle time is counted against the clock, so while GitHub doesn't sync a merged PR starts to look left behind: no pill then, as on the desktop.
     // An open list stays when its last PR goes, so that no card of a column appears under the finger.
@@ -35,14 +35,17 @@ internal sealed partial class BoardsViewModel
 
     private static string? ColumnOf(ComposedBoardView board, string? id) =>
         board.Cards?.FirstOrDefault(c => string.Equals(c.Card.Id, id, StringComparison.Ordinal))?.Card.Column
-        ?? board.PrOnly?.FirstOrDefault(c => string.Equals("pr:" + c.Pr.Pr, id, StringComparison.Ordinal))?.Column;
+        ?? board.PrOnly?.FirstOrDefault(c => string.Equals("pr:" + c.Pr.Pr, id, StringComparison.Ordinal))?.Column
+        ?? board.SessionOnly?.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.Ordinal))?.Column;
 
     // Every column's PRs with a radar reason. A card the owner took out of automation stays out, as in the served count.
-    private List<CardFacts> Left() =>
+    private List<(string Reason, CardFacts Card)> Behind() =>
     [
-        .. (_board?.Cards ?? []).Where(static c => !c.Card.HandsOff && c.Pr?.Radar is not null).Select(c => At(c.Card.Column, Stored(c))),
-        .. (_board?.PrOnly ?? []).Where(static c => c.Pr.Radar is not null).Select(static c => At(c.Column, PullRequestOnly(c))),
+        .. (_board?.Cards ?? []).Where(static c => !c.Card.HandsOff && c.Pr?.Radar is not null).Select(c => (c.Pr?.Radar ?? string.Empty, At(c.Card.Column, Stored(c)))),
+        .. (_board?.PrOnly ?? []).Where(static c => c.Pr.Radar is not null).Select(c => (c.Pr.Radar ?? string.Empty, At(c.Column, PullRequestOnly(c)))),
     ];
+
+    private List<CardFacts> Left() => [.. Behind().Where(c => _bucket is null || string.Equals(c.Reason, _bucket, StringComparison.Ordinal)).Select(static c => c.Card)];
 
     // The list mixes every column, so each card says which one it is in.
     private static CardFacts At(string column, CardFacts card) => card with { Chips = [new(column, PhoneTone.Neutral), .. card.Chips] };
@@ -50,6 +53,7 @@ internal sealed partial class BoardsViewModel
     private void ToggleRadar()
     {
         _radar = !_radar;
+        EndSearch();
         Panes.Forget();
         Show();
     }

@@ -10,6 +10,12 @@ internal interface IListed
 
     public string Summary { get; }
 
+    /// <summary>Gets a third line, or null.</summary>
+    public string? Detail => null;
+
+    /// <summary>Gets what VoiceOver reads for the third line, or null.</summary>
+    public string? DetailSpoken => Detail;
+
     /// <summary>Gets why the last answer to it didn't count, or null for an item that takes no answer.</summary>
     public TapNote? Why => null;
 

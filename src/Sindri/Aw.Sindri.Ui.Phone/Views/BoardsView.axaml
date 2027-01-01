@@ -17,7 +17,27 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <ItemsControl ItemsSource="{Binding Pills}">
+        <!-- As high as its button from the start, so that nothing under it moves when a card starts to wait. -->
+        <l:BesideOrUnder Spacing="8" MinHeight="44" IsVisible="{Binding HasBoard}">
+          <TextBlock Classes="phone-caption" VerticalAlignment="Center" Text="{Binding Stats}" TextWrapping="Wrap" />
+          <Button Classes="phone pill urgent" Content="{Binding Urgent}" Command="{Binding OpenUrgent}" IsVisible="{Binding Urgent, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+        </l:BesideOrUnder>
+        <WrapPanel IsVisible="{Binding HasBoard}">
+          <Button Classes="phone pill choice" Classes.on="{Binding IsSearching}" Content="Search" Command="{Binding ToggleSearch}" />
+          <Button Classes="phone pill choice" Content="Add card" Command="{Binding AddCard}" />
+          <Button Classes="phone pill choice" Content="{Binding KanbanLabel}" Command="{Binding ToggleKanban}" IsVisible="{Binding CanKanban}" />
+          <Button Classes="phone pill choice" Content="More" Command="{Binding More}" AutomationProperties.Name="More for this board" />
+        </WrapPanel>
+        <Button Classes="phone primary" Content="New board" Command="{Binding NewBoard}" IsVisible="{Binding HasNoBoard}" />
+        <ItemsControl ItemsSource="{Binding Pills}" IsVisible="{Binding !ShowsKanban}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PhoneChoice">
+                <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding Buckets}" IsVisible="{Binding !!Buckets.Count}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:PhoneChoice">
@@ -30,7 +50,7 @@
   </UserControl.Resources>
   <UserControl.Styles>
     <Style Selector="ContentControl.alone">
-      <Setter Property="MinHeight" Value="120" />
+      <Setter Property="MinHeight" Value="180" />
     </Style>
     <Style Selector="Button.phone.choice">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
@@ -42,12 +62,24 @@
       <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
     </Style>
+    <Style Selector="Button.phone.urgent">
+      <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.AttentionSoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Attention}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
+    </Style>
     <!-- While a reply is typed at large text, its Send button needs the room that the open phone's pills take. -->
     <Style Selector="v|PhoneView.cramped Panel#SplitPills, v|PhoneView.cramped ScrollViewer#Under">
       <Setter Property="IsVisible" Value="False" />
     </Style>
   </UserControl.Styles>
-  <DockPanel x:Name="Page">
+  <Panel x:Name="All">
+  <DockPanel x:Name="Page" IsVisible="{Binding HasNoSheet}">
+  <!-- One box for both layouts, so that folding the phone keeps the keyboard and the cursor. -->
+  <DockPanel DockPanel.Dock="Top" Margin="16,0,8,8" IsVisible="{Binding IsSearching}">
+    <Button DockPanel.Dock="Right" Classes="phone nav" Content="Done" Command="{Binding ToggleSearch}" AutomationProperties.Name="Close search" />
+    <TextBox x:Name="Find" Classes="phone" Text="{Binding Query}" PlaceholderText="Search all columns" AutomationProperties.Name="Search cards" />
+  </DockPanel>
   <!-- What comes and goes by itself stands under the list and under a card's page: a line above them would move them under a finger.
        While a reply is typed at large text the keyboard leaves no room for it.
        At the largest text these lines are taller than the page leaves, so they scroll and the list keeps its least. -->
@@ -67,14 +99,18 @@
   <l:FirstThenRest FirstBelow="True" Leads="{Binding Refused.Text}">
   <v:TapNoteView DataContext="{Binding Refused}" />
   <!-- The gap keeps the list's scroll bar off the card beside it. -->
-  <Grid ColumnDefinitions="2*,3*" ColumnSpacing="8" RowDefinitions="Auto,*">
+  <Grid x:Name="Sides" ColumnDefinitions="2*,3*" ColumnSpacing="8" RowDefinitions="Auto,*">
   <Panel x:Name="SplitPills" Grid.ColumnSpan="2">
-    <ContentControl Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding Panes.IsSplit}" />
+    <!-- At large text they would leave the sides under them no room, so they scroll. -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" MaxHeight="{Binding #Sides.Bounds.Height, Converter={x:Static v:BoardsView.SplitRoom}}" IsVisible="{Binding PillsOver}">
+      <ContentControl Margin="16,0,16,12" Content="{Binding}" ContentTemplate="{StaticResource Pills}" />
+    </ScrollViewer>
   </Panel>
-  <ScrollViewer Grid.Row="1" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsRows}">
+  <v:BoardKanbanView Grid.Row="1" Grid.ColumnSpan="2" IsVisible="{Binding ShowsKanban}" />
+  <ScrollViewer Grid.Row="1" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding ShowsList}">
     <StackPanel Margin="16,0,16,16" Spacing="12">
       <!-- "alone" gives the same room above the empty screen on both tabs, so switching tabs does not move it. -->
-      <ContentControl Classes.alone="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalContentAlignment="Top" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding !Panes.IsSplit}" />
+      <ContentControl Classes.alone="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalContentAlignment="Top" Content="{Binding}" ContentTemplate="{StaticResource Pills}" IsVisible="{Binding !PillsOver}" />
       <Border Classes="phone-card alarm" Padding="12" Classes.shown="{Binding ProblemOver, Converter={x:Static ObjectConverters.IsNotNull}}">
         <StackPanel Spacing="8">
           <TextBlock Classes="phone-text" Text="{Binding ProblemOver}" />
@@ -86,11 +122,12 @@
         <Border Classes="glyph" Opacity="0" />
         <v:TitleText Classes="phone-heading" Text="{Binding Empty}" />
         <TextBlock Classes="phone-text" Text="{Binding EmptyHint}" IsVisible="{Binding EmptyHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button Classes="phone small" Content="Clear search" Command="{Binding ClearSearch}" IsVisible="{Binding IsNoMatch}" />
       </StackPanel>
       <v:PickList x:Name="Rows" DataContext="{Binding Panes}" x:DataType="vm:ListDetail" />
     </StackPanel>
   </ScrollViewer>
-  <DockPanel Grid.Row="1" Grid.Column="{Binding Panes.ItemColumn}" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsItem}">
+  <DockPanel Grid.Row="1" Grid.Column="{Binding Panes.ItemColumn}" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding ShowsCard}">
     <Button DockPanel.Dock="Top" Classes="phone nav" Margin="8,0,16,0" Content="{Binding BackLabel}" Command="{Binding Panes.Back}" IsVisible="{Binding Panes.IsPage}" />
     <ScrollViewer x:Name="Side">
       <StackPanel Margin="{Binding Panes.IsPage, Converter={x:Static v:BoardsView.Edges}}">
@@ -103,4 +140,5 @@
   </l:FirstThenRest>
   </l:PageScroll>
   </DockPanel>
+  </Panel>
 </UserControl>

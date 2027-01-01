@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sys="using:System"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:png="using:Aw.Sindri.Ui.Views.Board"
+             x:Class="Aw.Sindri.Ui.Phone.Views.CardProofView"
+             x:DataType="vm:CardProofSheet">
+  <StackPanel Spacing="12">
+    <TextBlock Classes="phone-strong" Text="{Binding Heading}" TextWrapping="Wrap" />
+    <StackPanel Spacing="6" IsVisible="{Binding IsMissing}">
+      <TextBlock Classes="phone-heading" Text="No proof yet" TextWrapping="Wrap" />
+      <TextBlock Classes="phone-text" Text="Nobody handed in a check for this card. An agent's repair shows its pictures here once it was checked." TextWrapping="Wrap" />
+    </StackPanel>
+    <Border Classes="phone-card" Padding="12" IsVisible="{Binding IsShown}">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="phone-heading" Text="{Binding Proof.Title}" TextWrapping="Wrap" />
+        <TextBlock Classes="phone-text" Text="{Binding Proof.Reason}" TextWrapping="Wrap" IsVisible="{Binding Proof.HasReason, FallbackValue=False}" />
+        <TextBlock Classes="phone-problem" Text="{Binding Proof.Stale}" TextWrapping="Wrap" IsVisible="{Binding Proof.IsStale, FallbackValue=False}" />
+        <TextBlock Classes="phone-caption" Text="{Binding Proof.Commits}" TextWrapping="Wrap" IsVisible="{Binding Proof.Commits, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Classes="phone-caption" Text="{Binding Proof.OldNamed}" TextWrapping="Wrap" IsVisible="{Binding Proof.IsOldNamed, FallbackValue=False}" />
+        <TextBlock Classes="phone-caption" Text="{Binding Proof.Tally}" TextWrapping="Wrap" IsVisible="{Binding Proof.HasTally, FallbackValue=False}" />
+        <ItemsControl ItemsSource="{Binding Proof.Steps}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="sys:String"><TextBlock Classes="phone-caption" Margin="0,2" Text="{Binding}" TextWrapping="Wrap" /></DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+    <ItemsControl ItemsSource="{Binding Pictures}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ProofPicture">
+          <StackPanel Spacing="6" Margin="0,0,0,12" IsVisible="{Binding IsThere}">
+            <TextBlock Classes="phone-caption" Text="{Binding Label}" />
+            <ProgressBar IsIndeterminate="True" MinWidth="0" IsVisible="{Binding IsLoading}" AutomationProperties.Name="{Binding Label, StringFormat='Loading {0}'}" />
+            <Image Source="{Binding Png, Converter={x:Static png:PngConverter.Instance}}" MaxHeight="420" HorizontalAlignment="Left" StretchDirection="DownOnly" AutomationProperties.Name="{Binding Label}" />
+            <StackPanel Spacing="6" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Classes="phone-problem" Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+              <Button Classes="phone small" Content="Try again" Command="{Binding Load}" AutomationProperties.Name="{Binding AgainSpoken}" />
+            </StackPanel>
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Button Classes="phone small" Content="Read again" Command="{Binding Again}" IsEnabled="{Binding IsIdle}" />
+  </StackPanel>
+</UserControl>

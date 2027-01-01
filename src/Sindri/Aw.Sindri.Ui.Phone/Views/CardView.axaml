@@ -37,6 +37,16 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <ItemsControl ItemsSource="{Binding Face.Badges}" IsVisible="{Binding !!Face.Badges.Count}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PhoneChip">
+              <Border Classes="chip" Margin="0,0,6,4" Classes.warning="{Binding IsWarning}"><TextBlock Text="{Binding Text}" TextWrapping="Wrap" /></Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <v:CardRail DataContext="{Binding Face}" />
+        <TextBlock Classes="phone-caption" Text="{Binding Face.Status}" TextWrapping="Wrap" IsVisible="{Binding Face.Status, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
         <TextBlock Classes="phone-caption" Text="{Binding Line}" IsVisible="{Binding Line, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
     </Border>
@@ -108,6 +118,8 @@
       </StackPanel>
     </Border>
 
+    <v:CardFactsView />
+
     <!-- Below the reply box and the buttons: notes can be long, and they push nothing a finger needs off the closed phone. -->
     <Border Classes="phone-card" Padding="12" IsVisible="{Binding Notes, Converter={x:Static ObjectConverters.IsNotNull}}">
       <StackPanel Spacing="8">
@@ -142,5 +154,7 @@
         </ItemsControl>
       </StackPanel>
     </Border>
+
+    <v:CardManageView />
   </StackPanel>
 </UserControl>

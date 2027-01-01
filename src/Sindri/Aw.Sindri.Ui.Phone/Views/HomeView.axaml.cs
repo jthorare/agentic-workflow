@@ -34,6 +34,9 @@ internal sealed partial class HomeView : UserControl
         DataContextChanged += (_, _) => Watch(TopLevel.GetTopLevel(this) is null ? null : DataContext as HomeViewModel);
     }
 
+    /// <summary>Gets what lies a sheet over the whole page, the tab bar too.</summary>
+    internal ModalSheetHost Sheets => Overflow;
+
     private void ResizeTabs() => _home?.IsWide = Bounds.Width >= 700;
 
     private void OpenMore(object? sender, RoutedEventArgs e)

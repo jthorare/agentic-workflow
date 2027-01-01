@@ -84,7 +84,15 @@ internal static class PhoneTabs
         void Terminal(string title, WallTarget target) => context.Show(target.HasChat
             ? new PhonePage(title, SessionTab.For(context, target), static () => new SessionPageView())
             : new PhonePage(title, new TerminalSheet(() => (open ??= PhoneTerminal.For(context))(target)), static () => new TerminalSheetView()));
-        var boards = new BoardsViewModel(context.Api, context.Address, new BoardDoors(Terminal, context.NeedsYou), context.Clock);
+        var boards = new BoardsViewModel(context.Api, context.Address, new BoardDoors(Terminal, context.NeedsYou)
+        {
+            Gate = context.BiometricGate,
+            Review = context.OpenReview,
+            // why: until the Reviews tab takes a pull request, a button that leads there would show an empty tab
+            CanReview = () => context.ReviewRequested is not null,
+            Mate = context.OpenMateWithPrompt,
+            Explain = error => context.FeatureMismatch(status: null, error.Code, "this board action") ?? error.Message,
+        }, context.Clock);
         context.BoardRequested = boards.Request;
         return boards;
     }

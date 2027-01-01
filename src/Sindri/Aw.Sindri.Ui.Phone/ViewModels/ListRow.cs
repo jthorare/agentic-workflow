@@ -9,6 +9,9 @@ internal sealed class ListRow(string id, PhoneCommand open) : ObservableObject
 
     public string Summary { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>Gets a third line, or null.</summary>
+    public string? Detail { get; private set => Set(ref field, value); }
+
     /// <summary>Gets a value indicating whether its item is the picked one.</summary>
     public bool IsOn { get; private set => Set(ref field, value); }
 
@@ -26,8 +29,8 @@ internal sealed class ListRow(string id, PhoneCommand open) : ObservableObject
 
     internal void Show(IListed item, bool isOn)
     {
-        (Title, Summary, IsOn, Problem) = (item.Title, item.Summary, isOn, ProblemOf(item));
-        Spoken = string.Join(", ", new[] { Title, Summary, Problem ?? string.Empty, isOn ? "selected" : string.Empty }.Where(static t => t.Length > 0));
+        (Title, Summary, Detail, IsOn, Problem) = (item.Title, item.Summary, item.Detail, isOn, ProblemOf(item));
+        Spoken = string.Join(", ", new[] { Title, Summary, item.DetailSpoken ?? string.Empty, Problem ?? string.Empty, isOn ? "selected" : string.Empty }.Where(static t => t.Length > 0));
     }
 
     private static string? ProblemOf(IListed item) =>

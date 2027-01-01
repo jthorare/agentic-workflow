@@ -35,6 +35,41 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
         };
     }
 
+    /// <summary>Gets its life, its status, its run, its pull request and its subtasks.</summary>
+    public CardLook Face => Facts.Look;
+
+    string? IListed.Detail => Face.Rail.Count == 0 ? null : Face.RailText;
+
+    string? IListed.DetailSpoken => Face.Rail.Count == 0 ? null : Face.RailSpoken;
+
+    /// <summary>Gets a value indicating whether Sindri keeps it, so that a person can change it.</summary>
+    public bool IsStored => Facts.Stored is not null;
+
+    /// <summary>Gets a value indicating whether its pull request can be shown in Reviews.</summary>
+    public bool CanReview => Face.Pull is not null && _taps.CanReview();
+
+    /// <summary>Gets a value indicating whether a merge can be asked for.</summary>
+    public bool CanMerge => IsStored && Face.Pull is { IsOpen: true };
+
+    /// <summary>Gets what the button about its automation says.</summary>
+    public string HandsOffLabel => Facts.Stored is { HandsOff: true } ? "Hand back to automation" : "Take out of automation";
+
+    public PhoneCommand Review => field ??= new PhoneCommand(() => { if (Face.Pull is { } pull) { _taps.Review(pull); } });
+
+    public PhoneCommand Merge => field ??= Sheet(CardSheetKind.Merge);
+
+    public PhoneCommand Edit => field ??= Sheet(CardSheetKind.Edit);
+
+    public PhoneCommand AddLink => field ??= Sheet(CardSheetKind.Link);
+
+    public PhoneCommand Proof => field ??= Sheet(CardSheetKind.Proof);
+
+    public PhoneCommand Remove => field ??= Sheet(CardSheetKind.Remove);
+
+    public PhoneCommand HandsOff => field ??= new PhoneCommand(() => _taps.HandsOff(this));
+
+    public PhoneCommand AskMate => field ??= new PhoneCommand(() => _taps.Mate(this));
+
     /// <inheritdoc />
     public string Id => Facts.Id;
 
@@ -137,7 +172,7 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
     internal void Show(CardFacts facts)
     {
         var old = Facts;
-        Facts = facts.Chips.SequenceEqual(old.Chips) ? facts with { Chips = old.Chips } : facts;
+        Facts = (facts.Chips.SequenceEqual(old.Chips) ? facts with { Chips = old.Chips } : facts) with { Look = facts.Look == old.Look ? old.Look : facts.Look };
         if (!string.Equals(facts.LiveSession, old.LiveSession, StringComparison.Ordinal))
         {
             // why: a look under way asked for the old launch
@@ -164,6 +199,12 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
             Tell(nameof(Chips));
         }
 
+        if (!ReferenceEquals(Facts.Look, old.Look))
+        {
+            Tell(nameof(Face));
+        }
+
+        Tell(nameof(CanReview), nameof(CanMerge), nameof(HandsOffLabel));
         Asks();
     }
 
@@ -191,6 +232,8 @@ internal sealed class PhoneBoardCard : ObservableObject, IListed
         _waits = row;
         Asks();
     }
+
+    private PhoneCommand Sheet(CardSheetKind kind) => new(() => _taps.Sheet(this, kind));
 
     private void Asks() => Tell(nameof(Question), nameof(IsInNeedsYou));
 

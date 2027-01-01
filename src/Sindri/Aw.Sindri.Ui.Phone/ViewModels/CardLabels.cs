@@ -54,6 +54,8 @@ internal static class CardLabels
     // why: without brackets, as the columns beside it; the desktop keeps its own words
     internal static string LeftBehindPill(int count) => string.Create(CultureInfo.InvariantCulture, $"PRs left behind {count}");
 
+    internal const string NotFound = "This card doesn't match the search anymore. Pick another from the list.";
+
     internal const string NotLeftBehind = "This PR isn't left behind anymore. Pick another from the list.";
 
     internal const string BackToLeftBehind = "Back to PRs left behind";

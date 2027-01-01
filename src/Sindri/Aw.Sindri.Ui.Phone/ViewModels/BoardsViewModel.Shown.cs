@@ -21,7 +21,7 @@ internal sealed partial class BoardsViewModel
     /// <summary>Gets the last read of the shown card, for a test to await.</summary>
     internal Task Reading { get; private set; } = Task.CompletedTask;
 
-    private PhoneBoardCard? Shown => Panes.Beside is [PhoneBoardCard card] ? card : null;
+    private PhoneBoardCard? Shown => !ShowsKanban && Panes.Beside is [PhoneBoardCard card] ? card : null;
 
     /// <inheritdoc />
     void IPhoneTab.Shown(bool on)

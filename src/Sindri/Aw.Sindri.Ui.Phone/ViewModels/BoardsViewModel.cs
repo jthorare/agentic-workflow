@@ -33,8 +33,22 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     internal BoardsViewModel(ISindriApi api, Func<Uri> address, BoardDoors? doors = null, TimeProvider? clock = null)
     {
         (_api, _address, _doors, _clock) = (api, address, doors ?? new BoardDoors(static (_, _) => { }, new NeedsYouDoor()), clock ?? TimeProvider.System);
-        _taps = new CardTaps(Move, OpenTerminal, _doors.NeedsYou.Open);
+        _taps = new CardTaps(Move, OpenTerminal, _doors.NeedsYou.Open)
+        {
+            Sheet = OpenCardSheet,
+            HandsOff = TurnHandsOff,
+            Review = pull => _doors.Review(pull.Repo, pull.Number),
+            CanReview = _doors.CanReview,
+            Mate = AskMate,
+        };
         Panes = new ListDetail(_cards, pages: true) { Drawn = OnDrawn };
+        Panes.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(ListDetail.ListSpan), StringComparison.Ordinal))
+            {
+                OnPanes();
+            }
+        };
         Reload = new PhoneCommand(Load);
     }
 
@@ -54,7 +68,15 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     public IReadOnlyList<PhoneBoardCard> Cards => _cards;
 
     /// <summary>Gets a value indicating whether nothing was read yet and a read is under way.</summary>
-    public bool IsLoading { get; private set => Set(ref field, value); }
+    public bool IsLoading
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(HasNoBoard));
+        }
+    }
 
     /// <summary>Gets the line for a screen with no card, or null.</summary>
     public string? Empty { get; private set => Set(ref field, value); }
@@ -152,6 +174,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
             return;
         }
 
+        _looks.Clear();
         (_board, Problem) = (read.Value.Board, null);
         var before = Shown;
         Show();
@@ -168,6 +191,8 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         {
             _cards.Clear();
             Panes.Update();
+            ShowGlance(board: null);
+            ShowKanban();
             (Columns, Pills, LeftBehind, SourceText, Empty, EmptyHint) = ([], [], null, null, "No board yet. Make one in Sindri on the computer.", null);
             return;
         }
@@ -176,29 +201,34 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         ShowPill(_board);
         _column = columns.Contains(_column, StringComparer.Ordinal) ? _column : FirstOf(columns);
         Columns = [.. columns.Select(c => new PhoneChoice(
-            string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), !_radar && string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
+            string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), !_radar && !IsFiltered && string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
+        ShowGlance(_board);
         Pills = LeftBehind is null ? Columns : [.. Columns, LeftBehind];
         ShowCards(Listed());
         Panes.Update();
         ShowWords();
+        ShowKanban();
     }
 
     // What the page and an empty list say. They follow the list that shows now.
     private void ShowWords()
     {
-        BackLabel = _radar ? CardLabels.BackToLeftBehind : $"Back to {_column}";
+        BackLabel = IsFiltered ? "Back to results" : _radar ? CardLabels.BackToLeftBehind : $"Back to {_column}";
         Gone = Panes.IsGone ? Gone : GoneNow;
-        (Empty, EmptyHint) = Cards.Count > 0 ? (null, null) : _radar ? (Labels.BoardRadarEmpty, null) : ($"{_column} is empty", "Cards show here when they move to this column.");
+        IsNoMatch = IsFiltered && Cards.Count == 0;
+        (Empty, EmptyHint) = Cards.Count > 0 ? (null, null) : IsNoMatch ? ($"No card matches \u201c{Query.Trim()}\u201d", "The search looks at titles, issues, pull requests and labels in every column.") : _radar ? (Labels.BoardRadarEmpty, null) : ($"{_column} is empty", "Cards show here when they move to this column.");
         Place();
     }
 
     private void Place()
     {
+        OnChanged(nameof(HasBoard));
+        OnChanged(nameof(HasNoBoard));
         OnChanged(nameof(ProblemOver));
         OnChanged(nameof(ProblemUnder));
     }
 
-    private List<CardFacts> Listed() => _radar ? Left() : _column is null ? [] : In(_column);
+    private List<CardFacts> Listed() => IsFiltered ? Found() : _radar ? Left() : _column is null ? [] : In(_column);
 
     // The column a board opens at.
     private static string? FirstOf(IReadOnlyList<string> columns) =>
@@ -218,6 +248,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     {
         _requestedCard = null;
         (_boardId, _radar, Gone) = (board, false, CardLabels.Gone);
+        EndSearch();
         Panes.Forget();
         return Load();
     }
@@ -225,6 +256,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     private void Turn(string column)
     {
         (_column, _radar, Gone) = (column, false, CardLabels.Gone);
+        EndSearch();
         Panes.Forget();
         Show();
     }

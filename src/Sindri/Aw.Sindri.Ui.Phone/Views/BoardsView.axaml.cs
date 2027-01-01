@@ -1,7 +1,11 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data.Converters;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -16,10 +20,99 @@ internal sealed partial class BoardsView : UserControl
     /// <summary>Gets how high the pills over both sides, or the lines under the list, may be, from the height around them: what leaves the list its least, and never less than one button.</summary>
     public static IValueConverter PillRoom { get; } = new FuncValueConverter<double, double>(static height => Math.Max(44, height - FirstThenRest.Least));
 
+    /// <summary>Gets how high the board's buttons over both sides may be, from the height of all of it: never more than half.</summary>
+    public static IValueConverter SplitRoom { get; } = new FuncValueConverter<double, double>(static height => Math.Max(44, height / 2));
+
+    private ModalSheetHost? _over;
+    private BoardsViewModel? _boards;
+    private BoardSheet? _shown;
+    private Control? _pressed;
+    private Control? _trigger;
+
     public BoardsView()
     {
         InitializeComponent();
+        // why: the page under a sheet is hidden before the sheet shows, and a hidden button has lost the focus
+        AddHandler(Button.ClickEvent, (_, e) => _pressed = e.Source as Control, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
         Beside.ItemTemplate = new FuncDataTemplate<PhoneBoardCard>(static (_, _) => new CardView());
         PickList.Follow(this, Rows.RowList, Side, Beside, () => (DataContext as BoardsViewModel)?.Panes);
+        DataContextChanged += (_, _) => Watch(DataContext as BoardsViewModel);
+        AttachedToVisualTree += (_, _) => ShowSheet();
+    }
+
+    private void Watch(BoardsViewModel? boards)
+    {
+        _boards?.PropertyChanged -= OnBoards;
+        _boards = boards;
+        boards?.PropertyChanged += OnBoards;
+        ShowSheet();
+    }
+
+    private void OnBoards(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(BoardsViewModel.HasNoSheet), StringComparison.Ordinal))
+        {
+            ShowSheet();
+        }
+        else if (string.Equals(e.PropertyName, nameof(BoardsViewModel.IsSearching), StringComparison.Ordinal) && _boards is { IsSearching: true })
+        {
+            // why: the box shows only once its binding has run, and a hidden one takes no focus
+            Dispatcher.UIThread.Post(() => _ = Find.Focus(), DispatcherPriority.Loaded);
+        }
+    }
+
+    private void ShowSheet()
+    {
+        if (_boards?.Sheet is not { } sheet)
+        {
+            if (_shown is not null)
+            {
+                _shown = null;
+                _over?.Dismiss();
+            }
+
+            return;
+        }
+
+        if (ReferenceEquals(_shown, sheet) || TopLevel.GetTopLevel(this) is null)
+        {
+            return;
+        }
+
+        // why: a sheet that opens another one gives the focus back to what opened the first
+        _trigger = _shown is null ? _pressed ?? this : _trigger;
+        _shown = sheet;
+        _over ??= Host();
+        _over.Present(_trigger ?? this, sheet.Title, new BoardSheetView { DataContext = sheet }, MayClose, () => this.GetVisualDescendants().OfType<Button>().FirstOrDefault(static b => b.IsEffectivelyVisible));
+    }
+
+    // The home page's own, which covers the tab bar too. A board that stands alone brings one.
+    private ModalSheetHost Host()
+    {
+        if (this.FindAncestorOfType<HomeView>() is { } home)
+        {
+            return home.Sheets;
+        }
+
+        var own = new ModalSheetHost();
+        All.Children.Add(own);
+        return own;
+    }
+
+    // The host asks before it goes. Once the board has let the sheet go, there is nothing to ask.
+    private bool MayClose()
+    {
+        if (_boards?.Sheet is not { } sheet)
+        {
+            return true;
+        }
+
+        if (!sheet.MayClose())
+        {
+            return false;
+        }
+
+        _boards.CloseSheet();
+        return true;
     }
 }

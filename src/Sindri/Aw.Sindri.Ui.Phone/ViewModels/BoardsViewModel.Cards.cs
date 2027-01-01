@@ -8,19 +8,34 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <content>What the board says about each card.</content>
 internal sealed partial class BoardsViewModel
 {
+    // why: the counts, the list, the strip and the columns view all ask for the same card, and one look takes the desktop's whole card to work out
+    private readonly Dictionary<object, CardLook> _looks = new(ReferenceEqualityComparer.Instance);
+
+    private CardLook LookOf<T>(T card, Func<T, TimeProvider, CardLook> make)
+        where T : class
+    {
+        if (!_looks.TryGetValue(card, out var look))
+        {
+            _looks[card] = look = make(card, _clock);
+        }
+
+        return look;
+    }
+
     private List<CardFacts> In(string column) =>
     [
         .. (_board?.Cards ?? []).Where(c => string.Equals(c.Card.Column, column, StringComparison.Ordinal)).Select(Stored),
         .. (_board?.PrOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
             .Select(PullRequestOnly),
         .. (_board?.SessionOnly ?? []).Where(c => string.Equals(c.Column, column, StringComparison.Ordinal))
-            .Select(static c => new CardFacts(c.Id, BoardText.Clean(c.Title), [.. Plain(Some(c.IssueKey)), .. Agent(c.State)]) { Issue = c.IssueKey, Sessions = c.Sessions ?? [] }),
+            .Select(c => new CardFacts(c.Id, BoardText.Clean(c.Title), [.. Plain(Some(c.IssueKey)), .. Agent(c.State)]) { Issue = c.IssueKey, Sessions = c.Sessions ?? [], Look = LookOf(c, CardLook.Of) }),
     ];
 
     private CardFacts Stored(BoardCardView card) => WithRun(
         new CardFacts(card.Card.Id, BoardText.Clean(card.Card.Title), BoardColumnViewModel.IsDoneName(card.Card.Column) ? Done(StoredChips(card)) : StoredChips(card))
         {
             Stored = card.Card,
+            Look = LookOf(card, CardLook.Of),
             MoveTo = MoveTo(card.Card.Column),
             Issue = card.Card.IssueKey,
             Notes = BoardText.CleanLines(card.Card.Notes) is { Length: > 0 } notes ? notes : null,
@@ -30,8 +45,8 @@ internal sealed partial class BoardsViewModel
         },
         card.LatestRun);
 
-    private static CardFacts PullRequestOnly(BoardPrOnlyCardView card) =>
-        new("pr:" + card.Pr.Pr, BoardText.Clean(card.Pr.Title), PrChips(card.Pr)) { PullRequest = CardRefs.PullRequest(card.Pr.Url, card.Pr.Pr), Sessions = card.Sessions ?? [] };
+    private CardFacts PullRequestOnly(BoardPrOnlyCardView card) =>
+        new("pr:" + card.Pr.Pr, BoardText.Clean(card.Pr.Title), PrChips(card.Pr)) { PullRequest = CardRefs.PullRequest(card.Pr.Url, card.Pr.Pr), Sessions = card.Sessions ?? [], Look = LookOf(card, CardLook.Of) };
 
     private static CardFacts WithRun(CardFacts card, BoardCardRunSummaryView? run) => run is null
         ? card

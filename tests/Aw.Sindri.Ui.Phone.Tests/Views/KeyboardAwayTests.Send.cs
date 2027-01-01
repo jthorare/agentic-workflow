@@ -25,7 +25,7 @@ public sealed partial class KeyboardAwayTests
 
         Touch(window, spot);
         view.Fit(default, 0);
-        ToTheEnd(window, send);
+        ToTheMiddle(window, send);
         Touch(window, spot);
 
         Assert.Equal((0, false, Typed), (pressed, box.IsFocused, box.Text));
@@ -43,7 +43,7 @@ public sealed partial class KeyboardAwayTests
         // beside the controls, far from Send
         Touch(window, new Point(4, spot.Y));
         view.Fit(default, 0);
-        ToTheEnd(window, send);
+        ToTheMiddle(window, send);
         Touch(window, spot);
 
         Assert.Equal(1, pressed);
@@ -75,7 +75,7 @@ public sealed partial class KeyboardAwayTests
 
             Touch(window, spot);
             view.Fit(default, 0);
-            ToTheEnd(window, send);
+            ToTheMiddle(window, send);
             Touch(window, spot);
 
             Assert.Equal((0, false, Typed), (pressed, box.IsFocused, box.Text));
@@ -93,18 +93,30 @@ public sealed partial class KeyboardAwayTests
     {
         var send = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && Equals(b.Content, "Send"));
         view.Fit(default, 0);
-        ToTheEnd(window, send);
+        ToTheMiddle(window, send);
         var spot = send.TranslatePoint(new Point(send.Bounds.Width / 2, send.Bounds.Height / 2), window)!.Value;
         view.Fit(default, window.Height * 0.4);
-        ToTheEnd(window, send);
+        // why: the tests need a place where nothing takes a press until the keyboard goes, and Send lands there after it
+        foreach (var part in (double[])[0.7, 0.6, 0.5, 0.4, 0.3, 0.2])
+        {
+            ToTheMiddle(window, send, part);
+            if (!window.GetVisualsAt(spot).Any(static hit => hit.GetSelfAndVisualAncestors().Any(static v => v is Button or TextBox)))
+            {
+                break;
+            }
+        }
+
         Assert.True(spot.Y < window.Height * 0.6, "Send's place is under the keyboard");
         return (send, spot);
     }
 
-    private static void ToTheEnd(Window window, Button send)
+    private static void ToTheMiddle(Window window, Button send, double part = 0.5)
     {
         Dispatcher.UIThread.RunJobs();
-        send.FindAncestorOfType<ScrollViewer>()!.ScrollToEnd();
+        // why: the page goes on under Send, and its middle is another place with the keyboard up than without it
+        var side = send.FindAncestorOfType<ScrollViewer>()!;
+        var at = send.TranslatePoint(new Point(0, send.Bounds.Height / 2), side)!.Value.Y;
+        side.Offset = new Vector(0, Math.Max(0, side.Offset.Y + at - (side.Viewport.Height * part)));
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
         // Hit testing reads the last rendered frame, which may still show Send at its old position.
