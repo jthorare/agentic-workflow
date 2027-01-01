@@ -21,6 +21,20 @@ public sealed class FileModesTests : IDisposable
     }
 
     [Fact]
+    public void An_open_handle_keeps_the_original_files_mode_after_replacement()
+    {
+        var path = Path.Combine(_dir, "data");
+        File.WriteAllText(path, "data");
+        File.SetUnixFileMode(path, Rw);
+        using var handle = File.OpenHandle(path, share: FileShare.Read | FileShare.Delete);
+        File.Delete(path);
+        File.WriteAllText(path, "replacement");
+        File.SetUnixFileMode(path, UnixFileMode.UserRead);
+
+        Assert.Equal(Rw, FileModes.TryRead(handle));
+    }
+
+    [Fact]
     public void A_directory_answers_its_mode()
     {
         var path = Path.Combine(_dir, "sub");

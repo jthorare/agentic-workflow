@@ -1,5 +1,10 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
+using Aw.Sindri.Tests.Workflow.Effects;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Launch;
 
@@ -53,5 +58,57 @@ public sealed class CardDataFileTests : IDisposable
         Assert.NotNull(plain);
         Assert.False(File.Exists(Path.Combine(worktree, CardDataFile.Name)));
         Assert.False(File.Exists(Path.Combine(_root, CardDataFile.Name)));
+    }
+
+    [Theory]
+    [InlineData("claude-code", "/prChampion 42")]
+    [InlineData("codex", "$prChampion 42")]
+    [InlineData("antigravity", "/prChampion 42")]
+    public async Task Every_skill_agent_gets_the_card_file_and_its_instructions(string agent, string opening)
+    {
+        using var repo = await TempGitRepo.Create();
+        var worktree = Path.Combine(_root, "wt-" + agent);
+        _ = await repo.Git("worktree", "add", "--detach", worktree);
+        var home = Path.Combine(_root, "home-" + agent);
+        _ = Directory.CreateDirectory(home);
+        var host = new FakeSessionHost();
+        var catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity with { Open = ["{bin}", "--prompt-interactive", "{seed}"] }]);
+        var launcher = new Launcher(new LauncherParts(catalog, _ => host, new FakeTerminalViewer(), new LauncherOptions(home), new FakeTimeProvider(KnownInstants.Epoch))
+        {
+            ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
+        });
+        var request = A.LaunchRequest().WithAgent(AgentId.From(agent)).InDirectory(repo.Path).InWorktree(worktree).Build() with
+        {
+            Opening = opening,
+            CardFile = "Card title and notes",
+            Instructions = "Follow the repo rules.",
+        };
+
+        _ = Assert.IsType<StartedLaunch>(await launcher.Launch(request, Token));
+        var argv = Assert.Single(host.Started).Argv;
+        var file = Path.Combine(worktree, CardDataFile.Name);
+
+        var exclude = (await repo.Git("rev-parse", "--git-path", "info/exclude")).Trim();
+        Assert.Equal("Card title and notes\n", await File.ReadAllTextAsync(file, Token));
+        Assert.Contains(CardDataFile.Name, await File.ReadAllTextAsync(Path.IsPathRooted(exclude) ? exclude : Path.Combine(repo.Path, exclude), Token), StringComparison.Ordinal);
+        AssertPrompt(agent, opening, file, argv);
+    }
+
+    private static void AssertPrompt(string agent, string opening, string file, IReadOnlyList<string> argv)
+    {
+        if (string.Equals(agent, "claude-code", StringComparison.Ordinal))
+        {
+            Assert.Contains(opening, argv, StringComparer.Ordinal);
+            var prompt = argv.SkipWhile(static a => !string.Equals(a, "--append-system-prompt", StringComparison.Ordinal)).Skip(1).FirstOrDefault();
+            Assert.NotNull(prompt);
+            Assert.Contains("Follow the repo rules.", prompt, StringComparison.Ordinal);
+            Assert.Contains(file, prompt, StringComparison.Ordinal);
+            return;
+        }
+
+        var inline = Assert.Single(argv, a => a.StartsWith(opening + " ", StringComparison.Ordinal));
+        Assert.Contains("Follow the repo rules.", inline, StringComparison.Ordinal);
+        Assert.Contains(file, inline, StringComparison.Ordinal);
+        Assert.DoesNotContain("--append-system-prompt", argv, StringComparer.Ordinal);
     }
 }

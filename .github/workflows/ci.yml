@@ -122,6 +122,11 @@ jobs:
           node-version-file: .nvmrc
       - name: Rules links and index are current
         run: scripts/sync-rules.sh --check
+      - name: The docs agents load agree with the tree
+        # Here, on every PR: a C# rename or a README edit can break it, and neither runs the Bash tests job.
+        run: bash scripts/tests/docs-contradictions.test.sh
+      - name: Serena config and mcp-servers.md parity
+        run: scripts/check-serena-config.sh
       - name: setup.sh dry run (every provider)
         run: ./setup.sh --providers claude,codex,cursor --dry-run
       - name: setup.sh dry run with every skill pack (every provider)
@@ -130,9 +135,15 @@ jobs:
       - name: Every env var the code reads is in .env.example
         # A C# change runs only the .NET job, so the env scan runs here, where every PR passes.
         run: scripts/check-env-example.sh
+      - name: Doc size budgets, legacy ratchets, and shard links
+        run: scripts/check-doc-budgets.sh --base origin/main
       - name: C# using blocks are in dotnet format's order
         # Seconds, on every PR: the format job says the same only after the build (issue 6904).
         run: scripts/check-cs-imports.sh
+      - name: Every SND error code has a row in errors.md (warning only)
+        # On every PR, because the .NET job doesn't read the page. A warning, so it can't turn another person's PR red.
+        run: |
+          scripts/check-error-codes.sh || echo "::warning::errors.md and the SND codes in src/ differ; this step's log has the lines"
       - name: deps.yaml matches the code
         run: |
           if [ -f scripts/check-deps.mjs ]; then
@@ -142,12 +153,41 @@ jobs:
           fi
       - name: Rule records name real checks
         run: node scripts/check-rules.mjs
+      - name: .editorconfig ratchet baseline and suppression guard
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [ -z "${BASE:-}" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            node scripts/ci/check-editorconfig-ratchet.mjs
+          else
+            node scripts/ci/check-editorconfig-ratchet.mjs --base "$BASE"
+          fi
+      - name: Added or modified C# lines are at most 160 chars (AW1011)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [ -z "${BASE:-}" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            echo "no-op: no base commit to diff against"; exit 0
+          fi
+          node scripts/ci/check-line-length-diff.mjs --base "$BASE"
       - name: Sindri MCP tool examples match the last-known tools/list golden
         # Here, not in the Bash tests job: a C# PR that changes a tool's schema (and its golden) runs only the .NET
         # job and this one, and a skill PR that adds an `mcp: sindri/<tool>` call runs this one too (issue 4249).
         run: |
           npm ci --prefix scripts --ignore-scripts --no-audit --no-fund
           node scripts/check-tool-examples.mjs
+      - name: Check skill cases and Sindri blocks without calling a model
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if git rev-parse --verify -q "$BASE^{commit}" >/dev/null &&
+             git diff --quiet "$BASE" HEAD -- skills evals bootstrap providers/skill-packs.sh scripts/skill-evals.sh scripts/check-skill-blocks.mjs schemas/skill-block.schema.json; then
+            echo "No skill changes"
+            exit 0
+          fi
+          node scripts/check-skill-blocks.mjs
+          bash scripts/skill-evals.sh --selftest --all
+          bash scripts/skill-evals.sh --check-coverage --packs core,planning --skills bugReport,bugFixOrchestrator,syncDocs,testAudit,deslop,intent-layer-lint
       - name: Prose on the changed Markdown (Vale, scripts/check-prose.sh)
         # Only hits on added lines fail, so a PR never inherits an old file's slop (issue 2919). The base is the PR's
         # base, the merge group's base, or the pushed range's start; a run with no base (a dispatch, a new branch)

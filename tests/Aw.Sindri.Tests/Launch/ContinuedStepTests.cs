@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Workflow.Effects;
 

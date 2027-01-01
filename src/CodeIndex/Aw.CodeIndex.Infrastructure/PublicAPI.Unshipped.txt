@@ -1,3 +1,0 @@
-#nullable enable
-Aw.CodeIndex.Infrastructure.CodeIndexInfrastructureServiceCollectionExtensions
-static Aw.CodeIndex.Infrastructure.CodeIndexInfrastructureServiceCollectionExtensions.AddCodeIndexInfrastructure(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Func<string!, string?>! environment) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

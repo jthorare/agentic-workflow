@@ -24,7 +24,7 @@ internal sealed class LsofListing(IReadOnlyList<string> directories)
     /// <summary>Why the listing is no answer, or null: a dropped line may then have been a path inside an asked directory.</summary>
     internal string? Refusal { get; private set; }
 
-    /// <summary>The first text worth another scan, its path cut off, or null: any other on a numbered descriptor without a type, and on cwd or txt one that lsof could not read.</summary>
+    /// <summary>The first text worth another scan, its path cut off, or null: any other on a numbered descriptor without a type, on cwd or txt one that lsof could not read, and an "info error" on any descriptor.</summary>
     internal string? Unread { get; private set; }
 
     /// <summary>A name with lsof's escapes undone (\\, \b, \f, \n, \r, \t and \xhh), or null when that can't be done.</summary>
@@ -135,12 +135,13 @@ internal sealed class LsofListing(IReadOnlyList<string> directories)
             return HoldsNoFile(name) ? Verdict.Skip : Verdict.Rescan;
         }
 
-        if (fixedDescriptor && Unavailable(name))
+        // "region info error: Operation not permitted": the process was ending while lsof read it
+        if (name.Contains("info error", StringComparison.Ordinal) || (fixedDescriptor && Unavailable(name)))
         {
             return Verdict.Rescan;
         }
 
-        return file || name.Contains("info error", StringComparison.Ordinal) ? Verdict.Refuse : Verdict.Skip;
+        return file ? Verdict.Refuse : Verdict.Skip;
     }
 
     // On a numbered descriptor without a type: no name, the terminal is gone, or lsof came too late.

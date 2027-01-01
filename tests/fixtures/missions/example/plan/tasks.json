@@ -29,6 +29,11 @@
       "budget": {
         "tokens": 200000,
         "wallMinutes": 120
+      },
+      "proofOfCompletion": {
+        "objective": [
+          "heavy --light dotnet test --project tests/Aw.Sindri.Tests --filter-class SqliteMissionStoreContractTests"
+        ]
       }
     },
     {
@@ -55,6 +60,11 @@
       "budget": {
         "tokens": 200000,
         "wallMinutes": 120
+      },
+      "proofOfCompletion": {
+        "objective": [
+          "heavy --light dotnet test --project tests/Aw.Sindri.Tests --filter-class ImportMissionTests"
+        ]
       }
     }
   ]

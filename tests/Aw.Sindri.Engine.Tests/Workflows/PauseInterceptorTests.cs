@@ -1,7 +1,8 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Lease;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
+using Aw.Sindri.Infrastructure.Workflows.Scheduling;
 using Aw.Sindri.Testing;
 using Temporalio.Activities;
 using Temporalio.Exceptions;

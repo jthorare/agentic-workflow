@@ -21,4 +21,8 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public Task<Result<StepMessageView>> EndedSessionMessage(Uri api, string provider, string id, CancellationToken cancellationToken) =>
         Get<StepMessageView>(api, SessionRoutes.LastMessage(provider, id), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<RemovedSessionWorktree>> RemoveSessionWorktree(Uri api, string actId, CancellationToken cancellationToken) =>
+        Call<RemovedSessionWorktree>(api, HttpMethod.Delete, SessionRoutes.Worktree(actId), cancellationToken);
 }

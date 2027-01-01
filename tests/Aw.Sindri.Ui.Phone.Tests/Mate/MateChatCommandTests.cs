@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Microsoft.Extensions.Time.Testing;
@@ -12,19 +13,19 @@ namespace Aw.Sindri.Ui.Phone.Tests.Mate;
 public sealed class MateChatCommandTests
 {
     private readonly List<MateMessageBody> _sent = [];
-    private readonly MateChat _chat;
+    private readonly ChatTalk _chat;
     private Result<MateMessageResult>? _refusal;
 
     public MateChatCommandTests()
     {
-        _chat = new MateChat(
+        _chat = new ChatTalk(
             static (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "idle", [])),
             (body, _) =>
             {
                 _sent.Add(body);
                 return Task.FromResult(_refusal ?? new MateMessageResult(body.Id, "delivered"));
             },
-            new FakeTimeProvider(KnownInstants.Epoch));
+            new FakeTimeProvider(KnownInstants.Epoch), MateChatWords.Subject);
     }
 
     [Theory]

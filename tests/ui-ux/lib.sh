@@ -16,6 +16,8 @@
 
 set -u
 UXU_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+FIXTURE="$UXU_ROOT/scripts/sindri-ui-fixture.sh"
+source "$UXU_ROOT/tests/ui-checks/fixture-lib.sh"
 UXU_BIN="$UXU_ROOT/artifacts/bin"
 SINDRI="$UXU_BIN/Aw.Sindri.Host/debug/sindri"
 UXU_UI="$UXU_BIN/Aw.Sindri.Ui.Desktop/debug/sindri-ui"
@@ -45,11 +47,14 @@ uxu_teardown() {
     kill -- "-$UXU_UI_PID" 2>/dev/null || kill "$UXU_UI_PID" 2>/dev/null
   fi
   bash "$UXU_ROOT/scripts/sindri-prove.sh" human stop >/dev/null 2>&1 || true
+  local asked=0
+  fixture_asked || asked=1   # before the home goes: the calls are in it
   if [ -n "${UXU_KEEP:-}" ]; then echo "ui-ux: kept $UXU_TMP" >&2; else rm -rf -- "$UXU_TMP"; fi
+  [ "$asked" -eq 0 ] || exit 1
 }
 trap uxu_teardown EXIT
 
-uxu_fixture() { bash "$UXU_ROOT/scripts/sindri-ui-fixture.sh" "$@"; }
+uxu_fixture() { bash "$FIXTURE" "$@"; }
 
 # Registers and approves recipes/dev/*.yaml, children first: a refused one is retried while any other progresses.
 uxu_recipes() {

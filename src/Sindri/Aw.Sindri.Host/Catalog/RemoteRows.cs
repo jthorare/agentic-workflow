@@ -1,5 +1,7 @@
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Features.PhonePush;
 using Aw.Sindri.Features.RemoteAccess;
 
 namespace Aw.Sindri.Host.Catalog;
@@ -19,11 +21,20 @@ internal static class RemoteRows
         Desk("RevokeDevice", typeof(RevokeDeviceRequest), "/sindri/remote/devices/{id}/revoke", "sindri remote revoke <device>"),
         new(ActionId.From("PairDevice"), typeof(PairDeviceRequest), Variant: null, ActionClass.Issue, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/app/pair", ShellRows.Form("sindri remote pair"), "ready"),
+            "POST", SindriRoutes.AppPair, ShellRows.Form("sindri remote pair"), "ready"),
         new(ActionId.From("IssueSocketTicket"), typeof(IssueSocketTicketRequest), Variant: null, ActionClass.Issue, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/app/ticket", ShellRows.Form("sindri remote pair"), "ready"),
+        Own("SetPushAddress", typeof(SetPushAddressRequest), "PUT"),
+        Own("ClearPushAddress", typeof(ClearPushAddressRequest), "DELETE"),
     ];
+
+    // a paired device's own notification address: the service takes no other caller
+    private static CommandRow Own(string action, Type type, string method) =>
+        new(ActionId.From(action), type, Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            method, "/app/push", ShellRows.Form("sindri remote status"), "ready")
+        { OwnerOnly = true };
 
     private static CommandRow Desk(string action, Type type, string route, string cli) =>
         new(ActionId.From(action), type, Variant: null, ActionClass.Desk, ServiceGrants: [],

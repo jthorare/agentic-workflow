@@ -16,4 +16,18 @@ internal sealed class InMemoryPhoneStore : IPhoneStore
         Data = data;
         Writes.Add(string.Join(';', data.Computers.Select(static c => c.ToString())) + $" lock={data.LockOn} after={data.LockAfter}");
     }
+
+    /// <summary>Gets the computers whose chats were removed.</summary>
+    internal List<string> Forgotten { get; } = [];
+
+    /// <summary>Gets or sets what to look at when a computer's chats are removed.</summary>
+    internal Action? Forgetting { get; set; }
+
+    public void ForgetChats(string computer)
+    {
+        Forgetting?.Invoke();
+        Forgotten.Add(computer);
+    }
+
+    public string? ChatFolder { get; set; }
 }

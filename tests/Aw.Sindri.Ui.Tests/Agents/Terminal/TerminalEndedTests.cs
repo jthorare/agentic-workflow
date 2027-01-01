@@ -31,11 +31,11 @@ public sealed class TerminalEndedTests
     [Fact]
     public void An_ended_one_off_with_a_worktree_offers_Remove_worktree_and_Discard_session()
     {
-        var f = new TerminalFixture().Attached(TerminalFixture.OneOff("abcd1234", "/wt/abcd1234"));
+        var f = new TerminalFixture(worktreeAct: "abcd1234").Attached(TerminalFixture.OneOff());
         f.View.SessionEnded();
 
         Assert.Equal((true, true), (f.View.CanRemoveWorktree, f.View.CanDiscardSession));
-        f.View.RemoveWorktree();
+        f.View.Press(TerminalCardButton.RemoveWorktree);
         f.View.DiscardSession();
         Assert.Equal(["abcd1234"], f.RemovedWorktrees);
         Assert.Equal(["abcd1234"], f.Discarded);

@@ -10,6 +10,9 @@ namespace Aw.Sindri.Ui.Phone.LiveWall;
 /// <param name="keys">Its key row, which shows while the pane is typed in.</param>
 internal sealed class WallPane(Control? view, Control? tools, Control? keys) : ObservableObject
 {
+    /// <summary>Gets what opens the chat with this session, or null for one without a chat.</summary>
+    public PhoneCommand? Chat { get; set; }
+
     /// <summary>Gets the terminal.</summary>
     public Control? View { get; } = view;
 
@@ -31,5 +34,8 @@ internal sealed class WallPane(Control? view, Control? tools, Control? keys) : O
     /// <summary>Gets the colour of the state's dot.</summary>
     public PhoneTone Tone { get; private set => Set(ref field, value); }
 
-    internal void Say(string name, string state, PhoneTone tone) => (Name, State, Tone) = (name, state, tone);
+    /// <summary>Gets what the line over the terminal says; empty when nothing waits.</summary>
+    public PaneAsk Ask { get; private set => Set(ref field, value); } = PaneAsk.None;
+
+    internal void Say(string name, string state, PhoneTone tone, PaneAsk ask) => (Name, State, Tone, Ask) = (name, state, tone, ask);
 }

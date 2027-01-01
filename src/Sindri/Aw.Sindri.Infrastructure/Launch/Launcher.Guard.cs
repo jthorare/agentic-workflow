@@ -23,17 +23,24 @@ internal sealed partial class Launcher
         return await Trust(request, entry, workDir, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>A claude-code Step's worktree is marked trusted before the CLI starts: it would stop at "do you trust this project?" with no one to answer. Other entries and human opens need nothing.</summary>
+    /// <summary>A Step's worktree, and an attended open's fresh worktree, is marked trusted before Claude Code or Antigravity starts so it doesn't pause on its interactive folder-trust prompt. Other entries and plain main-checkout opens need nothing.</summary>
     private async ValueTask<Error?> Trust(LaunchRequest request, AgentEntry entry, string workDir, CancellationToken cancellationToken)
     {
-        if (request.Attended || !string.Equals(entry.Id.Value, "claude-code", StringComparison.Ordinal))
+        if ((request.Attended && request.Worktree is null) || !NeedsTrust(entry))
         {
             return null;
         }
 
-        var trusted = await parts.Trust.Trust(workDir, cancellationToken).ConfigureAwait(false);
+        var trusted = parts.Trust is CompositeAgentTrust composite
+            ? await composite.TrustFor(entry, workDir, cancellationToken).ConfigureAwait(false)
+            : await parts.Trust.Trust(workDir, cancellationToken).ConfigureAwait(false);
         return trusted.IsError ? trusted.Error : null;
     }
+
+    private static bool NeedsTrust(AgentEntry entry) =>
+        string.Equals(entry.Id.Value, "claude-code", StringComparison.Ordinal)
+        || string.Equals(entry.Id.Value, "antigravity", StringComparison.Ordinal)
+        || entry.PolicyForm is PolicyForm.ClaudeSettingsFile or PolicyForm.Antigravity;
 
     /// <summary>
     /// The host-side prepare (sandbox spec §3.8, SB-11) of a Step's own worktree: after the guard and before the sandbox, outside the session cap (it queues on the heavy lock). An attended open, a Step with no

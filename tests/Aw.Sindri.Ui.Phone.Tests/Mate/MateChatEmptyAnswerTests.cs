@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Microsoft.Extensions.Time.Testing;
@@ -14,19 +15,19 @@ public sealed class MateChatEmptyAnswerTests
     private readonly FakeTimeProvider _clock = new(KnownInstants.Epoch);
     private readonly List<long> _asked = [];
     private readonly List<long?> _polled = [];
-    private readonly MateChat _chat;
+    private readonly ChatTalk _chat;
     private MateMessagesView _view = Empty(before: 500);
 
     public MateChatEmptyAnswerTests()
     {
-        _chat = new MateChat(
+        _chat = new ChatTalk(
             (after, _, _) =>
             {
                 _polled.Add(after);
                 return Task.FromResult<Result<MateMessagesView>>(_view);
             },
             static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
-            _clock)
+            _clock, MateChatWords.Subject)
         {
             ReadOlder = (before, _, _) =>
             {
@@ -53,8 +54,8 @@ public sealed class MateChatEmptyAnswerTests
         await _chat.LoadOlder();
 
         Assert.Equal([500L, 100], _asked);
-        Assert.Equal("message 100", Assert.IsType<MateBubble>(_chat.Lines[0]).Text);
-        Assert.DoesNotContain(_chat.Lines, static l => l is MateDivider);
+        Assert.Equal("message 100", Assert.IsType<ChatBubble>(_chat.Lines[0]).Text);
+        Assert.DoesNotContain(_chat.Lines, static l => l is ChatDivider);
         _chat.Shown(on: false);
     });
 
@@ -66,13 +67,13 @@ public sealed class MateChatEmptyAnswerTests
         await Poll();
 
         Assert.Empty(_chat.Lines);
-        Assert.Equal(MateChatWords.Older, _chat.Start);
+        Assert.Equal(ChatWords.Older, _chat.Start);
         _chat.Shown(on: false);
     });
 
     [Theory]
-    [InlineData(false, MateChatWords.LeftOut)]
-    [InlineData(true, MateChatWords.Older)]
+    [InlineData(false, ChatWords.LeftOut)]
+    [InlineData(true, ChatWords.Older)]
     public void A_divider_never_stands_twice_in_a_row(bool newConversation, string words) => UiPump.Run(async () =>
     {
         _view = new MateMessagesView("a", "idle", [Said(9)]);
@@ -81,8 +82,8 @@ public sealed class MateChatEmptyAnswerTests
         await Poll();
         await Poll();
 
-        Assert.Equal(words, Assert.IsType<MateDivider>(_chat.Lines[^1]).Text);
-        _ = Assert.Single(_chat.Lines.OfType<MateDivider>(), d => string.Equals(d.Text, words, StringComparison.Ordinal));
+        Assert.Equal(words, Assert.IsType<ChatDivider>(_chat.Lines[^1]).Text);
+        _ = Assert.Single(_chat.Lines.OfType<ChatDivider>(), d => string.Equals(d.Text, words, StringComparison.Ordinal));
         _chat.Shown(on: false);
     });
 

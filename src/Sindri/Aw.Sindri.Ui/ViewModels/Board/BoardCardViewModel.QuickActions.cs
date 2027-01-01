@@ -180,7 +180,8 @@ internal sealed partial class BoardCardViewModel
         BoardCardQuickActionKind.RunWorkflow => ExecuteWorkflowQuickActionAsync(action.WorkflowSlug, cancellationToken),
         BoardCardQuickActionKind.MoveToColumn => ExecuteMoveQuickActionAsync(action.TargetColumn, cancellationToken),
         BoardCardQuickActionKind.ToggleHandsOff => ExecuteHandsOffQuickActionAsync(action.HandsOffValue ?? !IsHandsOff, cancellationToken),
-        BoardCardQuickActionKind.OpenLink => ExecuteOpenLinkQuickActionAsync(cancellationToken),
+        BoardCardQuickActionKind.OpenLink => OpenLink(cancellationToken),
+        BoardCardQuickActionKind.OpenIssue => OpenIssue(cancellationToken),
         BoardCardQuickActionKind.OpenInRex => OpenInRex(cancellationToken),
         BoardCardQuickActionKind.RemoveFromBoard => ExecuteRemoveQuickActionAsync(cancellationToken),
         BoardCardQuickActionKind.Wake => Task.CompletedTask,   // never here: ExecuteQuickActionAsync runs Start
@@ -267,19 +268,6 @@ internal sealed partial class BoardCardViewModel
         }
 
         QuickActionStatusText = on ? Labels.BoardQuickActionPausedFeedback : Labels.BoardQuickActionResumedFeedback;
-    }
-
-    private async Task ExecuteOpenLinkQuickActionAsync(CancellationToken cancellationToken)
-    {
-        if (Link is not { } link)
-        {
-            return;
-        }
-
-        if (!await _ports.OpenLink(link, cancellationToken).ConfigureAwait(true))
-        {
-            NoteText = Labels.BoardLinkRefused;
-        }
     }
 
     private static string FormatWorkflowOutcome(string slug, WorkflowRunStarted started) => started.Status switch

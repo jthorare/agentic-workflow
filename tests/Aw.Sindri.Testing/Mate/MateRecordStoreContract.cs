@@ -40,4 +40,26 @@ public abstract class MateRecordStoreContract
         Expect.True(!Create().Save(stopped).IsError);
         Expect.Equal(stopped, Create().Load().Value);
     }
+
+    [Fact]
+    public void What_a_switch_needs_reads_back()
+    {
+        var switched = _running with
+        {
+            Model = "gpt-5-astra",
+            Effort = "high",
+            Picked = true,
+            Resent = "01a2951f-49fe-7887-b000-c1ea7b801a23",
+            Others = new Dictionary<string, SessionId>(StringComparer.Ordinal) { ["claude-code"] = SessionId.From("0a1b2c3d-0000-4000-8000-00000000000b") },
+            Out = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal) { ["claude-code"] = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero) },
+            Next = new MateChoice(AgentId.From("antigravity"), "gemini-4-neon-high", Picked: true),
+        };
+        Expect.True(!Create().Save(switched).IsError);
+
+        var read = Create().Load().Value;
+
+        Expect.True(read?.Others?["claude-code"] == switched.Others["claude-code"]);
+        Expect.True(read?.Out?["claude-code"] == switched.Out["claude-code"]);
+        Expect.Equal(switched, read! with { Others = switched.Others, Out = switched.Out });
+    }
 }

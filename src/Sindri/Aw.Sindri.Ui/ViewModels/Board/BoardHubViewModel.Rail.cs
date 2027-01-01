@@ -263,6 +263,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         TellRefusal(card);
+        SyncLinkedBranch(card);
         if (endedChanged || !string.Equals(seated, card.SeatSession, StringComparison.Ordinal))
         {
             ListAgentsAgain();

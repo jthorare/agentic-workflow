@@ -43,7 +43,7 @@ internal sealed class MoveBoardCardService(ICardAutomationGate gate, IBoardCards
 
         if (moved.Value.Written.Changed)
         {
-            var dispatched = await DispatchMove(moved.Value.PriorColumn, moved.Value.Written.Card, caller.Value.Actor, cancellationToken).ConfigureAwait(false);
+            var dispatched = await CardMoveTransitions.Dispatch(dispatcher, runs, new CardMoveMade(moved.Value.PriorColumn, moved.Value.Written.Card, caller.Value.Actor), waits: null, cancellationToken).ConfigureAwait(false);
             if (dispatched.IsError)
             {
                 return dispatched.Error;
@@ -69,49 +69,5 @@ internal sealed class MoveBoardCardService(ICardAutomationGate gate, IBoardCards
 
         var written = await cards.Move(move, ct).ConfigureAwait(false);
         return written.IsError ? written.Error : (priorColumn, written.Value);
-    }
-
-    private async ValueTask<Result<Unit>> DispatchMove(string? priorColumn, BoardCardRow moved, string by, CancellationToken cancellationToken)
-    {
-        if (string.Equals(priorColumn, moved.Column, StringComparison.OrdinalIgnoreCase))
-        {
-            return Unit.Value;
-        }
-
-        await DropWaiting(moved.Id, by, cancellationToken).ConfigureAwait(false);
-        if (dispatcher is null)
-        {
-            return Unit.Value;
-        }
-
-        var exit = await dispatcher.DispatchTransition(new BoardBindingTransition(moved.Id, moved.Version, BoardBindingRules.EventExit, priorColumn, moved.Column), cancellationToken).ConfigureAwait(false);
-        if (exit.IsError)
-        {
-            return exit.Error;
-        }
-
-        var enter = await dispatcher.DispatchTransition(new BoardBindingTransition(moved.Id, moved.Version, BoardBindingRules.EventEnter, priorColumn, moved.Column), cancellationToken).ConfigureAwait(false);
-        return enter.IsError ? enter.Error : Unit.Value;
-    }
-
-    // why: a run that still waits was for a column the card has left; dropped before the new column's run is asked for, so a card moved out and back waits once.
-    // A failure here never stops that start: a stale run is ended when its turn comes (GraphRunStarter).
-    private async ValueTask DropWaiting(BoardCardId card, string by, CancellationToken cancellationToken)
-    {
-        if (runs is null)
-        {
-            return;
-        }
-
-        var active = await runs.Active(card, cancellationToken).ConfigureAwait(false);
-        if (active.IsError)
-        {
-            return;
-        }
-
-        foreach (var run in active.Value.Where(static r => r.Status == WorkflowRunStatus.Queued && BoardRunOrigin.EnteredColumn(r.Trigger) is not null))
-        {
-            _ = await runs.CancelQueued(run.Id, by, cancellationToken).ConfigureAwait(false);
-        }
     }
 }

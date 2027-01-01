@@ -36,6 +36,9 @@ public static partial class EventTypes
     /// <summary>A card's pull request merged through Sindri's own call (issue 6029).</summary>
     public const string BoardCardMerged = "board.card.merged";
 
+    /// <summary>Sindri recorded the outcome of a card's check or pack.</summary>
+    public const string BoardCardProofRecorded = "board.card.proof.recorded";
+
     /// <summary>A merge was asked for and the forge gave no answer (issue 6029).</summary>
     public const string BoardCardMergeUnanswered = "board.card.merge.unanswered";
 
@@ -62,6 +65,9 @@ public static partial class EventTypes
 
     /// <summary>A column's skill went to the card's agent.</summary>
     public const string BoardColumnStarted = "board.column.started";
+
+    /// <summary>The brief of a column without a skill went to the card's agent.</summary>
+    public const string BoardColumnBriefSent = "board.column.brief.sent";
 
     /// <summary>The card's agent said how a column's skill ended.</summary>
     public const string BoardColumnReported = "board.column.reported";

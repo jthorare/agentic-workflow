@@ -12,4 +12,13 @@ public interface IPhoneStore
     /// </summary>
     /// <param name="data">The new content.</param>
     public void Save(PhoneData data);
+
+    /// <summary>Gets the folder that keeps what was typed into chats and not sent, or null on a phone that keeps none.</summary>
+    public string? ChatFolder => null;
+
+    /// <summary>Removes what the chats of one computer kept, as the computer is removed.</summary>
+    /// <param name="computer">The computer's id.</param>
+    public void ForgetChats(string computer)
+    {
+    }
 }

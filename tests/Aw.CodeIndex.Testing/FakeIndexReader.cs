@@ -32,6 +32,12 @@ internal sealed class FakeIndexReader(FakeIndexData data) : IIndexReader
     public ValueTask<Result<IReadOnlyList<FileSymbolsEntry>>> FileSymbols(IReadOnlyList<string> paths, CancellationToken cancellationToken)
         => Ok<IReadOnlyList<FileSymbolsEntry>>([.. paths.Select(p => new FileSymbolsEntry(p, SymbolsOf(p)))]);
 
+    public ValueTask<Result<IReadOnlyList<EmbedCandidate>>> EmbedCandidates(SymbolRef? after, int limit, CancellationToken cancellationToken)
+        => Ok(data.Pending(after, limit));
+
+    public ValueTask<Result<EmbeddingProgress>> CountEmbeddings(CancellationToken cancellationToken)
+        => Ok(data.Progress());
+
     public ValueTask<Result<CallWalk>> Walk(SymbolRef symbol, CallDirection direction, CallDepth depth, bool includeImplementations, CancellationToken cancellationToken)
     {
         if (data.Hit(symbol) is not { } subject)

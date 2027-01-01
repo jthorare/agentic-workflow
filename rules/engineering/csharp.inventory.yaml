@@ -1,4 +1,4 @@
-# The §4b rule list (readiness spec), plus the rules the C# rules docs (.agents/rules/csharp.md, csharp-testing.md)
+# The §4b rule list (readiness spec), plus the rules the C# rules docs (.agents/rules/csharp*.md)
 # state under a §4b heading beyond the spec; those records cite that doc as their source, and docs/csharp/rule-records.md
 # lists them. The sindri-cqrs-* records file the Sindri API spec's §2.5 architecture rules under 4b.2 and cite that spec.
 # One record per entry in rules/engineering/csharp/<slug>.yaml. Checked by node scripts/check-rules.mjs.
@@ -22,6 +22,8 @@ records:
   - id: engineering.csharp.small-package-shape
     section: "4b.1"
   - id: engineering.csharp.ui-package
+    section: "4b.1"
+  - id: engineering.csharp.wire-contract
     section: "4b.1"
   - id: engineering.csharp.declared-graph
     section: "4b.1a"
@@ -105,6 +107,8 @@ records:
     section: "4b.5"
   - id: engineering.csharp.lane-budgets
     section: "4b.5"
+  - id: engineering.csharp.no-duplicate-test-fakes
+    section: "4b.5"
   - id: engineering.csharp.fakes-with-contract-tests
     section: "4b.5"
   - id: engineering.csharp.deterministic-test-data
@@ -133,11 +137,15 @@ records:
     section: "4b.6"
   - id: engineering.csharp.file-length
     section: "4b.6"
+  - id: engineering.csharp.line-length
+    section: "4b.6"
   - id: engineering.csharp.method-length
     section: "4b.6"
   - id: engineering.csharp.cyclomatic-complexity
     section: "4b.6"
   - id: engineering.csharp.parameter-count
+    section: "4b.6"
+  - id: engineering.csharp.remove-after-expiry
     section: "4b.6"
   - id: engineering.csharp.no-todo-comments
     section: "4b.6"
@@ -196,4 +204,6 @@ records:
   - id: engineering.csharp.workflow-scheduler
     section: "4b.3"
   - id: engineering.csharp.small-bans
+    section: "4b.6"
+  - id: engineering.csharp.one-web-host-builder
     section: "4b.6"

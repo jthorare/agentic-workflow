@@ -73,7 +73,7 @@ public sealed class CompleteWaitsOutRestartCheckTests : IDisposable
         _upAt = started + downFor;
         var client = new ControlPlaneClient(_probe, SliceHarness.Json,
             CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), InMemoryHumanTokenStore.WithToken(), _ => ValueTask.FromResult((RepoName?)null)), handler: api);
-        var desk = new RecipeDesk(client, TextReader.Null, Ensure,
+        var desk = new WorkflowDesk(client, TextReader.Null, Ensure,
             launched ? static name => name == "AW_SINDRI_LAUNCH_SECRET" ? "a-secret" : null : null);
         await using var services = new ServiceCollection().AddSingleton<TimeProvider>(_clock).BuildServiceProvider();
         var run = CompleteCommand.Run(Args(), desk, services, new Output(_out, _errorShared, SliceHarness.Json), Token);

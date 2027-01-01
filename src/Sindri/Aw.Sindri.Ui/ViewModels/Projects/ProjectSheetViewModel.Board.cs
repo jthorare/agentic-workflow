@@ -1,3 +1,5 @@
+using Aw.Sindri.Ui.Api.Boards;
+
 namespace Aw.Sindri.Ui.ViewModels.Projects;
 
 /// <summary>Creating a project-backed board directly from a Linear project's sheet (<see cref="ProjectSheetViewModel"/>, continued; issue 5524).</summary>
@@ -29,7 +31,7 @@ internal sealed partial class ProjectSheetViewModel
         {
             var rawName = UntrustedText.Line(one.Project.Name);
             var name = rawName.Length > 80 ? rawName[..80].TrimEnd() : rawName;
-            var created = await Api.CreateBoard(url, name, repo: null, projectKey: one.Project.Id, cancellationToken).ConfigureAwait(true);
+            var created = await Api.CreateBoard(url, new CreateBoardBody(name, ProjectKey: one.Project.Id), cancellationToken).ConfigureAwait(true);
             if (created.IsError)
             {
                 SaveError = Labels.BoardActionFailed("create the board", created.Error);

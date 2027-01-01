@@ -6,7 +6,7 @@ namespace Aw.Judge.Testing;
 
 /// <summary>
 /// The IJudgeConfigStore contract: the same tests run against the in-memory fake and every real adapter
-/// (.agents/rules/csharp.md, Seams). A derived class supplies a fresh, empty store and one that can't be written.
+/// (.agents/rules/csharp-aot-di.md, Seams). A derived class supplies a fresh, empty store and one that can't be written.
 /// </summary>
 public abstract class JudgeConfigStoreContract
 {

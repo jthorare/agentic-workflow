@@ -25,16 +25,23 @@ internal sealed partial class PhoneView : UserControl
     public PhoneView()
     {
         InitializeComponent();
+
+        // why: FluentOverrides turns a stock control's own movement off under this class
+        ResourcesChanged += (_, _) => Classes.Set("reduce-motion", this.TryFindResource("Phone.LessMotion", out var still) && still is true);
         _finger = new Finger(Composing);
         AddHandler(BoxRow.UnderChangedEvent, (_, _) => Composing());
         AddHandler(KeyDownEvent, OnReturn);
         // why: a long press that began before the app left is still timed and would open its menu over the cover
         AddHandler(ContextRequestedEvent, (_, e) => e.Handled |= Shade.IsVisible, RoutingStrategies.Tunnel);
         AddHandler(GotFocusEvent, OnFocus);
-        AddHandler(LostFocusEvent, (_, _) => Composing());
+        AddHandler(LostFocusEvent, OnLostFocus);
         AddHandler(LosingFocusEvent, OnLosingFocus);
+        AddHandler(HoldingEvent, OnHeld, handledEventsToo: true);
+        AddHandler(ScrollGestureEvent, OnScrolled, handledEventsToo: true);
         AddHandler(TappedEvent, OnTapped, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
+        // why: a lift gives the focus to what the finger is on, which for a box's own rolling text is the box
+        AddHandler(PointerReleasedEvent, (_, e) => e.Handled |= CoastGuard.Lifts(e.Pointer), RoutingStrategies.Tunnel);
         // why: a box grows with its text, which pushes the button under it down behind the keyboard
         AddHandler(TextBox.TextChangedEvent, (_, _) => KeepInView());
         Cover.PropertyChanged += (_, e) =>
@@ -77,6 +84,7 @@ internal sealed partial class PhoneView : UserControl
         _top = TopLevel.GetTopLevel(this);
         _top?.AddHandler(PointerPressedEvent, OnBubblePressed, RoutingStrategies.Tunnel);
         Fit();
+        Speak();
     }
 
     /// <inheritdoc />
@@ -85,6 +93,7 @@ internal sealed partial class PhoneView : UserControl
         _insets?.SafeAreaChanged -= OnEdges;
         _keyboard?.StateChanged -= OnKeyboard;
         _finger.Stop();
+        Hush();
         _top?.RemoveHandler(PointerPressedEvent, OnBubblePressed);
         base.OnDetachedFromVisualTree(e);
     }
@@ -96,6 +105,7 @@ internal sealed partial class PhoneView : UserControl
 
         // why: folding the phone changes the height that the keyboard's place is measured against
         Fit();
+        CloseBubble();
     }
 
     // why: with the keyboard already up, a box that takes the focus raises no keyboard event, and its button can be behind the keyboard. A tap
@@ -119,23 +129,12 @@ internal sealed partial class PhoneView : UserControl
         }
     }
 
-    // why: a box that loses its focus keeps its handles and its Cut/Copy/Paste bubble while the bubble is open, so that the bubble's buttons can
-    // take the focus. The keyboard's Done key takes it with no touch that would close the bubble, so both stayed over the text.
-    private static void OnLosingFocus(object? sender, FocusChangingEventArgs e)
-    {
-        // why: all boxes share one bubble, which a long press may already have opened on the box that gets the focus
-        if (e is { Source: TextBox { ContextFlyout: { } bubble } box, NewFocusedElement: not MenuItem } && bubble.Target == box)
-        {
-            bubble.Hide();
-        }
-    }
-
     // why: an iPhone keyboard has no key that hides it, and the tab bar is away while it is up. As in iPhone apps, a tap beside the controls puts
     // it away. A drag that scrolls raises no tap. The controls are looked for under the finger, so that a disabled one counts too.
     private void OnTapped(object? sender, TappedEventArgs e)
     {
         // why: the source too, for a button that hid itself on this very tap, as the paste question's do
-        if (!Classes.Contains("typing") || IsControl(e.Source as Visual) || this.GetVisualsAt(e.GetPosition(this)).Any(IsControl))
+        if (CoastGuard.Stopped(e.Pointer) || !Classes.Contains("typing") || IsControl(e.Source as Visual) || this.GetVisualsAt(e.GetPosition(this)).Any(IsControl))
         {
             return;
         }
@@ -162,12 +161,16 @@ internal sealed partial class PhoneView : UserControl
     // would send a half-typed reply. That press is nobody's; the platform says how close in time and place makes it the second.
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_closed && e.ClickCount > 1)
+        // why: handled, so that nothing on the way to the list lights up, clicks or takes the focus
+        var consumed = CoastGuard.Stops(e);
+        if (consumed || (_closed && e.ClickCount > 1))
         {
             e.Handled = true;
         }
 
-        _closed = false;
+        // why: a replayed press still needs to know if dismissing the keyboard moved a button under the finger
+        _closed &= consumed;
+        _held = null;
         _away?.Dispose();
     }
 
@@ -190,6 +193,7 @@ internal sealed partial class PhoneView : UserControl
     internal void Fit(Thickness edges, double keyboard)
     {
         // The keyboard covers the bottom edge, so the larger of the two counts, never their sum.
+        Notice.Margin = new Thickness(edges.Left, 0, edges.Right, 0);
         Slot.Margin = Cover.Margin = new Thickness(edges.Left, edges.Top, edges.Right, Math.Max(edges.Bottom, keyboard));
 
         // Home's banner and tab bar paint to the screen's edges, over that margin; what is on them stays inside it.

@@ -61,6 +61,10 @@ public sealed record LaunchRequest(
     [System.Text.Json.Serialization.JsonIgnore]
     public string? Instructions { get; init; }
 
+    /// <summary>The brief of the card's column, which the prompt hook adds to the first message, or null. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? ColumnBrief { get; init; }
+
     /// <summary>True when an attended launch on tmux opens no viewer window, because the card that asked for it shows the terminal. Another host still opens its viewer. Everything else an attended launch gets, it still gets. Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool NoViewer { get; init; }
@@ -88,6 +92,14 @@ public sealed record LaunchRequest(
     /// <summary>True when the owner's approval for this repo covers the Step's <see cref="StepPolicy.Github"/> ask (skill flows spec D7). Nothing sets it yet. Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool GithubPushApproved { get; init; }
+
+    /// <summary>The model an attended launch asks for (issue 5696), or null. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? Model { get; init; }
+
+    /// <summary>The effort an attended launch asks for (issue 5696), or null. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? Effort { get; init; }
 
     /// <summary>Null, or the resolved non-protected head branch name of a PR-scoped skill Step (e.g. 'pr-champion', 'address-review'): allowed in the sandbox pre-push hook and exposed as <see cref="PrReference.HeadBranchVariable"/>. Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]

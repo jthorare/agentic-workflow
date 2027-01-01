@@ -156,6 +156,26 @@ public sealed class MapBuildGateWaitTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_waiter_that_is_slow_to_arm_its_next_slice_still_gives_up_on_time()
+    {
+        // A busy computer can stop the waiter's thread while it makes its next 5-min timer.
+        using var never = new ManualResetEventSlim();
+        var clock = new SliceClock(arming: () => never.Wait(TimeSpan.FromMilliseconds(20), Ct));
+        using var gate = new MapBuildGate(clock);
+        using var holder = (await gate.Enter("JOB-A", progress: null, Ct)).Value;
+        var second = gate.Enter("JOB-B", progress: null, Ct).AsTask();
+
+        for (var minute = 1; minute <= 31 && !second.IsCompleted; minute++)
+        {
+            clock.Advance(TimeSpan.FromMinutes(1));
+            await clock.Settle(second, Ct);
+        }
+
+        Assert.True(second.IsCompleted, "the wait is still going 31 min in");
+        Assert.Equal(ContextErrors.MapBuildWaitTimedOut.Code, (await second).Error.Code);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_cancelled_caller_token_still_throws()
     {
         using var gate = new MapBuildGate(_clock);

@@ -14,4 +14,7 @@ public sealed record BoardSettled(BoardCardId Card, string Column, IReadOnlyList
 
     /// <summary>The worktrees that stay, each a line with the folder and the reason: changes, commits that are not pushed, an agent in it, a lock, ignored files a remove would delete.</summary>
     public IReadOnlyList<string> Kept { get; init; } = [];
+
+    /// <summary>Why the card stayed, when it was not settled; empty otherwise.</summary>
+    public string Note { get; init; } = string.Empty;
 }

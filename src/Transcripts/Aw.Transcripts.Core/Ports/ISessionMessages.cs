@@ -10,7 +10,7 @@ public interface ISessionMessages
     /// <param name="after">The <see cref="SessionMessage.Seq"/> of the last message the caller has; null for the newest messages.</param>
     /// <param name="most">The most messages to answer.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The messages; null when no Claude Code or Codex transcript of that session can be read.</returns>
+    /// <returns>The messages; null when no Claude Code, Codex or Antigravity transcript of that session can be read.</returns>
     public ValueTask<SessionMessages?> Read(string agentSession, long? after, int most, CancellationToken cancellationToken);
 
     /// <summary>The newest messages before a place, read backwards from it in a bounded window.</summary>

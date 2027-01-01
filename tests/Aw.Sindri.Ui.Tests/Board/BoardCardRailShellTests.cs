@@ -307,6 +307,25 @@ public sealed class BoardCardRailShellTests : FrameHost
         await Until(window, () => Panel(window).ChatTerminal.IsKeyboardFocusWithin);
     });
 
+    // issue 7235: pressing a card's workflow notice on Home opens that card on its board
+    [Fact]
+    public Task A_click_on_a_card_notice_opens_the_card() => OnRail(Running, open: false, async (window, shell) =>
+    {
+        shell.GoTo(PageId.Home);
+        Settle(window);
+        shell.ShowNeedsYou(NeedsYouMapper.Map(new NeedsYouList([new NeedsYouRowView("workflow-notify:board-plan-build@1:1:tell", "workflow-notify", "workflow · note", new SubjectRefView("workflow-run", "board-plan-build.1:1"), Item: null, "#7235 Print the delivery list",
+            "Fixed the Home notice title.", Repo: null, "pulse", Clock.GetUtcNow(), RecordedOnly: false, Notice: null, AnswerKind: null, PrimaryAction: "MarkWorkflowRunSeen", ["MarkWorkflowRunSeen"], "sindri wf seen board-plan-build@1:1",
+            Chip: null, Open: new NeedsYouOpenView("card/brd_1/crd_1", "Open the card"))], Empty: null, new AsOfView(1, 1, Clock.GetUtcNow(), Rebuilding: false, Stalled: false)), new CommandList([]), new HomeCounts(0, 0, 0)));
+
+        var notice = Assert.Single(shell.Notices.Rows);
+        Assert.Equal("#7235 Print the delivery list", notice.Title);
+        Assert.Equal("board-plan-build", notice.Workflow);
+
+        shell.OpenNotice(notice);
+
+        await Until(window, () => shell.Board.IsBoard && shell.IsWork && shell.Board.SelectedCard?.Id == "crd_1");
+    });
+
     [Theory]
     [InlineData("card/brd_1/crd_9")]
     [InlineData("card/brd_9/crd_1")]

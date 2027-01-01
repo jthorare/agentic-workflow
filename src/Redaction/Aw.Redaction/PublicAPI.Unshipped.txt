@@ -97,3 +97,23 @@ static Aw.Redaction.ExtraPatternError.operator ==(Aw.Redaction.ExtraPatternError
 static Aw.Redaction.Redactor.Create(System.Collections.Generic.IReadOnlyList<Aw.Redaction.ExtraPattern!>! extraPatterns, System.TimeSpan matchTimeout, System.TimeProvider! clock) -> Aw.Redaction.RedactorResult!
 Aw.Redaction.Redactor.RulesDigest.get -> string!
 Aw.Redaction.Redactor.FixedPrefixRules.get -> Aw.Redaction.Redactor!
+Aw.Redaction.Cleaned
+Aw.Redaction.Cleaned.Equals(Aw.Redaction.Cleaned? other) -> bool
+Aw.Redaction.Cleaned.Text.get -> string!
+Aw.Redaction.RecordCleaner
+Aw.Redaction.RecordCleaner.Form(string! pairs) -> Aw.Redaction.Cleaned!
+Aw.Redaction.RecordCleaner.Header(string! name, string! value) -> Aw.Redaction.Cleaned!
+Aw.Redaction.RecordCleaner.Json(string! json) -> Aw.Redaction.Cleaned!
+Aw.Redaction.RecordCleaner.Lines(System.Collections.Generic.IReadOnlyList<string!>! lines) -> Aw.Redaction.Cleaned!
+Aw.Redaction.RecordCleaner.RecordCleaner(Aw.Redaction.IRedactor! redactor) -> void
+Aw.Redaction.RecordCleaner.Text(string! text) -> Aw.Redaction.Cleaned!
+Aw.Redaction.RecordCleaner.Url(string! url) -> Aw.Redaction.Cleaned!
+override Aw.Redaction.Cleaned.Equals(object? obj) -> bool
+override Aw.Redaction.Cleaned.GetHashCode() -> int
+override Aw.Redaction.Cleaned.ToString() -> string!
+static Aw.Redaction.RecordCleaner.Default.get -> Aw.Redaction.RecordCleaner!
+Aw.Redaction.KeyedIdScrambler
+Aw.Redaction.KeyedIdScrambler.KeyedIdScrambler(byte[]! secret) -> void
+Aw.Redaction.KeyedIdScrambler.Scramble(string! id, string! prefix = "f") -> Aw.Redaction.Cleaned!
+Aw.Redaction.SqlNormalizer
+static Aw.Redaction.SqlNormalizer.Normalize(string! sql) -> Aw.Redaction.Cleaned!

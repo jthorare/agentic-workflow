@@ -56,6 +56,30 @@ internal sealed partial class FakeSindriApi
         return Task.FromResult(Answer<SessionView>(api, SessionRoutes.One(provider, id), SessionOneAnswer(provider, id)));
     }
 
+    private readonly List<string> _removedSessionWorktrees = [];
+
+    /// <summary>When set, RemoveSessionWorktree answers this refusal.</summary>
+    public Error? RemoveSessionWorktreeError { get; set; }
+
+    /// <summary>When set, RemoveSessionWorktree records its call and then waits for it.</summary>
+    public TaskCompletionSource? RemoveSessionWorktreeGate { get; set; }
+
+    /// <summary>Every act id RemoveSessionWorktree was asked for, in order.</summary>
+    public IReadOnlyList<string> RemovedSessionWorktrees { get { lock (_gate) { return [.. _removedSessionWorktrees]; } } }
+
+    public async Task<Result<RemovedSessionWorktree>> RemoveSessionWorktree(Uri api, string actId, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            _removedSessionWorktrees.Add(actId);
+        }
+
+        await WaitFor(RemoveSessionWorktreeGate, cancellationToken).ConfigureAwait(false);
+        return RemoveSessionWorktreeError is { } refused ? refused
+            : NotReceived<RemovedSessionWorktree>(api) is { } unanswered ? unanswered
+            : new RemovedSessionWorktree(actId, "/work/wt/" + actId);
+    }
+
     private readonly List<string> _endedMessageCalls = [];
 
     /// <summary>What GET /sessions/{provider}/{id}/last-message answers.</summary>

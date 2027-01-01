@@ -7,7 +7,11 @@ internal static class MissionPacketFixture
 {
     internal static readonly string[] RepoFiles = ["src/a.cs", "src/b.cs", "src/Usage.cs"];
 
-    internal static string Task(string id, string deps, string writes) => $$"""{"id":"{{id}}","workstream":"W1","title":"Stage {{id}}","deps":[{{deps}}],"size":"S","writeScope":[{{writes}}], "readSeeds":[],"acceptance":[{"id":"E1","text":"Given the repo, when the stage runs, then it works","evidence":["a test"]}], "budget":{"tokens":1000,"wallMinutes":30} }""";
+    internal static string Task(string id, string deps, string writes, string? proof = """{"objective":["dotnet test --project tests/Aw.Sindri.Tests"]}""")
+    {
+        var proofField = proof is null ? "" : $",\"proofOfCompletion\":{proof}";
+        return $$"""{"id":"{{id}}","workstream":"W1","title":"Stage {{id}}","deps":[{{deps}}],"size":"S","writeScope":[{{writes}}],"readSeeds":[],"acceptance":[{"id":"E1","text":"Given the repo, when the stage runs, then it works","evidence":["a test"]}],"budget":{"tokens":1000,"wallMinutes":30}{{proofField}}}""";
+    }
 
     internal static ImportMissionRequest Request(string first, string second, string[]? shared = null, string mergeSuggest = "me") => new(
         "owner/repo",

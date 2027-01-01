@@ -191,6 +191,18 @@ function buildSetting(tree, c) {
   return { found: tree.hasLiteral(BUILD_FILES, c.id), where: BUILD_FILES.join(", ") };
 }
 
+// analyzerPackage(tree, name) — how the build loads an analyzer package: a GlobalPackageReference (every project), or a
+// PackageReference in Directory.Build.targets inside an ItemGroup whose Condition reads an opt-in property (the projects
+// that set it to true). An unconditional or commented-out reference is neither; null when nothing loads it.
+function analyzerPackage(tree, name) {
+  const ref = (tag) => new RegExp(`<${tag}\\s[^>]*Include="${escapeRe(name)}"`);
+  if (ref("GlobalPackageReference").test(tree.text("Directory.Packages.props") ?? "")) return name;
+  for (const [, prop, body] of (tree.text("Directory.Build.targets") ?? "").matchAll(/<ItemGroup\s+Condition="'\$\((\w+)\)'\s*==\s*'true'"\s*>([\s\S]*?)<\/ItemGroup>/g)) {
+    if (ref("PackageReference").test(body)) return `${name} (projects with ${prop}=true)`;
+  }
+  return null;
+}
+
 function analyzer(tree, c) {
   const want = c.severity ? [c.severity] : ["error", "warning"];
   if (/^AW[0-9]{4}$/.test(c.id) && !tree.hasToken(["src/Aw.Analyzers"], c.id)) {
@@ -204,12 +216,12 @@ function analyzer(tree, c) {
       : { found: false, where: `.editorconfig (the root .editorconfig sets severity ${set}; the check needs ${want.join(" or ")})` };
   }
   if (c.via !== "baseline") return { found: false, where: `.editorconfig (no dotnet_diagnostic.${c.id}.severity = ${want.join("|")} line; add one, or mark the check via: baseline with its package)` };
-  const pkg = new RegExp(`<GlobalPackageReference\\s[^>]*Include="${escapeRe(c.package)}"`).test(tree.text("Directory.Packages.props") ?? "");
+  const pkg = analyzerPackage(tree, c.package);
   const cat = sev.categories.get(c.category.toLowerCase());
   if (sev.bulk !== "error") return { found: false, where: ".editorconfig (no bulk dotnet_analyzer_diagnostic.severity = error line in a general C# section for the baseline)" };
-  if (!pkg) return { found: false, where: `Directory.Packages.props (no GlobalPackageReference to ${c.package})` };
+  if (!pkg) return { found: false, where: `Directory.Packages.props (no GlobalPackageReference to ${c.package}, and no PackageReference to it in an opt-in ItemGroup of Directory.Build.targets)` };
   if (cat !== undefined && cat !== "error") return { found: false, where: `.editorconfig (dotnet_analyzer_diagnostic.category-${c.category}.severity = ${cat} turns the baseline off)` };
-  return { found: true, where: `.editorconfig bulk baseline + ${c.package}` };
+  return { found: true, where: `.editorconfig bulk baseline + ${pkg}` };
 }
 
 function bannedSymbols(tree, c) {

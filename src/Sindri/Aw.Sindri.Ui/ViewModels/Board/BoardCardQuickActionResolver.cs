@@ -101,6 +101,7 @@ internal static partial class BoardCardQuickActionResolver
         AddResumeMenuItem(items, card, context.Columns);
         AddWorkflowMenuItems(items, card.Column, boundSlug);
         AddHandsOffMenuItem(items, card);
+        AddIssueMenuItem(items, card);
         AddRexMenuItem(items, card);
         AddRemoveMenuItem(items, card);
         return items;

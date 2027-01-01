@@ -6,7 +6,7 @@
        Aw.Sindri.Infrastructure its types stay internal (ARCH-INFRA-001).
        AwAotCompatible=false: the Temporal .NET SDK has no trimming or NativeAOT support (temporalio/sdk-dotnet#286),
        so this one project opts out; every other Sindri library keeps IsAotCompatible=true, and the host that references
-       it publishes framework-dependent (.agents/rules/csharp.md "AOT scope"). -->
+       it publishes framework-dependent (.agents/rules/csharp-aot-di.md "AOT scope"). -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Aw.Sindri.Infrastructure.Workflows</RootNamespace>

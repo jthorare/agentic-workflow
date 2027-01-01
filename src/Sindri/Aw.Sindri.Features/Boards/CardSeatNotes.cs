@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
@@ -7,8 +8,14 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Why a message on a card waits, for the card's seat.</summary>
-internal sealed class CardSeatNotes(CardAgentResume resume, ITextScrubber scrubber, CardResumeGate? gate = null)
+internal sealed class CardSeatNotes(CardAgentResume resume, ITextScrubber scrubber, CardResumeGate? gate = null, CardWakeTurns? turns = null)
 {
+    /// <summary>Why the card takes no message while an earlier one is uncertain, or null.</summary>
+    internal CardSeatRefusal? Held(BoardCardDetail card, IReadOnlyList<CardWake> open) => CardWakeSentences.Held(card.Card.Id, open, turns);
+
+    /// <summary>What a message to a resumed agent without an input box says, or null.</summary>
+    internal string? NotReady(string? live) => live is not null && turns?.Unready(LaunchId.From(live)) == true ? CardWakeSentences.NotReady : null;
+
     internal ValueTask<Result<CardAgentSeat>> Failure(IViewReader views, BoardCardDetail card, CardAgentSeat seat, CancellationToken cancellationToken) =>
         CardStartFailure.Tell(views, scrubber, card, seat, cancellationToken);
 
@@ -32,6 +39,18 @@ internal sealed class CardSeatNotes(CardAgentResume resume, ITextScrubber scrubb
 
     private static Result<string?> Unheld(Error? error) => error is { } failed ? failed : Results.Success<string?>(value: null);
 
+    /// <summary>Whether the ended agent never comes back, so the card offers Start and no Resume.</summary>
+    internal async ValueTask<Result<bool>> NeverBack(LaunchRow gone, CancellationToken cancellationToken)
+    {
+        if (gate is null)
+        {
+            return false;
+        }
+
+        var permanent = await gate.Permanent(gone, cancellationToken).ConfigureAwait(false);
+        return permanent.IsError ? permanent.Error : permanent.Value is { ForGood: true };
+    }
+
     // a resume that is asked for already is held by nothing
     private async ValueTask<Result<string?>> Holding(LaunchRow gone, CancellationToken cancellationToken)
     {
@@ -41,12 +60,7 @@ internal sealed class CardSeatNotes(CardAgentResume resume, ITextScrubber scrubb
             return Unheld(next.IsError && !CardAgentStarts.Lost(next.Error) ? next.Error : null);
         }
 
-        if (!CardAgents.ComesBackUnasked(gone.Target.Value))
-        {
-            return CardAgents.OnlyByPress(gone.Target.Value).Note;
-        }
-
-        var hold = gate is null ? Results.Success<CardResumeHold?>(value: null) : await gate.Blocks(gone, cancellationToken).ConfigureAwait(false);
+        var hold = await CardResumeGate.Holds(gate, gone, pressed: false, cancellationToken).ConfigureAwait(false);
         return hold.IsError ? hold.Error : hold.Value?.Note;
     }
 }

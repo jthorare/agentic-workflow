@@ -85,7 +85,13 @@ echo $$ > "$POD/ui.pid"
 end=$((SECONDS + 120))   # bounded: the test's temp dir going away ends it too
 while [ ! -e "$STOP" ] && [ -d "$POD" ] && [ "$SECONDS" -lt "$end" ]; do sleep 0.1; done
 EOS
-chmod +x "$WORK/bin/kubectl" "$WORK/bin/sindri-ui"
+# mv, slowed on demand: with $POD/slow-mv each replaced file is followed by a pause, so a reader gets between the two files of the mirror home
+cat > "$WORK/bin/mv" <<EOS
+#!/usr/bin/env bash
+"$(command -v mv)" "\$@" || exit
+[ ! -e "\$POD/slow-mv" ] || sleep 1
+EOS
+chmod +x "$WORK/bin/kubectl" "$WORK/bin/sindri-ui" "$WORK/bin/mv"
 export AW_SINDRI_UI="$WORK/bin/sindri-ui"
 mirror_dir() { ls -d "$TMPDIR"/aw-sindri-pod.* 2>/dev/null | head -1; }
 MIRROR=""
@@ -138,10 +144,13 @@ check "connect: forwards the pod's own port on the chosen context and namespace"
   "$(count 'kubectl --context kind-test --namespace sindri port-forward pod/sindri-0 47480:47480')" "1"
 
 # --- the pod restarts: new pid, epoch and token
+# The new epoch says that the whole home is there: a reader that sees it, as the app does, reads the token next.
+touch "$POD/slow-mv"
 pod_state 52 8 tok-two 47480
 waitfor 10 has_epoch 8; check "restart: the mirror home is rewritten with the new epoch" "$?" "0"
 check "restart: pid and token follow" "$(jq -r .pid "$MIRROR/control.json"):$(cat "$MIRROR/auth/human.token")" "52:tok-two"
 check "restart: files stay 0600" "$(mode "$MIRROR/control.json"):$(mode "$MIRROR/auth/human.token")" "600:600"
+rm -f "$POD/slow-mv"
 
 # --- the pod's port changes: the forward is restarted on the new port
 pod_state 52 9 tok-two 47481

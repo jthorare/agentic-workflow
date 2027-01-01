@@ -301,6 +301,9 @@ public sealed class MacProcessLocationsTests
     [Theory, Trait("Lane", "unit")]
     [InlineData("cwd", "vnode: process unavailable")]
     [InlineData("txt", "vnode: FD unavailable")]
+    // both seen on a busy Mac: lsof was refused by a process that was ending
+    [InlineData("txt", "region info error: Operation not permitted")]
+    [InlineData("err", "FD info error: Operation not permitted")]
     public async Task What_cwd_and_txt_could_not_give_is_scanned_again_and_never_skipped(string fd, string text)
     {
         var once = Scans(Holding(text, fd, ""), Holding("/w/file"));
@@ -313,5 +316,21 @@ public sealed class MacProcessLocationsTests
         Assert.Equal(2, once.Requests.Count);
         Assert.Contains(text, refused.Error.Message, StringComparison.Ordinal);
         Assert.Equal(3, always.Requests.Count);
+    }
+
+    // with a type, such a text was once taken for a file's name and ended the sweep at once
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("cwd", "DIR")]
+    [InlineData("3", "REG")]
+    [InlineData("3", "PIPE")]
+    public async Task An_info_error_on_a_descriptor_with_a_type_is_scanned_again(string fd, string type)
+    {
+        var runner = Scans(Holding("pipe info error: Bad file descriptor", fd, type), Holding("/w/file"));
+
+        var scan = await Make(runner).Locations(["/w"], TestContext.Current.CancellationToken);
+
+        Assert.True(scan.IsSuccess, scan.IsError ? scan.Error.Message : string.Empty);
+        Assert.Equal(["/w/file"], Assert.Single(scan.Value, p => p.Pid == 600).Paths);
+        Assert.Equal(2, runner.Requests.Count);
     }
 }

@@ -35,7 +35,7 @@ internal sealed class FileSessionMessages(TranscriptsSettings settings, Transcri
     public ValueTask<SessionMessages?> ReadBefore(string agentSession, long before, int most, CancellationToken cancellationToken) =>
         Following(agentSession, file => file.PageBefore(before, most, cancellationToken), cancellationToken);
 
-    private async ValueTask<SessionMessages?> Following(string agentSession, Func<FollowedFile, ValueTask<SessionMessages?>> page, CancellationToken cancellationToken)
+    private async ValueTask<SessionMessages?> Following(string agentSession, Func<IFollowed, ValueTask<SessionMessages?>> page, CancellationToken cancellationToken)
     {
         if (Followed(agentSession) is not { } held)
         {
@@ -91,7 +91,7 @@ internal sealed class FileSessionMessages(TranscriptsSettings settings, Transcri
         var found = TranscriptFileFinder.Find(settings.Roots).Where(f => Holds(f, agentSession)).MaxBy(static f => f.ModifiedAt);
         if (found is not null)
         {
-            return new Held(new FollowedFile(found, reader), found.Provider);
+            return new Held(reader.Following(found), found.Provider);
         }
 
         lock (_lists)
@@ -110,16 +110,17 @@ internal sealed class FileSessionMessages(TranscriptsSettings settings, Transcri
         {
             TranscriptProvider.ClaudeCode => string.Equals(name, agentSession, StringComparison.OrdinalIgnoreCase),
             TranscriptProvider.Codex => Guid.TryParseExact(agentSession, "D", out _) && name.EndsWith("-" + agentSession, StringComparison.OrdinalIgnoreCase),
-            TranscriptProvider.Antigravity or TranscriptProvider.Cursor => false,
+            TranscriptProvider.Antigravity => Guid.TryParseExact(agentSession, "D", out _) && string.Equals(name, agentSession, StringComparison.OrdinalIgnoreCase),
+            TranscriptProvider.Cursor => false,
             _ => false,
         };
     }
 
     // why: a followed file is read by one caller at a time
     [SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "Its wait handle is never made, and a dropped entry may still be in a read.")]
-    private sealed class Held(FollowedFile file, TranscriptProvider provider)
+    private sealed class Held(IFollowed file, TranscriptProvider provider)
     {
-        public FollowedFile File { get; } = file;
+        public IFollowed File { get; } = file;
 
         public TranscriptProvider Provider { get; } = provider;
 

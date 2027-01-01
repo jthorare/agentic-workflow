@@ -18,6 +18,9 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
 
     internal static readonly TimeSpan Every = TimeSpan.FromSeconds(5);
 
+    /// <summary>What shows until the first read answers.</summary>
+    internal const string Loading = "Loading…";
+
     internal const string NoSessions = "No sessions running. Agent sessions on your computer show here as soon as one starts.";
 
     private const string Ended = "ended";
@@ -29,8 +32,9 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     private string? _selected;
     private string? _first;   // the leftmost shown session: a row that leaves before it doesn't move the panes
     private readonly TimeProvider _clock;
+    private readonly Action<string, WallTarget>? _chat;
     private CancellationTokenSource? _reading;
-    private string _pilled = string.Empty;
+    private readonly ObservableCollection<WallPill> _pills = [];
     private int _columns = 1;
     private bool _shown;
     private bool _keep;   // the next Hide leaves the pictures
@@ -38,17 +42,19 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
 
     /// <summary>The wall of the connected computer.</summary>
     /// <param name="context">What a tab of that computer gets.</param>
+    /// <param name="chat">Puts the chat with a session over the tabs, under its name; null for a wall that offers none.</param>
     /// <returns>The wall.</returns>
-    internal static PhoneWallViewModel For(PhoneTabContext context) => new(
-        token => context.Api.Sessions(context.Address(), new SessionQuery(), token), PhoneTerminal.For(context), context.Clock);
+    internal static PhoneWallViewModel For(PhoneTabContext context, Action<string, WallTarget>? chat = null) => new(
+        token => context.Api.Sessions(context.Address(), new SessionQuery(), token), PhoneTerminal.For(context), context.Clock, chat);
 
     /// <summary>A wall over one computer's sessions.</summary>
     /// <param name="list">Reads the live sessions.</param>
     /// <param name="open">Opens a terminal of one session.</param>
     /// <param name="clock">Times the reads while the tab is up.</param>
-    internal PhoneWallViewModel(Func<CancellationToken, Task<Result<SessionList>>> list, Func<WallTarget, IWallTerminal> open, TimeProvider? clock = null)
+    /// <param name="chat">Puts the chat with a session over the tabs, under its name; null for a wall that offers none.</param>
+    internal PhoneWallViewModel(Func<CancellationToken, Task<Result<SessionList>>> list, Func<WallTarget, IWallTerminal> open, TimeProvider? clock = null, Action<string, WallTarget>? chat = null)
     {
-        (_list, _open, _clock) = (list, open, clock ?? TimeProvider.System);
+        (_list, _open, _clock, _chat) = (list, open, clock ?? TimeProvider.System, chat);
         Reload = new PhoneCommand(() => Refresh(CancellationToken.None));
     }
 
@@ -56,13 +62,25 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     public PhoneCommand Reload { get; }
 
     /// <summary>Gets one pill per session.</summary>
-    public IReadOnlyList<WallPill> Pills { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<WallPill> Pills => _pills;
 
     /// <summary>Gets the terminals that show, left to right. A pane that stays keeps its control, so its scroll position stays too.</summary>
     public ObservableCollection<WallPane> Panes { get; } = [];
 
     /// <summary>Gets the line that says why there is no pane or no fresh list; empty otherwise.</summary>
-    public string Message { get; private set => Set(ref field, value); } = string.Empty;
+    public string Message
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(OffersStart));
+            OnChanged(nameof(OffersPlus));
+        }
+    } = Loading;
+
+    /// <summary>Gets a value indicating whether the last read failed, so that a person can ask again.</summary>
+    public bool CanRetry { get; private set => Set(ref field, value); }
 
     /// <inheritdoc />
     public void Shown(bool on)
@@ -154,6 +172,10 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         }
 
         Sync();
+        if (_sessions.Count == 0 && Message.Length == 0)
+        {
+            Message = Loading;   // no pane is left, and the next read has not answered
+        }
     }
 
     /// <summary>Reads the sessions again. A failed read keeps what shows; one that fails while the wall is off the screen says nothing.</summary>
@@ -165,12 +187,19 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         if (read.IsError)
         {
             // why: a read that ran when the link went fails too, and its line would push the pictures down
-            Message = _shown ? "Couldn't read the sessions: " + read.Error.Message : Message;
+            if (_shown)
+            {
+                (Message, CanRetry) = ("Couldn't read the sessions: " + read.Error.Message, true);
+                _sessions = [.. _sessions.Select(static s => s with { Asking = null })];   // the question may be answered by now
+                Sync();
+            }
+
             return;
         }
 
+        FollowStarted(read.Value.Sessions);
         _sessions = KeepingEnded(read.Value.Sessions);
-        Message = _sessions.Count == 0 ? NoSessions : string.Empty;
+        (Message, CanRetry) = (_sessions.Count == 0 ? NoSessions : string.Empty, false);
         if (!_sessions.Exists(s => string.Equals(s.Ref, _selected, StringComparison.Ordinal)))
         {
             _selected = _sessions.Count > 0 ? _sessions[0].Ref : null;

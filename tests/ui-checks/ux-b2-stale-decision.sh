@@ -12,6 +12,7 @@ unset TMUX
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 FIXTURE="$ROOT/scripts/sindri-ui-fixture.sh"
+source "$ROOT/tests/ui-checks/fixture-lib.sh"
 PROVE="$ROOT/scripts/sindri-prove.sh"
 DRIVER="$ROOT/scripts/aw-ui-driver.sh"
 TMP_ROOT="${TMPDIR:-/tmp}"
@@ -39,7 +40,7 @@ cleanup() {
   fi
   if [ -n "$app_pid" ]; then kill "$app_pid" 2>/dev/null || true; fi
   if [ -n "$APP_WRAPPER_PID" ]; then kill "$APP_WRAPPER_PID" 2>/dev/null || true; fi
-  bash "$FIXTURE" down >/dev/null 2>&1 || true
+  fixture_down
 }
 trap cleanup EXIT
 

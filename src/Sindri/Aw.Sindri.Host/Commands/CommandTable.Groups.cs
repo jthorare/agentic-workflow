@@ -59,7 +59,7 @@ internal static partial class CommandTable
         ["worktree" or "worktrees", ..] => new WorktreeVerbs(host.Client, host.Output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct),
         ["resources", ..] => new ResourceVerbs(host.Client, host.Output, (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct),
         ["toolkit" or "toolkits", ..] => new ToolkitVerbs(host.Client, host.Output, new JobFollower(host.Client, host.Output, host.Services.GetRequiredService<TimeProvider>()), (launch, c) => start.EnsureRunning(launch, c)).Run(args, ct, again),
-        ["workshop", ..] => new WorkshopVerbs(host.Client, host.Output, Directory.GetCurrentDirectory(), new KeyboardPrompt(Console.In, Console.Error, Interactive()), start.EnsureRunning).Run(args, ct),
+        ["workshop", ..] => new WorkshopVerbs(host.Client, host.Output, Directory.GetCurrentDirectory(), new KeyboardPrompt(Console.In, Console.Error, KeyboardPrompt.AtTerminal(Console.IsInputRedirected, Console.IsOutputRedirected, Console.IsErrorRedirected)), TimeProvider.System, start.EnsureRunning).Run(args, ct),
         ["mate", .. var mate] => new MateVerbs(host.Client, host.Output, start.EnsureRunning).Run(mate, ct),
         ["instructions", .. var said] => new InstructionsVerbs(host.Client, host.Output, Console.In, (launch, c) => start.EnsureRunning(launch, c)).Run(said, ct),
         ["digest", ..] => new DigestVerb(host.Client, host.Output, c => start.EnsureRunning(launch: false, c)).Run(args, ct),
@@ -78,7 +78,8 @@ internal static partial class CommandTable
         ["session", "bind", .. var rest] => await new BindAgentVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
         ["session", "focus-rex", .. var rest] => await new RexFocusVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
         ["gateway", .. var rest] => await new GatewayTokenVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
-        ["board", "list" or "show" or "create" or "archive" or "delete" or "sync" or "card" or "wall" or "numbers", ..] => await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
+        ["board", "list" or "show" or "create" or "archive" or "delete" or "settings" or "sync" or "card" or "wall" or "numbers" or "binding", ..] =>
+            await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
         _ => await UnknownVerb(args, output).ConfigureAwait(false),
     };
 

@@ -79,6 +79,7 @@ internal sealed partial class BoardHubViewModel
     private BoardCardViewModel Undrawn(BoardCardRowView row)
     {
         var card = new BoardCardViewModel(new BoardCardView(row), _ports);
+        card.SetRepo(Repo);
         card.SetQuickActionContext(QuickActionContext());
         return _cards[(0, row.Id)] = card;
     }

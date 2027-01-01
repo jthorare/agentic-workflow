@@ -11,6 +11,7 @@ internal sealed class WorktreeChangeCache
     private readonly Lock _gate = new();
     private readonly Dictionary<string, WorktreeScan> _scans = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IReadOnlySet<string>> _roots = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _skips = new(StringComparer.Ordinal);
 
     /// <summary>The scan of one worktree.</summary>
     /// <param name="worktree">The worktree id.</param>
@@ -33,6 +34,30 @@ internal sealed class WorktreeChangeCache
         }
     }
 
+    /// <summary>Remembers why a worktree was skipped.</summary>
+    /// <param name="worktree">The worktree id.</param>
+    /// <param name="reason">Why it can't be read.</param>
+    /// <returns>True when it was not skipped for this reason the last time, so the reason is worth a log line.</returns>
+    public bool NewSkip(string worktree, string reason)
+    {
+        lock (_gate)
+        {
+            var told = _skips.TryGetValue(worktree, out var last) && string.Equals(last, reason, StringComparison.Ordinal);
+            _skips[worktree] = reason;
+            return !told;
+        }
+    }
+
+    /// <summary>Forgets why a worktree was skipped, once it was read.</summary>
+    /// <param name="worktree">The worktree id.</param>
+    public void Readable(string worktree)
+    {
+        lock (_gate)
+        {
+            _ = _skips.Remove(worktree);
+        }
+    }
+
     /// <summary>Forgets every worktree not in <paramref name="active"/>.</summary>
     /// <param name="active">The ids still tracked and worth scanning.</param>
     public void Retain(IReadOnlySet<string> active)
@@ -42,6 +67,11 @@ internal sealed class WorktreeChangeCache
             foreach (var gone in _scans.Keys.Where(k => !active.Contains(k)).ToList())
             {
                 _ = _scans.Remove(gone);
+            }
+
+            foreach (var gone in _skips.Keys.Where(k => !active.Contains(k)).ToList())
+            {
+                _ = _skips.Remove(gone);
             }
         }
     }

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Aw.Kernel.Telemetry;
+using Aw.Sindri.Host.Listeners;
 using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Host.Remote;
 using Aw.Sindri.Host.Server;
@@ -21,9 +22,6 @@ internal static class LoopbackBinding
 {
     internal const string PortVariable = "AW_SINDRI_PORT";
 
-    /// <summary>The builder argument that keeps ASP.NET from watching the content root for appsettings changes.</summary>
-    internal const string NoConfigReload = "--hostBuilder:reloadConfigOnChange=false";
-
     internal static WebApplication Build(string[] args, Func<string, string?> environment, TimeProvider clock, Action<IServiceCollection>? configure = null)
     {
         if (args.Length > 0)
@@ -31,7 +29,7 @@ internal static class LoopbackBinding
             throw new ArgumentException("This host takes no command-line arguments: its address is fixed to loopback.", nameof(args));
         }
 
-        var builder = CreateBuilder();
+        var builder = LoopbackBuilder.Create();
         _ = builder.WebHost.UseKestrel(kestrel => Listen(kestrel, environment));
         _ = builder.Logging.ClearProviders();   // Kernel telemetry (AddKernelTelemetry in Compose) is the only logger: scrubbed JSON lines
         _ = Composition.Compose(builder.Services, environment, clock);
@@ -58,26 +56,6 @@ internal static class LoopbackBinding
             _ = kestrel.Configure(new ConfigurationBuilder().Add(remote).Build(), reloadOnChange: true)
                 .Endpoint(RemoteEndpointSource.Name, endpoint => endpoint.ListenOptions.Use(next => connection => remote.Track(connection, next)));   // so 'off' can cut what is left
         }
-    }
-
-    internal static WebApplicationBuilder CreateBuilder()
-    {
-        // The environment is pinned too: an inherited ASPNETCORE_ENVIRONMENT/DOTNET_ENVIRONMENT=Development would make
-        // the request binding throw instead of answering 400, turning bad input into a 500. The content root is the build
-        // folder, never the working directory: the builder's appsettings reload watcher walks and watches every folder
-        // under its root, so serve started in ~ never got to control.json (#2930). The host reads no file from it.
-        // The one argument turns that watcher off: each one is an inotify instance, a user gets 128, and a test run
-        // starts hundreds of hosts (#3459). Sources.Clear() below drops the argument again with every other source.
-        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
-        {
-            Args = [NoConfigReload],
-            EnvironmentName = Environments.Production,
-            ContentRootPath = AppContext.BaseDirectory,
-        });
-        builder.Configuration.Sources.Clear();   // drops the ASPNETCORE_/DOTNET_ environment and command-line sources
-        _ = builder.Configuration.AddInMemoryCollection();   // the host still writes its own settings somewhere
-        _ = builder.WebHost.PreferHostingUrls(preferHostingUrls: false);
-        return builder;
     }
 
     private static int PortFrom(Func<string, string?> environment)

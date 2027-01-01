@@ -38,9 +38,6 @@ internal sealed partial class TerminalViewViewModel : ObservableObject
     /// <summary>Raised when the view closes (Esc in the list, Close).</summary>
     internal event EventHandler? CloseRequested;
 
-    /// <summary>Raised by Remove worktree with the act id.</summary>
-    internal event EventHandler<TerminalActEventArgs>? RemoveWorktreeRequested;
-
     /// <summary>Raised by Discard session with the act id.</summary>
     internal event EventHandler<TerminalActEventArgs>? DiscardRequested;
 

@@ -19,7 +19,9 @@ internal sealed partial class PhoneMateView : UserControl
     {
         InitializeComponent();
         _finger = new Finger(Typing);
-        Chat.Content = new MateChatView();
+        var chat = new ChatView();
+        Chat.Content = chat;
+        DataContextChanged += (_, _) => chat.Host = DataContext as MateTab;
         AddHandler(GotFocusEvent, (_, _) => Typing());
         AddHandler(LostFocusEvent, (_, _) => Typing());
         SizeChanged += (_, _) => Measured();
@@ -51,7 +53,9 @@ internal sealed partial class PhoneMateView : UserControl
         if (DataContext is MateTab tab)
         {
             // why: the whole window is listened to, so a box of another page reaches this too
-            var typing = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox box && this.IsVisualAncestorOf(box);
+            var box = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as TextBox;
+            var typing = box is not null && this.IsVisualAncestorOf(box);
+            tab.IsTypingInChat = box is not null && Chat.IsVisualAncestorOf(box);
             tab.IsTyping = typing || (tab.IsTyping && _finger.IsDown);
         }
     }

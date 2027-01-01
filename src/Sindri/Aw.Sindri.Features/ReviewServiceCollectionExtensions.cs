@@ -5,6 +5,7 @@ using Aw.Sindri.Features.CreateItem;
 using Aw.Sindri.Features.GetLibrary;
 using Aw.Sindri.Features.GetLibraryDoc;
 using Aw.Sindri.Features.GetReviewPage;
+using Aw.Sindri.Features.GetReviewReadiness;
 using Aw.Sindri.Features.ListReviews;
 using Aw.Sindri.Features.ReadPullRequests;
 using Aw.Sindri.Features.ReviewListFacts;
@@ -25,12 +26,25 @@ internal static class ReviewServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         return services
-            .AddScoped<IValidator<SetReviewLoginRequest>, AcceptAllValidator<SetReviewLoginRequest>>().AddCommand<SetReviewLoginRequest, SetReviewLoginResponse, SetReviewLoginService>()
-            .AddScoped<IValidator<ReadPullRequestsRequest>, AcceptAllValidator<ReadPullRequestsRequest>>().AddCommand<ReadPullRequestsRequest, ReadPullRequestsResponse, ReadPullRequestsService>()
-            .AddScoped<IValidator<SendReviewFixRequest>, SendReviewFixValidator>().AddCommand<SendReviewFixRequest, SendReviewFixResponse, SendReviewFixService>()
-            .AddScoped<IValidator<PostReviewFinding.PostReviewFindingRequest>, PostReviewFinding.PostReviewFindingValidator>().AddCommand<PostReviewFinding.PostReviewFindingRequest, PostReviewFinding.PostReviewFindingResponse, PostReviewFinding.PostReviewFindingService>()
-            .AddScoped<IValidator<RunReviewActionRequest>, RunReviewActionValidator>().AddCommand<RunReviewActionRequest, RunReviewActionResponse, RunReviewActionService>()
-            .AddScoped<IValidator<RecordReviewReceipt.RecordReviewReceiptRequest>, AcceptAllValidator<RecordReviewReceipt.RecordReviewReceiptRequest>>().AddCommand<RecordReviewReceipt.RecordReviewReceiptRequest, RecordReviewReceipt.RecordReviewReceiptResponse, RecordReviewReceipt.RecordReviewReceiptService>()
+            .AddScoped<IValidator<SetReviewLoginRequest>, AcceptAllValidator<SetReviewLoginRequest>>()
+            .AddCommand<SetReviewLoginRequest, SetReviewLoginResponse, SetReviewLoginService>()
+            .AddScoped<IValidator<ReadPullRequestsRequest>, AcceptAllValidator<ReadPullRequestsRequest>>()
+            .AddCommand<ReadPullRequestsRequest, ReadPullRequestsResponse, ReadPullRequestsService>()
+            .AddScoped<IValidator<SendReviewFixRequest>, SendReviewFixValidator>()
+            .AddCommand<SendReviewFixRequest, SendReviewFixResponse, SendReviewFixService>()
+            .AddScoped<IValidator<PostReviewFinding.PostReviewFindingRequest>, PostReviewFinding.PostReviewFindingValidator>()
+            .AddCommand<PostReviewFinding.PostReviewFindingRequest, PostReviewFinding.PostReviewFindingResponse, PostReviewFinding.PostReviewFindingService>()
+            .AddScoped<SubmitPullReview.ReviewSubmittedRecorder>()
+            .AddScoped<IValidator<SubmitPullReview.SubmitPullReviewRequest>, AcceptAllValidator<SubmitPullReview.SubmitPullReviewRequest>>()
+            // calls GitHub over HTTPS and serializes per-marker via ReviewTurns, so it never holds the 5 s CommandGateLock
+            .AddUngatedCommand<SubmitPullReview.SubmitPullReviewRequest, SubmitPullReview.SubmitPullReviewResponse, SubmitPullReview.SubmitPullReviewService>()
+            .AddScoped<IValidator<RunReviewActionRequest>, RunReviewActionValidator>()
+            .AddCommand<RunReviewActionRequest, RunReviewActionResponse, RunReviewActionService>()
+            .AddScoped<IValidator<RecordReviewReceipt.RecordReviewReceiptRequest>, AcceptAllValidator<RecordReviewReceipt.RecordReviewReceiptRequest>>()
+            .AddCommand<
+                RecordReviewReceipt.RecordReviewReceiptRequest,
+                RecordReviewReceipt.RecordReviewReceiptResponse,
+                RecordReviewReceipt.RecordReviewReceiptService>()
             .AddScoped<ReviewPullLinks>().AddScoped<FixThreadPoster>().AddScoped<FixRoute>().AddScoped<FixSentRecorder>().AddScoped<FixTargets>()
             .AddScoped<IFixItems, FixItemMaker>().AddScoped<IReviewRepos, ContextReviewRepos>();
     }
@@ -42,17 +56,29 @@ internal static class ReviewServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         return services
-            .AddScoped<ReviewAccountReader>().AddScoped<IValidator<ListReviewsRequest>, AcceptAllValidator<ListReviewsRequest>>().AddQuery<ListReviewsRequest, ListReviewsResponse, ListReviewsService>()
-            .AddScoped<IValidator<GetReviewPageRequest>, AcceptAllValidator<GetReviewPageRequest>>().AddQuery<GetReviewPageRequest, ReviewPageModel, GetReviewPageService>()
-            .AddScoped<IValidator<GetReviewReadiness.GetReviewReadinessRequest>, AcceptAllValidator<GetReviewReadiness.GetReviewReadinessRequest>>().AddQuery<GetReviewReadiness.GetReviewReadinessRequest, GetReviewReadiness.GetReviewReadinessResponse, GetReviewReadiness.GetReviewReadinessService>()
-            .AddScoped<IReviewPageStore, ContextReviewPageStore>().AddScoped<ReviewPageReader>().AddScoped<ReviewPageFactsReader>().AddScoped<ReviewPageCache>().AddScoped<ReviewPageLibraryReader>()
+            .AddScoped<ReviewAccountReader>()
+            .AddScoped<IValidator<ListReviewsRequest>, AcceptAllValidator<ListReviewsRequest>>()
+            .AddQuery<ListReviewsRequest, ListReviewsResponse, ListReviewsService>()
+            .AddScoped<IValidator<GetReviewPageRequest>, AcceptAllValidator<GetReviewPageRequest>>()
+            .AddQuery<GetReviewPageRequest, ReviewPageModel, GetReviewPageService>()
+            .AddScoped<IValidator<GetReviewReadinessRequest>, AcceptAllValidator<GetReviewReadinessRequest>>()
+            .AddQuery<GetReviewReadinessRequest, GetReviewReadinessResponse, GetReviewReadinessService>()
+            .AddProjectProofReader()
+            .AddScoped<IReviewPageStore, ContextReviewPageStore>()
+            .AddScoped<ReviewPageReader>()
+            .AddScoped<ReviewPageFactsReader>()
+            .AddScoped<ReviewPageCache>()
+            .AddScoped<ReviewPageLibraryReader>()
             .AddScoped<IReviewFacts, ContextReviewFacts>()
             .AddScoped<IReviewLibraryState, ContextLibraryState>()
             .AddScoped<IReviewProjects, ProjectReviewNames>()
-            .AddSingleton<ReviewSummaryReader>().AddSingleton<ReviewHeadReads>().AddSingleton<ReviewCiSignal>().AddSingleton<StoredReviewSummaries>()   // the list reads what is stored; serve's ReviewHeadHost reads the rest from the forge (#5996)
-            .AddScoped<IValidator<GetLibraryRequest>, AcceptAllValidator<GetLibraryRequest>>().AddQuery<GetLibraryRequest, GetLibraryResponse, GetLibraryService>()
+            // the list reads what is stored; serve's ReviewHeadHost reads the rest from the forge (#5996)
+            .AddSingleton<ReviewSummaryReader>().AddSingleton<ReviewHeadReads>().AddSingleton<ReviewCiSignal>().AddSingleton<StoredReviewSummaries>()
+            .AddScoped<IValidator<GetLibraryRequest>, AcceptAllValidator<GetLibraryRequest>>()
+            .AddQuery<GetLibraryRequest, GetLibraryResponse, GetLibraryService>()
             .AddScoped<ILibraryPageFacts, ContextLibraryPageFacts>()
-            .AddScoped<IValidator<GetLibraryDocRequest>, AcceptAllValidator<GetLibraryDocRequest>>().AddQuery<GetLibraryDocRequest, GetLibraryDocResponse, GetLibraryDocService>()
+            .AddScoped<IValidator<GetLibraryDocRequest>, AcceptAllValidator<GetLibraryDocRequest>>()
+            .AddQuery<GetLibraryDocRequest, GetLibraryDocResponse, GetLibraryDocService>()
             .AddScoped<ILibraryDocFacts, ContextLibraryDocFacts>();
     }
 }

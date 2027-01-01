@@ -1,6 +1,6 @@
 using Aw.Judge.Core.Images;
 using Aw.Judge.Core.Ports;
-using Aw.Judge.Infrastructure.Images;
+using Aw.Judge.Infrastructure.Imaging;
 using Aw.Judge.Testing;
 using Aw.Kernel.Testing;
 

@@ -1,4 +1,4 @@
-bins: [gh, git]
+bins: [gh, git, python3]
 agents: [qa-runner]
 skills: [formal-verify, prChampion, review, addressReview, verify-app]
 # Optional, used when installed (setup no longer installs the superpowers plugin; SKILL.md gives the fallback):

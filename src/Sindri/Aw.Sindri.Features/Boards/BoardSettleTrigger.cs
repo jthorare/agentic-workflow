@@ -72,4 +72,8 @@ internal static class BoardSettleTrigger
         && trigger["number"] is JsonValue value && value.TryGetValue<long>(out var merged) && merged == number;
 
     private static bool ByOwner(JsonObject trigger) => JsonObjects.Text(trigger, "by")?.StartsWith(OwnerPrefix, StringComparison.Ordinal) == true;
+
+    /// <summary>Whether a person started the run.</summary>
+    internal static bool StartedByOwner(string trigger) =>
+        JsonObjects.TryParse(trigger) is { } parsed && ByOwner(parsed);
 }

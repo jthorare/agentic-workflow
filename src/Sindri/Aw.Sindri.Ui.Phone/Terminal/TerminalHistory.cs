@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.GestureRecognizers;
 using Avalonia.Layout;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Terminal;
 
 namespace Aw.Sindri.Ui.Phone.Terminal;
@@ -47,6 +48,8 @@ internal sealed class TerminalHistory
         // why: the scroll view's own recognizer ignores a finger that moves down from the top edge. This one has no edges, and is asked first
         content.GestureRecognizers.Add(new ScrollGestureRecognizer { CanHorizontallyScroll = true, CanVerticallyScroll = true, IsScrollInertiaEnabled = true });
         content.AddHandler(InputElement.ScrollGestureEvent, (_, e) => Swiped(e));
+        // why: going live cancels the swipe even if the recognizer still reports inertia.
+        CoastGuard.WatchHistory(content, speed => _swipe != _over && Moves(speed));
         AutomationProperties.SetName(Latest, "Latest lines");
         Latest.Click += (_, _) =>
         {

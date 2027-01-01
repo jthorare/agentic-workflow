@@ -1,7 +1,9 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Workshop;
@@ -16,16 +18,92 @@ namespace Aw.Sindri.Ui.Views.Workshop;
 internal sealed partial class MarkLayer : UserControl
 {
     private FaultMarkViewModel? _marking;
+    private Window? _overlay;
 
     public MarkLayer()
     {
         InitializeComponent();
         AutomationProperties.SetName(this, Labels.FaultLayerName);
+        MarkSurface.PointerMoved += MoveOverPage;
+        MarkSurface.PointerPressed += PressPage;
+        MarkSurface.PointerReleased += static (_, e) => e.Handled = true;
+        MarkSurface.PointerWheelChanged += static (_, e) => e.Handled = true;
+        LayoutUpdated += PlaceSurface;
+        DetachedFromVisualTree += (_, _) => CloseOverlay();
+    }
+
+    // A WKWebView is a native child above the window's drawing surface. Move the whole
+    // pointer target with the outline and preview, leaving keyboard focus in the window.
+    private void PlaceSurface(object? sender, EventArgs e)
+    {
+        if (!IsEffectivelyVisible || Bounds.Width <= 0 || Bounds.Height <= 0 || TopLevel.GetTopLevel(this) is not Window owner ||
+            Parent is not Panel panel || !panel.Children.Any(static child => child is WebSurface { Page.RequiresNativeOverlay: true }))
+        {
+            CloseOverlay();
+            return;
+        }
+
+        if (_overlay is null)
+        {
+            MarkHost.Child = null;
+            _overlay = new Window
+            {
+                WindowDecorations = WindowDecorations.None,
+                ShowInTaskbar = false,
+                ShowActivated = false,
+                CanResize = false,
+                Background = Brushes.Transparent,
+                TransparencyLevelHint = [WindowTransparencyLevel.Transparent],
+                Content = new Decorator { Child = MarkSurface },
+                DataContext = _marking,
+                Position = this.PointToScreen(default),
+                Width = Bounds.Width,
+                Height = Bounds.Height,
+            };
+            owner.PositionChanged += MoveOverlay;
+            _overlay.Show(owner);
+            return;
+        }
+
+        _overlay.Width = Bounds.Width;
+        _overlay.Height = Bounds.Height;
+        MoveOverlay(this, EventArgs.Empty);
+    }
+
+    private void MoveOverlay(object? sender, EventArgs e)
+    {
+        if (_overlay is { } overlay && this.PointToScreen(default) is var position && overlay.Position != position)
+        {
+            overlay.Position = position;
+        }
+    }
+
+    private void CloseOverlay()
+    {
+        if (_overlay is not { } overlay)
+        {
+            return;
+        }
+
+        _overlay = null;
+        if (overlay.Owner is Window owner)
+        {
+            owner.PositionChanged -= MoveOverlay;
+        }
+
+        if (overlay.Content is Decorator host)
+        {
+            host.Child = null;
+        }
+
+        overlay.Close();
+        MarkHost.Child = MarkSurface;
     }
 
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        CloseOverlay();
         _marking?.PropertyChanged -= OnMarkingChanged;
         _marking = DataContext as FaultMarkViewModel;
         _marking?.PropertyChanged += OnMarkingChanged;
@@ -38,10 +116,8 @@ internal sealed partial class MarkLayer : UserControl
         Draw();
     }
 
-    protected override void OnPointerMoved(PointerEventArgs e)
+    private void MoveOverPage(object? sender, PointerEventArgs e)
     {
-        ArgumentNullException.ThrowIfNull(e);
-        base.OnPointerMoved(e);
         e.Handled = true;
         if (_marking is { HasPart: false } marking && At(e) is var (across, down))
         {
@@ -49,33 +125,18 @@ internal sealed partial class MarkLayer : UserControl
         }
     }
 
-    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    private void PressPage(object? sender, PointerPressedEventArgs e)
     {
-        ArgumentNullException.ThrowIfNull(e);
-        base.OnPointerPressed(e);
         e.Handled = true;
+        _overlay?.Owner?.Activate();
         if (_marking is { ShowsLarge: true } large)
         {
             large.ToggleLarge();
         }
-        else if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && At(e) is var (across, down))
+        else if (e.GetCurrentPoint(MarkSurface).Properties.IsLeftButtonPressed && At(e) is var (across, down))
         {
             _ = _marking?.Mark(across, down, CancellationToken.None);
         }
-    }
-
-    protected override void OnPointerReleased(PointerReleasedEventArgs e)
-    {
-        ArgumentNullException.ThrowIfNull(e);
-        base.OnPointerReleased(e);
-        e.Handled = true;
-    }
-
-    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
-    {
-        ArgumentNullException.ThrowIfNull(e);
-        base.OnPointerWheelChanged(e);
-        e.Handled = true;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -101,7 +162,7 @@ internal sealed partial class MarkLayer : UserControl
 
     private (double Across, double Down)? At(PointerEventArgs e)
     {
-        var at = e.GetPosition(this);
+        var at = e.GetPosition(MarkSurface);
         return Bounds is { Width: > 0, Height: > 0 } && at.X >= 0 && at.Y >= 0 && at.X < Bounds.Width && at.Y < Bounds.Height ? (at.X / Bounds.Width, at.Y / Bounds.Height) : null;
     }
 

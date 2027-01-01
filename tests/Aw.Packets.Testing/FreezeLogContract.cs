@@ -8,7 +8,7 @@ namespace Aw.Packets.Testing;
 
 /// <summary>
 /// The IFreezeLog contract: the same tests run against the in-memory fake and every real adapter
-/// (.agents/rules/csharp.md, Seams). A derived class supplies the log and a way to read back what it stored.
+/// (.agents/rules/csharp-aot-di.md, Seams). A derived class supplies the log and a way to read back what it stored.
 /// </summary>
 public abstract class FreezeLogContract
 {

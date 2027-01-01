@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:board="using:Aw.Sindri.Ui.ViewModels.Board"
+             xmlns:boardApi="using:Aw.Sindri.Ui.Api.Boards"
              xmlns:boardViews="using:Aw.Sindri.Ui.Views.Board"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              xmlns:term="using:Aw.Sindri.Ui.Views.Terminal"
@@ -51,12 +52,24 @@
                        AutomationProperties.Name="{Binding NewBoardNamePrompt}" />
               <TextBox x:Name="BoardNewRepoBox" Text="{Binding NewBoardRepo, Mode=TwoWay}" PlaceholderText="{Binding NewBoardRepoPrompt}" KeyDown="OnNewBoardKey"
                        AutomationProperties.Name="{Binding NewBoardRepoPrompt}" />
+              <ComboBox x:Name="BoardNewKindBox" ItemsSource="{Binding BoardKinds}" SelectedItem="{Binding SelectedBoardKind, Mode=TwoWay}"
+                        HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding NewBoardKindPrompt}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="board:BoardKindChoice">
+                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBox x:Name="BoardNewColumnsBox" Text="{Binding NewBoardColumns, Mode=TwoWay}" PlaceholderText="{Binding NewBoardColumnsPrompt}" TextWrapping="Wrap" KeyDown="OnNewBoardKey"
+                       AutomationProperties.Name="{Binding NewBoardColumnsPrompt}" />
+              <TextBlock x:Name="BoardNewRunsText" Classes="caption subtle" Text="{Binding NewBoardRuns}" IsVisible="{Binding HasNewBoardRuns}" TextWrapping="Wrap" />
               <TextBlock Classes="caption error" Text="{Binding AddBoardError}" IsVisible="{Binding HasAddBoardError}" TextWrapping="Wrap" />
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Button Classes="board-btn-primary" Content="{Binding CreateBoardText}" Click="OnSubmitAddBoard" AutomationProperties.Name="{Binding CreateBoardText}" />
                 <Button Content="{Binding PeekCloseText}" Click="OnCancelAddBoard" AutomationProperties.Name="{Binding PeekCloseText}" />
               </StackPanel>
             </StackPanel>
+            <TextBlock x:Name="BoardAddNote" Classes="caption error" Text="{Binding AddBoardNote}" IsVisible="{Binding HasAddBoardNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
           </StackPanel>
 
           <!-- Live Agents (Rex) Section -->
@@ -140,9 +153,14 @@
             </Border>
 
             <!-- Live Filter Search Box -->
-            <TextBox x:Name="BoardFilterBox" Grid.Column="3" Classes="board-filter" Text="{Binding FilterQuery, Mode=TwoWay}"
-                     PlaceholderText="{Binding FilterPrompt}" VerticalAlignment="Center"
-                     AutomationProperties.Name="{Binding FilterName}" />
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBox x:Name="BoardFilterBox" Classes="board-filter" Text="{Binding FilterQuery, Mode=TwoWay}"
+                       PlaceholderText="{Binding FilterPrompt}" VerticalAlignment="Center" KeyDown="OnFilterKeyDown"
+                       AutomationProperties.Name="{Binding FilterName}" />
+              <Button x:Name="BoardFilterClear" Content="{x:Static vm:Labels.BoardFilterClear}" Margin="0" VerticalAlignment="Center"
+                      IsVisible="{Binding HasFilterQuery}" Click="OnClearFilter"
+                      AutomationProperties.Name="{x:Static vm:Labels.BoardFilterClearName}" />
+            </StackPanel>
 
             <Button x:Name="BoardSettingsButton" Grid.Column="4" Content="{x:Static vm:Labels.BoardTopSettings}" Margin="0" VerticalAlignment="Center"
                     Click="OnToggleSettings" AutomationProperties.Name="{Binding WorkflowsButtonName}" />
@@ -268,14 +286,48 @@
                   <!-- Expanded Column Header: colored dot + name + count + collapse toggle + active workflow badges -->
                   <Border Classes="board-column-head" IsVisible="{Binding IsExpanded}">
                     <StackPanel Spacing="5">
-                      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="6">
                         <Ellipse Classes="board-col-dot" Classes.todo="{Binding IsTodo}" Classes.progress="{Binding IsInProgress}"
                                  Classes.review="{Binding IsReview}" Classes.done="{Binding IsDone}" />
                         <TextBlock Grid.Column="1" Classes="body-strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="2" Classes="caption subtle" Text="{Binding CountText}" VerticalAlignment="Center" />
-                        <Button Grid.Column="3" Classes="board-col-icon" Content="{Binding CollapseGlyph}" Click="OnToggleColumnCollapse"
+                        <Button Grid.Column="3" x:Name="BoardColumnSkillButton" Classes="board-col-icon" Content="/" Click="OnOpenColumnSkill"
+                                ToolTip.Tip="{Binding SkillTip}" AutomationProperties.Name="{Binding SkillTip}">
+                          <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft">
+                              <StackPanel Spacing="8" Width="280" DataContext="{Binding Skill}" x:DataType="board:ColumnSkillViewModel">
+                                <TextBlock Classes="eyebrow subtle" Text="{Binding Column.SkillTip}" />
+                                <ComboBox x:Name="ColumnSkillPicker" DropDownClosed="OnColumnSkillListClosed" HorizontalAlignment="Stretch" ItemsSource="{Binding Choices}" SelectedItem="{Binding Picked, Mode=TwoWay}"
+                                          PlaceholderText="Choose a skill" AutomationProperties.Name="Skill">
+                                  <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="boardApi:InstalledSkillView">
+                                      <StackPanel MaxWidth="240">
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                                        <TextBlock Classes="caption subtle" Text="{Binding Description}" TextWrapping="Wrap" />
+                                      </StackPanel>
+                                    </DataTemplate>
+                                  </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <ComboBox x:Name="ColumnSkillValue" DropDownClosed="OnColumnSkillListClosed" HorizontalAlignment="Stretch" ItemsSource="{Binding Values}" SelectedIndex="{Binding ValueIndex, Mode=TwoWay}"
+                                          AutomationProperties.Name="Value typed after the skill" />
+                                <TextBlock x:Name="ColumnSkillHeld" Classes="caption" Text="{Binding Held}" IsVisible="{Binding HasHeld}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="ColumnSkillPreview" Classes="caption" Text="{Binding Preview}" IsVisible="{Binding HasPreview}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="ColumnSkillFiltered" Classes="caption" Text="{Binding Filtered}" IsVisible="{Binding HasFiltered}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="ColumnSkillNote" Classes="caption subtle" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                  <Button x:Name="ColumnSkillSave" Classes="board-btn-primary" Content="{Binding SaveText}" Click="OnSaveColumnSkill" IsEnabled="{Binding CanSave}" />
+                                  <Button x:Name="ColumnSkillRemove" Content="Remove" Click="OnRemoveColumnSkill" IsVisible="{Binding CanRemove}" />
+                                </StackPanel>
+                              </StackPanel>
+                            </Flyout>
+                          </Button.Flyout>
+                        </Button>
+                        <Button Grid.Column="4" Classes="board-col-icon" Content="{Binding CollapseGlyph}" Click="OnToggleColumnCollapse"
                                 ToolTip.Tip="{Binding CollapseTip}" AutomationProperties.Name="{Binding CollapseTip}" />
                       </Grid>
+                      <Border Classes="board-wf-badge" HorizontalAlignment="Left" IsVisible="{Binding Skill.HasBadge}">
+                        <TextBlock x:Name="ColumnSkillBadge" Classes="eyebrow mono" Text="{Binding Skill.Badge}" MaxWidth="220" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Skill.Badge}" />
+                      </Border>
                       <ItemsControl ItemsSource="{Binding WorkflowBadges}" IsVisible="{Binding HasWorkflowBadges}">
                         <ItemsControl.ItemsPanel>
                           <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
@@ -344,13 +396,17 @@
                                   <TextBlock Classes="body-strong" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis">
                                     <Run Text="{Binding DisplayTitle}" />
                                     <Run Text=" " />
-                                    <Run Text="{Binding DisplayIssueTag}" Foreground="{DynamicResource Brush.InkSubtle}" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Eyebrow.Size}" />
+                                    <Run Text="{Binding CardIssueTag}" Foreground="{DynamicResource Brush.InkSubtle}" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Eyebrow.Size}" />
                                   </TextBlock>
-                                  <Button Grid.Column="1" Classes="board-col-icon" Content="↗" Click="OnOpenLink" IsVisible="{Binding CanOpenLink}" VerticalAlignment="Top" Margin="0" Padding="3,1"
-                                          AutomationProperties.Name="{Binding OpenLinkText}" />
+                                  <Button Grid.Column="1" Classes="board-col-icon" Content="↗" Click="OnOpenLink" IsVisible="{Binding HasCornerLink}" VerticalAlignment="Top" Margin="0" Padding="3,1"
+                                          ToolTip.Tip="{Binding CornerLinkText}" AutomationProperties.Name="{Binding CornerLinkText}" />
                                 </Grid>
 
-                                <TextBlock Classes="caption subtle" Text="{Binding PrText}" IsVisible="{Binding ShowsPr}" TextTrimming="CharacterEllipsis" />
+                                <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding ShowsPrLine}">
+                                  <Button Classes="accent-link" FontFamily="{StaticResource Font.Mono}" FontSize="{DynamicResource Type.Caption.Size}" Content="{Binding DisplayIssueTag}" Click="OnOpenIssue" IsVisible="{Binding ShowsCardIssueLink}"
+                                          MinHeight="0" Padding="0" Margin="0,0,8,0" ToolTip.Tip="{Binding OpenIssueName}" AutomationProperties.Name="{Binding OpenIssueName}" />
+                                  <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding PrText}" IsVisible="{Binding ShowsPr}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </Grid>
 
                                 <!-- Priority + Labels + Due + PR Chips -->
                                 <ItemsControl ItemsSource="{Binding Chips}">
