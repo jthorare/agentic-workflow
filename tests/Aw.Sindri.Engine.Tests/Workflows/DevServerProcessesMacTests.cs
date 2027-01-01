@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.DevServer;
 
 namespace Aw.Sindri.Tests.Workflows;
 

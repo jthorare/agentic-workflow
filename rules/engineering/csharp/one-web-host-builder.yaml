@@ -16,5 +16,5 @@ checks:
 gap: closed
 source:
   type: desk
-  ref: ".agents/rules/csharp.md"
+  ref: ".agents/rules/csharp-types-errors.md"
 status: active

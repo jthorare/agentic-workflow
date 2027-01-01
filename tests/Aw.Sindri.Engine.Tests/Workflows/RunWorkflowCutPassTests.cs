@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
+using Aw.Sindri.Infrastructure.Workflows.Scheduling;
 using Temporalio.Activities;
 using Temporalio.Client;
 using Temporalio.Exceptions;

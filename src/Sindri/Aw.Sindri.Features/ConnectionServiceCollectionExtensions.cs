@@ -27,7 +27,8 @@ internal static class ConnectionServiceCollectionExtensions
         return services
             .AddScoped<IScheduledService, RefreshConnectionsService>()
             .AddSingleton(RefreshConnectionsService.BuiltIn)
-            .AddScoped<IScheduledService, PollConnectionsService>()   // the built-in 'workflow-poll' service (#2258, PR 11): connection_event triggers, every 30 s
+            // the built-in 'workflow-poll' service (#2258, PR 11): connection_event triggers, every 30 s
+            .AddScoped<IScheduledService, PollConnectionsService>()
             .AddSingleton(PollConnectionsService.BuiltIn)
             .AddSingleton<PollWake>()
             .AddSingleton<RecentEvents>()   // the events each poll saw, for GET /sindri/workflows/trigger-events (#3201)
@@ -43,13 +44,21 @@ internal static class ConnectionServiceCollectionExtensions
             .AddScoped<OAuthSignInFlow>()
             .AddScoped<KeyConnectionAdd>()
             .AddScoped<KeyedCredentialCheck>()   // #4361: a key connection's test asks the add's key check
-            .AddScoped<IValidator<AddConnectionRequest>, AcceptAllValidator<AddConnectionRequest>>().AddCommand<AddConnectionRequest, AddConnectionResponse, AddConnectionService>()
-            .AddScoped<IValidator<TestConnectionRequest>, AcceptAllValidator<TestConnectionRequest>>().AddUngatedCommand<TestConnectionRequest, TestConnectionResponse, TestConnectionService>()
-            .AddScoped<IValidator<RemoveConnectionRequest>, AcceptAllValidator<RemoveConnectionRequest>>().AddCommand<RemoveConnectionRequest, RemoveConnectionResponse, RemoveConnectionService>()
-            .AddScoped<IValidator<RenameConnectionRequest>, AcceptAllValidator<RenameConnectionRequest>>().AddCommand<RenameConnectionRequest, RenameConnectionResponse, RenameConnectionService>()
-            .AddScoped<IValidator<ReplaceConnectionKeyRequest>, AcceptAllValidator<ReplaceConnectionKeyRequest>>().AddCommand<ReplaceConnectionKeyRequest, ReplaceConnectionKeyResponse, ReplaceConnectionKeyService>()
-            .AddScoped<IValidator<SignInConnectionRequest>, AcceptAllValidator<SignInConnectionRequest>>().AddUngatedCommand<SignInConnectionRequest, AddConnectionResponse, SignInConnectionService>()
-            .AddScoped<IValidator<ListConnectionsRequest>, AcceptAllValidator<ListConnectionsRequest>>().AddQuery<ListConnectionsRequest, ListConnectionsResponse, ListConnectionsService>()
-            .AddScoped<IValidator<GetConnectionRequest>, AcceptAllValidator<GetConnectionRequest>>().AddQuery<GetConnectionRequest, GetConnectionResponse, GetConnectionService>();
+            .AddScoped<IValidator<AddConnectionRequest>, AcceptAllValidator<AddConnectionRequest>>()
+            .AddCommand<AddConnectionRequest, AddConnectionResponse, AddConnectionService>()
+            .AddScoped<IValidator<TestConnectionRequest>, AcceptAllValidator<TestConnectionRequest>>()
+            .AddUngatedCommand<TestConnectionRequest, TestConnectionResponse, TestConnectionService>()
+            .AddScoped<IValidator<RemoveConnectionRequest>, AcceptAllValidator<RemoveConnectionRequest>>()
+            .AddCommand<RemoveConnectionRequest, RemoveConnectionResponse, RemoveConnectionService>()
+            .AddScoped<IValidator<RenameConnectionRequest>, AcceptAllValidator<RenameConnectionRequest>>()
+            .AddCommand<RenameConnectionRequest, RenameConnectionResponse, RenameConnectionService>()
+            .AddScoped<IValidator<ReplaceConnectionKeyRequest>, AcceptAllValidator<ReplaceConnectionKeyRequest>>()
+            .AddCommand<ReplaceConnectionKeyRequest, ReplaceConnectionKeyResponse, ReplaceConnectionKeyService>()
+            .AddScoped<IValidator<SignInConnectionRequest>, AcceptAllValidator<SignInConnectionRequest>>()
+            .AddUngatedCommand<SignInConnectionRequest, AddConnectionResponse, SignInConnectionService>()
+            .AddScoped<IValidator<ListConnectionsRequest>, AcceptAllValidator<ListConnectionsRequest>>()
+            .AddQuery<ListConnectionsRequest, ListConnectionsResponse, ListConnectionsService>()
+            .AddScoped<IValidator<GetConnectionRequest>, AcceptAllValidator<GetConnectionRequest>>()
+            .AddQuery<GetConnectionRequest, GetConnectionResponse, GetConnectionService>();
     }
 }

@@ -1,0 +1,1 @@
+{"skill":"intent-layer-lint","verdict":"needsChanges","summary":"No counts and no artifacts."}

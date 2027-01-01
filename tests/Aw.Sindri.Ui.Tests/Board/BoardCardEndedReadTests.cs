@@ -123,4 +123,15 @@ public sealed class BoardCardEndedReadTests
 
         Assert.False(card.AgentEnded);
     }
+
+    [Fact]
+    public async Task A_finished_card_keeps_saying_done_when_its_agent_has_ended()
+    {
+        var (hub, card) = await Shown(BoardSamples.Card("crd_1", "Done", "Plan the route") with { AgentEnded = true });
+        using var owned = hub;
+
+        Assert.True(card.AgentEnded);
+        Assert.False(Says(card).Ended);
+        Assert.Equal("Done", card.DetailAgentStatus);
+    }
 }

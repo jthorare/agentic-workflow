@@ -60,7 +60,7 @@ internal sealed class GitHubRecordFeeds(IConnectionCredentials credentials, ISec
         }
 
         var connector = connectors.Create(checkedSettings, readers(github.Host, github.AllowPrivateHost, token), window);
-        return new ConnectorFeed(_source, connector, map.Place, parts.Scrubbers, parts.LinearTeams);
+        return new ConnectorFeed(_source, connector, map.Place, parts.Scrubbers, parts.LinearTeams) { TokenRefused = pointers.Forget };
     }
 
     private sealed record ConnectorParts(IReadOnlyList<ContextRepo> Repos, Scrubbers Scrubbers, IReadOnlyCollection<string>? LinearTeams);

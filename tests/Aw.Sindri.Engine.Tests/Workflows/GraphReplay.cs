@@ -1,5 +1,7 @@
 using Aw.Sindri.Core.Lease;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
+using Aw.Sindri.Infrastructure.Workflows.DevServer;
+using Aw.Sindri.Infrastructure.Workflows.Graphs;
 using Temporalio.Worker;
 
 namespace Aw.Sindri.Tests.Workflows;

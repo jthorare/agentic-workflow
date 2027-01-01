@@ -32,7 +32,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </Border>
-        <TextBlock Classes="phone-problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="Why" Classes="phone-problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

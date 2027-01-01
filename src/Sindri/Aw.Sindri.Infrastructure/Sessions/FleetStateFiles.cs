@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Aw.Kernel;
 using Aw.Kernel.Data;
 using Aw.Kernel.Json;
@@ -9,17 +10,27 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 
 /// <summary>
 /// The aw:fleet hook's state files (collector spec §4.1 step 4, §5.4): read from &lt;root&gt;/&lt;provider&gt;/*.json for the discovered providers, and pruned
-/// here and nowhere else. A file only counts when it validates against the schema's rules.
+/// here and nowhere else. A file only counts when it validates against the schema's rules. The collector reads them twice every 2 s, so a file whose time and
+/// size did not move since it was parsed is not opened again (#5742).
 /// </summary>
 /// <param name="root">The fleet directory ($AW_FLEET_DIR, default $AW_STATE_DIR/fleet).</param>
 /// <param name="providers">The providers whose directories are read and pruned.</param>
 /// <param name="pruning">False under a test override: nothing is deleted.</param>
-internal sealed class FleetStateFiles(string root, IReadOnlyList<AgentId> providers, bool pruning) : IFleetStates
+/// <param name="clock">The clock that says whether a file was written just now; null is the system's.</param>
+internal sealed class FleetStateFiles(string root, IReadOnlyList<AgentId> providers, bool pruning, TimeProvider? clock = null) : IFleetStates
 {
     internal const string Marker = ".aw-fleet";
     internal const int MaxPerProvider = 512;
     private const string RexBlockName = "REX_BLOCK";
     internal static readonly TimeSpan Retention = TimeSpan.FromHours(24);
+
+    private const int MaxRemembered = 8192;
+
+    /// <summary>A file written more recently than this is parsed again even when its time and size are the same: two writes can share one clock tick.</summary>
+    private static readonly TimeSpan _settled = TimeSpan.FromSeconds(2);
+
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+    private readonly ConcurrentDictionary<string, (DateTime At, long Length, FleetStateFile? State)> _parsed = new(StringComparer.Ordinal);   // concurrent: a read that overran its budget goes on beside the next one
 
     private static readonly System.Text.Json.JsonSerializerOptions _json = AwJson.CreateOptions(SessionsJsonContext.Default);
 
@@ -135,11 +146,23 @@ internal sealed class FleetStateFiles(string root, IReadOnlyList<AgentId> provid
         return files;
     }
 
-    private static FleetStateFile? One(string path, AgentId provider)
+    private FleetStateFile? One(string path, AgentId provider)
     {
         byte[] bytes;
+        var file = new FileInfo(path);
         try
         {
+            if (!file.Exists)
+            {
+                _ = _parsed.TryRemove(path, out _);
+                return null;
+            }
+
+            if (_parsed.TryGetValue(path, out var known) && known.At == file.LastWriteTimeUtc && known.Length == file.Length)
+            {
+                return known.State;
+            }
+
             bytes = File.ReadAllBytes(path);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -148,7 +171,25 @@ internal sealed class FleetStateFiles(string root, IReadOnlyList<AgentId> provid
         }
 
         var read = AwJson.Deserialize<FleetStateDocument>(bytes, _json);
-        return read.IsError ? null : Map(read.Value, provider);
+        var state = read.IsError ? null : Map(read.Value, provider);
+        Remember(path, file, state);
+        return state;
+    }
+
+    // why: the time and size were taken before the read, so a file replaced in between has another time on the next pass. A link's own time says nothing about its target
+    private void Remember(string path, FileInfo file, FleetStateFile? state)
+    {
+        if (file.LinkTarget is not null || _clock.GetUtcNow().UtcDateTime - file.LastWriteTimeUtc <= _settled)
+        {
+            return;
+        }
+
+        if (_parsed.Count >= MaxRemembered)
+        {
+            _parsed.Clear();
+        }
+
+        _parsed[path] = (file.LastWriteTimeUtc, file.Length, state);
     }
 
     private static FleetStateFile? Map(FleetStateDocument d, AgentId provider)

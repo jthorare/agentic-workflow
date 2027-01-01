@@ -43,6 +43,7 @@ public static class AgentEntries
     /// <summary>The built-in antigravity entry as a start uses it: no id and no resume here; a test that needs them adds them with 'with'.</summary>
     public static AgentEntry Antigravity { get; } = new(AgentId.From("antigravity"), "Antigravity", "agy", ProcessName: "agy", Transcripts: null, Resume: null)
     {
+        ModelForm = ModelForm.Antigravity,
         PolicyForm = PolicyForm.Antigravity,
     };
 

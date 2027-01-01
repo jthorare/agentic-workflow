@@ -13,7 +13,7 @@ internal static class WfTimerCommand
 {
     private const string Usage = "usage: sindri wf timer <run> --note <text> --key <key> (--in <delay> | --at <time>) [--node <id>] [--item <n>] [--json]";
 
-    internal static async Task<int> Run(string[] args, RecipeDesk desk, Output output, CancellationToken ct)
+    internal static async Task<int> Run(string[] args, WorkflowDesk desk, Output output, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(args);
         var json = args.Contains("--json", StringComparer.Ordinal);

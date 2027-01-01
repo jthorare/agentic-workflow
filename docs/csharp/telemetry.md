@@ -5,12 +5,12 @@ Logging, spans and metrics for every C# host, with `Aw.Redaction`'s scrubber on 
 external dependency is `OpenTelemetry`. Its closure (see `src/Aw.Kernel.Telemetry/packages.lock.json`) also brings
 `Microsoft.Extensions.Logging`, `.Logging.Configuration`, `.Configuration` (with `.Binder` and the
 `.EnvironmentVariables` provider), `.Options` and `.DependencyInjection` into every host: nothing in this repo may use
-`IConfiguration` (csharp.md DI rules), and no exporter, OTLP, gRPC or HTTP package is in it.
+`IConfiguration` (csharp-aot-di.md DI rules), and no exporter, OTLP, gRPC or HTTP package is in it.
 
 ## Start it in the Host
 
 ```csharp
-// Composition.Compose(services, environment, clock) — the signature every Host has (csharp.md DI rules):
+// Composition.Compose(services, environment, clock) — the signature every Host has (csharp-aot-di.md DI rules):
 services.AddKernelTelemetry(TelemetryOptions.FromEnvironment("aw-readiness", environment, clock));
 // A host that exports picks the adapter here too: … with { TraceExporter = <adapter from Infrastructure> }.
 
@@ -104,9 +104,10 @@ and the host reads no `Logging:LogLevel` configuration, with **one per-category 
 starting … / Request finished …" lines carry the URL with its query string, which may hold user text or secrets that
 no scrubber rule recognizes (Sindri's `GET /sindri/context/query?q=…` put the question in `serve.log`). The cost: no
 per-request line, and so no trace id on one, at information or debug. Every other ASP.NET category (routing, Kestrel,
-lifetime) still follows `MinimumLevel`, so at information each request writes its routing lines. A host that finds
-those too loud sets `AW_LOG_LEVEL=warning`; more per-category minimums are a `TelemetryOptions` change for when a host
-needs them.
+lifetime) follows `MinimumLevel`, so at information each request writes its routing lines. A host that finds those too
+loud names the category prefixes in `TelemetryOptions.QuietCategories`: at information they log warnings and above only,
+and `AW_LOG_LEVEL=debug` brings every line back. Sindri names `Microsoft.AspNetCore` and `Microsoft.Hosting`, because
+the four lines of each request were 88% of a 1 GB `serve.log` (#5742).
 
 ## Scrubbing on every path
 

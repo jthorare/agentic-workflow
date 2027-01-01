@@ -10,6 +10,7 @@ using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Launching;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Tests.Views;
@@ -44,13 +45,13 @@ internal sealed class LauncherRig
 
     public FakeTerminalViewer Viewer { get; set; } = new("warp", "Warp");
 
-    public FakeOpenRuntime Runtime { get; } = new();
-
     public LaunchLiveness Liveness { get; private set; } = new();
 
     public FixedLaunchSpend Spend { get; } = new();
 
     public FakeStepResumes Steps { get; } = new();
+
+    public FakeRepoCheckouts Folders { get; } = new();
 
     public FakeRepoLocator Repos { get; } = new();
 
@@ -93,7 +94,7 @@ internal sealed class LauncherRig
     {
         get
         {
-            var plans = new LaunchPlans(H.Views, Slice.Profiles, Spend, new LaunchViews(H.Views), Steps);
+            var plans = new LaunchPlans(H.Views, Slice.Profiles, Spend, new LaunchViews(H.Views), new LaunchTakeovers(H.Views, new LedgerGraphLaunchRuns(Slice.Store, Slice.Events), Slice.Profiles, Folders), Steps, new LedgerLaunchEfforts(Slice.Store, Slice.Events));
             return new ProcessLaunch(
                 Outcomes, new TakeoverWait(Status, Slice.Store, Timings), Port,
                 new AttachFlow(new LaunchViews(H.Views), Viewer, Outcomes, Work, Timings), plans, Work, Timings);

@@ -70,6 +70,16 @@ public sealed class MessagesStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Reading_an_unknown_conversation_names_no_missing_cli_command()
+    {
+        var window = await _home.Store.Window("C0NOWHERE", before: null, after: null, limit: 10, Cancel);
+
+        Assert.True(window.IsError);
+        Assert.Equal("SND-MSG-011", window.Error.Code);
+        Assert.DoesNotContain("sindri messages", window.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Messages_db_migrates_in_wal_with_fts5_and_a_second_run_applies_nothing()
     {
         var runner = new MigrationRunner(new SqliteConnectionFactory(new SqliteOptions(_home.Database.Path)), new FakeTimeProvider(), backupBeforeUpgrade: false);

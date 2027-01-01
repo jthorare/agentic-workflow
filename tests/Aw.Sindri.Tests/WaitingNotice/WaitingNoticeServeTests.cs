@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.WaitingNotices;
+using Aw.Sindri.Features.PhonePush;
 using Aw.Sindri.Host;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Views;
@@ -22,6 +23,28 @@ public sealed class WaitingNoticeServeTests : IDisposable
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     public void Dispose() => Directory.Delete(_stateRoot, recursive: true);
+
+    // a teller that a scope disposes is dead for every later look
+    [Fact]
+    public async Task The_phone_teller_of_serves_container_lives_over_its_scopes()
+    {
+        var views = new ViewsHarness();
+        var services = Composition.Compose(new ServiceCollection(), name => name == "AW_STATE_DIR" ? _stateRoot : null, views.Slice.Clock);
+        await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        _ = provider.GetRequiredService<TelemetryRuntime>();
+        var batch = new WaitingBatch("waiting:test", 1, [], 1, "home/needs-you", views.Slice.Clock.GetUtcNow()) { Total = 1 };
+        var seen = new List<PhoneSends>();
+
+        for (var look = 0; look < 2; look++)
+        {
+            await using var scope = provider.CreateAsyncScope();
+            var phone = Assert.Single(scope.ServiceProvider.GetServices<IWaitingTeller>().OfType<PhoneSends>());
+            await phone.Tell(batch, Token);   // a disposed one throws here
+            seen.Add(phone);
+        }
+
+        Assert.Same(seen[0], seen[1]);
+    }
 
     [Fact]
     public async Task The_asking_agents_on_cards_are_read_with_no_caller()

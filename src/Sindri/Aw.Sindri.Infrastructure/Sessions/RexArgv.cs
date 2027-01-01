@@ -11,6 +11,9 @@ internal static class RexArgv
     /// <summary>`rex version`: the probe that a Rex server answers.</summary>
     internal static string[] Version() => [.. _common, "version"];
 
+    /// <summary>`rex api call server.status`: names the sockets the server listens on.</summary>
+    internal static string[] ServerStatus() => [.. _common, "api", "call", "server.status"];
+
     /// <summary>`rex ls --json`: lists sessions with their session_id and label.</summary>
     internal static string[] ListSessions() => [.. _common, "ls", "--json"];
 

@@ -1,10 +1,12 @@
+using Aw.Sindri.Core.Launch;
+
 namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>
-/// The processes of one session's panes and everything under them (issue 6289). Collected while the parents live, because an
-/// orphan no longer names the session. A process is signalled only while its id still has the start time it was collected with.
+/// The processes of one session's panes and everything under them, and those whose parent already ended but that were started with
+/// the session's launch id in their environment (issue 6289). A process is signalled only while its id still has the start time it was collected with.
 /// </summary>
-internal sealed class SessionProcessTree
+internal sealed partial class SessionProcessTree
 {
     private const int SigKill = 9;     // the same numbers on macOS and Linux
     private const int SigTerm = 15;
@@ -14,35 +16,43 @@ internal sealed class SessionProcessTree
     private static readonly TimeSpan _rootKillAt = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan _full = TimeSpan.FromSeconds(9);
     private static readonly TimeSpan _poll = TimeSpan.FromMilliseconds(100);
+    // why: each signal pass gets its own read budget, so slow waits before it can't cancel SIGKILL and leave a SIGTERM-ignoring process running
+    private static readonly TimeSpan _sendBudget = TimeSpan.FromSeconds(5);
 
     private readonly ISessionProcesses _processes;
     private readonly TimeProvider _clock;
+    private readonly LaunchId? _launch;
     private readonly HashSet<int> _roots = [];
     private readonly Dictionary<int, long> _members = [];
     private readonly Dictionary<int, long> _unread = [];
     private readonly HashSet<int> _seen = [Environment.ProcessId];
     private IReadOnlyList<SessionProcess> _last = [];
 
-    private SessionProcessTree(ISessionProcesses processes, TimeProvider clock)
+    private SessionProcessTree(ISessionProcesses processes, LaunchId? launch, TimeProvider clock)
     {
         _processes = processes;
+        _launch = launch;
         _clock = clock;
     }
 
     /// <summary>How many processes still running were left because their command line could not be read.</summary>
     internal int Unread => _last.Count(process => _unread.TryGetValue(process.Pid, out var started) && started == process.Started);
 
-    /// <summary>The tree under <paramref name="roots"/>, or null when the processes can't be read.</summary>
-    internal static SessionProcessTree? Under(ISessionProcesses processes, IReadOnlyCollection<int> roots, TimeProvider clock, CancellationToken cancellationToken)
+    /// <summary>Whether nothing was found.</summary>
+    internal bool IsEmpty => _members.Count == 0 && _unread.Count == 0;
+
+    /// <summary>The tree under <paramref name="roots"/> and what else <paramref name="launch"/> started, or null when the processes can't be read.</summary>
+    internal static SessionProcessTree? Under(ISessionProcesses processes, IReadOnlyCollection<int> roots, LaunchId? launch, TimeProvider clock, CancellationToken cancellationToken)
     {
         if (processes.Table(cancellationToken) is not { } table)
         {
             return null;
         }
 
-        var tree = new SessionProcessTree(processes, clock) { _last = table };
+        var tree = new SessionProcessTree(processes, launch, clock) { _last = table };
         tree.TakeRoots(table, roots);
         tree.Grow(table, cancellationToken);
+        _ = tree.TakeOrphans(table, cancellationToken);
         return tree;
     }
 
@@ -57,26 +67,36 @@ internal sealed class SessionProcessTree
         var span = within < _full ? within : _full;
         var share = span / _full;
         var from = _clock.GetTimestamp();
-        using var limit = new CancellationTokenSource(span, _clock);   // bounds every read
-        if (await Gone(from, _termAt * share, limit.Token).ConfigureAwait(false))
+        using var limit = new CancellationTokenSource(span, _clock);   // bounds the waits
+        var (done, table) = await Gone(from, _termAt * share, limit.Token).ConfigureAwait(false);
+        if (done)
         {
             return true;
         }
 
-        Send(SigTerm, rootsToo: true, limit.Token);
-        if (await Gone(from, _killAt * share, limit.Token).ConfigureAwait(false))
+        Send(SigTerm, rootsToo: true, table);
+        (done, table) = await Gone(from, _killAt * share, limit.Token).ConfigureAwait(false);
+        if (done)
         {
             return true;
         }
 
-        Send(SigKill, rootsToo: false, limit.Token);
-        if (await Gone(from, _rootKillAt * share, limit.Token).ConfigureAwait(false))
+        Send(SigKill, rootsToo: false, table);
+        (done, table) = await Gone(from, _rootKillAt * share, limit.Token).ConfigureAwait(false);
+        if (done)
         {
             return true;
         }
 
-        Send(SigKill, rootsToo: true, limit.Token);
-        return await Gone(from, span, limit.Token).ConfigureAwait(false);
+        Send(SigKill, rootsToo: true, table);
+        (done, _) = await Gone(from, span, limit.Token).ConfigureAwait(false);
+        if (done)
+        {
+            return true;
+        }
+
+        using var check = new CancellationTokenSource(_sendBudget, _clock);
+        return IsAllGone(_processes.Table(check.Token), check.Token);
     }
 
     // why: a pane's program is the session itself, whatever its arguments (a prompt) say, so it is never taken for a shared server
@@ -139,40 +159,72 @@ internal sealed class SessionProcessTree
 
     private bool IsMember(SessionProcess process) => _members.TryGetValue(process.Pid, out var started) && started == process.Started;
 
-    // Waits until no member runs, at most until 'until' after 'from'.
-    private async Task<bool> Gone(long from, TimeSpan until, CancellationToken limit)
+    // Waits until no member runs, at most until 'until' after 'from'. Returns the last table read so Send need not read it again back-to-back.
+    private async Task<(bool Done, IReadOnlyList<SessionProcess>? Table)> Gone(long from, TimeSpan until, CancellationToken limit)
     {
-        while (true)
+        IReadOnlyList<SessionProcess>? latest = null;
+        while (_clock.GetElapsedTime(from) < until && !limit.IsCancellationRequested)
         {
-            if (_processes.Table(limit) is { } table)
+            latest = _processes.Table(limit);
+            if (IsAllGone(latest, limit))
             {
-                _last = table;
-                if (!table.Any(IsMember))
-                {
-                    return true;
-                }
+                return (true, latest);
             }
 
             if (_clock.GetElapsedTime(from) >= until || limit.IsCancellationRequested)
             {
-                return false;
+                return (false, latest);
             }
 
             await Task.Delay(_poll, _clock, CancellationToken.None).ConfigureAwait(false);
         }
+
+        return (false, latest);
+    }
+
+    private bool IsAllGone(IReadOnlyList<SessionProcess>? table, CancellationToken cancellationToken)
+    {
+        if (table is null)
+        {
+            return false;
+        }
+
+        _last = table;
+        // why: a command can lose its parent while the session ends, so the environment is asked once more before the end is called done
+        return !table.Any(IsMember) && !TakeOrphans(table, cancellationToken);
     }
 
     // A failed read sends nothing. Children forked since the collection are taken while their parent still lives.
-    private void Send(int signal, bool rootsToo, CancellationToken limit)
+    private void Send(int signal, bool rootsToo, IReadOnlyList<SessionProcess>? knownTable)
     {
-        if (_processes.Table(limit) is not { } table)
+        var table = knownTable ?? ReadTable();
+        if (table is null)
         {
             return;
         }
 
+        using var read = new CancellationTokenSource(_sendBudget, _clock);
         _last = table;
-        Grow(table, limit);
-        foreach (var member in table.Where(process => IsMember(process) && (rootsToo || !_roots.Contains(process.Pid))))
+        Grow(table, read.Token);
+        SessionProcess[] known = [.. table.Where(IsMember)];
+        SendTo(known, signal, rootsToo, read.Token);
+
+        // why: after what is known, so a slow look for orphans can't use up the time to end the rest
+        if (TakeOrphans(table, read.Token))
+        {
+            SendTo(table.Where(IsMember).Except(known), signal, rootsToo, read.Token);
+        }
+    }
+
+    private IReadOnlyList<SessionProcess>? ReadTable()
+    {
+        using var read = new CancellationTokenSource(_sendBudget, _clock);
+        return _processes.Table(read.Token);
+    }
+
+    private void SendTo(IEnumerable<SessionProcess> members, int signal, bool rootsToo, CancellationToken limit)
+    {
+        foreach (var member in members.Where(process => rootsToo || !_roots.Contains(process.Pid)))
         {
             if (_processes.One(member.Pid, limit) is { } now && now.Started == member.Started)
             {

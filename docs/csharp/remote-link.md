@@ -10,14 +10,14 @@ iOS has no ssh program, so the phone runs an ssh client inside the app: SSH.NET,
 |------|-------|
 | `Aw.RemoteLink.Core` | Pure rules, the ports, and the link state machine (`ComputerLink`, `ComputerLinks`, `LinkDialer`, `LinkKeeper`). No I/O. |
 | `Aw.RemoteLink.Features` | One slice per call a view model makes. Each slice is a thin wrapper over `ComputerLinks`. Also the parser for the two JSON answers. |
-| `Aw.RemoteLink.Infrastructure` | The phone's ssh client (`Ssh/SshNetTransport`, on SSH.NET 2026.0.1) and the computer's (`OpenSsh/OpenSshTransport`, the `ssh` program). The HTTP calls through the forward are a port (`ILinkHttp`) that the app fills. |
+| `Aw.RemoteLink.Infrastructure` | The phone's ssh client (`Ssh/SshNetTransport`, on SSH.NET 2026.0.1) and the computer's (`OpenSsh/OpenSshTransport`, the `ssh` program). The HTTP calls through the forward (`Http/ForwardedHttp`), with the routes that the app passes in. |
 | `Aw.RemoteLink.Testing` | Fakes (`FakeSshTransport`, `FakeLinkHttp`, `InMemoryLinkSecrets`, `FakeLinkKeys`), `LinkRig`, and the abstract `SshTransportContract`. |
 
 ## The port for the head
 
-The head calls `AddRemoteLinkInfrastructure()` and `AddRemoteLinkFeatures()`. It registers `ILinkSecrets`, `ILinkKeys` and a `LinkEnvironment` itself. `AddRemoteLinkInfrastructure()` gives `ISshTransport` and `ILinkHttp`.
+The head calls `AddRemoteLinkInfrastructure()`, `AddRemoteLinkForwardedHttp(...)` and `AddRemoteLinkFeatures()`. It registers `ILinkSecrets`, `ILinkKeys`, a `LinkEnvironment` and a `TimeProvider` itself. `AddRemoteLinkInfrastructure()` gives `ISshTransport`. `AddRemoteLinkForwardedHttp(...)` gives `ILinkHttp`.
 
-A computer calls `AddRemoteLinkOpenSshInfrastructure(configFile)` in its place. That gives `ISshTransport` over the ssh program, `ILinkHttp` and an `ILinkKeys` with no key, because ssh signs in with the person's own. With no key to write, `InstallKey` and `RemoveKeyFromComputer` fail before anything runs on the other computer. `sindri` keeps one `ComputerLink` itself and needs only `AddRemoteLinkAnswers()` of the features.
+A computer calls `AddRemoteLinkOpenSshInfrastructure(configFile)` in its place. It calls `AddRemoteLinkForwardedHttp(...)` too. The first gives `ISshTransport` over the ssh program and an `ILinkKeys` with no key, because ssh signs in with the person's own. With no key to write, `InstallKey` and `RemoveKeyFromComputer` fail before anything runs on the other computer. `sindri` keeps one `ComputerLink` itself and needs only `AddRemoteLinkAnswers()` of the features.
 
 | Port | Job |
 |------|-----|
@@ -72,11 +72,11 @@ The phone app tells `Suspend` to every link (`ComputerLinks.Suspend`), so nothin
 | `KeyRejectedAfterInstall` | The key was added and still refused. | No |
 | `ConnectionRefused` | Nothing listens on the ssh port. | Yes |
 | `Unreachable` | The first connect could not reach the computer. | Yes |
-| `ConnectionLost` | The link was up, then went, and the tries ran out. | Ended |
+| `ConnectionLost` | The link was up, then went, and the tries ran out, or the device couldn't use its own key five times. The phone app has no limit of tries (rule 12). | Ended |
 | `SindriNotInstalled` | No `sindri` command on the computer. | No |
-| `SindriNotRunning` | Sindri is installed and does not run. The app offers to start it. | For the first 5 tries (30 seconds), because `sindri restart` takes it away for a moment |
+| `SindriNotRunning` | Sindri is installed and does not run. The app offers to start it; on a lost link of the phone app, the banner does after 20 seconds. | For the first 5 tries (30 seconds), because `sindri restart` takes it away for a moment. No limit in the phone app |
 | `RemoteOff` | A person ran `sindri remote off`. | No |
-| `ForwardingRefused` | Sign-in works, and sshd refuses the port forward. | For the first 5 tries, like `SindriNotRunning` |
+| `ForwardingRefused` | Sign-in works, and sshd refuses the port forward. | For the first 5 tries, like `SindriNotRunning`. No limit in the phone app |
 | `HostKeyChanged` | The computer shows another host key than the pin. | No |
 | `KnownHostsRefused` | This computer's own ssh doesn't trust the host key: it is new to `known_hosts`, or it changed. It never happens on a phone. | No |
 | `ComputerChanged` | Another Sindri answers than the one the phone paired with. | No |
@@ -99,7 +99,7 @@ Every text that comes from the computer or the library goes through `LinkRules.C
 9. The phone reports a removed key only for `removed`. It signed in with that key, so `none` means that the computer takes the key from somewhere else, and that is a failure.
 10. Accepting a changed host key or another computer replaces the pin or the paired install and forgets the credential in the same store write.
 11. The remote port comes from `remotePort` in the status on every dial. No constant is used.
-12. Backoff is 1, 2, 4, 8, then 15 seconds. After `LinkEnvironment.ReconnectTries` tries (default 20) the link ends as `ConnectionLost` with the last cause. Right after a return or a changed network the first try has no wait, but starts no sooner than 2 s after the last dial, and is not counted, and either one ends a wait that runs. A return dials an idle, lost or refused link, and a return or a changed network dials after `Unreachable`, also when that was the last cause of tries that ran out, with the same 2 s gap. When such a dial fails in a way a reconnect tries again, and the link was up before, with no pair, install or trust call since, the link goes on as after a drop: `Reconnecting`, the same waits and bound. A link that never came up stays failed and dials again only at a return or a changed network. No dial starts with the app off the screen. The gap is waited out before the dial takes the link, so a tap in the meantime is not refused. `Suspend` and `Disconnect` end what waits.
+12. Backoff is 1, 2, 4, 8, then 15 seconds. After `LinkEnvironment.ReconnectTries` tries (default 20) the link ends as `ConnectionLost` with the last cause. The phone app sets `LinkEnvironment.KeepTrying`: no number of tries ends its link, the waits are 1, 2, 4, 8, 16, then 30 seconds (each shortened by up to a fifth at random), and `LinkState.NextTry` says when the next try dials. Only what a person has to change ends it, and the device's own key refused five times in a row. Right after a return or a changed network the first try has no wait, but starts no sooner than 2 s after the last dial, and is not counted, and either one ends a wait that runs. A return dials an idle, lost or refused link, and a return or a changed network dials after `Unreachable`, also when that was the last cause of tries that ran out, with the same 2 s gap. When such a dial fails in a way a reconnect tries again, and the link was up before, with no pair, install or trust call since, the link goes on as after a drop: `Reconnecting`, the same waits and bound. A link that never came up stays failed and dials again only at a return or a changed network. No dial starts with the app off the screen. The gap is waited out before the dial takes the link, so a tap in the meantime is not refused. `Suspend` and `Disconnect` end what waits.
 13. One call at a time per computer. A second call gets `AW-LINK-002`. `Connect` while connected is a no-op. `Disconnect` is always accepted.
 14. Sindri is found as `sindri` on the PATH, then `$HOME/.local/bin/sindri`, then `$HOME/.agentic-workflow/bin/cs/current/sindri`. None gives exit 127 and `SindriNotInstalled`.
 15. A failed `ComputerChanged` carries the old and the new install id in `LinkState.InstallChange`, and the detail names them.
@@ -116,7 +116,7 @@ SSH.NET has some habits that `Aw.RemoteLink.Infrastructure/Ssh` works around:
 
 A password goes out as `password`, and as the answer to a `keyboard-interactive` question that hides what is typed. A question that shows what is typed gets an empty answer.
 
-The phone app's adapter (`src/Sindri/Aw.Sindri.Ui.Phone/Http/ForwardedHttp`) calls only `127.0.0.1`, with no proxy, no redirect and no cookie. It reads at most 64 KB and waits at most 10 seconds. A status of 500 or more on `/app/ready` counts as no answer.
+The calls through the forward (`src/RemoteLink/Aw.RemoteLink.Infrastructure/Http/ForwardedHttp`) are one adapter for the phone app and for `sindri remote connect`. Each app adds it with `AddRemoteLinkForwardedHttp` and passes in the other end's routes (`SindriRoutes`, `docs/csharp/sindri-contracts.md`), so the link library names no route of Sindri. The adapter calls only `127.0.0.1`, with no proxy, no redirect and no cookie. It reads at most 64 KB and waits at most 10 seconds. A status of 500 or more on `/app/ready` counts as no answer.
 
 ## The ssh program
 

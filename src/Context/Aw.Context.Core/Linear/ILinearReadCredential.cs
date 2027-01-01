@@ -10,4 +10,9 @@ public interface ILinearReadCredential
     /// <param name="profilePointer">'context.sources.linear.token', or null when the profile names none.</param>
     /// <returns>The key, or null when neither a connection nor the pointer gives one.</returns>
     public string? TokenFor(string? profilePointer);
+
+    /// <summary>Linear refused a key, the read one or the write one: a host that remembers secrets drops them, so the next call reads the key from its store. Does nothing by default.</summary>
+    public void KeyRefused()
+    {
+    }
 }

@@ -28,6 +28,13 @@ public sealed record TelemetryOptions
     /// </summary>
     public IReadOnlyList<string> TraceCappedCategories { get; init; } = ["ModelContextProtocol"];
 
+    /// <summary>
+    /// Category prefixes written at warning and above only while <see cref="MinimumLevel"/> is information: framework
+    /// categories that write several lines per request. A lower <see cref="MinimumLevel"/> (debug, trace) brings their
+    /// lines back. Default: none.
+    /// </summary>
+    public IReadOnlyList<string> QuietCategories { get; init; } = [];
+
     /// <summary>Where log lines go. Null: standard error.</summary>
     public ILogSink? Sink { get; init; }
 

@@ -30,8 +30,14 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, CreateBoard, AddBoardCard, MoveBoardCard, SetBoardCardHandsOff, SaveBoardBinding, SetBoardBindingState and SetBoardSettings answer this refusal.</summary>
     public Error? BoardWriteError { get; set; }
 
+    /// <summary>The columns whose SaveBoardBinding answers a refusal, with that refusal.</summary>
+    public Dictionary<string, Error> RefusedBindings { get; } = new(StringComparer.Ordinal);
+
     /// <summary>When set, SetBoardCardDetails alone answers this refusal.</summary>
     public Error? DetailsError { get; set; }
+
+    /// <summary>When set, only SetBoardBindingState answers this refusal.</summary>
+    public Error? BoardStateError { get; set; }
 
     /// <summary>When set, SyncBoardLinear answers this refusal.</summary>
     public Error? SyncLinearError { get; set; }
@@ -41,6 +47,21 @@ internal sealed partial class FakeSindriApi
 
     /// <summary>When set, ListBoardBindings answers this error.</summary>
     public Error? BoardBindingsError { get; set; }
+
+    /// <summary>Whether ColumnSkills says that the board's repo has no checkout here.</summary>
+    public bool SkillsNoCopy { get; set; }
+
+    /// <summary>The repo ColumnSkills names when it has a checkout; null for a board without one.</summary>
+    public string? SkillsRepo { get; set; } = "acme/app";
+
+    /// <summary>What ColumnSkills answers instead of a list, or null.</summary>
+    public Error? ColumnSkillsError { get; set; }
+
+    /// <summary>The other names a listed skill runs under.</summary>
+    public Dictionary<string, string[]> SkillAliases { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The skills ColumnSkills lists.</summary>
+    public IReadOnlyList<string> InstalledSkills { get; set; } = ["prChampion", "review"];
 
     /// <summary>The sentences ListBoardBindings answers about circles of bindings.</summary>
     public IReadOnlyList<string> BoardBindingCircles { get; set; } = [];
@@ -130,6 +151,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>What GetMate and RestartMate answer: stopped until a restart.</summary>
     public MateStatusView MateStatus { get; set; } = new("stopped", "snd-mate", ForwarderPort: null, "sindri-launch", Attach: null);
 
+    /// <summary>When set, RestartMate answers this status instead of its default running one.</summary>
+    public MateStatusView? RestartMateStatus { get; set; }
+
     /// <summary>When set, RestartMate answers this refusal and the Mate stays stopped.</summary>
     public Error? RestartMateError { get; set; }
 
@@ -159,21 +183,25 @@ internal sealed partial class FakeSindriApi
     }
 
     /// <inheritdoc />
-    public Task<Result<MateStatusView>> StartMate(Uri api, CancellationToken cancellationToken) => RestartMate(api, cancellationToken);
+    public Task<Result<MateStatusView>> StartMate(Uri api, CancellationToken cancellationToken) => RestartMate(api, fresh: false, cancellationToken);
 
-    public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken)
+    public Task<Result<MateStatusView>> RestartMate(Uri api, CancellationToken cancellationToken) =>
+        RestartMate(api, fresh: false, cancellationToken);
+
+    public Task<Result<MateStatusView>> RestartMate(Uri api, bool fresh, CancellationToken cancellationToken)
     {
+        var call = fresh ? "mate restart --fresh" : "mate restart";
         lock (_gate)
         {
-            _boardCalls.Add("mate restart");
+            _boardCalls.Add(call);
             LastRestartMateToken = cancellationToken;
             if (RestartMateError is null)
             {
-                MateStatus = new MateStatusView("running", "snd-mate", 4242, "sindri-launch", "tmux -L sindri-launch attach -t snd-mate");
+                MateStatus = RestartMateStatus ?? new MateStatusView("running", "snd-mate", 4242, "sindri-launch", "tmux -L sindri-launch attach -t snd-mate");
             }
         }
 
-        return Held<MateStatusView>("mate restart", RestartMateError is { } refused ? refused : MateStatus);
+        return Held<MateStatusView>(call, RestartMateError is { } refused ? refused : MateStatus);
     }
 
     /// <summary>When set, RestoreRexWall answers this result instead of the default one.</summary>
@@ -210,9 +238,11 @@ internal sealed partial class FakeSindriApi
                 : SyncWallResult ?? new SyncRexWallResult(board, board + "-wall", ["claude-code/s1"], [], []));
     }
 
-    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, string name, string? repo, string? projectKey, CancellationToken cancellationToken)
+    public Task<Result<BoardCreatedResult>> CreateBoard(Uri api, CreateBoardBody body, CancellationToken cancellationToken)
     {
-        var call = projectKey is { Length: > 0 } ? $"create-board {name}|{projectKey}" : "create-board " + name;
+        ArgumentNullException.ThrowIfNull(body);
+        var call = body.ProjectKey is { Length: > 0 } ? $"create-board {body.Name}|{body.ProjectKey}" : "create-board " + body.Name;
+        call += body.Columns is null ? string.Empty : "|" + string.Join(',', body.Columns);
         lock (_gate)
         {
             _boardCalls.Add(call);
@@ -232,7 +262,7 @@ internal sealed partial class FakeSindriApi
         lock (_gate)
         {
             var id = string.Create(CultureInfo.InvariantCulture, $"brd_new_{++_createdBoards}");
-            row = new BoardRowView(id, name, ["Backlog", "To Do", "In Progress", "In Review", "Done"], repo, projectKey);
+            row = new BoardRowView(id, body.Name, body.Columns ?? ["Backlog", "To Do", "In Progress", "In Review", "Done"], body.Repo, body.ProjectKey);
             _boards.Add(new ComposedBoardView(row, [], [], LeftBehind: 0, Github: new BoardSourceView("github", Usable: true, LastSync: null, LastCode: null)));
         }
 
@@ -610,14 +640,32 @@ internal sealed partial class FakeSindriApi
             }
 
             var list = _boardBindings.TryGetValue(board, out var rows) ? [.. rows] : new List<BoardBindingRowView>();
-            return Held<BoardBindingsListView>(call, new BoardBindingsListView(board, found.Board.AutoMove, list, BoardBindingCircles));
+            return Held<BoardBindingsListView>(call, new BoardBindingsListView(board, found.Board.AutoMove, [.. list.Where(static r => r.Skills is null)], BoardBindingCircles, [.. list.Where(static r => r.Skills is not null)]));
         }
+    }
+
+    public Task<Result<ColumnSkillChoicesView>> ColumnSkills(Uri api, string board, CancellationToken cancellationToken)
+    {
+        var call = $"column-skills {board}";
+        lock (_gate)
+        {
+            _boardCalls.Add(call);
+        }
+
+        return NotReceived<ColumnSkillChoicesView>(api) is { } unanswered
+            ? Held(call, unanswered)
+            : ColumnSkillsError is { } refused ? Held<ColumnSkillChoicesView>(call, refused)
+            : Held<ColumnSkillChoicesView>(call, new ColumnSkillChoicesView(
+                [.. InstalledSkills.Select(s => new InstalledSkillView(s, "What " + s + " does", SkillAliases.GetValueOrDefault(s)))],
+                SkillsNoCopy ? null : SkillsRepo,
+                SkillsNoCopy));
     }
 
     public Task<Result<BoardBindingResult>> SaveBoardBinding(Uri api, string board, SaveBoardBindingBody body, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
-        var call = $"save-binding {board}|{body.Column}|{body.Event}|{body.Workflow}";
+        var named = body.Skills is null ? body.Workflow : string.Join(',', body.Skills.Select(static s => $"/{s.Skill}:{s.Input}"));
+        var call = $"save-binding {board}|{body.Column}|{body.Event}|{named}";
         lock (_gate)
         {
             _boardCalls.Add(call);
@@ -631,6 +679,11 @@ internal sealed partial class FakeSindriApi
         if (BoardWriteError is { } refused)
         {
             return Held<BoardBindingResult>(call, refused);
+        }
+
+        if (RefusedBindings.TryGetValue(body.Column, out var refusal))
+        {
+            return Held<BoardBindingResult>(call, refusal);
         }
 
         lock (_gate)
@@ -664,7 +717,7 @@ internal sealed partial class FakeSindriApi
         var row = new BoardBindingRowView(
             id, board, body.Column, body.Event.ToLowerInvariant(), body.ActionName, body.Filter, body.Workflow,
             WorkflowRevision: 1, SpecHash: "sha256:fake", found.Board.Repo, body.InputMap, body.OutcomeDestination,
-            Paused: false, Disabled: false, Revision: nextRev, UpdatedAt: A.Noon);
+            Paused: idx >= 0 && rows[idx].Paused, Disabled: false, Revision: nextRev, UpdatedAt: A.Noon, body.Skills);
         if (idx >= 0)
         {
             rows[idx] = row;
@@ -698,7 +751,7 @@ internal sealed partial class FakeSindriApi
             return Held(call, unanswered);
         }
 
-        if (BoardWriteError is { } refused)
+        if ((BoardStateError ?? BoardWriteError) is { } refused)
         {
             return Held<BoardBindingResult>(call, refused);
         }

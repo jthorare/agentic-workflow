@@ -19,6 +19,7 @@ internal sealed partial class BoardColumnViewModel : ObservableObject
     {
         Key = name;
         Name = BoardText.Clean(name) is { Length: > 0 } clean ? clean : Labels.BoardColumnUnnamed;
+        Skill = new ColumnSkillViewModel(this);
     }
 
     /// <summary>The column's name as served: what a card's column is matched against.</summary>
@@ -26,6 +27,12 @@ internal sealed partial class BoardColumnViewModel : ObservableObject
 
     /// <summary>The column's name, cleaned.</summary>
     public string Name { get; }
+
+    /// <summary>The column's skill.</summary>
+    public ColumnSkillViewModel Skill { get; }
+
+    /// <summary>Accessible name and tooltip of the column's skill button, naming the column.</summary>
+    public string SkillTip => $"Skill for {Name}";
 
     /// <summary>True for the To Do column (blue accent bar and dot).</summary>
     public bool IsTodo => _todo.Contains(Key, StringComparer.OrdinalIgnoreCase);
@@ -143,10 +150,10 @@ internal sealed partial class BoardColumnViewModel : ObservableObject
     /// <summary>The column's accessible name: "In Review, 3 cards".</summary>
     public string AccessibleName { get; private set => Set(ref field, value); } = string.Empty;
 
-#pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>The line of a column with no card.</summary>
-    public string EmptyText => Labels.BoardColumnEmpty;
+    public string EmptyText { get; private set => Set(ref field, value); } = Labels.BoardColumnEmpty;
 
+#pragma warning disable CA1822, MA0041 // fixed words are properties because the view binds them
     /// <summary>The "+ Add card" button text.</summary>
     public string AddCardText => Labels.BoardAddCard;
 
@@ -236,7 +243,13 @@ internal sealed partial class BoardColumnViewModel : ObservableObject
     {
         Patch.To(Cards, [.. _all.Where(c => (!leftBehindOnly || c.IsLeftBehind) && c.MatchesFilter(searchQuery))]);
         IsEmpty = Cards.Count == 0;
-        CountText = Cards.Count.ToString(CultureInfo.InvariantCulture);
-        AccessibleName = Labels.BoardColumnName(Name, Cards.Count);
+        var filtered = !string.IsNullOrWhiteSpace(searchQuery) && Cards.Count < _all.Count;
+        CountText = filtered
+            ? Labels.BoardColumnFilteredCount(Cards.Count, _all.Count)
+            : Cards.Count.ToString(CultureInfo.InvariantCulture);
+        AccessibleName = filtered
+            ? Labels.BoardColumnFilteredName(Name, Cards.Count, _all.Count)
+            : Labels.BoardColumnName(Name, Cards.Count);
+        EmptyText = filtered && IsEmpty ? Labels.BoardColumnNoMatch : Labels.BoardColumnEmpty;
     }
 }

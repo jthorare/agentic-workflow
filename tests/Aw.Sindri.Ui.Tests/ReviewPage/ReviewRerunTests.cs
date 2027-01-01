@@ -90,7 +90,7 @@ public sealed class ReviewRerunTests
     public async Task A_refusal_shows_its_sentence()
     {
         var page = await Opened("failure");
-        _f.Server.ReviewRerunAnswer = RouteAnswer.Problem(HttpStatusCode.Conflict, "SND-REVIEW-011", "GitHub refused to run the checks again. Not allowed");
+        _f.Server.ReviewRerunAnswer = RouteAnswer.Problem(HttpStatusCode.Conflict, "SND-REVIEW-016", "GitHub refused to run the checks again. Not allowed");
 
         await page.RerunFailedChecks(Token);
 

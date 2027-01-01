@@ -5,6 +5,7 @@ using Aw.Sindri.Infrastructure.Ledger;
 using Aw.Sindri.Infrastructure.Remote;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Remote;
@@ -35,6 +36,47 @@ public sealed class SqlitePairedDeviceStoreContractTests : PairedDeviceStoreCont
     [Fact]
     public void The_migration_that_makes_the_tables_is_number_33_and_named_paired_devices() =>
         Assert.Contains(LedgerDatabase.Migrations, static m => m.Version == 33 && string.Equals(m.Name, "paired_devices", StringComparison.Ordinal));
+
+    [Fact]
+    public void The_migration_that_adds_the_address_columns_is_named_push_address() =>
+        Assert.Contains(LedgerDatabase.Migrations, static m => m.Version == 39 && string.Equals(m.Name, "push_address", StringComparison.Ordinal));
+
+    [Fact]
+    public async Task A_new_address_replaces_the_old_one_and_a_delete_or_a_revoke_empties_all_three_columns()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var store = Create();
+        _ = await store.Mint("code-1", RemoteSecrets.CodeLife, "human:cli", cancel);
+        var phone = (await store.Pair("code-1", "token-1", "phone", cancel)).Value.Device!.Id;
+
+        _ = await store.SetPushAddress(phone, "a1b2", "sandbox", categories: null, cancel);
+        Advance(TimeSpan.FromMinutes(1));
+        var second = PairedDeviceSql.Stamp(_clock.GetUtcNow());
+        _ = await store.SetPushAddress(phone, "c3d4", "production", categories: null, cancel);
+        var replaced = Columns();
+        _ = await store.ForgetPushAddress(phone, cancel);
+        var deleted = Columns();
+        _ = await store.SetPushAddress(phone, "e5f6", "sandbox", new Core.PhonePush.PushCategoryChanges(NeedsYou: false, PrReady: false, MateUpdate: false), cancel);
+        _ = await store.Revoke(phone, "human:cli", cancel);
+
+        Assert.Equal("c3d4|production|" + second, replaced);
+        Assert.Equal("||", deleted);
+        Assert.Equal("||", Columns());
+        using var connection = new SqliteConnection("Data Source=" + Path.Combine(_home.Path, "ledger.db") + ";Pooling=False");
+        connection.Open();
+        using var flags = connection.CreateCommand();
+        flags.CommandText = "SELECT push_needs_you + push_pr_ready + push_mate_update FROM paired_devices";
+        Assert.Equal(3L, flags.ExecuteScalar());
+    }
+
+    private string Columns()
+    {
+        using var connection = new SqliteConnection("Data Source=" + Path.Combine(_home.Path, "ledger.db") + ";Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COALESCE(push_token, '') || '|' || COALESCE(push_environment, '') || '|' || COALESCE(push_given_at, '') FROM paired_devices";
+        return (string)command.ExecuteScalar()!;
+    }
 
     [Fact]
     public async Task The_ledger_file_holds_the_hashes_and_never_the_code_or_the_credential()

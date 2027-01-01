@@ -1,12 +1,12 @@
 ---
 name: attach-diagram-to-pr
-description: "Use when an open pull request needs a picture of the change in its description: how the pieces connect, what the flow is, a before and after. Draws it from Mermaid or a tldraw file with the system-design tools, uploads the image to the PR and puts it in the Media section between marker comments, keeping the rest of the description. Not for screenshots of a running app (ui-evidence)."
+description: "Render a Mermaid or tldraw diagram of a PR change, upload it, and insert it between Media marker comments in the PR description. Not for live app screenshots (ui-evidence)."
 argument-hint: "[<pr>] [--spec <file.mmd|file.tldraw>] [--key <name>] [--alt <text>]"
 allowed-tools: Agent, Read, Write, Glob, Grep, Bash(git *), Bash(gh *), Bash(node *), Bash(bash *), Bash(SHARED_DIR=*), Bash(source *)
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 # attach-diagram-to-pr
 

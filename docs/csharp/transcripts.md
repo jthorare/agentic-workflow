@@ -18,7 +18,7 @@ in `Aw.Transcripts.Testing`. Both pass `TranscriptCorpusContract`.
 ### Following one session
 
 `ISessionMessages.Read(agentSession, after, most)` gives what a running session and its human say to each other, for a
-chat that asks every second. It knows Claude Code and Codex. Any other session, or one with no file, gives null.
+chat that asks every second. It knows Claude Code, Codex and Antigravity. Any other session, or one with no file, gives null.
 
 - One message is one transcript line with text. Lines are never joined into a turn, so a message never grows.
 - `Seq` is the byte position of the line in the file. It stays the same while the file grows.
@@ -30,6 +30,9 @@ chat that asks every second. It knows Claude Code and Codex. Any other session, 
 - `ReadBefore(agentSession, before, most)` gives the newest messages before a place. It reads backwards from the place, at
   most 4 MB for one call. `Before` on the answer is the place to ask from next. Null means that the place is not the start
   of a whole line, or that no transcript can be read.
+- For Antigravity, `Seq` is the step's index plus one. Each page is a query for its own steps, and nothing is read while
+  neither the database nor its WAL changed. A reply waits until its step is finished. A conversation that
+  another one started gives null.
 - The whole session id must match the file name. A part of an id finds nothing.
 
 A message typed while Claude Code works is an `attachment` line of type `queued_command`, not a `user` line. The reader

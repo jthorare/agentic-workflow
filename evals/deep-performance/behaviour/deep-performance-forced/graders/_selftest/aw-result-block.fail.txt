@@ -1,0 +1,1 @@
+Baseline benchmark finished. Throughput is 14 ops/s and p95 is 180ms.

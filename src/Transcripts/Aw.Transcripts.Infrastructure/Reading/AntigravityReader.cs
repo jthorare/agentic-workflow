@@ -41,7 +41,7 @@ internal static class AntigravityReader
         }
     }
 
-    private static SqliteConnection Open(string path)
+    internal static SqliteConnection Open(string path)
     {
         // Without a WAL, a closed database can be read without creating shared-memory files.
         var source = File.Exists(path + "-wal") ? path : new Uri(path).AbsoluteUri + "?immutable=1";
@@ -67,9 +67,11 @@ internal static class AntigravityReader
         }
     }
 
-    private static void Summary(string path, ParsedFile file)
+    internal static string SummaryPath(string path) => Path.GetFullPath(Path.Combine(path, "..", "..", "conversation_summaries.db"));
+
+    internal static void Summary(string path, ParsedFile file)
     {
-        var summary = Path.GetFullPath(Path.Combine(path, "..", "..", "conversation_summaries.db"));
+        var summary = SummaryPath(path);
         if (!File.Exists(summary))
         {
             return;

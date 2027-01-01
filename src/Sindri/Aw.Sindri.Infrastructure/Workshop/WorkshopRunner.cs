@@ -7,7 +7,7 @@ namespace Aw.Sindri.Infrastructure.Workshop;
 
 /// <summary><see cref="IWorkshopRunner"/>: one open run a worktree, in this process. An ended run stays readable until the next one of its worktree.</summary>
 /// <param name="parts">What the runs work with.</param>
-internal sealed class WorkshopRunner(WorkshopRunParts parts) : IWorkshopRunner, IDisposable
+internal sealed class WorkshopRunner(WorkshopRunParts parts) : IWorkshopRunner, IWorkshopXraySource, IWorkshopFrontDoor, IDisposable
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<string, WorkshopLiveRun> _runs = new(StringComparer.Ordinal);
@@ -43,6 +43,12 @@ internal sealed class WorkshopRunner(WorkshopRunParts parts) : IWorkshopRunner, 
 
     public IReadOnlyList<WorkshopRun> List() => [.. All().Select(static r => r.Show()).Concat(_left.List()).DistinctBy(static r => r.Id).OrderBy(static r => r.StartedAt)];
 
+    public WorkshopRunTelemetry? ReadTelemetry(WorkshopRunId id) =>
+        All().FirstOrDefault(r => string.Equals(r.Id, id.Value, StringComparison.Ordinal))?.ReadTelemetry();
+
+    public WorkshopFrontDoor? ReadFrontDoor(WorkshopRunId id) =>
+        All().FirstOrDefault(r => string.Equals(r.Id, id.Value, StringComparison.Ordinal))?.ReadFrontDoor();
+
     public async ValueTask<Result<WorkshopRun>> Stop(WorkshopRunId id, CancellationToken cancellationToken)
     {
         if (All().FirstOrDefault(r => string.Equals(r.Id, id.Value, StringComparison.Ordinal)) is not { } run)
@@ -77,10 +83,13 @@ internal sealed class WorkshopRunner(WorkshopRunParts parts) : IWorkshopRunner, 
     {
         lock (_gate)
         {
+            _stopping = true;
             foreach (var run in _runs.Values)
             {
                 run.Dispose();
             }
+
+            _runs.Clear();
         }
     }
 
@@ -98,6 +107,10 @@ internal sealed class WorkshopRunner(WorkshopRunParts parts) : IWorkshopRunner, 
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return SindriErrors.WorkshopNotStarted.With("the run can't be written down, so nothing was started: " + e.Message);
+        }
+        catch (InvalidOperationException e)
+        {
+            return SindriErrors.WorkshopNotStarted.With("no free port for the app, so nothing was started: " + e.Message);
         }
     }
 

@@ -10,7 +10,7 @@ namespace Aw.Transcripts.Testing;
 
 /// <summary>
 /// The ITranscriptCorpus contract: the same tests run against the in-memory fake and the file corpus
-/// (.agents/rules/csharp.md, Seams). A derived class supplies a corpus that holds <see cref="StandardCorpus"/> and an
+/// (.agents/rules/csharp-aot-di.md, Seams). A derived class supplies a corpus that holds <see cref="StandardCorpus"/> and an
 /// empty one (for the file corpus, over roots that don't exist).
 /// </summary>
 public abstract class TranscriptCorpusContract

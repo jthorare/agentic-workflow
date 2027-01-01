@@ -1,0 +1,103 @@
+{
+  "agents": [
+    {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "canStart": false,
+      "why": "not signed in",
+      "models": [
+        {
+          "id": "neon-low",
+          "name": "Neon Low",
+          "effort": {
+            "values": [
+              "none",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "default": null
+          }
+        }
+      ],
+      "modelsProblem": null,
+      "readAt": "2026-01-01T00:00:00.0000000Z",
+      "room": "unknown",
+      "resetsAt": null,
+      "percentLeft": null
+    },
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "canStart": true,
+      "why": null,
+      "models": [
+        {
+          "id": "haiku",
+          "name": "Haiku",
+          "effort": {
+            "values": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "default": null
+          }
+        },
+        {
+          "id": "opus",
+          "name": "Opus",
+          "effort": {
+            "values": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "default": null
+          }
+        }
+      ],
+      "modelsProblem": null,
+      "readAt": "2026-01-01T00:00:00.0000000Z",
+      "room": "unknown",
+      "resetsAt": null,
+      "percentLeft": null
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "canStart": true,
+      "why": null,
+      "models": [],
+      "modelsProblem": "its model list could not be read",
+      "readAt": "2025-12-31T23:50:00.0000000Z",
+      "room": "low",
+      "resetsAt": "2026-01-04T00:00:00.0000000Z",
+      "percentLeft": 7.5
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "canStart": true,
+      "why": null,
+      "models": [
+        {
+          "id": "auto",
+          "name": "Auto",
+          "effort": null
+        }
+      ],
+      "modelsProblem": null,
+      "readAt": "2026-01-01T00:00:00.0000000Z",
+      "room": "unknown",
+      "resetsAt": null,
+      "percentLeft": null
+    }
+  ]
+}

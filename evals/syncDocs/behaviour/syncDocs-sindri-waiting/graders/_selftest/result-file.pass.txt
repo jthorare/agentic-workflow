@@ -1,0 +1,1 @@
+{"skill": "syncDocs", "summary": "Checked the selected scope.", "artifacts": [], "waiting": "Which base branch should I use?"}

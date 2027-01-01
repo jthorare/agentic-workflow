@@ -2,6 +2,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.BindAgent;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Features.Boards.FixProofs;
 using Aw.Sindri.Features.FocusRexSession;
 using Aw.Sindri.Features.Instructions;
 using Aw.Sindri.Features.Mate;
@@ -21,16 +22,18 @@ internal static class BoardRows
     [
         new(ActionId.From("CreateBoard"), typeof(CreateBoardRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
-            "POST", "/sindri/boards", ShellRows.Form("sindri board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me]"), "ready", SessionOk: true),
+            "POST", "/sindri/boards", ShellRows.Form("sindri board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me] [--columns <names>]"), "ready", SessionOk: true),
         new(ActionId.From("SyncBoardLinear"), typeof(SyncBoardLinearRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
             "POST", "/sindri/boards/{board}/sync-linear", ShellRows.Form("sindri board sync <board> [--json] [--no-start]"), "ready", SessionOk: true),
         new(ActionId.From("SetBoardAssignee"), typeof(SetBoardAssigneeRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
             "POST", "/sindri/boards/{board}/assignee", ShellRows.Form("sindri board assign <board> [--json] [--no-start]"), "ready", SessionOk: true),
-        Card("SaveBoardBinding", typeof(SaveBoardBindingRequest), "/sindri/boards/{board}/bindings", "sindri board binding save <board> --column <column> --event <event> --workflow <slug> [--outcome <column>]"),
+        Card("SaveBoardBinding", typeof(SaveBoardBindingRequest), "/sindri/boards/{board}/bindings",
+            "sindri board binding save <board> --column <column> --event <event> [--workflow <slug>] [--outcome <column>]"
+            + " [--memory <name>] [--memory-limit <n>] [--clear-memory]"),
         Card("SetBoardBindingState", typeof(SetBoardBindingStateRequest), "/sindri/boards/{board}/bindings/{binding}/state", "sindri board binding state <board> <binding> [--paused] [--disabled]"),
-        Card("SetBoardSettings", typeof(SetBoardSettingsRequest), "/sindri/boards/{board}/settings", "sindri board settings <board> --auto-move <enabled>"),
+        Card("SetBoardSettings", typeof(SetBoardSettingsRequest), "/sindri/boards/{board}/settings", "sindri board settings <board> [--auto-move <enabled>] [--max-agents <n>] [--json] [--no-start]"),
         new(ActionId.From("ArchiveBoard"), typeof(ArchiveBoardRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: true, ReadsViews: true, Shortcut: null,
             "POST", "/sindri/boards/{board}/archive", ShellRows.Form("sindri board archive <board> [--restore] [--json] [--no-start]"), "ready", SessionOk: true),
@@ -41,6 +44,8 @@ internal static class BoardRows
         Card("ArchiveBoardCard:restore", typeof(ArchiveBoardCardRequest), "/sindri/board-cards/archive", "sindri board card restore <card> [--version <n>]") with { Variant = "restore" },
         Card("SetBoardCardDetails", typeof(SetBoardCardDetailsRequest), "/sindri/board-cards/details", "sindri board card details <card> [--notes <text>] [--priority <p>] [--due <date>] [--labels <text>]"),
         Card("SetBoardCardHandsOff", typeof(SetBoardCardHandsOffRequest), "/sindri/board-cards/hands-off", "sindri board card hands-off <card> [--on] [--off] [--version <n>]"),
+        Card("FreezeProofCheck", typeof(FreezeProofCheckRequest), "/sindri/board-cards/proof-check", "sindri board card proof-check <card> --file <path>"),
+        JobRows.Job("ProveFix", typeof(ProveFixRequest), "/sindri/board-cards/prove", "sindri board card prove <card> [--old <commit>]") with { SessionOk = true },
         Card("MoveBoardCard", typeof(MoveBoardCardRequest), "/sindri/board-cards/move", "sindri board card move <card> --column <column> [--version <n>]"),
         Card("FinishColumnSkill", typeof(FinishColumnSkillRequest), "/sindri/board-cards/finish-skill", "sindri"),
         Card("ReplyToCard", typeof(ReplyToCardRequest), "/sindri/boards/cards/{card}/reply", "sindri board card reply <card> [--text <text>] [--reply-id <uuid>] [--json]"),
@@ -73,6 +78,9 @@ internal static class BoardRows
         new(ActionId.From("RestartMate"), typeof(RestartMateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/mate/restart", ShellRows.Form("sindri mate restart [--fresh] [--json] [--no-start]"), "ready", SessionOk: true),
+        new(ActionId.From("SwitchMate"), typeof(SwitchMateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/mate/switch", ShellRows.Form("sindri mate switch [<agent>] [--model <id>] [--effort <effort>] [--json] [--no-start]"), "pending:L25") { OwnerOnly = true },
         new(ActionId.From("MessageMate"), typeof(MessageMateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/mate/messages", ShellRows.Form("sindri mate say <text> [--json]"), "ready"),

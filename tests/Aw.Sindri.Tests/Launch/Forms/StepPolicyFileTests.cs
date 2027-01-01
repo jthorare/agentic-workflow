@@ -54,6 +54,20 @@ public sealed class StepPolicyFileTests : IDisposable
         Assert.DoesNotContain("AskUserQuestion", text, StringComparison.Ordinal);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Only_a_step_agent_that_a_person_brought_back_reads_the_columns_brief(bool resumed)
+    {
+        var policy = new StepPolicy(["Read"], StepPermissionMode.Default, "/work/wt") { TurnMarkers = true, ResumeHook = resumed };
+
+        Assert.Equal(resumed, Encoding.UTF8.GetString(StepPolicyFile.Render(policy)).Contains(LaunchFiles.BriefSuffix, StringComparison.Ordinal));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public void A_cards_own_agent_reads_the_columns_brief() =>
+        Assert.Contains("$AW_SINDRI_LAUNCH" + LaunchFiles.BriefSuffix, File.ReadAllText(StepPolicyFile.WritePersons(_directory, _launch)), StringComparison.Ordinal);
+
     [Fact, Trait("Lane", "unit")]
     public void The_stop_hook_touches_the_turn_file_and_a_new_prompt_deletes_it()
     {

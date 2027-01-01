@@ -25,5 +25,5 @@ gap: partial
 gapNote: "BannedSymbols and ARCH-PORT-001/002 keep the listed technology types out of Core, Features and App.Commands; a technology missing from that list and a top-level Program's body are reviewed, and each port's contract suite is fakes-with-contract-tests."
 source:
   type: import
-  ref: ".agents/rules/csharp.md"
+  ref: ".agents/rules/csharp-aot-di.md"
 status: active

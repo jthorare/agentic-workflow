@@ -1,4 +1,4 @@
-using System.Globalization;
+using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.SessionPage;
 
@@ -13,7 +13,7 @@ internal sealed partial class SessionTab
             if (_wasOn && !_on)
             {
                 return _readAt is { } at
-                    ? SessionWords.AwaySince(TimeZoneInfo.ConvertTime(at, _clock.LocalTimeZone).ToString("HH:mm", CultureInfo.InvariantCulture))
+                    ? SessionWords.AwaySince(PhoneTime.Of(_clock).Past(at))
                     : SessionWords.Away;
             }
 

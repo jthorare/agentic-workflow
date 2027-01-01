@@ -9,4 +9,5 @@ namespace Aw.Sindri.Core.Events;
 /// <param name="Kind">'merged', 'review', 'checks' or 'conflict'.</param>
 /// <param name="Delivery">The provider delivery's stable id.</param>
 /// <param name="Outcome">The review state, the checks conclusion, 'merged' or 'conflicting'; 'other' for a word not known here.</param>
-public sealed record BoardPrObserved(string Repo, int Number, string Kind, string Delivery, string Outcome);
+/// <param name="HeadSha">The observed head, absent on older events.</param>
+public sealed record BoardPrObserved(string Repo, int Number, string Kind, string Delivery, string Outcome, string? HeadSha = null);

@@ -18,7 +18,7 @@ namespace Aw.Sindri.Features.StartSession;
 /// <param name="clock">The clock of the limit.</param>
 internal sealed class DetachedStart(StartLaunch launch, IStartedSessions book, ISessionHost host, IShutdown shutdown, TimeProvider clock)
 {
-    // why: longer than any worktree make (60 s here; 30 min with pull request 6313), so it only ends a start that hangs
+    // why: longer than any worktree make (its checkout has 30 min), so it only ends a start that hangs
     internal static readonly TimeSpan Limit = TimeSpan.FromMinutes(35);
 
     /// <summary>The started session, or why there is none. An error of kind Conflict says that the act id started earlier.</summary>

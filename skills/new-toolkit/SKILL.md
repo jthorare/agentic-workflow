@@ -1,12 +1,12 @@
 ---
 name: new-toolkit
-description: Scaffold a Sindri toolkit, a small C# MCP server that gives agents typed tools and declares the database, disk and connections it needs. Builds with warnings as errors under its own build rails and leaves one red test. Lives outside the repo, in the Sindri home.
+description: "Scaffold an external C# Sindri toolkit MCP server declaring database, disk, and connection needs, with warnings-as-errors and one red test."
 argument-hint: "<Name> <tool_name> [needs] [dir]"
 allowed-tools: Bash(aw-run *), Bash(node *), Bash(dotnet *), Read, Grep, Glob, AskUserQuestion
 ---
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 # /new-toolkit
 

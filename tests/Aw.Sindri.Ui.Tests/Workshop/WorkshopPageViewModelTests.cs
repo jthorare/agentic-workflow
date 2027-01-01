@@ -351,4 +351,68 @@ public sealed class WorkshopPageViewModelTests
 
         Assert.Equal((true, "This build of Sindri can't show web pages."), (page.IsMissing, page.Missing));
     }
+
+    [Fact]
+    public void ShowApp_with_bootstrap_navigates_bootstrap_keeps_token_out_of_ui_and_rebootstraps_on_reopen()
+    {
+        const string frontDoor = "http://localhost:4101";
+        const string bootstrap = "http://localhost:4101/_sindri/bootstrap?token=secret123";
+        var page = Shown();
+
+        page.ShowApp(new WorkshopPageTarget(frontDoor, bootstrap));
+
+        Assert.Equal(["go " + bootstrap], _engine.Last.Calls);
+        Assert.Equal("localhost:4101", page.AddressText);
+        Assert.Equal("http://localhost:4101/", page.CurrentAddress);
+        Assert.DoesNotContain("secret123", page.Line, StringComparison.Ordinal);
+
+        _engine.Last.Say(WebPageStep.Started, bootstrap);
+        Assert.DoesNotContain("secret123", page.Line, StringComparison.Ordinal);
+        _engine.Last.Load("http://localhost:4101/");
+        Assert.Equal("localhost:4101", page.AddressText);
+
+        page.SetShown(shown: false);
+        page.SetShown(shown: true);
+        Assert.Equal(2, _engine.Pages.Count);
+        Assert.Equal(["go " + bootstrap], _engine.Last.Calls);
+        Assert.DoesNotContain("secret123", page.Line, StringComparison.Ordinal);
+
+        _engine.Last.Say(WebPageStep.Failed, bootstrap, reason: "Connection refused");
+        Assert.DoesNotContain("secret123", page.FailedTitle, StringComparison.Ordinal);
+        Assert.Equal("localhost:4101 doesn't answer", page.FailedTitle);
+
+        page.Reload();
+        Assert.Equal(["go " + bootstrap, "go " + bootstrap], _engine.Last.Calls);
+    }
+
+    [Fact]
+    public void ShowApp_ignores_bootstrap_url_with_mismatched_origin()
+    {
+        var page = Shown();
+
+        page.ShowApp(new WorkshopPageTarget("http://localhost:4101", "http://localhost:9999/_sindri/bootstrap?token=wrong"));
+
+        Assert.Equal(["go http://localhost:4101/"], _engine.Last.Calls);
+        Assert.Equal("localhost:4101", page.AddressText);
+    }
+
+    [Fact]
+    public void ShowApp_re_bootstraps_after_null_address_failure_or_refusal()
+    {
+        const string frontDoor = "http://localhost:4101";
+        const string bootstrap = "http://localhost:4101/_sindri/bootstrap?token=secret123";
+        var page = Shown();
+
+        page.ShowApp(new WorkshopPageTarget(frontDoor, bootstrap));
+        _engine.Last.Say(WebPageStep.Failed, address: null, reason: "Connection refused");
+        page.Reload();
+
+        Assert.Equal(["go " + bootstrap, "go " + bootstrap], _engine.Last.Calls);
+
+        _engine.Last.Say(WebPageStep.Refused, address: null);
+        _engine.Last.Say(WebPageStep.Failed, address: null, reason: "aborted");
+        page.Reload();
+
+        Assert.Equal(["go " + bootstrap, "go " + bootstrap, "go " + bootstrap], _engine.Last.Calls);
+    }
 }

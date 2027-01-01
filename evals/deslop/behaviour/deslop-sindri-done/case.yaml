@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: deslop-sindri-done
+context:
+  scaffold_script: fixture.sh

@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Net;
+using System.Text;
 using Aw.Embeddings.Testing;
 
 namespace Aw.Embeddings.Tests.Ollama;
@@ -186,5 +188,130 @@ public sealed class OllamaEmbedderTests
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await embedder.Embed(["a"], cancelled.Token));
 
         Assert.Empty(fake.Calls);
+    }
+
+    [Fact]
+    public async Task Per_call_options_support_unpinned_custom_models_and_pre_truncation()
+    {
+        var fake = A.Ollama();
+        fake.Models["custom-embed:latest"] = "sha256:" + new string('f', 64);
+        fake.MaxInputChars = 2_500;
+        using var embedder = Make(fake);
+        var custom = new OllamaOptions("http://[::1]:11434", "custom-embed:latest", Digest: null)
+        {
+            Truncate = true,
+            MaxInputChars = 2_500,
+        };
+
+        var probed = await embedder.Probe(custom, TestContext.Current.CancellationToken);
+        var embedded = await embedder.Embed(custom, ["short", new string('z', 5_000)], TestContext.Current.CancellationToken);
+
+        Assert.True(probed.IsSuccess);
+        Assert.True(embedded.IsSuccess);
+        Assert.Equal(2, embedded.Value.Count);
+        var post = Assert.Single(fake.Calls, c => c.Path == "/api/embed");
+        Assert.Equal("[::1]", post.Host);
+        Assert.Equal("custom-embed:latest", post.Model);
+        Assert.True(post.Truncate);
+        Assert.Equal(2_500, post.Inputs[1].Length);
+    }
+
+    [Fact]
+    public async Task Refused_as_empty_retries_individually_and_returns_empty_vectors()
+    {
+        var fake = A.Ollama();
+        fake.MaxInputChars = 10;
+        using var embedder = Make(fake);
+        var options = A.Options() with { RefusedAsEmpty = true };
+
+        var embedded = await embedder.Embed(options, ["ok", new string('x', 50), "fine"], TestContext.Current.CancellationToken);
+
+        Assert.True(embedded.IsSuccess);
+        Assert.Equal(3, embedded.Value.Count);
+        Assert.Equal(FakeOllamaHandler.VectorOf("ok"), embedded.Value[0].ToArray());
+        Assert.True(embedded.Value[1].IsEmpty);
+        Assert.Equal(FakeOllamaHandler.VectorOf("fine"), embedded.Value[2].ToArray());
+    }
+
+    [Fact]
+    public async Task An_empty_digest_string_fails_closed_with_pin_mismatch()
+    {
+        var fake = A.Ollama();
+        using var embedder = Make(fake);
+        var emptyDigest = A.Options() with { Digest = string.Empty };
+
+        var probed = await embedder.Probe(emptyDigest, TestContext.Current.CancellationToken);
+
+        Assert.Equal(EmbeddingsErrors.PinMismatch.Code, probed.Error.Code);
+    }
+
+    [Theory]
+    [InlineData("http://localhost:11434", "nomic-embed-text:latest")]
+    [InlineData("http://192.168.1.5:11434", "nomic-embed-text:latest")]
+    [InlineData("http://127.0.0.1:11434", "gpt-oss:120b-cloud")]
+    public async Task Per_call_embed_and_probe_refuse_non_loopback_and_cloud_targets(string url, string model)
+    {
+        var fake = A.Ollama();
+        using var embedder = Make(fake);
+        var bad = new OllamaOptions(url, model, Digest: null);
+
+        var embedded = await embedder.Embed(bad, ["a"], TestContext.Current.CancellationToken);
+        var probed = await embedder.Probe(bad, TestContext.Current.CancellationToken);
+
+        Assert.Equal(EmbeddingsErrors.TargetRefused.Code, embedded.Error.Code);
+        Assert.Equal(EmbeddingsErrors.TargetRefused.Code, probed.Error.Code);
+        Assert.Empty(fake.Calls);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task Non_positive_max_input_chars_is_rejected_before_any_request(int maxChars)
+    {
+        var fake = A.Ollama();
+        var bad = A.Options() with { MaxInputChars = maxChars };
+        using var embedder = new OllamaEmbedder(bad, fake);
+
+        var perCall = await embedder.Embed(bad, ["hello"], TestContext.Current.CancellationToken);
+        var emptyCall = await embedder.Embed(bad, [], TestContext.Current.CancellationToken);
+        var defaultCall = await embedder.Embed(["hello"], TestContext.Current.CancellationToken);
+
+        Assert.Equal(EmbeddingsErrors.Invalid.Code, perCall.Error.Code);
+        Assert.Equal(EmbeddingsErrors.Invalid.Code, emptyCall.Error.Code);
+        Assert.Equal(EmbeddingsErrors.Invalid.Code, defaultCall.Error.Code);
+        Assert.Empty(fake.Calls);
+    }
+
+    [Theory]
+    [InlineData("""{"embeddings":[null]}""")]
+    [InlineData("""{"embeddings":[[1,2],null]}""")]
+    public async Task Null_vectors_in_embed_response_return_server_failed(string body)
+    {
+        using var handler = new RawJsonHandler(body);
+        using var embedder = new OllamaEmbedder(A.Options(), handler);
+
+        var embedded = await embedder.Embed(A.Options(), ["a"], TestContext.Current.CancellationToken);
+
+        Assert.Equal(EmbeddingsErrors.ServerFailed.Code, embedded.Error.Code);
+    }
+
+    [Fact]
+    public async Task Null_model_entries_in_tags_response_return_pin_mismatch()
+    {
+        using var handler = new RawJsonHandler("""{"models":[null]}""");
+        using var embedder = new OllamaEmbedder(A.Options(), handler);
+
+        var probed = await embedder.Probe(A.Options(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(EmbeddingsErrors.PinMismatch.Code, probed.Error.Code);
+    }
+
+    private sealed class RawJsonHandler(string body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(body, Encoding.UTF8, "application/json"),
+            });
     }
 }

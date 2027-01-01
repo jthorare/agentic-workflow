@@ -20,6 +20,7 @@ internal static class PinConceptsServiceCollectionExtensions
             .AddScoped<PinEvents>()
             .AddScoped<IMapFeatures, EngineMapFeatures>()
             .AddScoped<IJobAdmission<PinConceptsRequest>, PinConceptsAdmission>()
-            .AddJob<PinConceptsRequest, PinConceptsResult, PinConceptsService>(static _ => JobKey.From("pins"), static r => "pinned " + string.Join(", ", r.Pins.Select(static p => p.Id.Value)), PinPlanner.Precheck);
+            .AddJob<PinConceptsRequest, PinConceptsResult, PinConceptsService>(static _ =>
+                JobKey.From("pins"), static r => "pinned " + string.Join(", ", r.Pins.Select(static p => p.Id.Value)), PinPlanner.Precheck);
     }
 }

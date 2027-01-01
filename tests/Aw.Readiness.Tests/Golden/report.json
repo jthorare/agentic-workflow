@@ -478,7 +478,7 @@
         "pillar": "styleAndValidation",
         "level": 2,
         "title": "Pre-commit hooks (tracked config)",
-        "fix": "commit a hook config (.pre-commit-config.yaml, .githooks/, lefthook.yml or .husky/) that runs format and the scrubber"
+        "fix": "commit a hook config (.pre-commit-config.yaml, .githooks/pre-commit, lefthook.yml or .husky/) that runs format and the scrubber"
       },
       "state": "pass",
       "evidence": "tracked hook config: .pre-commit-config.yaml",
@@ -610,10 +610,10 @@
         "pillar": "documentation",
         "level": 2,
         "title": "AGENTS.md (covers the C# build)",
-        "fix": "keep AGENTS.md at the root with the dotnet commands"
+        "fix": "list dotnet commands in AGENTS.md (up to 12288 bytes) and keep each .agents/rules/*.md within 20480 bytes"
       },
       "state": "pass",
-      "evidence": "AGENTS.md present and lists dotnet commands",
+      "evidence": "AGENTS.md lists dotnet commands (104 bytes); each .agents/rules/*.md is within 20480 bytes",
       "unread": false
     },
     {
@@ -634,10 +634,10 @@
         "pillar": "documentation",
         "level": 4,
         "title": "Documentation freshness checked automatically",
-        "fix": "run scripts/sync-rules.sh --check in CI (and, W8, the AGENTS.md command executor)"
+        "fix": "run the installed rule, Serena and documentation checks in CI"
       },
       "state": "pass",
-      "evidence": "sync-rules --check in: .github/workflows/ci.yml; the AGENTS.md command executor (W8) isn't built yet",
+      "evidence": "CI runs scripts/sync-rules.sh --check, scripts/check-serena-config.sh, scripts/check-doc-budgets.sh",
       "unread": false
     },
     {
@@ -670,10 +670,10 @@
         "pillar": "developmentEnvironment",
         "level": 2,
         "title": "Local services setup",
-        "fix": "keep setup.sh (one-command setup)"
+        "fix": "keep setup.sh and list '- csharp' under language_servers: when using Serena"
       },
       "state": "pass",
-      "evidence": "setup.sh present",
+      "evidence": "setup.sh present and .serena/project.yml lists the C# server",
       "unread": false
     },
     {
@@ -814,7 +814,7 @@
         "pillar": "productAndExperimentation",
         "level": 4,
         "title": "Product analytics instrumentation",
-        "fix": "write docs/readiness/product-signals.md mapping scorer and ledger telemetry to product analytics (W9)"
+        "fix": "write docs/readiness/product-signals.md mapping Sindri ledger events to item outcomes"
       },
       "state": "pass",
       "evidence": "docs/readiness/product-signals.md present",
@@ -826,7 +826,7 @@
         "pillar": "productAndExperimentation",
         "level": 4,
         "title": "Experiment infrastructure",
-        "fix": "list evolve's A/B and the judge's shadow modes as experiments in docs/readiness/product-signals.md (W9)"
+        "fix": "document outcome cohorts and judge shadow experiments in docs/readiness/product-signals.md"
       },
       "state": "pass",
       "evidence": "docs/readiness/product-signals.md present",

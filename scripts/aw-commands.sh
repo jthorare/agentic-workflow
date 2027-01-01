@@ -16,8 +16,9 @@
 #
 # list prints one line per entry (id, purpose, [catalog]), sorted by id, at most --max (default 50). search scores each entry by
 # the whole words found in its id, purpose and terms ("ci" does not match "decide"; a whole id or term counts more) and prints
-# the best 10, ties by id. show refuses a --set name the entry does not declare (exit 2, the message names the declared params). A catalog
-# with schema findings is skipped with a warning on stderr; validate names the file, the entry and the field of each finding.
+# the best 10, ties by id, then "showing 10 of N matches" when more matched (on stderr with --json). show refuses a --set name
+# the entry does not declare (exit 2, the message names the declared params). A catalog with schema findings is skipped with a
+# warning on stderr; validate names the file, the entry and the field of each finding.
 # Exit: 0 ok, 1 nothing matched, no such id, or validate findings, 2 usage, 3 neither catalog exists (the message names both).
 set -u
 
@@ -218,7 +219,7 @@ cmd_list() {
 }
 
 cmd_search() {
-  local json=0 words=() all hits
+  local json=0 words=() all found hits total
   while [ $# -gt 0 ]; do
     case "$1" in
       --json) json=1; shift ;;
@@ -229,7 +230,7 @@ cmd_search() {
   [ "${#words[@]}" -gt 0 ] || die "search needs words ($usage)"
   all="$(entries)" || exit $?
   # shellcheck disable=SC2016
-  hits="$(jq --argjson n "$MAX_HITS" '
+  found="$(jq --argjson n "$MAX_HITS" '
     def ws: [ascii_downcase | scan("[a-z0-9]+")];
     ($ARGS.positional | map(ws) | add // [] | unique) as $words
     | [ .[] | . as $e
@@ -239,12 +240,20 @@ cmd_search() {
         | ([$words[] | select(. as $w | $text | index($w))] | length) as $found
         | ([$words[] | select(. as $w | ($whole | index($w)) or ($wholeWords | index($w)))] | length) as $exact
         | select($found > 0) | . + {score: ($found + 2 * $exact)} ]
-    | sort_by(-.score, .id, .source) | .[:$n]' --args -- "${words[@]}" <<< "$all")"
-  if [ "$(jq length <<< "$hits")" = 0 ]; then
+    | sort_by(-.score, .id, .source) | {total: length, hits: .[:$n]}' --args -- "${words[@]}" <<< "$all")"
+  hits="$(jq .hits <<< "$found")"
+  total="$(jq .total <<< "$found")"
+  if [ "$total" = 0 ]; then
     echo "aw-commands: nothing matched: ${words[*]} (aw-commands list shows every entry)" >&2
     return 1
   fi
-  if [ "$json" = 1 ]; then printf '%s\n' "$hits"; else jq -r "$line_jq" <<< "$hits"; fi
+  if [ "$json" = 1 ]; then
+    printf '%s\n' "$hits"
+    [ "$total" -le "$MAX_HITS" ] || echo "showing $MAX_HITS of $total matches" >&2
+    return 0
+  fi
+  jq -r "$line_jq" <<< "$hits"
+  [ "$total" -le "$MAX_HITS" ] || echo "showing $MAX_HITS of $total matches"
 }
 
 cmd_show() {

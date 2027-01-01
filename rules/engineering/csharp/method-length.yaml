@@ -2,7 +2,7 @@ schemaVersion: 1
 id: engineering.csharp.method-length
 kind: engineering
 section: "4b.6"
-text: "A method is at most 40 lines."
+text: "A method is at most 40 lines, except declarative DI registration tables in *ServiceCollectionExtensions*.cs."
 why: "Short methods do one thing."
 select:
   languages: [csharp]

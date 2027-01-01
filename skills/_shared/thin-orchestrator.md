@@ -18,7 +18,7 @@ Applies to: `specToProvenPR`, `bugFixOrchestrator`, `shipRelease`, `review`, `ad
 Each of these runs in a subagent. The subagent writes its full output to a file under `$AW_DIR/`. It returns the
 file's absolute path and a summary of at most 5 lines.
 
-1. Browser driving, DOM snapshots and screenshot checks (`verify-web`, `verify-desktop`, `ui-evidence`). `default` tier.
+1. Browser driving, DOM snapshots and screenshot checks (`verify-app`, `ui-evidence`). `default` tier.
 2. Wide code or log investigation and blame across several files (`rootCause` when an orchestrator calls it, a CI
    failure log). `fast` tier to locate, `default` to diagnose.
 3. Reading a whole PR diff for review, and editing code to fix review findings (`review`, `addressReview`).

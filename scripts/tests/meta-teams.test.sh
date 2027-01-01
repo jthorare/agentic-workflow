@@ -12,7 +12,7 @@ check() {
   fi
 }
 command -v jq > /dev/null || { echo "ok - skipped: jq not installed"; exit 0; }
-W="$(mktemp -d)"; trap 'rm -r "$W"' EXIT
+W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
 # shellcheck source=../meta-team-lib.sh
 . "$DIR/meta-team-lib.sh"
 

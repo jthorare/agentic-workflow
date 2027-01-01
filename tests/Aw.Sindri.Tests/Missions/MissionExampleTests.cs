@@ -21,7 +21,7 @@ public sealed class MissionExampleTests
         Assert.True(result.IsSuccess);
     }
 
-    private static string RepoRoot()
+    internal static string RepoRoot()
     {
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(folder.FullName, "AgenticWorkflow.slnx")))

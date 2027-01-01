@@ -29,6 +29,7 @@ public sealed class TerminalScrollTests
         f.View.Open(TerminalFixture.Lane("ideas"), TerminalOpenIntent.Look);
         var socket = new FakeTerminalConnector { Script = [ReadyJson, .. frames] };
         var drawn = new List<TerminalGrid>();
+        var shown = socket.WaitForEachDraw();
         TerminalSession? session = null;
         session = new TerminalSession(socket, f.View, grid =>
         {
@@ -37,6 +38,8 @@ public sealed class TerminalScrollTests
             {
                 steps[drawn.Count - 1](session!);
             }
+
+            shown();
         });
         await session.Run(new TerminalOpen(_api, "claude-code", "ideas", 120, 36), Token);
         return (f, socket, session, drawn);
@@ -174,6 +177,18 @@ public sealed class TerminalScrollTests
             socket.Sent);
         Assert.Equal([3, 6, 8, 4, 0, 0], backs);
         Assert.Equal(0, f.View.ScrollBack);
+    }
+
+    // Serve types at most 5 keys for one message, so summed ticks must not go out as one (#5742).
+    [Theory]
+    [InlineData(7, new[] { 3, 3, 1 })]
+    [InlineData(-6, new[] { -3, -3 })]
+    [InlineData(100, new[] { 3, 3, 3, 3, 3 })]
+    public async Task Summed_wheel_lines_on_the_alternate_screen_go_out_in_messages_that_Serve_types_whole(int lines, int[] parts)
+    {
+        var (_, socket, _, _) = await Play([FrameAt(0, 0, alt: true)], s => _ = s.ScrollWheel(lines, col: 12, row: 8, Token));
+
+        Assert.Equal(parts.Select(static p => TerminalSocketMessages.Wheel(p, 12, 8)), socket.Sent, StringComparer.Ordinal);
     }
 
     [Fact]

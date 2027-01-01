@@ -16,8 +16,10 @@ internal static class LinearCommentCreateServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         return services
             .AddScoped<LinearTeamGate>()
-            .AddScoped<IValidator<CommentLinearIssueRequest>, AcceptAllValidator<CommentLinearIssueRequest>>().AddCommand<CommentLinearIssueRequest, CommentLinearIssueResponse, CommentLinearIssueService>()
-            .AddScoped<IValidator<CreateLinearIssueRequest>, AcceptAllValidator<CreateLinearIssueRequest>>().AddCommand<CreateLinearIssueRequest, CreateLinearIssueResponse, CreateLinearIssueService>();
+            .AddScoped<IValidator<CommentLinearIssueRequest>, AcceptAllValidator<CommentLinearIssueRequest>>()
+            .AddCommand<CommentLinearIssueRequest, CommentLinearIssueResponse, CommentLinearIssueService>()
+            .AddScoped<IValidator<CreateLinearIssueRequest>, AcceptAllValidator<CreateLinearIssueRequest>>()
+            .AddCommand<CreateLinearIssueRequest, CreateLinearIssueResponse, CreateLinearIssueService>();
     }
 
     /// <summary>Adds CreateLinearProject, ChangeLinearProject and PostLinearProjectUpdate behind the command chain (boards spec D5, #4980), and the live read of a project behind the query chain (#5489).</summary>
@@ -27,9 +29,13 @@ internal static class LinearCommentCreateServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         return services
-            .AddScoped<IValidator<CreateLinearProjectRequest>, AcceptAllValidator<CreateLinearProjectRequest>>().AddCommand<CreateLinearProjectRequest, CreateLinearProjectResponse, CreateLinearProjectService>()
-            .AddScoped<IValidator<ChangeLinearProjectRequest>, AcceptAllValidator<ChangeLinearProjectRequest>>().AddCommand<ChangeLinearProjectRequest, LinearProjectChangeResult, ChangeLinearProjectService>()
-            .AddScoped<IValidator<PostLinearProjectUpdateRequest>, AcceptAllValidator<PostLinearProjectUpdateRequest>>().AddCommand<PostLinearProjectUpdateRequest, PostLinearProjectUpdateResponse, PostLinearProjectUpdateService>()
-            .AddScoped<IValidator<GetLiveLinearProjectRequest>, AcceptAllValidator<GetLiveLinearProjectRequest>>().AddQuery<GetLiveLinearProjectRequest, LinearProjectWriteView, GetLiveLinearProjectService>();
+            .AddScoped<IValidator<CreateLinearProjectRequest>, AcceptAllValidator<CreateLinearProjectRequest>>()
+            .AddCommand<CreateLinearProjectRequest, CreateLinearProjectResponse, CreateLinearProjectService>()
+            .AddScoped<IValidator<ChangeLinearProjectRequest>, AcceptAllValidator<ChangeLinearProjectRequest>>()
+            .AddCommand<ChangeLinearProjectRequest, LinearProjectChangeResult, ChangeLinearProjectService>()
+            .AddScoped<IValidator<PostLinearProjectUpdateRequest>, AcceptAllValidator<PostLinearProjectUpdateRequest>>()
+            .AddCommand<PostLinearProjectUpdateRequest, PostLinearProjectUpdateResponse, PostLinearProjectUpdateService>()
+            .AddScoped<IValidator<GetLiveLinearProjectRequest>, AcceptAllValidator<GetLiveLinearProjectRequest>>()
+            .AddQuery<GetLiveLinearProjectRequest, LinearProjectWriteView, GetLiveLinearProjectService>();
     }
 }

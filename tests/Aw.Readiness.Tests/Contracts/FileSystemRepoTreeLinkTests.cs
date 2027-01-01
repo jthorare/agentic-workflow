@@ -28,6 +28,7 @@ public sealed class FileSystemRepoTreeLinkTests : IDisposable
         var (tree, outside) = Checkout();
         _ = Directory.CreateSymbolicLink(Path.Combine(_dir.Path, "repo", "docs"), outside);
 
+        Assert.Null(tree.ByteLength("docs/secret.txt"));
         Assert.Null(tree.ReadText("docs/secret.txt"));
         Assert.False(tree.Exists("docs/secret.txt"));
         Assert.Equal("inside", tree.ReadText("README.md"));
@@ -40,6 +41,7 @@ public sealed class FileSystemRepoTreeLinkTests : IDisposable
         _ = Directory.CreateSymbolicLink(Path.Combine(_dir.Path, "repo", "src"), outside);
 
         Assert.Empty(tree.Files("src", ".csproj"));
+        Assert.Null(tree.TryFiles("src", ".csproj"));
     }
 
     [Fact]
@@ -60,6 +62,7 @@ public sealed class FileSystemRepoTreeLinkTests : IDisposable
         var (tree, outside) = Checkout();
         _ = File.CreateSymbolicLink(Path.Combine(_dir.Path, "repo", "AGENTS.md"), Path.Combine(outside, "secret.txt"));
 
+        Assert.Null(tree.ByteLength("AGENTS.md"));
         Assert.Null(tree.ReadText("AGENTS.md"));
     }
 }

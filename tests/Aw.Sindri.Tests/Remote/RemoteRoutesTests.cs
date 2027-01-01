@@ -22,14 +22,23 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         ["/sindri/agents/wake"] = """{"requestId":"00000000-0000-4000-8000-000000000001","source":"phone","card":"x","text":"t"}""",
         ["/sindri/agents/wake/cancel"] = """{"requestId":"00000000-0000-4000-8000-000000000001"}""",
         ["/sindri/board-cards"] = """{"board":"x","title":"t","localKey":"k"}""",
+        ["/sindri/board-cards/archive"] = """{"card":"crd_00000000000000000000000000000001","archived":true}""",
+        ["/sindri/board-cards/details"] = """{"card":"crd_00000000000000000000000000000001","notes":"n"}""",
         ["/sindri/board-cards/hands-off"] = """{"card":"x","on":true}""",
         ["/sindri/board-cards/link"] = """{"card":"x","kind":"pr","reference":"o/r#1"}""",
+        ["/sindri/board-cards/merge"] = """{"card":"crd_00000000000000000000000000000001","pull":"o/r#1","base":"main","head":"0000000000000000000000000000000000000001","requestId":"00000000-0000-4000-8000-000000000001"}""",
         ["/sindri/board-cards/move"] = """{"card":"x","column":"Planned"}""",
         ["/sindri/board-cards/reopen"] = """{"card":"x","reason":"r"}""",
+        ["/sindri/boards"] = """{"name":"RemoteRouteCheck"}""",
+        ["/sindri/boards/{}/archive"] = """{"archived":true}""",
+        ["/sindri/boards/{}/bindings"] = """{"column":"Todo","event":"enter","workflow":"wf-none"}""",
+        ["/sindri/boards/{}/bindings/{}/state"] = """{"paused":true,"disabled":false}""",
+        ["/sindri/boards/{}/settings"] = """{"autoMove":false}""",
         ["/sindri/boards/cards/{}/reply"] = """{"replyId":"00000000-0000-4000-8000-000000000001","text":"t","expectedVersion":1,"expectedTarget":"t"}""",
         ["/sindri/boards/cards/{}/reply/release"] = """{"replyId":"00000000-0000-4000-8000-000000000001"}""",
         ["/sindri/decisions/{}"] = """{"choice":"approve"}""",
         ["/sindri/home/rows/{}/act"] = """{"action":"answer","text":"t"}""",
+        ["/sindri/instructions"] = """{"text":"t","board":"brd-none"}""",
         ["/sindri/linear/issues"] = """{"clientId":"00000000-0000-4000-8000-000000000001","team":"ENG","title":"t"}""",
         ["/sindri/linear/issues/{}/change"] = """{"opened":{"title":"a"},"set":{"title":"b"}}""",
         ["/sindri/linear/issues/{}/comments"] = """{"clientId":"00000000-0000-4000-8000-000000000001","body":"b"}""",
@@ -37,8 +46,19 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         ["/sindri/linear/projects/{}/change"] = """{"opened":{"name":"a"},"set":{"name":"b"}}""",
         ["/sindri/linear/projects/{}/updates"] = """{"clientId":"00000000-0000-4000-8000-000000000001","health":"onTrack","body":"b"}""",
         ["/sindri/linear/triage/{}/act"] = """{"action":"accept","clientId":"00000000-0000-4000-8000-000000000001"}""",
+        ["/sindri/linear/triage/on-call"] = """{"enabled":false}""",
+        ["/sindri/mate/asks/{}/answer"] = """{"answer":"ok"}""",
+        ["/sindri/projects"] = """{"name":"RemoteRouteProject"}""",
+        ["/sindri/projects/{}/change"] = """{"version":1,"notes":"n"}""",
+        ["/sindri/projects/{}/detach"] = """{"version":1}""",
+        ["/sindri/projects/hide"] = """{"linear":"linear:project/00000000-0000-4000-8000-000000000001","hidden":true,"version":0}""",
+        ["/sindri/reviews/login"] = """{"login":"octocat"}""",
+        ["/sindri/reviews/{}/{}/{}/comment"] = """{"head":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","path":"a.cs","line":1,"text":"t","finding":"f"}""",
+        ["/sindri/reviews/{}/{}/{}/fix"] = """{"kind":"check","text":"t","head":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","sourceId":"ci-1"}""",
+        ["/sindri/reviews/{}/{}/{}/submit"] = """{"expectedHead":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","verdict":"approve","body":""}""",
         ["/sindri/sessions/{}/{}/messages"] = """{"id":"0193f000-0000-7000-8000-000000000001","text":"t","conversation":"c"}""",   // to a session that doesn't exist
         ["/sindri/workflow-runs/{}/nodes/{}/answer"] = """{"text":"t"}""",
+        ["/app/push"] = $$"""{"token":"{{new string('a', 64)}}","environment":"sandbox"}""",
     };
 
     // The ids those posts accept in their path, percent-encoded. Every other route gets "x".
@@ -51,12 +71,21 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         ["/sindri/linear/projects/{}/change"] = ["00000000-0000-4000-8000-000000000002"],
         ["/sindri/linear/projects/{}/updates"] = ["00000000-0000-4000-8000-000000000002"],
         ["/sindri/linear/triage/{}/act"] = ["ENG-1"],
+        ["/sindri/mate/asks/{}/answer"] = ["0193f000-0001-7000-8000-000000000001"],
+        ["/sindri/projects/{}/change"] = ["prj_00000000000000000000000001"],
+        ["/sindri/projects/{}/detach"] = ["prj_00000000000000000000000001"],
+        ["/sindri/reviews/{}/{}/{}/comment"] = ["o", "r", "1"],
+        ["/sindri/reviews/{}/{}/{}/fix"] = ["o", "r", "1"],
+        ["/sindri/reviews/{}/{}/{}/submit"] = ["o", "r", "1"],
         ["/sindri/sessions/{}/{}/messages"] = ["claude-code", "00000000-0000-0000-0000-000000000000"],   // no agent makes an all-zero id, so no real chat is reached
         ["/sindri/workflow-runs/{}/nodes/{}/answer"] = ["nightly%403%3A12", "ask"],
     };
 
     // Posts that still answer 400 here, so this test doesn't prove that their owner check lets a device through.
-    private static readonly string[] _answer400First = [];
+    private static readonly (string Route, string Reason)[] _answer400First =
+    [
+        ("POST /sindri/boards/cards/{}/reply/release", "reply_not_active: no send with that id"),   // no such send is a 400 for every caller; CardReplyServiceTests.Release proves a paired phone may release one
+    ];
 
     private readonly RouteEndpoint[] _mapped = [.. host.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
         .Where(static e => e.RoutePattern.RawText?.StartsWith("/sindri/test/", StringComparison.Ordinal) != true)];
@@ -95,30 +124,40 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         Assert.Equal(["/app", "/app/pair", "/app/{}"], open, StringComparer.Ordinal);
     }
 
+    // Routes that touch real processes/CLIs on this machine are not called in the sweep below.
+    private static readonly string[] _skipped =
+    [
+        "GET /sindri/agent-choices",   // probes real agent CLIs on this machine for up to 10 s; ListAgentChoicesService has no caller check beyond RemoteScope
+        "POST /sindri/mate/restart",   // it starts an agent on this machine; RemoteMateTests calls it on fakes
+        "POST /sindri/mate/switch",   // it starts an agent on this machine; SwitchMateTests calls it on fakes
+        "GET /sindri/mate/messages",   // this host sees the sessions of this machine, so it would read a real Mate's chat; RemoteMateChatTests calls both on fakes
+        "POST /sindri/mate/messages",
+        "POST /sindri/sessions",   // it starts an agent on this machine; RemoteStartSessionTests calls it on fakes
+        "POST /app/pair",   // the pairing exchange: its caller has no device yet, and a wrong code is a 403 by design
+        "POST /sindri/rex/focus",   // it brings a real window of this machine to the front
+        "POST /sindri/boards/{}/wall",   // it rearranges the real windows of this machine
+    ];
+
     // A route on the list whose own service refuses a paired device is a dead route: the phone gets 403 for something the list promises.
-    [Fact(Timeout = 60_000)]
-    public async Task No_listed_route_refuses_a_paired_device()
+    [Theory(Timeout = 60_000)]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task No_listed_route_refuses_a_paired_device(bool reads)
     {
-        // Seven routes are not called.
-        string[] skipped =
-        [
-            "POST /sindri/mate/restart",   // it starts an agent on this machine; RemoteMateTests calls it on fakes
-            "GET /sindri/mate/messages",   // this host sees the sessions of this machine, so it would read a real Mate's chat; RemoteMateChatTests calls both on fakes
-            "POST /sindri/mate/messages",
-            "POST /sindri/sessions",   // it starts an agent on this machine; RemoteStartSessionTests calls it on fakes
-            "POST /app/pair",   // the pairing exchange: its caller has no device yet, and a wrong code is a 403 by design
-            "POST /sindri/rex/focus",   // it brings a real window of this machine to the front
-            "POST /sindri/boards/{}/wall",   // it rearranges the real windows of this machine
-        ];
         Assert.Equal(System.Net.HttpStatusCode.OK, (await host.On()).Status);
         var (_, credential) = await host.Device();
         var listed = (await File.ReadAllTextAsync(Golden.SourcePath(typeof(RemoteRoutesTests).Assembly, "Golden/Remote/allowed-routes.txt"), TestContext.Current.CancellationToken))
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries).Except(skipped, StringComparer.Ordinal).ToList();
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries).Except(_skipped, StringComparer.Ordinal).ToList();
         var refused = new List<string>();
-        var unproven = new List<string>();
+        var notRun = new List<string>();
+        var unproven = new List<(string Route, string Body)>();
 
-        foreach (var route in listed)
+        Assert.True(listed.Count > 40);
+        var batch = listed.Where(route => route.StartsWith("GET ", StringComparison.Ordinal) == reads).ToList();
+        Assert.NotEmpty(batch);
+        foreach (var route in batch)
         {
+            TestContext.Current.TestOutputHelper?.WriteLine(route);
             var (method, pattern) = (route.Split(' ')[0], route.Split(' ')[1]);
             using var request = new HttpRequestMessage(new HttpMethod(method), Path(pattern));
             request.Headers.Add("Authorization", "Bearer " + credential);
@@ -128,15 +167,28 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
             {
                 refused.Add(route);
             }
+            else if (answer.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable)   // why: a command whose views are behind is refused before its service runs, so its owner check said nothing
+            {
+                notRun.Add(route + " " + await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+            }
             else if (answer.StatusCode == System.Net.HttpStatusCode.BadRequest && method == "POST")
             {
-                unproven.Add(route + " " + await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+                unproven.Add((route, await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)));
             }
         }
 
-        Assert.True(listed.Count > 40);
         Assert.Empty(refused);
-        Assert.True(_answer400First.SequenceEqual(unproven, StringComparer.Ordinal), string.Join('\n', unproven));
+        Assert.True(notRun.Count == 0, string.Join('\n', notRun));
+        if (!reads)
+        {
+            OnlyTheKnown400s(unproven);
+        }
+    }
+
+    private static void OnlyTheKnown400s(List<(string Route, string Body)> unproven)
+    {
+        Assert.True(_answer400First.Select(static e => e.Route).SequenceEqual(unproven.Select(static u => u.Route), StringComparer.Ordinal), string.Join('\n', unproven));
+        Assert.All(_answer400First.Zip(unproven), static pair => Assert.Contains(pair.First.Reason, pair.Second.Body, StringComparison.Ordinal));
     }
 
     // A device may read where the Linear connection stands; connecting an account happens on the computer.
