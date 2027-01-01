@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.ViewModels.Agents;
 /// Between the socket's reader and the pane (#5742): it holds the `ready` and the newest frame, and nothing else. A frame that arrives before the one ahead of it was
 /// taken replaces it, so a pane that draws slower than the agent streams is never more than one frame behind.
 /// </summary>
-internal sealed class TerminalInbox
+internal sealed class TerminalInbox(bool preserveColumns = false)
 {
     private readonly Lock _gate = new();
     private readonly Channel<bool> _news = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true, SingleWriter = true });
@@ -46,7 +46,10 @@ internal sealed class TerminalInbox
         {
             if (Pull() is { } message)
             {
-                return new TerminalInboxItem(message, message.Kind == TerminalServerKind.Frame ? TerminalFrameParser.Parse(message.Rows, message.Status) : null);
+                var grid = message.Kind == TerminalServerKind.Frame
+                    ? TerminalFrameParser.Parse(message.Rows, message.Status, preserveColumns)
+                    : null;
+                return new TerminalInboxItem(message, grid);
             }
 
             if (!await _news.Reader.WaitToReadAsync(cancellationToken).ConfigureAwait(false))

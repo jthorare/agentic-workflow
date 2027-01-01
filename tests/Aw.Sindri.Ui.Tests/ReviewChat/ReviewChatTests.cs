@@ -162,6 +162,8 @@ public sealed class ReviewChatTests
         var enter = WatchForEnter();
         using var chat = Chat();
         await chat.Start(Token);
+        // Start returns while the socket is connecting. Keys queued before ready expire after one second.
+        await Eventually(() => chat.Terminal.State == ViewModels.Agents.TerminalState.Attached);
         chat.Draft = "is this safe?";
         chat.Cite("[src/Sync.cs:42 new `return x;`]");
 
