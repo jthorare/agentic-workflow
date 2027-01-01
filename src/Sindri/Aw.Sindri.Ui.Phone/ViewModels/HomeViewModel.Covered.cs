@@ -22,5 +22,32 @@ internal sealed partial class HomeViewModel
         IsComingUp = false;
     }
 
+    private void Tell()
+    {
+        var up = Reached();
+        var live = up && !_away;
+        if (live)
+        {
+            // why: a page that was folded while it was off the screen would still count the old width, and dial for it
+            LayOut();
+        }
+
+        TellPages(live, waiting: !up && !_away && _state.Phase != LinkPhase.Idle);
+    }
+
+    // A sheet covers the tabs, so the tab under it is not seen.
+    private void TellPages(bool live, bool waiting)
+    {
+        foreach (var page in Pages)
+        {
+            var seen = Sheet is null && page.IsShown;
+            page.Model.Keep(waiting && seen);
+            page.Tell(live && seen);
+        }
+
+        Sheet?.Model.Keep(waiting);
+        Sheet?.Tell(live);
+    }
+
     private bool Reached() => _up = IsLive && (_up || !IsCovered);
 }
