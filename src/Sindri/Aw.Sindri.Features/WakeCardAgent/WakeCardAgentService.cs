@@ -9,8 +9,8 @@ namespace Aw.Sindri.Features.WakeCardAgent;
 
 /// <summary>
 /// Reaches the agent that runs for a card (issue 6030; docs/teams/linux/seams.md section 1), under the card's lock: the same request id answers what became
-/// of its message and sends nothing, and a message is kept before it is typed. What comes later answers SND-WAKE-099: a card with no running agent, 'now' and
-/// 'interrupt', the card of a pull request.
+/// of its message and sends nothing, and a message is kept before it is typed. A card without a running agent gets one started or resumed. What comes later
+/// answers SND-WAKE-099: 'now' and 'interrupt', the card of a pull request, attachments.
 /// </summary>
 internal sealed class WakeCardAgentService(IBoardCards cards, ICardAutomationGate gate, ICardWakes wakes, WakeRights rights, ICardLiveAgent live)
     : IService<WakeCardAgentRequest, WakeCardAgentResponse>
