@@ -149,7 +149,7 @@ internal sealed partial class HookCall
     private async Task<HookDecision> DecideSend((string Type, string Kind, string Id) sender, List<JsonObject> rows, string to, string message)
     {
         var (type, kind, id) = sender;
-        var mine = rows.Where(r => Field(r, "agentType") == type && Field(r, "agentId") == id && Field(r, "to") == to).ToList();
+        var mine = rows.Where(r => Field(r, "agentType") == type && IsOrUnset(r, "to", to) && (id.Length == 0 || IsOrUnset(r, "agentId", id))).ToList();
         var urgent = Matches(message, @"(?im)\b(ACTION|BLOCKING|BLOCKER|VERDICT|changes requested|review: OK at|blocked at)\b|\?|^\s*(stop|do not|don't)\b")
             || mine.Exists(r => Field(r, "held") == "true" || Field(r, "text") == message);
         var decision = urgent ? "send" : await Wake(message, kind).ConfigureAwait(false);
@@ -170,6 +170,9 @@ internal sealed partial class HookCall
 
         return Enqueue(type, kind, id, to, message);
     }
+
+    // An item an older version queued has no recipient or no agent id, and belongs to any.
+    private static bool IsOrUnset(JsonObject row, string name, string value) => Field(row, name) is var held && (held.Length == 0 || held == value);
 
     private HookDecision Enqueue(string type, string kind, string id, string to, string message)
     {

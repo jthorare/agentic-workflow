@@ -33,7 +33,7 @@ unset AW_SINDRI_HOME AW_SINDRI_PROFILE AW_SINDRI_DISABLE AW_SINDRI_LAUNCH_SECRET
 export AW_HOOK_BIN HOME="$work/home" AW_STATE_DIR="$work/state" AW_LOG_LEVEL=none AW_NATIVE_CONTRACT=1
 mkdir -p "$HOME" "$AW_STATE_DIR" "$work/tree" "$work/out"
 cd "$root"
-git ls-files -z --cached --others --exclude-standard -- config providers scripts skills schemas tests/fixtures tests/Aw.Sindri.Tests/Golden/FixTasks setup.sh .agentic-workflow |
+git ls-files -z --cached --others --exclude-standard -- config providers scripts skills schemas tests/fixtures tests/Aw.Sindri.Tests/Golden/FixTasks tests/Aw.Meta.Tests/ProblemSync/Golden setup.sh .agentic-workflow |
   perl -0ne 'chomp; print "$_\0" if -e' | tar --null -T - -cf - | tar -C "$work/tree" -xf -
 cd "$work/tree"
 
