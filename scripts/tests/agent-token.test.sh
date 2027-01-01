@@ -36,7 +36,8 @@ LEAK="ghs_leakyBodyToken9876543210zyxwvuZYXW"
 # /dev/null), copy what it printed to <outfile>, return its exit code. Unlike
 # script(1), it waits for the child however stdin behaves. It keeps its own side
 # of the pty open until the output is read: if the child's exit were the last
-# close, what it had just written could be dropped (macOS, #7632).
+# close, what it had just written might be dropped (suspected on macOS, not
+# reproduced, #7632).
 run_tty() {
   python3 - "$@" <<'PY'
 import os, select, subprocess, sys
@@ -47,11 +48,14 @@ buf = b""
 while True:
     done = p.poll() is not None  # asked before select: nothing it wrote is missed
     if select.select([m], [], [], 0.05)[0]:
-        buf += os.read(m, 4096)
+        chunk = os.read(m, 4096)
+        if not chunk:
+            break
+        buf += chunk
     elif done:
         break
 open(out, "wb").write(buf)
-sys.exit(p.returncode)
+sys.exit(p.wait())
 PY
 }
 
