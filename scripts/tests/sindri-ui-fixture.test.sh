@@ -387,7 +387,10 @@ else
   : > "$STUB_LOG"; : > "$STUB_LOG.env"
   AW_SINDRI_HOME="$S" SINDRI="$STUB" bash "$FIXTURE" sessions up >/dev/null 2>&1; check "sessions up exits 0" "$?" "0"
   D="$S/ui-fixture-sessions"
-  check "the copy is the fixture's tree" "$(diff -r --no-dereference "$ROOT/tests/fixtures/sessions/proc" "$D/proc" && diff -r "$ROOT/tests/fixtures/sessions/claude-sessions" "$D/claude-sessions" && echo same)" "same"
+  W_PROC="$TMPDIR/expected-proc"   # the tree with the links of proc-links.tsv
+  cp -R "$ROOT/tests/fixtures/sessions/proc" "$W_PROC"
+  while IFS=$'\t' read -r link target; do mkdir -p "$W_PROC/$(dirname "$link")" && ln -s "$target" "$W_PROC/$link"; done < "$ROOT/tests/fixtures/sessions/proc-links.tsv"
+  check "the copy is the fixture's tree" "$(diff -r --no-dereference "$W_PROC" "$D/proc" && diff -r "$ROOT/tests/fixtures/sessions/claude-sessions" "$D/claude-sessions" && echo same)" "same"
   check "the copy's proc keeps a symlink" "$([ -L "$D/proc/211/exe" ] && echo link)" "link"
   check "the fleet dir is 0700 with the marker" "$(stat -c %a "$D/fleet" 2>/dev/null || stat -f %Lp "$D/fleet"):$([ -f "$D/fleet/.aw-fleet" ] && echo marker)" "700:marker"
   check "the copy's launcher.json is bare" "$(jq -c . "$D/launcher.json")" '{"schema":1}'
@@ -414,7 +417,7 @@ process.exit(v(JSON.parse(fs.readFileSync(process.argv[3], "utf8"))) ? 0 : 1);' 
   check "end leaves the source fixture alone" "$([ -d "$ROOT/tests/fixtures/sessions/proc/311" ] && echo present)" "present"
   AW_SINDRI_HOME="$S" SINDRI="$STUB" bash "$FIXTURE" sessions end 311 >/dev/null 2>&1; check "ending an ended pid exits 2" "$?" "2"
   AW_SINDRI_HOME="$S" SINDRI="$STUB" bash "$FIXTURE" sessions back 311 >/dev/null 2>&1; check "sessions back exits 0" "$?" "0"
-  check "back restores proc/311" "$(diff -r --no-dereference "$ROOT/tests/fixtures/sessions/proc/311" "$D/proc/311" && echo same)" "same"
+  check "back restores proc/311" "$(diff -r --no-dereference "$W_PROC/311" "$D/proc/311" && echo same)" "same"
   AW_SINDRI_HOME="$S" SINDRI="$STUB" bash "$FIXTURE" sessions back 311 >/dev/null 2>&1; check "back of a pid not ended exits 2" "$?" "2"
   # disable / enable
   : > "$STUB_LOG.env"
