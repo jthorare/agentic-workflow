@@ -1,6 +1,7 @@
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.PhonePush;
 using Aw.Sindri.Core.Remote;
 
 namespace Aw.Sindri.Testing;
@@ -12,6 +13,8 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     private readonly Lock _gate = new();
     private readonly List<Code> _codes = [];
     private readonly Dictionary<string, PairedDevice> _byHash = new(StringComparer.Ordinal);
+    private readonly Dictionary<DeviceId, PushCategories> _categories = [];
+    private readonly Dictionary<DeviceId, (PushAddress Address, DateTimeOffset GivenAt)> _addresses = [];
     private RemoteState _state = RemoteState.Default;
     private int _next;
 
@@ -20,6 +23,9 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
 
     /// <summary>When set, the on or off state can't be written: SetEnabled answers this error and changes nothing.</summary>
     public Error? FailsToWrite { get; set; }
+
+    /// <summary>Runs when SetEnabled is called: a test sees what was done before the record.</summary>
+    public Action? Writing { get; set; }
 
     /// <summary>When set, FindByToken answers this error.</summary>
     public Error? FailsToFind { get; set; }
@@ -53,6 +59,7 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
     /// <inheritdoc/>
     public ValueTask<Result<RemoteState>> SetEnabled(bool enabled, string actor, CancellationToken cancellationToken)
     {
+        Writing?.Invoke();
         if (FailsToWrite is { } error)
         {
             return ValueTask.FromResult<Result<RemoteState>>(error);
@@ -64,6 +71,11 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
             if (!enabled)
             {
                 BurnCodes();
+                _categories.Clear();
+                foreach (var id in _byHash.Values.Select(static d => d.Id).ToArray())
+                {
+                    _ = Notifications(id, address: null);
+                }
             }
 
             return Done(_state);
@@ -163,8 +175,10 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
             BurnCodes();
             if (device.RevokedAt is null)
             {
-                device = device with { RevokedAt = clock.GetUtcNow(), RevokedBy = actor };
+                device = device with { RevokedAt = clock.GetUtcNow(), RevokedBy = actor, Notifications = false, PushExpired = false };
                 _byHash[hash] = device;
+                _ = _categories.Remove(id);
+                _ = _addresses.Remove(id);
             }
 
             return Done(device);
@@ -184,6 +198,71 @@ public sealed class FakePairedDeviceStore(TimeProvider clock) : IPairedDeviceSto
             return Done(Unit.Value);
         }
     }
+
+    /// <inheritdoc/>
+    public ValueTask<Result<bool>> SetPushAddress(DeviceId id, string token, string environment, PushCategoryChanges? categories, CancellationToken cancellationToken) =>
+        Done(Notifications(id, new PushAddress(token, string.Equals(environment, "sandbox", StringComparison.Ordinal) ? PushEnvironment.Sandbox : PushEnvironment.Production), categories));
+
+    /// <inheritdoc/>
+    public ValueTask<Result<bool>> ForgetPushAddress(DeviceId id, CancellationToken cancellationToken) => Done(Notifications(id, address: null));
+
+    /// <inheritdoc/>
+    public ValueTask<Result<IReadOnlyList<(PairedDevice Device, PushAddress Address)>>> PushTargets(CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            return Done<IReadOnlyList<(PairedDevice Device, PushAddress Address)>>([.. _addresses
+                .OrderByDescending(static p => p.Value.GivenAt).ThenByDescending(static p => p.Key.Value, StringComparer.Ordinal)
+                .Select(p => (_byHash.Values.Single(d => d.Id == p.Key), p.Value.Address))]);
+        }
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<Result<Unit>> ForgetGonePushAddress(string token, DateTimeOffset? goneSince, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            foreach (var id in _addresses.Where(p => p.Value.Address.DeviceToken == token && (goneSince is null || p.Value.GivenAt <= goneSince)).Select(static p => p.Key).ToList())
+            {
+                _ = Notifications(id, address: null, expired: true);
+            }
+
+            return Done(Unit.Value);
+        }
+    }
+
+    private bool Notifications(DeviceId id, PushAddress? address, PushCategoryChanges? changes = null, bool expired = false)
+    {
+        lock (_gate)
+        {
+            if (_byHash.FirstOrDefault(p => p.Value.Id == id) is not { Key: { } hash, Value: { RevokedAt: null } device })
+            {
+                return false;
+            }
+
+            if (address is not null && !_state.Enabled)
+            {
+                return false;
+            }
+
+            _byHash[hash] = device with { Notifications = address is not null, PushExpired = expired };
+            if (address is null)
+            {
+                _ = _addresses.Remove(id);
+            }
+            else
+            {
+                var next = Merge(_categories.GetValueOrDefault(id) ?? new PushCategories(), changes);
+                _categories[id] = next;
+                _addresses[id] = (address with { Categories = next }, clock.GetUtcNow());
+            }
+
+            return true;
+        }
+    }
+
+    private static PushCategories Merge(PushCategories old, PushCategoryChanges? changes) =>
+        new(changes?.NeedsYou ?? old.NeedsYou, changes?.PrReady ?? old.PrReady, changes?.MateUpdate ?? old.MateUpdate);
 
     private static ValueTask<Result<T>> Done<T>(T value) => ValueTask.FromResult<Result<T>>(value);
 

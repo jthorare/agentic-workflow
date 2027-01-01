@@ -40,7 +40,7 @@ internal sealed partial class HomeViewModel : ObservableObject
         // The badge counts what the tab holds; it asks Sindri nothing of its own.
         if (string.Equals(e.PropertyName, nameof(IPhoneTab.Badge), StringComparison.Ordinal))
         {
-            OnChanged(nameof(Tabs));
+            TabsChanged();
         }
 
         if (string.Equals(e.PropertyName, nameof(IPhoneTab.Tools), StringComparison.Ordinal))
@@ -53,6 +53,18 @@ internal sealed partial class HomeViewModel : ObservableObject
     private Task RunRetry(Func<Task> retry) => CanRetry ? retry() : _banner.OffersStart ? _banner.Start() : _banner.TryNow();
 
     // One of the tabs comes up as the tab it is; any other page lies over them.
+    internal void Navigate(PhoneTabId id)
+    {
+        if (Pages.FirstOrDefault(p => p.Id == id) is not { } page)
+        {
+            NavigationNotice = "That page is no longer available.";
+            return;
+        }
+
+        NavigationNotice = null;
+        Open(page);
+    }
+
     private void Open(PhonePage page)
     {
         if (Pages.Contains(page))
@@ -122,16 +134,13 @@ internal sealed partial class HomeViewModel : ObservableObject
                 page.IsShown = string.Equals(page.Label, value, StringComparison.Ordinal);
             }
 
-            OnChanged(nameof(Tabs));
+            TabsChanged();
             OnChanged(nameof(Title));
             OnChanged(nameof(HasTools));
             Tell();
             Refresh();
         }
     } = string.Empty;
-
-    /// <summary>Gets the tabs.</summary>
-    public IReadOnlyList<TabItem> Tabs => [.. Pages.Select(p => new TabItem(p.Label, p.IsShown, new PhoneCommand(() => Tab = p.Label), p.Model.Badge, p.Icon))];
 
     /// <summary>Gets the tab's title.</summary>
     public string Title => Tab;
@@ -233,6 +242,7 @@ internal sealed partial class HomeViewModel : ObservableObject
             page.Tell(live && seen);
         }
 
+        Sheet?.Model.Keep(waiting);
         Sheet?.Tell(live);
     }
 

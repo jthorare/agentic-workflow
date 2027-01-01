@@ -37,7 +37,18 @@
     <Style Selector="v|PhoneView.cramped Button.computer, v|PhoneView.cramped ItemsControl#ComputerTools">
       <Setter Property="IsVisible" Value="False" />
     </Style>
+    <Style Selector="Button#More">
+      <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+    <Style Selector="v|PhoneView.composing Button#More">
+      <Setter Property="Margin" Value="0,0,60,0" />
+    </Style>
+    <Style Selector="Button#More.on">
+      <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
+    </Style>
   </UserControl.Styles>
+  <Panel>
   <DockPanel>
     <Border DockPanel.Dock="Top" Classes="banner" Classes.error="{Binding CanRetry}" IsVisible="{Binding !IsLive}" Margin="{DynamicResource Edge.Banner.Bleed}">
       <StackPanel Margin="{DynamicResource Edge.Banner.Inset}">
@@ -56,6 +67,10 @@
         <TextBlock Classes="banner-words" TextWrapping="Wrap" Text="{Binding NextTry}" IsVisible="{Binding NextTry, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
     </Border>
+    <DockPanel DockPanel.Dock="Top" Margin="16,0" IsVisible="{Binding NavigationNotice, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Button Classes="phone nav" DockPanel.Dock="Right" Content="Dismiss" Command="{Binding ClearNotice}" />
+      <TextBlock Text="{Binding NavigationNotice}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+    </DockPanel>
     <Panel DockPanel.Dock="Bottom" Classes="tabs">
     <Border Classes="tab-bar" IsVisible="{Binding !HasSheet}" Margin="{DynamicResource Edge.Tabs.Bleed}">
       <!-- Keep half-point tab widths on odd-width screens so the last tab fits. -->
@@ -92,7 +107,7 @@
               <DataTemplate x:DataType="vm:PhonePage"><l:WordRoom Word="{Binding Label}" /></DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Classes="phone-title" Text="{Binding Title}" />
+          <v:TitleText Classes="phone-title" Classes.beside="{Binding HasTools}" Text="{Binding Title}" />
         </Panel>
         <Button Classes="phone pill computer" Command="{Binding OpenComputers}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, computers'}">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
@@ -118,6 +133,14 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <Button x:Name="More" Classes="phone nav" Classes.on="{Binding MoreSelected}"
+                IsVisible="{Binding HasMore}" AutomationProperties.Name="{Binding MoreName}" Click="OpenMore">
+          <Panel Width="24" Height="24">
+            <Path Data="M3,12 H3.1 M12,12 H12.1 M21,12 H21.1" StrokeThickness="4" StrokeLineCap="Round" Stroke="{DynamicResource Brush.Link}" />
+            <Border IsVisible="{Binding MoreBadge}" Background="{DynamicResource Brush.Link}" CornerRadius="4"
+                    Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Top" />
+          </Panel>
+        </Button>
       </l:TitleRow>
       <Panel>
         <ItemsControl ItemsSource="{Binding Pages}">
@@ -155,4 +178,6 @@
     </Button>
     </Panel>
   </DockPanel>
+  <v:ModalSheetHost x:Name="Overflow" />
+  </Panel>
 </UserControl>

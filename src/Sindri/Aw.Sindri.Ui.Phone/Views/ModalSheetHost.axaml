@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Aw.Sindri.Ui.Phone.Views.ModalSheetHost"
+             Background="{DynamicResource Brush.Canvas}" IsVisible="False"
+             KeyboardNavigation.TabNavigation="Cycle">
+  <DockPanel Margin="16,8">
+    <DockPanel DockPanel.Dock="Top">
+      <Button DockPanel.Dock="Right" Classes="phone nav" Click="Cancel" Content="Close" />
+      <TextBlock x:Name="Heading" Focusable="True" Classes="phone-title" TextWrapping="Wrap" />
+    </DockPanel>
+    <ScrollViewer>
+      <ContentControl x:Name="Body" HorizontalContentAlignment="Stretch" />
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

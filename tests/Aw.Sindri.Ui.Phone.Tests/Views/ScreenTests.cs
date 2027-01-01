@@ -8,6 +8,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -39,37 +40,35 @@ public sealed class ScreenTests
 
     public static TheoryData<string> Names => [.. PhoneFixtures.Names];
 
-    public static MatrixTheoryData<string, string> Screens => new(PhoneFixtures.Names, _poses.Keys);
+    public static MatrixTheoryData<string, string, double, bool> Screens => new(PhoneFixtures.Names, _poses.Keys, [1, 1.5], [false, true]);
 
     [Theory]
     [MemberData(nameof(Screens))]
-    public Task A_screen_fits_the_phone_and_its_controls_are_named_and_big_enough(string name, string pose) => OnUi(() =>
+    public Task A_screen_fits_the_phone_and_its_controls_are_named_and_big_enough(string name, string pose, double scale, bool light) => OnUi(() =>
     {
-        var window = Open(name, pose);
-        Check(window);
-        Settle();
-        FrameFile.Save(window, $"phone-{pose}-{name}");
-        window.Close();
-    });
-
-    [Theory]
-    [MemberData(nameof(Screens))]
-    public Task A_screen_still_fits_with_large_text(string name, string pose) => OnUi(() =>
-    {
-        // why: the session's app is PhoneApp, set by TestAppBuilder
-        var resources = Application.Current!.Resources;
-        PhoneTextScale.Apply(resources, 1.5);
+        var app = Application.Current!;
+        var previous = app.RequestedThemeVariant;
+        Window? window = null;
         try
         {
-            var window = Open(name, pose);
+            app.RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
+            PhoneTextScale.Apply(app.Resources, scale);
+            window = Open(name, pose);
+            Assert.Equal(app.RequestedThemeVariant, window.ActualThemeVariant);
             Check(window);
             Settle();
-            FrameFile.Save(window, $"phone-large-{pose}-{name}");
-            window.Close();
+            var frame = $"phone-{(light ? "light-" : "")}{(scale > 1 ? "large-" : "")}{pose}-{name}";
+            FrameFile.Save(window, frame);
+            if (string.Equals(name, "6-home", StringComparison.Ordinal) && !string.Equals(pose, "duo-open", StringComparison.Ordinal))
+            {
+                CheckMore(window, frame);
+            }
         }
         finally
         {
-            PhoneTextScale.Apply(resources, 1);
+            window?.Close();
+            PhoneTextScale.Apply(app.Resources, 1);
+            app.RequestedThemeVariant = previous;
         }
     });
 
@@ -246,6 +245,18 @@ public sealed class ScreenTests
         return window;
     }
 
+    private static void CheckMore(Window window, string frame)
+    {
+        var more = window.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "More", StringComparison.Ordinal));
+        Assert.True(more.IsEffectivelyVisible);
+        more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Assert.Single(window.GetVisualDescendants().OfType<ModalSheetHost>()).IsEffectivelyVisible);
+        Check(window);
+        Settle();
+        FrameFile.Save(window, frame + "-more");
+    }
+
     private static void Check(Window window)
     {
         var shown = window.GetVisualDescendants().OfType<Control>().Where(static c => c.IsEffectivelyVisible).ToList();
@@ -260,16 +271,21 @@ public sealed class ScreenTests
             Assert.True(card.GetVisualDescendants().OfType<TextBlock>().Any(static t => t is { IsEffectivelyVisible: true, Text.Length: > 0 }), $"an empty card shows at {card.TranslatePoint(default, window)}");
         }
 
+        CheckTargets(window, shown);
+    }
+
+    private static void CheckTargets(Window window, List<Control> shown)
+    {
         foreach (var control in shown.Where(static c => c is Button or TextBox or ToggleSwitch && c.TemplatedParent is null))
         {
             var at = control.TranslatePoint(default, window) ?? default;
             Assert.True(Swiped(control) || (at.X >= 0 && at.X + control.Bounds.Width <= window.Width + 0.5), $"{control} is cut at the side: {at} {control.Bounds}");
-            Assert.True(control.Bounds.Height >= Finger || control is ToggleSwitch, string.Create(CultureInfo.InvariantCulture, $"{control} is {control.Bounds.Height} tall"));
+            Assert.True(control.Bounds.Width >= Finger && control.Bounds.Height >= Finger, $"{control} is {control.Bounds} ({AutomationProperties.GetName(control)})");
             Assert.False(string.IsNullOrWhiteSpace(ControlAutomationPeer.CreatePeerForElement(control).GetName()), $"{control} has no name");
         }
     }
 
-    // the terminal's keys where the row is wider than what shows of it, at large text; PhoneTerminalKeyRowTests
+    // A scrollable key can cross the viewport edge. Its full touch target still has to fit a finger.
     private static bool Swiped(Control control) => control.FindAncestorOfType<KeyRow>() is { } row && row.Extent.Width > row.Viewport.Width + 0.5;
 
     private static Task OnUi(Action body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ScreenTests).Assembly).Dispatch(body, TestContext.Current.CancellationToken);

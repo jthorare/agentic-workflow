@@ -5,8 +5,8 @@ namespace Aw.Sindri.Ui.Phone.Layout;
 
 #pragma warning disable MA0182 // why: HomeView.axaml places it, which the analyzer cannot see
 /// <summary>
-/// A tab's head, its four children in reading order: the tab's name, the computer, the buttons on the name's row, and the buttons about
-/// the computer. Those last buttons stand on the second row, so they never move. The computer stands left of the name when its whole name
+/// A tab's head, its five children in reading order: the tab's name, the computer, the buttons on the name's row, and the buttons about
+/// the computer, then More. The computer buttons stand on the second row, so they never move. The computer stands left of the name when its whole name
 /// fits there and the name's row has no buttons; else it is on the second row too, and under those buttons where both don't fit one row.
 /// So with a long name or very large text the computer is on the third row on the Mate, and right under the name elsewhere: the price of
 /// buttons that never move.
@@ -22,6 +22,8 @@ internal sealed class TitleRow : Panel
 
     // why: "Hide keyboard" lies over the row's right end while a message is typed, and the row must not change as it shows
     private const double End = 52;
+
+    private double MoreWidth => Children[4].DesiredSize.Width;
 
     private bool _up;
     private bool _stacked;
@@ -51,10 +53,11 @@ internal sealed class TitleRow : Panel
         title.Measure(free);
         computer.Measure(free);
         buttons.Measure(free);
-        tools.Measure(availableSize);   // why: they choose their words by the row's width
+        Children[4].Measure(free);
+        tools.Measure(availableSize.WithWidth(Math.Max(0, availableSize.Width - MoreWidth)));   // why: they choose their words by the row's width
 
         var width = availableSize.Width;
-        var room = width - Side - Gap - title.DesiredSize.Width - Gap - End;
+        var room = width - Side - Gap - title.DesiredSize.Width - Gap - Math.Max(End, MoreWidth);
         _up = !HasTools && room >= computer.DesiredSize.Width;
         return new Size(width, _up ? Beside(width) : Under(availableSize));
     }
@@ -71,6 +74,7 @@ internal sealed class TitleRow : Panel
             ArrangeUnder(finalSize.Width);
         }
 
+        Children[4].Arrange(new Rect(Math.Max(0, finalSize.Width - MoreWidth), 0, MoreWidth, _row));
         return finalSize;
     }
 
@@ -94,7 +98,7 @@ internal sealed class TitleRow : Panel
     private double Under(Size available)
     {
         var (title, computer, tools, buttons) = (Children[0], Children[1], Children[2], Children[3]);
-        var side = Taken(tools) > 0 ? Taken(tools) + Gap : 0;
+        var side = MoreWidth + (Taken(tools) > 0 ? Taken(tools) + Gap : 0);
         title.Measure(available.WithWidth(Math.Max(0, available.Width - side)));
         _row = Math.Max(Touch, Math.Max(title.DesiredSize.Height, tools.DesiredSize.Height));
 
@@ -118,15 +122,15 @@ internal sealed class TitleRow : Panel
 
         // The name keeps the middle of the row, and makes way for what would lie on it.
         var left = chip.Width > 0 ? Side + chip.Width + Gap : 0;
-        title.Arrange(new Rect(Math.Clamp((width - name.Width) / 2, left, Math.Max(left, width - End - name.Width)), 0, name.Width, _row));
+        title.Arrange(new Rect(Math.Clamp((width - name.Width) / 2, left, Math.Max(left, width - Math.Max(End, MoreWidth) - name.Width)), 0, name.Width, _row));
     }
 
     private void ArrangeUnder(double width)
     {
         var (title, computer, tools, buttons) = (Children[0], Children[1], Children[2], Children[3]);
-        var side = Taken(tools) > 0 ? Taken(tools) + Gap : 0;
+        var side = MoreWidth + (Taken(tools) > 0 ? Taken(tools) + Gap : 0);
         title.Arrange(new Rect(0, 0, Math.Max(0, width - side), _row));
-        tools.Arrange(new Rect(Math.Max(0, width - tools.DesiredSize.Width), 0, tools.DesiredSize.Width, _row));
+        tools.Arrange(new Rect(Math.Max(0, width - MoreWidth - tools.DesiredSize.Width), 0, tools.DesiredSize.Width, _row));
 
         var (chip, set) = (computer.DesiredSize, buttons.DesiredSize);
         var height = _stacked ? set.Height : Math.Max(chip.Height, set.Height);
