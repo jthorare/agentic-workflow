@@ -119,7 +119,10 @@ internal sealed partial class PhoneScreens
         }
     }
 
-    private void Fill() => _computers.Show([.. _book.Data.Computers.Select(Row)], PhoneLabels.LockAfter(_book.Data.LockOn && _ports.Lock.IsAvailable, _book.Data.LockAfter), _book.Data.SetAside, NoticesLine());
+    private void Fill() =>
+        _computers.Show([.. _book.Data.Computers.Select(Row)],
+        PhoneLabels.LockAfter(_book.Data.LockOn && _ports.Lock.IsAvailable, _book.Data
+        .LockAfter), _book.Data.SetAside, NoticesLine());
 
     private void SeenSetAside()
     {

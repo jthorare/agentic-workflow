@@ -147,7 +147,9 @@ internal sealed class NoticeHost : IDisposable
             }
         }
 
-        return paired.OrderByDescending(s => _phone?.Session.Current?.Id == s.Computer.Id).ThenByDescending(static s => s.LastConnected).FirstOrDefault()?.Computer.Id;
+        return paired.OrderByDescending(s => _phone?.Session.Current?.Id == s.Computer.Id)
+            .ThenByDescending(static s => s.LastConnected)
+            .FirstOrDefault()?.Computer.Id;
     }
 
     // Secrets that can't be read name no install.

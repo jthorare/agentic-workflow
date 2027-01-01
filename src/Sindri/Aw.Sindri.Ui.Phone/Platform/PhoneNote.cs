@@ -82,7 +82,8 @@ internal sealed partial record PhoneNote
     public override string ToString() => $"{nameof(PhoneNote)} {Category}";
 
     private static PhoneNote? Pulled(PhoneNote note, string? repo, string? pull) =>
-        repo is not null && Slug.IsMatch(repo) && int.TryParse(pull, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) && number > 0
+        repo is not null && Slug.IsMatch(repo)
+            && int.TryParse(pull, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) && number > 0
             ? note with { Repo = repo, Pull = number }
             : null;
 

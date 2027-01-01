@@ -224,7 +224,8 @@ internal sealed class NoticeSender(PhonePorts ports, PhoneBook book, LinkSession
         }
 
         var kinds = book.Data.Notices;
-        var give = address is null ? null : new PushAddressAsk(address.Token, address.Environment, new PushCategoriesWire(kinds.NeedsYou, kinds.PrReady, kinds.MateUpdate));
+        var give = address is null ? null
+            : new PushAddressAsk(address.Token, address.Environment, new PushCategoriesWire(kinds.NeedsYou, kinds.PrReady, kinds.MateUpdate));
         var answer = await PushCalls.Send(ports.Sindri ?? RemoteSindri.Shared, forward, credential, give, ports.Clock).ConfigureAwait(true);
         Note(id, answer, given: address is not null);
     }

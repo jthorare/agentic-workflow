@@ -10,7 +10,8 @@ internal sealed partial class PhoneScreens
 
     private Task OpenNotices()
     {
-        var page = new NoticesViewModel(Notices.TellAll, _ports.System.OpenSettings, ShowComputers, new NoticeChoices(Notices.Choose, AllowMateReplies)) { IsLoading = true };
+        var page = new NoticesViewModel(Notices.TellAll, _ports.System.OpenSettings, ShowComputers,
+            new NoticeChoices(Notices.Choose, AllowMateReplies)) { IsLoading = true };
         page.Choices.Show(_book.Data);
         Open(page);
         return ShowNotices();

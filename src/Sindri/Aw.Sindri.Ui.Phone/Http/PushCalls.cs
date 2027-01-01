@@ -66,5 +66,6 @@ internal static class PushCalls
     private static bool SaysNoKey(byte[] body) => AwJson.Deserialize<PushStoredWire>(body, _json) is { IsSuccess: true, Value.CanSend: false };
 
     private static bool IsClosedRoute(byte[] body) =>
-        AwJson.Deserialize<PushProblemWire>(body, _json) is { IsSuccess: true } read && string.Equals(read.Value.Title, "SND-AUTH-002", StringComparison.Ordinal);
+        AwJson.Deserialize<PushProblemWire>(body, _json) is { IsSuccess: true } read
+            && string.Equals(read.Value.Title, "SND-AUTH-002", StringComparison.Ordinal);
 }

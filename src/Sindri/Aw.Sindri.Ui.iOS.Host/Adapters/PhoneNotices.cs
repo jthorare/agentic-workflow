@@ -67,7 +67,8 @@ internal sealed class PhoneNotices : IPhoneNotices
             Title = "Your reply may not have arrived",
             Body = "Tap to check it in Sindri and send it again.",
             Sound = UNNotificationSound.Default,
-            UserInfo = NSDictionary.FromObjectsAndKeys([.. fields.Values.Select(static v => new NSString(v))], [.. fields.Keys.Select(static k => new NSString(k))]),
+            UserInfo = NSDictionary.FromObjectsAndKeys([.. fields.Values.Select(static v => new NSString(v))],
+                [.. fields.Keys.Select(static k => new NSString(k))]),
         };
         using var request = UNNotificationRequest.FromIdentifier($"reply-{Guid.NewGuid():N}", content, trigger: null);
         await UNUserNotificationCenter.Current.AddNotificationRequestAsync(request).ConfigureAwait(true);
@@ -76,7 +77,8 @@ internal sealed class PhoneNotices : IPhoneNotices
     // Every button asks for the phone's owner; one that takes no text opens the app.
     private static UNNotificationAction Button(NoticeAction action) => action.TakesText
         ? UNTextInputNotificationAction.FromIdentifier(action.Id, action.Title, UNNotificationActionOptions.AuthenticationRequired, "Send", "Your reply")
-        : UNNotificationAction.FromIdentifier(action.Id, action.Title, UNNotificationActionOptions.AuthenticationRequired | UNNotificationActionOptions.Foreground);
+        : UNNotificationAction.FromIdentifier(action.Id, action.Title,
+            UNNotificationActionOptions.AuthenticationRequired | UNNotificationActionOptions.Foreground);
 
     private static string Service()
     {

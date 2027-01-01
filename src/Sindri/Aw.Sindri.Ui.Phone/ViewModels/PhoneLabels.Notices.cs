@@ -12,7 +12,8 @@ internal static partial class PhoneLabels
     {
         NoticeFault.NoAddress => "Apple gave this phone no address for notifications.",
         NoticeFault.Outdated => "Its Sindri is too old for notifications. Update Sindri on it.",
-        NoticeFault.Failed => saved.WantsNotices ? "It didn't get the address. Tried again at the next connect." : "It didn't answer. Turned off at the next connect.",
+        NoticeFault.Failed => saved.WantsNotices
+            ? "It didn't get the address. Tried again at the next connect." : "It didn't answer. Turned off at the next connect.",
         _ => saved switch
         {
             { WantsNotices: true, AddressConfirmed: true, LacksAppleKey: true } => "Has no Apple key yet. Run 'sindri doctor' on it for the steps.",

@@ -18,7 +18,8 @@ internal static class PhoneStorage
     private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(StorageJsonContext.Default);
 
     internal static byte[] Write(PhoneData data) => AwJson.Serialize(
-        new PhoneRecord([.. data.Computers.Select(static c => Record(c))], data.LockOn, (int)data.LockAfter.TotalSeconds, data.SetAside, Version, data.Notices, data.MateReplies), _json);
+        new PhoneRecord([.. data.Computers.Select(static c => Record(c))], data.LockOn, (int)data.LockAfter.TotalSeconds,
+            data.SetAside, Version, data.Notices, data.MateReplies), _json);
 
     // Whole is false when the bytes, or one computer in them, couldn't be read.
     internal static (PhoneData? Data, bool Whole) ReadPhone(ReadOnlySpan<byte> bytes) => AwJson.Deserialize<PhoneRecord>(bytes, _json).Match(
@@ -58,7 +59,8 @@ internal static class PhoneStorage
     private static (PhoneData? Data, bool Whole) Read(PhoneRecord r)
     {
         SavedComputer[] computers = [.. r.Computers.Select(static c => Saved(c)).OfType<SavedComputer>()];
-        var data = new PhoneData(computers, r.LockOn, TimeSpan.FromSeconds(Math.Max(0, r.LockAfterSeconds))) { SetAside = r.SetAside, Notices = r.Notices ?? NoticeKinds.All, MateReplies = r.MateReplies };
+        var data = new PhoneData(computers, r.LockOn, TimeSpan.FromSeconds(Math.Max(0, r.LockAfterSeconds)))
+            { SetAside = r.SetAside, Notices = r.Notices ?? NoticeKinds.All, MateReplies = r.MateReplies };
         return (data, computers.Length == r.Computers.Count);
     }
 

@@ -70,7 +70,8 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <param name="id">Which computer.</param>
     /// <param name="fingerprint">The old fingerprint.</param>
     internal void NoteNewMachine(ComputerId id, string? fingerprint) =>
-        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint)) with { PinnedHost = null, MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false });
+        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint))
+            with { PinnedHost = null, MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false });
 
     /// <summary>Another install answered and took this phone's key.</summary>
     /// <param name="id">Which computer it answered for.</param>
@@ -136,11 +137,13 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <param name="id">Which computer.</param>
     /// <param name="confirmed">Whether it did.</param>
     /// <param name="lacksKey">Whether it said that it has no Apple key.</param>
-    internal void NoteAddressConfirmed(ComputerId id, bool confirmed, bool lacksKey) => Change(id, saved => saved with { AddressConfirmed = confirmed, LacksAppleKey = lacksKey });
+    internal void NoteAddressConfirmed(ComputerId id, bool confirmed, bool lacksKey) =>
+        Change(id, saved => saved with { AddressConfirmed = confirmed, LacksAppleKey = lacksKey });
 
     /// <summary>The computer holds no address of this phone.</summary>
     /// <param name="id">Which computer.</param>
-    internal void NoteAddressGone(ComputerId id) => Change(id, static saved => saved with { MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false });
+    internal void NoteAddressGone(ComputerId id) =>
+        Change(id, static saved => saved with { MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false });
 
     /// <summary>Saves which alerts the person wants.</summary>
     /// <param name="kinds">The alerts.</param>

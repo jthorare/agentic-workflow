@@ -22,7 +22,9 @@ internal static class CardQuestion
             return read.Error;
         }
 
-        var runs = (read.Value.Links ?? []).Where(static l => string.Equals(l.Kind, "run", StringComparison.Ordinal)).Select(static l => $"question:{l.Reference}:").ToList();
+        var runs = (read.Value.Links ?? [])
+            .Where(static l => string.Equals(l.Kind, "run", StringComparison.Ordinal))
+            .Select(static l => $"question:{l.Reference}:").ToList();
         var found = rows.Where(row => runs.Exists(run => row.Id.StartsWith(run, StringComparison.Ordinal))).Take(2).ToList();
         return found.Count == 1 ? found[0] : null;
     }

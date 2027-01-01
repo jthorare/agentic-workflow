@@ -15,7 +15,8 @@ internal sealed partial class PhoneScreens
             return PhoneLabels.AddressNotRemoved(computer);
         }
 
-        return await Kept(computer, removal, stopped ? Task.FromResult<string?>(KeyRemovalText.Stopped) : TakeOff(computer, alsoKey, removal)).ConfigureAwait(true);
+        return await Kept(computer, removal,
+            stopped ? Task.FromResult<string?>(KeyRemovalText.Stopped) : TakeOff(computer, alsoKey, removal)).ConfigureAwait(true);
     }
 
     // A computer that stays in the list has its switch as the person left it.
