@@ -40,9 +40,30 @@ internal static class BoardRunOutcomeRules
             { Binding.OutcomeDestination: { } destination } when string.Equals(destination, facts.Card.Column, StringComparison.OrdinalIgnoreCase) => BoardAutoMoveReasons.AlreadyThere,
             { Touched: { } touched } => touched,
             { Binding: null } => BoardAutoMoveReasons.BindingChanged,
+            { Binding: { Skills: not null, OutcomeDestination: null or "" } binding } when binding.Revision == trigger.BindingRevision => BoardAutoMoveReasons.OutcomeStays,
             { Binding: { } binding } when binding.Revision != trigger.BindingRevision || binding.OutcomeDestination is not { Length: > 0 } => BoardAutoMoveReasons.BindingChanged,
             { Binding.OutcomeDestination: { } destination } when BoardAutoChain.Stops(facts.History, destination, entered: false, facts.MaxEntries) => BoardAutoMoveReasons.ChainStopped,
             _ => BoardAutoMoveReasons.Moved,
+        };
+    }
+
+    /// <summary>Decides whether the column's skills follow a run that asked for them. Auto-move has no say: a column's skill goes out whatever it is.</summary>
+    /// <param name="trigger">What the rule wrote at the start.</param>
+    /// <param name="facts">The board, rule and card now, and what touched the card since the start.</param>
+    /// <returns><see cref="BoardAutoMoveReasons.NeedsSkill"/> when the first skill goes out, else the reason it doesn't.</returns>
+    internal static string DecideSkills(BoardRunTrigger trigger, BoardRunFacts facts)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        ArgumentNullException.ThrowIfNull(facts);
+        return facts switch
+        {
+            { Card.Archived: true } or { Board: null } => BoardAutoMoveReasons.CardGone,
+            { Touched: { } touched } => touched,
+            { Binding: null or { Paused: true } or { Disabled: true } } => BoardAutoMoveReasons.BindingChanged,
+            { Binding: { } binding } when binding.Revision != trigger.BindingRevision => BoardAutoMoveReasons.BindingChanged,
+            { Binding: { } binding } when !string.Equals(binding.Column, facts.Card.Column, StringComparison.OrdinalIgnoreCase) => BoardAutoMoveReasons.MovedMeanwhile,
+            { Binding.Skills: [_, ..] } => BoardAutoMoveReasons.NeedsSkill,
+            _ => BoardAutoMoveReasons.OutcomeStays,
         };
     }
 

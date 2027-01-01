@@ -82,7 +82,7 @@ public static class BoardBindingRules
             return blocked;
         }
 
-        if (binding.Skills is null && GuardPinned(binding, board, workflowState) is { } stale)
+        if (binding.Workflow is not null && GuardPinned(binding, board, workflowState) is { } stale)
         {
             return stale;
         }
@@ -150,11 +150,11 @@ public static class BoardBindingRules
         return rendered;
     }
 
-    // why: a column's skills go when a card enters and start no run, so there is nothing to pin or to name
+    // why: a column's own rule works when a card enters, so it names no action; only one that also runs a workflow has a hash to pin
     private static Error? ValidateSkillsDraft(string normalizedEvent, BoardBindingDraft draft) =>
         !string.Equals(normalizedEvent, EventEnter, StringComparison.Ordinal) || !string.IsNullOrWhiteSpace(draft.ActionName)
             ? SindriErrors.InvalidInput.With("a column's skills are sent when a card enters it: use the event 'enter' with no actionName")
-            : null;
+            : draft.HasWorkflow ? ValidatePin(draft) : null;
 
     private static Error? ValidateEvent(string normalizedEvent, BoardBindingDraft draft)
     {
@@ -163,15 +163,15 @@ public static class BoardBindingRules
             return SindriErrors.InvalidInput.With($"binding event '{draft.Event}' must be one of: enter, exit, action");
         }
 
-        if (string.Equals(normalizedEvent, EventAction, StringComparison.Ordinal) && string.IsNullOrWhiteSpace(draft.ActionName))
-        {
-            return SindriErrors.InvalidInput.With("an 'action' binding requires a non-empty actionName");
-        }
+        return string.Equals(normalizedEvent, EventAction, StringComparison.Ordinal) && string.IsNullOrWhiteSpace(draft.ActionName)
+            ? SindriErrors.InvalidInput.With("an 'action' binding requires a non-empty actionName")
+            : ValidatePin(draft);
+    }
 
-        return string.IsNullOrWhiteSpace(draft.SpecHash) || !draft.SpecHash.StartsWith("sha256:", StringComparison.Ordinal)
+    private static Error? ValidatePin(BoardBindingDraft draft) =>
+        string.IsNullOrWhiteSpace(draft.SpecHash) || !draft.SpecHash.StartsWith("sha256:", StringComparison.Ordinal)
             ? SindriErrors.InvalidInput.With("a board binding must pin an approved workflow spec hash ('sha256:...')")
             : null;
-    }
 
     private static Error? ValidateLimit(string normalizedEvent, BoardBindingDraft draft) =>
         draft.MaxAutoEntries is null || (draft.MaxAutoEntries is >= 1 and <= BoardAutoChain.MostEntries && string.Equals(normalizedEvent, EventEnter, StringComparison.Ordinal))

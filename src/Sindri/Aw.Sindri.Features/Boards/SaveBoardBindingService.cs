@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>Creates or updates a column-to-workflow binding on a board (issue 5524; desk, full human/agent parity).</summary>
+/// <summary>Creates or updates a column-to-workflow binding on a board (issue 5524; desk). Only a person saves a rule that pins a workflow; an agent session saves a column's skills like a person.</summary>
 /// <param name="bindings">The board bindings writer.</param>
 /// <param name="progress">Waits for views when re-enabling a previously disabled binding.</param>
 /// <param name="callers">The caller.</param>
@@ -25,7 +25,7 @@ internal sealed class SaveBoardBindingService(BoardBindings bindings, IProjector
             return caller.Error;
         }
 
-        if (PersonOnlyRefusal(request, caller.Value) is { } refused)
+        if (await Refusal(request, caller.Value, cancellationToken).ConfigureAwait(false) is { } refused)
         {
             return refused;
         }
@@ -54,11 +54,31 @@ internal sealed class SaveBoardBindingService(BoardBindings bindings, IProjector
             cancellationToken).ConfigureAwait(false);
     }
 
-    private static Error? PersonOnlyRefusal(SaveBoardBindingRequest request, CallerContext caller)
+    private async ValueTask<Error?> Refusal(SaveBoardBindingRequest request, CallerContext caller, CancellationToken cancellationToken)
     {
         if (OwnerCaller.IsPerson(caller))
         {
             return null;
+        }
+
+        if (PersonOnlyPart(request) is { } part)
+        {
+            return part;
+        }
+
+        // why: an agent that may rewrite the rule could take away the check its own work has to pass
+        var column = request.Column?.Trim();
+        var pinned = await bindings.Pins(request.Board, b => b is { Disabled: false, Skills: not null } && string.Equals(b.Column, column, StringComparison.OrdinalIgnoreCase), cancellationToken).ConfigureAwait(false);
+        return pinned.IsError ? pinned.Error
+            : pinned.Value ? SindriErrors.AuthRefused.With("this column's rule runs a workflow, so only a person changes it; nothing was saved (fix: propose the change to the owner)")
+            : null;
+    }
+
+    private static Error? PersonOnlyPart(SaveBoardBindingRequest request)
+    {
+        if (request.PinsWorkflow)
+        {
+            return SindriErrors.AuthRefused.With("only a person makes or changes a rule that runs a workflow; nothing was saved (fix: propose the rule to the owner)");
         }
 
         // why: the agent follows guidance as an instruction, so an agent must not write it (issue 6858)

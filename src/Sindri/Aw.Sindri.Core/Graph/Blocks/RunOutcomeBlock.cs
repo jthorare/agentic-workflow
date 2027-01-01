@@ -6,7 +6,7 @@ using Aw.Sindri.Core.Commands;
 namespace Aw.Sindri.Core.Graph.Blocks;
 
 /// <summary>
-/// The 'run_outcome' block: says how the run ended, beside its status ('done', 'stopped' or 'nothing', and one sentence). It changes no status: a failed run stays failed.
+/// The 'run_outcome' block: says how the run ended, beside its status ('done', 'stopped', 'nothing' or 'needs_skill', and one sentence). It changes no status: a failed run stays failed.
 /// When a run reaches two of them, the last one that ran counts. <see cref="RunOutcomes"/> reads it back.
 /// </summary>
 public sealed class RunOutcomeBlock : IGraphBlock
@@ -15,7 +15,7 @@ public sealed class RunOutcomeBlock : IGraphBlock
     private const string Session = "session";
     private const string Workflow = "workflow";
 
-    private static readonly string[] _kinds = ["done", "stopped", "nothing"];
+    private static readonly string[] _kinds = ["done", "stopped", "nothing", "needs_skill"];
 
     private static readonly BlockOutputs _outputs = new(new Dictionary<string, string>(StringComparer.Ordinal) { ["kind"] = "string", ["text"] = "string", ["by"] = "string" });
 
@@ -33,7 +33,7 @@ public sealed class RunOutcomeBlock : IGraphBlock
 
     /// <inheritdoc />
     public BlockSchema Config { get; } = new([
-        new("kind", BlockFieldType.Text, Caption: "How it ended", Choices: [new("done", "Done"), new("stopped", "Stopped"), new("nothing", "Nothing to do")]),
+        new("kind", BlockFieldType.Text, Caption: "How it ended", Choices: [new("done", "Done"), new("stopped", "Stopped"), new("nothing", "Nothing to do"), new("needs_skill", "Needs the column's skill")]),
         new("text", BlockFieldType.Text, Caption: "In one sentence"),
         new("by", BlockFieldType.Text, Required: false, Caption: "Who decided"),
     ]);

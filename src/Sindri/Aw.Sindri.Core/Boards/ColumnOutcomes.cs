@@ -92,10 +92,11 @@ public static class ColumnOutcomes
     /// <summary>Every column a rule can send its card to.</summary>
     /// <param name="destination">The default column.</param>
     /// <param name="routes">The columns by outcome.</param>
+    /// <param name="runsWorkflow">Whether the rule runs a workflow, whose own 'done' goes to the default column also when a route covers the skills' 'done'.</param>
     /// <returns>The columns, each once.</returns>
-    public static IReadOnlyList<string> Destinations(string? destination, IReadOnlyDictionary<string, string>? routes) =>
+    public static IReadOnlyList<string> Destinations(string? destination, IReadOnlyDictionary<string, string>? routes, bool runsWorkflow) =>
         [.. (routes?.Values ?? [])
-            .Concat(routes?.ContainsKey(Word(ColumnReport.Done)) == true || string.IsNullOrEmpty(destination) ? [] : [destination])
+            .Concat((!runsWorkflow && routes?.ContainsKey(Word(ColumnReport.Done)) == true) || string.IsNullOrEmpty(destination) ? [] : [destination])
             .Distinct(StringComparer.OrdinalIgnoreCase)];
 
     private static bool AsksThePerson(ColumnReport report) => report is ColumnReport.Blocked or ColumnReport.NeedsAnswer;

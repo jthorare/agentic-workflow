@@ -36,7 +36,11 @@ internal sealed record SaveBoardBindingRequest(
     /// <summary>When the column rule's workflow runs; it makes the request a save of the column's own rule.</summary>
     public EnterWorkflowOrder? WorkflowOrder { get; init; }
 
-    /// <summary>Whether this saves the column's own rule and no workflow binding.</summary>
-    internal bool IsColumnRule => Skills is not null || Guidance is not null || Workflows is not null
+    /// <summary>Whether this saves the column's own rule, which may pin a workflow too. An empty <see cref="Workflow"/> takes the rule's workflow away, and null leaves it.</summary>
+    internal bool IsColumnRule => Skills is not null || WorkflowOrder is not null || ClearsWorkflow || Guidance is not null || Workflows is not null
         || MemoryNames is not null || MemoryLimit is not null || ClearMemoryNames;
+
+    internal bool PinsWorkflow => !string.IsNullOrWhiteSpace(Workflow);
+
+    internal bool ClearsWorkflow => Workflow is not null && !PinsWorkflow;
 }

@@ -3683,6 +3683,10 @@
                 {
                   "value": "nothing",
                   "label": "Nothing to do"
+                },
+                {
+                  "value": "needs_skill",
+                  "label": "Needs the column's skill"
                 }
               ],
               "advanced": false

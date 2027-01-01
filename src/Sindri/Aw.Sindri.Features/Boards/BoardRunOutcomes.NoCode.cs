@@ -14,6 +14,18 @@ internal sealed partial class BoardRunOutcomes
 {
     private async ValueTask<Result<Outcome>> Decide(WorkflowRunId run, BoardRunTrigger started, CancellationToken cancellationToken)
     {
+        var said = await Said(run, cancellationToken).ConfigureAwait(false);
+        if (said.IsError)
+        {
+            return said.Error;
+        }
+
+        // why: the run hands the card to an agent, so it does not matter that its own steps made no code
+        if (said.Value?.SaysNeedsSkill() == true)
+        {
+            return await Move(run, started, Ending.NeedsSkill, cancellationToken).ConfigureAwait(false);
+        }
+
         var noCode = await EndedWithoutCode(run, new HashSet<string>(StringComparer.Ordinal), cancellationToken).ConfigureAwait(false);
         if (noCode.IsError)
         {
@@ -25,23 +37,15 @@ internal sealed partial class BoardRunOutcomes
             return new Outcome(BoardAutoMoveReasons.DoneWithoutCode);
         }
 
-        var undone = await Undone(run, cancellationToken).ConfigureAwait(false);
-        return undone.IsError ? undone.Error : await Move(run, started, undone.Value, cancellationToken).ConfigureAwait(false);
+        var undone = await Undone(run, said.Value, cancellationToken).ConfigureAwait(false);
+        return undone.IsError ? undone.Error : await Move(run, started, undone.Value ? Ending.Undone : Ending.Done, cancellationToken).ConfigureAwait(false);
     }
 
     // why: the run's own word wins; a run that says nothing is held by a called run that stopped ('nothing' there may be one empty step of a run that did work)
-    private async ValueTask<Result<bool>> Undone(WorkflowRunId run, CancellationToken cancellationToken)
-    {
-        var said = await Said(run, cancellationToken).ConfigureAwait(false);
-        if (said.IsError)
-        {
-            return said.Error;
-        }
-
-        return said.Value is { } own
-            ? !own.SaysDone()
+    private async ValueTask<Result<bool>> Undone(WorkflowRunId run, RunOutcome? said, CancellationToken cancellationToken) =>
+        said is not null
+            ? !said.SaysDone()
             : await CalledStopped(run, new HashSet<string>(StringComparer.Ordinal), cancellationToken).ConfigureAwait(false);
-    }
 
     private async ValueTask<Result<bool>> CalledStopped(WorkflowRunId run, HashSet<string> seen, CancellationToken cancellationToken)
     {

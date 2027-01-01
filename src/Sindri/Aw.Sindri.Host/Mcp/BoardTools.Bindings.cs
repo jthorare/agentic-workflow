@@ -31,7 +31,7 @@ internal static partial class BoardTools
     [
         "board", "column", "event", "workflow", "actionName", "outcomeDestination", "id",
         "hasIssue", "hasPr", "issueKeyPrefix", "sourceKind", "titleContains",
-        "skills", "workflows", "outcomeRoutes", "maxAutoEntries",
+        "skills", "workflows", "workflowOrder", "outcomeRoutes", "maxAutoEntries",
         "memoryNames", "memoryLimit", "clearMemoryNames",
     ];
 
@@ -81,7 +81,7 @@ internal static partial class BoardTools
         var skills = ReadColumnSkills(arguments);
         var offered = ReadOffered(arguments);
         var memory = ReadMemorySettings(arguments);
-        // why: a rule holds either a workflow or a column's own rule (skills, workflows, or memories)
+        // why: a column's own rule (skills, workflows or memories) may leave the workflow out; any other rule is a workflow's
         var workflow = IsColumnRuleCall(arguments)
             ? McpArguments.OptionalString(BindingSave, arguments, "workflow")
             : McpArguments.RequiredString(BindingSave, arguments, "workflow", "bug-to-pr").Map(static w => (string?)w);
@@ -91,8 +91,9 @@ internal static partial class BoardTools
         var routes = ReadOutcomeRoutes(arguments);
         var limit = McpArguments.OptionalLong(BindingSave, arguments, "maxAutoEntries", min: 1, max: BoardAutoChain.MostEntries);
         var filter = ReadBindingFilter(arguments);
+        var order = ReadWorkflowOrder(arguments);
         var error = McpArguments.FirstError(
-            refused, McpArguments.Failed(board), McpArguments.Failed(column), McpArguments.Failed(ev), McpArguments.Failed(workflow),
+            refused, McpArguments.Failed(order), McpArguments.Failed(board), McpArguments.Failed(column), McpArguments.Failed(ev), McpArguments.Failed(workflow),
             McpArguments.Failed(actionName), McpArguments.Failed(outcome), McpArguments.Failed(id), McpArguments.Failed(filter),
             McpArguments.Failed(skills), McpArguments.Failed(offered), McpArguments.Failed(routes), McpArguments.Failed(limit),
             McpArguments.Failed(memory));
@@ -109,13 +110,28 @@ internal static partial class BoardTools
             MemoryNames = memory.Value.Names,
             MemoryLimit = memory.Value.Limit,
             ClearMemoryNames = memory.Value.Clear,
+            WorkflowOrder = order.Value,
         };
     }
 
     private static bool IsColumnRuleCall(IDictionary<string, JsonElement>? arguments) =>
         arguments is not null
-        && (arguments.ContainsKey("skills") || arguments.ContainsKey("workflows")
+        && (arguments.ContainsKey("skills") || arguments.ContainsKey("workflows") || arguments.ContainsKey("workflowOrder")
+            || (arguments.TryGetValue("workflow", out var workflow) && workflow.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(workflow.GetString()))
             || arguments.ContainsKey("memoryNames") || arguments.ContainsKey("memoryLimit") || arguments.ContainsKey("clearMemoryNames"));
+
+    private static Result<EnterWorkflowOrder?> ReadWorkflowOrder(IDictionary<string, JsonElement>? arguments)
+    {
+        var word = McpArguments.OptionalString(BindingSave, arguments, "workflowOrder");
+        if (word.IsError || word.Value is null)
+        {
+            return word.IsError ? word.Error : Kernel.Results.Success<EnterWorkflowOrder?>(value: null);
+        }
+
+        return string.Equals(word.Value, BeforeSkills, StringComparison.Ordinal)
+            ? EnterWorkflowOrder.BeforeSkills
+            : ContextErrors.McpArgumentsInvalid.With($"{BindingSave} needs 'workflowOrder' to be '{BeforeSkills}'");
+    }
 
     private static Result<BoardBindingFilter?> ReadBindingFilter(IDictionary<string, JsonElement>? arguments)
     {

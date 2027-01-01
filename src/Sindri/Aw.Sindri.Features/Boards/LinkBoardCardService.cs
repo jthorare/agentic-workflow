@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -13,7 +14,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="gate">The per-card lock, serializing version-bumping writes.</param>
 /// <param name="views">Says whether Sindri launched the session a link names.</param>
 /// <param name="callers">The caller.</param>
-internal sealed class LinkBoardCardService(IBoardCards cards, ICardAutomationGate gate, IViewReader views, ICallerContextAccessor callers) : IService<LinkBoardCardRequest, BoardCardResponse>
+/// <param name="logger">Notes a refused proof or review mark.</param>
+internal sealed class LinkBoardCardService(IBoardCards cards, ICardAutomationGate gate, IViewReader views, ICallerContextAccessor callers, ILogger<LinkBoardCardService> logger) : IService<LinkBoardCardRequest, BoardCardResponse>
 {
     public async ValueTask<Result<BoardCardResponse>> Handle(LinkBoardCardRequest request, CancellationToken cancellationToken)
     {
@@ -22,6 +24,11 @@ internal sealed class LinkBoardCardService(IBoardCards cards, ICardAutomationGat
         if (caller.IsError)
         {
             return caller.Error;
+        }
+
+        if (WorkflowMarks.Refusal(caller.Value, request.Reference, logger) is { } refused)
+        {
+            return refused;
         }
 
         var card = BoardCardCalls.Card(request.Card);

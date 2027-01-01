@@ -219,7 +219,7 @@ public sealed class BoardBindingsHttpAndMcpTests
         var boardId = created.StructuredContent!.Value.GetProperty("board").GetProperty("id").GetString()!;
 
         var tooMany = await mcp.Call("board_binding_save", $$"""{"board":"{{boardId}}","column":"In Review","event":"enter","workflow":"review-loop","maxAutoEntries":6}""", ct);
-        var byMcp = await mcp.Call("board_binding_save", $$"""{"board":"{{boardId}}","column":"In Review","event":"enter","workflow":"review-loop","outcomeDestination":"Drafts","maxAutoEntries":3}""", ct);
+        var byMcp = await mcp.Call("board_binding_save", $$"""{"board":"{{boardId}}","column":"In Review","event":"enter","skills":[{"skill":"review"}],"outcomeDestination":"Drafts","maxAutoEntries":3}""", ct);
         var byHttp = await world.Host.Http.Ask(Post($"/sindri/boards/{boardId}/bindings", """{"column":"Drafts","event":"enter","workflow":"review-loop","outcomeDestination":"In Review","maxAutoEntries":3}""", JobHost.Human(world.Host)));
         await ViewScenarios.CatchUp(world.Host, ct);
 
@@ -227,7 +227,8 @@ public sealed class BoardBindingsHttpAndMcpTests
         Assert.True(byMcp.IsError != true, ToolText(byMcp));
         Assert.Equal((HttpStatusCode.OK, null), (byHttp.Status, byHttp.Code));   // both columns count, so the loop is saved
         var listed = await mcp.Call("board_bindings_list", $$"""{"board":"{{boardId}}"}""", ct);
-        Assert.Equal([3, 3], listed.StructuredContent!.Value.GetProperty("bindings").EnumerateArray().Select(static b => b.GetProperty("maxAutoEntries").GetInt32()));
+        Assert.All(["bindings", "skillRules"], list =>
+            Assert.Equal(3, Assert.Single(listed.StructuredContent!.Value.GetProperty(list).EnumerateArray()).GetProperty("maxAutoEntries").GetInt32()));
         Assert.Equal(0, listed.StructuredContent!.Value.GetProperty("circles").GetArrayLength());
     }
 
@@ -286,7 +287,6 @@ public sealed class BoardBindingsHttpAndMcpTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var world = await McpWorld.Start(ct);
-        await SeedWorkflow(world.Host, "WF-00000000000000000000000000005526", "pr-auto-settle", activate: true, ct);
         await using var mcp = await McpSession.Open(world.Host, "alpha", ct);
 
         var created = await mcp.Call("board_create", """{"name":"MCP Flow Board"}""", ct);
@@ -303,7 +303,7 @@ public sealed class BoardBindingsHttpAndMcpTests
         Assert.StartsWith(Fence, updatedSettings.StructuredContent.Value.GetProperty("board").GetProperty("name").GetString(), StringComparison.Ordinal);
 
         var saved = await mcp.Call("board_binding_save",
-            $$"""{"board":"{{boardId}}","column":"In Review","event":"enter","workflow":"pr-auto-settle","outcomeDestination":"Done","titleContains":"Ignore me"}""", ct);
+            $$"""{"board":"{{boardId}}","column":"In Review","event":"enter","skills":[{"skill":"review"}],"outcomeDestination":"Done","titleContains":"Ignore me"}""", ct);
         Assert.NotEqual(true, saved.IsError);
         var binding = saved.StructuredContent!.Value.GetProperty("binding");
         var bindingId = binding.GetProperty("id").GetString()!;
@@ -313,8 +313,8 @@ public sealed class BoardBindingsHttpAndMcpTests
         var listed = await mcp.Call("board_bindings_list", $$"""{"board":"{{boardId}}"}""", ct);
         Assert.NotEqual(true, listed.IsError);
         Assert.True(listed.StructuredContent!.Value.GetProperty("autoMove").GetBoolean());
-        var row = Assert.Single(listed.StructuredContent.Value.GetProperty("bindings").EnumerateArray());
-        Assert.Equal((bindingId, "In Review", "pr-auto-settle"), (row.GetProperty("id").GetString(), row.GetProperty("column").GetString(), row.GetProperty("workflow").GetString()));
+        var row = Assert.Single(listed.StructuredContent.Value.GetProperty("skillRules").EnumerateArray());
+        Assert.Equal((bindingId, "In Review", "review"), (row.GetProperty("id").GetString(), row.GetProperty("column").GetString(), Assert.Single(row.GetProperty("skills").EnumerateArray()).GetProperty("skill").GetString()));
         Assert.StartsWith(Fence, row.GetProperty("filter").GetProperty("titleContains").GetString(), StringComparison.Ordinal);
 
         var paused = await mcp.Call("board_binding_set_state", $$"""{"board":"{{boardId}}","binding":"{{bindingId}}","paused":true}""", ct);

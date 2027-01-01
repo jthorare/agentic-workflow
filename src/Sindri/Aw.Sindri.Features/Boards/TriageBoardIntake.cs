@@ -150,7 +150,7 @@ internal sealed class TriageBoardIntake(
 
     private async ValueTask<Result<Unit>> LinkLinearUrl(BoardCardRow card, string? url, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(url) || BoardCardTarget.Of(BoardCardLinkKind.Evidence, url) is null)
+        if (string.IsNullOrWhiteSpace(url) || WorkflowMarks.Is(url) || BoardCardTarget.Of(BoardCardLinkKind.Evidence, url) is null)
         {
             return Unit.Value;
         }

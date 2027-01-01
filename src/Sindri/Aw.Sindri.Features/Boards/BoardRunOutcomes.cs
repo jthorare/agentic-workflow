@@ -54,15 +54,23 @@ internal sealed partial class BoardRunOutcomes(BoardBindings store, IWorkflowRun
             return outcome.Error;
         }
 
-        if (outcome.Value.Move is { } move && await StartNext(move, cancellationToken).ConfigureAwait(false) is { } unstarted)
+        if (await Follow(outcome.Value, cancellationToken).ConfigureAwait(false) is { } unstarted)
         {
-            return unstarted;   // why: nothing is recorded yet, so the next pass starts them
+            return unstarted;   // why: nothing is recorded yet, so the next pass starts it
         }
 
         var decision = new BoardBindingSettled(started.Card, outcome.Value.Move is not null, outcome.Value.Reason, outcome.Value.Column, run, started.Binding) { Detail = outcome.Value.Detail };
         var recorded = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardBindingSettled, decision, BoardRunOutcomeRules.Key(run)), grant, cancellationToken).ConfigureAwait(false);
         return recorded.IsError ? recorded.Error : outcome.Value.MovedNow;
     }
+
+    // why: the skill's key names the stay in the column, so a pass that repeats this sends nothing twice
+    private async ValueTask<Error?> Follow(Outcome outcome, CancellationToken cancellationToken) => outcome switch
+    {
+        { Move: { } move } => await StartNext(move, cancellationToken).ConfigureAwait(false),
+        { Skill: { } skill } when await dispatcher.SendPlanned(skill, cancellationToken).ConfigureAwait(false) is { IsError: true } unsent => unsent.Error,
+        _ => null,
+    };
 
     // the same two events in the same order as a move by hand (MoveBoardCardService.DispatchMove)
     private async ValueTask<Error?> StartNext(BoardBindingTransition move, CancellationToken cancellationToken)
@@ -174,9 +182,9 @@ internal sealed partial class BoardRunOutcomes(BoardBindings store, IWorkflowRun
         return Results.Success(found.Value is { Status: WorkflowRunStatus.Succeeded } ended && string.Equals(ended.Mode, WorkflowRunMode.Live, StringComparison.Ordinal) ? BoardRunTrigger.Parse(ended.Trigger) : null);
     }
 
-    private async ValueTask<Result<Outcome>> Move(WorkflowRunId run, BoardRunTrigger trigger, bool undone, CancellationToken cancellationToken)
+    private async ValueTask<Result<Outcome>> Move(WorkflowRunId run, BoardRunTrigger trigger, Ending ending, CancellationToken cancellationToken)
     {
-        var moved = await gate.Automated(trigger.Card, (card, ct) => MoveUnderLock(run, trigger, undone, card, ct), cancellationToken).ConfigureAwait(false);
+        var moved = await gate.Automated(trigger.Card, (card, ct) => MoveUnderLock(run, trigger, ending, card, ct), cancellationToken).ConfigureAwait(false);
         if (moved.IsSuccess)
         {
             return moved;
@@ -216,7 +224,7 @@ internal sealed partial class BoardRunOutcomes(BoardBindings store, IWorkflowRun
     private static BoardBindingTransition Transition(BoardRunTrigger trigger, (BoardCardId Id, long Version) card, string? from, string to) =>
         new(card.Id, card.Version, BoardBindingRules.EventEnter, from, to, OriginBinding: trigger.Binding);
 
-    private async ValueTask<Result<Outcome>> MoveUnderLock(WorkflowRunId run, BoardRunTrigger trigger, bool undone, BoardCardRow card, CancellationToken cancellationToken)
+    private async ValueTask<Result<Outcome>> MoveUnderLock(WorkflowRunId run, BoardRunTrigger trigger, Ending ending, BoardCardRow card, CancellationToken cancellationToken)
     {
         var since = await Since(run, trigger, card, cancellationToken).ConfigureAwait(false);
         if (since.IsError)
@@ -235,62 +243,16 @@ internal sealed partial class BoardRunOutcomes(BoardBindings store, IWorkflowRun
             return facts.Error;
         }
 
-        var reason = BoardRunOutcomeRules.Decide(trigger, facts.Value);
-        var destination = facts.Value.Binding?.OutcomeDestination;
-        if (destination is null || !string.Equals(reason, BoardAutoMoveReasons.Moved, StringComparison.Ordinal))
-        {
-            return new Outcome(reason, destination) { Detail = string.Equals(reason, BoardAutoMoveReasons.ChainStopped, StringComparison.Ordinal) ? BoardRunOutcomeRules.Times(facts.Value.MaxEntries) : null };
-        }
-
-        if (undone)
-        {
-            return new Outcome(BoardAutoMoveReasons.NotDone);   // why: said only of a card that would have moved; every other reason it stays comes first
-        }
-
-        var moved = await cards.Move(new BoardCardMoving(card.Id, destination, card.Version, Automated: true) { Run = run }, cancellationToken).ConfigureAwait(false);
-        return moved.IsError
-            ? moved.Error
-            : new Outcome(reason, destination, Transition(trigger, (card.Id, moved.Value.Card.Version), card.Column, destination), MovedNow: true);
-    }
-
-    private async ValueTask<Result<BoardRunFacts>> Facts(BoardRunTrigger trigger, BoardCardRow card, string? touched, CancellationToken cancellationToken)
-    {
-        var board = await store.Views.Get<BoardRow>(ViewNames.Boards, card.Board.Value, cancellationToken).ConfigureAwait(false);
-        if (board.IsError)
-        {
-            return board.Error;
-        }
-
-        var binding = await store.Views.Get<BoardBindingRow>(ViewNames.BoardBindings, trigger.Binding.Value, cancellationToken).ConfigureAwait(false);
-        if (binding.IsError)
-        {
-            return binding.Error;
-        }
-
-        var history = await store.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
-        if (history.IsError)
-        {
-            return history.Error;
-        }
-
-        var limit = await Limit(card.Board, binding.Value?.OutcomeDestination, cancellationToken).ConfigureAwait(false);
-        return limit.IsError ? limit.Error : new BoardRunFacts(card, board.Value is { Archived: false } activeBoard ? activeBoard : null, binding.Value, touched, history.Value, limit.Value);
-    }
-
-    // the limit belongs to the column the card would enter, so it is read from that column's own rules
-    private async ValueTask<Result<int>> Limit(BoardId board, string? destination, CancellationToken cancellationToken)
-    {
-        if (destination is null)
-        {
-            return 1;
-        }
-
-        var rules = await store.Views.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, board.Value, cancellationToken).ConfigureAwait(false);
-        return rules.IsError ? rules.Error : BoardAutoChain.MaxEntries(rules.Value, destination);
+        return ending == Ending.NeedsSkill && facts.Value.Binding?.Skills is not null
+            ? await HandOver(trigger, facts.Value, cancellationToken).ConfigureAwait(false)
+            : await Advance(run, trigger, ending, facts.Value, cancellationToken).ConfigureAwait(false);
     }
 
     private sealed record Outcome(string Reason, string? Column = null, BoardBindingTransition? Move = null, bool MovedNow = false)
     {
         internal string? Detail { get; init; }
+
+        // the skill to send once the card's lock is free
+        internal BoardBindingDispatcher.SkillPlan? Skill { get; init; }
     }
 }

@@ -2,11 +2,13 @@ using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <content>What changed the card since the run started.</content>
+/// <content>What changed the card since the run started, and what is true of it now.</content>
 internal sealed partial class BoardRunOutcomes
 {
     // every write that raised the card's version since the run started is one ledger event under a key made of that version
@@ -39,4 +41,40 @@ internal sealed partial class BoardRunOutcomes
         && store.Events.Payload<BoardCardMoved>(change) is { IsSuccess: true, Value: { Run: not null } moved }
             ? moved
             : null;
+
+    private async ValueTask<Result<BoardRunFacts>> Facts(BoardRunTrigger trigger, BoardCardRow card, string? touched, CancellationToken cancellationToken)
+    {
+        var board = await store.Views.Get<BoardRow>(ViewNames.Boards, card.Board.Value, cancellationToken).ConfigureAwait(false);
+        if (board.IsError)
+        {
+            return board.Error;
+        }
+
+        var binding = await store.Views.Get<BoardBindingRow>(ViewNames.BoardBindings, trigger.Binding.Value, cancellationToken).ConfigureAwait(false);
+        if (binding.IsError)
+        {
+            return binding.Error;
+        }
+
+        var history = await store.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, cancellationToken).ConfigureAwait(false);
+        if (history.IsError)
+        {
+            return history.Error;
+        }
+
+        var limit = await Limit(card.Board, binding.Value?.OutcomeDestination, cancellationToken).ConfigureAwait(false);
+        return limit.IsError ? limit.Error : new BoardRunFacts(card, board.Value is { Archived: false } activeBoard ? activeBoard : null, binding.Value, touched, history.Value, limit.Value);
+    }
+
+    // the limit belongs to the column the card would enter, so it is read from that column's own rules
+    private async ValueTask<Result<int>> Limit(BoardId board, string? destination, CancellationToken cancellationToken)
+    {
+        if (destination is null)
+        {
+            return 1;
+        }
+
+        var rules = await store.Views.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, board.Value, cancellationToken).ConfigureAwait(false);
+        return rules.IsError ? rules.Error : BoardAutoChain.MaxEntries(rules.Value, destination);
+    }
 }

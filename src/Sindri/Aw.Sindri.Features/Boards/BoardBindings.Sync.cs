@@ -48,9 +48,17 @@ internal sealed partial class BoardBindings
             binding.Id, binding.Board, binding.Column, binding.Event, binding.ActionName, binding.Filter,
             binding.Workflow, workflowRevision, specHash, binding.Repo, binding.InputMap, binding.OutcomeDestination, nextRev)
         {
-            MaxAutoEntries = binding.MaxAutoEntries,   // why: a new revision of the workflow leaves the rest of the rule as it was
+            // why: a new revision of the workflow leaves the rest of the rule as it was
+            MaxAutoEntries = binding.MaxAutoEntries,
+            Skills = binding.Skills,
+            OutcomeRoutes = binding.OutcomeRoutes,
+            Guidance = binding.Guidance,
+            Workflows = binding.Workflows,
+            MemoryNames = binding.MemoryNames,
+            MemoryLimit = binding.MemoryLimit,
+            WorkflowOrder = binding.WorkflowOrder,
         };
-        var entry = Events.Entry(EventTypes.BoardBindingSaved, saved, RevisionKey(binding.Id, nextRev));
+        var entry = Events.Entry(SavedType(saved), saved, RevisionKey(binding.Id, nextRev));
         var appended = await Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError ? appended.Error : Unit.Value;
     }

@@ -8,7 +8,7 @@ using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>A column's own rule: its skills, guidance, workflows and scoped memories (<see cref="BoardBindings"/>, continued). A part the request leaves out stays as it was.</summary>
+/// <summary>A column's own rule: its skills, the workflow that runs before them, guidance, offered workflows and scoped memories (<see cref="BoardBindings"/>, continued). A part the request leaves out stays as it was.</summary>
 internal sealed partial class BoardBindings
 {
     internal const int DefaultMemoryLimit = 5;
@@ -30,7 +30,13 @@ internal sealed partial class BoardBindings
             return board.Error;
         }
 
-        var validated = BoardBindingRules.Validate(board.Value, new BoardBindingDraft(request.Column, request.Event, request.ActionName, request.OutcomeDestination, SpecHash: null) { HasSkills = true, MaxAutoEntries = request.MaxAutoEntries });
+        var pin = await Pinned(request, cancellationToken).ConfigureAwait(false);
+        if (pin.IsError)
+        {
+            return pin.Error;
+        }
+
+        var validated = BoardBindingRules.Validate(board.Value, new BoardBindingDraft(request.Column, request.Event, request.ActionName, request.OutcomeDestination, pin.Value?.SpecHash) { HasSkills = true, HasWorkflow = pin.Value is not null, MaxAutoEntries = request.MaxAutoEntries });
         if (validated.IsError)
         {
             return validated.Error;
@@ -50,40 +56,82 @@ internal sealed partial class BoardBindings
         }
 
         var stored = await Views.Get<BoardBindingRow>(ViewNames.BoardBindings, BoardBindingRules.IdFor(board.Value.Id, column, on, string.Empty, request.ActionName).Value, cancellationToken).ConfigureAwait(false);
-        return stored.IsError ? stored.Error : Merged(request, (board.Value, column, on, destination), (offered.Value, routes.Value), stored.Value);
+        return stored.IsError ? stored.Error : Merged(request, (board.Value, column, on, destination), (offered.Value, routes.Value, pin.Value), stored.Value);
+    }
+
+    // the workflow the request names, at its active revision; null when it names none
+    private async ValueTask<Result<Pin?>> Pinned(SaveBoardBindingRequest request, CancellationToken cancellationToken)
+    {
+        if (!request.PinsWorkflow)
+        {
+            return Results.Success<Pin?>(value: null);
+        }
+
+        if (!WorkflowSlug.TryFrom(request.Workflow ?? string.Empty, out var slug))
+        {
+            return SindriErrors.InvalidInput.With($"'{request.Workflow}' is not a valid workflow slug");
+        }
+
+        var active = await ResolveActiveWorkflow(slug, cancellationToken).ConfigureAwait(false);
+        return active.IsError ? active.Error : new Pin(slug, active.Value.Revision, active.Value.SpecHash, request.InputMap);
     }
 
     private static Result<ResolvedBinding> Merged(
         SaveBoardBindingRequest request,
         (BoardRow Board, string Column, string Event, string? Destination) at,
-        (IReadOnlyList<WorkflowSlug>? Offered, IReadOnlyDictionary<string, string>? Routes) extras,
+        (IReadOnlyList<WorkflowSlug>? Offered, IReadOnlyDictionary<string, string>? Routes, Pin? Pin) extras,
         BoardBindingRow? stored)
     {
         var before = InUse(stored);
         var skills = Sent(request.Skills, before);
-        if (skills.Count == 0 && HasOutcome(request))
+        var pin = PinOf(request, extras.Pin, before);
+        if (Unfit(request, stored, skills, pin) is { } unfit)
         {
-            return SindriErrors.InvalidInput.With("outcomeDestination and outcomeRoutes need at least one skill on the column; nothing was saved");
+            return unfit;
         }
 
+        var kept = Replaces(request, pin) ? null : before;
         var (memoryNames, memoryLimit) = Memories(request, stored);
-        return new ResolvedBinding(at.Board, Slug: null, ActiveRevision: 0, SpecHash: null, at.Column, at.Event, KeptDestination(request, at.Destination, before, skills), skills, request.MaxAutoEntries ?? KeptLimit(request, before))
+        return new ResolvedBinding(at.Board, Slug: null, ActiveRevision: 0, SpecHash: null, at.Column, at.Event, Destination(at.Destination, kept, skills, pin), skills, request.MaxAutoEntries ?? kept?.MaxAutoEntries)
         {
             OutcomeRoutes = skills.Count == 0 ? null : extras.Routes,
             Guidance = Guided(request.Guidance, stored),   // why: also of a removed rule, or an agent that may not write it could clear it by removing the rule
             Workflows = Listed(extras.Offered, before),
             MemoryNames = memoryNames,   // why: also of a removed rule, or an agent that may not write it could clear it by disabling and re-saving the rule
             MemoryLimit = memoryLimit,
-            Filter = request.Filter ?? KeptFilter(request, before),
+            Filter = request.Filter ?? kept?.Filter,
             Read = stored?.Revision ?? 0,
-        };
+        }.Running(pin);
     }
 
-    private static bool HasOutcome(SaveBoardBindingRequest request) =>
-        request.OutcomeRoutes is { Count: > 0 } || !string.IsNullOrWhiteSpace(request.OutcomeDestination);
+    // why: a save of another part must not approve a newer revision, so the pin stays as it was saved
+    private static Pin? PinOf(SaveBoardBindingRequest request, Pin? named, BoardBindingRow? before) =>
+        request.ClearsWorkflow ? null
+        : named is null && before is { Workflow: { } slug, SpecHash: { } hash } ? new Pin(slug, before.WorkflowRevision, hash, request.InputMap ?? before.InputMap)
+        : named;
 
-    private static string? KeptDestination(SaveBoardBindingRequest request, string? destination, BoardBindingRow? before, IReadOnlyList<BoardColumnSkill> skills) =>
-        skills.Count == 0 ? null : request.Skills is null ? destination ?? before?.OutcomeDestination : destination;
+    // why: a save of the skills that names no workflow, such as the app's, leaves a pinned workflow with the outcome column, filter and limit it was approved with
+    private static bool Replaces(SaveBoardBindingRequest request, Pin? pin) => request.Skills is not null && (request.Workflow is not null || pin is null);
+
+    private static string? Destination(string? asked, BoardBindingRow? kept, IReadOnlyList<BoardColumnSkill> skills, Pin? pin) =>
+        skills.Count == 0 && pin is null ? null : asked ?? kept?.OutcomeDestination;
+
+    private static Error? Unfit(SaveBoardBindingRequest request, BoardBindingRow? stored, IReadOnlyList<BoardColumnSkill> skills, Pin? pin)
+    {
+        if (skills.Count == 0 && (request.OutcomeRoutes is { Count: > 0 } || (pin is null && !string.IsNullOrWhiteSpace(request.OutcomeDestination))))
+        {
+            return SindriErrors.InvalidInput.With("outcomeRoutes need at least one skill on the column, and outcomeDestination a skill or a workflow; nothing was saved");
+        }
+
+        if (pin is null && (request.InputMap is not null || request.WorkflowOrder is not null))
+        {
+            return SindriErrors.InvalidInput.With("inputMap and workflowOrder go with a workflow, and the column's rule has none; nothing was saved");
+        }
+
+        return stored is null && request is { ClearsWorkflow: true, Skills: null or { Count: 0 }, Guidance: null, Workflows: null, MemoryNames: null, MemoryLimit: null }
+            ? SindriErrors.InvalidInput.With("the column has no rule whose workflow could be taken away; nothing was saved")
+            : null;
+    }
 
     // why: a removed rule that is made again starts with no skills, workflows or filter
     private static BoardBindingRow? InUse(BoardBindingRow? stored) => stored is { Disabled: false } ? stored : null;
@@ -107,21 +155,20 @@ internal sealed partial class BoardBindings
             request.MemoryLimit ?? stored?.MemoryLimit);
     }
 
-    // why: a save of the skills replaces the rule's filter, as before; a save of the words or the list alone leaves it
-    private static BoardBindingFilter? KeptFilter(SaveBoardBindingRequest request, BoardBindingRow? before) => request.Skills is null ? before?.Filter : null;
-
-    // why: same for maxAutoEntries — editing guidance or offered workflows alone leaves the column's limit
-    private static int? KeptLimit(SaveBoardBindingRequest request, BoardBindingRow? before) => request.Skills is null ? before?.MaxAutoEntries : null;
-
     private static Error? Unusable(SaveBoardBindingRequest request)
     {
-        if (!string.IsNullOrWhiteSpace(request.Workflow) || request.InputMap is not null || !string.IsNullOrWhiteSpace(request.Id))
+        if (!string.IsNullOrWhiteSpace(request.Id))
         {
-            return SindriErrors.InvalidInput.With("a column's skills, guidance, workflows and memories take no workflow, inputMap or id; nothing was saved");
+            return SindriErrors.InvalidInput.With("a column has one rule of its own, so its skills, guidance, workflows and memories take no id; nothing was saved");
+        }
+
+        if (request.WorkflowOrder is { } order && order != EnterWorkflowOrder.BeforeSkills)
+        {
+            return SindriErrors.InvalidInput.With("workflowOrder is 'beforeSkills'; nothing was saved");
         }
 
         // why: an empty list drops the skills of a column that keeps its guidance, workflows or memories
-        var empty = request is { Skills.Count: 0, Guidance: null, Workflows: null, MemoryNames: null, MemoryLimit: null, ClearMemoryNames: false };
+        var empty = request is { PinsWorkflow: false, ClearsWorkflow: false, Skills.Count: 0, Guidance: null, Workflows: null, MemoryNames: null, MemoryLimit: null, ClearMemoryNames: false };
         if (empty || request.Skills is { Count: > MaxSkills } || request.Skills?.All(Usable) == false)
         {
             return SindriErrors.InvalidInput.With("a column takes 1 to 20 skills, each a 'name' or 'plugin:name', with an output name only when the input is a path, and fixed arguments of at most 200 letters, digits, dashes and . _ : / = , + with one space between two; nothing was saved");
@@ -201,6 +248,9 @@ internal sealed partial class BoardBindings
         var off = slugs.FindIndex(s => active.Value[s.Value].Revision is null);
         return off >= 0 ? SindriErrors.InvalidInput.With($"no workflow '{slugs[off].Value}' is active; nothing was saved") : slugs;
     }
+
+    // the workflow a column's rule runs, as it was approved
+    private sealed record Pin(WorkflowSlug Slug, int Revision, string SpecHash, IReadOnlyDictionary<string, string>? InputMap);
 
     private static bool Usable(BoardColumnSkill? skill) =>
         skill is { Skill: { } name } && ColumnSkillLine.Name.IsMatch(name) && Enum.IsDefined(skill.Input) && ColumnSkillArgs.Usable(skill.Args)

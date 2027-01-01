@@ -8,7 +8,7 @@ using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>A rule with skills: a card that enters gets the column's first skill and no run starts (<see cref="BoardBindingDispatcher"/>, continued).</summary>
+/// <summary>A rule with skills: a card that enters gets the column's first skill, at once or when the rule's workflow asks for it (<see cref="BoardBindingDispatcher"/>, continued).</summary>
 internal sealed partial class BoardBindingDispatcher
 {
     // why: the words a card's Start shows for these refusals in the app; Sindri's own name card ids and API arguments
@@ -33,7 +33,7 @@ internal sealed partial class BoardBindingDispatcher
         List<SkillPlan> skills = [];
 
         // why: a card that was just added has no column it came from, and adding many at once would start as many agents
-        foreach (var binding in bindings.Where(b => b.Skills is not null && context.Transition.FromColumn is not null))
+        foreach (var binding in bindings.Where(b => !RunsWorkflow(b, context.Transition) && context.Transition.FromColumn is not null))
         {
             var planned = await PlanSkill(binding, context, ct).ConfigureAwait(false);
             if (planned.IsError)
@@ -57,28 +57,42 @@ internal sealed partial class BoardBindingDispatcher
 
     private async ValueTask<Result<(BoardBindingDispatchEntry? Entry, SkillPlan? Plan)>> PlanSkill(BoardBindingRow binding, PlanContext context, CancellationToken ct)
     {
-        var decision = BoardBindingRules.Evaluate(binding, context.Card, context.Board, context.Transition, new BoardBindingWorkflowState(ActiveRevision: null, ActiveSpecHash: null));
+        var decision = BoardBindingRules.Evaluate(binding, context.Card, context.Board, context.Transition, State(binding, context));
         if (!decision.ShouldDispatch || binding.Skills is not [var first, ..])
         {
             return (SkipEntry(binding, decision), null);
         }
 
-        var detail = await cards.Get(context.Card.Id, ct).ConfigureAwait(false);
+        var planned = await PlanFirst(binding, first, context.Card, ct).ConfigureAwait(false);
+        return planned.IsError ? planned.Error : (null, planned.Value);
+    }
+
+    /// <summary>The column's first skill for the stay <paramref name="row"/> is in now. Plan it under the card's lock and send it (<see cref="SendPlanned"/>) after: the sender takes the lock itself and drops a line of an earlier stay.</summary>
+    internal async ValueTask<Result<SkillPlan>> PlanFirst(BoardBindingRow rule, BoardColumnSkill first, BoardCardRow row, CancellationToken ct)
+    {
+        var detail = await cards.Get(row.Id, ct).ConfigureAwait(false);
         if (detail.IsError || detail.Value is not { } card)
         {
-            return detail.IsError ? detail.Error : SindriErrors.CardNotFound.With($"No card {context.Card.Id.Value}");
+            return detail.IsError ? detail.Error : SindriErrors.CardNotFound.With($"No card {row.Id.Value}");
         }
 
         // why: the one count the line's own stamp and the agent's brief use too, so a restored card gets one number everywhere
         var entry = await columnEntries.Current(card, ct).ConfigureAwait(false);
-        return entry.IsError ? entry.Error : (null, new SkillPlan(binding, context.Card, first, entry.Value.Entry));
+        return entry.IsError ? entry.Error : new SkillPlan(rule, row, first, entry.Value.Entry);
+    }
+
+    internal async ValueTask<Result<BoardBindingDispatchEntry>> SendPlanned(SkillPlan plan, CancellationToken ct) =>
+        store.Held.Current is { } grant ? await Send(plan, grant, ct).ConfigureAwait(false) : BoardBindings.NotRunning();
+
+    private static BoardBindingWorkflowState State(BoardBindingRow binding, PlanContext context)
+    {
+        var active = context.ActiveMap.GetValueOrDefault(binding.Workflow?.Value ?? string.Empty);
+        return new BoardBindingWorkflowState(active?.Record?.ActiveRevision, active?.SpecHash);
     }
 
     /// <summary>Sends the skill after the one that <paramref name="run"/> says is done, from the list the card entered the column with.</summary>
     internal async ValueTask<Result<BoardBindingDispatchEntry>> SendNext(BoardBindingRow rule, BoardCardRow card, ColumnSequence run, CancellationToken ct) =>
-        store.Held.Current is { } grant
-            ? await Send(new SkillPlan(rule, card, run.Skills[run.Position], run.Entry) { Skills = run.Skills, Position = run.Position + 1 }, grant, ct).ConfigureAwait(false)
-            : BoardBindings.NotRunning();
+        await SendPlanned(new SkillPlan(rule, card, run.Skills[run.Position], run.Entry) { Skills = run.Skills, Position = run.Position + 1 }, ct).ConfigureAwait(false);
 
     // why: the key names the stay in the column, so a repeat sends nothing twice and a move back sends again; the try stays 1
     private async ValueTask<Result<BoardBindingDispatchEntry>> Send(SkillPlan plan, LeaseGrant grant, CancellationToken ct)
@@ -176,7 +190,7 @@ internal sealed partial class BoardBindingDispatcher
         return why + " Then move the card out of the column and back.";
     }
 
-    private sealed record SkillPlan(BoardBindingRow Binding, BoardCardRow Card, BoardColumnSkill Skill, long Entry)
+    internal sealed record SkillPlan(BoardBindingRow Binding, BoardCardRow Card, BoardColumnSkill Skill, long Entry)
     {
         internal IReadOnlyList<BoardColumnSkill> Skills { get; init; } = Binding.Skills ?? [];
 

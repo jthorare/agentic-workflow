@@ -16,6 +16,7 @@ using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Ledger;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -154,7 +155,7 @@ public sealed class BoardCardSlicesTests
         var add = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "k-session"), Token);
         Assert.True(add.IsSuccess, add.IsError ? add.Error.ToString() : null);
         var card = add.Value.Card.Id.Value;
-        var link = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers).Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
+        var link = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers, NullLogger<LinkBoardCardService>.Instance).Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
         var reopen = await new ReopenBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers).Handle(new ReopenBoardCardRequest(card, "again"), Token);
         await h.Boards.CatchUp();
         var read = await Read(h).Handle(new GetBoardCardRequest(card), Token);
@@ -188,7 +189,7 @@ public sealed class BoardCardSlicesTests
         var gate = h.Gate();
         var callers = h.Boards.Slice.Callers;
         var request = new LinkBoardCardRequest(card.Value, BoardCardLinkKind.Evidence, prefix + "0123456789abcdef0123456789abcdef01234567@run");
-        var service = new LinkBoardCardService(h.Cards(gate), gate, h.Boards.Views.Views, callers);
+        var service = new LinkBoardCardService(h.Cards(gate), gate, h.Boards.Views.Views, callers, NullLogger<LinkBoardCardService>.Instance);
 
         using (h.Boards.Session())
         {
@@ -210,7 +211,7 @@ public sealed class BoardCardSlicesTests
         var h = await BoardCardsHarness.Start();
         using var human = h.Boards.Human();
         var card = (await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "warned"), Token)).Value.Card.Id.Value;
-        var link = new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers);
+        var link = new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers, NullLogger<LinkBoardCardService>.Instance);
 
         var unknown = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Session, "sindri-0123456789ab"), Token);
         var run = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
@@ -229,7 +230,7 @@ public sealed class BoardCardSlicesTests
 
         var added = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Login times out", LocalKey: "owner-card"), Token);
         var card = added.Value.Card.Id.Value;
-        var linked = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers)
+        var linked = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers, NullLogger<LinkBoardCardService>.Instance)
             .Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Pr, "jthorare/agentic-workflow#101", Primary: true, From: "run:r1"), Token);
         var reopened = await new ReopenBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers)
             .Handle(new ReopenBoardCardRequest(card, "QA regression"), Token);
@@ -264,7 +265,7 @@ public sealed class BoardCardSlicesTests
         var h = await BoardCardsHarness.Start();
         using var human = h.Boards.Human();
         var card = (await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Login times out", LocalKey: "linked"), Token)).Value.Card.Id.Value;
-        var link = new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers);
+        var link = new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers, NullLogger<LinkBoardCardService>.Instance);
 
         var first = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Evidence, "https://github.com/acme/api/issues/41"), Token);
         var second = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Evidence, "https://github.com/acme/api/issues/42"), Token);

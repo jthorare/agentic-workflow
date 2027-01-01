@@ -292,7 +292,7 @@ public sealed partial class BoardColumnBindingTests
         Assert.Contains("review", Assert.Single(BoardBindingCircles.Sentences(active)), StringComparison.Ordinal);
 
         // overriding 'done' in outcomeRoutes makes OutcomeDestination unreachable so it does not cause a false loop
-        Assert.Equal(["Drafts"], ColumnOutcomes.Destinations(Doing, new Dictionary<string, string>(StringComparer.Ordinal) { ["done"] = "Drafts" }), StringComparer.Ordinal);
+        Assert.Equal(["Drafts"], ColumnOutcomes.Destinations(Doing, new Dictionary<string, string>(StringComparer.Ordinal) { ["done"] = "Drafts" }, runsWorkflow: false), StringComparer.Ordinal);
     }
 
     private static async Task<BoardBindingRow> Rule(Rig rig) => Assert.Single((await rig.Bindings.List(BoardCardsHarness.Bugs, Token)).Value);
