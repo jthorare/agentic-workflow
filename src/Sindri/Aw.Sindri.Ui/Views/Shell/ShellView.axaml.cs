@@ -75,14 +75,14 @@ internal sealed partial class ShellView : UserControl
         Listen(_shell, on: false);
         _shell = Shell;
         Listen(_shell, on: true);
-        Cover(Bounds.Width);
+        Fit(Bounds.Width);
         base.OnDataContextChanged(e);
     }
 
     /// <inheritdoc />
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
-        Cover(e.NewSize.Width);
+        Fit(e.NewSize.Width);
         base.OnSizeChanged(e);
     }
 
@@ -115,6 +115,23 @@ internal sealed partial class ShellView : UserControl
     private static bool IsChordStep(KeyEventArgs e) =>
         (e.KeyModifiers == KeyModifiers.None && ChordKey(e.Key) is not null)
         || e.Key is Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin;
+
+    // The Mate's drawer takes its width from the window first; the page and the sheet share what is left.
+    private void Fit(double width)
+    {
+        if (width > 0)   // no size yet: the view may not be in a window, where the tokens are
+        {
+            MateLayer.Width = MateWidth(width);
+        }
+
+        Cover(width > 0 && Shell is { Mate.IsOpen: true } ? width - MateLayer.Width : width);
+    }
+
+    // The drawer narrows before the page gets less than Size.PageMin, and never below Size.MateMin; both fit in the narrowest window.
+    private double MateWidth(double width) =>
+        Math.Min(Math.Clamp(width - Token("Size.PageMin"), Token("Size.MateMin"), Token("Size.Mate")), width);
+
+    private double Token(string key) => this.TryFindResource(key, out var value) && value is double size ? size : throw new InvalidOperationException($"{key} is not a size token.");
 
     // Below Size.SheetCoversBelow the sheet covers the page, with a back affordance; otherwise it keeps its width. When
     // an open sheet starts or stops covering (the view narrowed or widened), focus left on the page it now disables
@@ -159,7 +176,7 @@ internal sealed partial class ShellView : UserControl
         switch (e.PropertyName)
         {
             case nameof(ShellViewModel.SheetWidth):
-                Cover(Bounds.Width);
+                Fit(Bounds.Width);
                 break;
             case nameof(ShellViewModel.State):
                 CoverPage();
