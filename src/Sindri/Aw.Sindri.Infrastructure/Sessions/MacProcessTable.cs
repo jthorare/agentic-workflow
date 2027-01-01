@@ -75,6 +75,7 @@ internal sealed class MacProcessTable(IMacTools tools, IMacProcessArguments argu
     private ProcessEntry Entry(PsRow row) => new(row.Pid, row.ParentPid, Name(row.Command), row.Tty, row.StartTicks)
     {
         Argv0 = ArgvZero(row),
+        StartedAt = DateTimeOffset.FromUnixTimeSeconds(row.StartTicks),
         ExePath = row.Command[0] == '/' ? row.Command : null,
     };
 

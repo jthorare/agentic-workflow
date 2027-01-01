@@ -67,6 +67,13 @@ internal sealed partial class EmbeddedTerminalPane : UserControl
     /// <summary>The pane the socket's frames are drawn into.</summary>
     internal ITerminalPane PaneDrawing => Pane;
 
+    // Rex owns the block width. A scrolling host can expose the full row without resizing Rex.
+    internal void DrawWithColumns(TerminalGrid grid, bool preserveColumns)
+    {
+        Pane.MinWidth = preserveColumns ? Math.Ceiling(grid.Width * Pane.CellSize.Width) : 0;
+        Pane.Draw(grid);
+    }
+
     /// <summary>The attention the pane has now; <see cref="TerminalAttention.Hidden"/> until it is on screen.</summary>
     internal TerminalAttention Attention { get; private set; } = TerminalAttention.Hidden;
 

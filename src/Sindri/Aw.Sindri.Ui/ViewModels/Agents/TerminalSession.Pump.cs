@@ -5,9 +5,11 @@ namespace Aw.Sindri.Ui.ViewModels.Agents;
 /// <summary>The terminal session (continued): the socket is read and frames are parsed on the pool; the caller's context (the UI thread) only applies and draws the newest frame (#5742).</summary>
 internal sealed partial class TerminalSession
 {
+    internal bool PreserveColumns { get; init; }
+
     private async Task Pump(ITerminalLink link, CancellationToken cancellationToken)
     {
-        var inbox = new TerminalInbox();
+        var inbox = new TerminalInbox(PreserveColumns);
         using var ends = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var reading = Task.Run(() => Read(link, inbox, ends.Token), CancellationToken.None);
         try

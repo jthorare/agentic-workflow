@@ -85,6 +85,9 @@ internal sealed partial class HomeViewModel : ObservableObject
     /// <summary>Gets the clock the link's time away is read from.</summary>
     internal TimeProvider Clock => _banner.Clock;
 
+    /// <summary>Gets or sets what measures the tabs' views now; the view sets it. A page learns the screen's width from its view, so this runs before one comes up.</summary>
+    internal Action LayOut { get; set; } = static () => { };
+
     /// <summary>Gets the tabs' pages; one of them shows.</summary>
     public IReadOnlyList<PhonePage> Pages { get; }
 
@@ -220,22 +223,6 @@ internal sealed partial class HomeViewModel : ObservableObject
         {
             OnChanged(name);
         }
-    }
-
-    // A sheet covers the tabs, so the tab under it is not seen.
-    private void Tell()
-    {
-        var live = IsLive && !_away;
-        var waiting = !IsLive && !_away && _state.Phase != LinkPhase.Idle;
-        foreach (var page in Pages)
-        {
-            var seen = Sheet is null && page.IsShown;
-            page.Model.Keep(waiting && seen);
-            page.Tell(live && seen);
-        }
-
-        Sheet?.Model.Keep(waiting);
-        Sheet?.Tell(live);
     }
 
     private void Listen()

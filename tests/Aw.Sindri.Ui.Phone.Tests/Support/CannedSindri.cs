@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 
@@ -6,30 +7,30 @@ namespace Aw.Sindri.Ui.Phone.Tests.Support;
 /// <summary>Sindri's answers by "METHOD path", and every call that was made. A route with no answer drops the connection.</summary>
 internal sealed class CannedSindri : HttpMessageHandler
 {
-    private readonly Dictionary<string, (HttpStatusCode Status, string Body)> _answers = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (HttpStatusCode Status, string Body)> _answers = new(StringComparer.Ordinal);
 
-    private readonly Dictionary<string, TaskCompletionSource> _holds = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, TaskCompletionSource> _holds = new(StringComparer.Ordinal);
 
     /// <summary>Every route answers that the caller is not known, as it does for a removed phone.</summary>
     internal bool Refuses { get; set; }
 
-    internal List<string> Calls { get; } = [];
+    internal CallLog Calls { get; } = [];
 
-    internal List<string> Tokens { get; } = [];
+    internal CallLog Tokens { get; } = [];
 
     /// <summary>The query of each call that had one.</summary>
-    internal List<string> Queries { get; } = [];
+    internal CallLog Queries { get; } = [];
 
-    internal List<string> Bodies { get; } = [];
+    internal CallLog Bodies { get; } = [];
 
-    /// <summary>Each view read that waits for an event, as "route sequence".</summary>
-    internal List<string> Waited { get; } = [];
+    /// <summary>Each view read that waits for an event, as "route sequence". Held calls that are let go together write it from several threads.</summary>
+    internal CallLog Waited { get; } = [];
 
     /// <summary>A route whose views never reach an event: a read that waits for one is refused as Sindri refuses it.</summary>
     internal HashSet<string> Behind { get; } = new(StringComparer.Ordinal);
 
     /// <summary>What each POST carried.</summary>
-    internal List<string> Sent { get; } = [];
+    internal CallLog Sent { get; } = [];
 
     /// <summary>A route whose answer is never finished, as an event stream that stays open after what it has said.</summary>
     internal HashSet<string> Open { get; } = new(StringComparer.Ordinal);
@@ -42,7 +43,7 @@ internal sealed class CannedSindri : HttpMessageHandler
 
     internal void On(string route, string body, HttpStatusCode status = HttpStatusCode.OK) => _answers[route] = (status, body);
 
-    internal void Drop(string route) => _ = _answers.Remove(route);
+    internal void Drop(string route) => _ = _answers.TryRemove(route, out _);
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -57,7 +58,7 @@ internal sealed class CannedSindri : HttpMessageHandler
 
         // A held call answers what was there when it was made.
         var there = _answers.TryGetValue(route, out var answer);
-        if (_holds.Remove(route, out var hold))
+        if (_holds.TryRemove(route, out var hold))
         {
             await hold.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -82,7 +83,11 @@ internal sealed class CannedSindri : HttpMessageHandler
 
     private async Task Note(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        Tokens.AddRange(request.Headers.TryGetValues("X-Sindri-Token", out var sent) ? sent : []);
+        if (request.Headers.TryGetValues("X-Sindri-Token", out var sent))
+        {
+            Tokens.Add(string.Concat(sent));
+        }
+
         if (request.Content is { } content)
         {
             var body = await content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);

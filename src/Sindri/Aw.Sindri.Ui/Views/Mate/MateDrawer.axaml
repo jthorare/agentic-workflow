@@ -42,7 +42,10 @@
         <Button x:Name="MateStart" Content="{Binding StartLabel}" IsEnabled="{Binding CanRestart}" Click="OnStart" HorizontalAlignment="Left" />
       </StackPanel>
       <Panel IsVisible="{Binding IsRunning}">
-        <term:EmbeddedTerminalPane x:Name="MateTerminal" DataContext="{Binding Terminal}" MinHeight="320" />
+        <ScrollViewer x:Name="MateColumns" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                      AllowAutoHide="False" Focusable="False">
+          <term:EmbeddedTerminalPane x:Name="MateTerminal" DataContext="{Binding Terminal}" MinHeight="320" />
+        </ScrollViewer>
       </Panel>
     </DockPanel>
   </Border>

@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
+using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
@@ -41,6 +42,30 @@ public sealed class BannerTapTests
 
         Assert.Equal(2, _opened);
     });
+
+    // why: the tabs come up before they are told that the link is there, and nobody saw a banner leave
+    [Fact]
+    public Task A_tap_right_after_a_computer_opens_presses() => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(BannerTapTests).Assembly).Dispatch(
+        async () =>
+        {
+            var rig = new PhoneRig(new SavedComputer(PhoneRig.Studio, HasKey: true));
+            await rig.Paired(PhoneRig.Studio);
+            var window = new Window { Width = 381, Height = 678, Content = new PhoneView { DataContext = rig.App } };
+            window.Show();
+            if (rig.App.Screen is LockViewModel locked)
+            {
+                await locked.Unlock.Run();
+            }
+
+            await rig.Tap();
+            await rig.Until(() => rig.App.Screen is HomeViewModel { IsLive: true });
+            Tap(window);
+
+            Assert.IsNotType<HomeViewModel>(rig.App.Screen);   // the computer's button opens the list
+            window.Close();
+            return true;
+        },
+        TestContext.Current.CancellationToken);
 
     private static Button Pill(Window window) => Assert.Single(
         window.GetVisualDescendants().OfType<Button>(), static b => b.Classes.Contains("computer"));
