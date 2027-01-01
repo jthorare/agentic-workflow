@@ -72,8 +72,9 @@ public sealed class CollectorSourceTimeoutTests
         Assert.Equal(("lane-a", "t1"), (kept.Lane, kept.Team));
     }
 
+    // why: a record says the session is real, so a first read of its environment that fails must not hide it (issue 7581)
     [Fact, Trait("Lane", "unit")]
-    public async Task A_never_seen_record_backed_session_with_an_unreadable_environment_is_not_published_yet()
+    public async Task A_never_seen_record_backed_session_with_an_unreadable_environment_is_published_with_an_unknown_state()
     {
         var fake = new FakeProcessTable();
         using var table = new StuckTable(fake);
@@ -82,6 +83,27 @@ public sealed class CollectorSourceTimeoutTests
         _ = c.Records.With(new ClaudeRecord(10, "100") { Session = SessionId.From("aaaaaaaa-0000-4000-8000-000000000010"), Kind = "interactive", Cwd = "/w/api", Status = "busy", StatusUpdatedAt = c.Now });
         table.StickEnvironment(10);
 
+        var pass = c.Pass(_budget);
+        await table.Environments.Reached(1);
+        c.Base.Clock.Advance(_environmentShare);
+        _ = await pass;
+        table.Release();
+
+        var session = Assert.Single(c.Snapshot.Current!.Sessions);
+        Assert.Equal(("claude-code/aaaaaaaa-0000-4000-8000-000000000010", SessionState.Unknown), (session.Ref.ToString(), session.State));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_record_backed_judge_child_stays_unpublished_when_its_environment_goes_unreadable()
+    {
+        var fake = new FakeProcessTable();
+        using var table = new StuckTable(fake);
+        var c = new CollectorHarness(processes: table);
+        _ = fake.With(Proc(10, 1, "claude", argv0: "claude"), Env(("AW_JUDGE_CHILD", "1")), cwd: "/w/api");
+        _ = c.Records.With(new ClaudeRecord(10, "100") { Session = SessionId.From("aaaaaaaa-0000-4000-8000-000000000010"), Kind = "interactive", Entrypoint = "sdk-cli", Cwd = "/w/api" });
+        _ = await c.Pass();
+
+        table.StickEnvironment(10);
         var pass = c.Pass(_budget);
         await table.Environments.Reached(1);
         c.Base.Clock.Advance(_environmentShare);
