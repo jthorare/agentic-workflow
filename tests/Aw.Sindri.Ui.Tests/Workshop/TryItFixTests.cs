@@ -123,4 +123,31 @@ public sealed class TryItFixTests
         await trying.StartAgain();
         Assert.False(trying.CanAskFix);
     }
+
+    [Fact]
+    public async Task Only_the_last_1500_characters_of_the_output_reach_the_agent()
+    {
+        var trying = await AfterAFailedStart("EARLY" + new string('x', 1500) + "LATE");
+
+        await Fix(trying);
+
+        var text = Assert.Single(_api.Woken).Text;
+        Assert.Contains(new string('x', 1496) + "LATE", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("EARLY", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(new string('x', 1497), text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Start_again_does_nothing_while_the_send_is_on_its_way()
+    {
+        var trying = await AfterAFailedStart("boom");
+        trying.AskFix();
+        var gate = new TaskCompletionSource<Result<CardWakeResult>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _api.Wake = _ => gate.Task;
+        _ = trying.SendFix();
+
+        await trying.StartAgain();
+
+        Assert.Equal((true, true), (trying.IsBusy, trying.HasFixDraft));
+    }
 }

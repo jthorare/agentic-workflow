@@ -68,7 +68,7 @@ internal sealed partial class TryItViewModel
     }
 
     /// <summary>Starts again what stopped, crashed, failed or couldn't be read.</summary>
-    internal Task StartAgain() => _target is { } target && (CanStartAgain || CanRetry || CanLookAgain) ? Open(target) : Task.CompletedTask;
+    internal Task StartAgain() => _target is { } target && !IsBusy && (CanStartAgain || CanRetry || CanLookAgain) ? Open(target) : Task.CompletedTask;
 
     /// <summary>Stops the app, or cancels its start.</summary>
     internal async Task Stop()

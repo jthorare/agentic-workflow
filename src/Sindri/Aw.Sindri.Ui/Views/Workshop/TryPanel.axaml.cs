@@ -40,7 +40,8 @@ internal sealed partial class TryPanel : UserControl
 
     private void FocusNext()
     {
-        Button[] order = [TrySendFixButton, TryAskAgentButton, TryOpenWorkButton, TryOpenCardButton, TryApproveButton, TryStopAgainButton, TryStartAgainButton, TryLookAgainButton, TryRetryButton, TryAskFixButton, TryCancelButton];
+        // why: with a draft open, Cancel comes first, so a second Enter drops the draft instead of sending it unread
+        Button[] order = [TryCancelFixButton, TrySendFixButton, TryAskAgentButton, TryOpenWorkButton, TryOpenCardButton, TryApproveButton, TryStopAgainButton, TryStartAgainButton, TryLookAgainButton, TryRetryButton, TryAskFixButton, TryCancelButton];
         _ = order.FirstOrDefault(static b => b is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true })?.Focus(NavigationMethod.Tab);
     }
 
