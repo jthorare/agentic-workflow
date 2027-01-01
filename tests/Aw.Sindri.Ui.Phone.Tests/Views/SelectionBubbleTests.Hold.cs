@@ -11,7 +11,7 @@ using Aw.Sindri.Ui.Phone.Tests.Support;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
-/// <summary>A long press in another box, with a selection on the screen (issue 7052).</summary>
+/// <summary>A long press in another box, and folding the phone, with a selection on the screen (issue 7052).</summary>
 public sealed partial class SelectionBubbleTests
 {
     // The Duo closed and open, to a plain box and to the password box, with the first box's bubble closed or still open.
@@ -67,6 +67,21 @@ public sealed partial class SelectionBubbleTests
 
         Assert.Equal((Typed, string.Empty, "please"), (first.Text, second.Text ?? string.Empty, third.Text));
         bubble.ShowMode = mode;
+        window.Close();
+    });
+
+    // why: the bubble is placed once, so after a fold or an unfold it stood away from its word
+    [Theory]
+    [InlineData(381, 678, 866, 669)]
+    [InlineData(866, 669, 381, 678)]
+    public Task Folding_closes_the_bubble_and_keeps_the_selection(double width, double height, double newWidth, double newHeight) => OnUi(() =>
+    {
+        var (window, box) = Selected(width, height);
+
+        (window.Width, window.Height) = (newWidth, newHeight);
+        Fingers.Draw(window);
+
+        Assert.Equal((false, true, "please"), (box.ContextFlyout!.IsOpen, box.IsFocused, box.SelectedText));
         window.Close();
     });
 
