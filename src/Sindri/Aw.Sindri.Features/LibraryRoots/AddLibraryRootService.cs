@@ -14,7 +14,7 @@ internal sealed class AddLibraryRootService(ICallerContextAccessor callers, IPro
     public ValueTask<Result<LibraryRootResponse>> Handle(AddLibraryRootRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return ValueTask.FromResult<Result<LibraryRootResponse>>(OwnerCaller.RefusalUnlessOwner(callers, "adding a library folder") is { } refusal
+        return ValueTask.FromResult(OwnerCaller.RefusalUnlessOwner(callers, "adding a library folder") is { } refusal
             ? refusal
             : write.Save(vaults.PlanAddVault(request.Name ?? string.Empty, request.Path ?? string.Empty, request.Deny ?? [])));
     }
