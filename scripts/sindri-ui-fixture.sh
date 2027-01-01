@@ -322,7 +322,7 @@ LABELING_OFF="context:
 # The stand-in for Jev: each POST becomes one line in calls.txt and gets a 503. It ends when its port file is gone or names another port ('down', or a
 # deleted home), and after 12 hours. Then its port is closed, so a call still reaches nobody.
 JEV_STAND_IN='
-import http.server, os, re, sys, threading, time
+import http.server, os, re, socketserver, sys, threading, time
 folder, port = sys.argv[1], int(sys.argv[2])
 class Jev(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
@@ -332,9 +332,14 @@ class Jev(http.server.BaseHTTPRequestHandler):
         with open(folder + "/calls.txt", "a") as calls: calls.write(" ".join(line.split()) + "\n")
         self.send_response(503); self.send_header("Content-Length", "0"); self.end_headers()
     def log_message(self, *args): pass
-http.server.ThreadingHTTPServer.daemon_threads = True
-try: server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Jev)
-except OSError: server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Jev)
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    # why: the library looks up the name of 127.0.0.1 before it listens, and a Mac runner with slow DNS hangs on that (#7593)
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+try: server = Server(("127.0.0.1", port), Jev)
+except OSError: server = Server(("127.0.0.1", 0), Jev)
 port = str(server.server_address[1])
 with open(folder + "/jev.port.new", "w") as f: f.write(port + "\n")
 os.replace(folder + "/jev.port.new", folder + "/jev.port")
@@ -361,7 +366,8 @@ jev_block() {
       if ! jev_listens; then
         need python3
         python3 -I -c "$JEV_STAND_IN" "$(agents_dir)" "$(jev_port || echo 0)" < /dev/null > /dev/null 2>&1 &
-        for _ in $(seq 50); do ! jev_listens || break; sleep 0.1; done
+        # a busy box may take seconds to start python3: wait up to 30 s, but not for one that already ended
+        for _ in $(seq 300); do ! jev_listens && kill -0 "$!" 2>/dev/null || break; sleep 0.1; done
         jev_listens || die "the stand-in for Jev did not start, so a check could ask the real one (#5669)"
       fi ;;
   esac
