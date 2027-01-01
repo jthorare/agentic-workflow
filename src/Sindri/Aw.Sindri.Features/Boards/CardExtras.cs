@@ -1,9 +1,11 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>What a card's read adds when it can be read: who sits at the card, and what its column tells the agent. A failure leaves it out.</summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class CardExtras(ICardSeats seats, ICardColumnBrief briefs, ILogger<CardExtras> logger)
 {
     [LoggerMessage(Level = LogLevel.Warning, Message = "The seat of a card could not be read: {Code}")]
