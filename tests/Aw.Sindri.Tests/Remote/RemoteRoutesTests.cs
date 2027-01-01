@@ -147,6 +147,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         var listed = (await File.ReadAllTextAsync(Golden.SourcePath(typeof(RemoteRoutesTests).Assembly, "Golden/Remote/allowed-routes.txt"), TestContext.Current.CancellationToken))
             .Split('\n', StringSplitOptions.RemoveEmptyEntries).Except(_skipped, StringComparer.Ordinal).ToList();
         var refused = new List<string>();
+        var notRun = new List<string>();
         var unproven = new List<string>();
 
         Assert.True(listed.Count > 40);
@@ -164,6 +165,10 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
             {
                 refused.Add(route);
             }
+            else if (answer.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable)   // why: a command whose views are behind is refused before its service runs, so its owner check said nothing
+            {
+                notRun.Add(route + " " + await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+            }
             else if (answer.StatusCode == System.Net.HttpStatusCode.BadRequest && method == "POST")
             {
                 unproven.Add(route + " " + await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
@@ -171,6 +176,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         }
 
         Assert.Empty(refused);
+        Assert.True(notRun.Count == 0, string.Join('\n', notRun));
         if (!reads)
         {
             Assert.True(_answer400First.SequenceEqual(unproven, StringComparer.Ordinal), string.Join('\n', unproven));
