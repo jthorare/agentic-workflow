@@ -20,15 +20,17 @@ got() { cat "$S/$1" 2>/dev/null; }
 driver() { AW_UI_DRIVER_DIR="$(got driver-dir)" "$ROOT/scripts/aw-ui-driver.sh" --timeout-ms 40000 "$@"; }
 
 prepare() {
-  local device="" line u log=$S/prepare.log
+  local device="" picked line u log=$S/prepare.log
   if [ "${1:-}" = --device ]; then device=${2:?a name}; fi
+  # before the build; with no simulator at all, ios-sim.sh says which ones are here
+  picked=$(aw_sim_pick "$device")
+  [ -z "$picked" ] || case "$(echo "$picked" | cut -f4)" in
+    *iPhone-Duo*) ;;
+    *) die "$(echo "$picked" | cut -f2) is no iPhone Duo. Make one: xcrun simctl create \"iPhone Duo\" com.apple.CoreSimulator.SimDeviceType.iPhone-Duo" ;;
+  esac
   "$ROOT/scripts/ios-sim.sh" --install ${device:+--device "$device"} >"$log" 2>&1 || { tail -n 30 "$log" >&2; die "the app did not build or install: $(tail -n 1 "$log")"; }
   line=$(tail -n 1 "$log"); u=$(echo "$line" | cut -f1)
   echo "$u" >"$S/udid"; echo "$line" | cut -f3 >"$S/bundle"
-  xcrun simctl list devices -j | python3 -I -c '
-import json, sys
-sys.exit(0 if any(d["udid"] == sys.argv[1] and "iPhone-Duo" in d.get("deviceTypeIdentifier", "") for v in json.load(sys.stdin)["devices"].values() for d in v) else 1)' "$u" ||
-    die "$(echo "$line" | cut -f2) is no iPhone Duo. Make one: xcrun simctl create \"iPhone Duo\" com.apple.CoreSimulator.SimDeviceType.iPhone-Duo"
   xcodebuild build-for-testing -project "$HINGE" -scheme HingeTests -destination "platform=iOS Simulator,id=$u" -derivedDataPath "$BUILT" -quiet >"$S/hinge.log" 2>&1 ||
     die "the folding test did not build: $(grep error "$S/hinge.log" | head -n 1)"
   # built here and not inside the first shoot, where a failed build would read as the app's fault
