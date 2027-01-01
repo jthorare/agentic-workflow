@@ -38,7 +38,9 @@ internal static class SandboxServiceCollectionExtensions
     internal static IServiceCollection AddRecordLimitHit(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return services.AddScoped<IValidator<RecordLimitHitRequest>, AcceptAllValidator<RecordLimitHitRequest>>().AddSessionIssue<RecordLimitHitRequest, RecordLimitHitResponse, RecordLimitHitService>();
+        return services
+            .AddScoped<IValidator<RecordLimitHitRequest>, AcceptAllValidator<RecordLimitHitRequest>>()
+            .AddSessionIssue<RecordLimitHitRequest, RecordLimitHitResponse, RecordLimitHitService>();
     }
 
     /// <summary>Adds EndLearnMode, the desk command behind 'sindri sandbox learn off'.</summary>
@@ -47,7 +49,9 @@ internal static class SandboxServiceCollectionExtensions
     internal static IServiceCollection AddEndLearnMode(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return services.AddScoped<IValidator<EndLearnModeRequest>, AcceptAllValidator<EndLearnModeRequest>>().AddCommand<EndLearnModeRequest, CommandAccepted, EndLearnModeService>();
+        return services
+            .AddScoped<IValidator<EndLearnModeRequest>, AcceptAllValidator<EndLearnModeRequest>>()
+            .AddCommand<EndLearnModeRequest, CommandAccepted, EndLearnModeService>();
     }
 
     /// <summary>Adds AllowDenial, the desk command behind the Allow button on a blocked host or home path.</summary>
@@ -56,7 +60,10 @@ internal static class SandboxServiceCollectionExtensions
     internal static IServiceCollection AddAllowDenial(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return services.AddScoped<SandboxAllowedRecorder>().AddScoped<IValidator<AllowDenialRequest>, AcceptAllValidator<AllowDenialRequest>>().AddCommand<AllowDenialRequest, AllowDenialResponse, AllowDenialService>();
+        return services
+            .AddScoped<SandboxAllowedRecorder>()
+            .AddScoped<IValidator<AllowDenialRequest>, AcceptAllValidator<AllowDenialRequest>>()
+            .AddCommand<AllowDenialRequest, AllowDenialResponse, AllowDenialService>();
     }
 
     /// <summary>Adds ListDenials, the query behind 'sindri sandbox denials'.</summary>
@@ -65,7 +72,9 @@ internal static class SandboxServiceCollectionExtensions
     internal static IServiceCollection AddListDenials(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return services.AddScoped<IValidator<ListDenialsRequest>, AcceptAllValidator<ListDenialsRequest>>().AddQuery<ListDenialsRequest, ListDenialsResponse, ListDenialsService>();
+        return services
+            .AddScoped<IValidator<ListDenialsRequest>, AcceptAllValidator<ListDenialsRequest>>()
+            .AddQuery<ListDenialsRequest, ListDenialsResponse, ListDenialsService>();
     }
 
     /// <summary>Adds CheckSandbox, the query behind 'sindri sandbox check' and Check again, with the checks it runs and doctor's sandbox rows (SB-5a).</summary>
@@ -75,12 +84,18 @@ internal static class SandboxServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         return services
-            .AddScoped<IValidator<CheckSandboxRequest>, AcceptAllValidator<CheckSandboxRequest>>().AddQuery<CheckSandboxRequest, CheckSandboxResponse, CheckSandboxService>()
+            .AddScoped<IValidator<CheckSandboxRequest>, AcceptAllValidator<CheckSandboxRequest>>()
+            .AddQuery<CheckSandboxRequest, CheckSandboxResponse, CheckSandboxService>()
             .AddScoped<IValidator<GetSandboxStatusRequest>, AcceptAllValidator<GetSandboxStatusRequest>>()
-            .AddQuery<GetSandboxStatusRequest, SandboxStatusResponse, GetSandboxStatusService>().AddSingleton<ISandboxPlatformName, OperatingSystemPlatformName>()
+            .AddQuery<GetSandboxStatusRequest, SandboxStatusResponse, GetSandboxStatusService>()
+            .AddSingleton<ISandboxPlatformName, OperatingSystemPlatformName>()
             .AddSingleton<LastSandboxCheck>().AddScoped<SandboxChecks>().AddScoped<SandboxResumeList>()
-            .AddScoped<ISandboxChecks>(static sp => new RecordingSandboxChecks(sp.GetRequiredService<SandboxChecks>(), sp.GetRequiredService<LastSandboxCheck>(), sp.GetRequiredService<TimeProvider>()))
-            .AddScoped<ISandboxFormCheck, SandboxFormCheck>().AddScoped<ISandboxLoginCheck, SandboxLoginCheck>().AddScoped<ISandboxFixtureLogin, SandboxFixtureLogin>()
+            .AddScoped<ISandboxChecks>(static sp =>
+                new RecordingSandboxChecks(sp.GetRequiredService<SandboxChecks>(), sp.GetRequiredService<LastSandboxCheck>(),
+                    sp.GetRequiredService<TimeProvider>()))
+            .AddScoped<ISandboxFormCheck, SandboxFormCheck>()
+            .AddScoped<ISandboxLoginCheck, SandboxLoginCheck>()
+            .AddScoped<ISandboxFixtureLogin, SandboxFixtureLogin>()
             .AddScoped<ISandboxParks, NoSandboxParks>()
             .AddSingleton<ISandboxFixture, NoSandboxFixture>().AddSingleton<ISandboxMachine, ProcessSandboxMachine>()
             .AddScoped<IDoctorChecks, SandboxDoctorChecks>();

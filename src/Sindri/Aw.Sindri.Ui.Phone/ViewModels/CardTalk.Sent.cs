@@ -172,7 +172,7 @@ internal sealed partial class CardTalk
         var now = _clock.GetUtcNow();
         _ = _answered.RemoveAll(a => a.Until <= now && !StaysListed(a.Entry.ReplyId));
         var before = _waiting.Count;
-        _waiting.Follow([.. Listed.Select(Line)], static l => $"{l.Id}\n{l.Note}\n{l.Text}\n{l.From}\n{l.CanTakeBack}");
+        _waiting.Follow([.. Listed.Select(Line)], static l => $"{l.Id}\n{l.Note}\n{l.Text}\n{l.From}\n{l.CanTakeBack}\n{l.Since}");
         if (_waiting.Count != before)
         {
             OnChanged(nameof(Waiting));
@@ -184,6 +184,7 @@ internal sealed partial class CardTalk
     {
         Note = note;
         Draft = Is(Draft, text) ? string.Empty : Draft;
+        ForgetNotBuilt();
         Unkeep(text);
     }
 

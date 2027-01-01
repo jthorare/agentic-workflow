@@ -79,15 +79,19 @@ public sealed class PhoneWallOutageTests : IDisposable
     });
 
     [Fact]
-    public void A_link_that_gave_up_keeps_the_panes_as_the_other_pages_do() => Flow(async home =>
+    public void A_link_that_gave_up_keeps_the_panes_as_the_other_pages_do()
     {
-        _rig.Machine.Reachable = false;
-        _rig.Transport.Drop();
-        await _rig.Until(() => home.CanRetry, clock: true);
+        _rig.KeepTrying = false;   // why: the app's own link gives up only when the phone can't use its key
+        Flow(async home =>
+        {
+            _rig.Machine.Reachable = false;
+            _rig.Transport.Drop();
+            await _rig.Until(() => home.CanRetry, clock: true);
 
-        _ = Assert.Single(_wall.Panes);
-        Assert.Equal(0, Streaming);
-    });
+            _ = Assert.Single(_wall.Panes);
+            Assert.Equal(0, Streaming);
+        });
+    }
 
     [Fact]
     public void Leaving_the_tab_while_the_computer_is_away_closes_the_panes() => Flow(async home =>

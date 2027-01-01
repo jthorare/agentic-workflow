@@ -22,10 +22,14 @@ internal static class LinearReadServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         return services
-            .AddScoped<IValidator<GetLinearLookupsRequest>, AcceptAllValidator<GetLinearLookupsRequest>>().AddQuery<GetLinearLookupsRequest, LinearLookupsResponse, GetLinearLookupsService>()
-            .AddScoped<IValidator<GetLinearSinceRequest>, AcceptAllValidator<GetLinearSinceRequest>>().AddQuery<GetLinearSinceRequest, LinearSinceResponse, GetLinearSinceService>()
-            .AddScoped<ILinearSideFacts>(static sp => new ContextLinearSideFacts(   // why: the write scope is the Linear issues slice's check, handed over as a delegate so the slices stay apart
-                sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<ICallerContextAccessor>(), sp.GetRequiredService<IContextEngine>(), sp.GetRequiredService<TimeProvider>(),
+            .AddScoped<IValidator<GetLinearLookupsRequest>, AcceptAllValidator<GetLinearLookupsRequest>>()
+            .AddQuery<GetLinearLookupsRequest, LinearLookupsResponse, GetLinearLookupsService>()
+            .AddScoped<IValidator<GetLinearSinceRequest>, AcceptAllValidator<GetLinearSinceRequest>>()
+            .AddQuery<GetLinearSinceRequest, LinearSinceResponse, GetLinearSinceService>()
+            // why: the write scope is the Linear issues slice's check, handed over as a delegate so the slices stay apart
+            .AddScoped<ILinearSideFacts>(static sp => new ContextLinearSideFacts(
+                sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<ICallerContextAccessor>(), sp.GetRequiredService<IContextEngine>(),
+                    sp.GetRequiredService<TimeProvider>(),
                 sp.GetRequiredService<LinearScopes>().Write));
     }
 }

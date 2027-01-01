@@ -33,6 +33,6 @@ internal sealed class CheckRetentionService(IGraphStore store, IExportStore expo
 
         var detail = string.Create(CultureInfo.InvariantCulture,
             $"{expired} export{(expired == 1 ? string.Empty : "s")} older than 14 days and {excess} map version{(excess == 1 ? string.Empty : "s")} past the last {MapRetention.RetainedVersions} still present{(evalFiles == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $", and {evalFiles} eval file{(evalFiles == 1 ? string.Empty : "s")} older than 90 days"))}");
-        return new MapHealth(Name, MapHealthState.Warn, detail, "name the context-purge service under services: in the profile; it removes them");
+        return new MapHealth(Name, MapHealthState.Warn, detail, "the context-purge service removes them once a day (sindri services run context-purge runs it now)");
     }
 }

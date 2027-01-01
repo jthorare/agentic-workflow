@@ -64,6 +64,7 @@ public sealed class AntigravityLaunchMcpTests : IDisposable
         // every flag before the prompt's own: agy reads none behind it, and the prompt stays right behind its flag
         Assert.Equal(["agy", "--add-dir", folder, "--no-server", "--dangerously-skip-permissions", "--prompt-interactive"], argv.Take(argv.Count - 1), StringComparer.Ordinal);
         Assert.StartsWith("Sindri item ", argv[^1], StringComparison.Ordinal);
+        Assert.Contains(AntigravityLaunchMcp.ToolNote, argv[^1], StringComparison.Ordinal);
         Assert.Contains(_warnings, static w => w.Contains("aren't denied", StringComparison.Ordinal));
         var server = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(plugin, "mcp_config.json"), TestContext.Current.CancellationToken))!["mcpServers"]!["sindri-launch"]!;
         Assert.Equal("http://127.0.0.1:7410/sindri/mcp", (string?)server["url"]);
@@ -82,6 +83,7 @@ public sealed class AntigravityLaunchMcpTests : IDisposable
         var (_, argv) = await Launch(new FakeSandboxLaunch());
 
         Assert.DoesNotContain(argv, a => string.Equals(a, "--add-dir", StringComparison.Ordinal));
+        Assert.DoesNotContain(AntigravityLaunchMcp.ToolNote, argv[^1], StringComparison.Ordinal);
         Assert.False(Directory.Exists(Launched) && Directory.EnumerateDirectories(Launched, "agy-*").Any());
     }
 

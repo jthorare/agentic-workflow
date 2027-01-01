@@ -2,6 +2,7 @@
 version: 1
 limits:
   projectFanOut: 4
+  tier0FanOut: 6
   thirdPartyFanOut: 6
   exceptionMaxDays: 183
 packages:

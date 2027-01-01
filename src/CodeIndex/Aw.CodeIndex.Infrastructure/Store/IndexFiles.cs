@@ -8,13 +8,15 @@ namespace Aw.CodeIndex.Infrastructure.Store;
 /// <summary>
 /// The files of the per-repo indexes in one directory (spec §4.1): <c lang="text">&lt;repo&gt;.&lt;ulid&gt;.db</c> index files, the one-line
 /// pointer <c lang="text">&lt;repo&gt;.current</c> that names the live ULID, <c lang="text">&lt;repo&gt;.building</c>, which names the running build's file,
-/// and <c lang="text">&lt;repo&gt;.interrupted</c>, which names the build file the next build goes on with when its own build never ends.
+/// <c lang="text">&lt;repo&gt;.interrupted</c>, which names the build file the next build goes on with when its own build never ends,
+/// and <c lang="text">&lt;repo&gt;.vectors</c>, the vectors an embed run has not published yet.
 /// </summary>
 internal sealed partial class IndexFiles(string directory)
 {
     private static readonly TimeSpan _leftoverAge = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan _interruptedAge = TimeSpan.FromDays(7);
     private const string InterruptedSuffix = ".interrupted";
+    private const string VectorsSuffix = ".vectors";
     private const int LeaseAttempts = 3;
     private const string LeaseSuffix = ".lock";
     private const UnixFileMode PrivateFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
@@ -35,6 +37,9 @@ internal sealed partial class IndexFiles(string directory)
     internal string BuildingPath(RepoName repo) => Path.Combine(Root, $"{repo.Value}.building");
 
     internal string InterruptedPath(RepoName repo) => Path.Combine(Root, repo.Value + InterruptedSuffix);
+
+    /// <summary>The vectors an embed run made and has not published yet (<see cref="SqliteVectorStage"/>).</summary>
+    internal string VectorsPath(RepoName repo) => Path.Combine(Root, repo.Value + VectorsSuffix);
 
     /// <summary>Reads the pointer without following a symlink and without creating anything.</summary>
     /// <returns>The live ULID, null when there is no pointer, or SND-CODEIDX-010 when the pointer is a link or not a ULID.</returns>
@@ -125,6 +130,9 @@ internal sealed partial class IndexFiles(string directory)
     /// never on the index itself, which SQLite locks its own way. Null when a sweep holds the file right now, or the lease file can't be made.
     /// </summary>
     internal static IAsyncDisposable? TryLease(string path) => TryLock(path, FileAccess.Read, FileShare.Read);
+
+    /// <summary>A lock that one holder has alone. Null while another has it, or when the lock file can't be made.</summary>
+    internal static IAsyncDisposable? TryLockAlone(string path) => TryLock(path, FileAccess.ReadWrite, FileShare.None);
 
     /// <summary>The lease of a build on its own file.</summary>
     /// <exception cref="IOException">Another process holds the file alone.</exception>

@@ -50,6 +50,7 @@ internal sealed partial class TmuxSessionHost
             Warn($"processes of {name} may still run after it was ended");
         }
 
+        WarnOfOrphans(tree, name);
         if (tree.Unread > 0)
         {
             Warn(string.Create(CultureInfo.InvariantCulture, $"{tree.Unread} processes of {name} could not be read and were left running, with what they started"));

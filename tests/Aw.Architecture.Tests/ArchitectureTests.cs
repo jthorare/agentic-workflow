@@ -84,4 +84,18 @@ public sealed class ArchitectureTests
             .Where(name => deleted.Any(ns => name.StartsWith(ns + ".", StringComparison.Ordinal)))
             .Select(name => new Violation("ARCH-RECIPES-GONE", $"{name} still lives in a deleted recipe namespace", "delete it with the recipe engine (issue 2258 PR 3)")));
     }
+
+    [Fact]
+    public void Sindri_has_no_deleted_stub_or_recipe_type()
+    {
+        // The mission stubs answered nothing but 'not built yet', and the CLI's desk serves workflows.
+        string[] deleted = ["UnbuiltMissionService", "UnbuiltOwnerMissionService", "MissionEndpoints", "IssueAppChallengeEndpoint", "RecipeDesk"];
+
+        Assert.Contains(Production.Architecture.Types, static type => SimpleName(type.Name) == "WorkflowDesk");   // the same lookup finds a type that exists
+        Verify.None(Production.Architecture.Types
+            .Where(type => deleted.Contains(SimpleName(type.Name), StringComparer.Ordinal))
+            .Select(type => new Violation("ARCH-RECIPES-GONE", $"{TypeNames.Qualified(type)} is back", "map a route when its service is built; the CLI's desk is WorkflowDesk")));
+    }
+
+    private static string SimpleName(string name) => name.Split('`')[0];
 }

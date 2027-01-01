@@ -11,7 +11,8 @@ internal static class LaunchTargetsServiceCollectionExtensions
     internal static IServiceCollection AddLaunchTargetJob(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return services.AddJob<ProbeLaunchTargetsRequest, ProbeLaunchTargetsResult, ProbeLaunchTargetsService>(static _ => JobKey.From("probe"), static r => Summary(r));
+        return services
+            .AddJob<ProbeLaunchTargetsRequest, ProbeLaunchTargetsResult, ProbeLaunchTargetsService>(static _ => JobKey.From("probe"), static r => Summary(r));
     }
 
     private static string Summary(ProbeLaunchTargetsResult result) =>

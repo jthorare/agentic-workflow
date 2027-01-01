@@ -17,6 +17,7 @@ namespace Aw.Context.Tests.SynthesizeConcepts;
 /// </summary>
 internal sealed class SynthesisRig
 {
+    private readonly LastNeighbours _neighbours = new();
     private int _page;
 
     public SynthesisRig()
@@ -80,5 +81,5 @@ internal sealed class SynthesisRig
         _ = await Records.Commit(new RecordBatch(SourceId.From(source), [], [RecordKey.From(key)], SyncPosition.Start, Clock.GetUtcNow()), Ct);
 
     public ValueTask<ConceptSynthesisReport> Run(int maxTokens = 50_000, ConceptSynthesisSettings? settings = null, IReadOnlyList<string>? libraryRoots = null) =>
-        new ConceptSynthesisRun(Records, Scan, Concepts, Model, new FakeScrubberFactory(), Clock).Run(settings ?? new ConceptSynthesisSettings(), new LabelingSettings { MaxTokensPerSync = maxTokens }, [], libraryRoots ?? [], Ct);
+        new ConceptSynthesisRun(Records, Scan, Concepts, Model, new FakeScrubberFactory(), Clock, _neighbours).Run(settings ?? new ConceptSynthesisSettings(), new LabelingSettings { MaxTokensPerSync = maxTokens }, [], libraryRoots ?? [], Ct);
 }

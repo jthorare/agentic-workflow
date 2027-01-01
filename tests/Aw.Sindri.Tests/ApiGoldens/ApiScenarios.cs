@@ -33,7 +33,6 @@ internal static class ApiScenarios
         ["Jobs"] = [.. JobScenarios.All, .. JobScopeScenarios.All],
         ["Launches"] = [.. LaunchScenarios.All, .. WrapSessionScenarios.All, .. BindAgentScenarios.All],
         ["Setup"] = [.. SetupScenarios.All, .. SetupRepoScenarios.All, .. SetupAccountScenarios.All],
-        ["Recipes"] = AppChallengeScenarios.All,
         ["CodeIndex"] = CodeIndexScenarios.All,
         ["Sandbox"] = SandboxScenarios.All,
         ["Projects"] = ProjectScenarios.All,
@@ -107,8 +106,6 @@ internal static class ApiScenarios
             ? await SandboxScenarios.Start(slug, scenario, ct)
             : LaunchScenarios.Handles(slug, scenario)
             ? await LaunchScenarios.Start(scenario, ct)
-            : AppChallengeScenarios.Handles(slug, scenario)
-            ? await GoldenHost.Start(temporary: true, ct)
             : await StartSessionOrPlain(slug, scenario, ct);
 
     /// <summary>The host of a worktrees, usage-limits, links-resolve, terminal-route, wrapped-session or cgroup scenario, else the plain golden host.</summary>
@@ -248,10 +245,9 @@ internal static class ApiScenarios
         : BoardScenarios.Handles(slug, scenario) ? () => BoardScenarios.Answer(host, slug, scenario, ct)
         : SessionBody(host, slug, scenario, ct);
 
-    /// <summary>The body of an app-challenge (recipes group), collector (sessions), wrap (launch) or bind (agents) session scenario, else of a projects, to-do or skills one.</summary>
+    /// <summary>The body of a collector (sessions), wrap (launch) or bind (agents) session scenario, else of a projects, to-do or skills one.</summary>
     private static Func<Task<string>>? SessionBody(GoldenHost host, string slug, string scenario, CancellationToken ct) =>
-        AppChallengeScenarios.Handles(slug, scenario) ? () => AppChallengeScenarios.Body(host, scenario, ct)
-        : SetupRepoScenarios.Handles(slug, scenario) ? () => SetupRepoScenarios.Body(host, slug, scenario)
+        SetupRepoScenarios.Handles(slug, scenario) ? () => SetupRepoScenarios.Body(host, slug, scenario)
         : SetupAccountScenarios.Handles(slug, scenario) ? () => SetupAccountScenarios.Body(host, slug, scenario)
         : SessionScenarios.Handles(slug, scenario) ? () => SessionScenarios.Body(host, slug, scenario, ct)
         : WrapSessionScenarios.Handles(slug, scenario) ? () => WrapSessionScenarios.Body(host, slug, scenario, ct)

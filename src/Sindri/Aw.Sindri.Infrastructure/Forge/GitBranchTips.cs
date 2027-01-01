@@ -9,11 +9,15 @@ internal sealed class GitBranchTips(IToolRunner runner) : IBranchTips
 {
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(15);
 
-    public ValueTask<string?> Tip(string checkout, string branch, CancellationToken cancellationToken)
+    public ValueTask<string?> Tip(string checkout, string branch, CancellationToken cancellationToken) => Commit(checkout, "refs/heads/", branch, cancellationToken);
+
+    public ValueTask<string?> Pushed(string checkout, string branch, CancellationToken cancellationToken) => Commit(checkout, "refs/remotes/origin/", branch, cancellationToken);
+
+    private ValueTask<string?> Commit(string checkout, string under, string branch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(checkout);
         ArgumentNullException.ThrowIfNull(branch);
-        var run = runner.Run("git", ["-C", checkout, "rev-parse", "--verify", "--quiet", "--end-of-options", $"refs/heads/{branch}^{{commit}}"], _timeout, options: null, cancellationToken);
+        var run = runner.Run("git", ["-C", checkout, "rev-parse", "--verify", "--quiet", "--end-of-options", $"{under}{branch}^{{commit}}"], _timeout, options: null, cancellationToken);
         var sha = run.Outcome == ToolOutcome.Exited && run.ExitCode == 0 ? run.Output.Trim() : string.Empty;
         return ValueTask.FromResult(IsSha(sha) ? sha : null);
     }

@@ -1,4 +1,9 @@
+using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Host.Catalog;
 using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.Commands;
 
@@ -98,6 +103,49 @@ public sealed class UsageTests
     [Fact, Trait("Lane", "unit")]
     public void Usage_lists_only_the_onyx_purge_verb() =>
         Assert.Equal(["sindri onyx down --purge"], Lines().Where(static l => l.Contains("sindri onyx", StringComparison.Ordinal)).Select(static l => l[..l.IndexOf("   ", StringComparison.Ordinal)]), StringComparer.Ordinal);
+
+    [Fact, Trait("Lane", "unit")]
+    public void Help_lists_only_workflow_complete_and_not_removed_instance_takeover_or_handback()
+    {
+        var workflowLines = Lines().Where(static l => l.StartsWith("sindri workflow ", StringComparison.Ordinal)).ToList();
+
+        var only = Assert.Single(workflowLines);
+        Assert.StartsWith("sindri workflow complete <run> ", only, StringComparison.Ordinal);
+        Assert.DoesNotContain("workflow takeover", Usage.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("workflow handback", Usage.Text, StringComparison.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("takeover")]
+    [InlineData("handback")]
+    public async Task Workflow_takeover_and_handback_are_not_routed_under_workflow(string verb)
+    {
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+        var client = new ControlPlaneClient(
+            FakeControlPlaneProbe.For(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 1, 1), new Ping(1, 1)),
+            SliceHarness.Json,
+            CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), InMemoryHumanTokenStore.WithToken(), static _ => ValueTask.FromResult((RepoName?)null)));
+        var desk = new WorkflowDesk(client, TextReader.Null, static _ => Task.FromResult<Kernel.Error?>(null));
+
+        var exit = await WorkflowCommandTable.Run([verb, "ITM-1"], new ServiceCollection().BuildServiceProvider(), new Output(stdout, stderr, SliceHarness.Json), desk, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, exit);
+        Assert.Contains("SND-CLI-001", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Help_and_the_command_list_name_no_recipe_verb_and_no_unbuilt_mission_route()
+    {
+        var copy = new CommandCatalog().Rows.Where(static r => r.Ui == "ready").SelectMany(static r => new[] { r.Cli.Text, r.Route }).Append(Usage.Text).OfType<string>().ToList();
+
+        Assert.NotEmpty(copy);
+        Assert.All(copy, static text =>
+        {
+            Assert.DoesNotContain("sindri recipe", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("/missions", text, StringComparison.OrdinalIgnoreCase);
+        });
+    }
 
     private static IEnumerable<string> Lines() => Usage.Text.Split('\n').Select(static l => l.Trim().Replace("usage: ", string.Empty, StringComparison.Ordinal));
 }

@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STUB_DIR="$ROOT/evals/stubs/bin"
 REAL_GIT="$(command -v git)"
 TMP="$(mktemp -d)"
-trap 'rm -r "$TMP"' EXIT
+trap 'rm -rf "$TMP"' EXIT
 export HOME="$TMP/home"; mkdir -p "$HOME"
 export GIT_CONFIG_GLOBAL="$TMP/gitconfig"
 "$REAL_GIT" config --file "$GIT_CONFIG_GLOBAL" user.name t

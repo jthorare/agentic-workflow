@@ -64,7 +64,7 @@ public sealed class MateRexSeatTests
     // A start that Rex took: no tmux session is made.
     private sealed class StartsInRex : IMateStarter
     {
-        public ValueTask<Result<MateRecord>> Start(int forwarderPort, MateRecord? resume, CancellationToken cancellationToken) =>
+        public ValueTask<Result<MateRecord>> Start(int forwarderPort, MateRecord? resume, MateChoice? choice, CancellationToken cancellationToken) =>
             ValueTask.FromResult<Result<MateRecord>>(new MateRecord(Wanted: true, AgentId.From("claude-code")));
     }
 }

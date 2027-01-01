@@ -53,6 +53,18 @@ public sealed class CardStatusRulesTests
     public void An_open_question_needs_you_before_the_agent_that_still_works() =>
         Assert.Equal("NeedsYou|Waiting|Needs you · step 3 of 4|True", Told(_quiet with { Asking = true, AtWork = true, Run = Run("running") }));
 
+    [Fact, Trait("Lane", "unit")]
+    public void A_card_whose_agent_waits_for_a_slot_says_its_place_until_something_runs()
+    {
+        var queued = _quiet with { QueuedLine = "Queued (slot 2 of 7)", QueuedSince = _changed };
+
+        Assert.Equal("Waiting|Quiet|Queued (slot 2 of 7)|False", Told(queued));
+        Assert.Equal(_changed, CardStatusRules.Of(queued).Since);
+        Assert.Equal("Waiting|Quiet|Queued (slot 2 of 7)|False", Told(queued with { Run = Run("failed") }));
+        Assert.StartsWith("Running|", Told(queued with { AtWork = true }), StringComparison.Ordinal);
+        Assert.StartsWith("HandsOff|", Told(queued with { HandsOff = true }), StringComparison.Ordinal);
+    }
+
     private static BoardCardRunSummary SeatWaiting() =>
         Run("running") with { SeatWait = new BoardCardSeatWait(CardWaits.Turn, _stepStarted) };
 

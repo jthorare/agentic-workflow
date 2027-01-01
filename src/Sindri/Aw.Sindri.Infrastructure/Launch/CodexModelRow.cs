@@ -16,4 +16,10 @@ internal sealed record CodexModelRow
 
     [JsonPropertyName("priority")]
     public int? Priority { get; init; }
+
+    [JsonPropertyName("default_reasoning_level")]
+    public string? DefaultReasoningLevel { get; init; }
+
+    [JsonPropertyName("supported_reasoning_levels")]
+    public IReadOnlyList<CodexReasoningLevelRow>? SupportedReasoningLevels { get; init; }
 }

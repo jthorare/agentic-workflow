@@ -48,6 +48,23 @@ public sealed partial class StopRollTests
         Assert.Equal((1, 0), (taps, doubles));
     });
 
+    [Fact]
+    public Task Two_taps_after_the_stopping_one_are_a_double_tap() => OnUi(() =>
+    {
+        var (phone, words) = Page(new Border { Height = 60, Background = Brushes.Gray });
+        using var shown = phone;
+        var (taps, doubles) = (0, 0);
+        words.Tapped += (_, _) => taps++;
+        words.DoubleTapped += (_, _) => doubles++;
+
+        using var coast = new Coast(words.FindAncestorOfType<ScrollContentPresenter>()!, step: -4);
+        phone.Touch(words);
+        phone.Touch(words);
+        phone.Touch(words);
+
+        Assert.Equal((1, 1), (taps, doubles));
+    });
+
     // why: a box hears its own taps and long presses before any handler of the app, so the touch must not be the box's at all
     [Fact]
     public Task A_stopping_touch_reaches_no_text_box() => OnUi(() =>

@@ -26,6 +26,7 @@ internal sealed partial class BoardHubViewModel
         _sessionsCts?.Cancel();
         _sessionsCts?.Dispose();
         _sessionsCts = null;
+        DropLater(_laterCts);
     }
 
     private async Task WatchSessionsAsync(CancellationToken cancellationToken)
@@ -35,7 +36,7 @@ internal sealed partial class BoardHubViewModel
             while (true)
             {
                 await Task.Delay(SessionReadEvery, _clock, cancellationToken).ConfigureAwait(true);
-                if (_url is { } url && _drawn is { } board && _cards.Values.Any(static c => c.SessionCount > 0 || c.HasSeatWait))
+                if (_url is { } url && _drawn is { } board && !IsOnItsWay(board) && _cards.Values.Any(static c => c.SessionCount > 0 || c.HasSeatWait))
                 {
                     await ReadSessions(url, board, cancellationToken).ConfigureAwait(true);
                 }

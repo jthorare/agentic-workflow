@@ -4,10 +4,11 @@ using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Embedding;
 using Aw.CodeIndex.Core.Facade;
 using Aw.CodeIndex.Core.Model;
+using Aw.CodeIndex.Core.Ports;
 using Aw.CodeIndex.Core.Values;
 using Aw.CodeIndex.Features.EmbedCodeIndex;
 using Aw.CodeIndex.Infrastructure.Store;
-using Aw.CodeIndex.Testing;
+using Aw.Kernel;
 
 namespace Aw.CodeIndex.Tests.Build;
 
@@ -32,7 +33,7 @@ public sealed class EmbedCopyCostHeavyTests(ITestOutputHelper output)
             var store = new SqliteIndexStore(root, TimeProvider.System, new InProcessRepoIndexLock());
             await PublishMadeUp(store);
             var size = new DirectoryInfo(root).GetFiles("*.db").Sum(static f => f.Length);
-            var service = new EmbedCodeIndexService(store, new EmbeddingsLayer(new FakeEmbedder(), TimeProvider.System), TimeProvider.System);
+            var service = new EmbedCodeIndexService(store, new EmbeddingsLayer(new WideEmbedder(), TimeProvider.System), TimeProvider.System);
             var written = BytesWritten();
             var watch = Stopwatch.StartNew();
 
@@ -49,11 +50,24 @@ public sealed class EmbedCopyCostHeavyTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>Vectors as long as the pinned model's (768 numbers), since what an embed run writes grows with them.</summary>
+    private sealed class WideEmbedder : IEmbedder
+    {
+        public string ModelFor(EmbeddingsSettings settings) => "wide";
+
+        public string IdentityFor(EmbeddingsSettings settings) => "wide";
+
+        public ValueTask<Result<Unit>> Probe(EmbeddingsSettings settings, CancellationToken cancellationToken) => ValueTask.FromResult<Result<Unit>>(Unit.Value);
+
+        public ValueTask<Result<IReadOnlyList<ReadOnlyMemory<float>>>> Embed(EmbeddingsSettings settings, IReadOnlyList<string> texts, CancellationToken cancellationToken)
+            => ValueTask.FromResult(Results.Success<IReadOnlyList<ReadOnlyMemory<float>>>([.. texts.Select(static t => (ReadOnlyMemory<float>)Enumerable.Repeat((float)t.Length, 768).ToArray())]));
+    }
+
     private static async Task PublishMadeUp(SqliteIndexStore store)
     {
         var body = new string('x', 4_000);
         await using var build = (await store.BeginBuild(_repo, incremental: false, Token)).Value;
-        for (var file = 0; file < Batches * CodeIndexRules.MaxEmbeddedPerBuild / SymbolsPerFile; file++)
+        for (var file = 0; file < Batches * CodeIndexRules.EmbedPageSize / SymbolsPerFile; file++)
         {
             var path = string.Create(CultureInfo.InvariantCulture, $"src/F{file}.cs");
             List<SymbolRecord> symbols = [.. Enumerable.Range(0, SymbolsPerFile).Select(i => Made(path, string.Create(CultureInfo.InvariantCulture, $"F{file}.M{i}"), body))];

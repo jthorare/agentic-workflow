@@ -122,10 +122,11 @@ internal sealed class ScriptRun(IBrowser browser, StepRunner runner, IRunFiles f
             return shot.Error;
         }
 
+        var page = await session.PageStateAsync(cancellationToken).ConfigureAwait(false);   // why last: a page that the step opened late has had the most time to answer
         var name = string.Create(CultureInfo.InvariantCulture, $"{ScriptViewports.NameOf(pass.Viewport)}-{index}-{step.ActionName}.png");
         var path = RunPath.Combine(pass.RunDirectory, name);
         var written = await files.WriteAsync(path, shot.Value, cancellationToken).ConfigureAwait(false);
-        return written.Map(_ => new RunStep(pass.Viewport, index, step.Action, step.Subject, status, path));
+        return written.Map(_ => new RunStep(pass.Viewport, index, step.Action, step.Subject, status, path) { PageStatus = page.Status, PageProblem = page.Problem });
     }
 
     private sealed record Pass(UiScript Script, ViewportKind Viewport, string RunDirectory, InvocationLog Log, StepRunOptions Options, Credentials? Credentials);

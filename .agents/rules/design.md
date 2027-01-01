@@ -1,5 +1,5 @@
 ---
-description: Design pipeline artifacts — tokens, .impeccable.md, DESIGN_SYSTEM.md, design-* skills
+description: Design pipeline files — tokens, DESIGN_SYSTEM.md, design-* skills
 globs:
   - "design-tokens.json"
   - ".impeccable.md"

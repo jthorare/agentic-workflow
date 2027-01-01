@@ -74,16 +74,84 @@ public sealed class CardWakeVerbsTests : IDisposable
         Assert.Equal((Card, "The checks are red", Id), (sent.RootElement.GetProperty("card").GetString(), sent.RootElement.GetProperty("text").GetString(), sent.RootElement.GetProperty("requestId").GetString()));
     }
 
+    private static RoutedApi Seated(string seat = "4") => new RoutedApi()
+        .OnRaw($"/sindri/boards/cards/{Card}/agent", HttpStatusCode.OK, $$"""{"generation":{{seat}},"occupant":"none","state":"ended","route":"wake","resumable":false,"queued":0,"waiting":[]}""");
+
     [Fact, Trait("Lane", "unit")]
-    public async Task A_wake_sends_the_chosen_agent_as_provider_of_an_empty_seat()
+    public async Task A_wake_with_a_chosen_agent_reads_the_seat_and_sends_its_number()
     {
-        var api = new RoutedApi().OnPostRaw(Wake, HttpStatusCode.OK, Answer("delivered"));
+        var api = Seated().OnPostRaw(Wake, HttpStatusCode.OK, Answer("delivered"));
 
         var code = await Run(api, "card", "wake", Card, "--text", "Start", "--agent", "codex");
 
         Assert.Equal((0, string.Empty), (code, Err));
         using var sent = JsonDocument.Parse(api.Calls[^1].Body!);
-        Assert.Equal(("codex", 0L), (sent.RootElement.GetProperty("provider").GetString(), sent.RootElement.GetProperty("expectSeat").GetInt64()));
+        Assert.Equal(("codex", 4L), (sent.RootElement.GetProperty("provider").GetString(), sent.RootElement.GetProperty("expectSeat").GetInt64()));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_given_seat_number_is_sent_as_it_is_and_the_seat_is_not_read()
+    {
+        var api = new RoutedApi().OnPostRaw(Wake, HttpStatusCode.OK, Answer("delivered"));
+
+        var code = await Run(api, "card", "wake", Card, "--text", "Start", "--agent", "codex", "--seat", "3");
+
+        Assert.Equal((0, string.Empty), (code, Err));
+        var post = Assert.Single(api.Calls, static c => c.Path.StartsWith("/sindri/agents", StringComparison.Ordinal) || c.Path.EndsWith("/agent", StringComparison.Ordinal));
+        using var sent = JsonDocument.Parse(post.Body!);
+        Assert.Equal(3L, sent.RootElement.GetProperty("expectSeat").GetInt64());
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_refused_choice_names_the_id_and_the_seat_number_to_try_again_with()
+    {
+        var api = Seated().OnPostRaw(Wake, HttpStatusCode.Conflict, """{"type":"about:blank","title":"SND-WAKE-009","status":409,"detail":"Codex is not signed in"}""");
+
+        var code = await Run(api, "card", "wake", Card, "--text", "x", "--agent", "codex", "--request-id", Id);
+
+        Assert.Equal(2, code);
+        Assert.Contains($"--request-id {Id} --seat 4", Err, StringComparison.Ordinal);
+    }
+
+    // the same call is refused each time, so the hint to send it again would lead nowhere
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("SND-WAKE-004")]
+    [InlineData("SND-WAKE-005")]
+    public async Task A_choice_refused_for_its_number_or_its_id_does_not_offer_the_same_call_again(string refusal)
+    {
+        var api = new RoutedApi().OnPostRaw(Wake, HttpStatusCode.Conflict, $$"""{"type":"about:blank","title":"{{refusal}}","status":409,"detail":"Refused"}""");
+
+        var code = await Run(api, "card", "wake", Card, "--text", "x", "--agent", "codex", "--seat", "3", "--request-id", Id);
+
+        Assert.Equal(2, code);
+        Assert.StartsWith(refusal + " ", Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("--request-id", Err, StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_seat_that_cannot_be_read_sends_nothing()
+    {
+        var api = new RoutedApi().OnRaw($"/sindri/boards/cards/{Card}/agent", HttpStatusCode.NotFound, """{"type":"about:blank","title":"SND-BOARD-001","status":404,"detail":"No such card"}""");
+
+        var code = await Run(api, "card", "wake", Card, "--text", "x", "--agent", "codex");
+
+        Assert.Equal(2, code);
+        Assert.DoesNotContain(api.Calls, static c => string.Equals(c.Method, "POST", StringComparison.Ordinal));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("card", "wake", "--pr", "o/n#1", "--text", "x", "--agent", "codex")]           // no card to read the seat of
+    [InlineData("card", "wake", Card, "--text", "x", "--seat", "3")]                            // a number and no agent
+    [InlineData("card", "wake", Card, "--text", "x", "--agent", "codex", "--seat", "three")]
+    [InlineData("card", "wake", Card, "--text", "x", "--agent", "codex", "--seat", "-1")]
+    public async Task A_choice_without_a_seat_to_name_is_refused_and_sends_nothing(params string[] args)
+    {
+        var api = new RoutedApi();
+
+        var code = await Run(api, args);
+
+        Assert.Equal((2, string.Empty, 0), (code, Out, api.Calls.Count));
+        Assert.Contains("usage: sindri ", Err, StringComparison.Ordinal);
     }
 
     [Fact, Trait("Lane", "unit")]

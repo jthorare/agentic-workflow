@@ -4,7 +4,6 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Views;
-using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -14,9 +13,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="callers">The caller; a read needs one.</param>
 /// <param name="replies">The reply history and destination.</param>
 /// <param name="boards">Reads the card's board, so the card's status is the one the board shows.</param>
-/// <param name="seats">Reads who sits at the card.</param>
-/// <param name="logger">Says when the seat could not be read.</param>
-internal sealed partial class GetBoardCardService(IBoardCards cards, IProjectorStatus status, ICallerContextAccessor callers, CardReplyReader replies, BoardReading boards, ICardSeats seats, ILogger<GetBoardCardService> logger) : IService<GetBoardCardRequest, GetBoardCardResponse>
+/// <param name="extras">Reads who sits at the card and what its column tells the agent.</param>
+internal sealed class GetBoardCardService(IBoardCards cards, IProjectorStatus status, ICallerContextAccessor callers, CardReplyReader replies, BoardReading boards, CardExtras extras) : IService<GetBoardCardRequest, GetBoardCardResponse>
 {
     public async ValueTask<Result<GetBoardCardResponse>> Handle(GetBoardCardRequest request, CancellationToken cancellationToken)
     {
@@ -27,12 +25,7 @@ internal sealed partial class GetBoardCardService(IBoardCards cards, IProjectorS
         }
 
         var card = BoardCardCalls.Card(request.Card);
-        if (card.IsError)
-        {
-            return card.Error;
-        }
-
-        var read = await cards.Get(card.Value, cancellationToken).ConfigureAwait(false);
+        var read = card.IsError ? card.Error : await cards.Get(card.Value, cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
             return read.Error;
@@ -43,38 +36,24 @@ internal sealed partial class GetBoardCardService(IBoardCards cards, IProjectorS
             return SindriErrors.CardNotFound.With($"No card {card.Value.Value} (sindri board show <board> --json lists a board's cards)");
         }
 
-        var shown = await Status(detail.Card, caller, cancellationToken).ConfigureAwait(false);
         var reply = await replies.Read(detail, request.BeforeSeq, request.Limit, cancellationToken).ConfigureAwait(false);
         if (reply.IsError)
         {
             return reply.Error;
         }
 
-        var seat = await Seat(detail, cancellationToken).ConfigureAwait(false);
+        var seat = await extras.Seat(detail, cancellationToken).ConfigureAwait(false);
+        var brief = await extras.Brief(detail, cancellationToken).ConfigureAwait(false);
         return new GetBoardCardResponse(status.Current.AsOf, detail.Card, detail.Links, detail.History)
         {
-            Status = shown,
+            Status = await Status(detail.Card, caller, cancellationToken).ConfigureAwait(false),
             Replies = reply.Value.Page.Rows,
             NextBeforeSeq = reply.Value.Page.Next,
             Reply = CardWakeSentences.WithReasons(reply.Value.State, seat),
             Agent = seat,
+            Guidance = brief?.Guidance,
+            Workflows = brief?.Workflows,
         };
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The seat of a card could not be read: {Code}")]
-    private static partial void LogSeat(ILogger logger, string code);
-
-    // why: the seat is an extra too; a card whose seat can't be read still reads
-    private async ValueTask<CardAgentSeat?> Seat(BoardCardDetail card, CancellationToken cancellationToken)
-    {
-        var seat = await seats.Read(card, cancellationToken).ConfigureAwait(false);
-        if (seat.IsError)
-        {
-            LogSeat(logger, seat.Error.Code);
-            return null;
-        }
-
-        return seat.Value;
     }
 
     // why: the status is an extra; a board that can't be read must not take the card and its reply box away, and says no status rather than a wrong one

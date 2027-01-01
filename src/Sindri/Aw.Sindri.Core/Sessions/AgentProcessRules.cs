@@ -20,6 +20,22 @@ public static class AgentProcessRules
         return agents.FirstOrDefault(a => Matches(process, a));
     }
 
+    /// <summary>
+    /// Whether a process may be an agent: it matches, or what is readable could be a Cursor agent (named 'agent', 'cursor-agent' or the
+    /// entry's match name, with an unknown or Cursor program path) or a Claude Code process whose program path isn't known (a version path
+    /// or a version-number command name). For a guard, where a wrong yes only refuses; discovery uses <see cref="Match"/>.
+    /// </summary>
+    /// <param name="process">The process.</param>
+    /// <param name="agents">The catalog entries to match.</param>
+    /// <returns>Whether it may be one of them.</returns>
+    public static bool MayBe(ProcessEntry process, IReadOnlyList<AgentEntry> agents) =>
+        Match(process, agents) is not null || agents.Any(a => a.Id.Value switch
+        {
+            "cursor" => MayBeCursor(process, a),
+            "claude-code" => MayBeClaude(process),
+            _ => false,
+        });
+
     /// <summary>The processes that are sessions: a match that has no ancestor of the same entry, isn't a judge child, and has a terminal unless a record vouches for it.</summary>
     /// <param name="table">The process table.</param>
     /// <param name="agents">The catalog entries to discover.</param>
@@ -63,6 +79,22 @@ public static class AgentProcessRules
 
         return false;
     }
+
+    private static bool MayBeCursor(ProcessEntry process, AgentEntry agent) =>
+        (process.ExePath is null || process.ExePath.Contains("cursor", StringComparison.OrdinalIgnoreCase))
+        && (IsCursorName(Base(process.Argv0), agent.MatchName) || IsCursorName(process.Comm, agent.MatchName));
+
+    private static bool MayBeClaude(ProcessEntry process) =>
+        process.ExePath is null
+        && (process.Argv0?.Contains(ClaudeVersions, StringComparison.Ordinal) == true || IsVersion(process.Comm));
+
+    private static bool IsCursorName(string? name, string matchName) =>
+        name is not null && (string.Equals(name, matchName, StringComparison.Ordinal)
+            || string.Equals(name, "agent", StringComparison.Ordinal)
+            || string.Equals(name, "cursor-agent", StringComparison.Ordinal));
+
+    // three numbers: '2.1.358'
+    private static bool IsVersion(string name) => name.Split('.') is { Length: 3 } parts && parts.All(static p => p.Length > 0 && p.All(char.IsAsciiDigit));
 
     private static string? Base(string? path)
     {

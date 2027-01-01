@@ -1,3 +1,7 @@
 {
-  "login": "joi-example"
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+  "title": "SND-AUTH-002",
+  "status": 403,
+  "detail": "Only the owner may do this: saving review.login",
+  "traceId": "<trace>"
 }

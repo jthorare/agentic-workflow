@@ -36,7 +36,7 @@ internal sealed partial class BoardCardViewModel
     public string IssueLinkText => DisplayIssueTag + " ↗";
 
     /// <summary>What that link opens, in words.</summary>
-    public string OpenIssueName => Labels.BoardOpenIssueOnGithub(DisplayIssueTag);
+    public string OpenIssueName => Labels.BoardOpenIssueName(DisplayIssueTag, IssueLink);
 
     /// <summary>Tells the card which repository its board is for. The board's repository can change while the card doesn't.</summary>
     /// <param name="repo">The repository ('owner/name'), or null.</param>

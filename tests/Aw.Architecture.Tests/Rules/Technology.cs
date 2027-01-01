@@ -1,7 +1,7 @@
 namespace Aw.Architecture.Tests.Rules;
 
 /// <summary>
-/// External technology types (csharp.md Seams): database, cache, queue or bus, file system, processes, network, the
+/// External technology types (csharp-aot-di.md Seams): database, cache, queue or bus, file system, processes, network, the
 /// host environment, git, containers. Core, Features and the small shape's App.Commands see only ports. In Core,
 /// BannedSymbols (RS0030) already bans the BCL I/O namespaces and types, System.Environment whole, the clock and random
 /// ids; this list adds the packages it misses (Aw.Kernel.Data, SQLitePCL, Npgsql, cache and queue clients) and carries

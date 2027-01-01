@@ -91,6 +91,36 @@ public sealed class BoardCardIssueLinkTests
         Assert.Equal("https://github.com/acme/web/issues/34", card.IssueLink?.AbsoluteUri);
     }
 
+    [Theory]
+    [InlineData("GH-34", "acme/app", "Open issue #34 on GitHub")]
+    [InlineData("ENG-123", "acme/app", "Open issue ENG-123")]
+    [InlineData("TRL-34", "acme/app", "Open issue TRL-34")]
+    [InlineData("GH-34", null, "Open issue #34")]
+    [InlineData("GH-34", "acme/app/../evil", "Open issue #34")]
+    [InlineData("#abc", "acme/app", "Open issue #abc")]
+    [InlineData(null, "acme/app", "")]
+    public async Task The_issue_accessible_name_says_on_GitHub_only_for_GitHub_issue_links(string? key, string? repo, string expected)
+    {
+        var card = await Shown(key, repo);
+
+        Assert.Equal(expected, card.OpenIssueName);
+        Assert.Equal(expected, card.CornerLinkText);
+    }
+
+    [Theory]
+    [InlineData("#34", "https://github.com/acme/app/issues/34", "Open issue #34 on GitHub")]
+    [InlineData("#34", "https://www.github.com/acme/app/issues/34", "Open issue #34 on GitHub")]
+    [InlineData("ENG-123", "https://linear.app/acme/issue/ENG-123", "Open issue ENG-123")]
+    [InlineData("ENG-123", null, "Open issue ENG-123")]
+    [InlineData("#34", null, "Open issue #34")]
+    [InlineData("", "https://github.com/acme/app/issues/34", "")]
+    public void Board_open_issue_name_requires_a_GitHub_link_to_name_GitHub(string tag, string? page, string expected)
+    {
+        var link = page is null ? null : new Uri(page);
+
+        Assert.Equal(expected, Labels.BoardOpenIssueName(tag, link));
+    }
+
     private async Task<BoardCardViewModel> Shown(string? key, string? repo = "acme/app", bool pull = false) =>
         (await Hub(key, repo, pull)).Columns.SelectMany(static c => c.Cards).Single();
 

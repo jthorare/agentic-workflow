@@ -44,6 +44,8 @@ internal sealed class MemoryHarness
 
     public InMemoryMemoryStore Store { get; } = new();
 
+    public InMemoryViewStore Views { get; } = new(SliceHarness.Json);
+
     public FakeMemoryEmbedder Embedder { get; } = new();
 
     public FakeTimeProvider Clock { get; } = new(KnownInstants.Epoch);
@@ -60,9 +62,9 @@ internal sealed class MemoryHarness
 
     public SearchMemoryService Search() => new(Store, Embedder, Clock);
 
-    public WriteMemoryFactService Write() => new(Store, Embedder, Scrubber, Clock, Ids, Callers);
+    public WriteMemoryFactService Write() => new(Store, Embedder, Scrubber, Clock, Ids, Callers, Views);
 
-    public ForgetMemoryFactService Forget() => new(Store, Clock, Events(), Callers);
+    public ForgetMemoryFactService Forget() => new(Store, Clock, Events(), Callers, Views);
 
     public ExpireMemoryService Expire() => new(Store, Embedder, Clock);
 

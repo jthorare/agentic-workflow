@@ -32,6 +32,7 @@ public sealed class TerminalSessionTests
         socket.Script = [.. FakeTerminalConnector.FixtureOut().Select(static m => m.Replace("\"rows\":[", "\"rows\":[\"" + Marker + "\",", StringComparison.Ordinal))];
         TerminalSession? session = null;
         var typed = false;
+        var shown = socket.WaitForEachDraw();
         session = new TerminalSession(socket, f.View, grid =>
         {
             probe.Painted(grid, static () => "Surface");
@@ -41,6 +42,8 @@ public sealed class TerminalSessionTests
                 _ = session?.SendKey(Marker, Marker, Token);
                 _ = session?.SendPaste(Marker, Token);
             }
+
+            shown();
         })
         { Latency = probe };
 
@@ -54,7 +57,13 @@ public sealed class TerminalSessionTests
     [Fact]
     public async Task Replaying_the_fixture_attaches_draws_every_frame_and_ends_reconnecting_on_1001()
     {
-        var (f, socket, session, drawn) = Make();
+        var (f, socket, _, drawn) = Make();
+        var shown = socket.WaitForEachDraw();
+        var session = new TerminalSession(socket, f.View, grid =>
+        {
+            drawn.Add(grid);
+            shown();
+        });
         var frames = FakeTerminalConnector.FixtureOut().Count(m => TerminalSocketMessages.Parse(m).Kind == TerminalServerKind.Frame);
 
         await session.Run(new TerminalOpen(_api, "claude-code", "ideas", 120, 36), Token);

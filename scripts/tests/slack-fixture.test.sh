@@ -21,7 +21,7 @@ command -v python3 >/dev/null 2>&1 || { echo "not ok - python3 is needed (the st
 WORK="$(mktemp -d)"
 H="$WORK/tmp/slack-fixture"
 S="$H/sindri"
-cleanup() { SLACK_FIXTURE_HOME="$H" bash "$FIXTURE" down >/dev/null 2>&1; rm -r "$WORK"; }
+cleanup() { SLACK_FIXTURE_HOME="$H" bash "$FIXTURE" down >/dev/null 2>&1; rm -rf "$WORK"; }
 trap cleanup EXIT
 export TMPDIR="$WORK/tmp" AW_STATE_DIR="$WORK/state" AW_HEAVY="$WORK/no-heavy"
 mkdir -p "$TMPDIR" "$AW_STATE_DIR" "$WORK/bin"

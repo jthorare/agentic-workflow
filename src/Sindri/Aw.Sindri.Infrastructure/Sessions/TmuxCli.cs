@@ -12,16 +12,16 @@ namespace Aw.Sindri.Infrastructure.Sessions;
 /// <summary>
 /// The only place Sindri runs tmux (collector spec CI-3, ARCH-SESS-001): the five read verbs (list-sessions, list-panes, list-clients, display-message and, for the live preview, capture-pane), every call with -S naming its socket, -u (without a UTF-8 locale tmux
 /// prints the tabs of a format as '_', #5679) and an environment without TMUX and TMUX_PANE, through its own bounded Process.Start that kills the child only. A server's answer is kept for 10 s; a socket that timed out
-/// is not asked again for 10 s. The preview keeps its own mark per socket for the same 10 s, which the pass never reads.
+/// is not asked again for 10 s. The pass's read runs to its own budget, not to the pass's shorter one, so a slow answer is there for the next pass (#7379). The preview keeps its own mark per socket for the same 10 s, which the pass never reads.
 /// </summary>
 /// <param name="time">The clock for the timeouts, the cache and the skip window.</param>
 /// <param name="executable">The tmux program (a test passes a stand-in).</param>
-/// <param name="callBudget">The longest one tmux call may run.</param>
+/// <param name="callBudget">The longest one read may run, both of its tmux calls together.</param>
 internal sealed class TmuxCli(TimeProvider time, string executable, TimeSpan callBudget) : ITmuxServers, IPaneReader
 {
     internal static readonly TimeSpan Window = TimeSpan.FromSeconds(10);
 
-    /// <summary>The longest one tmux call runs in production (collector spec CO9).</summary>
+    /// <summary>The longest one read runs in production (collector spec CO9).</summary>
     internal static readonly TimeSpan CallBudget = TimeSpan.FromSeconds(1);
 
     private const string PaneFormat = "#{pane_pid}\t#{session_name}\t#{window_index}\t#{pane_index}\t#{pane_id}";
@@ -46,7 +46,7 @@ internal sealed class TmuxCli(TimeProvider time, string executable, TimeSpan cal
         {
             if (_timedOut.TryGetValue(socket, out var since) && now - since < Window)
             {
-                return Failed();
+                return Late();
             }
 
             if (_answers.TryGetValue(socket, out var kept) && now - kept.At < Window)
@@ -55,12 +55,8 @@ internal sealed class TmuxCli(TimeProvider time, string executable, TimeSpan cal
             }
         }
 
-        var view = Ask(socket, cancellationToken);
-        if (cancellationToken.IsCancellationRequested)
-        {
-            return view;   // the caller gave up: not an answer to keep
-        }
-
+        // why: the caller's token is not passed on. A pass gives up after 100 ms; killing tmux then means that a server slower than that never gets an answer in (#7379)
+        var view = Ask(socket);
         lock (_gate)
         {
             _answers[socket] = (time.GetUtcNow(), view);
@@ -116,19 +112,22 @@ internal sealed class TmuxCli(TimeProvider time, string executable, TimeSpan cal
 
     private static bool IsPaneId(string pane) => pane.Length > 1 && pane[0] == '%' && pane.AsSpan(1).IndexOfAnyExceptInRange('0', '9') < 0;
 
-    private Result<TmuxServerView> Ask(string socket, CancellationToken cancellationToken)
+    private Result<TmuxServerView> Ask(string socket)
     {
-        var panes = Run(socket, TmuxVerb.ListPanes, ["-a", "-F", PaneFormat], cancellationToken);
-        if (panes is null)
+        using var own = new CancellationTokenSource(callBudget, time);   // one deadline for both calls, as in the preview
+        if (Run(socket, TmuxVerb.ListPanes, ["-a", "-F", PaneFormat], own) is not { } panes
+            || Run(socket, TmuxVerb.ListClients, ["-F", ClientFormat], own) is not { } clients)
         {
-            return Failed();
+            return own.IsCancellationRequested ? Late() : Failed();
         }
 
-        var clients = Run(socket, TmuxVerb.ListClients, ["-F", ClientFormat], cancellationToken);
-        return clients is null ? Failed() : new TmuxServerView(Lines(panes, Pane), Lines(clients, Client));
+        return new TmuxServerView(Lines(panes, Pane), Lines(clients, Client));
     }
 
     private static Error Failed() => SindriErrors.SessionSourceFailed.With("tmux");
+
+    /// <summary>The server ran past the budget, now or in the last 10 s. The kind tells the pass that it is slow, not gone.</summary>
+    private static Error Late() => Failed() with { Kind = ErrorKind.Timeout };
 
     private static string Name(TmuxVerb verb) => verb switch
     {
@@ -152,16 +151,15 @@ internal sealed class TmuxCli(TimeProvider time, string executable, TimeSpan cal
     /// <param name="Keep">How many of the last stdout bytes to keep.</param>
     private readonly record struct TmuxCall(string Socket, TmuxVerb Verb, string[] Arguments, int Keep);
 
-    /// <summary>Runs one verb on <paramref name="socket"/>; null when tmux is missing, the server doesn't answer, or the call ran past its budget (then the socket is skipped for 10 s).</summary>
-    internal string? Run(string socket, TmuxVerb verb, string[] arguments, CancellationToken cancellationToken)
+    /// <summary>Runs one verb on <paramref name="socket"/>; null when tmux is missing, the server doesn't answer, or <paramref name="own"/>, the read's budget, ran out (then the socket is skipped for 10 s).</summary>
+    internal string? Run(string socket, TmuxVerb verb, string[] arguments, CancellationTokenSource own)
     {
-        using var own = new CancellationTokenSource(callBudget, time);
-        var call = Spawn(new TmuxCall(socket, verb, arguments, Keep: int.MaxValue), own, cancellationToken);
+        var call = Spawn(new TmuxCall(socket, verb, arguments, Keep: int.MaxValue), own, CancellationToken.None);
         if (call.TimedOut)
         {
             lock (_gate)
             {
-                _timedOut[socket] = time.GetUtcNow();   // only this call's own budget marks the socket; a caller's cancel is a plain failure
+                _timedOut[socket] = time.GetUtcNow();
             }
         }
 
@@ -203,19 +201,38 @@ internal sealed class TmuxCli(TimeProvider time, string executable, TimeSpan cal
         using var kill = limit.Token.Register(static state => Kill((Process)state!), child);
         child.ErrorDataReceived += static (_, _) => { };   // stderr is drained so a full pipe can't stall the child; its text isn't used
         child.BeginErrorReadLine();
-        var output = ReadTail(child.StandardOutput.BaseStream, keep);
-        child.WaitForExit();
-        if (limit.IsCancellationRequested)
+        var stream = child.StandardOutput.BaseStream;
+        byte[]? output = null;
+
+        // why: a thread of its own, because a program that tmux started can hold the pipe open after the kill, and then this read ends only when that program does
+        var read = Task.Factory.StartNew(() => output = ReadTail(stream, keep), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        if (!Ended(read, limit.Token) || !Ended(child.WaitForExitAsync(limit.Token), limit.Token) || limit.IsCancellationRequested)
         {
+            Kill(child);   // the registration above may not have run yet
             return new Spawned(Output: null, TimedOut: own.IsCancellationRequested);
         }
 
         return new Spawned(child.ExitCode == 0 ? output : null, TimedOut: false);
     }
 
-    /// <summary>All of <paramref name="stream"/>, or its last <paramref name="keep"/> bytes: never more than twice that in memory.</summary>
+    /// <summary>Waits for <paramref name="task"/>, but never past <paramref name="limit"/>.</summary>
+    private static bool Ended(Task task, CancellationToken limit)
+    {
+        try
+        {
+            _ = Task.WaitAny([task], limit);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Reads <paramref name="stream"/> to its end and closes it: all of it, or its last <paramref name="keep"/> bytes: never more than twice that in memory.</summary>
     private static byte[] ReadTail(Stream stream, int keep)
     {
+        using var owned = stream;
         var chunk = new byte[8192];
         using var all = new MemoryStream();
         int read;

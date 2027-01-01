@@ -59,7 +59,20 @@ internal sealed partial class MateDrawerViewModel : ObservableObject
     public bool IsOpen { get; private set => Set(ref field, value); }
 
     /// <summary>True while a read or a start is in flight.</summary>
-    public bool IsBusy { get; private set => Set(ref field, value); }
+    public bool IsBusy
+    {
+        get;
+        private set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            Set(ref field, value);
+            OnChanged(nameof(CanRestart));
+        }
+    }
 
     /// <summary>True when the Mate's session runs and the terminal shows.</summary>
     public bool IsRunning { get; private set => Set(ref field, value); }
@@ -92,6 +105,7 @@ internal sealed partial class MateDrawerViewModel : ObservableObject
 
         IsOpen = true;
         RexNote = string.Empty;
+        SwitchError = string.Empty;
         _ = Refresh();
     }
 
@@ -105,6 +119,7 @@ internal sealed partial class MateDrawerViewModel : ObservableObject
 
         IsOpen = false;
         Cancel(ref _reads);
+        SyncAgent(status: null);
         StopStream();
     }
 
@@ -131,12 +146,14 @@ internal sealed partial class MateDrawerViewModel : ObservableObject
             return;
         }
 
-        if (IsBusy)
+        if (IsBusy || _switches is not null)
         {
             return;
         }
 
         Cancel(ref _reads);
+        SwitchError = string.Empty;
+        LockAgentForStart();
         var token = Fresh(ref _starts);
         _starts?.CancelAfter(_startLimit);
         (IsBusy, StatusText) = (true, "Starting the Mate…");
@@ -161,13 +178,14 @@ internal sealed partial class MateDrawerViewModel : ObservableObject
     {
         if (_apiUrl() is not { } url)
         {
+            SyncAgent(status: null);
             (IsRunning, StatusText) = (false, "Sindri is not running.");
             return;
         }
 
-        if (_starts is not null)
+        if (_starts is not null || _switches is not null)
         {
-            return;   // a start in flight shows its own answer
+            return;   // a start or switch in flight shows its own answer
         }
 
         var token = Fresh(ref _reads);
@@ -199,12 +217,14 @@ internal sealed partial class MateDrawerViewModel : ObservableObject
         if (answer.IsError)
         {
             _rexBlock = null;
+            SyncAgent(status: null);
             (IsRunning, StatusText, Note) = (false, answer.Error.Message + " (" + answer.Error.Code + ")", string.Empty);
         }
         else if (!answer.Value.IsRunning)
         {
             _stale = answer.Value.IsStale;
             _rexBlock = null;
+            SyncAgent(status: null);
             (IsRunning, Note, StatusText) = (false, string.Empty, _stale
                 ? "The Mate's session is left from before Sindri restarted and can't reach its tools yet. Sindri brings it back by itself; Restart does it now."
                 : "The Mate is not running. Start it to orchestrate boards, PRs, workflows and agents.");
@@ -214,6 +234,7 @@ internal sealed partial class MateDrawerViewModel : ObservableObject
         {
             _stale = false;
             _rexBlock = answer.Value.RexBlock;
+            SyncAgent(answer.Value);
             (IsRunning, StatusText, Note) = (true, string.Empty, answer.Value.Note ?? string.Empty);
             Attach(url);
         }

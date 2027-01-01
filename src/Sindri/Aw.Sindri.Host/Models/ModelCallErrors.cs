@@ -12,19 +12,28 @@ internal static class ModelCallErrors
     /// <param name="call">The call.</param>
     /// <returns>The error.</returns>
     internal static Error NoHarness(ModelCall call) =>
-        Wrap(call, ContextErrors.NoModelHarness.With($"no agent CLI (claude, codex, cursor-agent) is installed (fix: install one, or name another in context.models.{ModelKinds.Key(call.Kind)}.harnesses)"));
+        Wrap(call,
+            ContextErrors.NoModelHarness.With(
+                "no agent CLI (claude, codex, cursor-agent) is installed (fix: install one, or name another in "
+                    + $"context.models.{ModelKinds.Key(call.Kind)}.harnesses)"));
 
     /// <summary>SND-CONTEXT-241: the step asks with no tools and its route has no harness that can.</summary>
     /// <param name="call">The call.</param>
     /// <returns>The error.</returns>
     internal static Error NoToolFreeHarness(ModelCall call) =>
-        Wrap(call, ContextErrors.NoModelHarness.With($"this step asks a model that has no tools, and only claude can run so: codex and cursor-agent can read files, so they are not asked (fix: install claude, or add claude-code to context.models.{ModelKinds.Key(call.Kind)}.harnesses)"));
+        Wrap(call,
+            ContextErrors.NoModelHarness.With(
+                "this step asks a model that has no tools, and only claude can run so: codex and cursor-agent can read files, so they are not asked (fix: "
+                    + $"install claude, or add claude-code to context.models.{ModelKinds.Key(call.Kind)}.harnesses)"));
 
     /// <summary>SND-CONTEXT-240: every harness is at its limit or failed and the call could not pause, or its pause ended without a resume.</summary>
     /// <param name="call">The call.</param>
     /// <returns>The error.</returns>
     internal static Error Unavailable(ModelCall call) =>
-        Wrap(call, ContextErrors.ModelHarnessesUnavailable.With($"{ModelPauseText.Clauses(Causes(call))} (fix: wait until a harness is back and run it again, or add a harness to context.models.{ModelKinds.Key(call.Kind)}.harnesses)"));
+        Wrap(call,
+            ContextErrors.ModelHarnessesUnavailable.With(
+                $"{ModelPauseText.Clauses(Causes(call))} (fix: wait until a harness is back and run it again, or add a harness to "
+                    + $"context.models.{ModelKinds.Key(call.Kind)}.harnesses)"));
 
     /// <summary>SND-CONTEXT-042: nobody answered and nobody hit a limit.</summary>
     /// <returns>The error.</returns>
@@ -47,7 +56,8 @@ internal static class ModelCallErrors
         }
 
         var name = ModelHarnesses.Name(harness);
-        return call.Pass.Exists(t => string.Equals(t.Harness, name, StringComparison.Ordinal) && ModelCall.IsLimit(t)) ? HarnessCause.Limit : HarnessCause.Failed;
+        return call.Pass.Exists(t =>
+            string.Equals(t.Harness, name, StringComparison.Ordinal) && ModelCall.IsLimit(t)) ? HarnessCause.Limit : HarnessCause.Failed;
     }
 
     private static Error Wrap(ModelCall call, Error error) =>

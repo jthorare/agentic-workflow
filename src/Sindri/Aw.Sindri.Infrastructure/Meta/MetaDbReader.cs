@@ -73,6 +73,7 @@ internal sealed class MetaDbReader(string stateRoot, IMetaTeamReader program) : 
         return fallback.Outcome == MetaReadOutcome.Cli ? fallback with { Problem = problem } : fallback;
     }
 
+    // @removeAfter 2027-02-01: Drop the flat meta.db path once all teams use per-team databases.
     /// <summary>The db file a team's state lives in. The team was checked by <see cref="MetaQueryRules"/>, so it is one plain path segment.</summary>
     /// <param name="team">The team, or null for the legacy flat layout.</param>
     /// <returns>The path.</returns>

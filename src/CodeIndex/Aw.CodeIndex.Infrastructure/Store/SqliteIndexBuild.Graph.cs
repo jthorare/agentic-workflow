@@ -1,4 +1,5 @@
 using Aw.CodeIndex.Core.Model;
+using Aw.CodeIndex.Core.Values;
 using Aw.Kernel;
 using Microsoft.Data.Sqlite;
 
@@ -6,11 +7,6 @@ namespace Aw.CodeIndex.Infrastructure.Store;
 
 internal sealed partial class SqliteIndexBuild
 {
-    private const string Candidates = "SELECT s.ref, s.name, s.signature, b.text "
-        + "FROM bodies b JOIN symbols s ON s.id = b.symbol_id LEFT JOIN embeddings e ON e.symbol_id = s.id "
-        + "WHERE e.symbol_id IS NULL "
-        + "ORDER BY s.ref LIMIT $limit";
-
     private const string InsertVector = "INSERT OR REPLACE INTO embeddings(symbol_id, model, vector) SELECT id, $model, $vector FROM symbols WHERE ref = $ref";
 
     private const string DropBody = "DELETE FROM bodies WHERE symbol_id = (SELECT id FROM symbols WHERE ref = $ref)";
@@ -21,8 +17,8 @@ internal sealed partial class SqliteIndexBuild
         return SqliteFailure.Guard("Replacing the graph", async () => await WriteGraph(graph, cancellationToken).ConfigureAwait(false));
     }
 
-    public ValueTask<Result<IReadOnlyList<EmbedCandidate>>> EmbedCandidates(int limit, CancellationToken cancellationToken)
-        => SqliteFailure.Guard("Reading the symbols to embed", async () => await ReadCandidates(limit, cancellationToken).ConfigureAwait(false));
+    public ValueTask<Result<IReadOnlyList<EmbedCandidate>>> EmbedCandidates(SymbolRef? after, int limit, CancellationToken cancellationToken)
+        => SqliteFailure.Guard("Reading the symbols to embed", async () => Results.Success(await PendingRows.Read(connection, after, limit, cancellationToken).ConfigureAwait(false)));
 
     public ValueTask<Result<Unit>> WriteEmbeddings(IReadOnlyList<EmbeddingRecord> vectors, CancellationToken cancellationToken)
     {
@@ -31,13 +27,7 @@ internal sealed partial class SqliteIndexBuild
     }
 
     public ValueTask<Result<EmbeddingProgress>> CountEmbeddings(CancellationToken cancellationToken)
-        => SqliteFailure.Guard<EmbeddingProgress>("Counting embeddings", async () => new EmbeddingProgress(
-            (int)await Sql.Count(connection, "SELECT COUNT(*) FROM embeddings WHERE length(vector) > 0", cancellationToken).ConfigureAwait(false),
-            (int)await Sql.Count(connection, "SELECT COUNT(*) FROM symbols s WHERE EXISTS (SELECT 1 FROM bodies b WHERE b.symbol_id = s.id) OR EXISTS (SELECT 1 FROM embeddings e WHERE e.symbol_id = s.id)", cancellationToken).ConfigureAwait(false))
-        {
-            // a marker row (an empty vector) is a symbol the model refused even alone (#3128)
-            Refused = (int)await Sql.Count(connection, "SELECT COUNT(*) FROM embeddings WHERE length(vector) = 0", cancellationToken).ConfigureAwait(false),
-        });
+        => SqliteFailure.Guard<EmbeddingProgress>("Counting embeddings", async () => await PendingRows.Count(connection, cancellationToken).ConfigureAwait(false));
 
     private async Task<Result<Unit>> WriteGraph(GraphSnapshot graph, CancellationToken cancellationToken)
     {
@@ -68,29 +58,6 @@ internal sealed partial class SqliteIndexBuild
         }
 
         return Unit.Value;
-    }
-
-    private async Task<Result<IReadOnlyList<EmbedCandidate>>> ReadCandidates(int limit, CancellationToken cancellationToken)
-    {
-        var found = new List<EmbedCandidate>();
-        var command = Sql.Command(connection, Candidates).With("$limit", Math.Max(limit, 0));
-        await using (command.ConfigureAwait(false))
-        {
-            var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
-            {
-                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-                {
-                    found.Add(new EmbedCandidate(
-                        Core.Values.SymbolRef.TryFrom(reader.GetString(0), out var symbol) ? symbol : throw new InvalidDataException("a stored symbol ref is invalid"),
-                        reader.GetString(1),
-                        reader.GetString(2),
-                        reader.GetString(3)));
-                }
-            }
-        }
-
-        return found;
     }
 
     private async Task<Result<Unit>> InsertVectors(IReadOnlyList<EmbeddingRecord> vectors, CancellationToken cancellationToken)

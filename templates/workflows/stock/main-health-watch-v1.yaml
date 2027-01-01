@@ -1,0 +1,374 @@
+version: 1
+name: Main health watch
+description: Polls GitHub Actions for recent CI runs on main with zero LLM tokens. Deduplicates red alerts with only_new so repeated polls stay silent even when embeddings are off and mid-run failures retry on the next tick. Opens or updates one deduplicated bugfix card on your target board, writes a tagged red-state fact when main turns red, and notifies once per failing run set. Holds green recovery while any workflow on the latest commit is still in progress, cancelled, stale, or without a non-blocking conclusion, or when zero latest workflows succeeded, and never lets a newer skipped or neutral run shadow an earlier failure for the same workflow. On full green recovery, forgets the repo-and-branch-scoped active red-state tag with memory_forget and notifies once only when an active red-state fact was cleared (zero embedder calls); steady-state green polls stay silent. Never alerts on in_progress or queued runs. Before activating, create the memory with "sindri memory create main-health-watch" (avoids SND-MEM-001 on fresh installs), replace REPLACE_OWNER, REPLACE_REPO, and REPLACE_BOARD_ID, and adjust the connection, branch, or cron as needed.
+concurrency: one-per-workflow
+nodes:
+  - id: tick
+    type: schedule
+    title: Every 15 minutes
+    config:
+      cron: "*/15 * * * *"
+      timezone: "UTC"
+  - id: poll
+    type: call_tool
+    title: Read recent main CI runs
+    config:
+      connection: "github:default"
+      tool: list_runs
+      arguments:
+        owner: "REPLACE_OWNER"
+        repo: "REPLACE_REPO"
+        branch: "main"
+        per_page: "20"
+  - id: parse
+    type: code
+    title: Classify latest main commit
+    config:
+      input: "{{poll.result}}"
+      timeout: "10s"
+      code: |
+        JsonObject? root = null;
+        if (input is JsonObject obj)
+        {
+            root = obj;
+        }
+        else if (input is JsonValue strVal && strVal.TryGetValue<string>(out var raw) && !string.IsNullOrWhiteSpace(raw))
+        {
+            root = JsonNode.Parse(raw) as JsonObject;
+        }
+
+        if (root is null || root["workflow_runs"] is not JsonArray runsArray)
+        {
+            throw new InvalidOperationException("GitHub Actions list_runs response must be a JSON object with a workflow_runs array.");
+        }
+
+        static string OneLine(string? value) =>
+            string.IsNullOrWhiteSpace(value)
+                ? string.Empty
+                : string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        static string Clip(string value, int max) => value.Length <= max ? value : value[..max].TrimEnd();
+
+        static string Str(JsonObject o, string key) =>
+            o[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : string.Empty;
+
+        static string NumOrStr(JsonObject o, string key, string fallback = "") =>
+            o[key] is JsonValue v
+                ? (v.TryGetValue<string>(out var s) ? OneLine(s) : v.ToJsonString())
+                : fallback;
+
+        static string WorkflowKey(JsonObject r) =>
+            r["workflow_id"]?.ToJsonString()
+            ?? (Str(r, "name") is { Length: > 0 } n ? n : r["id"]?.ToJsonString() ?? Guid.NewGuid().ToString("N"));
+
+        var failingConclusions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "failure", "timed_out", "startup_failure", "action_required"
+        };
+
+        var nonBlockingConclusions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "success", "skipped", "neutral"
+        };
+
+        var shadowedConclusions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "skipped", "neutral"
+        };
+
+        bool IsShadowedRun(JsonObject r) =>
+            string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase) &&
+            shadowedConclusions.Contains(Str(r, "conclusion"));
+
+        var allRuns = runsArray
+            .OfType<JsonObject>()
+            .ToList();
+
+        var completedRuns = allRuns
+            .Where(r =>
+                string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase) &&
+                (string.Equals(Str(r, "conclusion"), "success", StringComparison.OrdinalIgnoreCase) ||
+                 failingConclusions.Contains(Str(r, "conclusion"))))
+            .ToList();
+
+        if (completedRuns.Count == 0)
+        {
+            return new JsonObject
+            {
+                ["state"] = "unknown",
+                ["hasCompletedRun"] = false,
+                ["isRed"] = false,
+                ["isGreen"] = false,
+                ["shortSha"] = string.Empty,
+                ["headSha"] = string.Empty,
+                ["repoSlug"] = string.Empty,
+                ["workflowName"] = string.Empty,
+                ["conclusion"] = string.Empty,
+                ["failedCount"] = 0,
+                ["runUrl"] = string.Empty,
+                ["localKey"] = string.Empty,
+                ["alertKey"] = string.Empty,
+                ["alertItems"] = new JsonArray(),
+                ["cardTitle"] = string.Empty,
+                ["redTag"] = string.Empty,
+                ["redFact"] = string.Empty,
+                ["summary"] = "No completed CI runs on main."
+            };
+        }
+
+        var latestSha = Str(completedRuns[0], "head_sha");
+        var onLatestAll = string.IsNullOrEmpty(latestSha)
+            ? new List<JsonObject> { completedRuns[0] }
+            : allRuns.Where(r => string.Equals(Str(r, "head_sha"), latestSha, StringComparison.Ordinal)).ToList();
+
+        var byWorkflow = new Dictionary<string, List<JsonObject>>(StringComparer.OrdinalIgnoreCase);
+        var workflowOrder = new List<string>();
+        foreach (var r in onLatestAll)
+        {
+            var wfKey = WorkflowKey(r);
+            if (!byWorkflow.TryGetValue(wfKey, out var group))
+            {
+                group = new List<JsonObject>();
+                byWorkflow[wfKey] = group;
+                workflowOrder.Add(wfKey);
+            }
+            group.Add(r);
+        }
+
+        var latestPerWorkflow = workflowOrder
+            .Select(wfKey =>
+            {
+                var group = byWorkflow[wfKey];
+                return group.FirstOrDefault(r => !IsShadowedRun(r)) ?? group[0];
+            })
+            .ToList();
+
+        var failing = latestPerWorkflow
+            .Where(r =>
+                string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase) &&
+                failingConclusions.Contains(Str(r, "conclusion")))
+            .ToList();
+
+        var shortSha = latestSha.Length >= 7 ? latestSha[..7] : (latestSha.Length > 0 ? latestSha : "unknown");
+        var primary = failing.Count > 0
+            ? failing[0]
+            : latestPerWorkflow.FirstOrDefault(r =>
+                string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(Str(r, "conclusion"), "success", StringComparison.OrdinalIgnoreCase))
+              ?? latestPerWorkflow.FirstOrDefault(r => string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase))
+              ?? completedRuns[0];
+        var repoObj = primary["repository"] as JsonObject;
+        var repoSlug = repoObj is not null ? OneLine(Str(repoObj, "full_name")) : string.Empty;
+        if (repoSlug.Length == 0) repoSlug = "main";
+        var branchName = OneLine(Str(primary, "head_branch"));
+        if (branchName.Length == 0) branchName = "main";
+        var redTag = Clip($"main-ci-red-active:{repoSlug}:{branchName}", 120);
+        var workflowName = OneLine(Str(primary, "name"));
+        if (workflowName.Length == 0) workflowName = "CI";
+        var conclusion = OneLine(Str(primary, "conclusion"));
+        var runUrl = OneLine(Str(primary, "html_url"));
+
+        if (failing.Count > 0)
+        {
+            var names = failing
+                .Select(r => OneLine(Str(r, "name")))
+                .Select(n => n.Length > 0 ? n : "CI")
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var shown = names.Count <= 3
+                ? string.Join(", ", names)
+                : $"{string.Join(", ", names.Take(3))}, +{names.Count - 3} more";
+            var cardTitle = failing.Count == 1
+                ? Clip($"Main CI red on {shortSha}: {workflowName} ({conclusion})", 300)
+                : Clip($"Main CI red on {shortSha}: {shown} ({failing.Count} failed)", 300);
+            var localKey = Clip($"main-ci-red:{repoSlug}:{shortSha}", 120);
+            var failedSignature = string.Join(',', failing
+                .Select(r =>
+                {
+                    var wf = OneLine(Str(r, "name"));
+                    if (wf.Length == 0) wf = "CI";
+                    var runId = NumOrStr(r, "id");
+                    var attempt = NumOrStr(r, "run_attempt", "1");
+                    return $"{wf}={OneLine(Str(r, "conclusion"))}#{runId}:{attempt}";
+                })
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Order(StringComparer.OrdinalIgnoreCase));
+            var alertKey = Clip($"{localKey}|{failedSignature}", 240);
+            var redFact = Clip(
+                $"Main CI red on {repoSlug}@{shortSha}: {shown} ({conclusion})" + (runUrl.Length > 0 ? $" {runUrl}" : string.Empty),
+                1800);
+            var summary = Clip(
+                $"Main CI is red on {shortSha}: {shown} ({conclusion})." + (runUrl.Length > 0 ? $" Run: {runUrl}" : string.Empty),
+                1000);
+
+            return new JsonObject
+            {
+                ["state"] = "red",
+                ["hasCompletedRun"] = true,
+                ["isRed"] = true,
+                ["isGreen"] = false,
+                ["shortSha"] = shortSha,
+                ["headSha"] = latestSha,
+                ["repoSlug"] = repoSlug,
+                ["workflowName"] = workflowName,
+                ["conclusion"] = conclusion,
+                ["failedCount"] = failing.Count,
+                ["runUrl"] = runUrl,
+                ["localKey"] = localKey,
+                ["alertKey"] = alertKey,
+                ["alertItems"] = new JsonArray(new JsonObject { ["key"] = alertKey }),
+                ["cardTitle"] = cardTitle,
+                ["redTag"] = redTag,
+                ["redFact"] = redFact,
+                ["summary"] = summary
+            };
+        }
+
+        var hasPassingRun = latestPerWorkflow.Any(r =>
+            string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(Str(r, "conclusion"), "success", StringComparison.OrdinalIgnoreCase));
+
+        var holdRecovery = !hasPassingRun || latestPerWorkflow.Any(r =>
+            !string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase) ||
+            !nonBlockingConclusions.Contains(Str(r, "conclusion")));
+
+        if (holdRecovery)
+        {
+            return new JsonObject
+            {
+                ["state"] = "pending",
+                ["hasCompletedRun"] = true,
+                ["isRed"] = false,
+                ["isGreen"] = false,
+                ["shortSha"] = shortSha,
+                ["headSha"] = latestSha,
+                ["repoSlug"] = repoSlug,
+                ["workflowName"] = workflowName,
+                ["conclusion"] = conclusion,
+                ["failedCount"] = 0,
+                ["runUrl"] = runUrl,
+                ["localKey"] = string.Empty,
+                ["alertKey"] = string.Empty,
+                ["alertItems"] = new JsonArray(),
+                ["cardTitle"] = string.Empty,
+                ["redTag"] = redTag,
+                ["redFact"] = string.Empty,
+                ["summary"] = Clip($"Main CI on {shortSha} still has pending or non-passing runs.", 1000)
+            };
+        }
+
+        var greenSummary = Clip(
+            $"Main CI is green on {shortSha} ({workflowName} passed)." + (runUrl.Length > 0 ? $" Run: {runUrl}" : string.Empty),
+            1000);
+
+        return new JsonObject
+        {
+            ["state"] = "green",
+            ["hasCompletedRun"] = true,
+            ["isRed"] = false,
+            ["isGreen"] = true,
+            ["shortSha"] = shortSha,
+            ["headSha"] = latestSha,
+            ["repoSlug"] = repoSlug,
+            ["workflowName"] = workflowName,
+            ["conclusion"] = conclusion,
+            ["failedCount"] = 0,
+            ["runUrl"] = runUrl,
+            ["localKey"] = string.Empty,
+            ["alertKey"] = string.Empty,
+            ["alertItems"] = new JsonArray(),
+            ["cardTitle"] = string.Empty,
+            ["redTag"] = redTag,
+            ["redFact"] = string.Empty,
+            ["summary"] = greenSummary
+        };
+  - id: is_red
+    type: condition
+    title: Latest completed main run red?
+    config:
+      when: "parse.result.isRed == true"
+  - id: new_red_alert
+    type: only_new
+    title: Deduplicate red alert
+    config:
+      items: "{{parse.result.alertItems}}"
+      key: "key"
+  - id: should_notify_red
+    type: condition
+    title: New or updated red state?
+    config:
+      when: "new_red_alert.count > 0"
+  - id: upsert_card
+    type: board_card_upsert
+    title: Open or update main red bugfix card
+    config:
+      board: "REPLACE_BOARD_ID"
+      title: "{{parse.result.cardTitle}}"
+      localKey: "{{parse.result.localKey}}"
+  - id: remember_red
+    type: memory_write
+    title: Record active red main state
+    config:
+      memory: "main-health-watch"
+      fact: "{{parse.result.redFact}}"
+      tags:
+        - "main-ci-red-active"
+        - "{{parse.result.redTag}}"
+  - id: notify_red
+    type: notify
+    title: Main CI turned red
+    config:
+      title: "{{parse.result.cardTitle}}"
+      body: "{{parse.result.summary}}"
+  - id: is_green
+    type: condition
+    title: Latest completed main run green?
+    config:
+      when: "parse.result.isGreen == true"
+  - id: clear_red
+    type: memory_forget
+    title: Clear active red main state
+    config:
+      memory: "main-health-watch"
+      tag: "{{parse.result.redTag}}"
+  - id: was_red
+    type: condition
+    title: Recovered from an active red state?
+    config:
+      when: "clear_red.count > 0"
+  - id: notify_recovered
+    type: notify
+    title: Main CI recovered
+    config:
+      title: "Main CI recovered on {{parse.result.shortSha}}"
+      body: "{{parse.result.summary}}"
+edges:
+  - from: tick
+    to: poll
+  - from: poll
+    to: parse
+  - from: parse
+    to: is_red
+  - from: is_red
+    to: new_red_alert
+    output: "true"
+  - from: new_red_alert
+    to: should_notify_red
+  - from: should_notify_red
+    to: upsert_card
+    output: "true"
+  - from: upsert_card
+    to: remember_red
+  - from: remember_red
+    to: notify_red
+  - from: is_red
+    to: is_green
+    output: "false"
+  - from: is_green
+    to: clear_red
+    output: "true"
+  - from: clear_red
+    to: was_red
+  - from: was_red
+    to: notify_recovered
+    output: "true"

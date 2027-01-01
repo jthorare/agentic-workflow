@@ -111,6 +111,6 @@ public sealed class BuildCodeIndexRealStoreTests
         Assert.Equal(3, answer.Neighbors.Count);
         Assert.Equal(1.0, answer.Neighbors[0].Score, 4);
         Assert.All(texts, t => Assert.Contains("\n", t, StringComparison.Ordinal));
-        Assert.Empty((await next.EmbedCandidates(10, Token)).Value);
+        Assert.Empty((await next.EmbedCandidates(after: null, 10, Token)).Value);
     }
 }
