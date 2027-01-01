@@ -97,7 +97,7 @@ jobs:
         if: env.CHANGED == 'true'
         env:
           # The runner has 4 cores, and the suites in the pool mostly wait. The timing-sensitive ones still run one at a time.
-          BASH_TESTS_JOBS: "6"
+          BASH_TESTS_JOBS: "8"
         # The leak check fails the step when the run leaves a new aw-* or tmp.* entry in $TMPDIR (#3262); it deletes nothing.
         run: bash scripts/ci/tmp-leak-check.sh -- bash scripts/ci/bash-tests.sh --platform linux
 
