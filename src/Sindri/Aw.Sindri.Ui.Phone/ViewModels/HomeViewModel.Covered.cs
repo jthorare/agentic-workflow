@@ -29,6 +29,7 @@ internal sealed partial class HomeViewModel
         foreach (var page in Pages)
         {
             var seen = Sheet is null && page.IsShown;
+            page.Model.Reachable(live);
             page.Model.Keep(waiting && seen);
             page.Tell(live && seen);
         }
