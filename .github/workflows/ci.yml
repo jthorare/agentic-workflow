@@ -176,6 +176,18 @@ jobs:
         run: |
           npm ci --prefix scripts --ignore-scripts --no-audit --no-fund
           node scripts/check-tool-examples.mjs
+      - name: Check skill cases and Sindri blocks without calling a model
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if git rev-parse --verify -q "$BASE^{commit}" >/dev/null &&
+             git diff --quiet "$BASE" HEAD -- skills evals bootstrap providers/skill-packs.sh scripts/skill-evals.sh scripts/check-skill-blocks.mjs schemas/skill-block.schema.json; then
+            echo "No skill changes"
+            exit 0
+          fi
+          node scripts/check-skill-blocks.mjs
+          bash scripts/skill-evals.sh --selftest --all
+          bash scripts/skill-evals.sh --check-coverage --packs core,planning --skills bugReport,bugFixOrchestrator,syncDocs,testAudit,deslop,intent-layer-lint
       - name: Prose on the changed Markdown (Vale, scripts/check-prose.sh)
         # Only hits on added lines fail, so a PR never inherits an old file's slop (issue 2919). The base is the PR's
         # base, the merge group's base, or the pushed range's start; a run with no base (a dispatch, a new branch)
