@@ -4,7 +4,6 @@ using System.Text;
 using Aw.Kernel.Data;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Todos.Note;
-using Aw.Sindri.Infrastructure.Locks;
 
 namespace Aw.Sindri.Infrastructure.Todos;
 

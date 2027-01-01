@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Tests.Launch;
 
