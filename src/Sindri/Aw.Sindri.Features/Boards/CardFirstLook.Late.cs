@@ -66,6 +66,7 @@ internal sealed partial class CardFirstLook
     // why: a tmux that is missing, too old or broken has the same code, and the next start would end the same way
     private static bool RanOut(LaunchRow launch) =>
         launch.State == LaunchState.Failed
-        && (string.Equals(launch.Code, SindriErrors.LaunchInterrupted.Code, StringComparison.Ordinal) || string.Equals(launch.Code, SindriErrors.LaunchTimedOut.Code, StringComparison.Ordinal))
+        && (string.Equals(launch.Code, SindriErrors.LaunchInterrupted.Code, StringComparison.Ordinal)
+            || string.Equals(launch.Code, SindriErrors.LaunchTimedOut.Code, StringComparison.Ordinal))
         && TmuxProblem.In(launch.Message ?? string.Empty, OperatingSystem.IsMacOS()) is null;
 }

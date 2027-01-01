@@ -172,7 +172,8 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
     /// <inheritdoc cref="CardColumnStarts.Again"/>
     internal ValueTask<Result<Unit>> Again(BoardCardDetail card, CardWake wake, bool held, CancellationToken cancellationToken)
     {
-        ValueTask<Result<Unit>> Ask(BoardCardDetail now) => starts is null ? ValueTask.FromResult(Results.Success(Unit.Value)) : starts.Again(now, wake, cancellationToken);
+        ValueTask<Result<Unit>> Ask(BoardCardDetail now) =>
+            starts is null ? ValueTask.FromResult(Results.Success(Unit.Value)) : starts.Again(now, wake, cancellationToken);
         return held ? Ask(card) : Back(wake, Ask, cancellationToken);
     }
 
@@ -180,7 +181,8 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
     /// <see cref="Start"/> under the card's lock, so no run opens between the look for an agent and the start. A message of a card that automation
     /// must leave alone stays in the queue.
     /// </summary>
-    internal ValueTask<Result<Unit>> Back(CardWake wake, CancellationToken cancellationToken) => Back(wake, now => Start(now, wake, cancellationToken), cancellationToken);
+    internal ValueTask<Result<Unit>> Back(CardWake wake, CancellationToken cancellationToken) =>
+        Back(wake, now => Start(now, wake, cancellationToken), cancellationToken);
 
     private async ValueTask<Result<Unit>> Back(CardWake wake, Func<BoardCardDetail, ValueTask<Result<Unit>>> ask, CancellationToken cancellationToken)
     {

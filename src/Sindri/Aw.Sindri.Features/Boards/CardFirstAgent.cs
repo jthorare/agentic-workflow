@@ -82,7 +82,8 @@ internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, 
         Waiting(wake, static tie => tie.Unstarted, cancellationToken);
 
     /// <inheritdoc cref="CardFirstLook.Late"/>
-    internal ValueTask<Result<ItemOpenRequested?>> Late(CardWake wake, int most, CancellationToken cancellationToken) => look.Late(wake, most, cancellationToken);
+    internal ValueTask<Result<ItemOpenRequested?>> Late(CardWake wake, int most, CancellationToken cancellationToken) =>
+        look.Late(wake, most, cancellationToken);
 
     /// <summary>Whether a waiting message is in the first message of a launch that has not failed.</summary>
     internal ValueTask<Result<bool>> Carried(CardWake wake, CancellationToken cancellationToken) =>

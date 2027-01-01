@@ -47,7 +47,9 @@ internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts
     /// </summary>
     internal async ValueTask<Result<Unit>> Again(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
     {
-        var late = turns.MayAsk(wake.Request) ? await starts.Late(wake, MostStarts, cancellationToken).ConfigureAwait(false) : Results.Success<ItemOpenRequested?>(value: null);
+        var late = turns.MayAsk(wake.Request)
+            ? await starts.Late(wake, MostStarts, cancellationToken).ConfigureAwait(false)
+            : Results.Success<ItemOpenRequested?>(value: null);
         if (late.IsError || late.Value is not { } failed)
         {
             return late.IsError ? late.Error : Unit.Value;

@@ -61,12 +61,12 @@ internal sealed class OpenChecks(IItemResolver items, ILaunchViews launches, Ope
 
         if (history.Value.FirstOrDefault(row => LaunchRules.InFlight(row, clock.GetUtcNow())) is { } inFlight)
         {
-            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {inFlight.Id.Value} in progress (fix: wait for it to start or fail, at most {(LaunchRules.Deadline + LaunchRules.StopGrace).TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s)");
+            return InProgress(item.Id, inFlight.Id);
         }
 
         if (requests.Unseen(item.Id, history.Value) is { } unseen)
         {
-            return SindriErrors.LaunchInProgress.With($"{item.Id.Value} already has launch {unseen.Value} in progress (fix: wait for it to start or fail, at most {(LaunchRules.Deadline + LaunchRules.StopGrace).TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s)");
+            return InProgress(item.Id, unseen);
         }
 
         var session = SessionFor(request, history.Value);
@@ -80,6 +80,13 @@ internal sealed class OpenChecks(IItemResolver items, ILaunchViews launches, Ope
     }
 
     // why: an attach starts no agent; an open starts one on the item, a resume goes on with the earlier launch's
+    private static Error InProgress(ItemId item, LaunchId launch)
+    {
+        var most = (LaunchRules.Deadline + LaunchRules.StopGrace).TotalSeconds.ToString("0", CultureInfo.InvariantCulture);
+        return SindriErrors.LaunchInProgress.With(
+            $"{item.Value} already has launch {launch.Value} in progress (fix: wait for it to start or fail, at most {most} s)");
+    }
+
     private async ValueTask<Result<LaunchCard>> CardFor(LaunchMode mode, ItemRow item, LaunchRow? session, CancellationToken cancellationToken)
     {
         if (mode == LaunchMode.Open)

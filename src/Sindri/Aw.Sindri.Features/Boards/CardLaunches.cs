@@ -42,8 +42,10 @@ internal sealed class CardLaunches
     /// <summary>When the newest start of the card failed, or null. A conversation that can't go on is no failed start: the card's own read says that.</summary>
     public DateTimeOffset? StartFailedAt(BoardCardId card) =>
         Links.TryGetValue(card, out var links)
-        && CardSessionLinks.Follow(Launches, links).Where(static l => l.Mode != LaunchMode.Attach).OrderByDescending(static l => l.RequestedAt).ThenByDescending(static l => l.Sequence).FirstOrDefault()
-            is { State: LaunchState.Failed } last
+        && CardSessionLinks.Follow(Launches, links)
+            .Where(static l => l.Mode != LaunchMode.Attach)
+            .OrderByDescending(static l => l.RequestedAt).ThenByDescending(static l => l.Sequence)
+            .FirstOrDefault() is { State: LaunchState.Failed } last
         && string.IsNullOrEmpty(last.Step.Run)
         && !string.Equals(last.Code, SindriErrors.LaunchNoSession.Code, StringComparison.Ordinal)
             ? last.OutcomeAt ?? last.RequestedAt
@@ -58,7 +60,8 @@ internal sealed class CardLaunches
         }
 
         var launches = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
-        if (launches.IsError || (!launches.Value.Any(l => l.StartedProcess || l.State == LaunchState.Failed || Alive(l, now)) && scan is not { Sessions.Count: > 0 }))
+        if (launches.IsError
+            || (!launches.Value.Any(l => l.StartedProcess || l.State == LaunchState.Failed || Alive(l, now)) && scan is not { Sessions.Count: > 0 }))
         {
             return launches.IsError ? launches.Error : _none;
         }
