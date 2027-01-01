@@ -1050,7 +1050,7 @@ The app still requests the dark theme. `PhoneSettingsFollowTests` checks both pa
 The terminal, fixed colours in Fluent styles and text dimmed by opacity keep their own rendering.
 Reduce Motion stops the switch animation through the `reduce-motion` class. The waiting bar still moves.
 
-On the Wall, each pane keeps one line between the session's name and its terminal. It says what a waiting session waits for, then the repo ("Approve Bash? · shop"), from the same `GET /sindri/sessions` read, and is empty otherwise: when nothing waits, when the computer doesn't say what for, after a failed read and on a picture kept while the computer is away. The line is there with and without a question, so "Fit to phone" asks the computer for the same rows either way. In the typed pane it goes while the keyboard is up: the keyboard leaves few lines, and the terminal shows the question itself.
+The line above a Wall pane and the typing measurement: [sindri-ui-phone.md](sindri-ui-phone.md).
 
 ### The iPhone head
 
@@ -1068,7 +1068,6 @@ dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c De
 - **Formats with Linux tests** (`Aw.Sindri.Ui.Phone/Storage`): the file, the keychain entry, the ssh form of the public key and of a signature.
 - **Public repo**: the bundle id is the placeholder `com.example.sindri`. A release passes `-p:ApplicationId=...`. The repo names no team, certificate or profile.
 - **One screen with made-up data**: in a Debug build, `AW_PHONE_FIXTURE=5.1-wrong-password` shows that screen. The names are in `Fixtures/PhoneFixtures.cs`. A name that no screen has leaves the app as it is. `AW_UI_DRIVER=1` starts the UI driver. A Release build compiles neither (`scripts/tests/ios-project.test.sh`).
-- **How fast typing is**: `scripts/phone-key-times.sh` taps one key 100 times in the `sindri-mac Duo` simulator, into a pane that runs `cat`. It prints p50 and p95 from the key to the picture and to the paint. It uses the desktop app's probe (`AW_SINDRI_TERMINAL_LATENCY`, `TerminalLatency`). The phone adds a second file, `<file>.frame`, with the times to the picture (`KeyTimes`). Neither file holds the typed text.
 
 ### Centralized Mate drawer (Boards PR 8)
 
