@@ -3009,7 +3009,7 @@
         },
         "agent": {
           "type": "string",
-          "description": "claude-code or codex"
+          "description": "claude-code, codex or antigravity"
         },
         "prompt": {
           "type": "string",
