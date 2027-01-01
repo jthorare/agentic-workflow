@@ -67,4 +67,9 @@
     <!-- Golden files (Aw.Kernel.Testing Golden) live in this project's source tree (the recipe goldens, and the API goldens of API P1 unit E); AW_GOLDEN_UPDATE=1 rewrites them there. -->
     <AssemblyMetadata Include="AwGoldenSourceRoot" Value="$(MSBuildProjectDirectory)" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- The wake body the phone really sends: its tests write it, Sindri's route takes it (the two packages may not reference each other). -->
+    <None Include="../fixtures/phone-wake/*.json" Link="PhoneWake/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

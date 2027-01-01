@@ -38,6 +38,68 @@ public sealed class SessionPageTests
     });
 
     [Fact]
+    public Task Closing_the_phone_while_typing_in_the_terminal_keeps_it_and_the_keyboard() => OnUi(() =>
+    {
+        var (window, page, view) = Show(Opened);
+        var box = view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.Parent is Border);
+        Assert.True(box.Focus());
+        Dispatcher.UIThread.RunJobs();
+
+        window.Width = Closed;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(page is { ShowsTerminal: true, ShowsChat: false, OffersChat: true });
+        Assert.Equal((true, 1), (box.IsFocused, _computer.Streams));
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_session_that_ends_after_a_fold_leaves_no_dead_terminal_beside_the_chat() => OnUi(() =>
+    {
+        var (window, page, view) = Show(Opened);
+        _ = view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.Parent is Border).Focus();
+        Dispatcher.UIThread.RunJobs();
+        window.Width = Closed;
+        Dispatcher.UIThread.RunJobs();
+        window.Width = Opened;
+        Dispatcher.UIThread.RunJobs();
+
+        _computer.Now = FakeSession.View("ended", FakeSession.Said(1, "mate", "Ready."));
+        page.Reload.Execute(parameter: null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(page is { ShowsChat: true, ShowsTerminal: false });
+        Assert.Equal(0, _computer.Streams);
+
+        window.Width = Closed;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(page is { ShowsChat: true, ShowsTerminal: false });
+        Assert.Equal(0, _computer.Streams);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Closing_the_phone_while_typing_to_the_agent_keeps_the_chat_in_front() => OnUi(() =>
+    {
+        var (window, page, view) = Show(Closed);
+        page.OpenTerminal.Execute(parameter: null);
+        window.Width = Opened;
+        Dispatcher.UIThread.RunJobs();
+        var box = view.GetVisualDescendants().OfType<TextBox>().Single(static b => b.IsEffectivelyVisible && b.Parent is not Border);
+        Assert.True(box.Focus());
+        box.Text = "half a mess";
+        Dispatcher.UIThread.RunJobs();
+
+        window.Width = Closed;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(page is { ShowsChat: true, ShowsTerminal: false });
+        Assert.Equal((true, "half a mess", 0), (box.IsFocused, box.Text, _computer.Streams));
+        window.Close();
+    });
+
+    [Fact]
     public Task The_focus_in_the_message_box_takes_the_switch_away() => OnUi(() =>
     {
         var (window, page, view) = Show(Closed);

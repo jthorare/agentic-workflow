@@ -40,7 +40,7 @@ public sealed class CardMateRefusalTests : IDisposable
     [InlineData("SND-WAKE-010", HttpStatusCode.Conflict, "Nothing was sent, because the card's agent is out of usage.")]
     [InlineData("SND-WAKE-011", HttpStatusCode.Conflict, "Nothing was sent, because three tries on this card failed. Look at the card on the computer.")]
     [InlineData("SND-WAKE-012", HttpStatusCode.Forbidden, "Nothing was sent, because Sindri doesn't take this phone as the owner's. Pair it again.")]
-    [InlineData("SND-WAKE-099", HttpStatusCode.ServiceUnavailable, "Nothing was sent, because the Sindri on this computer can't wake a card's agent yet.")]
+    [InlineData("SND-WAKE-099", HttpStatusCode.ServiceUnavailable, "Nothing was sent: made-up detail.")]
     [InlineData("SND-BOARD-003", HttpStatusCode.Forbidden, "Nothing was sent, because the card is hands-off or was removed.")]
     [InlineData("SND-API-010", HttpStatusCode.ServiceUnavailable, "Nothing was sent, because Sindri is catching up. Try again in a moment.")]
     [InlineData("SND-WAKE-777", HttpStatusCode.Conflict, "Nothing was sent: made-up detail (fix: made-up fix)")]
@@ -51,6 +51,18 @@ public sealed class CardMateRefusalTests : IDisposable
         await Type();
 
         Assert.Equal((Typed, words, true), (_talk.Draft, _talk.Note, _talk.ShowsBox));
+    }
+
+    // why: Sindri's sentence for an open question repeats itself and says "wake"
+    [Fact]
+    public async Task A_refusal_for_an_open_question_says_where_to_answer_it()
+    {
+        const string Asks = "The card's run asks a question, and answering it through a wake is not built yet; nothing was sent (fix: answer with 'sindri board card reply')";
+        _sindri.On(SeatJson.Wake, SeatJson.Refusal("SND-WAKE-099", Asks), HttpStatusCode.ServiceUnavailable);
+
+        await Type();
+
+        Assert.Equal("Nothing was sent: the card's run asks a question. Answer it in Needs You.", _talk.Note);
     }
 
     [Fact]

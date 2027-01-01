@@ -1050,6 +1050,8 @@ The app still requests the dark theme. `PhoneSettingsFollowTests` checks both pa
 The terminal, fixed colours in Fluent styles and text dimmed by opacity keep their own rendering.
 Reduce Motion stops the switch animation through the `reduce-motion` class. The waiting bar still moves.
 
+The line above a Wall pane and the typing measurement: [sindri-ui-phone.md](sindri-ui-phone.md).
+
 ### The iPhone head
 
 `src/Sindri/Aw.Sindri.Ui.iOS.Host` starts `PhoneApp` and fills its ports with the iPhone's own parts. It needs a Mac with Xcode and the `ios` workload, so `AgenticWorkflow.slnx` doesn't hold it and a Linux build never sees it. The owner builds it on their own Mac. No GitHub workflow builds it.
