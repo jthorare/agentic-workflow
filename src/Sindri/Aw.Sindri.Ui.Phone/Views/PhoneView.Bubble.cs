@@ -7,7 +7,7 @@ using Avalonia.VisualTree;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
-/// <summary>A box's selection and its Cut/Copy/Paste bubble: what goes with the box's focus, and the tap that closes the bubble.</summary>
+/// <summary>A box's selection and its Cut/Copy/Paste bubble: what goes with the box's focus, and the tap or the fold that closes the bubble.</summary>
 internal sealed partial class PhoneView
 {
     private IDisposable? _aside;
@@ -26,6 +26,15 @@ internal sealed partial class PhoneView
             {
                 popup.OverlayDismissEventPassThrough = box is not null && box != typed;
             }
+        }
+    }
+
+    // why: the bubble is placed once, at its word, and a fold or an unfold moves the word
+    private void CloseBubble()
+    {
+        if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox { ContextFlyout: { IsOpen: true } bubble })
+        {
+            bubble.Hide();
         }
     }
 

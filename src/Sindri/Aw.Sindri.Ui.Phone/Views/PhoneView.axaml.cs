@@ -105,6 +105,7 @@ internal sealed partial class PhoneView : UserControl
 
         // why: folding the phone changes the height that the keyboard's place is measured against
         Fit();
+        CloseBubble();
     }
 
     // why: with the keyboard already up, a box that takes the focus raises no keyboard event, and its button can be behind the keyboard. A tap
