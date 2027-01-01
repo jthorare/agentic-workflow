@@ -22,6 +22,8 @@
     <!-- A button's own weight is for its words; the facts under a name stay quiet. -->
     <Style Selector="Button.phone.row TextBlock.phone-caption, Button.phone.row TextBlock.phone-text"><Setter Property="FontWeight" Value="Normal" /></Style>
     <Style Selector="Button.phone.row.flat"><Setter Property="Padding" Value="0,8" /></Style>
+    <!-- A colour set inside a template loses to the text's own style, so what a tap opens gets a class. -->
+    <Style Selector="TextBlock.phone-text.link"><Setter Property="Foreground" Value="{DynamicResource Brush.Link}" /></Style>
   </UserControl.Styles>
   <Border Classes="phone-card" Padding="16">
     <StackPanel Spacing="12">
@@ -85,7 +87,7 @@
                   <DataTemplate x:DataType="p:PhoneProjectPr">
                     <Button Classes="phone row flat" Command="{Binding Open}" AutomationProperties.Name="{Binding Spoken}">
                       <StackPanel Spacing="2">
-                        <TextBlock Classes="phone-text" Foreground="{DynamicResource Brush.Link}" Text="{Binding Title}" />
+                        <TextBlock Classes="phone-text link" Text="{Binding Title}" />
                         <TextBlock Classes="phone-caption" Text="{Binding Detail}" />
                       </StackPanel>
                     </Button>
@@ -103,7 +105,7 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="p:PhoneProjectLink">
               <Button Classes="phone row flat" Click="OnLink" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Address}">
-                <TextBlock Classes="phone-text" Foreground="{DynamicResource Brush.Link}" Text="{Binding Label}" />
+                <TextBlock Classes="phone-text link" Text="{Binding Label}" />
               </Button>
             </DataTemplate>
           </ItemsControl.ItemTemplate>

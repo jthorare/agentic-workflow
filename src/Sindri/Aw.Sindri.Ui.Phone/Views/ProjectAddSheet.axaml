@@ -18,6 +18,8 @@
     </Style>
     <!-- A button's own weight is for its words; the facts under a name stay quiet. -->
     <Style Selector="Button.phone.row TextBlock.phone-caption, Button.phone.row TextBlock.phone-text"><Setter Property="FontWeight" Value="Normal" /></Style>
+    <!-- A colour set inside a template loses to the text's own style, so what a tap opens gets a class. -->
+    <Style Selector="TextBlock.phone-text.link"><Setter Property="Foreground" Value="{DynamicResource Brush.Link}" /></Style>
   </UserControl.Styles>
   <StackPanel Spacing="8" Margin="0,8,0,16">
     <Border Classes="phone-card" Padding="12" IsVisible="{Binding IsAskingDiscard}">
@@ -56,7 +58,7 @@
                   <v:TitleText Classes="phone-strong fits" Text="{Binding Name}" />
                   <TextBlock Classes="phone-caption" Text="{Binding Detail}" />
                 </StackPanel>
-                <TextBlock Grid.Column="1" Classes="phone-text" Foreground="{DynamicResource Brush.Link}" VerticalAlignment="Center" Text="Add" />
+                <TextBlock Grid.Column="1" Classes="phone-text link" VerticalAlignment="Center" Text="Add" />
               </Grid>
             </Button>
           </DataTemplate>

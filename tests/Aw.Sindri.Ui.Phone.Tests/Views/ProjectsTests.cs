@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.RemoteLink.Core;
@@ -119,6 +120,18 @@ public sealed class ProjectsTests
         var bars = window.GetVisualDescendants().OfType<ProgressBar>().Where(static b => b.IsEffectivelyVisible).ToList();
         Assert.Equal(2, bars.Count);
         Assert.All(bars, static b => Assert.Equal("3 of 8 work items done", AutomationProperties.GetName(b)));
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("P3-project-sheet-detail", "Count the retries")]
+    [InlineData("P4-project-add-linear", "Add")]
+    public Task What_a_tap_opens_has_the_link_colour(string fixture, string words) => OnUi(() =>
+    {
+        var (window, _, _) = Show(fixture, Closed);
+        var text = window.GetVisualDescendants().OfType<TextBlock>().First(t => string.Equals(t.Text, words, StringComparison.Ordinal));
+        Assert.True(window.TryFindResource("Brush.Link", window.ActualThemeVariant, out var link));
+        Assert.Equal(((ISolidColorBrush)link!).Color, Assert.IsAssignableFrom<ISolidColorBrush>(text.Foreground).Color);
         window.Close();
     });
 
