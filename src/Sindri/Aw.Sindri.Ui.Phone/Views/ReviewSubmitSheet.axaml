@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:r="using:Aw.Sindri.Ui.Phone.Reviews"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.ReviewSubmitSheet"
+             x:DataType="r:ReviewSubmitSheetViewModel"
+             Classes="column">
+  <UserControl.Styles>
+    <Style Selector="Button.phone.choice">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+      <Setter Property="Margin" Value="0,0,6,6" />
+    </Style>
+    <Style Selector="Button.phone.choice.on">
+      <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="8" Margin="0,8,0,16">
+    <Border Classes="phone-card" Padding="12" IsVisible="{Binding IsAskingDiscard}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-text" Text="Close without sending? What you typed is lost." AutomationProperties.LiveSetting="Assertive" />
+        <Button Classes="phone small primary" Content="Keep editing" Command="{Binding KeepEditing}" />
+        <Border Height="1" Background="{DynamicResource Brush.HairlineStrong}" Margin="0,4" />
+        <Button Classes="phone small danger" Content="Discard" Command="{Binding Discard}" />
+      </StackPanel>
+    </Border>
+    <TextBlock Classes="phone-caption" Text="{Binding At}" />
+    <ItemsControl ItemsSource="{Binding Verdicts}" IsEnabled="{Binding IsReady}" AutomationProperties.Name="Verdict">
+      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:PhoneChoice">
+          <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" AutomationProperties.Name="{Binding Said}" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Classes="phone-caption" Text="This is your own pull request. GitHub takes only a comment on it." IsVisible="{Binding IsYours}" />
+    <TextBlock Classes="phone-label" Text="{Binding BodyLabel}" />
+    <TextBox x:Name="BodyBox" Classes="phone" Text="{Binding Body}" AutomationProperties.Name="Review text" AcceptsReturn="True" TextInputOptions.ReturnKeyType="Return" TextWrapping="Wrap" MaxLength="8000"
+             MinHeight="{DynamicResource Phone.Prose.MinHeight}" MaxHeight="{DynamicResource Phone.Prose.MaxHeight}" IsReadOnly="{Binding IsBusy}" />
+    <TextBlock Classes="phone-caption" Text="{Binding Counter}" />
+    <TextBlock Classes="phone-problem" Margin="0" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+    <TextBlock Classes="phone-text" Text="{Binding Said}" IsVisible="{Binding Said, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+    <Button Classes="phone primary" Content="Look at the new commits" Command="{Binding Look}" IsVisible="{Binding IsMoved}" IsEnabled="{Binding IsReady}" />
+    <StackPanel Spacing="8" IsVisible="{Binding !IsMoved}">
+      <Button x:Name="SubmitButton" Classes="phone primary" Content="{Binding SubmitLabel}" Command="{Binding Submit}" IsEnabled="{Binding CanSubmit}" />
+      <TextBlock Classes="phone-caption" Text="{Binding OwnerHint}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

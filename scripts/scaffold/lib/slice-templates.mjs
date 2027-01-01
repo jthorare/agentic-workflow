@@ -26,10 +26,10 @@ const portsNs = (s) => `Aw.${s.pkg}.Core.Ports`;
 
 // ---------------------------------------------------------------- Features
 
-export const contracts = (s) => `${s.requestIds.length ? `${usingsBlock([idsNs(s)])}\n\n` : ""}namespace ${s.featuresNs};
+export const contracts = (s) => `${s.requestIds.length || s.handler ? `${usingsBlock([...(s.requestIds.length ? [idsNs(s)] : []), ...(s.handler ? ["Aw.Sindri.Core.Commands"] : [])])}\n\n` : ""}namespace ${s.featuresNs};
 
 /// <summary>The ${s.slice} request.</summary>
-${s.visibility} sealed record ${s.slice}Request(${params(s.requestIds)});
+${s.visibility} sealed record ${s.slice}Request(${params(s.requestIds)})${s.handler ? ` : I${s.handler}<${s.slice}Response>` : ""};
 
 /// <summary>The ${s.slice} response.</summary>
 ${s.visibility} sealed record ${s.slice}Response();
@@ -39,28 +39,52 @@ ${s.visibility} sealed record ${s.slice}Response();
  * --slice-only: nothing in the assembly uses the stub and validator until the branch adds the registration by hand,
  * and MA0182 (an unused internal type) is an error. The suppression goes with that registration.
  */
-const unregistered = (s) => (s.sliceOnly ? ["System.Diagnostics.CodeAnalysis"] : []);
+const unregistered = (s) => (s.sliceOnly && !s.generated ? ["System.Diagnostics.CodeAnalysis"] : []);
 const unregisteredMark = (s) =>
-  s.sliceOnly ? `[SuppressMessage("Design", "MA0182:Avoid unused internal types", Justification = "--slice-only: unused until this branch registers the slice; remove with that registration")]\n` : "";
+  s.sliceOnly && !s.generated ? `[SuppressMessage("Design", "MA0182:Avoid unused internal types", Justification = "--slice-only: unused until this branch registers the slice; remove with that registration")]\n` : "";
 
-export const service = (s) => `${usingsBlock([...unregistered(s), "Aw.Kernel", "Aw.Kernel.Services"])}
+const registrationUsing = (s) => (s.generated ? ["Aw.Kernel.Registration"] : []);
+const marker = (s) => {
+  if (s.handler) return `[Aw${s.handler}(typeof(${s.slice}Validator))]\n`;
+  return s.generated ? "[AwService(AwServiceLifetime.Scoped)]\n" : unregisteredMark(s);
+};
+
+export const service = (s) => `${usingsBlock([...unregistered(s), ...registrationUsing(s), "Aw.Kernel", "Aw.Kernel.Services"])}
 
 namespace ${s.featuresNs};
 
-${unregisteredMark(s)}internal sealed class ${s.slice}Service : IService<${s.slice}Request, ${s.slice}Response>
+${marker(s)}internal sealed class ${s.slice}Service : IService<${s.slice}Request, ${s.slice}Response>
 {
     public ValueTask<Result<${s.slice}Response>> Handle(${s.slice}Request request, CancellationToken cancellationToken)
         => throw new NotSupportedException("${s.slice}: make ${s.slice}Tests pass");
 }
 `;
 
-export const validator = (s) => `${usingsBlock([...unregistered(s), "Aw.Kernel", "Aw.Kernel.Services"])}
+export const validator = (s) => `${usingsBlock([...unregistered(s), ...(s.handler ? [] : registrationUsing(s)), "Aw.Kernel", "Aw.Kernel.Services"])}
 
 namespace ${s.featuresNs};
 
-${unregisteredMark(s)}internal sealed class ${s.slice}Validator : IValidator<${s.slice}Request>
+${s.generated && !s.handler ? `[AwService(AwServiceLifetime.Scoped, typeof(IValidator<${s.slice}Request>))]\n` : unregisteredMark(s)}internal sealed class ${s.slice}Validator : IValidator<${s.slice}Request>
 {
     public Result<Unit> Validate(${s.slice}Request value) => Unit.Value;
+}
+`;
+
+// Keep the existing validation decorator when a sibling package opts into generated DI.
+export const validatedService = (s) => `using Aw.Kernel;
+using Aw.Kernel.Registration;
+using Aw.Kernel.Services;
+
+namespace ${s.featuresNs};
+
+[AwService(AwServiceLifetime.Scoped, typeof(IService<${s.slice}Request, ${s.slice}Response>))]
+internal sealed class Validated${s.slice}Service(${s.slice}Service service, IValidator<${s.slice}Request> validator)
+    : IService<${s.slice}Request, ${s.slice}Response>
+{
+    private readonly ValidatingService<${s.slice}Request, ${s.slice}Response> _inner = new(service, validator);
+
+    public ValueTask<Result<${s.slice}Response>> Handle(${s.slice}Request request, CancellationToken cancellationToken)
+        => _inner.Handle(request, cancellationToken);
 }
 `;
 

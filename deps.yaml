@@ -126,6 +126,13 @@ packages:
     projectPrefix: Aw.Kernel.Platform
     src: src/Aw.Kernel.Platform
     note: "Shared Unix process and file operations, child environment policy and restricted YAML reader"
+  - id: Generators
+    kind: package
+    tier: 0
+    analyzer: true
+    projectPrefix: Aw.Generators
+    src: src/Aw.Generators
+    note: "Compile-time DI registration for opt-in projects. No runtime dependencies."
   - id: KernelData
     kind: package
     tier: 0

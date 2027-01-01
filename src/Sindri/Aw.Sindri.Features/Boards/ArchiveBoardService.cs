@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -16,6 +17,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Archives or restores a board (desk, full human/agent parity): records 'board.archived' on the ledger so the board row stays in views.db with Archived = true.
 /// Keeping the archived row ensures <see cref="DefaultBoards"/> does not recreate an archived default 'repo:*' board, frees the name for reuse, and keeps history intact.
 /// </summary>
+[AwCommand]
 internal sealed class ArchiveBoardService(
     IViewReader views,
     IProjectorStatus progress,

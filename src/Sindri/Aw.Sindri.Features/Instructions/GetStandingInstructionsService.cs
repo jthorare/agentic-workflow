@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -9,6 +10,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Instructions;
 
 /// <summary>Reads the texts. Any caller may: they are what Sindri sends every agent anyway.</summary>
+[AwQuery]
 internal sealed class GetStandingInstructionsService(IViewReader views, IStandingInstructions store) : IService<GetStandingInstructionsRequest, GetStandingInstructionsResponse>
 {
     public async ValueTask<Result<GetStandingInstructionsResponse>> Handle(GetStandingInstructionsRequest request, CancellationToken cancellationToken)

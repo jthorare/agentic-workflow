@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -19,6 +20,7 @@ namespace Aw.Sindri.Features.BindAgent;
 /// When binding by issue key with no explicit card, reuses an existing matching board card or auto-creates one in In Progress from the real tracker title.
 /// Appends 'session.linked' as the caller's actor.
 /// </summary>
+[AwCommand(typeof(BindAgentValidator))]
 internal sealed class BindAgentService(ICallerContextAccessor callers, BindAgentPeers peers, IViewReader views, HeldLease held, ILedgerStore ledger, EventFactory events)
     : IService<BindAgentRequest, BindAgentResponse>
 {

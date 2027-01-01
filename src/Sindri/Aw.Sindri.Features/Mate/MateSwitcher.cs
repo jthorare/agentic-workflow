@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
@@ -10,6 +11,7 @@ namespace Aw.Sindri.Features.Mate;
 /// Lets another agent go on as the Mate (issue 5696): by itself when the running agent hits its usage limit (unless <c lang="text">workflow.agent.switchOnLimit: off</c>
 /// or no other agent can start), or when the owner asks via <see cref="SwitchMateService"/> (right away, or on the next look once the running answer ends).
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class MateSwitcher(
     MateRunner runner,
     MateAgents agents,
