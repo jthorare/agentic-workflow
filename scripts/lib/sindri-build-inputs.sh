@@ -8,7 +8,7 @@
 SINDRI_BUILD_PATHSPECS=(
   global.json nuget.config .editorconfig 'Directory.*' 'BannedSymbols*.txt' CodeMetricsConfig.txt config/launcher config/packs config/connections/presets docs/workflows
   tests/fixtures/judge/images
-  src/Aw.Kernel src/Aw.Kernel.Data src/Aw.Kernel.Telemetry src/Redaction src/Aw.Analyzers src/CodeIndex src/Connectors src/Context src/Embeddings src/Forge src/Judge src/Packets src/RemoteLink src/Sindri src/Transcripts src/UiDriver
+  src/Aw.Kernel src/Aw.Kernel.Data src/Aw.Kernel.Telemetry src/Redaction src/Aw.Analyzers src/Aw.Generators src/CodeIndex src/Connectors src/Context src/Embeddings src/Forge src/Judge src/Packets src/RemoteLink src/Sindri src/Transcripts src/UiDriver
 )
 
 # Per-binary inputs (scripts/install-cs.sh, #3041): beside its project's ProjectReference closure, a binary's input set holds the
@@ -17,5 +17,5 @@ SINDRI_BUILD_PATHSPECS=(
 # binary is published once more than needed), too narrow is a bug (a changed embedded file would not reach the build).
 SINDRI_EXTRA_INPUTS=(config/launcher config/packs config/connections/presets docs/workflows)
 JUDGE_EXTRA_INPUTS=(tests/fixtures/judge/images)
-# src/Aw.Analyzers: Directory.Build.targets gives every production project an analyzer reference to it
-ROOT_BUILD_INPUTS=(global.json nuget.config .editorconfig 'Directory.*' 'BannedSymbols*.txt' CodeMetricsConfig.txt src/Aw.Analyzers)
+# Production builds load Aw.Analyzers. Sindri Features also loads Aw.Generators.
+ROOT_BUILD_INPUTS=(global.json nuget.config .editorconfig 'Directory.*' 'BannedSymbols*.txt' CodeMetricsConfig.txt src/Aw.Analyzers src/Aw.Generators)

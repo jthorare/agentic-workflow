@@ -33,6 +33,8 @@ echo "binaries-lock check"
 
 run check --file "$REPO/binaries.lock"
 expect "the repo's binaries.lock passes" 0
+# check proves that a name has all four platforms; the gate's workflow linter must be one of the names
+[ "$(grep -c '^zizmor ' "$REPO/binaries.lock")" -eq 4 ] && ok "zizmor is pinned for the four platforms" || fail "zizmor is not pinned for the four platforms"
 
 f="$(printf '# comment\n\n' | lock comments-only)"
 run check --file "$f"

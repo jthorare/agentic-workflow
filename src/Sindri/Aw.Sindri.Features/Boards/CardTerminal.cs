@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
@@ -6,6 +7,7 @@ using Aw.Sindri.Core.Launch;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Types a card's message into an agent's terminal: every message and reply of a card goes through here.</summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardTerminal(ICardReplyTerminal terminal, CardReplyTargets targets)
 {
     /// <summary>Whether the agent's input box can be seen and is empty.</summary>
