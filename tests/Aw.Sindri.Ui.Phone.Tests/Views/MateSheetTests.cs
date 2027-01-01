@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -11,6 +12,7 @@ using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
+using Aw.Sindri.Ui.Tests.Views;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
@@ -38,6 +40,7 @@ public sealed class MateSheetTests
 
         Assert.True(Sheet(window).IsEffectivelyVisible);
         Assert.Equal(MatePage.Menu, Tab(window).Orchestrator.Page);
+        FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"mate-sheet-{width}-{text * 10}"));
         window.Close();
     });
 
@@ -112,6 +115,7 @@ public sealed class MateSheetTests
             Dispatcher.UIThread.RunJobs();
             Assert.Equal("Half a thought", Words(window).Text);
             Assert.InRange(Area(In(window, "Save"), window).Right, 0, width);
+            FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"mate-instructions-{width}-{text * 10}"));
         }
 
         window.Close();
