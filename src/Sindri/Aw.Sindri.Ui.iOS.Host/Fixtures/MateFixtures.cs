@@ -11,7 +11,7 @@ using Aw.Sindri.Ui.Terminal;
 namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 
 /// <summary>The Mate tab with a made-up session: sample chats, and the real terminal view over one made-up frame. Nothing is dialled.</summary>
-internal static class MateFixtures
+internal static partial class MateFixtures
 {
     private const string Frame = """{"t":"frame","seq":1,"rows":["> what is blocked right now?","","Two things wait on you:","  1. the push approval for acme/shop","  2. Claude usage (3 sessions)","",">"],"cursor":{"x":2,"y":6},"w":40,"h":7,"inMode":0,"alt":0,"dead":0}""";
 
@@ -37,7 +37,7 @@ internal static class MateFixtures
     /// <summary>The Mate tab's sample screens by name.</summary>
     /// <param name="home">The home screen on the Mate tab, with one of the sample chats.</param>
     /// <returns>The screens.</returns>
-    internal static Dictionary<string, Func<object>> Screens(Func<string, HomeViewModel> home) => new(StringComparer.Ordinal)
+    internal static Dictionary<string, Func<object>> Screens(Func<string, HomeViewModel> home) => new(SheetScreens(home), StringComparer.Ordinal)
     {
         ["9-mate"] = () => home("talk"),
         ["9b-mate-restart"] = () => Tapped(home("talk"), static tab => tab.Mate.Act),
@@ -72,7 +72,7 @@ internal static class MateFixtures
     };
 
     /// <summary>The tab with one of the sample chats.</summary>
-    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'stops', 'starting', 'unread', 'checking', 'none', 'long', 'older', 'history', 'older-fails', 'empty-first' or 'links'.</param>
+    /// <param name="sample">'talk', 'working', 'asking', 'lost', 'new', 'command', 'stopped', 'stops', 'starting', 'unread', 'checking', 'none', 'long', 'older', 'history', 'older-fails', 'empty-first', 'links', 'asks', 'changes' or 'noted'.</param>
     /// <returns>The tab.</returns>
     internal static MateTab Tab(string sample)
     {
@@ -100,7 +100,7 @@ internal static class MateFixtures
                 clock, MateChatWords.Subject)
             {
                 ReadOlder = Older(sample),
-            });
+            }, Ports(sample));
             mate = null; // why: the tab disposes it from here on
             return tab;
         }
@@ -128,15 +128,25 @@ internal static class MateFixtures
     // Where the Mate stands in a sample: 'stops' runs at the first read, so that its messages show, and is stopped from then on.
     private static PhoneMateViewModel Mate(string sample)
     {
-        var first = Stands(Is(sample, "stopped") || Is(sample, "starting") ? "stopped" : "running");
+        var first = First(sample);
         var later = Is(sample, "stops") ? Stands("stopped") : first;
         var start = Is(sample, "starting") ? new TaskCompletionSource<Result<MateStatusView>>(TaskCreationOptions.RunContinuationsAsynchronously).Task : first;   // why: a start that never ends
         var unread = Is(sample, "unread") || Is(sample, "checking") ? Task.FromResult<Result<MateStatusView>>(new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri's API doesn't answer")) : null;
         var read = 0;
-        return new PhoneMateViewModel(_ => unread ?? (read++ > 0 ? later : first), _ => start, _ => start, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target), Is(sample, "checking") ? new StillClock() : TimeProvider.System);   // why: a look that stays on screen
+        return new PhoneMateViewModel(_ => unread ?? (read++ > 0 ? later : first), _ => start, _ => start, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target), Is(sample, "checking") ? new StillClock() : TimeProvider.System)   // why: a look that stays on screen
+        {
+            RestartFresh = _ => first,
+            SwitchAgent = (_, _) => first,
+            Gate = _gate,
+        };
     }
 
-    private static Task<Result<MateStatusView>> Stands(string state) => Task.FromResult<Result<MateStatusView>>(new MateStatusView(state, "snd-mate"));
+    private static Task<Result<MateStatusView>> First(string sample) =>
+        Stands(Is(sample, "stopped") || Is(sample, "starting") ? "stopped" : "running", Is(sample, "noted") ? FreshNote : null);
+
+    private static Task<Result<MateStatusView>> Stands(string state, string? note = null) => Task.FromResult<Result<MateStatusView>>(Is(state, "running")
+        ? new MateStatusView(state, "snd-mate", Note: note, Provider: "claude-code", Model: "claude-opus-5-6")
+        : new MateStatusView(state, "snd-mate"));
 
     // the link to the computer's own preview was tapped
     private static HomeViewModel LinkTapped(HomeViewModel home)

@@ -40,19 +40,30 @@ internal sealed partial class PhoneMateViewModel
     /// <summary>Gets the clock.</summary>
     internal TimeProvider Clock { get; }
 
-    private async Task Restart()
+    private Task Restart()
+    {
+        if (_fresh && RestartFresh is { } fresh)
+        {
+            return Send(fresh, MateWords.Starting, MateWords.StillRestarting);
+        }
+
+        // why: what the screen shows may be old; only the Restart question may stop a Mate
+        return IsStopped
+            ? Send(_start, MateWords.Starting, MateWords.StillStarting)
+            : Send(_restart, MateWords.Starting, MateWords.StillRestarting);
+    }
+
+    // One request that replaces or starts the Mate. It is sent once, and nothing else is sent while it is open.
+    private async Task Send(Func<CancellationToken, Task<Result<MateStatusView>>> send, string says, string stillOpen)
     {
         IsAsking = false;
         IsStarting = true;
         Detach();
         (_failed, _cantTell) = (null, false);
-        Message = MateWords.Starting;
+        (Message, _stillOpen) = (says, stillOpen);
         try
         {
-            // why: what the screen shows may be old; only the Restart question may stop a Mate
-            var restarting = !IsStopped;
-            _stillOpen = restarting ? MateWords.StillRestarting : MateWords.StillStarting;
-            var sent = (restarting ? _restart : _start)(CancellationToken.None);
+            var sent = send(CancellationToken.None);
             _waiting = new CancellationTokenSource();
             var slow = WarnWhenSlow(_waiting.Token);
             var answer = await sent.ConfigureAwait(true);
@@ -102,7 +113,7 @@ internal sealed partial class PhoneMateViewModel
         else if (answer.IsError)
         {
             _cantTell = string.Equals(answer.Error.Code, CantTell, StringComparison.Ordinal);
-            _failed = Message = MateWords.NotStarted(answer.Error, _cantTell);
+            _failed = Message = Refused(answer.Error) ?? MateWords.NotStarted(answer.Error, _cantTell);
         }
         else
         {

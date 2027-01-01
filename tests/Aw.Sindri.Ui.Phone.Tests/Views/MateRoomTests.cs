@@ -82,19 +82,19 @@ public sealed class MateRoomTests
     [InlineData(381, 678, 1.5)]
     [InlineData(866, 669, 1)]
     [InlineData(866, 669, 1.5)]
-    public Task Terminal_and_Restart_stand_on_the_second_row(double width, double height, double text) => OnUi(text, () =>
+    public Task Terminal_and_the_model_stand_on_the_second_row(double width, double height, double text) => OnUi(text, () =>
     {
         var (window, _) = Open("9-mate", width, height);
         var pill = Assert.Single(Buttons(window), static b => b.Classes.Contains("pill"));
-        var buttons = Buttons(window).Where(static b => string.Equals(b.Content as string, "Terminal", StringComparison.Ordinal) || string.Equals(b.Content as string, "Restart", StringComparison.Ordinal)).ToList();
+        var buttons = Buttons(window).Where(static b => string.Equals(b.Content as string, "Terminal", StringComparison.Ordinal) || string.Equals(b.Name, "Sheet", StringComparison.Ordinal)).ToList();
         Assert.Equal(2, buttons.Count);
 
         var chip = Area(pill, window);
         Assert.All(buttons, b =>
         {
             var area = Area(b, window);
-            Assert.True(area.Top >= chip.Bottom - 0.5, $"{b.Content} is at {area}, the computer's chip at {chip}");
-            Assert.True(area.Right <= width - 15.5 && area.Height >= 44, $"{b.Content} is at {area}");
+            Assert.True(area.Top >= chip.Bottom - 0.5, $"{b.Name ?? b.Content} is at {area}, the computer's chip at {chip}");
+            Assert.True(area.Right <= width - 15.5 && area.Height >= 44, $"{b.Name ?? b.Content} is at {area}");
         });
 
         // why: enough of the computer's name to tell which one it is

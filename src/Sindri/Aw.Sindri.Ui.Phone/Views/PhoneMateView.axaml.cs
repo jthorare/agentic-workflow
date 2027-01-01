@@ -12,6 +12,9 @@ internal sealed partial class PhoneMateView : UserControl
     // The width from which two panes sit side by side (.agents/rules/iphone-duo.md).
     private const double Wide = 700;
 
+    // How many times the height of its text the page has to be before chips stand over the chat: at the largest text they would leave it no room.
+    private const double Roomy = 18;
+
     private (Button Button, double Top)? _tapped;
     private readonly Finger _finger;
 
@@ -24,6 +27,7 @@ internal sealed partial class PhoneMateView : UserControl
         DataContextChanged += (_, _) => chat.Host = DataContext as MateTab;
         AddHandler(GotFocusEvent, (_, _) => Typing());
         AddHandler(LostFocusEvent, (_, _) => Typing());
+        DataContextChanged += (_, _) => Serve(DataContext as MateTab);
         SizeChanged += (_, _) => Measured();
         DataContextChanged += (_, _) => Measured();
         Head.AddHandler(Button.ClickEvent, OnHeadClick);
@@ -38,12 +42,14 @@ internal sealed partial class PhoneMateView : UserControl
 
         // why: the Mate's buttons stand outside this view, in the computer's row, and a touch on them counts too
         _finger.Watch(TopLevel.GetTopLevel(this));
+        Serve(DataContext as MateTab);
     }
 
     /// <inheritdoc />
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _finger.Stop();
+        Serve(tab: null);
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -93,6 +99,7 @@ internal sealed partial class PhoneMateView : UserControl
         if (Bounds.Width > 0 && DataContext is MateTab tab)
         {
             tab.IsWide = Bounds.Width >= Wide;
+            tab.HasRoom = !this.TryFindResource("Phone.Size.Text", out var size) || size is not double text || Bounds.Height >= Roomy * text;
         }
     }
 }

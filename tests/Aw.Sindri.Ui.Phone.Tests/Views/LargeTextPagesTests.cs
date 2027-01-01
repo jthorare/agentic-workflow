@@ -12,6 +12,7 @@ using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
@@ -87,7 +88,7 @@ public sealed class LargeTextPagesTests
             new ChatTalk(
                 static (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView(Conversation: null, "idle", [])),
                 static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
-                clock, MateChatWords.Subject));
+                clock, MateChatWords.Subject), SampleMatePorts.Of(clock));
     }
 
     // the question comes, the box makes way, and after the way out the box has the text again

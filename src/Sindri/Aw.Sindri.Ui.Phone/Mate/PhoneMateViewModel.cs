@@ -49,7 +49,7 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
         (_read, _restart, _start, _open, Clock) = (read, restart, start, open, clock);
         Reload = new PhoneCommand(() => Refresh(CancellationToken.None));
         Act = new PhoneCommand(Ask);
-        Confirm = new PhoneCommand(() => IsAsking ? Restart() : Task.CompletedTask);
+        Confirm = new PhoneCommand(Approve);
         Keep = new PhoneCommand(() => IsAsking = false);
     }
 
@@ -61,7 +61,13 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
         cancellationToken => context.Api.RestartMate(context.Address(), cancellationToken),
         cancellationToken => context.Api.StartMate(context.Address(), cancellationToken),
         PhoneTerminal.For(context),
-        context.Clock);
+        context.Clock)
+    {
+        RestartFresh = cancellationToken => context.Api.RestartMate(context.Address(), fresh: true, cancellationToken),
+        SwitchAgent = (body, cancellationToken) => context.Api.SwitchMate(context.Address(), body, cancellationToken),
+        Gate = context.BiometricGate,
+        Mismatch = MatePorts.MismatchOf(context),
+    };
 
     /// <summary>Gets the terminal's screen, or null before there was one.</summary>
     public Control? Pane { get; private set => Set(ref field, value); }
@@ -73,21 +79,34 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
     public string Message { get; private set => Set(ref field, value); } = string.Empty;
 
     /// <summary>Gets the question "are you sure" asks.</summary>
-    public string Question => IsStopped ? "Start the Mate?" : "Restart the Mate?";
+    public string Question => (_fresh, IsStopped) switch
+    {
+        (true, _) => "Start a new conversation?",
+        (_, true) => "Start the Mate?",
+        _ => "Restart the Mate?",
+    };
 
     /// <summary>Gets what a yes does, in words.</summary>
-    public string Consequence => IsStopped
-        ? "A new agent session starts on your computer with your full rights."
-        : "Its session on your computer is replaced, and what it is doing stops.";
+    public string Consequence => (_fresh, IsStopped) switch
+    {
+        (true, _) => "The Mate restarts and remembers nothing of this conversation. What it is doing stops. " + (Gate?.Guidance ?? $"{Gate?.Label}."),
+        (_, true) => "A new agent session starts on your computer with your full rights.",
+        _ => "Its session on your computer is replaced, and what it is doing stops.",
+    };
 
     /// <summary>Gets the yes button's words.</summary>
-    public string YesLabel => IsStopped ? "Start" : "Restart";
+    public string YesLabel => (_fresh, IsStopped) switch
+    {
+        (true, _) => "Start fresh",
+        (_, true) => "Start",
+        _ => "Restart",
+    };
 
     /// <summary>Gets a value indicating whether a yes stops something: a restart does, a start doesn't.</summary>
-    public bool YesStops => !IsStopped;
+    public bool YesStops => _fresh || !IsStopped;
 
     /// <summary>Gets the no button's words.</summary>
-    public string NoLabel => IsStopped ? "Not now" : "Keep it";
+    public string NoLabel => IsStopped && !_fresh ? "Not now" : "Keep it";
 
     /// <summary>Gets a value indicating whether the Mate runs and reaches its tools.</summary>
     public bool IsRunning => _status is not null && Is(_status, "running");
@@ -212,13 +231,13 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
             return Check();
         }
 
-        IsAsking = _shown && _status is not null;
+        PutQuestion(fresh: false);
         return Task.CompletedTask;
     }
 
     private void Relabel()
     {
-        foreach (var name in (string[])[nameof(ActionLabel), nameof(Question), nameof(Consequence), nameof(YesLabel), nameof(YesStops), nameof(NoLabel), nameof(IsRunning), nameof(IsKnownStopped), nameof(IsUnsure), nameof(ShowsAction)])
+        foreach (var name in (string[])[nameof(ActionLabel), nameof(Question), nameof(Consequence), nameof(YesLabel), nameof(YesStops), nameof(NoLabel), nameof(IsRunning), nameof(IsKnownStopped), nameof(IsUnsure), nameof(ShowsAction), nameof(Provider), nameof(Model), nameof(Note), nameof(CanChange)])
         {
             OnChanged(name);
         }

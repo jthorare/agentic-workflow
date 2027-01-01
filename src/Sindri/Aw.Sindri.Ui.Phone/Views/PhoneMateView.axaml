@@ -20,6 +20,15 @@
     <Style Selector="ScrollViewer.head.empty > StackPanel > v|MateButtonsView">
       <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
+    <Style Selector="Button.news">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.AttentionSoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Attention}" />
+    </Style>
+    <Style Selector="Border.news">
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Padding" Value="12,4,4,4" />
+    </Style>
   </UserControl.Styles>
   <!-- A question that leaves the chat no room leads the page, which then scrolls to the chat. -->
   <l:PageScroll HorizontalScrollBarVisibility="Disabled">
@@ -42,6 +51,15 @@
             </v:AnswerRow>
           </StackPanel>
         </Border>
+        <!-- One line each: the sheet has the whole of it, and the chat keeps its room. -->
+        <Button Classes="phone small news" IsVisible="{Binding ShowsAsks}" Command="{Binding Orchestrator.OpenAsks}" Content="{Binding AsksLabel}" />
+        <Border Classes="phone-note news" IsVisible="{Binding ShowsNote}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Classes="phone-caption" VerticalAlignment="Center" Text="{Binding Mate.Note}" MaxLines="2" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+            <Button Grid.Column="1" Classes="phone nav" Content="Dismiss" Command="{Binding Orchestrator.HideNote}" />
+          </Grid>
+        </Border>
+        <ContentControl x:Name="ChipRow" HorizontalContentAlignment="Stretch" IsVisible="{Binding ShowsChips}" />
       </StackPanel>
     </ScrollViewer>
     <!-- One pane takes the whole width; two share it. -->

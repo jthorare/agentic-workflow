@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aw.Sindri.Ui.Phone.Mate"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.MateModelPickerSheet"
+             x:DataType="m:MateOrchestratorViewModel"
+             Classes="column fills">
+  <!-- The agents and their models. Switch stays under the list. -->
+  <UserControl.Styles>
+    <Style Selector="Path.chosen"><Setter Property="Stroke" Value="{DynamicResource Brush.Link}" /></Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <Button DockPanel.Dock="Bottom" Classes="phone primary" Margin="0,8" Content="Switch" Command="{Binding Picker.Switch}" IsEnabled="{Binding Picker.CanSwitch}" />
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="12" Margin="0,0,0,8">
+        <Button Classes="phone nav" Content="Back" Command="{Binding Back}" AutomationProperties.Name="Back to Orchestrator" />
+        <TextBlock Classes="phone-text" Text="{Binding Picker.Status}" AutomationProperties.LiveSetting="Assertive" IsVisible="{Binding Picker.Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <ProgressBar IsIndeterminate="True" Width="160" MinWidth="0" Foreground="{DynamicResource Brush.Link}" IsVisible="{Binding Picker.IsLoading}" AutomationProperties.Name="Reading the models" />
+        <StackPanel Spacing="8" IsVisible="{Binding Picker.Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Classes="phone-text" Text="{Binding Picker.Problem}" AutomationProperties.LiveSetting="Polite" />
+          <Button Classes="phone" Content="Try again" Command="{Binding Picker.Reload}" />
+        </StackPanel>
+        <TextBlock Classes="phone-caption" Text="{Binding Picker.Check}" />
+        <ItemsControl ItemsSource="{Binding Picker.Groups}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="m:MateModelGroup">
+              <StackPanel Spacing="4" Margin="0,0,0,16">
+                <TextBlock Classes="phone-strong" Text="{Binding Name}" />
+                <TextBlock Classes="phone-caption" Text="{Binding Why}" IsVisible="{Binding Why, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <Border Classes="phone-card" IsVisible="{Binding Models.Count}">
+                  <ItemsControl ItemsSource="{Binding Models}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:PhoneChoice">
+                    <Button Classes="phone row" Command="{Binding Open}" AutomationProperties.Name="{Binding Label}" AutomationProperties.ItemStatus="{Binding IsOn, Converter={x:Static v:PhoneMateView.Picked}}">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Phone.Form.Gap}">
+                        <TextBlock Classes="phone-body" VerticalAlignment="Center" FontWeight="Normal" Text="{Binding Label}" />
+                        <Path Grid.Column="1" Classes="chosen" Data="{StaticResource Icon.Ok}" IsVisible="{Binding IsOn}" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                </Border>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

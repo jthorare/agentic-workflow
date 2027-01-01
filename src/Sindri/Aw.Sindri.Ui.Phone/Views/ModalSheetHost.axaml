@@ -8,7 +8,7 @@
       <Button DockPanel.Dock="Right" Classes="phone nav" Click="Cancel" Content="Close" />
       <TextBlock x:Name="Heading" Focusable="True" Classes="phone-title" TextWrapping="Wrap" />
     </DockPanel>
-    <ScrollViewer>
+    <ScrollViewer x:Name="Scroll">
       <ContentControl x:Name="Body" HorizontalContentAlignment="Stretch" />
     </ScrollViewer>
   </DockPanel>

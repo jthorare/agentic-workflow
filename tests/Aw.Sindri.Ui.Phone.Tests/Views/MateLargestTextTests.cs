@@ -535,7 +535,7 @@ public sealed class MateLargestTextTests
                 new ChatTalk(
                     static (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView(Conversation: null, "idle", [])),
                     static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
-                    _clock, MateChatWords.Subject));
+                    _clock, MateChatWords.Subject), SampleMatePorts.Of(_clock));
             View.GetVisualDescendants().OfType<PhoneMateView>().Single().DataContext = tab;
             tab.Shown(on: true);
             _ = tab.Reload.Run();

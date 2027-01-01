@@ -68,7 +68,7 @@ public sealed partial class TitleRowTests
         Dispatcher.UIThread.RunJobs();
 
         var hide = Area(Assert.Single(Buttons(window), static b => string.Equals(AutomationProperties.GetName(b), "Hide keyboard", StringComparison.Ordinal)), window);
-        var others = Buttons(window).Where(static b => string.Equals(b.Content as string, "Terminal", StringComparison.Ordinal) || string.Equals(b.Content as string, "Restart", StringComparison.Ordinal))
+        var others = Buttons(window).Where(static b => string.Equals(b.Content as string, "Terminal", StringComparison.Ordinal) || string.Equals(b.Name, "Sheet", StringComparison.Ordinal))
             .Select(b => Area(b, window)).Append(Area(Title(window), window));
         Assert.All(others, other => Assert.False(hide.Intersects(other), $"Hide keyboard at {hide} lies on {other}"));
         window.Close();
@@ -87,7 +87,7 @@ public sealed partial class TitleRowTests
         Dispatcher.UIThread.RunJobs();
 
         var title = Area(Title(window), window);
-        var buttons = Buttons(window).Where(static b => string.Equals(b.Content as string, "Terminal", StringComparison.Ordinal) || string.Equals(b.Content as string, "Restart", StringComparison.Ordinal))
+        var buttons = Buttons(window).Where(static b => string.Equals(b.Content as string, "Terminal", StringComparison.Ordinal) || string.Equals(b.Name, "Sheet", StringComparison.Ordinal))
             .Select(b => Area(b, window)).ToList();
         Assert.Equal(2, buttons.Count);
         var chip = Area(pill, window);

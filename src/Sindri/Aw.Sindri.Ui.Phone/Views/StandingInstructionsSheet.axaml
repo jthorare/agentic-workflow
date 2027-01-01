@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aw.Sindri.Ui.Phone.Mate"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.StandingInstructionsSheet"
+             x:DataType="m:MateOrchestratorViewModel"
+             Classes="column fills">
+  <!-- One text at a time. Save stays above the keyboard, and a question takes its place. -->
+  <UserControl.Styles>
+    <Style Selector="Path.chosen"><Setter Property="Stroke" Value="{DynamicResource Brush.Link}" /></Style>
+    <Style Selector="TextBlock.count.long"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <Panel DockPanel.Dock="Bottom" Margin="0,8">
+      <Button Classes="phone primary" Content="Save" Command="{Binding Instructions.Save}" IsEnabled="{Binding Instructions.CanSave}">
+        <Button.IsVisible>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="!IsLeaving" />
+            <Binding Path="!Instructions.IsClearing" />
+          </MultiBinding>
+        </Button.IsVisible>
+      </Button>
+      <StackPanel Spacing="8" IsVisible="{Binding IsLeaving}">
+        <TextBlock Classes="phone-strong" Text="Throw away what isn't saved?" AutomationProperties.LiveSetting="Assertive" />
+        <v:AnswerRow>
+          <Button Classes="phone small primary" HorizontalAlignment="Stretch" Content="Keep editing" Command="{Binding KeepEditing}" />
+          <Button Classes="phone small danger" HorizontalAlignment="Stretch" Content="Throw away" Command="{Binding Discard}" />
+        </v:AnswerRow>
+      </StackPanel>
+      <StackPanel Spacing="8" IsVisible="{Binding Instructions.IsClearing}">
+        <TextBlock Classes="phone-strong" Text="{Binding Instructions.ClearQuestion}" AutomationProperties.LiveSetting="Assertive" />
+        <v:AnswerRow>
+          <Button Classes="phone small primary" HorizontalAlignment="Stretch" Content="Keep" Command="{Binding Instructions.KeepText}" />
+          <Button Classes="phone small danger" HorizontalAlignment="Stretch" Content="Clear" Command="{Binding Instructions.ConfirmClear}" />
+        </v:AnswerRow>
+      </StackPanel>
+    </Panel>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="8" Margin="0,0,0,8">
+        <Button Classes="phone nav" Content="Back" Command="{Binding Back}" AutomationProperties.Name="Back to Orchestrator" />
+        <Button Classes="phone small" Content="{Binding Instructions.ScopeName}" Command="{Binding Instructions.ToggleScopes}" AutomationProperties.HelpText="Changes whom the text is for" />
+        <Border Classes="phone-card" IsVisible="{Binding Instructions.ShowsScopes}">
+          <ItemsControl ItemsSource="{Binding Instructions.Scopes}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:PhoneChoice">
+                    <Button Classes="phone row" Command="{Binding Open}" AutomationProperties.Name="{Binding Label}" AutomationProperties.ItemStatus="{Binding IsOn, Converter={x:Static v:PhoneMateView.Picked}}">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Phone.Form.Gap}">
+                        <TextBlock Classes="phone-body" VerticalAlignment="Center" FontWeight="Normal" Text="{Binding Label}" />
+                        <Path Grid.Column="1" Classes="chosen" Data="{StaticResource Icon.Ok}" IsVisible="{Binding IsOn}" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+        </Border>
+        <ProgressBar IsIndeterminate="True" Width="160" MinWidth="0" Foreground="{DynamicResource Brush.Link}" IsVisible="{Binding Instructions.IsLoading}" AutomationProperties.Name="Reading the instructions" />
+        <StackPanel Spacing="8" IsVisible="{Binding Instructions.Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Classes="phone-problem" Text="{Binding Instructions.Problem}" AutomationProperties.LiveSetting="Assertive" />
+          <Button Classes="phone small" Content="Read again" Command="{Binding Instructions.Reload}" IsVisible="{Binding !Instructions.CanEdit}" />
+        </StackPanel>
+        <StackPanel Spacing="8" IsVisible="{Binding Instructions.Theirs, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Classes="phone-caption" Text="The newer text:" />
+          <Border Classes="phone-code"><SelectableTextBlock Classes="phone-mono" Text="{Binding Instructions.Theirs}" /></Border>
+          <Button Classes="phone small" Content="Use the newer text" Command="{Binding Instructions.UseTheirs}" />
+        </StackPanel>
+        <TextBlock Classes="phone-text" Text="Nothing is set here yet. Agents read this text when they start, such as: Run the tests before you open a pull request." IsVisible="{Binding Instructions.IsUnset}" />
+        <TextBox x:Name="Words" Classes="phone" Text="{Binding Instructions.Draft}" AcceptsReturn="True" TextWrapping="Wrap" TextInputOptions.ReturnKeyType="Return" IsEnabled="{Binding Instructions.CanEdit}"
+                 MinHeight="{DynamicResource Phone.Prose.MinHeight}" MaxHeight="{DynamicResource Phone.Prose.MaxHeight}" AutomationProperties.Name="Standing instructions" />
+        <TextBlock Classes="phone-caption count" Classes.long="{Binding Instructions.IsLong}" Text="{Binding Instructions.Count}" />
+        <TextBlock Classes="phone-caption" Text="{Binding Instructions.Check}" />
+        <TextBlock Classes="phone-text" Text="{Binding Instructions.Status}" AutomationProperties.LiveSetting="Polite" IsVisible="{Binding Instructions.Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button Classes="phone small danger" Margin="0,16,0,0" Content="Clear these instructions" Command="{Binding Instructions.Clear}" IsVisible="{Binding Instructions.CanClear}" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

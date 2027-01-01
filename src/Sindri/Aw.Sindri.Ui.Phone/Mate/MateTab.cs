@@ -10,7 +10,7 @@ namespace Aw.Sindri.Ui.Phone.Mate;
 /// The Mate tab: the chat, and the Mate's terminal one tap away. On the closed phone the terminal covers the chat; on the open one it stands beside it.
 /// Only what a person sees reads or streams.
 /// </summary>
-internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposable
+internal sealed partial class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposable
 {
     // what of the chat decides how the page looks
     private static readonly string[] _retold = [nameof(ChatTalk.HasNoChat), nameof(ChatTalk.Draft), nameof(ChatTalk.Note), nameof(ChatTalk.IsAsking)];
@@ -22,15 +22,20 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
     /// <summary>The tab over its two parts.</summary>
     /// <param name="mate">Where the Mate stands, Start and Restart, and its terminal.</param>
     /// <param name="chat">The chat.</param>
-    internal MateTab(PhoneMateViewModel mate, ChatTalk chat)
+    /// <param name="ports">What the sheet and the questions to the Mate need.</param>
+    internal MateTab(PhoneMateViewModel mate, ChatTalk chat, MatePorts ports)
     {
         (Mate, Chat) = (mate, chat);
+        Asks = new MateAsksViewModel(ports);
+        Orchestrator = new MateOrchestratorViewModel(ports, mate, Asks);
+        Chips = [.. MateWords.Chips.Select(c => new PhoneChoice(c.Label, IsOn: false, new PhoneCommand(() => Chat.Draft = c.Prompt)))];
         Mate.WantsTerminal = false;
         OpenTerminal = new PhoneCommand(() => Open(on: true));
         Back = new PhoneCommand(() => Open(on: false));
         Mate.PropertyChanged += OnMate;
         Chat.PropertyChanged += OnChat;
         Chat.Lines.CollectionChanged += OnLines;
+        Asks.PropertyChanged += OnAsks;
         Follow();
     }
 
@@ -187,7 +192,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
                 MateChatWords.Subject)
             {
                 ReadOlder = (before, conversation, cancellationToken) => context.Api.GetOlderMateMessages(context.Address(), before, conversation, cancellationToken),
-            });
+            }, MatePorts.For(context));
             mate = null; // why: the tab disposes it from here on
             return tab;
         }
@@ -202,6 +207,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
     {
         _on = on;
         Mate.Shown(on);
+        Asks.Shown(on);
         Follow();
     }
 
@@ -211,6 +217,8 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
         Mate.PropertyChanged -= OnMate;
         Chat.PropertyChanged -= OnChat;
         Chat.Lines.CollectionChanged -= OnLines;
+        Asks.PropertyChanged -= OnAsks;
+        Asks.Dispose();
         Mate.Dispose();
     }
 
@@ -229,6 +237,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
         }
 
         _starting = Mate.IsStarting;
+        Orchestrator.MateChanged();
         if (string.Equals(e.PropertyName, nameof(PhoneMateViewModel.IsRunning), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(PhoneMateViewModel.IsKnownStopped), StringComparison.Ordinal))
         {
             Follow();   // why: it tells too
@@ -237,6 +246,12 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
         {
             Retell();
         }
+    }
+
+    private void OnAsks(object? sender, PropertyChangedEventArgs e)
+    {
+        OnChanged(nameof(ShowsAsks));
+        OnChanged(nameof(AsksLabel));
     }
 
     private void OnLines(object? sender, NotifyCollectionChangedEventArgs e) => Retell();
@@ -265,7 +280,7 @@ internal sealed class MateTab : ObservableObject, IPhoneTab, IChatHost, IDisposa
 
     private void Retell()
     {
-        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(Tools), nameof(ShowsChat), nameof(BackLabel), nameof(BackName), nameof(ShowsBox), nameof(IChatHost.ShowsFoot), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain), nameof(ActionIsMain), nameof(ChatMayScroll), nameof(ChatLeads), nameof(AskingIsMain)])
+        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(Tools), nameof(ShowsChat), nameof(BackLabel), nameof(BackName), nameof(ShowsBox), nameof(IChatHost.ShowsFoot), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain), nameof(ActionIsMain), nameof(ChatMayScroll), nameof(ChatLeads), nameof(AskingIsMain), nameof(OffersAction), nameof(OffersSheet), nameof(ShowsChips), nameof(ShowsAsks), nameof(AsksLabel), nameof(ShowsNote)])
         {
             OnChanged(name);
         }

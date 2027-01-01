@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aw.Sindri.Ui.Phone.Mate"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.MateOrchestratorSheet"
+             x:DataType="m:MateOrchestratorViewModel"
+             Classes="column">
+  <!-- What runs as the Mate, and what its owner can change. The two that stop something stand apart, under the rest. -->
+  <UserControl.Styles>
+    <Style Selector="Button.danger TextBlock.phone-body"><Setter Property="Foreground" Value="{DynamicResource Brush.Error}" /></Style>
+  </UserControl.Styles>
+  <StackPanel Margin="0,8" Spacing="16">
+    <StackPanel Spacing="4">
+      <TextBlock Classes="phone-caption" Text="Running now" />
+      <TextBlock Classes="phone-strong" Text="{Binding Summary}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock Classes="phone-text" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+    <Border Classes="phone-card">
+      <StackPanel>
+        <Button Classes="phone row" Command="{Binding OpenModel}">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Classes="phone-body" Text="Change the model" />
+            <TextBlock Classes="phone-caption" Text="Another agent or model goes on as the Mate." />
+          </StackPanel>
+        </Button>
+        <Button Classes="phone row" Command="{Binding OpenInstructions}">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Classes="phone-body" Text="Standing instructions" />
+            <TextBlock Classes="phone-caption" Text="What every agent is told, and what each board adds." />
+          </StackPanel>
+        </Button>
+        <Button Classes="phone row" Command="{Binding OpenAsks}" Content="{Binding Asks.Banner}" IsVisible="{Binding Asks.HasAny}" />
+      </StackPanel>
+    </Border>
+    <Border Classes="phone-card">
+      <StackPanel>
+        <Button Classes="phone row" Command="{Binding Restart}">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Classes="phone-body" Text="{Binding RestartLabel}" />
+            <TextBlock Classes="phone-caption" Text="Goes on with the conversation it had." />
+          </StackPanel>
+        </Button>
+        <Button Classes="phone row danger" Command="{Binding Fresh}">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Classes="phone-body" Text="Start fresh" />
+            <TextBlock Classes="phone-caption" Text="Begins a new conversation. The Mate forgets this one." />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>
