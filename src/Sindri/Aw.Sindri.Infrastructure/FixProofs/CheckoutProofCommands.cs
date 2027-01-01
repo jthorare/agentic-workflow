@@ -178,7 +178,7 @@ internal sealed class CheckoutProofCommands(ISindriHome home, IToolRunner runner
     private Dictionary<string, string?> Variables(ProofCommandAsk ask, string written)
     {
         var variables = new Dictionary<string, string?>(StringComparer.Ordinal);
-        foreach (var name in (environment?.Invoke() ?? ChildEnvironment.Current()).Keys)
+        foreach (var name in environment is null ? ChildEnvironment.Names() : [.. environment().Keys])
         {
             if (!_kept.Contains(name, StringComparer.Ordinal) && ask.Config.AllowedEnvKeys?.Contains(name, StringComparer.Ordinal) != true)
             {
