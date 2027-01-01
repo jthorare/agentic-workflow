@@ -234,6 +234,6 @@ public sealed class UsageReadCacheTests : IDisposable
         _ = await reader.Between(_from, _to, Token);   // and is written again, whole
 
         Expect.Equal(2L, Count(db, "SELECT COUNT(*) FROM messages"));
-        Expect.Equal(1L, Count(db, "PRAGMA user_version"));
+        Expect.Equal(2L, Count(db, "PRAGMA user_version"));
     }
 }

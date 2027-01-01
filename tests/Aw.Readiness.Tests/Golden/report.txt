@@ -29,12 +29,12 @@ pass  TS-2 (L3) Integration tests exist (integration lane): 1 test files in the 
 pass  TS-3 (L3) Tests runnable locally (one command): AGENTS.md lists 'dotnet test --solution AgenticWorkflow.slnx'
 pass  TS-4 (L4) Fast CI feedback (PR CI, affected areas, lane budgets): CI is configured to run dotnet test on pull_request with changed-area detection and the per-test lane cap (config only: no run or its time is checked)
 pass  TS-5 (L4) Flaky test detection (quarantine): quarantine job in: .github/workflows/ci.yml
-pass  DOC-1 (L2) AGENTS.md (covers the C# build): AGENTS.md present and lists dotnet commands
+pass  DOC-1 (L2) AGENTS.md (covers the C# build): AGENTS.md lists dotnet commands (104 bytes); each .agents/rules/*.md is within 20480 bytes
 pass  DOC-2 (L1) README: README.md present
-pass  DOC-3 (L4) Documentation freshness checked automatically: sync-rules --check in: .github/workflows/ci.yml; the AGENTS.md command executor (W8) isn't built yet
+pass  DOC-3 (L4) Documentation freshness checked automatically: CI runs scripts/sync-rules.sh --check, scripts/check-serena-config.sh, scripts/check-doc-budgets.sh
 pass  DE-1 (L2) Devcontainer: .devcontainer/devcontainer.json present
 pass  DE-2 (L2) Environment template: .env.example present
-pass  DE-3 (L2) Local services setup: setup.sh present
+pass  DE-3 (L2) Local services setup: setup.sh present and .serena/project.yml lists the C# server
 pass  OBS-1 (L3) Structured logging (one shared JSON-lines logger): Aw.Kernel.Telemetry has a logger provider: src/Aw.Kernel.Telemetry/JsonLinesLoggerProvider.cs
 pass  OBS-2 (L3) Distributed tracing (OpenTelemetry spans): Aw.Kernel.Telemetry has a tracer provider: src/Aw.Kernel.Telemetry/TelemetryRuntime.cs
 pass  OBS-3 (L3) Metrics collection (OpenTelemetry meters): Aw.Kernel.Telemetry has a meter provider: src/Aw.Kernel.Telemetry/TelemetryRuntime.cs

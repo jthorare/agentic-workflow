@@ -31,6 +31,7 @@ public sealed class HomeDecisionsServiceTests
     private readonly FakeSource _reviews = new("reviews");
     private readonly FakeSource _boards = new("boards");
     private readonly HomeSourceBoard _board;
+    private readonly Testing.PhonePush.FakePhoneSends _phones = new();
     private readonly HomeDecisionsService _service;
     private LeaseGrant? _grant;
     private long _projected;
@@ -38,7 +39,8 @@ public sealed class HomeDecisionsServiceTests
     public HomeDecisionsServiceTests()
     {
         _board = new HomeSourceBoard(_v.Slice.Clock);
-        _service = new HomeDecisionsService([_reviews, _boards], new SqliteHomeView(_v.Views), _v.Views, _v.Progress, _board, new HomeRowWriter(_v.Slice.Store, _v.Slice.Events), _v.Slice.Clock);
+        _service = new HomeDecisionsService([_reviews, _boards], new SqliteHomeView(_v.Views), _v.Views, _v.Progress, _board,
+            new HomeDecisionWriter(new HomeRowWriter(_v.Slice.Store, _v.Slice.Events), _phones), _v.Slice.Clock);
         _v.Publish(stalledAt: null);
     }
 
@@ -62,6 +64,7 @@ public sealed class HomeDecisionsServiceTests
         Assert.Equal(HomeState.Open, row.State);
         Assert.False(first.Idle);
         Assert.True(second.Idle);
+        Assert.Equal(("jthorare/agentic-workflow", 3120), Assert.Single(_phones.Reviews));
     }
 
     [Fact]

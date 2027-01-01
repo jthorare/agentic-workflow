@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Testing;
@@ -12,6 +13,37 @@ namespace Aw.Sindri.Tests.Launch;
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class EmptyBoxTests
 {
+    [Theory(Timeout = 60_000)]
+    [InlineData("codex", "You can press Esc to interrupt the build.\n", "› \u001b[2mAsk Codex to do anything\u001b[0m", true)]
+    [InlineData("codex", "• Working (10s • esc to interrupt)\n", "› ", false)]
+    [InlineData("antigravity", "", ">", true)]
+    [InlineData("antigravity", "", "> Try \"run the tests\"", false)]
+    public async Task Only_the_live_prompt_proves_idle(string provider, string above, string box, bool idle)
+    {
+        using var home = new TempHome();
+        var terminal = Captured(home.Path, above + "\n────\n" + box + "\n────\n? for shortcuts\n");
+        Assert.Equal(idle, await terminal.HasIdlePrompt(A.FirstLaunchId, AgentId.From(provider), TestContext.Current.CancellationToken));
+    }
+
+    [Theory(Timeout = 60_000)]
+    [InlineData("› new draft")]
+    [InlineData("> Try \"run the tests\"")]
+    public async Task A_draft_visible_at_send_time_prevents_typing(string box)
+    {
+        using var home = new TempHome();
+        var terminal = Captured(home.Path, "────\n" + box + "\n────\n? for shortcuts\n");
+        Assert.Equal(CardReplySend.Draft, await terminal.Send(A.FirstLaunchId, "wake", TestContext.Current.CancellationToken));
+        Assert.False(File.Exists(Path.Combine(home.Path, "typed")));
+    }
+
+    private static TmuxCardReplyTerminal Captured(string home, string screen)
+    {
+        var script = Path.Combine(home, "tmux");
+        File.WriteAllText(Path.Combine(home, "screen"), screen);
+        _ = ExecutableScript.Write(script, $"cd '{home}'\ncase \" $* \" in *' display-message '*) echo '0 0';; *' capture-pane '*) cat screen;; *) touch typed;; esac");
+        return new TmuxCardReplyTerminal(new TmuxSessionHost(new TmuxHostOptions(script, "private")), home, new FakeLaunchFiles());
+    }
+
     [Theory(Timeout = 60_000)]
     [InlineData("", true)]
     [InlineData("my own words", false)]

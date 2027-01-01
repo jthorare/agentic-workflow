@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.NeedsYou;
+using Aw.Sindri.Core.Triage;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.WaitingNotices;
 
@@ -29,12 +30,18 @@ internal sealed class TellWaitingService(
         }
 
         // why: the questions are told when the asking agents can't be read; the read's error is still the answer
-        var told = await Tell(waits.Value.Waits, now, cancellationToken).ConfigureAwait(false);
+        var told = await Tell(waits.Value.Waits, waits.Value.Unread is not null, now, cancellationToken).ConfigureAwait(false);
         return waits.Value.Unread is { } unread ? unread : told;
     }
 
-    private async ValueTask<Result<TellWaitingResponse>> Tell(IReadOnlyList<Wait> waits, DateTimeOffset now, CancellationToken cancellationToken)
+    private async ValueTask<Result<TellWaitingResponse>> Tell(IReadOnlyList<Wait> waits, bool partial, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        var total = waits.DistinctBy(static w => w.Key, StringComparer.Ordinal).Count();
+        foreach (var teller in partial ? [] : tellers)
+        {
+            await teller.Still(total, cancellationToken).ConfigureAwait(false);
+        }
+
         var claimed = await Claim(waits, cancellationToken).ConfigureAwait(false);
         if (claimed.IsError)
         {
@@ -47,13 +54,44 @@ internal sealed class TellWaitingService(
             return new TellWaitingResponse(0);
         }
 
-        var batch = Batch(untold, now);
+        var batch = await Batch(untold, now, cancellationToken).ConfigureAwait(false);
+        batch = batch with { Total = total, Partial = partial };
         foreach (var teller in tellers)
         {
             await teller.Tell(batch, cancellationToken).ConfigureAwait(false);
         }
 
         return new TellWaitingResponse(untold.Count);
+    }
+
+    private async ValueTask<WaitingBatch> Batch(IReadOnlyList<IGrouping<string, Wait>> groups, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var batch = Banner(groups, now);
+        if (groups.Count != 1 || groups[0].Skip(1).Any())
+        {
+            return batch;
+        }
+
+        var single = groups[0].First();
+        var row = single.Row;
+        return batch with
+        {
+            HighRisk = await HighRisk(row, cancellationToken).ConfigureAwait(false),
+            Title = row?.Title,
+            Summary = row?.Reason,
+            Target = single.Card?.Card.Value,
+        };
+    }
+
+    private async ValueTask<bool> HighRisk(NeedsYouRow? row, CancellationToken cancellationToken)
+    {
+        if (row?.Kind != NeedsYouKind.Question)
+        {
+            return true;
+        }
+
+        var triage = await views.Get<InboxTriageRow>(ViewNames.InboxTriage, row.Id.Value, cancellationToken).ConfigureAwait(false);
+        return triage.IsError || triage.Value is not { Risk: TriageRisk.Low };
     }
 
     private async ValueTask<Result<(IReadOnlyList<Wait> Waits, Error? Unread)>> Waits(DateTimeOffset now, CancellationToken cancellationToken)
@@ -101,7 +139,7 @@ internal sealed class TellWaitingService(
         return untold;
     }
 
-    private static WaitingBatch Batch(IReadOnlyList<IGrouping<string, Wait>> waiting, DateTimeOffset now)
+    private static WaitingBatch Banner(IReadOnlyList<IGrouping<string, Wait>> waiting, DateTimeOffset now)
     {
         var cards = waiting.Select(static g => g.Select(static w => w.Card).FirstOrDefault(static c => c is not null)).ToList();
         var names = new SortedSet<string>(cards.OfType<WaitingCard>().Select(static c => c.Board), StringComparer.Ordinal);
