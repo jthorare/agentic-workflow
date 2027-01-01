@@ -6,10 +6,13 @@ using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>Reads a card's brief from its column's rule and the workflows that are active now.</summary>
-internal sealed class ColumnBriefs(BoardBindings store, ICardColumnEntry entries) : ICardColumnBrief
+/// <summary>Reads a card's brief from its column's rule, active offered workflows and configured scoped memories.</summary>
+internal sealed class ColumnBriefs(BoardBindings store, ICardColumnEntry entries, IColumnMemoryRecall? memoryRecall = null) : ICardColumnBrief
 {
-    public async ValueTask<Result<CardColumnBrief?>> Current(BoardCardDetail card, CancellationToken cancellationToken)
+    public ValueTask<Result<CardColumnBrief?>> Current(BoardCardDetail card, CancellationToken cancellationToken) =>
+        Current(card, includeMemories: true, cancellationToken);
+
+    public async ValueTask<Result<CardColumnBrief?>> Current(BoardCardDetail card, bool includeMemories, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(card);
         var rules = await store.Views.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, card.Card.Board.Value, cancellationToken).ConfigureAwait(false);
@@ -19,11 +22,51 @@ internal sealed class ColumnBriefs(BoardBindings store, ICardColumnEntry entries
         }
 
         var entry = await entries.Current(card, cancellationToken).ConfigureAwait(false);
-        var offered = entry.IsError ? entry.Error : await Offered(rule.Workflows ?? [], cancellationToken).ConfigureAwait(false);
-        return offered.IsError
-            ? offered.Error
-            : new CardColumnBrief(entry.Value.Column, entry.Value.Entry, rule.Skills is { Count: > 0 }, rule.Guidance, offered.Value);
+        if (entry.IsError)
+        {
+            return entry.Error;
+        }
+
+        var offered = await Offered(rule.Workflows ?? [], cancellationToken).ConfigureAwait(false);
+        if (offered.IsError)
+        {
+            return offered.Error;
+        }
+
+        var facts = includeMemories
+            ? await Recalled(card, rule, cancellationToken).ConfigureAwait(false)
+            : Results.Success<IReadOnlyList<string>?>(value: null);
+        return facts.IsError
+            ? facts.Error
+            : new CardColumnBrief(entry.Value.Column, entry.Value.Entry, rule.Skills is { Count: > 0 }, rule.Guidance, offered.Value)
+            {
+                ScopedFacts = facts.Value is { Count: > 0 } ? facts.Value : null,
+            };
     }
+
+    private async ValueTask<Result<IReadOnlyList<string>?>> Recalled(BoardCardDetail card, BoardBindingRow rule, CancellationToken cancellationToken)
+    {
+        if (memoryRecall is null || rule.MemoryNames is not { Count: > 0 } memoryNames)
+        {
+            return Results.Success<IReadOnlyList<string>?>(value: null);
+        }
+
+        var board = await store.Views.Get<BoardRow>(ViewNames.Boards, card.Card.Board.Value, cancellationToken).ConfigureAwait(false);
+        if (board.IsError)
+        {
+            return board.Error;
+        }
+
+        var repo = board.Value?.Repo;
+        var query = QueryFor(card.Card, repo);
+        var recalled = await memoryRecall
+            .Recall(memoryNames, query, repo, rule.MemoryLimit ?? BoardBindings.DefaultMemoryLimit, cancellationToken)
+            .ConfigureAwait(false);
+        return recalled.IsError ? recalled.Error : Results.Success<IReadOnlyList<string>?>(recalled.Value);
+    }
+
+    private static string QueryFor(BoardCardRow card, string? repo) =>
+        string.Join(' ', new[] { repo, card.Column, card.Title, card.IssueKey }.Where(static s => !string.IsNullOrWhiteSpace(s)));
 
     // why: a workflow that was turned off or deleted since can't be called, so the agent doesn't hear of it
     private async ValueTask<Result<IReadOnlyList<ColumnWorkflow>>> Offered(IReadOnlyList<WorkflowSlug> slugs, CancellationToken cancellationToken)

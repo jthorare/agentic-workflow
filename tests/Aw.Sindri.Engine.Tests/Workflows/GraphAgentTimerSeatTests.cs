@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
 using Aw.Sindri.Testing.Launch;
 using Temporalio.Activities;
 using Temporalio.Client;

@@ -48,6 +48,10 @@ public sealed record ProjectCard(
     bool Synced,
     long Version)
 {
+    /// <summary>The issue-linked PRs used to build Truth. Repos alone do not establish project membership.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> LinearPullUrls { get; init; } = [];
+
     /// <summary>What Sindri's own PR, item and agent data says about the project (issue 3718); empty until read.</summary>
     public ProjectTruth Truth { get; init; } = ProjectTruth.Empty;
 

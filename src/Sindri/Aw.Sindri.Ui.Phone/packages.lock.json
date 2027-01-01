@@ -81,6 +81,13 @@
           "Vogen": "[8.0.7, 8.0.7]"
         }
       },
+      "aw.sindri.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Vogen": "[8.0.7, 8.0.7]"
+        }
+      },
       "aw.sindri.ui": {
         "type": "Project",
         "dependencies": {
@@ -89,6 +96,7 @@
           "Avalonia.Themes.Fluent": "[12.1.6, 12.1.6]",
           "Aw.Kernel": "[1.0.0, )",
           "Aw.Redaction": "[1.0.0, )",
+          "Aw.Sindri.Contracts": "[1.0.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.12, 10.0.12]"
         }
       },

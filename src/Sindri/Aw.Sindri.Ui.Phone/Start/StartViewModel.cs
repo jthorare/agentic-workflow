@@ -160,6 +160,25 @@ internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDis
     /// <summary>The form left the screen; what it holds stays.</summary>
     public void Dispose() => _open = false;
 
+    internal void Prefill(string? repo, string? prompt)
+    {
+        if (IsStarting || IsUnsure || Prompt.Length != 0)
+        {
+            return;
+        }
+
+        if (repo is not null)
+        {
+            _picked = true;
+            PickRepo(repo);
+        }
+
+        if (prompt is not null)
+        {
+            Prompt = prompt;
+        }
+    }
+
     private async Task Read()
     {
         var before = NoForm;

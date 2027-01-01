@@ -12,6 +12,8 @@ namespace Aw.Hooks.Infrastructure;
 /// </summary>
 internal sealed class ProcessRunner : IProcessRunner
 {
+    internal ProcessTreeWatchdog.GroupSignals? Signals { get; init; }
+
     private const int CouldNotStartCode = 127;
     private const int TimedOutCode = 124;
 
@@ -19,6 +21,11 @@ internal sealed class ProcessRunner : IProcessRunner
     {
         ArgumentNullException.ThrowIfNull(request);
         var startInfo = BuildStartInfo(request);
+
+        if (OperatingSystem.IsMacOS() || OperatingSystem.IsLinux())
+        {
+            return await ProcessTreeWatchdog.Run(startInfo, request, Signals, cancellationToken).ConfigureAwait(false);
+        }
 
         Process process;
         try
@@ -32,6 +39,7 @@ internal sealed class ProcessRunner : IProcessRunner
 
         using (process)
         {
+            using var job = ChildJob.Attach(process);
             return await RunStartedAsync(process, request, cancellationToken).ConfigureAwait(false);
         }
     }
@@ -131,7 +139,7 @@ internal sealed class ProcessRunner : IProcessRunner
             timedOut);
     }
 
-    private static async Task StopAndDrainPumpsAsync(
+    internal static async Task StopAndDrainPumpsAsync(
         CancellationTokenSource stopPumping,
         Task allPumps,
         TimeSpan limit,
@@ -165,7 +173,7 @@ internal sealed class ProcessRunner : IProcessRunner
         }
     }
 
-    private static async Task<byte[]> DrainStreamAsync(Stream source, CancellationToken stopToken)
+    internal static async Task<byte[]> DrainStreamAsync(Stream source, CancellationToken stopToken)
     {
         using var buffer = new MemoryStream();
         try

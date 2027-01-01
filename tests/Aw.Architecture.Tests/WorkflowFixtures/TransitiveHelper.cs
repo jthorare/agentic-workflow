@@ -14,7 +14,13 @@ internal sealed class TransitiveHelper
 
     internal static Func<Task> Later(CancellationToken token) => () => Task.Run(static () => { }, token);
 
-    internal static Guid Argument() => Guid.NewGuid();
+    internal static Guid Argument()
+    {
+        _ = File.Exists("fixture");
+        _ = Environment.GetEnvironmentVariable("FIXTURE");
+        using var process = Process.Start("fixture");
+        return Guid.NewGuid();
+    }
 
     internal static DateTime Uncalled() => DateTime.UtcNow;
 

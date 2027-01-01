@@ -9,7 +9,7 @@ namespace Aw.Sindri.Features.GetWorkshopXray;
 /// <param name="RunId">The workshop run's id.</param>
 /// <param name="FrontDoorUrl">The loopback reverse-proxy front-door URL when active, or null. Never contains the proxy auth token.</param>
 /// <param name="OtelEndpoint">The loopback OTLP endpoint URL when active, or null. Never contains the bearer token.</param>
-/// <param name="SpanCount">Total number of normalized spans currently held in the receiver's bounded ring.</param>
+/// <param name="SpanCount">Buffered OTLP spans, or the number of FrontDoor HTTP requests when the receiver is empty.</param>
 /// <param name="Entries">Correlated HTTP/trace entries, newest first.</param>
 internal sealed record GetWorkshopXrayResponse(
     WorkshopRunId RunId,

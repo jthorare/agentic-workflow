@@ -4,6 +4,7 @@ The control plane: the CLI and HTTP host, the ledger, the workflow engine's adap
 
 | Project | Holds |
 |---|---|
+| `Aw.Sindri.Contracts` | What goes over the wire: records, route and error-code constants, no logic |
 | `Aw.Sindri.Core` | Domain types, ports, errors, the graph spec |
 | `Aw.Sindri.Features` | One folder per use case |
 | `Aw.Sindri.Infrastructure` | SQLite, git, agent launch, sandbox adapters |

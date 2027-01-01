@@ -1,3 +1,4 @@
+using System.IO.Pipelines;
 using System.Net;
 using System.Text;
 using Aw.Kernel;
@@ -22,6 +23,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Proxy;
 
@@ -184,7 +186,7 @@ public sealed class LlmProxyServiceTests
         launches.Put(LaunchId.From(ValidLaunchId), new Dictionary<string, string>(StringComparer.Ordinal) { ["OPENAI_BASE_URL"] = "assigned" });
         var credentials = new FakeConnectionSecrets();
         var pointer = credentials.Store(ConnectionName.Parse("anthropic:work").Value, new TokenSet("fixture", RefreshToken: null, ExpiresAt: null)).Value;
-        _ = services.AddLogging().AddSingleton(new LauncherOptions(temp.Path)).AddSingleton<ILaunchSecrets>(launches)
+        _ = services.AddLogging().AddSingleton(TimeProvider.System).AddSingleton(new LauncherOptions(temp.Path)).AddSingleton<ILaunchSecrets>(launches)
             .AddSingleton<ILaunchFiles>(new StubLaunchFiles(valid: true)).AddSingleton<IConnectionSecrets>(credentials)
             .AddSingleton<ISecretPointers>(new PointerSecrets(static _ => null, new FakeToolRunner(ToolRun.Missing)));
         _ = Composition.RegisterProxy(services, name => name switch
@@ -227,14 +229,121 @@ public sealed class LlmProxyServiceTests
         Assert.True((await db.ReserveAsync("next", 100_000, RealTime.NowOffset, ct)).IsSuccess);
     }
 
-    private static LlmProxyService CreateService(TelemetryDatabase db, ILaunchFiles launchFiles, HttpMessageHandler handler) =>
+    [Theory, Trait("Lane", "integration")]
+    [InlineData(null, "oauth-2025-04-20")]
+    [InlineData("oauth-2025-04-20,other", "oauth-2025-04-20,other")]
+    [InlineData("other", "other,oauth-2025-04-20")]
+    public async Task A_claude_subscription_token_goes_out_as_bearer_with_its_beta_flag(string? sent, string expected)
+    {
+        using var temp = new TempDirectory();
+        await using var db = new TelemetryDatabase(Path.Combine(temp.Path, "telemetry.db"), 10m);
+        Assert.True((await db.InitializeAsync(DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken)).IsSuccess);
+        HttpRequestMessage? captured = null;
+        var service = CreateService(db, new StubLaunchFiles(valid: true), new StubHandler(request =>
+        {
+            captured = request;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") };
+        }), secret: "sk-ant-oat01-fixture");
+        var context = Request();
+        if (sent is not null)
+        {
+            context.Request.Headers["anthropic-beta"] = sent;
+        }
+
+        await service.HandleAsync(context, ValidLaunchId, "tok", "anthropic", "v1/messages");
+
+        Assert.NotNull(captured);
+        Assert.Equal(("Bearer", "sk-ant-oat01-fixture"), (captured.Headers.Authorization?.Scheme, captured.Headers.Authorization?.Parameter));
+        Assert.False(captured.Headers.Contains("x-api-key"));
+        Assert.Equal(expected, string.Join(',', captured.Headers.GetValues("anthropic-beta")));
+    }
+
+    /// <summary>The final count comes after the text, when the provider has already billed it: cutting there would only lose the ending.</summary>
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_response_that_costs_more_than_its_reserve_is_forwarded_whole_and_settled_at_its_real_cost()
+    {
+        using var temp = new TempDirectory();
+        var ct = TestContext.Current.CancellationToken;
+        var file = Path.Combine(temp.Path, "telemetry.db");
+        await using var db = new TelemetryDatabase(file, 10m);
+        Assert.True((await db.InitializeAsync(DateTimeOffset.UnixEpoch, ct)).IsSuccess);
+        const string Body = "data: {\"type\":\"message_start\",\"message\":{\"model\":\"claude-sonnet-4\",\"usage\":{\"input_tokens\":10,\"output_tokens\":1}}}\n\n" +
+            "data: {\"type\":\"message_delta\",\"usage\":{\"output_tokens\":100000}}\n\n" +
+            "data: {\"type\":\"message_stop\"}\n\n";
+        var service = CreateService(db, new StubLaunchFiles(valid: true), new StubHandler(static _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Body, Encoding.UTF8, "text/event-stream") }));
+        var context = Request();
+
+        await service.HandleAsync(context, ValidLaunchId, "tok", "anthropic", "v1/messages");
+
+        Assert.Equal(Body, Encoding.UTF8.GetString(((MemoryStream)context.Response.Body).ToArray()));
+        Assert.Equal((1_500_030L, 1_500_030L, null), await Settled(file, ct));
+    }
+
+    [Fact(Timeout = 30_000), Trait("Lane", "integration")]
+    public async Task A_stream_whose_lease_ran_out_is_cut_at_the_next_heartbeat()
+    {
+        using var temp = new TempDirectory();
+        var ct = TestContext.Current.CancellationToken;
+        var file = Path.Combine(temp.Path, "telemetry.db");
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+        await using var db = new TelemetryDatabase(file, 10m, leaseTtl: TimeSpan.FromSeconds(30));
+        Assert.True((await db.InitializeAsync(time.GetUtcNow(), ct)).IsSuccess);
+        var upstream = new Pipe();
+        var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var service = CreateService(db, new StubLaunchFiles(valid: true), new StubHandler(_ =>
+        {
+            sent.SetResult();   // the heartbeat timer starts before the request goes out
+            return Events(upstream);
+        }), time: time);
+        var call = service.HandleAsync(Request(), ValidLaunchId, "tok", "anthropic", "v1/messages");
+        await sent.Task.WaitAsync(ct);
+
+        time.Advance(TimeSpan.FromMinutes(1));
+        await call.WaitAsync(ct);
+
+        var (cost, actual, error) = await Settled(file, ct);
+        Assert.Equal("Stream interrupted", error);
+        Assert.Equal(cost, actual);
+        Assert.True(actual > 0);
+    }
+
+    private static DefaultHttpContext Request()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Method = "POST";
+        context.Request.ContentType = "application/json";
+        context.Request.Body = new MemoryStream("""{"model":"claude-sonnet-4","max_tokens":20}"""u8.ToArray());
+        context.Response.Body = new MemoryStream();
+        return context;
+    }
+
+    private static HttpResponseMessage Events(Pipe upstream)
+    {
+        var content = new StreamContent(upstream.Reader.AsStream());
+        content.Headers.ContentType = new("text/event-stream");
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+    }
+
+    private static async Task<(long Cost, long Actual, string? Error)> Settled(string file, CancellationToken ct)
+    {
+        await using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={file};Pooling=false");
+        await connection.OpenAsync(ct);
+        await using var query = connection.CreateCommand();
+        query.CommandText = "SELECT cost_micro_usd, actual_micro_usd, error_summary FROM proxy_calls p JOIN quota_reservations q ON q.id=p.reservation_id WHERE q.state=2";
+        await using var row = await query.ExecuteReaderAsync(ct);
+        Assert.True(await row.ReadAsync(ct));
+        return (row.GetInt64(0), row.GetInt64(1), await row.IsDBNullAsync(2, ct) ? null : row.GetString(2));
+    }
+
+    private static LlmProxyService CreateService(TelemetryDatabase db, ILaunchFiles launchFiles, HttpMessageHandler handler, string secret = "real-secret", TimeProvider? time = null) =>
         new(
             launchFiles,
             db,
             new HttpMessageInvoker(handler),
-            static (_, _, _) => Task.FromResult<string?>("real-secret"),
+            (_, _, _) => Task.FromResult<string?>(secret),
             NullLogger<LlmProxyService>.Instance,
-            static events => new ProxyUsage(events));
+            static events => new ProxyUsage(events),
+            time ?? TimeProvider.System);
 
     private sealed class StubLaunchFiles(bool valid) : ILaunchFiles
     {

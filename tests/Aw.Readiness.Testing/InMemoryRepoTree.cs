@@ -1,3 +1,4 @@
+using System.Text;
 using Aw.Readiness.Core.Ports;
 
 namespace Aw.Readiness.Testing;
@@ -33,7 +34,10 @@ public sealed class InMemoryRepoTree : IRepoTree
         _files.ContainsKey(path) || _files.Keys.Any(f => f.StartsWith(path.TrimEnd('/') + "/", StringComparison.Ordinal));
 
     /// <inheritdoc/>
-    public string? ReadText(string path) => _files.GetValueOrDefault(path);
+    public long? ByteLength(string path) => _files.TryGetValue(path, out var text) ? Encoding.UTF8.GetByteCount(text) : null;
+
+    /// <inheritdoc/>
+    public string? ReadText(string path) => ByteLength(path) is <= 1024 * 1024 ? _files[path] : null;
 
     /// <inheritdoc/>
     public IReadOnlyList<string> Files(string directory, string suffix)

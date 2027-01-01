@@ -80,7 +80,7 @@ internal sealed class WorkshopProofApps(WorkshopWorktrees trees, WorkshopStarts 
         bool Run(params string[] args) =>
             git.Run("git", ["--no-replace-objects", "-c", "core.hooksPath=/dev/null", .. args], _checkoutTimeout, options: null, cancellationToken) is { Outcome: ToolOutcome.Exited, ExitCode: 0 };
 
-        return commit.Length is 40 or 64 && commit.All(char.IsAsciiHexDigit)
+        return FixProof.IsCommit(commit)
             && Run("clone", "--local", "--shared", "--no-checkout", "--", repo, folder)
             && Run("-C", folder, "checkout", "--detach", commit, "--");
     }

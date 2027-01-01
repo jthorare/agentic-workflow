@@ -186,6 +186,10 @@
           "minItems": 1,
           "description": "HTTP route prefixes this package serves (e.g. /sindri/); another package's C# string literal starting with one is an http edge."
         },
+        "routeContractFor": {
+          "$ref": "#/$defs/id",
+          "description": "The server whose route constants (<Id>Routes) this contract package holds: its literals of that server's routes are not an http edge."
+        },
         "note": {
           "type": "string",
           "minLength": 1
@@ -282,6 +286,11 @@
                 {
                   "required": [
                     "namespace"
+                  ]
+                },
+                {
+                  "required": [
+                    "routeContractFor"
                   ]
                 },
                 {

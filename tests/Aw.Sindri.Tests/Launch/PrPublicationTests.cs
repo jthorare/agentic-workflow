@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
 
 namespace Aw.Sindri.Tests.Launch;
 

@@ -23,6 +23,8 @@ records:
     section: "4b.1"
   - id: engineering.csharp.ui-package
     section: "4b.1"
+  - id: engineering.csharp.wire-contract
+    section: "4b.1"
   - id: engineering.csharp.declared-graph
     section: "4b.1a"
   - id: engineering.csharp.compose-registration-only
@@ -104,6 +106,8 @@ records:
   - id: engineering.csharp.one-lane-trait-per-test
     section: "4b.5"
   - id: engineering.csharp.lane-budgets
+    section: "4b.5"
+  - id: engineering.csharp.no-duplicate-test-fakes
     section: "4b.5"
   - id: engineering.csharp.fakes-with-contract-tests
     section: "4b.5"

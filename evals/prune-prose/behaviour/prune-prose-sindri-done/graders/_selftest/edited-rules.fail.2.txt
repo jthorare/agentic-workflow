@@ -1,0 +1,1 @@
+Always explain color changes in the release notes.

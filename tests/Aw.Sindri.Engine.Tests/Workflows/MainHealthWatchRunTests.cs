@@ -24,7 +24,9 @@ using Aw.Sindri.Features.WriteMemoryFact;
 using Aw.Sindri.Infrastructure.Connections;
 using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Infrastructure.Text;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
+using Aw.Sindri.Infrastructure.Workflows.DevServer;
+using Aw.Sindri.Infrastructure.Workflows.Graphs;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Connections;
 using Aw.Sindri.Testing.Memory;
@@ -437,11 +439,12 @@ public sealed class MainHealthWatchRunTests
             var scrubber = new PassThroughScrubber();
             _ = (await new CreateMemoryService(memory, scrubber, clock, callers).Handle(new CreateMemoryRequest("main-health-watch", Description: null), Token)).Value;
             var events = new MemoryEvents(held, ledger, new EventFactory(EventScope.ControlPlane, clock, ids, SliceHarness.Json, callers), clock);
-            var writeFact = new WriteMemoryFactService(memory, embedder, scrubber, clock, ids, callers);
+            var views = new InMemoryViewStore(SliceHarness.Json);
+            var writeFact = new WriteMemoryFactService(memory, embedder, scrubber, clock, ids, callers, views);
             var memoryPort = new WorkflowMemoryPort(
                 new SearchMemoryService(memory, embedder, clock),
                 writeFact,
-                new ForgetMemoryFactService(memory, clock, events, callers),
+                new ForgetMemoryFactService(memory, clock, events, callers, views),
                 callers,
                 new InMemoryWorkflowRunStore(clock),
                 clock);

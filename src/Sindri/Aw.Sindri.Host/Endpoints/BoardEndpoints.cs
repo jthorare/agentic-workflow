@@ -1,4 +1,5 @@
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Boards.Settings;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Features.Boards;
@@ -102,7 +103,17 @@ internal static class BoardEndpoints
     {
         _ = group.MapPost("/boards/{board}/bindings", static async Task<IResult> (string board, SaveBoardBindingBody body, string? fence, IService<SaveBoardBindingRequest, BoardBindingResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
-            var written = await service.Handle(new SaveBoardBindingRequest(board, body.Column, body.Event, body.Workflow, body.ActionName, body.Filter, body.InputMap, body.OutcomeDestination, body.Id, body.Skills, body.MaxAutoEntries, body.OutcomeRoutes) { Guidance = body.Guidance, Workflows = body.Workflows }, ct).ConfigureAwait(false);
+            var request = new SaveBoardBindingRequest(
+                board, body.Column, body.Event, body.Workflow, body.ActionName, body.Filter, body.InputMap,
+                body.OutcomeDestination, body.Id, body.Skills, body.MaxAutoEntries, body.OutcomeRoutes)
+            {
+                Guidance = body.Guidance,
+                Workflows = body.Workflows,
+                MemoryNames = body.MemoryNames,
+                MemoryLimit = body.MemoryLimit,
+                ClearMemoryNames = body.ClearMemoryNames,
+            };
+            var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.BindingWritten(written.Value) : written.ToHttpResult();
         });
         _ = group.MapPost("/boards/{board}/bindings/{binding}/state", static async Task<IResult> (string board, string binding, SetBoardBindingStateBody body, string? fence, IService<SetBoardBindingStateRequest, BoardBindingResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
@@ -112,7 +123,8 @@ internal static class BoardEndpoints
         });
         _ = group.MapPost("/boards/{board}/settings", static async Task<IResult> (string board, SetBoardSettingsBody body, string? fence, IService<SetBoardSettingsRequest, BoardSettingsResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
-            var written = await service.Handle(new SetBoardSettingsRequest(board, body.AutoMove, body.MaxConcurrentAgents), ct).ConfigureAwait(false);
+            var written = await service.Handle(new SetBoardSettingsRequest(board, body.AutoMove, body.MaxConcurrentAgents,
+                body.AutoMergeProven, body.ClosePolicy, body.ProofRunner), ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.BoardSettings(written.Value) : written.ToHttpResult();
         });
         return MapBoardArchiveWrites(group);
@@ -187,11 +199,15 @@ internal static class BoardEndpoints
         int? MaxAutoEntries = null,
         IReadOnlyDictionary<string, string>? OutcomeRoutes = null,
         string? Guidance = null,
-        IReadOnlyList<string>? Workflows = null);
+        IReadOnlyList<string>? Workflows = null,
+        IReadOnlyList<string>? MemoryNames = null,
+        int? MemoryLimit = null,
+        bool ClearMemoryNames = false);
 
     internal sealed record SetBoardBindingStateBody(bool Paused = false, bool Disabled = false);
 
-    internal sealed record SetBoardSettingsBody(bool? AutoMove = null, int? MaxConcurrentAgents = null);
+    internal sealed record SetBoardSettingsBody(bool? AutoMove = null, int? MaxConcurrentAgents = null,
+        bool? AutoMergeProven = null, BoardClosePolicy? ClosePolicy = null, ProofRunnerConfig? ProofRunner = null);
 
     internal sealed record ArchiveBoardBody(bool Archived = true);
 

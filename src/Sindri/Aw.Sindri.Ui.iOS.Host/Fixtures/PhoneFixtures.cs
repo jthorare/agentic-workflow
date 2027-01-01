@@ -37,6 +37,8 @@ internal static partial class PhoneFixtures
         ["4f-home-not-running"] = static () => StillAway(LinkFailure.SindriNotRunning),
         ["4d-home-no-network"] = () => Home(LinkState.Failed(LinkFailure.Unreachable), hasNetwork: false),
         ["4c-home-lost"] = () => Home(LinkState.Failed(LinkFailure.ConnectionLost, "the network changed.")),
+        ["shell-projects"] = () => Home(LinkState.Connected(7415), "Projects"),
+        ["shell-reviews"] = () => Home(LinkState.Connected(7415), "Reviews"),
         ["6-home"] = () => Home(LinkState.Connected(7415)),
         ["6b-boards-left-behind"] = () => PhoneCardFixtures.LeftBehind(Home(LinkState.Connected(7415))),
         ["7-needs-you"] = () => Home(LinkState.Connected(7415), "Needs You"),
@@ -176,7 +178,7 @@ internal static partial class PhoneFixtures
         var home = new HomeViewModel(_studio, Wait, Skip, show =>
         {
             shows?.Invoke(show);
-            return [.. PhoneTabs.All.Select(k => new PhonePage(k.Label, SampleTab(k.Label, context, sample) ?? k.Make(context), k.View) { Icon = k.Icon, Beside = k.Beside })];
+            return [.. PhoneTabs.All.Select(k => k.Page(context, SampleTab(k.Label, context, sample)))];
         }, banner: new AwayBanner(hasNetwork: () => hasNetwork));
         foreach (var page in home.Pages)
         {

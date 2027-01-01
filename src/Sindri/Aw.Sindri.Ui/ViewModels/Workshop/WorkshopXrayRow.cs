@@ -73,6 +73,18 @@ internal sealed record WorkshopXrayRow(
             return fallback;
         }
 
+        // Session responses fence the scrubbed fields. Decode one Workshop fence only for plain-text display.
+        const string open = "<untrusted source=\"sindri:workshop\">";
+        const string close = "</untrusted>";
+        if (value.StartsWith(open, StringComparison.Ordinal) && value.EndsWith(close, StringComparison.Ordinal))
+        {
+            value = value[open.Length..^close.Length]
+                .Replace("&quot;", "\"", StringComparison.Ordinal)
+                .Replace("&gt;", ">", StringComparison.Ordinal)
+                .Replace("&lt;", "<", StringComparison.Ordinal)
+                .Replace("&amp;", "&", StringComparison.Ordinal);
+        }
+
         var builder = new StringBuilder(Math.Min(value.Length, MaxTextLength));
         foreach (var ch in value)
         {

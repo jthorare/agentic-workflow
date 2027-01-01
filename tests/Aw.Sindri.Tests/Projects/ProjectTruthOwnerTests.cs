@@ -117,7 +117,7 @@ public sealed class ProjectTruthOwnerTests
     [Fact]
     public async Task A_typed_review_login_overrides_the_connections_login()
     {
-        var facts = await FactsWith(new FixedProfile(ProfileWithLogin("typed-login")), Pull("acme/api", 1, "typed-login"));
+        var facts = await FactsWith(new InMemoryProfiles { Live = ProfileWithLogin("typed-login") }, Pull("acme/api", 1, "typed-login"));
 
         var read = await facts.Read(new ProjectSources(["acme/api"], []), Token);
 
@@ -139,11 +139,6 @@ public sealed class ProjectTruthOwnerTests
     {
         public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) =>
             ValueTask.FromResult<Result<LoadedProfile?>>(new Error("SND-PROFILE-099", ErrorKind.Unavailable, "the profile file can't be read"));
-    }
-
-    private sealed class FixedProfile(LoadedProfile profile) : IApprovedProfile
-    {
-        public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) => ValueTask.FromResult<Result<LoadedProfile?>>(profile);
     }
 
     private sealed class CountingAccount(GitHubAccount account) : IGitHubAccount

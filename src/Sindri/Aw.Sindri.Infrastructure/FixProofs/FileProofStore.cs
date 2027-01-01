@@ -3,10 +3,13 @@ using System.Text;
 using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Json;
+using Aw.Redaction;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Infrastructure.Text;
 
 namespace Aw.Sindri.Infrastructure.FixProofs;
 
@@ -15,8 +18,10 @@ namespace Aw.Sindri.Infrastructure.FixProofs;
 /// proof with the newest last, <c language="text">starts</c> a line per start, and <c language="text">old.png</c> and <c language="text">new.png</c> are the newest proof's pictures. A proof's line is written after its pictures.
 /// </summary>
 /// <param name="home">Sindri's home.</param>
-internal sealed class FileProofStore(ISindriHome home) : IProofStore, IDisposable
+/// <param name="ledger">Resolves an interrupted write after restart.</param>
+internal sealed partial class FileProofStore(ISindriHome home, ILedgerStore? ledger = null) : IProofStore, IDisposable
 {
+    private static readonly RedactingScrubber _scrubber = new(Redactor.Default);
     private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(ProofJsonContext.Default);
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -59,34 +64,64 @@ internal sealed class FileProofStore(ISindriHome home) : IProofStore, IDisposabl
 
     public ValueTask<Result<ProofHistory>> History(BoardCardId card, CancellationToken cancellationToken) => Try(() => All(card, cancellationToken), cancellationToken);
 
-    public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, CancellationToken cancellationToken)
+    public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures, CancellationToken cancellationToken) =>
+        Add(proof, pictures, commit: null, cancellationToken);
+
+    public ValueTask<Result<Unit>> Add(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures,
+        ProofCommit? commit, CancellationToken cancellationToken) =>
+        Try(() => Save(proof, pictures, commit, cancellationToken), cancellationToken);
+
+    private async ValueTask<Result<Unit>> Save(FixProof proof, IReadOnlyDictionary<ProofSide, ReadOnlyMemory<byte>> pictures,
+        ProofCommit? commit, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(proof);
-        ArgumentNullException.ThrowIfNull(pictures);
-        return Try<Unit>(async () =>
+        var folder = FolderOf(proof.Card);
+        var recovered = await Recover(folder, cancellationToken).ConfigureAwait(false);
+        if (recovered.IsError)
         {
-            // Freeze takes this same gate. A replacement cannot slip between this read and the append.
-            var check = await ReadCheck(proof.Card, cancellationToken).ConfigureAwait(false);
-            if (check.IsError)
-            {
-                return check.Error;
-            }
+            return recovered.Error;
+        }
 
-            if (!string.Equals(check.Value?.Hash, proof.CheckHash, StringComparison.Ordinal))
-            {
-                return SindriErrors.ProofCheckInvalid.With("The check changed during the proof. Start the proof again");
-            }
+        var validated = await Validate(proof, cancellationToken).ConfigureAwait(false);
+        if (validated.IsError)
+        {
+            return validated.Error;
+        }
 
-            var folder = FolderOf(proof.Card);
-            OwnerOnly.EnsureDirectory(folder);
-            foreach (var side in proof.Pictures)
-            {
-                OwnerOnly.WriteAtomically(PictureOf(folder, side), pictures[side].Span);
-            }
-
-            await OwnerOnly.Append(Path.Combine(folder, "proofs.jsonl"), (byte[])[.. AwJson.Serialize(proof, _json), (byte)'\n'], cancellationToken).ConfigureAwait(false);
+        OwnerOnly.EnsureDirectory(folder);
+        if (commit is { Reuse: true })
+        {
+            await OwnerOnly.Append(Path.Combine(folder, "starts"), "reused\n"u8.ToArray(), cancellationToken).ConfigureAwait(false);
             return Unit.Value;
-        }, cancellationToken);
+        }
+
+        var clean = ProofOutcomeRules.Scrub(proof, _scrubber);
+        if (!ProofOutcomeRules.Valid(clean.Outcomes))
+        {
+            return SindriErrors.ProofOutcomeMissing.With("The redacted evidence exceeds the outcome limits");
+        }
+
+        return await Publish(clean, pictures, commit, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Freeze takes this same gate. A replacement cannot slip between this read and the append.
+    private async ValueTask<Result<Unit>> Validate(FixProof proof, CancellationToken cancellationToken)
+    {
+        if (!ProofOutcomeRules.Valid(proof.Outcomes))
+        {
+            return SindriErrors.ProofOutcomeMissing.With("Invalid comparison fields or evidence reference");
+        }
+
+        if (proof.Kind == ProofKind.VerificationPack)
+        {
+            return await ValidatePack(proof, cancellationToken).ConfigureAwait(false);
+        }
+
+        var check = await ReadCheck(proof.Card, cancellationToken).ConfigureAwait(false);
+        return check.IsError ? check.Error
+            : proof.Kind != ProofKind.FixCheck || !string.Equals(check.Value?.Hash, proof.CheckHash, StringComparison.Ordinal)
+                || ProofRules.Decide(proof.Runs).Verdict != proof.Verdict
+            ? SindriErrors.ProofCheckInvalid.With("The check or runs changed during the proof. Start the proof again")
+            : Unit.Value;
     }
 
     public ValueTask<Result<ReadOnlyMemory<byte>?>> Picture(BoardCardId card, ProofSide side, CancellationToken cancellationToken) => Try(async () =>
@@ -124,6 +159,12 @@ internal sealed class FileProofStore(ISindriHome home) : IProofStore, IDisposabl
 
     private async ValueTask<Result<ProofHistory>> All(BoardCardId card, CancellationToken cancellationToken)
     {
+        var recovered = await Recover(FolderOf(card), cancellationToken).ConfigureAwait(false);
+        if (recovered.IsError)
+        {
+            return recovered.Error;
+        }
+
         List<FixProof> proofs = [];
         foreach (var line in await Lines(Path.Combine(FolderOf(card), "proofs.jsonl"), cancellationToken).ConfigureAwait(false))
         {
@@ -133,7 +174,8 @@ internal sealed class FileProofStore(ISindriHome home) : IProofStore, IDisposabl
                 return proof.Error;
             }
 
-            if (proof.Value is not { Runs: { } runs } entry || entry.Card != card || ProofRules.Decide(runs).Verdict != entry.Verdict)
+            if (proof.Value is not { Runs: { } runs } entry || entry.Card != card || !ProofOutcomeRules.Valid(entry.Outcomes)
+                || !(entry.Kind == ProofKind.FixCheck ? ProofRules.Decide(runs).Verdict == entry.Verdict : ValidPackRow(entry)))
             {
                 return SindriErrors.ProofStoreUnusable.With("The saved verdict does not match the card and runs");
             }
@@ -141,7 +183,9 @@ internal sealed class FileProofStore(ISindriHome home) : IProofStore, IDisposabl
             proofs.Add(entry);
         }
 
-        return new ProofHistory(proofs, (await Lines(Path.Combine(FolderOf(card), "starts"), cancellationToken).ConfigureAwait(false)).Length);
+        var starts = await Lines(Path.Combine(FolderOf(card), "starts"), cancellationToken).ConfigureAwait(false);
+        var reused = starts.Count(static line => string.Equals(line, "reused", StringComparison.Ordinal));
+        return new ProofHistory(proofs, starts.Length - reused) { Reused = reused };
     }
 
     private async ValueTask<Result<T>> Try<T>(Func<ValueTask<Result<T>>> work, CancellationToken cancellationToken)

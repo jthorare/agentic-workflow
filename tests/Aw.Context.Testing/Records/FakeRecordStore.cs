@@ -314,7 +314,10 @@ public sealed class FakeRecordStore : IRecordStore
             lead?.ToRef, lead?.Title, issues.Count(i => i.State == RecordState.Open), issues.Max(i => i.UpdatedAt), project.Description,
             prs.Count(static p => p.State is RecordState.Open or RecordState.Draft),
             [.. prs.Select(static p => p.Key.Value["github:pr/".Length..p.Key.Value.LastIndexOf('/')]).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
-            prs.Count == 0 ? null : prs.Max(static p => p.UpdatedAt ?? p.SyncedAt));
+            prs.Count == 0 ? null : prs.Max(static p => p.UpdatedAt ?? p.SyncedAt))
+        {
+            OpenPrKeys = [.. prs.Where(static p => p.State is RecordState.Open or RecordState.Draft).Select(static p => p.Key)],
+        };
     }
 
     // A PR an issue links to, or one that names an issue's 'known-as' key; live, not withheld, visible, each once.

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Aw.Sindri.Ui (readiness spec §4a "UI", .agents/rules/csharp-architecture.md "The UI package"): the Avalonia views, their view
-       models, the typed client of Sindri's HTTP API and the ports for platform services. It references no Sindri
-       project: its edges to Sindri are the HTTP API (the routes are the http edge in deps.yaml; docs/csharp/
+       models, the typed client of Sindri's HTTP API and the ports for platform services. Of Sindri it
+       references only the wire contract (Aw.Sindri.Contracts): its edges to the server are the HTTP API (the routes are the http edge in deps.yaml; docs/csharp/
        sindri.md), the endpoint record control.json it finds the API by, and auth/human.token, the per-start human
        token it sends. Each platform head (Aw.Sindri.Ui.Desktop) adds Main, composition and one adapter per port. -->
   <PropertyGroup>
@@ -30,6 +30,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../Aw.Kernel/Aw.Kernel.csproj" />
+    <!-- The wire contract it shares with the server: records and constants, no code of Sindri itself. -->
+    <ProjectReference Include="../Aw.Sindri.Contracts/Aw.Sindri.Contracts.csproj" />
     <!-- A marked fault (issue 7048): the page's texts are scrubbed before they are cut short, or half a secret could go out. -->
     <ProjectReference Include="../../Redaction/Aw.Redaction/Aw.Redaction.csproj" />
   </ItemGroup>

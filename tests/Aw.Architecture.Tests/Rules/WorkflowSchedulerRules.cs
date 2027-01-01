@@ -5,7 +5,7 @@ namespace Aw.Architecture.Tests.Rules;
 
 /// <summary>
 /// A type that carries Temporal's [Workflow] attribute runs on the workflow's own deterministic scheduler, so neither it nor anything it calls in its assembly runs on the thread pool, reads the
-/// wall clock or generates a random value (issue 2432). The types are found by the attribute type, never by folder or namespace. <see cref="WorkflowWalk"/> follows the calls method by method, so an
+/// wall clock or generates a random value (issue 2432). Graphs and Scheduling are also checked before any workflow calls them. <see cref="WorkflowWalk"/> follows the calls method by method, so an
 /// activity on the same type as a helper is left alone. A type only a delegate or the Temporal SDK calls carries [WorkflowSchedulerCode]. Read from the IL.
 /// </summary>
 public static class WorkflowSchedulerRules
@@ -55,7 +55,18 @@ public static class WorkflowSchedulerRules
     {
         ArgumentNullException.ThrowIfNull(types);
         var all = types.ToList();
-        return new WorkflowWalk([.. WorkflowTypes(all)], [.. all.Where(static t => t.GetCustomAttributesData().Any(static a => string.Equals(a.AttributeType.Name, Marker, StringComparison.Ordinal)))]);
+        var marked = all.Where(static t => t.GetCustomAttributesData().Any(static a => string.Equals(a.AttributeType.Name, Marker, StringComparison.Ordinal)));
+        return new WorkflowWalk([.. WorkflowTypes(all)], [.. marked], [.. all.Where(InSchedulerNamespace)]);
+    }
+
+    private static bool InSchedulerNamespace(Type type)
+    {
+        const string graphs = EngineBoundaryRules.AllowedNamespace + ".Graphs";
+        const string scheduling = EngineBoundaryRules.AllowedNamespace + ".Scheduling";
+        return string.Equals(type.Namespace, graphs, StringComparison.Ordinal)
+            || string.Equals(type.Namespace, scheduling, StringComparison.Ordinal)
+            || type.Namespace?.StartsWith(graphs + ".", StringComparison.Ordinal) == true
+            || type.Namespace?.StartsWith(scheduling + ".", StringComparison.Ordinal) == true;
     }
 
     private static Type Outermost(Type type) => type.DeclaringType is { } owner ? Outermost(owner) : type;
@@ -140,9 +151,13 @@ public static class WorkflowSchedulerRules
 
     private static Entry[] Others()
     {
+        const string activity = "do I/O in an activity so replay uses its recorded result";
         const string parallel = "start each piece with Workflow.RunTaskAsync and join them with Workflow.WhenAllAsync";
         return
         [
+            new(typeof(File), Member: null, Api: "File", Fix: activity),
+            new(typeof(Process), "Start", "Process.Start", activity),
+            new(typeof(Environment), "GetEnvironmentVariable", "Environment.GetEnvironmentVariable", activity),
             new(typeof(Guid), "NewGuid", "Guid.NewGuid", "use Workflow.NewGuid()"),
             new(typeof(Random), ".ctor", "new Random", "use Workflow.Random"),
             new(typeof(Random), "get_Shared", "Random.Shared", "use Workflow.Random"),

@@ -632,7 +632,8 @@ fi
 
 # --- Permission mode (owner, 2026-10-14): every Claude session starts in bypassPermissions, so lanes never run in
 # different modes (cross-session messages are held across a mode mismatch). After the provider installs, so a fresh
-# ~/.claude/settings.json exists; AW_NO_CLAUDE_BYPASS=1 opts out ---
+# ~/.claude/settings.json exists. AW_NO_CLAUDE_BYPASS=1 skips this default and tells
+# providers/claude/install-hooks.sh to remove the Bash PermissionRequest hook. ---
 if [[ " $PROVIDERS " == *" claude "* ]]; then
   # shellcheck source=config/lib/claude-bypass.sh
   source "$SCRIPT_DIR/config/lib/claude-bypass.sh"
@@ -672,6 +673,11 @@ if [ "$WITH_FLEET" = "1" ]; then
     fi
   done
 fi
+
+# Fold the toolkit hooks into one dispatch per event after all selected installers have run.
+case " $PROVIDERS " in
+  *" claude "*) claude_native_hooks "$WITH_FLEET" ;;
+esac
 
 # --- Claude Code mods (opt-in: ./setup.sh --with-mods): mods/pr-line and mods/my-prs through `claude plugin marketplace add` and
 # `claude plugin install`. Once, not per provider (mods are Claude Code's). Fail-open: a failure warns and setup goes on. ---

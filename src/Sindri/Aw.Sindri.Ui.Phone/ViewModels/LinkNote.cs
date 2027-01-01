@@ -6,6 +6,9 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed class LinkNote : ObservableObject
 {
     private bool _unseen;
+    private static int _externalOpenTaps;
+
+    internal static int ExternalOpenTaps => Volatile.Read(ref _externalOpenTaps);
 
     /// <summary>Gets why it didn't open and its address, or null.</summary>
     public string? Unopened
@@ -36,9 +39,13 @@ internal sealed class LinkNote : ObservableObject
         {
             Say(address, CardLabels.OnlyOnComputer, address.AbsoluteUri);
         }
-        else if (!await open(address, CancellationToken.None).ConfigureAwait(true))
+        else
         {
-            Say(address, CardLabels.LinkFailed, CardLink.Plain(address));
+            _ = Interlocked.Increment(ref _externalOpenTaps);
+            if (!await open(address, CancellationToken.None).ConfigureAwait(true))
+            {
+                Say(address, CardLabels.LinkFailed, CardLink.Plain(address));
+            }
         }
     }
 

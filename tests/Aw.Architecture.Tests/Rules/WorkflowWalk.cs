@@ -26,13 +26,15 @@ internal sealed class WorkflowWalk
     /// <summary>Walks from the workflow types and the marked types.</summary>
     /// <param name="workflows">The types with [Workflow].</param>
     /// <param name="marked">The types with [WorkflowSchedulerCode].</param>
-    public WorkflowWalk(IReadOnlyCollection<Type> workflows, IReadOnlyCollection<Type> marked)
+    /// <param name="scheduler">All types in Graphs and Scheduling, including otherwise unreachable helpers.</param>
+    public WorkflowWalk(IReadOnlyCollection<Type> workflows, IReadOnlyCollection<Type> marked, IReadOnlyCollection<Type> scheduler)
     {
         var own = workflows.SelectMany(IlScan.Bodies).ToList();
         Walk(own.Where(IsEntry), "[Workflow]");
         Walk(own.Where(static m => !MemberNames.IsGenerated(m)), "[Workflow]");
         Walk(own, "[Workflow]");
         Walk(marked.SelectMany(IlScan.Bodies).OrderBy(MemberNames.IsGenerated), "[WorkflowSchedulerCode]");
+        Walk(scheduler.SelectMany(IlScan.Bodies).OrderBy(MemberNames.IsGenerated), "[scheduler namespace]");
     }
 
     /// <summary>The methods reached.</summary>

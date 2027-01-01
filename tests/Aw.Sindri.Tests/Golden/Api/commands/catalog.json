@@ -621,6 +621,23 @@
       "confirm": null
     },
     {
+      "action": "ClearPushAddress",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "DELETE",
+      "route": "/app/push",
+      "cli": "sindri remote status",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "CloseItem:cancelled",
       "class": "desk",
       "allowedCallers": [
@@ -1118,7 +1135,7 @@
       "cli": "sindri memory forget <name> [--fact <id>] [--tag <tag>] [--expired]",
       "ui": "ready",
       "destructive": true,
-      "readsViews": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },
@@ -2917,7 +2934,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/boards/{board}/bindings",
-      "cli": "sindri board binding save <board> --column <column> --event <event> --workflow <slug> [--outcome <column>]",
+      "cli": "sindri board binding save <board> --column <column> --event <event> [--workflow <slug>] [--outcome <column>] [--memory <name>] [--memory-limit <n>] [--clear-memory]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
@@ -3209,12 +3226,28 @@
       "confirm": null
     },
     {
+      "action": "SetPushAddress",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "PUT",
+      "route": "/app/push",
+      "cli": "sindri remote status",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "SetReviewLogin",
       "class": "desk",
       "allowedCallers": [
         "human+terminal",
-        "human",
-        "session"
+        "human"
       ],
       "terminal": false,
       "method": "POST",
@@ -3419,6 +3452,23 @@
       "route": "/sindri/workshop/runs/{run}/stop",
       "cli": "sindri workshop stop <run>",
       "ui": "pending:Workshop",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SubmitPullReview",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/reviews/{owner}/{repo}/{number}/submit",
+      "cli": "sindri",
+      "ui": "ready",
       "destructive": false,
       "readsViews": false,
       "shortcut": null,
@@ -3724,7 +3774,7 @@
       "cli": "sindri memory write <name> <text> [--tag <tag>] [--expires-at <time>]",
       "ui": "ready",
       "destructive": false,
-      "readsViews": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },

@@ -604,6 +604,43 @@ expect "http edges count in the cycle check" 1 "DEPS-CYCLE-001" "Beta -> Gamma -
 d="$(http_fixture http-shell-routes)"; perl -0pi -e 's/(    scan: \[hooks\]\n)/$1    routes: [\/hooks\/]\n/' "$d/deps.yaml"; run "$d"
 expect "a shell node can't serve routes (schema)" 1 "DEPS-SCHEMA-001"
 
+# A contract package holds Beta's route constants (routeContractFor): its literals are no http edge, and a client that uses BetaRoutes is one.
+contract_fixture() { # contract_fixture <name> [<routeContractFor line>]
+  local d; d="$(http_fixture "$1")"
+  LINE="${2-    routeContractFor: Beta}" perl -0pi -e 's/(  - id: Hooks\n)/  - id: BetaContracts\n    kind: package\n    tier: 1\n    projectPrefix: Aw.Beta.Contracts\n    exports: [Aw.Beta.Contracts]\n    src: src\/Beta\/Aw.Beta.Contracts\n$ENV{LINE}\n    note: the wire contract\n$1/; s/^\n(?=    note: the wire contract)//m' "$d/deps.yaml"
+  csproj "$d" src/Beta/Aw.Beta.Contracts/Aw.Beta.Contracts.csproj
+  printf 'public static class BetaRoutes { public const string Status = "/beta/status"; }\n' > "$d/src/Beta/Aw.Beta.Contracts/BetaRoutes.cs"
+  echo "$d"
+}
+
+d="$(contract_fixture contract-exempt)"; run "$d"
+expect "a contract package's literals of its own server's routes are no http edge" 0 "deps: ok"
+
+d="$(contract_fixture contract-not-declared "")"; run "$d"
+expect "without routeContractFor the same literals are an undeclared http edge" 1 "DEPS-EDGE-001" "BetaContracts -> Beta (http)"
+
+d="$(contract_fixture contract-client)"; edge "$d" Gamma Beta http current
+printf 'var s = await http.GetAsync(BetaRoutes.Status, ct);\n' > "$d/src/Beta/Aw.Beta.Ui/Client.cs"; run "$d"
+expect "a client that uses the route constants keeps its http edge current" 0 "deps: ok"
+
+d="$(contract_fixture contract-client-static)"
+printf 'using static Aw.Beta.Contracts.BetaRoutes;\n' > "$d/src/Beta/Aw.Beta.Ui/Client.cs"; run "$d"
+expect "a using static of the route constants is an http edge" 1 "DEPS-EDGE-001" "Gamma -> Beta (http)" "src/Beta/Aw.Beta.Ui/Client.cs:1"
+
+d="$(contract_fixture contract-other-server)"
+perl -0pi -e 's/(  - id: Hooks\n)/  - id: Omega\n    kind: package\n    tier: 3\n    projectPrefix: Aw.Omega\n    src: src\/Omega\n    routes: [\/omega\/]\n    note: another server\n$1/' "$d/deps.yaml"
+printf 'var s = "/omega/status";\n' > "$d/src/Beta/Aw.Beta.Contracts/Other.cs"; run "$d"
+expect "a contract package's literal of another server's route is still an http edge" 1 "DEPS-EDGE-001" "BetaContracts -> Omega (http)"
+
+d="$(contract_fixture contract-unknown-server "    routeContractFor: Nope")"; run "$d"
+expect "routeContractFor must name a declared package" 1 "DEPS-REF-001" "BetaContracts: Nope is not under packages"
+
+d="$(contract_fixture contract-no-routes "    routeContractFor: Delta")"; run "$d"
+expect "routeContractFor must name a package that serves routes" 1 "DEPS-KIND-004" "BetaContracts -> Delta"
+
+d="$(http_fixture contract-shell)"; perl -0pi -e 's/(    scan: \[hooks\]\n)/$1    routeContractFor: Beta\n/' "$d/deps.yaml"; run "$d"
+expect "a shell node can't hold a route contract (schema)" 1 "DEPS-SCHEMA-001"
+
 d="$(http_fixture http-nested-and-verbatim)"
 mkdir -p "$d/src/Beta/Aw.Beta.Host/Ui"; csproj "$d" src/Beta/Aw.Beta.Host/Ui/Aw.Beta.Ui.Nested.csproj
 printf 'var a = @"/beta/status";\n' > "$d/src/Beta/Aw.Beta.Host/Ui/Client.cs"; run "$d"

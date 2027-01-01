@@ -31,7 +31,7 @@ internal sealed partial class MateDrawerViewModel
     private void StartStream(Uri url, ITerminalConnector connector)
     {
         var ends = Fresh(ref _stream);
-        var session = new TerminalSession(connector, Terminal, grid => DrawFrame?.Invoke(grid));
+        var session = new TerminalSession(connector, Terminal, grid => DrawFrame?.Invoke(grid)) { PreserveColumns = CanOpenInRex };
         _session = session;
         TerminalSocketOps.Prime(session, _fit, attention: null);   // the drawer sends no attention
         var (cols, rows) = _fit ?? (DefaultCols, DefaultRows);

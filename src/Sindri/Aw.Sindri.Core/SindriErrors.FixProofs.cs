@@ -22,5 +22,15 @@ public static partial class SindriErrors
     /// <summary>SND-PROOF-006: the card has no such check, proof or picture.</summary>
     public static readonly ErrorDefinition ProofNotFound = new("SND-PROOF-006", ErrorKind.NotFound, "The card has none");
 
-    private static ErrorDefinition[] EveryFixProof() => [ProofCheckInvalid, ProofCommitsMissing, ProofAppsMissing, ProofAppFailed, ProofStoreUnusable, ProofNotFound];
+    /// <summary>The supplied proof is for a different head or pack.</summary>
+    public static readonly ErrorDefinition ProofHeadMismatch = new("SND-PROOF-007", ErrorKind.Conflict,
+        "HEAD SHA or pack digest mismatch (fix: re-run proof on live PR HEAD)");
+
+    /// <summary>The supplied evidence lacks an objective comparison.</summary>
+    public static readonly ErrorDefinition ProofOutcomeMissing = new("SND-PROOF-008", ErrorKind.Invalid,
+        "Missing proof outcome (fix: emit at least one objective before->after or invariant ProofOutcome)");
+
+    private static ErrorDefinition[] EveryFixProof() =>
+        [ProofCheckInvalid, ProofCommitsMissing, ProofAppsMissing, ProofAppFailed,
+            ProofStoreUnusable, ProofNotFound, ProofHeadMismatch, ProofOutcomeMissing];
 }

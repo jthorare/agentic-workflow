@@ -113,6 +113,13 @@
       ]
     },
     {
+      "type": "board.card.proof.recorded",
+      "keyShape": "board.card.proof.recorded:<card>:<headCommit>:<checkOrPackHash>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.card.removed",
       "keyShape": "board.card.removed:<card>",
       "invalidates": [

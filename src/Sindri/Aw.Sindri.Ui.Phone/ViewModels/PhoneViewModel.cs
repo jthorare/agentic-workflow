@@ -4,7 +4,7 @@ using Aw.Sindri.Ui.ViewModels;
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>The phone app: which screen shows. The screens follow the link; the person's taps only start calls and pick where to be. The lock stands before all of them.</summary>
-internal sealed class PhoneViewModel : ObservableObject
+internal sealed partial class PhoneViewModel : ObservableObject
 {
     private readonly PhonePorts _ports;
     private readonly PhoneBook _book;
@@ -102,6 +102,7 @@ internal sealed class PhoneViewModel : ObservableObject
         if (OnScreenAndOpen)
         {
             Session.Resume();
+            await ResumeNavigation().ConfigureAwait(true);
         }
     }
 
@@ -132,6 +133,7 @@ internal sealed class PhoneViewModel : ObservableObject
                 Changed();
                 _screens.Returned();
                 Session.Resume();
+                await ResumeNavigation().ConfigureAwait(true);
             }
         }
     }
@@ -180,5 +182,11 @@ internal sealed class PhoneViewModel : ObservableObject
         }
 
         OnChanged(nameof(Cover));
+        if (NavigationNotice is not null)
+        {
+            OnChanged(nameof(ShowsNotice));
+        }
+
+        TryNavigate();
     }
 }

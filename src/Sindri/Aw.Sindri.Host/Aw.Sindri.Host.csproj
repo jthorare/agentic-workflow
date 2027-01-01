@@ -28,6 +28,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../Aw.Sindri.Contracts/Aw.Sindri.Contracts.csproj" />
     <ProjectReference Include="../Aw.Sindri.Core/Aw.Sindri.Core.csproj" />
     <ProjectReference Include="../Aw.Sindri.Features/Aw.Sindri.Features.csproj" />
     <ProjectReference Include="../Aw.Sindri.Infrastructure/Aw.Sindri.Infrastructure.csproj" />
@@ -70,11 +71,6 @@
     <!-- the answer and header types live below the root namespace, so Mcp can use them without a cycle back to it (#5757) -->
     <Using Include="Aw.Sindri.Host.Wire" />
     <InternalsVisibleTo Include="Aw.Sindri.Engine.Tests" />
-  </ItemGroup>
-  <!-- The HTTP calls of the ssh link to another computer's Sindri: one source, compiled by the phone app and by this program. A shared
-       package would point the link library and Sindri at each other (deps.yaml). -->
-  <ItemGroup>
-    <Compile Include="../Aw.Sindri.Ui.Phone/Http/*.cs" Link="PhoneHttp/%(Filename).cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- The paired phone's browser page (Remote/BuiltInRemoteApp) -->

@@ -8,11 +8,10 @@
   <!-- Option/Alt X-Ray trace panel (row 122). Displays scrubbed HTTP, handler, and SQL trace data only. -->
   <Border Classes="card" Padding="{StaticResource Space.SM.Thickness}">
     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{StaticResource Space.XS}">
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.XS}">
-        <StackPanel Spacing="2" VerticalAlignment="Center">
-          <TextBlock Classes="detail-title" Text="{x:Static vm:Labels.WorkshopXray}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopXray}" />
-          <TextBlock x:Name="XrayEndpoint" Classes="caption muted mono" Text="{Binding EndpointLine}" IsVisible="{Binding HasEndpointLine}" TextTrimming="CharacterEllipsis" />
-        </StackPanel>
+      <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.XS}">
+        <TextBlock Classes="detail-title" VerticalAlignment="Center" Text="{x:Static vm:Labels.WorkshopXray}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopXray}" />
+        <TextBlock x:Name="XrayEndpoint" Grid.Row="1" Grid.ColumnSpan="3" Classes="caption muted mono"
+                   Text="{Binding EndpointLine}" IsVisible="{Binding HasEndpointLine}" TextWrapping="Wrap" TextTrimming="None" />
         <Button x:Name="XrayRefresh" Grid.Column="1" Classes="plain" Margin="0" Content="{x:Static vm:Labels.WorkshopXrayRefresh}" Click="OnRefresh"
                 IsEnabled="{Binding !IsLoading}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static vm:Labels.WorkshopXrayRefresh}" />
         <Button x:Name="XrayClose" Grid.Column="2" Classes="plain" Margin="0" Content="{x:Static vm:Labels.WorkshopXrayClose}" Click="OnClose"

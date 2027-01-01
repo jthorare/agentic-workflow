@@ -242,6 +242,8 @@ public static class EventCatalog
             { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardMergeUnanswered, Public: true, typeof(BoardEventPublic), "board.card.merge.unanswered:<card>:<prHash>:<head>")
             { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardProofRecorded, Public: true, typeof(BoardEventPublic), "board.card.proof.recorded:<card>:<headCommit>:<checkOrPackHash>")
+            { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardMerged, Public: true, typeof(BoardEventPublic), "board.card.merged:<card>:<prHash>:<head>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardReopened, Public: true, typeof(BoardEventPublic), "board.card.reopened:<card>:<revertHash> | board.card:<card>:v<version>")
             { Invalidates = [ApiViews.Boards] },
@@ -281,6 +283,7 @@ public static class EventCatalog
         new(EventTypes.BoardBindingSettled, Public: false, PublicPayload: null, "board.binding.settled:<run id>"),
         new(EventTypes.BoardPrObserved, Public: false, PublicPayload: null, "board.pr.observed:<kind>:<owner/name>#<number>:<delivery>"),
         new(EventTypes.ReviewCiChanged, Public: true, typeof(ReviewCiChanged), "review.ci.changed:<atTicks>"),
+        new(EventTypes.ReviewSubmitted, Public: true, typeof(ReviewSubmitted), "review.submitted:<marker>:<outcome>"),
         new(EventTypes.CanvasPublished, Public: true, typeof(BoardEventPublic), "canvas.published:<canvas>:v<version>"),
         new(EventTypes.CanvasRemoved, Public: true, typeof(BoardEventPublic), "canvas.removed:<canvas>"),
         new(EventTypes.GatewayTokenMinted, Public: false, PublicPayload: null, "gateway.token.minted:<commandId>"),

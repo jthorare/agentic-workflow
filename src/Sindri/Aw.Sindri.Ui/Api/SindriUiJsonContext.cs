@@ -308,4 +308,12 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Boards.BoardSettingsResult))]
 [JsonSerializable(typeof(Boards.ArchiveBoardBody))]
 [JsonSerializable(typeof(Boards.ArchiveBoardResult))]
+[JsonSerializable(typeof(Boards.MateAskView))]
+[JsonSerializable(typeof(Boards.MateAskView[]))]
+[JsonSerializable(typeof(Boards.AnswerMateAskBody))]
+[JsonSerializable(typeof(Boards.StandingInstructionsView))]
+[JsonSerializable(typeof(Boards.SetStandingInstructionsBody))]
+[JsonSerializable(typeof(Boards.SetStandingInstructionsResult))]
+[JsonSerializable(typeof(Reviews.SubmitPullReviewSend))]
+[JsonSerializable(typeof(Reviews.SubmitPullReviewResult))]
 internal sealed partial class SindriUiJsonContext : JsonSerializerContext;

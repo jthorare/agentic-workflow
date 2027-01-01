@@ -120,6 +120,16 @@ fi
 ROOT="${BASH_TESTS_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 cd "$ROOT" || exit 2
 
+# Never allow another Git event to run code from the tracked hook directory.
+# The runner's synthetic test checkouts may have no hooks at all.
+hooks="$(git ls-files -- .githooks)" || exit 2
+if [ -n "$hooks" ] || [ -z "${BASH_TESTS_ROOT:-}" ]; then
+  if [ "$hooks" != .githooks/pre-commit ] || [ -L .githooks/pre-commit ] || [ ! -f .githooks/pre-commit ] || [ ! -x .githooks/pre-commit ]; then
+    echo "FAIL: .githooks must contain only the executable pre-commit file. Remove any extra tracked hooks." >&2
+    exit 1
+  fi
+fi
+
 # path<TAB>reason. Keep this short: every entry is a suite CI does not run.
 EXCLUDED=(
   "config/lib/tests/judge-cs-hook-surface.test.sh	needs the .NET SDK to build the C# judge; CI runs it in the dotnet job (step: Hook contract), which changed-areas.sh also selects for a hook, statusline or hook-library change; the local gate runs it directly"

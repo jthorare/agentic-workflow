@@ -1,12 +1,16 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Tests.Views;
 
@@ -18,6 +22,98 @@ public sealed class DuoLayoutTests
 {
     private const double Closed = 381;
     private const double Open = 866;
+    private static readonly int[] _widths = [375, 381, 585, 699, 700, 866, 381];
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public Task More_survives_cramped_layout_and_folding_keeps_the_secondary_tab(double text) => OnUi(text, () =>
+    {
+        var window = Show("8-live-wall", Closed);
+        var phone = Assert.IsType<PhoneView>(window.Content);
+        Assert.False(phone.Notice.IsVisible);
+        var home = Assert.IsType<HomeViewModel>(phone.Slot.Content);
+        var more = window.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "More", StringComparison.Ordinal));
+        CheckWidths(window, home, more);
+        phone.Classes.Add("cramped");
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(more.IsEffectivelyVisible);
+        more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        var sheet = Assert.Single(window.GetVisualDescendants().OfType<ModalSheetHost>());
+        Assert.True(sheet.IsEffectivelyVisible);
+        FrameFile.Save(window, text > 1 ? "shell-more-large" : "shell-more");
+        var usage = sheet.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Content as string, "Usage", StringComparison.Ordinal));
+        usage.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Usage", home.Tab);
+        Assert.False(sheet.IsVisible);
+        Assert.True(more.IsFocused);
+        _ = phone.Classes.Remove("cramped");
+        more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        window.Width = Open;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(sheet.IsVisible);
+        sheet.Dismiss();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(window.GetVisualDescendants().OfType<Button>(), static b => b.IsFocused && b.Classes.Contains("tab") && b.Classes.Contains("on"));
+        window.Close();
+    });
+
+    private static void CheckWidths(Window window, HomeViewModel home, Button more)
+    {
+        foreach (var width in _widths)
+        {
+            window.Width = width;
+            Dispatcher.UIThread.RunJobs();
+            var narrow = width < 700;
+            Assert.Equal(narrow ? 5 : 7, window.GetVisualDescendants().OfType<Button>().Count(static b => b.IsEffectivelyVisible && b.Classes.Contains("tab")));
+            Assert.Equal(narrow, more.IsEffectivelyVisible);
+            Assert.Equal("Wall", home.Tab);
+            if (narrow)
+            {
+                Assert.Contains("Wall selected", AutomationProperties.GetName(more), StringComparison.Ordinal);
+                Assert.True(more.Bounds is { Width: >= 44, Height: >= 44 });
+                var point = more.TranslatePoint(default, window)!.Value;
+                Assert.InRange(point.X, 0, width - more.Bounds.Width + 0.5);
+            }
+        }
+    }
+
+    [Fact]
+    public Task Modal_keeps_the_editor_on_disconnect_and_confirms_escape_before_restoring_focus() => OnUi(1, () =>
+    {
+        var window = Show("6-home", Closed);
+        var home = Assert.IsType<HomeViewModel>(Assert.IsType<PhoneView>(window.Content).Slot.Content);
+        var sheet = window.GetVisualDescendants().OfType<ModalSheetHost>().Single();
+        var trigger = window.GetVisualDescendants().OfType<Button>().Single(static b => string.Equals(b.Name, "More", StringComparison.Ordinal));
+        var box = new TextBox { Text = "keep this draft" };
+        var discard = false;
+        sheet.Present(trigger, "Edit", box, () => discard);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(sheet.GetVisualDescendants().OfType<TextBlock>(), static b => b.IsFocused);
+        foreach (var modifiers in new[] { RawInputModifiers.None, RawInputModifiers.Shift })
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                window.KeyPress(Key.Tab, modifiers, PhysicalKey.Tab, keySymbol: null);
+                window.KeyRelease(Key.Tab, modifiers, PhysicalKey.Tab, keySymbol: null);
+                Assert.True(sheet.IsKeyboardFocusWithin);
+            }
+        }
+
+        home.Follow(LinkState.Reconnecting(1));
+        home.Follow(LinkState.Connected(7415));
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, keySymbol: null);
+        window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, keySymbol: null);
+        Assert.True(sheet.IsVisible);
+        Assert.Equal("keep this draft", box.Text);
+        discard = true;
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, keySymbol: null);
+        Assert.False(sheet.IsVisible);
+        Assert.True(trigger.IsFocused);
+        window.Close();
+    });
 
     [Theory]
     [InlineData(1)]

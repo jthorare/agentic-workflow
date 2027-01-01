@@ -31,11 +31,17 @@ public sealed class ChainRegistrationTests : IDisposable
             var commands = Registered(services, typeof(ICommand<>));
 
             Assert.NotEmpty(commands);
-            Assert.All(commands.Where(type => !IsStop(type) && !IsRestart(type) && !IsTestConnection(type) && !IsSignInConnection(type) && !IsStartSession(type) && !IsWorkflowWrite(type) && !IsBoardCardGateCommand(type) && !IsWorktreeWrite(type) && !IsRemoteOff(type) && !IsChatCommand(type)), type => Assert.Equal(
+            Assert.All(commands.Where(static type => !IsCustomChain(type)), type => Assert.Equal(
                 [typeof(CommandGate<,>), typeof(AuditingService<,>), typeof(AuthorizingService<,>), typeof(ValidatingService<,>), typeof(AwaitingViews<,>), null],
                 Chain(scope.ServiceProvider.GetRequiredService(type))));
         }
     }
+
+    private static bool IsCustomChain(Type type) =>
+        IsCustomProcessChain(type) || IsWorkflowWrite(type) || IsBoardCardGateCommand(type) || IsWorktreeWrite(type) || IsRemoteOff(type) || IsChatCommand(type) || IsSubmitPullReview(type);
+
+    private static bool IsCustomProcessChain(Type type) =>
+        IsStop(type) || IsRestart(type) || IsTestConnection(type) || IsSignInConnection(type) || IsStartSession(type);
 
     // A stop is audited and authorized like any command but never waits on the gate: once allowed, it cancels the holder (StoppingGate).
     [Fact, Trait("Lane", "unit")]
@@ -162,6 +168,12 @@ public sealed class ChainRegistrationTests : IDisposable
     // A message waits for the session's input box, and a phone sends it; messages wait for each other inside the service (issue 7040).
     [Fact, Trait("Lane", "unit")]
     public void A_message_to_a_session_does_not_hold_the_command_gate() => AssertUngatedCommands(IsSessionMessage, expectedCount: 1);
+
+    // Submitting a pull request review calls GitHub over HTTPS and serializes per-marker inside ReviewTurns, so it never holds the 5 s command gate (iOS parity D4).
+    [Fact, Trait("Lane", "unit")]
+    public void Pull_review_submission_does_not_hold_the_command_gate_while_calling_the_forge() => AssertUngatedCommands(IsSubmitPullReview, expectedCount: 1);
+
+    private static bool IsSubmitPullReview(Type service) => service.GenericTypeArguments[0] == typeof(Features.SubmitPullReview.SubmitPullReviewRequest);
 
     private static bool IsSessionMessage(Type service) => service.GenericTypeArguments[0] == typeof(Features.SessionChat.MessageSessionRequest);
 

@@ -94,7 +94,19 @@ public sealed class WorkflowSchedulerTests
             "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveWorkflow.Through -> TransitiveWait.PauseAsync -> Task.Delay",
             "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveWorkflow.Paused -> DelayedStep.PauseAsync -> Task.Delay",
             "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveStatics.cctor -> Guid.NewGuid",   // the field read is all that names the type
+            "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveHelper.Argument -> File",
+            "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveHelper.Argument -> Process.Start",
+            "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveHelper.Argument -> Environment.GetEnvironmentVariable",
             "[Workflow] TransitiveWorkflow.RunAsync -> TransitiveHelper.Argument -> Guid.NewGuid");   // an argument of an activity call is read on the workflow scheduler; the activity itself is not
+
+    [Theory]
+    [InlineData("Graphs.GraphWorkflowInput")]
+    [InlineData("Scheduling.GraphAgentLoop")]
+    public void Scheduler_namespaces_are_checked_even_without_a_workflow_caller(string name)
+    {
+        var type = Assert.Single(RealTypes(), t => string.Equals(t.FullName, EngineBoundaryRules.AllowedNamespace + "." + name, StringComparison.Ordinal));
+        Assert.Contains(type, WorkflowSchedulerRules.ReachedTypes([type]));
+    }
 
     [Fact]
     public void WorkflowScheduler_AssemblyTypeClassification_Complete()

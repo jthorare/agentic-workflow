@@ -9,6 +9,7 @@ using Aw.Context.Infrastructure;
 using Aw.Kernel.Telemetry;
 using Aw.RemoteLink.Features;
 using Aw.RemoteLink.Infrastructure;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Core.Graph;
@@ -28,8 +29,7 @@ using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Registration;
 using Aw.Sindri.Infrastructure.Sandbox.Launch;
-using Aw.Sindri.Infrastructure.Workflows;
-using Aw.Sindri.Ui.Phone.Http;
+using Aw.Sindri.Infrastructure.Workflows.DevServer;
 using Aw.Transcripts.Infrastructure;
 
 namespace Aw.Sindri.Host;
@@ -117,7 +117,7 @@ internal static partial class Composition
     private static IServiceCollection AddRemoteConnect(this IServiceCollection services, Func<string, string?> environment)
         => services
             .AddRemoteLinkAnswers()
-            .AddSingleton<Aw.RemoteLink.Core.ILinkHttp>(static sp => new ForwardedHttp(sp.GetRequiredService<TimeProvider>()))
+            .AddRemoteLinkForwardedHttp(SindriRoutes.RemoteService, SindriRoutes.AppReady, SindriRoutes.AppPair, SindriRoutes.Ping)
             .AddRemoteLinkOpenSshInfrastructure(Infrastructure.Tunnel.TunnelSettings.ConfigFile(environment));   // 'sindri remote connect' (compose edge)
 
     /// <summary>

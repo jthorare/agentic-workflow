@@ -239,6 +239,15 @@ public sealed partial class CardReplyServiceTests : IDisposable
 
         public bool EmptyBox { get; set; } = true;
 
+        public string? IdleProvider { get; set; }
+
+        public Func<TerminalInput>? DuringInput { get; set; }
+
+        public Func<bool>? DuringCapture { get; set; }
+
+        public ValueTask<bool> HasIdlePrompt(LaunchId launch, AgentId provider, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(Now == TerminalInput.Ready && string.Equals(IdleProvider, provider.Value, StringComparison.Ordinal) && (DuringCapture?.Invoke() ?? true));
+
         public bool Drawn { get; set; } = true;
 
         /// <summary>Whether the typed line still stands in the box.</summary>
@@ -253,7 +262,7 @@ public sealed partial class CardReplyServiceTests : IDisposable
 
         public List<LaunchId> SentTo { get; } = [];
 
-        public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Now);
+        public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(DuringInput?.Invoke() ?? Now);
 
         public ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(EmptyBox);
 

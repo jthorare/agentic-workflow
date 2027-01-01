@@ -63,7 +63,7 @@ public sealed class RemoteMateTests : IAsyncLifetime
         Assert.Equal(1, _starter.Starts);
     }
 
-    // why: a phone opens the Mate by its session; the ports, the tmux socket and the attach command are for this machine
+    // why: a phone opens the Mate by its session and reads its provider/model/note; the ports, tmux socket, Rex block and attach command stay host-only
     [Fact]
     public async Task A_paired_device_is_told_the_session_to_open_and_nothing_about_this_machine()
     {
@@ -196,21 +196,29 @@ public sealed class RemoteMateTests : IAsyncLifetime
         Assert.True(await _sessions.Exists(running, ct));
     }
 
-    // issue 5966's note can name an agent; a paired device gets the state and the session only
+    // a paired device receives Provider, Model, and Note while host-local ForwarderPort, Socket, Attach, and RexBlock stay stripped
     [Fact]
-    public async Task A_device_does_not_see_the_note_of_the_last_start()
+    public async Task A_device_sees_provider_model_and_note_while_host_paths_stay_stripped()
     {
         const string Note = "This is a new conversation: the last one ran on codex";
         var ct = TestContext.Current.CancellationToken;
         var (_, credential) = await _host.Device();
         var mate = new HostSession(MateSession.Name, "/tmp", ["agent"], new Dictionary<string, string>(StringComparer.Ordinal));
         _ = await _sessions.Start(mate, TimeSpan.FromSeconds(1), ct);
-        _records.Record = new MateRecord(Wanted: true, Note: Note);
+        _records.Record = new MateRecord(Wanted: true, Agent: AgentId.From("claude-code"), Note: Note) { Model = "opus" };
 
         var phone = await _host.Remote.Ask(CallerRequests.Get(State, RemoteHost.Bearer(credential)));
         var owner = await _host.Owner.Ask(CallerRequests.Get(State, CallerRequests.Human(_host.Token.Value)));
 
-        Assert.DoesNotContain(Note, phone.Body, StringComparison.Ordinal);
+        using var phoneJson = System.Text.Json.JsonDocument.Parse(phone.Body);
+        Assert.Equal((Note, "claude-code", "opus"), (
+            phoneJson.RootElement.GetProperty("note").GetString(),
+            phoneJson.RootElement.GetProperty("provider").GetString(),
+            phoneJson.RootElement.GetProperty("model").GetString()));
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, phoneJson.RootElement.GetProperty("forwarderPort").ValueKind);
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, phoneJson.RootElement.GetProperty("socket").ValueKind);
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, phoneJson.RootElement.GetProperty("attach").ValueKind);
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, phoneJson.RootElement.GetProperty("rexBlock").ValueKind);
         Assert.Contains(Note, owner.Body, StringComparison.Ordinal);
     }
 

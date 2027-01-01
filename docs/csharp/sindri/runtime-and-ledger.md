@@ -111,6 +111,11 @@ A request that cannot fit the remaining daily budget returns 429 without contact
 
 The proxy renews the lease every minute and writes usage and settlement together in
 `telemetry.db`. It uses the local `Budgets` price table. OpenAI input excludes its cached portion before pricing.
+A response settles at its reported cost, also when that is above its reservation. The proxy doesn't cut such a response: both
+providers report the final count after the text, when the call is already billed.
+Rows of `proxy_calls` older than 30 days are deleted with the first reservation after a start and of each UTC day.
+A Claude subscription token (`sk-ant-oat…`) goes to Anthropic as a bearer token with the `oauth-2025-04-20` beta flag. Any other
+Anthropic credential goes in `x-api-key`.
 An interrupted call or a successful response without a usable price or usage report counts against the budget at the reservation
 amount. The `error_summary` column identifies these estimates. This measures requests that reach the proxy. It does not query
 the provider's remaining subscription balance.

@@ -219,9 +219,22 @@ internal sealed class WorkshopXrayViewModel(ISindriApi api, Func<Uri?> url, Func
         EndpointLine = FormatEndpoint(snapshot.OtelEndpoint, snapshot.FrontDoorUrl);
         List<WorkshopXrayRow> rows = [.. (snapshot.Entries ?? []).Select(WorkshopXrayRow.From)];
         Entries = rows;
-        StatusText = rows.Count == 0
-            ? Labels.WorkshopXrayNoTraces
-            : string.Create(CultureInfo.InvariantCulture, $"{rows.Count} {(rows.Count == 1 ? "trace" : "traces")} · {snapshot.SpanCount} {(snapshot.SpanCount == 1 ? "span" : "spans")}");
+        StatusText = FormatStatus(rows, snapshot.SpanCount);
+    }
+
+    private static string FormatStatus(List<WorkshopXrayRow> rows, int spanCount)
+    {
+        if (rows.Count == 0)
+        {
+            return Labels.WorkshopXrayNoTraces;
+        }
+
+        var summary = rows.TrueForAll(static row => row.TraceId is null)
+            ? string.Create(CultureInfo.InvariantCulture, $"{rows.Count} HTTP {(rows.Count == 1 ? "request" : "requests")}")
+            : string.Create(CultureInfo.InvariantCulture, $"{rows.Count} {(rows.Count == 1 ? "trace" : "traces")}");
+        return spanCount == 0
+            ? summary
+            : string.Create(CultureInfo.InvariantCulture, $"{summary} · {spanCount} {(spanCount == 1 ? "span" : "spans")}");
     }
 
     private static string FormatEndpoint(string? otel, string? frontDoor) =>

@@ -63,6 +63,7 @@ namespace Aw.Sindri.Host;
 // a board's and Reviews' offer to read a repo's pull requests
 [JsonSerializable(typeof(Features.ReadPullRequests.ReadPullRequestsRequest)), JsonSerializable(typeof(Features.ReadPullRequests.ReadPullRequestsResponse))]
 [JsonSerializable(typeof(Features.Boards.GetCardMergeResponse))]
+[JsonSerializable(typeof(BoardCardProofRecorded)), JsonSerializable(typeof(Core.Boards.BoardNumberCommand))]
 [JsonSerializable(typeof(BoardCardMerged)), JsonSerializable(typeof(BoardCardMergeUnanswered))]   // a merge from a card, kept (issue 6029)
 // work seam B: the merge permission and step
 [JsonSerializable(typeof(Features.Boards.SetBoardMergePermissionRequest))]
@@ -91,6 +92,7 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.Instructions.GetStandingInstructionsResponse))]
 // card agents asking the home Mate (#6109)
 [JsonSerializable(typeof(Features.Mate.MateAskView))]
+[JsonSerializable(typeof(Features.Mate.MateAskView[]))]
 [JsonSerializable(typeof(MateEndpoints.AskMateBody))]
 [JsonSerializable(typeof(MateEndpoints.AnswerMateAskBody))]
 // the proof of a repair (issue 7049)
@@ -110,6 +112,11 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.PostReviewFinding.PostReviewFindingRequest))]
 [JsonSerializable(typeof(Features.PostReviewFinding.PostReviewFindingResponse))]
 [JsonSerializable(typeof(ReviewFindingBody))]
+// native PR review submission (D4)
+[JsonSerializable(typeof(Features.SubmitPullReview.SubmitPullReviewRequest))]
+[JsonSerializable(typeof(Features.SubmitPullReview.SubmitPullReviewResponse))]
+[JsonSerializable(typeof(SubmitPullReviewBody))]
+[JsonSerializable(typeof(ReviewSubmitted))]
 // workshop_* MCP tools (S11)
 [JsonSerializable(typeof(Core.Workshop.WorkshopMapSnapshot))]
 [JsonSerializable(typeof(Core.Workshop.WorkshopEvidenceResult))]

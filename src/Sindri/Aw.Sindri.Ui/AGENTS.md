@@ -4,7 +4,7 @@ Views, view models and the typed client of Sindri's HTTP API. `src/Sindri/AGENTS
 
 ## Rules that fail the build or a test
 
-- No reference to a `Sindri` project. The app uses the HTTP API and two files under `AW_SINDRI_HOME`: `control.json` and `auth/human.token`.
+- No reference to a `Sindri` project except the wire contract, `Aw.Sindri.Contracts`. The app uses the HTTP API and two files under `AW_SINDRI_HOME`: `control.json` and `auth/human.token`.
 - The app decides nothing. Every check and state change happens in Sindri.
 - View models (`ViewModels/`) use no `Avalonia.*` type. `ARCH-UI-001` checks it.
 - Compiled bindings only: `x:DataType` on every view and template, no `ReflectionBinding`.

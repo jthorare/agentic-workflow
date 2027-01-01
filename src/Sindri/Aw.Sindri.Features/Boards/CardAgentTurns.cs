@@ -11,5 +11,8 @@ internal static class CardAgentTurns
     /// <param name="launch">The agent's launch.</param>
     /// <returns>True after a turn that ended or failed, false in one; null for an agent that reports none.</returns>
     internal static bool? Over(ILaunchFiles files, LaunchId launch) =>
-        files.ReportsTurnEnds(launch) ? (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch)) is not null : null;
+        files.ReportsTurnEnds(launch) ? End(files, launch) is not null : null;
+
+    internal static DateTimeOffset? End(ILaunchFiles files, LaunchId launch) =>
+        files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch);
 }
