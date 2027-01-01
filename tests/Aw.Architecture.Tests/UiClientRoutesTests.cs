@@ -63,8 +63,7 @@ public sealed class UiClientRoutesTests : IDisposable
         Assert.True(mapped.Count >= MinMappedRoutes, $"The host's endpoint table holds {mapped.Count} routes (fewer than {MinMappedRoutes}); it was read empty, so no route result below means anything.");
 
         var unmatched = calls
-            .Where(c => !mapped.Exists(m => m.Matches(c.Method, c.Path) && m.Request == c.Request && m.Response == c.Response
-                && c.Request is not null && c.Response is not null) && !Pending().Exists(m => m.Matches(c.Method, c.Path)))
+            .Where(c => !mapped.Exists(m => m.MatchesContract(c.Method, c.Path, c.Request, c.Response)) && !Pending().Exists(m => m.Matches(c.Method, c.Path)))
             .Select(c =>
             {
                 var route = mapped.Find(m => m.Matches(c.Method, c.Path));
@@ -309,6 +308,9 @@ public sealed class UiClientRoutesTests : IDisposable
 
     private sealed record MappedRoute(IReadOnlyList<string> Methods, Regex Path, string? Template = null, Type? Request = null, Type? Response = null)
     {
+        public bool MatchesContract(string method, string path, Type? request, Type? response) =>
+            Matches(method, path) && request is not null && response is not null && Request == request && Response == response;
+
         public bool Matches(string method, string path) =>
             (Methods.Count == 0 || Methods.Contains(method, StringComparer.OrdinalIgnoreCase)) && Path.IsMatch(path);
     }
