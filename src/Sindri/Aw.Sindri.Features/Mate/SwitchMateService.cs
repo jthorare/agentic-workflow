@@ -42,12 +42,7 @@ internal sealed class SwitchMateService(
         var isMine = true;   // the turn; the switch takes it over and gives it back when its work ends, which may be after the answer
         try
         {
-            var record = runner.Last() ?? new MateRecord(Wanted: false);
-            var session = sight.Seen();
-            if (session is not null)
-            {
-                record = record with { Agent = session.Ref.Provider, Conversation = session.Ref.Id };
-            }
+            var (record, session) = await sight.Read(runner.Last() ?? new MateRecord(Wanted: false), cancellationToken).ConfigureAwait(false);
 
             var choice = await agents.Check(request, record, cancellationToken).ConfigureAwait(false);
             if (choice.IsError)

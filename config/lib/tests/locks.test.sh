@@ -198,6 +198,34 @@ test_release_removes_the_dir_and_its_pid_file() {
   echo "PASS: test_release_removes_the_dir_and_its_pid_file"
 }
 
+# Pause after mkdir by simulating the state a competing reclaimer left at resume.
+test_outbox_writer_must_publish_its_pid() (
+  local lock mode dead
+  lock="$(mktemp -d)/s1.jsonl.lock"
+  sleep 0 & dead=$!; wait "$dead"
+  mkdir() {
+    command mkdir "$1" || return 1
+    case "$mode" in
+      gone) rmdir "$1" ;;
+      replaced) printf '%s\n' "$PPID" > "$1/pid" ;;
+      moved) printf '%s\n' "$PPID" > "$1/pid.reclaim.$dead" ;;
+    esac
+  }
+  for mode in gone replaced moved; do
+    if acquire_lock "$lock" 0 2>/dev/null; then
+      echo "FAIL: outbox lock acquired after directory was $mode"; exit 1
+    fi
+    case "$mode" in
+      gone) [ ! -e "$lock" ] ;;
+      replaced) [ "$(cat "$lock/pid")" = "$PPID" ]; release_lock "$lock" ;;
+      moved) [ ! -e "$lock/pid" ] && [ "$(cat "$lock/pid.reclaim.$dead")" = "$PPID" ] || exit 1 ;;
+    esac
+  done
+  echo "PASS: test_outbox_writer_must_publish_its_pid"
+)
+
+test_outbox_writer_must_publish_its_pid
+
 test_acquire_then_release_allows_a_second_acquire
 test_acquire_times_out_when_held
 test_release_on_an_already_gone_lock_is_a_no_op
