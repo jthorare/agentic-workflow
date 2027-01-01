@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -11,6 +12,7 @@ using Aw.Sindri.Core.Profile;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Merges a card's pull request at the head the owner saw (issue 6029). Only the owner's own call merges; an agent's never does.</summary>
+[AwCommand]
 internal sealed class MergeCardService(ICallerContextAccessor callers, ICardMergeCards cards, ICardAutomationGate gate, IPullRequests pulls, IApprovedProfile profile, TimeProvider clock, CardMergeLook look)
     : IService<MergeCardRequest, MergeCardResponse>
 {

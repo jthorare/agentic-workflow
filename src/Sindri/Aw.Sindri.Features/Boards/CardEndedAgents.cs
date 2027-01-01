@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
@@ -11,6 +12,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The cards whose agent ended and can be resumed, each with why a Resume would be refused, so the board says it before a card is opened. It asks most of the questions of the card's seat (<see cref="CardSeats"/>)
 /// about what the board read already holds, so it can differ from the seat; an ended card costs a few file checks. When in doubt a card is left out.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardEndedAgents(CardAgentProof proof, CardRunIndex runs, SilentLaunches silent, ICardWakes wakes, CardWakeTurns? turns = null)
 {
     public async ValueTask<Result<IReadOnlyDictionary<BoardCardId, CardSeatRefusal?>>> Of(IViewReader views, IReadOnlyList<BoardCardRow> cards, CardLaunches launched, CancellationToken cancellationToken)

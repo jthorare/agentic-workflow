@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
@@ -8,6 +9,7 @@ using Aw.Sindri.Core.Profile;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>What a card's first agent needs before it starts (issue 6086): the agent on this computer, its chosen model and effort, and the instructions it starts with.</summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardFirstReadiness(IAgentCatalog catalog, IStartChecks checks, ICardMateBrief brief, IModelCatalog models, CardAgentUsage usage, IApprovedProfile profiles)
 {
     private const string Switched = "switched";

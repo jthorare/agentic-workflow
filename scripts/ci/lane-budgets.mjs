@@ -10,6 +10,8 @@
 // that lane's tests ran: tests that run side by side count once. It leaves out the start of the test host. Every test project of the
 // solution needs a report; --projects (names or paths) narrows that to the projects the run was for.
 //
+// --list-missing with it prints the projects without a report, one path per line, and checks nothing else (scripts/ci/lost-reports.sh).
+//
 // Without it, for every test project in AgenticWorkflow.slnx (a project named *.Tests, or *.Tests.<x>) and every
 // budgeted lane, it times
 //   dotnet test --project <test project> --no-build --configuration <C> --filter-trait "Lane=<lane>" --ignore-exit-code 8
@@ -90,7 +92,7 @@ const SOLUTION = "AgenticWorkflow.slnx";
 class ToolError extends Error {}
 
 function parseArgs(argv) {
-  const opts = { root: path.resolve(HERE, "..", ".."), configuration: "Release", dotnet: "dotnet", budgets: { ...BUDGETS }, explicit: new Set(), results: null, projects: null };
+  const opts = { root: path.resolve(HERE, "..", ".."), configuration: "Release", dotnet: "dotnet", budgets: { ...BUDGETS }, explicit: new Set(), results: null, projects: null, listMissing: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -101,6 +103,7 @@ function parseArgs(argv) {
     else if (a === "--configuration") opts.configuration = value();
     else if (a === "--dotnet") opts.dotnet = value();
     else if (a === "--from-results") opts.results = path.resolve(value());
+    else if (a === "--list-missing") opts.listMissing = true;
     else if (a === "--projects") opts.projects = value().split(",").map((p) => p.trim()).filter(Boolean);
     else if (a === "--budget") {
       for (const pair of value().split(",")) {
@@ -114,6 +117,7 @@ function parseArgs(argv) {
     } else throw new ToolError(`unknown argument '${a}'`);
   }
   if (opts.projects && !opts.results) throw new ToolError("--projects needs --from-results");
+  if (opts.listMissing && !opts.results) throw new ToolError("--list-missing needs --from-results");
   if (opts.projects?.length === 0) throw new ToolError("--projects names no project");
   return opts;
 }
@@ -288,6 +292,10 @@ export function main(argv, out = (l) => console.log(l)) {
     for (const name of read.reports.keys()) {
       if (!expected.has(name)) failures.push(`LANE-PKG-002 ${name}: has a report but is not in this run; empty the results folder before a run`);
     }
+  }
+  if (opts.listMissing) {
+    for (const project of projects) if (!read.reports.has(nameOf(project))) out(project);
+    return 0;
   }
   for (const project of projects) {
     const name = nameOf(project);

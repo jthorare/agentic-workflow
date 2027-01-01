@@ -1,3 +1,4 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 
@@ -8,6 +9,7 @@ namespace Aw.Sindri.Features.Boards.WipQueue;
 /// in the card's message queue, and after a restart the delivery pass asks for each one again, oldest first.
 /// </summary>
 /// <param name="clock">The time.</param>
+[AwService(AwServiceLifetime.Singleton)]
 internal sealed class AgentWipQueue(TimeProvider clock) : IDisposable
 {
     // why: a waiting card asks at every delivery pass (2 s); one that stopped asking left the column, is hands-off or was taken back, and must not hold the cards behind it
