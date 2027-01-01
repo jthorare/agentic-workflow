@@ -60,7 +60,7 @@ public sealed class BoardCloseCheckTests : IDisposable
     private ToolRun Check(string cards, string outcomes)
     {
         File.WriteAllText(Path.Combine(_home.Path, "board.json"), $$"""{"provenCount":2,"unprovenCount":0,"staleCount":0,"subjectivePendingCount":0,"outcomes":[{{cards}}]}""");
-        File.WriteAllText(Path.Combine(_home.Path, "proof.json"), $$"""{"proof":{"outcomes":[{{outcomes}}]}}""");
+        File.WriteAllText(Path.Combine(_home.Path, "proof.json"), $$$"""{"proof":{"outcomes":[{{{outcomes}}}]}}""");
         Program("sindri", $"case \"$*\" in 'board outcomes'*) cat '{_home.Path}/board.json';; *) cat '{_home.Path}/proof.json';; esac");
         Program("gh", "echo MERGED");
         Program("git", "case \"$1\" in rev-parse) echo aaa;; esac");
@@ -68,7 +68,7 @@ public sealed class BoardCloseCheckTests : IDisposable
             .Nodes.Single(static n => n.Type == "command_gate").Config["command"]!.AsArray();   // why: the template always has the command
         var path = _home.Path + ":" + Environment.GetEnvironmentVariable("PATH");
         return new ProcessToolRunner().Run("/bin/bash", ["-c", command[2]!.GetValue<string>(), "_", "brd_1"], TimeSpan.FromSeconds(30),   // why: the script is its third word
-            new ToolRunOptions(Environment: new Dictionary<string, string?>(StringComparer.Ordinal) { ["PATH"] = path }));
+            new ToolRunOptions(Environment: new Dictionary<string, string?>(StringComparer.Ordinal) { ["PATH"] = path }), TestContext.Current.CancellationToken);
     }
 
     private void Program(string name, string body)
