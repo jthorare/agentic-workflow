@@ -105,6 +105,10 @@ public sealed class DiffCoversHashedKeysCheckTests
             ("boards.triage.boardId", _approved with { Boards = new BoardSettings(Triage: new BoardTriageSettings(Board: "brd_oncall")) }),
             ("boards.babysitter.allowedReviewers", _approved with { Boards = new BoardSettings(Babysitter: new BoardBabysitterSettings(AllowedReviewers: ["jthorare"])) }),
             ("boards.maxConcurrentAgents", _approved with { Boards = new BoardSettings { MaxConcurrentAgents = 4 } }),
+            ("boards.maxOpenAgents", _approved with { Boards = new BoardSettings { MaxOpenAgents = 40 } }),
+            ("boards.hostPressure.maxSwapOutMiB", _approved with { Boards = new BoardSettings { HostPressure = new BoardHostPressureSettings(MaxSwapOutMiB: 9) } }),
+            ("boards.hostPressure.maxLoadPercent", _approved with { Boards = new BoardSettings { HostPressure = new BoardHostPressureSettings(MaxLoadPercent: 9) } }),
+            ("boards.hostPressure.maxHeavyWaiting", _approved with { Boards = new BoardSettings { HostPressure = new BoardHostPressureSettings(MaxHeavyWaiting: 9) } }),
             ("boards.trustedIssueAuthors", _approved with { Boards = new BoardSettings { TrustedIssueAuthors = ["octocat"] } }),
         ];
 
