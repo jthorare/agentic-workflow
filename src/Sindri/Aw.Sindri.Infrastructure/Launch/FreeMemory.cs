@@ -13,8 +13,7 @@ internal static class FreeMemory
     /// <summary>macOS: the free, inactive and purgeable pages of 'vm_stat', times its page size.</summary>
     public static long? FromVmStat(string vmStat)
     {
-        var size = vmStat.IndexOf("page size of ", StringComparison.Ordinal);
-        var page = size < 0 ? null : Digits(vmStat.AsSpan(size + "page size of ".Length));
+        var page = Number(vmStat, "page size of ");
         var pages = _macPages.Select(name => Number(vmStat, name)).ToArray();
         return page is null || pages.Any(static p => p is null) ? null : pages.Sum(static p => p.GetValueOrDefault()) * page;
     }
@@ -37,7 +36,7 @@ internal static class FreeMemory
         }
     }
 
-    private static long? Number(string text, string name)
+    internal static long? Number(string text, string name)
     {
         var at = text.IndexOf(name, StringComparison.Ordinal);
         return at < 0 ? null : Digits(text.AsSpan(at + name.Length));

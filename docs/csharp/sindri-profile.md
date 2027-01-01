@@ -102,7 +102,7 @@ Which model an agent step runs on (model-pick spec `2026-10-26-sindri-model-pick
 | `agent.cap` | object: agent id to a model id | no | none | No pick goes above this model |
 | `agent.pick` | `on` or `off` | no | absent = `off` | `off` is the privacy switch and the old behaviour: nothing is picked and nothing is sent to Jev. `on` takes effect on save: writing it is the consent to send candidate names to Jev |
 | `agent.switchOnLimit` | `off` or `on` | no | absent = `on` | `off` stops Sindri continuing a node on another agent when its agent runs out of usage, and changing the Mate's agent then (issue 5696); absent or `on` continues |
-| `agent.minFreeMemory` | a size such as `2GiB`, or `0` | no | `2GiB` | a workflow's start waits while less memory than this is available; `0` turns the brake off. It is not a limit on agents. |
+| `agent.minFreeMemory` | a size such as `2GiB`, or `0` | no | `2GiB` | a workflow's or a column's start waits while less memory than this is available; `0` turns the brake off. It is not a limit on agents. |
 
 Edit one scalar key without opening the file: `sindri profile set <dotted.key> <value>` (for example `sindri profile set context.models.labeling.pick jev`) changes that line only, checks the result with the same rules as `profile validate`, and the change applies on save. See `docs/csharp/sindri.md`.
 
@@ -496,7 +496,7 @@ error. The earlier `sandbox.agentHome` key is retired.
 
 | Key | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `maxConcurrentAgents` | whole number | no | `0` (no limit) | How many agents of board cards run at a time. See [the limit](sindri/boards-and-scheduler.md#limiting-agents-at-a-time). |
+| `maxConcurrentAgents`, `maxOpenAgents`, `hostPressure` | whole numbers | no | no limit; on | See [limits on agents](sindri/boards-and-scheduler.md#limiting-agents-at-a-time). |
 | `prSync` | `{ filter, authors, staleHours }` | no | none | Which open PRs a board's open-PR radar shows. They come from the GitHub source's stored records (`context.sources.github.repos`). |
 | `filter` | `mine` or `all` | no | `mine` | Under `boards.prSync`. `mine`: PRs whose author is `review.login` or one of `authors`, plus PRs a tracked worktree, session or card is bound to. `all`: every open PR of the synced repos. An unknown value is a profile error. |
 | `authors` | list of strings | no | none | Under `boards.prSync`: more GitHub logins whose PRs count as mine, such as a bot account. |

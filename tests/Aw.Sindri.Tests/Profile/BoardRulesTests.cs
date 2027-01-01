@@ -5,7 +5,7 @@ using Aw.Sindri.Infrastructure.Profile;
 
 namespace Aw.Sindri.Tests.Profile;
 
-/// <summary>The checks of the profile's 'boards.maxConcurrentAgents'.</summary>
+/// <summary>The checks of the whole numbers in the profile's 'boards'.</summary>
 [Lane(TestLane.Unit)]
 public sealed class BoardRulesTests
 {
@@ -23,6 +23,30 @@ public sealed class BoardRulesTests
 
         Assert.Equal("SND-PROFILE-002", refused.Error.Code);
         Assert.Contains("boards.maxConcurrentAgents", refused.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Each_negative_number_is_refused_with_its_key()
+    {
+        (string Key, BoardSettings Boards)[] bad =
+        [
+            ("boards.maxOpenAgents", new BoardSettings { MaxOpenAgents = -1 }),
+            ("boards.hostPressure.maxSwapOutMiB", new BoardSettings { HostPressure = new BoardHostPressureSettings(MaxSwapOutMiB: -1) }),
+            ("boards.hostPressure.maxLoadPercent", new BoardSettings { HostPressure = new BoardHostPressureSettings(MaxLoadPercent: -1) }),
+            ("boards.hostPressure.maxHeavyWaiting", new BoardSettings { HostPressure = new BoardHostPressureSettings(MaxHeavyWaiting: -1) }),
+        ];
+
+        Assert.All(bad, static b => Assert.Contains(b.Key + ":", ProfileRules.Check(new SindriProfile(1, "thor", Boards: b.Boards)).Error.Message, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_host_pressure_block_reads_from_yaml()
+    {
+        Assert.Null(YamlToJson.TryConvert("schemaVersion: 1\nuser: thor\nboards:\n  maxOpenAgents: 40\n  hostPressure:\n    maxLoadPercent: 150\n", out var json));
+
+        var boards = AwJson.Deserialize<SindriProfile>(json, Host.SindriJson.CreateOptions()).Value.Boards!;
+
+        Assert.Equal((40, new BoardHostPressureSettings(MaxLoadPercent: 150)), (boards.MaxOpenAgents!.Value, boards.HostPressure));
     }
 
     [Theory]

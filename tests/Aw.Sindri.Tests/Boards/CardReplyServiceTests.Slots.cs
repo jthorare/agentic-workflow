@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.Boards.WipQueue;
 using Aw.Sindri.Testing;
+using Aw.Sindri.Testing.Launch;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -21,7 +22,7 @@ public sealed partial class CardReplyServiceTests
         var saved = w.Slice.Profiles.Live.Value;
         w.Slice.Profiles.Live = saved with { Profile = saved.Profile with { Boards = new BoardSettings { MaxConcurrentAgents = 1 } } };
         var others = new OtherAgents();
-        card.Slots = new AgentWipLimiter(new AgentWipQueue(w.Slice.Clock), others, w.Slice.Profiles, card.Views);
+        card.Slots = new AgentWipLimiter(new AgentWipQueue(w.Slice.Clock), others, w.Slice.Profiles, card.Views, new FakeHostLoad());
         return (w, card, card.Columns(), others);
     }
 
@@ -83,6 +84,6 @@ public sealed partial class CardReplyServiceTests
 
         public ValueTask<Result<IReadOnlyList<RunningCardAgent>>> Read(DateTimeOffset since, CancellationToken cancellationToken) =>
             ValueTask.FromResult(Results.Success<IReadOnlyList<RunningCardAgent>>(
-                [.. Enumerable.Range(0, Running).Select(static i => new RunningCardAgent(BoardCardId.From(string.Create(CultureInfo.InvariantCulture, $"crd-other-{i}")), BoardId.From("brd-1"), KnownInstants.Epoch, Works: true))]));
+                [.. Enumerable.Range(0, Running).Select(static i => new RunningCardAgent(BoardCardId.From(string.Create(CultureInfo.InvariantCulture, $"crd-other-{i}")), BoardId.From("brd-1"), KnownInstants.Epoch, Works: true, Open: true))]));
     }
 }

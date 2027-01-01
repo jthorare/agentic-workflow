@@ -27,15 +27,29 @@ internal static class BoardsDiff
             yield return ("boards.trustedIssueAuthors", string.Join(',', issueAuthors));
         }
 
-        if (boards.MaxConcurrentAgents is { } agents)
+        foreach (var pair in AgentKeys(boards))
         {
-            yield return ("boards.maxConcurrentAgents", agents.ToString(CultureInfo.InvariantCulture));
+            yield return pair;
         }
 
         if (boards.Babysitter?.AllowedReviewers is { } reviewers)
         {
             yield return ("boards.babysitter.allowedReviewers", string.Join(',', reviewers));
         }
+    }
+
+    private static IEnumerable<(string Key, string Value)> AgentKeys(BoardSettings boards)
+    {
+        var pressure = boards.HostPressure ?? new BoardHostPressureSettings();
+        (string Key, int? Value)[] numbers =
+        [
+            ("boards.maxConcurrentAgents", boards.MaxConcurrentAgents),
+            ("boards.maxOpenAgents", boards.MaxOpenAgents),
+            ("boards.hostPressure.maxSwapOutMiB", pressure.MaxSwapOutMiB),
+            ("boards.hostPressure.maxLoadPercent", pressure.MaxLoadPercent),
+            ("boards.hostPressure.maxHeavyWaiting", pressure.MaxHeavyWaiting),
+        ];
+        return numbers.Where(static n => n.Value is not null).Select(static n => (n.Key, n.Value.GetValueOrDefault().ToString(CultureInfo.InvariantCulture)));
     }
 
     private static IEnumerable<(string Key, string Value)> PrSyncKeys(BoardPrSyncSettings? sync)

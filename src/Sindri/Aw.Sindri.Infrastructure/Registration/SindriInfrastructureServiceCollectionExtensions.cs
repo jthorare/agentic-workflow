@@ -328,6 +328,8 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IChallenges, ProcessChallenges>()
             .AddSingleton<ISlotWaits>(static sp =>
                 new SlotWaitFiles(Path.Combine(sp.GetRequiredService<SindriSettings>().StateDirectory, "locks"), sp.GetRequiredService<IProcessProbe>()))
+            .AddSingleton<IHostLoad>(static sp =>
+                new HostLoadReader(HostCounters.Read, sp.GetRequiredService<ISlotWaits>().WaitingJobs, sp.GetRequiredService<TimeProvider>()))
             .AddSingleton(sp => HeavyLockSettings.Read(environment, sp.GetRequiredService<SindriSettings>().StateDirectory))
             .AddSingleton<IHeavySlots, DirectoryHeavySlots>()
             // issue 3787: the evolve proposals in the ledger

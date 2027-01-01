@@ -14,4 +14,8 @@ public interface ISlotWaits
     /// <param name="worktree">The step's worktree.</param>
     /// <returns>When the oldest of them began to wait; null when none waits, as with an older 'heavy'.</returns>
     public DateTimeOffset? WaitingSince(string worktree) => null;
+
+    /// <summary>How many jobs wait now for a slot the whole computer shares. A job that waits for an earlier one of its own session doesn't count.</summary>
+    /// <returns>The number.</returns>
+    public int WaitingJobs() => 0;
 }

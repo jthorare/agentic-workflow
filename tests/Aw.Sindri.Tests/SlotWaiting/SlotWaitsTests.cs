@@ -77,6 +77,27 @@ public sealed class SlotWaitsTests
         }
     }
 
+    // why: a job behind another one of its own session says nothing about the slots the computer shares (#7566)
+    [Fact]
+    public void The_jobs_that_wait_for_a_shared_slot_are_counted()
+    {
+        var locks = Directory.CreateTempSubdirectory("aw-slot-waits-").FullName;
+        try
+        {
+            _ = Directory.CreateDirectory(Path.Combine(locks, "heavy-wait"));
+            foreach (var pool in new[] { "box-wide", "light", "session" })
+            {
+                File.WriteAllText(Path.Combine(locks, "heavy-wait", pool), $$"""{"pid":7,"lock":"{{pool}}","since":"1970-01-12T14:01:40Z","cwd":"/r/wt"}""");
+            }
+
+            Assert.Equal(2, new SlotWaitFiles(locks, new Writers()).WaitingJobs());
+        }
+        finally
+        {
+            Directory.Delete(locks, recursive: true);
+        }
+    }
+
     // Every writer runs, and started before any wait.
     private sealed class Writers : IProcessProbe
     {
