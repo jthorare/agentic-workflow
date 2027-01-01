@@ -42,6 +42,12 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     /// <inheritdoc />
     long? IPhoneTab.Head => Head;
 
+    /// <inheritdoc />
+    public bool Follows(string type) => EventReach.NeedsYou(type);
+
+    /// <inheritdoc />
+    public TimeSpan GoodFor => ReadPace.GoodFor;
+
     /// <summary>Gets a value indicating whether nothing was read yet and a read is under way.</summary>
     public bool IsLoading
     {
@@ -106,7 +112,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     {
         var generation = ++_generation;
         IsLoading = !WasRead;
-        var rows = await _api.NeedsYou(_address(), CancellationToken.None).ConfigureAwait(true);
+        var rows = await _api.NeedsYouIfChanged(_address(), CancellationToken.None).ConfigureAwait(true);
         var listed = await Unjoined(rows).ConfigureAwait(true);
         if (generation != _generation)
         {
