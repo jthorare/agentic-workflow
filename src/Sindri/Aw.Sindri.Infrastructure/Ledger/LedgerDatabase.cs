@@ -230,6 +230,9 @@ internal sealed class LedgerDatabase : IDisposable
     /// <summary>The first migration with 'pair_codes', 'paired_devices' and 'remote_state' (boards PR 13); reads of an older file find remote access on and no device. The number is rechecked at the final main merge.</summary>
     internal const int PairedDevicesVersion = 33;
 
+    /// <summary>The migration that added a paired device's Apple address.</summary>
+    internal const int PushAddressVersion = 39;
+
     private static IReadOnlyList<Migration> LoadMigrations()
     {
         var own = EmbeddedMigrations.Load(typeof(LedgerDatabase).Assembly, "Aw.Sindri.Infrastructure.Ledger.Migrations.").Value;
