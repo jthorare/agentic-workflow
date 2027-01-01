@@ -79,7 +79,6 @@ internal sealed class OpenChecks(IItemResolver items, ILaunchViews launches, Ope
         return card.IsError ? card.Error : new OpenAdmission(item, session.Value, card.Value);
     }
 
-    // why: an attach starts no agent; an open starts one on the item, a resume goes on with the earlier launch's
     private static Error InProgress(ItemId item, LaunchId launch)
     {
         var most = (LaunchRules.Deadline + LaunchRules.StopGrace).TotalSeconds.ToString("0", CultureInfo.InvariantCulture);
@@ -87,6 +86,7 @@ internal sealed class OpenChecks(IItemResolver items, ILaunchViews launches, Ope
             $"{item.Value} already has launch {launch.Value} in progress (fix: wait for it to start or fail, at most {most} s)");
     }
 
+    // why: an attach starts no agent; an open starts one on the item, a resume goes on with the earlier launch's
     private async ValueTask<Result<LaunchCard>> CardFor(LaunchMode mode, ItemRow item, LaunchRow? session, CancellationToken cancellationToken)
     {
         if (mode == LaunchMode.Open)
