@@ -57,6 +57,13 @@ internal partial class WorldForge
             if (rerun > 0)
             {
                 p.Checks = ChecksState.Pending;
+
+                // why: a run that runs again reads as pending, as GitHub's adapter reports a run that has not ended
+                foreach (var run in (p.Runs ?? []).Where(r => p.Failing.Contains(r.Name, StringComparer.Ordinal)))
+                {
+                    run.Conclusion = "pending";
+                }
+
                 p.Failing = [];
                 p.PendingChecks += rerun;
                 p.Reruns += rerun;
