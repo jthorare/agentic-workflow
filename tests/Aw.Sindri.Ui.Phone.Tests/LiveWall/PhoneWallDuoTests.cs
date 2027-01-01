@@ -64,7 +64,7 @@ public sealed class PhoneWallDuoTests
     {
         var window = await Open("8-live-wall", 466, 678);
 
-        foreach (var name in (string[])["api", "Chat with api", "Type", "Fit to phone", "Start an agent"])
+        foreach (var name in (string[])["api, Running, selected", "Chat with api", "Type", "Fit to phone", "Start an agent"])
         {
             var button = Button(window, name);
             var area = Area(button, window);

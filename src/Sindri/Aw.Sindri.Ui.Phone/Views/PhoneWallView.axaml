@@ -19,7 +19,7 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="w:WallPill">
-              <Button Classes="phone pill" MaxWidth="{Binding $parent[ScrollViewer].Viewport.Width, Converter={x:Static v:PhoneWallView.PillRoom}}" Classes.primary="{Binding IsSelected}" Command="{Binding Select}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding State}">
+              <Button Classes="phone pill" MaxWidth="{Binding $parent[ScrollViewer].Viewport.Width, Converter={x:Static v:PhoneWallView.PillRoom}}" Classes.primary="{Binding IsSelected}" Command="{Binding Select}" AutomationProperties.Name="{Binding Spoken}">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
                   <Ellipse Width="8" Height="8" VerticalAlignment="Center"
                            Classes.ok="{Binding Tone, Converter={x:Static v:PhoneWallView.IsOk}}" Classes.warning="{Binding Tone, Converter={x:Static v:PhoneWallView.IsWarning}}" />
@@ -35,7 +35,7 @@
               AutomationProperties.Name="{Binding Alone.Name, StringFormat='Chat with {0}'}">
         <Path Classes="chat" Data="{StaticResource Icon.Kind.Dialog}" Stroke="{Binding $parent[Button].Foreground}" />
       </Button>
-      <l:KeptHost x:Name="AloneTools" Kept="{Binding Alone.Tools}" />
+      <v:KeptHost x:Name="AloneTools" Kept="{Binding Alone.Tools}" />
       <Button x:Name="StartPlus" Classes="phone nav" Command="{Binding StartAgent}" IsVisible="{Binding OffersPlus}" AutomationProperties.Name="Start an agent">
         <Path Classes="plus" Data="M8,1 V15 M1,8 H15" />
       </Button>
@@ -63,7 +63,7 @@
           <DataTemplate x:DataType="w:WallPane">
             <Border Classes="pane" Classes.alone="{Binding IsAlone}" Classes.typed="{Binding IsTyped}">
               <DockPanel>
-                <l:NameAndTools DockPanel.Dock="Top" Margin="12,0,8,0" MinHeight="44" IsVisible="{Binding !IsAlone}">
+                <l:NameAndTools DockPanel.Dock="Top" MinHeight="44" IsVisible="{Binding !IsAlone}">
                   <l:DotNameState>
                     <Ellipse Width="8" Height="8" VerticalAlignment="Center"
                              Classes.ok="{Binding Tone, Converter={x:Static v:PhoneWallView.IsOk}}" Classes.warning="{Binding Tone, Converter={x:Static v:PhoneWallView.IsWarning}}" />
@@ -75,9 +75,17 @@
                           AutomationProperties.Name="{Binding Name, StringFormat='Chat with {0}'}">
                     <Path Classes="chat" Data="{StaticResource Icon.Kind.Dialog}" Stroke="{Binding $parent[Button].Foreground}" />
                   </Button>
-                  <l:KeptHost Kept="{Binding HeadTools}" />
+                  <v:KeptHost Kept="{Binding HeadTools}" />
                 </l:NameAndTools>
-                <l:KeptHost Kept="{Binding View}" Margin="{DynamicResource Phone.Terminal.Edge}" />
+                <!-- One line for the wait, there with and without one, so that a question changes no rows of the computer's window. The space holds its
+                     height. It goes while the terminal is typed in: the keyboard leaves few lines, and the terminal shows the question itself. A lone pane has
+                     it only while its session waits: the terminal needs the points, and rows that go for a while are not told to the computer. -->
+                <Panel DockPanel.Dock="Top" Classes="asks-row" Classes.waits="{Binding Ask.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="12,0,8,0">
+                  <TextBlock Text=" " FontSize="{DynamicResource Phone.Size.Banner}" AutomationProperties.AccessibilityView="Raw" />
+                  <TextBlock Classes="asks" FontSize="{DynamicResource Phone.Size.Banner}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{Binding Ask.Text}"
+                             AutomationProperties.Name="{Binding Ask.Spoken}" IsVisible="{Binding Ask.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </Panel>
+                <v:KeptHost Classes="screen" Kept="{Binding View}" Margin="{DynamicResource Phone.Terminal.Edge}" />
               </DockPanel>
             </Border>
           </DataTemplate>
@@ -129,6 +137,14 @@
     <Style Selector="Border.pane.typed">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
     </Style>
+    <Style Selector="Border.pane.alone Panel.asks-row"><Setter Property="IsVisible" Value="False" /></Style>
+    <Style Selector="Border.pane.alone Panel.asks-row.waits"><Setter Property="IsVisible" Value="True" /></Style>
+    <Style Selector="l|NameAndTools"><Setter Property="Margin" Value="12,4,8,0" /></Style>
+    <!-- While the keyboard is up, these gaps go to the terminal: at the largest text it has few lines. -->
+    <Style Selector="v|PhoneView.typing l|NameAndTools"><Setter Property="Margin" Value="12,0,8,0" /></Style>
+    <Style Selector="v|PhoneView.typing Border.pane:focus-within Panel.asks-row"><Setter Property="IsVisible" Value="False" /></Style>
     <Style Selector="TextBlock.state"><Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" /></Style>
+    <!-- The waiting dot's colour, so that the line does not read as the terminal's first row. -->
+    <Style Selector="TextBlock.asks"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
   </UserControl.Styles>
 </UserControl>

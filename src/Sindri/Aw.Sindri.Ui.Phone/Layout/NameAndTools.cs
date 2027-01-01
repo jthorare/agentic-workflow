@@ -35,6 +35,7 @@ internal sealed class NameAndTools : Panel
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
+        InvalidateArrange();   // why: Avalonia keeps the old arrange when a new height alone measures this again and the row's own place stays
         var (name, side, height) = (Children[0], 0d, 0d);
         for (var i = 1; i < Children.Count; i++)
         {

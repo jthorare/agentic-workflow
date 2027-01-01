@@ -29,6 +29,7 @@ internal sealed class BoxRow : Panel
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
+        InvalidateArrange();   // why: Avalonia keeps the old arrange when a new height alone measures this again and the row's own place stays
         var (box, button) = ((TextBox)Children[0], Children[1]);
         button.Measure(new Size(double.PositiveInfinity, availableSize.Height));
         var side = button.DesiredSize;

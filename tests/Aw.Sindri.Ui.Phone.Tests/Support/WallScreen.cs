@@ -24,24 +24,38 @@ internal sealed class WallScreen : IDisposable
     {
         var frame = """{"t":"frame","seq":1,"rows":[""" + '"' + new string('g', columns) + '"'
             + """],"cursor":{"x":0,"y":0},"w":""" + columns.ToString(System.Globalization.CultureInfo.InvariantCulture) + ""","h":1,"inMode":0,"alt":0,"dead":0}""";
-        foreach (var terminals in Computers.Values)
+        foreach (var (name, terminals) in Computers)
         {
             for (var i = 0; i < 4; i++)
             {
                 var link = terminals.Add();
                 link.Say(resizes ? """{"t":"ready","resizable":true}""" : """{"t":"ready","resizable":false}""");
                 link.Say(frame);
+                _ = Links.TryAdd(name, link);
             }
         }
 
-        SessionRowView[] sessions = [Session("a"), Session("b")];
+        Sessions = [Session("a"), Session("b")];
         _wall = new PhoneWallViewModel(
-            _ => Task.FromResult<Result<SessionList>>(new SessionList(sessions, [], [], new SessionListCounts(2, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
+            _ => Task.FromResult<Result<SessionList>>(new SessionList([.. Sessions], [], [], new SessionListCounts(2, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
             target => new PhoneTerminal(Computers[target.Id], static () => RemoteSindri.Address(5000), target), chat: static (_, _) => { });
         Window = new Window { Width = width, Height = height, Content = new PhoneWallView { DataContext = _wall } };
     }
 
     internal Window Window { get; }
+
+    /// <summary>The first link of each session, which its pane dials first.</summary>
+    internal Dictionary<string, FakeTerminals.FakeLink> Links { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>What the next read says.</summary>
+    internal SessionRowView[] Sessions { get; set; }
+
+    /// <summary>Reads the sessions again and lays the page out.</summary>
+    internal async Task Read()
+    {
+        await _wall.Refresh(TestContext.Current.CancellationToken);
+        await Settle();
+    }
 
     internal Dictionary<string, FakeTerminals> Computers { get; } = new(StringComparer.Ordinal) { ["a"] = new(), ["b"] = new() };
 

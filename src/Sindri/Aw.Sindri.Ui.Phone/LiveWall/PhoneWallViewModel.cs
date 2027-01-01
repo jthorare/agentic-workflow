@@ -18,6 +18,9 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
 
     internal static readonly TimeSpan Every = TimeSpan.FromSeconds(5);
 
+    /// <summary>What shows until the first read answers.</summary>
+    internal const string Loading = "Loading…";
+
     internal const string NoSessions = "No sessions running. Agent sessions on your computer show here as soon as one starts.";
 
     private const string Ended = "ended";
@@ -31,7 +34,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     private readonly TimeProvider _clock;
     private readonly Action<string, WallTarget>? _chat;
     private CancellationTokenSource? _reading;
-    private string _pilled = string.Empty;
+    private readonly ObservableCollection<WallPill> _pills = [];
     private int _columns = 1;
     private bool _shown;
     private bool _keep;   // the next Hide leaves the pictures
@@ -59,13 +62,10 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     public PhoneCommand Reload { get; }
 
     /// <summary>Gets one pill per session.</summary>
-    public IReadOnlyList<WallPill> Pills { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<WallPill> Pills => _pills;
 
     /// <summary>Gets the terminals that show, left to right. A pane that stays keeps its control, so its scroll position stays too.</summary>
     public ObservableCollection<WallPane> Panes { get; } = [];
-
-    /// <summary>Gets the only pane on the screen, or null: its buttons stand on the row of the pills, which names it already.</summary>
-    public WallPane? Alone { get; private set => Set(ref field, value); }
 
     /// <summary>Gets the line that says why there is no pane or no fresh list; empty otherwise.</summary>
     public string Message
@@ -77,7 +77,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
             OnChanged(nameof(OffersStart));
             OnChanged(nameof(OffersPlus));
         }
-    } = string.Empty;
+    } = Loading;
 
     /// <summary>Gets a value indicating whether the last read failed, so that a person can ask again.</summary>
     public bool CanRetry { get; private set => Set(ref field, value); }
@@ -172,6 +172,10 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         }
 
         Sync();
+        if (_sessions.Count == 0 && Message.Length == 0)
+        {
+            Message = Loading;   // no pane is left, and the next read has not answered
+        }
     }
 
     /// <summary>Reads the sessions again. A failed read keeps what shows; one that fails while the wall is off the screen says nothing.</summary>
@@ -186,6 +190,8 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
             if (_shown)
             {
                 (Message, CanRetry) = ("Couldn't read the sessions: " + read.Error.Message, true);
+                _sessions = [.. _sessions.Select(static s => s with { Asking = null })];   // the question may be answered by now
+                Sync();
             }
 
             return;
@@ -251,13 +257,6 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     {
         var first = IndexOf(_first);
         return first >= 0 && at >= first && at < first + _columns && first + _columns <= _sessions.Count ? first : at - (at % _columns);
-    }
-
-    public void Dispose()
-    {
-        Reachable(on: false);
-        Keep(picture: false);
-        Hide();
     }
 
     // why: a session starting or asking writes no ledger event, so the list is read on a clock while somebody looks

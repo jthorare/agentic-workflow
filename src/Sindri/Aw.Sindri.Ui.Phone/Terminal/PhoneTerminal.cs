@@ -39,6 +39,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private readonly TimeProvider _clock;
     private readonly TerminalTyping _typing;
     private readonly TerminalHistory _history;
+    private readonly KeyTimes _times;
     private readonly Button _type;
     private readonly ToggleButton _fit = new()
     {
@@ -56,10 +57,10 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private bool _follow = true;   // the cursor's line stays in view until the person scrolls it away
     private bool _resizable = true;   // false once the computer says this session keeps its size: "Fit to phone" would do nothing
 
-    internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target, TimeProvider? clock = null)
+    internal PhoneTerminal(ITerminalConnector connector, Func<Uri> address, WallTarget target, TimeProvider? clock = null, KeyTimes? times = null)
     {
-        (_connector, _address, _target, _clock) = (connector, address, target, clock ?? TimeProvider.System);
-        _typing = new TerminalTyping(Say, GoLive, _closed.Token);
+        (_connector, _address, _target, _clock, _times) = (connector, address, target, clock ?? TimeProvider.System, times ?? KeyTimes.App());
+        _typing = new TerminalTyping(Say, Typed, _closed.Token);
         Keyboard = new TerminalKeyboard(_typing.Input.Box);
         _type = Keyboard.Button;
         AutomationProperties.SetName(_fit, "Fit to phone");
@@ -86,7 +87,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         _scroll.Tapped += (_, _) => Keyboard.Open();
         _scroll.AddHandler(InputElement.PointerPressedEvent, (_, _) => _history.Hush(), RoutingStrategies.Tunnel, handledEventsToo: true);   // why: the next tap or swipe takes the words away
         View = layout;
-        _pane.SizeChanged += (_, _) => Fit();   // the first layout measures a cell, which sizes the pane
+        FitWhenItChanges();
         _retry.Click += (_, _) =>
         {
             _hangUp();   // a stream that waits to ask again ends, and the new one dials at once
@@ -182,10 +183,16 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         Say(words);
     }
 
-    private void GoLive() => _history.GoLive();
+    // A key, a text or a paste is about to go out.
+    private void Typed()
+    {
+        _times.Typed();
+        _history.GoLive();
+    }
 
     private void Draw(TerminalGrid grid, int older)
     {
+        _times.Drawn(grid);
         _history.Drawn(grid, older);
         (_grid, _pane.Dimmed) = (grid, false);
         Room();
@@ -222,6 +229,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private void Off()
     {
         _typing.Use(link: null);
+        _times.Forget();
         _history.Reset();
         _fitted = default;
         _fit.IsChecked = Fits;   // stays as it will be, so that the text keeps its size over a break

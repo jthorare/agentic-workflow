@@ -21,7 +21,7 @@ internal sealed partial class PhoneTerminal
         _pans = _fit.IsChecked != true;
         if (!_pans)
         {
-            Fit();   // the text goes to 11 before the cells are counted
+            Fit();   // the text goes to its own size before the cells are counted
             Resize();
             return;
         }

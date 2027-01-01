@@ -43,10 +43,6 @@ internal sealed partial class PhoneWallView
         if (string.Equals(e.PropertyName, nameof(PhoneWallViewModel.Typed), StringComparison.Ordinal))
         {
             Place();
-        }
-
-        if (string.Equals(e.PropertyName, nameof(PhoneWallViewModel.Pills), StringComparison.Ordinal))
-        {
             Reveal();
         }
     }

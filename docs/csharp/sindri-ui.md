@@ -1050,6 +1050,8 @@ The app still requests the dark theme. `PhoneSettingsFollowTests` checks both pa
 The terminal, fixed colours in Fluent styles and text dimmed by opacity keep their own rendering.
 Reduce Motion stops the switch animation through the `reduce-motion` class. The waiting bar still moves.
 
+The line above a Wall pane and the typing measurement: [sindri-ui-phone.md](sindri-ui-phone.md).
+
 ### The iPhone head
 
 `src/Sindri/Aw.Sindri.Ui.iOS.Host` starts `PhoneApp` and fills its ports with the iPhone's own parts. It needs a Mac with Xcode and the `ios` workload, so `AgenticWorkflow.slnx` doesn't hold it and a Linux build never sees it. The owner builds it on their own Mac. No GitHub workflow builds it.
@@ -1069,9 +1071,9 @@ dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c De
 
 ### Centralized Mate drawer (Boards PR 8)
 
-`Cmd+Shift+M` (`Ctrl+Shift+M` off macOS) opens and closes the Centralized Mate's drawer from any page, also from inside its own terminal. On macOS the chord is also a native menu item (Mate, Centralized Mate), so AppKit hands it to Sindri. The drawer (`MateDrawerViewModel`, `MateDrawer`, layer `MateLayer` in `ShellView.axaml`) reads `GET /sindri/mate` when it opens: a running Mate shows one live terminal on `claude-code/snd-mate`, a stopped one shows a status card with **Start the Mate** (`POST /sindri/mate/restart`). Closing the drawer cancels its read and its stream (never `CancellationToken.None`) and leaves the Mate running. While the drawer is open, page keys are off (it counts as a layer) and Esc belongs to the terminal. Tests: `MateDrawerTests`.
+Click **Mate** on the Work page or press `Cmd+Shift+M` (`Ctrl+Shift+M` off macOS) to toggle the drawer on any page. The button shows the shortcut. It works inside the terminal too. On macOS, AppKit routes it through **Mate → Centralized Mate**.
 
-A running Mate also shows a `ModelPickerButton` in the drawer header (#5696). It names the active agent and model and switches them through `POST /sindri/mate/switch`. Tests: `MateDrawerModelPickerTests`.
+Opening `MateDrawer` in `ShellView` reads `GET /sindri/mate`. A stopped Mate offers **Start the Mate** (`POST /sindri/mate/restart`). A running Mate shows its `snd-mate` terminal. Scroll horizontally to see wide Rex rows. The header’s `ModelPickerButton` shows the active agent and model and switches them through `POST /sindri/mate/switch`. Page keys pause while the drawer is open. Esc goes to the terminal. Closing cancels the read and stream and leaves the Mate running. Tests cover `MateDrawerViewModel` in `MateDrawerTests` and `MateDrawerModelPickerTests`.
 
 ### Reviews: the Files pane and the updated flags (#5525 R2)
 

@@ -22,6 +22,13 @@ internal sealed partial class PhoneWallViewModel
         }
     }
 
+    public void Dispose()
+    {
+        Reachable(on: false);
+        Keep(picture: false);
+        Hide();
+    }
+
     // Takes a pane off the screen. Its terminal waits in the pool, unless nobody could come back to it.
     private void Retire(int at)
     {
