@@ -35,9 +35,9 @@ Run from the repository root with the shared QA lock function loaded.
 
 ```bash
 export AW_UI_FRAMES=1
-locked dotnet test --project tests/Aw.Sindri.Ui.Frames.Tests/Aw.Sindri.Ui.Frames.Tests.csproj \
-  --filter-class Aw.Sindri.Ui.Frames.Tests.Views.HomeLinearRefreshTests \
-  --filter-class Aw.Sindri.Ui.Frames.Tests.Views.HomeLinearLayoutTests \
-  --filter-class Aw.Sindri.Ui.Frames.Tests.Views.FromElsewhereLineTests \
-  --filter-class Aw.Sindri.Ui.Frames.Tests.Views.NeedsYouEmptyLayoutTests
+locked dotnet test --project tests/Aw.Sindri.Ui.Frames.Workflows.Tests/Aw.Sindri.Ui.Frames.Workflows.Tests.csproj \
+  --filter-class Aw.Sindri.Ui.Frames.Workflows.Tests.Views.HomeLinearRefreshTests \
+  --filter-class Aw.Sindri.Ui.Frames.Workflows.Tests.Views.HomeLinearLayoutTests \
+  --filter-class Aw.Sindri.Ui.Frames.Workflows.Tests.Views.FromElsewhereLineTests \
+  --filter-class Aw.Sindri.Ui.Frames.Workflows.Tests.Views.NeedsYouEmptyLayoutTests
 ```
