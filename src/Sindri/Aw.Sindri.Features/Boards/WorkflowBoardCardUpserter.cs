@@ -16,7 +16,14 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="views">Reads card hands-off state under the card lock.</param>
 /// <param name="ledger">Reads ledger head for view catch-up.</param>
 /// <param name="progress">Waits for views to reach ledger head.</param>
-internal sealed class WorkflowBoardCardUpserter(UpsertBoardCardService upsertCard, IBoardCardDetails details, ICallerContextAccessor callers, ICardAutomationGate cardGate, IViewReader views, ILedgerStore ledger, IProjectorStatus progress)
+internal sealed class WorkflowBoardCardUpserter(
+    UpsertBoardCardService upsertCard,
+    IBoardCardDetails details,
+    ICallerContextAccessor callers,
+    ICardAutomationGate cardGate,
+    IViewReader views,
+    ILedgerStore ledger,
+    IProjectorStatus progress)
 {
     public async ValueTask<Result<BoardCardMade>> Upsert(BoardCardToUpsert card, CancellationToken cancellationToken)
     {
@@ -61,7 +68,8 @@ internal sealed class WorkflowBoardCardUpserter(UpsertBoardCardService upsertCar
             return upserted.Error;
         }
 
-        var made = new BoardCardMade(upserted.Value.Card.Id, upserted.Value.Card.Board, upserted.Value.Card.Column, upserted.Value.Card.Version, upserted.Value.Changed);
+        var row = upserted.Value.Card;
+        var made = new BoardCardMade(row.Id, row.Board, row.Column, row.Version, upserted.Value.Changed);
         if (card.Notes is null)
         {
             return made;

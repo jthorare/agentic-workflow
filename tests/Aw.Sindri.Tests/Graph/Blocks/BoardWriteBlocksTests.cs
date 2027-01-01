@@ -30,7 +30,14 @@ public sealed class BoardWriteBlocksTests
     {
         var cardGate = gate ?? new CardAutomationGate(h.Boards.Views.Views, h.Boards.Slice.Store, h.Boards.Views.Progress);
         var creator = new WorkflowBoardCreator(h.Boards.Create(), h.Boards.Slice.Callers, new CommandGateAccess(commandGate ?? new CommandGateLock(), h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Views.Progress);
-        var upserter = new WorkflowBoardCardUpserter(new UpsertBoardCardService(h.Cards(cardGate), h.Boards.Slice.Callers), h.Cards(cardGate), h.Boards.Slice.Callers, cardGate, h.Boards.Views.Views, h.Boards.Slice.Store, h.Boards.Views.Progress);
+        var upserter = new WorkflowBoardCardUpserter(
+            new UpsertBoardCardService(h.Cards(cardGate), h.Boards.Slice.Callers),
+            h.Cards(cardGate),
+            h.Boards.Slice.Callers,
+            cardGate,
+            h.Boards.Views.Views,
+            h.Boards.Slice.Store,
+            h.Boards.Views.Progress);
         var linker = new WorkflowBoardCardLinker(h.Cards(cardGate), h.Boards.Slice.Callers, cardGate);
         return new WorkflowBoardWriter(creator, upserter, linker, new WorkflowBoardCardMover(h.Cards(cardGate), h.Boards.Slice.Callers, cardGate, h.Boards.Slice.Clock, dispatcher, runs));
     }
@@ -116,7 +123,8 @@ public sealed class BoardWriteBlocksTests
 
         foreach (var notes in new[] { " Ledger scan is slow ", new string('x', 9_000), "  " })
         {
-            var ok = await block.Execute(BlockFakes.Context(new JsonObject { ["board"] = board.Value, ["title"] = "Slow", ["localKey"] = "slow-1", ["notes"] = notes }), Token);
+            var config = new JsonObject { ["board"] = board.Value, ["title"] = "Slow", ["localKey"] = "slow-1", ["notes"] = notes };
+            var ok = await block.Execute(BlockFakes.Context(config), Token);
             Assert.True(ok.IsSuccess, ok.IsError ? ok.Error.ToString() : null);
         }
 
@@ -132,11 +140,13 @@ public sealed class BoardWriteBlocksTests
         var h = await BoardCardsHarness.Start();
         var writer = Writer(h);
 
-        var card = (await writer.UpsertCard(new BoardCardToUpsert(BoardCardsHarness.Work, "Slow", LocalKey: "slow-1", Notes: "Ledger scan is slow"), Token)).Value;
+        var slow = new BoardCardToUpsert(BoardCardsHarness.Work, "Slow", LocalKey: "slow-1", Notes: "Ledger scan is slow");
+        var card = (await writer.UpsertCard(slow, Token)).Value;
         await h.Boards.CatchUp();
 
         Assert.Equal("Ledger scan is slow", (await h.Cards().Get(card.CardId, Token)).Value!.Card.Notes);
-        Assert.Equal("service:workflow", Assert.Single(h.Boards.Slice.Store.Events, static e => e.Envelope.Type == EventTypes.BoardCardDetailsSet).Envelope.Actor);
+        var noted = Assert.Single(h.Boards.Slice.Store.Events, static e => e.Envelope.Type == EventTypes.BoardCardDetailsSet);
+        Assert.Equal("service:workflow", noted.Envelope.Actor);
     }
 
     [Fact]

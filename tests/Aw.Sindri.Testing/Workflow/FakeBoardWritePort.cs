@@ -179,7 +179,8 @@ public sealed class FakeBoardWritePort : IBoardWritePort
         var issueKey = card.IssueKey?.Trim();
         if (_cards.TryGetValue(id, out var existing))
         {
-            var changed = !string.Equals(existing.Title, title, StringComparison.Ordinal) || !string.Equals(existing.IssueKey, issueKey, StringComparison.Ordinal)
+            var changed = !string.Equals(existing.Title, title, StringComparison.Ordinal)
+                || !string.Equals(existing.IssueKey, issueKey, StringComparison.Ordinal)
                 || (card.Notes is not null && !string.Equals(existing.Notes, card.Notes, StringComparison.Ordinal));
             if (changed)
             {
