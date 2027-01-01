@@ -81,7 +81,8 @@ internal sealed class MateAskCardViewModel : ObservableObject
     public string? Note => this switch
     {
         { IsGone: true } => "This question is no longer open. Your text is kept until you leave.",
-        { Reply: var reply } when reply.Trim().Length > MaxLength => string.Create(CultureInfo.InvariantCulture, $"{reply.Trim().Length - MaxLength:N0} characters too long"),
+        { Reply: var reply } when reply.Trim().Length > MaxLength =>
+            string.Create(CultureInfo.InvariantCulture, $"{reply.Trim().Length - MaxLength:N0} characters too long"),
         _ => Problem,
     };
 
@@ -112,8 +113,9 @@ internal sealed class MateAskCardViewModel : ObservableObject
             return;
         }
 
-        Problem = _ports.Mismatch(sent.Error, "questions to the Mate") ?? (string.Equals(sent.Error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal)
-            ? $"No answer from {_ports.Computer}. Your text is kept. Try again."
-            : "Couldn't send: " + UntrustedText.Line(sent.Error.Message));
+        Problem = _ports.Mismatch(sent.Error, "questions to the Mate")
+            ?? (string.Equals(sent.Error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal)
+                ? $"No answer from {_ports.Computer}. Your text is kept. Try again."
+                : "Couldn't send: " + UntrustedText.Line(sent.Error.Message));
     }
 }

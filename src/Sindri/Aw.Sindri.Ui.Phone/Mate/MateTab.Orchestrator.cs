@@ -35,7 +35,8 @@ internal sealed partial class MateTab
     public bool OffersSheet => !Mate.IsAsking && Mate.CanChange && ShowsChat && (HasRoom || IsEmpty || !OffersAction);
 
     /// <summary>Gets a value indicating whether the chips show: over a chat that can be written to, with nothing typed and no question up.</summary>
-    public bool ShowsChips => HasRoom && Mate.IsRunning && ShowsChat && ShowsBox && !Chat.IsAsking && !Mate.IsStarting && !IsTyping && Chat.Lines.Count > 0 && Chat.Draft.Length == 0;
+    public bool ShowsChips => HasRoom && Mate.IsRunning && ShowsChat && ShowsBox
+        && !Chat.IsAsking && !Mate.IsStarting && !IsTyping && Chat.Lines.Count > 0 && Chat.Draft.Length == 0;
 
     /// <summary>Gets a value indicating whether the button of the waiting questions shows.</summary>
     public bool ShowsAsks => Asks.HasAny && HasNewsRoom;
@@ -66,6 +67,20 @@ internal sealed partial class MateTab
         else if (!Chat.Draft.Contains(request.Prompt, StringComparison.Ordinal))
         {
             Chat.Draft = Chat.Draft.TrimEnd() + "\n\n" + request.Prompt;
+        }
+    }
+
+    private void Retell()
+    {
+        foreach (var name in (string[])
+        [
+            nameof(ShowsTerminal), nameof(Tools), nameof(ShowsChat), nameof(BackLabel), nameof(BackName), nameof(ShowsBox),
+            nameof(IChatHost.ShowsFoot), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain),
+            nameof(ActionIsMain), nameof(ChatMayScroll), nameof(ChatLeads), nameof(AskingIsMain), nameof(OffersAction),
+            nameof(OffersSheet), nameof(ShowsChips), nameof(ShowsAsks), nameof(AsksLabel), nameof(ShowsNote),
+        ])
+        {
+            OnChanged(name);
         }
     }
 }

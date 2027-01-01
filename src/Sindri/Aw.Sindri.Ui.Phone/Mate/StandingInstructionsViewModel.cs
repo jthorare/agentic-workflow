@@ -189,7 +189,11 @@ internal sealed partial class StandingInstructionsViewModel : ObservableObject
 
     private void Retell()
     {
-        foreach (var name in (string[])[nameof(Scope), nameof(ScopeName), nameof(Draft), nameof(Count), nameof(IsLong), nameof(CanEdit), nameof(IsUnset), nameof(CanSave), nameof(CanClear), nameof(ClearQuestion), nameof(Check)])
+        foreach (var name in (string[])
+        [
+            nameof(Scope), nameof(ScopeName), nameof(Draft), nameof(Count), nameof(IsLong), nameof(CanEdit), nameof(IsUnset),
+            nameof(CanSave), nameof(CanClear), nameof(ClearQuestion), nameof(Check),
+        ])
         {
             OnChanged(name);
         }

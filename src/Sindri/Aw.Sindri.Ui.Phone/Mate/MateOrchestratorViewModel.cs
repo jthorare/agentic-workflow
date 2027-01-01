@@ -154,7 +154,8 @@ internal sealed class MateOrchestratorViewModel : ObservableObject
     }
 
     // why: the button shares a row with the computer's name, and every Claude model starts with the same word
-    private static string? Short(string? model) => model?.StartsWith(Claude, StringComparison.Ordinal) == true && model.Length > Claude.Length ? model[Claude.Length..] : model;
+    private static string? Short(string? model) =>
+        model?.StartsWith(Claude, StringComparison.Ordinal) == true && model.Length > Claude.Length ? model[Claude.Length..] : model;
 
     private void Show(MatePage page)
     {

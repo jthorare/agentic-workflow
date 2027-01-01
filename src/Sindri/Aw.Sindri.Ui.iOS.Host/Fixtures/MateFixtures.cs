@@ -133,7 +133,9 @@ internal static partial class MateFixtures
         var start = Is(sample, "starting") ? new TaskCompletionSource<Result<MateStatusView>>(TaskCreationOptions.RunContinuationsAsynchronously).Task : first;   // why: a start that never ends
         var unread = Is(sample, "unread") || Is(sample, "checking") ? Task.FromResult<Result<MateStatusView>>(new Error("SND-UI-002", ErrorKind.Unavailable, "Sindri's API doesn't answer")) : null;
         var read = 0;
-        return new PhoneMateViewModel(_ => unread ?? (read++ > 0 ? later : first), _ => start, _ => start, static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target), Is(sample, "checking") ? new StillClock() : TimeProvider.System)   // why: a look that stays on screen
+        return new PhoneMateViewModel(_ => unread ?? (read++ > 0 ? later : first), _ => start, _ => start,
+            static target => new PhoneTerminal(new OneFrame(), static () => new Uri("http://127.0.0.1:7415"), target),
+            Is(sample, "checking") ? new StillClock() : TimeProvider.System)   // why: a look that stays on screen
         {
             RestartFresh = _ => first,
             SwitchAgent = (_, _) => first,

@@ -69,7 +69,8 @@ internal sealed class MateModelPickerViewModel : ObservableObject
         IsLoading = false;
         if (read.IsError)
         {
-            Problem = _ports.Mismatch(read.Error, "the model picker") ?? $"Couldn't read the models: {UntrustedText.Line(read.Error.Message)}";
+            Problem = _ports.Mismatch(read.Error, "the model picker")
+                ?? $"Couldn't read the models: {UntrustedText.Line(read.Error.Message)}";
             return;
         }
 
@@ -88,7 +89,8 @@ internal sealed class MateModelPickerViewModel : ObservableObject
         // why: what the owner confirms is what is sent, also when the list changes meanwhile
         var body = new SwitchMateBody(picked.Agent, picked.Model);
         Status = null;
-        if (await _ports.Gate.Confirm(new WriteTarget("Mate", ShortSha: null, "Switch to " + Words(picked)), CancellationToken.None).ConfigureAwait(true) is null)
+        var target = new WriteTarget("Mate", ShortSha: null, "Switch to " + Words(picked));
+        if (await _ports.Gate.Confirm(target, CancellationToken.None).ConfigureAwait(true) is null)
         {
             Status = "Not confirmed. The Mate stays as it is.";
             return;
@@ -129,13 +131,16 @@ internal sealed class MateModelPickerViewModel : ObservableObject
         }
 
         var models = (agent.Models ?? []).Select(m => Choice(agent.Id, m.Id, VisibleText.Clean(m.Name) is { Length: > 0 } words ? words : m.Id));
-        return new MateModelGroup(name, VisibleText.Clean(agent.ModelsProblem) is { Length: > 0 } problem ? problem : null, [Choice(agent.Id, model: null, "Default model"), .. models]);
+        var missing = VisibleText.Clean(agent.ModelsProblem) is { Length: > 0 } problem ? problem : null;
+        return new MateModelGroup(name, missing, [Choice(agent.Id, model: null, "Default model"), .. models]);
     }
 
     private PhoneChoice Choice(string agent, string? model, string words)
     {
         var now = IsNow(agent, model);
-        var on = _picked is { } picked ? string.Equals(picked.Agent, agent, StringComparison.Ordinal) && string.Equals(picked.Model, model, StringComparison.Ordinal) : now;
+        var on = _picked is { } picked
+            ? string.Equals(picked.Agent, agent, StringComparison.Ordinal) && string.Equals(picked.Model, model, StringComparison.Ordinal)
+            : now;
         return new PhoneChoice(now ? words + " (running now)" : words, on, new PhoneCommand(() => Pick(agent, model)));
     }
 }

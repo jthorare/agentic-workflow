@@ -235,14 +235,6 @@ internal sealed partial class PhoneMateViewModel : ObservableObject, IPhoneTab, 
         return Task.CompletedTask;
     }
 
-    private void Relabel()
-    {
-        foreach (var name in (string[])[nameof(ActionLabel), nameof(Question), nameof(Consequence), nameof(YesLabel), nameof(YesStops), nameof(NoLabel), nameof(IsRunning), nameof(IsKnownStopped), nameof(IsUnsure), nameof(ShowsAction), nameof(Provider), nameof(Model), nameof(Note), nameof(CanChange)])
-        {
-            OnChanged(name);
-        }
-    }
-
     private void Take(MateStatusView status)
     {
         var replaced = _status is null || !Is(_status, status.State);

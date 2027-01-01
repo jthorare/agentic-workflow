@@ -277,12 +277,4 @@ internal sealed partial class MateTab : ObservableObject, IPhoneTab, IChatHost, 
         Chat.Shown(_on && Mate.IsRunning && ShowsChat);
         Retell();
     }
-
-    private void Retell()
-    {
-        foreach (var name in (string[])[nameof(ShowsTerminal), nameof(Tools), nameof(ShowsChat), nameof(BackLabel), nameof(BackName), nameof(ShowsBox), nameof(IChatHost.ShowsFoot), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain), nameof(ActionIsMain), nameof(ChatMayScroll), nameof(ChatLeads), nameof(AskingIsMain), nameof(OffersAction), nameof(OffersSheet), nameof(ShowsChips), nameof(ShowsAsks), nameof(AsksLabel), nameof(ShowsNote)])
-        {
-            OnChanged(name);
-        }
-    }
 }

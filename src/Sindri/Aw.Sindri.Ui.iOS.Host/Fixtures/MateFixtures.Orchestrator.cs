@@ -25,7 +25,8 @@ internal static partial class MateFixtures
 
     private static readonly MateAskView[] _asks =
     [
-        new("01a", "crd_1", "waiting", "The export retries three times. May I raise it to five, or should it fail sooner?", "Codex on acme/shop", _asked, "typed"),
+        new("01a", "crd_1", "waiting", "The export retries three times. May I raise it to five, or should it fail sooner?",
+            "Codex on acme/shop", _asked, "typed"),
         new("01b", "crd_2", "waiting", "Which of the two pull requests goes first?", "Claude Code on acme/shop", _asked.AddMinutes(4), "typed"),
     ];
 
@@ -50,7 +51,9 @@ internal static partial class MateFixtures
             Choices = static _ => Answer(_choices),
             Boards = static _ => Answer(new BoardsView([new("brd_1", "Shop", Columns: null), new("brd_2", "Phone app", Columns: null)])),
             ReadInstructions = (_, _) => Answer(new StandingInstructionsView(changes && reads++ > 0 ? Newer : House, string.Empty, "aa", "bb")),
-            SaveInstructions = (body, _) => changes ? Task.FromResult<Result<SetStandingInstructionsResult>>(new Error("SND-INST-409", ErrorKind.Conflict, "changed")) : Answer(new SetStandingInstructionsResult(body.Board, body.Text.Length)),
+            SaveInstructions = (body, _) => changes
+                ? Task.FromResult<Result<SetStandingInstructionsResult>>(new Error("SND-INST-409", ErrorKind.Conflict, "changed"))
+                : Answer(new SetStandingInstructionsResult(body.Board, body.Text.Length)),
             Asks = _ => Answer(Is(sample, "asks") ? _asks : []),
             Answer = static (_, _, _) => Answer(_asks[0]),
         };

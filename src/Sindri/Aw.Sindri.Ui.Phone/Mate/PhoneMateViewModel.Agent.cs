@@ -93,7 +93,8 @@ internal sealed partial class PhoneMateViewModel
         }
 
         // why: a new conversation throws the old one away, so the owner confirms it as they do a switch
-        if (_fresh && (Gate is not { } gate || await gate.Confirm(new WriteTarget("Mate", ShortSha: null, "Start a new conversation"), CancellationToken.None).ConfigureAwait(true) is null))
+        var target = new WriteTarget("Mate", ShortSha: null, "Start a new conversation");
+        if (_fresh && (Gate is not { } gate || await gate.Confirm(target, CancellationToken.None).ConfigureAwait(true) is null))
         {
             return;
         }
@@ -111,5 +112,18 @@ internal sealed partial class PhoneMateViewModel
         return _switching && !_cantTell && !string.Equals(error.Code, SindriUiErrors.Unreachable.Code, StringComparison.Ordinal)
             ? "Couldn't switch the Mate: " + UntrustedText.Line(error.Message)
             : null;
+    }
+
+    private void Relabel()
+    {
+        foreach (var name in (string[])
+        [
+            nameof(ActionLabel), nameof(Question), nameof(Consequence), nameof(YesLabel), nameof(YesStops), nameof(NoLabel),
+            nameof(IsRunning), nameof(IsKnownStopped), nameof(IsUnsure), nameof(ShowsAction), nameof(Provider), nameof(Model),
+            nameof(Note), nameof(CanChange),
+        ])
+        {
+            OnChanged(name);
+        }
     }
 }

@@ -66,7 +66,8 @@ internal sealed partial class StandingInstructionsViewModel
         IsSaving = true;
         try
         {
-            if (await _ports.Gate.Confirm(new WriteTarget(board ?? "all agents", text.Sha256?[..Math.Min(8, text.Sha256.Length)], summary), CancellationToken.None).ConfigureAwait(true) is null)
+            var target = new WriteTarget(board ?? "all agents", text.Sha256?[..Math.Min(8, text.Sha256.Length)], summary);
+            if (await _ports.Gate.Confirm(target, CancellationToken.None).ConfigureAwait(true) is null)
             {
                 Status = "Not confirmed. Nothing was saved.";
                 return;
