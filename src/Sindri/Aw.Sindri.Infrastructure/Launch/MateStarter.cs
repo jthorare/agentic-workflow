@@ -52,6 +52,11 @@ internal sealed class MateStarter(
             return SindriErrors.MateStartFailed.With($"the agent catalog has no {target.Value} entry");
         }
 
+        if (!MateArguments.CanRun(agent))
+        {
+            return SindriErrors.MateStartFailed.With($"{agent.Label} can't be the Mate (fix: sindri mate switch <claude-code|codex|antigravity>)");
+        }
+
         var told = await choices.Told(watching ? Prompt + WatchRules : Prompt, cancellationToken).ConfigureAwait(false);
         if (told.IsError)
         {

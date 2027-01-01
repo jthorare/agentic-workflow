@@ -1,0 +1,85 @@
+# Flaky-test quarantine: every 6 hours it reads main's own test reports and keeps the list of tests that pull requests skip
+# (.github/quarantine.json) up to date through the pull request ci/quarantine-sync. In after 2 flaky failures in 7 days, out after
+# 20 green runs in a row (readiness spec §4e B11). Rules and the one-time setup: docs/testing/quarantine.md.
+#
+# Same workflow rules as ci.yml, with one exception: the publish job has a token of the publisher App, from an environment that only
+# main can use. It is never GITHUB_TOKEN: a pull request opened with that one starts no CI, so its required check would wait for ever.
+# Both jobs run main's own code and nothing else. Until the App is set up (variable QUARANTINE_APP_LOGIN) publish is skipped.
+name: Quarantine
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quarantine
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    name: Read main's test reports
+    runs-on: ubuntu-24.04
+    # About 20 reports a day for 14 days, 2 to 4 s each.
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read # the reports of main's runs
+    outputs:
+      plan: ${{ steps.evaluate.outputs.plan }}
+    steps:
+      - name: Only on main
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::the quarantine runs on main only, not on $GITHUB_REF"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Evaluate
+        id: evaluate
+        # Exit 1 after a plan means more flaky tests than places: the plan still goes out, and the run is red so that somebody looks.
+        # Exit 2 means a report or the API could not be read: no plan, and the list stays as it is.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rc=0
+          node scripts/ci/quarantine.mjs evaluate --repo "$GITHUB_REPOSITORY" --workflow ci.yml --json > "$RUNNER_TEMP/plan.json" || rc=$?
+          [ "$rc" = 2 ] || [ ! -s "$RUNNER_TEMP/plan.json" ] || echo "plan=$(cat "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
+          exit "$rc"
+
+  publish:
+    name: Open or update the pull request and the issues
+    needs: evaluate
+    if: always() && github.ref == 'refs/heads/main' && needs.evaluate.outputs.plan != '' && vars.QUARANTINE_APP_LOGIN != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: quarantine
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: A token of the publisher App
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.QUARANTINE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.QUARANTINE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          PLAN: ${{ needs.evaluate.outputs.plan }}
+          APP: ${{ vars.QUARANTINE_APP_LOGIN }}
+        run: node scripts/ci/quarantine-publish.mjs --repo "$GITHUB_REPOSITORY" --app "$APP"
