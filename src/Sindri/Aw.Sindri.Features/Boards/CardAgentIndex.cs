@@ -45,13 +45,16 @@ internal sealed class CardAgentIndex
     }
 
     /// <summary>The launches by id.</summary>
-    internal ValueTask<Result<FrozenDictionary<LaunchId, LaunchRow>>> Launches(IBoardViewReader views, CancellationToken cancellationToken) => _launches.Read(views, cancellationToken);
+    internal ValueTask<Result<FrozenDictionary<LaunchId, LaunchRow>>> Launches(IBoardViewReader views, CancellationToken cancellationToken) =>
+        _launches.Read(views, cancellationToken);
 
     /// <summary>The card of each linked session's id, and when each card came into its column.</summary>
-    internal ValueTask<Result<CardAgentHistory>> History(IBoardViewReader views, CancellationToken cancellationToken) => _history.Read(views, cancellationToken);
+    internal ValueTask<Result<CardAgentHistory>> History(IBoardViewReader views, CancellationToken cancellationToken) =>
+        _history.Read(views, cancellationToken);
 
     /// <summary>Where each card is.</summary>
-    internal ValueTask<Result<FrozenDictionary<BoardCardId, CardAgentPlace>>> Places(IBoardViewReader views, CancellationToken cancellationToken) => _places.Read(views, cancellationToken);
+    internal ValueTask<Result<FrozenDictionary<BoardCardId, CardAgentPlace>>> Places(IBoardViewReader views, CancellationToken cancellationToken) =>
+        _places.Read(views, cancellationToken);
 
     private static async ValueTask<Result<FrozenDictionary<LaunchId, LaunchRow>>> FreshLaunches(IBoardViewReader views, CancellationToken cancellationToken)
     {
@@ -60,7 +63,8 @@ internal sealed class CardAgentIndex
     }
 
     // why: by the column's name alone. The last column of a board without 'Done', such as 'Review', can have a skill of its own, and its agents work
-    private static async ValueTask<Result<FrozenDictionary<BoardCardId, CardAgentPlace>>> FreshPlaces(IBoardViewReader views, CancellationToken cancellationToken)
+    private static async ValueTask<Result<FrozenDictionary<BoardCardId, CardAgentPlace>>> FreshPlaces(IBoardViewReader views,
+        CancellationToken cancellationToken)
     {
         var cards = await views.List<BoardCardRow>(ViewNames.BoardCards, cancellationToken).ConfigureAwait(false);
         return cards.IsError ? cards.Error : cards.Value.ToFrozenDictionary(static c => c.Id, static c => new CardAgentPlace(c.Board, c.Archived, BoardDoneColumn.Is(c.Column)));

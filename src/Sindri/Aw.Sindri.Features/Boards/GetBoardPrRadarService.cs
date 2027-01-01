@@ -17,7 +17,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="composer">Composes a board with its open PRs.</param>
 /// <param name="status">How fresh the views are.</param>
 /// <param name="callers">The caller; a read needs one.</param>
-internal sealed class GetBoardPrRadarService(IBoardViewReader views, OpenPrBoardComposer composer, IProjectorStatus status, ICallerContextAccessor callers) : IService<GetBoardPrRadarRequest, GetBoardPrRadarResponse>
+internal sealed class GetBoardPrRadarService(IBoardViewReader views, OpenPrBoardComposer composer, IProjectorStatus status,
+    ICallerContextAccessor callers) : IService<GetBoardPrRadarRequest, GetBoardPrRadarResponse>
 {
     public async ValueTask<Result<GetBoardPrRadarResponse>> Handle(GetBoardPrRadarRequest request, CancellationToken cancellationToken)
     {

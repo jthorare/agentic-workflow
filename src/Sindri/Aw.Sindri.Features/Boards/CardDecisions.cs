@@ -16,7 +16,8 @@ internal static class CardDecisions
     /// <param name="caller">The caller: a session gets its own repo's decisions only, as on Home.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The board, or the read's error.</returns>
-    internal static async ValueTask<Result<ComposedBoard>> Join(ComposedBoard board, IBoardViewReader views, CallerContext caller, CancellationToken cancellationToken)
+    internal static async ValueTask<Result<ComposedBoard>> Join(ComposedBoard board,
+        IBoardViewReader views, CallerContext caller, CancellationToken cancellationToken)
     {
         if (board.Cards.Count == 0)
         {

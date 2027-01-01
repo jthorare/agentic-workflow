@@ -30,7 +30,8 @@ public interface IBoardViewReader : IViewLookup
     /// <param name="max">The most rows to return.</param>
     /// <param name="cancellationToken">Cancels the operation.</param>
     /// <returns>The rows.</returns>
-    public ValueTask<Result<IReadOnlyList<TRow>>> RangeDescending<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
+    public ValueTask<Result<IReadOnlyList<TRow>>> RangeDescending<TRow>(string view,
+        string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
         where TRow : class;
 
     /// <summary>The rows of <paramref name="view"/> whose <paramref name="column"/> equals <paramref name="value"/>, ordered by key.</summary>

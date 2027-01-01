@@ -42,7 +42,9 @@ public static class BoardAutoChain
     {
         ArgumentNullException.ThrowIfNull(bindings);
         return bindings
-            .Where(b => b is { Paused: false, Disabled: false } && string.Equals(b.Event, Events.BoardTrigger.EventEnter, StringComparison.Ordinal) && string.Equals(b.Column, column, StringComparison.OrdinalIgnoreCase))
+            .Where(b => b is { Paused: false, Disabled: false }
+                && string.Equals(b.Event, Events.BoardTrigger.EventEnter, StringComparison.Ordinal)
+                && string.Equals(b.Column, column, StringComparison.OrdinalIgnoreCase))
             .Select(static b => b.MaxAutoEntries ?? 1)
             .Append(1)
             .Max();

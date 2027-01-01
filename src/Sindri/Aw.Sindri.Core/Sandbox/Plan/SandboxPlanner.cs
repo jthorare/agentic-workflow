@@ -52,7 +52,8 @@ public static class SandboxPlanner
             PlanPolicy.Build(c, hooks),
             hooks)
         {
-            AllowedPushBranch = c.Github.EnablesPush() && Execution.PushBranch.IsAllowedPushTarget(request.AllowedPushBranch) ? request.AllowedPushBranch : null,
+            AllowedPushBranch = c.Github.EnablesPush() && Execution.PushBranch.IsAllowedPushTarget(request.AllowedPushBranch)
+                ? request.AllowedPushBranch : null,
         };
         return ForMechanism(linux, c);
     }

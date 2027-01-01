@@ -19,7 +19,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="heads">The open PRs with their head repo and branch.</param>
 /// <param name="repos">The 'owner/name' of a checkout.</param>
 /// <param name="events">Writes the events.</param>
-internal sealed class BoardWorktreeWatch(IBoardViewReader views, IProjectorStatus status, IWorktreeRegistry registry, IOpenPrHeads heads, BoardRepos repos, WorktreeEvents events)
+internal sealed class BoardWorktreeWatch(IBoardViewReader views, IProjectorStatus status,
+    IWorktreeRegistry registry, IOpenPrHeads heads, BoardRepos repos, WorktreeEvents events)
 {
     /// <summary>Runs one pass.</summary>
     /// <param name="run">The service's run.</param>

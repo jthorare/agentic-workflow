@@ -43,7 +43,8 @@ public static partial class GraphFence
 
             GraphTestRecorder.Record($"would have: upsert board card '{card.Title}' on '{card.Board.Value}'");
             var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(card.Board.Value + "\n" + card.Title + "\n" + card.LinearIssue + "\n" + card.LocalKey));
-            return Done(new BoardCardMade(BoardCardId.From("crd_" + Convert.ToHexStringLower(hash)[..16]), card.Board, card.Column ?? CardContracts.DefaultBoard.Columns[0], Version: 1, Changed: true));
+            return Done(new BoardCardMade(BoardCardId.From("crd_" + Convert.ToHexStringLower(hash)[..16]),
+                card.Board, card.Column ?? CardContracts.DefaultBoard.Columns[0], Version: 1, Changed: true));
         }
 
         public ValueTask<Result<BoardCardLinkedResult>> LinkCard(BoardCardToLink link, CancellationToken cancellationToken)

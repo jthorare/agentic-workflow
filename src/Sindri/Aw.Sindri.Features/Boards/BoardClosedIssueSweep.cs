@@ -20,7 +20,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="gate">The per-card lock.</param>
 /// <param name="resting">Which finished cards can go.</param>
 /// <param name="merged">Which cards' pull requests merged (issue 6811).</param>
-internal sealed class BoardClosedIssueSweep(IBoardViewReader views, IClosedIssueIndex issues, IBoardCards cards, ICardAutomationGate gate, BoardRestingCards resting, MergedCards? merged = null)
+internal sealed class BoardClosedIssueSweep(IBoardViewReader views, IClosedIssueIndex issues, IBoardCards cards,
+    ICardAutomationGate gate, BoardRestingCards resting, MergedCards? merged = null)
 {
     public ValueTask<Result<int>> Run(CancellationToken cancellationToken) => Run(new(StringComparer.OrdinalIgnoreCase), cancellationToken);
 

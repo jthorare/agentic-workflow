@@ -25,12 +25,14 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="ledger">Records the events.</param>
 /// <param name="events">Builds the entries.</param>
 /// <param name="watches">The revert, worktree, hands-off, and finished-card watches run on each tick.</param>
-internal sealed class BoardPrSweepService(IBoardViewReader views, IOpenPrIndex index, IBoardLedger ledger, EventFactory events, BoardPrSweepWatches watches) : IScheduledService
+internal sealed class BoardPrSweepService(IBoardViewReader views, IOpenPrIndex index,
+    IBoardLedger ledger, EventFactory events, BoardPrSweepWatches watches) : IScheduledService
 {
     /// <summary>What the service does, as GET /sindri/services says it.</summary>
     public const string Description = "Marks the tracked worktrees of a closed PR reclaimable, so the clean worktree sweep can remove them, and removes the worktrees of ended workflow runs that hold no work. Pause it to stop those removals.";
 
-    internal BoardPrSweepService(IBoardViewReader views, IOpenPrIndex index, IBoardLedger ledger, EventFactory events, BoardRevertWatch reverts, BoardWorktreeWatch worktrees, BoardHandsOffSweep handsOff)
+    internal BoardPrSweepService(IBoardViewReader views, IOpenPrIndex index, IBoardLedger ledger, EventFactory events,
+        BoardRevertWatch reverts, BoardWorktreeWatch worktrees, BoardHandsOffSweep handsOff)
         : this(views, index, ledger, events, new BoardPrSweepWatches(reverts, worktrees, handsOff))
     {
     }

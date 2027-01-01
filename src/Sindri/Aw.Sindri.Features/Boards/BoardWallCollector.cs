@@ -10,7 +10,8 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Collects the live tmux-backed panes and external non-tmux Rex panes for a board's Wall sync (boards spec PR 12).</summary>
-internal sealed class BoardWallCollector(IBoardViewReader views, ISessionSnapshot snapshot, IFleetStates fleet, IApprovedProfile approvals, IRepoOrigins? origins = null, ICardLaunchNames? started = null)
+internal sealed class BoardWallCollector(IBoardViewReader views, ISessionSnapshot snapshot, IFleetStates fleet,
+    IApprovedProfile approvals, IRepoOrigins? origins = null, ICardLaunchNames? started = null)
 {
     internal async ValueTask<Result<RexWallSyncPlan>> Collect(BoardId boardId, bool rebuild, CancellationToken cancellationToken)
     {

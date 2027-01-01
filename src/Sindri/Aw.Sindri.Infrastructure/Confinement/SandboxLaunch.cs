@@ -15,7 +15,8 @@ namespace Aw.Sindri.Infrastructure.Confinement;
 /// The launcher's sandbox step (sandbox spec §12 SB-5a) for one unattended launch: probe, then request, plan, session home, egress, self-check and wrap,
 /// inside a systemd scope. A failure after the plan discards what the wrap left and releases the launch's parts; <see cref="Release"/> does the same at the end of a session.
 /// </summary>
-internal sealed class SandboxLaunch(ISandbox sandbox, ISandboxLaunchStages stages, SandboxLaunchOptions options, LaunchSecretRegistry secrets, ILaunchSandboxContext context) : ISandboxExecPort
+internal sealed class SandboxLaunch(ISandbox sandbox, ISandboxLaunchStages stages, SandboxLaunchOptions options,
+    LaunchSecretRegistry secrets, ILaunchSandboxContext context) : ISandboxExecPort
 {
     private static readonly TimeSpan _fallbackLongMax = TimeSpan.FromHours(2);   // workflow.steps.longMax's default when no profile is approved
     private const string LaunchSecretVariable = "AW_SINDRI_LAUNCH_SECRET";

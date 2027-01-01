@@ -19,7 +19,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="shown">Puts it on the card.</param>
 /// <param name="columns">Sends the column's skill when a pull request moves the card.</param>
 /// <param name="log">Says which card refused one.</param>
-internal sealed partial class CardBranchPulls(IBoardViewReader views, CardBranches branches, BranchPulls finder, ICardAutomationGate gate, CardPullShown shown, IBoardBindingDispatcher columns, ILogger<CardBranchPulls> log)
+internal sealed partial class CardBranchPulls(IBoardViewReader views, CardBranches branches, BranchPulls finder,
+    ICardAutomationGate gate, CardPullShown shown, IBoardBindingDispatcher columns, ILogger<CardBranchPulls> log)
 {
     /// <summary>Runs one pass.</summary>
     /// <param name="cancellationToken">Cancels the reads and the writes.</param>
@@ -77,7 +78,8 @@ internal sealed partial class CardBranchPulls(IBoardViewReader views, CardBranch
 
     // only there can a move still be owed
     private static bool BeforeReview(string column, IReadOnlyList<string> columns) =>
-        columns.TakeWhile(static c => !string.Equals(c, DefaultBoard.InReview, StringComparison.OrdinalIgnoreCase)).Contains(column, StringComparer.OrdinalIgnoreCase);
+        columns.TakeWhile(static c => !string.Equals(c, DefaultBoard.InReview, StringComparison.OrdinalIgnoreCase))
+            .Contains(column, StringComparer.OrdinalIgnoreCase);
 
     // a card that shows a pull request and still owes a move: that one, looked up by its number
     private async ValueTask<Result<bool>> Again(BoardCardRow card, string pr, HashSet<string> away, Dictionary<string, Result<RepoHeads?>> read, CancellationToken cancellationToken)

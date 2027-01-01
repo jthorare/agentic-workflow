@@ -16,7 +16,8 @@ namespace Aw.Sindri.Features.Boards;
 /// Builds '/skill value arguments' ('$skill value arguments' for Codex) (issue 6782). The value comes from the card and the arguments from the column's rule; both and the skill's name are checked for form, the skill must be
 /// installed where the card's agent works.
 /// </summary>
-internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentSkills skills, IBoardViewReader views, BoardRepos repos, CardFirstPlace places, ITextScrubber scrubber, ILaunchSignals files)
+internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentSkills skills, IBoardViewReader views,
+    BoardRepos repos, CardFirstPlace places, ITextScrubber scrubber, ILaunchSignals files)
 {
     internal async ValueTask<Result<string>> Of(BoardCardDetail card, ColumnSkill skill, CancellationToken cancellationToken)
     {

@@ -23,7 +23,8 @@ internal sealed partial class LaunchFileStore
         try
         {
             return File.Exists(path)
-                && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(File.ReadAllText(path).Trim()), Encoding.UTF8.GetBytes(LaunchSecrets.Hash(secret.Value)));
+                && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(File.ReadAllText(path).Trim()),
+                    Encoding.UTF8.GetBytes(LaunchSecrets.Hash(secret.Value)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

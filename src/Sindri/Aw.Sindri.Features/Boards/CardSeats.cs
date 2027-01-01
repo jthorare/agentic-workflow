@@ -7,11 +7,9 @@ using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>
-/// The seat of a card as the wake call would find it (issue 6030). 'wake' is the route only where a wake works: a running agent that takes a line.
-/// Everything that is not built yet reads 'none' with SND-WAKE-099, so no screen offers a box that leads nowhere.
-/// </summary>
-internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IBoardViewReader views, ILaunchSignals files, CardAgentResume resume, CardSeatNotes notes, CardFirstLook? first = null) : ICardSeats
+/// <summary>Only a running agent that accepts a line offers wake. An unavailable seat reports none and SND-WAKE-099 (issue 6030).</summary>
+internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IBoardViewReader views, ILaunchSignals files,
+    CardAgentResume resume, CardSeatNotes notes, CardFirstLook? first = null) : ICardSeats
 {
     private const string None = "none";
     private const string Step = "step";

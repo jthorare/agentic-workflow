@@ -13,7 +13,8 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// <param name="waits">The jobs that wait for a build slot, as 'heavy' records them; null reads only the launch's own wait file.</param>
 /// <param name="clock">The time a job is seen waiting at; null is the system's.</param>
 /// <param name="forgetSecrets">Forgets the in-memory sandbox values when an exit removes the launch files.</param>
-internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSweepSeams? seams = null, ISlotWaits? waits = null, TimeProvider? clock = null, Action<LaunchId>? forgetSecrets = null) : ILaunchFiles
+internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSweepSeams? seams = null,
+    ISlotWaits? waits = null, TimeProvider? clock = null, Action<LaunchId>? forgetSecrets = null) : ILaunchFiles
 {
     // why: Claude Code's settings file of a launch always carries the Stop hook; other agents keep today's answer
     public bool ReportsTurnEnds(LaunchId launch) => StepPolicyFile.Hooked(options.PolicyDirectory, launch);

@@ -5,4 +5,5 @@ using Aw.Sindri.Core.Launches;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>What the delivery reads and writes.</summary>
-internal sealed record CardWakePorts(ICardWakes Wakes, ICardWakeHistory History, IBoardCards Cards, ILaunchSignals Files, CardTerminal Terminal, CardBriefing? Briefing = null, CardAgentSwitch? Switches = null);
+internal sealed record CardWakePorts(ICardWakes Wakes, ICardWakeHistory History, IBoardCards Cards, ILaunchSignals Files,
+    CardTerminal Terminal, CardBriefing? Briefing = null, CardAgentSwitch? Switches = null);

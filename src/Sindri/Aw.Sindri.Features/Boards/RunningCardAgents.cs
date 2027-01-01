@@ -13,7 +13,8 @@ namespace Aw.Sindri.Features.Boards;
 /// The agents of board cards that take a slot: a card's own agent and the agent of a workflow step on it. An agent whose turn has ended, with no work of its own
 /// left and no message on its way, is idle and takes none, and neither does an agent that was asked for before its card came into a finished column. An agent that never reports the end of a turn takes its slot until it ends.
 /// </summary>
-internal sealed class RunningCardAgents(IBoardViewReader views, CardAgentIndex index, ILaunchSignals files, ICardWakes wakes, TimeProvider clock) : IRunningCardAgents
+internal sealed class RunningCardAgents(IBoardViewReader views, CardAgentIndex index,
+    ILaunchSignals files, ICardWakes wakes, TimeProvider clock) : IRunningCardAgents
 {
     public async ValueTask<Result<IReadOnlyList<RunningCardAgent>>> Read(DateTimeOffset since, CancellationToken cancellationToken)
     {

@@ -9,4 +9,5 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="Writer">Records which cards are on the board.</param>
 /// <param name="Progress">How fresh the views are.</param>
 /// <param name="Ledger">The ledger the views follow.</param>
-internal sealed record AssignedSources(ILinearAssignments? Assignments = null, BoardWriter? Writer = null, IProjectorStatus? Progress = null, IBoardLedger? Ledger = null);
+internal sealed record AssignedSources(ILinearAssignments? Assignments = null,
+    BoardWriter? Writer = null, IProjectorStatus? Progress = null, IBoardLedger? Ledger = null);

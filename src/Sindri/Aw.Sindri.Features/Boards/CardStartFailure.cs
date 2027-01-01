@@ -38,7 +38,8 @@ internal static partial class CardStartFailure
     };
 
     /// <summary><paramref name="seat"/>, with the reason where the launch of the card that was asked for last failed.</summary>
-    internal static async ValueTask<Result<CardAgentSeat>> Tell(IBoardViewReader views, ITextScrubber scrubber, BoardCardDetail card, CardAgentSeat seat, CancellationToken cancellationToken)
+    internal static async ValueTask<Result<CardAgentSeat>> Tell(IBoardViewReader views, ITextScrubber scrubber,
+        BoardCardDetail card, CardAgentSeat seat, CancellationToken cancellationToken)
     {
         if (seat is not { Route: "wake", State: "none" or "ended", Refusal: null })
         {

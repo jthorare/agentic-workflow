@@ -15,7 +15,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="issues">Which tracker issues are closed.</param>
 /// <param name="linear">Linear's stored issue titles.</param>
 /// <param name="github">GitHub's issue titles.</param>
-internal sealed partial class PastedIssue(IBoardViewReader views, IClosedIssueIndex issues, IIssueTitleLookup? linear = null, IGitHubIssueTitleReader? github = null)
+internal sealed partial class PastedIssue(IBoardViewReader views, IClosedIssueIndex issues,
+    IIssueTitleLookup? linear = null, IGitHubIssueTitleReader? github = null)
 {
     private const string GitHubPrefix = "GH-";
 

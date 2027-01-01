@@ -27,7 +27,8 @@ internal sealed class CardWakeHistory(SqliteLedger ledger, EventFactory events, 
         }
 
         var launch = delivery.Launch ?? string.Empty;
-        var said = new BoardCardReplied(delivery.Card, reply, delivery.Actor, launch, Route, "launch:" + launch, RequestSequence: 0, scrubber.Scrub(delivery.Payload));
+        var said = new BoardCardReplied(delivery.Card, reply, delivery.Actor, launch,
+            Route, "launch:" + launch, RequestSequence: 0, scrubber.Scrub(delivery.Payload));
         var entry = events.Entry(EventTypes.BoardCardReplied, said, "board.card.replied:" + delivery.Card.Value + ":" + reply.Value);
         // why: the public append refuses reply events, which belong to an attempt; this one has none
         var appended = await ledger.Append(entry, grant, mutation: null, cancellationToken).ConfigureAwait(false);

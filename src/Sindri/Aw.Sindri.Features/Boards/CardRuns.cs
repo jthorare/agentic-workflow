@@ -66,7 +66,8 @@ internal static partial class CardRuns
         progress?.Runs is { } kept ? kept.Read(views, cancellationToken) : CardRunIndex.Fresh(views, cancellationToken);
 
     // why: launches that can't be read leave the agent not known, and never fail the board
-    private static async ValueTask<FrozenSet<string>> ReadWithAgent(CardRunProgressReader? progress, IBoardViewReader views, CancellationToken cancellationToken)
+    private static async ValueTask<FrozenSet<string>> ReadWithAgent(CardRunProgressReader? progress,
+        IBoardViewReader views, CancellationToken cancellationToken)
     {
         var read = progress?.Runs is { } kept
             ? await kept.WithAgent(views, cancellationToken).ConfigureAwait(false)
@@ -127,7 +128,8 @@ internal static partial class CardRuns
         (card.Worktree is { Length: > 0 } wt && worktreeTokens.Exists(t => wt.Contains(t, StringComparison.OrdinalIgnoreCase)))
         || card.Sessions.Any(s => claimedIds.Contains(BoardLiveSessionMetadata.BareId(s)));
 
-    private static async ValueTask<Dictionary<string, LaunchRow>> IndexLiveLaunches(IEnumerable<WorkflowRunRow> runs, IBoardViewReader views, CancellationToken cancellationToken)
+    private static async ValueTask<Dictionary<string, LaunchRow>> IndexLiveLaunches(IEnumerable<WorkflowRunRow> runs,
+        IBoardViewReader views, CancellationToken cancellationToken)
     {
         var activeRunIds = runs.Where(static r => RunWords.IsActive(r.Status)).Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal);
         if (activeRunIds.Count == 0)

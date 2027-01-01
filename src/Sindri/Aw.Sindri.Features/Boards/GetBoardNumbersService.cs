@@ -21,7 +21,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="events">Reads payloads.</param>
 /// <param name="callers">The caller; a read needs one.</param>
 /// <param name="clock">The end of the period.</param>
-internal sealed class GetBoardNumbersService(IBoardViewReader views, ILedgerReader ledger, EventFactory events, ICallerContextAccessor callers, TimeProvider clock) : IService<GetBoardNumbersRequest, GetBoardNumbersResponse>
+internal sealed class GetBoardNumbersService(IBoardViewReader views, ILedgerReader ledger, EventFactory events,
+    ICallerContextAccessor callers, TimeProvider clock) : IService<GetBoardNumbersRequest, GetBoardNumbersResponse>
 {
     private const int Page = 2_000;
 

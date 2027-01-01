@@ -18,7 +18,8 @@ namespace Aw.Sindri.Features.Boards;
 /// Finds the one place a card's reply goes, from trusted records: first the question the card's run is waiting on, else the terminal of a live launch
 /// (<see cref="Pick"/> says which). Never a new session.
 /// </summary>
-internal sealed partial class CardReplyTargets(IBoardViewReader views, IWorkflowRunStore runs, ILedgerReader ledger, EventFactory events, ICardReplyTerminal terminal, ILaunchSignals files, CardRunIndex? cardRuns = null)
+internal sealed partial class CardReplyTargets(IBoardViewReader views, IWorkflowRunStore runs, ILedgerReader ledger,
+    EventFactory events, ICardReplyTerminal terminal, ILaunchSignals files, CardRunIndex? cardRuns = null)
 {
     internal const string QuestionRoute = "question";
     internal const string TerminalRoute = "terminal";

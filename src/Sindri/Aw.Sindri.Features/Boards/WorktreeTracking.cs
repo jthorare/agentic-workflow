@@ -16,7 +16,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="repos">The 'owner/name' of a checkout.</param>
 /// <param name="views">The tracked rows: a release names the one it ends.</param>
 /// <param name="logger">Where a missed event is logged.</param>
-internal sealed partial class WorktreeTracking(WorktreeEvents events, HeldLease held, BoardRepos repos, IBoardViewReader views, ILogger<WorktreeTracking> logger) : IWorktreeTracking
+internal sealed partial class WorktreeTracking(WorktreeEvents events, HeldLease held, BoardRepos repos,
+    IBoardViewReader views, ILogger<WorktreeTracking> logger) : IWorktreeTracking
 {
     public async ValueTask Track(ManagedWorktree worktree, CancellationToken cancellationToken)
     {

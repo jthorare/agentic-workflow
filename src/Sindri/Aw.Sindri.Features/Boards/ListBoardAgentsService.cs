@@ -16,7 +16,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="checks">Whether an agent can start on this computer.</param>
 /// <param name="callers">The caller; a read needs one.</param>
 /// <param name="profiles">The live profile's default agent.</param>
-internal sealed class ListBoardAgentsService(IBoardViewReader views, IAgentCatalog catalog, IStartChecks checks, ICallerContextAccessor callers, IApprovedProfile profiles)
+internal sealed class ListBoardAgentsService(IBoardViewReader views, IAgentCatalog catalog,
+    IStartChecks checks, ICallerContextAccessor callers, IApprovedProfile profiles)
     : IService<ListBoardAgentsRequest, ListBoardAgentsResponse>
 {
     public async ValueTask<Result<ListBoardAgentsResponse>> Handle(ListBoardAgentsRequest request, CancellationToken cancellationToken)

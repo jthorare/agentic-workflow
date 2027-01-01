@@ -54,7 +54,8 @@ internal sealed class CardRunIndex
     /// <param name="views">The launches view.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The run ids, or the error of a read.</returns>
-    internal ValueTask<Result<FrozenSet<string>>> WithAgent(IBoardViewReader views, CancellationToken cancellationToken) => _withAgent.Read(views, cancellationToken);
+    internal ValueTask<Result<FrozenSet<string>>> WithAgent(IBoardViewReader views, CancellationToken cancellationToken) =>
+        _withAgent.Read(views, cancellationToken);
 
     /// <summary>The runs of every card, read from the views now and not kept.</summary>
     /// <param name="views">The workflow-runs and board-card-history views.</param>
