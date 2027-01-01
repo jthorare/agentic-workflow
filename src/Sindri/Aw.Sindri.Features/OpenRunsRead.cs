@@ -54,7 +54,7 @@ internal sealed class OpenRunsRead(ISessionSnapshot snapshot, IWorkflowStore wor
     }
 
     // why (issue 6025): a stop keeps an agent session that runs outside a sandbox, so it does not hold a restart. One that a stop ends does, and says why.
-    private IEnumerable<OpenRun> Sessions(IReadOnlyDictionary<Core.Ids.LaunchId, string?> why)
+    private IEnumerable<OpenRun> Sessions(IReadOnlyDictionary<LaunchId, string?> why)
     {
         foreach (var session in snapshot.Current?.Sessions ?? [])
         {

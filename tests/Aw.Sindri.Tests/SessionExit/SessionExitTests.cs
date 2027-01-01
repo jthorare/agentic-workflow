@@ -63,19 +63,19 @@ public sealed class SessionExitTests
 
     private sealed class LateRuns : IGraphLaunchRuns
     {
-        public ValueTask<Result<BoardCardId?>> CardOf(Core.Ids.LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<BoardCardId?>(value: null));
+        public ValueTask<Result<BoardCardId?>> CardOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Results.Success<BoardCardId?>(value: null));
 
         private int _asked;
 
-        public ValueTask<Result<string?>> ConversationOf(Core.Ids.LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult<Result<string?>>((string?)null);
+        public ValueTask<Result<string?>> ConversationOf(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult<Result<string?>>((string?)null);
 
-        public ValueTask<Result<WorkflowRunId?>> RunOf(Core.Ids.LaunchId launch, CancellationToken cancellationToken) =>
+        public ValueTask<Result<WorkflowRunId?>> RunOf(LaunchId launch, CancellationToken cancellationToken) =>
             ValueTask.FromResult<Result<WorkflowRunId?>>(_asked++ == 0 ? SindriErrors.LaunchNotFound.With("not yet") : WorkflowRunId.From("nightly@3:12"));
     }
 
     private sealed class Terminal : ILaunchTerminal
     {
-        public ValueTask<string?> Tail(Core.Ids.LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult<string?>("boom");
+        public ValueTask<string?> Tail(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult<string?>("boom");
     }
 
     [Fact]

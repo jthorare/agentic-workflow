@@ -89,7 +89,7 @@ public static class ProfileRules
 
     private static Error? AgentProblem(string id, AgentLimits limits)
     {
-        if (!Ids.AgentId.TryParse(id, provider: null, out _))
+        if (!AgentId.TryParse(id, provider: null, out _))
         {
             return Invalid($"agents.{id}", "is not an agent id: a lowercase letter, then lowercase letters, digits or '-', 2 to 32 characters");
         }

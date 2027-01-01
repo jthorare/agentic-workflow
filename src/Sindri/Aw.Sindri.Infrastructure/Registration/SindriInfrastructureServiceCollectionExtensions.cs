@@ -279,7 +279,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
                     Path.Combine(sp.GetRequiredService<SindriSettings>().Home, Telemetry.TelemetryDatabase.FileName)]))
             .AddSingleton<SqliteLedger>()
             .AddSingleton<Core.CardContracts.ICardWakes, Boards.SqliteCardWakes>()
-            .AddSingleton<Core.Ledger.IWakeEventWriter, Ledger.CardWakeHistory>()
+            .AddSingleton<IWakeEventWriter, CardWakeHistory>()
             .AddSingleton<ReplyReservations>()
             .AddSingleton<Core.CardContracts.ICardReplyStore, CardReplyStore>()
             .AddSingleton<Core.Missions.IMissionStore, SqliteMissionStore>()

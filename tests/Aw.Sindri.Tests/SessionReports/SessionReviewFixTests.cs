@@ -168,7 +168,7 @@ public sealed class SessionReviewFixTests
 
     private sealed class ThrowingReader : ILaunchUsage
     {
-        public ValueTask<IReadOnlyList<ModelTokens>?> OfSession(Core.Ids.AgentId target, SessionId session, CancellationToken cancellationToken) =>
+        public ValueTask<IReadOnlyList<ModelTokens>?> OfSession(AgentId target, SessionId session, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("an unexpected transcript line");
     }
 
@@ -176,7 +176,7 @@ public sealed class SessionReviewFixTests
     {
         public TaskCompletionSource Called { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public async ValueTask<IReadOnlyList<ModelTokens>?> OfSession(Core.Ids.AgentId target, SessionId session, CancellationToken cancellationToken)
+        public async ValueTask<IReadOnlyList<ModelTokens>?> OfSession(AgentId target, SessionId session, CancellationToken cancellationToken)
         {
             _ = Called.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
@@ -186,7 +186,7 @@ public sealed class SessionReviewFixTests
 
     private sealed class TokensReader(SessionHarness harness) : ILaunchUsage
     {
-        public ValueTask<IReadOnlyList<ModelTokens>?> OfSession(Core.Ids.AgentId target, SessionId session, CancellationToken cancellationToken) =>
+        public ValueTask<IReadOnlyList<ModelTokens>?> OfSession(AgentId target, SessionId session, CancellationToken cancellationToken) =>
             ValueTask.FromResult(harness.Tokens.TryGetValue(session, out var rows) ? rows : null);
     }
 }
