@@ -51,7 +51,9 @@ internal static class BoardEndpoints
 
     private static RouteGroupBuilder MapBoardOutcomes(this RouteGroupBuilder group)
     {
-        _ = group.MapGet("/boards/{board}/outcomes", static async Task<IResult> (string board, string? fence, IService<GetBoardOutcomesRequest, GetBoardOutcomesResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        _ = group.MapGet("/boards/{board}/outcomes", static async Task<IResult> (
+            string board, string? fence, IService<GetBoardOutcomesRequest, GetBoardOutcomesResponse> service,
+            ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var read = await service.Handle(new GetBoardOutcomesRequest(board), ct).ConfigureAwait(false);
             return !read.IsError && Fenced(callers, fence) ? fencing.Outcomes(read.Value) : read.ToHttpResult();

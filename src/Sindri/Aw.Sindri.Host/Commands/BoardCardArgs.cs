@@ -7,10 +7,15 @@ namespace Aw.Sindri.Host.Commands;
 internal sealed record BoardCardArgs(IReadOnlyList<string> Words, IReadOnlyDictionary<string, string> Values, IReadOnlySet<string> Switches)
 {
     private static readonly HashSet<string> _valued = new(
-        ["--file", "--old", "--title", "--linear-issue", "--key", "--workspace", "--local-key", "--column", "--pr", "--run", "--session", "--branch", "--evidence", "--from", "--version", "--reason", "--revert-pr", "--text", "--reply-id", "--release", "--notes", "--priority", "--due", "--labels", "--request-id", "--repo", "--agent", "--seat", "--cancel", "--board", "--head", "--pack"],
+        ["--file", "--old", "--title", "--linear-issue", "--key", "--workspace", "--local-key", "--column",
+            "--pr", "--run", "--session", "--branch", "--evidence", "--from", "--version", "--reason", "--revert-pr",
+            "--text", "--reply-id", "--release", "--notes", "--priority", "--due", "--labels",
+            "--request-id", "--repo", "--agent", "--seat", "--cancel", "--board", "--head", "--pack"],
         StringComparer.Ordinal);
 
-    private static readonly HashSet<string> _switches = new(["--primary", "--json", "--no-start", "--fence", "--no-fence", "--on", "--off", "--stdin", "--owner-attest"], StringComparer.Ordinal);
+    private static readonly HashSet<string> _switches = new(
+        ["--primary", "--json", "--no-start", "--fence", "--no-fence", "--on", "--off", "--stdin", "--owner-attest"],
+        StringComparer.Ordinal);
 
     /// <summary>Reads <paramref name="args"/>.</summary>
     /// <param name="args">The words after the verb.</param>

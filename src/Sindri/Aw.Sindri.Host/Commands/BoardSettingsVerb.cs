@@ -13,15 +13,20 @@ namespace Aw.Sindri.Host.Commands;
 /// </summary>
 internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
 {
-    internal const string Usage = "board settings <board> [--auto-move <enabled>] [--max-agents <n>] [--auto-merge-proven <enabled>] [--require-sweeps <enabled> --require-live-app-pack <enabled>]"
-        + " [--proof-runner-mode cli|ui-evidence|ui-driver] [--proof-runner-timeout <seconds>] [--proof-runner-subjective <enabled>] [--json] [--no-start] [--proof-runner-cmd <program> <arguments>...]";
+    internal const string Usage = "board settings <board> [--auto-move <enabled>] [--max-agents <n>]"
+        + " [--auto-merge-proven <enabled>] [--require-sweeps <enabled> --require-live-app-pack <enabled>]"
+        + " [--proof-runner-mode cli|ui-evidence|ui-driver] [--proof-runner-timeout <seconds>] [--proof-runner-subjective <enabled>]"
+        + " [--json] [--no-start] [--proof-runner-cmd <program> <arguments>...]";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(args);
         if (Parse(args) is not { Board: { } board } command)
         {
-            return await output.Error(SindriErrors.InvalidInput.With("usage: sindri " + Usage + " (name a setting; --auto-move on or off; --max-agents 0 is no limit; --proof-runner-cmd takes every word after it, so it comes last; the two --require flags go together)")).ConfigureAwait(false);
+            return await output.Error(SindriErrors.InvalidInput.With(
+                "usage: sindri " + Usage
+                + " (name a setting; --auto-move on or off; --max-agents 0 is no limit; "
+                + "--proof-runner-cmd takes every word after it, so it comes last; the two --require flags go together)")).ConfigureAwait(false);
         }
 
         var down = ensureRunning is null ? null : await ensureRunning(!command.NoStart, ct).ConfigureAwait(false);
@@ -31,7 +36,8 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
         }
 
         var route = "/sindri/boards/" + Uri.EscapeDataString(board) + "/settings";
-        var answer = await client.Post<BoardEndpoints.SetBoardSettingsBody, BoardSettingsResponse>(route, new BoardEndpoints.SetBoardSettingsBody(command.AutoMove, command.MaxAgents, command.AutoMergeProven, command.Policy(), command.Runner()), ct).ConfigureAwait(false);
+        var body = new BoardEndpoints.SetBoardSettingsBody(command.AutoMove, command.MaxAgents, command.AutoMergeProven, command.Policy(), command.Runner());
+        var answer = await client.Post<BoardEndpoints.SetBoardSettingsBody, BoardSettingsResponse>(route, body, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);
@@ -47,7 +53,8 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
     {
         ["--auto-move"] = static (parsed, word) => parsed.AutoMove is null && OnOff(word) is { } on ? parsed with { AutoMove = on } : null,
         ["--max-agents"] = static (parsed, word) => parsed.MaxAgents is null && Number(word) is { } limit ? parsed with { MaxAgents = limit } : null,
-        ["--auto-merge-proven"] = static (parsed, word) => parsed.AutoMergeProven is null && OnOff(word) is { } on ? parsed with { AutoMergeProven = on } : null,
+        ["--auto-merge-proven"] = static (parsed, word) =>
+            parsed.AutoMergeProven is null && OnOff(word) is { } on ? parsed with { AutoMergeProven = on } : null,
         ["--require-sweeps"] = static (parsed, word) => parsed.Sweeps is null && OnOff(word) is { } on ? parsed with { Sweeps = on } : null,
         ["--require-live-app-pack"] = static (parsed, word) => parsed.LivePack is null && OnOff(word) is { } on ? parsed with { LivePack = on } : null,
         ["--proof-runner-mode"] = static (parsed, word) => parsed.Mode is null && ModeOf(word) is { } mode ? parsed with { Mode = mode } : null,

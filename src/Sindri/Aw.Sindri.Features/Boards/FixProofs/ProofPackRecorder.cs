@@ -18,7 +18,8 @@ internal sealed class ProofPackRecorder(IProofPacks packs, ProofRecorder recorde
     /// <param name="source">Who collected it, and its pictures.</param>
     /// <param name="cancellationToken">Cancels the writes.</param>
     /// <returns>The proof.</returns>
-    internal async ValueTask<Result<ProveFixResult>> Record(ProofTarget target, ReadOnlyMemory<byte> pack, ProofPackContent content, ProofPackSource source, CancellationToken cancellationToken)
+    internal async ValueTask<Result<ProveFixResult>> Record(
+        ProofTarget target, ReadOnlyMemory<byte> pack, ProofPackContent content, ProofPackSource source, CancellationToken cancellationToken)
     {
         var digest = await packs.Stage(target.Card.Id, target.Head, source.Run, pack, cancellationToken).ConfigureAwait(false);
         if (digest.IsError)
@@ -27,7 +28,9 @@ internal sealed class ProofPackRecorder(IProofPacks packs, ProofRecorder recorde
         }
 
         var pictures = source.Pictures ?? _none;
-        var proof = new FixProof(target.Card.Id, digest.Value, target.Head, target.Head, clock.GetUtcNow(), ProofVerdict.Fixed, source.Reason, [], [.. pictures.Keys.Order()])
+        var proof = new FixProof(
+            target.Card.Id, digest.Value, target.Head, target.Head, clock.GetUtcNow(),
+            ProofVerdict.Fixed, source.Reason, [], [.. pictures.Keys.Order()])
         {
             Kind = ProofKind.VerificationPack,
             PackDigest = digest.Value,

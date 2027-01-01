@@ -17,7 +17,9 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null)
 {
-    internal const string Usage = "board list [--json] [--fence | --no-fence] [--no-start] | session links [--json] [--fence | --no-fence] [--no-start] | board show <board> [--finished <n>] [--json] [--fence | --no-fence] [--no-start]"
+    internal const string Usage = "board list [--json] [--fence | --no-fence] [--no-start] | "
+        + "session links [--json] [--fence | --no-fence] [--no-start] | "
+        + "board show <board> [--finished <n>] [--json] [--fence | --no-fence] [--no-start]"
         + " | board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me] [--columns <names>] [--json] [--no-start]"
         + " | board archive <board> [--restore] [--json] [--no-start]"
         + " | " + BoardSettingsVerb.Usage
@@ -27,7 +29,8 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
         + " | " + BoardNumbersVerb.Usage
         + " | " + BoardOutcomesVerb.Usage
         + " | " + BoardBindingVerbs.Usage
-        + " | board wall <board> [--rebuild] [--json] [--no-start] | board wall <board> --restore [--json] [--no-start] | " + BoardCardVerbs.Usage + " | " + CardProofVerbs.Usage + " | " + CardProofRunVerbs.Usage + " | " + CardWakeVerbs.Usage;
+        + " | board wall <board> [--rebuild] [--json] [--no-start] | board wall <board> --restore [--json] [--no-start] | "
+        + BoardCardVerbs.Usage + " | " + CardProofVerbs.Usage + " | " + CardProofRunVerbs.Usage + " | " + CardWakeVerbs.Usage;
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -73,11 +76,13 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
         ["sync", .. var syncRest] => await new BoardSyncVerb(client, output, ensureRunning).Run(syncRest, ct).ConfigureAwait(false),
         ["wall", .. var wallRest] => await new BoardWallCommand(client, output, ensureRunning).Run(wallRest, ct).ConfigureAwait(false),
         ["numbers", .. var numberRest] => await new BoardNumbersVerb(client, output, ensureRunning, stdoutIsTerminal).Run(numberRest, ct).ConfigureAwait(false),
-        ["outcomes", .. var outcomeRest] => await new BoardOutcomesVerb(client, output, ensureRunning, stdoutIsTerminal).Run(outcomeRest, ct).ConfigureAwait(false),
+        ["outcomes", .. var outcomeRest] =>
+            await new BoardOutcomesVerb(client, output, ensureRunning, stdoutIsTerminal).Run(outcomeRest, ct).ConfigureAwait(false),
         ["binding", .. var bindingRest] => await new BoardBindingVerbs(client, output, ensureRunning).Run(bindingRest, ct).ConfigureAwait(false),
         ["card", "wake" or "agent", ..] => await new CardWakeVerbs(client, output, ensureRunning, stdoutIsTerminal: stdoutIsTerminal).Run(args, ct).ConfigureAwait(false),
         ["card", "proof-check" or "prove" or "proof", ..] => await new CardProofVerbs(client, output, ensureRunning).Run(args[1..], ct).ConfigureAwait(false),
-        ["card", "proof-run" or "proof-ingest" or "merge", ..] => await new CardProofRunVerbs(client, output, ensureRunning).Run(args[1..], ct).ConfigureAwait(false),
+        ["card", "proof-run" or "proof-ingest" or "merge", ..] =>
+            await new CardProofRunVerbs(client, output, ensureRunning).Run(args[1..], ct).ConfigureAwait(false),
         ["card", .. var card] => await new BoardCardVerbs(client, output, ensureRunning, stdoutIsTerminal).Run(card, ct).ConfigureAwait(false),
         _ => null,
     };
@@ -85,8 +90,12 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
     private string Route(Parsed command)
     {
         var fenced = command.Fence ?? !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
-        string[] asked = [.. fenced ? ["fence=1"] : Array.Empty<string>(), .. command.Finished is { } finished ? [string.Create(CultureInfo.InvariantCulture, $"finished={finished}")] : Array.Empty<string>()];
-        return "/sindri/boards" + (command.Board is null ? string.Empty : "/" + Uri.EscapeDataString(command.Board)) + (asked.Length > 0 ? "?" + string.Join('&', asked) : string.Empty);
+        string[] asked = [
+            .. fenced ? ["fence=1"] : Array.Empty<string>(),
+            .. command.Finished is { } finished ? [string.Create(CultureInfo.InvariantCulture, $"finished={finished}")] : Array.Empty<string>()];
+        return "/sindri/boards"
+            + (command.Board is null ? string.Empty : "/" + Uri.EscapeDataString(command.Board))
+            + (asked.Length > 0 ? "?" + string.Join('&', asked) : string.Empty);
     }
 
     private static string Text(Parsed command, GetBoardsResponse read) =>
@@ -97,7 +106,8 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
     {
         var at = Array.IndexOf(args, "--finished");
         return at < 1 ? (args, null)
-            : verb == "show" && at + 1 < args.Length && int.TryParse(args[at + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var count) ? ([.. args[..at], .. args[(at + 2)..]], count)
+            : verb == "show" && at + 1 < args.Length && int.TryParse(args[at + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var count)
+                ? ([.. args[..at], .. args[(at + 2)..]], count)
             : null;
     }
 
@@ -113,7 +123,8 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
         var words = args.Skip(1).Where(static a => !a.StartsWith("--", StringComparison.Ordinal)).ToList();
         var flags = args.Skip(1).Where(static a => a.StartsWith("--", StringComparison.Ordinal)).ToList();
         return flags.TrueForAll(static f => _flags.Contains(f)) && words.Count == WordsOf(verb)
-            ? new Parsed(verb, verb == "show" ? words[0] : null, flags.Contains("--json"), flags.Contains("--no-start"), flags.Contains("--fence") ? true : flags.Contains("--no-fence") ? false : null, finished)
+            ? new Parsed(verb, verb == "show" ? words[0] : null, flags.Contains("--json"), flags.Contains("--no-start"),
+                flags.Contains("--fence") ? true : flags.Contains("--no-fence") ? false : null, finished)
             : SindriErrors.InvalidInput.With("usage: sindri " + Usage);
     }
 

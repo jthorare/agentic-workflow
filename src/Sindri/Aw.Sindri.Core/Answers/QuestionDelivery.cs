@@ -89,7 +89,8 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
         ArgumentNullException.ThrowIfNull(answer);
         return Commands.OwnerApproval.IsOwner(answer.By)
             ? null
-            : SindriErrors.AuthRefused.With($"'{answer.Node.Value}' asks the owner only; nothing was answered (fix: answer it yourself in the app or with 'sindri answer')");
+            : SindriErrors.AuthRefused.With(
+                $"'{answer.Node.Value}' asks the owner only; nothing was answered (fix: answer it yourself in the app or with 'sindri answer')");
     }
 
     private async ValueTask<Result<string>> ToWorkflow(Send send, CancellationToken cancellationToken)
@@ -288,7 +289,8 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
 
         return run.Value.Status is WorkflowRunStatus.Succeeded or WorkflowRunStatus.Failed or WorkflowRunStatus.Cancelled
             ? SindriErrors.GraphRunEnded.With($"the run '{answer.Run.Value}' already ended; there is nothing to answer")
-            : run.Value.Status == WorkflowRunStatus.Queued ? SindriErrors.GraphNotWaiting.With($"the run '{answer.Run.Value}' is queued; it has asked nothing yet")
+            : run.Value.Status == WorkflowRunStatus.Queued
+                ? SindriErrors.GraphNotWaiting.With($"the run '{answer.Run.Value}' is queued; it has asked nothing yet")
             : null;
     }
 

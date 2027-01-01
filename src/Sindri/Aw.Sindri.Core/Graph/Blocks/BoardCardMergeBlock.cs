@@ -16,7 +16,14 @@ public sealed class BoardCardMergeBlock(IBoardMergePort merges) : IGraphBlock
     private const string DefaultApproval = "merge";
 
     private static readonly BlockOutputs _outputs = new(
-        new Dictionary<string, string>(StringComparer.Ordinal) { ["merged"] = "boolean", ["pull"] = "string", ["head"] = "string", ["by"] = "string", ["reason"] = "string" },
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["merged"] = "boolean",
+            ["pull"] = "string",
+            ["head"] = "string",
+            ["by"] = "string",
+            ["reason"] = "string",
+        },
         ["merged", "held"]);
 
     /// <inheritdoc />
@@ -98,7 +105,8 @@ public sealed class BoardCardMergeBlock(IBoardMergePort merges) : IGraphBlock
         var node = Node(context.RawConfig);
         return Unusable(context, node) is { } why
             ? SindriErrors.GraphBlockFailed.With(why)
-            : new BoardCardToMerge(context.RunId, card, head, node, ConfigValues.Text(context.Config["approveChoice"]) is { Length: > 0 } chosen ? chosen : DefaultApproval);
+            : new BoardCardToMerge(context.RunId, card, head, node,
+                ConfigValues.Text(context.Config["approveChoice"]) is { Length: > 0 } chosen ? chosen : DefaultApproval);
     }
 
     private static string? Unusable(BlockContext context, NodeId? node) =>
@@ -107,5 +115,6 @@ public sealed class BoardCardMergeBlock(IBoardMergePort merges) : IGraphBlock
         : null;
 
     private static NodeId? Node(JsonObject config) =>
-        ConfigValues.Text(config["approvalNode"])?.Trim() is { Length: > 0 } text && !ConfigValues.IsReference(text) && NodeId.TryFrom(text, out var node) ? node : null;
+        ConfigValues.Text(config["approvalNode"])?.Trim() is { Length: > 0 } text && !ConfigValues.IsReference(text) && NodeId.TryFrom(text, out var node)
+            ? node : null;
 }

@@ -16,7 +16,9 @@ namespace Aw.Sindri.Features.Boards.FixProofs;
 /// <param name="views">The cards.</param>
 /// <param name="ledger">How far the views must be.</param>
 /// <param name="progress">How far the views are.</param>
-internal sealed class CardProofGate(DeterministicProofRunner runner, ProofTargets targets, ICallerContextAccessor callers, IViewReader views, ILedgerStore ledger, IProjectorStatus progress)
+internal sealed class CardProofGate(
+    DeterministicProofRunner runner, ProofTargets targets, ICallerContextAccessor callers,
+    IViewReader views, ILedgerStore ledger, IProjectorStatus progress)
 {
     private const string ProofCodes = "SND-PROOF-";
 
@@ -70,7 +72,8 @@ internal sealed class CardProofGate(DeterministicProofRunner runner, ProofTarget
 
     // why only the proof's own codes: a forge or a store that did not answer says nothing about the proof, so that stays an error and the step can run again
     private static Result<ProofGateReading> Unproven(string head, Error error) =>
-        error.Code.StartsWith(ProofCodes, StringComparison.Ordinal) && !string.Equals(error.Code, SindriErrors.ProofStoreUnusable.Code, StringComparison.Ordinal)
+        error.Code.StartsWith(ProofCodes, StringComparison.Ordinal)
+            && !string.Equals(error.Code, SindriErrors.ProofStoreUnusable.Code, StringComparison.Ordinal)
             ? new ProofGateReading(head, Proven: false, NeedsSubjective: false, error.Message)
             : error;
 }

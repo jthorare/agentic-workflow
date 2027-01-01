@@ -71,5 +71,6 @@ internal static class CanonicalProofPath
     private static bool Linked(string path) => !Path.Exists(path) || File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
 
     // why no path: it may be an attacker's text, and the caller logs the refusal
-    private static Error Refused() => SindriErrors.ProofHeadMismatch.With("The proof's file is missing, is a link or is outside Sindri's folder, so it was not read");
+    private static Error Refused() =>
+        SindriErrors.ProofHeadMismatch.With("The proof's file is missing, is a link or is outside Sindri's folder, so it was not read");
 }

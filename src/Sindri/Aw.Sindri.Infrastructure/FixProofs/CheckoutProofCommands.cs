@@ -16,7 +16,8 @@ namespace Aw.Sindri.Infrastructure.FixProofs;
 /// <param name="home">Sindri's folder; each run has a folder of its own under 'proofs/runs'.</param>
 /// <param name="runner">Starts the command.</param>
 /// <param name="environment">This process's environment.</param>
-internal sealed class CheckoutProofCommands(ISindriHome home, IToolRunner runner, Func<IReadOnlyDictionary<string, string>>? environment = null) : IProofCommands
+internal sealed class CheckoutProofCommands(ISindriHome home, IToolRunner runner, Func<IReadOnlyDictionary<string, string>>? environment = null)
+    : IProofCommands
 {
     private const int PictureLimit = 5 * 1024 * 1024;
 
@@ -27,7 +28,8 @@ internal sealed class CheckoutProofCommands(ISindriHome home, IToolRunner runner
     // how long after the command's own limit its output may take to close: a child it left behind can hold the pipes
     private static readonly TimeSpan _grace = TimeSpan.FromSeconds(30);
 
-    private static readonly string[] _kept = ["PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR", "TZ", "DOTNET_ROOT", "SSL_CERT_FILE", "SSL_CERT_DIR"];
+    private static readonly string[] _kept =
+        ["PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR", "TZ", "DOTNET_ROOT", "SSL_CERT_FILE", "SSL_CERT_DIR"];
 
     private static readonly byte[] _png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
@@ -69,14 +71,19 @@ internal sealed class CheckoutProofCommands(ISindriHome home, IToolRunner runner
         if (has.Exit != 0)
         {
             var name = string.Create(CultureInfo.InvariantCulture, $"refs/pull/{ask.Pull}/head");
-            _ = await GitProcess.Run(ask.RepoPath, ["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "origin", name], cancellationToken, budget: _checkout).ConfigureAwait(false);
+            _ = await GitProcess.Run(ask.RepoPath,
+                ["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "origin", name],
+                cancellationToken, budget: _checkout).ConfigureAwait(false);
         }
 
         // why no hooks and no replaced objects: the tree must be the commit's own, and the checkout must run nothing
         string[] safe = ["--no-replace-objects", "-c", "core.hooksPath=/dev/null"];
-        var cloned = await GitProcess.Run(ask.RepoPath, [.. safe, "clone", "--quiet", "--local", "--shared", "--no-checkout", "--", ask.RepoPath, tree], cancellationToken, budget: _checkout).ConfigureAwait(false);
+        var cloned = await GitProcess.Run(ask.RepoPath,
+            [.. safe, "clone", "--quiet", "--local", "--shared", "--no-checkout", "--", ask.RepoPath, tree],
+            cancellationToken, budget: _checkout).ConfigureAwait(false);
         var placed = cloned.Exit == 0
-            ? await GitProcess.Run(tree, [.. safe, "checkout", "--quiet", "--detach", ask.Head, "--"], cancellationToken, budget: _checkout).ConfigureAwait(false)
+            ? await GitProcess.Run(tree, [.. safe, "checkout", "--quiet", "--detach", ask.Head, "--"], cancellationToken, budget: _checkout)
+                .ConfigureAwait(false)
             : cloned;
         cancellationToken.ThrowIfCancellationRequested();
         if (placed.Exit != 0)
@@ -85,14 +92,17 @@ internal sealed class CheckoutProofCommands(ISindriHome home, IToolRunner runner
         }
 
         var at = await GitProcess.Run(tree, ["rev-parse", "HEAD"], cancellationToken).ConfigureAwait(false);
-        return string.Equals(at.Output, ask.Head, StringComparison.OrdinalIgnoreCase) ? null : SindriErrors.ProofHeadMismatch.With("The checkout is not at the commit that was asked for");
+        return string.Equals(at.Output, ask.Head, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : SindriErrors.ProofHeadMismatch.With("The checkout is not at the commit that was asked for");
     }
 
     private async ValueTask<Result<ToolRun>> Start(ProofCommandAsk ask, string tree, string written, CancellationToken cancellationToken)
     {
         if (Program(ask.Config.Command[0], tree) is not { } program)
         {
-            return SindriErrors.ProofCommandFailed.With("The proof command names a program outside the checkout (fix: use a name on PATH, an absolute path, or a path in the repository)");
+            return SindriErrors.ProofCommandFailed.With(
+                "The proof command names a program outside the checkout (fix: use a name on PATH, an absolute path, or a path in the repository)");
         }
 
         var limit = TimeSpan.FromSeconds(ask.Config.TimeoutSeconds);
@@ -112,7 +122,8 @@ internal sealed class CheckoutProofCommands(ISindriHome home, IToolRunner runner
         return run.Outcome switch
         {
             ToolOutcome.Exited => run,
-            ToolOutcome.TimedOut => SindriErrors.ProofCommandFailed.With(string.Create(CultureInfo.InvariantCulture, $"The proof command ran longer than {ask.Config.TimeoutSeconds} s and was stopped")),
+            ToolOutcome.TimedOut => SindriErrors.ProofCommandFailed.With(string.Create(CultureInfo.InvariantCulture,
+                $"The proof command ran longer than {ask.Config.TimeoutSeconds} s and was stopped")),
             ToolOutcome.Missing => SindriErrors.ProofCommandFailed.With($"The program '{ask.Config.Command[0]}' of the proof command was not found"),
             ToolOutcome.Cancelled or _ => SindriErrors.ProofCommandFailed.With("The proof command was stopped before it ended"),
         };
@@ -135,7 +146,8 @@ internal sealed class CheckoutProofCommands(ISindriHome home, IToolRunner runner
 
             if (mode != ProofRunnerMode.CliStdout)
             {
-                var read = await CanonicalProofPath.Read(written, FileProofPacks.PackFile, PackOutcomeExtractor.MaxBytes, cancellationToken).ConfigureAwait(false);
+                var read = await CanonicalProofPath.Read(written, FileProofPacks.PackFile, PackOutcomeExtractor.MaxBytes, cancellationToken)
+                    .ConfigureAwait(false);
                 if (read.IsError)
                 {
                     return read.Error;

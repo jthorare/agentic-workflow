@@ -23,7 +23,9 @@ internal sealed class FileProofPacks(ISindriHome home, ProofAttestationKey key) 
     public ValueTask<Result<string>> Stage(BoardCardId card, string head, string run, ReadOnlyMemory<byte> pack, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (run is not { Length: > 0 and <= 100 } || !run.All(static ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_') || pack.Length is 0 or > PackOutcomeExtractor.MaxBytes)
+        if (run is not { Length: > 0 and <= 100 }
+            || !run.All(static ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_')
+            || pack.Length is 0 or > PackOutcomeExtractor.MaxBytes)
         {
             return ValueTask.FromResult<Result<string>>(SindriErrors.ProofHeadMismatch.With("The pack is empty, too large or has no usable name"));
         }

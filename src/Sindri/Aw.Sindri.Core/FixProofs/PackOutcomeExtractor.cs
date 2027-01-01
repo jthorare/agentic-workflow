@@ -110,5 +110,6 @@ public static class PackOutcomeExtractor
     private static bool Is(JsonElement root, string name, string expected) =>
         root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && value.ValueEquals(expected);
 
-    private static Error Mismatch(string why) => SindriErrors.ProofHeadMismatch.With($"The proof can't be used: {why} (fix: run the proof again on the pull request's live head)");
+    private static Error Mismatch(string why) =>
+        SindriErrors.ProofHeadMismatch.With($"The proof can't be used: {why} (fix: run the proof again on the pull request's live head)");
 }

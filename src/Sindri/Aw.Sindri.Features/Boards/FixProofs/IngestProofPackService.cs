@@ -15,7 +15,8 @@ namespace Aw.Sindri.Features.Boards.FixProofs;
 /// <param name="targets">The card's pull request.</param>
 /// <param name="recorder">Writes the proof.</param>
 /// <param name="ids">Names the pack.</param>
-internal sealed class IngestProofPackService(ICallerContextAccessor callers, ProofTargets targets, ProofPackRecorder recorder, IIdGenerator ids) : IService<IngestProofPackRequest, ProveFixResult>
+internal sealed class IngestProofPackService(ICallerContextAccessor callers, ProofTargets targets, ProofPackRecorder recorder, IIdGenerator ids)
+    : IService<IngestProofPackRequest, ProveFixResult>
 {
     public async ValueTask<Result<ProveFixResult>> Handle(IngestProofPackRequest request, CancellationToken cancellationToken)
     {
@@ -27,7 +28,9 @@ internal sealed class IngestProofPackService(ICallerContextAccessor callers, Pro
 
         if (!request.OwnerAttest)
         {
-            return SindriErrors.ProofHeadMismatch.With("Sindri did not make this pack and nobody vouches for it (fix: run 'sindri board card proof-run', or add --owner-attest when you checked it yourself)");
+            return SindriErrors.ProofHeadMismatch.With(
+                "Sindri did not make this pack and nobody vouches for it "
+                + "(fix: run 'sindri board card proof-run', or add --owner-attest when you checked it yourself)");
         }
 
         var target = await targets.Find(request.Card, head: null, cancellationToken).ConfigureAwait(false);
@@ -44,6 +47,7 @@ internal sealed class IngestProofPackService(ICallerContextAccessor callers, Pro
         }
 
         var run = ProofSources.OwnerName + ids.New<CommandId>().Value.ToString("N", CultureInfo.InvariantCulture);
-        return await recorder.Record(target.Value, pack, content.Value, new ProofPackSource(run, "The owner handed in this pack and vouched for it"), cancellationToken).ConfigureAwait(false);
+        var source = new ProofPackSource(run, "The owner handed in this pack and vouched for it");
+        return await recorder.Record(target.Value, pack, content.Value, source, cancellationToken).ConfigureAwait(false);
     }
 }

@@ -100,7 +100,10 @@ internal static class GraphCardLine
         ["board_card_move"] = static c => Prefixed("Move card to ", Str(c, "column")),
         ["board_list_cards"] = static c => Prefixed("List cards in ", Str(c, "column")),
         ["board_card_merge"] = static c => Str(c, "approvalNode") is { } asked ? "Merge after your yes in " + asked : "Merge when the board allows it",
-        ["proof_evaluate"] = static c => c.ValueKind == JsonValueKind.Object && c.TryGetProperty("run", out var run) && run.ValueKind == JsonValueKind.True ? "Run the board's proof command" : "Read the card's proof",
+        ["proof_evaluate"] = static c =>
+            c.ValueKind == JsonValueKind.Object && c.TryGetProperty("run", out var run) && run.ValueKind == JsonValueKind.True
+                ? "Run the board's proof command"
+                : "Read the card's proof",
         ["run_agent"] = RunAgent,
         ["run_workflow"] = static c => Prefixed("Run workflow ", Str(c, "workflow")),
         ["for_each"] = static c => Prefixed("For each of ", Str(c, "items")),

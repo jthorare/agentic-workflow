@@ -20,7 +20,9 @@ namespace Aw.Sindri.Features.Boards.FixProofs;
 /// <param name="commands">Runs the command.</param>
 /// <param name="recorder">Writes the proof.</param>
 /// <param name="ids">Names the run.</param>
-internal sealed class DeterministicProofRunner(ICallerContextAccessor callers, ProofTargets targets, BoardRepos repos, IProofCommands commands, ProofPackRecorder recorder, IIdGenerator ids)
+internal sealed class DeterministicProofRunner(
+    ICallerContextAccessor callers, ProofTargets targets, BoardRepos repos, IProofCommands commands,
+    ProofPackRecorder recorder, IIdGenerator ids)
     : IService<RunBoardProofRequest, ProveFixResult>
 {
     public async ValueTask<Result<ProveFixResult>> Handle(RunBoardProofRequest request, CancellationToken cancellationToken)
@@ -40,7 +42,9 @@ internal sealed class DeterministicProofRunner(ICallerContextAccessor callers, P
 
         if (target.Value.Board.ProofRunner is not { } config || !config.IsValid())
         {
-            return SindriErrors.ProofCommandMissing.With($"The board {target.Value.Board.Id.Value} has no proof command (fix: sindri board settings {target.Value.Board.Id.Value} --proof-runner-mode cli --proof-runner-cmd <program> <arguments>)");
+            return SindriErrors.ProofCommandMissing.With(
+                $"The board {target.Value.Board.Id.Value} has no proof command "
+                + $"(fix: sindri board settings {target.Value.Board.Id.Value} --proof-runner-mode cli --proof-runner-cmd <program> <arguments>)");
         }
 
         var path = await Checkout(target.Value, cancellationToken).ConfigureAwait(false);
@@ -72,7 +76,8 @@ internal sealed class DeterministicProofRunner(ICallerContextAccessor callers, P
         }
 
         var found = content.Value with { NeedsSubjective = content.Value.NeedsSubjective || config.NeedsSubjective };
-        return await recorder.Record(target, pack, found, new ProofPackSource(run, "The board's proof command passed on a clean checkout", ran.Value.Pictures), cancellationToken).ConfigureAwait(false);
+        var source = new ProofPackSource(run, "The board's proof command passed on a clean checkout", ran.Value.Pictures);
+        return await recorder.Record(target, pack, found, source, cancellationToken).ConfigureAwait(false);
     }
 
     // why the exit code first in every mode: a pack that was written before the command failed proves nothing
@@ -93,7 +98,8 @@ internal sealed class DeterministicProofRunner(ICallerContextAccessor callers, P
     {
         if (target.Board.Repo is not { } repo || !string.Equals(repo, target.Repo, StringComparison.OrdinalIgnoreCase))
         {
-            return SindriErrors.ProofCommandMissing.With("The card's pull request is not in the board's repository, so the board's proof command says nothing about it");
+            return SindriErrors.ProofCommandMissing.With(
+                "The card's pull request is not in the board's repository, so the board's proof command says nothing about it");
         }
 
         var read = await repos.Read(cancellationToken).ConfigureAwait(false);
@@ -103,7 +109,9 @@ internal sealed class DeterministicProofRunner(ICallerContextAccessor callers, P
         }
 
         var found = read.Value.FirstOrDefault(r => string.Equals(r.Repo, repo, StringComparison.OrdinalIgnoreCase));
-        return found.Checkout is { } checkout ? checkout.Path : SindriErrors.ProofCommandMissing.With($"No repository of the profile is {repo}, so there is no checkout to prove it from");
+        return found.Checkout is { } checkout
+            ? checkout.Path
+            : SindriErrors.ProofCommandMissing.With($"No repository of the profile is {repo}, so there is no checkout to prove it from");
     }
 
     private static string SafeLine(string text) => new([.. text.Select(static c => char.IsControl(c) ? ' ' : c)]);
