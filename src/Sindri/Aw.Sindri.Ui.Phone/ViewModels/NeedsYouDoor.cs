@@ -1,10 +1,33 @@
+using System.ComponentModel;
+
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>The way from another tab to a question in Needs You. A computer's tabs share one.</summary>
 internal sealed class NeedsYouDoor
 {
     /// <summary>Gets or sets the Needs You tab.</summary>
-    internal NeedsYouViewModel? Tab { get; set; }
+    internal NeedsYouViewModel? Tab
+    {
+        get;
+        set
+        {
+            field?.PropertyChanged -= OnTab;
+            field = value;
+            field?.PropertyChanged += OnTab;
+        }
+    }
+
+    /// <summary>Gets or sets who is told that the tab was read.</summary>
+    internal Action? Changed { get; set; }
+
+    // The tab says its badge after every read that worked.
+    private void OnTab(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(NeedsYouViewModel.Badge), StringComparison.Ordinal))
+        {
+            Changed?.Invoke();
+        }
+    }
 
     /// <summary>Gets or sets what brings that tab up.</summary>
     internal Action? Show { get; set; }

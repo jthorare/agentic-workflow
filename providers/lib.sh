@@ -515,6 +515,14 @@ aw_install_worktree_rule() {
   aw_dry || echo "  worktree rule: $1"
 }
 
+# The shell rule (config/shell-hygiene.md: no `bash -c` wrapper, no chained changes, file tools first), inlined into a
+# provider's global instruction file as the aw:shell-hygiene block. Cursor gets it as a rule file (cursor_install_rules).
+# Usage: aw_install_shell_hygiene_rule <file>
+aw_install_shell_hygiene_rule() {
+  aw_write_managed_block "$1" shell-hygiene "$TOOLKIT_DIR/config/shell-hygiene.md" || return 0
+  aw_dry || echo "  shell rule: $1"
+}
+
 # The `prism connect` block in a global instruction file (<!-- >>> prism connect managed: ... --> through
 # <!-- <<< prism connect managed: ... -->), removed: the toolkit no longer ships Prism, and
 # its block tells the agent to call session_bootstrap first and stop on "Prism startup failure" when Prism isn't running.

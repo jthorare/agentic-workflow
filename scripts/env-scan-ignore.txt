@@ -81,6 +81,9 @@ AW_HEAVY_LOCK_HELD # set to 1 by a caller that already holds a heavy-job lock sl
 LAUNCHER_KEEP_EMPTY_SEED # a shell variable meta-lane.sh sets for launcher_expand (1: an existing but empty prompt file still passes ""); not user configuration
 TMUX # set by tmux inside a client; scripts/test-tmux.sh unsets it so tests can never reach the box's own server
 TMUX_TMPDIR # tmux's socket directory; tests point it at a temp dir (scripts/test-tmux.sh)
+BASE # scripts/ci/run-gate-checks.sh: the commit CI's gate job compares with
+HEAD # scripts/ci/run-gate-checks.sh: the pull request's head commit, from CI's gate job
+EVENT_NAME # scripts/ci/run-gate-checks.sh: the GitHub event, from CI's gate job
 NUGET_PACKAGES # NuGet's own variable; scripts/ci/bash-tests.sh keeps the real package cache reachable from a suite's temp HOME
 ZDOTDIR # zsh's own config dir (set by the user's shell setup); scripts/launcher-lib.sh looks for zsh startup files there
 REVIEWS_AS # set per call inside scripts/sindri-ui-fixture.sh (the PR author the reviews fixture acts as), never by a user
@@ -106,3 +109,5 @@ AW_HOOK_LEGACY # retired: aw-hook only refuses it by name (docs/csharp/hooks.md)
 GH_HOST # gh's own variable (the default GitHub host); aw-hook's external-write-guard refuses when it names another host
 GIT_DIR # git's own variable; aw-hook reads the branch where git would
 GIT_WORK_TREE # git's own variable; aw-hook reads the branch where git would
+PLAN # quarantine.yml sets it: the plan that scripts/ci/quarantine-publish.mjs puts on GitHub
+LOST_REPORTS_ROOT # set by scripts/tests/ci-lost-reports.test.sh: the scratch solution that scripts/ci/lost-reports.sh reads

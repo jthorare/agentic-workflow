@@ -22,12 +22,14 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
     private const int Unreachable = -32001;
     private const int ParseError = -32700;
     private const int MaxInFlight = 32;
+    private const string BusyMessage = "the gateway is busy, retry when a call finishes";
 
     private readonly SemaphoreSlim _write = new(1, 1);
     private readonly SemaphoreSlim _slots = new(MaxInFlight, MaxInFlight);
     private readonly HttpClient _http = new(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
     private TextWriter? _out;
-    private volatile bool _initialized;
+    private readonly TaskCompletionSource _initialized = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private volatile bool _listingStarted;
     private volatile bool _recovered;
     private string? _catalogHash;
 
@@ -43,55 +45,65 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
     /// <param name="input">The client's stdout: one JSON-RPC message per line.</param>
     /// <param name="output">The client's stdin: one JSON-RPC message per line.</param>
     /// <param name="cancellationToken">Ends the bridge (SIGTERM).</param>
-    /// <returns>0 once input ended and every answer was written.</returns>
+    /// <returns>0 once input ended and outstanding work was cancelled.</returns>
     public async Task<int> Run(TextReader input, TextWriter output, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(output);
         _out = output;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var watcher = Task.Run(() => Watch(stop.Token), CancellationToken.None);
+        var watcher = Watch(stop.Token);
         List<Task> pending = [];
         try
         {
-            while (await input.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+            while (await input.ReadLineAsync(cancellationToken).AsTask().WaitAsync(cancellationToken).ConfigureAwait(false) is { } line)
             {
                 if (line.Length > 0)
                 {
-                    await _slots.WaitAsync(cancellationToken).ConfigureAwait(false);   // a client that floods lines waits here, not in a pile of retrying tasks
-                    pending.Add(Handle(line, cancellationToken));
+                    // Keep reading for EOF even if every upstream request is stalled.
+                    if (await _slots.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+                    {
+                        pending.Add(Handle(line, stop.Token));
+                    }
+                    else
+                    {
+                        await Handle(line, stop.Token, busy: true).ConfigureAwait(false);
+                    }
                 }
 
                 _ = pending.RemoveAll(static t => t.IsCompleted);
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // SIGTERM: stop reading, finish below
-        }
-
-        try
-        {
-            await Task.WhenAll(pending).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // SIGTERM while requests were retrying: they end with the token
         }
         finally
         {
             await stop.CancelAsync().ConfigureAwait(false);
-            await watcher.ConfigureAwait(false);
+            await Join(pending.Append(watcher)).ConfigureAwait(false);
         }
 
         return 0;
     }
 
-    private async Task Handle(string line, CancellationToken cancellationToken)
+    private static async Task Join(IEnumerable<Task> tasks)
     {
         try
         {
-            await Dispatch(line, cancellationToken).ConfigureAwait(false);
+            await Task.WhenAll(tasks).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // EOF and signals stop both the stream and outstanding POSTs.
+        }
+    }
+
+    private async Task Handle(string line, CancellationToken cancellationToken, bool busy = false)
+    {
+        try
+        {
+            await Dispatch(line, busy, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -100,7 +112,10 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
         }
         finally
         {
-            _ = _slots.Release();
+            if (!busy)
+            {
+                _ = _slots.Release();
+            }
         }
     }
 
@@ -109,7 +124,7 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
     {
         try
         {
-            if (JsonNode.Parse(line) is JsonObject { } frame && frame["id"] is { } id && frame["method"] is not null)
+            if (JsonNode.Parse(line, documentOptions: _inputOptions) is JsonObject { } frame && frame["id"] is { } id && frame["method"] is not null)
             {
                 await Write(ErrorFrame(id.DeepClone(), -32603, "the bridge failed on this request (its stderr names the cause)").ToJsonString(), cancellationToken).ConfigureAwait(false);
             }
@@ -120,12 +135,12 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
         }
     }
 
-    private async Task Dispatch(string line, CancellationToken cancellationToken)
+    private async Task Dispatch(string line, bool busy, CancellationToken cancellationToken)
     {
         JsonNode? message;
         try
         {
-            message = JsonNode.Parse(line);
+            message = JsonNode.Parse(line, documentOptions: _inputOptions);
         }
         catch (System.Text.Json.JsonException)
         {
@@ -133,14 +148,24 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
             return;
         }
 
-        if (message is not JsonObject frame || frame["method"] is not JsonValue method)
+        if (message is not JsonObject frame || !frame.TryGetPropertyValue("method", out var value))
         {
             return;   // a client's reply to a server request: the stateless endpoint sends none
         }
 
-        if (!method.TryGetValue<string>(out var name))
+        if (value is not JsonValue method || !method.TryGetValue<string>(out var name))
         {
             await Write(ErrorFrame(frame["id"]?.DeepClone(), -32600, $"{SindriErrors.GatewayBadFrame.Code}: method is not a string").ToJsonString(), cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (busy)
+        {
+            if (frame["id"] is { } id)
+            {
+                await Write(ErrorFrame(id.DeepClone(), -32000, BusyMessage).ToJsonString(), cancellationToken).ConfigureAwait(false);
+            }
+
             return;
         }
 
@@ -155,7 +180,14 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
 
     private async Task Answer(JsonObject frame, string method, string line, CancellationToken cancellationToken)
     {
-        var posted = await Post(line, once: string.Equals(method, "tools/call", StringComparison.Ordinal), cancellationToken).ConfigureAwait(false);
+        var listing = string.Equals(method, "tools/list", StringComparison.Ordinal);
+        if (listing)
+        {
+            _listingStarted = true;
+        }
+
+        var toolCall = string.Equals(method, "tools/call", StringComparison.Ordinal);
+        var posted = await Post(toolCall ? BoundWait(frame, line) : line, once: toolCall, cancellationToken).ConfigureAwait(false);
         var id = frame["id"]?.DeepClone();
         if (posted is null)
         {
@@ -164,17 +196,22 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
         }
 
         var reply = ReplyOf(posted, id);
-        if (string.Equals(method, "initialize", StringComparison.Ordinal))
+        var initialize = reply["result"] is JsonObject && string.Equals(method, "initialize", StringComparison.Ordinal);
+        if (initialize)
         {
             AdvertiseListChanged(reply);
-            _initialized = true;
         }
-        else if (string.Equals(method, "tools/list", StringComparison.Ordinal))
+        else if (listing)
         {
             _catalogHash = HashOf(reply);   // what the client holds: the poll compares against it
         }
 
         await Write(reply.ToJsonString(), cancellationToken).ConfigureAwait(false);
+        if (initialize)
+        {
+            _ = _initialized.TrySetResult();
+        }
+
         if (_recovered)
         {
             _recovered = false;
@@ -182,44 +219,43 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
         }
     }
 
-    // POSTs the message, retrying while Sindri is unreachable or restarting; null when the deadline passes. A tools/call (once) has no per-try cap: a healthy tool can run longer than the cap, and only a cut connection ends the try. With once set (a tools/call) it never sends again after a try that may have reached the tool.
+    // The deadline covers discovery, backoff and the response body. A tool can outlive the per-try
+    // timeout, but a lost reply must never cause a second invocation.
     private async Task<string?> Post(string body, bool once, CancellationToken cancellationToken)
     {
-        var started = DateTimeOffset.UtcNow;
+        using var deadline = new CancellationTokenSource(options.CallDeadline, options.Clock);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, cancellationToken);
         var delay = options.FirstDelay;
         var failed = false;
-        while (!cancellationToken.IsCancellationRequested)
+        try
         {
-            var left = options.CallDeadline - (DateTimeOffset.UtcNow - started);
-            if (left <= TimeSpan.Zero)
+            while (true)
             {
-                return null;
-            }
+                stop.Token.ThrowIfCancellationRequested();
+                var (answer, maybeRan) = await TryPost(body, once ? Timeout.InfiniteTimeSpan : options.TryTimeout, stop.Token).ConfigureAwait(false);
+                if (answer is not null)
+                {
+                    _recovered |= failed && !_initialized.Task.IsCompleted;
+                    return answer;
+                }
 
-            var (answer, maybeRan) = await TryPost(body, once ? Timeout.InfiniteTimeSpan : (left < options.TryTimeout ? left : options.TryTimeout), cancellationToken).ConfigureAwait(false);
-            if (answer is not null)
-            {
-                _recovered |= failed;
-                return answer;
-            }
+                if (once && maybeRan)
+                {
+                    return null;
+                }
 
-            if (once && maybeRan)
-            {
-                return null;   // a tool call may have run: sending it again could run it twice, so the client gets the error and decides
+                failed = true;
+                await Task.Delay(delay, options.Clock, stop.Token).ConfigureAwait(false);
+                delay = NextDelay(delay);
             }
-
-            failed = true;
-            if (DateTimeOffset.UtcNow - started + delay > options.CallDeadline)
-            {
-                return null;
-            }
-
-            await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
-            delay = TimeSpan.FromTicks(Math.Min(options.MaxDelay.Ticks, delay.Ticks * 2));
         }
-
-        return null;
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
     }
+
+    private TimeSpan NextDelay(TimeSpan delay) => TimeSpan.FromTicks(Math.Min(options.MaxDelay.Ticks, delay.Ticks * 2));
 
     private async Task<(string? Body, bool MaybeRan)> TryPost(string body, TimeSpan timeout, CancellationToken cancellationToken)
     {
@@ -237,8 +273,8 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
                 _ = request.Headers.TryAddWithoutValidation(name, value);
             }
 
-            using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            attempt.CancelAfter(timeout);
+            using var timer = new CancellationTokenSource(timeout, options.Clock);
+            using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timer.Token);
             using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, attempt.Token).ConfigureAwait(false);
             if (response.StatusCode is >= HttpStatusCode.InternalServerError or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests)
             {
@@ -251,20 +287,6 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
         {
             await log.WriteLineAsync($"gateway: try failed: {ex.GetType().Name}").ConfigureAwait(false);   // the type only: a message can name a header
             return (null, ex is not HttpRequestException { HttpRequestError: HttpRequestError.ConnectionError });   // a refused connection never reached the tool; a timeout or a cut stream may have
-        }
-    }
-
-    private async Task Write(string frame, CancellationToken cancellationToken)
-    {
-        await _write.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            await _out!.WriteAsync(frame + "\n").ConfigureAwait(false);   // why: Run sets the writer before any message is read
-            await _out.FlushAsync(cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = _write.Release();
         }
     }
 }

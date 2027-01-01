@@ -13,8 +13,7 @@ def enqueue(job):
 Q
 (
   export AW_GIT_MODE=full
-  git init -q -b main .
-  git config user.email "eval@example.invalid"; git config user.name "eval"; git config commit.gpgsign false
+  aw_fixture_init || exit 1
   git add -A; git commit -q -m "base"
   git checkout -q -b feat/queue
   cat > app/queue.py <<'Q'

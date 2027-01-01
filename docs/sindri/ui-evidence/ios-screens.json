@@ -1,0 +1,29 @@
+{
+  "schema": "ui-evidence.ios-screens/1",
+  "capture": ["scripts/ios-capture.sh"],
+  "baselines": "ios-baselines",
+  "screens": [
+    {"name": "1-computers"},
+    {"name": "2-add-computer"},
+    {"name": "3-fingerprint"},
+    {"name": "4-connecting"},
+    {"name": "5.1-wrong-password"},
+    {"name": "6-home"},
+    {"name": "6c-boards-nineteen", "firstCard": {"within": "Rows", "maxTop": 130}},
+    {"name": "6c-card"},
+    {"name": "E1-boards-empty"},
+    {"name": "7-needs-you"},
+    {"name": "7b-needs-you-choices"},
+    {"name": "E2-needs-you-empty"},
+    {"name": "8-live-wall"},
+    {"name": "8d-card-terminal"},
+    {"name": "9-mate"},
+    {"name": "12-session-chat"},
+    {"name": "10b-usage-unseen"},
+    {"name": "shell-projects"},
+    {"name": "shell-reviews"},
+    {"name": "11-remove"},
+    {"name": "L1-locked"},
+    {"name": "L3-lock-settings"}
+  ]
+}

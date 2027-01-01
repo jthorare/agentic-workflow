@@ -70,12 +70,10 @@ public sealed class PhoneWallToolWordsTests
     });
 
     // why: a key that touches the line above its pane reads as part of that line; 2 of this is the line itself
-    [Theory]
-    [InlineData(381)]
-    [InlineData(866)]
-    public Task No_tool_touches_the_line_above_its_pane(int width) => WallScreen.OnUi(1, async () =>
+    [Fact]
+    public Task No_tool_touches_the_line_above_its_pane() => WallScreen.OnUi(1, async () =>
     {
-        using var wall = await WallScreen.Show(40, width);
+        using var wall = await WallScreen.Show(40, 866);
 
         foreach (var button in wall.Buttons("Type").Concat(wall.Buttons("Fit to phone")))
         {

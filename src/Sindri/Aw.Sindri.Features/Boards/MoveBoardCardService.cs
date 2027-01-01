@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
@@ -17,6 +18,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="callers">The caller.</param>
 /// <param name="dispatcher">Optional column-to-workflow binding dispatcher (issue 5248).</param>
 /// <param name="runs">Optional runs of a card: a move drops the ones that still wait for their turn (issue 6927).</param>
+[AwUngatedCommand]
 internal sealed class MoveBoardCardService(ICardAutomationGate gate, IBoardCards cards, ICallerContextAccessor callers, IBoardBindingDispatcher? dispatcher = null, ICardRuns? runs = null) : IService<MoveBoardCardRequest, BoardCardResponse>
 {
     public async ValueTask<Result<BoardCardResponse>> Handle(MoveBoardCardRequest request, CancellationToken cancellationToken)

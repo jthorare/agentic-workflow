@@ -83,6 +83,7 @@ antigravity_install_voice() {
   aw_retire_prism_block "$ANTIGRAVITY_RULES_FILE"
   aw_install_voice "$ANTIGRAVITY_RULES_FILE"
   aw_install_worktree_rule "$ANTIGRAVITY_RULES_FILE"
+  aw_install_shell_hygiene_rule "$ANTIGRAVITY_RULES_FILE"
 }
 
 antigravity_install_shell_alias() {

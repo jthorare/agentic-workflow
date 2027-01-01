@@ -1,6 +1,7 @@
 # Review changes to the rules themselves, the checks that enforce them and the code they run.
 /.github/CODEOWNERS                @jthorare
 /.github/workflows/                @jthorare
+/.github/quarantine.json           @jthorare
 /.githooks/                        @jthorare
 /.serena/                          @jthorare
 /Dockerfile.serena*                @jthorare
