@@ -137,9 +137,13 @@ public sealed class PhoneWakeRouteTests
 
         public async ValueTask DisposeAsync()
         {
+            var portFile = PortFile(remote.BaseAddress!.Port);
             remote.Dispose();
             await host.DisposeAsync();
+            File.Delete(portFile);
         }
+
+        private static string PortFile(int port) => Path.Combine(Path.GetTempPath(), "aw-phone-wake-" + port.ToString(CultureInfo.InvariantCulture));
 
         // the golden host fakes the remote port; a paired phone needs the real one. Nothing here starts a process or types into a real terminal
         private static void Real(IServiceCollection services, int port, TypedLines terminal)
@@ -147,7 +151,7 @@ public sealed class PhoneWakeRouteTests
             _ = services.Replace(ServiceDescriptor.Singleton<IStartChecks>(new FakeStartChecks()));
             _ = services.Replace(ServiceDescriptor.Singleton<ICardReplyTerminal>(terminal));
             _ = services.Replace(ServiceDescriptor.Singleton<IRemoteListener>(sp => new RemoteListener(sp.GetRequiredService<RemoteEndpointSource>(), sp, TimeProvider.System,
-                new RemoteListenerOptions(port, Named: true, SshTarget: null, PortFile: Path.Combine(Path.GetTempPath(), "aw-phone-wake-" + port.ToString(CultureInfo.InvariantCulture))))));
+                new RemoteListenerOptions(port, Named: true, SshTarget: null, PortFile: PortFile(port)))));
         }
 
         private static async Task<string> Pair(GoldenHost host)
