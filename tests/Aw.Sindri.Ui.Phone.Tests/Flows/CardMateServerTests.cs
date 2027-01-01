@@ -10,11 +10,12 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Flows;
 
-/// <summary>The card page against Sindri as it is on main: the seat with every field of its record (`CardAgentSeat`, which this project may not reference), and the wake call that refuses `expectSeat` as not built.</summary>
+/// <summary>The card page against Sindri as it is on main: the seat with every field of its record (`CardAgentSeat`, which this project may not reference), and a wake call that refuses as not built (an older Sindri refused every `expectSeat` so).</summary>
 [Trait("Lane", "unit")]
 public sealed class CardMateServerTests : IDisposable
 {
     private const string Typed = "fix the red check";
+    private const string Working = "The card's agent works. What you send goes in at the end of its turn.";
 
     private readonly CannedSindri _sindri = new();
     private readonly HttpClient _http;
@@ -31,7 +32,7 @@ public sealed class CardMateServerTests : IDisposable
 
     public void Dispose() => _http.Dispose();
 
-    // why: main refuses a wake with `expectSeat` before it looks the id up, so that refusal has no `kept`
+    // why: an older Sindri refuses a wake with `expectSeat` before it looks the id up, so that refusal has no `kept`
     [Fact]
     public async Task A_wake_refused_as_not_built_leaves_the_text_to_go_out_once_by_the_reply_call_under_a_new_id()
     {
@@ -41,7 +42,7 @@ public sealed class CardMateServerTests : IDisposable
         _talk.Draft = Typed;
 
         await Send();
-        Assert.Equal((Typed, "Nothing was sent, because the Sindri on this computer can't wake a card's agent yet."), (_talk.Draft, _talk.Note));
+        Assert.Equal((Typed, "Nothing was sent: made-up detail."), (_talk.Draft, _talk.Note));
         await Send();
         await Send();
         await Send();
@@ -49,6 +50,85 @@ public sealed class CardMateServerTests : IDisposable
         Assert.Equal((string[])[SeatJson.Wake, SeatJson.Reply], _sindri.Calls.Where(static c => c.StartsWith("POST", StringComparison.Ordinal)), StringComparer.Ordinal);
         Assert.Equal(Typed, Sent(1, "text"));
         Assert.NotEqual(Sent(0, "requestId"), Sent(1, "replyId"), StringComparer.Ordinal);
+        Assert.Empty(_talk.Draft);
+        Assert.Equal(Working, _talk.Status);
+    }
+
+    // why: the run asks just before Send, so one refusal reaches a card whose agent is the same one before and after the answer
+    [Fact]
+    public async Task A_refusal_for_an_open_question_is_forgotten_once_the_reply_call_can_not_take_text()
+    {
+        const string Asks = """{"availability":"ready","route":"question","target":"q1","question":"Which one?"}""";
+        Holds(SeatJson.Terminal, Live);
+        await _talk.Read();
+        _talk.Draft = Typed;
+        _sindri.On(SeatJson.Wake, SeatJson.Refusal("SND-WAKE-099"), HttpStatusCode.ServiceUnavailable);
+        Holds(Asks, Live);
+        await Send();
+        Holds(SeatJson.Terminal, Live);
+        _sindri.On(SeatJson.Wake, SeatJson.Woke("delivered"));
+        await _talk.Read();
+
+        Assert.Equal(Working, _talk.Status);
+        await Send();
+
+        Assert.Equal((string[])[SeatJson.Wake, SeatJson.Wake], _sindri.Calls.Where(static c => c.StartsWith("POST", StringComparison.Ordinal)), StringComparer.Ordinal);
+        Assert.Empty(_talk.Draft);
+    }
+
+    [Fact]
+    public async Task An_emptied_box_forgets_a_not_built_answer()
+    {
+        Holds(SeatJson.Terminal, Live);
+        _sindri.On(SeatJson.Wake, SeatJson.Refusal("SND-WAKE-099"), HttpStatusCode.ServiceUnavailable);
+        await _talk.Read();
+        _talk.Draft = Typed;
+        await Send();
+
+        _talk.Draft = string.Empty;
+        await _talk.Read();
+
+        Assert.Equal(Working, _talk.Status);
+    }
+
+    // why: the next read is seconds away, and until then the reply call's target is the destination seen last
+    [Fact]
+    public async Task Text_typed_into_an_emptied_box_before_a_read_goes_to_the_same_agent_by_the_wake_call()
+    {
+        Holds(SeatJson.Terminal, Live);
+        _sindri.On(SeatJson.Wake, SeatJson.Refusal("SND-WAKE-099"), HttpStatusCode.ServiceUnavailable);
+        await _talk.Read();
+        _talk.Draft = Typed;
+        await Send();
+        _sindri.On(SeatJson.Wake, SeatJson.Woke("delivered"));
+
+        _talk.Draft = string.Empty;
+        _talk.Draft = "run it again";
+        await Send();
+
+        Assert.Equal((string[])[SeatJson.Wake, SeatJson.Wake], _sindri.Calls.Where(static c => c.StartsWith("POST", StringComparison.Ordinal)), StringComparer.Ordinal);
+        Assert.Empty(_talk.Draft);
+    }
+
+    [Fact]
+    public async Task Text_typed_while_the_reply_call_runs_goes_next_by_the_wake_call_with_one_tap()
+    {
+        Holds(SeatJson.Terminal, Live);
+        _sindri.On(SeatJson.Wake, SeatJson.Refusal("SND-WAKE-099"), HttpStatusCode.ServiceUnavailable);
+        await _talk.Read();
+        _talk.Draft = Typed;
+        await Send();
+        await Send();
+        _sindri.On(SeatJson.Wake, SeatJson.Woke("delivered"));
+
+        var held = _sindri.Hold(SeatJson.Reply);
+        var sending = Send();
+        _talk.Draft = "and push it";
+        held.SetResult();
+        await sending;
+        await Send();
+
+        Assert.Equal((string[])[SeatJson.Wake, SeatJson.Reply, SeatJson.Wake], _sindri.Calls.Where(static c => c.StartsWith("POST", StringComparison.Ordinal)), StringComparer.Ordinal);
         Assert.Empty(_talk.Draft);
     }
 
@@ -59,7 +139,7 @@ public sealed class CardMateServerTests : IDisposable
 
         await _talk.Read();
 
-        Assert.Equal((true, "The card's agent works. What you send goes in at the end of its turn."), (_talk.ShowsBox, _talk.Status));
+        Assert.Equal((true, Working), (_talk.ShowsBox, _talk.Status));
         _ = Assert.Single(_talk.Waiting);
     }
 

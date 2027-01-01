@@ -30,5 +30,6 @@ public sealed class MacProcessTableTests
         Assert.True(rows[104].Tty > 0);
         int[] terminals = [rows[102].Tty, rows[103].Tty, rows[104].Tty];
         Assert.Equal(terminals.Length, terminals.Distinct().Count());
+        Assert.Equal(new DateTimeOffset(2026, 10, 21, 15, 15, 58, TimeSpan.Zero), rows[102].StartedAt);   // a launch's state file is told from an earlier run's by it (#7564)
     }
 }

@@ -12,12 +12,13 @@ internal sealed partial class PhoneViewModel : ObservableObject
     private readonly LockGate _gate = new();
     private readonly LockViewModel _lock;
     private readonly LockViewModel _cover;
+    private IntentTarget? _pendingIntent;
     private Task _left = Task.CompletedTask;
 
     /// <summary>The app over the head's ports. Build it on the UI thread. It starts locked when the lock is on.</summary>
     /// <param name="ports">The ports.</param>
     /// <param name="tabs">The tabs of a connected computer.</param>
-    /// <param name="book">The book a notification already opened, or null.</param>
+    /// <param name="book">The book that Siri or a notification already opened, or null.</param>
     internal PhoneViewModel(PhonePorts ports, IReadOnlyList<PhoneTabKind> tabs, PhoneBook? book = null)
     {
         // why: every screen gets its clock from these ports, and a time of day is written as this phone writes it
@@ -106,6 +107,7 @@ internal sealed partial class PhoneViewModel : ObservableObject
         if (OnScreenAndOpen)
         {
             Session.Resume();
+            ResumeIntent();
             await ResumeNavigation().ConfigureAwait(true);
         }
     }
@@ -137,12 +139,48 @@ internal sealed partial class PhoneViewModel : ObservableObject
                 Changed();
                 _screens.Returned();
                 Session.Resume();
+                ResumeIntent();
                 await ResumeNavigation().ConfigureAwait(true);
             }
         }
     }
 
-    private void OpenLock() => _screens.Open(new LockSettingsViewModel(LockOn, _book.Data.LockAfter, ChangeLockAndSay, _screens.ShowComputers));
+    internal void OpenIntent(IntentTarget target)
+    {
+        _pendingIntent = target;
+        ResumeIntent();
+    }
+
+    private void ResumeIntent()
+    {
+        if (OnScreenAndOpen && _pendingIntent is { } target)
+        {
+            _pendingIntent = null;
+            new PhoneCommand(() => Navigate(target)).Execute(parameter: null);
+        }
+    }
+
+    private async Task Navigate(IntentTarget target)
+    {
+        var turn = _gate.Turn;
+        if (target.ForegroundReason == "start_agent" || target.TargetTab == "needs_you" || target.TargetId is not null)
+        {
+            if (!await _ports.Lock.Unlock(UnlockMethod.Biometrics, PhoneLabels.OpenSindri, CancellationToken.None).ConfigureAwait(true))
+            {
+                return;
+            }
+        }
+
+        if (turn == _gate.Turn && OnScreenAndOpen)
+        {
+            await _screens.OpenIntent(target, () => turn == _gate.Turn && OnScreenAndOpen).ConfigureAwait(true);
+        }
+    }
+
+    private void OpenLock() => _screens.Open(new LockSettingsViewModel(LockOn, _book.Data.LockAfter, ChangeLockAndSay, _screens.ShowComputers)
+    {
+        Shortcuts = new PhoneCommand(() => _screens.Open(new SiriShortcutsViewModel(_ports.Clipboard, OpenLock))),
+    });
 
     // why: a press that is refused again shows the same words, and its mark alone would leave the second press silent
     private async Task<string?> ChangeLockAndSay(bool on, TimeSpan after)

@@ -261,6 +261,7 @@ if [ -n "$rights" ]; then
   file=${rights//\\//}; case "$file" in /*) ;; *) file=$(dirname "$project")/$file ;; esac
   m=$(rights_check "$file" 2>&1) || failed "the phone app's entitlements ($rights) are not the ones this release signs, $m. The list is RIGHTS in scripts/ios-release.sh"
 fi
+aw_swift_probe under "$PROFILE" || failed "Seatbelt cannot compile Swift App Intents"
 echo "building (unsigned)"
 # masked COMMAND...: run it with its output in a log, without the ids. They are in the file only until the command ends
 masked() {

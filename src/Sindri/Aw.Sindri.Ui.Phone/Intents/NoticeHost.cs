@@ -20,10 +20,13 @@ internal sealed class NoticeHost : IDisposable
     private volatile PhoneViewModel? _phone;
     private PendingNavigation? _pending;
 
-    internal NoticeHost(PhonePorts ports)
+    /// <summary>Over the head's ports.</summary>
+    /// <param name="ports">The ports.</param>
+    /// <param name="book">The saved computers when something else already opened them, or null.</param>
+    internal NoticeHost(PhonePorts ports, PhoneBook? book = null)
     {
         _ports = ports;
-        Book = new PhoneBook(ports.Store);
+        Book = book ?? new PhoneBook(ports.Store);
         _runner = new PhoneIntentRunner(ports, Book, () => _phone?.Session, options: new IntentRunnerOptions { TotalDeadline = TimeSpan.FromSeconds(20) });
         _dispatcher = new PhoneIntentDispatcher(_runner, Book, new BoardCache(), new IntentSpokenFormatter(), ports.Clock);
         ports.Notices.Offer(NoticeCategories.For(Book.Data));

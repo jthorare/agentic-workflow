@@ -177,6 +177,19 @@ public sealed class NoticeTests : IDisposable
         Assert.Equal(PhoneLabels.NoticeUnknown, App.NavigationNotice);
     });
 
+    [Fact]
+    public void Siri_and_notifications_change_one_list_of_computers()
+    {
+        using var siri = new PhoneIntentHost(_rig.Ports());
+        using var notices = new NoticeHost(siri.Ports, siri.Book);
+
+        siri.Book.NoteWanted(PhoneRig.Studio.Id, wanted: true);
+        notices.Book.NoteMateReplies(on: true);
+
+        Assert.Same(siri.Book, notices.Book);
+        Assert.Equal((true, true), (_rig.Store.Data.Computers[0].WantsNotices, _rig.Store.Data.MateReplies));
+    }
+
     private PhoneViewModel App => _app ?? throw new InvalidOperationException("the app has no screen yet");
 
     private void StartApp()

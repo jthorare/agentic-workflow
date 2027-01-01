@@ -82,7 +82,10 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
     };
 
     // Posts that still answer 400 here, so this test doesn't prove that their owner check lets a device through.
-    private static readonly string[] _answer400First = [];
+    private static readonly (string Route, string Reason)[] _answer400First =
+    [
+        ("POST /sindri/boards/cards/{}/reply/release", "reply_not_active: no send with that id"),   // no such send is a 400 for every caller; CardReplyServiceTests.Release proves a paired phone may release one
+    ];
 
     private readonly RouteEndpoint[] _mapped = [.. host.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
         .Where(static e => e.RoutePattern.RawText?.StartsWith("/sindri/test/", StringComparison.Ordinal) != true)];
@@ -136,18 +139,25 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
     ];
 
     // A route on the list whose own service refuses a paired device is a dead route: the phone gets 403 for something the list promises.
-    [Fact(Timeout = 60_000)]
-    public async Task No_listed_route_refuses_a_paired_device()
+    [Theory(Timeout = 60_000)]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task No_listed_route_refuses_a_paired_device(bool reads)
     {
         Assert.Equal(System.Net.HttpStatusCode.OK, (await host.On()).Status);
         var (_, credential) = await host.Device();
         var listed = (await File.ReadAllTextAsync(Golden.SourcePath(typeof(RemoteRoutesTests).Assembly, "Golden/Remote/allowed-routes.txt"), TestContext.Current.CancellationToken))
             .Split('\n', StringSplitOptions.RemoveEmptyEntries).Except(_skipped, StringComparer.Ordinal).ToList();
         var refused = new List<string>();
-        var unproven = new List<string>();
+        var notRun = new List<string>();
+        var unproven = new List<(string Route, string Body)>();
 
-        foreach (var route in listed)
+        Assert.True(listed.Count > 40);
+        var batch = listed.Where(route => route.StartsWith("GET ", StringComparison.Ordinal) == reads).ToList();
+        Assert.NotEmpty(batch);
+        foreach (var route in batch)
         {
+            TestContext.Current.TestOutputHelper?.WriteLine(route);
             var (method, pattern) = (route.Split(' ')[0], route.Split(' ')[1]);
             using var request = new HttpRequestMessage(new HttpMethod(method), Path(pattern));
             request.Headers.Add("Authorization", "Bearer " + credential);
@@ -157,15 +167,28 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
             {
                 refused.Add(route);
             }
+            else if (answer.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable)   // why: a command whose views are behind is refused before its service runs, so its owner check said nothing
+            {
+                notRun.Add(route + " " + await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+            }
             else if (answer.StatusCode == System.Net.HttpStatusCode.BadRequest && method == "POST")
             {
-                unproven.Add(route + " " + await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+                unproven.Add((route, await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)));
             }
         }
 
-        Assert.True(listed.Count > 40);
         Assert.Empty(refused);
-        Assert.True(_answer400First.SequenceEqual(unproven, StringComparer.Ordinal), string.Join('\n', unproven));
+        Assert.True(notRun.Count == 0, string.Join('\n', notRun));
+        if (!reads)
+        {
+            OnlyTheKnown400s(unproven);
+        }
+    }
+
+    private static void OnlyTheKnown400s(List<(string Route, string Body)> unproven)
+    {
+        Assert.True(_answer400First.Select(static e => e.Route).SequenceEqual(unproven.Select(static u => u.Route), StringComparer.Ordinal), string.Join('\n', unproven));
+        Assert.All(_answer400First.Zip(unproven), static pair => Assert.Contains(pair.First.Reason, pair.Second.Body, StringComparison.Ordinal));
     }
 
     // A device may read where the Linear connection stands; connecting an account happens on the computer.

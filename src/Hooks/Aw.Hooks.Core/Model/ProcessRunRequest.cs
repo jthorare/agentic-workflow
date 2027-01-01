@@ -24,6 +24,9 @@ public sealed record ProcessRunRequest
     /// <summary>Positional arguments appended after '--' when <see cref="InsertEndOfOptions"/> is true.</summary>
     public IReadOnlyList<string> PositionalArguments { get; init; } = [];
 
+    /// <summary>Let a wrapped script run its host signal trap and return its own exit status.</summary>
+    public bool ForwardHostSignals { get; init; }
+
     /// <summary>Optional timeout for the child process.</summary>
     public TimeSpan? Timeout { get; init; }
 }
