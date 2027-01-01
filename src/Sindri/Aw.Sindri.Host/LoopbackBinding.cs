@@ -66,7 +66,7 @@ internal static class LoopbackBinding
     {
         var profile = SindriJson.CreateOptions();
         target.TypeInfoResolverChain.Clear();   // AddProblemDetails' post-configure step adds ProblemDetails' context after this runs
-        foreach (var context in SindriJson.Contexts)
+        foreach (var context in SindriJson.Resolvers)
         {
             target.TypeInfoResolverChain.Add(context);
         }

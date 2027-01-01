@@ -40,9 +40,9 @@ public sealed partial class GoldenContractTests
     public void Api_records_belong_to_contracts_except_for_local_files()
     {
         var local = typeof(ISindriApi).Assembly.GetTypes()
-            .Where(t => !t.IsNested && t.Namespace?.StartsWith("Aw.Sindri.Ui.Api", StringComparison.Ordinal) == true)
-            .Where(t => t.GetMethod("<Clone>$", BindingFlags.Public | BindingFlags.Instance) is not null)
+            .Where(t => !t.IsNested && t.Namespace?.StartsWith("Aw.Sindri.Ui.Api", StringComparison.Ordinal) == true
+                && t.GetMethod("<Clone>$", BindingFlags.Public | BindingFlags.Instance) is not null)
             .Select(t => t.Name).Order(StringComparer.Ordinal);
-        Assert.Equal(["ControlRecord", "PreferencesFile"], local);
+        Assert.Equal(["ControlRecord", "PreferencesFile"], local, StringComparer.Ordinal);
     }
 }

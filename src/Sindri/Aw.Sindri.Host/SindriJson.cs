@@ -15,10 +15,14 @@ internal static class SindriJson
 {
     /// <summary>Every context, in the order their types are looked up.</summary>
     public static IReadOnlyList<JsonSerializerContext> Contexts { get; } =
-        [SindriJsonContext.Default, SindriEngineJsonContext.Default, SindriBoardsJsonContext.Default, SindriRemoteJsonContext.Default];
+        [SindriJsonContext.Default, SindriEngineJsonContext.Default, SindriBoardsJsonContext.Default, SindriRemoteJsonContext.Default,
+            SindriSetupApplyJsonContext.Default];
+
+    /// <summary>The server serializers followed by the shared HTTP bodies used by the endpoint binders.</summary>
+    public static IReadOnlyList<IJsonTypeInfoResolver> Resolvers { get; } = [.. Contexts, SindriContractsJson.Resolver];
 
     /// <summary>All the contexts as one resolver.</summary>
-    public static IJsonTypeInfoResolver Resolver { get; } = JsonTypeInfoResolver.Combine([.. Contexts, SindriContractsJson.Resolver]);
+    public static IJsonTypeInfoResolver Resolver { get; } = JsonTypeInfoResolver.Combine([.. Resolvers]);
 
     /// <summary>The Kernel JSON profile (AwJson) over every context.</summary>
     /// <param name="indented">Two-space indentation with '\n' line breaks.</param>

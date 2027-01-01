@@ -395,7 +395,6 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.ScanRepos.RepoScanEnd))]
 [JsonSerializable(typeof(GetSetupRequest))]
 [JsonSerializable(typeof(GetSetupResponse))]
-[JsonSerializable(typeof(Commands.SetupApply.SetupApplyDocument))]
 [JsonSerializable(typeof(GetRepoStatusResponse))]
 [JsonSerializable(typeof(RepoStatus))]
 [JsonSerializable(typeof(GetProfileResponse))]

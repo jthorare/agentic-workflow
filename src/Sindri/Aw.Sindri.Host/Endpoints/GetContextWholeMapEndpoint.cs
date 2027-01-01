@@ -11,7 +11,12 @@ internal static class GetContextWholeMapEndpoint
     {
         _ = group.MapGet("/context/map/whole", static async (string? detail, string? area, string? concept, string[]? locate, bool? draft, string? mapVersion, string? repo, bool? pagesInNoConcept, int? page, string? tab, IService<GetContextWholeMapRequest, WholeMapView> service, CancellationToken ct)
             => (await service.Handle(new GetContextWholeMapRequest(detail, locate ?? [], draft ?? false, mapVersion, repo,
-                area, concept) { PagesInNoConcept = pagesInNoConcept ?? false, Page = page ?? 1, ConceptTab = tab }, ct).ConfigureAwait(false)).ToHttpResult())
+                area, concept)
+            {
+                PagesInNoConcept = pagesInNoConcept ?? false,
+                Page = page ?? 1,
+                ConceptTab = tab,
+            }, ct).ConfigureAwait(false)).ToHttpResult())
             .WithContract<Contracts.Context.WholeMapView>();
         return group;
     }

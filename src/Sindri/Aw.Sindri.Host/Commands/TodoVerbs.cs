@@ -172,7 +172,8 @@ internal sealed partial class TodoVerbs(ControlPlaneClient client, Output output
     {
         var all = await client.GetView<ListTodosResponse>(Root + "?state=all", ct).ConfigureAwait(false);
         return all.IsError ? all.Error : TodoPrefix.Resolve(typed, verb, [.. all.Value.Value.Todos.Select(static t =>
-            new TodoCandidate(Core.Ids.TodoId.From(t.Id.Value), t.DoneAt is not null, t.Removed))]);
+            new TodoCandidate(Core.Ids.TodoId.From(t.Id.Value), t.DoneAt is not null, t.Removed))])
+            .Map(static id => TodoId.From(id.Value));
     }
 
     /// <summary>The version a write sends: the one typed, or the todo's own, read now (as 'item close' does).</summary>

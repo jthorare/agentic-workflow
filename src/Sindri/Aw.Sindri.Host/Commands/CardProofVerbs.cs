@@ -3,7 +3,6 @@ using System.Text;
 using Aw.Kernel;
 using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Jobs;
 using ProofAge = Aw.Sindri.Contracts.Home.Http.ProofAge;
 using ProofAnswer = Aw.Sindri.Contracts.Home.Http.ProofAnswer;
