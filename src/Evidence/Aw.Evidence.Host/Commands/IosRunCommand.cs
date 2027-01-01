@@ -13,7 +13,8 @@ namespace Aw.Evidence.Host.Commands;
 internal static class IosRunCommand
 {
     internal const string Name = "ios-run";
-    internal const string Shape = "ios-run <screens.json> <run-dir> [--repo dir] [--device name] [--app-build sha] [--poses closed,open] [--screens a,b] [--lock-timeout s]";
+    internal const string Shape =
+        "ios-run <screens.json> <run-dir> [--repo dir] [--device name] [--app-build sha] [--poses closed,open] [--screens a,b] [--lock-timeout s]";
 
     private static readonly CliSpec _spec = new(2, ["--repo", "--device", "--app-build", "--poses", "--screens", CliArguments.LockTimeoutFlag], []);
 
@@ -25,7 +26,13 @@ internal static class IosRunCommand
         }
 
         var request = new IosRunRequest(
-            Path.GetFullPath(a[0]), Path.GetFullPath(a[1]), a.PathValue("--repo") ?? Directory.GetCurrentDirectory(), timeout, poses, a.Value("--device"), a.Value("--app-build"),
+            Path.GetFullPath(a[0]),
+            Path.GetFullPath(a[1]),
+            a.PathValue("--repo") ?? Directory.GetCurrentDirectory(),
+            timeout,
+            poses,
+            a.Value("--device"),
+            a.Value("--app-build"),
             a.Value("--screens")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         var service = services.GetRequiredService<IService<IosRunRequest, IosRunResponse>>();
         var result = await service.Handle(request, cancellationToken).ConfigureAwait(false);

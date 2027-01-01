@@ -20,14 +20,19 @@ internal sealed class IosJudging(IRunFiles files, IImageCodec codec, VisualGate 
 {
     private const int AtOnce = 4;   // critiques are model calls: a run without approved frames would wait for dozens in a row
 
-    internal async ValueTask<Result<IReadOnlyList<IosFrameResult>>> JudgeAsync(IosPlan plan, IosCaptured captured, InvocationLog log, CancellationToken cancellationToken)
+    internal async ValueTask<Result<IReadOnlyList<IosFrameResult>>> JudgeAsync(
+        IosPlan plan,
+        IosCaptured captured,
+        InvocationLog log,
+        CancellationToken cancellationToken)
     {
         var instance = RunInstanceId.From(ids.NewId().ToString("D"));
         var images = await judge.JevImagesOnAsync(cancellationToken).ConfigureAwait(false);
         List<IosFrameResult> results = [];
         foreach (var batch in plan.Frames.Chunk(AtOnce))
         {
-            var judged = await Task.WhenAll(batch.Select(f => JudgeOneAsync(new Frame(plan, f.Screen, f.Pose, instance, images), captured, cancellationToken))).ConfigureAwait(false);
+            var judging = batch.Select(f => JudgeOneAsync(new Frame(plan, f.Screen, f.Pose, instance, images), captured, cancellationToken));
+            var judged = await Task.WhenAll(judging).ConfigureAwait(false);
             foreach (var (result, calls) in judged)
             {
                 if (result.IsError)
@@ -46,7 +51,10 @@ internal sealed class IosJudging(IRunFiles files, IImageCodec codec, VisualGate 
         return results;
     }
 
-    private async Task<(Result<IosFrameResult> Result, InvocationLog Calls)> JudgeOneAsync(Frame frame, IosCaptured captured, CancellationToken cancellationToken)
+    private async Task<(Result<IosFrameResult> Result, InvocationLog Calls)> JudgeOneAsync(
+        Frame frame,
+        IosCaptured captured,
+        CancellationToken cancellationToken)
     {
         InvocationLog calls = new();
         if (captured.Problems.TryGetValue(IosFrameFiles.NameOf(frame.Screen.Name, frame.Pose), out var problem))
@@ -74,8 +82,17 @@ internal sealed class IosJudging(IRunFiles files, IImageCodec codec, VisualGate 
         var passed = !found[false].Any() && visual.Verdict is Verdict.Unchanged or Verdict.LooksRight;
         return (
             new IosFrameResult(
-                frame.Screen.Name, frame.Pose, IosPoses.SizeOf(frame.Pose).Describe(), passed, Problem: null, [.. found[false]], [.. found[true]], visual.Verdict, visual.Reasons,
-                visual.DiffScore is { } score ? Math.Round(score * 100, 2, MidpointRounding.AwayFromZero) : null, frame.Files with { Baseline = baseline.Value, Diff = visual.DiffImage }),
+                frame.Screen.Name,
+                frame.Pose,
+                IosPoses.SizeOf(frame.Pose).Describe(),
+                passed,
+                Problem: null,
+                [.. found[false]],
+                [.. found[true]],
+                visual.Verdict,
+                visual.Reasons,
+                visual.DiffScore is { } score ? Math.Round(score * 100, 2, MidpointRounding.AwayFromZero) : null,
+                frame.Files with { Baseline = baseline.Value, Diff = visual.DiffImage }),
             calls);
     }
 
@@ -90,7 +107,9 @@ internal sealed class IosJudging(IRunFiles files, IImageCodec codec, VisualGate 
         var bytes = await files.ReadAsync(approved, cancellationToken).ConfigureAwait(false);
         if (bytes.IsError)
         {
-            return string.Equals(bytes.Error.Code, EvidenceErrors.FileNotFound.Code, StringComparison.Ordinal) ? Results.Success<string?>(value: null) : bytes.Error;
+            return string.Equals(bytes.Error.Code, EvidenceErrors.FileNotFound.Code, StringComparison.Ordinal)
+                ? Results.Success<string?>(value: null)
+                : bytes.Error;
         }
 
         var copy = RunPath.Combine(frame.Folder, "baseline.png");
@@ -105,12 +124,29 @@ internal sealed class IosJudging(IRunFiles files, IImageCodec codec, VisualGate 
         frame.Instance,
         frame.Folder,
         new VerdictCacheContext(
-            VerdictCacheContext.CurrentPromptVersion, settings.VisualModel, frame.Plan.Request.AppBuild, IosFrameFiles.NameOf(frame.Screen.Name, frame.Pose), Fixtures: null,
-            IosPoses.NameOf(frame.Pose), "ios-simulator", frame.JevImages),
+            VerdictCacheContext.CurrentPromptVersion,
+            settings.VisualModel,
+            frame.Plan.Request.AppBuild,
+            IosFrameFiles.NameOf(frame.Screen.Name, frame.Pose),
+            Fixtures: null,
+            IosPoses.NameOf(frame.Pose),
+            "ios-simulator",
+            frame.JevImages),
         VerdictCache.Empty);
 
     private static IosFrameResult Unjudged(Frame frame, string problem) =>
-        new(frame.Screen.Name, frame.Pose, IosPoses.SizeOf(frame.Pose).Describe(), Passed: false, problem, [], [], Verdict.Unchecked, [], DiffPercent: null, frame.Files);
+        new(
+            frame.Screen.Name,
+            frame.Pose,
+            IosPoses.SizeOf(frame.Pose).Describe(),
+            Passed: false,
+            problem,
+            [],
+            [],
+            Verdict.Unchecked,
+            [],
+            DiffPercent: null,
+            frame.Files);
 
     private sealed record Frame(IosPlan Plan, IosScreen Screen, IosPose Pose, RunInstanceId Instance, bool JevImages)
     {

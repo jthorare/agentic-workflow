@@ -19,7 +19,9 @@ internal sealed record IosPlan(IosRunRequest Request, IosManifest Manifest, IRea
 
     /// <summary>Where the approved frame of a screen would be; null when the manifest names no folder.</summary>
     internal string? BaselineOf(IosScreen screen, IosPose pose) =>
-        Manifest.Baselines is { } folder ? $"{Request.ManifestPath[..Request.ManifestPath.LastIndexOf('/')]}/{folder}/{IosFrameFiles.NameOf(screen.Name, pose)}.png" : null;
+        Manifest.Baselines is { } folder
+            ? $"{Request.ManifestPath[..Request.ManifestPath.LastIndexOf('/')]}/{folder}/{IosFrameFiles.NameOf(screen.Name, pose)}.png"
+            : null;
 
     /// <summary>Reads the manifest and picks the screens; any problem is a refusal.</summary>
     internal static Result<IosPlan> Read(IosRunRequest request, byte[] manifest, JsonSerializerOptions json)
@@ -36,7 +38,12 @@ internal sealed record IosPlan(IosRunRequest Request, IosManifest Manifest, IRea
             return EvidenceErrors.Invalid.With($"--screens names no screen of the manifest: {string.Join(", ", unknown)}");
         }
 
-        var plan = new IosPlan(request, read.Value, request.Screens is { Count: > 0 } names ? [.. read.Value.Screens.Where(s => names.Contains(s.Name, StringComparer.Ordinal))] : read.Value.Screens);
-        return plan.Frames.Any() ? plan : EvidenceErrors.Invalid.With("no chosen screen is captured in the chosen poses");   // a run that looks at nothing must not pass
+        var screens = request.Screens is { Count: > 0 } names
+            ? [.. read.Value.Screens.Where(s => names.Contains(s.Name, StringComparer.Ordinal))]
+            : read.Value.Screens;
+        var plan = new IosPlan(request, read.Value, screens);
+
+        // a run that looks at nothing must not pass
+        return plan.Frames.Any() ? plan : EvidenceErrors.Invalid.With("no chosen screen is captured in the chosen poses");
     }
 }

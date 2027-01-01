@@ -21,8 +21,12 @@ public static partial class IosManifestReader
     {
         var problems = new Problems();
         problems.AddIf(manifest.Schema != IosManifest.SchemaName, $"$.schema: must be {IosManifest.SchemaName}");
-        problems.AddIf(manifest.Capture.Count == 0 || manifest.Capture.Any(string.IsNullOrEmpty), "$.capture: must list a program and its arguments, none empty");
-        problems.AddIf(manifest.Baselines is { } folder && !DesktopTargetsRules.IsRepoRelative(folder), "$.baselines: must be a folder below the manifest's folder");
+        problems.AddIf(
+            manifest.Capture.Count == 0 || manifest.Capture.Any(string.IsNullOrEmpty),
+            "$.capture: must list a program and its arguments, none empty");
+        problems.AddIf(
+            manifest.Baselines is { } folder && !DesktopTargetsRules.IsRepoRelative(folder),
+            "$.baselines: must be a folder below the manifest's folder");
         problems.AddIf(manifest.TimeoutSeconds is < 1 or > MaxTimeoutSeconds, "$.timeoutSeconds: must be 1 to 3600");
         problems.AddIf(manifest.Screens.Count == 0, "$.screens: must list at least one screen");
         problems.AddIf(manifest.Screens.Any(static s => s is null), "$.screens: holds a null entry");
@@ -41,7 +45,9 @@ public static partial class IosManifestReader
         var at = $"$.screens[{screen.Name}]";
         problems.AddIf(!ScreenName.IsMatch(screen.Name), $"{at}.name: letters, digits, '.', '_' and '-', at most 64");
         problems.AddIf(screen.Poses is { Count: 0 }, $"{at}.poses: must name at least one pose");
-        problems.AddIf(screen.FirstCard is { } card && (string.IsNullOrWhiteSpace(card.Within) || card.MaxTop <= 0), $"{at}.firstCard: needs a list's name and a maxTop above 0");
+        problems.AddIf(
+            screen.FirstCard is { } card && (string.IsNullOrWhiteSpace(card.Within) || card.MaxTop <= 0),
+            $"{at}.firstCard: needs a list's name and a maxTop above 0");
     }
 
     [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]

@@ -11,7 +11,9 @@ public static class IosSummaryReader
     /// <param name="options">The package's AwJson options.</param>
     /// <returns>The summary, null when the file is another kind of run's, or AW-EVIDENCE-001.</returns>
     public static Result<IosSummary?> Read(ReadOnlySpan<byte> utf8Json, JsonSerializerOptions options) =>
-        SchemaOf(utf8Json) != IosSummary.SchemaName ? Results.Success<IosSummary?>(value: null) : JsonInput.Read<IosSummary>(utf8Json, options, EvidenceErrors.Invalid).Map(static s => (IosSummary?)s);
+        SchemaOf(utf8Json) != IosSummary.SchemaName
+            ? Results.Success<IosSummary?>(value: null)
+            : JsonInput.Read<IosSummary>(utf8Json, options, EvidenceErrors.Invalid).Map(static s => (IosSummary?)s);
 
     // Malformed JSON has no schema here; the reader of the run's own kind then says what is wrong with it.
     private static string? SchemaOf(ReadOnlySpan<byte> utf8Json)
@@ -20,7 +22,10 @@ public static class IosSummaryReader
         {
             var reader = new Utf8JsonReader(utf8Json);
             using var document = JsonDocument.ParseValue(ref reader);
-            return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("schema", out var schema) && schema.ValueKind == JsonValueKind.String ? schema.GetString() : null;
+            var root = document.RootElement;
+            return root.ValueKind == JsonValueKind.Object && root.TryGetProperty("schema", out var schema) && schema.ValueKind == JsonValueKind.String
+                ? schema.GetString()
+                : null;
         }
         catch (JsonException)
         {

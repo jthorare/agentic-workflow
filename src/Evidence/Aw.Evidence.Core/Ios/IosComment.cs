@@ -18,9 +18,12 @@ public static class IosComment
     /// <returns>The Markdown.</returns>
     public static string Render(IosSummary summary, Func<string, string> picture)
     {
+        var outcome = summary.Outcome == DesktopOutcome.Passed ? "passed" : "⚠ " + summary.Outcome.ToString().ToLowerInvariant();
+        var device = summary.Device is { Length: > 0 } name ? Cell(name) : "no simulator";
+        var app = summary.AppBuild is { } build ? $", app {build}" : string.Empty;
         var text = new StringBuilder()
-            .Append("## iPhone Duo evidence: ").Append(summary.Outcome == DesktopOutcome.Passed ? "passed" : "⚠ " + summary.Outcome.ToString().ToLowerInvariant()).AppendLine().AppendLine()
-            .Append(Cell(summary.Headline)).Append(" (").Append(summary.Device is { Length: > 0 } device ? Cell(device) : "no simulator").Append(summary.AppBuild is { } build ? $", app {build}" : string.Empty).AppendLine(")").AppendLine();
+            .Append("## iPhone Duo evidence: ").AppendLine(outcome).AppendLine()
+            .Append(Cell(summary.Headline)).Append(" (").Append(device).Append(app).AppendLine(")").AppendLine();
         if (summary.Frames.Count == 0)
         {
             return text.ToString();
@@ -73,7 +76,11 @@ public static class IosComment
 
     // Words of the app and of the judge stay inside their cell and mention nobody.
     private static string Cell(string text) =>
-        text.ReplaceLineEndings(" ").Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal).Replace("|", "\\|", StringComparison.Ordinal).Replace("@", "@\u200B", StringComparison.Ordinal);
+        text.ReplaceLineEndings(" ")
+            .Replace("&", "&amp;", StringComparison.Ordinal)
+            .Replace("<", "&lt;", StringComparison.Ordinal)
+            .Replace("|", "\\|", StringComparison.Ordinal)
+            .Replace("@", "@\u200B", StringComparison.Ordinal);
 
     private static string RuleName(LintRule rule) => rule switch
     {

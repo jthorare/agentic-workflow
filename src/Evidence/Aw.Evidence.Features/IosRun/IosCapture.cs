@@ -59,7 +59,11 @@ internal sealed class IosCapture(IDesktopCommands commands, IScratchDirectories 
         return new IosCaptured(said.Length > 0 ? said[^1] : string.Empty, problems);
     }
 
-    private async ValueTask<Result<Unit>> ShootPoseAsync(Program program, IosPose pose, Dictionary<string, string> problems, CancellationToken cancellationToken)
+    private async ValueTask<Result<Unit>> ShootPoseAsync(
+        Program program,
+        IosPose pose,
+        Dictionary<string, string> problems,
+        CancellationToken cancellationToken)
     {
         var posed = await program.MustAsync(["pose", IosPoses.NameOf(pose)], cancellationToken).ConfigureAwait(false);
         if (posed.IsError)
@@ -119,7 +123,11 @@ internal sealed class IosCapture(IDesktopCommands commands, IScratchDirectories 
 
         internal ValueTask<Result<CommandResult>> CallAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
             commands.RunAsync(
-                new CommandSpec([.. Plan.Manifest.Capture, .. arguments], Plan.Request.Repo, _environment, TimeSpan.FromSeconds(Plan.Manifest.TimeoutSeconds ?? IosManifest.DefaultTimeoutSeconds)),
+                new CommandSpec(
+                    [.. Plan.Manifest.Capture, .. arguments],
+                    Plan.Request.Repo,
+                    _environment,
+                    TimeSpan.FromSeconds(Plan.Manifest.TimeoutSeconds ?? IosManifest.DefaultTimeoutSeconds)),
                 cancellationToken);
 
         internal async ValueTask<Result<CommandResult>> MustAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
@@ -138,7 +146,8 @@ internal sealed class IosCapture(IDesktopCommands commands, IScratchDirectories 
 
             return ran.Value.ExitCode == 0
                 ? null
-                : EvidenceErrors.RunFailed.With(string.Create(CultureInfo.InvariantCulture, $"{what} exited {ran.Value.ExitCode}: {LastLine(ran.Value.StandardError)}"));
+                : EvidenceErrors.RunFailed.With(
+                    string.Create(CultureInfo.InvariantCulture, $"{what} exited {ran.Value.ExitCode}: {LastLine(ran.Value.StandardError)}"));
         }
     }
 }

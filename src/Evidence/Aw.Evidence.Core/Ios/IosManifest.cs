@@ -9,7 +9,12 @@ namespace Aw.Evidence.Core.Ios;
 /// <param name="Baselines">The folder of approved frames (&lt;screen&gt;-&lt;pose&gt;.png), relative to the manifest's folder; no frame is compared when null.</param>
 /// <param name="TimeoutSeconds">How long one call of the capture program may take; <see cref="DefaultTimeoutSeconds"/> when null.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record IosManifest(string Schema, IReadOnlyList<string> Capture, IReadOnlyList<IosScreen> Screens, string? Baselines = null, int? TimeoutSeconds = null)
+public sealed record IosManifest(
+    string Schema,
+    IReadOnlyList<string> Capture,
+    IReadOnlyList<IosScreen> Screens,
+    string? Baselines = null,
+    int? TimeoutSeconds = null)
 {
     /// <summary>The schema this build reads.</summary>
     public const string SchemaName = "ui-evidence.ios-screens/1";

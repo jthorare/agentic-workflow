@@ -20,7 +20,9 @@ public static class PhoneTreeReader
         {
             using var document = JsonDocument.Parse(utf8Json, _deep);
             var root = Node(document.RootElement.GetProperty("root"));
-            return Levels(root) > DriverLevels ? EvidenceErrors.Invalid.With($"the app's elements nest deeper than the {DriverLevels} levels the driver reports") : root;
+            return Levels(root) > DriverLevels
+                ? EvidenceErrors.Invalid.With($"the app's elements nest deeper than the {DriverLevels} levels the driver reports")
+                : root;
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {

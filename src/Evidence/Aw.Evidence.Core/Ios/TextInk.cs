@@ -66,7 +66,8 @@ internal sealed record TextInk(double Contrast, bool TouchesBottom)
 
     private static double Ratio(double a, double b) => (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
 
-    private static double Luminance(uint rgba) => (0.2126 * _linear[rgba >> 24]) + (0.7152 * _linear[(rgba >> 16) & 0xFF]) + (0.0722 * _linear[(rgba >> 8) & 0xFF]);
+    private static double Luminance(uint rgba) =>
+        (0.2126 * _linear[rgba >> 24]) + (0.7152 * _linear[(rgba >> 16) & 0xFF]) + (0.0722 * _linear[(rgba >> 8) & 0xFF]);
 
     private static double Linear(double c) => c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
 }

@@ -31,9 +31,11 @@ public static class PhoneLayout
     {
         var size = IosPoses.SizeOf(pose);
         var scale = frame.Width / size.W;
-        if (Math.Abs(root.Width - size.W) > Slack || Math.Abs(root.Height - size.H) > Slack || scale < 1 || frame.Width != size.W * scale || frame.Height != size.H * scale)
+        var appFits = Math.Abs(root.Width - size.W) <= Slack && Math.Abs(root.Height - size.H) <= Slack;
+        if (!appFits || scale < 1 || frame.Width != size.W * scale || frame.Height != size.H * scale)
         {
-            return [new(LintRule.ScreenSize, root.Type, Text($"the app is {root.Width:0.#}x{root.Height:0.#} points and the picture {frame.Width}x{frame.Height} pixels; {IosPoses.NameOf(pose)} is {size.Describe()} points"))];
+            var app = Text($"the app is {root.Width:0.#}x{root.Height:0.#} points and the picture {frame.Width}x{frame.Height} pixels");
+            return [new(LintRule.ScreenSize, root.Type, $"{app}; {IosPoses.NameOf(pose)} is {size.Describe()} points")];
         }
 
         var shown = PhoneShown.Of(root);
@@ -57,10 +59,12 @@ public static class PhoneLayout
         List<LintFinding> findings = [.. PageLint.Check(new PageSnapshot([.. controls.Select(Element)], size))];
         foreach (var (node, _, _) in controls.Where(static c => !c.IsCut && (c.Node.Width < TouchTarget - Slack || c.Node.Height < TouchTarget - Slack)))
         {
-            findings.Add(new(LintRule.TouchTarget, Label(node), Text($"{node.Width:0.#}x{node.Height:0.#} points; a finger needs {TouchTarget}x{TouchTarget}")));
+            var found = Text($"{node.Width:0.#}x{node.Height:0.#} points; a finger needs {TouchTarget}x{TouchTarget}");
+            findings.Add(new(LintRule.TouchTarget, Label(node), found));
         }
 
-        findings.AddRange(PageLint.Check(new PageSnapshot([.. shown.Texts.Select(Element)], size)).Where(static f => f.Rule is LintRule.PhoneOverflow or LintRule.UnresolvedPlaceholder));
+        var texts = PageLint.Check(new PageSnapshot([.. shown.Texts.Select(Element)], size));
+        findings.AddRange(texts.Where(static f => f.Rule is LintRule.PhoneOverflow or LintRule.UnresolvedPlaceholder));
         return findings;
     }
 
@@ -117,7 +121,8 @@ public static class PhoneLayout
     private static int Out(double edge) => (int)Math.Ceiling(edge - 0.01);
 
     // The driver tells no style, and a phone has no hover: the rules that read them find nothing.
-    private static PageElement Element(PhoneShownNode shown) => new(Label(shown.Node), Inset(shown.Seen), shown.Node.Text ?? string.Empty, _noStyle, HasHoverState: true, HasFocusState: true);
+    private static PageElement Element(PhoneShownNode shown) =>
+        new(Label(shown.Node), Inset(shown.Seen), shown.Node.Text ?? string.Empty, _noStyle, HasHoverState: true, HasFocusState: true);
 
     private static string Label(PhoneNode node)
     {

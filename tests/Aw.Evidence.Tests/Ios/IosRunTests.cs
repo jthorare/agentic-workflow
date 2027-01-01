@@ -2,6 +2,7 @@ using System.Text;
 using Aw.Evidence.Core;
 using Aw.Evidence.Core.Desktop;
 using Aw.Evidence.Core.Geometry;
+using Aw.Evidence.Core.Images;
 using Aw.Evidence.Core.Ios;
 using Aw.Evidence.Core.Judging;
 using Aw.Evidence.Core.Lint;
@@ -15,7 +16,7 @@ public sealed class IosRunTests
 {
     private const string Home = "/runs/ios-1/6-home-closed/6-home-closed.png";
 
-    private static (Aw.Evidence.Core.Images.RgbaImage Frame, string Tree) Marked(IosPose pose) => (Phone.Drawn(pose, (new Region(200, 300, 30, 30), Phone.Light)), Phone.Tree(pose));
+    private static (RgbaImage Frame, string Tree) Marked(IosPose pose) => (Phone.Drawn(pose, (new Region(200, 300, 30, 30), Phone.Light)), Phone.Tree(pose));
 
     [Fact, Trait("Lane", "unit")]
     public async Task A_run_folds_the_phone_once_per_pose_shoots_every_screen_and_lets_the_phone_go()

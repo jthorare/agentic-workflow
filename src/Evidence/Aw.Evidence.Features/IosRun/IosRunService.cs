@@ -19,7 +19,14 @@ namespace Aw.Evidence.Features.IosRun;
 /// captures every screen in every pose and judges each frame. A summary is written on every path once the manifest's file has been read, except a lock that
 /// stayed busy (exit 75). A failure of the environment (the build, the simulator, the fold) is an errored run (exit 4), never a pass.
 /// </summary>
-internal sealed class IosRunService(DataRunFiles files, IRunFiles runFiles, IMachineLocks locks, IosCapture capture, IosJudging judging, TimeProvider clock, JsonSerializerOptions json)
+internal sealed class IosRunService(
+    DataRunFiles files,
+    IRunFiles runFiles,
+    IMachineLocks locks,
+    IosCapture capture,
+    IosJudging judging,
+    TimeProvider clock,
+    JsonSerializerOptions json)
     : IService<IosRunRequest, IosRunResponse>
 {
     public async ValueTask<Result<IosRunResponse>> Handle(IosRunRequest request, CancellationToken cancellationToken)
@@ -81,7 +88,8 @@ internal sealed class IosRunService(DataRunFiles files, IRunFiles runFiles, IMac
 
     private async ValueTask<Result<IosRunResponse>> WriteAsync(RunFacts run, IosSummary summary, CancellationToken cancellationToken)
     {
-        var report = await runFiles.WriteAsync(RunPath.Combine(run.Request.RunDirectory, "report.md"), Encoding.UTF8.GetBytes(IosComment.Render(summary, static path => path)), cancellationToken).ConfigureAwait(false);
+        var markdown = Encoding.UTF8.GetBytes(IosComment.Render(summary, static path => path));
+        var report = await runFiles.WriteAsync(RunPath.Combine(run.Request.RunDirectory, "report.md"), markdown, cancellationToken).ConfigureAwait(false);
         if (report.IsError)
         {
             return report.Error;
@@ -94,15 +102,34 @@ internal sealed class IosRunService(DataRunFiles files, IRunFiles runFiles, IMac
     private IosSummary Finished(RunFacts run, IReadOnlyList<IosFrameResult> frames)
     {
         var failed = frames.Where(static f => !f.Passed).ToList();
-        return failed.Count == 0
-            ? Compose(run, DesktopOutcome.Passed, string.Create(CultureInfo.InvariantCulture, $"passed: {frames.Count} {(frames.Count == 1 ? "frame" : "frames")}"), frames)
-            : Compose(run, DesktopOutcome.Failed, string.Create(CultureInfo.InvariantCulture, $"failed: {failed.Count} of {frames.Count} frames; {failed[0].Name} {IosPoses.NameOf(failed[0].Pose)}: {IosComment.WhyNot(failed[0])}"), frames);
+        if (failed.Count == 0)
+        {
+            var passed = string.Create(CultureInfo.InvariantCulture, $"passed: {frames.Count} {(frames.Count == 1 ? "frame" : "frames")}");
+            return Compose(run, DesktopOutcome.Passed, passed, frames);
+        }
+
+        var first = $"{failed[0].Name} {IosPoses.NameOf(failed[0].Pose)}: {IosComment.WhyNot(failed[0])}";
+        var headline = string.Create(CultureInfo.InvariantCulture, $"failed: {failed.Count} of {frames.Count} frames; {first}");
+        return Compose(run, DesktopOutcome.Failed, headline, frames);
     }
 
     private IosSummary Compose(RunFacts run, DesktopOutcome outcome, string headline, IReadOnlyList<IosFrameResult> frames) =>
         new(
-            IosSummary.SchemaName, IosSummary.KindName, RunId.From(RunPath.NameOf(run.Request.RunDirectory)), run.Started, clock.GetUtcNow(), run.Request.AppBuild, run.Device, run.Sha256,
-            run.Request.Poses, outcome, RecordedText.Of(run.Scrubber, headline, RecordedText.HeadlineLimit), frames, run.Log.All, Refusal: null, Error: null);
+            IosSummary.SchemaName,
+            IosSummary.KindName,
+            RunId.From(RunPath.NameOf(run.Request.RunDirectory)),
+            run.Started,
+            clock.GetUtcNow(),
+            run.Request.AppBuild,
+            run.Device,
+            run.Sha256,
+            run.Request.Poses,
+            outcome,
+            RecordedText.Of(run.Scrubber, headline, RecordedText.HeadlineLimit),
+            frames,
+            run.Log.All,
+            Refusal: null,
+            Error: null);
 
     private sealed record RunFacts(IosRunRequest Request, string Sha256, DateTimeOffset Started, ITextScrubber Scrubber, InvocationLog Log)
     {
