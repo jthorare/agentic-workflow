@@ -6,7 +6,7 @@ namespace Aw.Sindri.Core.Launch;
 public static class SlotWaits
 {
     /// <summary>The waited time of <paramref name="worktree"/> inside the span; waits that overlap count once.</summary>
-    /// <param name="finished">Lines of 'heavy-waited.log': 'since until cwd', the times in Unix seconds. A line that can't be read is skipped.</param>
+    /// <param name="finished">Lines of 'heavy-waited.log': 'since until cwd', the times in Unix seconds, then a tab and the slot pool, a tab and the kind of command. A line that can't be read is skipped.</param>
     /// <param name="waiting">The jobs that wait now: when each began, and its folder.</param>
     /// <param name="worktree">The step's worktree.</param>
     /// <param name="since">The start of the span.</param>
@@ -63,10 +63,10 @@ public static class SlotWaits
         return extra > TimeSpan.Zero ? extra : TimeSpan.Zero;
     }
 
-    // 'since until folder'; the folder may hold spaces. Null for a line that is not that.
+    // 'since until folder'; the folder may hold spaces. What follows a tab is for the trend report. Null for a line that is not that.
     private static (DateTimeOffset Since, DateTimeOffset Until, string Folder)? Read(string line)
     {
-        var parts = line.Split(' ', 3);
+        var parts = line.Split('\t', 2)[0].Split(' ', 3);
         return parts.Length == 3
             && long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var since)
             && long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var until)

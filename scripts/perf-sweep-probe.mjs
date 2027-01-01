@@ -28,7 +28,7 @@ function heavyWaits(stateDir) {
   }
   // heavy.sh retains completed waits by end time and only prunes on a new wait.
   for (const line of log.split(/\r?\n/)) {
-    const match = /^(\d+) (\d+) (.+)$/.exec(line);
+    const match = /^(\d+) (\d+) ([^\t]+)/.exec(line);
     if (!match) continue;
     const start = Number(match[1]);
     const end = Number(match[2]);
