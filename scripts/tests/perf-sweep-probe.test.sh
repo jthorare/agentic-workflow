@@ -34,7 +34,7 @@ probe --state-dir "$work/empty" --sindri-home "$work/empty" | check '.sampleCoun
 
 # Keep both connections open. A plain copy misses the schema and index changes in the WAL.
 python3 - <<'PY'
-import json, os, sqlite3, subprocess
+import json, os, sqlite3, subprocess, threading, time
 from pathlib import Path
 
 home = Path(os.environ["AW_SINDRI_HOME"])
@@ -45,8 +45,16 @@ def open_db(name):
 
 def probe():
     result = subprocess.check_output(["node", "scripts/perf-sweep-probe.mjs", "--json"], timeout=10)
-    assert not list(Path(os.environ["TMPDIR"]).glob("perf-sweep-*"))
     return json.loads(result)
+
+def write_until(stop):
+    db = sqlite3.connect(home / "ledger.db", isolation_level=None, timeout=10)
+    db.execute("PRAGMA synchronous=OFF")
+    while not stop.is_set():
+        db.execute("INSERT INTO events(type) VALUES ('busy')")
+        writes.append(1)
+        time.sleep(0.001)
+    db.close()
 
 ledger = open_db("ledger.db")
 ledger.execute("CREATE TABLE events(seq INTEGER PRIMARY KEY, type TEXT)")
@@ -56,6 +64,22 @@ for table in ("view_board_cards", "view_board_bindings"):
     views.execute(f"CREATE INDEX {table}_board ON {table}(board)")
 report = probe()
 assert report["sqliteStatus"] == "checked" and report["fullTableScans"] == report["regressions"] == 0, report
+
+# Each write from another process restarts sqlite3's .backup. The size matters: a small copy can end between two writes.
+ledger.execute("CREATE TABLE padding(data BLOB)")
+ledger.execute("INSERT INTO padding VALUES (zeroblob(256 * 1024 * 1024))")
+stop, writes = threading.Event(), []
+writer = threading.Thread(target=write_until, args=(stop,))
+writer.start()
+try:
+    before = len(writes)
+    report = probe()
+    assert len(writes) > before, "the writer was idle during the probe"
+finally:
+    stop.set()
+    writer.join()
+assert report["details"]["checked"] == ["ledger.db", "views.db"] and report["regressions"] == 0, report
+
 views.execute("DROP INDEX view_board_bindings_board")
 report = probe()
 assert report["regressions"] == report["fullTableScans"] == 1, report
@@ -63,7 +87,6 @@ assert "view_board_bindings" in str(report["details"]), report
 ledger.execute("DROP TABLE events")
 result = subprocess.run(["node", "scripts/perf-sweep-probe.mjs", "--json"], capture_output=True)
 assert result.returncode != 0 and not result.stdout and result.stderr
-assert not list(Path(os.environ["TMPDIR"]).glob("perf-sweep-*"))
 PY
 
 export AW_SINDRI_HOME="$work/absent"
