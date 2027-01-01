@@ -35,7 +35,7 @@
               AutomationProperties.Name="{Binding Alone.Name, StringFormat='Chat with {0}'}">
         <Path Classes="chat" Data="{StaticResource Icon.Kind.Dialog}" Stroke="{Binding $parent[Button].Foreground}" />
       </Button>
-      <v:KeptHost x:Name="AloneTools" Kept="{Binding Alone.Tools}" />
+      <l:KeptHost x:Name="AloneTools" Kept="{Binding Alone.Tools}" />
       <Button x:Name="StartPlus" Classes="phone nav" Command="{Binding StartAgent}" IsVisible="{Binding OffersPlus}" AutomationProperties.Name="Start an agent">
         <Path Classes="plus" Data="M8,1 V15 M1,8 H15" />
       </Button>
@@ -75,9 +75,9 @@
                           AutomationProperties.Name="{Binding Name, StringFormat='Chat with {0}'}">
                     <Path Classes="chat" Data="{StaticResource Icon.Kind.Dialog}" Stroke="{Binding $parent[Button].Foreground}" />
                   </Button>
-                  <v:KeptHost Kept="{Binding HeadTools}" />
+                  <l:KeptHost Kept="{Binding HeadTools}" />
                 </l:NameAndTools>
-                <v:KeptHost Kept="{Binding View}" Margin="{DynamicResource Phone.Terminal.Edge}" />
+                <l:KeptHost Kept="{Binding View}" Margin="{DynamicResource Phone.Terminal.Edge}" />
               </DockPanel>
             </Border>
           </DataTemplate>

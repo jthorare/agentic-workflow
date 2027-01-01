@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 
-namespace Aw.Sindri.Ui.Phone.Views;
+namespace Aw.Sindri.Ui.Phone.Layout;
 
 /// <summary>
 /// Shows a control that a view model keeps, such as a terminal or its buttons, and only while this is on screen. The next view can then take it:
