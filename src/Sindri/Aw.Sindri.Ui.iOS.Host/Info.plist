@@ -33,7 +33,7 @@
     <string>UIInterfaceOrientationPortrait</string>
   </array>
   <key>NSFaceIDUsageDescription</key>
-  <string>Sindri checks that it’s you before showing your computers.</string>
+  <string>Sindri asks to unlock before it shows your computers.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Sindri connects to your computers on your own network.</string>
 </dict>

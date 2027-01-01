@@ -29,7 +29,7 @@ internal sealed class PhoneIntentHost : IDisposable
         if (_pending is { } target)
         {
             _pending = null;
-            phone.OpenIntent(target);
+            phone.OpenIntent(Target(target));
         }
     }
 
@@ -52,11 +52,14 @@ internal sealed class PhoneIntentHost : IDisposable
     {
         if (_phone is { } phone)
         {
-            phone.OpenIntent(response);
+            phone.OpenIntent(Target(response));
         }
         else
         {
             _pending = response;
         }
     }
+
+    private static IntentTarget Target(IntentResponse response) =>
+        new(response.ComputerId, response.ForegroundReason, response.TargetTab, response.TargetId);
 }

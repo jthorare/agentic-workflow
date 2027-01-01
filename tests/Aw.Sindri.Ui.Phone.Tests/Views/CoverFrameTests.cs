@@ -18,7 +18,7 @@ public sealed class CoverFrameTests
     public Task The_cover_has_the_canvas_colour(bool dark, string expected) => OnUi(() =>
     {
         var app = (PhoneApp)Application.Current!;
-        var before = app.RequestedThemeVariant;
+        var previous = app.RequestedThemeVariant;
         try
         {
             app.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
@@ -26,7 +26,7 @@ public sealed class CoverFrameTests
         }
         finally
         {
-            app.RequestedThemeVariant = before;
+            app.RequestedThemeVariant = previous;
         }
     });
 

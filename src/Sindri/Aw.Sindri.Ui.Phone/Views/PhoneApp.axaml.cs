@@ -60,6 +60,12 @@ public sealed class PhoneApp : Application
         base.OnFrameworkInitializationCompleted();
     }
 
+    /// <summary>On the UI thread, open a saved computer's tab after unlock. The sender supplies a single-use nonce and a deadline within five minutes.</summary>
+    internal Task Navigate(string computerId, string destination, DateTimeOffset expiresAt, Guid nonce) =>
+        _phone is not null && PendingNavigation.Parse(computerId, destination, expiresAt, nonce) is { } target
+            ? _phone.Navigate(target)
+            : Task.CompletedTask;
+
     /// <summary>The app went to the background. Call it there and not when it only lost the focus: the phone's own owner check takes the focus too.</summary>
     /// <returns>Ends when nothing secret is held any more.</returns>
     public Task Leave() => _phone?.Leave() ?? Task.CompletedTask;

@@ -1,11 +1,10 @@
-using Aw.Sindri.Ui.Phone.Intents;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>The phone app: which screen shows. The screens follow the link; the person's taps only start calls and pick where to be. The lock stands before all of them.</summary>
-internal sealed class PhoneViewModel : ObservableObject
+internal sealed partial class PhoneViewModel : ObservableObject
 {
     private readonly PhonePorts _ports;
     private readonly PhoneBook _book;
@@ -13,7 +12,7 @@ internal sealed class PhoneViewModel : ObservableObject
     private readonly LockGate _gate = new();
     private readonly LockViewModel _lock;
     private readonly LockViewModel _cover;
-    private IntentResponse? _pendingIntent;
+    private IntentTarget? _pendingIntent;
     private Task _left = Task.CompletedTask;
 
     /// <summary>The app over the head's ports. Build it on the UI thread. It starts locked when the lock is on.</summary>
@@ -106,6 +105,7 @@ internal sealed class PhoneViewModel : ObservableObject
         {
             Session.Resume();
             ResumeIntent();
+            await ResumeNavigation().ConfigureAwait(true);
         }
     }
 
@@ -137,11 +137,12 @@ internal sealed class PhoneViewModel : ObservableObject
                 _screens.Returned();
                 Session.Resume();
                 ResumeIntent();
+                await ResumeNavigation().ConfigureAwait(true);
             }
         }
     }
 
-    internal void OpenIntent(IntentResponse target)
+    internal void OpenIntent(IntentTarget target)
     {
         _pendingIntent = target;
         ResumeIntent();
@@ -156,7 +157,7 @@ internal sealed class PhoneViewModel : ObservableObject
         }
     }
 
-    private async Task Navigate(IntentResponse target)
+    private async Task Navigate(IntentTarget target)
     {
         var turn = _gate.Turn;
         if (target.ForegroundReason == "start_agent" || target.TargetTab == "needs_you" || target.TargetId is not null)
@@ -220,5 +221,11 @@ internal sealed class PhoneViewModel : ObservableObject
         }
 
         OnChanged(nameof(Cover));
+        if (NavigationNotice is not null)
+        {
+            OnChanged(nameof(ShowsNotice));
+        }
+
+        TryNavigate();
     }
 }

@@ -495,5 +495,49 @@ assert_not_contains "underscore-prefixed AKIA token redacted in git" "$OUT_UND" 
 assert_eq "underscore-prefixed token path rejected by normalizeRepoPath" "$(printf '%s' "$OUT_UND" | jq -c '.clusters[] | select(.area == "src/sec") | .paths')" '["src/sec/ok.ts"]'
 assert_contains "workflow lastNodeId redacts underscore-prefixed token" "$(printf '%s' "$OUT_UND" | jq -r '.clusters[] | select(.kind == "workflow-failure") | .summary')" "n_[redacted]"
 
+# --- 12. Only the revision a workflow runs now is scored; heavy waits are not pinned on a workflow ---
+REV="$TMPROOT/rev"
+init_repo "$REV/repo"
+mkdir -p "$REV/reviews" "$REV/state/locks" "$REV/sindri"
+commit_file "$REV/repo" "src/rev/a.ts" "v1" "Revert \"one\""
+commit_file "$REV/repo" "src/rev/a.ts" "v2" "Revert \"two\""
+printf '%s %s %s\n' "$((NOW_SEC - 120))" "$((NOW_SEC - 30))" "$REV/repo" > "$REV/state/locks/heavy-waited.log"
+# Inserts one run: slug, revision, occurrence, status, error, minutes ago, mode (live), trigger kind (manual).
+rev_run() {
+  local at
+  at="$(jq -nr --argjson t "$((NOW_SEC - $6 * 60))" '$t | todate')"
+  sqlite3 -noinit "$REV/sindri/views.db" "INSERT INTO view_workflow_runs VALUES ('$1@$2:$3', json_object('id','$1@$2:$3','workflowId','$1','mode','${7:-live}','trigger',json_object('kind','${8:-manual}'),'revision',$2,'status','$4','error','$5','startedAt','$at','endedAt','$at'), 1);"
+}
+sqlite3 -noinit "$REV/sindri/views.db" "CREATE TABLE view_workflow_runs (key TEXT PRIMARY KEY, row_json TEXT NOT NULL, seq INTEGER NOT NULL);"
+# wf-fixed: 3 failures on revision 1, then revision 2 succeeds: nothing left to research.
+for i in 1 2 3; do rev_run wf-fixed 1 "$i" failed SND-OLD-1 90; done
+rev_run wf-fixed 2 1 succeeded "" 60
+# wf-mixed: 3 failures on revision 1, 2 on revision 2.
+for i in 1 2 3; do rev_run wf-mixed 1 "$i" failed SND-OLD-1 90; done
+for i in 1 2; do rev_run wf-mixed 2 "$i" failed SND-NEW-1 60; done
+# wf-back: revision 2 was rolled back, and revision 1 fails again.
+rev_run wf-back 2 1 failed SND-NEW-1 90
+for i in 1 2; do rev_run wf-back 1 "$i" failed SND-OLD-1 60; done
+
+# wf-draft: revision 1 fails live, and a test run of draft revision 2 succeeds after it.
+for i in 1 2; do rev_run wf-draft 1 "$i" failed SND-LIVE-1 90; done
+rev_run wf-draft 2 1 succeeded "" 60 test
+# wf-rerun: revision 2 fails live, and a rerun of an old revision 1 run succeeds after it.
+for i in 1 2; do rev_run wf-rerun 2 "$i" failed SND-LIVE-1 90; done
+rev_run wf-rerun 1 1 succeeded "" 60 live rerun
+
+OUT_REV="$(node "$COLLECTOR" --repo "$REV/repo" --reviews-dir "$REV/reviews" --state-dir "$REV/state" --sindri-home "$REV/sindri" --json)"
+rev_cluster() { printf '%s' "$OUT_REV" | jq -c ".clusters[] | select(.area == \"workflow:$1\") | $2"; }
+assert_eq "a workflow whose newer revision succeeds is no cluster" "$(rev_cluster wf-fixed .area)" ""
+assert_eq "failures of a replaced revision are kept apart" "$(rev_cluster wf-mixed '[.evidenceCounts.workflowFailures, .evidenceCounts.replacedRevisionFailures]')" "[2,3]"
+assert_eq "a replaced revision's error codes are left out" "$(rev_cluster wf-mixed .errorCodes)" '["SND-NEW-1"]'
+assert_eq "a rolled-back workflow counts the revision that ran last" "$(rev_cluster wf-back '[.evidenceCounts.workflowFailures, .errorCodes[0]]')" '[2,"SND-OLD-1"]'
+assert_eq "a test run of a draft doesn't hide the live revision's failures" "$(rev_cluster wf-draft .evidenceCounts.workflowFailures)" "2"
+assert_eq "a rerun of an old revision doesn't hide the live revision's failures" "$(rev_cluster wf-rerun .evidenceCounts.workflowFailures)" "2"
+assert_eq "a workflow cluster says when it last failed" "$(rev_cluster wf-mixed .lastFailedAt)" "$(jq -n --argjson t "$((NOW_SEC - 3600))" '$t | todate')"
+assert_eq "failedRuns still counts every revision" "$(printf '%s' "$OUT_REV" | jq -r '.scannedSources.workflow.failedRuns')" "15"
+assert_not_contains "a workflow summary does not claim the repo's heavy waits" "$(rev_cluster wf-mixed .summary)" "heavy wait"
+assert_contains "a code-area summary says heavy waits are repo-wide" "$(printf '%s' "$OUT_REV" | jq -r '.clusters[] | select(.area == "src/rev") | .summary')" "1 heavy wait repo-wide (90s)"
+
 echo "results: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

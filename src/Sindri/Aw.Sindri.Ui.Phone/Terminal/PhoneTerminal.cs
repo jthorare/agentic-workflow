@@ -72,11 +72,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         _scroll = TerminalViewport(touched);
         _history = new TerminalHistory(touched, _scroll, () => _pane.CellSize.Height, _typing.Send, SayOfHistory, () => _follow = true, _clock);
         _scroll.ScrollChanged += (_, e) => Scrolled(e);
-        // why: what is said lies over the terminal's first lines, so that no button and no line of it moves when the words come or go
-        var screen = new Panel { Children = { _typing.Input.Box, _scroll, _history.Latest } };
-        Grid.SetRow(screen, 1);
-        Grid.SetRowSpan(_said, 2);
-        layout.Children.Add(new Grid { RowDefinitions = new("Auto,*"), Children = { screen, _said } });
+        layout.Children.Add(ScreenWithStatus());
         _scroll.Tapped += (_, _) => Keyboard.Open();
         _scroll.AddHandler(InputElement.PointerPressedEvent, (_, _) => _history.Hush(), RoutingStrategies.Tunnel, handledEventsToo: true);   // why: the next tap or swipe takes the words away
         View = layout;
@@ -89,13 +85,24 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         Streaming = Stream();
     }
 
+    // The status lies over the first lines so the terminal and its controls stay put when the message changes.
+    private Grid ScreenWithStatus()
+    {
+        var screen = new Panel { Children = { _typing.Input.Box, _scroll, _history.Latest } };
+        // The terminal paints light glyphs in both appearances. Give it the matching surface behind transparent cells.
+        _ = screen.Bind(Panel.BackgroundProperty, screen.GetResourceObservable("Brush.Terminal.Canvas"));
+        Grid.SetRow(screen, 1);
+        Grid.SetRowSpan(_said, 2);
+        return new Grid { RowDefinitions = new("Auto,*"), Children = { screen, _said } };
+    }
+
     public Control View { get; }
 
     private static ScrollViewer TerminalViewport(Panel content)
     {
         var scroll = new ScrollViewer { Content = content, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
         // The terminal keeps light ink in both appearances, including cells without a background of their own.
-        _ = scroll.Bind(ScrollViewer.BackgroundProperty, scroll.GetResourceObservable("Brush.Terminal.Canvas"));
+        _ = scroll.Bind(TemplatedControl.BackgroundProperty, scroll.GetResourceObservable("Brush.Terminal.Canvas"));
         return scroll;
     }
 

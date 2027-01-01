@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.PhonePush;
 using Aw.Sindri.Core.Remote;
 
 namespace Aw.Sindri.Features.RemoteAccess;
@@ -12,7 +13,8 @@ namespace Aw.Sindri.Features.RemoteAccess;
 /// <param name="store">Where the state is kept.</param>
 /// <param name="listener">The remote port.</param>
 /// <param name="connections">The open remote connections.</param>
-internal sealed class RemoteSwitch(IPairedDeviceStore store, IRemoteListener listener, RemoteConnections connections) : IDisposable
+/// <param name="sends">The notifications on their way to the phones; an off ends them before it records.</param>
+internal sealed class RemoteSwitch(IPairedDeviceStore store, IRemoteListener listener, RemoteConnections connections, IPhoneSends sends) : IDisposable
 {
     private readonly SemaphoreSlim _turn = new(1, 1);
 
@@ -99,6 +101,7 @@ internal sealed class RemoteSwitch(IPairedDeviceStore store, IRemoteListener lis
         var held = false;
         try
         {
+            var ending = sends.StopAll(CancellationToken.None);   // at once, not after the turn or the record, which can each wait for a locked ledger
             held = await _turn.WaitAsync(TimeSpan.Zero, CancellationToken.None).ConfigureAwait(false);
             if (!held)
             {
@@ -108,6 +111,7 @@ internal sealed class RemoteSwitch(IPairedDeviceStore store, IRemoteListener lis
             }
 
             var closed = await Shut().ConfigureAwait(false);
+            await ending.ConfigureAwait(false);
             var written = await store.SetEnabled(enabled: false, actor, CancellationToken.None).ConfigureAwait(false);
             return (closed.IsError, written.IsError) switch
             {

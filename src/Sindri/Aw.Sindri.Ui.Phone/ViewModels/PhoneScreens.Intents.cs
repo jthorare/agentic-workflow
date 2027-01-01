@@ -1,10 +1,8 @@
-using Aw.Sindri.Ui.Phone.Intents;
-
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 internal sealed partial class PhoneScreens
 {
-    internal async Task OpenIntent(IntentResponse target, Func<bool> stillOpen)
+    internal async Task OpenIntent(IntentTarget target, Func<bool> stillOpen)
     {
         var saved = _book.Data.Computers.FirstOrDefault(c => string.Equals(c.Computer.Id.Value, target.ComputerId, StringComparison.Ordinal));
         if (saved is null || !saved.HasKey)
@@ -26,7 +24,7 @@ internal sealed partial class PhoneScreens
         await ShowIntent(home, target, stillOpen).ConfigureAwait(true);
     }
 
-    private async Task ShowIntent(HomeViewModel home, IntentResponse target, Func<bool> stillOpen)
+    private async Task ShowIntent(HomeViewModel home, IntentTarget target, Func<bool> stillOpen)
     {
         var tab = target.ForegroundReason == "start_agent" ? "Wall" : target.TargetTab switch
         {

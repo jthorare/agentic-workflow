@@ -378,6 +378,27 @@ function extractErrorCodes(errorText) {
   return [...new Set(matches)].sort();
 }
 
+function workflowSlugOf(row, scrubText) {
+  const keyStr = typeof row.key === "string" ? row.key : "";
+  const rawSlug = keyStr.includes("@") ? keyStr.split("@")[0] : String(row.workflowId || keyStr || "workflow");
+  return scrubText(rawSlug, 80).replace(/[^A-Za-z0-9._:/-]/g, "-") || "workflow";
+}
+
+// The revision of each workflow's last started run. Not the highest number: a rollback runs an older one again.
+// A test run may use a draft and a rerun repeats an old revision, so they decide only when nothing else ran.
+function currentRevisions(rows, scrubText) {
+  const latest = new Map();
+  for (const row of rows) {
+    const startedMs = Date.parse(row.startedAt) || 0;
+    const decides = row.mode !== "test" && row.triggerKind !== "rerun";
+    const slug = workflowSlugOf(row, scrubText);
+    const seen = latest.get(slug);
+    const newer = !seen || (decides === seen.decides ? startedMs > seen.startedMs : decides);
+    if (newer) latest.set(slug, { startedMs, decides, revision: row.revision });
+  }
+  return latest;
+}
+
 function collectWorkflowSignals(sindriHome, days, nowMs, scrubText) {
   const meta = { status: "skipped", runsScanned: 0, failedRuns: 0 };
   const failures = new Map();
@@ -423,6 +444,10 @@ function collectWorkflowSignals(sindriHome, days, nowMs, scrubText) {
       "SELECT",
       "  key,",
       "  json_extract(row_json, '$.workflowId') AS workflowId,",
+      "  json_extract(row_json, '$.revision') AS revision,",
+      "  json_extract(row_json, '$.mode') AS mode,",
+      "  CASE WHEN json_valid(json_extract(row_json, '$.trigger'))",
+      "    THEN json_extract(json_extract(row_json, '$.trigger'), '$.kind') END AS triggerKind,",
       "  json_extract(row_json, '$.status') AS status,",
       "  json_extract(row_json, '$.error') AS error,",
       "  json_extract(row_json, '$.startedAt') AS startedAt,",
@@ -440,13 +465,12 @@ function collectWorkflowSignals(sindriHome, days, nowMs, scrubText) {
     const rows = rawJson ? JSON.parse(rawJson) : [];
     meta.status = "ok";
     const cutoffMs = nowMs - days * 86400 * 1000;
+    const current = currentRevisions(rows, scrubText);
 
     for (const row of rows) {
       const tsStr = row.endedAt || row.startedAt;
-      if (typeof tsStr === "string" && tsStr) {
-        const parsed = Date.parse(tsStr);
-        if (!Number.isNaN(parsed) && parsed < cutoffMs) continue;
-      }
+      const atMs = typeof tsStr === "string" ? Date.parse(tsStr) : Number.NaN;
+      if (atMs < cutoffMs) continue;
 
       meta.runsScanned += 1;
       const status = String(row.status || "").toLowerCase();
@@ -464,9 +488,7 @@ function collectWorkflowSignals(sindriHome, days, nowMs, scrubText) {
 
       // Never retain raw error bodies; scrub secrets first, then keep only structured codes.
       const codes = extractErrorCodes(scrubText(rawError, 4096));
-      const keyStr = typeof row.key === "string" ? row.key : "";
-      const rawSlug = keyStr.includes("@") ? keyStr.split("@")[0] : String(row.workflowId || keyStr || "workflow");
-      const workflowSlug = scrubText(rawSlug, 80).replace(/[^A-Za-z0-9._:/-]/g, "-") || "workflow";
+      const workflowSlug = workflowSlugOf(row, scrubText);
       const lastNode = row.lastNodeId ? scrubText(String(row.lastNodeId), 60) : "";
 
       const groupKey = workflowSlug;
@@ -478,9 +500,17 @@ function collectWorkflowSignals(sindriHome, days, nowMs, scrubText) {
           statuses: new Set(),
           nodes: new Set(),
           count: 0,
+          replacedCount: 0,
+          lastFailedMs: 0,
         };
         failures.set(groupKey, bucket);
       }
+      // A failure of a replaced revision may already be fixed by the revision that runs now, so it never scores.
+      if (row.revision !== current.get(workflowSlug).revision) {
+        bucket.replacedCount += 1;
+        continue;
+      }
+      if (atMs > bucket.lastFailedMs) bucket.lastFailedMs = atMs;
       bucket.count += 1;
       bucket.statuses.add(status);
       for (const c of codes) bucket.errorCodes.add(c);
@@ -669,7 +699,7 @@ function buildClusters(gitAreas, workflowFailures, reviewByArea, heavyMeta, minS
     if (gitBucket.reverts > 0) parts.push(`${gitBucket.reverts} revert${gitBucket.reverts === 1 ? "" : "s"}`);
     if (gitBucket.hotfixes > 0) parts.push(`${gitBucket.hotfixes} hotfix${gitBucket.hotfixes === 1 ? "" : "es"}`);
     if (reviewCount > 0) parts.push(`${reviewCount} review finding${reviewCount === 1 ? "" : "s"}`);
-    if (heavyCount > 0) parts.push(`${heavyCount} heavy wait${heavyCount === 1 ? "" : "s"} (${heavyWaitSec}s)`);
+    if (heavyCount > 0) parts.push(`${heavyCount} heavy wait${heavyCount === 1 ? "" : "s"} repo-wide (${heavyWaitSec}s)`);
 
     const samples = [];
     if (gitBucket.samples[0]) samples.push(gitBucket.samples[0]);
@@ -712,6 +742,7 @@ function buildClusters(gitAreas, workflowFailures, reviewByArea, heavyMeta, minS
 
   // 2. Workflow-failure clusters anchored by view_workflow_runs failures/timeouts.
   for (const wfBucket of workflowFailures.values()) {
+    if (wfBucket.count === 0) continue;
     const score = wfBucket.count * 2 + heavyScoreBoost;
     if (score < minScore) continue;
 
@@ -722,7 +753,8 @@ function buildClusters(gitAreas, workflowFailures, reviewByArea, heavyMeta, minS
     const fallbackCode = [...wfBucket.statuses].some((s) => s.includes("time")) ? "TIMEOUT" : "UNSPECIFIED";
     const codeLabel = errorCodes.length > 0 ? errorCodes.join(", ") : fallbackCode;
     const parts = [`${wfBucket.count} failed run${wfBucket.count === 1 ? "" : "s"} (${codeLabel})`];
-    if (heavyCount > 0) parts.push(`${heavyCount} heavy wait${heavyCount === 1 ? "" : "s"} (${heavyWaitSec}s)`);
+    const lastFailedAt = wfBucket.lastFailedMs > 0 ? `${new Date(wfBucket.lastFailedMs).toISOString().slice(0, 19)}Z` : null;
+    if (lastFailedAt) parts.push(`last ${lastFailedAt.slice(0, 10)}`);
     if (wfBucket.nodes.size > 0) parts.push(`nodes: ${[...wfBucket.nodes].sort().slice(0, 3).join(", ")}`);
 
     const topic = scrubText(`workflow ${wfBucket.workflowSlug} failures`, MAX_TOPIC_LEN);
@@ -737,10 +769,12 @@ function buildClusters(gitAreas, workflowFailures, reviewByArea, heavyMeta, minS
       signals,
       paths: [],
       errorCodes,
+      lastFailedAt,
       evidenceCounts: {
         gitReverts: 0,
         gitHotfixes: 0,
         workflowFailures: wfBucket.count,
+        replacedRevisionFailures: wfBucket.replacedCount,
         reviewFindings: 0,
         heavyWaits: heavyCount,
         heavyWaitSec,

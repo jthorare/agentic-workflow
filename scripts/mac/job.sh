@@ -138,16 +138,19 @@ if did build; then
     if [ -z "$id" ]; then problem "The build made no app with a bundle id."
     elif ! aw_limit 300 xcrun simctl install "$u" "$app" >"$O/install.log" 2>&1; then problem "The simulator refused to install the app."
     else
-      for s in $(echo "${screens:-first}" | tr ',' ' '); do
-        case "$s" in *[!A-Za-z0-9._-]*) problem "SCREENS has a name that is not letters, digits, dot, dash: skipped."; continue ;; esac
-        step "screen $s"
-        pid=$(open_app "$s")
-        [ -n "$pid" ] || { problem "The app did not open on the screen $s."; continue; }
-        sleep "$settle"
-        # a simulator app is a process of this Mac. ps, not kill -0: it also sees a process of another user
-        if ! ps -p "$pid" >/dev/null 2>&1; then problem "The app closed by itself on the screen $s."; continue; fi
-        sim_shot "$u" "$O/shots/$s.png" 2>/dev/null || { problem "No picture of the screen $s."; continue; }
-        if python3 -I "$HERE/report.py" blank "$O/shots/$s.png"; then problem "The screen $s looks blank."; fi
+      for look in light dark; do
+        xcrun simctl ui "$u" appearance "$look" || { problem "Could not set $look appearance."; continue; }
+        for s in $(echo "${screens:-first}" | tr ',' ' '); do
+          case "$s" in *[!A-Za-z0-9._-]*) problem "SCREENS has a name that is not letters, digits, dot, dash: skipped."; continue ;; esac
+          step "screen $s"
+          pid=$(open_app "$s")
+          [ -n "$pid" ] || { problem "The app did not open on the screen $s."; continue; }
+          sleep "$settle"
+          # a simulator app is a process of this Mac. ps, not kill -0: it also sees a process of another user
+          if ! ps -p "$pid" >/dev/null 2>&1; then problem "The app closed by itself on the screen $s."; continue; fi
+          sim_shot "$u" "$O/shots/$s-$look.png" 2>/dev/null || { problem "No picture of the screen $s."; continue; }
+          if python3 -I "$HERE/report.py" blank "$O/shots/$s-$look.png"; then problem "The screen $s looks blank."; fi
+        done
       done
       [ "$walk" = 0 ] || walk_app
     fi
