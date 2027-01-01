@@ -268,6 +268,9 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
         // why: Fit keeps an output over 64 KB as parseable JSON; the walk then records the node with 'Truncated' set (#3419)
         var fitted = StoredJson.Fit(output.ToJsonString());
         var fitInput = StoredJson.Fit(input);
-        return new GraphBlockOutcome(NodeRunStatus.Succeeded, fitInput.Text, fitted.Text, result.Taken, Error: null, Truncated: fitted.Cut);
+        return new GraphBlockOutcome(NodeRunStatus.Succeeded, fitInput.Text, fitted.Text, result.Taken, Error: null, Truncated: fitted.Cut)
+        {
+            Tokens = closed.Tokens,
+        };
     }
 }

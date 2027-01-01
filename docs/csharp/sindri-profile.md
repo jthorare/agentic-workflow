@@ -1,14 +1,12 @@
 # Sindri profile reference
 
-The profile of the C# Sindri app (`src/Sindri`), schema version 1. It documents the keys of `SindriProfile`
-(`src/Sindri/Aw.Sindri.Core/Profile/`), read through `AwJson`. It replaced the TypeScript profile
-reference (`sindri/src/profile/schema.ts`, gone), and `docs/sindri/profile.md` points here. Unknown keys are errors;
-new optional keys join version 1, renames and removals bump it. `node scripts/check-profile-doc.mjs` fails when a
-`SindriProfile` key is missing from this page.
+Sindri reads schema version 1 from `$AW_SINDRI_HOME/profile/profile.yaml` or the file named by `AW_SINDRI_PROFILE`.
+`AwJson` rejects unknown keys. Optional keys keep the version. Renames and removals bump it.
+`node scripts/check-profile-doc.mjs` checks this page against `src/Sindri/Aw.Sindri.Core/Profile/SindriProfile.cs`.
 
-The profile is a YAML file, by default `$AW_SINDRI_HOME/profile/profile.yaml` (`AW_SINDRI_PROFILE`). Edits apply on
-save: Sindri reads the live file, so a valid change takes effect at once. There is no approval step (`sindri profile approve` only prints `removed: edits apply on save`); `--if-hash` on the write verbs stays as a check that the file has not moved since you read it (`SND-PROFILE-003`). An invalid live file fails loudly and there is no last-good fallback: a typo stops reads until it is fixed; `sindri doctor` and `sindri status` name the file and the error (`SND-PROFILE-002`). The machine's terminal and extra agent entries are
-not in the profile: they live in `launcher.json` (`docs/csharp/sindri-launcher.md`).
+Edits apply on save. Write commands accept `--if-hash` to catch concurrent edits (`SND-PROFILE-003`).
+An invalid file stops reads until fixed. `sindri doctor` and `sindri status` name the file and error (`SND-PROFILE-002`).
+The terminal and extra agents live in [launcher.json](sindri-launcher.md).
 
 ## profile.yaml
 
@@ -36,6 +34,7 @@ not in the profile: they live in `launcher.json` (`docs/csharp/sindri-launcher.m
 | `harness` | `HarnessProfileSettings` | no | none | Agent-harness runtime settings. `harness.gateway` (`{ enabled }`; `harness.gateway.enabled: true`) turns on the tokenized gateway: `POST /sindri/gateway/tokens` (the owner's; `sindri gateway token`) mints a one-hour bearer token scoped to the profiled repo that holds the caller's directory, and `/sindri/gateway/mcp` serves the same tools as `/sindri/mcp` to a caller that sends it as `Authorization: Bearer <token>`. The repo comes from the token, never from a header. Off by default (`SND-GATEWAY-001`); a missing, unknown or expired token is 401 `SND-GATEWAY-003`. Tokens live in memory, only their SHA-256 is kept, and a restart ends them. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `remote` | `RemoteSettings` | no | none | `remote.stayAwake` (bool, default true): Sindri keeps the computer from idle sleep while the remote port is open and the computer is on power. Left out of the canonical JSON when absent, so a profile without it keeps its hash |
 | `notifications` | `NotificationSettings` | no | none | `notifications.banners` (bool, default true): whether a banner says that something waits for you (issue 3026). Left out of the canonical JSON when absent, so a profile without it keeps its hash |
+| `quota` | `QuotaSettings` | no | none | Set `autoPivotEnabled` to `false` to stop automatic agent switches on stalls and usage limits. It defaults to `true`. Manual switches still work. |
 
 ### `repos[]`
 

@@ -57,6 +57,11 @@ public static partial class ProfileDiff
             values[key] = value;
         }
 
+        if (p.Quota is { } quota)
+        {
+            values["quota.autoPivotEnabled"] = quota.AutoPivotEnabled ? "true" : "false";
+        }
+
         return values;
     }
 
