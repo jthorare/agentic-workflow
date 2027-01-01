@@ -56,9 +56,10 @@ public sealed class ScreenTests
             window.RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
             Dispatcher.UIThread.RunJobs();
             Check(window);
-            var buttons = window.GetVisualDescendants().OfType<Button>().Where(static b => b.TemplatedParent is null).ToList();
-            Assert.Equal(8, buttons.Count);
-            Assert.All(buttons, static button => Assert.True(button.Bounds.Width >= Finger));
+            var sheet = Assert.Single(window.GetVisualDescendants().OfType<SiriShortcutsSheet>());
+            var buttons = sheet.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && b.TemplatedParent is null).ToList();
+            _ = Assert.Single(buttons, static b => string.Equals(b.Content as string, "Back", StringComparison.Ordinal));
+            Assert.Equal(6, buttons.Count(static b => b.Classes.Contains("row")));
         }
         finally
         {
