@@ -33,6 +33,9 @@
           </ItemsControl>
         </Border>
         <TextBlock x:Name="Why" Classes="phone-problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+        <Button Classes="phone row" Command="{Binding Shortcuts}" AutomationProperties.Name="Siri Shortcuts">
+          <TextBlock Classes="phone-strong" TextWrapping="Wrap" Text="Siri Shortcuts" />
+        </Button>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

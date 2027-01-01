@@ -124,6 +124,8 @@ try {
   }));
 } catch (error) {
   // The workflow forwards stderr. Child diagnostics can contain local paths and test output.
-  console.error("perf-sweep: failed at " + step + " (" + (error.code ?? error.status ?? "invalid input") + ")");
+  console.error(error.code === "ENOENT" && error.path === "sqlite3"
+    ? "perf-sweep: sqlite3 is missing (install sqlite3)"
+    : "perf-sweep: failed at " + step + " (" + (error.code ?? error.status ?? "invalid input") + ")");
   process.exitCode = 1;
 }

@@ -1,16 +1,17 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards.WipQueue;
 
 /// <summary>
-/// The gate before a column starts a card's agent: the profile's 'boards.maxConcurrentAgents' for the whole computer, and the board's own limit on top of it.
-/// Without a limit it reads nothing more and lets every card through.
+/// The gate before a column starts a card's agent: the profile's 'boards.maxConcurrentAgents' and 'boards.maxOpenAgents' for the whole computer, the board's own limit on top of them, and
+/// the computer itself, which must have memory, CPU and build slots to spare. Without a limit it reads no agents.
 /// </summary>
-internal sealed class AgentWipLimiter(AgentWipQueue queue, IRunningCardAgents running, IApprovedProfile profiles, IViewReader views)
+internal sealed class AgentWipLimiter(AgentWipQueue queue, IRunningCardAgents running, IApprovedProfile profiles, IViewReader views, IHostLoad load)
 {
     /// <summary>Whether the card's agent may start now. When not, the card is in the queue and asks again.</summary>
     /// <param name="card">The card.</param>
@@ -25,9 +26,9 @@ internal sealed class AgentWipLimiter(AgentWipQueue queue, IRunningCardAgents ru
             return board.Error;
         }
 
-        var host = Limit(profile.Value?.Profile.Boards?.MaxConcurrentAgents);
-        var own = Limit(board.Value?.MaxConcurrentAgents);
-        if (host is null && own is null)
+        var limits = Limits(profile.Value?.Profile.Boards, board.Value);
+        var pressure = HostPressure.Of(await load.Read(cancellationToken).ConfigureAwait(false), profile.Value?.Profile);
+        if (limits.None && pressure is null && !queue.Pressed)
         {
             queue.Leave(card.Id);
             return true;
@@ -36,7 +37,7 @@ internal sealed class AgentWipLimiter(AgentWipQueue queue, IRunningCardAgents ru
         await queue.Turn.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await Take(card, (host, own), since, cancellationToken).ConfigureAwait(false);
+            return await Take(card, limits, pressure, since, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -45,19 +46,29 @@ internal sealed class AgentWipLimiter(AgentWipQueue queue, IRunningCardAgents ru
     }
 
     // the caller holds the turn
-    private async ValueTask<Result<bool>> Take(BoardCardRow card, (int? Host, int? Own) limit, DateTimeOffset? since, CancellationToken cancellationToken)
+    private async ValueTask<Result<bool>> Take(
+        BoardCardRow card, AgentWipLimits limits, string? pressure, DateTimeOffset? since, CancellationToken cancellationToken)
     {
-        var waiting = queue.Ask(card, limit.Own, since);
-        var agents = await Agents(cancellationToken).ConfigureAwait(false);
-        if (agents.IsError)
+        var waiting = queue.Ask(card, limits.Board, since);
+        if (!limits.None)
         {
-            return agents.Error;
+            var agents = await Agents(cancellationToken).ConfigureAwait(false);
+            if (agents.IsError)
+            {
+                return agents.Error;
+            }
+
+            var stop = AgentWipPlan.Of(waiting, card.Id, queue.Taken(agents.Value), limits);
+            if (stop != AgentWipStop.None)
+            {
+                queue.Hold(card.Id, stop);
+                return false;
+            }
         }
 
-        var stop = AgentWipPlan.Of(waiting, card.Id, queue.Taken(agents.Value), limit.Host);
-        if (stop != AgentWipStop.None)
+        if (queue.Press(card.Id, pressure) is { } reason)
         {
-            queue.Hold(card.Id, stop);
+            queue.Hold(card.Id, AgentWipStop.Pressure, reason);
             return false;
         }
 
@@ -83,6 +94,9 @@ internal sealed class AgentWipLimiter(AgentWipQueue queue, IRunningCardAgents ru
 
     /// <summary>The start came to nothing, so its slot is free at once.</summary>
     internal void Back(BoardCardId card) => queue.Back(card);
+
+    private static AgentWipLimits Limits(BoardSettings? computer, BoardRow? board) =>
+        new(Limit(computer?.MaxConcurrentAgents), Limit(board?.MaxConcurrentAgents), Limit(computer?.MaxOpenAgents));
 
     private static int? Limit(int? configured) => configured is > 0 ? configured : null;
 }
