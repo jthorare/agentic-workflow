@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
-using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Infrastructure.Workflows.Activities;
@@ -13,9 +12,9 @@ namespace Aw.Sindri.Tests.Workflows;
 [Lane(TestLane.Integration)]
 public sealed class StrategicEvolutionRunTests
 {
-    private const string ScheduleTrigger = """{"kind":"schedule","scheduledFor":"2026-12-30T11:00:00Z","localDate":"2026-12-30","weekday":"Wednesday"}""";
     private const string Lock = "7685f651c38e";
     private const string Rule = "3e1f284c5a7c";
+    private const string ProposalPath = "/state/research/strategic-7685f651c38e-2026-12-30.md";
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -27,25 +26,24 @@ public sealed class StrategicEvolutionRunTests
         var workflow = await rig.Define(Spec(env));
         env.Commands.Next = Report(Lock, Rule);
 
-        var first = await Audit(rig, env, workflow, occurrence: 1, Proposed("speed", "Run single-project tests\n outside the build lock"));
+        var first = await env.Audit(rig, workflow, occurrence: 1, Proposed("speed", "Run single-project tests\n outside the build lock"));
         Assert.Equal(WorkflowRunStatus.Succeeded, first.Status);
         var card = Assert.Single(env.Boards.Cards);
-        Assert.Equal($"strategic-acme-api-{Lock}", card.LocalKey);
+        Assert.Equal("acme-api-strategic-7685f651c38e-2026-12-30", card.LocalKey);
         Assert.Equal("Strategic (speed): Run single-project tests outside the build lock", card.Title);
-        Assert.Equal("/state/research/strategic.md", Assert.Single(env.Boards.Links).Reference);
+        Assert.Equal(ProposalPath, Assert.Single(env.Boards.Links).Reference);
         _ = Assert.Single(rig.Ports.Notified);
-        var fact = Assert.Single(env.Memory.AllFacts);
-        Assert.Contains($"acme-api:{Lock} ", fact.Text, StringComparison.Ordinal);
-        Assert.Equal(TimeSpan.FromDays(14), fact.ExpiresAt - fact.CreatedAt);
+        Assert.Equal(TimeSpan.FromDays(3), Lifetime(env, $"Strategic attempt acme-api:{Lock} "));
+        Assert.Equal(TimeSpan.FromDays(14), Lifetime(env, $"Strategic theme acme-api:{Lock} "));
 
-        // The fake embedder gives every fact the same vector, so without the theme's tag the second fact would merge into the first.
+        // The fake embedder gives every fact the same vector, so without their own tags these facts would merge.
         // The fake agent repeats its first answer.
-        var second = await Tick(rig, workflow, occurrence: 2);
+        var second = await StockTemplateEnv.Tick(rig, workflow, occurrence: 2);
         Assert.Equal(WorkflowRunStatus.Succeeded, second.Status);
-        Assert.Contains(env.Boards.Cards, static c => c.LocalKey == $"strategic-acme-api-{Rule}");
-        Assert.Equal(2, env.Memory.AllFacts.Count);
+        Assert.Equal(TimeSpan.FromDays(14), Lifetime(env, $"Strategic theme acme-api:{Rule} "));
+        Assert.Equal(4, env.Memory.AllFacts.Count);
 
-        var third = await Tick(rig, workflow, occurrence: 3);
+        var third = await StockTemplateEnv.Tick(rig, workflow, occurrence: 3);
         Assert.Equal(WorkflowRunStatus.Succeeded, third.Status);
         Assert.Equal(2, env.Agents.Launches.Count);
         Assert.Equal(2, rig.Ports.Notified.Count);
@@ -63,7 +61,7 @@ public sealed class StrategicEvolutionRunTests
         var workflow = await rig.Define(Spec(env));
         env.Commands.Next = Report(Lock);
 
-        var run = await Audit(rig, env, workflow, occurrence: 1, Proposed(lens, "Do less"));
+        var run = await env.Audit(rig, workflow, occurrence: 1, Proposed(lens, "Do less"));
 
         Assert.Equal(WorkflowRunStatus.Succeeded, run.Status);
         Assert.Equal(env.BoardPlaceholders[placeholder], Assert.Single(env.Boards.Cards).Board);
@@ -79,29 +77,33 @@ public sealed class StrategicEvolutionRunTests
         var workflow = await rig.Define(Spec(env));
         env.Commands.Next = Report(Lock);
 
-        var run = await Audit(rig, env, workflow, occurrence: 1, Ended(outcome, new JsonObject { ["outcome"] = outcome }));
-        var repeat = await Tick(rig, workflow, occurrence: 2);
+        var run = await env.Audit(rig, workflow, occurrence: 1, Ended(outcome, new JsonObject { ["outcome"] = outcome }));
+        var repeat = await StockTemplateEnv.Tick(rig, workflow, occurrence: 2);
 
         Assert.Equal((WorkflowRunStatus.Succeeded, WorkflowRunStatus.Succeeded), (run.Status, repeat.Status));
         Assert.Empty(env.Boards.Cards);
         Assert.Empty(rig.Ports.Notified);
         _ = Assert.Single(env.Agents.Launches);
-        Assert.EndsWith(outcome, Assert.Single(env.Memory.AllFacts).Text, StringComparison.Ordinal);
+        Assert.Equal(TimeSpan.FromDays(14), Lifetime(env, $"Strategic theme acme-api:{Lock} "));
     }
 
     [Fact]
-    public async Task An_unknown_lens_fails_the_run_and_starts_no_cooldown()
+    public async Task A_theme_whose_run_fails_rests_for_3_days_and_the_next_theme_gets_its_turn()
     {
         var env = await Env(embedderOnline: false);
         await using var rig = await GraphRig.StartAsync(env.Agents, env.Blocks());
         var workflow = await rig.Define(Spec(env));
-        env.Commands.Next = Report(Lock);
+        env.Commands.Next = Report(Lock, Rule);
 
-        var run = await Audit(rig, env, workflow, occurrence: 1, Proposed("vibes", "Be better"));
+        // The fake agent repeats its first answer, so both runs fail on the unknown lens.
+        var first = await env.Audit(rig, workflow, occurrence: 1, Proposed("vibes", "Be better"));
+        var second = await StockTemplateEnv.Tick(rig, workflow, occurrence: 2);
 
-        Assert.Equal(WorkflowRunStatus.Failed, run.Status);
+        Assert.Equal((WorkflowRunStatus.Failed, WorkflowRunStatus.Failed), (first.Status, second.Status));
         Assert.Empty(env.Boards.Cards);
-        Assert.Empty(env.Memory.AllFacts);
+        Assert.Equal(2, env.Memory.AllFacts.Count);
+        Assert.Equal(TimeSpan.FromDays(3), Lifetime(env, $"Strategic attempt acme-api:{Lock} "));
+        Assert.Equal(TimeSpan.FromDays(3), Lifetime(env, $"Strategic attempt acme-api:{Rule} "));
     }
 
     [Fact]
@@ -112,7 +114,7 @@ public sealed class StrategicEvolutionRunTests
         var workflow = await rig.Define(Spec(env));
 
         env.Commands.Next = Report();
-        Assert.Equal(WorkflowRunStatus.Succeeded, (await Tick(rig, workflow, occurrence: 1)).Status);
+        Assert.Equal(WorkflowRunStatus.Succeeded, (await StockTemplateEnv.Tick(rig, workflow, occurrence: 1)).Status);
 
         string[] broken =
         [
@@ -125,14 +127,14 @@ public sealed class StrategicEvolutionRunTests
         for (var i = 0; i < broken.Length; i++)
         {
             env.Commands.Next = new CommandGateRun(0, broken[i], string.Empty);
-            Assert.Equal(WorkflowRunStatus.Failed, (await Tick(rig, workflow, occurrence: i + 2)).Status);
+            Assert.Equal(WorkflowRunStatus.Failed, (await StockTemplateEnv.Tick(rig, workflow, occurrence: i + 2)).Status);
         }
 
         Assert.Empty(env.Agents.Launches);
         Assert.Empty(rig.Ports.Notified);
 
         env.Commands.Next = new CommandGateRun(2, string.Empty, "usage");
-        Assert.Equal(WorkflowRunStatus.Succeeded, (await Tick(rig, workflow, occurrence: 20)).Status);
+        Assert.Equal(WorkflowRunStatus.Succeeded, (await StockTemplateEnv.Tick(rig, workflow, occurrence: 20)).Status);
         _ = Assert.Single(rig.Ports.Notified);
     }
 
@@ -145,6 +147,12 @@ public sealed class StrategicEvolutionRunTests
         }
 
         return env;
+    }
+
+    private static TimeSpan? Lifetime(StockTemplateEnv env, string start)
+    {
+        var fact = Assert.Single(env.Memory.AllFacts, f => f.Text.StartsWith(start, StringComparison.Ordinal));
+        return fact.ExpiresAt - fact.CreatedAt;
     }
 
     private static GraphSpec Spec(StockTemplateEnv env) => env.LoadSpec("acme-api");
@@ -166,27 +174,8 @@ public sealed class StrategicEvolutionRunTests
         }.ToJsonString(), string.Empty);
 
     private static SkillNodeEnded Proposed(string lens, string title) =>
-        Ended("proposed", new JsonObject { ["lens"] = lens, ["title"] = title, ["proposalPath"] = "/state/research/strategic.md" });
+        Ended("proposed", new JsonObject { ["lens"] = lens, ["title"] = title, ["proposalPath"] = ProposalPath });
 
     private static SkillNodeEnded Ended(string outcome, JsonObject outputs) =>
         new(AgentSessionState.Live, outcome, outputs.ToJsonString(), Failure: null);
-
-    private static async Task<WorkflowRun> Tick(GraphRig rig, (WorkflowId Id, WorkflowSlug Slug) workflow, int occurrence)
-    {
-        var started = await rig.Trigger(workflow, occurrence, GraphConcurrency.OnePerWorkflow, ScheduleTrigger);
-        return await rig.Final(started.RunId, TimeSpan.FromMinutes(2));
-    }
-
-    private static async Task<WorkflowRun> Audit(
-        GraphRig rig,
-        StockTemplateEnv env,
-        (WorkflowId Id, WorkflowSlug Slug) workflow,
-        int occurrence,
-        SkillNodeEnded ended)
-    {
-        var started = await rig.Trigger(workflow, occurrence, GraphConcurrency.OnePerWorkflow, ScheduleTrigger);
-        await env.Agents.Watching.WaitAsync(TimeSpan.FromSeconds(30), Token);
-        env.Agents.EndSkill(ended);
-        return await rig.Final(started.RunId, TimeSpan.FromMinutes(2));
-    }
 }

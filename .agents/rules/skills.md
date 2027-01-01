@@ -156,7 +156,7 @@ Result: `org-repo` (e.g., `myorg-myrepo`). All output paths use `$AW_DIR/<domain
 | Performance | `/deep-performance` | `deep-performance/<slug>/` (baseline.json, ceiling.md, swarm/, parity.md, report.md) |
 | Workflow harvesting | `/harvest-workflow` | `harvest/` (harvest records and offline draft specs) |
 | Agent instructions | `/intent-layer-lint` | `intent-layer/` (lint reports) |
-| Empirical research | `/empirical-research`, `/first-principles-audit` | `research/` (verified evolution proposals; the audit writes `strategic-<theme id>.md`) |
+| Empirical research | `/empirical-research`, `/first-principles-audit` | `research/` (verified evolution proposals; the audit writes `strategic-<theme id>-<date>.md`) |
 
 Skills that output files always write to `$AW_DIR/<domain>/` — never to the project directory.
 

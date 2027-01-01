@@ -56,8 +56,8 @@ The output holds repo-relative paths, workflow names and worktree folder names. 
 `templates/workflows/stock/strategic-evolution-v1.yaml` runs the collector every day at 11:00 UTC.
 
 1. It takes the first signal without a live fact in the `strategic-evolution` memory. When there is none, the run ends and no model starts.
-2. One agent runs `/first-principles-audit` on that signal. It looks for a 10x speedup, a deletion, a change to agent guidance and a step an agent could finish alone, and writes the best one to `$AW_DIR/research/strategic-<signal id>.md`.
+2. One agent runs `/first-principles-audit` on that signal. It looks for a 10x speedup, a deletion, a change to agent guidance and a step an agent could finish alone, and writes the best one to `$AW_DIR/research/strategic-<signal id>-<date>.md`.
 3. The proposal becomes a card on the board of its lens. The file names the report field to read again, its target and the date.
-4. Proposed, duplicate and clean results all write a fact that expires after 14 days. Only the owner or a workflow can write to that memory.
+4. Proposed, duplicate and clean results all write a fact that expires after 14 days. Before the audit, the run writes one that expires after 3 days, so a theme whose run fails doesn't block the others. Only the owner or a workflow can write to that memory.
 
-Without the local embedding model a fact is stored without a vector. If the model comes back within those 14 days, recall can't see that fact and may audit its theme once more. The card keeps its key, so this updates the card instead of adding one.
+Without the local embedding model a fact is stored without a vector. If the model comes back within those 14 days, recall can't see that fact and may audit its theme once more. The skill then finds the earlier proposal. Each proposal file has one card, so the same file updates its card, and a new proposal for an old theme gets a new card.

@@ -5,6 +5,7 @@ description: >-
   Picks the strongest signal that no run audited in the last 14 days, and ends silently when there is none.
   Only then starts one agent, which runs /first-principles-audit (speed, deletion, guidance, autonomy) and never pushes.
   A proposal becomes one card on its lens's board, with the proposal file linked. Every outcome starts the theme's 14-day cooldown.
+  A theme whose run fails rests for 3 days, so the next theme gets its turn.
   Before activating, run "sindri memory create strategic-evolution" and "./setup.sh --with-extra" (it links the skill).
   In a copy, replace REPO_PATH, TOOLKIT_DIR and REPO_SLUG, the repo alias app, and the board IDs
   SPEED_BOARD_ID, DELETION_BOARD_ID, GUIDANCE_BOARD_ID and AUTONOMY_BOARD_ID (they may be the same board).
@@ -96,7 +97,8 @@ nodes:
 
         // The collector ranks the signals, so the first one without a live fact is the strongest.
         var theme = root["signals"]!.AsArray().FirstOrDefault(s =>
-            !facts.Any(f => f.StartsWith($"Strategic theme REPO_SLUG:{s!["id"]!.GetValue<string>()} ", StringComparison.OrdinalIgnoreCase)));
+            !facts.Any(f => new[] { "theme", "attempt" }.Any(kind =>
+                f.StartsWith($"Strategic {kind} REPO_SLUG:{s!["id"]!.GetValue<string>()} ", StringComparison.OrdinalIgnoreCase))));
         if (theme is null)
         {
             return new JsonObject { ["found"] = false, ["themeId"] = "", ["label"] = "", ["theme"] = "", ["recent"] = "" };
@@ -116,6 +118,15 @@ nodes:
     title: Is a theme out of cooldown?
     config:
       when: "pick.result.found == true"
+  - id: attempt
+    type: memory_write
+    title: Note the attempt for 3 days
+    config:
+      # Written before the audit: a run that fails later must not pick the same theme again tomorrow.
+      memory: "strategic-evolution"
+      fact: "Strategic attempt REPO_SLUG:{{pick.result.themeId}} ({{pick.result.label}})"
+      tags: ["REPO_SLUG", "{{pick.result.themeId}}", "attempt"]
+      expires: "3d"
   - id: audit
     type: run_skill
     title: Audit the theme through four lenses
@@ -131,10 +142,10 @@ nodes:
     type: code
     title: Choose the lens's board
     config:
-      input: "{{audit.lens}}|{{audit.title}}"
+      input: "{{audit.lens}}|{{audit.proposalPath}}|{{audit.title}}"
       timeout: "10s"
       code: |
-        var parts = input!.GetValue<string>().Split('|', 2);
+        var parts = input!.GetValue<string>().Split('|', 3);
         var lens = parts[0].Trim();
         var board = lens switch
         {
@@ -144,19 +155,26 @@ nodes:
             "autonomy" => "AUTONOMY_BOARD_ID",
             _ => throw new InvalidOperationException($"first-principles-audit returned an unknown lens '{lens}'.")
         };
-        var title = string.Join(' ', parts[1].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var title = string.Join(' ', parts[2].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (title.Length == 0)
         {
             throw new InvalidOperationException("first-principles-audit returned no title.");
         }
 
-        return new JsonObject { ["boardId"] = board, ["title"] = title.Length <= 160 ? title : title[..160] };
+        // One card for each proposal file: a retry finds its card again, and a later proposal for the theme gets a new one.
+        var file = parts[1].Trim().Split('/')[^1];
+        return new JsonObject
+        {
+            ["boardId"] = board,
+            ["title"] = title.Length <= 160 ? title : title[..160],
+            ["cardKey"] = "REPO_SLUG-" + file.Replace(".md", string.Empty, StringComparison.Ordinal)
+        };
   - id: card
     type: board_card_upsert
     title: File the strategic card
     config:
       board: "{{route.result.boardId}}"
-      localKey: "strategic-REPO_SLUG-{{pick.result.themeId}}"
+      localKey: "{{route.result.cardKey}}"
       title: "Strategic ({{audit.lens}}): {{route.result.title}}"
   - id: link_proposal
     type: board_card_link
@@ -203,7 +221,8 @@ edges:
   - { from: has_signal, to: recall, output: pass }
   - { from: recall, to: pick }
   - { from: pick, to: is_fresh }
-  - { from: is_fresh, to: audit, output: "true" }
+  - { from: is_fresh, to: attempt, output: "true" }
+  - { from: attempt, to: audit }
   - { from: audit, to: route, output: proposed }
   - { from: route, to: card }
   - { from: card, to: link_proposal }

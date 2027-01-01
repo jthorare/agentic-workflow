@@ -36,8 +36,13 @@ If there is no theme, take the first entry of `signals`. If there are no signals
 2. Open the files, workflows or rules it names, on `main`. Read only repo-relative paths: reject absolute paths, symlinks and `..`.
 3. Say why the number is high. If you can't show the cause, label it a guess and name the check that would prove it.
 4. If `main` already fixed the cause, stop with `verdict: "CLEAN"`.
-5. Look for work that covers it: `--recent`, `$AW_DIR/research/`, `git log`, and the existing checks, skills and workflows. If something covers it, stop with `verdict: "DUPLICATE"` and name it. Two signals with one cause are one theme.
-6. If `$AW_DIR/research/strategic-<theme id>.md` exists, compare its target with today's number. A missed target is evidence that the last idea failed, so don't propose it again.
+5. Look for this theme's own proposals, `$AW_DIR/research/strategic-<theme id>*.md`, and take the newest. Use the first line that fits:
+   - Its change is on `main` and the number reached its target: stop with `verdict: "CLEAN"`.
+   - Its change is on `main` and its check date is in the future: stop with `verdict: "DUPLICATE"`.
+   - Its change is on `main` and the target was missed: the idea failed. Go on, and propose something else.
+   - It isn't built, it is under 14 days old, and `--recent` has no fact for this theme: an earlier run failed before it filed the card. Return that file as it is, with its lens and title and `verdict: "PROPOSED"`.
+   - It isn't built otherwise: the owner has it or turned it down. Stop with `verdict: "DUPLICATE"`.
+6. Look for other work that covers the signal: `--recent`, the other files in `$AW_DIR/research/`, `git log`, and the existing checks, skills and workflows. If something covers it, stop with `verdict: "DUPLICATE"` and name it. Two signals with one cause are one theme.
 
 ### 3. Apply all four lenses
 
@@ -54,11 +59,11 @@ Write one candidate for each lens, or one line that says why the lens gives noth
 
 Rank the candidates by measured gain, then by certainty of the cause, then by smallest change. On a tie, deletion wins. Drop a candidate with no number behind it. If none is left, stop with `verdict: "CLEAN"`.
 
-Decide yourself. Ask only when every candidate removes something users rely on, because only the owner can choose that. Under `AW_RESULT_SKILL=first-principles-audit`, put the one-line question in `"waiting"` in `AW_RESULT_FILE` and never call AskUserQuestion. On an interactive run, **Ask the user**.
+Decide yourself. Only one case needs the owner: every candidate removes something users rely on. With `--report` you run unattended, so don't ask. Propose the best candidate, and make the owner's choice the first step of **Change**. Without `--report`, ask. Under `AW_RESULT_SKILL=first-principles-audit`, put the one-line question in `"waiting"` in `AW_RESULT_FILE` and never call AskUserQuestion. On an interactive run, **Ask the user**.
 
 ### 5. Write the proposal
 
-Source `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh` in Bash to get `$AW_DIR`. Write `$AW_DIR/research/strategic-<theme id>.md` with the Write tool. An agent that sees only this file must be able to build it:
+Source `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh` in Bash to get `$AW_DIR`. Write `$AW_DIR/research/strategic-<theme id>-<date>.md` with the Write tool, where `<date>` is the output of `date +%F`. Never overwrite an older proposal. An agent that sees only this file must be able to build it:
 
 1. **Problem**: what is slow, unused, ignored or waiting, in plain words.
 2. **Evidence**: report fields with values, and `path:line` on `main`.
@@ -102,11 +107,11 @@ Keys:
 {
   "skill": "first-principles-audit",
   "verdict": "PROPOSED",
-  "proposal_path": "/home/u/.agentic-workflow/acme-api/research/strategic-7685f651c38e.md",
+  "proposal_path": "/home/u/.agentic-workflow/acme-api/research/strategic-7685f651c38e-2026-12-31.md",
   "theme_id": "7685f651c38e",
   "lens": "speed",
   "title": "Run single-project tests outside the shared build lock",
-  "artifacts": ["/home/u/.agentic-workflow/acme-api/research/strategic-7685f651c38e.md"],
+  "artifacts": ["/home/u/.agentic-workflow/acme-api/research/strategic-7685f651c38e-2026-12-31.md"],
   "summary": "Build lock waits reach 5435s at p95. The proposal takes single-project tests out of the lock."
 }
 ```

@@ -4,6 +4,8 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Memory;
@@ -14,6 +16,7 @@ using Aw.Sindri.Features.ForgetMemoryFact;
 using Aw.Sindri.Features.SearchMemory;
 using Aw.Sindri.Features.WriteMemoryFact;
 using Aw.Sindri.Infrastructure.Profile;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Memory;
 using Aw.Sindri.Testing.Workflow;
@@ -24,6 +27,9 @@ namespace Aw.Sindri.Tests.Workflows;
 /// <summary>Runs one file of `templates/workflows/stock/` on <see cref="GraphRig"/> with the real blocks it uses: scripted collector output, a fake board and agent, and an in-memory memory.</summary>
 internal sealed class StockTemplateEnv
 {
+    private const string ScheduleTrigger =
+        """{"kind":"schedule","scheduledFor":"2026-12-30T10:00:00Z","localDate":"2026-12-30","weekday":"Wednesday"}""";
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private StockTemplateEnv(
@@ -120,6 +126,22 @@ internal sealed class StockTemplateEnv
             new InMemoryWorkflowRunStore(clock),
             clock);
         return new StockTemplateEnv(board.BoardId, new ScriptedCommandGate(), boards, new FakeAgentNodeRuntime(), memory, embedder, memoryPort) { Template = template };
+    }
+
+    /// <summary>Starts one scheduled run and waits until it ends.</summary>
+    public static async Task<WorkflowRun> Tick(GraphRig rig, (WorkflowId Id, WorkflowSlug Slug) workflow, int occurrence)
+    {
+        var started = await rig.Trigger(workflow, occurrence, GraphConcurrency.OnePerWorkflow, ScheduleTrigger);
+        return await rig.Final(started.RunId, TimeSpan.FromMinutes(2));
+    }
+
+    /// <summary>Starts one scheduled run, ends its skill session with <paramref name="ended"/> and waits until the run ends.</summary>
+    public async Task<WorkflowRun> Audit(GraphRig rig, (WorkflowId Id, WorkflowSlug Slug) workflow, int occurrence, SkillNodeEnded ended)
+    {
+        var started = await rig.Trigger(workflow, occurrence, GraphConcurrency.OnePerWorkflow, ScheduleTrigger);
+        await Agents.Watching.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        Agents.EndSkill(ended);
+        return await rig.Final(started.RunId, TimeSpan.FromMinutes(2));
     }
 
     private static string FindRepoRoot()
