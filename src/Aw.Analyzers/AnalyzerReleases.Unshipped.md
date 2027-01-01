@@ -16,3 +16,4 @@ AW1008 | Aw.Design | Info | ConstructorDependencyAnalyzer
 AW1009 | Aw.Design | Error | GenericArityAnalyzer
 AW1010 | Aw.Design | Error | RemoveAfterAnalyzer
 AW1011 | Aw.Design | Error | LineLengthAnalyzer
+AW1012 | Aw.Design | Error | DuplicateTestFakeAnalyzer

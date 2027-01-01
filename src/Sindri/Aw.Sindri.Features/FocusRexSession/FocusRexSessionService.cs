@@ -71,7 +71,7 @@ internal sealed class FocusRexSessionService(
             return SindriErrors.InvalidInput.With("the session reference is not valid (fix: pass a live session id or provider/id)");
         }
 
-        var outcome = OwnerCaller.Refusal(callers, "Opening Rex") is { } refused
+        var outcome = OwnerCaller.RefusalUnlessPaired(callers, "Opening Rex") is { } refused
             ? Results.Failure<RexOpenedBlock>(refused)
             : locator is { } paneLocator
                 ? await OpenLocated(paneLocator, sessionRef, cancellationToken).ConfigureAwait(false)
