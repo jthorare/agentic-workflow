@@ -19,7 +19,8 @@ internal sealed class CollectorHarness
         Discovery = new SessionDiscovery(Processes, records ?? Records, fleet ?? Fleet, catalog, Settings, hosts ?? SessionHostData.None(Processes), Base.Clock);
         var repos = new SessionRepos(Locator, Base.Profiles, Base.Clock);
         Observer = new SessionObserver(Transcripts, scrubber ?? new PassThroughScrubber(), repos);
-        Service = new CollectSessionsService(Discovery, Observer, Memory, Snapshot, Base.Clock, logger ?? NullLogger<CollectSessionsService>.Instance);
+        LaunchSessions = new LaunchSessions(Launches);
+        Service = new CollectSessionsService(Discovery, LaunchSessions, Observer, Memory, Snapshot, Base.Clock, logger ?? NullLogger<CollectSessionsService>.Instance);
     }
 
     public SliceHarness Base { get; } = new();
@@ -29,6 +30,8 @@ internal sealed class CollectorHarness
     public FakeProcessTable Fake { get; } = new();
 
     public IProcessTable Processes { get; }
+
+    public FakeLaunches Launches { get; } = new();
 
     public FakeClaudeSessionRecords Records { get; } = new();
 
@@ -43,6 +46,8 @@ internal sealed class CollectorHarness
     public CollectorMemory Memory { get; } = new();
 
     public SessionDiscovery Discovery { get; }
+
+    public LaunchSessions LaunchSessions { get; }
 
     public SessionObserver Observer { get; }
 
