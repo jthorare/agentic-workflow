@@ -182,7 +182,8 @@ public sealed class ComeBackTerminalTests
         SessionRowView[] sessions = [Session("a"), Session("b")];
         return new PhoneWallViewModel(
             _ => Task.FromResult<Result<SessionList>>(new SessionList(sessions, [], [], new SessionListCounts(2, 0, 0), Empty: null, DateTimeOffset.UnixEpoch)),
-            _ => Dial());
+            _ => Dial(),
+            _rig.Clock);   // why: nothing but the wall's own timer reads here, and five real seconds are longer than Until waits on a fast computer
     }
 
     private static SessionRowView Session(string id) => new(
