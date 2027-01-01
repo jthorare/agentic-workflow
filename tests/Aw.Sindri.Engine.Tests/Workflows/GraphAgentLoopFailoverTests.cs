@@ -26,9 +26,16 @@ public sealed class GraphAgentLoopFailoverTests
         await runtime.ContinuationWatching.WaitAsync(TimeSpan.FromSeconds(30), Token);
         var after = await handle.DescribeAsync();
         Assert.NotEqual(before.RunId, after.RunId, StringComparer.Ordinal);
-        await rig.RestartWorker();
         runtime.EndContinuation(new(AgentSessionEnd.UsageLimit));
         Assert.Equal(WorkflowRunStatus.Failed, (await rig.Final(run)).Status);
+
+        var replayer = GraphReplay.Replayer();
+        foreach (var execution in new[] { before, after })
+        {
+            var history = await rig.Client.GetWorkflowHandle(run.Value, execution.RunId).FetchHistoryAsync();
+            var replay = await replayer.ReplayWorkflowAsync(history, throwOnReplayFailure: false, Token);
+            Assert.Null(replay.ReplayFailure);
+        }
 
         Assert.Equal([0, 1, 2, 3, 4], runtime.Launches.Select(static launch => launch.TurnIndex));
         Assert.All(runtime.Launches.Skip(1), launch => Assert.NotNull(launch.Brief));
