@@ -54,7 +54,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-CODEIDX-006` | The embedding server failed or gave an answer Sindri can't read. | Start Ollama. Sindri tries the embedding again once it answers. |
 | `SND-CODEIDX-007` | Sindri has no network sandbox to run graphify in, so it did not build the code graph. | Run `scripts/install-deps.sh`, or set `index.graph.enabled: false`. |
 | `SND-CODEIDX-008` | graphify is missing, failed, took too long or wrote a graph Sindri can't use. C#, TypeScript and JavaScript files still have symbols. | Run `scripts/install-deps.sh`. If graphify is installed, `sindri doctor --json` says why it failed. |
-| `SND-CODEIDX-009` | graphify or the embedding model is not the pinned one, or the model is not installed, or the index was made with another model than the profile names. | Start Ollama and run `scripts/install-deps.sh`. If the profile names another model, run `ollama pull <model>`. If the index was made with another model, set the old model back. |
+| `SND-CODEIDX-009` | graphify or the embedding model is not the pinned one, or the model is not installed, or the index was made with another model than the profile names. | Start Ollama and run `scripts/install-deps.sh`. If the profile names another model, run `ollama pull <model>`. If the index was made with another model, wait: Sindri builds the index again and embeds it with the new model. |
 | `SND-CODEIDX-010` | The index file is damaged, or a new one failed its check and was not published. | Nothing to do: Sindri deletes it and builds it again. `sindri jobs` shows the build. |
 | `SND-CODEIDX-011` | The symbol reference names no symbol in the index, or the repo is not one this caller can read. | Find the reference with `sindri code-index symbols <name>`. |
 | `SND-CODEIDX-012` | The query is empty, too long or over a limit, or a git ref is badly written. | Correct what the message names and ask again. |
@@ -197,7 +197,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-BOARD-005` | Rex can't focus the session: `rex` isn't on the PATH, the Rex server doesn't answer `rex version`, the block is unknown, or Rex gave no session id. | Open the Rex app, or use the card's `>_ Peek` terminal. |
 | `SND-BOARD-006` | A warning from `sindri board wall`: some Rex blocks outside tmux stay where they are, because they have no window of their own or share one. | Look at those blocks in Rex. Nothing else failed. |
 | `SND-BOARD-007` | The pull request commenter is not in `boards.babysitter.allowedReviewers`, so the babysitter ignores the comment. | Add the login to that list in the profile when you trust it. |
-| `SND-BOARD-008` | The column's workflow binding closes a circle: the board's "on enter" and "on exit" bindings would move a card round on their own. The message names the columns. Saving, previewing and switching the binding back on are refused. | Change the outcome column of one binding in the circle, or switch that binding off. |
+| `SND-BOARD-008` | The column's workflow binding closes a circle: the board's "on enter" and "on exit" bindings would move a card round on their own. The message names the columns. Saving, previewing and switching the binding back on are refused. | Change the outcome column of one binding in the circle, or switch that binding off. For a loop that should go round a few times, give every column in it a `maxAutoEntries` of 2 to 5. |
 | `SND-BOARD-009` | A column's binding pins a workflow revision that is not active, or another repo than the board's. A workflow with no active revision can't be bound. | Activate a revision (`sindri wf activate <slug>`), then save the binding again. |
 | `SND-BOARD-010` | The board has no binding with that id. | Read the board's bindings again. |
 | `SND-BOARD-012` | That part of the boards is not built yet, so nothing was done. | There is nothing to run again. |
@@ -205,12 +205,21 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-BOARD-404` | No board has that id. | Run `sindri board list` to list the boards. |
 | `SND-BOARD-409` | A board with that name already reads that repo. | Pick another name, or run `sindri board list` to find the board that has it. |
 | `SND-CARD-001` | The PR, run, session, branch or evidence is linked to another card that is other work. Nothing was merged: the conflict shows on the card that asked. | Run `sindri board card show <card>` on both cards, then link it to the right one. |
+| `SND-PROOF-001` | The check changed during a proof, its SHA-256 digest no longer matches, or the script is invalid. An invalid script is not a JSON object, is over 64 KB, names a key twice, signs in, or has no step after its `goto`. | Correct the script and hand it in again. |
+| `SND-PROOF-002` | There are no two commits to compare. | Commit the repair, run `git fetch` in the card's worktree, or name the old commit with `--old`. |
+| `SND-PROOF-003` | Git could not check out a commit for the proof. | Check the repo has both commits and enough disk space for the checkout. |
+| `SND-PROOF-004` | The app of one commit did not start. The proof then says "can't tell". | Read the reason on the card and correct the app's start. |
+| `SND-PROOF-005` | The checks and proofs can't be read or written. | Check `$AW_SINDRI_HOME/proofs`. |
+| `SND-PROOF-006` | The card has no check, or no picture of that commit. | Run `sindri board card proof-check <card> --file <path>`. |
+| `SND-PROOF-007` | The proof head, digest or runner does not match. | Rerun the proof on the current PR head. |
+| `SND-PROOF-008` | The outcome is invalid or the pack has no objective comparison. | Include a valid before and after comparison or invariant. |
 | `SND-CARD-404` | No card has that id. | Run `sindri board show <board> --json` to list a board's cards. |
 | `SND-CARD-409` | The card changed since you read it (the `--version` you sent is old, or other writes kept winning). | Run `sindri board card show <card>`, then retry with its version. |
 | `SND-GATEWAY-001` | The gateway endpoint is off: `harness.gateway.enabled` isn't `true` in the profile. | Set `harness.gateway.enabled: true` in the profile (edits apply on save), then ask again. |
 | `SND-GATEWAY-002` | The directory isn't inside a profiled repo, so no gateway token can be scoped to it. | Run it from a checkout or worktree of a repo in the profile (`sindri repo status`). |
 | `SND-GATEWAY-003` | `/sindri/gateway/mcp` got no bearer token, an unknown one or an expired one (HTTP 401). | Mint a new token with `sindri gateway token` and send it as `Authorization: Bearer <token>`. |
 | `SND-GATEWAY-004` | A tool call through `/sindri/gateway/mcp` named a `repo` other than the one its token is scoped to. | Drop the `repo` argument (the token's repo is the default), or mint a token from the other repo's checkout. |
+| `SND-INST-409` | The standing instructions changed since you read them (`expectedSha256` mismatch). | Reload the standing instructions, merge your edits, and save again. |
 | `SND-ITEM-404` | No such item in the ledger. | Run `sindri observe` to list items. |
 | `SND-ITEM-409` | The item or decision changed since you looked, or is already closed or decided. | Read it again (`sindri items`), then act on what it says now. |
 | `SND-JOB-001` | The job was interrupted: its process stopped while it ran. | `sindri jobs show <id>`, then start the work again if it didn't start itself. |
@@ -321,7 +330,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-MATE-014` | The place to read older messages before isn't in the Mate's transcript, or the transcript can't be read. | Ask without `before`. |
 | `SND-MATE-015` | No question to the Mate has that id. A restart of Sindri forgets the open questions. | Look at the Mate's conversation first. Then ask again with `sindri mate ask <card> <question>`. |
 | `SND-MATE-016` | The question id belongs to another question or is too old, the card has an open question, or another answer exists. | Wait under the open id. For an old id, look at the Mate's conversation before you ask under a new one. |
-| `SND-MERGE-001` | The merge was not asked for by the owner at this computer: an agent session, the mate or a paired device asked. Nothing was merged. | Press Merge on the card in the app on the computer that runs Sindri. |
+| `SND-MERGE-001` | The merge was not asked for by the owner: an agent session or the mate asked. Nothing was merged. | Press Merge on the card in the app (at this computer or on a paired device). |
 | `SND-MERGE-002` | The pull request changed since you looked. Nothing was merged. | Look again, then press Merge. |
 | `SND-MERGE-003` | A review holds the merge: it is not done, asks for changes, has open threads or could not be read. Nothing was merged. | Read the message, finish the review or resolve the threads on GitHub, then look again. |
 | `SND-MERGE-004` | The card has an open question. Nothing was merged. | Answer the question, then press Merge. |
@@ -371,6 +380,11 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-REVIEW-008` | The Reviews tab has no GitHub connection, and the profile has no token or GitHub refused it. | Connect GitHub. |
 | `SND-REVIEW-009` | The GitHub connection needs a new sign-in, or GitHub refused its token. | Sign in to GitHub again. |
 | `SND-REVIEW-010` | A review comment was not posted. The message says why. | If the pull request has newer commits, run the review again. If the text looks like it holds a secret, edit it. If GitHub refused the line, post the comment on GitHub. |
+| `SND-REVIEW-011` | The pull request has newer commits since you read it (`expectedHead` mismatch). Nothing was submitted. | Reload the pull request to review the new head commit, then submit again. |
+| `SND-REVIEW-012` | The review submission input is invalid (bad 40-character lowercase hex `expectedHead`, unknown verdict, or empty body on Request Changes or Comment). | Fix the request fields and submit again. |
+| `SND-REVIEW-013` | The review body held text that looks like a secret. Nothing was submitted. | Remove the secret or token from the review body and submit again. |
+| `SND-REVIEW-014` | GitHub refused the review submission (for example, approving your own pull request). | Read the message from GitHub and adjust the review or submit on GitHub. |
+| `SND-REVIEW-015` | GitHub did not answer the review submission, so it may or may not have landed (`unsure: true`). | Check the pull request on GitHub before retrying; retrying with the same idempotency key is safe. |
 | `SND-REVIEW-404` | The forge has no such pull request, or Sindri has not synced it. | Check the repository and the number. For a new pull request, run `sindri index sync`, then try again. |
 | `SND-REVIEW-503` | Sindri can't reach the forge and has no saved copy of this pull request. | Try again when you are online. If the message names a refusal, fix that first. |
 | `SND-SCOPE-001` | No allowed provider can run scoping. | add anthropic to providers.allowed |
@@ -417,7 +431,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-CONN-014` | The provider is rate limiting this connection (429 or 5xx on a poll, or a rate limit during a `connection test`). | nothing: the next poll waits for Retry-After, then doubles the wait on each repeat |
 | `SND-CONN-015` | A rename was refused: an active workflow's `connection_event` trigger watches the connection, and the old name would stop it firing. The message names the workflows. | pause those workflows (`sindri wf pause <slug>`), rename, point their triggers at the new name, then activate them again |
 | `SND-CONN-016` | The poller was given a connection with no preset (`slack:messages` has none on purpose), so it made no call. | none; the Messages page reads that connection, not the poller |
-| `SND-CONN-017` | A generic add or a rename used the name `slack:messages` (a rename counts when `slack:messages` is the old name or the new one). | run `sindri messages connect` |
+| `SND-CONN-017` | A generic add or a rename used the reserved name `slack:messages` (a rename counts when `slack:messages` is the old name or the new one). | pick another label |
 | `SND-CONN-018` | The service refused the pasted key when Sindri checked it. Nothing was stored. | check that the key was copied whole and has not expired or been revoked, then paste it again |
 | `SND-CONN-019` | Sindri could not reach the service to check the pasted key: no answer in 15 s, no network, or a 5xx. Sindri stored nothing, and a `connection test` keeps the row's status. | check the network and try again |
 | `SND-CONN-020` | The service is rate limiting Sindri, so the pasted key was not checked: a 429, or a 403 with `Retry-After` or `x-ratelimit-remaining: 0` (GitHub's secondary rate limit), or a GitHub 403 whose body names that limit. Sindri stored nothing, and a `connection test` keeps the row's status. | wait a minute and try again |
@@ -519,6 +533,19 @@ The message of each code carries ssh's own last line when ssh said something.
 | `SND-WORKSHOP-006` | The app of this worktree already runs. | `sindri workshop stop <run>` first. |
 | `SND-WORKSHOP-007` | Sindri knows no run with this id since it started. | `sindri workshop status` |
 | `SND-WORKSHOP-008` | The run couldn't begin, so nothing started. | The message names the reason. |
+| `SND-WORKSHOP-009` | Nothing in the checkout says how its app starts, so there is no draft. | Write the file by hand: `docs/sindri/workshop.md`. |
+| `SND-WORKSHOP-010` | The checkout has a workshop file already. A draft never replaces it. | Edit the file, or remove it and draft again. |
+| `SND-WORKSHOP-011` | Duplicate webhook replay was requested on a Foreign or Preview target. | Replay duplicates only against an Owned loopback Workshop world. |
+| `SND-WORKSHOP-012` | The HTTP surface target URL, header, or request is invalid or refused. | Pass a valid `http://` or `https://` target without credentials or blocked addresses. |
+| `SND-WORKSHOP-013` | The requested JSON path was not found in the exchange payload. | Inspect the exchange's extracted paths and retry with a matching `$.path`. |
+| `SND-WORKSHOP-014` | An outbound MCP server has not been approved, or its fingerprint changed. | Approve the server before connecting or calling tools. |
+| `SND-WORKSHOP-015` | An outbound MCP tool has not been pinned (`readOnlyHint` is ignored). | Pin the tool's SHA-256 `schema_digest` in the approval store. |
+| `SND-WORKSHOP-016` | An outbound MCP tool's `schema_digest` drifted since approval. | Review the updated tool schema and re-pin it. |
+| `SND-WORKSHOP-017` | An outbound MCP server call failed, timed out, or returned an error. | Check the outbound MCP server logs and transport health. |
+| `SND-WORKSHOP-018` | `workshop_agent_read` is disabled by default for this repository. | Opt in explicitly for the repo before calling Workshop read tools. |
+| `SND-WORKSHOP-019` | Cross-board or out-of-scope Workshop tool access was refused. | Stay within the caller's authorized board and repository scope. |
+| `SND-WORKSHOP-020` | The requested Workshop evidence, capsule, or operation was not found. | Verify the key within your board scope. |
+| `SND-WORKSHOP-021` | The Workshop tool request arguments are invalid. | Check the tool's input schema and required parameters. |
 
 ## SND-WF (the old recipe workflow)
 
@@ -605,7 +632,7 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 | `SND-GRAPH-101` | No such workflow run |
 | `SND-GRAPH-102` | A block could not finish |
 | `SND-GRAPH-103` | The model's answer does not fit the prompt's output schema |
-| `SND-GRAPH-104` | Run controls that come back with the graph engine (`sindri workflow takeover` and `handback` of an instance); a `run_agent` node uses `sindri wf takeover` and `wf handback` |
+| `SND-GRAPH-104` | Removed recipe-engine instance controls (`sindri takeover` or `handback` with one argument); a `run_agent` node uses `sindri wf takeover` and `wf handback` |
 | `SND-GRAPH-105` | This workflow is not active; activate a revision to run it |
 | `SND-GRAPH-106` | A manual run's payload must be a JSON object |
 | `SND-GRAPH-107` | This run already ended |
@@ -649,13 +676,17 @@ Words from the first-run spec (`docs/superpowers/specs/2026-11-12-sindri-first-r
 | `SND-WAKE-006` | The card holds 32 waiting messages or 1 MiB of them already. | Wait until the agent has taken one, or take one back. |
 | `SND-WAKE-007` | An agent session asked to wake the agent of a card that is not its own. | Wake only your own card, or send it yourself on the computer. |
 | `SND-WAKE-008` | An earlier message to this card may not have arrived, so Sindri sends no more. | Look at the agent's terminal. Then run `sindri board card reply <card> --release <uuid>`. |
-| `SND-WAKE-009` | The agent for the card is not installed or not signed in, so nothing started. | Run the sign-in command that the message names, install the agent, or pick another one. |
+| `SND-WAKE-009` | The agent for the card or the Mate is not installed or not signed in, so nothing started. | Run the sign-in command that the message names, install the agent, or pick another one. |
+| `SND-WAKE-010` | The agent you picked is out of usage, so the Mate stays on the agent it has. | Wait until the time that the message names, or pick another agent. |
 | `SND-WAKE-012` | Only the owner or the paired phone may do this. A column's skill and a workflow's message come only from Sindri. | Do it yourself on the computer or the phone, or send it without the option the message names. |
 | `SND-WAKE-013` | The message is sent already, or is part of the first message of an agent that starts, so you can't take it back. | Write to the agent again if you need to correct it. |
 | `SND-WAKE-014` | No waiting message has that request id. | Check the id that `sindri board card wake` gave you. |
+| `SND-WAKE-015` | The agent has no such effort for that model, so nothing changed. | Leave the effort out, or pick another value or model. |
 | `SND-WAKE-017` | No repo of this computer is named for the card, so no first agent can start. | Name one with `sindri board card wake <card> --repo <repo> --text <text>`. If the message says the repo is not on this computer, run `sindri repo add <path>`. |
-| `SND-WAKE-018` | The column runs a skill that the card's agent can't run: it is not installed, or the agent is not Claude Code. | Claude Code: install the skill (names match case) or change the column's skill. Another agent: take the skill off the column. |
-| `SND-WAKE-019` | The card has no usable value for the column's skill, so nothing was sent. | Add what the message names to the card, for example with `sindri board card link`. |
+| `SND-WAKE-018` | The column runs a skill that the card's agent can't run: it is not installed for that agent, or the agent is not Claude Code, Codex or Antigravity, or it needs manual terminal input. A live Codex on the card can receive a column skill without reporting turn ends. | Install the skill for the agent that the message names (names match case), or change the column's skill. Another agent: take the skill off the column. Only in its terminal: type the skill there. |
+| `SND-WAKE-019` | The card has no usable value for the column's skill, or Sindri can't type the fixed arguments of the column's rule, so nothing was sent. | Add what the message names to the card, for example with `sindri board card link`. If it names the arguments, save the column's skill again with other ones. |
+| `SND-WAKE-020` | The card's agent can't be switched now: it works, asks you something, holds unsent text or a waiting message, or did not stop. Or a command of it still runs in the background, and the switch would end it. | Do what the message says, then send the switch again. For a background command, sending the switch again with a new id ends the agent and that command. |
+| `SND-WAKE-021` | The message was typed into the agent's input box and Enter was not pressed, because Sindri can't tell the box from a question. | Open the agent's terminal and press Enter yourself. |
 | `SND-WAKE-099` | Waking does not do this yet: a pull request instead of a card, a turn-time choice, another model, attachments, another kind of agent, or answering a run's question. | Name the card and drop that option. Answer a run's question with `sindri board card reply`. If no agent runs, start the card's workflow. |
 | `SND-WF-010` | An old run's step stopped because it had no runtime. New runs don't report this. | Start the workflow again. |
 | `SND-WF-015` | An effect of a step failed: a git command, a repo command, or no free heavy slot. | Read the message, fix the cause and rerun the step. |

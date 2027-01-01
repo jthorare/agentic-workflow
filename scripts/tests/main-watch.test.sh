@@ -484,7 +484,7 @@ check "but not with the owner's HOME, a link to it, or none" \
 check "and nothing else of claude does" \
   "$(for a in "-p hi" "plugin install x" "plugin" "mcp list" ""; do HOME="$WORK/other" "$stub" $a > /dev/null 2>&1; printf '%s ' $?; done)" "97 97 97 97 97 "
 check "heavy tests are left out" "$(grep -c 'test --project .* --filter-not-trait Lane=heavy' "$CALLS")" "1"
-rm -r "$AW_STATE_DIR/main-watch/loop"; commit "y (#87)" src/Lib/a.cs; pass > /dev/null; rc=$?
+rm -rf "$AW_STATE_DIR/main-watch/loop"; commit "y (#87)" src/Lib/a.cs; pass > /dev/null; rc=$?
 check "a deleted worktree folder doesn't stop the next passes" "$rc" "0"
 
 # --- old logs ---

@@ -80,6 +80,25 @@ public sealed class LockFlowTests
         Assert.True(_rig.On<LockViewModel>().Asks);
     });
 
+    // why: the same words a second time are the answer to the second press
+    [Fact]
+    public void Each_refused_press_is_spoken_and_clears_the_old_words_first() => _rig.Run(async () =>
+    {
+        await _rig.On<ComputersViewModel>().OpenLock.Run();
+        var settings = _rig.On<LockSettingsViewModel>();
+        _rig.Lock.Passes = false;
+        await settings.Toggle.Run();
+        _rig.System.Announced.Clear();
+        _rig.Lock.Waits = new TaskCompletionSource<bool>();
+
+        var second = settings.Toggle.Run();
+        Assert.Null(settings.Problem);
+        _rig.Lock.Waits.SetResult(false);
+        await second;
+
+        Assert.Equal([(PhoneLabels.LockUnchanged, true)], _rig.System.Announced);
+    });
+
     [Fact]
     public void Turning_the_lock_off_or_making_it_wait_longer_asks_the_owner_and_sooner_does_not() => _rig.Run(async () =>
     {

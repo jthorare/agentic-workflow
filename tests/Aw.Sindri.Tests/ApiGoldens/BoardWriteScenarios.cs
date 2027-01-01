@@ -1,9 +1,12 @@
 using System.Globalization;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +21,7 @@ internal static class BoardWriteScenarios
     private const string Reply = "boards-cards-card-reply";
     private const string Release = "boards-cards-card-reply-release";
     private const string Read = "board-cards-card";
+    private const string Proof = "board-cards-card-proof";
     private const string Cancel = "agents-wake-cancel";
     private const string ReplyId = "11111111-1111-4111-8111-111111111111";
 
@@ -25,7 +29,7 @@ internal static class BoardWriteScenarios
     internal static readonly BoardCardId _card = BoardCardId.From("crd-golden");
     internal static readonly LaunchId _launch = LaunchId.From("LCH-" + new string('0', 31) + "7");
 
-    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Reply, "delivered"), (Reply, "queued"), (Release, "released"), (Read, "waiting"), (Read, "agent"), (Cancel, "cancelled")];
+    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [(Reply, "delivered"), (Reply, "queued"), (Release, "released"), (Read, "waiting"), (Read, "agent"), (Proof, "proof"), (Cancel, "cancelled")];
 
     public static Task<GoldenHost> Start(string slug, CancellationToken ct)
     {
@@ -45,6 +49,12 @@ internal static class BoardWriteScenarios
             await Queue(host, ct);
         }
 
+        return slug == Proof ? await Proved(host, human, ct) : await Written(host, slug, scenario, body, ct);
+    }
+
+    private static async Task<string> Written(GoldenHost host, string slug, string scenario, string body, CancellationToken ct)
+    {
+        var human = ItemScenarios.Human(host);
         if (slug == Cancel)
         {
             return (await host.Http.Ask(Post("/sindri/agents/wake/cancel", $$"""{"requestId":"{{ReplyId}}"}""", human))).Body;
@@ -70,6 +80,21 @@ internal static class BoardWriteScenarios
 
         await ViewScenarios.CatchUp(host, ct);
         return (await host.Http.Ask(Post($"/sindri/boards/cards/{_card.Value}/reply/release", $$"""{"replyId":"{{ReplyId}}"}""", human))).Body;
+    }
+
+    // the proof a job would write, with no worktree to read the card's commit from
+    private static async Task<string> Proved(GoldenHost host, (string Name, string Value)[] human, CancellationToken ct)
+    {
+        var store = host.App.Services.GetRequiredService<IProofStore>();
+        var check = FrozenProofCheck.Of(_card, """{"viewports":["desktop"],"steps":[{"action":"goto","target":"/","expectedState":{"kind":"testid-visible","testId":"save"}},{"action":"click","target":"save","expectedState":{"kind":"text-visible","text":"Saved"}}]}""", KnownInstants.Epoch, "agent");
+        Assert.True((await store.Freeze(check, ct)).IsSuccess);
+        ProofRun[] runs = [new(ProofSide.Old, 1, ProofAnswer.Failed, "step 2 (click, desktop) did not show what the check expects"), new(ProofSide.New, 1, ProofAnswer.Passed, Reason: null)];
+        var proof = new FixProof(_card, check.Hash, new string('a', 40), new string('b', 40), KnownInstants.Epoch, ProofVerdict.CantTell, "The check needs 3 runs on each commit", runs, [ProofSide.Old]) { Steps = ProofWords.Of(check.Script), OldNamedBy = "session:cli" };
+        Assert.True((await store.Begin(_card, KnownInstants.Epoch, ct)).IsSuccess);
+        Assert.True((await store.Add(proof, new Dictionary<ProofSide, ReadOnlyMemory<byte>> { [ProofSide.Old] = new byte[] { 1 } }, ct)).IsSuccess);
+        Assert.Contains("AQ==", (await host.Http.Ask(Get($"/sindri/board-cards/{_card.Value}/proof/old", human))).Body, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NotFound, (await host.Http.Ask(Get($"/sindri/board-cards/{_card.Value}/proof/other", human))).Status);
+        return (await host.Http.Ask(Get($"/sindri/board-cards/{_card.Value}/proof", human))).Body;
     }
 
     // the message of 'ReplyId' already waits in the card's queue; nothing queues a new one yet

@@ -17,7 +17,7 @@ check() {
 command -v jq > /dev/null || { echo "ok - skipped: jq not installed"; exit 0; }
 WORK="$(mktemp -d)"
 KEEP=""
-trap '[ -z "$KEEP" ] || kill "$KEEP" 2> /dev/null; rm -r "$WORK"' EXIT
+trap '[ -z "$KEEP" ] || kill "$KEEP" 2> /dev/null; rm -rf "$WORK"' EXIT
 export HOME="$WORK/home" AW_STATE_DIR="$WORK/state"
 unset TMUX AW_LAUNCHER_CONFIG AW_META_CONFIG AW_META_TEAM AW_META_LANE AW_META_DIR AW_META_LANE_PID AW_META_NO_STALE_CHECK
 mkdir -p "$HOME" "$WORK/repo" "$AW_STATE_DIR/meta/teams/t1" "$WORK/teamA/lane-sessions"

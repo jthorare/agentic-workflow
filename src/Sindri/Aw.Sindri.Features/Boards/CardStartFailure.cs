@@ -52,15 +52,13 @@ internal static partial class CardStartFailure
         }
 
         // the sessions the card links, and the steps of the card's runs: a workflow's launch has no link
-        var ofRuns = runs.Value.Of(card.Card.Id.Value).Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal);
-        var last = CardSessionLinks.Follow(listed.Value, CardSessionLinks.Of(card))
-            .Concat(listed.Value.Where(l => l.Step.Run is { } run && ofRuns.Contains(run)))
+        var last = CardSessionLinks.OfCard(card, listed.Value, runs.Value)
             .Where(static l => l.Mode != LaunchMode.Attach)
             .OrderByDescending(static l => l.RequestedAt).ThenByDescending(static l => l.Sequence)
             .FirstOrDefault();
 
         // why: a workflow step's launch is not the card's start: it only clears an older reason
-        return last is not null && string.IsNullOrEmpty(last.Step.Run) && Why(last, scrubber) is { } why ? seat with { LastFailure = Told(why, seat) with { Session = CardSessionLinks.RefOf(last.Id) }, Waiting = Columns(seat.Waiting) } : seat;
+        return last is not null && string.IsNullOrEmpty(last.Step.Run) && Why(last, scrubber) is { } why ? seat with { LastFailure = Told(why, seat) with { Session = CardSessionLinks.RefOf(last.Target, last.Id) }, Waiting = Columns(seat.Waiting) } : seat;
     }
 
     // why: a column does not ask again after a failed start, so its waiting line says how to send it

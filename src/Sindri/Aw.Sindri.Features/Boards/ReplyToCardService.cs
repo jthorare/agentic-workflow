@@ -128,7 +128,8 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
     {
         var (fresh, head) = at;
         var later = target.Terminal is { } launch
-            ? await queue.Keep(detail, new CardReplyAsk(launch, request, fresh.Caller, fresh.Fingerprint), cancellationToken).ConfigureAwait(false)
+            ? await queue.Keep(detail, new CardReplyAsk(launch, request, fresh.Caller, fresh.Fingerprint, target.Provider), cancellationToken)
+                .ConfigureAwait(false)
             : Results.Success(new CardReplyQueued(Answer: null, Note: null));
         if (later.IsError || later.Value.Answer is not null)
         {
@@ -137,7 +138,7 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
 
         var intent = new BoardCardReplyRequested(fresh.Card, fresh.Reply, fresh.Caller, target.Launch, target.Route, target.Canonical,
             fresh.Fingerprint, request.ExpectedVersion, request.ExpectedTarget);
-        var sent = await Deliver(intent, target, request.Text, head, cancellationToken).ConfigureAwait(false);
+        var sent = await Deliver(intent, (detail, target), request.Text, head, cancellationToken).ConfigureAwait(false);
         return later.Value.Note is not { } note || sent.IsError ? sent : sent.Value with { Note = note };
     }
 
@@ -177,13 +178,14 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
         };
     }
 
-    private async ValueTask<Result<ReplyToCardResponse>> Deliver(BoardCardReplyRequested intent, CardReplyTarget target, string text, long head, CancellationToken cancellationToken)
+    private async ValueTask<Result<ReplyToCardResponse>> Deliver(BoardCardReplyRequested intent, (BoardCardDetail Card, CardReplyTarget Target) to, string text, long head, CancellationToken cancellationToken)
     {
         if (records.Held.Current is not { } grant)
         {
             return SindriErrors.NotRunning.With("the control plane doesn't hold the lease (fix: sindri)");
         }
 
+        var (card, target) = to;
         var opened = records.Store.Open(intent);
         if (opened.IsError)
         {
@@ -203,7 +205,7 @@ internal sealed class ReplyToCardService(IBoardCards cards, CardReplyTargets tar
             return uncertain;
         }
 
-        var (sent, why) = await sender.Send(target, text, intent.Caller).ConfigureAwait(false);
+        var (sent, why) = await sender.Send(card, target, text, intent.Caller).ConfigureAwait(false);
         var recorded = await Record(attempt, intent.ReplyId, text, (sent, why), grant).ConfigureAwait(false);
         // why: only a send typed now names its agent; "uncertain" may have reached nobody
         return recorded.IsError || string.Equals(recorded.Value.Outcome, "uncertain", StringComparison.Ordinal) ? recorded : recorded.Value with { To = target.Agent };

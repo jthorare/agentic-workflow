@@ -15,7 +15,7 @@
     </Style>
     <Style Selector="Button.phone.row.on">
       <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
     </Style>
   </UserControl.Styles>
   <ItemsControl x:Name="RowList" ItemsSource="{Binding Rows}">

@@ -49,7 +49,7 @@ public sealed class NeedsYouNotModifiedTests
         await Seed(t => t.Put(ViewNames.Items, Item(1).Id.Value, Item(1), Token));
         var first = await Query(new GetNeedsYouRequest());
         Assert.NotNull(first.Tag);
-        var calls = new List<ReadCall>();
+        var calls = new List<CountingViewReader.ReadCall>();
 
         var second = await Query(new GetNeedsYouRequest(IfNoneMatch: first.Tag), new CountingViewReader(_views.Views, calls));
 
@@ -132,7 +132,7 @@ public sealed class NeedsYouNotModifiedTests
         Assert.NotEmpty(first.Rows);
 
         await Seed(t => t.Put(ViewNames.Items, Item(1).Id.Value, Item(1) with { State = ItemState.Running }, Token));
-        var calls = new List<ReadCall>();
+        var calls = new List<CountingViewReader.ReadCall>();
         var second = await Query(new GetNeedsYouRequest(IfNoneMatch: first.Tag), new CountingViewReader(_views.Views, calls));
 
         Assert.True(second.NotModified);   // #3883: the items only feed the empty sentence, which a list with rows never shows
@@ -258,14 +258,12 @@ public sealed class NeedsYouNotModifiedTests
         var jobs = new InMemoryJobViews();
         var gate = new McpAutoGate(slice.Profiles, new McpEvents(slice.Held, slice.Store, slice.Events, slice.Callers), _switch, jobs);
         var setup = new SetupNotices(jobs, slice.Profiles, new PassScrubber(), slice.Clock, gate, _sighting);
-        var live = new NeedsYouLiveRows(setup, new InMemoryWorkflowRunStore(slice.Clock), new PassScrubber(), new BoardAskingCards(_views.Views, new InMemorySessionSnapshot()), slice.Clock);
+        var live = new NeedsYouLiveRows(setup, new InMemoryWorkflowRunStore(slice.Clock), new PassScrubber(), new BoardAskingCards(_views.Views, new InMemorySessionSnapshot()), slice.Clock, _views.Views);
         using var entered = slice.Callers.Enter(A.Caller().Human().Build());
         var result = await new GetNeedsYouService(reader ?? _views.Views, _views.Progress, slice.Callers, live, SliceHarness.Json, lease ?? slice.Held).Handle(request, Token);
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         return result.Value;
     }
-
-    private sealed record ReadCall(string View, string Method, int Rows);
 
     private sealed class SeedRows(Func<IViewRows, ValueTask<Result<Unit>>> write) : IProjection
     {
@@ -284,47 +282,5 @@ public sealed class NeedsYouNotModifiedTests
     private sealed class PassScrubber : ITextScrubber
     {
         public string Scrub(string text) => text;
-    }
-
-    /// <summary>The real reader, counting every call and the rows it returns.</summary>
-    private sealed class CountingViewReader(IViewReader inner, List<ReadCall> calls) : IViewReader
-    {
-        public async ValueTask<Result<TRow?>> Get<TRow>(string view, string key, CancellationToken cancellationToken)
-            where TRow : class
-        {
-            var result = await inner.Get<TRow>(view, key, cancellationToken);
-            calls.Add(new ReadCall(view, "Get", result.IsSuccess && result.Value is not null ? 1 : 0));
-            return result;
-        }
-
-        public async ValueTask<Result<ViewRowSnapshot<TRow>>> GetSnapshot<TRow>(string view, string key, CancellationToken cancellationToken)
-            where TRow : class
-        {
-            var result = await inner.GetSnapshot<TRow>(view, key, cancellationToken);
-            calls.Add(new ReadCall(view, "GetSnapshot", result.IsSuccess && result.Value.Row is not null ? 1 : 0));
-            return result;
-        }
-
-        public async ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
-            where TRow : class => Count(view, "List", await inner.List<TRow>(view, cancellationToken));
-
-        public async ValueTask<Result<IReadOnlyList<TRow>>> Range<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
-            where TRow : class => Count(view, "Range", await inner.Range<TRow>(view, afterKey, beforeKey, max, cancellationToken));
-
-        public async ValueTask<Result<IReadOnlyList<TRow>>> RangeDescending<TRow>(string view, string afterKey, string? beforeKey, int max, CancellationToken cancellationToken)
-            where TRow : class => Count(view, "Range", await inner.RangeDescending<TRow>(view, afterKey, beforeKey, max, cancellationToken));
-
-        public async ValueTask<Result<IReadOnlyList<TRow>>> Where<TRow>(string view, ViewColumn column, string value, CancellationToken cancellationToken)
-            where TRow : class => Count(view, "Where", await inner.Where<TRow>(view, column, value, cancellationToken));
-
-        public ValueTask<Result<string>> Mark(string view, CancellationToken cancellationToken) => inner.Mark(view, cancellationToken);
-
-        public ValueTask<Result<ProjectorState?>> State(CancellationToken cancellationToken) => inner.State(cancellationToken);
-
-        private Result<IReadOnlyList<TRow>> Count<TRow>(string view, string method, Result<IReadOnlyList<TRow>> result)
-        {
-            calls.Add(new ReadCall(view, method, result.IsSuccess ? result.Value.Count : 0));
-            return result;
-        }
     }
 }

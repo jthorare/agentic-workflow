@@ -5,7 +5,9 @@
 #
 # Usage:
 #   rounds.sh paths    <plan>                         where this plan's rounds and ledger live, and the last round
-#   rounds.sh start    <plan> [--fresh] [--round N]   open round N: snapshot, plan.diff, touched surfaces, lens plan
+#   rounds.sh start    <plan> [--fresh] [--round N] [--shared-file GLOB]...
+#                                                     open round N: snapshot, plan.diff, touched surfaces, lens plan
+#   rounds.sh lint     <plan> [--shared-file GLOB]... run mission stage-plan lint when plan/tasks.json exists
 #   rounds.sh check    <review-file> [--lens NAME] [--no-header]
 #                                                     a lens file's summary header and its trailing verdict line
 #   rounds.sh finish   <plan> <N>                     check round N's consolidated review, update ledger.json, copy
@@ -27,6 +29,9 @@ set -uo pipefail
 LENSES="productReview archReview planDesignReview planDevexReview cso"
 PLAN_FILES="plan.md product.md engineering.md design-brief.md TASKS.md requirements.md design.md"
 PACKET_FILES="doc.md tdd.html product-design.html status.md"
+MISSION_PLAN_FILES="tasks.json mission.json decisions.json"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MISSION_LINT="$SCRIPT_DIR/../../system-design/scripts/lint_mission.py"
 GROWTH_WARN_PCT="${AUTOPLAN_GROWTH_WARN_PCT:-20}"
 
 die() { echo "rounds: $*" >&2; exit 2; }
@@ -85,14 +90,29 @@ snapshot() {
   rm -rf "$dest"; mkdir -p "$dest"
   case "$KIND" in
     file) cp "$SRC" "$dest/" ;;
-    plan) for f in $PLAN_FILES; do [ -f "$SRC/$f" ] && cp "$SRC/$f" "$dest/"; done ;;
+    plan)
+      for f in $PLAN_FILES; do [ -f "$SRC/$f" ] && cp "$SRC/$f" "$dest/"; done
+      for f in $MISSION_PLAN_FILES; do [ -f "$SRC/plan/$f" ] && { mkdir -p "$dest/plan"; cp "$SRC/plan/$f" "$dest/plan/"; }; done ;;
     packet)
       for f in $PACKET_FILES; do [ -f "$SRC/$f" ] && cp "$SRC/$f" "$dest/"; done
       if [ -d "$SRC/prs" ]; then
         for f in "$SRC"/prs/pr-*.md; do [ -f "$f" ] || continue; mkdir -p "$dest/prs"; cp "$f" "$dest/prs/"; done
-      fi ;;
+      fi
+      for f in $MISSION_PLAN_FILES; do [ -f "$SRC/plan/$f" ] && { mkdir -p "$dest/plan"; cp "$SRC/plan/$f" "$dest/plan/"; }; done ;;
   esac
   [ -n "$(ls -A "$dest")" ] || die "no plan files found in $SRC"
+}
+
+lint_mission_if_present() {
+  [ "$KIND" = file ] && return 0
+  [ -f "$SRC/plan/tasks.json" ] || return 0
+  [ -f "$MISSION_LINT" ] || die "mission lint script missing: $MISSION_LINT"
+  command -v python3 >/dev/null 2>&1 || die "python3 is required to lint plan/tasks.json"
+  local out
+  if ! out="$(python3 -I "$MISSION_LINT" "$SRC" "$@" 2>&1)"; then
+    printf '%s\n' "$out" >&2
+    fail "mission stage plan failed lint ($SRC/plan/tasks.json); fix cycles, overlaps, or missing objective Proof of Completion criteria before starting the round"
+  fi
 }
 
 bytes_of() { find "$1" -type f -exec cat {} + 2>/dev/null | wc -c | tr -d ' '; }
@@ -141,11 +161,32 @@ surfaces_of() {
     function name(p,   n, a) { sub(/\t.*$/, "", p); if (p ~ /^".*"$/) p = substr(p, 2, length(p) - 2); n = split(p, a, "/plan-snapshot/"); return (n > 1) ? a[n] : p }
     function byfile(f) {
       if (f ~ /^(product|requirements)\.md$/) add("product")
-      else if (f ~ /^(engineering|design|TASKS)\.md$/ || f == "tdd.html" || f ~ /^prs\//) add("arch")
+      else if (f ~ /^(engineering|design|TASKS)\.md$/ || f == "tdd.html" || f ~ /^prs\// || f ~ /^plan\//) add("arch")
       else if (f == "design-brief.md" || f == "product-design.html") add("design")
     }
     END { split("product arch design devex security", o, " "); for (i = 1; i <= 5; i++) if (o[i] in hit) print o[i] }
   ' "$1"
+}
+
+cmd_lint() {
+  local plan=""
+  local -a shared_args=()
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --shared-file) [ $# -ge 2 ] || usage; shared_args+=(--shared-file "$2"); shift ;;
+      -*) usage ;;
+      *) [ -z "$plan" ] || usage; plan="$1" ;;
+    esac
+    shift
+  done
+  [ -n "$plan" ] || usage
+  resolve "$plan"
+  if [ "$KIND" = file ] || [ ! -f "$SRC/plan/tasks.json" ]; then
+    echo "mission-lint: skipped (no plan/tasks.json)"
+    return 0
+  fi
+  lint_mission_if_present ${shared_args[@]+"${shared_args[@]}"}
+  echo "mission-lint: ok"
 }
 
 cmd_paths() {
@@ -157,10 +198,12 @@ cmd_paths() {
 
 cmd_start() {
   local plan="" fresh=0 want=""
+  local -a shared_args=()
   while [ $# -gt 0 ]; do
     case "$1" in
       --fresh) fresh=1 ;;
       --round) [ $# -ge 2 ] || usage; want="$2"; shift ;;
+      --shared-file) [ $# -ge 2 ] || usage; shared_args+=(--shared-file "$2"); shift ;;
       -*) usage ;;
       *) [ -z "$plan" ] || usage; plan="$1" ;;
     esac
@@ -169,6 +212,7 @@ cmd_start() {
   [ -n "$plan" ] || usage
   case "$want" in ''|*[!0-9]*|0) [ -z "$want" ] || die "--round takes a number from 1" ;; esac
   resolve "$plan"
+  lint_mission_if_present ${shared_args[@]+"${shared_args[@]}"}
   local last n prev rd
   last="$(last_round)"
   n="${want:-$((last + 1))}"
@@ -464,6 +508,7 @@ sub="$1"; shift
 case "$sub" in
   paths) cmd_paths "$@" ;;
   start) cmd_start "$@" ;;
+  lint) cmd_lint "$@" ;;
   check) cmd_check "$@" ;;
   finish) cmd_finish "$@" ;;
   mark) cmd_mark "$@" ;;

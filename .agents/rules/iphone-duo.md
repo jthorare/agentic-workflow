@@ -1,5 +1,5 @@
 ---
-description: The phone app is for an iPhone Duo only — its two screens, the status column, list and detail when open, sizes to test, how to prove a change
+description: The phone app (iPhone Duo only) — its two screens, sizes to test, proof
 globs:
   - "src/Sindri/Aw.Sindri.Ui.Phone/**"
   - "src/Sindri/Aw.Sindri.Ui.iOS.Host/**"

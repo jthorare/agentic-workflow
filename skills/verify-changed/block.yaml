@@ -1,0 +1,16 @@
+schema: 1
+blocks:
+  - id: verify-changed
+    sentence: Runs diff-scoped format, lint, and affected tests on the current branch.
+    inputs:
+      base: { type: text, label: Base ref, required: false }
+    args:
+      - { flag: "--base", input: base }
+    outputs:
+      failedChecks: { type: text, from: failed_checks }
+    outcomes:
+      from: verdict
+      map: { PASS: pass, FAIL: fail }
+      success: pass
+    pushes: false
+    maxDuration: 30m

@@ -203,7 +203,7 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     private static readonly string[] _cardTexts =
     [
         "title", "issueKey", "primaryPr", "source.workspace", "notes", "priority", "due", "labels", "autoMove.text",
-        "reopened.reason", "reopened.revertPr", "conflicts[].target", "conflicts[].from",
+        "reopened.reason", "reopened.revertPr", "conflicts[].target", "conflicts[].from", "columnRun.skills[].args",
     ];
 
     // a run's texts are written by an agent, a tool or a workflow file
@@ -213,14 +213,18 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         "recovery.reason", "recovery.check.what", "recovery.check.found", "recovery.check.question", "outcome.text",
     ];
 
-    private static IEnumerable<FenceField> CardTexts(string card) => _cardTexts.Select(field => new FenceField(card + field));
+    private static IEnumerable<FenceField> CardTexts(string card) =>
+        _cardTexts.Concat(["proofSummary.headCommit", "proofSummary.digest", "proofSummary.provenance",
+            "proofSummary.subjectiveApprovedBy", "proofSummary.mergedAtCommit"])
+            .Select(field => new FenceField(card + field)).Concat(OutcomeTexts(card + "proofSummary.primaryOutcome."));
 
     private static IEnumerable<FenceField> RunTexts(string run) => _runTexts.Select(field => new FenceField(run + field));
 
     /// <summary>GET /sindri/boards for a fenced caller: board and card names, the PR titles and authors Context stored from GitHub, the live session titles/issue keys/worktrees, and the issue keys, workspaces, reopen reasons, conflict notes/targets and PR refs of cards and session links.</summary>
     internal static FencePlan Boards { get; } = new("sindri:board",
     [
-        new("boards[].name"), new("board.board.name"), new("board.cards[].pr.title"), new("board.cards[].pr.author"), new("board.cards[].pr.notRun"),
+        new("boards[].name"), new("boards[].proofRunner.command[]"), new("board.board.name"), new("board.board.proofRunner.command[]"),
+        new("board.cards[].pr.title"), new("board.cards[].pr.author"), new("board.cards[].pr.notRun"),
         new("board.cards[].partOf"), new("board.cards[].subtasks.children[].issueKey"), new("board.cards[].subtasks.children[].title"), new("board.cards[].subtasks.children[].state"), new("board.cards[].subtasks.children[].board"),
         .. CardTexts("board.cards[].card."), .. CardTexts("board.removed[]."), .. CardTexts("board.finished[]."), .. CardTexts("board.saved[]."),
         .. RunTexts("board.cards[].latestRun."), new("board.cards[].resumeRefusal.detail"),
@@ -240,18 +244,10 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
     internal static FencePlan BoardPrRadar { get; } = new("sindri:board", [new("prs[].title"), new("prs[].author"), new("prs[].pr"), new("prs[].board")]);
 
     /// <summary>board_create and board_settings_update for a fenced caller: the board's name.</summary>
-    internal static FencePlan BoardCreated { get; } = new("sindri:board", [new("board.name")]);
+    internal static FencePlan BoardCreated { get; } = new("sindri:board", [new("board.name"), new("board.proofRunner.command[]")]);
 
     /// <summary>POST /sindri/boards/{board}/sync-linear and board_sync_linear for a fenced caller (issue 5524): the project key.</summary>
     internal static FencePlan BoardLinearSynced { get; } = new("sindri:board", [new("projectKey")]);
-
-    /// <summary>GET /sindri/boards/{board}/bindings and board_bindings_list for a fenced caller: action names, filter strings and input templates.</summary>
-    internal static FencePlan BoardBindings { get; } = new("sindri:board",
-    [
-        new("bindings[].actionName"), new("bindings[].filter.issueKeyPrefix"), new("bindings[].filter.sourceKind"),
-        new("bindings[].filter.titleContains"), new("bindings[].inputMap", EveryString: true),
-        new("skillRules[].actionName"), new("skillRules[].filter.issueKeyPrefix"), new("skillRules[].filter.sourceKind"), new("skillRules[].filter.titleContains"),
-    ]);
 
     /// <summary>GET /sindri/home for a fenced caller: each row's title and fact texts. A lane's question or an alert's words came from another program, and an agent session reads them (issue 4918, aw-meta owner queue bridge).</summary>
     internal static FencePlan HomeRows { get; } = new("sindri:decision",
@@ -284,6 +280,8 @@ internal sealed partial record FencePlan(string Source, IReadOnlyList<FenceField
         new("waiting[].text"), new("lastTerminal"), new("question.choices[]"), new("refusal.detail"), new("lastFailure.detail"), new("recovery.reason"), new("recovery.check.what"), new("recovery.check.found"), new("recovery.check.question"),
         new("agent.waiting[].text"), new("agent.lastTerminal"), new("agent.question.choices[]"), new("agent.refusal.detail"), new("agent.lastFailure.detail"), new("agent.recovery.reason"), new("agent.recovery.check.what"), new("agent.recovery.check.found"), new("agent.recovery.check.question"),
         new("links[].reference"), new("links[].from"),
+        // why: only a person writes the column's guidance, so it stays plain; its workflows' words are anyone's (issue 6858)
+        new("workflows[].purpose"), new("workflows[].inputs[].name"),
         new("replies[].text"), new("replies[].caller"), new("reply.question"), new("reply.observed"), new("reply.choices[]"), new("reply.recommended"), new("reply.lastMessage"), new("reply.waiting[].text"), new("reply.waiting[].from"), new("history[].title"), new("history[].issueKey"), new("history[].reason"), new("history[].from"), new("history[].target"), new("history[].replaced"),
     ]);
 

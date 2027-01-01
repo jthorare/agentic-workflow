@@ -1,6 +1,6 @@
 # iOS Simulator Bootstrap (shared)
 
-Canonical XcodeBuildMCP simulator boot/build/launch sequence and UI-automation capability probe. Referenced by verify-ios, design-verify-ios, design-mockup-ios, verify-app.
+Canonical XcodeBuildMCP simulator boot/build/launch sequence and UI-automation capability probe. Referenced by verify-app (`references/ios.md`), design-verify (`references/ios.md`), and design-mockup-ios.
 Referenced via: SHARED_DIR pattern (CD2).
 
 ## Canonical sequence

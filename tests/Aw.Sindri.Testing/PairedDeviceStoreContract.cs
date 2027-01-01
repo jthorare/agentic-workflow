@@ -9,7 +9,7 @@ namespace Aw.Sindri.Testing;
 /// The pairing and revoke rules every <see cref="IPairedDeviceStore"/> honours (boards PR 13; model specs/tla/RemotePairing), run against the fake and the SQLite store:
 /// a code pairs one device, wrong codes change nothing, it expires, a new code retires the old one, and a revoked device stays found but not live.
 /// </summary>
-public abstract class PairedDeviceStoreContract
+public abstract partial class PairedDeviceStoreContract
 {
     private const string Owner = "human:cli";
     private static readonly TimeSpan _life = TimeSpan.FromMinutes(5);

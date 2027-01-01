@@ -3,6 +3,7 @@ using System.Text.Json;
 using Aw.Context.Core;
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Features.Boards;
 using ModelContextProtocol.Protocol;
@@ -25,6 +26,14 @@ internal static partial class BoardTools
 
     /// <summary>board_archive's name.</summary>
     internal const string Archive = "board_archive";
+
+    private static readonly string[] _bindingSaveNames =
+    [
+        "board", "column", "event", "workflow", "actionName", "outcomeDestination", "id",
+        "hasIssue", "hasPr", "issueKeyPrefix", "sourceKind", "titleContains",
+        "skills", "workflows", "outcomeRoutes", "maxAutoEntries",
+        "memoryNames", "memoryLimit", "clearMemoryNames",
+    ];
 
     private static async ValueTask<CallToolResult> CallBindingsList(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
@@ -65,26 +74,48 @@ internal static partial class BoardTools
 
     private static Result<SaveBoardBindingRequest> ReadSaveBinding(IDictionary<string, JsonElement>? arguments)
     {
-        var refused = McpArguments.Only(BindingSave, arguments, "board", "column", "event", "workflow", "actionName", "outcomeDestination", "id", "hasIssue", "hasPr", "issueKeyPrefix", "sourceKind", "titleContains", "skills");
+        var refused = McpArguments.Only(BindingSave, arguments, _bindingSaveNames);
         var board = McpArguments.RequiredString(BindingSave, arguments, "board", "brd_0123456789abcdef");
         var column = McpArguments.RequiredString(BindingSave, arguments, "column", "In Progress");
         var ev = McpArguments.RequiredString(BindingSave, arguments, "event", "enter");
         var skills = ReadColumnSkills(arguments);
-        // why: a rule holds either a workflow or a column's skills
-        var workflow = arguments?.ContainsKey("skills") == true
+        var offered = ReadOffered(arguments);
+        var memory = ReadMemorySettings(arguments);
+        // why: a rule holds either a workflow or a column's own rule (skills, workflows, or memories)
+        var workflow = IsColumnRuleCall(arguments)
             ? McpArguments.OptionalString(BindingSave, arguments, "workflow")
             : McpArguments.RequiredString(BindingSave, arguments, "workflow", "bug-to-pr").Map(static w => (string?)w);
         var actionName = McpArguments.OptionalString(BindingSave, arguments, "actionName");
         var outcome = McpArguments.OptionalString(BindingSave, arguments, "outcomeDestination");
         var id = McpArguments.OptionalString(BindingSave, arguments, "id");
+        var routes = ReadOutcomeRoutes(arguments);
+        var limit = McpArguments.OptionalLong(BindingSave, arguments, "maxAutoEntries", min: 1, max: BoardAutoChain.MostEntries);
         var filter = ReadBindingFilter(arguments);
-        if (McpArguments.FirstError(refused, McpArguments.Failed(board), McpArguments.Failed(column), McpArguments.Failed(ev), McpArguments.Failed(workflow), McpArguments.Failed(actionName), McpArguments.Failed(outcome), McpArguments.Failed(id), McpArguments.Failed(filter), McpArguments.Failed(skills)) is { } error)
+        var error = McpArguments.FirstError(
+            refused, McpArguments.Failed(board), McpArguments.Failed(column), McpArguments.Failed(ev), McpArguments.Failed(workflow),
+            McpArguments.Failed(actionName), McpArguments.Failed(outcome), McpArguments.Failed(id), McpArguments.Failed(filter),
+            McpArguments.Failed(skills), McpArguments.Failed(offered), McpArguments.Failed(routes), McpArguments.Failed(limit),
+            McpArguments.Failed(memory));
+        if (error is not null)
         {
             return error;
         }
 
-        return new SaveBoardBindingRequest(board.Value, column.Value, ev.Value, workflow.Value, actionName.Value, filter.Value, InputMap: null, outcome.Value, id.Value, skills.Value);
+        return new SaveBoardBindingRequest(
+            board.Value, column.Value, ev.Value, workflow.Value, actionName.Value, filter.Value,
+            InputMap: null, outcome.Value, id.Value, skills.Value, (int?)limit.Value, routes.Value)
+        {
+            Workflows = offered.Value,
+            MemoryNames = memory.Value.Names,
+            MemoryLimit = memory.Value.Limit,
+            ClearMemoryNames = memory.Value.Clear,
+        };
     }
+
+    private static bool IsColumnRuleCall(IDictionary<string, JsonElement>? arguments) =>
+        arguments is not null
+        && (arguments.ContainsKey("skills") || arguments.ContainsKey("workflows")
+            || arguments.ContainsKey("memoryNames") || arguments.ContainsKey("memoryLimit") || arguments.ContainsKey("clearMemoryNames"));
 
     private static Result<BoardBindingFilter?> ReadBindingFilter(IDictionary<string, JsonElement>? arguments)
     {
@@ -127,27 +158,28 @@ internal static partial class BoardTools
 
     private static async ValueTask<CallToolResult> CallSettingsUpdate(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)
     {
-        var refused = McpArguments.Only(SettingsUpdate, arguments, "board", "autoMove");
+        var refused = McpArguments.Only(SettingsUpdate, arguments, "board", "autoMove", "maxConcurrentAgents");
         var board = McpArguments.RequiredString(SettingsUpdate, arguments, "board", "brd_0123456789abcdef");
         var autoMove = McpArguments.OptionalBool(SettingsUpdate, arguments, "autoMove");
-        if (McpArguments.FirstError(refused, McpArguments.Failed(board), McpArguments.Failed(autoMove)) is { } error)
+        var limit = McpArguments.OptionalLong(SettingsUpdate, arguments, "maxConcurrentAgents", min: 0, max: int.MaxValue);
+        if (McpArguments.FirstError(refused, McpArguments.Failed(board), McpArguments.Failed(autoMove), McpArguments.Failed(limit)) is { } error)
         {
             return McpResults.Failure(services, error);
         }
 
-        if (autoMove.Value is not { } flag)
+        if (autoMove.Value is null && limit.Value is null)
         {
-            return McpResults.Failure(services, ContextErrors.McpArgumentsInvalid.With($"{SettingsUpdate} needs 'autoMove' (true or false) (fix: call with {{\"board\": \"{board.Value}\", \"autoMove\": true}})"));
+            return McpResults.Failure(services, ContextErrors.McpArgumentsInvalid.With($"{SettingsUpdate} needs 'autoMove' (true or false) or 'maxConcurrentAgents' (0 for no limit) (fix: call with {{\"board\": \"{board.Value}\", \"autoMove\": true}})"));
         }
 
         var updated = await services.GetRequiredService<IService<SetBoardSettingsRequest, BoardSettingsResponse>>()
-            .Handle(new SetBoardSettingsRequest(board.Value, flag), ct).ConfigureAwait(false);
+            .Handle(new SetBoardSettingsRequest(board.Value, autoMove.Value, (int?)limit.Value), ct).ConfigureAwait(false);
         if (updated.IsSuccess)
         {
             _ = await CatchUp(services, updated.Value.Sequence, ct).ConfigureAwait(false);
         }
 
-        return McpResults.From(services, updated, static r => string.Create(CultureInfo.InvariantCulture, $"board {r.Board.Id.Value} autoMove={(r.Board.AutoMove ? "on" : "off")} (seq {r.Sequence})"), FencePlan.BoardCreated);
+        return McpResults.From(services, updated, static r => string.Create(CultureInfo.InvariantCulture, $"{r.Line()} (seq {r.Sequence})"), FencePlan.BoardCreated);
     }
 
     private static async ValueTask<CallToolResult> CallArchive(IServiceProvider services, IDictionary<string, JsonElement>? arguments, CancellationToken ct)

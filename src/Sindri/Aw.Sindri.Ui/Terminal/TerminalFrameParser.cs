@@ -13,12 +13,17 @@ internal static class TerminalFrameParser
     /// <summary>Parses a frame that arrived as lines plus its status, as the terminal WebSocket's frame message carries it.</summary>
     /// <param name="lines">One ANSI line per row, no line endings.</param>
     /// <param name="info">The cursor, size and pane state.</param>
+    /// <param name="preserveColumns">For a scrollable Rex pane, take the width of the captured cells instead of the viewport.</param>
     /// <returns>The grid.</returns>
-    internal static TerminalGrid Parse(IReadOnlyList<string> lines, TerminalStatus info)
+    internal static TerminalGrid Parse(IReadOnlyList<string> lines, TerminalStatus info, bool preserveColumns = false)
     {
         var pen = new TerminalPen();
         var rows = lines.Select(line => TerminalRowParser.Parse(line, pen)).ToList();
-        var width = info.Width ?? Math.Max(1, rows.Count == 0 ? 1 : rows.Max(r => r.Count));
+        var width = info.Width ?? Math.Max(1, rows.Count == 0 ? 1 : rows.Max(static r => r.Count));
+        if (preserveColumns && rows.Count > 0)
+        {
+            width = Math.Clamp(rows.Max(static r => r.Count), 1, TerminalStatus.MaxColumns);
+        }
         var height = info.Height ?? Math.Max(1, rows.Count);
         while (rows.Count < height)
         {

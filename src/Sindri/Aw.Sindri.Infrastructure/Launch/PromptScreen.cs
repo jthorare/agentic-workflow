@@ -6,7 +6,7 @@ namespace Aw.Sindri.Infrastructure.Launch;
 
 /// <summary>What a screen captured with its styles shows of an agent's prompt.</summary>
 /// <param name="Text">The screen without its styles.</param>
-/// <param name="Typed">For Claude Code: what somebody typed in the input box, without white space and without the prompt Claude suggests there in dim text. Null when no such box shows.</param>
+/// <param name="Typed">For Claude Code and Antigravity: what somebody typed in the input box, without white space and without the prompt suggested there in dim or muted text. Null when no such box shows.</param>
 /// <param name="Mode">The mode of its vim keys, named under the box.</param>
 internal sealed partial record PromptScreen(string Text, string? Typed, PromptMode Mode)
 {
@@ -14,7 +14,6 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
     private const char Dim = 'd';
     private const char Reverse = 'r';
     private const string Placeholder = "Try\"";
-    private const string ScrolledAway = "\u2191";
 
     /// <summary>Reads a capture.</summary>
     /// <param name="styled">The captured text with its escape sequences.</param>
@@ -23,21 +22,24 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
     {
         var (text, styles) = Unstyle(styled);
         var rows = text.Split('\n');
-        // why: Codex's box has another mark
-        if (AgentInputBox.Find(rows) is not { } box || rows[box.Start].StartsWith('\u203A'))
+        if (AgentInputBox.Find(rows) is not { } box)
         {
             return new PromptScreen(text, Typed: null, PromptMode.Unnamed);
         }
 
-        // why: only a long text scrolls a box, so it is somebody's, whatever the rows in sight show
-        if (AgentInputBox.IsScrolled(rows[box.Start - 1]))
+        var claude = rows[box.Start].StartsWith('❯');
+        var marked = claude || AgentInputBox.IsAntigravityPrompt(rows[box.Start]);
+        var scrolled = AgentInputBox.IsScrolledRule(rows[box.Start - 1]);
+        if (!marked && !scrolled)
         {
-            return new PromptScreen(text, ScrolledAway, Named(rows[box.End..]));
+            return new PromptScreen(text, Typed: null, PromptMode.Unnamed);
         }
 
-        var from = rows.Take(box.Start).Sum(static r => r.Length + 1) + 1;   // behind the mark
-        var length = rows[box.Start..box.End].Sum(static r => r.Length + 1) - 2;
-        return new PromptScreen(text, ByHand(text.AsSpan(from, length), styles.AsSpan(from, length)), Named(rows[box.End..]));
+        var skip = scrolled ? 0 : 1;   // behind the mark when the first row is still visible
+        var from = rows.Take(box.Start).Sum(static r => r.Length + 1) + skip;
+        var length = rows[box.Start..box.End].Sum(static r => r.Length + 1) - 1 - skip;
+        var typed = ByHand(text.AsSpan(from, length), styles.AsSpan(from, length), claude);
+        return new PromptScreen(text, scrolled && typed.Length == 0 ? "\u2191" : typed, Named(rows[box.End..]));
     }
 
     /// <summary>A capture's text with every dim character blanked.</summary>
@@ -59,7 +61,7 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
         return below.Any(static r => r.Contains("-- VISUAL", StringComparison.Ordinal)) ? PromptMode.Visual : PromptMode.Unnamed;
     }
 
-    private static string ByHand(ReadOnlySpan<char> text, ReadOnlySpan<char> styles)
+    private static string ByHand(ReadOnlySpan<char> text, ReadOnlySpan<char> styles, bool claude)
     {
         var typed = new StringBuilder();
         var last = Normal;
@@ -84,7 +86,7 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
         // why: when Claude draws the cursor itself, the first letter of its suggestion is in reverse video and not dim (issue 5440)
         var cursor = suggested && typed.Length == 1 && last == Reverse;
         var words = typed.ToString();
-        return cursor || words.StartsWith(Placeholder, StringComparison.Ordinal) ? string.Empty : words;
+        return claude && (cursor || words.StartsWith(Placeholder, StringComparison.Ordinal)) ? string.Empty : words;
     }
 
     // the text, and the style of each of its characters
@@ -92,14 +94,14 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
     {
         var text = new StringBuilder(styled.Length);
         var styles = new StringBuilder(styled.Length);
-        var (dim, reverse, at) = (false, false, 0);
+        var (dim, muted, reverse, at) = (false, false, false, 0);
         foreach (Match escape in Escape.Matches(styled))
         {
             Add(styled.AsSpan(at, escape.Index - at));
             at = escape.Index + escape.Length;
             if (escape.Groups["sgr"] is { Success: true } sgr)
             {
-                (dim, reverse) = Style(sgr.Value.Split(';'), dim, reverse);
+                (dim, muted, reverse) = Style(sgr.Value.Split(';'), dim, muted, reverse);
             }
         }
 
@@ -113,7 +115,7 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
                 if (c is '\n' or '\t' || !char.IsControl(c))
                 {
                     _ = text.Append(c);
-                    _ = styles.Append(StyleOf(dim, reverse));
+                    _ = styles.Append(StyleOf(dim || muted, reverse));
                 }
             }
         }
@@ -129,18 +131,24 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
         return reverse ? Reverse : Normal;
     }
 
-    private static (bool Dim, bool Reverse) Style(string[] codes, bool dim, bool reverse)
+    private static (bool Dim, bool Muted, bool Reverse) Style(string[] codes, bool dim, bool muted, bool reverse)
     {
         for (var i = 0; i < codes.Length; i++)
         {
-            var code = Number(codes[i]);
+            var colon = codes[i].IndexOf(':', StringComparison.Ordinal);
+            var code = Number(colon >= 0 ? codes[i][..colon] : codes[i]);
             dim = Turned(dim, code, on: 2, off: 22);
+            muted = Muted(muted, code);
             reverse = Turned(reverse, code, on: 7, off: 27);
-            i += code is 38 or 48 or 58 ? ColorLength(codes, i + 1) : 0;
+            i += colon < 0 && code is 38 or 48 or 58 ? ColorLength(codes, i + 1) : 0;
         }
 
-        return (dim, reverse);
+        return (dim, muted, reverse);
     }
+
+    // why: Antigravity draws its empty-box placeholder in bright black (SGR 90) rather than SGR 2 dim
+    private static bool Muted(bool was, int code) =>
+        code == 90 || (was && code is not (0 or (>= 30 and <= 39) or (>= 91 and <= 97)));
 
     private static int Number(string code)
     {

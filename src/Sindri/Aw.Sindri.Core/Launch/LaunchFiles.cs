@@ -112,6 +112,9 @@ public static class LaunchFiles
     /// <summary>Appended to the launch id: the line Sindri is typing into the session by itself, so the prompt hook marks it as nobody's.</summary>
     public const string SindriLineSuffix = ".sindri-line";
 
+    /// <summary>Appended to the launch id: the brief of the card's column, which the prompt hook prints with exactly the text it was written for (issue 6858).</summary>
+    public const string BriefSuffix = ".brief";
+
     /// <summary>Appended to the launch id: present once Sindri typed a line by itself, so no other mark stands in for a prompt of the owner.</summary>
     public const string SindriPromptedSuffix = ".sindri-prompted";
 

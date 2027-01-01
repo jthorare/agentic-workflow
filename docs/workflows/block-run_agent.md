@@ -9,7 +9,9 @@ Group: AI. Type: `run_agent`. Start one agent session that works in a repo and r
 | `repo` | text | yes | The profile repo the agent works in. |
 | `prompt` | text | yes | What to do. It may hold references. |
 | `readOnlyRepos` | list of text | no | Repos the agent may read and never write. Not with agent `codex`, `antigravity` or `agy`. |
-| `agent` | text | no | `claude-code`, `codex`, `cursor`, `antigravity` or `agy` (alias for `antigravity`). Left out: the profile's `workflow.agent.target`. |
+| `agent` | text | no | `claude-code`, `codex`, `cursor`, `antigravity` or `agy` (alias for `antigravity`). Left out or empty: the profile's `workflow.agent.target`. The editor offers a list whose first line, "The order decides", is the empty value. The check names an agent that Sindri doesn't know, and the name stays in the file. |
+| `model` | text | no | The model the agent starts with, such as `opus`. Name the `agent` too: a model belongs to one agent, and the check refuses a model without it. Sindri keeps an unknown name and does not check it: another computer may know it. The check refuses a name that starts with `-` or holds a line break. Risky work such as Terraform still needs a strong model. While the pick is on, the profile's `workflow.agent.cap` and `workflow.agent.pin` hold too. A model outside them, or one that the agent doesn't list, then parks the step with `SND-MODEL-003`. The message names each limit. Left out or empty: the model that Sindri picks, or the agent's own default. A step that moves to another agent drops it. |
+| `effort` | text | no | Kept in the file. It does nothing yet. |
 | `outputs` | object | no | The fields the agent reports, by name, each with a type. |
 | `timeout` | text | no | How long the node may run, such as `45m`. A whole number and `m`, `h` or `d`. Default `2h`. |
 | `connections` | list of text | no | The connections the agent may reach. Each one opens its hosts in the sandbox. |

@@ -123,6 +123,9 @@
 /home/owner/.agentic-workflow/heavy-light-cap
 /home/owner/.agentic-workflow/heavy-light-cap
 --ro-bind-try
+/home/owner/.agentic-workflow/heavy-registry.json
+/home/owner/.agentic-workflow/heavy-registry.json
+--ro-bind-try
 /home/owner/.agentic-workflow/policy
 /home/owner/.agentic-workflow/policy
 --ro-bind-try

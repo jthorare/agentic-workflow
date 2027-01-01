@@ -18,7 +18,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="inspector">Whether a folder is still there.</param>
 /// <param name="changes">Reads a tree's changed files.</param>
 /// <param name="cache">What the last passes read.</param>
-/// <param name="log">Where a skipped tree is named.</param>
+/// <param name="log">Where a skipped tree is named, once per reason until it is read again.</param>
 internal sealed partial class WorktreeScanner(IWorktreeRegistry registry, IViewReader views, IWorktreeInspector inspector, IWorktreeChanges changes, WorktreeChangeCache cache, ILogger<WorktreeScanner> log)
 {
     /// <summary>The most trees one pass looks at (the packet's per-tick cap).</summary>
@@ -60,7 +60,7 @@ internal sealed partial class WorktreeScanner(IWorktreeRegistry registry, IViewR
             }
             else
             {
-                Skipped(log, tree.Path, "its HEAD can't be read");
+                Skip(tree, "its HEAD can't be read");
                 Unread(tree, before, now);
             }
         }
@@ -101,12 +101,22 @@ internal sealed partial class WorktreeScanner(IWorktreeRegistry registry, IViewR
         var read = await changes.Changed(tree.Path, tree.BaseCommit, cancellationToken).ConfigureAwait(false);
         if (read.IsError)
         {
-            Skipped(log, tree.Path, read.Error.Message);
+            Skip(tree, read.Error.Message);
             Failed(tree, before, stamp, now);
             return;
         }
 
         cache.Put(new WorktreeScan(tree.Ref, tree.RepoRoot, tree.Path, tree.Branch, stamp, now, now, read.Value ?? []));
+        cache.Readable(tree.Ref);
+    }
+
+    // why: a tree git can't read stays that way for days, and a line every 30 s for each filled the log (#5742). Said once per reason, and again after a good read
+    private void Skip(ManagedWorktree tree, string reason)
+    {
+        if (cache.NewSkip(tree.Ref, reason))
+        {
+            Skipped(log, tree.Path, reason);
+        }
     }
 
     // why: a read that fails with a good stamp is not tried again until the stamp moves or the safety read comes due (10 to 20 minutes), so a tree git can't read never takes a slot of every tick. The old files stay

@@ -9,6 +9,7 @@ using Aw.Context.Infrastructure;
 using Aw.Kernel.Telemetry;
 using Aw.RemoteLink.Features;
 using Aw.RemoteLink.Infrastructure;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Doctor;
 using Aw.Sindri.Core.Graph;
@@ -17,6 +18,7 @@ using Aw.Sindri.Core.Graph.Validation;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Registration;
+using Aw.Sindri.Core.Secrets;
 using Aw.Sindri.Features;
 using Aw.Sindri.Host.Evolution;
 using Aw.Sindri.Host.Executor;
@@ -27,8 +29,7 @@ using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Registration;
 using Aw.Sindri.Infrastructure.Sandbox.Launch;
-using Aw.Sindri.Infrastructure.Workflows;
-using Aw.Sindri.Ui.Phone.Http;
+using Aw.Sindri.Infrastructure.Workflows.DevServer;
 using Aw.Transcripts.Infrastructure;
 
 namespace Aw.Sindri.Host;
@@ -43,6 +44,10 @@ internal static partial class Composition
     internal static System.Diagnostics.ProcessStartInfo StartChild(string fileName, IEnumerable<string>? arguments = null) =>
         ChildEnvironment.Start(fileName, arguments);
 
+    /// <summary>Ends this process at once with <paramref name="code"/> (Infrastructure's '_exit'): serve's last resort.</summary>
+    /// <param name="code">The exit code.</param>
+    internal static void EndProcess(int code) => Infrastructure.Locks.Libc.EndProcess(code);
+
     /// <summary>The state directory (AW_SINDRI_HOME or its default), for the Host code that runs before or beside the container.</summary>
     /// <param name="environment">Reads an environment variable.</param>
     /// <returns>The directory's path.</returns>
@@ -52,22 +57,36 @@ internal static partial class Composition
     /// <param name="path">The folder.</param>
     internal static void OwnerFolder(string path) => OwnerOnly.EnsureDirectory(path);
 
+    /// <summary>
+    /// Sindri's telemetry options. ASP.NET Core and the generic host log at warning and above unless AW_LOG_LEVEL asks for debug or trace: at information they wrote
+    /// four lines for each request, and the app, the session wrappers and the agents ask all day (#5742: 88% of a 1 GB serve.log).
+    /// </summary>
+    /// <param name="environment">Reads an environment variable.</param>
+    /// <param name="clock">The clock.</param>
+    /// <returns>The options.</returns>
+    internal static TelemetryOptions Telemetry(Func<string, string?> environment, TimeProvider clock) =>
+        TelemetryOptions.FromEnvironment("sindri", environment, clock) with { QuietCategories = ["Microsoft.AspNetCore", "Microsoft.Hosting"] };
+
     internal static IServiceCollection Compose(IServiceCollection services, Func<string, string?> environment, TimeProvider clock)
+        => ComposeWith(services, environment, clock, SindriInfrastructureServiceCollectionExtensions.CreateSecretPointers(environment, clock));
+
+    // One resolver for Sindri and for Context: it remembers keychain answers, so a second one would keep a token the first one was told to drop.
+    private static IServiceCollection ComposeWith(IServiceCollection services, Func<string, string?> environment, TimeProvider clock, ISecretPointers secrets)
         => services
             .AddSingleton(clock)
             .AddSingleton<Func<string, IEnumerable<string>, IReadOnlyDictionary<string, string?>?, System.Diagnostics.ProcessStartInfo>>(ChildEnvironment.Start)
             .AddSingleton<Endpoints.HandoffRateLimit>().AddSingleton<Endpoints.IHandoffPeer, Endpoints.ConnectionHandoffPeer>()   // where POST /sindri/handoff came from (#2258 PR 12)
             .AddSingleton(SindriJson.CreateOptions())
-            .AddKernelTelemetry(TelemetryOptions.FromEnvironment("sindri", environment, clock))   // JSON lines on stderr (AW_LOG_LEVEL); exports off
+            .AddKernelTelemetry(Telemetry(environment, clock))   // JSON lines on stderr (AW_LOG_LEVEL); exports off
             .AddSindriCore()
             .AddSindriFeatures()
-            .AddSindriInfrastructure(environment)
+            .AddSindriInfrastructure(environment, secrets)
             .AddProfileRecheck()   // wraps the profile writer ports Infrastructure just registered: Sindri's own writes record a profile check at once (#1826)
             .AddSindriPlatformSandbox(environment)   // SB-5a: the one switch (bubblewrap on Linux, UnavailableSandbox elsewhere)
             .AddSindriWorkflows(environment, ChildEnvironment.Start)   // the Temporal dev server serve keeps beside itself (engine spec rev 8 §0), the worker and 'workflow complete'
             .AddContextCore()
             .AddContextFeatures()
-            .AddContextInfrastructure(ContextEnvironment(environment))   // context engine: $AW_SINDRI_HOME/context (compose edge); pointers resolve here
+            .AddContextInfrastructure(ContextEnvironment(environment, secrets))   // context engine: $AW_SINDRI_HOME/context (compose edge); pointers resolve here
             .AddCodeIndexFeatures().AddRemoteConnect(environment)
             .AddCodeIndexInfrastructure(environment)   // the code index: $AW_SINDRI_HOME/code-index (compose edge)
             .AddTranscriptsInfrastructure(environment)   // the local agent transcripts (compose edge): ~/.claude, ~/.codex, ~/.cursor and the agent homes, read-only
@@ -91,15 +110,14 @@ internal static partial class Composition
             .AddPullRequests(environment)   // IPullRequests over the forge the approved profile names (workflow.forge; compose edge to Aw.Forge.Infrastructure in Forge/ForgeAdapters)
             .AddScoped<IDoctorChecks, ForgeHostsDoctorChecks>().AddScoped<IDoctorChecks, Skills.SkillsDoctorChecks>()   // the 'forge:hosts' row (issue 6849) and the 'skills:' rows (skill flows spec §3.2)
             .AddEvolution(environment, StartChild).AddSindriHost().AddSindriRemote(environment, StateHome(environment), StartChild).AddMateForwarder()
-            .AddSingleton(static sp => new ExecutorSettings(sp.GetRequiredService<SindriSettings>().Home))   // the Executor layer (#5510): nothing runs unless scripts/install-executor.sh turned it on
-            .AddHostedService<ExecutorService>()
-            .AddScoped<IDoctorChecks, ExecutorDoctorChecks>();
+            .AddScoped<IDoctorChecks>(sp => new ExecutorDoctorChecks(   // the 'executor' row (#5510): none unless scripts/install-executor.sh turned the gateway on
+                new ExecutorSettings(sp.GetRequiredService<SindriSettings>().Home, ExecutorSettings.DataDirOf(environment)), ExecutorDoctorChecks.LoopbackClient));
 
     /// <summary>What 'sindri remote connect' needs (compose edge).</summary>
     private static IServiceCollection AddRemoteConnect(this IServiceCollection services, Func<string, string?> environment)
         => services
             .AddRemoteLinkAnswers()
-            .AddSingleton<Aw.RemoteLink.Core.ILinkHttp>(static sp => new ForwardedHttp(sp.GetRequiredService<TimeProvider>()))
+            .AddRemoteLinkForwardedHttp(SindriRoutes.RemoteService, SindriRoutes.AppReady, SindriRoutes.AppPair, SindriRoutes.Ping)
             .AddRemoteLinkOpenSshInfrastructure(Infrastructure.Tunnel.TunnelSettings.ConfigFile(environment));   // 'sindri remote connect' (compose edge)
 
     /// <summary>
@@ -116,7 +134,7 @@ internal static partial class Composition
             .AddSingleton(clock)
             .AddSingleton<Func<string, IEnumerable<string>, IReadOnlyDictionary<string, string?>?, System.Diagnostics.ProcessStartInfo>>(ChildEnvironment.Start)
             .AddSingleton(SindriJson.CreateOptions())
-            .AddDeferredKernelTelemetry(TelemetryOptions.FromEnvironment("sindri", environment, clock))   // a client verb neither logs nor starts a span, so nothing starts until needed (#3727); an unknown AW_LOG_LEVEL still warns at once, as Compose's does
+            .AddDeferredKernelTelemetry(Telemetry(environment, clock))   // a client verb neither logs nor starts a span, so nothing starts until needed (#3727); an unknown AW_LOG_LEVEL still warns at once, as Compose's does
             .AddSindriClientInfrastructure(environment);
 
     /// <summary>
@@ -125,7 +143,8 @@ internal static partial class Composition
     /// reads the keychain; every other name reads <paramref name="environment"/>.
     /// </summary>
     /// <param name="environment">The process environment (Environment.GetEnvironmentVariable in Program.cs, a lambda in tests).</param>
+    /// <param name="secrets">The process's one resolver.</param>
     /// <returns>The wrapped environment function.</returns>
-    internal static Func<string, string?> ContextEnvironment(Func<string, string?> environment)
-        => SecretPointerEnvironment.Over(environment, SindriInfrastructureServiceCollectionExtensions.CreateSecretPointers(environment));
+    internal static Func<string, string?> ContextEnvironment(Func<string, string?> environment, ISecretPointers secrets)
+        => SecretPointerEnvironment.Over(environment, secrets);
 }

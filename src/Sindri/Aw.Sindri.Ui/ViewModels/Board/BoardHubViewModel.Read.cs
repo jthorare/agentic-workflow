@@ -71,7 +71,7 @@ internal sealed partial class BoardHubViewModel
                 FollowDecision();
             }
 
-            ApplyLoadedBindings(board, asked, await bindingsTask.ConfigureAwait(true));
+            await TakeBindingsAsync(url, board, asked, bindingsTask, cancellationToken).ConfigureAwait(true);
             await workflowsTask.ConfigureAwait(true);
             return;
         }
@@ -165,7 +165,7 @@ internal sealed partial class BoardHubViewModel
 
         if (!string.Equals(_drawn, composed.Board.Id, StringComparison.Ordinal))
         {
-            Clear();   // another board: none of the last one's cards and columns stay
+            StartBoard(composed.Board.Id);   // another board: none of the last one's cards and columns stay
         }
 
         (_drawn, _shown) = (composed.Board.Id, signature);
@@ -190,8 +190,9 @@ internal sealed partial class BoardHubViewModel
         RecomputeStripMetrics();
         SyncDetailChat(SelectedCard);
         _ = LoadReplies(CancellationToken.None);
+        _ = LoadProof(CancellationToken.None);
         Changed(nameof(LeftBehind), nameof(LeftBehindText), nameof(LeftBehindName), nameof(IsRadarMuted), nameof(VisibleCards), nameof(ShowsRadarEmpty), nameof(ShowsRadarPill), nameof(IsStale));
-        RefreshLinkPr();
+        RefreshLinks();
     }
 
     // every card the board shows, and how many of them are only a pull request

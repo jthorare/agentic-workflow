@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Graph.Validation;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Boards;
@@ -25,13 +26,20 @@ public sealed class BoardWriteBlocksTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    internal static WorkflowBoardWriter Writer(BoardCardsHarness h, ICardAutomationGate? gate = null, CommandGateLock? commandGate = null)
+    internal static WorkflowBoardWriter Writer(BoardCardsHarness h, ICardAutomationGate? gate = null, CommandGateLock? commandGate = null, IBoardBindingDispatcher? dispatcher = null, ICardRuns? runs = null)
     {
         var cardGate = gate ?? new CardAutomationGate(h.Boards.Views.Views, h.Boards.Slice.Store, h.Boards.Views.Progress);
         var creator = new WorkflowBoardCreator(h.Boards.Create(), h.Boards.Slice.Callers, new CommandGateAccess(commandGate ?? new CommandGateLock(), h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Views.Progress);
-        var upserter = new WorkflowBoardCardUpserter(new UpsertBoardCardService(h.Cards(cardGate), h.Boards.Slice.Callers), h.Boards.Slice.Callers, cardGate, h.Boards.Views.Views, h.Boards.Slice.Store, h.Boards.Views.Progress);
+        var upserter = new WorkflowBoardCardUpserter(
+            new UpsertBoardCardService(h.Cards(cardGate), h.Boards.Slice.Callers),
+            h.Cards(cardGate),
+            h.Boards.Slice.Callers,
+            cardGate,
+            h.Boards.Views.Views,
+            h.Boards.Slice.Store,
+            h.Boards.Views.Progress);
         var linker = new WorkflowBoardCardLinker(h.Cards(cardGate), h.Boards.Slice.Callers, cardGate);
-        return new WorkflowBoardWriter(creator, upserter, linker);
+        return new WorkflowBoardWriter(creator, upserter, linker, new WorkflowBoardCardMover(h.Cards(cardGate), h.Boards.Slice.Callers, cardGate, h.Boards.Slice.Clock, dispatcher, runs));
     }
 
     [Fact]
@@ -107,6 +115,41 @@ public sealed class BoardWriteBlocksTests
     }
 
     [Fact]
+    public async Task Board_card_upsert_hands_on_the_notes_and_cuts_them_at_the_cards_limit()
+    {
+        var port = new FakeBoardWritePort();
+        var board = (await port.CreateBoard(new BoardToCreate("Work"), Token)).Value.BoardId;
+        var block = new BoardCardUpsertBlock(port);
+
+        foreach (var notes in new[] { " Ledger scan is slow ", new string('x', 9_000), "  " })
+        {
+            var config = new JsonObject { ["board"] = board.Value, ["title"] = "Slow", ["localKey"] = "slow-1", ["notes"] = notes };
+            var ok = await block.Execute(BlockFakes.Context(config), Token);
+            Assert.True(ok.IsSuccess, ok.IsError ? ok.Error.ToString() : null);
+        }
+
+        Assert.Equal("Ledger scan is slow", port.Cards[0].Notes);
+        Assert.Equal(8_000, port.Cards[1].Notes!.Length);
+        Assert.EndsWith("\n(cut)", port.Cards[1].Notes, StringComparison.Ordinal);
+        Assert.Null(port.Cards[2].Notes);
+    }
+
+    [Fact]
+    public async Task A_workflow_upsert_stores_its_notes_on_the_card_as_service_workflow()
+    {
+        var h = await BoardCardsHarness.Start();
+        var writer = Writer(h);
+
+        var slow = new BoardCardToUpsert(BoardCardsHarness.Work, "Slow", LocalKey: "slow-1", Notes: "Ledger scan is slow");
+        var card = (await writer.UpsertCard(slow, Token)).Value;
+        await h.Boards.CatchUp();
+
+        Assert.Equal("Ledger scan is slow", (await h.Cards().Get(card.CardId, Token)).Value!.Card.Notes);
+        var noted = Assert.Single(h.Boards.Slice.Store.Events, static e => e.Envelope.Type == EventTypes.BoardCardDetailsSet);
+        Assert.Equal("service:workflow", noted.Envelope.Actor);
+    }
+
+    [Fact]
     public void Graph_validator_rejects_invalid_board_create_and_board_card_upsert_configs()
     {
         var port = new FakeBoardWritePort();
@@ -137,6 +180,24 @@ public sealed class BoardWriteBlocksTests
         Assert.Contains(bothKeysResult.Findings, static f => f.Field == "config.localKey");
         Assert.False(missingNameResult.Passed);
         Assert.Contains(missingNameResult.Findings, static f => f.Field == "config.name");
+    }
+
+    [Fact]
+    public async Task Board_create_block_makes_a_board_with_its_columns_and_refuses_what_is_no_list()
+    {
+        var h = await BoardCardsHarness.Start();
+        var block = new BoardCreateBlock(Writer(h));
+
+        var made = await block.Execute(BlockFakes.Context(new JsonObject { ["name"] = "Fix bugs", ["columns"] = new JsonArray("Backlog", " Fix", "Done") }), Token);
+        await h.Boards.CatchUp();
+        var text = await block.Execute(BlockFakes.Context(new JsonObject { ["name"] = "Text", ["columns"] = "Backlog, Done" }), Token);
+        var number = await block.Execute(BlockFakes.Context(new JsonObject { ["name"] = "Number", ["columns"] = new JsonArray("Backlog", 2) }), Token);
+        var one = await block.Execute(BlockFakes.Context(new JsonObject { ["name"] = "One", ["columns"] = new JsonArray("Backlog") }), Token);
+
+        Assert.True(made.IsSuccess, made.IsError ? made.Error.ToString() : null);
+        Assert.Equal(["Backlog", "Fix", "Done"], h.Boards.Created()[^1].Columns, StringComparer.Ordinal);
+        Assert.All([text, number, one], static r => Assert.True(r.IsError));
+        Assert.Equal((SindriErrors.GraphBlockFailed.Code, SindriErrors.GraphBlockFailed.Code, SindriErrors.InvalidInput.Code), (text.Error.Code, number.Error.Code, one.Error.Code));
     }
 
     [Fact]

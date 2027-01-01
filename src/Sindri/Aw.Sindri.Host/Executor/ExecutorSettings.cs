@@ -1,18 +1,21 @@
 namespace Aw.Sindri.Host.Executor;
 
 /// <summary>
-/// Where the Executor layer keeps its two files under the Sindri home. It is on only while <see cref="MarkerPath"/> exists, which
-/// scripts/install-executor.sh writes and removes; without it serve opens no listener and doctor adds no row.
+/// Where doctor finds the Executor gateway (docs/csharp/executor.md). It is turned on while <see cref="MarkerPath"/> exists, which
+/// scripts/install-executor.sh writes with the version it installed, and removes.
 /// </summary>
 /// <param name="Home">The Sindri home.</param>
-/// <param name="Port">The HTTPS port; the stdio worker dials 4312, so only a test passes another.</param>
-internal sealed record ExecutorSettings(string Home, int Port = 4312)
+/// <param name="DataDir">Executor's own data folder.</param>
+internal sealed record ExecutorSettings(string Home, string DataDir)
 {
-    internal string Folder => Path.Combine(Home, "executor");
+    internal string MarkerPath => Path.Combine(Home, "executor", "enabled");
 
-    internal string MarkerPath => Path.Combine(Folder, "enabled");
+    /// <summary>The file Executor writes while its server runs. It also holds a password, so only its address is ever read.</summary>
+    internal string RegistrationPath => Path.Combine(DataDir, "server.json");
 
-    internal string SocketPath => Path.Combine(Folder, "broker.sock");
-
-    internal bool Enabled => File.Exists(MarkerPath);
+    /// <summary>Executor's own rule for its data folder: EXECUTOR_DATA_DIR, else ~/.executor/v2/cli.</summary>
+    internal static string DataDirOf(Func<string, string?> environment) =>
+        environment("EXECUTOR_DATA_DIR") is { Length: > 0 } named
+            ? named
+            : Path.Combine(environment("HOME") ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".executor", "v2", "cli");
 }

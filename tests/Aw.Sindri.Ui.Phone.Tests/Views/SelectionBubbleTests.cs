@@ -14,7 +14,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 
 /// <summary>A box's handles and its Cut/Copy/Paste bubble (issue 6924): they go with the box's focus, and work while the box has it.</summary>
 [Trait("Lane", "integration")]
-public sealed class SelectionBubbleTests
+public sealed partial class SelectionBubbleTests
 {
     private const string Typed = "please check the nightly importer";
 
@@ -98,7 +98,7 @@ public sealed class SelectionBubbleTests
         window.Close();
     });
 
-    // why: all boxes share one bubble, and a long press opens it on a box before that box has the focus
+    // why: all boxes share one bubble, and a long press opens it on a box while another still has the focus: losing that focus must not close it
     [Fact]
     public Task The_bubble_of_the_box_that_takes_the_focus_stays() => OnUi(() =>
     {

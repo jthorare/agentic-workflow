@@ -1,15 +1,9 @@
 ---
-description: C# tests — TDD order, lanes and time budgets, fakes with contract tests, builders, golden files, architecture tests
+description: C# tests — TDD order, lanes and budgets, fakes, golden files, architecture tests
 globs:
   - "tests/**"
-  - "**/*Tests.cs"
-  - "**/*.Tests.csproj"
-  - "**/*.Testing.csproj"
 paths:
   - "tests/**"
-  - "**/*Tests.cs"
-  - "**/*.Tests.csproj"
-  - "**/*.Testing.csproj"
 alwaysApply: false
 ---
 
@@ -41,7 +35,7 @@ Each rule names the check that enforces it. "Gap — R1b" means the check doesn'
 - Per package: `tests/Aw.<Pkg>.Tests/` (by feature) and `tests/Aw.<Pkg>.Testing/` (fakes, builders, contract bases); project names and root namespaces match their folders, like `tests/Aw.Architecture.Tests/`, which holds every §4b.1 rule.
 - `Aw.<Pkg>.Testing` is **test-support** (as `deps.yaml` marks `KernelTesting` with `test: true`): it may reference test-support packages such as `Aw.Kernel.Testing` (the generic contract bases) without a declared edge, only `*.Tests` and `*.Testing` projects may reference it, and it's exempt from fan-out like `*.Tests`. `*.Tests` projects are leaves: nothing references them. Check: `node scripts/check-deps.mjs`.
 - Tests reach `internal` types through `InternalsVisibleTo`: `Core`, `Features` and `Infrastructure` declare it for `Aw.<Pkg>.Tests` and `Aw.<Pkg>.Testing`; `Host` declares it for `Aw.<Pkg>.Tests` only. In the small shape `App` declares it for both, and `Aw.<Pkg>.Testing` declares it for `Aw.<Pkg>.Tests` because its builders over `App`'s internal records are internal.
-- The test policy applies **by location**: every `*.Tests` and `*.Testing` project lives under `tests/` (including `tests/Aw.Kernel.Testing/`), and #89's `tests/.editorconfig` (`root = false`) covers everything there; outside `tests/` it doesn't apply. It sets: `CA1707` (underscore test names), `RS0016`, `RS0017`, `RS0036`, `RS0037` (no public-API tracking), `CA2007` and `CA1515` (xUnit needs public test classes; xUnit1030 forbids `ConfigureAwait(false)` in tests) are off; `GenerateDocumentationFile` stays `true` (IDE0005 needs it) with `CS1591` off. Test classes are `public sealed`, test names use underscores, and tests `await` without `ConfigureAwait`. `Aw.<Pkg>.Testing` code (fakes, builders, contract bases) gets the same policy because it lives under `tests/` too. A small package's `Aw.<Pkg>.Testing` also has its own `.editorconfig` (written by `/new-package`) turning `MA0182` off, because its internal builders are used only from `Aw.<Pkg>.Tests` through `InternalsVisibleTo`.
+- The test policy applies **by location**: every `*.Tests` and `*.Testing` project lives under `tests/` (including `tests/Aw.Kernel.Testing/`), and #89's `tests/.editorconfig` (`root = false`) covers everything there; outside `tests/` it doesn't apply. It sets: `CA1707` (underscore test names), `CA2007` and `CA1515` (xUnit needs public test classes; xUnit1030 forbids `ConfigureAwait(false)` in tests) are off; `GenerateDocumentationFile` stays `true` (IDE0005 needs it) with `CS1591` off. Test classes are `public sealed`, test names use underscores, and tests `await` without `ConfigureAwait`. `Aw.<Pkg>.Testing` code (fakes, builders, contract bases) gets the same policy because it lives under `tests/` too. A small package's `Aw.<Pkg>.Testing` also has its own `.editorconfig` (written by `/new-package`) turning `MA0182` off, because its internal builders are used only from `Aw.<Pkg>.Tests` through `InternalsVisibleTo`.
 - One top-level type per file, named after it (`MA0048`): builders go in `A.cs`, not `Builders.cs`.
 
 ## Lanes
@@ -75,6 +69,7 @@ The test framework is decided (R7, R1a spike): xUnit v3 on Microsoft.Testing.Pla
 ## Fakes, not mocks
 
 - Each port has **one** in-memory fake in `Aw.<Pkg>.Testing`. No mocking libraries (Moq, NSubstitute, FakeItEasy): they're not in `Directory.Packages.props` and review rejects them.
+- `AW1012` checks private and internal fakes in `*.Tests`. For fixed answers, use `InMemoryProfiles` for `IApprovedProfile` and `FixedCallerContextAccessor` for `ICallerContextAccessor`. Keep counting, throwing and other behavioral doubles in the test. Remove entries from `DuplicateTestFakes.txt` as you migrate old tests. Never add entries.
 - A generic contract-test base (`ReadRepositoryContract<TEntity, TId>`, `ItemRepositoryContract`) runs the **same tests against the fake and the SQL implementation**, so the fake can't drift. Every new port gets its contract base in the same PR as its fake.
 - The Kernel ports ship theirs in `Aw.Kernel.Testing`: `ReadRepositoryContract<TEntity, TId>`, `UnitOfWorkContract` (fake: `InMemoryUnitOfWorkFactory`, whose `InMemoryUnitOfWork.Enlist` lets a package's fake repositories write only on commit), `OutboxContract` (fake: `InMemoryOutbox`; `InMemoryOutbox.In(work)` is the view whose writes join an `InMemoryUnitOfWork`) and `IdGeneratorContract` (fake: `SequentialIdGenerator`, deterministic by design, so its binding sets `Deterministic`). A binding is a sealed test class deriving from the base, with `[Lane(TestLane.Unit)]` for a fake and `[Lane(TestLane.Integration)]` for SQL (`tests/Aw.Kernel.Data.Tests/Sqlite*ContractTests.cs`).
 - `InMemoryUnitOfWork` has two limits a SQL unit doesn't: a fake repository can't read its own enlisted writes before the commit, and a write that throws during `Commit` leaves the writes before it applied. Don't write a test that depends on either; cover that behavior in the SQL integration test.
@@ -110,9 +105,10 @@ ArchUnitNET (not NetArchTest), in the `integration` lane (owner, 2026-10-16), in
 | `ARCH-ID-001`, `002` | `TypedIdGuard`: the VogenDefaults block, and every id and id property (`docs/csharp/typed-ids.md`) |
 | `ARCH-REG-001`, `002`, `003` | `Packages.cs` lists every production project in the solution (by project name; analyzers excluded), each one's assembly (its `<AssemblyName>` if set) loads, and a project that is neither tier 0 nor a layer project is declared in `Packages.Unshaped` (the UI and its heads) |
 | `ARCH-ASYNC-001` | Every `Task`/`ValueTask` method on a Core interface (a port) takes a `CancellationToken`; `DisposeAsync` is exempt |
-| `ARCH-UI-001` | The UI package: no UI type uses a Sindri type; a view model uses no `Avalonia.*` type; a platform head holds no view or view model |
+| `ARCH-CONTRACT-001` | The wire contract: `Aw.Sindri.Contracts` uses no I/O and no server type, hides secrets and reads unknown JSON fields; no project compiles the source of another `src/` project |
+| `ARCH-UI-001` | The UI package: no UI type uses a Sindri type outside `Aw.Sindri.Contracts`; a view model uses no `Avalonia.*` type; a platform head holds no view or view model |
 | `ARCH-ENGINE-001` | The Temporal boundary: only `Aw.Sindri.Workflows` (the worker and the engine read adapter) references the `Temporalio` package, and only types in `Aw.Sindri.Infrastructure.Workflows` use a `Temporalio` type; the app, the CLI, the UI and the MCP server hold no Temporal client (API spec P13) |
-| `ARCH-WF-001` | A type with Temporal's `[Workflow]` attribute (its partial parts and nested types included) calls no scheduler-escaping API: `CancelAsync`, `Task.Run`/`Delay`/`WhenAny`, `ConfigureAwait(false)` (the constant only), the wall clock, `Guid.NewGuid`, `Random` and the rest listed in `Rules/WorkflowSchedulerRules.cs`; found by the attribute, never by folder |
+| `ARCH-WF-001` | Check every `[Workflow]` and `[WorkflowSchedulerCode]` type, every type under the adapter’s `Graphs` and `Scheduling` namespaces and the methods they reach in the same assembly. `Rules/WorkflowSchedulerRules.cs` rejects scheduler escapes, wall clocks, randomness, `File.*`, `Process.Start` and `Environment.GetEnvironmentVariable`. |
 
 The layer rules apply to shaped packages (assemblies named `Aw.<Pkg>.Core`, `.Features`, `.Infrastructure`, `.Host`
 or `.App`, and not tier 0 in `deps.yaml`, which `RegistryTests` checks against `Rules/TierZero.cs`); tier-0 packages (`Aw.Kernel`, `Aw.Kernel.Data`) get the cycle, naming, service-provider and typed-id rules.

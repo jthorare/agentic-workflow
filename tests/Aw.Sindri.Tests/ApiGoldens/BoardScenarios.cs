@@ -12,7 +12,7 @@ internal static class BoardScenarios
     private const string Body = """{"name":"Sprint 12"}""";
 
     /// <summary>The (slug, scenario) pairs of this class.</summary>
-    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [("boards", "created"), ("boards", "name-taken"), (BoardStatusScenarios.Slug, BoardStatusScenarios.Composed), (BoardStatusScenarios.Slug, BoardStatusScenarios.Skipped), (BoardAgentsScenarios.Slug, BoardAgentsScenarios.Listed), .. BoardWriteScenarios.All];
+    public static IReadOnlyList<(string Slug, string Scenario)> All { get; } = [("boards", "created"), ("boards", "name-taken"), (BoardStatusScenarios.Slug, BoardStatusScenarios.Composed), (BoardStatusScenarios.Slug, BoardStatusScenarios.Skipped), (BoardAgentsScenarios.Slug, BoardAgentsScenarios.Listed), (AgentChoicesScenarios.Slug, AgentChoicesScenarios.Listed), .. BoardWriteScenarios.All];
 
     /// <summary>Whether this class owns the scenario.</summary>
     /// <param name="slug">The route.</param>
@@ -28,6 +28,7 @@ internal static class BoardScenarios
     public static Task<GoldenHost> Start(string slug, string scenario, CancellationToken ct) =>
         scenario == BoardStatusScenarios.Skipped ? BoardStatusScenarios.StartSkipped(ct) :
         slug == BoardAgentsScenarios.Slug ? BoardAgentsScenarios.Start(ct) :
+        slug == AgentChoicesScenarios.Slug ? AgentChoicesScenarios.Start(ct) :
         string.Equals(slug, "boards", StringComparison.Ordinal) || string.Equals(slug, BoardStatusScenarios.Slug, StringComparison.Ordinal) ? GoldenHost.Start(temporary: true, ct) : BoardWriteScenarios.Start(slug, ct);
 
     /// <summary>Runs the scenario against <paramref name="host"/> and returns the answer's body.</summary>
@@ -47,6 +48,11 @@ internal static class BoardScenarios
         if (slug == BoardAgentsScenarios.Slug)
         {
             return await BoardAgentsScenarios.Answer(host, ct);
+        }
+
+        if (slug == AgentChoicesScenarios.Slug)
+        {
+            return await AgentChoicesScenarios.Answer(host);
         }
 
         if (slug != "boards")

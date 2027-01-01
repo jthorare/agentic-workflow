@@ -48,6 +48,13 @@ public interface ICardWakes
     /// <returns>The message, or null when it may not go.</returns>
     public ValueTask<Result<CardWake?>> Next(BoardCardId card, string request, CancellationToken cancellationToken);
 
+    /// <summary>Gives a waiting message another text. One that is not waiting keeps its text.</summary>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="payload">The new text.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Nothing.</returns>
+    public ValueTask<Result<Unit>> Reword(string request, string payload, CancellationToken cancellationToken);
+
     /// <summary>Notes the launch a message that waits or is being sent goes to.</summary>
     /// <param name="request">The message's request id.</param>
     /// <param name="launch">The launch.</param>
@@ -68,7 +75,7 @@ public interface ICardWakes
     /// <returns>The rows.</returns>
     public ValueTask<Result<IReadOnlyList<CardWake>>> TypedSince(DateTimeOffset since, CancellationToken cancellationToken);
 
-    /// <summary>The cards with a waiting message and none being sent or uncertain.</summary>
+    /// <summary>The cards with a waiting message and none being sent or uncertain, the one that waits longest first.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The cards.</returns>
     public ValueTask<Result<IReadOnlyList<BoardCardId>>> WaitingCards(CancellationToken cancellationToken);

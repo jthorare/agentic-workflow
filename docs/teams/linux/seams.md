@@ -36,8 +36,8 @@ Request:
 | `text` | up to 4,000 characters | May be empty or left out for Start and Resume (the owner, the paired phone or an agent session): an agent that is missing starts or resumes, and nothing is typed. A live agent is only named. No terminal window opens for an agent that a wake starts or resumes in tmux: the card shows the terminal. With `host` `none` in launcher.json the viewer still opens, because there it starts the agent. With `host` `t3` the T3 app opens, because the card cannot show that session. Else 1 to 4,000 characters; may be empty when `provider`, `model` or `effort` is sent (L24), or when there are `attachments` (L46). What the agent is told. Stored redacted. Text from a PR or an issue is fenced as untrusted by the server. |
 | `source` | `owner`, `phone`, `pr-event`, `mate`, `workflow` | Required. Decides the fence and the wording. It grants nothing: rights come from the caller. An agent session that writes `owner` or `phone` gets `SND-WAKE-012`. So does the home Mate: it arrives as `human:mate`, so the server also looks at `IsMate`. The home Mate can still write to a card's agent: with `source: mate` and `when` as `turnEnd`, its text goes in at the end of the turn or waits in the queue. |
 | `eventKey` | text, 200 characters at most | Required for `pr-event`: for example `checks:<head sha>` or `conflict:<head sha>:<base sha>`. One wake per card and key, whoever asks. |
-| `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. Required with `provider`, `model` or `effort`, and with `when: now` or `interrupt`. |
-| `provider`, `model`, `effort` | as in seam 2 | Optional, from L24 on. Left out, everything stays as it is. Built before L24: `provider` chooses the agent of a card that has no conversation, or whose conversation cannot be resumed (issue 6916). New values switch the agent on the seat; the same values are a normal wake. Only the owner and the paired phone may send them; the server looks at the caller, not at `source`. |
+| `expectSeat` | integer | Optional. The `generation` the caller saw. If it differs, nothing is sent. Required with `provider`, `model` or `effort`, and with `when: now` or `interrupt`. Built so far: alone on a plain message, and with `provider`, `model` or `effort`; `when: now` and `interrupt` are `SND-WAKE-099`. |
+| `provider`, `model`, `effort` | as in seam 2 | Optional, from L24 on. Left out, everything stays as it is. Built before L24: `provider` chooses the agent of a card that has no conversation, or whose conversation cannot be resumed (issue 6916). Another `provider` switches the card's own agent (issue 5696); the same one is a normal wake. Only the owner and the paired phone may send them; the server looks at the caller, not at `source`. |
 | `when` | `turnEnd`, `now`, `interrupt` | Optional; `turnEnd` when left out. `now` types into the running turn. `interrupt` stops the turn, waits for the proof that it ended, then sends. The step stays the same running step: the stopped turn is not its end and not its failure. Only the owner and the paired phone may send the last two; the server looks at the caller, not at `source`. |
 | `repo` | a repo's name or `owner/name` | Optional. Used when neither the card (pull request, issue, branch) nor its board nor its work item names a repo, or when the one named there is not a repo added to Sindri. It must be a repo added to Sindri, else `SND-WAKE-017`. |
 | `attachments` | list of ids | Optional, from L46. Files kept with `POST /sindri/attachments`, which takes the card. Without a card the file is for the home Mate. The agent gets their paths. An unknown id, or one of another card, is refused and nothing is sent. |
@@ -55,7 +55,7 @@ Answer `200`, for repeated requests and while the agent starts too:
 | `conversation` | `same` or `new` |
 | `note` | why the conversation is new, else null |
 | `warning` | text or null, from L31 on: a start by the owner or the phone goes on with low memory or a nearly full disk and says so here |
-| `generation` | the seat's number after this call; it grows with each new session |
+| `generation` | the seat's number right after this call. It grows when the new session has started, so `started` and `resumed` can still hold the old number: read the seat again before the next `expectSeat` |
 
 **A lost agent, and an uncertain message (#6386).** An agent that Sindri lost and whose session is still there keeps the seat: a wake answers `SND-WAKE-001` with the launch, says what the person can do, and keeps the message in the queue. The seat is free when a finished scan no longer has the session; no scan, a failed scan or a timeout means "can't tell". `POST /sindri/boards/cards/{card}/reply/release` also takes the `requestId` of an uncertain wake, from the owner or the paired phone only; that message is never sent again.
 
@@ -81,7 +81,7 @@ What the server does, in this order, under the card's lock (`CardAutomationGate`
 6. The run waits with no agent (an `ask_owner` question, a PR wait): the card's Mate gets it. The question stays open. For `pr-event`, a PR wait that waits on this same event keeps it, and the answer is `queued` with the run's id.
 7. Nothing runs: the card's Mate takes it. It resumes the Mate's own conversation (`resumed`); without one, the last step agent's conversation on the card's saved branch (`resumed`); without that, it starts new with the branch, the PR and the last step's end (`started`).
 
-**A switch of the agent (L24).** When a step holds the seat, its own switch (L21) does it and the text waits for it. An open question stays open. The switch at a limit happens inside Sindri and does not use this call. L24 adds three refusals, `SND-WAKE-009`, `SND-WAKE-010` and `SND-WAKE-015`. Nothing is closed then. An agent whose usage Sindri cannot read is not refused. linux, work and mac agreed on 23 December.
+**A switch of the agent (L24).** When a step holds the seat, its own switch (L21) does it and the text waits for it. An open question stays open. The switch at a limit happens inside Sindri and does not use this call. L24 adds three refusals, `SND-WAKE-009`, `SND-WAKE-010` and `SND-WAKE-015`. Nothing is closed then. An agent whose usage Sindri cannot read is not refused. Built so far: `provider` for the card's own agent, alive or ended (issue 5696). Sindri checks everything first, then stops the old agent, then starts the new one in the same worktree and branch, and cleans nothing. A stop that is not confirmed starts nothing. A working agent, one that asks, one with unsent text or a waiting message refuses with `SND-WAKE-020`. A background command refuses once: the same switch with a new `requestId` ends it. The new agent gets the card's brief with the cause `switched`, then the handoff and the old agent's last message as data. While it starts, the seat reads `starting` and each other message waits for it. When it doesn't start, the next wake resumes the old conversation. linux, work and mac agreed on 23 December.
 
 Refusals. Each is a problem body with `code`, `detail` and a `fix` line: A refusal that comes after the lookup of the request id also has `kept`: `true` when the card's queue holds a message with this id, `false` when none was taken. `SND-WAKE-001` always says `true`: the message is kept and goes in when the agent takes a line again. A refusal from before the lookup (a bad request, `SND-WAKE-007`, `SND-WAKE-012`, a 503) has no `kept`.
 
@@ -104,6 +104,7 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line: A refus
 | `SND-WAKE-015` | 409 | From L24 on: the model doesn't offer this `effort`. Holds the values it offers. |
 | `SND-WAKE-016` | 404 | From L46 on: an attachment is unknown or belongs to another card. |
 | `SND-WAKE-017` | 409 | No first agent can start: neither the card, its board, its work item nor the request names a repo of this computer. `kept` is `false`. Send the call again with `repo`. |
+| `SND-WAKE-020` | 409 | The card's agent can't be switched now: a turn runs, it asks, text is unsent, a message waits, a person took over, or it did not stop. Also once while a command of it runs in the background. `kept` is `false`. |
 | `SND-BOARD-003` | 403 | Hands-off or removed (exists today). |
 | `SND-LAUNCH-020` | 503 | Not enough memory, or the disk is nearly full (L31). The message is kept and the agent starts by itself when there is enough again. The answer has `Retry-After`. |
 | `SND-API-010`, `SND-API-011` | 503 | The views rebuild or lag (exist today). Try again. |
@@ -117,18 +118,19 @@ Refusals. Each is a problem body with `code`, `detail` and a `fix` line: A refus
 | `Card` | the card that entered the column |
 | `Skill` | `name` or `plugin:name`, exact case |
 | `Input` | `None`, `Pull` (the number of the primary pull request), `Ticket` (the card's issue key, as stored), `Branch` (the card's branch link) or `Path` |
-| `Output` | with `Path` only: the name of an output that an earlier skill reported. Sindri reads the value through `ICardSkillOutputs` |
-| `EventKey` | `column:<column id>:<entry>:<try>:<position>`. One key sends once, across repeats and a restart. Try and position are 1 until F10 |
+| `Output` | with `Path` only: the name of an output that an earlier skill reported. Sindri reads the value through `ICardSkillOutputs`. None, or `spec`: the card's spec, which is that output, else the newest evidence link that is a relative `.md` path in the repo (no `..`, leading `/` or space). A path with `spec` in it goes before a newer one without |
+| `Args` | optional, from the column's rule and never from the card: fixed arguments such as `--no-champion`, at most 200 characters of letters, digits and `. _ : / = , + -`, one space between two |
+| `EventKey` | `column:<column id>:<entry>:<try>:<position>`. One key sends once, across repeats and a restart. The try is 1. The position is the place of the skill in the column's list, from 1 |
+| `Outcomes` | the words the agent may end the skill with, from the rule's `outcomeRoutes` and `outcomeDestination` (plus `blocked` and `needs-answer`); when null or empty, defaults to `done`, `blocked` and `needs-answer` |
 
-It types `/skill value` and nothing else, at the end of the agent's turn. It is no prompt of the owner: the prompt hook writes no `.owner-prompted` for it. It answers no open question, so the line waits. A card with no agent gets one whose whole first message is the line; the title and notes are in the file `.sindri-card.md` of its worktree, marked as data, and the agent's system prompt names it. An ended agent is resumed first. The line goes to the card's own agent only: while a run of the card is open it stays `queued`, and goes in after the run is over. An owner's message that an earlier start left behind goes first; the line follows at the end of that turn. A start that fails keeps the line waiting, and the column does not try again by itself. The card says why the start failed. Start, or a move out of the column and back, sends the line. A later agent of the card gets it typed, never inside its first message.
+It types `/skill value args` (Claude Code, Antigravity) or `$skill value args` (Codex) and the sentence that asks for `board_card_finish`, at the end of the agent's turn. It is no prompt of the owner: the prompt hook writes no `.owner-prompted` for it. It answers no open question, so the line waits. A card with no agent gets one whose first message starts with the line; the title and notes are in the file `.sindri-card.md` of its worktree, marked as data, and Claude Code's system prompt (or, for Codex and Antigravity, the rest of the first message after the line) names it. An ended agent is resumed first. A Codex or Antigravity agent of a card reports no turn end, so Sindri types nothing into it: the line starts the card's first agent, and `SND-WAKE-018` refuses it for one that runs, starts or can be resumed. A waiting line whose card gets an agent that can't take it (another form, an unsupported agent, or one that gets messages only in its terminal) is dropped, `cancelled`. The line goes to the card's own agent only: while a run of the card is open it stays `queued`, and goes in after the run is over. An owner's message that an earlier start left behind goes first; the line follows at the end of that turn. A start that fails keeps the line waiting, and the column does not try again by itself. The card says why the start failed. Start, or a move out of the column and back, sends the line. A later agent of the card gets it typed, never inside its first message.
 
 The answer is `delivered`, `queued`, `resumed`, `started`, `uncertain` or `cancelled`. Before Sindri types a waiting line it looks at the card again under the card's lock. The card left the column, entered it again, or is hands-off: the line is dropped, `cancelled`, its key stays used, and the card's history says "Not sent" with the line.
 
 | Code | When |
 |---|---|
-| `SND-WAKE-018` | the skill isn't installed for the card's agent, or that agent isn't Claude Code |
-| `SND-WAKE-019` | the card has no such value, or the value has a space, line break, control character, quote, backslash or leading dash, or the redaction would change it |
-| `SND-WAKE-020` | the line was typed and got no Enter, because nothing tells the agent's box from a question. It is never typed again; a person presses Enter |
+| `SND-WAKE-018` | the skill isn't installed for the card's agent, or that agent isn't Claude Code, Codex or Antigravity, or it gets messages only in its terminal |
+| `SND-WAKE-019` | the card has no such value, or the value has a space, line break, control character, quote, backslash or leading dash, or the redaction would change it; also when the rule's `Args` can't be typed |
 
 A refusal (also `SND-WAKE-006`) sends nothing and uses up no key. `SND-WAKE-011` doesn't count here.
 
@@ -138,7 +140,9 @@ A refusal (also `SND-WAKE-006`) sends nothing and uses up no key. `SND-WAKE-011`
 
 **What work supplies.** `ICardColumnEntry.Current(card)` answers the column and a number that differs for every entry. F9 counts entries and registers its own. Until then the number is the ledger sequence of the card's last "added", "moved", "reopened" or "restored" line. `ICardSkillOutputs.Find(card, name)` answers a reported output; until F10 it answers nothing.
 
-**When a skill is installed.** By exact name, a folder `skills/<name>/SKILL.md` (the folder's name, or `name` in its front matter) or a file `commands/<name>.md`, in one of these places:
+**When a skill is installed.** The agent that gets the line must have it. A save asks only that one of the three agents has it, because a column holds cards of every agent.
+
+For Claude Code, by exact name, a folder `skills/<name>/SKILL.md` (the folder's name, or `name` in its front matter) or a file `commands/<name>.md`, in one of these places:
 
 1. Claude Code's config folder (`CLAUDE_CONFIG_DIR`, else `~/.claude`; a sandboxed agent: Sindri's agent home).
 2. `.claude` of the agent's worktree, or of the repo's checkout for a card with no agent.
@@ -146,15 +150,20 @@ A refusal (also `SND-WAKE-006`) sends nothing and uses up no key. `SND-WAKE-011`
 
 A skill that says `user-invocable: false` does not count. Claude Code's own bundled skills and an organisation's skills do not count.
 
+Codex and Antigravity know a skill `skills/<folder>/SKILL.md` by the `name` in its front matter, else by its folder. A file with no front matter does not count, and neither does a plugin's skill. They look in these places:
+
+| Agent | Folders that hold `skills/` |
+|---|---|
+| Codex | `CODEX_HOME` (else `~/.codex`), `~/.agents`, and `.agents` and `.codex` of the worktree or checkout. A sandboxed agent: Sindri's agent home instead of the first two |
+| Antigravity | `~/.gemini/config`, `~/.gemini`, `~/.agents`, and `.agents` of the worktree or checkout. A sandboxed agent: only the last |
+
 ### The brief of a column
 
-F25 of #6774, agreed in [#6858](https://github.com/jthorare/agentic-workflow/issues/6858). A column has a list of workflows and guidance in plain words. The card's agent gets both with a text that Sindri sends it. Nobody has built it yet.
+F25 of #6774, agreed in [#6858](https://github.com/jthorare/agentic-workflow/issues/6858). A column has a list of workflows and guidance in plain words. The card's agent gets both with a text that Sindri sends it. `work` built it.
 
-**What work supplies.** `ICardColumnBrief.Current(card)` in `Core/Boards`. It answers nothing when the card's column has no rule. Else it answers the column, `entry`, the guidance, and each workflow's `slug`, `purpose` and input names with `required`. `work` also adds the guidance and the whole list to `board_card_get`, and limits the guidance's length.
+**What work supplies.** `ICardColumnBrief.Current(card)` in `Core/Boards`. It answers nothing when the card's column has no rule. Else it answers the column, `entry`, the guidance, and each workflow's `slug`, `purpose` and input names with `required`. `board_card_get` answers the same as `guidance` and `workflows`. A workflow that is not active is left out. Guidance has at most 2,000 characters, and a column has at most 20 workflows.
 
-Only a person writes or changes guidance: in the app, or through the CLI as the owner. Sindri refuses a write from an agent session.
-
-**Order.** `work`'s first PR only sends the skill when a card enters. The brief comes in a later PR, and F25 waits for that one.
+Only a person writes or changes guidance. Sindri refuses a write from an agent session. `POST /sindri/boards/{board}/bindings` takes `guidance` and `workflows` for a column's own rule. `board_binding_save` takes `workflows` only. A save keeps each part that it leaves out, and an empty value clears it. Guidance also outlives a rule that is removed and made again, so an agent can't clear it that way. The app has no field for either yet (F11).
 
 **Which text brings it.**
 
@@ -163,7 +172,7 @@ Only a person writes or changes guidance: in the app, or through the CLI as the 
 | has a skill | each of its skill lines |
 | has workflows or guidance, but no skill | the next text that Sindri sends the card's agent in that entry, once |
 
-The brief never starts an agent, and Sindri never types a line only for it. For a column with no skill, Sindri keeps per card and entry that the brief went, also across a restart.
+The brief never starts an agent, and Sindri never types a line only for it. For a column with no skill, Sindri records per card and entry that the brief went (`board.column.brief.sent`), so a restart brings it no second time. When the hook has not taken the file by the next text, that text brings the brief again. A new agent has seen no brief, so its first message always brings the current one.
 
 **The file.** `$AW_SINDRI_HOME/launches/<launch>.brief`, one for each launch, readable by its owner only.
 
@@ -176,7 +185,9 @@ It is one JSON object with two fields. `prompt` is the text that Sindri types, e
 | runs, also after a resume | when it types the text: after the last look at the card, under the card's lock, before the text goes to the terminal |
 | is new | before the process starts, with its first message as `prompt` |
 
-Sindri first removes the launch's old file, each time it types or starts with a text. A dropped line gets no file. A step's agent and a hands-off card get none. In a column with a skill, an owner's message gets none, also when it goes in before a waiting line.
+Sindri first removes the launch's old file, each time it types or starts with a text. An ordinary text, such as an owner's message, is typed without the card's lock. For that one Sindri reads the card again right before it writes the file.
+
+A dropped line gets no file. A step's agent and a hands-off card get none. In a column with a skill, an owner's message gets none, also when it goes in before a waiting line.
 
 A brief that Sindri can't read or write never holds the text back. The text goes in, and `board_card_get` still answers.
 
@@ -203,9 +214,9 @@ The guidance comes next, whole, as an instruction. Then comes the list, one line
 
 A long brief loses whole workflows from the end of the list. Its last line then says to ask `board_card_get` for the rest. The guidance has its own limit where a person writes it, so Sindri never cuts it (F11, `work`).
 
-**Tries before the code.** A real window showed that the hook gets the raw `/skill value`. Nobody has shown that the hook's output reaches the model with such a line. Nobody has shown that a typed text of several lines arrives unchanged either. F25 tries both first, for a typed text and for a first message.
+**Tried in a real window (Claude Code 2.1.358).** The hook's output reached the model with a `/skill value` line, typed and as the first message. A pasted text of three lines, with quotes and a backslash, arrived unchanged and brought its brief too. Claude Code trims a typed text, so Sindri writes `prompt` trimmed. It wraps a long typed line in a `pasted_content` mark (300 characters arrived bare, 1,000 did not). Such a text brings no brief, and the next one does. A skill line is far shorter.
 
-**The red tests that F25 starts with.**
+**The tests.**
 
 1. A prompt equal to the file's `prompt` prints `context` and removes the file, also with quotes and line breaks.
 2. A longer prompt, a shorter one, and one that quotes it print nothing and keep the file.
@@ -254,7 +265,7 @@ Promises:
 
 | Field | Values |
 |---|---|
-| `generation` | integer, 0 when the card never had an agent |
+| `generation` | integer, 0 when the card never had an agent. It counts the agents that Sindri started for the card, a resumed one too. A start that failed does not count, nor does a linked session that Sindri did not start (issue 5696) |
 | `occupant` | `step`, `mate` or `none` |
 | `state` | `none`, `starting`, `working`, `asking`, `idle`, `reconnecting`, `continuing`, `paused` (needs a person), `ended`. During a switch: `starting` |
 | `backgroundSince` | since when an `idle` agent's own background work runs (a build, a subagent), or null. The agent goes on by itself when that work ends, so the card is not free; `route` stays `wake`. Only an agent with Sindri's Stop hook has it |
@@ -462,7 +473,7 @@ The same table is in all three packets. This is the original.
 |---|---|---|
 | `Infrastructure/Ledger/Migrations/00NN_*.sql` | the merger | Work with the name `00NN_<topic>.sql` in the PR text. Take the next free number only in the last commit before the merge. After the merge the file never changes, comments included. |
 | `Core/Views/ViewSchema.cs`, `ViewRowShapeTests.cs` | the merger | Take main's number plus 1 at the merge. Never two version steps in one PR. |
-| `*/PublicAPI.Unshipped*.txt` | nobody | In `Aw.Sindri.Core` and `Aw.Sindri.Features`, a new line goes into your team's file: `PublicAPI.Unshipped.Engine.txt` (linux), `PublicAPI.Unshipped.Boards.txt` (work), `PublicAPI.Unshipped.Remote.txt` (mac). Merged by union. After a merge of main, build and fix what the analyzer names. |
+| `*/PublicAPI.Unshipped*.txt` | nobody | Only the five packages with `AwTrackPublicApi=true` have one (`.agents/rules/csharp-types-errors.md`). Merged by union. After a merge of main, build and fix what the analyzer names. |
 | `Host/SindriJsonContext.cs` | linux | Closed for new types from L0 on. New types go in the context of your area: `SindriBoardsJsonContext.cs` (work), `SindriRemoteJsonContext.cs` (mac), `SindriEngineJsonContext.cs` (linux). Until L0 is merged: linux only. |
 | `Core/Events/EventCatalog.cs`, `Core/SindriErrors.cs`, `Host/Mcp/FencePlan.cs`, `Ui/ViewModels/Labels.Actions.cs`, `Host/Commands/Usage.cs` | linux | Add your lines in a partial file of your area. If the class has none, make one. Touch the main file only with one line. |
 | `SindriApiContract.cs` | the merger | Take main's version plus 1 at the merge. |

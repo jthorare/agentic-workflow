@@ -17,7 +17,7 @@ namespace Aw.Context.Features.SyncSources;
 /// blocked); each one's vector is the mean of its chunk vectors. A group with the membership of a labeled concept is left alone (no model call); a group that continues a stored concept
 /// (it shares the most records with it) relabels it under its existing key; the rest are new concepts, keyed by a slug of the name. One model call per changed group, saved right after
 /// its call, within 'maxTokensPerSync': what the cap or a model outage leaves is queued and the next run picks it up. A run that sees what the last
-/// finished one saw (<see cref="FinishedRun"/>) loads no vector and groups nothing. A stored concept all of whose records are gone is removed.
+/// finished one saw (<see cref="FinishedRun"/>) loads no vector and groups nothing; another run compares only what changed since the last grouping (<see cref="LastNeighbours"/>). A stored concept all of whose records are gone is removed.
 /// </summary>
 /// <param name="records">The record store.</param>
 /// <param name="scan">The vector scan.</param>
@@ -25,7 +25,8 @@ namespace Aw.Context.Features.SyncSources;
 /// <param name="model">The model.</param>
 /// <param name="scrubbers">Builds the scrubber every record's text passes through before the model sees it.</param>
 /// <param name="clock">The clock.</param>
-internal sealed class ConceptSynthesisRun(IRecordStore records, IVectorScan scan, IConceptSynthesisStore concepts, IModelPort model, IScrubberFactory scrubbers, TimeProvider clock)
+/// <param name="neighbours">The neighbour lists of the last grouping in this process.</param>
+internal sealed class ConceptSynthesisRun(IRecordStore records, IVectorScan scan, IConceptSynthesisStore concepts, IModelPort model, IScrubberFactory scrubbers, TimeProvider clock, LastNeighbours neighbours)
 {
     /// <summary>The most tokens one answer (a name and a sentence) may take; part of every call's estimated cost.</summary>
     internal const int AnswerTokens = 200;
@@ -82,20 +83,22 @@ internal sealed class ConceptSynthesisRun(IRecordStore records, IVectorScan scan
     private async ValueTask<ConceptSynthesisReport> Group((ConceptSynthesisSettings Settings, LabelingSettings Labeling) knobs, (Dictionary<string, StoredRecord> Records, string Seen) live, IEgressScrubber egress, CancellationToken cancellationToken)
     {
         var read = await new LiveVectors(records).Read(live.Records, cancellationToken).ConfigureAwait(false);
-        var grouped = read.IsError ? read.Error : ConceptGrouper.Group(read.Value.Vectors, knobs.Settings.Grouping, scan);
+        var grouped = read.IsError ? read.Error : ConceptGrouper.Group(read.Value.Vectors, knobs.Settings.Grouping, scan, neighbours.Lists);
         var stored = grouped.IsError ? grouped.Error : await concepts.All(cancellationToken).ConfigureAwait(false);
         if (stored.IsError)
         {
             return ConceptSynthesisReport.Failed(stored.Error.Code);
         }
 
+        // why: kept before a concept is saved, so a run the model or the token cap stops still leaves them to the next one
+        neighbours.Lists = grouped.Value.Lists;
         if (await _finished.Clear(cancellationToken).ConfigureAwait(false) is { } unclear)
         {
             return ConceptSynthesisReport.Failed(unclear.Code);
         }
 
         var pass = new ConceptSynthesisPass(live.Records, stored.Value, read.Value.Watermark) { Egress = egress };
-        var plans = ConceptMatcher.Plan(grouped.Value.Groups, stored.Value);
+        var plans = ConceptMatcher.Plan(grouped.Value.Found.Groups, stored.Value);
         await Remove(plans, pass, cancellationToken).ConfigureAwait(false);
         foreach (var plan in plans)
         {
@@ -110,7 +113,7 @@ internal sealed class ConceptSynthesisRun(IRecordStore records, IVectorScan scan
             pass.Code = kept?.Code;
         }
 
-        return pass.Report(plans.Count, read.Value.Vectors.Count, grouped.Value.EdgeCosines);
+        return pass.Report(plans.Count, read.Value.Vectors.Count, grouped.Value.Found.EdgeCosines);
     }
 
     /// <summary>The records that are not removed and not blocked, by key, without those a model may not read: an 'owner:' audience, or a library root that did not opt in.</summary>

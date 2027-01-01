@@ -8,6 +8,10 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="view">Makes its view.</param>
 internal sealed class PhonePage(string label, IPhoneTab model, Func<object> view) : ObservableObject
 {
+    internal PhoneTabId Id { get; init; }
+
+    internal bool IsSecondary => Id is PhoneTabId.Wall or PhoneTabId.Usage;
+
     /// <summary>Gets the title.</summary>
     public string Label { get; } = label;
 

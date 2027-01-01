@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Features.Answers;
 
@@ -10,7 +11,8 @@ public sealed class LinkRig
     /// <param name="clock">The clock every wait of the link uses.</param>
     /// <param name="deviceName">The device name the phone shows when it pairs.</param>
     /// <param name="reconnectTries">How many reconnect tries before the link is lost.</param>
-    public LinkRig(TimeProvider clock, string deviceName = "joi-phone", int reconnectTries = LinkRules.ReconnectTries)
+    /// <param name="keepTrying">True for the phone app's link, which has no limit of tries.</param>
+    public LinkRig(TimeProvider clock, string deviceName = "joi-phone", int reconnectTries = LinkRules.ReconnectTries, bool keepTrying = false)
     {
         Machine = new FakeComputer();
         Gate = new FakeStepGate();
@@ -21,7 +23,7 @@ public sealed class LinkRig
         Observer = new RecordingLinkObserver(clock);
         Typed = A.Computer().Build();
         Ports = new LinkPorts(Transport, Http, Secrets, Keys, new SindriAnswerParser());
-        Links = new ComputerLinks(Ports, new LinkEnvironment(Observer, clock, deviceName, reconnectTries));
+        Links = new ComputerLinks(Ports, new LinkEnvironment(Observer, clock, deviceName, reconnectTries) { KeepTrying = keepTrying, RandomInt = RandomNumberGenerator.GetInt32 });
     }
 
     /// <summary>Gets the fake computer.</summary>

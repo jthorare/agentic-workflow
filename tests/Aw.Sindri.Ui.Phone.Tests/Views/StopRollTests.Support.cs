@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.Views;
 using Microsoft.Extensions.Time.Testing;
@@ -104,7 +105,12 @@ public sealed partial class StopRollTests
             var coasting = false;
             list.AddHandler(InputElement.ScrollGestureInertiaStartingEvent, (_, _) => coasting = true, handledEventsToo: true);
             list.GestureRecognizers.Add(_finger);
-            _finger.Drag(list, Enumerable.Range(1, moves).Select(i => sideways ? new Point(i * step, 0) : new Point(i * drift, i * step)));
+            // Avalonia drops the velocity if the host stalls for 40 ms before release, even with timed moves.
+            for (var attempt = 0; !coasting && attempt < 3; attempt++)
+            {
+                _finger.Drag(list, Enumerable.Range(1, moves).Select(i => sideways ? new Point(i * step, 0) : new Point(i * drift, i * step)));
+            }
+
             list.AddHandler(InputElement.ScrollGestureEndedEvent, (_, _) => Ended++, handledEventsToo: true);
             Assert.True(coasting, "the list was not left rolling");
             if (drawn)

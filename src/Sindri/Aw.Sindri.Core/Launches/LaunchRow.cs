@@ -95,4 +95,8 @@ public sealed record LaunchRow(
     /// <summary>The launch whose conversation a wake continued, from 'item.open-requested'; null for every other launch.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public LaunchId? Resumes { get; init; }
+
+    /// <summary>The launch whose card stay a provider handover replaced, from 'item.open-requested'; null for every other launch.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public LaunchId? TakesOverFrom { get; init; }
 }

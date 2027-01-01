@@ -29,7 +29,7 @@ project_name: agentic-workflow
 # The first language is the default language and the respective language server will be used as a fallback.
 # Note that when using the JetBrains backend, language servers are not used and this list is correspondingly ignored.
 language_servers:
-- typescript
+  - csharp
 
 # whether the project is in read-only mode
 # If set to true, all editing tools will be disabled and attempts to use them will result in an error
@@ -40,21 +40,27 @@ read_only: true
 ignore_all_files_in_gitignore: true
 
 # NOTE: ignored_paths controls LSP indexing and pattern search only.
-# Serena's read_file tool is NOT constrained by ignored_paths.
-# These paths won't appear in symbol searches but can still be read directly.
+# read_file is excluded in excluded_tools below so ignored paths cannot be read
+# directly through Serena.
 #
 # Paths excluded from LSP indexing:
 #   .claude/          — settings.local.json contains allow rules and sensitive config
+#   .cursor/          — local editor rules and MCP config
+#   .codex/           — local Codex config
+#   .env*             — local secrets and environment overrides
 #   config/           — MCP server configs, may contain tokens
 #   docs/superpowers/ — skill content (markdown only, no LSP value)
 #   planning/         — markdown docs only
 #   bootstrap/        — shell + markdown templates
 ignored_paths:
-- .claude
-- config
-- docs/superpowers
-- planning
-- bootstrap
+  - .claude
+  - .cursor
+  - .codex
+  - .env*
+  - config
+  - docs/superpowers
+  - planning
+  - bootstrap
 
 # list of tool names to exclude.
 # This extends the existing exclusions (e.g. from the global configuration)
@@ -98,10 +104,11 @@ ignored_paths:
 #  * `think_about_whether_you_are_done`: Thinking tool for determining whether the task is truly completed.
 #  * `write_memory`: Writes a named memory (for future reference) to Serena's project-specific memory store.
 excluded_tools:
-- write_memory
-- read_memory
-- onboarding
-- execute_shell_command
+  - write_memory
+  - read_memory
+  - onboarding
+  - execute_shell_command
+  - read_file
 
 # initial prompt for the project. It will always be given to the LLM upon activating the project
 # (contrary to the memories, which are loaded on demand).
@@ -178,3 +185,6 @@ ls_workspace_folders:
 ls_additional_workspace_folders: []
 activation_command:
 activation_command_timeout: 180.0
+agent_interface: tools
+excluded_apis: []
+included_apis: []
