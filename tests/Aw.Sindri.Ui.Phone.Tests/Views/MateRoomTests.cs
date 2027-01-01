@@ -32,7 +32,7 @@ public sealed class MateRoomTests
         Assert.Empty(Badges(window));
 
         Keys(view, height, open: false);
-        Assert.Equal(5, Tabs(window).Count);
+        Assert.Equal(width >= 700 ? 7 : 5, Tabs(window).Count);
         Assert.Equal(["1"], Badges(window), StringComparer.Ordinal);
         window.Close();
     });
@@ -55,7 +55,7 @@ public sealed class MateRoomTests
         (window.Width, window.Height) = (866, 669);
         Dispatcher.UIThread.RunJobs();
         Keys(view, 669, open: false);
-        Assert.Equal(5, Tabs(window).Count);
+        Assert.Equal(7, Tabs(window).Count);
         window.Close();
     });
 

@@ -56,8 +56,9 @@ internal sealed class KeyRow : ScrollViewer
             }
 
             var share = Room / Children.Count;
-            // why: eight keys in one row, none to swipe to, also where the share is a little under what Least asks of a swiped row
-            _each = widest <= share ? share : Room / (Math.Max(1, Math.Floor((Room / Math.Max(widest, Least)) - 0.5)) + 0.5);
+            // A key needs a full 44 points after its one-point margin, even when its word would fit in less.
+            var needed = Math.Max(widest, Least);
+            _each = needed <= share ? share : Room / (Math.Max(1, Math.Floor((Room / needed) - 0.5)) + 0.5);
             return new Size(_each * Children.Count, height);
         }
 
