@@ -155,56 +155,85 @@ fi
 # emitting "<git|clove><TAB><effective target dir>" per match.
 # Every awk here runs in the C locale: it reads the command byte by byte, and the macOS awk stops on half a UTF-8
 # character. All the characters it looks for are ASCII, and every other byte passes through unchanged.
-FLAT=$(printf '%s\n' "$COMMAND" | LC_ALL=C awk '
-BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0; acc = "" }
+# read_command <0|1>: the command with heredoc bodies dropped and quotes taken off. With 1 it also drops comments, reads
+# a `<<` in `((` as a shift, takes a heredoc word up to the next space or operator, and joins a line that ends in a
+# backslash. Both readings are judged: this reader is no shell, so the second one only ever adds a deny.
+read_command() {
+  printf '%s\n' "$COMMAND" | LC_ALL=C awk -v bash="$1" '
+BEGIN { sq = sprintf("%c", 39); dquote = sprintf("%c", 34); st = "n"; hd = ""; hdtab = 0; open = 0; cont = 0; inword = 0; pend = "" }
+# One pass over an array of the line, printed as it is read: substr in a loop and out = out c each cost the length of
+# the line, so their total grew with its square.
 {
-  line = $0
   if (st == "h") {
-    t = line
+    t = $0
     if (hdtab) sub(/^\t+/, "", t)
     if (t == hd) st = "n"
     next
   }
-  out = acc; n = length(line); i = 1; pend = ""
+  # A line that a backslash continues goes on: inword says that it stopped inside a word. ar counts the parentheses of an
+  # open `((`, where `<<` is a shift and not a heredoc.
+  n = split($0, ch, ""); i = 1; joined = cont; cont = 0; esc = 0; ar = 0
   while (i <= n) {
-    c = substr(line, i, 1)
+    c = ch[i]
     if (st == "s") {
       if (c == sq) st = "n"
-      else if (c ~ /[;&|()]/) out = out " "
-      else out = out c
+      else if (c ~ /[;&|()]/) printf " "
+      else printf "%s", c
       i++; continue
     }
     if (st == "d") {
-      if (c == "\\") { out = out substr(line, i + 1, 1); i += 2; continue }
+      if (c == "\\") { if (bash && i == n) cont = 1; else printf "%s", ch[i + 1]; i += 2; continue }
       if (c == dquote) st = "n"
-      else if (c ~ /[;&|()]/) out = out " "
-      else out = out c
+      else if (c ~ /[;&|()]/) printf " "
+      else printf "%s", c
       i++; continue
     }
-    if (c == "\\") { out = out c substr(line, i + 1, 1); i += 2; continue }
+    # A `#` that starts a word starts a comment: the rest of the line is dropped, so a quote or a `<<` in it means
+    # nothing. A `#` behind an escaped space, or behind a word that a backslash continues from the line above, is text.
+    if (bash && c == "#" && !ar && (i == 1 ? !(joined && inword) : ch[i - 1] ~ /[ \t;&|()]/ && esc != i - 1)) break
+    if (c == "\\") {
+      # At the end of a line, the backslash and the newline go away, as bash reads them.
+      if (bash && i == n) { cont = 1; inword = (i == 1) ? joined && inword : ch[i - 1] !~ /[ \t;&|()]/ || esc == i - 1; break }
+      esc = i + 1; printf "%s%s", c, ch[i + 1]; i += 2; continue
+    }
+    if (ar && c == "(") ar++
+    else if (ar && c == ")") { if (--ar < 2) ar = 0 }
+    else if (bash && !ar && c == "(" && ch[i + 1] == "(") { ar = 2; printf "(("; i += 2; continue }
     if (c == sq) { st = "s"; i++; continue }
     if (c == dquote) { st = "d"; i++; continue }
-    if (c == "<" && substr(line, i, 2) == "<<" && substr(line, i, 3) != "<<<") {
-      rest = substr(line, i + 2)
-      if (match(rest, /^-?[ \t]*[\047"\\]?[A-Za-z_][A-Za-z0-9_]*/)) {
-        w = substr(rest, 1, RLENGTH)
-        hdtab = (substr(w, 1, 1) == "-")
-        sub(/^-?[ \t]*[\047"\\]?/, "", w)
-        pend = w
+    if (c == "<" && ch[i + 1] == "<") {
+      # <<< is a here-string: take all three, or its last two read as a heredoc.
+      if (ch[i + 2] == "<") { printf "<<<"; i += 3; continue }
+      j = i + 2
+      tab = (ch[j] == "-")
+      if (tab) j++
+      while (ch[j] == " " || ch[j] == "\t") j++
+      if (ch[j] == sq || ch[j] == dquote || ch[j] == "\\") j++
+      if (!ar && ch[j] ~ /^[A-Za-z_]$/) {
+        # The end word runs to the next space, quote or operator: `END-X` is one word.
+        pend = ""
+        while (j <= n && (bash ? ch[j] !~ /[ \t;&|()<>\047"\\`]/ : ch[j] ~ /^[A-Za-z0-9_]$/)) pend = pend ch[j++]
+        hdtab = tab
       }
-      out = out "<<"; i += 2; continue
+      printf "<<"; i += 2; continue
     }
-    out = out c; i++
+    printf "%s", c; i++
   }
-  if (st == "s" || st == "d") { acc = out " "; next }
-  acc = ""
-  print out
-  if (pend != "") { hd = pend; st = "h" }
+  if (cont) { open = 1; next }
+  # Inside quotes the logical line goes on: the newline is a space.
+  if (st == "s" || st == "d") { printf " "; open = 1; pend = ""; next }
+  printf "\n"; open = 0
+  if (pend != "") { hd = pend; pend = ""; st = "h" }
 }
-END { if (acc != "") print acc }')
+END { if (open) printf "\n" }'
+}
 
-TARGETS=$(printf '%s\n' "$FLAT" | LC_ALL=C awk '
+# targets <a reading>: one line per worktree add or clove new in it.
+targets() {
+  printf '%s\n' "$1" | LC_ALL=C awk '
 BEGIN { cur_dir = "." }
+# Each folder is printed once: the loop below starts a process per line, however many adds the command holds.
+function target(kind, d,   key) { key = kind "\t" d; if (key in printed) return; printed[key] = 1; print key }
 function join_path(base, next_p) {
   if (next_p ~ /^(\/|~)/) return next_p
   if (base == ".") return next_p
@@ -248,7 +277,7 @@ function join_path(base, next_p) {
         if (tok ~ /^-/) { idx++; continue }
         break
       }
-      if (idx <= nt && T[idx] == "new") print "clove\t" dir
+      if (idx <= nt && T[idx] == "new") target("clove", dir)
       continue
     }
     if (T[1] != "git") continue
@@ -273,10 +302,18 @@ function join_path(base, next_p) {
       break
     }
     if (idx + 1 <= nt && T[idx] == "worktree" && T[idx + 1] == "add") {
-      print "git\t" dir
+      target("git", dir)
     }
   }
-}')
+}'
+}
+
+# Each reading has its own `cd` chain, so each is judged apart; a line found by both is judged once.
+PLAIN=$(read_command 0)
+FLAT=$(read_command 1)
+PLAIN_TARGETS=$(targets "$PLAIN")
+FLAT_TARGETS=$(targets "$FLAT")
+TARGETS=$(printf '%s\n%s\n' "$PLAIN_TARGETS" "$FLAT_TARGETS" | awk '$0 != "" && !seen[$0]++')
 
 [ -n "$TARGETS" ] || exit 0
 
