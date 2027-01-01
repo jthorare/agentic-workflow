@@ -53,7 +53,8 @@ internal sealed class LaunchSessions(ILaunchViews views)
 
     // a process that names another session than the row's keeps its own (a Codex's rollout after '/new'), and no session is listed twice
     private static bool Takes(List<Candidate> candidates, Candidate mine, SessionId session) =>
-        (!mine.IdKnown || mine.Session.Equals(session)) && !candidates.Exists(c => c.IdKnown && c.Process.Pid != mine.Process.Pid && c.Agent.Id.Equals(mine.Agent.Id) && c.Session.Equals(session));
+        (!mine.IdKnown || mine.Session.Equals(session)) && !candidates.Exists(c =>
+            c.IdKnown && c.Process.Pid != mine.Process.Pid && c.Agent.Id.Equals(mine.Agent.Id) && c.Session.Equals(session));
 
     private static Candidate With(Candidate candidate, SessionId session, Discovered found)
     {
