@@ -148,11 +148,11 @@ public sealed class SwitchMateTests : IDisposable
         Assert.Null(switched.Value.RexBlock);
 
         // Queued switch while Mate is actively running must also strip host-local paths for paired devices
-        _world.Says(SessionState.Running);
-        var queued = await _world.Switch(paired).Handle(new SwitchMateRequest("codex"), Token);
+        _world.Says(SessionState.Running, "codex");
+        var queued = await _world.Switch(paired).Handle(new SwitchMateRequest("claude-code"), Token);
         Assert.True(queued.IsSuccess, queued.IsError ? queued.Error.ToString() : null);
-        Assert.Equal(("running", "claude-code"), (queued.Value.State, queued.Value.Provider));
-        Assert.Contains("Codex goes on as the Mate", queued.Value.Note, StringComparison.Ordinal);
+        Assert.Equal(("running", "codex"), (queued.Value.State, queued.Value.Provider));
+        Assert.Contains("Claude Code goes on as the Mate", queued.Value.Note, StringComparison.Ordinal);
         Assert.Null(queued.Value.ForwarderPort);
         Assert.Null(queued.Value.Socket);
         Assert.Null(queued.Value.Attach);
