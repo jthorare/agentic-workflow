@@ -147,7 +147,7 @@ public sealed class PhoneWakeRouteTests
             _ = services.Replace(ServiceDescriptor.Singleton<IStartChecks>(new FakeStartChecks()));
             _ = services.Replace(ServiceDescriptor.Singleton<ICardReplyTerminal>(terminal));
             _ = services.Replace(ServiceDescriptor.Singleton<IRemoteListener>(sp => new RemoteListener(sp.GetRequiredService<RemoteEndpointSource>(), sp, TimeProvider.System,
-                new RemoteListenerOptions(port, Named: true, SshTarget: null, PortFile: Path.Combine(Path.GetTempPath(), "aw-phone-wake-" + port.ToString(CultureInfo.InvariantCulture))))));
+                new RemoteListenerOptions(port, Named: true))));
         }
 
         private static async Task<string> Pair(GoldenHost host)
