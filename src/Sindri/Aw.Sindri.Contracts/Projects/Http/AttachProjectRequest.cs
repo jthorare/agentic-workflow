@@ -17,5 +17,5 @@ public sealed record AttachProjectRequest(
     IReadOnlyList<string>? Links = null,
     string? Notes = null,
     DateOnly? Target = null,
-    IReadOnlyList<Aw.Sindri.Contracts.Context.Http.BranchSource>? Branches = null,
+    IReadOnlyList<Context.Http.BranchSource>? Branches = null,
     IReadOnlyList<string>? Items = null);

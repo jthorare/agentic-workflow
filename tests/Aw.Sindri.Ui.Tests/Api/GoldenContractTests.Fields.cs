@@ -184,7 +184,7 @@ public sealed partial class GoldenContractTests
     [Fact]
     public void The_worktrees_golden_carries_the_cap_and_each_rows_size_pr_state_and_session()
     {
-        var list = Read<Aw.Sindri.Contracts.Worktrees.WorktreeList>("worktrees", "listed");
+        var list = Read<Contracts.Worktrees.WorktreeList>("worktrees", "listed");
 
         Assert.Equal(64, list.Cap);
         Assert.Equal(["wt_00000000000a", "wt_00000000000b", null], list.Worktrees.Select(static w => w.WorktreeId), StringComparer.Ordinal);

@@ -38,7 +38,7 @@ public sealed class ProjectStateChipTests
         await sheet.Save(Token);
 
         var (_, body) = _f.Server.ProjectWrites[^1];
-        Assert.Equal("typed, not saved yet", Assert.IsType<Aw.Sindri.Contracts.Projects.ProjectChange>(body).Notes);
+        Assert.Equal("typed, not saved yet", Assert.IsType<Contracts.Projects.ProjectChange>(body).Notes);
     }
 
     [Fact]

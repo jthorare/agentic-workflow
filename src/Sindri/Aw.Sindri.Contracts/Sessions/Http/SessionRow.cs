@@ -37,7 +37,7 @@ public sealed record SessionRow(
     /// <summary>The agent's process id (human callers only).</summary>
     public int? Pid { get; init; }
     /// <summary>What the sandbox says about the session (sandbox spec §8); null, and left out, for a session whose launch was not sandboxed or that has no launch of Sindri's.</summary>
-    public Sindri.Contracts.Sessions.Http.SessionSandbox? Sandbox { get; init; }
+    public SessionSandbox? Sandbox { get; init; }
     /// <summary>Since when an idle session's own background work runs: it goes on by itself. Null, and left out, when none runs or no hook of a Sindri launch says so.</summary>
     public DateTimeOffset? BackgroundSince { get; init; }
 

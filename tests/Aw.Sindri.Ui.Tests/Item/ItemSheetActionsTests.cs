@@ -71,7 +71,7 @@ public sealed class ItemSheetActionsTests
 
         await close.Confirm(Token);
 
-        Assert.Equal([(A.NewItem, new Aw.Sindri.Contracts.CloseItemRequest("done", 1))], _server.Closed);
+        Assert.Equal([(A.NewItem, new Contracts.CloseItemRequest("done", 1))], _server.Closed);
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public sealed class ItemSheetActionsTests
         await close.Press(Token);
         await close.Confirm(Token);
 
-        Assert.Equal([(A.NewItem, new Aw.Sindri.Contracts.CloseItemRequest("done", 1)), (A.NewItem, new Aw.Sindri.Contracts.CloseItemRequest("done", 2))], _server.Closed);
+        Assert.Equal([(A.NewItem, new Contracts.CloseItemRequest("done", 1)), (A.NewItem, new Contracts.CloseItemRequest("done", 2))], _server.Closed);
     }
 
     // corr-9: the human answers the question they were asked; when the item moved to another version meanwhile, the question goes.

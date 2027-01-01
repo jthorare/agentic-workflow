@@ -42,7 +42,7 @@ public sealed partial class GoldenContractTests
         var options = SindriApiClient.Json;
         Assert.True(options.TryGetTypeInfo(typeof(PreferencesFile), out _));
         Assert.True(options.TryGetTypeInfo(typeof(ControlRecord), out _));
-        Assert.True(options.TryGetTypeInfo(typeof(Aw.Sindri.Contracts.StatusView), out _));
+        Assert.True(options.TryGetTypeInfo(typeof(Contracts.StatusView), out _));
     }
 
     [Fact]

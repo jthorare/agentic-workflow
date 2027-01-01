@@ -51,7 +51,7 @@ internal sealed partial class ShellViewModel
         }
     }
 
-    private async Task<string> ClearNotices(IReadOnlyList<Sindri.Contracts.Notices.ShownNotice> shown)
+    private async Task<string> ClearNotices(IReadOnlyList<Contracts.Notices.ShownNotice> shown)
     {
         if (Health.ApiUrl() is not { } url)
         {

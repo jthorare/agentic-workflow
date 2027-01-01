@@ -35,7 +35,7 @@ public sealed record LaunchView(LaunchId Id, ItemId Item, LaunchMode Mode, Launc
     /// <summary>The failure's credential source (SND-LAUNCH-017), left out otherwise.</summary>
     public string? Source { get; init; }
     /// <summary>The sandbox summary 'launch.started' recorded (sandbox spec §8), left out when the launch was not sandboxed.</summary>
-    public Aw.Sindri.Contracts.Sandbox.Http.SandboxSummary? Sandbox { get; init; }
+    public Sandbox.Http.SandboxSummary? Sandbox { get; init; }
 
     /// <inheritdoc />
     public override string ToString() => "LaunchView(hidden)";

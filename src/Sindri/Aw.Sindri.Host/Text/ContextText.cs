@@ -77,7 +77,7 @@ internal static class ContextText
     private static string Escaped(string path) =>
         string.Concat(path.Select(ch => char.IsControl(ch) ? Invariant($"\\x{(int)ch:x2}") : ch.ToString()));
 
-    internal static string Render(Aw.Context.Core.Results.SourcesView view) =>
+    internal static string Render(Context.Core.Results.SourcesView view) =>
         RenderSources(view.SessionsEnabled, view.Sources.Select(static row =>
             (row.Source.Value, row.Repo?.Value, (SourceState)row.State, row.Detail, row.LastSync)));
 

@@ -62,7 +62,7 @@ public sealed record LaunchRow(
     /// <summary>The model the launch asked for, read from 'launch.started' (#1008: the challenger's pick reads the drafter's); null when none was named and for launches recorded before the field.</summary>
     public string? Model { get; init; }
     /// <summary>The sandbox summary from 'launch.started' (sandbox spec §8); null when the launch was not sandboxed and for launches recorded before the field.</summary>
-    public Sindri.Contracts.Sandbox.Http.SandboxSummary? Sandbox { get; init; }
+    public Sandbox.Http.SandboxSummary? Sandbox { get; init; }
     /// <summary>The last turn end at which the skill session needed its owner (issue 4966); null when there was none, and for every launch but a skill's.</summary>
     public LaunchOwnerWait? OwnerWait { get; init; }
     /// <summary>The folder the session works in, from 'launch.started'; null for a recipe's Step and for launches recorded before the field.</summary>

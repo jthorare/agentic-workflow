@@ -274,7 +274,7 @@ internal sealed partial class TodoVerbs(ControlPlaneClient client, Output output
         return text.ToString();
     }
 
-    private static string Side(Contracts.Home.Http.TodoSide side) =>
+    private static string Side(TodoSide side) =>
         side.Removed ? "removed" : $"{(side.Done ? "[done] " : string.Empty)}{side.Text}{(side.Due is { } due ? " due " + due.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : string.Empty)}";
 
     private static string Instant(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);

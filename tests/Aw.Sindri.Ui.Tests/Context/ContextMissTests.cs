@@ -22,7 +22,7 @@ public sealed class ContextMissTests
         return new ContextPageViewModel(new ContextPorts(api, () => new Uri("http://127.0.0.1:1/"), clipboard, clock, new CatalogViewModel(clipboard, clock), _ => { }));
     }
 
-    private static RouteAnswer Unknown(Aw.Sindri.Contracts.Context.LensesQuery query) =>
+    private static RouteAnswer Unknown(Contracts.Context.LensesQuery query) =>
         query.Anchors.Contains(Tabs, StringComparer.Ordinal) ? ContextAnswers.Lenses(query)
             : RouteAnswer.Problem(HttpStatusCode.NotFound, "SND-CONTEXT-003", "no node is named 'Tab' (fix: sindri context map status)");
 
@@ -60,7 +60,7 @@ public sealed class ContextMissTests
         Assert.Equal("Tab groups", page.AnchorText);
     }
 
-    private static RouteAnswer MissExceptTabs(Aw.Sindri.Contracts.Context.LensesQuery query) => Unknown(query);
+    private static RouteAnswer MissExceptTabs(Contracts.Context.LensesQuery query) => Unknown(query);
 
     [Fact]
     public async Task Clear_search_ends_a_miss_on_a_zoomed_map()

@@ -384,7 +384,7 @@ public sealed class QueueViewModelTests
         var queue = await Queue();
         await queue.Refresh(_api, Token);
         _server.Lag = ViewsLag.Behind;
-        _ = await _server.CloseItem(_api, A.NewItem, new Aw.Sindri.Contracts.CloseItemRequest("done", 1), Token);
+        _ = await _server.CloseItem(_api, A.NewItem, new Contracts.CloseItemRequest("done", 1), Token);
         _server.QueueView = new RouteAnswer(HttpStatusCode.OK, GoldenFiles.UiScenarios("queue", "extra-p4-waiting").Replace("Try the queue", "Renamed item", StringComparison.Ordinal));
 
         await queue.Refresh(_api, Token);

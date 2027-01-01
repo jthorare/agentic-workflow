@@ -19,12 +19,12 @@ internal static class RunStatus
     /// <summary>The look of a status chip. The glyph and the word say it too, so colour is never the only signal.</summary>
     /// <param name="status">The served status.</param>
     /// <returns>Ok for succeeded and running, Attn for waiting, Fail for failed, else Neutral (queued, cancelled, skipped, and a status this build does not know).</returns>
-    internal static Sindri.Contracts.ChipTone Tone(string status) => status switch
+    internal static Contracts.ChipTone Tone(string status) => status switch
     {
-        "succeeded" or "running" => Sindri.Contracts.ChipTone.Ok,
-        "waiting" => Sindri.Contracts.ChipTone.Attn,
-        "failed" => Sindri.Contracts.ChipTone.Fail,
-        _ => Sindri.Contracts.ChipTone.Neutral,
+        "succeeded" or "running" => Contracts.ChipTone.Ok,
+        "waiting" => Contracts.ChipTone.Attn,
+        "failed" => Contracts.ChipTone.Fail,
+        _ => Contracts.ChipTone.Neutral,
     };
 
     /// <summary>The StateChipView tone word of a served status: each live state shows as itself, so a run can read Running or Waiting.</summary>
@@ -43,12 +43,12 @@ internal static class RunStatus
     /// <param name="status">The served status.</param>
     /// <param name="outcome">How the run says it ended, or null.</param>
     /// <returns>The tone, the word, the glyph, the StateChipView tone word and whether the run ended without doing the work.</returns>
-    internal static (Sindri.Contracts.ChipTone Tone, string Word, string Glyph, string ToneWord, bool Ended) Chip(string status, string? outcome)
+    internal static (Contracts.ChipTone Tone, string Word, string Glyph, string ToneWord, bool Ended) Chip(string status, string? outcome)
     {
-        if (Sindri.Contracts.Workflows.RunOutcomeView.EndedWord(status, outcome) is { } ended)
+        if (Contracts.Workflows.RunOutcomeView.EndedWord(status, outcome) is { } ended)
         {
             var (endedGlyph, endedWord) = Labels.WfRunEnded(ended);
-            return (Sindri.Contracts.ChipTone.Neutral, endedWord, endedGlyph, "neutral", true);
+            return (Contracts.ChipTone.Neutral, endedWord, endedGlyph, "neutral", true);
         }
 
         var (glyph, word) = Labels.WfChip(status);

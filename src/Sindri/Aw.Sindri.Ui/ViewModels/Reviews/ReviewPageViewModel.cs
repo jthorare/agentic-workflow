@@ -270,7 +270,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
         }
     }
 
-    private void Show(Sindri.Contracts.Reviews.ReviewPage page, IReadOnlyDictionary<string, string>? viewed = null)
+    private void Show(Contracts.Reviews.ReviewPage page, IReadOnlyDictionary<string, string>? viewed = null)
     {
         var pr = page.Pr;
         State = ReviewPageState.Ready;

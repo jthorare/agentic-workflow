@@ -105,7 +105,7 @@ public sealed partial class GoldenContractTests
         ["reviews-repos"] = As<ReadPullsSaved>,   // POST /reviews/repos: the board's and Reviews' "Read pull requests of owner/name"; the refusals are ProblemDetails
         ["reviews-fix"] = As<ReviewFixSent>,   // POST /reviews/{owner}/{repo}/{number}/fix: Send as fix task (review page spec §8.2); the 403, 404, 409 refusals are ProblemDetails
         ["reviews-action"] = As<ReviewActionRan>,   // POST /reviews/{owner}/{repo}/{number}/action: a custom shell action of the review bar (#5525 R3); the 403 and 400 refusals are ProblemDetails
-        ["reviews-pr"] = As<Aw.Sindri.Contracts.Reviews.ReviewPage>,   // GET /reviews/{owner}/{repo}/{number}: the review page (review page spec §6.2); the 404, 409 refusals are ProblemDetails
+        ["reviews-pr"] = As<Contracts.Reviews.ReviewPage>,   // GET /reviews/{owner}/{repo}/{number}: the review page (review page spec §6.2); the 404, 409 refusals are ProblemDetails
         ["review-settings"] = As<ReviewSettingsRead>,   // GET /reviews/settings?project=: the project sheet's Review settings (Ph9, hand-written until the route lands)
         ["review-settings-save"] = As<ReviewSettingsSaved>,   // PUT /reviews/settings: Save and approve (Ph9); the 400 SND-REVIEW-001/002 and 403 refusals are ProblemDetails
         ["library-roots"] = As<LibraryRootChanged>,   // POST /library/roots, DELETE /library/roots/{name}, POST /library/aw: Settings -> Library's three writes (review page spec §6.3); the refusals are ProblemDetails
@@ -137,10 +137,10 @@ public sealed partial class GoldenContractTests
         ["launch-picks"] = As<LaunchPicksView>,   // GET /launch/picks: the model picks of the runs (model-pick spec §6.1)
         ["launches-id"] = As<LaunchView>,   // GET /launches/{id}: the launch an Open started (Attach, the run line)
         ["profile"] = As<ProfileRead>,   // GET /profile: the approval's plain-words summary is the part the Setup profile step reads (api #782)
-        ["sandbox-status"] = As<Aw.Sindri.Contracts.Sandbox.SandboxStatusView>,   // GET /sandbox/status: Health and Settings (SB-6; spec-shaped until the server's golden is recorded)
-        ["sandbox-check"] = As<Aw.Sindri.Contracts.Sandbox.SandboxCheckView>,   // GET /sandbox/check: Check again and the resume list (SB-6, spec-shaped)
-        ["sandbox-denials"] = As<Aw.Sindri.Contracts.Sandbox.DenialsView>,   // GET /sandbox/denials?item=: the item sheet's Blocked list (SB-6, spec-shaped)
-        ["sandbox-allow"] = As<Aw.Sindri.Contracts.Sandbox.AllowView>,   // POST /sandbox/allow's allowed answer (it applies on save); the refusals are ProblemDetails (SB-6, spec-shaped)
+        ["sandbox-status"] = As<Contracts.Sandbox.SandboxStatusView>,   // GET /sandbox/status: Health and Settings (SB-6; spec-shaped until the server's golden is recorded)
+        ["sandbox-check"] = As<Contracts.Sandbox.SandboxCheckView>,   // GET /sandbox/check: Check again and the resume list (SB-6, spec-shaped)
+        ["sandbox-denials"] = As<Contracts.Sandbox.DenialsView>,   // GET /sandbox/denials?item=: the item sheet's Blocked list (SB-6, spec-shaped)
+        ["sandbox-allow"] = As<Contracts.Sandbox.AllowView>,   // POST /sandbox/allow's allowed answer (it applies on save); the refusals are ProblemDetails (SB-6, spec-shaped)
         ["todos"] = As<TodoListView>,   // GET /todos: the todo panel's list (todo spec Ph2)
         ["todos-add"] = As<TodoAcceptedView>,   // POST /todos' 200 (api Ph1a records it); the refusals are ProblemDetails
         ["todos-change"] = As<TodoAcceptedView>,   // POST /todos/{id}/change's 200, e.g. clear-due (api Ph1a)
@@ -167,13 +167,13 @@ public sealed partial class GoldenContractTests
         ["memories-id-facts"] = As<MemoryFactWritten>,   // POST /sindri/memories/{name}/facts; the forgot* scenarios are DELETE's MemoryForgotten (_readByScenario)
         ["resources"] = As<ResourceList>,   // GET /sindri/resources: the Resources page's rows (#2258 PR18b); bad-owner is a ProblemDetails
         ["resources-purge"] = As<PurgeResourcesResult>,   // POST /sindri/resources/purge: the purged count; the 409 SND-RES-003 and 400 SND-RES-006 bodies are ProblemDetails
-        ["worktrees"] = As<Aw.Sindri.Contracts.Worktrees.WorktreeList>,   // GET /sindri/worktrees: the Worktrees page's rows and cap (#5042)
-        ["workshop"] = As<Aw.Sindri.Contracts.Workshop.WorkshopView>,   // GET /sindri/workshop: how a checkout's app starts (issue 7047)
-        ["workshop-approve"] = As<Aw.Sindri.Contracts.Workshop.WorkshopApprovalView>,   // POST /sindri/workshop/approve
-        ["workshop-start"] = As<Aw.Sindri.Contracts.Workshop.WorkshopRunView>,   // POST /sindri/workshop/start
-        ["workshop-runs"] = As<Aw.Sindri.Contracts.Workshop.WorkshopRunList>,   // GET /sindri/workshop/runs
-        ["workshop-runs-id"] = As<Aw.Sindri.Contracts.Workshop.WorkshopRunView>,   // GET /sindri/workshop/runs/{run}
-        ["workshop-runs-id-stop"] = As<Aw.Sindri.Contracts.Workshop.WorkshopRunView>,   // POST /sindri/workshop/runs/{run}/stop
+        ["worktrees"] = As<Contracts.Worktrees.WorktreeList>,   // GET /sindri/worktrees: the Worktrees page's rows and cap (#5042)
+        ["workshop"] = As<Contracts.Workshop.WorkshopView>,   // GET /sindri/workshop: how a checkout's app starts (issue 7047)
+        ["workshop-approve"] = As<Contracts.Workshop.WorkshopApprovalView>,   // POST /sindri/workshop/approve
+        ["workshop-start"] = As<Contracts.Workshop.WorkshopRunView>,   // POST /sindri/workshop/start
+        ["workshop-runs"] = As<Contracts.Workshop.WorkshopRunList>,   // GET /sindri/workshop/runs
+        ["workshop-runs-id"] = As<Contracts.Workshop.WorkshopRunView>,   // GET /sindri/workshop/runs/{run}
+        ["workshop-runs-id-stop"] = As<Contracts.Workshop.WorkshopRunView>,   // POST /sindri/workshop/runs/{run}/stop
         ["usage-limits"] = As<UsageLimitsView>,   // GET /sindri/usage-limits: what is left of each provider, on the phone's usage cards (#6062)
     };
 

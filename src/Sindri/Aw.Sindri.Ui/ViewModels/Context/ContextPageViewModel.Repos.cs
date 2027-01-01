@@ -59,7 +59,7 @@ internal sealed partial class ContextPageViewModel
 
     // What the whole map or the concepts answer says about the repos the map covers (#3696: a page that opens on the concepts reads no whole map); an answer that doesn't
     // say leaves the list as it was.
-    private void NoteRepos(IReadOnlyList<Sindri.Contracts.Context.WholeRepoSummary>? listed)
+    private void NoteRepos(IReadOnlyList<Contracts.Context.WholeRepoSummary>? listed)
     {
         if (listed is { Count: > 0 } repos)
         {

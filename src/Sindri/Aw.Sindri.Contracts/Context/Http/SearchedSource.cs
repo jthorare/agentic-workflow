@@ -7,7 +7,7 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Reason">A recorded-limit word ('index-not-built', 'not-configured', 'not-synced'), or null.</param>
 /// <param name="Code">An SND-CONTEXT-* code, or null.</param>
 /// <param name="AsOf">How current what was read is (the map version's creation; an intent source's last sync), or null.</param>
-public sealed record SearchedSource(Aw.Sindri.Contracts.Ids.SourceId Id, SearchedState State, string? Reason, string? Code, DateTimeOffset? AsOf)
+public sealed record SearchedSource(Ids.SourceId Id, SearchedState State, string? Reason, string? Code, DateTimeOffset? AsOf)
 {
     /// <summary>The sync job that is filling this gap ('not-synced'), or null; the engine reads no jobs, so Sindri sets it from its jobs view.</summary>
     public SearchedSync? Sync { get; init; }

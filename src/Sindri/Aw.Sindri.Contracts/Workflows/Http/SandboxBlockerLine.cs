@@ -17,7 +17,7 @@ public sealed record SandboxBlockerLine(
     string Text,
     string? Command,
     string? State,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Detail = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Detail = null)
 {
     /// <inheritdoc />
     public override string ToString() => "SandboxBlockerLine(hidden)";

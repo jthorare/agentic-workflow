@@ -12,7 +12,7 @@ namespace Aw.Sindri.Contracts.Context.Http;
 /// <param name="Truncated">True when more than 1000 files changed and the lists hold the first 1000.</param>
 /// <param name="AnchorsTotal">How many distinct nodes the changed files claim.</param>
 public sealed record DiffPart(
-    Aw.Sindri.Contracts.Ids.ContextRepoName Repo,
+    Ids.ContextRepoName Repo,
     string Base,
     string Head,
     string MergeBase,

@@ -75,10 +75,10 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
 
     private sealed record Parsed(string? Board, bool? AutoMove, int? MaxAgents, bool Json, bool NoStart);
 
-    private static string Line(Contracts.Boards.Http.BoardRow board)
+    private static string Line(BoardRow board)
     {
         var limit = board.MaxConcurrentAgents is { } most ? " maxConcurrentAgents="
-            + most.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
+            + most.ToString(CultureInfo.InvariantCulture) : string.Empty;
         return $"board {board.Id.Value} autoMove={(board.AutoMove ? "on" : "off")}{limit}";
     }
 }
