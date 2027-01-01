@@ -91,6 +91,11 @@
       "description": "Proves a board card without a model: runs the proof command you set on the board (sindri board settings <board> --proof-runner-cmd ...) on a clean checkout of the pull request's head, and asks you only when the result needs a look. Bind it to a column."
     },
     {
+      "name": "stage-board-close-proof",
+      "title": "Check a board before it closes",
+      "description": "Checks a board before you close it, without a model: every card is proven, every pull request is merged, and the sweeps and pictures your close policy asks for are there. Run it with a payload of boardId. Before you turn it on, put the path of your checkout in place of @board.repoPath@."
+    },
+    {
       "name": "board-auto-fill",
       "title": "Auto-fill a board",
       "description": "Every 5 minutes, count busy cards on a board and move the oldest waiting Backlog card forward when there is room, skipping hands-off cards. Before you turn it on, put your board ID in place of REPLACE_BOARD_ID in 'busy' and 'backlog', and adjust the busy columns, target column and concurrency cap."
