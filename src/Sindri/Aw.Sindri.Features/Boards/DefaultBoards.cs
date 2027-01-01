@@ -1,3 +1,4 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Views;
 
@@ -13,6 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="writer">Records the boards.</param>
 /// <param name="status">Whether the views can be trusted.</param>
 /// <param name="seen">The recorded boards the views don't hold yet.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class DefaultBoards(BoardRepos repos, BoardWriter writer, IProjectorStatus status, DefaultBoardsSeen seen)
 {
     /// <summary>Records the default boards that are missing.</summary>

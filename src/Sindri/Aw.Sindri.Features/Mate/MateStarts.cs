@@ -1,6 +1,9 @@
+using Aw.Kernel.Registration;
+
 namespace Aw.Sindri.Features.Mate;
 
 /// <summary>When this process last started the Mate, so a look does not read a collector pass from before that start as the new session (issue 5966).</summary>
+[AwService(AwServiceLifetime.Singleton)]
 internal sealed class MateStarts
 {
     private volatile bool _switchWaits;
