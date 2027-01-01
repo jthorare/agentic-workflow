@@ -25,9 +25,13 @@ internal static class CodeIndexJobServiceCollectionExtensions
             .AddScoped<IScheduledService, CodeIndexEmbedService>()
             .AddSingleton(CodeIndexEmbedService.BuiltIn)
             .AddJob<BuildCodeIndexRequest, BuildCodeIndexResult, BuildCodeIndexService>(
-                static r => IndexJobs.KeyOf(r.Repo), static r => Summary(r), precheck: null, repo: static r => Core.Ids.RepoName.TryFrom(r.Repo, out var repo) ? repo : null)
+                static r =>
+                    IndexJobs.KeyOf(r.Repo), static r =>
+                        Summary(r), precheck: null, repo: static r => Core.Ids.RepoName.TryFrom(r.Repo, out var repo) ? repo : null)
             .AddJob<EmbedCodeIndexRequest, EmbedCodeIndexResult, EmbedCodeIndexService>(
-                static r => IndexJobs.EmbedKeyOf(r.Repo), static r => EmbedSummary(r), precheck: null, repo: static r => Core.Ids.RepoName.TryFrom(r.Repo, out var repo) ? repo : null);
+                static r =>
+                    IndexJobs.EmbedKeyOf(r.Repo), static r =>
+                        EmbedSummary(r), precheck: null, repo: static r => Core.Ids.RepoName.TryFrom(r.Repo, out var repo) ? repo : null);
     }
 
     /// <summary>The embed job's detail line: what this run made and what it carried, so a full re-embed shows.</summary>
@@ -36,14 +40,19 @@ internal static class CodeIndexJobServiceCollectionExtensions
     internal static string EmbedSummary(EmbedCodeIndexResult result) => result.Outcome switch
     {
         EmbedCodeIndexResult.Later => $"{result.Repo}: the index was busy or not built, nothing embedded",
-        _ => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{result.Repo}: embedded {result.Made:N0}, carried {result.Carried:N0} of {result.Embeddable:N0}"),
+        _ =>
+            string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{result.Repo}: embedded {result.Made:N0}, carried {result.Carried:N0} of {result.Embeddable:N0}"),
     };
 
     private static string Summary(BuildCodeIndexResult result) => result.Outcome switch
     {
         "not-on-main" => $"{result.Repo}: left the default branch, nothing indexed",
-        _ => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{result.Repo} @ {result.Commit?[..7]}: {result.Files:N0} files, {result.Symbols:N0} symbols{Pending(result)}"),
+        _ =>
+            string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{result.Repo} @ {result.Commit?[..7]}: {result.Files:N0} files, {result.Symbols:N0} symbols{Pending(result)}"),
     };
 
-    private static string Pending(BuildCodeIndexResult result) => result.LayersPending.Count == 0 ? string.Empty : "; " + string.Join(", ", result.LayersPending) + " pending";
+    private static string Pending(BuildCodeIndexResult result) =>
+        result.LayersPending.Count == 0 ? string.Empty : "; " + string.Join(", ", result.LayersPending) + " pending";
 }

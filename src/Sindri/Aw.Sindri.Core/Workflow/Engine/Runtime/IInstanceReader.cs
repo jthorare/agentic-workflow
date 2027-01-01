@@ -4,8 +4,7 @@ using Aw.Sindri.Core.Launch;
 namespace Aw.Sindri.Core.Workflow.Engine.Runtime;
 
 /// <summary>
-/// The read side of the instances on Temporal (port; ARCH-CQRS-002): the queries take this, never <see cref="IInstanceRuntime"/>,
-/// which starts and signals. A read changes nothing.
+/// Reads one workflow instance (port; ARCH-CQRS-002). The recipe engine is gone, so the one adapter finds none. A read changes nothing.
 /// </summary>
 public interface IInstanceReader
 {

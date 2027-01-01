@@ -40,12 +40,12 @@ public abstract class WebEngineContract
         var reads = page as IMarkablePage;
         Expect.True(reads is not null);
         Expect.True(await reads!.Run("'here'", TestContext.Current.CancellationToken).ConfigureAwait(true) is null);
-        Expect.True(await reads.Picture(TestContext.Current.CancellationToken).ConfigureAwait(true) is null);
+        Expect.True(await reads.Picture(default, TestContext.Current.CancellationToken).ConfigureAwait(true) is null);
 
         await page.Close().WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
 
         Expect.True(await reads.Run("'here'", TestContext.Current.CancellationToken).ConfigureAwait(true) is null);
-        Expect.True(await reads.Picture(TestContext.Current.CancellationToken).ConfigureAwait(true) is null);
+        Expect.True(await reads.Picture(default, TestContext.Current.CancellationToken).ConfigureAwait(true) is null);
     });
 
     [Fact]

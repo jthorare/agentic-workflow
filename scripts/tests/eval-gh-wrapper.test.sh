@@ -5,7 +5,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STUB_DIR="$ROOT/evals/stubs/bin"
 TMP="$(mktemp -d)"
-trap 'rm -r "$TMP"' EXIT
+trap 'rm -rf "$TMP"' EXIT
 
 mkdir -p "$TMP/real" "$TMP/ws/sub/deep"
 cat >"$TMP/real/gh" <<'EOF'

@@ -17,7 +17,9 @@ internal static class LinearWriteThroughServiceCollectionExtensions
             var scope = sp.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
             await using (scope.ConfigureAwait(false))
             {
-                return await scope.ServiceProvider.GetRequiredService<IService<LinearWriteThroughRequest, LinearWriteThroughResponse>>().Handle(request, cancellationToken).ConfigureAwait(false);
+                return await scope.ServiceProvider.GetRequiredService<IService<LinearWriteThroughRequest, LinearWriteThroughResponse>>().Handle(request,
+                    cancellationToken)
+                    .ConfigureAwait(false);
             }
         }));
 }

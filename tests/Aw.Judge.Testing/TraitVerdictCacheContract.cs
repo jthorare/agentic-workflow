@@ -6,7 +6,7 @@ namespace Aw.Judge.Testing;
 
 /// <summary>
 /// The ITraitVerdictCache contract: the same tests run against the in-memory fake and the SQLite adapter
-/// (.agents/rules/csharp.md, Seams). A derived class supplies a fresh, empty cache on the given clock and bounds, and
+/// (.agents/rules/csharp-aot-di.md, Seams). A derived class supplies a fresh, empty cache on the given clock and bounds, and
 /// one that can't be used.
 /// </summary>
 public abstract class TraitVerdictCacheContract

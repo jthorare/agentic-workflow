@@ -29,7 +29,9 @@ public static class SindriJobServiceCollectionExtensions
     /// <typeparam name="TResult">What the work returns.</typeparam>
     /// <typeparam name="TService">The work.</typeparam>
     /// <returns>The same collection.</returns>
-    public static IServiceCollection AddJob<TRequest, TResult, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TService>(this IServiceCollection services, Func<TRequest, JobKey> key, Func<TResult, string> summary,
+    public static IServiceCollection AddJob<TRequest, TResult, [DynamicallyAccessedMembers(
+        DynamicallyAccessedMemberTypes.PublicConstructors)] TService>(this IServiceCollection services,
+        Func<TRequest, JobKey> key, Func<TResult, string> summary,
         Func<TRequest, CancellationToken, ValueTask<Result<Unit>>>? precheck = null, Func<TRequest, RepoName?>? repo = null)
         where TRequest : class, IJob<TResult>
         where TService : class, IService<TRequest, TResult>
@@ -51,7 +53,8 @@ public static class SindriJobServiceCollectionExtensions
         return services.AddCommand<TRequest, JobStartedResponse, JobStartService<TRequest, TResult>>();
     }
 
-    private static async ValueTask<JobWorkResult> Work<TRequest, TResult, TService>(Func<Type, object> resolve, TRequest request, Func<TResult, string> summary, CancellationToken ct)
+    private static async ValueTask<JobWorkResult> Work<TRequest, TResult, TService>(Func<Type, object> resolve, TRequest request, Func<TResult, string> summary,
+        CancellationToken ct)
         where TRequest : class
         where TService : class, IService<TRequest, TResult>
     {

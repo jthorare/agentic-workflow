@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 
@@ -122,8 +123,16 @@ internal sealed partial class BoardHubViewModel
     /// <summary>Opens the inline "+ Add board" form.</summary>
     internal void BeginAddBoard()
     {
+        if (_creatingBoard)
+        {
+            return;
+        }
+
         AddBoardError = string.Empty;
+        AddBoardNote = string.Empty;
         SelectedNewBoardProject = BoardProjectChoice.None;
+        SelectedBoardKind = BoardKindChoice.Standard;
+        NewBoardColumns = string.Empty;
         IsAddingBoard = true;
         _ = LoadLinearProjects(CancellationToken.None);
     }
@@ -134,6 +143,8 @@ internal sealed partial class BoardHubViewModel
         NewBoardName = string.Empty;
         NewBoardRepo = string.Empty;
         SelectedNewBoardProject = BoardProjectChoice.None;
+        SelectedBoardKind = BoardKindChoice.Standard;
+        NewBoardColumns = string.Empty;
         AddBoardError = string.Empty;
         IsAddingBoard = false;
     }
@@ -151,23 +162,27 @@ internal sealed partial class BoardHubViewModel
 
         var repo = BoardText.Clean(NewBoardRepo);
         var projectKey = SelectedNewBoardProject?.Key;
+        var columns = ParsedNewBoardColumns();
+        var skills = PlannedKindSkills(SelectedBoardKind, columns);
         _creatingBoard = true;
         AddBoardError = string.Empty;
+        AddBoardNote = string.Empty;
         try
         {
-            var created = await _api.CreateBoard(url, name, repo.Length > 0 ? repo : null, projectKey, cancellationToken).ConfigureAwait(true);
+            var created = await _api.CreateBoard(url, new CreateBoardBody(name, repo.Length > 0 ? repo : null, projectKey, Columns: columns), cancellationToken).ConfigureAwait(true);
             if (created.IsError)
             {
                 AddBoardError = Labels.BoardActionFailed("create the board", created.Error);
                 return;
             }
 
-            CancelAddBoard();
             if (created.Value.Board is { Id.Length: > 0 } row)
             {
                 _board = row.Id;
+                AddBoardNote = await SaveBoardKindAsync(url, row, skills, cancellationToken).ConfigureAwait(true);
             }
 
+            CancelAddBoard();
             await Refresh(url, cancellationToken).ConfigureAwait(true);
         }
         finally

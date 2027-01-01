@@ -8,7 +8,8 @@ namespace Aw.Sindri.Features.Mate;
 
 /// <summary>
 /// What bounds one Mate restart and what a paired device is told when it fails (issue 5668). Once the old Mate is being stopped the restart runs to
-/// its end, whatever becomes of the request: it ends only when serve stops or after <see cref="Limit"/>.
+/// its end, whatever becomes of the request: it ends only when serve stops or after <see cref="Limit"/>. The answer comes at that limit also when the
+/// restart is stuck in work that no token ends (issue 7149); that work keeps its turn until it ends, so two starts never overlap.
 /// </summary>
 /// <param name="gate">Serve's lifetime.</param>
 /// <param name="time">The clock of the limit.</param>
@@ -20,14 +21,32 @@ internal sealed partial class RestartMateRun(ICommandGate gate, TimeProvider tim
 
     private const string Failed = "the Mate didn't start; look at the computer";
 
+    /// <summary>Waits for the turn, at most <see cref="Limit"/>.</summary>
+    /// <returns>True with the turn; false when the start before this one still holds it.</returns>
+    internal async ValueTask<bool> Turn(CancellationToken cancellationToken)
+    {
+        using var limit = new CancellationTokenSource(Limit, time);
+        using var waiting = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
+        try
+        {
+            await MateStartGate.One.WaitAsync(waiting.Token).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException) when (limit.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Runs <paramref name="replace"/>, which stops the old Mate and starts the new one.</summary>
     internal async ValueTask<Result<MateStatus>> ToTheEnd(Func<CancellationToken, ValueTask<Result<MateStatus>>> replace)
     {
         using var limit = new CancellationTokenSource(Limit, time);
         using var running = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, gate.Stopping);
+        var token = running.Token;
         try
         {
-            return await replace(running.Token).ConfigureAwait(false);
+            return await Task.Run(() => replace(token).AsTask(), CancellationToken.None).WaitAsync(token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (limit.IsCancellationRequested && !gate.Stopping.IsCancellationRequested)
         {

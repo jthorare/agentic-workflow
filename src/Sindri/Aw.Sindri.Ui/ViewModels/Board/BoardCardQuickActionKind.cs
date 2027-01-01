@@ -6,6 +6,7 @@ internal enum BoardCardQuickActionKind
     MoveToColumn,
     RunWorkflow,
     OpenLink,
+    OpenIssue,
     ToggleHandsOff,
     OpenInRex,
     RemoveFromBoard,

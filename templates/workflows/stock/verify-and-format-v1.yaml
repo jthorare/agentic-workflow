@@ -1,0 +1,92 @@
+version: 1
+name: Verify and format
+description: >-
+  Check formatting and run affected tests without a model. Only a failed check requests a wake. Sindri skips the wake if GitHub checks pass.
+  In a copy, replace REPO_PATH with the absolute path to a trusted profile checkout (checks run repo code),
+  TOOLKIT_DIR with the absolute path to the trusted toolkit, and ROI_LOG_PATH with the expanded path to
+  $AW_DIR/roi/shift-left-mechanical-factory/metrics.jsonl. Run "sindri wf create verify-and-format --file <copy>"
+  and "sindri wf activate verify-and-format". Check out the PR head in REPO_PATH before starting manually
+  with pr (owner/repo#N), headSha (that commit) and optional baseRef (defaults to origin/main).
+  Local edits count too. The workflow checks formatting without editing files.
+concurrency: one-per-workflow
+nodes:
+  - id: start
+    type: manual
+    title: Verify a pull request
+    config:
+      inputs:
+        pr: string
+        headSha: string
+        baseRef: "string?"
+  - id: base_ref
+    type: code
+    title: Use origin/main unless the caller supplied a base
+    config:
+      input: "{{trigger.payload}}"
+      code: |
+        return input?["baseRef"]?.GetValue<string>() ?? "origin/main";
+  - id: verify
+    type: command_gate
+    title: Check changed files
+    config:
+      command: ["bash", "TOOLKIT_DIR/scripts/verify-changed.sh", "--base", "{{base_ref.result}}", "--json", "--report-only", "--roi-log", "ROI_LOG_PATH"]
+      cwd: "REPO_PATH"
+      risk: low
+      timeout: "25m"
+  - id: gate
+    type: invariant_gate
+    title: Did all affected checks pass?
+    config:
+      format: json
+      input: "{{verify.stdout}}"
+      assertions: ["passed == true"]
+  - id: notify_passed
+    type: notify
+    title: Checks passed
+    config:
+      title: "Checks passed for {{trigger.payload.pr}}"
+      body: "All affected checks passed at {{trigger.payload.headSha}}."
+  - id: notify_tool_failed
+    type: notify
+    title: Verification could not finish
+    config:
+      title: "Could not verify {{trigger.payload.pr}}"
+      body: "{{verify.reason}} {{verify.stderr}}"
+  - id: notify_checks_failed
+    type: notify
+    title: Show the first failure and the log path
+    config:
+      title: "Checks failed for {{trigger.payload.pr}}"
+      body: |-
+        {{gate.reason}}
+        {{verify.stdout}}
+  - id: wake
+    type: board_card_wake
+    title: Wake the card agent to fix the checks
+    config:
+      pr: "{{trigger.payload.pr}}"
+      headSha: "{{trigger.payload.headSha}}"
+      event: checks
+edges:
+  - from: start
+    to: base_ref
+  - from: base_ref
+    to: verify
+  - from: verify
+    to: gate
+    output: succeeded
+  - from: verify
+    to: notify_tool_failed
+    output: failed
+  - from: verify
+    to: notify_tool_failed
+    output: refused
+  - from: gate
+    to: notify_passed
+    output: pass
+  - from: gate
+    to: notify_checks_failed
+    output: fail
+  - from: gate
+    to: wake
+    output: fail

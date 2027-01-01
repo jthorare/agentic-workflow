@@ -10,9 +10,6 @@ internal static partial class WebKitGtk
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     internal delegate void Ready(nint source, nint result, nint data);
 
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    internal delegate int Written(nint data, nint bytes, uint length);
-
     [LibraryImport(Library, EntryPoint = "webkit_web_view_evaluate_javascript", StringMarshalling = StringMarshalling.Utf8)]
     internal static partial void Evaluate(nint page, string script, nint length, string world, nint source, nint cancellable, Ready ready, nint data);
 
@@ -51,9 +48,6 @@ internal static partial class WebKitGtk
 
     [LibraryImport(Cairo, EntryPoint = "cairo_image_surface_get_data")]
     internal static partial nint Pixels(nint picture);
-
-    [LibraryImport(Cairo, EntryPoint = "cairo_surface_write_to_png_stream")]
-    internal static partial int WritePng(nint picture, Written write, nint data);
 
     [LibraryImport(Cairo, EntryPoint = "cairo_surface_destroy")]
     internal static partial void ReleasePicture(nint picture);

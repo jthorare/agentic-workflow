@@ -12,6 +12,10 @@ internal sealed partial class FaultMarkViewModel
 
     private FaultSender? _sender;
     private string? _sentBoard;
+    private string? _preferredBoard;
+    private string? _chosenBoard;
+    private bool _loadingBoards;
+    private bool _tells;
 
     /// <summary>Opens a card of a board in the app; null where the page can't, and then no button for it shows.</summary>
     internal Action<string, string>? OpenCard { get; init; }
@@ -68,6 +72,22 @@ internal sealed partial class FaultMarkViewModel
 
             Set(ref field, value);
             SendChanged();
+            if (!_loadingBoards)
+            {
+                _chosenBoard = value?.Id ?? _chosenBoard;
+                _ = LoadCards(CancellationToken.None);
+            }
+        }
+    }
+
+    /// <summary>Sets the default board for the active flow and clears any earlier manual pick.</summary>
+    /// <param name="boardId">The originating board id, or null.</param>
+    internal void PreferBoard(string? boardId)
+    {
+        (_preferredBoard, _chosenBoard) = (string.IsNullOrWhiteSpace(boardId) ? null : boardId, null);
+        if (Boards.Count > 0 && ResolveBoard() is { } next && !Equals(next, Board))
+        {
+            WithoutChoosing(() => Board = next);
             _ = LoadCards(CancellationToken.None);
         }
     }
@@ -109,8 +129,19 @@ internal sealed partial class FaultMarkViewModel
     /// <summary>True when there is a part, a sentence and a board.</summary>
     public bool CanSend => CanPress && !IsSending;
 
-    /// <summary>The same while it is on its way: a busy button stays enabled, so the keyboard keeps its place.</summary>
-    public bool CanPress => HasPart && Board is not null && !string.IsNullOrWhiteSpace(Sentence);
+    /// <summary>True while the main button's send is on its way.</summary>
+    public bool IsStarting => IsSending && _tells;
+
+    /// <summary>True while a card without an agent is on its way.</summary>
+    public bool IsAdding => IsSending && !_tells;
+
+    /// <summary>True when the main button is on. A busy button stays on, so the keyboard keeps its place; the other one is off.</summary>
+    public bool CanStart => CanPress && !IsAdding;
+
+    /// <summary>The same for the button that only makes the card.</summary>
+    public bool CanAdd => CanPress && !IsStarting;
+
+    private bool CanPress => HasPart && Board is not null && !string.IsNullOrWhiteSpace(Sentence);
 
     /// <summary>What became of the last fault, or empty.</summary>
     public string SentText
@@ -167,6 +198,7 @@ internal sealed partial class FaultMarkViewModel
             return;
         }
 
+        _tells = start || !MakesCard;
         (IsSending, Problem) = (true, string.Empty);
         try
         {
@@ -195,7 +227,10 @@ internal sealed partial class FaultMarkViewModel
     private void SendChanged()
     {
         OnChanged(nameof(CanSend));
-        OnChanged(nameof(CanPress));
+        OnChanged(nameof(IsStarting));
+        OnChanged(nameof(IsAdding));
+        OnChanged(nameof(CanStart));
+        OnChanged(nameof(CanAdd));
     }
 
     private async Task LoadBoards(CancellationToken cancellationToken)
@@ -213,17 +248,33 @@ internal sealed partial class FaultMarkViewModel
             return;
         }
 
-        var chosen = Board?.Id;
-        Boards = [.. (read.Value.Boards ?? []).Select(static b => new FaultBoard(b.Id, BoardText.Clean(b.Name), b.Repo))];
-        var board = Boards.FirstOrDefault(b => string.Equals(b.Id, chosen, StringComparison.Ordinal)) ?? (Boards.Count > 0 ? Boards[0] : null);
-        var same = Equals(board, Board);
-        Board = board;
-        Problem = board is null ? Labels.FaultNoBoard : Problem;
-        if (same)
+        WithoutChoosing(() =>
         {
-            await LoadCards(cancellationToken).ConfigureAwait(true);
+            Boards = [.. (read.Value.Boards ?? []).Select(static b => new FaultBoard(b.Id, BoardText.Clean(b.Name), b.Repo))];
+            Board = ResolveBoard();
+        });
+        Problem = Board is null ? Labels.FaultNoBoard : Problem;
+        await LoadCards(cancellationToken).ConfigureAwait(true);
+    }
+
+    private void WithoutChoosing(Action work)
+    {
+        _loadingBoards = true;
+        try
+        {
+            work();
+        }
+        finally
+        {
+            _loadingBoards = false;
         }
     }
+
+    private FaultBoard? ResolveBoard() =>
+        FindBoard(_chosenBoard) ?? FindBoard(_preferredBoard) ?? (Boards.Count > 0 ? Boards[0] : null);
+
+    private FaultBoard? FindBoard(string? id) =>
+        string.IsNullOrEmpty(id) ? null : Boards.FirstOrDefault(b => string.Equals(b.Id, id, StringComparison.Ordinal));
 
     // why: without the cards a new card still works, so a read that fails only leaves the list short
     private async Task LoadCards(CancellationToken cancellationToken)

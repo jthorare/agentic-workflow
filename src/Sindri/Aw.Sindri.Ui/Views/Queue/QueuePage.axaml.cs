@@ -85,6 +85,8 @@ internal sealed partial class QueuePage : UserControl
         }
     }
 
+    private void OnMate(object? sender, RoutedEventArgs e) => _ = (DataContext as ShellViewModel)?.PressMate();
+
     private void OnSegmentAll(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.Queue.Filter(ViewModels.Queue.QueueFilter.All);
 
     private void OnSegmentRunning(object? sender, RoutedEventArgs e) => (DataContext as ShellViewModel)?.Queue.Filter(ViewModels.Queue.QueueFilter.Running);

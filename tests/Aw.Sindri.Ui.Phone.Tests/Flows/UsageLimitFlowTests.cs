@@ -2,6 +2,7 @@ using System.Net;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
+using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -27,7 +28,7 @@ public sealed class UsageLimitFlowTests : IDisposable
         var secrets = new InMemoryLinkSecrets(new FakeStepGate());
         var computer = ComputerId.Create("studio").Value;
         _http = new HttpClient(_sindri);
-        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), _clock);
+        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), new PhoneClock(_clock, new FakePhoneSystem()));
         _sindri.On("GET /sindri/home", """{"asOf":{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[]}""");
     }
 
@@ -57,8 +58,8 @@ public sealed class UsageLimitFlowTests : IDisposable
 
         Assert.Equal(2, _tab.Providers.Count);
         var codex = _tab.Providers[0];
-        Assert.Equal(("Codex", null, "as of 2:05 PM", false), (codex.Name, codex.Unknown, codex.AsOf, codex.IsOld));
-        Assert.Equal([new UsageBar("5 hours", 41, "41% used, resets today 4:00 PM"), new UsageBar("Week", 12, "12% used, resets Thu 9:00 AM")], codex.Bars);
+        Assert.Equal(("Codex", null, "as of 2:05\u00a0PM", false), (codex.Name, codex.Unknown, codex.AsOf, codex.IsOld));
+        Assert.Equal([new UsageBar("5 hours", 41, "41% used, resets today 4:00\u00a0PM"), new UsageBar("Week", 12, "12% used, resets Thu 9:00\u00a0AM")], codex.Bars);
     }
 
     [Fact]
@@ -75,10 +76,10 @@ public sealed class UsageLimitFlowTests : IDisposable
     }
 
     [Theory]
-    [InlineData("2026-10-19T20:41:00Z", false, "as of 1:41 PM")]
-    [InlineData("2026-10-19T20:39:00Z", true, "as of 1:39 PM")]
-    [InlineData("2026-10-18T21:05:00Z", true, "as of yesterday 2:05 PM")]
-    [InlineData("2026-10-17T21:05:00Z", true, "as of Oct 17 2:05 PM")]
+    [InlineData("2026-10-19T20:41:00Z", false, "as of 1:41\u00a0PM")]
+    [InlineData("2026-10-19T20:39:00Z", true, "as of 1:39\u00a0PM")]
+    [InlineData("2026-10-18T21:05:00Z", true, "as of yesterday 2:05\u00a0PM")]
+    [InlineData("2026-10-17T21:05:00Z", true, "as of Oct 17 2:05\u00a0PM")]
     public async Task A_figure_older_than_half_an_hour_is_old_and_always_says_from_when(string observed, bool old, string asOf)
     {
         Codex(observed, Window("weekly", 12, "2026-10-22T16:00:00Z"));
@@ -97,7 +98,7 @@ public sealed class UsageLimitFlowTests : IDisposable
         await _tab.Load();
 
         Assert.Equal(2, _tab.Providers.Count);
-        Assert.Equal([new UsageBar("5 hours", Used: null, "Reset at 9:00 AM. Not read since.")], _tab.Providers[0].Bars);
+        Assert.Equal([new UsageBar("5 hours", Used: null, "Reset at 9:00\u00a0AM. Not read since.")], _tab.Providers[0].Bars);
     }
 
     [Fact]
@@ -137,9 +138,9 @@ public sealed class UsageLimitFlowTests : IDisposable
 
     [Theory]
     [InlineData("null", "41% used, reset time not known")]
-    [InlineData("\"2026-10-20T16:00:00Z\"", "41% used, resets tomorrow 9:00 AM")]
-    [InlineData("\"2026-10-25T16:00:00Z\"", "41% used, resets Sun 9:00 AM")]
-    [InlineData("\"2026-10-26T16:00:00Z\"", "41% used, resets Oct 26 9:00 AM")]
+    [InlineData("\"2026-10-20T16:00:00Z\"", "41% used, resets tomorrow 9:00\u00a0AM")]
+    [InlineData("\"2026-10-25T16:00:00Z\"", "41% used, resets Sun 9:00\u00a0AM")]
+    [InlineData("\"2026-10-26T16:00:00Z\"", "41% used, resets Oct 26 9:00\u00a0AM")]
     public async Task A_reset_reads_by_how_far_away_it_is(string resets, string said)
     {
         Codex("2026-10-19T21:05:00Z", $$$"""{"name":"weekly","usedPct":41,"resetsAt":{{{resets}}}}""");
@@ -158,7 +159,7 @@ public sealed class UsageLimitFlowTests : IDisposable
         await _tab.Load();
 
         Assert.Equal(2, _tab.Providers.Count);
-        Assert.Equal("Reset Oct 18 at 9:00 AM. Not read since.", Assert.Single(_tab.Providers[0].Bars).Text);
+        Assert.Equal("Reset Oct 18 at 9:00\u00a0AM. Not read since.", Assert.Single(_tab.Providers[0].Bars).Text);
     }
 
     [Fact]

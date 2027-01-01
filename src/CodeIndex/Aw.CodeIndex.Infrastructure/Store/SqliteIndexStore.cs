@@ -67,7 +67,7 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
             : CodeIndexErrors.IndexNotBuilt.With($"There is no index for '{repo.Value}' yet.");
     }
 
-    // A build holds the repo's index lock from the copy of the live index to its dispose, so an embed run's chunk and a build never
+    // A build holds the repo's index lock from the copy of the live index to its dispose, so the publish of an embed run and a build never
     // interleave and neither publishes over the other's work; the build releases it, and a build that fails to start releases it here.
     public ValueTask<Result<IIndexBuild>> BeginBuild(RepoName repo, bool incremental, CancellationToken cancellationToken)
         => Locked(repo, async hold => await StartBuild(repo, incremental, hold, cancellationToken).ConfigureAwait(false), cancellationToken);
@@ -144,6 +144,9 @@ internal sealed partial class SqliteIndexStore(string directory, TimeProvider ti
                 return connection.Error;
             }
 
+            // Nobody goes on with this file after a crash, so its journal can stay in memory: a write-ahead log would write every row twice (issue 6335).
+            // MarkInterruptible takes the log back for a build that can be gone on with.
+            _ = await Sql.Scalar(connection.Value, "PRAGMA journal_mode = MEMORY", cancellationToken).ConfigureAwait(false);
             if (previous is null)
             {
                 await IndexSchema.Create(connection.Value, cancellationToken).ConfigureAwait(false);

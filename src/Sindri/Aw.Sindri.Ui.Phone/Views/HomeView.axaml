@@ -7,6 +7,9 @@
              x:DataType="vm:HomeViewModel"
              ClipToBounds="False">
   <UserControl.Styles>
+    <!-- A sheet's "Back" starts where its cards start. Beside a terminal's buttons it needs only the 8 that they keep at the other side: the name needs the room. -->
+    <Style Selector="l|BackAndName"><Setter Property="Margin" Value="{DynamicResource Phone.Head.Inset}" /></Style>
+    <Style Selector="l|BackAndName.beside"><Setter Property="Margin" Value="8,0,0,0" /></Style>
     <!-- The keyboard leaves little room, and the tabs can wait until it closes. -->
     <Style Selector="v|PhoneView.typing Panel.tabs">
       <Setter Property="IsVisible" Value="False" />
@@ -34,21 +37,40 @@
     <Style Selector="v|PhoneView.cramped Button.computer, v|PhoneView.cramped ItemsControl#ComputerTools">
       <Setter Property="IsVisible" Value="False" />
     </Style>
+    <Style Selector="Button#More">
+      <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+    <Style Selector="v|PhoneView.composing Button#More">
+      <Setter Property="Margin" Value="0,0,60,0" />
+    </Style>
+    <Style Selector="Button#More.on">
+      <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
+    </Style>
   </UserControl.Styles>
+  <Panel>
   <DockPanel>
     <Border DockPanel.Dock="Top" Classes="banner" Classes.error="{Binding CanRetry}" IsVisible="{Binding !IsLive}" Margin="{DynamicResource Edge.Banner.Bleed}">
-      <!-- As high as its button from the start, so that at the normal text size nothing under a line of one row moves when the button shows. -->
-      <l:BesideOrUnder Spacing="8" MinHeight="44" Margin="{DynamicResource Edge.Banner.Inset}">
-        <TextBlock Classes="banner-words" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Banner}" AutomationProperties.LiveSetting="Polite" />
-        <Button Classes="phone small" FontSize="{DynamicResource Phone.Size.BannerButton}" Command="{Binding Retry}" IsVisible="{Binding OffersRetry}" IsEnabled="{Binding !IsTrying}" AutomationProperties.Name="{Binding RetryLabel}">
-          <!-- The longest of its words holds the button's width, so the line beside it never wraps anew when they change. -->
-          <Panel>
-            <l:WordRoom Word="Try again" />
-            <TextBlock Text="{Binding RetryLabel}" HorizontalAlignment="Center" />
-          </Panel>
-        </Button>
-      </l:BesideOrUnder>
+      <StackPanel Margin="{DynamicResource Edge.Banner.Inset}">
+        <!-- As high as its button from the start, so that at the normal text size nothing under a line of one row moves when the button shows. -->
+        <l:BesideOrUnder Spacing="8" MinHeight="44">
+          <TextBlock Classes="banner-words" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Banner}" AutomationProperties.LiveSetting="Polite" />
+          <Button Classes="phone small" FontSize="{DynamicResource Phone.Size.BannerButton}" Command="{Binding Retry}" IsVisible="{Binding OffersRetry}" IsEnabled="{Binding !IsTrying}" AutomationProperties.Name="{Binding RetryLabel}">
+            <!-- The longest of its words holds the button's width, so the line beside it never wraps anew when they change. -->
+            <Panel>
+              <l:WordRoom Word="Start Sindri" />
+              <TextBlock Text="{Binding RetryLabel}" HorizontalAlignment="Center" />
+            </Panel>
+          </Button>
+        </l:BesideOrUnder>
+        <!-- Its own block, and not a live one: the number changes each second, and only the reason above is told. -->
+        <TextBlock Classes="banner-words" TextWrapping="Wrap" Text="{Binding NextTry}" IsVisible="{Binding NextTry, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
     </Border>
+    <DockPanel DockPanel.Dock="Top" Margin="16,0" IsVisible="{Binding NavigationNotice, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Button Classes="phone nav" DockPanel.Dock="Right" Content="Dismiss" Command="{Binding ClearNotice}" />
+      <TextBlock Text="{Binding NavigationNotice}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+    </DockPanel>
     <Panel DockPanel.Dock="Bottom" Classes="tabs">
     <Border Classes="tab-bar" IsVisible="{Binding !HasSheet}" Margin="{DynamicResource Edge.Tabs.Bleed}">
       <!-- Keep half-point tab widths on odd-width screens so the last tab fits. -->
@@ -72,7 +94,7 @@
       </ItemsControl>
     </Border>
     </Panel>
-    <Panel Classes="screen">
+    <Panel x:Name="ScreenArea" Classes="screen">
     <DockPanel x:Name="TabPage" IsEnabled="{Binding IsLive}" IsVisible="{Binding !HasSheet}" Classes="content">
       <!-- The page's name (first, for a screen reader), the computer, what the page puts on its row (the Mate's terminal has "Type" and "Fit to phone"), then what
            the tab that shows puts beside the computer. Those last buttons are always on the second row, so they never move. -->
@@ -85,7 +107,7 @@
               <DataTemplate x:DataType="vm:PhonePage"><l:WordRoom Word="{Binding Label}" /></DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Classes="phone-title" Text="{Binding Title}" />
+          <v:TitleText Classes="phone-title" Classes.beside="{Binding HasTools}" Text="{Binding Title}" />
         </Panel>
         <Button Classes="phone pill computer" Command="{Binding OpenComputers}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, computers'}">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
@@ -111,6 +133,14 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <Button x:Name="More" Classes="phone nav" Classes.on="{Binding MoreSelected}"
+                IsVisible="{Binding HasMore}" AutomationProperties.Name="{Binding MoreName}" Click="OpenMore">
+          <Panel Width="24" Height="24">
+            <Path Data="M3,12 H3.1 M12,12 H12.1 M21,12 H21.1" StrokeThickness="4" StrokeLineCap="Round" Stroke="{DynamicResource Brush.Link}" />
+            <Border IsVisible="{Binding MoreBadge}" Background="{DynamicResource Brush.Link}" CornerRadius="4"
+                    Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Top" />
+          </Panel>
+        </Button>
       </l:TitleRow>
       <Panel>
         <ItemsControl ItemsSource="{Binding Pages}">
@@ -125,18 +155,19 @@
         </ItemsControl>
       </Panel>
     </DockPanel>
-    <DockPanel IsVisible="{Binding HasSheet}" IsEnabled="{Binding IsLive}" Classes="content">
+    <DockPanel IsVisible="{Binding HasSheet}" Classes="content">
       <l:NameAndTools DockPanel.Dock="Top" MinHeight="44">
         <!-- A terminal's buttons take the row's end: the name grows less there, and "Back" may show its arrow. -->
         <l:BackAndName Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <Button Classes="phone small" Command="{Binding CloseSheet}" AutomationProperties.Name="Back">
-            <l:BackFace />
+          <Button Classes="phone small" Command="{Binding CloseSheet}" AutomationProperties.Name="{Binding Sheet.Leave}">
+            <l:BackFace Closes="{Binding Sheet.Closes}" />
           </Button>
-          <TextBlock Classes="phone-title" Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Sheet.Label}" />
+          <v:TitleText Classes="phone-title" Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}" Classes.closes="{Binding Sheet.Closes}" Text="{Binding Sheet.Label}" />
         </l:BackAndName>
-        <ContentControl Content="{Binding Sheet.Model.Tools}" Margin="0,0,8,0" />
+        <ContentControl Classes="sheet-part" IsEnabled="{Binding IsLive}" Content="{Binding Sheet.Model.Tools}" Margin="0,0,8,0" />
       </l:NameAndTools>
-      <ContentControl Content="{Binding Sheet}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+      <!-- What needs the computer is off while it is away; "Back" stays, as leaving needs none. -->
+      <ContentControl Classes="sheet-part" IsEnabled="{Binding IsLive}" Content="{Binding Sheet}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
         <ContentControl.ContentTemplate><v:PhonePageTemplate /></ContentControl.ContentTemplate>
       </ContentControl>
     </DockPanel>
@@ -147,4 +178,6 @@
     </Button>
     </Panel>
   </DockPanel>
+  <v:ModalSheetHost x:Name="Overflow" />
+  </Panel>
 </UserControl>

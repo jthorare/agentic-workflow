@@ -2,7 +2,8 @@ using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
-using Aw.Sindri.Infrastructure.Workflows;
+using Aw.Sindri.Infrastructure.Workflows.Activities;
+using Aw.Sindri.Infrastructure.Workflows.Scheduling;
 
 namespace Aw.Sindri.Tests.Workflows;
 

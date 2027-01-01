@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Model;
+using Aw.CodeIndex.Core.Planning;
 using Aw.CodeIndex.Infrastructure.Embedding;
 using Aw.CodeIndex.Testing;
 
@@ -16,6 +17,15 @@ public sealed class OllamaEmbedderTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static OllamaEmbedder Over(FakeOllamaServer server) => new(_pin, server);
+
+    // why: the stamp names the first model in its own literal; were the two to drift apart, every index would be built again
+    [Fact]
+    public void The_shipped_model_leaves_the_structure_stamp_unmarked()
+    {
+        using var embedder = new OllamaEmbedder();
+
+        Assert.Equal("p:1", StructureStamp.WithModel("p:1", embedder.IdentityFor(_settings)));
+    }
 
     [Fact]
     public async Task Probe_reads_the_tags_once_and_sends_nothing_to_embed()
@@ -205,6 +215,44 @@ public sealed class OllamaEmbedderTests
         Assert.Equal(0, embedded.Value[1].Length);
         Assert.Equal(FakeEmbedder.VectorOf("three"), embedded.Value[2].ToArray());
         Assert.Contains(server.Requests, r => r.Body.Contains("POISON", StringComparison.Ordinal) && !r.Body.Contains("three", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_oversized_50kb_symbol_is_pre_truncated_and_a_refused_peer_never_aborts_the_batch()
+    {
+        var server = new FakeOllamaServer { MaxInputCharacters = 3_000, RejectInputContaining = "POISON" };
+        using var embedder = Over(server);
+        var huge = new string('a', 60_000);
+
+        var embedded = await embedder.Embed(_settings, [huge, "POISON", "normal"], Token);
+
+        Assert.False(embedded.IsError);
+        Assert.Equal(3, embedded.Value.Count);
+        Assert.Equal(FakeEmbedder.VectorOf(new string('a', OllamaEmbedder.InputMaxCharacters)), embedded.Value[0].ToArray());
+        Assert.Equal(0, embedded.Value[1].Length);
+        Assert.Equal(FakeEmbedder.VectorOf("normal"), embedded.Value[2].ToArray());
+        using var batchBody = JsonDocument.Parse(server.Requests[0].Body);
+        Assert.Equal(OllamaEmbedder.InputMaxCharacters, batchBody.RootElement.GetProperty("input")[0].GetString()!.Length);
+    }
+
+    [Fact]
+    public async Task Dynamic_settings_can_switch_between_pinned_and_unpinned_models_on_one_instance()
+    {
+        var server = new FakeOllamaServer();
+        server.Models["custom-embed:latest"] = new string('e', 64);
+        using var embedder = Over(server);
+
+        var pinnedProbe = await embedder.Probe(_settings, Token);
+        var customSettings = new EmbeddingsSettings(Enabled: true, "http://[::1]:11434", Model: "custom-embed:latest");
+        var customProbe = await embedder.Probe(customSettings, Token);
+        var customEmbed = await embedder.Embed(customSettings, ["hello"], Token);
+
+        Assert.False(pinnedProbe.IsError);
+        Assert.False(customProbe.IsError);
+        Assert.False(customEmbed.IsError);
+        Assert.Equal("http://[::1]:11434/api/embed", server.Requests[^1].Uri.ToString());
+        using var body = JsonDocument.Parse(server.Requests[^1].Body);
+        Assert.Equal("custom-embed:latest", body.RootElement.GetProperty("model").GetString());
     }
 
     [Fact]

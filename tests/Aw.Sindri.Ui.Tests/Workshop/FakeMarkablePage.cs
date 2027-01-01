@@ -7,6 +7,9 @@ internal sealed class FakeMarkablePage : IMarkablePage
 {
     internal List<string> Asked { get; } = [];
 
+    /// <summary>The same questions with the whole script.</summary>
+    internal List<string> Scripts { get; } = [];
+
     internal Func<Task<string?>> Answer { get; set; } = static () => Task.FromResult<string?>(PartAnswers.PayButton);
 
     internal PagePicture? Shows { get; set; }
@@ -16,9 +19,17 @@ internal sealed class FakeMarkablePage : IMarkablePage
 
     public Task<string?> Run(string script, CancellationToken cancellationToken)
     {
+        Scripts.Add(script);
         Asked.Add(script[script.LastIndexOf('(')..]);
         return Answer();
     }
 
-    public Task<PagePicture?> Picture(CancellationToken cancellationToken) => Takes?.Invoke() ?? Task.FromResult(Shows);
+    /// <summary>Where the marked part stood for each picture.</summary>
+    internal List<PartBox> Framed { get; } = [];
+
+    public Task<PagePicture?> Picture(PartBox marked, CancellationToken cancellationToken)
+    {
+        Framed.Add(marked);
+        return Takes?.Invoke() ?? Task.FromResult(Shows);
+    }
 }

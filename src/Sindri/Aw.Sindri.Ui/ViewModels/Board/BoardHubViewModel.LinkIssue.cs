@@ -47,7 +47,8 @@ internal sealed partial class BoardHubViewModel
         }
 
         var reference = number.Success ? $"https://github.com/{Repo}/issues/{number.Groups["number"].Value}" : typed;
-        await SendLink(new LinkBoardCardBody(card, "evidence", reference), note => IssueNote = note, ClearIssueDraft, cancellationToken).ConfigureAwait(true);
+        var row = new LinkRowCallbacks(static () => { }, note => IssueNote = note, ClearIssueDraft, static (_, _) => false, static () => true);
+        await SendLink(new LinkBoardCardBody(card, "evidence", reference), row, cancellationToken).ConfigureAwait(true);
         Changed(nameof(ShowLinkIssue));
     }
 

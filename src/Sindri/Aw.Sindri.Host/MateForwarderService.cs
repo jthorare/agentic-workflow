@@ -2,6 +2,7 @@ using System.Net;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Mate;
+using Aw.Sindri.Host.Listeners;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http.Features;
@@ -15,8 +16,9 @@ namespace Aw.Sindri.Host;
 /// </summary>
 /// <param name="services">The host's services; the control plane's own server is asked for when the listener starts, because a command-line process has none.</param>
 /// <param name="launch">The Mate launch whose secret the forwarder adds.</param>
+/// <param name="clock">The clock of <see cref="StartLimit"/>.</param>
 /// <param name="log">The log.</param>
-internal sealed partial class MateForwarderService(IServiceProvider services, IMateLaunch launch, ILogger<MateForwarderService> log) : IMateForwarder, IHostedService, IAsyncDisposable, IDisposable
+internal sealed partial class MateForwarderService(IServiceProvider services, IMateLaunch launch, TimeProvider clock, ILogger<MateForwarderService> log) : IMateForwarder, IHostedService, IAsyncDisposable, IDisposable
 {
     private const long MaxBody = 1024 * 1024;
     private static readonly string[] _passed = ["Content-Type", "Accept", "MCP-Protocol-Version"];
@@ -25,6 +27,12 @@ internal sealed partial class MateForwarderService(IServiceProvider services, IM
     private int _disposed;
     private WebApplication? _app;
     public int? Port { get; private set; }
+
+    /// <summary>How long one start of the listener may take. It normally takes well under a second.</summary>
+    internal static TimeSpan StartLimit { get; } = TimeSpan.FromSeconds(20);
+
+    /// <summary>Makes the listener's builder; a test puts one here that gets stuck.</summary>
+    internal Func<WebApplicationBuilder> NewBuilder { get; init; } = LoopbackBuilder.Create;
 
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
@@ -71,7 +79,7 @@ internal sealed partial class MateForwarderService(IServiceProvider services, IM
                 return SindriErrors.MateForwarderDown.With("the control plane's own port is not known yet");
             }
 
-            var listening = await Listen(control, cancellationToken).ConfigureAwait(false);
+            var listening = await ListenInTime(control, cancellationToken).ConfigureAwait(false);
             if (listening.IsError)
             {
                 return listening.Error;
@@ -92,9 +100,49 @@ internal sealed partial class MateForwarderService(IServiceProvider services, IM
         }
     }
 
+    private async Task<Result<(WebApplication App, int Port)>> ListenInTime(int control, CancellationToken cancellationToken)
+    {
+        using var limit = new CancellationTokenSource(StartLimit, clock);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
+        try
+        {
+            return await ListenApart(control, either.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return SindriErrors.MateForwarderDown.With(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"its listener did not start within {StartLimit.TotalSeconds:0} s"));
+        }
+    }
+
+    // On a thread of its own: a start stuck in work that no token ends (issue 7149) must give the turn back, so the next start can try again.
+    // It outlives this call only after its token is cancelled, so it starts no listener any more.
+    private async Task<Result<(WebApplication App, int Port)>> ListenApart(int control, CancellationToken cancellationToken)
+    {
+        var listening = Task.Run(() => Listen(control, cancellationToken), CancellationToken.None);
+        try
+        {
+            return await listening.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            _ = DisposeLate(listening);
+            throw;
+        }
+    }
+
+    // Nobody waits for this listener any more: one that came up in the same moment is closed again.
+    private static async Task DisposeLate(Task<Result<(WebApplication App, int Port)>> listening)
+    {
+        await ((Task)listening).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (listening.IsCompletedSuccessfully && await listening.ConfigureAwait(false) is { IsError: false } late)
+        {
+            await late.Value.App.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
     private async Task<Result<(WebApplication App, int Port)>> Listen(int control, CancellationToken cancellationToken)
     {
-        var builder = WebApplication.CreateSlimBuilder();
+        var builder = NewBuilder();
         _ = builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0));
         _ = builder.Logging.ClearProviders();
         var app = builder.Build();

@@ -68,6 +68,21 @@ public sealed class BoardCardRailHeightTests : FrameHost
         return Task.CompletedTask;
     });
 
+    // #7459 drew "Try it" on every started card, and the actions took a second line from the terminal
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(1600, 1000)]
+    public Task The_actions_of_a_started_card_stay_on_one_line(int width, int height) => OnCard(Run.Failed, agent: true, width, height, (window, shell, panel) =>
+    {
+        var actions = Named<WrapPanel>(panel, "DetailActions");
+        var shown = actions.Children.Where(static c => c.IsEffectivelyVisible).ToList();
+        FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"card-actions-{width}"));
+
+        Assert.Equal(4, shown.Count);   // the move, Open in Rex, Try it, Peek
+        Assert.All(shown, c => Assert.True(c.Bounds.Top < shown[0].Bounds.Bottom, string.Join(" | ", shown.Select(static b => b.Bounds)) + string.Create(CultureInfo.InvariantCulture, $" in {actions.Bounds.Width}")));
+        return Task.CompletedTask;
+    });
+
     [Theory]
     [MemberData(nameof(Rails))]
     public Task Opened_steps_scroll_and_leave_the_terminal_its_room(Run run, bool agent, int width, int height) => OnCard(run, agent, width, height, (window, shell, panel) =>

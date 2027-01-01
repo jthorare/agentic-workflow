@@ -21,9 +21,16 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> ReadOnlyRepos, string? Agent, string Prompt, IReadOnlyDictionary<string, string> Outputs, TimeSpan Timeout, IReadOnlyList<string> Connections, TimeSpan? Wall, bool AllowPush = false)
 {
     private static readonly string[] _types = ["string", "number", "boolean", "object", "array"];
+    private static readonly string[] _names = ["model", "effort"];
 
     /// <summary>The agents a node may name.</summary>
     public static IReadOnlyList<string> Agents { get; } = ["claude-code", "codex", "cursor", "antigravity", "agy"];
+
+    /// <summary>The model the node names, or null for the picked model or the agent's default. A name this computer doesn't know is kept.</summary>
+    public string? Model { get; init; }
+
+    /// <summary>The effort the node names, or null. It is kept and nothing reads it yet.</summary>
+    public string? Effort { get; init; }
 
     /// <summary>How long a node runs when its config gives no 'timeout'.</summary>
     public static TimeSpan DefaultTimeout { get; } = TimeSpan.FromHours(2);
@@ -44,7 +51,7 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
             return SindriErrors.GraphBlockFailed.With("run_agent needs a 'prompt'");
         }
 
-        var agent = Text(config["agent"]);
+        var agent = Named(config["agent"]);
         if (agent is not null && !Agents.Contains(agent, StringComparer.Ordinal))
         {
             return SindriErrors.GraphBlockFailed.With($"run_agent's 'agent' is '{agent}'; use one of {string.Join(", ", Agents)}");
@@ -63,19 +70,24 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
             return SindriErrors.GraphBlockFailed.With("run_agent's 'allowPush' must be true or false");
         }
 
+        if (NameProblems(config).FirstOrDefault() is { Field: { } field, Problem: var problem })
+        {
+            return SindriErrors.GraphBlockFailed.With($"run_agent's '{field}' {problem}");
+        }
+
         return timeoutBad || wallBad
             ? SindriErrors.GraphBlockFailed.With("run_agent's 'timeout' and 'resources.wall' are a whole number and m, h or d, such as '45m'")
-            : new RunAgentConfig(repo, Strings(config["readOnlyRepos"]), agent == "agy" ? "antigravity" : agent, prompt, DeclaredOutputs(config), timeout ?? DefaultTimeout, Strings(config["connections"]), wall, allowPush);
+            : new RunAgentConfig(repo, Strings(config["readOnlyRepos"]), agent == "agy" ? "antigravity" : agent, prompt, DeclaredOutputs(config), timeout ?? DefaultTimeout, Strings(config["connections"]), wall, allowPush) { Model = Named(config["model"]), Effort = Named(config["effort"]) };
     }
 
-    /// <summary>Problems in a node's config that the field types can't express: a bad agent, a bad output name or type, a reserved name, a bad duration.</summary>
+    /// <summary>Problems in a node's config that the field types can't express: a bad agent, a model or effort that can't be one argument, a model without its agent, a bad output name or type, a reserved name, a bad duration.</summary>
     /// <param name="config">The node's config, as written.</param>
     /// <returns>One problem per field: the field's name and what to change.</returns>
     public static IReadOnlyList<(string Field, string Problem)> Problems(JsonObject config)
     {
         ArgumentNullException.ThrowIfNull(config);
         var problems = new List<(string Field, string Problem)>();
-        if (Text(config["agent"]) is { } agent && !Reference(agent) && !Agents.Contains(agent, StringComparer.Ordinal))
+        if (Named(config["agent"]) is { } agent && !Reference(agent) && !Agents.Contains(agent, StringComparer.Ordinal))
         {
             problems.Add(("agent", $"is '{agent}'; use one of {string.Join(", ", Agents)}"));
         }
@@ -85,6 +97,7 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
             problems.Add(("readOnlyRepos", $"can't be used with agent '{Text(config["agent"])}': its policy form has no read-only paths (SND-LAUNCH-013 at launch); use claude-code or cursor, or drop readOnlyRepos"));
         }
 
+        problems.AddRange(NameProblems(config));
         problems.AddRange((config["outputs"] as JsonObject ?? []).Select(o => OutputProblem(o.Key, Text(o.Value))).OfType<string>().Select(static p => ("outputs", p)));
         if (DurationProblem(config["timeout"]) is { } timeout)
         {
@@ -102,6 +115,20 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
         }
 
         return problems;
+    }
+
+    // why: a name goes to the agent as one argument, so a leading '-' would read as an option (the launch refuses it too, SND-REQ-001); any other name is kept, since another computer may know it
+    private static IEnumerable<(string Field, string Problem)> NameProblems(JsonObject config)
+    {
+        foreach (var name in _names.Where(name => Text(config[name]) is { } text && (text.StartsWith('-') || text.Any(char.IsControl))))
+        {
+            yield return (name, "starts with '-' or holds a line break or another control character; write only the name");
+        }
+
+        if (Named(config["model"]) is not null && Named(config["agent"]) is null)
+        {
+            yield return ("model", "is set and the step names no agent; choose the agent too, because a model belongs to one agent");
+        }
     }
 
     private static string? AllowPushProblem(JsonNode? node) =>
@@ -150,6 +177,9 @@ public sealed partial record RunAgentConfig(string Repo, IReadOnlyList<string> R
     private static bool Reference(string text) => text.Contains("{{", StringComparison.Ordinal);
 
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    // why: the editor's "The order decides" is an empty text, which names nothing
+    private static string? Named(JsonNode? node) => Text(node) is { Length: > 0 } text ? text : null;
 
     private static IReadOnlyList<string> Strings(JsonNode? node) => node is JsonArray list ? [.. list.Select(Text).OfType<string>()] : [];
 

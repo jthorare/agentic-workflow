@@ -10,6 +10,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -83,10 +84,10 @@ public sealed class LargeTextPagesTests
         Task<Result<MateStatusView>> Status() => Task.FromResult<Result<MateStatusView>>(down() ? SindriUiErrors.Unreachable.With("the link dropped") : new MateStatusView("running", "snd-mate"));
         return new MateTab(
             new PhoneMateViewModel(_ => Status(), _ => Status(), _ => Status(), static _ => throw new NotSupportedException("No test here opens the terminal."), clock),
-            new MateChat(
+            new ChatTalk(
                 static (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView(Conversation: null, "idle", [])),
                 static (body, _) => Task.FromResult<Result<MateMessageResult>>(new MateMessageResult(body.Id, "delivered")),
-                clock));
+                clock, MateChatWords.Subject));
     }
 
     // the question comes, the box makes way, and after the way out the box has the text again

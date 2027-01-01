@@ -37,7 +37,31 @@ internal static class CodexModels
 
     private static bool Listed(CodexModelRow row) => string.Equals(row.Visibility, "list", StringComparison.Ordinal);
 
-    private static (ModelFacts Model, int? Priority)? Model(CodexModelRow row) =>
-        row.Slug is { Length: > 0 } slug ? (new ModelFacts(slug, row.DisplayName ?? slug, ModelSource.Discovered, Order: null), row.Priority) : null;
+    private static (ModelFacts Model, int? Priority)? Model(CodexModelRow row)
+    {
+        if (row.Slug is not { Length: > 0 } slug)
+        {
+            return null;
+        }
+
+        var efforts = EffortsOf(row);
+        var defaultEffort = efforts is not null && row.DefaultReasoningLevel is { Length: > 0 } level && efforts.Contains(level, StringComparer.Ordinal) ? level : null;
+        return (new ModelFacts(slug, row.DisplayName ?? slug, ModelSource.Discovered, Order: null) { Efforts = efforts, DefaultEffort = defaultEffort }, row.Priority);
+    }
+
+    private static string[]? EffortsOf(CodexModelRow row)
+    {
+        if (row.SupportedReasoningLevels is not { Count: > 0 } levels)
+        {
+            return null;
+        }
+
+        string[] values = [.. levels
+            .Select(static l => l.Effort)
+            .OfType<string>()
+            .Where(EffortLevels.IsValidToken)
+            .Distinct(StringComparer.Ordinal)];
+        return values.Length > 0 ? values : null;
+    }
 }
 #pragma warning restore MA0182

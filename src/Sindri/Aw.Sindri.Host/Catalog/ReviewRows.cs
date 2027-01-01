@@ -15,7 +15,7 @@ internal static class ReviewRows
     [
         new(ActionId.From("SetReviewLogin"), typeof(SetReviewLoginRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/reviews/login", ShellRows.Form("sindri profile set <key> <value>"), "ready"),
+            "POST", "/sindri/reviews/login", ShellRows.Form("sindri profile set <key> <value>"), "ready") { OwnerOnly = true },
         new(ActionId.From("ReadPullRequests"), typeof(ReadPullRequestsRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/reviews/repos", ShellRows.Form("sindri review read <repo>"), "ready"),
@@ -25,6 +25,9 @@ internal static class ReviewRows
         new(ActionId.From("PostReviewFinding"), typeof(Features.PostReviewFinding.PostReviewFindingRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/reviews/{owner}/{repo}/{number}/comment", ShellRows.Form("sindri"), "ready") { OwnerOnly = true },
+        new(ActionId.From("SubmitPullReview"), typeof(Features.SubmitPullReview.SubmitPullReviewRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/reviews/{owner}/{repo}/{number}/submit", ShellRows.Form("sindri"), "ready") { OwnerOnly = true },
         new(ActionId.From("RunReviewAction"), typeof(RunReviewActionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/reviews/{owner}/{repo}/{number}/action", ShellRows.Form("sindri review action <pr> <command>"), "ready"),

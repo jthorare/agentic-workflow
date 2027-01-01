@@ -164,6 +164,19 @@ there"; gh api user
 check_eq "the stub CLIs record every call, and only the known probes are accepted" "$(echo "$out" | tr '\n' ';')" \
   "codex=1;never reached the stub: agy models;missing=1;known=0;unexpected: claude -p hello there;unexpected: gh api user;extra=1;"
 
+# The fixture's stubs stand ahead of the check's on serve's PATH: what they record counts too.
+out="$(
+  source "$LIB"
+  OUT="$W/fixture record"; export AW_SINDRI_HOME="$W/fixture home"; mkdir -p "$OUT" "$AW_SINDRI_HOME/ui-fixture-agents"
+  : > "$OUT/cli-calls.txt"
+  printf '%s\n' "$E2E_KNOWN_CLI_CALLS" > "$AW_SINDRI_HOME/ui-fixture-agents/calls.txt"
+  e2e_cli_calls_ok; echo "known=$?"
+  echo "claude -p late" >> "$AW_SINDRI_HOME/ui-fixture-agents/calls.txt"
+  e2e_cli_calls_ok; echo "extra=$?"
+)"
+check_eq "the probes and calls that reached the fixture's stubs are counted" "$(echo "$out" | tr '\n' ';')" \
+  "known=0;unexpected: claude -p late;extra=1;"
+
 # 5. Usage errors exit 2 and start nothing.
 bash "$RUN" --runs 0 > /dev/null 2>&1; check_eq "--runs 0 is a usage error" "$?" "2"
 bash "$RUN" --timeout soon > /dev/null 2>&1; check_eq "a timeout that is not a number is a usage error" "$?" "2"

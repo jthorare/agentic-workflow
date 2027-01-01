@@ -42,6 +42,13 @@ public interface ICardWakes
     /// <returns>The message, or null when it may not go.</returns>
     public ValueTask<Result<CardWake?>> Next(BoardCardId card, string request, CancellationToken cancellationToken);
 
+    /// <summary>Gives a waiting message another text. One that is not waiting keeps its text.</summary>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="payload">The new text.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Nothing.</returns>
+    public ValueTask<Result<Unit>> Reword(string request, string payload, CancellationToken cancellationToken);
+
     /// <summary>Notes the launch a message that waits or is being sent goes to.</summary>
     /// <param name="request">The message's request id.</param>
     /// <param name="launch">The launch.</param>
@@ -49,7 +56,20 @@ public interface ICardWakes
     /// <returns>Success.</returns>
     public ValueTask<Result<Unit>> Aim(string request, string launch, CancellationToken cancellationToken);
 
-    /// <summary>The cards with a waiting message and none being sent or uncertain.</summary>
+    /// <summary>Notes, right before the first key, the launch a message is typed into and the time. A second try keeps the time of the first.</summary>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="launch">The launch.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Success.</returns>
+    public ValueTask<Result<Unit>> Typing(string request, string launch, CancellationToken cancellationToken);
+
+    /// <summary>The delivered messages of all cards that were typed since a time, in the order they were typed.</summary>
+    /// <param name="since">The oldest time that counts.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The rows.</returns>
+    public ValueTask<Result<IReadOnlyList<CardWake>>> TypedSince(DateTimeOffset since, CancellationToken cancellationToken);
+
+    /// <summary>The cards with a waiting message and none being sent or uncertain, the one that waits longest first.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The cards.</returns>
     public ValueTask<Result<IReadOnlyList<BoardCardId>>> WaitingCards(CancellationToken cancellationToken);
@@ -101,7 +121,19 @@ public interface ICardWakes
     /// <returns>True when that message of the card is released; false when the card has no uncertain or released message with that id.</returns>
     public ValueTask<Result<bool>> Release(BoardCardId card, string request, CancellationToken cancellationToken);
 
-    /// <summary>At start: a message that was being sent when the process stopped is uncertain. It is never sent again.</summary>
+    /// <summary>The agent's conversation holds an uncertain message: it is delivered. A message that a person released meanwhile stays released.</summary>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Success.</returns>
+    public ValueTask<Result<Unit>> Arrived(string request, CancellationToken cancellationToken);
+
+    /// <summary>Marks an uncertain message as being sent once more. It never waits in between, so a stop leaves it uncertain (issue 7124).</summary>
+    /// <param name="request">The message's request id.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>False when it is not uncertain any more: a person released it.</returns>
+    public ValueTask<Result<bool>> Again(string request, CancellationToken cancellationToken);
+
+    /// <summary>At start: a message that was being sent when the process stopped is uncertain. It is not sent again by itself.</summary>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>How many became uncertain.</returns>
     public ValueTask<Result<int>> Restarted(CancellationToken cancellationToken);

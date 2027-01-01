@@ -20,18 +20,23 @@ public static class TraitCheckServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(environment);
         var overlay = Path.Combine(
-            environment("AW_STATE_DIR") is { Length: > 0 } state ? state : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".agentic-workflow"),
+            environment("AW_STATE_DIR") is { Length: > 0 } state ? state : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                ".agentic-workflow"),
             "traits");
         return services
             .AddSingleton<ITraitStore>(new FileTraitStore(overlay))
             .AddSingleton<ITraitFiles>(sp => new FileTraitFiles(Environment.CurrentDirectory, sp.GetRequiredService<IImageReader>()))
             .AddScoped<ITraitJudge, JevTraitJudge>()
-            .AddSingleton<ITraitCheckLog>(sp => new FileTraitCheckLog(Path.Combine(sp.GetRequiredService<JudgeSettings>().StateDirectory, "trait-check"), sp.GetRequiredService<TimeProvider>()))
+            .AddSingleton<ITraitCheckLog>(sp =>
+                new FileTraitCheckLog(Path.Combine(sp.GetRequiredService<JudgeSettings>().StateDirectory, "trait-check"),
+                    sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<ITraitVerdictCache>(sp => new SqliteTraitVerdictCache(
                 Path.Combine(sp.GetRequiredService<JudgeSettings>().StateDirectory, "trait-check", SqliteTraitVerdictCache.FileName),
                 sp.GetRequiredService<TimeProvider>(),
                 SqliteTraitVerdictCache.DefaultKeep,
                 SqliteTraitVerdictCache.DefaultMaxEntries))
-            .AddSingleton<ITraitCheckSessions>(sp => new FileTraitCheckSessions(Path.Combine(sp.GetRequiredService<JudgeSettings>().StateDirectory, "trait-check", "sessions"), sp.GetRequiredService<TimeProvider>()));
+            .AddSingleton<ITraitCheckSessions>(sp =>
+                new FileTraitCheckSessions(Path.Combine(sp.GetRequiredService<JudgeSettings>().StateDirectory, "trait-check", "sessions"),
+                    sp.GetRequiredService<TimeProvider>()));
     }
 }

@@ -8,7 +8,7 @@ fail=0
 check() { if [ "$2" == "$3" ]; then echo "ok - $1"; else echo "not ok - $1"; echo "  expected: $3"; echo "  actual:   $2"; fail=1; fi; }
 waitfor() { for _ in $(seq 100); do eval "$1" && return 0; sleep 0.1; done; return 1; }
 WORK="$(mktemp -d)"
-cleanup() { rm -r "$WORK"; }
+cleanup() { rm -rf "$WORK"; }
 trap cleanup EXIT
 # shellcheck source=../launcher-lib.sh
 . "$DIR/launcher-lib.sh"

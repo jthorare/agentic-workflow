@@ -265,6 +265,8 @@ while IFS= read -r \$edit line; do
   [ $p != claude ] || [ ! -t 0 ] || [ -z "\$line" ] ||
     $(quoted <<< "$DIR/bin/stand-in-transcript") "\$transcript" "\$PWD" "\$line" "I got your message. I am a stand-in, so I do nothing with it."
   [ -z "\$line" ] || report Stop
+  # A pane that only shows what is typed, for scripts/phone-key-times.sh. Ctrl+D ends it.
+  [ "\$line" != cat ] || /bin/cat
   echo "stand-in $p got: \$line"
 done
 STUB

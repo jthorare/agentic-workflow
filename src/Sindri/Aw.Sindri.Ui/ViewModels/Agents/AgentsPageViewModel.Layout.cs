@@ -67,6 +67,9 @@ internal sealed partial class AgentsPageViewModel
     /// <returns>Null when the ref is not a recently ended session; empty when it has no resume command; else the command.</returns>
     internal string? ResumeOf(string reference) => _ended.TryGetValue(reference, out var ended) ? ended.ResumeCommand : null;
 
+    // The act id that removes a recently ended session's own worktree, for the pane that still shows it (issue 7073).
+    private string? WorktreeOf(string reference) => _ended.GetValueOrDefault(reference)?.WorktreeAct;
+
     /// <summary>The page's width changed: under 640 px the table keeps three columns.</summary>
     /// <param name="width">The page's width in px.</param>
     internal void Resize(double width)

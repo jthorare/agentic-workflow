@@ -143,7 +143,7 @@ internal static class PlanMounts
     {
         if (c.Request.Host.CsBinDir.Length > 0)
         {
-            m.Add(new PlanMount(c.Request.Host.CsBinDir, PlanMountKind.ReadOnly, Reason: "the installed C# sindri and judge"));
+            m.Add(new PlanMount(c.Request.Host.CsBinDir, PlanMountKind.ReadOnly, Reason: "the installed C# sindri, judge and aw-hook"));
             m.Add(new PlanMount(c.StateDir + "/bin/cs/current", PlanMountKind.ReadOnly, c.Request.Host.CsBinDir, Reason: "the wrappers exec into 'current': resolved to the stamp at plan time"));
         }
 

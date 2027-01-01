@@ -30,6 +30,15 @@ internal static partial class Labels
     /// <summary>A column with no card.</summary>
     internal const string BoardColumnEmpty = "No cards";
 
+    /// <summary>A column whose cards are all hidden by the live filter.</summary>
+    internal const string BoardColumnNoMatch = "No cards match";
+
+    /// <summary>The button that clears the live filter.</summary>
+    public const string BoardFilterClear = "Clear";
+
+    /// <summary>Accessible name of the button that clears the live filter.</summary>
+    public const string BoardFilterClearName = "Clear the filter";
+
     /// <summary>A column whose name has nothing visible in it.</summary>
     internal const string BoardColumnUnnamed = "Unnamed column";
 
@@ -68,6 +77,21 @@ internal static partial class Labels
 
     /// <summary>The popover's link button.</summary>
     internal const string BoardOpenOnGithub = "Open on GitHub";
+
+    /// <summary>The menu entry that opens the card's GitHub issue.</summary>
+    internal const string BoardOpenIssue = "Open issue";
+
+    /// <summary>What a link to the card's issue opens: names GitHub only when the resolved link points to GitHub.</summary>
+    /// <param name="tag">The issue tag (such as '#34' or 'ENG-123'), or empty.</param>
+    /// <param name="link">The resolved issue page, or null when the issue has no page to open.</param>
+    /// <returns>The accessible name, or empty when there is no issue tag.</returns>
+    internal static string BoardOpenIssueName(string tag, Uri? link) =>
+        string.IsNullOrWhiteSpace(tag)
+            ? string.Empty
+            : string.Equals(link?.Host, "github.com", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(link?.Host, "www.github.com", StringComparison.OrdinalIgnoreCase)
+                ? $"Open issue {tag} on GitHub"
+                : $"Open issue {tag}";
 
     /// <summary>The note of a linked PR that Sindri has no state for.</summary>
     internal const string BoardPrStateUnknown = "PR state unknown";
@@ -144,6 +168,20 @@ internal static partial class Labels
     /// <param name="count">How many cards it shows.</param>
     /// <returns>The words.</returns>
     internal static string BoardColumnName(string column, int count) => column + ", " + BoardCards(count);
+
+    /// <summary>A filtered column's count: "1 of 2".</summary>
+    /// <param name="shown">How many cards match the filter.</param>
+    /// <param name="total">How many cards the column holds.</param>
+    /// <returns>The words.</returns>
+    internal static string BoardColumnFilteredCount(int shown, int total) => string.Create(CultureInfo.InvariantCulture, $"{shown} of {total}");
+
+    /// <summary>A filtered column's accessible name: "In Review, 1 of 2 cards".</summary>
+    /// <param name="column">The column.</param>
+    /// <param name="shown">How many cards match the filter.</param>
+    /// <param name="total">How many cards the column holds.</param>
+    /// <returns>The words.</returns>
+    internal static string BoardColumnFilteredName(string column, int shown, int total) =>
+        string.Create(CultureInfo.InvariantCulture, $"{column}, {shown} of {BoardCards(total)}");
 
     /// <summary>A card's sessions: "2 sessions".</summary>
     /// <param name="count">How many sessions are linked.</param>

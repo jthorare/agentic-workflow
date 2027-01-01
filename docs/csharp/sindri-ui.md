@@ -1,6 +1,6 @@
 # Sindri UI (C#): the app shell
 
-The Sindri app is an [Avalonia UI](https://avaloniaui.net/) desktop app (readiness spec §4a "UI", `.agents/rules/csharp.md`
+The Sindri app is an [Avalonia UI](https://avaloniaui.net/) app (readiness spec §4a "UI", `csharp-architecture.md`
 "The UI package"). Stage S1b ships its shell: one window that shows the control plane's status, the same status
 `sindri status` prints, kept live from the event stream, and that says "Not running" with the fix when the control plane
 is down. It is its own package, `SindriUi` (tier 4 in `deps.yaml`), and it holds no logic: every verdict comes from
@@ -13,14 +13,13 @@ Sindri's handlers (factory addendum §17.27.1). `scripts/install-cs.sh` publishe
 | `src/Sindri/Aw.Sindri.Ui` | The views (`SindriApp`, the shell under `Views/Shell`), the view models, the typed client of Sindri's HTTP API, and the ports for platform services |
 | `src/Sindri/Aw.Sindri.Ui.Desktop` | The thin desktop head: `Main`, the composition and one adapter per port. NativeAOT binary `sindri-ui`. No views or view models |
 
-- **No Sindri project reference.** The app reaches Sindri only through its HTTP contract (`docs/csharp/sindri.md`
-  "Command layer and API": `GET /sindri/ping`, `GET /sindri/status` and `GET /sindri/events`) and two files under
-  Sindri's home ("Files"): the endpoint record it finds the API by (`control.json`) and the per-start human token
-  (`auth/human.token`, API spec §6) it sends as `X-Sindri-Token`. `deps.yaml` declares them as the `SindriUi -> Sindri`
-  **http** and **file** edges (one file edge covers both files); `node scripts/check-deps.mjs` finds them in the app's
-  C# projects (a literal starting with Sindri's route prefix `/sindri/`; the literals `"sindri-app"` with
-  `"control.json"`, and with `"auth"` and `"human.token"`) and fails on an undeclared or stale one. The head's path
-  rule (`ControlFilePath.From` and `.TokenFrom`) follows the documented one in `docs/csharp/sindri.md` "Files".
+- **One Sindri project reference: the wire contract** (`docs/csharp/sindri-contracts.md`). It holds no code of the server.
+  The app reaches Sindri through its HTTP API (`docs/csharp/sindri/api-core.md`) and two files under Sindri's home. It
+  finds the API by the endpoint record (`control.json`). It sends the per-start human token (`auth/human.token`, API spec
+  §6) as `X-Sindri-Token`. `deps.yaml` declares both as the `SindriUi -> Sindri` **http** and **file** edges.
+  `node scripts/check-deps.mjs` finds them in the app's C# projects and fails on an undeclared or stale one. It looks for a
+  literal that starts with `/sindri/`, a use of `SindriRoutes`, and the literals of the two paths. The head's path rule
+  (`ControlFilePath.From` and `.TokenFrom`) follows `docs/csharp/sindri/runtime-and-ledger.md`.
 - **Compiled bindings only.** `AvaloniaUseCompiledBindingsByDefault=true`, `x:DataType` on the window and every
   template, no `ReflectionBinding`, so the head publishes under NativeAOT.
 - **View models carry no Avalonia types** (plain C#, `INotifyPropertyChanged`), so they test in the unit lane.
@@ -335,7 +334,8 @@ or P2 before unit E) it reads "Running" with the age from the last event or ping
 **Rebuild views** (the catalog's row through the control renderer); rebuilding shows a progress banner. Each event
 re-reads the status and the services view at most once per view per 250 ms (§9.2; `HealthViewModel.RefreshEvery`,
 `ControlPlaneFollower.RefreshOnSignal`): the first event of a burst re-reads at once, the rest collapse into one
-re-read when the window ends. A projection still behind the ledger (`cursor < ledgerHead`) or rebuilding is read again
+re-read when the window ends. The board on Work waits longer: events read it at most once a second
+(`BoardHubViewModel.EventReadGap`), and a person's own write reads it at once. A projection still behind the ledger (`cursor < ledgerHead`) or rebuilding is read again
 on the same beat with no event needed (a stalled one waits for an event, it won't move by itself). `X-Sindri-After`
 (the accepted command's sequence) is best effort and has one lifetime: it rides the view queries only (status, services;
 never ping, the catalog, a command or the stream), goes on the stale-token retry too (the server waits up to 2 s when the views
@@ -671,7 +671,7 @@ prints no `ui` line. A relative `AW_SINDRI_UI` is resolved against the working d
 without an execute bit reads `not executable at <path>` with the fix. Opening the app never changes `sindri`'s exit
 code. A second `sindri-ui` hands over to the running one (`focus`) and exits, so a bare `sindri` while the app runs brings its window forward.
 
-**`sindri` goes framework-dependent; `sindri-ui` stays NativeAOT** (csharp.md "AOT scope", README X54, engine spec
+**`sindri` goes framework-dependent; `sindri-ui` stays NativeAOT** (csharp-aot-di.md "AOT scope", README X54, engine spec
 rev 8). The Temporal .NET SDK can't be trimmed, so the Sindri host publishes framework-dependent once its Temporal
 adapter lands (the host project still sets `PublishAot` until then, and `src/Sindri/aot-smoke/run.sh` still runs).
 Either way `sindri` is the binary in a publish directory (framework-dependent: an apphost beside its assemblies), and
@@ -959,9 +959,13 @@ Beside the Work title sits a **Board / List** switcher (`ViewModels/Board/BoardH
 
 **Card actions and detail panel.** Every card button is live: `Start` in the side rail asks Sindri for an agent on the card (`POST /sindri/agents/wake`) with no text, so nothing is typed into the agent; it makes no work item and moves no card. On a card with no agent and no pull request, outside Done, the card's main button is also `Start`: it makes the same call, opens the card and shows its terminal. A button that only moves a card is named `Move to <column>`. The panel's header never shows `Start` or `Resume`, so the one under the terminal is the only one there. With no primary button in the header, its menu button says `More`. Once the rail learns that the agent ended, the card says `Ended` and its one action is `Resume`. A started session that is not there yet shows `Starting agent...` and is dialled again; after 60 s the rail says so and offers `Try again`. When the card's seat reads free because the launch failed, the rail shows `Start` or `Resume` again. Each card waits for its own session. An ended agent whose conversation is lost offers `Start`. The panel says that the agent is starting, what became of it, or why none started. After a lost answer, the next press sends the same request again. The blue `Review` button opens Sindri's review page of the card's pull request. Back and Esc lead to the card. A card linked to several pull requests asks first which one. The button also says what the newest `pr-review` run found: `running`, `failed` or the number of findings, with `older commit` when the pull request has moved on since. The card's `↗` opens GitHub (https links only), `Open in Rex` sends `POST /sindri/rex/focus`, and `>_ Peek` opens an inline `EmbeddedTerminalPane` preview. A card with a linked pull request offers no `▶ Start`, unless that pull request was closed without a merge. Clicking or pressing `Enter` on a card opens the right Card Detail Panel (`BoardCardDetailPanel`) with editable Status, Priority, Due, Labels, a live Hands-off toggle (`POST /sindri/board-cards/hands-off`), Notes, and the `AGENT · REX` section (status, branch, Pull requests list, `Open in Rex`, `>_ Peek`). `Esc` closes Peek, the detail panel, or inline forms.
 
+**The card's agent.** The line above the terminal names the agent on the card, left of `Open run`: `claude-code ▾`, with its model when Sindri knows it. In the narrow panel the name has a line of its own. A press opens the agents of `GET /sindri/agent-choices` in the route's order. An agent that can't start shows its reason and takes no press. The list shows each agent's models as text only. A choice sends `POST /sindri/agents/wake` with the agent, the seat's number and no text. The new name shows at once. After a refusal the old name is back and the panel shows Sindri's words. While a workflow step's agent is on the card, the button is off and says why. `ModelPickerButton` and `ModelPickerViewModel` know nothing of cards, so another place can use them. In `WorkflowEditorSheet`, a `run_agent` step uses `ModelPickerButton` in model-picking mode (`The order decides`, each agent's default and listed models from `GET /sindri/agent-choices`) to update the step's `agent` and `model` fields before `Save`.
+
 **Linking a pull request by hand (issue 6316).** A stored card with no pull request shows `Link pull request` in its panel. The field takes `owner/name#42` or a GitHub pull request address. On a board with a repo it also takes `42` or `#42`. Enter or the button sends `POST /sindri/board-cards/link` with `primary: true`, so the card draws the pull request at once and the focus goes to its `Open` button. Text that names no pull request sends nothing, and a sentence at the field says so. A refusal shows the server's sentence there. The text stays in both cases. When the link succeeds and the next board read fails, the row still says that the link was made. While a link is sent, the field can't be edited and the button is off. The app sends the card's version with the link. When somebody else changed the card, Sindri refuses with `SND-CARD-409`, the app reads the board again and says that nothing was linked. A refusal that the row can't show, because another card is open or the row is gone, is told on the card. That includes a refusal already in the row when a later read takes the row away. The panel says nothing when the card already shows the pull request that the link named.
 
-Both link rows send through one step, `SendLink`. A second press on the same card sends nothing. A late answer changes nothing when the person has opened another card.
+**Linking a branch by hand (issue 6830).** A stored card whose links have been read and include no linked branch shows `Link branch` in its panel beside `Link issue` and `Link pull request`. The field takes `owner/name:branch` or a GitHub `/tree/` branch address. On a board with a repo it also takes a bare branch name. Enter or the button sends `POST /sindri/board-cards/link` with `kind: "branch"` and the card's version, keeps the row locked while it reads the board and card links again so the linked branch shows in `AGENT · REX`, and hides the row while focus moves to Notes. Invalid text, a bare branch on a board without a repo, server refusals, `SND-CARD-409`, and in-flight locking follow the same rules as `Link pull request`.
+
+All three link rows send through one step, `SendLink`. A second press on the same card and row sends nothing. A late answer changes nothing when the person has opened another card.
 
 **A question on the card (issue 6351).** When a card's newest run waits on a question with choices, the card offers one button per choice and a box for an optional note. The recommended choice says so. A press sends the choice and the note to `POST /sindri/workflow-runs/{run}/nodes/{node}/answer`. Sindri starts whatever runs next, and the app starts no run. The buttons stay off while the answer travels, and they go when Sindri takes it. A refusal shows its text and keeps the note. While the question is open, the card offers no move as its main button, and the menu keeps the moves. The whole question and what was seen are drawn above the buttons. When the run asks two questions at once, with choices or not, they are answered on the run's page. A failed read of the run is tried again every 5 seconds.
 
@@ -1031,12 +1035,22 @@ The view models use no Avalonia type (`The_phones_view_models_use_no_avalonia_ty
 - **Another place with this phone's key** is kept in `SavedComputer.KeysElsewhere`: the old machine after a new fingerprint, the old account after a new login name, and an install that answered or was replaced. A computer with such a place leaves the list only after the remove screen named it.
 - **Another install**: the screen says what that computer got. `SavedComputer.PasswordWentOut` is saved before a password is sent, and ends when the phone connects.
 - **A card's page** (Boards tab): the closed phone shows the column as rows, and a tap opens the card over them. The open phone shows it beside the rows. `CardTalk` keeps the typed text until Sindri took it. A text keeps its reply id while nobody knows what became of it, so a second Send never delivers it twice. The app never sends again by itself. A send of unknown fate is released only after a second yes. The shown card is read again every 5 seconds, because an agent's message writes no ledger event. Only that card is read.
-- **A card's links and terminal**: a reference becomes a link only as `https`, or as `owner/name#42` on GitHub. "Open terminal" shows for a session that Sindri lists as running, and streams only while it is seen. A question of the card's run is answered in Needs You: "Answer in Needs You" goes to its row.
+- **A card's links and terminal**: a reference becomes a link only as `https`, or as `owner/name#42` on GitHub. A session that Sindri lists as running gets a button: "Open chat" for Claude Code and Codex, to the session's page with chat and terminal, else "Open terminal". The terminal streams only while it is seen. A waiting message says since when it waits, and why when Sindri tells. A question of the card's run is answered in Needs You: "Answer in Needs You" goes to its row.
 - **The lock** is on by default. It asks when the app opens and after 5 minutes in the background. While it is locked, no link is open and no screen is drawn behind it. A phone with no passcode has no lock.
 - **The head's part**: call `PhoneApp.Leave` when the app enters the background, not when it only becomes inactive. The Touch ID or Face ID sheet makes the app inactive too. An iPhone head also covers its windows there with a plain view (`ICoverSurface`), because the app draws no frame before iOS takes the app switcher's picture. `SwitcherCover` takes the view down after a return, when the returned page has been drawn.
 - **Dark only.**
 
 `tests/Aw.Sindri.Ui.Phone.Tests` draws each screen at the iPhone Duo's sizes (closed, open, upright) and at the narrowest iPhone width, at normal and at 1.5x text. `ScreenTests` fails on text that is cut, a control outside the screen, a small tap target and a control with no name. `AW_UI_FRAMES=1` writes the pictures.
+
+### The phone's accessibility settings
+
+The phone follows Increase Contrast and Reduce Motion while the app runs. Increase Contrast changes the text, button and border colours.
+Selected controls and focused text boxes use a separate edge colour so they stay visible when the button fill darkens.
+The app still requests the dark theme. `PhoneSettingsFollowTests` checks both palettes with explicit theme variants.
+The terminal, fixed colours in Fluent styles and text dimmed by opacity keep their own rendering.
+Reduce Motion stops the switch animation through the `reduce-motion` class. The waiting bar still moves.
+
+The line above a Wall pane and the typing measurement: [sindri-ui-phone.md](sindri-ui-phone.md).
 
 ### The iPhone head
 
@@ -1057,7 +1071,9 @@ dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c De
 
 ### Centralized Mate drawer (Boards PR 8)
 
-`Cmd+Shift+M` (`Ctrl+Shift+M` off macOS) opens and closes the Centralized Mate's drawer from any page, also from inside its own terminal. On macOS the chord is also a native menu item (Mate, Centralized Mate), so AppKit hands it to Sindri. The drawer (`MateDrawerViewModel`, `MateDrawer`, layer `MateLayer` in `ShellView.axaml`) reads `GET /sindri/mate` when it opens: a running Mate shows one live terminal on `claude-code/snd-mate`, a stopped one shows a status card with **Start the Mate** (`POST /sindri/mate/restart`). Closing the drawer cancels its read and its stream (never `CancellationToken.None`) and leaves the Mate running. While the drawer is open, page keys are off (it counts as a layer) and Esc belongs to the terminal. Tests: `MateDrawerTests`.
+Click **Mate** on the Work page or press `Cmd+Shift+M` (`Ctrl+Shift+M` off macOS) to toggle the drawer on any page. The button shows the shortcut. It works inside the terminal too. On macOS, AppKit routes it through **Mate → Centralized Mate**.
+
+Opening `MateDrawer` in `ShellView` reads `GET /sindri/mate`. A stopped Mate offers **Start the Mate** (`POST /sindri/mate/restart`). A running Mate shows its `snd-mate` terminal. Scroll horizontally to see wide Rex rows. The header’s `ModelPickerButton` shows the active agent and model and switches them through `POST /sindri/mate/switch`. Page keys pause while the drawer is open. Esc goes to the terminal. Closing cancels the read and stream and leaves the Mate running. Tests cover `MateDrawerViewModel` in `MateDrawerTests` and `MateDrawerModelPickerTests`.
 
 ### Reviews: the Files pane and the updated flags (#5525 R2)
 
@@ -1117,7 +1133,7 @@ A person presses "Mark a fault", clicks a part of the running app and writes one
 
 How it is joined to the Workshop's page:
 
-1. `SystemWebPage` implements `Platform/IMarkablePage`: `Run` runs a script and gives its text, `Picture` gives a PNG with its pixels. An engine that can't answer gives null.
+1. `SystemWebPage` implements `Platform/IMarkablePage`: `Run` runs a script and gives its text, `Picture` gives a PNG with a frame round the marked part. An engine that can't answer gives null.
 2. The shell makes one `FaultMarkViewModel`, which asks for the page that is open now. `WorkshopPageViewModel.CanMark` is true once the page has arrived.
 3. `MarkLayer` lies over the web view. `FaultForm` opens beside the page, so the page gets narrower while a person marks.
 4. `WorkshopPageViewModel` calls `End` with one line when the page goes on, loads again, fails, crashes or closes. A page that gives no answer in 2 seconds ends the marking too.
@@ -1126,6 +1142,15 @@ On Linux `GtkPageReads` asks WebKitGTK itself, on GTK's thread, and nothing wait
 scripts can't see it or change what it calls. The picture is `webkit_web_view_get_snapshot`, because Avalonia's own render shows the page black.
 On macOS and Windows the script goes through the package, and there is no picture yet: macOS needs `takeSnapshot` of WKWebView. Nobody has tried marking there.
 The layer needs a web view that draws inside the window. A native child window would cover the layer.
+
+The keyboard marks too. Tab goes to the next part in view, Shift+Tab goes back, Enter takes the part and Esc stops. The form names the part the keyboard is at. When the page puts another part there, the form names that one, and Enter never takes a part that the form didn't name.
+Only the parts of the page itself that are in view have a turn: buttons, links, fields, headings, pictures and parts with a test id. A frame counts as no part, and the script looks at the first 2000.
+
+A page can show another view without a load, and the engine says nothing of it. So `FaultMarkViewModel.Follow.cs` asks the page again once a second. Another path or
+`#` part ends the marking with the same line as a load. A part that moved takes its outline along. The script looks for the part's id and test id. When it has neither, or another part has the same ones, the point decides. When something else stands there, the outline goes and the form stays.
+
+`PartFrame` draws the frame into the pixels before `PngFile` writes them. It measures in shares of the page, so a display with more pixels gets a wider line at the same
+place. A part that is only partly in view has all four sides in the picture. `PagePicture.Of` first asks if the picture shows anything, because a frame would hide a black page.
 
 What keeps the page as it was: the layer takes the pointer, so the page gets no event, and a link leads nowhere. `page-part.js` only reads. It climbs from the
 point to the nearest button, link or field, looks into open shadow roots and frames of the same origin, and finds disabled controls too. It never reads the value of a field.
@@ -1142,7 +1167,8 @@ or when the page goes, the next "Mark a fault" brings it back with its part and 
 page stay short and on their own labelled line.
 
 A second press after a failure makes no second card and tells the agent once: `FaultSender` keeps the card's local key, the kept picture and the request id. A new mark
-starts a new one. While a fault is on its way, no other one starts. The link of an issue makes that issue's card, as in the add box, and the fault goes under the notes that are there.
+starts a new one. While a fault is on its way, no other one starts: the pressed button shows it, and the other one is off.
+When the agent can't start, the card stays and the form says why. The link of an issue makes that issue's card, as in the add box, and the fault goes under the notes that are there.
 
 `scripts/tests/workshop-page-part.test.sh` runs the script on a small model of a page, without a browser. `tests/ui-checks/workshop-mark.sh` does the whole task on a
-real page in a scratch Sindri, with real mouse presses. It goes red when the page notices anything, when the picture is not the page, or when a made-up key reaches the card.
+real page in a scratch Sindri, with real mouse presses. Its agent is a fake `claude`, and its tmux server is its own. It goes red when the page notices anything, when the picture is not the page, or when a made-up key reaches the card.

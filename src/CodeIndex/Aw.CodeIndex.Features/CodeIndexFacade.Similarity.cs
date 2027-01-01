@@ -1,6 +1,7 @@
 using Aw.CodeIndex.Core;
 using Aw.CodeIndex.Core.Facade;
 using Aw.CodeIndex.Core.Model;
+using Aw.CodeIndex.Core.Planning;
 using Aw.CodeIndex.Core.Similarity;
 using Aw.CodeIndex.Core.Values;
 using Aw.Kernel;
@@ -58,7 +59,7 @@ public sealed partial class CodeIndexFacade
         {
             var settings = scope.Repos.First(r => r.Name == repo).Settings.Embeddings;
             var layer = opened.Value.Header.Layers.FirstOrDefault(l => l.Layer == LayerName.Embeddings);
-            if (LayerError(layer, embedder.ModelFor(settings)) is { } unusable)
+            if (LayerError(opened.Value.Header.Layers, layer, settings) is { } unusable)
             {
                 return unusable;
             }
@@ -75,7 +76,7 @@ public sealed partial class CodeIndexFacade
     }
 
     // Why the embeddings layer cannot answer, or null when it can (ok, or pending with the vectors it has so far).
-    private static Error? LayerError(LayerRecord? layer, string model)
+    private Error? LayerError(IReadOnlyList<LayerRecord> layers, LayerRecord? layer, EmbeddingsSettings settings)
     {
         if (layer is null or { State: LayerState.Disabled })
         {
@@ -87,6 +88,8 @@ public sealed partial class CodeIndexFacade
             return new Error(layer.Code ?? CodeIndexErrors.EmbeddingServerFailed.Code, ErrorKind.Unavailable, "the embeddings layer is unavailable");
         }
 
-        return string.Equals(layer.Stamp, model, StringComparison.Ordinal) ? null : CodeIndexErrors.PinMismatch.With("the index was embedded with another model than the profile names");
+        var same = string.Equals(layer.Stamp, embedder.ModelFor(settings), StringComparison.Ordinal)
+            && !StructureStamp.ReadForAnotherModel(layers, embedder.IdentityFor(settings));
+        return same ? null : CodeIndexErrors.PinMismatch.With("the index was embedded with another model than the profile names");
     }
 }

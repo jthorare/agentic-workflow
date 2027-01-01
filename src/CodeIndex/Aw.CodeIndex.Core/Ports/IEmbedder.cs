@@ -14,6 +14,11 @@ public interface IEmbedder
     /// <returns>The model name.</returns>
     public string ModelFor(EmbeddingsSettings settings);
 
+    /// <summary>What vectors are comparable by: the model's name and, when a digest is pinned for it, the digest ('name@sha256:...'). Makes no call.</summary>
+    /// <param name="settings">The embeddings settings.</param>
+    /// <returns>The identity.</returns>
+    public string IdentityFor(EmbeddingsSettings settings);
+
     /// <summary>The check a build does before it embeds anything, with no work.</summary>
     /// <param name="settings">The embeddings settings.</param>
     /// <param name="cancellationToken">Cancels the check.</param>

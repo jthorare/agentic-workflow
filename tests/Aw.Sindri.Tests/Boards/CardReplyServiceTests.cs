@@ -239,6 +239,20 @@ public sealed partial class CardReplyServiceTests : IDisposable
 
         public bool EmptyBox { get; set; } = true;
 
+        public string? IdleProvider { get; set; }
+
+        public Func<TerminalInput>? DuringInput { get; set; }
+
+        public Func<bool>? DuringCapture { get; set; }
+
+        public ValueTask<bool> HasIdlePrompt(LaunchId launch, AgentId provider, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(Now == TerminalInput.Ready && string.Equals(IdleProvider, provider.Value, StringComparison.Ordinal) && (DuringCapture?.Invoke() ?? true));
+
+        public bool Drawn { get; set; } = true;
+
+        /// <summary>Whether the typed line still stands in the box.</summary>
+        public bool Holding { get; set; }
+
         /// <summary>When set, a send stays open until this completes.</summary>
         public Task<CardReplySend>? Hold { get; set; }
 
@@ -248,9 +262,13 @@ public sealed partial class CardReplyServiceTests : IDisposable
 
         public List<LaunchId> SentTo { get; } = [];
 
-        public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Now);
+        public ValueTask<TerminalInput> Input(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(DuringInput?.Invoke() ?? Now);
 
         public ValueTask<bool> HasEmptyBox(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(EmptyBox);
+
+        public ValueTask<bool> HasDrawn(LaunchId launch, CancellationToken cancellationToken) => ValueTask.FromResult(Drawn);
+
+        public ValueTask<bool> Holds(LaunchId launch, string line, CancellationToken cancellationToken) => ValueTask.FromResult(Holding);
 
         public ValueTask<CardReplySend> Send(LaunchId launch, string line, CancellationToken cancellationToken)
         {
@@ -324,6 +342,11 @@ public sealed partial class CardReplyServiceTests : IDisposable
         /// <summary>Reads the world's ledger.</summary>
         public SqliteLedgerReader LedgerReader { get; init; } = null!;
 
+        /// <summary>What the card's column says.</summary>
+        internal SaidBrief Briefs { get; init; } = null!;
+
+        internal CardBriefing Briefing { get; init; } = null!;
+
         public static async Task<World> Start(string home, ILaunchFiles? real = null, string? session = null)
         {
             var slice = new SliceHarness();
@@ -347,10 +370,12 @@ public sealed partial class CardReplyServiceTests : IDisposable
             var files = new FakeLaunchFiles();
             var hooks = real ?? files;
             var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal, hooks);
-            var replies = new ReplyToCardService(new OneCard(session), targets, new CardReplySender(null!, new CardTerminal(terminal, targets)), records, slice.Callers, wakes, new CardReplyQueue(wakes, hooks, slice.Callers, targets, new HidesOnePassword()));
+            var briefs = new SaidBrief();
+            var briefing = new CardBriefing(briefs, targets, hooks, new CardBriefRecords(ledger, slice.Events, slice.Held, Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefRecords>.Instance), new OneCard(session), new PassThroughScrubber(), Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefing>.Instance);
+            var replies = new ReplyToCardService(new OneCard(session), targets, new CardReplySender(null!, new CardTerminal(terminal, targets), briefing), records, slice.Callers, wakes, new CardReplyQueue(wakes, hooks, slice.Callers, targets, new HidesOnePassword()));
             var cards = new OneCard(session);
             var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), cards, hooks, new CardTerminal(terminal, targets)), targets, new CardWakeTurns(slice.Clock), slice.Clock);
-            return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes, files, delivery) { Views = views, Cards = cards, LedgerReader = reader };
+            return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes, files, delivery) { Views = views, Cards = cards, LedgerReader = reader, Briefs = briefs, Briefing = briefing };
         }
 
         public async Task<Result<ReplyToCardResponse>> Reply(string id, string text = Line, IReadOnlyList<string>? accepts = null)
@@ -414,6 +439,9 @@ public sealed partial class CardReplyServiceTests : IDisposable
         /// <summary>When set, both launches report this session: one conversation, resumed.</summary>
         public SessionId? Session { get; set; }
 
+        /// <summary>How both launches began.</summary>
+        public LaunchMode Mode { get; set; } = LaunchMode.Open;
+
         /// <summary>The launches whose session has ended.</summary>
         public HashSet<LaunchId> Ended { get; } = [];
 
@@ -423,7 +451,7 @@ public sealed partial class CardReplyServiceTests : IDisposable
         public ValueTask<Result<IReadOnlyList<TRow>>> List<TRow>(string view, CancellationToken cancellationToken)
             where TRow : class
         {
-            TRow[] rows = [.. new[] { Row(_launch, sequence: 1), Row(_runLaunch, sequence: 2) }.Where(r => !Unborn.Contains(r.Id)).Select(r => r with { Target = Target, SessionId = Session, Ended = Ended.Contains(r.Id) ? new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch) : null }).OfType<TRow>()];
+            TRow[] rows = [.. new[] { Row(_launch, sequence: 1), Row(_runLaunch, sequence: 2) }.Where(r => !Unborn.Contains(r.Id)).Select(r => r with { Target = Target, Mode = Mode, SessionId = Session, Ended = Ended.Contains(r.Id) ? new LaunchEnd(SessionEndReason.Exit, ExitCode: 0, KnownInstants.Epoch) : null }).OfType<TRow>()];
             return ValueTask.FromResult(Results.Success<IReadOnlyList<TRow>>(rows));
         }
 

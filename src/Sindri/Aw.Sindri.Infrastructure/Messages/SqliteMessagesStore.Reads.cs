@@ -105,7 +105,7 @@ internal sealed partial class SqliteMessagesStore
     }
 
     private static Error Unknown(string conversation) =>
-        SindriErrors.MessagesConversationUnknown.With($"messages.db holds no conversation {conversation}; open it once to load it, or run `sindri messages status`.");
+        SindriErrors.MessagesConversationUnknown.With($"messages.db holds no conversation {conversation}; check GET /sindri/messages/status.");
 
     private static async ValueTask<Result<Unit>> Known(ISqliteSession session, string conversation, CancellationToken cancellationToken)
     {

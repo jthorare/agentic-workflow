@@ -1,3 +1,5 @@
+using System.Text;
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Profile;
 
@@ -41,5 +43,15 @@ public sealed class McpRulesTests
 
         Assert.Equal("SND-PROFILE-002", error.Code);
         Assert.Contains("mcp.surface", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_profile_without_the_block_has_no_mcp_key_in_its_canonical_json_so_it_keeps_its_hash()
+    {
+        var plain = Encoding.UTF8.GetString(AwJson.Serialize(ProfileRules.Check(new SindriProfile(1, "thor")).Value, SliceHarness.Json));
+        var compact = Encoding.UTF8.GetString(AwJson.Serialize(ProfileRules.Check(new SindriProfile(1, "thor", Mcp: new McpProfileSettings("compact"))).Value, SliceHarness.Json));
+
+        Assert.DoesNotContain("\"mcp\"", plain, StringComparison.Ordinal);
+        Assert.Contains("\"mcp\":{\"surface\":\"compact\"}", compact, StringComparison.Ordinal);
     }
 }

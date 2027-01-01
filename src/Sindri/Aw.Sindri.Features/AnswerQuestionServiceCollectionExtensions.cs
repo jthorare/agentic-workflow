@@ -17,6 +17,7 @@ internal static class AnswerQuestionServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         return services
             .AddScoped<QuestionAsks>().AddScoped<AnswerRoutes>().AddScoped<QuestionDelivery>().AddScoped<CallerAnswers>()
-            .AddScoped<IValidator<AnswerQuestionRequest>, AcceptAllValidator<AnswerQuestionRequest>>().AddCommand<AnswerQuestionRequest, AnswerQuestionResponse, AnswerQuestionService>();
+            .AddScoped<IValidator<AnswerQuestionRequest>, AcceptAllValidator<AnswerQuestionRequest>>()
+            .AddCommand<AnswerQuestionRequest, AnswerQuestionResponse, AnswerQuestionService>();
     }
 }

@@ -25,6 +25,15 @@ public static class WorkflowInputs
         return [.. declared.Where(static d => Read(d.Value) is null).Select(static d => $"gives '{d.Key}' no type; write one of {Types}")];
     }
 
+    /// <summary>The inputs a workflow declares.</summary>
+    /// <param name="spec">The revision.</param>
+    /// <returns>Each name, and whether a call must give it, in the author's order.</returns>
+    public static IReadOnlyList<(string Name, bool Required)> Of(GraphSpec spec)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        return [.. Declared(spec).Select(static d => (d.Key, !d.Value.Optional))];
+    }
+
     /// <summary>Why <paramref name="given"/> can't be the inputs of a run of <paramref name="spec"/>.</summary>
     /// <param name="spec">The revision that would run.</param>
     /// <param name="given">The inputs, by name.</param>

@@ -105,7 +105,7 @@ public sealed class TerminalMovedLinkTests
     });
 
     [Fact]
-    public Task A_lost_connection_is_dialled_once_more_and_never_says_that_the_session_ended() => OnUi(async () =>
+    public Task A_lost_connection_is_asked_again_and_never_says_that_the_session_ended() => OnUi(async () =>
     {
         var link = _terminals.Add();
         using var terminal = Open();
@@ -113,10 +113,10 @@ public sealed class TerminalMovedLinkTests
         link.Say(FakeTerminals.Frame);
 
         link.Break();
-        await Until(() => terminal.Streaming.IsCompleted);
+        await Until(() => Words(terminal).Contains("Your computer didn't answer in time.", StringComparer.Ordinal));
 
         Assert.Equal(2, _terminals.Opened.Count);
-        Assert.Contains("The live view stopped.", Words(terminal), StringComparer.Ordinal);
+        Assert.False(terminal.Streaming.IsCompleted);
         Assert.DoesNotContain("This session ended.", Words(terminal), StringComparer.Ordinal);
         window.Close();
     });

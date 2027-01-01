@@ -168,6 +168,9 @@ public sealed partial class PastedIssueCardTests
     [InlineData("  AW-12 ")]
     [InlineData("https://linear.app/acme/issue/AW-12/fix-the-login")]
     [InlineData("https://linear.app/acme/issue/aw-12")]
+    [InlineData("https://linear.app/acme/issue/AW-12/fix-the-login#comment-1a2b")]
+    [InlineData("https://linear.app/acme/issue/AW-12#comment-1a2b")]
+    [InlineData("https://linear.app/acme/issue/AW-12?tab=activity")]
     public async Task A_linear_key_or_link_makes_the_card_of_that_issue(string typed)
     {
         var h = await Start();
@@ -182,6 +185,8 @@ public sealed partial class PastedIssueCardTests
     [InlineData("#34")]
     [InlineData("GH-34")]
     [InlineData("https://github.com/acme/app/issues/34")]
+    [InlineData("https://github.com/acme/app/issues/34#issuecomment-345")]
+    [InlineData("https://github.com/acme/app/issues/34/?notification=1#issuecomment-345")]
     public async Task A_github_number_or_link_makes_the_card_of_that_issue_and_twice_is_one_card(string typed)
     {
         var h = await Start();
@@ -214,6 +219,9 @@ public sealed partial class PastedIssueCardTests
     [InlineData("aw-12")]
     [InlineData("https://example.com/issue/AW-12")]
     [InlineData("https://github.com/acme/lib/issues/34")]
+    [InlineData("https://github.com/acme/lib/issues/34#issuecomment-345")]
+    [InlineData("https://github.com/acme/app/issues/34abc")]
+    [InlineData("https://github.com/acme/app/issues/34/events")]
     public async Task A_plain_title_stays_a_plain_title(string typed)
     {
         var h = await Start();

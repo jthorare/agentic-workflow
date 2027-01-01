@@ -33,6 +33,11 @@
   <Style Selector="TextBlock.phone-title.beside">
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Beside}" />
   </Style>
+  <!-- A form's name (a v:TitleText) is read whole: it shrinks before it is cut. -->
+  <Style Selector="TextBlock.phone-title.closes">
+    <Setter Property="v:TitleText.WantedSize" Value="{DynamicResource Phone.Size.Body}" />
+    <Setter Property="v:TitleText.LeastSize" Value="{DynamicResource Phone.Size.Text}" />
+  </Style>
   <Style Selector="TextBlock.phone-strong">
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Body}" />
     <Setter Property="FontWeight" Value="Medium" />
@@ -231,12 +236,12 @@
   <Style Selector="DockPanel.terminal l|BesideOrUnder > TextBlock">
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Notice}" />
   </Style>
-  <Style Selector="DockPanel.content:disabled"><Setter Property="Opacity" Value="0.4" /></Style>
+  <Style Selector="DockPanel.content:disabled, ContentControl.sheet-part:disabled"><Setter Property="Opacity" Value="0.4" /></Style>
   <!-- A tab's card about a failed read. While the link is being made again the banner says it, and the card would be a second alarm.
        The order counts: the last one that fits wins. -->
   <Style Selector="Border.alarm"><Setter Property="IsVisible" Value="False" /></Style>
   <Style Selector="Border.alarm.shown"><Setter Property="IsVisible" Value="True" /></Style>
-  <Style Selector="DockPanel.content:disabled Border.alarm.shown"><Setter Property="IsVisible" Value="False" /></Style>
+  <Style Selector="DockPanel.content:disabled Border.alarm.shown, ContentControl.sheet-part:disabled Border.alarm.shown"><Setter Property="IsVisible" Value="False" /></Style>
   <Style Selector="Border.tab-bar">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />

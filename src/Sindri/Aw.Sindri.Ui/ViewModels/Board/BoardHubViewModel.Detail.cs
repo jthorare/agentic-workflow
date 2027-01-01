@@ -190,7 +190,9 @@ internal sealed partial class BoardHubViewModel
         SyncDetailChat(card);
         ClearIssueDraft();
         ClearPrDraft();
+        ClearBranchDraft();
         _ = LoadReplies(CancellationToken.None);
+        _ = LoadProof(CancellationToken.None);
     }
 
     /// <summary>Closes the right Card Detail Panel and stops any active side-rail chat stream.</summary>

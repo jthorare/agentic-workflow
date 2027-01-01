@@ -65,7 +65,7 @@ internal sealed class FakeWebPage(Func<Uri, bool> mayOpen) : IWebPage, IMarkable
     public Task<string?> Run(string script, CancellationToken cancellationToken) => Task.FromResult(IsClosed ? null : Answer);
 
     /// <inheritdoc />
-    public Task<PagePicture?> Picture(CancellationToken cancellationToken) => Takes ?? Task.FromResult(IsClosed ? null : Shows);
+    public Task<PagePicture?> Picture(PartBox marked, CancellationToken cancellationToken) => Takes ?? Task.FromResult(IsClosed ? null : Shows);
 
     /// <inheritdoc />
     public void Reload() => _calls.Add("reload");

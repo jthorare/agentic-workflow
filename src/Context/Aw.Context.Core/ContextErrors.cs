@@ -35,7 +35,8 @@ public static partial class ContextErrors
     public static readonly ErrorDefinition AllSourcesUnavailable = new("SND-CONTEXT-011", ErrorKind.Unavailable, "Every context source is unavailable");
 
     /// <summary>SND-CONTEXT-020: session reads are off ('context.sessions.enabled: false'), on every transport; also a session asking for what stays closed to it (map import (its preview is open to a session), export, structure checks, publish holds, the Linear pickers).</summary>
-    public static readonly ErrorDefinition SessionsDisabled = new("SND-CONTEXT-020", ErrorKind.Forbidden, "Context reads and the map export from sessions are off");
+    public static readonly ErrorDefinition SessionsDisabled = new("SND-CONTEXT-020", ErrorKind.Forbidden,
+        "Context reads and the map export from sessions are off");
 
     /// <summary>SND-CONTEXT-021: an MCP call without X-Sindri-Repo, so it has no repo scope (stage S-1M).</summary>
     public static readonly ErrorDefinition McpRepoMissing = new("SND-CONTEXT-021", ErrorKind.Invalid, "The call names no repo");
@@ -93,7 +94,8 @@ public static partial class ContextErrors
     public static readonly ErrorDefinition LabelingUnavailable = new("SND-CONTEXT-042", ErrorKind.Invalid, "Labeling is off or over its token cap");
 
     /// <summary>SND-CONTEXT-043: no entry of the review file matches the latest draft (the others are listed as skipped).</summary>
-    public static readonly ErrorDefinition ReviewFileNoMatch = new("SND-CONTEXT-043", ErrorKind.Conflict, "No entry in the review file matches the latest draft");
+    public static readonly ErrorDefinition ReviewFileNoMatch = new("SND-CONTEXT-043", ErrorKind.Conflict,
+        "No entry in the review file matches the latest draft");
 
     /// <summary>SND-CONTEXT-044: there is no draft map: 'draft' was asked on lenses or filemap, or the review queue or a review decision that needs a draft was asked with none.</summary>
     public static readonly ErrorDefinition NoDraftMap = new("SND-CONTEXT-044", ErrorKind.NotFound, "No draft map");
@@ -146,7 +148,8 @@ public static partial class ContextErrors
     public static readonly ErrorDefinition NoMergeBase = new("SND-CONTEXT-111", ErrorKind.Invalid, "The two commits share no merge base");
 
     /// <summary>SND-CONTEXT-140: 'hops' names a hop that does not exist. Scoping stage S-CH owns 140–149 (141 is reserved; a profile range error is SettingsInvalid, 001).</summary>
-    public static readonly ErrorDefinition HopsInvalid = new("SND-CONTEXT-140", ErrorKind.Invalid, "hops must be a comma list of state, flow, dependency and component");
+    public static readonly ErrorDefinition HopsInvalid = new("SND-CONTEXT-140", ErrorKind.Invalid,
+        "hops must be a comma list of state, flow, dependency and component");
 
     /// <summary>SND-CONTEXT-120: the map version asked for ('mapVersion=' / '--map-version') isn't held: never written, purged, a draft, still building, or its commit part differs. Scoping stage S-LB1 owns 120–129.</summary>
     public static readonly ErrorDefinition MapVersionNotRetained = new("SND-CONTEXT-120", ErrorKind.NotFound, "That map version is not retained");
@@ -164,7 +167,8 @@ public static partial class ContextErrors
     public static readonly ErrorDefinition RecognizerInvalid = new("SND-CONTEXT-130", ErrorKind.Invalid, "A profile recognizer is invalid");
 
     /// <summary>SND-CONTEXT-131: more than 500 profile recognizers, or a pattern over 2000 characters.</summary>
-    public static readonly ErrorDefinition RecognizerOverCap = new("SND-CONTEXT-131", ErrorKind.Invalid, "Too many profile recognizers, or a pattern is too long");
+    public static readonly ErrorDefinition RecognizerOverCap = new("SND-CONTEXT-131", ErrorKind.Invalid,
+        "Too many profile recognizers, or a pattern is too long");
 
     /// <summary>SND-CONTEXT-150: a 'context.code.schemaGlobs' or 'context.code.testGlobs' entry isn't a repo-relative glob. The message starts with the key path.</summary>
     public static readonly ErrorDefinition CodeGlobInvalid = new("SND-CONTEXT-150", ErrorKind.Invalid, "A code-lens glob is not a repo-relative glob");
@@ -176,7 +180,8 @@ public static partial class ContextErrors
     public static readonly ErrorDefinition CodeSearchTimedOut = new("SND-CONTEXT-152", ErrorKind.Timeout, "The lexical code search ran out of time");
 
     /// <summary>SND-CONTEXT-153: the context engine can't build the scoping graph or read its call log yet (issue 1005). The scoping gather falls back to a projection of the lenses and records the limit.</summary>
-    public static readonly ErrorDefinition ScopeGraphUnavailable = new("SND-CONTEXT-153", ErrorKind.Unavailable, "The scoping graph is not available from this engine");
+    public static readonly ErrorDefinition ScopeGraphUnavailable = new("SND-CONTEXT-153", ErrorKind.Unavailable,
+        "The scoping graph is not available from this engine");
 
     /// <summary>SND-CONTEXT-154: a scoping Step's session asked about a node outside its run's graph without saying why (issue 1005). The message names the node and the fix: pass outside: true and a reason.</summary>
     public static readonly ErrorDefinition NodeNotInScopeGraph = new("SND-CONTEXT-154", ErrorKind.NotFound, "That node is not in this run's scoping graph");
@@ -188,7 +193,8 @@ public static partial class ContextErrors
     public static readonly ErrorDefinition RerankUnavailable = new("SND-CONTEXT-090", ErrorKind.Unavailable, "The rerank could not order the items");
 
     /// <summary>SND-CONTEXT-240: every harness a call may try is at its usage limit or failed (the message names them and their 'until' times). The job pauses when it can; the work waits for a harness to come back.</summary>
-    public static readonly ErrorDefinition ModelHarnessesUnavailable = new("SND-CONTEXT-240", ErrorKind.Unavailable, "Every model harness for this call is at its usage limit or failing");
+    public static readonly ErrorDefinition ModelHarnessesUnavailable = new("SND-CONTEXT-240", ErrorKind.Unavailable,
+        "Every model harness for this call is at its usage limit or failing");
 
     /// <summary>SND-CONTEXT-241: none of the harnesses a call may try is installed. Fix: install one or name another in 'context.models'.</summary>
     public static readonly ErrorDefinition NoModelHarness = new("SND-CONTEXT-241", ErrorKind.Unavailable, "No model harness is installed for this call");
@@ -261,13 +267,19 @@ public static partial class ContextErrors
 
     /// <summary>Every Context error, for ErrorCatalogue.Validate. Built on first use: the pin write's codes live in another part of this class, and fields of different parts initialize in no fixed order.</summary>
     public static IReadOnlyList<ErrorDefinition> All => field ??=
-        [SettingsInvalid, LibraryInvalid, RecordBatchInvalid, EmbedderUnavailable, VectorScanInvalid, SourceNotConfigured, UnknownAnchor, StoreUnavailable, PathInWorktree, QueryInvalid, SourceUnavailable, AllSourcesUnavailable, SessionsDisabled,
+        [SettingsInvalid, LibraryInvalid, RecordBatchInvalid, EmbedderUnavailable, VectorScanInvalid, SourceNotConfigured, UnknownAnchor, StoreUnavailable,
+            PathInWorktree, QueryInvalid, SourceUnavailable, AllSourcesUnavailable, SessionsDisabled,
          McpRepoMissing, McpArgumentsInvalid, McpToolUnknown, McpRegisterRepoUnknown, McpRegisterFailed, McpUserWide,
          NoMap, MapFileInvalid, MapNodeUndefined, ExportOutsideHome, MapFileChanged, ProbeFileInvalid, NoProbeFile, AmbiguousAnchor, ProbesRegressed,
          HeavyLockBusy, LabelingUnavailable, ReviewFileNoMatch, NoDraftMap, RepoOutsideScope, PromoteRefused, ReviewTargetStale, ExtractionUnreadable,
-         LinearUrlRefused, LinearKeyRefused, LinearUnexpectedReply, LinearRecordNotFound, SyncRunning, ModelAnswerRefused, SyncSourceUnknown, MapUnconnected, MapOversized, SyncCapped,
-         NoEligibleSample, NoBriefSource, UnknownArm, AdjudicationCapped, CommitUnknown, NoMergeBase, MapVersionNotRetained, HistoryDeadline, IntentNotSynced, CodeGlobInvalid, CodeGlobsTooMany, CodeSearchTimedOut, RecognizerInvalid, RecognizerOverCap, PatternTimedOut, DraftChanged, MapHeadInvalid, GraphifyLimitInvalid, RerankUnavailable, ModelHarnessesUnavailable, NoModelHarness, ChoiceRejected, ChoiceUnavailable, AreaUnknown, NodeNotInScopeGraph, PinUnknown, NoPins, PinNewerThanMap, PinNeedsMap,
-         PageConceptUnknown, PageKeyUnknown, PageRepoAmbiguous, PageOverCap, PageIdDuplicate, PageNameInvalid, PageActionSpecInvalid, PageNotFound, PageQueryUnknown, PagePreviewInvalid, MapBuildWaitTimedOut,
+         LinearUrlRefused, LinearKeyRefused, LinearUnexpectedReply, LinearRecordNotFound, SyncRunning, ModelAnswerRefused, SyncSourceUnknown, MapUnconnected,
+             MapOversized, SyncCapped,
+         NoEligibleSample, NoBriefSource, UnknownArm, AdjudicationCapped, CommitUnknown, NoMergeBase, MapVersionNotRetained, HistoryDeadline, IntentNotSynced,
+             CodeGlobInvalid, CodeGlobsTooMany, CodeSearchTimedOut, RecognizerInvalid, RecognizerOverCap, PatternTimedOut, DraftChanged, MapHeadInvalid,
+                 GraphifyLimitInvalid, RerankUnavailable, ModelHarnessesUnavailable, NoModelHarness, ChoiceRejected, ChoiceUnavailable, AreaUnknown,
+                     NodeNotInScopeGraph, PinUnknown, NoPins, PinNewerThanMap, PinNeedsMap,
+         PageConceptUnknown, PageKeyUnknown, PageRepoAmbiguous, PageOverCap, PageIdDuplicate, PageNameInvalid, PageActionSpecInvalid, PageNotFound,
+             PageQueryUnknown, PagePreviewInvalid, MapBuildWaitTimedOut,
          PinInvalid, PinFeatureUnknown, PinIdClash, PinNotInProfile, PinHasFolderRules, PinInRepoProfile, PinLineUnreadable, PinSuggestInvalid, MapKeySecret];
 
     /// <summary>
@@ -277,11 +289,14 @@ public static partial class ContextErrors
     /// </summary>
     public static IReadOnlySet<string> Attention { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
-        UnknownAnchor.Code, PathInWorktree.Code, QueryInvalid.Code, SessionsDisabled.Code, NoMap.Code, MapFileInvalid.Code, MapNodeUndefined.Code, MapKeySecret.Code,
+        UnknownAnchor.Code, PathInWorktree.Code, QueryInvalid.Code, SessionsDisabled.Code, NoMap.Code, MapFileInvalid.Code, MapNodeUndefined.Code,
+            MapKeySecret.Code,
         ExportOutsideHome.Code, MapFileChanged.Code, ProbeFileInvalid.Code, NoProbeFile.Code, AmbiguousAnchor.Code, ProbesRegressed.Code,
-        LabelingUnavailable.Code, ReviewFileNoMatch.Code, NoDraftMap.Code, RepoOutsideScope.Code, PromoteRefused.Code, ReviewTargetStale.Code, SyncRunning.Code, SyncSourceUnknown.Code,
+        LabelingUnavailable.Code, ReviewFileNoMatch.Code, NoDraftMap.Code, RepoOutsideScope.Code, PromoteRefused.Code, ReviewTargetStale.Code, SyncRunning.Code,
+            SyncSourceUnknown.Code,
         NoEligibleSample.Code, NoBriefSource.Code, UnknownArm.Code,
-        CommitUnknown.Code, NoMergeBase.Code, MapVersionNotRetained.Code, CodeGlobInvalid.Code, CodeGlobsTooMany.Code, DraftChanged.Code, MapHeadInvalid.Code, AreaUnknown.Code,
+        CommitUnknown.Code, NoMergeBase.Code, MapVersionNotRetained.Code, CodeGlobInvalid.Code, CodeGlobsTooMany.Code, DraftChanged.Code, MapHeadInvalid.Code,
+            AreaUnknown.Code,
         PinUnknown.Code, NoPins.Code, PinNewerThanMap.Code, PinNeedsMap.Code, PageNotFound.Code, PageQueryUnknown.Code,
         PageConceptUnknown.Code, PageKeyUnknown.Code,
     };

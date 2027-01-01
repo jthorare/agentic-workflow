@@ -60,6 +60,7 @@ internal sealed partial class BoardHubViewModel
             update(card);
         }
 
+        card.SetRepo(Repo);
         card.DrawnAs = signature;
         return card;
     }

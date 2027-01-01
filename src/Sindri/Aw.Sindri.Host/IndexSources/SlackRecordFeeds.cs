@@ -15,7 +15,8 @@ namespace Aw.Sindri.Host.IndexSources;
 /// <param name="credentials">Finds the token: the connected Slack connection's, else the profile's pointer.</param>
 /// <param name="connectors">Makes the connector.</param>
 /// <param name="readers">Makes the Slack reader for a token and the channel ids it may read.</param>
-internal sealed class SlackRecordFeeds(IConnectionCredentials credentials, ISlackConnectorFactory connectors, Func<string, IReadOnlyCollection<string>, ISlackReader> readers) : IExternalRecordFeeds
+/// <param name="remembered">The resolver to clear when Slack refuses the token.</param>
+internal sealed class SlackRecordFeeds(IConnectionCredentials credentials, ISlackConnectorFactory connectors, Func<string, IReadOnlyCollection<string>, ISlackReader> readers, ISecretPointers remembered) : IExternalRecordFeeds
 {
     /// <summary>Makes the feed over the stores directly (tests): the same resolver, built from them.</summary>
     /// <param name="pointers">Resolves the token pointer.</param>
@@ -24,7 +25,7 @@ internal sealed class SlackRecordFeeds(IConnectionCredentials credentials, ISlac
     /// <param name="connections">The Connections page's rows, or null for none.</param>
     /// <param name="connectionSecrets">Reads a connection's tokens, or null for none.</param>
     public SlackRecordFeeds(ISecretPointers pointers, ISlackConnectorFactory connectors, Func<string, IReadOnlyCollection<string>, ISlackReader> readers, IConnectionStore? connections = null, IConnectionSecrets? connectionSecrets = null)
-        : this(new ConnectionCredentials(connections, connectionSecrets, pointers), connectors, readers)
+        : this(new ConnectionCredentials(connections, connectionSecrets, pointers), connectors, readers, pointers)
     {
     }
 
@@ -42,6 +43,6 @@ internal sealed class SlackRecordFeeds(IConnectionCredentials credentials, ISlac
 
         var ids = checkedSettings.Value.Channels.Select(static c => c.Channel).ToList();
         var connector = connectors.Create(checkedSettings.Value, readers(token, ids), TimeSpan.FromDays(settings.Index.WindowDays));
-        return [new ConnectorFeed(SourceId.From("slack"), connector, new SlackPlacement(ids).Place, scrubbers)];
+        return [new ConnectorFeed(SourceId.From("slack"), connector, new SlackPlacement(ids).Place, scrubbers) { TokenRefused = remembered.Forget }];
     }
 }

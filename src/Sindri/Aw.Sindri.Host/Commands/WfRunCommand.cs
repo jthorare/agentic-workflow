@@ -15,7 +15,7 @@ internal static class WfRunCommand
     private const string RunUsage = "usage: sindri wf run <slug> [--revision <n>] [--payload JSON] [--json]";
     private const string CancelUsage = "usage: sindri wf cancel <run> [--json]";
 
-    internal static async Task<int> Run(string[] args, RecipeDesk desk, Output output, CancellationToken ct)
+    internal static async Task<int> Run(string[] args, WorkflowDesk desk, Output output, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(args);
         var (slug, payload, revision, json, bad) = ParseRun(args);
@@ -45,7 +45,7 @@ internal static class WfRunCommand
         return await output.Text(line + "\n", 0).ConfigureAwait(false);
     }
 
-    internal static async Task<int> Cancel(string[] args, RecipeDesk desk, Output output, CancellationToken ct)
+    internal static async Task<int> Cancel(string[] args, WorkflowDesk desk, Output output, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(args);
         var json = args.Contains("--json", StringComparer.Ordinal);

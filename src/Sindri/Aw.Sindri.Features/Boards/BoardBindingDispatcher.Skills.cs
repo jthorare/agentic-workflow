@@ -74,11 +74,17 @@ internal sealed partial class BoardBindingDispatcher
         return entry.IsError ? entry.Error : (null, new SkillPlan(binding, context.Card, first, entry.Value.Entry));
     }
 
-    // why: the key names the stay in the column, so a repeat sends nothing twice and a move back sends again; the try and the position stay 1 until a skill can report
+    /// <summary>Sends the skill after the one that <paramref name="run"/> says is done, from the list the card entered the column with.</summary>
+    internal async ValueTask<Result<BoardBindingDispatchEntry>> SendNext(BoardBindingRow rule, BoardCardRow card, ColumnSequence run, CancellationToken ct) =>
+        store.Held.Current is { } grant
+            ? await Send(new SkillPlan(rule, card, run.Skills[run.Position], run.Entry) { Skills = run.Skills, Position = run.Position + 1 }, grant, ct).ConfigureAwait(false)
+            : BoardBindings.NotRunning();
+
+    // why: the key names the stay in the column, so a repeat sends nothing twice and a move back sends again; the try stays 1
     private async ValueTask<Result<BoardBindingDispatchEntry>> Send(SkillPlan plan, LeaseGrant grant, CancellationToken ct)
     {
-        var key = string.Create(CultureInfo.InvariantCulture, $"column:{plan.Binding.Id.Value}:{plan.Entry}:1:1");
-        var skill = new ColumnSkill(plan.Card.Id, plan.Skill.Skill, plan.Skill.Input, key) { Output = plan.Skill.Output, Stay = plan.Entry };
+        var key = string.Create(CultureInfo.InvariantCulture, $"column:{plan.Binding.Id.Value}:{plan.Entry}:1:{plan.Position}");
+        var skill = new ColumnSkill(plan.Card.Id, plan.Skill.Skill, plan.Skill.Input, key) { Output = plan.Skill.Output, Args = plan.Skill.Args, Stay = plan.Entry, Outcomes = ColumnOutcomes.Asked(plan.Binding, plan.Position < plan.Skills.Count) };
         var sent = await columns.Send(skill, ct).ConfigureAwait(false);
         if (!sent.IsError)
         {
@@ -102,32 +108,30 @@ internal sealed partial class BoardBindingDispatcher
     // why: what the agent may report about, written only for a line that went out or waits
     private async ValueTask<Result<Unit>> Started(SkillPlan plan, string key, string outcome, LeaseGrant grant, CancellationToken ct)
     {
-        if (string.Equals(outcome, "cancelled", StringComparison.Ordinal) || plan.Binding.Skills is not { } skills)
+        if (string.Equals(outcome, "cancelled", StringComparison.Ordinal))
         {
             return Unit.Value;
         }
 
-        var started = new BoardColumnStarted(plan.Card.Id, plan.Entry, skills, ColumnSkills.Request(plan.Card.Id, key));
-        var recorded = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardColumnStarted, started, string.Create(CultureInfo.InvariantCulture, $"board.column.started:{plan.Card.Id.Value}:{plan.Binding.Id.Value}:{plan.Entry}")), grant, ct).ConfigureAwait(false);
+        var started = new BoardColumnStarted(plan.Card.Id, plan.Entry, plan.Skills, ColumnSkills.Request(plan.Card.Id, key)) { Position = plan.Position > 1 ? plan.Position : null };
+        var once = string.Create(CultureInfo.InvariantCulture, $"board.column.started:{plan.Card.Id.Value}:{plan.Binding.Id.Value}:{plan.Entry}{(plan.Position > 1 ? $":{plan.Position}" : string.Empty)}");
+        var recorded = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardColumnStarted, started, once), grant, ct).ConfigureAwait(false);
         return recorded.IsError ? recorded.Error : Unit.Value;
     }
 
-    // a card that came back on its own to a column it already entered on its own starts nothing, neither for the column it left nor for the one it entered (issue 5567); the decision is recorded, so the card says why
-    // why: a column's skill moves a card whatever Auto-move says, so its circle stops with Auto-move off too; a workflow rule starts then as before
-    private async ValueTask<Result<DispatchBatch>> StopChain(BoardCardRow card, bool autoMove, DispatchBatch batch, CancellationToken ct)
+    // a card that came back on its own to a column it already entered on its own as often as it may starts nothing, neither for the column it left nor for the one it entered (issue 5567); the decision is recorded, so the card says why
+    // why: a column's skill moves a card whatever Auto-move says, so its circle stops with Auto-move off too; a workflow rule starts then as before, unless a workflow's step made the move
+    private async ValueTask<Result<DispatchBatch>> StopChain(BoardCardRow card, int maxEntries, bool autoMove, DispatchBatch batch, CancellationToken ct)
     {
-        if (!autoMove && batch.Skills.Count == 0)
-        {
-            return batch;
-        }
-
         var history = await store.Views.Where<BoardCardHistoryRow>(ViewNames.BoardCardHistory, ViewColumn.Card, card.Id.Value, ct).ConfigureAwait(false);
         if (history.IsError)
         {
             return history.Error;
         }
 
-        if (!BoardAutoChain.Stops(history.Value, card.Column, entered: true))
+        // why: a workflow's own 'board_card_move' step can close a circle whatever Auto-move says, so its moves start no workflow either
+        var stopsWorkflows = autoMove || MovedByWorkflow(history.Value);
+        if ((!stopsWorkflows && batch.Skills.Count == 0) || !BoardAutoChain.Stops(history.Value, card.Column, entered: true, maxEntries))
         {
             return batch;
         }
@@ -137,12 +141,15 @@ internal sealed partial class BoardBindingDispatcher
             return BoardBindings.NotRunning();
         }
 
-        var decision = new BoardBindingSettled(card.Id, Moved: false, BoardAutoMoveReasons.ChainStopped, card.Column);
+        var decision = new BoardBindingSettled(card.Id, Moved: false, BoardAutoMoveReasons.ChainStopped, card.Column) { Detail = BoardRunOutcomeRules.Times(maxEntries) };
         var recorded = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardBindingSettled, decision, BoardRunOutcomeRules.Key(card)), grant, ct).ConfigureAwait(false);
         return recorded.IsError
             ? recorded.Error
-            : new DispatchBatch([.. batch.ImmediateEntries, new BoardBindingDispatchEntry("*", Dispatched: false, Deduplicated: false, Code: BoardAutoMoveReasons.ChainStopped, Reason: BoardAutoMoveReasons.Text(BoardAutoMoveReasons.ChainStopped, card.Column))], autoMove ? [] : batch.Plans);
+            : new DispatchBatch([.. batch.ImmediateEntries, new BoardBindingDispatchEntry("*", Dispatched: false, Deduplicated: false, Code: BoardAutoMoveReasons.ChainStopped, Reason: BoardAutoMoveReasons.Text(decision.Reason, decision.Column, decision.Detail))], stopsWorkflows ? [] : batch.Plans);
     }
+
+    private static bool MovedByWorkflow(IReadOnlyList<BoardCardHistoryRow> history) =>
+        string.Equals(history.Where(static l => l.Change == BoardCardChange.Moved).MaxBy(static l => l.Sequence)?.Actor, WorkflowBoardCardMover.Actor, StringComparison.Ordinal);
 
     // the history line that put the card where it is
     private async ValueTask<Result<long>> LastMove(BoardCardRow card, CancellationToken ct)
@@ -169,5 +176,10 @@ internal sealed partial class BoardBindingDispatcher
         return why + " Then move the card out of the column and back.";
     }
 
-    private sealed record SkillPlan(BoardBindingRow Binding, BoardCardRow Card, BoardColumnSkill Skill, long Entry);
+    private sealed record SkillPlan(BoardBindingRow Binding, BoardCardRow Card, BoardColumnSkill Skill, long Entry)
+    {
+        internal IReadOnlyList<BoardColumnSkill> Skills { get; init; } = Binding.Skills ?? [];
+
+        internal int Position { get; init; } = 1;
+    }
 }

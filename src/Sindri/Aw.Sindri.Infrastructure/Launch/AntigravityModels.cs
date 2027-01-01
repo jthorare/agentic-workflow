@@ -27,7 +27,7 @@ internal static partial class AntigravityModels
 
             if (Row.Match(line) is { Success: true } row && models.TrueForAll(m => !string.Equals(m.Slug, row.Groups["id"].Value, StringComparison.Ordinal)))
             {
-                models.Add(new ModelFacts(row.Groups["id"].Value, row.Groups["name"].Value.Trim(), ModelSource.Discovered));
+                models.Add(new ModelFacts(row.Groups["id"].Value, row.Groups["name"].Value.Trim(), ModelSource.Discovered) { Efforts = EffortLevels.Antigravity });
             }
         }
 

@@ -8,7 +8,7 @@ STUB_DIR="$ROOT/evals/stubs/bin"
 MEDIA="$ROOT/evals/stubs/media"
 SK="$ROOT/skills/system-design-video"
 TMP="$(mktemp -d)"
-trap 'rm -r "$TMP"' EXIT
+trap 'rm -rf "$TMP"' EXIT
 export HOME="$TMP/home"; mkdir -p "$HOME"
 export GIT_CONFIG_GLOBAL="$TMP/gitconfig"
 git config --file "$GIT_CONFIG_GLOBAL" user.name t

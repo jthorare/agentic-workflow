@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Mate;
 using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.Views;
@@ -69,14 +70,14 @@ public sealed class MateKeyboardTests
         PhoneTextScale.Apply(resources, text);
         try
         {
-            var chat = new MateChat(
+            var chat = new ChatTalk(
                 static (_, _, _) => Task.FromResult<Result<MateMessagesView>>(new MateMessagesView("a", "working", [new(1, "mate", DateTimeOffset.UnixEpoch, SixLines)])),
                 static (_, _) => Task.FromResult<Result<MateMessageResult>>(new Error("SND-MATE-013", ErrorKind.Unavailable, SixLines)),
-                new StillClock());
+                new StillClock(), MateChatWords.Subject);
             chat.Shown(on: true);
 
             // what a 40% keyboard and the rows above the chat leave of the closed phone, by the review's estimate
-            var window = new Window { Width = width, Height = height * 0.29, Content = new MateChatView { DataContext = chat } };
+            var window = new Window { Width = width, Height = height * 0.29, Content = new ChatView { DataContext = chat } };
             window.Show();
             chat.Draft = SixLines;
             chat.Send.Execute(parameter: null);

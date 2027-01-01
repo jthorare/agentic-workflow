@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
+using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
@@ -25,7 +26,7 @@ public sealed class UsageFlowTests : IDisposable
         var secrets = new InMemoryLinkSecrets(new FakeStepGate());
         var computer = ComputerId.Create("studio").Value;
         _http = new HttpClient(_sindri);
-        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), _clock);
+        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), new PhoneClock(_clock, new FakePhoneSystem()));
     }
 
     public void Dispose() => _http.Dispose();
@@ -126,9 +127,9 @@ public sealed class UsageFlowTests : IDisposable
     }
 
     [Theory]
-    [InlineData("2026-01-01T09:30:00Z", "Not read lately. This is from 11:30 AM.")]
-    [InlineData("2025-12-31T09:30:00Z", "Not read lately. This is from yesterday 11:30 AM.")]
-    [InlineData("2025-12-29T09:30:00Z", "Not read lately. This is from Dec 29 11:30 AM.")]
+    [InlineData("2026-01-01T09:30:00Z", "Not read lately. This is from 11:30\u00a0AM.")]
+    [InlineData("2025-12-31T09:30:00Z", "Not read lately. This is from yesterday 11:30\u00a0AM.")]
+    [InlineData("2025-12-29T09:30:00Z", "Not read lately. This is from Dec 29, 2025 11:30\u00a0AM.")]
     public async Task A_stale_read_is_dated_in_the_phones_zone_as_the_bars_are(string read, string said)
     {
         _clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("phone", TimeSpan.FromHours(2), "phone", "phone"));

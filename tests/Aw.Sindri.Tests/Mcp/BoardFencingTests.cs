@@ -103,6 +103,29 @@ public sealed class BoardFencingTests
         }
     }
 
+    // why: a rule's arguments may be plain words, and every card that entered the column carries them
+    [Fact, Trait("Lane", "unit")]
+    public async Task The_fixed_arguments_of_a_columns_skills_are_fenced_on_a_card_and_on_a_board()
+    {
+        var at = DateTimeOffset.UnixEpoch;
+        var board = new BoardRow(BoardId.From("brd-1"), "Board", ["Todo"], Repo: null, at);
+        var run = new ColumnSequence(1, [new BoardColumnSkill("review"), new BoardColumnSkill("rootCause") { Args = Attack }]);
+        var card = SampleRow(board.Id, at) with { ColumnRun = run };
+        var composed = new ComposedBoard(board, [], [], 0, Github: null) { Saved = [card] };
+        var answer = new GetBoardsResponse(new AsOf(0, 0, ProjectedAt: null, Rebuilding: false, Stalled: false), [board], composed, []);
+        var sample = SampleCard();
+
+        using var all = await Render(new BoardFencing(SliceHarness.Json).Boards(answer));
+        using var one = await Render(new BoardFencing(SliceHarness.Json).Card(sample with { Card = sample.Card with { ColumnRun = run } }));
+
+        foreach (var shown in new[] { all.RootElement.GetProperty("board").GetProperty("saved")[0], one.RootElement.GetProperty("card") })
+        {
+            var skills = shown.GetProperty("columnRun").GetProperty("skills");
+            AssertFenced(skills[1].GetProperty("args").GetString());
+            Assert.Equal("rootCause", skills[1].GetProperty("skill").GetString());
+        }
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task BoardCard_wraps_every_free_text_field_and_leaves_ids_and_metadata_plain()
     {
@@ -179,6 +202,43 @@ public sealed class BoardFencingTests
             AssertFenced(read.GetProperty("question").GetProperty("choices")[0].GetString());
             Assert.Equal("q-1", read.GetProperty("question").GetProperty("id").GetString());
         }
+    }
+
+    // issue 6224: the detail quotes the failed launch's own message, which a program on the computer wrote
+    [Fact, Trait("Lane", "unit")]
+    public async Task Why_a_cards_agent_did_not_start_is_fenced_alone_and_inside_the_card()
+    {
+        var seat = new CardAgentSeat(1, "none", "ended", "wake", Resumable: true, Queued: 0, [])
+        {
+            LastFailure = new CardSeatRefusal("SND-X-001", Attack, "Press Resume to try again."),
+        };
+
+        using var alone = await Render(new BoardFencing(SliceHarness.Json).Seat(seat));
+        using var inCard = await Render(new BoardFencing(SliceHarness.Json).Card(SampleCard() with { Agent = seat }));
+
+        foreach (var read in new[] { alone.RootElement, inCard.RootElement.GetProperty("agent") })
+        {
+            AssertRefusalFenced(read.GetProperty("lastFailure"));
+        }
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task Why_an_ended_agent_cannot_resume_is_fenced_on_a_board()
+    {
+        var at = DateTimeOffset.UnixEpoch;
+        var board = new BoardRow(BoardId.From("brd-1"), "Board", ["Todo"], Repo: null, at);
+        var card = new BoardCardView(SampleRow(board.Id, at), Pr: null, [], []) { AgentEnded = true, ResumeRefusal = new CardSeatRefusal("SND-X-001", Attack, "Press Resume to try again.") };
+        var answer = new GetBoardsResponse(new AsOf(0, 0, ProjectedAt: null, Rebuilding: false, Stalled: false), [board], new ComposedBoard(board, [card], [], 0, Github: null), []);
+
+        using var read = await Render(new BoardFencing(SliceHarness.Json).Boards(answer));
+
+        AssertRefusalFenced(read.RootElement.GetProperty("board").GetProperty("cards")[0].GetProperty("resumeRefusal"));
+    }
+
+    private static void AssertRefusalFenced(JsonElement refusal)
+    {
+        AssertFenced(refusal.GetProperty("detail").GetString());
+        Assert.Equal(("SND-X-001", "Press Resume to try again."), (refusal.GetProperty("code").GetString(), refusal.GetProperty("fix").GetString()));
     }
 
     // the message is cut to 80 characters before the fence goes around it, so the fence closes also with half an emoji at the cut

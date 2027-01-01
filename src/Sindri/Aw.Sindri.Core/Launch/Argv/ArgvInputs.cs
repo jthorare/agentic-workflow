@@ -26,4 +26,10 @@ public sealed record ArgvInputs(
 {
     /// <summary>A person sits at the session: a Step's forms apply without a first line.</summary>
     public bool ByPerson { get; init; }
+
+    /// <summary>The model an attended launch asks for (issue 5696), or null.</summary>
+    public string? Model { get; init; }
+
+    /// <summary>The effort an attended launch asks for (issue 5696), or null.</summary>
+    public string? Effort { get; init; }
 }

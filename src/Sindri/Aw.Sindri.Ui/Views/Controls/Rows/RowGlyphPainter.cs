@@ -33,7 +33,7 @@ internal static class RowGlyphPainter
     {
         [RowGlyph.Todo] = (g, p) => Ring(g, p.Subtle),
         [RowGlyph.Doing] = (g, p) => { Ring(g, p.Primary); Pie(g, p.Primary, sweepDegrees: 180); },
-        [RowGlyph.Done] = (g, p) => { Disc(g, p.Ok, Outer); Check(g); },
+        [RowGlyph.Done] = (g, p) => { Disc(g, p.Ok, Outer); Check(g, p.Canvas); },
         [RowGlyph.Draft] = (g, p) => Dashed(g, p.Tertiary, dash: 2),
         [RowGlyph.InReview] = (g, p) => { Ring(g, p.Primary); Pie(g, p.Primary, sweepDegrees: 270); },
         [RowGlyph.NeedsYou] = (g, p) => Diamond(g, p.Attention),
@@ -137,10 +137,10 @@ internal static class RowGlyphPainter
     // The one arc glyph: AgentRunning, a ring open at the top-left.
     private static void Arc(DrawingContext g, IBrush brush) => g.DrawGeometry(brush: null, PensFor(brush).Round, _arc.Value);
 
-    private static void Check(DrawingContext g)
+    private static void Check(DrawingContext g, IBrush brush)
     {
-        Line(g, Brushes.Black, new Point(5.5, 8), new Point(7.5, 10));
-        Line(g, Brushes.Black, new Point(7.5, 10), new Point(10.5, 6));
+        Line(g, brush, new Point(5.5, 8), new Point(7.5, 10));
+        Line(g, brush, new Point(7.5, 10), new Point(10.5, 6));
     }
 
     private static void Cross(DrawingContext g, IBrush brush)
