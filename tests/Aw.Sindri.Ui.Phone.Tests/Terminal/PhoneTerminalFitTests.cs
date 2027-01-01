@@ -95,6 +95,24 @@ public sealed class PhoneTerminalFitTests
         }
     });
 
+    // why: the prompt and the cursor stand in the first column
+    [Theory]
+    [InlineData(381)]
+    [InlineData(866)]
+    public Task The_first_column_is_8_points_inside_the_terminals_ground(int width) => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        using var terminal = Open();
+        var (window, scroll, pane) = await Drawn(terminal, link, 678);
+        window.Width = width;
+        Dispatcher.UIThread.RunJobs();
+
+        var ground = scroll.FindAncestorOfType<Panel>()!;
+        Assert.Equal(8, pane.TranslatePoint(default, ground)!.Value.X);
+        Assert.Equal(8, ground.Bounds.Width - scroll.TranslatePoint(new Point(scroll.Bounds.Width, 0), ground)!.Value.X);
+        window.Close();
+    });
+
     // why: five heights in a row, so that some leave less under a whole number of rows than the space kept there
     [Theory]
     [InlineData(640)]
@@ -107,12 +125,8 @@ public sealed class PhoneTerminalFitTests
         var link = _terminals.Add();
         using var terminal = Open();
         var (window, scroll, pane) = await Drawn(terminal, link, height);
-        var fit = terminal.View.GetVisualDescendants().OfType<ToggleButton>().Single(static b => string.Equals(b.Content as string, "Fit to phone", StringComparison.Ordinal));
 
-        fit.IsChecked = true;
-        fit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-
-        var asked = JsonDocument.Parse(Assert.Single(_terminals.Sent)).RootElement.GetProperty("rows").GetInt32();
+        var asked = Assert.Single(_terminals.Sizes).Rows;
         Assert.True((asked * pane.CellSize.Height) + PhoneTerminal.UnderLastRow <= scroll.Viewport.Height + 0.5, string.Create(CultureInfo.InvariantCulture, $"{asked} rows of {pane.CellSize.Height} in {scroll.Viewport.Height}"));
         window.Close();
     });
@@ -182,9 +196,8 @@ public sealed class PhoneTerminalFitTests
         link.Say("""{"t":"ready","resizable":true}""");
         var (window, _, _) = await Drawn(terminal, link, 678);
         var fit = terminal.View.GetVisualDescendants().OfType<ToggleButton>().Single(static b => string.Equals(b.Content as string, "Fit to phone", StringComparison.Ordinal));
-        fit.IsChecked = true;
-        fit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        _ = Assert.Single(_terminals.Sent);
+        Assert.True(fit.IsChecked);
+        _ = Assert.Single(_terminals.Sizes);
 
         next.Say("""{"t":"ready","resizable":false}""");
         next.Say(_screen);
@@ -194,7 +207,7 @@ public sealed class PhoneTerminalFitTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.False(fit.IsChecked);
-        _ = Assert.Single(_terminals.Sent);
+        _ = Assert.Single(_terminals.Sizes);
         window.Close();
     });
 

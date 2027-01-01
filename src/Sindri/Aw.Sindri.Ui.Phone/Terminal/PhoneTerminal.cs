@@ -14,21 +14,22 @@ using Aw.Sindri.Ui.Views.Controls;
 namespace Aw.Sindri.Ui.Phone.Terminal;
 
 /// <summary>
-/// The live terminal of one session. It is drawn at the computer's own width and panned, so the phone opening, closing or turning keeps the place and
-/// changes nothing on the computer, until a person taps "Fit to phone". A swipe past the top looks at older lines. Keys go out as they are pressed, only while the picture is live; none is kept for later.
+/// The live terminal of one session. The computer's window takes the phone's size when the link goes live, and again when the phone folds. A person can turn
+/// "Fit to phone" off: then the window keeps its own width and is panned. A swipe past the top looks at older lines. Keys go out as they are pressed, only while the picture is live; none is kept for later.
 /// </summary>
 internal sealed partial class PhoneTerminal : IWallTerminal
 {
     // why: the thin sideways scroll bar lies over the bottom 4 points of the view, and the tails of "p", "g" and "y"
     // reach 2 points below their cell. With 1 point between them, the bar never crosses the last row's letters.
     internal const double UnderLastRow = 7;
+    // why: the prompt and the cursor are in the first column, and would touch the edge of the terminal's ground
+    internal const double Inner = 8;
     private const string ViewOnly = "View only. Type into this one on the computer.";
     private readonly TerminalPaneControl _pane = new() { Width = 1, Height = 1, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, TerminalFontSize = 11, Margin = new(0, 0, 0, UnderLastRow) };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(16, 0, 16, 8) };
-    private readonly Button _retry = new() { Content = "Retry", Margin = new(0, 0, 16, 8), MinHeight = 44, IsVisible = false };
+    private readonly Button _retry = new() { Content = "Retry", Classes = { "phone", "tool" }, Margin = new(0, 0, 16, 8), MinHeight = 44, IsVisible = false };
     private readonly CancellationTokenSource _closed = new();
     private Action _hangUp = static () => { };
-    private (int Cols, int Rows) _fitted;
     private readonly ITerminalConnector _connector;
     private readonly Func<Uri> _address;
     private readonly WallTarget _target;
@@ -39,7 +40,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     private readonly TerminalTyping _typing;
     private readonly TerminalHistory _history;
     private readonly Button _type;
-    private readonly ToggleButton _fit = new() { Content = "Fit to phone", Margin = new(0, 0, 16, 8), MinHeight = 44, MinWidth = 44, IsEnabled = false };
+    private readonly ToggleButton _fit = new() { Content = "Fit to phone", Classes = { "phone", "tool" }, Margin = new(0, 0, 16, 8), MinHeight = 44, MinWidth = 44, IsEnabled = false };
     private readonly WrapPanel _buttons;
     private readonly Panel _said = new() { VerticalAlignment = VerticalAlignment.Top };
     private readonly Panel _keys = new();
@@ -69,7 +70,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         DockPanel.SetDock(_typing.Question, Dock.Bottom);
         layout.Children.Add(_typing.Question);
         var touched = new Panel { Background = Brushes.Transparent, Children = { _pane } };   // why: the pane feels a finger only where it draws
-        _scroll = new ScrollViewer { Content = touched, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
+        _scroll = new ScrollViewer { Content = touched, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new(Inner, 0) };
         _history = new TerminalHistory(touched, _scroll, () => _pane.CellSize.Height, _typing.Send, SayOfHistory, () => _follow = true, _clock);
         _scroll.ScrollChanged += (_, e) => Scrolled(e);
         layout.Children.Add(ScreenWithStatus());
@@ -97,6 +98,9 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     }
 
     public Control View { get; }
+
+    /// <inheritdoc />
+    public bool IsOver => Streaming.IsCompleted;
 
     /// <inheritdoc />
     public Control TakeTools()
@@ -146,9 +150,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         _hangUp = stream.Cancel;
         try
         {
-            // why: a hello resizes nothing. A Rex block is drawn only as wide and as tall as asked here; tmux ignores it
-            TerminalOpen Open() => new(_address(), _target.Provider, _target.Id, Cols: 200, Rows: 200);
-            var end = await LiveStream.Run(_connector, Open, new LiveEvents(Draw, Live, Stale, Waiting, _clock), drawnBefore: _grid is not null, stream.Token).ConfigureAwait(true);
+            var end = await LiveStream.Run(_connector, Dial, new LiveEvents(Draw, Live, Stale, Waiting, _clock), drawnBefore: _grid is not null, stream.Token).ConfigureAwait(true);
             Ended(end.Words(), retry: end != LiveEnd.AccessEnded);
         }
         catch (OperationCanceledException)
@@ -191,9 +193,12 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         _typing.Use(link);
         (_retry.IsVisible, _fit.IsVisible, _resizable) = (false, resizable, resizable);
         _type.IsEnabled = _fit.IsEnabled = link is not null;
+        _fit.IsChecked = link is not null && Fits;
         _type.IsVisible = link is not null;   // view only: there is no keyboard to open, and the words need the width
         Grid.SetRowSpan(_said, link is null ? 1 : 2);   // why: that one stays, so it takes a line and hides none
         Say(link is null ? ViewOnly : null);
+        Fit();
+        Resize();
     }
 
     // The stream goes on asking by itself; the button asks now. The last picture stays.
@@ -209,7 +214,8 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         _typing.Use(link: null);
         _history.Reset();
         _fitted = default;
-        _fit.IsChecked = _type.IsEnabled = _fit.IsEnabled = false;
+        _fit.IsChecked = Fits;   // stays as it will be, so that the text keeps its size over a break
+        _type.IsEnabled = _fit.IsEnabled = false;
         Grid.SetRowSpan(_said, 2);
     }
 
@@ -217,39 +223,6 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     {
         _pane.HasPaneFocus = on;
         _type.Classes.Set("primary", on);
-    }
-
-    private void FitTapped()
-    {
-        if (_fit.IsChecked == true)
-        {
-            Fit();   // the text goes to 11 before the cells are counted
-            Resize();
-            return;
-        }
-
-        // why: no message takes a size back. The computer lets go of the window's size when the socket closes, so a new one is opened
-        _hangUp();
-        Streaming = Stream();
-    }
-
-    // Asks the computer for as many columns and rows as the view shows. Only a tap, and the phone folding after one, come here.
-    private void Resize()
-    {
-        var cell = _pane.CellSize;
-        if (_fit.IsChecked != true || cell.Width <= 0)
-        {
-            return;
-        }
-
-        var size = (Cols: Math.Clamp((int)(_scroll.Viewport.Width / cell.Width), 20, 400), Rows: Math.Clamp((int)((_scroll.Viewport.Height - UnderLastRow) / cell.Height), 5, 200));
-
-        // why: the keyboard coming up only takes rows away, and a program on the computer redraws on every size. Rows that come back are asked for
-        if (size.Cols != _fitted.Cols || size.Rows > _fitted.Rows)
-        {
-            _fitted = size;
-            _typing.Send(TerminalSocketMessages.Size(size.Cols, size.Rows));
-        }
     }
 
     private void Stale()

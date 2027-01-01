@@ -25,7 +25,6 @@ public sealed class PhoneWallLargestTextTests
     [Theory]
     [InlineData("8d-card-terminal", "Retry the order export when the bucket is slow")]
     [InlineData("9c-mate-terminal", "Mate")]
-    [InlineData("8-live-wall", "api")]
     public Task The_row_still_says_which_session_it_is(string screen, string name) => WallScreen.OnUi(Largest, async () =>
     {
         var (window, view) = await Open(screen);
@@ -50,7 +49,7 @@ public sealed class PhoneWallLargestTextTests
     public Task A_long_name_on_the_wall_shows_its_first_letters() => WallScreen.OnUi(Largest, async () =>
     {
         using var wall = await WallScreen.Show(40, 296);
-        var label = wall.Window.GetVisualDescendants().OfType<TextBlock>().First(static t => t.IsEffectivelyVisible && t.Classes.Contains("name"));
+        var label = wall.Window.GetVisualDescendants().OfType<TextBlock>().First(static t => t.FindAncestorOfType<Button>() is { } pill && pill.Classes.Contains("pill") && pill.Classes.Contains("primary"));
         var needs = new FormattedText("the samp…", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(label.FontFamily, label.FontStyle, label.FontWeight), label.FontSize, Brushes.White).Width;
         Assert.True(label.Bounds.Width >= needs - 0.5, string.Create(CultureInfo.InvariantCulture, $"the name needs {needs} points and has {label.Bounds.Width}"));
         FrameFile.Save(wall.Window, "phone-largest-wall-long-name");
@@ -61,7 +60,7 @@ public sealed class PhoneWallLargestTextTests
     public Task A_row_with_no_room_beside_the_name_puts_its_buttons_below_it() => WallScreen.OnUi(Largest, async () =>
     {
         using var wall = await WallScreen.Show(40, 240);
-        var label = wall.Window.GetVisualDescendants().OfType<TextBlock>().First(static t => t.IsEffectivelyVisible && t.Classes.Contains("name"));
+        var label = wall.Window.GetVisualDescendants().OfType<TextBlock>().First(static t => t.FindAncestorOfType<Button>() is { } pill && pill.Classes.Contains("pill") && pill.Classes.Contains("primary"));
         var name = wall.Area(label);
         var chat = wall.Area(Assert.Single(wall.Buttons("Chat with " + label.Text)));
 

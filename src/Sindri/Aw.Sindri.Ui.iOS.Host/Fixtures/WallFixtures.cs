@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Threading.Channels;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -104,6 +106,8 @@ internal static class WallFixtures
         private const string Wide = """{"t":"frame","seq":1,"rows":["$ dotnet test --project tests/Sample.Tests --filter-class '*Retry*' --timeout 2m","  total: 42","  failed: 0","  succeeded: 42","","> Fix the login timeout","  Reading the retry code","  in the sample app"],"cursor":{"x":0,"y":7},"w":80,"h":8,"inMode":0,"alt":0,"dead":0}""";
 
         // A program that fills the screen: every row of it holds something, the first ones too. Few enough to fit, or a swipe would pan instead.
+        private readonly Channel<string> _resized = Channel.CreateUnbounded<string>();
+
         private static readonly string _full = """{"t":"frame","seq":1,"rows":[""" + string.Join(',', Enumerable.Range(1, 16).Select(static i => string.Create(CultureInfo.InvariantCulture, $"\"{i,2}  order {4100 + i}  exported\""))) + """],"cursor":{"x":0,"y":15},"w":40,"h":16,"inMode":0,"alt":1,"dead":0}""";
 
         // why: only the computer's word ends a view that has drawn; a link that merely breaks is dialled until it answers
@@ -119,11 +123,28 @@ internal static class WallFixtures
             yield return TerminalSocketMessages.Parse(state is not null ? _full : older ? Older : columns == 80 ? Wide : Frame);
             if (CloseCode is null)
             {
-                await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+                await foreach (var frame in _resized.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    yield return TerminalSocketMessages.Parse(frame);
+                }
             }
         }
 
-        public Task<bool> Send(string json, CancellationToken cancellationToken) => Task.FromResult(true);
+        // The window follows the size the phone asks for, as tmux's does, and the shell says it.
+        public Task<bool> Send(string json, CancellationToken cancellationToken)
+        {
+            using var message = JsonDocument.Parse(json);
+            if (state is null && !older && columns == 40 && message.RootElement.GetProperty("t").ValueEquals("size"))
+            {
+                _ = _resized.Writer.TryWrite(Resized(message.RootElement.GetProperty("cols").GetInt32(), message.RootElement.GetProperty("rows").GetInt32()));
+            }
+
+            return Task.FromResult(true);
+        }
+
+        private static string Resized(int cols, int rows) => string.Create(
+            CultureInfo.InvariantCulture,
+            $$"""{"t":"frame","seq":2,"rows":["$ dotnet test","  total: 42","  failed: 0","  succeeded: 42","$ stty size","{{rows}} {{cols}}","{{new string('\u2500', cols)}}","$ "],"cursor":{"x":2,"y":7},"w":{{cols}},"h":{{rows}},"inMode":0,"alt":0,"dead":0}""");
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }

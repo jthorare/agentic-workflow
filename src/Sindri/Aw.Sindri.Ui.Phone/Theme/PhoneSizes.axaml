@@ -21,6 +21,9 @@
   <x:Double x:Key="Phone.Icon">14</x:Double>
   <!-- What keeps a button at a row's end off the edge. -->
   <Thickness x:Key="Phone.Row.End">0,0,8,0</Thickness>
+  <Thickness x:Key="Phone.Wall.Row">0,-8,8,0</Thickness>
+  <!-- Left and right of a terminal and its keys. The text starts 8 further in, where the terminal's own ground ends. -->
+  <Thickness x:Key="Phone.Terminal.Edge">4,0</Thickness>
   <x:Double x:Key="Phone.Form.Gap">8</x:Double>
   <Thickness x:Key="Phone.Form.Notice">0,8</Thickness>
   <Thickness x:Key="Phone.Form.Inset">16,8</Thickness>

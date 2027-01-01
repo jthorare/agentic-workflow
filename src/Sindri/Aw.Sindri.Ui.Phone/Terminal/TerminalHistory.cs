@@ -62,6 +62,7 @@ internal sealed class TerminalHistory
     internal Button Latest { get; } = new()
     {
         Content = "Latest",
+        Classes = { "phone", "tool" },
         IsVisible = false,
         Focusable = false,   // why: taking the focus would put the keyboard away
         MinHeight = 44,

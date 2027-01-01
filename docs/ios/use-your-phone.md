@@ -53,7 +53,8 @@ If the last reply's fate is not known, tap **Release**, then **Yes, release**. L
 
 A paste of more than one line asks you first. Tap **Paste** to send it.
 
-The terminal keeps its size on the computer until you tap **Fit to phone**. Swipe down to read older lines.
+The terminal takes the phone's size while you watch it. Tap **Fit to phone** to turn that off: it then keeps the computer's size, and you pan it.
+Swipe down to read older lines. A session you leave on the Wall stays connected for 30 seconds, so switching back shows it at once.
 
 ## Start an agent
 

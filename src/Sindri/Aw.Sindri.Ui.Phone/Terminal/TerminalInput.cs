@@ -19,7 +19,7 @@ internal sealed class TerminalInput
 {
     private readonly Action<string> _send;
     private readonly Action<string> _offer;
-    private readonly ToggleButton _ctrl = new() { Content = "Ctrl" };
+    private readonly ToggleButton _ctrl = new() { Content = "Ctrl", Classes = { "phone", "key" } };
 
     /// <summary>Makes the box and the bar.</summary>
     /// <param name="send">Takes the message of one key or a short text.</param>
@@ -53,8 +53,10 @@ internal sealed class TerminalInput
             Key("Paste", "Paste", paste),
         ];
         bar.Keys.AddRange(keys);
+        bar.Apart = keys[^1];   // why: a finger that misses the arrow must not paste
 
         bar.AddHandler(Button.ClickEvent, (_, _) => TakeKeyboard());
+        bar.DetachedFromVisualTree += (_, _) => _ctrl.IsChecked = false;   // why: a Ctrl left on would change the first key typed after coming back
         Bar = bar;
     }
 
@@ -87,7 +89,7 @@ internal sealed class TerminalInput
 
     private static Button Key(string face, string name, Action tap)
     {
-        var button = Dress(new Button { Content = face }, name);
+        var button = Dress(new Button { Content = face, Classes = { "phone", "key" } }, name);
         button.Click += (_, _) => tap();
         return button;
     }

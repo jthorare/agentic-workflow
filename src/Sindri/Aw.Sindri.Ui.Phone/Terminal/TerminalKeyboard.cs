@@ -44,7 +44,7 @@ internal sealed class TerminalKeyboard
 
         // why: both words have their room in it, so it is as wide with either and nothing beside it moves.
         // It takes no focus: that would put the keyboard away before the tap asked which way to go
-        Button = new Button { Content = new Panel { Children = { _openRoom, _hideRoom, _word, _away } }, Margin = new(0, 0, 8, 8), MinHeight = 44, MinWidth = 44, IsEnabled = false, Focusable = false };
+        Button = new Button { Content = new Panel { Children = { _openRoom, _hideRoom, _word, _away } }, Classes = { "phone", "tool" }, Margin = new(0, 0, 8, 8), MinHeight = 44, MinWidth = 44, IsEnabled = false, Focusable = false };
         _ = _away.Bind(Shape.StrokeProperty, _away.GetResourceObservable("Brush.Ink"));
         Button.Click += (_, _) => Tapped();
         Button.AttachedToVisualTree += (_, _) => Watch(TopLevel.GetTopLevel(Button)?.InputPane);

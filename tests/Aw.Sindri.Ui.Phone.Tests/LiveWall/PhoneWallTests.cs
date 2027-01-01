@@ -30,7 +30,12 @@ public sealed class PhoneWallTests
         },
         _clock);
 
-    private IEnumerable<string> Streaming => _opened.Where(static t => !t.Closed).Select(static t => t.Id);
+    // What still streams once the time of the panes that left the screen is up (PhoneWallWarmTests has the time before it).
+    private IEnumerable<string> Streaming()
+    {
+        _clock.Advance(PhoneWallViewModel.WarmFor);
+        return _opened.Where(static t => !t.Closed).Select(static t => t.Id);
+    }
 
     private static SessionRowView Session(string id, string state = "running") => new(
         "claude-code/" + id, "claude-code", "Claude", id, IdKnown: true, state, Asking: null, "hook", Estimated: false, Repo: null, Worktree: null,
@@ -47,11 +52,11 @@ public sealed class PhoneWallTests
         Assert.Empty(_opened);
         wall.Show();
 
-        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["a"], Streaming(), StringComparer.Ordinal);
         wall.Select("claude-code/b");
-        Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["b"], Streaming(), StringComparer.Ordinal);
         wall.Hide();
-        Assert.Empty(Streaming);
+        Assert.Empty(Streaming());
     }
 
     [Fact]
@@ -63,11 +68,11 @@ public sealed class PhoneWallTests
         await wall.Refresh(Cancel);
 
         wall.Step(-1);
-        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["a"], Streaming(), StringComparer.Ordinal);
         wall.Step(1);
         wall.Step(1);
 
-        Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["b"], Streaming(), StringComparer.Ordinal);
         Assert.Equal([false, true], wall.Pills.Select(static p => p.IsSelected));
         Assert.Equal(2, _opened.Count);
     }
@@ -85,11 +90,11 @@ public sealed class PhoneWallTests
 
         _sessions.RemoveAt(0);
         await wall.Refresh(Cancel);
-        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["a"], Streaming(), StringComparer.Ordinal);
         Assert.Equal("Ended", wall.Panes[0].State);
 
         wall.Select("claude-code/b");
-        Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["b"], Streaming(), StringComparer.Ordinal);
         Assert.Equal(["t-b"], wall.Pills.Select(static p => p.Name), StringComparer.Ordinal);
     }
 
@@ -103,12 +108,12 @@ public sealed class PhoneWallTests
         await wall.Refresh(Cancel);
 
         wall.Step(1);
-        Assert.Equal(["c", "d"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["c", "d"], Streaming(), StringComparer.Ordinal);
         wall.Step(1);
-        Assert.Equal(["c", "d"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["c", "d"], Streaming(), StringComparer.Ordinal);
         wall.Step(-1);
 
-        Assert.Equal(["a", "b"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["a", "b"], Streaming(), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -124,7 +129,7 @@ public sealed class PhoneWallTests
         wall.Hide();
         wall.Show();
 
-        Assert.Empty(Streaming);
+        Assert.Empty(Streaming());
         Assert.Empty(wall.Pills);
         await wall.Refresh(Cancel);
         Assert.Equal(PhoneWallViewModel.NoSessions, wall.Message);
@@ -143,10 +148,10 @@ public sealed class PhoneWallTests
 
         wall.Step(1);
 
-        Assert.Equal(["c", "d"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["c", "d"], Streaming(), StringComparer.Ordinal);
         Assert.Equal(["a", "b", "c", "d"], _opened.Select(static t => t.Id), StringComparer.Ordinal);
         wall.Step(-1);
-        Assert.Equal(["b", "c"], Streaming.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Equal(["b", "c"], Streaming().Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -164,7 +169,7 @@ public sealed class PhoneWallTests
 
         wall.SetWidth(866);   // the keyboard came up: the tab is lower, as wide as before
 
-        Assert.Equal(["c", "d"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["c", "d"], Streaming(), StringComparer.Ordinal);
         Assert.Equal(4, _opened.Count);
     }
 
@@ -179,7 +184,7 @@ public sealed class PhoneWallTests
         _refused = new Error("SND-CLI-001", ErrorKind.Unavailable, "not running");
         await wall.Refresh(Cancel);
 
-        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["a"], Streaming(), StringComparer.Ordinal);
         Assert.Contains("not running", wall.Message, StringComparison.Ordinal);
     }
 
@@ -192,10 +197,10 @@ public sealed class PhoneWallTests
         await wall.Reload.Run();
         Assert.Empty(_opened);
         wall.Shown(on: true);
-        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["a"], Streaming(), StringComparer.Ordinal);
         wall.Shown(on: false);
 
-        Assert.Empty(Streaming);
+        Assert.Empty(Streaming());
     }
 
     [Fact]
@@ -207,11 +212,11 @@ public sealed class PhoneWallTests
         await wall.Refresh(Cancel);
 
         wall.SetWidth(866);
-        Assert.Equal(["a", "b"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["a", "b"], Streaming(), StringComparer.Ordinal);
         Assert.Equal([true, true, false], wall.Pills.Select(static p => p.IsSelected));
         wall.SetWidth(466);
 
-        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["a"], Streaming(), StringComparer.Ordinal);
         Assert.Equal(2, _opened.Count);
     }
 
@@ -229,7 +234,7 @@ public sealed class PhoneWallTests
 
         Assert.Equal(2, wall.Panes.Count);
         Assert.Equal(2, _opened.Count);
-        Assert.Equal(2, Streaming.Count());
+        Assert.Equal(2, Streaming().Count());
     }
 
     [Fact]
@@ -269,12 +274,12 @@ public sealed class PhoneWallTests
         wall.SetWidth(866);
         _ = Assert.Single(wall.Panes);
         Assert.Equal(2, _opened.Count);
-        Assert.Empty(Streaming);
+        Assert.Empty(Streaming());
 
         wall.Keep(picture: false);
         wall.Shown(on: true);
         Assert.Equal(2, wall.Panes.Count);
-        Assert.Equal(2, Streaming.Count());
+        Assert.Equal(2, Streaming().Count());
     }
 
     [Fact]
@@ -293,7 +298,7 @@ public sealed class PhoneWallTests
         wall.Keep(picture: false);
         wall.Shown(on: true);
 
-        Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["b"], Streaming(), StringComparer.Ordinal);
         Assert.Equal(["t-b"], wall.Pills.Select(static p => p.Name), StringComparer.Ordinal);
     }
 

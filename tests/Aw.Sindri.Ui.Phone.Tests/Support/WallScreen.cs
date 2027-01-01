@@ -20,7 +20,7 @@ internal sealed class WallScreen : IDisposable
 {
     private readonly PhoneWallViewModel _wall;
 
-    private WallScreen(int columns, int width, int height)
+    private WallScreen(int columns, int width, int height, bool resizes)
     {
         var frame = """{"t":"frame","seq":1,"rows":[""" + '"' + new string('g', columns) + '"'
             + """],"cursor":{"x":0,"y":0},"w":""" + columns.ToString(System.Globalization.CultureInfo.InvariantCulture) + ""","h":1,"inMode":0,"alt":0,"dead":0}""";
@@ -28,7 +28,9 @@ internal sealed class WallScreen : IDisposable
         {
             for (var i = 0; i < 4; i++)
             {
-                terminals.Add().Say(frame);
+                var link = terminals.Add();
+                link.Say(resizes ? """{"t":"ready","resizable":true}""" : """{"t":"ready","resizable":false}""");
+                link.Say(frame);
             }
         }
 
@@ -43,9 +45,9 @@ internal sealed class WallScreen : IDisposable
 
     internal Dictionary<string, FakeTerminals> Computers { get; } = new(StringComparer.Ordinal) { ["a"] = new(), ["b"] = new() };
 
-    internal static async Task<WallScreen> Show(int columns, int width, int height = 678)
+    internal static async Task<WallScreen> Show(int columns, int width, int height = 678, bool resizes = true)
     {
-        var screen = new WallScreen(columns, width, height);
+        var screen = new WallScreen(columns, width, height, resizes);
         screen.Window.Show();
         screen._wall.Show();
         await screen._wall.Refresh(TestContext.Current.CancellationToken);

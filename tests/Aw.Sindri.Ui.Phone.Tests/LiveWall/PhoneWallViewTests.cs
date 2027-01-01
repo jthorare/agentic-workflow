@@ -44,16 +44,8 @@ public sealed class PhoneWallViewTests
             window.Show();
             wall.Show();
             await wall.Refresh(TestContext.Current.CancellationToken);
-            foreach (var link in links)
-            {
-                link.Say(Frame);
-            }
-
-            for (var i = 0; i < 100; i++)
-            {
-                Dispatcher.UIThread.RunJobs();
-                await Task.Delay(2, TestContext.Current.CancellationToken);
-            }
+            Array.ForEach(links, static link => link.Say(Frame));
+            await Settle();
 
             Assert.Equal(panes, window.GetVisualDescendants().OfType<TerminalPaneControl>().Count(static p => p.IsEffectivelyVisible));
             // every state has a dot somebody can see, the shown panes' pills stand out, and each pane says whose it is
@@ -64,7 +56,8 @@ public sealed class PhoneWallViewTests
             Assert.Equal(panes, pills.Count(c => c == pills[0]));
             Assert.NotEqual(pills[0], pills[^1]);
             var words = window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.IsEffectivelyVisible).Select(static t => t.Text).ToList();
-            Assert.Contains("Running", words, StringComparer.Ordinal);
+            Assert.Equal(panes == 2, words.Contains("Running", StringComparer.Ordinal));   // a lone pane has no row of its own: its lit pill names it
+            Assert.Equal(panes, words.Count(static w => string.Equals(w, "sample-api", StringComparison.Ordinal)));
             Assert.Equal(panes == 2, words.Contains("Asking", StringComparer.Ordinal));
             FrameFile.Save(window, "phone-wall-" + name);
             window.Close();

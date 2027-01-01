@@ -7,7 +7,6 @@ using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;
-using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Terminal;
 
@@ -18,7 +17,7 @@ public sealed class TerminalBreakTests
     private const string KeepsStopping = "The live view keeps stopping.";
 
     private readonly FakeTerminals _terminals = new();
-    private readonly FakeTimeProvider _clock = new();
+    private readonly PauseClock _clock = new();
 
     private static Task<bool> OnUi(Func<Task> body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(TerminalBreakTests).Assembly)
         .Dispatch(
@@ -130,6 +129,7 @@ public sealed class TerminalBreakTests
         foreach (var pause in (int[])[1, 2, 4])
         {
             await Until(() => _terminals.Opened.Count >= dials);
+            await Until(() => _clock.Pauses.Contains(TimeSpan.FromSeconds(pause)));
             Assert.Equal(dials, _terminals.Opened.Count);
             _clock.Advance(TimeSpan.FromSeconds(pause) - TimeSpan.FromMilliseconds(1));
             Dispatcher.UIThread.RunJobs();

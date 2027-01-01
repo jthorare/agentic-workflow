@@ -1,7 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:l="using:Aw.Sindri.Ui.Phone.Layout"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- The phone's buttons. Their own template: Fluent's paints hover colours a finger never asks for. A press dims the button. -->
-  <Style Selector="Button.phone">
+  <Style Selector=":is(Button).phone">
     <Setter Property="MinHeight" Value="50" />
     <Setter Property="Padding" Value="16,8" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -16,6 +16,8 @@
     <Setter Property="CornerRadius" Value="{DynamicResource Radius.MD}" />
     <Setter Property="Template">
       <ControlTemplate>
+        <!-- The ground takes a finger beside what is drawn, where a row draws its buttons lower than they are. -->
+        <Panel Background="Transparent">
         <ContentPresenter x:Name="PART_ContentPresenter"
                           Background="{TemplateBinding Background}"
                           BorderBrush="{TemplateBinding BorderBrush}"
@@ -29,22 +31,41 @@
                           Foreground="{TemplateBinding Foreground}"
                           HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </Panel>
       </ControlTemplate>
     </Setter>
   </Style>
   <!-- A button's plain text takes the button's colour; the app's own TextBlock style would paint it Ink. -->
-  <Style Selector="Button.phone /template/ ContentPresenter#PART_ContentPresenter > TextBlock">
+  <Style Selector=":is(Button).phone /template/ ContentPresenter#PART_ContentPresenter > TextBlock">
     <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}" />
   </Style>
-  <!-- The live terminal's buttons keep Fluent's look, which puts their words at the top of a button as high as a finger needs. Their words grow
-       with the phone's text and stop where the banner's do: over them is the terminal. -->
+  <!-- The live terminal's buttons: "tool" stands over it or in it, "key" is one of the row under it. Their words grow with the phone's text and stop
+       where the banner's do: over them is the terminal. -->
+  <Style Selector=":is(Button).phone.tool, :is(Button).phone.key">
+    <Setter Property="MinHeight" Value="44" />
+    <Setter Property="MinWidth" Value="44" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector=":is(Button).phone.key"><Setter Property="FontWeight" Value="Normal" /></Style>
+  <!-- "Fit to phone" and Ctrl: on, they look picked, as a lit pill does; off, like the buttons beside them. Said of the presenter, where Fluent
+       paints a switch grey. -->
+  <Style Selector="ToggleButton.phone /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Ink}" />
+  </Style>
+  <Style Selector="ToggleButton.phone:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
+  </Style>
   <Style Selector="DockPanel.terminal :is(Button), :is(Panel).terminal-tools :is(Button)">
     <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Notice}" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
-  <Style Selector="Button.phone:pressed"><Setter Property="Opacity" Value="0.7" /></Style>
-  <Style Selector="Button.phone:disabled"><Setter Property="Opacity" Value="0.5" /></Style>
+  <Style Selector=":is(Button).phone:pressed"><Setter Property="Opacity" Value="0.7" /></Style>
+  <Style Selector=":is(Button).phone:disabled"><Setter Property="Opacity" Value="0.5" /></Style>
   <Style Selector="Button.phone.primary">
     <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />

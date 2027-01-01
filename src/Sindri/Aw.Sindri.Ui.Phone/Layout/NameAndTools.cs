@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 
 namespace Aw.Sindri.Ui.Phone.Layout;
 
@@ -13,8 +14,23 @@ internal sealed class NameAndTools : Panel
 {
     private const double Gap = 8;
 
+    /// <summary>The room that a first child other than a session's name needs, in ems of this row's text, or 0 when the buttons never leave its row.</summary>
+    public static readonly StyledProperty<double> LeastProperty = AvaloniaProperty.Register<NameAndTools, double>(nameof(Least));
+
     // the height of the tools' own row, or 0 while they stand beside the name
     private double _below;
+
+    static NameAndTools()
+    {
+        AffectsMeasure<NameAndTools>(LeastProperty);
+    }
+
+    /// <summary>Gets or sets the room that the first child needs beside the buttons, in ems of this row's text.</summary>
+    public double Least
+    {
+        get => GetValue(LeastProperty);
+        set => SetValue(LeastProperty, value);
+    }
 
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
@@ -27,7 +43,8 @@ internal sealed class NameAndTools : Panel
             height = Math.Max(height, Children[i].DesiredSize.Height);
         }
 
-        _below = name is DotNameState row && side > 0 && availableSize.Width - side < row.LeastWidth() ? height : 0;
+        var least = name is DotNameState row ? row.LeastWidth() : Least * TextElement.GetFontSize(this);
+        _below = side > 0 && availableSize.Width - side < least ? height : 0;
         name.Measure(availableSize.WithWidth(Math.Max(0, availableSize.Width - (_below > 0 ? 0 : side))));
         return _below > 0
             ? new Size(Math.Min(Math.Max(name.DesiredSize.Width, side), availableSize.Width), name.DesiredSize.Height + _below)

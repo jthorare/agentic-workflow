@@ -7,33 +7,40 @@
              x:DataType="w:PhoneWallViewModel">
   <!-- The Live Wall tab (mobile mockup 8): pills to switch, one terminal closed and two from 700 points on, swipe between panes. -->
   <DockPanel>
-    <!-- The plus ends the row of the sessions, so it costs the terminal no row. -->
-    <DockPanel DockPanel.Dock="Top">
-    <Button x:Name="StartPlus" DockPanel.Dock="Right" Classes="phone small" MinWidth="{DynamicResource Phone.Tap}" HorizontalContentAlignment="Center" VerticalAlignment="Center"
-            Margin="{DynamicResource Phone.Row.End}" Command="{Binding StartAgent}" IsVisible="{Binding OffersPlus}" AutomationProperties.Name="Start an agent">
-      <Path Classes="plus" Data="M8,1 V15 M1,8 H15" />
-    </Button>
-    <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-      <ItemsControl x:Name="WallPills" ItemsSource="{Binding Pills}" Margin="16,4">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="w:WallPill">
-            <Button Classes="phone pill" Classes.primary="{Binding IsSelected}" Command="{Binding Select}" AutomationProperties.Name="{Binding Name}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <Ellipse Width="8" Height="8" VerticalAlignment="Center"
-                         Classes.ok="{Binding Tone, Converter={x:Static v:PhoneWallView.IsOk}}" Classes.warning="{Binding Tone, Converter={x:Static v:PhoneWallView.IsWarning}}" />
-                <TextBlock Text="{Binding Name}" MaxWidth="160" TextTrimming="CharacterEllipsis" />
-              </StackPanel>
-            </Button>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </ScrollViewer>
-    </DockPanel>
+    <!-- The only row over a lone terminal: its session's lit pill is its name, and the buttons after the pills are that terminal's. They go on a row of their
+         own where the text is too large for both. The plus ends the row, under the button for more pages. The row reaches 8 up, into the
+         space every page keeps under its name: what it draws starts 4 lower than it does, and the terminal gets those points. -->
+    <l:NameAndTools DockPanel.Dock="Top" Classes="sessions" Least="7" TextElement.FontSize="{DynamicResource Phone.Size.BesideButton}" Margin="{DynamicResource Phone.Wall.Row}">
+      <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+        <ItemsControl x:Name="WallPills" ItemsSource="{Binding Pills}" Margin="{DynamicResource Phone.Head.Inset}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="w:WallPill">
+              <Button Classes="phone pill" MaxWidth="{Binding $parent[ScrollViewer].Viewport.Width, Converter={x:Static v:PhoneWallView.PillRoom}}" Classes.primary="{Binding IsSelected}" Command="{Binding Select}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding State}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                  <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                           Classes.ok="{Binding Tone, Converter={x:Static v:PhoneWallView.IsOk}}" Classes.warning="{Binding Tone, Converter={x:Static v:PhoneWallView.IsWarning}}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Name}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <!-- A drawing, so that the pills keep the room a word would take. -->
+      <Button Classes="phone tool chat" Command="{Binding Alone.Chat}" IsVisible="{Binding Alone.Chat, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+              AutomationProperties.Name="{Binding Alone.Name, StringFormat='Chat with {0}'}">
+        <Path Classes="chat" Data="{StaticResource Icon.Kind.Dialog}" Stroke="{Binding $parent[Button].Foreground}" />
+      </Button>
+      <v:KeptHost x:Name="AloneTools" Kept="{Binding Alone.Tools}" />
+      <Button x:Name="StartPlus" Classes="phone nav" Command="{Binding StartAgent}" IsVisible="{Binding OffersPlus}" AutomationProperties.Name="Start an agent">
+        <Path Classes="plus" Data="M8,1 V15 M1,8 H15" />
+      </Button>
+    </l:NameAndTools>
     <!-- One key row for the panes: the typed one's. It lies outside the panes, so a swipe on it changes no session. -->
-    <Panel x:Name="KeySlot" DockPanel.Dock="Bottom" Classes="terminal-tools" Margin="12,0,8,0" />
+    <Panel x:Name="KeySlot" DockPanel.Dock="Bottom" Classes="terminal-tools" Margin="{DynamicResource Phone.Terminal.Edge}" />
     <!-- Under the panes, above the key row: a line that comes or goes above a pane would move its buttons under a finger. With no pane it leads the page.
          One scroll for the words and the way on: at the largest text a long error is higher than the screen. -->
     <ScrollViewer DockPanel.Dock="{Binding Panes.Count, Converter={x:Static v:PhoneWallView.MessageSide}}">
@@ -53,25 +60,23 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="w:WallPane">
-            <Border Classes="pane" Classes.typed="{Binding IsTyped}">
+            <Border Classes="pane" Classes.alone="{Binding IsAlone}" Classes.typed="{Binding IsTyped}">
               <DockPanel>
-                <l:NameAndTools DockPanel.Dock="Top" Margin="12,0,8,0" MinHeight="44">
+                <l:NameAndTools DockPanel.Dock="Top" Margin="12,0,8,0" MinHeight="44" IsVisible="{Binding !IsAlone}">
                   <l:DotNameState>
                     <Ellipse Width="8" Height="8" VerticalAlignment="Center"
                              Classes.ok="{Binding Tone, Converter={x:Static v:PhoneWallView.IsOk}}" Classes.warning="{Binding Tone, Converter={x:Static v:PhoneWallView.IsWarning}}" />
                     <TextBlock Classes="name" VerticalAlignment="Center" Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                     <TextBlock Classes="state" VerticalAlignment="Center" Text="{Binding State}" />
                   </l:DotNameState>
-                  <Panel Classes="terminal-tools beside" VerticalAlignment="Center">
-                    <!-- A drawing, so that the session's name keeps the room a word would take. -->
-                    <Button Width="44" MinHeight="44" Padding="0" Command="{Binding Chat}" IsVisible="{Binding Chat, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            AutomationProperties.Name="{Binding Name, StringFormat='Chat with {0}'}">
-                      <Path Width="16" Height="16" Data="{StaticResource Icon.Kind.Dialog}" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" StrokeJoin="Round" StrokeLineCap="Round" />
-                    </Button>
-                  </Panel>
-                  <ContentControl Content="{Binding Tools}" />
+                  <!-- A drawing, so that the session's name keeps the room a word would take. -->
+                  <Button Classes="phone tool chat" Command="{Binding Chat}" IsVisible="{Binding Chat, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          AutomationProperties.Name="{Binding Name, StringFormat='Chat with {0}'}">
+                    <Path Classes="chat" Data="{StaticResource Icon.Kind.Dialog}" Stroke="{Binding $parent[Button].Foreground}" />
+                  </Button>
+                  <v:KeptHost Kept="{Binding HeadTools}" />
                 </l:NameAndTools>
-                <ContentControl Content="{Binding View}" Margin="12,0,8,0" />
+                <v:KeptHost Kept="{Binding View}" Margin="{DynamicResource Phone.Terminal.Edge}" />
               </DockPanel>
             </Border>
           </DataTemplate>
@@ -88,6 +93,17 @@
       <Setter Property="Width" Value="{DynamicResource Phone.Icon}" />
       <Setter Property="Height" Value="{DynamicResource Phone.Icon}" />
     </Style>
+    <Style Selector="Path.chat">
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="16" />
+      <Setter Property="StrokeThickness" Value="1.4" />
+      <Setter Property="StrokeJoin" Value="Round" />
+      <Setter Property="StrokeLineCap" Value="Round" />
+    </Style>
+    <!-- A finger has the row's whole height; what is drawn leaves 4 points over and under it, so that the row touches nothing. -->
+    <Style Selector="l|NameAndTools.sessions :is(Button).phone /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Margin" Value="0,4" />
+    </Style>
     <Style Selector="Ellipse"><Setter Property="Fill" Value="{DynamicResource Brush.InkMuted}" /></Style>
     <Style Selector="Ellipse.ok"><Setter Property="Fill" Value="{DynamicResource Brush.Success}" /></Style>
     <Style Selector="Ellipse.warning"><Setter Property="Fill" Value="{DynamicResource Brush.Attention}" /></Style>
@@ -96,6 +112,8 @@
       <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
     </Style>
+    <!-- As the buttons beside them: they stop growing before the name has no room. -->
+    <Style Selector="Button.phone.pill TextBlock"><Setter Property="FontSize" Value="{DynamicResource Phone.Size.BesideButton}" /></Style>
     <Style Selector="Button.phone.pill.primary">
       <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
@@ -105,6 +123,7 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
       <Setter Property="BorderThickness" Value="0,2,1,0" />
     </Style>
+    <Style Selector="Border.pane.alone"><Setter Property="BorderThickness" Value="0" /></Style>
     <!-- The selected pane has the violet edge that the selected card has. -->
     <Style Selector="Border.pane.typed">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />

@@ -12,6 +12,9 @@ internal sealed class KeyRow : ScrollViewer
     // why: a finger's 44, and the point between two keys
     private const double Least = 45;
 
+    // why: wide enough to read as two groups, and the closed phone has it left over beside eight keys of 44
+    private const double MostApart = 12;
+
     private readonly Line _line = new();
 
     internal KeyRow()
@@ -23,6 +26,13 @@ internal sealed class KeyRow : ScrollViewer
 
     /// <summary>Gets the keys, left to right.</summary>
     internal Controls Keys => _line.Children;
+
+    /// <summary>Gets or sets the key that stands a little away from the one before it, or null.</summary>
+    internal Control? Apart
+    {
+        get => _line.Apart;
+        set => _line.Apart = value;
+    }
 
     /// <inheritdoc />
     protected override Type StyleKeyOverride => typeof(ScrollViewer);
@@ -43,6 +53,9 @@ internal sealed class KeyRow : ScrollViewer
     private sealed class Line : Panel
     {
         private double _each;
+        private double _gap;
+
+        internal Control? Apart { get; set; }
 
         internal double Room { get; set; }
 
@@ -55,19 +68,30 @@ internal sealed class KeyRow : ScrollViewer
                 (widest, height) = (Math.Max(widest, key.DesiredSize.Width), Math.Max(height, key.DesiredSize.Height));
             }
 
-            var share = Room / Children.Count;
             // A key needs a full 44 points after its one-point margin, even when its word would fit in less.
             var needed = Math.Max(widest, Least);
-            _each = needed <= share ? share : Room / (Math.Max(1, Math.Floor((Room / needed) - 0.5)) + 0.5);
-            return new Size(_each * Children.Count, height);
+            var left = Room - (needed * Children.Count);
+            _gap = Apart is null ? 0 : left < 0 ? MostApart : Math.Min(left, MostApart);   // a row that is swiped has room for all of it
+            var share = (Room - _gap) / Children.Count;
+            _each = needed <= share ? share : Cut(Room, needed) is var (seen, each) && seen < Children.Count - 1 ? each : Cut(Room - _gap, needed).Each;   // the gap counts where it shows
+            return new Size((_each * Children.Count) + _gap, height);
+        }
+
+        // how many keys show whole, and how wide each is so that the edge halves the next one
+        private static (double Seen, double Each) Cut(double room, double needed)
+        {
+            var seen = Math.Max(1, Math.Floor((room / needed) - 0.5));
+            return (seen, room / (seen + 0.5));
         }
 
         protected override Size ArrangeOverride(Size finalSize)
         {
+            var apart = 0d;
             for (var i = 0; i < Children.Count; i++)
             {
-                var left = Math.Floor(i * _each);
-                Children[i].Arrange(new Rect(left, 0, Math.Floor((i + 1) * _each) - left, finalSize.Height));   // why: rounded up, the last key hangs off the phone
+                apart += ReferenceEquals(Children[i], Apart) ? _gap : 0;
+                var left = Math.Floor((i * _each) + apart);
+                Children[i].Arrange(new Rect(left, 0, Math.Floor(((i + 1) * _each) + apart) - left, finalSize.Height));   // why: rounded up, the last key hangs off the phone
             }
 
             return finalSize;

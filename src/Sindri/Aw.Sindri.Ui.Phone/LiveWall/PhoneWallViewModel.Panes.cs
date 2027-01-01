@@ -15,7 +15,7 @@ internal sealed partial class PhoneWallViewModel
             ? wanted.Exists(w => string.Equals(w.Ref, s.Ref, StringComparison.Ordinal))
             : string.Equals(s.Ref, _selected, StringComparison.Ordinal);
 
-        var pilled = string.Join('\n', _sessions.Select(s => string.Join('\t', s.Ref, s.Title, ToneOf(s.State), Lit(s) ? "on" : string.Empty)));
+        var pilled = string.Join('\n', _sessions.Select(s => string.Join('\t', s.Ref, s.Title, _shown ? s.State : string.Empty, ToneOf(s.State), Lit(s) ? "on" : string.Empty)));
         if (string.Equals(pilled, _pilled, StringComparison.Ordinal))
         {
             return;
@@ -24,6 +24,7 @@ internal sealed partial class PhoneWallViewModel
         _pilled = pilled;
         Pills = [.. _sessions.Select(s => new WallPill(
             NameOf(s),
+            _shown ? WordOf(s.State) : string.Empty,
             ToneOf(s.State),
             Lit(s),
             new PhoneCommand(() => Select(s.Ref))))];
@@ -31,6 +32,7 @@ internal sealed partial class PhoneWallViewModel
 
     private void Sync()
     {
+        Cool(w => !Runs(w.Session));
         var wanted = _kept ? KeptShown() : Wanted();
         Label(wanted);
         Drop(wanted);
@@ -50,10 +52,9 @@ internal sealed partial class PhoneWallViewModel
                 continue;
             }
 
-            var target = new WallTarget(wanted[i].Provider, wanted[i].Id);
-            var terminal = _open(target);
+            var (terminal, pane) = Opened(wanted[i]);
             _terminals.Insert(i, (wanted[i].Ref, terminal));
-            Panes.Insert(i, PaneOf(terminal, target));
+            Panes.Insert(i, pane);
         }
 
         for (var i = 0; i < wanted.Count; i++)
@@ -62,7 +63,37 @@ internal sealed partial class PhoneWallViewModel
             Panes[i].Say(NameOf(wanted[i]), _shown ? WordOf(wanted[i].State) : string.Empty, ToneOf(wanted[i].State));
         }
 
+        Lone();
         Mark();
+    }
+
+    // why: the buttons can stand in one place at a time, so the old place lets go of them first
+    private void Lone()
+    {
+        var lone = Panes.Count == 1 ? Panes[0] : null;
+        if (!ReferenceEquals(lone, Alone))
+        {
+            Alone = null;
+        }
+
+        foreach (var pane in Panes)
+        {
+            pane.IsAlone = ReferenceEquals(pane, lone);
+        }
+
+        Alone = lone;
+    }
+
+    private (IWallTerminal Terminal, WallPane Pane) Opened(SessionRowView session)
+    {
+        if (Rewarm(session.Ref) is { } warm)
+        {
+            return (warm.Terminal, warm.Pane);
+        }
+
+        var target = new WallTarget(session.Provider, session.Id);
+        var terminal = _open(target);
+        return (terminal, PaneOf(terminal, target));
     }
 
     private WallPane PaneOf(IWallTerminal terminal, WallTarget target)
@@ -76,20 +107,14 @@ internal sealed partial class PhoneWallViewModel
         return pane;
     }
 
-    // takes the panes off that no longer show, and closes their terminals; a picture's was closed already
+    // takes the panes off that no longer show
     private void Drop(List<SessionRowView> wanted)
     {
         for (var i = _terminals.Count - 1; i >= 0; i--)
         {
             if (!wanted.Exists(s => string.Equals(s.Ref, _terminals[i].Ref, StringComparison.Ordinal)))
             {
-                if (!_kept)
-                {
-                    _terminals[i].Terminal.Dispose();
-                }
-
-                _terminals.RemoveAt(i);
-                Panes.RemoveAt(i);
+                Retire(i);
             }
         }
     }

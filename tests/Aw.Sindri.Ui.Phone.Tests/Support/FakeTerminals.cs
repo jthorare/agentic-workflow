@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Threading.Channels;
 using Aw.Sindri.Ui.Terminal;
 
@@ -12,7 +13,11 @@ internal sealed class FakeTerminals : ITerminalConnector
 
     internal List<TerminalOpen> Opened { get; } = [];
 
+    /// <summary>Gets what the app sent, without the sizes: each terminal asks for the phone's size by itself, which no test of keys is about.</summary>
     internal List<string> Sent { get; } = [];
+
+    /// <summary>Gets the sizes the app asked for.</summary>
+    internal List<(int Cols, int Rows)> Sizes { get; } = [];
 
     /// <summary>Told of each dial before it is answered.</summary>
     internal Action<TerminalOpen>? Dialled { get; set; }
@@ -73,7 +78,16 @@ internal sealed class FakeTerminals : ITerminalConnector
 
         public Task<bool> Send(string json, CancellationToken cancellationToken)
         {
-            _owner.Sent.Add(json);
+            var message = JsonDocument.Parse(json).RootElement;
+            if (message.GetProperty("t").ValueEquals("size"))
+            {
+                _owner.Sizes.Add((message.GetProperty("cols").GetInt32(), message.GetProperty("rows").GetInt32()));
+            }
+            else
+            {
+                _owner.Sent.Add(json);
+            }
+
             return Task.FromResult(true);
         }
 

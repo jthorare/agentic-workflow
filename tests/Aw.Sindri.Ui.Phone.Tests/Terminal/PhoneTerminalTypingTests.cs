@@ -177,47 +177,70 @@ public sealed partial class PhoneTerminalTypingTests
     });
 
     [Fact]
-    public Task The_computers_terminal_is_resized_only_by_a_tap_on_Fit_to_phone() => OnUi(async () =>
+    public Task The_computers_window_takes_the_phones_size_as_the_link_goes_live_and_as_the_phone_folds() => OnUi(async () =>
     {
         var link = _terminals.Add();
-        var next = _terminals.Add();
         using var terminal = Open();
         var window = await Live(terminal, link);
-        Assert.DoesNotContain(_terminals.Sent, static m => m.Contains("size", StringComparison.Ordinal));
 
-        Tap(terminal, "Fit to phone");
-        var size = Assert.Single(_terminals.Sent);
-        Assert.StartsWith("""{"t":"size",""", size, StringComparison.Ordinal);
+        Assert.True(Named<ToggleButton>(terminal, "Fit to phone").IsChecked);
+        var (cols, _) = Assert.Single(_terminals.Sizes);
+        var pane = Named<TerminalPaneControl>(terminal, "Terminal");
+        Assert.Equal((int)(pane.FindAncestorOfType<ScrollViewer>()!.Viewport.Width / pane.CellSize.Width), cols);
 
         (window.Width, window.Height) = (866, 669);
-        await Until(() => _terminals.Sent.Count == 2);
-        Assert.NotEqual(size, _terminals.Sent[1], StringComparer.Ordinal);
-
-        // why: no message takes a size back. The computer lets go of the window's size when the socket closes, so a new one is opened
-        Tap(terminal, "Fit to phone");
-        await Until(() => link.Disposed && _terminals.Opened.Count == 2);
-        next.Say(Screen(40));
-        await Until(() => Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
-        Assert.Equal(2, _terminals.Sent.Count);
+        await Until(() => _terminals.Sizes.Count == 2);
+        Assert.True(_terminals.Sizes[1].Cols > cols, "the opened phone asked for no more columns");
         window.Close();
     });
 
     [Fact]
-    public Task A_drop_turns_Fit_to_phone_off_and_sends_no_size_again() => OnUi(async () =>
+    public Task Fit_turned_off_gives_the_computer_its_size_back_and_stays_off_over_a_drop_until_it_is_tapped_again() => OnUi(async () =>
+    {
+        var link = _terminals.Add();
+        var panned = _terminals.Add();
+        var after = _terminals.Add();
+        using var terminal = Open();
+        var window = await Live(terminal, link);
+        bool On() => Named<ToggleButton>(terminal, "Fit to phone").IsChecked == true;
+        bool Typed() => Named<Button>(terminal, "Esc").IsEffectivelyEnabled;
+
+        // why: no message takes a size back. The computer lets go of the window's size when the socket closes, so a new one is opened
+        Tap(terminal, "Fit to phone");
+        await Until(() => link.Disposed && _terminals.Opened.Count == 2);
+        panned.Say(Screen(40));
+        await Until(Typed);
+        Assert.False(On());
+
+        panned.Break();
+        await Until(() => !Typed());
+        after.Say(Screen(40));
+        await Until(Typed);
+        Assert.False(On());
+        _ = Assert.Single(_terminals.Sizes);
+
+        Tap(terminal, "Fit to phone");
+        Assert.Equal(2, _terminals.Sizes.Count);
+        window.Close();
+    });
+
+    // why: the computer let go of the size with the old link
+    [Fact]
+    public Task A_drop_asks_the_next_link_for_the_phones_size_again() => OnUi(async () =>
     {
         var link = _terminals.Add();
         var next = _terminals.Add();
         using var terminal = Open();
         var window = await Live(terminal, link);
-        Tap(terminal, "Fit to phone");
 
         link.Break();
         await Until(() => !Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
         next.Say(Screen(40));
         await Until(() => Named<Button>(terminal, "Esc").IsEffectivelyEnabled);
 
-        Assert.False(Named<ToggleButton>(terminal, "Fit to phone").IsChecked);
-        _ = Assert.Single(_terminals.Sent);
+        Assert.True(Named<ToggleButton>(terminal, "Fit to phone").IsChecked);
+        Assert.Equal(2, _terminals.Sizes.Count);
+        Assert.Equal(_terminals.Sizes[0], _terminals.Sizes[1]);
         window.Close();
     });
 

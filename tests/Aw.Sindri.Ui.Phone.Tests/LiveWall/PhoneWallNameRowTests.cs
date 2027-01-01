@@ -27,7 +27,7 @@ public sealed class PhoneWallNameRowTests
         using var wall = await WallScreen.Show(40, width);
         FrameFile.Save(wall.Window, string.Create(CultureInfo.InvariantCulture, $"phone-name-row-wall-{width}-{text * 10}"));
 
-        var names = wall.Window.GetVisualDescendants().OfType<TextBlock>().Where(static t => t.FontWeight == FontWeight.SemiBold && t.Text?.StartsWith("the sample", StringComparison.Ordinal) == true && t.FindAncestorOfType<Button>() is null).ToList();
+        var names = Names(wall, two: width > 700);
         Assert.Equal(width > 700 ? 2 : 1, names.Count);
         for (var i = 0; i < names.Count; i++)
         {
@@ -44,6 +44,14 @@ public sealed class PhoneWallNameRowTests
             }
         }
     });
+
+    // two panes have rows with their names; a lone one is named by its lit pill
+    private static List<TextBlock> Names(WallScreen wall, bool two) =>
+    [
+        .. wall.Window.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => t.IsEffectivelyVisible && t.FontWeight == FontWeight.SemiBold && t.Text?.StartsWith("the sample", StringComparison.Ordinal) == true
+                && (t.FindAncestorOfType<Button>() is { } pill ? !two && pill.Classes.Contains("primary") : two)),
+    ];
 
     // why: a fixture's title and the buttons must be one row, under or beside nothing else, and the way back stays
     [Theory]

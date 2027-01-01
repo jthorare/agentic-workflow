@@ -9,8 +9,8 @@ namespace Aw.Sindri.Ui.Phone.LiveWall;
 
 /// <summary>
 /// The phone's Live Wall tab: one pane closed, two side by side from <see cref="TwoPaneWidth"/> points on, a pill per live session, and a swipe to the
-/// next. Only a shown pane has a terminal; leaving a pane or the tab closes it, so nothing streams that nobody sees. While the link is being made
-/// again the panes keep their last picture over closed terminals.
+/// next. A pane that leaves the screen stays connected for <see cref="WarmFor"/>, so that coming back shows it at once; the app or the link going away
+/// closes them all. While the link is being made again the panes keep their last picture over closed terminals.
 /// </summary>
 internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposable
 {
@@ -63,6 +63,9 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
 
     /// <summary>Gets the terminals that show, left to right. A pane that stays keeps its control, so its scroll position stays too.</summary>
     public ObservableCollection<WallPane> Panes { get; } = [];
+
+    /// <summary>Gets the only pane on the screen, or null: its buttons stand on the row of the pills, which names it already.</summary>
+    public WallPane? Alone { get; private set => Set(ref field, value); }
 
     /// <summary>Gets the line that says why there is no pane or no fresh list; empty otherwise.</summary>
     public string Message
@@ -130,7 +133,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         Sync();
     }
 
-    /// <summary>The tab left the screen or lost its link: the terminals close. The panes go too, unless they are to be kept as pictures.</summary>
+    /// <summary>The tab left the screen or lost its link. The panes go, unless they are to be kept as pictures; the terminals close, unless the person may soon be back.</summary>
     internal void Hide()
     {
         _shown = false;
@@ -252,6 +255,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
 
     public void Dispose()
     {
+        Reachable(on: false);
         Keep(picture: false);
         Hide();
     }
