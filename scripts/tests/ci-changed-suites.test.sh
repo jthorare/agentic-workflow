@@ -20,6 +20,10 @@ git init -q "$repo" || exit 2
 put scripts/solo.sh 'echo solo'
 put scripts/tests/solo.test.sh 'bash "$ROOT/scripts/solo.sh"'
 put scripts/tests/uses-solo.test.sh 'source "$ROOT/scripts/solo.sh"'
+put scripts/tests/var-solo.test.sh 'bash "$SCRIPTS/solo.sh"'
+put scripts/tests/fixtures/old/solo.sh 'echo frozen copy'
+put top.sh 'echo top'
+put top.test.sh 'echo no mention'
 put scripts/tests/near-miss.test.sh 'bash "$ROOT/scripts/not-solo.sh"; cat solo.shx'
 put scripts/tests/other.test.sh 'echo other'
 put one/run.sh 'echo one'
@@ -46,9 +50,10 @@ picks() {
 }
 
 picks "a changed suite runs" "scripts/tests/other.test.sh" scripts/tests/other.test.sh
-picks "a changed script runs the suites that name it" "scripts/tests/solo.test.sh scripts/tests/uses-solo.test.sh" scripts/solo.sh
+picks "a changed script runs the suites that name it" "scripts/tests/solo.test.sh scripts/tests/uses-solo.test.sh scripts/tests/var-solo.test.sh" scripts/solo.sh
 picks "a shared file name counts only with its folder, or a suite of that name beside it" \
   "two/tests/b.test.sh two/tests/run.test.sh" two/run.sh
+picks "a script at the root has its suite beside it" "top.test.sh" top.sh
 picks "a git hook is a script" "scripts/tests/hook.test.sh" .githooks/pre-commit
 picks "no script changed, no suite" "" README.md
 picks "a script that no suite names picks none" "" scripts/lonely.sh
@@ -57,7 +62,7 @@ picks "a new suite runs" "scripts/tests/new.test.sh" scripts/tests/new.test.sh
 g reset -q --hard "$base"
 g rm -q scripts/solo.sh && g commit -qm gone
 got="$(BASH_TESTS_ROOT="$repo" BASH_TESTS_EXCLUDED="" BASH_TESTS_SERIAL="" bash "$SELECT" "$base" | grep -c 'solo')"
-[ "$got" = 2 ] && ok "a deleted script still runs its suites" || fail "a deleted script picked $got suites, not 2"
+[ "$got" = 3 ] && ok "a deleted script still runs its suites" || fail "a deleted script picked $got suites, not 3"
 BASH_TESTS_ROOT="$repo" bash "$SELECT" no-such-commit >/dev/null 2>&1 \
   && fail "a base that doesn't exist reads as no change" || ok "a base that doesn't exist is an error"
 
@@ -75,7 +80,7 @@ out="$(only s/par.test.sh s/ser.test.sh)"; rc=$?
 [ "$rc" = 0 ] && grep -qF 'bash suites: 2 run, 0 failed' <<<"$out" && grep -qF 'PASS  ser  s/ser.test.sh' <<<"$out" \
   && ok "--only keeps a serial suite serial" || fail "--only with a serial suite: rc $rc: $out"
 out="$(only s/ser.test.sh)"; rc=$?
-[ "$rc" = 0 ] && grep -qF 'bash suites: 1 run, 0 failed' <<<"$out" && ok "--only with serial suites alone" \
+[ "$rc" = 0 ] && grep -qF 'bash suites: 1 run, 0 failed' <<<"$out" && ! grep -qF 'START par' <<<"$out" && ok "--only with serial suites alone" \
   || fail "--only with a serial suite alone: rc $rc: $out"
 out="$(only s/red.test.sh)"; rc=$?
 [ "$rc" = 1 ] && ok "--only is red for a red suite" || fail "a red suite exits $rc"
@@ -92,7 +97,7 @@ if [ -f "$WF" ]; then
   has 'if: ${{ !github.event.pull_request.draft }}' "a draft skips it"
   has 'types: [opened, synchronize, reopened, ready_for_review]' "ready_for_review starts it"
   has "paths: ['**.sh', '.githooks/**']" "it starts only when a script changed"
-  has 'sqlite3' "sqlite3 is there"
+  has 'for tool in sqlite3 tmux zsh' "sqlite3, and what suites would else skip on, is there"
   has 'cancel-in-progress: true' "a newer head stops the older run"
   grep -qE '^permissions:$' "$WF" && [ "$(grep -A1 -E '^permissions:$' "$WF" | tail -1)" = "  contents: read" ] \
     && ok "it may only read" || fail "permissions are more than contents: read"
