@@ -8,7 +8,7 @@ namespace Aw.Sindri.Ui.Phone.Terminal;
 // What shows of the picture: how big its text is and which part of it is in view.
 internal sealed partial class PhoneTerminal
 {
-    // why: the size "Fit to phone" asks for, so that it gets the most columns and rows the phone can read
+    // the size at the phone's normal text, and the largest one
     private const double SmallestText = 11;
     private const double LargestText = 17;
 
@@ -66,6 +66,7 @@ internal sealed partial class PhoneTerminal
         _pane.ResourcesChanged += (_, _) =>   // why: the person can choose another text size while the terminal shows
         {
             Fit();
+            Resize();
             Follow();
         };
     }
@@ -86,17 +87,12 @@ internal sealed partial class PhoneTerminal
     }
 
     // The size at which the columns fill the view, not under the size for the phone's text. It changes only what is drawn: nothing here is told to
-    // the computer. "Fit to phone" wins over the text size: the person asked for the most columns and rows.
+    // the computer. While "Fit to phone" is on, the columns follow the text: it has the size for the phone's text, and the computer is asked for what fits.
     private double TextSize(int columns)
     {
-        if (_fit.IsChecked == true)
-        {
-            return SmallestText;
-        }
-
         var least = _pane.TryFindResource("Phone.Size.Terminal", out var size) && size is double chosen ? Math.Min(chosen, LargestText) : SmallestText;
         var room = _scroll.Viewport.Width;
-        if (room <= 0 || columns <= 0)
+        if (_fit.IsChecked == true || room <= 0 || columns <= 0)
         {
             return least;
         }
