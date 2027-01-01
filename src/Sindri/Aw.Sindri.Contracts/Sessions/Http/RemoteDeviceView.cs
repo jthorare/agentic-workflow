@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Aw.Sindri.Contracts.Ids;
 
 namespace Aw.Sindri.Contracts.Sessions.Http;
@@ -18,5 +19,9 @@ public sealed record RemoteDeviceView(
     DateTimeOffset? RevokedAt)
 {
     /// <summary>Gets the actor that made the pair code this device used: who let it in.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? PairedBy { get; init; }
+
+    /// <summary>Whether the paired device receives notifications.</summary>
+    public bool Notifications { get; init; }
 }

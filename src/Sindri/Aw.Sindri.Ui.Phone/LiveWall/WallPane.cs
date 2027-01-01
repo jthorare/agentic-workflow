@@ -19,6 +19,20 @@ internal sealed class WallPane(Control? view, Control? tools, Control? keys) : O
     /// <summary>Gets the terminal's two buttons.</summary>
     public Control? Tools { get; } = tools;
 
+    /// <summary>Gets the two buttons while they stand on the pane's own row, or null.</summary>
+    public Control? HeadTools => IsAlone ? null : Tools;
+
+    /// <summary>Gets or sets a value indicating whether it is the only pane. The pills name it then, and hold its buttons.</summary>
+    public bool IsAlone
+    {
+        get;
+        set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(HeadTools));
+        }
+    }
+
     /// <summary>Gets the terminal's key row.</summary>
     public Control? Keys { get; } = keys;
 
@@ -34,5 +48,8 @@ internal sealed class WallPane(Control? view, Control? tools, Control? keys) : O
     /// <summary>Gets the colour of the state's dot.</summary>
     public PhoneTone Tone { get; private set => Set(ref field, value); }
 
-    internal void Say(string name, string state, PhoneTone tone) => (Name, State, Tone) = (name, state, tone);
+    /// <summary>Gets what the line over the terminal says; empty when nothing waits.</summary>
+    public PaneAsk Ask { get; private set => Set(ref field, value); } = PaneAsk.None;
+
+    internal void Say(string name, string state, PhoneTone tone, PaneAsk ask) => (Name, State, Tone, Ask) = (name, state, tone, ask);
 }

@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Mate;
 
@@ -10,6 +11,7 @@ namespace Aw.Sindri.Features.Mate;
 /// <see cref="Observe"/> runs on a slow tick: it records the agent's own conversation id as the session collector sees it, and that the Mate ended,
 /// and lets another agent go on when the Mate is at its usage limit or a switch waits (issue 5696).
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordStore records, IMateLaunch launch, MateSight sight, MateSwitcher switcher)
 {
     /// <summary>Brings a wanted Mate back after the control plane started.</summary>
@@ -44,7 +46,8 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
             }
 
             // A live session is replaced, not kept: its MCP config names the old forwarder's port, and its secret is gone.
-            var started = await runner.Replace(sight.Seen()?.Ref is { } seen ? record with { Agent = seen.Provider, Conversation = seen.Id } : record, cancellationToken).ConfigureAwait(false);
+            var (current, _) = await sight.Read(record, cancellationToken).ConfigureAwait(false);
+            var started = await runner.Replace(current, cancellationToken).ConfigureAwait(false);
             return started.IsError ? started.Error : Results.Success<MateStatus?>(started.Value);
         }
         finally
@@ -66,25 +69,19 @@ internal sealed class MateKeeper(MateRunner runner, MateSeat seat, IMateRecordSt
                 return Unit.Value;
             }
 
-            var session = sight.Seen();
-            if (session?.Ref is { } seen)
+            var (current, session) = await sight.Read(record, cancellationToken).ConfigureAwait(false);
+            if (current != record && records.Save(current) is { IsError: true } unsaved)
             {
-                if (record.Agent != seen.Provider || record.Conversation != seen.Id)
-                {
-                    record = record with { Agent = seen.Provider, Conversation = seen.Id };
-                    if (records.Save(record) is { IsError: true } unsaved)
-                    {
-                        return unsaved.Error;
-                    }
-                }
+                return unsaved.Error;
             }
-            else if (await Returns(record with { Agent = null }, cancellationToken).ConfigureAwait(false) is false)
+
+            if (session is null && await Returns(record with { Agent = null }, cancellationToken).ConfigureAwait(false) is false)
             {
                 switcher.ClearWait();
                 return records.Save(record with { Wanted = false, Next = null });   // the owner ended it, or its agent ended: it stays stopped
             }
 
-            return await switcher.Look(record, session, cancellationToken).ConfigureAwait(false);
+            return await switcher.Look(current, session, cancellationToken).ConfigureAwait(false);
         }
         finally
         {

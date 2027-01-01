@@ -1,27 +1,33 @@
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>The phone app: which screen shows. The screens follow the link; the person's taps only start calls and pick where to be. The lock stands before all of them.</summary>
-internal sealed class PhoneViewModel : ObservableObject
+internal sealed partial class PhoneViewModel : ObservableObject
 {
     private readonly PhonePorts _ports;
+    private readonly KeptSecrets _secrets;
     private readonly PhoneBook _book;
     private readonly PhoneScreens _screens;
     private readonly LockGate _gate = new();
     private readonly LockViewModel _lock;
     private readonly LockViewModel _cover;
+    private IntentTarget? _pendingIntent;
     private Task _left = Task.CompletedTask;
 
     /// <summary>The app over the head's ports. Build it on the UI thread. It starts locked when the lock is on.</summary>
     /// <param name="ports">The ports.</param>
     /// <param name="tabs">The tabs of a connected computer.</param>
-    internal PhoneViewModel(PhonePorts ports, IReadOnlyList<PhoneTabKind> tabs)
+    /// <param name="book">The book already opened for a headless intent, when present.</param>
+    internal PhoneViewModel(PhonePorts ports, IReadOnlyList<PhoneTabKind> tabs, PhoneBook? book = null)
     {
         // why: every screen gets its clock from these ports, and a time of day is written as this phone writes it
-        ports = ports with { Clock = new PhoneClock(ports.Clock, ports.System) };
-        (_ports, _book, Session) = (ports, new PhoneBook(ports.Store), new LinkSession(ports));
+        // why: the link writes through the same store that the calls read, so what is kept can't outlive a new pairing
+        _secrets = KeptSecrets.Over(ports.Link.Secrets);
+        ports = ports with { Clock = new PhoneClock(ports.Clock, ports.System), Link = ports.Link with { Secrets = _secrets } };
+        (_ports, _book, Session) = (ports, book ?? new PhoneBook(ports.Store), new LinkSession(ports));
         _lock = new LockViewModel(ports.Lock.Name, asks: true, Unlock);
         _cover = new LockViewModel(ports.Lock.Name, asks: false, Unlock);
         Voice = new PhoneVoice(ports.System.Announce, ports.Clock);
@@ -34,6 +40,7 @@ internal sealed class PhoneViewModel : ObservableObject
         if (LockOn)
         {
             _gate.Lock();
+            _secrets.Open(open: false);
         }
     }
 
@@ -69,6 +76,7 @@ internal sealed class PhoneViewModel : ObservableObject
     internal Task Leave()
     {
         _gate.Leave(_ports.Clock.GetUtcNow());
+        _secrets.Open(open: false);
         Changed();
         Session.Suspend();
         var left = _screens.Leave();
@@ -86,6 +94,7 @@ internal sealed class PhoneViewModel : ObservableObject
             _lock.Call(_ports.Lock.Name);
         }
 
+        _secrets.Open(!locked);
         Changed();
         if (!locked)
         {
@@ -102,6 +111,8 @@ internal sealed class PhoneViewModel : ObservableObject
         if (OnScreenAndOpen)
         {
             Session.Resume();
+            ResumeIntent();
+            await ResumeNavigation().ConfigureAwait(true);
         }
     }
 
@@ -129,14 +140,52 @@ internal sealed class PhoneViewModel : ObservableObject
             await _left.ConfigureAwait(true);
             if (OnScreenAndOpen)
             {
+                _secrets.Open(open: true);
                 Changed();
                 _screens.Returned();
                 Session.Resume();
+                ResumeIntent();
+                await ResumeNavigation().ConfigureAwait(true);
             }
         }
     }
 
-    private void OpenLock() => _screens.Open(new LockSettingsViewModel(LockOn, _book.Data.LockAfter, ChangeLockAndSay, _screens.ShowComputers));
+    internal void OpenIntent(IntentTarget target)
+    {
+        _pendingIntent = target;
+        ResumeIntent();
+    }
+
+    private void ResumeIntent()
+    {
+        if (OnScreenAndOpen && _pendingIntent is { } target)
+        {
+            _pendingIntent = null;
+            new PhoneCommand(() => Navigate(target)).Execute(parameter: null);
+        }
+    }
+
+    private async Task Navigate(IntentTarget target)
+    {
+        var turn = _gate.Turn;
+        if (target.ForegroundReason == "start_agent" || target.TargetTab == "needs_you" || target.TargetId is not null)
+        {
+            if (!await _ports.Lock.Unlock(UnlockMethod.Biometrics, PhoneLabels.OpenSindri, CancellationToken.None).ConfigureAwait(true))
+            {
+                return;
+            }
+        }
+
+        if (turn == _gate.Turn && OnScreenAndOpen)
+        {
+            await _screens.OpenIntent(target, () => turn == _gate.Turn && OnScreenAndOpen).ConfigureAwait(true);
+        }
+    }
+
+    private void OpenLock() => _screens.Open(new LockSettingsViewModel(LockOn, _book.Data.LockAfter, ChangeLockAndSay, _screens.ShowComputers)
+    {
+        Shortcuts = new PhoneCommand(() => _screens.Open(new SiriShortcutsViewModel(_ports.Clipboard, OpenLock))),
+    });
 
     // why: a press that is refused again shows the same words, and its mark alone would leave the second press silent
     private async Task<string?> ChangeLockAndSay(bool on, TimeSpan after)
@@ -180,5 +229,11 @@ internal sealed class PhoneViewModel : ObservableObject
         }
 
         OnChanged(nameof(Cover));
+        if (NavigationNotice is not null)
+        {
+            OnChanged(nameof(ShowsNotice));
+        }
+
+        TryNavigate();
     }
 }

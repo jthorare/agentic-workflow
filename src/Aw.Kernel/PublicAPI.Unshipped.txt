@@ -344,3 +344,20 @@ static Aw.Kernel.Text.UntrustedFence.Holds(string! source, string! text) -> bool
 static Aw.Kernel.Text.UntrustedFence.Prefix(string! text, int length) -> string!
 static Aw.Kernel.Text.UntrustedFence.Unwrap(string! source, string! fenced) -> string?
 static Aw.Kernel.Text.UntrustedFence.Wrap(string! source, string? author, string! body) -> string!
+Aw.Kernel.Registration.AwCommandAttribute
+Aw.Kernel.Registration.AwCommandAttribute.AwCommandAttribute(System.Type? validator = null) -> void
+Aw.Kernel.Registration.AwCommandAttribute.Validator.get -> System.Type?
+Aw.Kernel.Registration.AwQueryAttribute
+Aw.Kernel.Registration.AwQueryAttribute.AwQueryAttribute(System.Type? validator = null) -> void
+Aw.Kernel.Registration.AwQueryAttribute.Validator.get -> System.Type?
+Aw.Kernel.Registration.AwServiceAttribute
+Aw.Kernel.Registration.AwServiceAttribute.AwServiceAttribute(Aw.Kernel.Registration.AwServiceLifetime lifetime, System.Type? serviceType = null) -> void
+Aw.Kernel.Registration.AwServiceAttribute.Lifetime.get -> Aw.Kernel.Registration.AwServiceLifetime
+Aw.Kernel.Registration.AwServiceAttribute.ServiceType.get -> System.Type?
+Aw.Kernel.Registration.AwServiceLifetime
+Aw.Kernel.Registration.AwServiceLifetime.Scoped = 1 -> Aw.Kernel.Registration.AwServiceLifetime
+Aw.Kernel.Registration.AwServiceLifetime.Singleton = 0 -> Aw.Kernel.Registration.AwServiceLifetime
+Aw.Kernel.Registration.AwServiceLifetime.Transient = 2 -> Aw.Kernel.Registration.AwServiceLifetime
+Aw.Kernel.Registration.AwUngatedCommandAttribute
+Aw.Kernel.Registration.AwUngatedCommandAttribute.AwUngatedCommandAttribute(System.Type? validator = null) -> void
+Aw.Kernel.Registration.AwUngatedCommandAttribute.Validator.get -> System.Type?

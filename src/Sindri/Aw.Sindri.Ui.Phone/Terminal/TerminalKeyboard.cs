@@ -18,7 +18,8 @@ internal sealed class TerminalKeyboard
     // why: the rooms hold the button's width and are no text, so a screen reader finds only the word that shows
     private readonly WordRoom _openRoom = new() { Word = "Type" };
     private readonly WordRoom _hideRoom = new() { Word = "Hide keyboard" };
-    private readonly TextBlock _word = new() { HorizontalAlignment = HorizontalAlignment.Center };
+    // why: the app's texts wrap, and a button's word that wraps shows its first letters only
+    private readonly TextBlock _word = new() { HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.NoWrap };
     private bool _short;
     // the drawing of the app's "Hide keyboard", for a row too narrow for the words
     private readonly Avalonia.Controls.Shapes.Path _away = new()
@@ -44,7 +45,16 @@ internal sealed class TerminalKeyboard
 
         // why: both words have their room in it, so it is as wide with either and nothing beside it moves.
         // It takes no focus: that would put the keyboard away before the tap asked which way to go
-        Button = new Button { Content = new Panel { Children = { _openRoom, _hideRoom, _word, _away } }, Margin = new(0, 0, 8, 8), MinHeight = 44, MinWidth = 44, IsEnabled = false, Focusable = false };
+        Button = new Button
+        {
+            Content = new Panel { Children = { _openRoom, _hideRoom, _word, _away } },
+            Classes = { "phone", "tool" },
+            Margin = new(0, 0, 8, 8),
+            MinHeight = 44,
+            MinWidth = 44,
+            IsEnabled = false,
+            Focusable = false,
+        };
         _ = _away.Bind(Shape.StrokeProperty, _away.GetResourceObservable("Brush.Ink"));
         Button.Click += (_, _) => Tapped();
         Button.AttachedToVisualTree += (_, _) => Watch(TopLevel.GetTopLevel(Button)?.InputPane);

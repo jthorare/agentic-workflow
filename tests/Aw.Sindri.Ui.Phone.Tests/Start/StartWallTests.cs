@@ -14,6 +14,7 @@ namespace Aw.Sindri.Ui.Phone.Tests.Start;
 public sealed class StartWallTests
 {
     private readonly List<FakeTerminal> _opened = [];
+    private readonly FakeTimeProvider _clock = new();
     private readonly List<SessionRowView> _sessions = [Session("a"), Session("b")];
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
@@ -26,9 +27,14 @@ public sealed class StartWallTests
             _opened.Add(terminal);
             return terminal;
         },
-        new FakeTimeProvider());
+        _clock);
 
-    private IEnumerable<string> Streaming => _opened.Where(static t => !t.Closed).Select(static t => t.Id);
+    // What still streams once the time of the panes that left the screen is up.
+    private IEnumerable<string> Streaming()
+    {
+        _clock.Advance(PhoneWallViewModel.WarmFor);
+        return _opened.Where(static t => !t.Closed).Select(static t => t.Id);
+    }
 
     private static SessionRowView Session(string id, string? tmux = null) => new(
         "claude-code/" + id, "claude-code", "Claude", id, IdKnown: true, "running", Asking: null, "hook", Estimated: false, Repo: null, Worktree: null,
@@ -49,12 +55,12 @@ public sealed class StartWallTests
     {
         using var wall = await Followed();
         await wall.Refresh(Cancel);
-        Assert.Equal(["a"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["a"], Streaming(), StringComparer.Ordinal);
 
         _sessions.Add(Session("sindri-k1", "sindri-k1"));
         await wall.Refresh(Cancel);
 
-        Assert.Equal(["sindri-k1"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["sindri-k1"], Streaming(), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -67,7 +73,7 @@ public sealed class StartWallTests
         _sessions[2] = Session("own", "sindri-k1");
         await wall.Refresh(Cancel);
 
-        Assert.Equal(["own"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["own"], Streaming(), StringComparer.Ordinal);
         Assert.Equal(["a", "b", "own"], wall.Pills.Select(static p => p.Name), StringComparer.Ordinal);
     }
 
@@ -82,7 +88,7 @@ public sealed class StartWallTests
         _sessions[2] = Session("own", "sindri-k1");
         await wall.Refresh(Cancel);
 
-        Assert.Equal(["b"], Streaming, StringComparer.Ordinal);
+        Assert.Equal(["b"], Streaming(), StringComparer.Ordinal);
     }
 
     [Fact]

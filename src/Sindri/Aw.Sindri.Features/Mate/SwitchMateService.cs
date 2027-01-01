@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
@@ -11,6 +12,7 @@ namespace Aw.Sindri.Features.Mate;
 /// Lets another agent or model go on as the Mate because its owner asked (issue 5696). What can't run is refused before anything stops. While the Mate answers, the
 /// switch is written down and <see cref="MateSwitcher"/> does it once the answer ends; otherwise it runs now, to its end, like a restart (<see cref="RestartMateRun"/>).
 /// </summary>
+[AwUngatedCommand]
 internal sealed class SwitchMateService(
     MateSwitcher switcher,
     MateAgents agents,
@@ -42,12 +44,7 @@ internal sealed class SwitchMateService(
         var isMine = true;   // the turn; the switch takes it over and gives it back when its work ends, which may be after the answer
         try
         {
-            var record = runner.Last() ?? new MateRecord(Wanted: false);
-            var session = sight.Seen();
-            if (session is not null)
-            {
-                record = record with { Agent = session.Ref.Provider, Conversation = session.Ref.Id };
-            }
+            var (record, session) = await sight.Read(runner.Last() ?? new MateRecord(Wanted: false), cancellationToken).ConfigureAwait(false);
 
             var choice = await agents.Check(request, record, cancellationToken).ConfigureAwait(false);
             if (choice.IsError)

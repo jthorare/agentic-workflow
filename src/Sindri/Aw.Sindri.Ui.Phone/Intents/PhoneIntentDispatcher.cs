@@ -52,6 +52,8 @@ internal sealed partial class PhoneIntentDispatcher
         ArgumentNullException.ThrowIfNull(request);
         return request.Intent.Trim() switch
         {
+            "ListComputers" => Task.FromResult(Computers()),
+            "ListBoards" => BoardsAsync(request, cancellationToken),
             "OpenSindri" => Task.FromResult(HandleOpenSindri(request)),
             "StartAgent" => Task.FromResult(HandleStartAgent(request)),
             "TellMate" => HandleTellMateAsync(request, cancellationToken),

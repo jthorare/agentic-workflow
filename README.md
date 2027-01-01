@@ -1,6 +1,6 @@
 # Agentic Workflow
 
-Agentic Workflow gives AI coding agents the same 62 native skills in **Claude Code**, **Codex**, and **Cursor**. Setup can fetch five external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk). The toolkit includes a repo bootstrapper, safety hooks, a judge for cheap decisions, and the rtk command rewriter to save tokens. Sindri provides the C# control plane and workflow engine.
+Agentic Workflow gives AI coding agents the same 64 native skills in **Claude Code**, **Codex**, and **Cursor**. Setup can fetch five external packs (impeccable, emil-design-eng, taste-skill, tdd-artifact, ui-sdk). The toolkit includes a repo bootstrapper, safety hooks, a judge for cheap decisions, and the rtk command rewriter to save tokens. Sindri provides the C# control plane and workflow engine.
 
 There is one canonical core: skills, hook logic, MCP servers, and judge. Each provider gets a thin adapter on top. Skills describe *capabilities* ("ask the user", "spawn a subagent", "call an MCP tool"), and each provider maps those to its own tools. See [Providers](#providers) and [`planning/PROVIDERS.md`](planning/PROVIDERS.md).
 
@@ -158,7 +158,7 @@ The setup script:
 - Installs rtk
 - Installs [tldraw offline](https://github.com/tldraw/tldraw-offline), a local whiteboard agents can drive to draw diagrams (`brew install --cask tldraw` on macOS, the pinned AppImage on Linux; skip with `--no-tldraw`). Its agent skills come from the app: open it and choose **Develop → Install Agent Skills** (setup prints this until a provider has the skill), and keep the app open while an agent draws
 - With `--with-warp-layout` (opt-in, macOS, needs Warp.app), installs the Warp window layout (`scripts/warp-screen-layout/install.sh`, adds a block to `~/.zshrc`): Control-Option-1 through 0 tiles that many open Warp windows. Run setup from a Warp or Cursor terminal so the mover inherits that app's Accessibility access
-- With `--with-memory-sync` (opt-in), copies Claude's memories to the other selected tools (`scripts/sync-memories.sh`): the memory files are mirrored to `~/.agentic-workflow/memory/`, and an index of one `file: description` line per memory goes into an `aw:memory` block of `~/.codex/AGENTS.md` and `~/.gemini/GEMINI.md`, and into `~/.cursor/rules/aw-memory.mdc`. One-way and rerunnable; set `AW_MEMORY_SRC_ROOTS` if Claude's config dir is not `~/.claude`. Opt-in because memories can hold work details
+- With `--with-memory-sync` (opt-in), copies Claude's memories to the other selected tools (`scripts/sync-memories.sh`): the memory files are mirrored to `~/.agentic-workflow/memory/`, and an index of one `file: description` line per memory goes into an `aw:memory` block of `~/.codex/AGENTS.md` and `~/.gemini/GEMINI.md`, and into `~/.cursor/rules/aw-memory.mdc`. The index is at most 2,048 bytes. It prints the size of each Claude `MEMORY.md`; `scripts/sync-memories.sh --compact-claude-memory` cuts the ones over 2,048 bytes, with a backup. One-way and rerunnable; set `AW_MEMORY_SRC_ROOTS` if Claude's config dir is not `~/.claude`. Opt-in because memories can hold work details
 - Opt-in (`./setup.sh --with-mods`, or `scripts/install-mods.sh [--dry-run]`): installs the Claude Code mods in `mods/` (`pr-line`, a PR status line under the prompt, and `my-prs`, a `/prs` pane) through `claude plugin`; their options (bot reviewers, check prefixes, home repo) are set with `claude plugin configure <mod>`
 - **Claude Code only:** copies `settings.json`, installs the statusline and shell integration, and installs the `playwright` plugin (`swift-lsp` too under `--with-ios`, on macOS only). Setup no longer installs `github`, `superpowers` or `compound-engineering`; a plain run names the ones still on the box and leaves them
 - With `--prune-plugins` (opt-in), removes those retired Claude plugins (settings entry, install and cache directory) and the unused stock plugins in the Codex and Cursor plugin caches (lists in `providers/<name>/install.sh`). It removes by exact name, so every other plugin stays. Add `--dry-run` to see the list first, and restart agent sessions after
@@ -205,20 +205,20 @@ The reference files must match the parent commit. Collection checks that both wo
 
 ### 1. Skills
 
-62 native skills, installed as symlinks into each provider's skills directory. Every skill uses the same text for every provider: steps name a capability, and the running agent uses its host's tool for it (see `skills/_shared/capabilities.md`).
+64 native skills, installed as symlinks into each provider's skills directory. Every skill uses the same text for every provider: steps name a capability, and the running agent uses its host's tool for it (see `skills/_shared/capabilities.md`).
 
-A plain `./setup.sh` links the 20 core skills: `simplify`, `split-to-prs`, `attach-diagram-to-pr`, `rootCause`, `bugHunt`, `officeHours`, `withInterview`, `enhancePrompt`, `review`, `postReview`, `addressReview`, `prChampion`, `specToProvenPR`, `shipRelease`, `landAndDeploy`, `canary`, `verify-changed`, `verify-app`, `ui-evidence` and `empirical-research`, plus `bootstrap`. Each other skill comes with its pack's flag: `--with-planning`, `--with-scaffolds`, `--with-design`, `--with-ios` or `--with-extra`, or `--with-all` for every pack. The pack lists are in `providers/skill-packs.sh`.
+A plain `./setup.sh` links the 21 core skills: `simplify`, `split-to-prs`, `attach-diagram-to-pr`, `rootCause`, `bugHunt`, `officeHours`, `withInterview`, `enhancePrompt`, `review`, `postReview`, `addressReview`, `prChampion`, `specToProvenPR`, `shipRelease`, `landAndDeploy`, `canary`, `harvest-check`, `verify-changed`, `verify-app`, `ui-evidence` and `empirical-research`, plus `bootstrap`. Each other skill comes with its pack's flag: `--with-planning`, `--with-scaffolds`, `--with-design`, `--with-ios` or `--with-extra`, or `--with-all` for every pack. The pack lists are in `providers/skill-packs.sh`.
 
 | Stage | Skills |
 |-------|--------|
 | Ideation & planning | `withInterview`, `enhancePrompt`, `officeHours`, `autoplan`, `productReview`, `archReview`, `planDesignReview`, `planDevexReview`, `system-design`, `system-design-video`, `tdd-artifact` (external pack) |
 | Design | `design-analyze`, `design-language`, `design-evolve`, `design-shotgun`, `clickable-prototype`, `design-mockup`, `design-implement`, `design-refine`, `design-verify` (dispatchers auto-detect web/iOS and route to their `-web` / `-ios` sub-skills) |
-| Build & verify | `specToProvenPR`, `verify-changed`, `verify-app`, `ui-evidence`, `formal-verify` |
+| Build & verify | `specToProvenPR`, `harvest-check`, `verify-changed`, `verify-app`, `ui-evidence`, `formal-verify` |
 | C# scaffolds | `new-package`, `new-slice`, `new-toolkit` |
 | Review | `review`, `postReview`, `addressReview`, `deslop`, `cso` |
 | Debug & QA | `rootCause`, `bugHunt`, `bugReport`, `bugFixOrchestrator`, `testAudit` |
 | Maintain rules | `prune-prose` (manual audit, `./setup.sh --with-extra`) |
-| Ship & operate | `shipRelease`, `landAndDeploy`, `canary`, `syncDocs`, `weeklyRetro`, `harvest-workflow`, `intent-layer-lint`, `empirical-research`, `judge`, `meta` (opt-in: `./setup.sh --with-meta`; Linux and macOS) |
+| Ship & operate | `shipRelease`, `landAndDeploy`, `canary`, `syncDocs`, `weeklyRetro`, `harvest-workflow`, `intent-layer-lint`, `empirical-research`, `first-principles-audit`, `judge`, `meta` (opt-in: `./setup.sh --with-meta`; Linux and macOS) |
 | Repo setup | `bootstrap` |
 
 Skills write their artifacts to `~/.agentic-workflow/<repo-slug>/<domain>/`, and downstream skills discover them from there.
@@ -296,7 +296,7 @@ The full list is in [`docs/reference/commands.md`](docs/reference/commands.md). 
 agentic-workflow/
 ├── AGENTS.md                # Canonical repo instructions (CLAUDE.md is a symlink to it)
 ├── .agents/rules/           # Glob-scoped rules, the only copy (.claude/rules, .cursor/rules/*.mdc are symlinks)
-├── skills/                  # 62 native skills (+ _shared/ fragments, incl. capabilities.md)
+├── skills/                  # 64 native skills (+ _shared/ fragments, incl. capabilities.md)
 ├── bootstrap/               # /bootstrap — repo documentation generator
 ├── providers/<name>/        # Per-provider installers: install.sh, install-hooks.sh (claude, codex, cursor)
 ├── config/                  # Settings, MCP config, statusline, hooks (+ hooks/adapters/ for codex, cursor)

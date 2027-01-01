@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
@@ -20,6 +21,7 @@ namespace Aw.Sindri.Features.FocusRexSession;
 /// <param name="ledger">Appends the audit row.</param>
 /// <param name="events">Builds the entry.</param>
 /// <param name="locator">Resolves a live session reference to its tmux or Rex pane when opening by session.</param>
+[AwCommand(typeof(FocusRexSessionValidator))]
 internal sealed class FocusRexSessionService(
     ICallerContextAccessor callers,
     IRexSessions rex,
@@ -71,7 +73,7 @@ internal sealed class FocusRexSessionService(
             return SindriErrors.InvalidInput.With("the session reference is not valid (fix: pass a live session id or provider/id)");
         }
 
-        var outcome = OwnerCaller.Refusal(callers, "Opening Rex") is { } refused
+        var outcome = OwnerCaller.RefusalUnlessPaired(callers, "Opening Rex") is { } refused
             ? Results.Failure<RexOpenedBlock>(refused)
             : locator is { } paneLocator
                 ? await OpenLocated(paneLocator, sessionRef, cancellationToken).ConfigureAwait(false)

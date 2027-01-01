@@ -2,6 +2,7 @@
 # Hermetic tests for scripts/collect-empirical-friction.mjs.
 # Bash 3.2 compatible (macOS /bin/bash). Never touches real $HOME or ~/.agentic-workflow.
 set -euo pipefail
+command -v sqlite3 >/dev/null 2>&1 || { echo "sqlite3 is missing: install it to run this suite" >&2; exit 1; }
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 COLLECTOR="$HERE/../collect-empirical-friction.mjs"
@@ -184,7 +185,7 @@ printf '%s %s %s\n' "$((NOW_SEC - 100))" "$((NOW_SEC - 50))" "$TMPROOT/other-rep
 # SQLite checkpoints and deletes -wal when the last connection closes (even with
 # wal_autocheckpoint=0), so hold an active read transaction from before the inserts
 # to pin the WAL read-mark while the collector snapshots via `sqlite3 .backup`.
-sqlite3 -noinit "$FULL/sindri/views.db" <<SQL >/dev/null
+sqlite3 -init /dev/null "$FULL/sindri/views.db" <<SQL >/dev/null
 PRAGMA journal_mode=WAL;
 CREATE TABLE view_workflow_runs (
   key TEXT PRIMARY KEY,
@@ -238,7 +239,7 @@ done
 if [ -f "$WAL_READY" ]; then ok "WAL reader acquired read-mark"
 else fail "WAL reader did not signal ready"; fi
 
-sqlite3 -noinit "$FULL/sindri/views.db" <<SQL >/dev/null
+sqlite3 -init /dev/null "$FULL/sindri/views.db" <<SQL >/dev/null
 PRAGMA busy_timeout=5000;
 PRAGMA wal_autocheckpoint=0;
 INSERT INTO view_workflow_runs VALUES (
@@ -259,7 +260,7 @@ INSERT INTO view_workflow_runs VALUES (
 SQL
 
 # Verify WAL mode is active and uncheckpointed WAL frames exist on disk before .backup.
-WAL_MODE="$(sqlite3 -noinit "$FULL/sindri/views.db" "PRAGMA journal_mode;")"
+WAL_MODE="$(sqlite3 -init /dev/null "$FULL/sindri/views.db" "PRAGMA journal_mode;")"
 assert_eq "views.db journal_mode is wal" "$WAL_MODE" "wal"
 if [ -s "$FULL/sindri/views.db-wal" ]; then ok "WAL views.db-wal exists and is non-empty before .backup"
 else fail "expected non-empty views.db-wal to exist"; fi
@@ -349,7 +350,7 @@ commit_file "$THRESH/repo" "src/low/a.ts" "v1" "hotfix(low): single hotfix"
 commit_file "$THRESH/repo" "src/high/b.ts" "v1" "Revert \"first revert\""
 commit_file "$THRESH/repo" "src/high/b.ts" "v2" "Revert \"second revert\""
 # wf-low: 1 failed run (score 2 < 3); wf-high: 2 failed runs (score 4 >= 3).
-sqlite3 -noinit "$THRESH/sindri/views.db" <<SQL >/dev/null
+sqlite3 -init /dev/null "$THRESH/sindri/views.db" <<SQL >/dev/null
 CREATE TABLE view_workflow_runs (key TEXT PRIMARY KEY, row_json TEXT NOT NULL, seq INTEGER NOT NULL);
 INSERT INTO view_workflow_runs VALUES ('wf-low@1:1', '{"id":"wf-low@1:1","workflowId":"W1","status":"failed","error":"SND-LOW-1","startedAt":"$NOW_ISO","endedAt":"$NOW_ISO"}', 1);
 INSERT INTO view_workflow_runs VALUES ('wf-high@1:1', '{"id":"wf-high@1:1","workflowId":"W2","status":"failed","error":"SND-HIGH-1","startedAt":"$NOW_ISO","endedAt":"$NOW_ISO"}', 2);
@@ -393,7 +394,7 @@ JSON
 cat > "$WIN/reviews/302.json" <<JSON
 {"reviewed_at":"$NOW_ISO","reviewers":[{"agent":"r","issues":[{"id":"new1","path":"src/win/a.ts","summary":"fresh review finding"}]}]}
 JSON
-sqlite3 -noinit "$WIN/sindri/views.db" <<SQL >/dev/null
+sqlite3 -init /dev/null "$WIN/sindri/views.db" <<SQL >/dev/null
 CREATE TABLE view_workflow_runs (key TEXT PRIMARY KEY, row_json TEXT NOT NULL, seq INTEGER NOT NULL);
 INSERT INTO view_workflow_runs VALUES ('wf-stale@1:1', '{"id":"wf-stale@1:1","workflowId":"WS","status":"failed","error":"SND-OLD-1","startedAt":"2020-01-01T00:00:00Z","endedAt":"2020-01-01T00:00:00Z"}', 1);
 INSERT INTO view_workflow_runs VALUES ('wf-stale@1:2', '{"id":"wf-stale@1:2","workflowId":"WS","status":"failed","error":"SND-OLD-1","startedAt":"2020-01-01T00:00:00Z","endedAt":"2020-01-01T00:00:00Z"}', 2);
@@ -482,7 +483,7 @@ cat > "$UND/reviews/601.json" <<JSON
   {"id":"u2","path":"src/sec/ok.ts","summary":"valid path finding with prefix_${FAKE_UND_SK}"}
 ]}]}
 JSON
-sqlite3 -noinit "$UND/sindri/views.db" <<SQL >/dev/null
+sqlite3 -init /dev/null "$UND/sindri/views.db" <<SQL >/dev/null
 CREATE TABLE view_workflow_runs (key TEXT PRIMARY KEY, row_json TEXT NOT NULL, seq INTEGER NOT NULL);
 INSERT INTO view_workflow_runs VALUES ('wf-${FAKE_UND_GH}@1:1', '{"id":"wf-${FAKE_UND_GH}@1:1","workflowId":"WU","status":"failed","error":"SND-ERR-1","startedAt":"$NOW_ISO","endedAt":"$NOW_ISO","lastNodeId":"n_${FAKE_UND_GH}"}', 1);
 INSERT INTO view_workflow_runs VALUES ('wf-${FAKE_UND_GH}@1:2', '{"id":"wf-${FAKE_UND_GH}@1:2","workflowId":"WU","status":"failed","error":"SND-ERR-1","startedAt":"$NOW_ISO","endedAt":"$NOW_ISO","lastNodeId":"n_${FAKE_UND_GH}"}', 2);
@@ -494,6 +495,50 @@ assert_not_contains "underscore-prefixed sk- token redacted across git/reviews" 
 assert_not_contains "underscore-prefixed AKIA token redacted in git" "$OUT_UND" "$FAKE_UND_AWS"
 assert_eq "underscore-prefixed token path rejected by normalizeRepoPath" "$(printf '%s' "$OUT_UND" | jq -c '.clusters[] | select(.area == "src/sec") | .paths')" '["src/sec/ok.ts"]'
 assert_contains "workflow lastNodeId redacts underscore-prefixed token" "$(printf '%s' "$OUT_UND" | jq -r '.clusters[] | select(.kind == "workflow-failure") | .summary')" "n_[redacted]"
+
+# --- 12. Only the revision a workflow runs now is scored; heavy waits are not pinned on a workflow ---
+REV="$TMPROOT/rev"
+init_repo "$REV/repo"
+mkdir -p "$REV/reviews" "$REV/state/locks" "$REV/sindri"
+commit_file "$REV/repo" "src/rev/a.ts" "v1" "Revert \"one\""
+commit_file "$REV/repo" "src/rev/a.ts" "v2" "Revert \"two\""
+printf '%s %s %s\n' "$((NOW_SEC - 120))" "$((NOW_SEC - 30))" "$REV/repo" > "$REV/state/locks/heavy-waited.log"
+# Inserts one run: slug, revision, occurrence, status, error, minutes ago, mode (live), trigger kind (manual).
+rev_run() {
+  local at
+  at="$(jq -nr --argjson t "$((NOW_SEC - $6 * 60))" '$t | todate')"
+  sqlite3 -init /dev/null "$REV/sindri/views.db" "INSERT INTO view_workflow_runs VALUES ('$1@$2:$3', json_object('id','$1@$2:$3','workflowId','$1','mode','${7:-live}','trigger',json_object('kind','${8:-manual}'),'revision',$2,'status','$4','error','$5','startedAt','$at','endedAt','$at'), 1);"
+}
+sqlite3 -init /dev/null "$REV/sindri/views.db" "CREATE TABLE view_workflow_runs (key TEXT PRIMARY KEY, row_json TEXT NOT NULL, seq INTEGER NOT NULL);"
+# wf-fixed: 3 failures on revision 1, then revision 2 succeeds: nothing left to research.
+for i in 1 2 3; do rev_run wf-fixed 1 "$i" failed SND-OLD-1 90; done
+rev_run wf-fixed 2 1 succeeded "" 60
+# wf-mixed: 3 failures on revision 1, 2 on revision 2.
+for i in 1 2 3; do rev_run wf-mixed 1 "$i" failed SND-OLD-1 90; done
+for i in 1 2; do rev_run wf-mixed 2 "$i" failed SND-NEW-1 60; done
+# wf-back: revision 2 was rolled back, and revision 1 fails again.
+rev_run wf-back 2 1 failed SND-NEW-1 90
+for i in 1 2; do rev_run wf-back 1 "$i" failed SND-OLD-1 60; done
+
+# wf-draft: revision 1 fails live, and a test run of draft revision 2 succeeds after it.
+for i in 1 2; do rev_run wf-draft 1 "$i" failed SND-LIVE-1 90; done
+rev_run wf-draft 2 1 succeeded "" 60 test
+# wf-rerun: revision 2 fails live, and a rerun of an old revision 1 run succeeds after it.
+for i in 1 2; do rev_run wf-rerun 2 "$i" failed SND-LIVE-1 90; done
+rev_run wf-rerun 1 1 succeeded "" 60 live rerun
+
+OUT_REV="$(node "$COLLECTOR" --repo "$REV/repo" --reviews-dir "$REV/reviews" --state-dir "$REV/state" --sindri-home "$REV/sindri" --json)"
+rev_cluster() { printf '%s' "$OUT_REV" | jq -c ".clusters[] | select(.area == \"workflow:$1\") | $2"; }
+assert_eq "a workflow whose newer revision succeeds is no cluster" "$(rev_cluster wf-fixed .area)" ""
+assert_eq "failures of a replaced revision are kept apart" "$(rev_cluster wf-mixed '[.evidenceCounts.workflowFailures, .evidenceCounts.replacedRevisionFailures]')" "[2,3]"
+assert_eq "a replaced revision's error codes are left out" "$(rev_cluster wf-mixed .errorCodes)" '["SND-NEW-1"]'
+assert_eq "a rolled-back workflow counts the revision that ran last" "$(rev_cluster wf-back '[.evidenceCounts.workflowFailures, .errorCodes[0]]')" '[2,"SND-OLD-1"]'
+assert_eq "a test run of a draft doesn't hide the live revision's failures" "$(rev_cluster wf-draft .evidenceCounts.workflowFailures)" "2"
+assert_eq "a rerun of an old revision doesn't hide the live revision's failures" "$(rev_cluster wf-rerun .evidenceCounts.workflowFailures)" "2"
+assert_eq "a workflow cluster says when it last failed" "$(rev_cluster wf-mixed .lastFailedAt)" "$(jq -n --argjson t "$((NOW_SEC - 3600))" '$t | todate')"
+assert_eq "failedRuns still counts every revision" "$(printf '%s' "$OUT_REV" | jq -r '.scannedSources.workflow.failedRuns')" "15"
+assert_not_contains "a workflow summary does not claim the repo's heavy waits" "$(rev_cluster wf-mixed .summary)" "heavy wait"
+assert_contains "a code-area summary says heavy waits are repo-wide" "$(printf '%s' "$OUT_REV" | jq -r '.clusters[] | select(.area == "src/rev") | .summary')" "1 heavy wait repo-wide (90s)"
 
 echo "results: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

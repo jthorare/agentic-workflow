@@ -22,4 +22,8 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.RemoteAccess.PairDeviceRequest))]
 [JsonSerializable(typeof(PairDeviceBody))]
 [JsonSerializable(typeof(RemotePaired))]
+[JsonSerializable(typeof(PushAddressBody)), JsonSerializable(typeof(PushAnswerBody))]
+[JsonSerializable(typeof(Features.PhonePush.SetPushAddressRequest))]
+[JsonSerializable(typeof(Features.PhonePush.ClearPushAddressRequest))]
+[JsonSerializable(typeof(Features.PhonePush.PushAddressResponse))]
 internal sealed partial class SindriRemoteJsonContext : JsonSerializerContext;

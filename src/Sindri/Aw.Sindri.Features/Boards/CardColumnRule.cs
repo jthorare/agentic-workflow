@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -12,6 +13,7 @@ using Aw.Sindri.Core.Views;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>The line a column's rule sends as the rule reads now (issue 6782): a line that waited is never typed as it was kept.</summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardColumnRule(IViewReader views, ColumnSkillLine skillLine, ILedgerStore ledger, EventFactory events, HeldLease held)
 {
     /// <summary>

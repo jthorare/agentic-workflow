@@ -126,6 +126,30 @@ public sealed class PhoneWallOutageTests : IDisposable
     });
 
     [Fact]
+    public void Another_tab_for_a_moment_keeps_the_terminal_and_the_background_closes_it() => Flow(async home =>
+    {
+        home.Tab = "Other";
+        Assert.Equal((0, 1), (_wall.Panes.Count, Streaming));
+        home.Tab = "Wall";
+        Assert.Equal((1, 1), (_wall.Panes.Count, _opened.Count));
+
+        home.Tab = "Other";
+        await _rig.App.Leave();
+
+        Assert.Equal(0, Streaming);
+    });
+
+    [Fact]
+    public void A_link_that_drops_closes_the_terminal_of_a_tab_left_a_moment_ago() => Flow(async home =>
+    {
+        home.Tab = "Other";
+
+        await Drop(home);
+
+        Assert.Equal(0, Streaming);
+    });
+
+    [Fact]
     public void A_link_that_is_closed_keeps_no_pane() => Flow(async home =>
     {
         await Drop(home);

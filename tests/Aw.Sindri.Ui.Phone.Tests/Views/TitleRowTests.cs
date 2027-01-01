@@ -193,9 +193,9 @@ public sealed partial class TitleRowTests
         Dispatcher.UIThread.RunJobs();
         Assert.True(Area(Pill(window), window).Top >= Area(Title(window), window).Bottom - 0.5, $"the computer is at {Area(Pill(window), window)}");
         FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"title-row-mate-terminal-{(open ? "open" : "closed")}-{text * 10}"));
-        string?[] labels = ["Hide terminal", "Chat", "Restart"];
-        List<Button> still = [Pill(window), .. Buttons(window).Where(b => labels.Contains(b.Content as string, StringComparer.Ordinal))];
-        Assert.Equal(3, still.Count);
+        string?[] labels = ["Hide terminal", "Chat"];
+        List<Button> still = [Pill(window), .. Buttons(window).Where(b => labels.Contains(b.Content as string, StringComparer.Ordinal) || string.Equals(b.Name, "Sheet", StringComparison.Ordinal))];
+        Assert.Equal(open ? 3 : 2, still.Count);   // why: on the closed phone the terminal covers the chat, and the model's button waits behind it
         var spots = still.ConvertAll(b => Area(b, window));
 
         if (open)
@@ -234,6 +234,17 @@ public sealed partial class TitleRowTests
 
     private static void Choose(Window window, string tab)
     {
+        var secondary = string.Equals(tab, "Wall", StringComparison.Ordinal) || string.Equals(tab, "Usage", StringComparison.Ordinal);
+        if (secondary && Buttons(window).FirstOrDefault(static b => string.Equals(b.Name, "More", StringComparison.Ordinal)) is { } more)
+        {
+            more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var row = Buttons(window).Single(b => b.Content is string label && label.StartsWith(tab, StringComparison.Ordinal));
+            row.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            return;
+        }
+
         var button = Buttons(window).Single(b => b.Classes.Contains("tab") && string.Equals(AutomationProperties.GetName(b), tab, StringComparison.Ordinal));
         button.Command!.Execute(button.CommandParameter);
         Dispatcher.UIThread.RunJobs();

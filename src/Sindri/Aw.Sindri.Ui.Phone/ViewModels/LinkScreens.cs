@@ -52,6 +52,7 @@ internal sealed class LinkScreens
     /// <param name="covered">True while another page is up.</param>
     internal void Cover(bool covered)
     {
+        _home?.IsCovered = covered;
         if (!covered)
         {
             _wait?.Cancel();
@@ -120,7 +121,8 @@ internal sealed class LinkScreens
     }
 
     /// <summary>Makes the screen of where the link stands now.</summary>
-    internal void Follow()
+    /// <param name="shown">Told when the tabs become the screen, before they hear of the link.</param>
+    internal void Follow(Action? shown)
     {
         var state = _session.State;
         // A state can be drawn before the session heard of it: the same state is drawn again once the session counts the computer as connected.
@@ -137,7 +139,7 @@ internal sealed class LinkScreens
             _home = null;
         }
 
-        Screen = ShowsTabs(state) ? Home(computer, state) : state switch
+        Screen = ShowsTabs(state) ? Home(computer, state, shown) : state switch
         {
             { Phase: LinkPhase.CheckingHostKey, HostKey: { } key } => Question(computer, key),
             { Phase: LinkPhase.Failed } => Failure(computer, state.Failure ?? LinkFailure.Other, state.Detail),
@@ -153,14 +155,21 @@ internal sealed class LinkScreens
         _ => true,
     };
 
-    private HomeViewModel Home(Computer computer, LinkState state)
+    private HomeViewModel Home(Computer computer, LinkState state, Action? shown)
     {
         if (_home?.Computer != computer)
         {
             _home?.Drop();
             // The port is read at each call: a reconnect may forward another one.
             Uri Forward() => RemoteSindri.Address(_session.StateOf(computer.Id).LocalPort ?? 0);
-            _home = new HomeViewModel(computer, _taps.Retry, _taps.Computers, show => _taps.Pages(computer, Forward, show), readAll => _taps.Live(computer, Forward, readAll), new AwayBanner(_taps.HasNetwork, _taps.Clock, () => _session.DialNow(computer.Id), () => StartLost(computer.Id)));
+            var calls = _taps.Calls(computer);
+            _home = new HomeViewModel(
+                computer,
+                _taps.Retry,
+                _taps.Computers,
+                show => _taps.Pages(computer, calls, Forward, show),
+                readAll => _taps.Live(calls, Forward, readAll),
+                new AwayBanner(_taps.HasNetwork, _taps.Clock, () => _session.DialNow(computer.Id), () => StartLost(computer.Id)));
             _off = false;
         }
 
@@ -171,7 +180,16 @@ internal sealed class LinkScreens
             Tell(off: true);
         }
 
+        // why: a tab is measured by its view before it comes up, so the view has to be there first
+        if (!ReferenceEquals(Screen, _home))
+        {
+            Screen = _home;
+            shown?.Invoke();
+            _home.IsCovered = false;   // before the state: the tabs are up again, and measured
+        }
+
         _home.Follow(state);
+
         if (!off)
         {
             Tell(off: false);

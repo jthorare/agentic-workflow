@@ -9,14 +9,17 @@ namespace Aw.Sindri.Ui.Phone.LiveWall;
 
 /// <summary>
 /// The phone's Live Wall tab: one pane closed, two side by side from <see cref="TwoPaneWidth"/> points on, a pill per live session, and a swipe to the
-/// next. Only a shown pane has a terminal; leaving a pane or the tab closes it, so nothing streams that nobody sees. While the link is being made
-/// again the panes keep their last picture over closed terminals.
+/// next. A pane that leaves the screen stays connected for <see cref="WarmFor"/>, so that coming back shows it at once; the app or the link going away
+/// closes them all. While the link is being made again the panes keep their last picture over closed terminals.
 /// </summary>
 internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposable
 {
     internal const double TwoPaneWidth = 700;
 
     internal static readonly TimeSpan Every = TimeSpan.FromSeconds(5);
+
+    /// <summary>What shows until the first read answers.</summary>
+    internal const string Loading = "Loading…";
 
     internal const string NoSessions = "No sessions running. Agent sessions on your computer show here as soon as one starts.";
 
@@ -31,7 +34,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     private readonly TimeProvider _clock;
     private readonly Action<string, WallTarget>? _chat;
     private CancellationTokenSource? _reading;
-    private string _pilled = string.Empty;
+    private readonly ObservableCollection<WallPill> _pills = [];
     private int _columns = 1;
     private bool _shown;
     private bool _keep;   // the next Hide leaves the pictures
@@ -59,7 +62,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     public PhoneCommand Reload { get; }
 
     /// <summary>Gets one pill per session.</summary>
-    public IReadOnlyList<WallPill> Pills { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<WallPill> Pills => _pills;
 
     /// <summary>Gets the terminals that show, left to right. A pane that stays keeps its control, so its scroll position stays too.</summary>
     public ObservableCollection<WallPane> Panes { get; } = [];
@@ -74,7 +77,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
             OnChanged(nameof(OffersStart));
             OnChanged(nameof(OffersPlus));
         }
-    } = string.Empty;
+    } = Loading;
 
     /// <summary>Gets a value indicating whether the last read failed, so that a person can ask again.</summary>
     public bool CanRetry { get; private set => Set(ref field, value); }
@@ -130,7 +133,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         Sync();
     }
 
-    /// <summary>The tab left the screen or lost its link: the terminals close. The panes go too, unless they are to be kept as pictures.</summary>
+    /// <summary>The tab left the screen or lost its link. The panes go, unless they are to be kept as pictures; the terminals close, unless the person may soon be back.</summary>
     internal void Hide()
     {
         _shown = false;
@@ -169,6 +172,10 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         }
 
         Sync();
+        if (_sessions.Count == 0 && Message.Length == 0)
+        {
+            Message = Loading;   // no pane is left, and the next read has not answered
+        }
     }
 
     /// <summary>Reads the sessions again. A failed read keeps what shows; one that fails while the wall is off the screen says nothing.</summary>
@@ -183,6 +190,8 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
             if (_shown)
             {
                 (Message, CanRetry) = ("Couldn't read the sessions: " + read.Error.Message, true);
+                _sessions = [.. _sessions.Select(static s => s with { Asking = null })];   // the question may be answered by now
+                Sync();
             }
 
             return;
@@ -248,12 +257,6 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     {
         var first = IndexOf(_first);
         return first >= 0 && at >= first && at < first + _columns && first + _columns <= _sessions.Count ? first : at - (at % _columns);
-    }
-
-    public void Dispose()
-    {
-        Keep(picture: false);
-        Hide();
     }
 
     // why: a session starting or asking writes no ledger event, so the list is read on a clock while somebody looks

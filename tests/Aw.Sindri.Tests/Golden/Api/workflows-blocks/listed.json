@@ -4238,6 +4238,13 @@
               "required": false,
               "caption": "Local key",
               "advanced": false
+            },
+            {
+              "name": "notes",
+              "type": "text",
+              "required": false,
+              "caption": "Notes",
+              "advanced": false
             }
           ],
           "outputs": {

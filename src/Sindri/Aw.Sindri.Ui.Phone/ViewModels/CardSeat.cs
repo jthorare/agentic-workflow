@@ -6,7 +6,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// What the last read says about the card's seat. Without a seat the page is as it was before Sindri had one. The phone sends nothing to a seat whose route,
 /// state or occupant it doesn't know.
 /// </summary>
-/// <param name="Seat">Sindri's words, or null: an older Sindri, one that hasn't built the seat, or one whose wake call answered "not built".</param>
+/// <param name="Seat">Sindri's words, or null: an older Sindri, one that hasn't built the seat, or one whose wake call answered "not built" while the reply call takes the text.</param>
 internal sealed record CardSeat(CardAgentSeatView? Seat)
 {
     private static readonly string[] _routes = ["reply", "wake", "none"];

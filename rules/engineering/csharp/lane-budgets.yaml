@@ -16,12 +16,12 @@ checks:
     id: "LANE-PKG-001"
     ref: scripts/ci/lane-budgets.mjs
     status: active
-    note: "per-package wall clock of each lane, summed by deps.yaml package, at or over its budget; CI's .NET job runs it and shows it as a warning, never a failure (owner, 2026-12-23)"
+    note: "per-package clock time of each lane, summed by deps.yaml package, at or over its budget; CI's .NET job reads it from the CTRF reports of its one test run (--from-results) and shows it as a warning, never a failure (owner, 2026-12-23)"
   - type: script
     id: "LANE-PKG-002"
     ref: scripts/ci/lane-budgets.mjs
     status: active
-    note: "a timed lane run that fails"
+    note: "a timed lane run that fails; with --from-results a report with a failed test, or a test project without a report"
 gap: closed
 source:
   type: adr

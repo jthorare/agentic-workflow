@@ -65,6 +65,7 @@ using Aw.Sindri.Infrastructure.Mcp;
 using Aw.Sindri.Infrastructure.Memory;
 using Aw.Sindri.Infrastructure.Messages;
 using Aw.Sindri.Infrastructure.Notifications;
+using Aw.Sindri.Infrastructure.PhonePush;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Infrastructure.Resources;
@@ -327,6 +328,8 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IChallenges, ProcessChallenges>()
             .AddSingleton<ISlotWaits>(static sp =>
                 new SlotWaitFiles(Path.Combine(sp.GetRequiredService<SindriSettings>().StateDirectory, "locks"), sp.GetRequiredService<IProcessProbe>()))
+            .AddSingleton<IHostLoad>(static sp =>
+                new HostLoadReader(HostCounters.Read, sp.GetRequiredService<ISlotWaits>().WaitingJobs, sp.GetRequiredService<TimeProvider>()))
             .AddSingleton(sp => HeavyLockSettings.Read(environment, sp.GetRequiredService<SindriSettings>().StateDirectory))
             .AddSingleton<IHeavySlots, DirectoryHeavySlots>()
             // issue 3787: the evolve proposals in the ledger
@@ -369,7 +372,8 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             // #1111: `setup:banners`
             .AddScoped<IDoctorChecks>(static _ =>
                 new BannerDoctorChecks(OperatingSystem.IsMacOS(), static () =>
-                    NotifierCommand.OnPath("terminal-notifier"), OperatingSystem.IsLinux(), static () => NotifierCommand.OnPath("notify-send")));
+                    NotifierCommand.OnPath("terminal-notifier"), OperatingSystem.IsLinux(), static () => NotifierCommand.OnPath("notify-send")))
+            .AddPhonePush();
 
     /// <summary>The claude CLI and the providers' MCP config files, with their settings.</summary>
     private static IServiceCollection AddSindriMcp(this IServiceCollection services, Func<string, string?> environment)

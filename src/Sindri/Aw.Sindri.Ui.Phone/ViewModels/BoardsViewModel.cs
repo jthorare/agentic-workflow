@@ -19,6 +19,8 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     private IReadOnlyList<BoardRowView> _all = [];
     private ComposedBoardView? _board;
     private string? _boardId;
+    private string? _requestedCard;
+    private bool _requestedBoard;
     private string? _column;
     private int _generation;
     private bool _moving;
@@ -34,7 +36,14 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         _taps = new CardTaps(Move, OpenTerminal, _doors.NeedsYou.Open);
         Panes = new ListDetail(_cards, pages: true) { Drawn = OnDrawn };
         Reload = new PhoneCommand(Load);
+        _doors.NeedsYou.Changed = ShowWaiting;   // why: the two tabs are read side by side, so what waits may come after the cards
     }
+
+    /// <inheritdoc />
+    public bool Follows(string type) => EventReach.Boards(type);
+
+    /// <inheritdoc />
+    public TimeSpan GoodFor => ReadPace.GoodFor;
 
     /// <summary>Gets the shown column's cards as a list with the picked one beside it.</summary>
     public ListDetail Panes { get; }
@@ -110,6 +119,14 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         }
 
         _all = listed.Value.Boards ?? [];
+        if (_requestedBoard && !_all.Any(b => string.Equals(b.Id, _boardId, StringComparison.Ordinal)))
+        {
+            (_requestedBoard, _requestedCard, IsLoading) = (false, null, false);
+            Problem = "That board is no longer available.";
+            return;
+        }
+
+        _requestedBoard = false;
         _boardId = _all.FirstOrDefault(b => string.Equals(b.Id, _boardId, StringComparison.Ordinal))?.Id ?? (_all.Count > 0 ? _all[0].Id : null);
         if (_boardId is null)
         {
@@ -119,6 +136,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         }
 
         await ReadBoard(_boardId, generation, early).ConfigureAwait(true);
+        OpenRequestedCard(generation);
     }
 
     // The board that shows, asked for before the list says that it is still there.
@@ -199,12 +217,22 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         foreach (var (card, says) in _cards.Zip(facts))
         {
             card.Show(says);
-            card.ShowWaiting(_doors.NeedsYou.Find(says.Run, says.Decisions));
+        }
+
+        ShowWaiting();
+    }
+
+    private void ShowWaiting()
+    {
+        foreach (var card in _cards)
+        {
+            card.ShowWaiting(_doors.NeedsYou.Find(card.Facts.Run, card.Facts.Decisions));
         }
     }
 
-    private Task Pick(string board)
+    internal Task Pick(string board)
     {
+        _requestedCard = null;
         (_boardId, _radar, Gone) = (board, false, CardLabels.Gone);
         Panes.Forget();
         return Load();

@@ -621,6 +621,23 @@
       "confirm": null
     },
     {
+      "action": "ClearPushAddress",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "DELETE",
+      "route": "/app/push",
+      "cli": "sindri remote status",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "CloseItem:cancelled",
       "class": "desk",
       "allowedCallers": [
@@ -3203,6 +3220,23 @@
       "route": null,
       "cli": "sindri profile set <key> <value> [--json]",
       "ui": "cli-only:local",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SetPushAddress",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "PUT",
+      "route": "/app/push",
+      "cli": "sindri remote status",
+      "ui": "ready",
       "destructive": false,
       "readsViews": false,
       "shortcut": null,

@@ -30,6 +30,26 @@ public sealed class MateDrawerModelPickerTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    [Fact]
+    public Task A_wide_rex_row_can_scroll_to_its_last_column_in_the_drawer()
+    {
+        var line = new string('a', 119) + "Z";
+        var frame = $$$"""{"t":"frame","seq":1,"rows":["{{{line}}}"],"cursor":{"x":0,"y":0},"w":60,"h":1,"alt":0,"inMode":0,"dead":0,"back":0,"hist":0}""";
+        var connector = new FakeTerminalConnector { Script = ["""{"t":"ready","v":1}""", frame], StaysOpen = true };
+        return OnDrawer(_claude with { Provider = "antigravity", RexBlock = "block:mate" }, async (window, _, view) =>
+        {
+            Assert.Equal("antigravity", Shown(PickerOf(view)));
+            var scroll = Named<ScrollViewer>(view, "MateColumns");
+            var pane = Named<TerminalPaneControl>(view, "Pane");
+            await Until(window, () => scroll.Extent.Width > scroll.Viewport.Width);
+            Assert.Equal(560, Named<Border>(view, "MateCard").Bounds.Width);
+            Assert.True(pane.Bounds.Width >= line.Length * pane.CellSize.Width);
+            scroll.Offset = new Vector(scroll.Extent.Width - scroll.Viewport.Width, 0);
+            Settle(window);
+            Assert.True(scroll.Offset.X > 0);
+        }, connector);
+    }
+
     [Theory]
     [InlineData(null, "claude-code")]
     [InlineData("opus", "claude-code · opus")]

@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Rendering.Composition;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Aw.Sindri.Ui.Phone.Intents;
 using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Theme;
@@ -18,6 +19,9 @@ public sealed class PhoneApp : Application
 {
     private readonly PhonePorts? _ports;
     private PhoneViewModel? _phone;
+
+    internal PhoneIntentHost? Intents { get; init; }
+
     private bool _contrast;
 
     /// <summary>The theme only: for the XAML loader and the headless tests.</summary>
@@ -47,13 +51,20 @@ public sealed class PhoneApp : Application
         {
             // The view models take the current context when they are built, and the link reports on its own threads.
             AvaloniaSynchronizationContext.InstallIfNeeded();
-            _phone = new PhoneViewModel(_ports, PhoneTabs.All);
+            _phone = new PhoneViewModel(_ports, PhoneTabs.All, Intents?.Book);
             lifetime.MainView = new PhoneView { DataContext = _phone };
             _ = Follow(_ports.System);
+            Intents?.Attach(_phone);
         }
 
         base.OnFrameworkInitializationCompleted();
     }
+
+    /// <summary>On the UI thread, open a saved computer's tab after unlock. The sender supplies a single-use nonce and a deadline within five minutes.</summary>
+    internal Task Navigate(string computerId, string destination, DateTimeOffset expiresAt, Guid nonce) =>
+        _phone is not null && PendingNavigation.Parse(computerId, destination, expiresAt, nonce) is { } target
+            ? _phone.Navigate(target)
+            : Task.CompletedTask;
 
     /// <summary>The app went to the background. Call it there and not when it only lost the focus: the phone's own owner check takes the focus too.</summary>
     /// <returns>Ends when nothing secret is held any more.</returns>
