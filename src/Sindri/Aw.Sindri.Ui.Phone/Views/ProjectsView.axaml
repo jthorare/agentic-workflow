@@ -14,6 +14,7 @@
   </UserControl.Resources>
   <UserControl.Styles>
     <Style Selector="Button.phone.choice">
+      <Setter Property="MinWidth" Value="{DynamicResource Phone.Tap}" />
       <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
       <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
@@ -47,7 +48,8 @@
     <Style Selector="Path.fold.open"><Setter Property="RenderTransform" Value="rotate(90deg)" /></Style>
   </UserControl.Styles>
   <Panel>
-  <DockPanel x:Name="Page">
+  <!-- Under the sheet the page is gone, so that neither VoiceOver nor a tap reaches what is covered. -->
+  <DockPanel x:Name="Page" IsVisible="{Binding !#AddHost.IsVisible}">
     <!-- A read that fails while projects show says so under them, so that no row moves under a finger. -->
     <ScrollViewer DockPanel.Dock="Bottom" HorizontalScrollBarVisibility="Disabled" MaxHeight="{Binding #Page.Bounds.Height, Converter={x:Static v:BoardsView.PillRoom}}">
       <Border Classes="phone-card alarm" Margin="16,8" Padding="12" Classes.shown="{Binding ProblemUnder, Converter={x:Static ObjectConverters.IsNotNull}}">
