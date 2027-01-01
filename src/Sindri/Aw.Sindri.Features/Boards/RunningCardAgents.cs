@@ -11,10 +11,14 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>
 /// The agents of board cards that take a slot: a card's own agent and the agent of a workflow step on it. An agent whose turn has ended, with no work of its own
-/// left and no message on its way, is idle and takes none, and neither does an agent that was asked for before its card came into a finished column. An agent that never reports the end of a turn takes its slot until it ends.
+/// left and no message on its way, is idle and takes none. Neither does one that only waits for its own background work, such as a watch on a pull request's checks (<see cref="_watches"/>), and neither does an agent that was asked for before its card came into a finished column. An agent that never reports the end of a turn takes its slot until it ends.
 /// </summary>
 internal sealed class RunningCardAgents(IViewReader views, CardAgentIndex index, ILaunchFiles files, ICardWakes wakes, TimeProvider clock) : IRunningCardAgents
 {
+    // why: a build or a test that an agent left in the background is over by then, or waits for a slot of the 'heavy' lock. What runs longer is a watch: on 2026-12-31 seven of
+    // thirty-one sessions held a slot for one (#7566). A tool call of a background subagent starts the time again
+    private static readonly TimeSpan _watches = TimeSpan.FromMinutes(10);
+
     public async ValueTask<Result<IReadOnlyList<RunningCardAgent>>> Read(DateTimeOffset since, CancellationToken cancellationToken)
     {
         var listed = await index.Launches(views, cancellationToken).ConfigureAwait(false);
@@ -58,13 +62,16 @@ internal sealed class RunningCardAgents(IViewReader views, CardAgentIndex index,
                 continue;
             }
 
-            var works = Runs(launch, now) && !from.History.Freed(id, place, launch.RequestedAt) ? await Works(launch.Id, cancellationToken).ConfigureAwait(false) : false;
+            var runs = Runs(launch, now);
+            var works = runs && !from.History.Freed(id, place, launch.RequestedAt)
+                ? await Works(launch.Id, now, cancellationToken).ConfigureAwait(false)
+                : false;
             if (works.IsError)
             {
                 return works.Error;
             }
 
-            agents.Add(new RunningCardAgent(id, place.Board, launch.RequestedAt, works.Value));
+            agents.Add(new RunningCardAgent(id, place.Board, launch.RequestedAt, works.Value, runs));
         }
 
         return agents;
@@ -73,9 +80,9 @@ internal sealed class RunningCardAgents(IViewReader views, CardAgentIndex index,
     private static bool Runs(LaunchRow launch, DateTimeOffset now) => launch.Live || (launch.Mode != LaunchMode.Attach && LaunchRules.InFlight(launch, now));
 
     // why: an agent that came back for a message shows an ended turn until the message is typed, and it works right after that
-    private async ValueTask<Result<bool>> Works(LaunchId launch, CancellationToken cancellationToken)
+    private async ValueTask<Result<bool>> Works(LaunchId launch, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if (CardAgentTurns.Over(files, launch) != true || files.OwnWorkSince(launch) is not null)
+        if (CardAgentTurns.Over(files, launch) != true || (files.OwnWorkSince(launch) is { } since && now - since < _watches))
         {
             return true;
         }

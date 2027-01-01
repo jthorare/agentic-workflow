@@ -57,6 +57,7 @@ First-time setup builds two local images from digest-pinned bases:
 
 - **Per-worktree name:** `serena-<repo>-<8-char-sha256-of-path>` prevents sibling worktrees from colliding.
 - **Concurrent cap:** `MAX_CONTAINERS=4` stops runaway multi-worktree memory growth.
+- **Idle stop:** a container that got no request for `AW_SERENA_IDLE_SECONDS` (default 900, `0` turns it off) is stopped, which gives its memory back. The agent's MCP connection stays open, and its next Serena call starts a new container. That call takes longer, because Serena and its language server start again. While 4 other containers run, the call gets an error that says so and can be tried again. This needs `perl`; without it, a container runs until its session ends.
 - **Read-only mounts:** mounts the repository and `.serena/project.yml` with `:ro`; mounts only `.serena/{cache,logs,memory,memories}` writable.
 - **Sandbox flags:** `--cap-drop=ALL`, `--cap-add=DAC_OVERRIDE`, `--cap-add=DAC_READ_SEARCH` (for Linux host-UID bind mounts while `:ro` enforces immutability), `--security-opt=no-new-privileges`, and `--network=none`.
 - **Resource limits:** `--memory=4g` and `--cpus=2` per container.

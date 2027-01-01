@@ -27,7 +27,9 @@ internal sealed partial class Launcher(LauncherParts parts, CardStageLaunches? s
     {
         using var turn = await _gates.Turn(launch, cancellationToken).ConfigureAwait(false);   // a Launch the caller cancelled finishes unwinding first, so it can't re-create the memory this removes
         _ = _started.TryRemove(launch, out _);
+        parts.Stopping(launch, true);
         var stopped = await StopOnEveryHost(launch, cancellationToken).ConfigureAwait(false);
+        parts.Stopping(launch, stopped.IsSuccess);
         if (stopped.IsSuccess)
         {
             await parts.EndLive(launch, cancellationToken).ConfigureAwait(false);   // the session is over (a session tmux no longer has counts as stopped): the row stops being live now, and the lost sweep never marks it

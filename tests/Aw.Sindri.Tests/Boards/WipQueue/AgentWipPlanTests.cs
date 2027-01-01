@@ -15,8 +15,8 @@ public sealed class AgentWipPlanTests
     private static AgentWipWaiting Card(int number, BoardId? board = null, int? limit = null) =>
         new(BoardCardId.From(string.Create(CultureInfo.InvariantCulture, $"crd-{number}")), board ?? _one, "Build", limit, KnownInstants.Epoch.AddSeconds(number), KnownInstants.Epoch);
 
-    private static string[] Stops(IReadOnlyList<AgentWipWaiting> queue, Dictionary<BoardId, int> taken, int? host) =>
-        [.. queue.Select(w => AgentWipPlan.Of(queue, w.Card, taken, host).ToString())];
+    private static string[] Stops(IReadOnlyList<AgentWipWaiting> queue, Dictionary<BoardId, int> taken, int? host, int open = 0, int? mostOpen = null) =>
+        [.. queue.Select(w => AgentWipPlan.Of(queue, w.Card, new AgentWipTaken(taken, open), new AgentWipLimits(host, Board: null, mostOpen)).ToString())];
 
     [Fact]
     public void The_free_slots_go_to_the_cards_that_wait_longest()
@@ -61,4 +61,8 @@ public sealed class AgentWipPlanTests
     [Fact]
     public void A_limit_lowered_below_what_runs_starts_nothing() =>
         Assert.Equal(["Host"], Stops([Card(1)], new() { [_one] = 5 }, host: 2));
+
+    [Fact]
+    public void Idle_sessions_count_for_the_open_limit_only() =>
+        Assert.Equal(["None", "Open", "Open"], Stops([Card(1), Card(2), Card(3)], [], host: 3, open: 9, mostOpen: 10));
 }

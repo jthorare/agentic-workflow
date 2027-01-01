@@ -49,6 +49,8 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<CardRunProgressReader>()
             .AddScoped<BoardLiveSources>()
             .AddScoped<CardEndedAgents>()
+            .AddScoped<EndedAgentCards>()
+            .AddSingleton<TogetherPace>()
             .AddScoped<BoardPullReads>()
             .AddScoped<OpenPrBoardComposer>()
             .AddScoped<IValidator<SetBoardAssigneeRequest>, AcceptAllValidator<SetBoardAssigneeRequest>>()

@@ -46,6 +46,12 @@ public interface ILaunchFiles
     /// <returns>When the turn stopped on the limit, or null.</returns>
     public DateTimeOffset? TurnLimitAt(LaunchId launch) => null;
 
+    /// <summary>Records that the proxy could not authorize this launch's quota reservation.</summary>
+    public void MarkQuotaRefused(LaunchId launch) { }
+
+    /// <summary>Whether the proxy stopped this launch because quota could not be read.</summary>
+    public bool QuotaRefused(LaunchId launch) => false;
+
     /// <summary>Asks for the launch's work to continue on another agent.</summary>
     /// <param name="launch">The launch.</param>
     /// <returns>False when no such launch is open.</returns>
