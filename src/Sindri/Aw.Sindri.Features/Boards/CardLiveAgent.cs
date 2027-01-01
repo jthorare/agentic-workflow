@@ -207,13 +207,17 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
         }
 
         var provider = row.Value?.Target.Value;
-        var note = wake.State switch
+        var note = Note(wake.State, at.Seat, waits.Value, provider);
+        return new CardAgentTold(wake, launch, row.Value?.Step.Run, row.Value?.Step.Node, note) { Provider = provider };
+    }
+
+    // what the person reads beside a kept message
+    private string? Note(CardWakeState state, LaunchId? seat, string waits, string? provider) =>
+        state switch
         {
-            CardWakeState.Waiting or CardWakeState.Dispatched => waits.Value,
-            CardWakeState.Delivered when at.Seat is { } typed && !CardAgents.ReportsTurns(files, typed, provider) => Unseen,
+            CardWakeState.Waiting or CardWakeState.Dispatched => waits,
+            CardWakeState.Delivered when seat is { } typed && !CardAgents.ReportsTurns(files, typed, provider) => Unseen,
             CardWakeState.Delivered or CardWakeState.Uncertain or CardWakeState.Cancelled or CardWakeState.Released => null,
             _ => null,
         };
-        return new CardAgentTold(wake, launch, row.Value?.Step.Run, row.Value?.Step.Node, note) { Provider = provider };
-    }
 }
